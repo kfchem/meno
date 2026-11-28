@@ -1,0 +1,106 @@
+{
+  "meno": "0.1.29",
+  "size": {
+    "width": 2400,
+    "height": 1560
+  },
+  "needs": [
+    "Blender"
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "shot": "01-open.webp",
+      "mark": {
+        "kind": "shortcut",
+        "text": "O"
+      }
+    },
+    {
+      "id": "choose",
+      "shot": "02-choose.webp",
+      "mark": {
+        "kind": "shortcut",
+        "text": "A"
+      }
+    },
+    {
+      "id": "right-click",
+      "shot": "03-right-click.webp",
+      "mark": {
+        "kind": "rightclick",
+        "x": 1110,
+        "y": 864,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "render",
+      "shot": "04-render.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1140,
+        "y": 1062,
+        "w": 544,
+        "h": 64
+      }
+    },
+    {
+      "id": "look-select",
+      "shot": "05-look-select.webp",
+      "mark": {
+        "kind": "click",
+        "x": 867,
+        "y": 377,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "look",
+      "shot": "06-look.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1212,
+        "y": 519,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "eevee",
+      "shot": "07-eevee.webp",
+      "mark": {
+        "kind": "click",
+        "x": 846,
+        "y": 1154,
+        "w": 368,
+        "h": 50
+      }
+    },
+    {
+      "id": "render-go",
+      "shot": "08-render-go.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1410,
+        "y": 1442,
+        "w": 146,
+        "h": 68
+      }
+    },
+    {
+      "id": "let-go",
+      "shot": "09-let-go.webp",
+      "mark": {
+        "kind": "click",
+        "x": 300,
+        "y": 1400,
+        "w": 0,
+        "h": 0
+      }
+    }
+  ],
+  "result": "result.webp"
+}
