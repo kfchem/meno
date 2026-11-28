@@ -1,5 +1,5 @@
 # How do I run a conformer search on several molecules at once? Two structures put down by SMILES - butane and pentane - chosen
-# together and made a set (Use as input); a conformer search wired from the set's port, an energy window from the search's exit;
+# together and made a set (Use as input); a conformer search wired from the set, Duplicates from the search, an energy window from what Duplicates kept;
 # each card's window typed in its options; Run all; the results in their frames. Recorded in a copy of the prepared home, with
 # the plugins' environments set up again (New-TutorialHome -Ready -PluginEnvironments; scripts/gui/README.md, The prepared home).
 
@@ -107,17 +107,38 @@ Rest-Pointer
 Step close-options Key -Text "Escape"
 Start-Sleep -Seconds 1
 Rest-Pointer
-# the card's exit port, on its right edge (read off a shot of this layout)
+function Open-Meno-Step([string] $name) {
+    # the list opens with the last group left open: open Meno's if its steps are not there
+    if (-not (Get-MenoPartsLike -Role Button -Like "$name · Meno").Count) {
+        $mg = @(Get-MenoPartsLike -Role Button -Like "Meno *")[0]
+        Step meno-group Click -At (Point ([int]$mg.X + 20) ([int]$mg.Y + 20))
+        Start-Sleep -Seconds 1
+    }
+}
+# the search card's exit port for its conformers, on its right edge (read off a shot of this layout)
 $ex = 1380; $ey = 417
 Move-MenoPointer -X $ex -Y $ey; Start-Sleep -Milliseconds 300
-Step wire-on Drag -At (Point $ex $ey) -Path @(@(1500, 650), @(1500, 800))
+Step wire-duplicates Drag -At (Point $ex $ey) -Path @(@(1500, 650), @(1500, 800))
 Start-Sleep -Seconds 1
-if (-not (Get-MenoPartsLike -Role Button -Like "Energy window · Meno").Count) { $mg = @(Get-MenoPartsLike -Role Button -Like "Meno *")[0]; Step meno-group Click -At (Point ([int]$mg.X + 20) ([int]$mg.Y + 20)); Start-Sleep -Seconds 1 }
+Open-Meno-Step "Duplicates"
+Step duplicates Click -At (Part Button "Duplicates · Meno")
+Start-Sleep -Seconds 2
+Rest-Pointer
+# Duplicates is to ask for nothing: a card that asks for a value is the reader's to read, not made up here
+if ((Get-MenoPartsLike -Role TextField -Like "*").Count) { throw "the Duplicates card asks for a value: stopped" }
+# the card asks for nothing and has no options to close; its first exit, what it kept (read off a shot of this layout)
+$kx = 1760; $ky = 232
+Move-MenoPointer -X $kx -Y $ky; Start-Sleep -Milliseconds 300
+Step wire-on Drag -At (Point $kx $ky) -Path @(@(1730, 400), @(1700, 640))
+Start-Sleep -Seconds 1
+Open-Meno-Step "Energy window"
 Step energy-window Click -At (Part Button "Energy window · Meno")
 Start-Sleep -Seconds 2
 Rest-Pointer
 # this card opens with its options too and asks for its own window
-Step energy-within Type -At (Point 1499 539) -Text "3"
+$wf = @(Get-MenoPartsLike -Role TextField -Like "Within*")[0]
+if (-not $wf) { Save-MenoShot -Path (Join-Path $Out "no-within.png") | Out-Null; throw "no Within field" }
+Step energy-within Type -At (Point ([int]$wf.X + [int]($wf.Width / 2)) ([int]$wf.Y + [int]($wf.Height / 2))) -Text "3"
 Start-Sleep -Seconds 1
 Rest-Pointer
 Step close-energy-options Key -Text "Escape"

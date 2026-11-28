@@ -186,8 +186,8 @@
       }
     },
     {
-      "id": "wire-on",
-      "shot": "15-wire-on.webp",
+      "id": "wire-duplicates",
+      "shot": "15-wire-duplicates.webp",
       "mark": {
         "kind": "drag",
         "x": 1380,
@@ -222,11 +222,47 @@
       }
     },
     {
-      "id": "energy-window",
-      "shot": "17-energy-window.webp",
+      "id": "duplicates",
+      "shot": "17-duplicates.webp",
       "mark": {
         "kind": "click",
         "x": 1538,
+        "y": 454,
+        "w": 446,
+        "h": 56
+      }
+    },
+    {
+      "id": "wire-on",
+      "shot": "18-wire-on.webp",
+      "mark": {
+        "kind": "drag",
+        "x": 1760,
+        "y": 232,
+        "w": 0,
+        "h": 0,
+        "path": [
+          [
+            1760,
+            232
+          ],
+          [
+            1730,
+            400
+          ],
+          [
+            1700,
+            640
+          ]
+        ]
+      }
+    },
+    {
+      "id": "energy-window",
+      "shot": "19-energy-window.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1738,
         "y": 1312,
         "w": 446,
         "h": 56
@@ -234,7 +270,7 @@
     },
     {
       "id": "energy-within",
-      "shot": "18-energy-within.webp",
+      "shot": "20-energy-within.webp",
       "mark": {
         "kind": "type",
         "x": 1499,
@@ -246,7 +282,7 @@
     },
     {
       "id": "close-energy-options",
-      "shot": "19-close-energy-options.webp",
+      "shot": "21-close-energy-options.webp",
       "mark": {
         "kind": "key",
         "text": "Escape"
@@ -254,7 +290,7 @@
     },
     {
       "id": "run-menu",
-      "shot": "20-run-menu.webp",
+      "shot": "22-run-menu.webp",
       "mark": {
         "kind": "rightclick",
         "x": 500,
@@ -265,7 +301,7 @@
     },
     {
       "id": "run-all",
-      "shot": "21-run-all.webp",
+      "shot": "23-run-all.webp",
       "mark": {
         "kind": "click",
         "x": 530,
@@ -276,7 +312,7 @@
     },
     {
       "id": "fit",
-      "shot": "22-fit.webp",
+      "shot": "24-fit.webp",
       "mark": {
         "kind": "shortcut",
         "text": "1"
@@ -284,7 +320,7 @@
     },
     {
       "id": "let-go",
-      "shot": "23-let-go.webp",
+      "shot": "25-let-go.webp",
       "mark": {
         "kind": "click",
         "x": 500,
