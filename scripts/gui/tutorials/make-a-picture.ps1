@@ -1,5 +1,6 @@
-# How do I make a picture of a molecule? A molecule in 3D opened from a file - the repository's own sample - chosen, its
-# Render card, a look, a small width, the quicker renderer, Render, and the finished picture on the page. A film is made the same way
+# How do I make a picture of a molecule? A molecule in 3D is already on the page - put there in an unrecorded prelude from a SMILES
+# and turned into 3D - and the recorded steps are: chosen, its right-click menu, Render..., the quicker renderer, Render, the
+# finished picture standing beside the molecule. No width and no look are set: the card's own stand. A film is made the same way
 # from the same card; it is not recorded here. Recorded in a copy of the prepared home, with the plugins' environments set up again
 # (New-TutorialHome -Ready -PluginEnvironments; scripts/gui/README.md, The prepared home).
 
@@ -48,63 +49,87 @@ function Add-Plugins([string[]] $names) {
     Resume-Steps
 }
 
-function Dump-Parts([string] $name) {
-    foreach ($r in "Group","Button","StaticText","TextField","RadioButton","MenuItem","CheckBox","PopUpButton","ComboBox") { foreach ($p in (Get-MenoPartsLike -Role $r -Like "*")) { "{0}`t{1}`t{2},{3} {4}x{5}" -f $r,$p.Name,$p.X,$p.Y,$p.Width,$p.Height | Add-Content -Path (Join-Path $Out $name) } }
-}
-function First-Like([string[]] $roles, [string] $like) {
-    foreach ($r in $roles) { $p = @(Get-MenoPartsLike -Role $r -Like $like)[0]; if ($p) { return $p } }
-    return $null
-}
-function Centre($p) { Point ([int]$p.X + [int]($p.Width / 2)) ([int]$p.Y + [int]($p.Height / 2)) }
 
-Start-Meno -HomeFolder (New-TutorialHome -Ready -PluginEnvironments)
-Start-Sleep -Seconds 6
-Add-Plugins @("Blender")
-
-$sample = Join-Path $PSScriptRoot "../../../src/samples/cholesterol.xyz"
-Step open Shortcut -Text "O"
-Complete-FileDialog -Path (Resolve-Path $sample).Path
-Start-Sleep -Seconds 5
-Rest-Pointer
-Step choose Shortcut -Text "A"
-Step right-click RightClick -At (Point 1110 864)
-Step render Click -At (Part MenuItem "Render…")
-Start-Sleep -Seconds 2
-Rest-Pointer
-Start-Sleep -Seconds 1
-Rest-Pointer
-Dump-Parts "card-picture.txt"
-Save-MenoShot -Path (Join-Path $Out "card-picture.png") | Out-Null
-$look = First-Like @("PopUpButton","ComboBox","Button") "Look*"
-$lookAt = if ($look) { Centre $look } else { Point 1050 376 }
-Step look-select Click -At $lookAt
-Start-Sleep -Seconds 1
-Dump-Parts "look-list.txt"
-$opt = First-Like @("MenuItem","Option","StaticText","Button") "Lacquered*"
-$optAt = if ($opt) { Centre $opt } else { Point 1176 521 }
-Step look Click -At $optAt
-Start-Sleep -Seconds 1
-Rest-Pointer
-Step eevee Click -At (Part RadioButton "EEVEE: drawn in real time")
-Start-Sleep -Seconds 1
-Rest-Pointer
-Dump-Parts "card-before-render.txt"
-Save-MenoShot -Path (Join-Path $Out "card-before-render.png") | Out-Null
-Step render-go Click -At (Part Button "Render")
-# no picture while it renders: the next step is taken only when the render has ended
 function Render-Ended([string[]] $buttons, [string[]] $texts, [double] $since) {
     if ($since -lt 3) { return $false }
     if (@($buttons | Where-Object { $_ -like "Stop rendering*" }).Count) { return $false }
     if (@($texts | Where-Object { $_ -like "Rendering*" }).Count) { return $false }
     return $true
 }
+
+Start-Meno -HomeFolder (New-TutorialHome -Ready -PluginEnvironments)
+Start-Sleep -Seconds 6
+Add-Plugins @("RDKit", "Blender")
+
+# prelude, unrecorded: the molecule put on the page from a SMILES and turned into 3D
+Suspend-Steps
+# warm-up: the first SMILES makes RDKit set itself up in a copy, and what is typed meanwhile is lost
+Step warm-open DoubleClick -At (Point 420 300)
+Step warm-smiles Click -At (Part Button "SMILES" -Within "Add")
+Step warm-type Type -At (Point 420 300) -Text "C"
+$until = (Get-Date).AddSeconds(240); $quiet = 0
+while ((Get-Date) -lt $until -and $quiet -lt 2) {
+    Start-Sleep -Seconds 4
+    Stop-IfAsked "while RDKit starts"
+    $starting = 0
+    foreach ($r in "StaticText", "Group", "Button") { $starting += (Get-MenoPartsLike -Role $r -Like "*Starting RDKit*").Count + (Get-MenoPartsLike -Role $r -Like "Setting up*").Count }
+    if ($starting) { $quiet = 0 } else { $quiet++ }
+}
+Send-MenoKey Enter
+Start-Sleep -Seconds 4
+Send-MenoKey Enter
+Start-Sleep -Seconds 4
+Step warm-all Shortcut -Text "A"
+Step warm-del Key -Text "Backspace"
+Start-Sleep -Seconds 2
+
+$qx = 860; $qy = 150
+Step open-quick-add DoubleClick -At (Point $qx $qy)
+Step smiles Click -At (Part Button "SMILES" -Within "Add")
+Step type-smiles Type -At (Point $qx $qy) -Text 'CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O'
+Send-MenoKey Enter
+Start-Sleep -Seconds 4
+Step all2d Shortcut -Text "A"
+$hit = $false
+foreach ($pt in @(@($qx, $qy), @(($qx + 100), $qy), @(($qx + 200), $qy), @($qx, ($qy + 100)), @(($qx + 100), ($qy + 100)), @(($qx + 200), ($qy + 100)), @(($qx + 300), ($qy + 50)))) {
+    Step rc2d RightClick -At (Point $pt[0] $pt[1])
+    Start-Sleep -Seconds 1
+    if (@(Get-MenoPartsLike -Role MenuItem -Like "3D structures").Count) { $hit = $true; break }
+    Send-MenoKey Escape
+    Start-Sleep -Milliseconds 500
+}
+if (-not $hit) { Save-MenoShot -Path (Join-Path $Out "no-3d-menu.png") | Out-Null; throw "no '3D structures' on the menu" }
+Step make3d Click -At (Part MenuItem "3D structures")
+Start-Sleep -Seconds 10
+Wait-MenoSettled -TimeoutMs 8000 | Out-Null
+Stop-IfAsked "after 3D structures"
+Start-Sleep -Seconds 5
+# the 2D drawing is still chosen: Backspace takes it away and leaves the 3D molecule
+Send-MenoKey Backspace
+Start-Sleep -Seconds 2
+Step empty-prelude Click -At (Point 1900 1450)
+Start-Sleep -Seconds 1
+Rest-Pointer
+Save-MenoShot -Path (Join-Path $Out "prelude-end.png") | Out-Null
+Resume-Steps
+
+Step choose Shortcut -Text "A"
+Step right-click RightClick -At (Point 820 830)
+Step render Click -At (Part MenuItem "Render…")
+Start-Sleep -Seconds 2
+Rest-Pointer
+Step eevee Click -At (Part RadioButton "EEVEE: drawn in real time")
+Start-Sleep -Seconds 1
+Rest-Pointer
+Step render-go Click -At (Part Button "Render")
+# no picture while it renders: the next step is taken only when the render has ended
 $pressed = Get-Date
 $ended = $false
 while (-not $ended) {
     Start-Sleep -Seconds 2
     Stop-IfAsked "while it renders"
     $since = ((Get-Date) - $pressed).TotalSeconds
-    if ($since -gt 300) { throw "the render had not ended 300 s after the press: stopped" }
+    if ($since -gt 300) { Save-MenoShot -Path (Join-Path $Out "not-ended.png") | Out-Null; throw "the render had not ended 300 s after the press: stopped" }
     $b = @(Get-MenoPartsLike -Role Button -Like "*" | ForEach-Object { $_.Name })
     $t = @(Get-MenoPartsLike -Role StaticText -Like "*" | ForEach-Object { $_.Name })
     $ended = Render-Ended $b $t $since
@@ -112,8 +137,7 @@ while (-not $ended) {
 "waited about {0} s" -f [int]((Get-Date) - $pressed).TotalSeconds | Set-Content (Join-Path $Out "waited.txt")
 Start-Sleep -Seconds 2
 Rest-Pointer
-Dump-Parts "after-render.txt"
 foreach ($r in "StaticText","Group","Button","TextField") { foreach ($p in (Get-MenoPartsLike -Role $r -Like "*")) { if ($p.Name -match '/Users/|/home/|\\Users\\|Saved:|\.png|\.exr|\.blend') { throw "the finished render shows a line of this computer: stopped, no page" } } }
-Step let-go Click -At (Point 300 1400)
+Step let-go Click -At (Point 1900 1450)
 Start-Sleep -Seconds 1
 Rest-Pointer

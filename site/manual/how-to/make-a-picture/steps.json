@@ -9,16 +9,8 @@
   ],
   "steps": [
     {
-      "id": "open",
-      "shot": "01-open.webp",
-      "mark": {
-        "kind": "shortcut",
-        "text": "O"
-      }
-    },
-    {
       "id": "choose",
-      "shot": "02-choose.webp",
+      "shot": "01-choose.webp",
       "mark": {
         "kind": "shortcut",
         "text": "A"
@@ -26,62 +18,40 @@
     },
     {
       "id": "right-click",
-      "shot": "03-right-click.webp",
+      "shot": "02-right-click.webp",
       "mark": {
         "kind": "rightclick",
-        "x": 1110,
-        "y": 864,
+        "x": 820,
+        "y": 830,
         "w": 0,
         "h": 0
       }
     },
     {
       "id": "render",
-      "shot": "04-render.webp",
+      "shot": "03-render.webp",
       "mark": {
         "kind": "click",
-        "x": 1140,
+        "x": 850,
         "y": 1062,
-        "w": 544,
+        "w": 476,
         "h": 64
       }
     },
     {
-      "id": "look-select",
-      "shot": "05-look-select.webp",
-      "mark": {
-        "kind": "click",
-        "x": 867,
-        "y": 377,
-        "w": 0,
-        "h": 0
-      }
-    },
-    {
-      "id": "look",
-      "shot": "06-look.webp",
-      "mark": {
-        "kind": "click",
-        "x": 1212,
-        "y": 519,
-        "w": 0,
-        "h": 0
-      }
-    },
-    {
       "id": "eevee",
-      "shot": "07-eevee.webp",
+      "shot": "04-eevee.webp",
       "mark": {
         "kind": "click",
         "x": 846,
-        "y": 1154,
+        "y": 1082,
         "w": 368,
         "h": 50
       }
     },
     {
       "id": "render-go",
-      "shot": "08-render-go.webp",
+      "shot": "05-render-go.webp",
       "mark": {
         "kind": "click",
         "x": 1410,
@@ -92,11 +62,11 @@
     },
     {
       "id": "let-go",
-      "shot": "09-let-go.webp",
+      "shot": "06-let-go.webp",
       "mark": {
         "kind": "click",
-        "x": 300,
-        "y": 1400,
+        "x": 1900,
+        "y": 1450,
         "w": 0,
         "h": 0
       }
