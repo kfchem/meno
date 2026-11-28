@@ -333,6 +333,16 @@ copies it into the run's folder and Meno is started on the copy.
   any of them is not recorded from a prepared home, and its pictures are
   each looked at before they are committed.
 
+A page about a conversation with an assistant is the one kind that does not
+start from a copy of the prepared home. A conversation needs a key that is
+kept in the system's keychain, and the keychain is reached only from the
+account's own data, so its script calls `Start-Meno` without `-HomeFolder` and
+runs the account's own Meno, with its plugin for talking to a model added and
+its key kept already. Such a script never opens Settings, never touches the
+key, and never presses the first-time question's *Allow*: it records the
+question as a step with `-NotDone` and waits, with no input of any kind, until
+a person at the computer has answered it.
+
 ## What a platform module provides
 
 Besides the verbs above that come from it, `run.ps1` asks the module for:
