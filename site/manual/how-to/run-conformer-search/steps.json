@@ -1,0 +1,298 @@
+{
+  "meno": "0.1.29",
+  "size": {
+    "width": 2400,
+    "height": 1560
+  },
+  "needs": [
+    "RDKit"
+  ],
+  "steps": [
+    {
+      "id": "open-quick-add",
+      "shot": "01-open-quick-add.webp",
+      "mark": {
+        "kind": "doubleclick",
+        "x": 420,
+        "y": 300,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "smiles",
+      "shot": "02-smiles.webp",
+      "mark": {
+        "kind": "click",
+        "x": 610,
+        "y": 282,
+        "w": 72,
+        "h": 72,
+        "near": [
+          448,
+          272,
+          798,
+          92
+        ]
+      }
+    },
+    {
+      "id": "type-first",
+      "shot": "03-type-first.webp",
+      "mark": {
+        "kind": "type",
+        "x": 420,
+        "y": 300,
+        "w": 0,
+        "h": 0,
+        "text": "CCCC"
+      }
+    },
+    {
+      "id": "open-quick-add-again",
+      "shot": "04-open-quick-add-again.webp",
+      "mark": {
+        "kind": "doubleclick",
+        "x": 420,
+        "y": 560,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "smiles-again",
+      "shot": "05-smiles-again.webp",
+      "mark": {
+        "kind": "click",
+        "x": 610,
+        "y": 542,
+        "w": 72,
+        "h": 72,
+        "near": [
+          448,
+          532,
+          798,
+          92
+        ]
+      }
+    },
+    {
+      "id": "type-second",
+      "shot": "06-type-second.webp",
+      "mark": {
+        "kind": "type",
+        "x": 420,
+        "y": 560,
+        "w": 0,
+        "h": 0,
+        "text": "CCCCC"
+      }
+    },
+    {
+      "id": "choose-both",
+      "shot": "07-choose-both.webp",
+      "mark": {
+        "kind": "shortcut",
+        "text": "A"
+      }
+    },
+    {
+      "id": "right-click",
+      "shot": "08-right-click.webp",
+      "mark": {
+        "kind": "rightclick",
+        "x": 420,
+        "y": 300,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "use-as-input",
+      "shot": "09-use-as-input.webp",
+      "mark": {
+        "kind": "click",
+        "x": 450,
+        "y": 1164,
+        "w": 476,
+        "h": 64
+      }
+    },
+    {
+      "id": "wire-out",
+      "shot": "10-wire-out.webp",
+      "mark": {
+        "kind": "drag",
+        "x": 635,
+        "y": 417,
+        "w": 0,
+        "h": 0,
+        "path": [
+          [
+            635,
+            417
+          ],
+          [
+            800,
+            417
+          ],
+          [
+            965,
+            417
+          ]
+        ]
+      }
+    },
+    {
+      "id": "rdkit-group",
+      "shot": "11-rdkit-group.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1002,
+        "y": 890,
+        "w": 448,
+        "h": 58
+      }
+    },
+    {
+      "id": "conformers",
+      "shot": "12-conformers.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1002,
+        "y": 510,
+        "w": 448,
+        "h": 58
+      }
+    },
+    {
+      "id": "window",
+      "shot": "13-window.webp",
+      "mark": {
+        "kind": "type",
+        "x": 1090,
+        "y": 1101,
+        "w": 0,
+        "h": 0,
+        "text": "3"
+      }
+    },
+    {
+      "id": "close-options",
+      "shot": "14-close-options.webp",
+      "mark": {
+        "kind": "key",
+        "text": "Escape"
+      }
+    },
+    {
+      "id": "wire-on",
+      "shot": "15-wire-on.webp",
+      "mark": {
+        "kind": "drag",
+        "x": 1380,
+        "y": 417,
+        "w": 0,
+        "h": 0,
+        "path": [
+          [
+            1380,
+            417
+          ],
+          [
+            1500,
+            650
+          ],
+          [
+            1500,
+            800
+          ]
+        ]
+      }
+    },
+    {
+      "id": "meno-group",
+      "shot": "16-meno-group.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1558,
+        "y": 802,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "energy-window",
+      "shot": "17-energy-window.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1538,
+        "y": 1312,
+        "w": 446,
+        "h": 56
+      }
+    },
+    {
+      "id": "energy-within",
+      "shot": "18-energy-within.webp",
+      "mark": {
+        "kind": "type",
+        "x": 1499,
+        "y": 539,
+        "w": 0,
+        "h": 0,
+        "text": "3"
+      }
+    },
+    {
+      "id": "close-energy-options",
+      "shot": "19-close-energy-options.webp",
+      "mark": {
+        "kind": "key",
+        "text": "Escape"
+      }
+    },
+    {
+      "id": "run-menu",
+      "shot": "20-run-menu.webp",
+      "mark": {
+        "kind": "rightclick",
+        "x": 500,
+        "y": 740,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "run-all",
+      "shot": "21-run-all.webp",
+      "mark": {
+        "kind": "click",
+        "x": 530,
+        "y": 1186,
+        "w": 476,
+        "h": 64
+      }
+    },
+    {
+      "id": "fit",
+      "shot": "22-fit.webp",
+      "mark": {
+        "kind": "shortcut",
+        "text": "1"
+      }
+    },
+    {
+      "id": "let-go",
+      "shot": "23-let-go.webp",
+      "mark": {
+        "kind": "click",
+        "x": 500,
+        "y": 1400,
+        "w": 0,
+        "h": 0
+      }
+    }
+  ],
+  "result": "result.webp"
+}
