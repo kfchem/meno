@@ -500,6 +500,27 @@ the pad held.
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
+**Quick Add's field by Space** (the maintainer, 2026-11-29). Space pressed
+twice - two key-downs, the key up between, the second within `TWICE_MS`
+(400 ms, a chosen value: about a desktop's double-click) of the first, no
+modifier held, a held key's repeats no presses, any other key or a press
+of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
+Add's own field for a SMILES or a name alone, without the row of icons,
+in the middle of the view (of what the column leaves seen), easing in as
+Quick Add does; what is typed is put down there. Only with the page having
+the keys: never with the caret in a field, words typed on the page, a
+button, a reader or any card or menu focused or open, nor in a talk
+(hooks/useSpaceTwice). A structure put down from the field, however it
+was opened, never lies over what is on the page: where its box - atoms
+and labels - meets anything (`pageBoxes`, and the conversations' frames),
+it goes to the nearest free room by the finder a conversation's frame and
+a file opened use (utils/freePlace `freeRoomFor`), and the view goes to it
+where it is not seen whole (`requestShow`). Every frame - a
+conversation's, a set, a slide - is clear of it, the point asked inside
+one or not: never inside one, nor half. What lies inside a conversation's
+frame is what it may send, and goes in only by the chemist's own drag.
+Where the point asked is free, it goes there as before.
+
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
 icon - named as the pointer rests on it - and none in words. A key typed

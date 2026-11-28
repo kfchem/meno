@@ -180,6 +180,7 @@ import { EYE_HEIGHT, eyeOf } from "./utils/page";
 import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import QuickAdd from "./QuickAdd";
+import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import Captions2D from "./components/Captions2D";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
@@ -1215,6 +1216,8 @@ function WorkspaceContent({
     };
   }, [active, store]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
+  // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
+  useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
   // the canvas, for a menu to stand at its point on the page, and the view to ease along for it (useMenuAt)
   const menuAnchor = useMemo<MenuAnchor>(
     () => ({
@@ -2117,6 +2120,7 @@ function WorkspaceContent({
             within={quickAdd.within}
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
+            typed={!!quickAdd.typed}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;

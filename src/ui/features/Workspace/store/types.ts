@@ -1892,6 +1892,8 @@ export type EditorState = {
     within: { width: number; height: number };
     /** Opened by a wire let go on empty space, from what gives: at its calculations, those that take it. */
     wire?: WireEnd;
+    /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
+    typed?: true;
   } | null;
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
   /**
