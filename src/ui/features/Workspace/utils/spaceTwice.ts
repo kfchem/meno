@@ -38,7 +38,7 @@ export function pageHasKeys(target: unknown): boolean {
   return !el.closest(HAS_KEYS);
 }
 
-const isSpace =(key: string) => key === " " || key === "Spacebar";
+const isSpace = (key: string) => key === " " || key === "Spacebar";
 
 /**
  * What `heard` makes of the pair begun (`was`): whether it is the second

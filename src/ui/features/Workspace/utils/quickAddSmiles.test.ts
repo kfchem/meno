@@ -5,6 +5,7 @@ import type { EditorState, Model, Molecule3D } from "../store/types";
 import { namedDrawn, putDownSmiles } from "./quickAddSmiles";
 import { drawnFoot, freeRoomFor, pageBoxes } from "./freePlace";
 import { centredAt } from "./copyPaste";
+import { cycleThings, snapToCycles } from "./cycles";
 import { inScope } from "../conversation/scope";
 import { styleOf } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -166,6 +167,85 @@ describe("a SMILES typed in Quick Add where a conversation's frame is", () => {
     const { store, st, frame } = framed();
     putDownSmiles(store, ask(st, { x: frame.x0 - 0.5, y: (frame.y0 + frame.y1) / 2 }), ethanol());
     expect(overlap(boxOfAtoms(st().model.atoms), frame)).toBe(false);
+  });
+});
+
+describe("a SMILES typed in Quick Add at a point the chemist chose", () => {
+  const style = () => styleOf(editor().st().docStyle);
+  const foot = () => drawnFoot(centredAt(ethanol(), { x: 0, y: 0 }), { x: 0, y: 0 }, style());
+  const things: [string, (e: ReturnType<typeof editor>) => void][] = [
+    ["structure", (e) => e.st().appendModel(ethanol())],
+    ["arrow", (e) => void e.st().addArrow(0, 0)],
+    ["plus", (e) => void e.st().addPlus(0, 0)],
+  ];
+  /** All a thing takes up on the page, as one box. */
+  const takenBy = (st: EditorState) => {
+    const bs = pageBoxes(st, style());
+    return { x0: Math.min(...bs.map((b) => b.x0)), y0: Math.min(...bs.map((b) => b.y0)), x1: Math.max(...bs.map((b) => b.x1)), y1: Math.max(...bs.map((b) => b.y1)) };
+  };
+
+  it("is kept exactly, nearer than a bond's length to a structure, an arrow or a \"+\", where it touches none", () => {
+    for (const [name, put] of things) {
+      const e = editor();
+      put(e);
+      const b = takenBy(e.st());
+      const f = foot();
+      // (its box a third of a bond right of the thing's)
+      const at = { x: b.x1 + NOMINAL_BOND_LENGTH / 3 - f.x0, y: (b.y0 + b.y1) / 2 };
+      expect(freeRoomFor(e.st(), f, at, style()), name).toBe(at);
+    }
+  });
+
+  it("is moved where it touches one, and then clear of it by a bond's length", () => {
+    for (const [name, put] of things) {
+      const e = editor();
+      put(e);
+      const b = takenBy(e.st());
+      const f = foot();
+      const at = { x: b.x1 - 0.1 - f.x0, y: (b.y0 + b.y1) / 2 };
+      const p = freeRoomFor(e.st(), f, at, style());
+      expect(p, name).not.toEqual(at);
+      const box = { x0: p.x + f.x0, y0: p.y + f.y0, x1: p.x + f.x1, y1: p.y + f.y1 };
+      const apart = Math.max(box.x0 - b.x1, b.x0 - box.x1, box.y0 - b.y1, b.y0 - box.y1);
+      expect(apart, name).toBeGreaterThanOrEqual(NOMINAL_BOND_LENGTH - 1e-9);
+    }
+  });
+
+  it("stands on a slide where it was asked for on it: the slide is no thing", () => {
+    const { store, st } = editor();
+    st().addSlide({ x: 0, y: 0, w: 40, h: 22.5 });
+    st().setQuickAdd({ at: { x: 3, y: 2 }, x: 100, y: 100, within: { width: 800, height: 600 } });
+    putDownSmiles(store, st().quickAdd, ethanol());
+    near(middle(boxOfAtoms(st().model.atoms)), { x: 3, y: 2 });
+  });
+
+  it("is moved clear of a structure standing on a slide, asked for over it", () => {
+    const { store, st } = editor();
+    st().addSlide({ x: 0, y: 0, w: 40, h: 22.5 });
+    putDownSmiles(store, opened(st), ethanol());
+    const first = boxOfAtoms(st().model.atoms);
+    putDownSmiles(store, opened(st), ethanol());
+    expect(overlap(first, boxOfAtoms(st().model.atoms.slice(3)))).toBe(false);
+  });
+
+  it("near a catalytic cycle's line, is put on the line, as one let go there is - and stays there, touching nothing", () => {
+    const { store, st } = editor();
+    const r = 4 * NOMINAL_BOND_LENGTH;
+    st().addCycle({ x: 0, y: 0, r });
+    // (asked for half a bond inside the line, at its right)
+    const at = { x: r - NOMINAL_BOND_LENGTH / 2, y: 0 };
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 } });
+    // (where the cycle's line takes it: its box's middle on the line - lib/chem/cycle `ontoCycle`)
+    const [thing] = cycleThings(centredAt(ethanol(), at), [], styleOf(st().docStyle));
+    const by = snapToCycles(st().cycles, thing.box)!;
+    expect(Math.hypot(by.x, by.y)).toBeGreaterThan(0.1);
+    const lined = centredAt(ethanol(), { x: at.x + by.x, y: at.y + by.y });
+    putDownSmiles(store, st().quickAdd, ethanol());
+    for (const [i, a] of st().model.atoms.entries()) near(a, lined.atoms[i]);
+    const [put] = cycleThings(st().model, [], styleOf(st().docStyle));
+    const m = middle(put.box);
+    expect(Math.hypot(m.x, m.y)).toBeCloseTo(r, 6);
+    expect(st().showRequest).toBeNull();
   });
 });
 

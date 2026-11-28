@@ -511,15 +511,19 @@ Quick Add does; what is typed is put down there. Only with the page having
 the keys: never with the caret in a field, words typed on the page, a
 button, a reader or any card or menu focused or open, nor in a talk
 (hooks/useSpaceTwice). A structure put down from the field, however it
-was opened, never lies over what is on the page: where its box - atoms
-and labels - meets anything (`pageBoxes`, and the conversations' frames),
-it goes to the nearest free room by the finder a conversation's frame and
-a file opened use (utils/freePlace `freeRoomFor`), and the view goes to it
-where it is not seen whole (`requestShow`). Every frame - a
-conversation's, a set, a slide - is clear of it, the point asked inside
-one or not: never inside one, nor half. What lies inside a conversation's
-frame is what it may send, and goes in only by the chemist's own drag.
-Where the point asked is free, it goes there as before.
+was opened, never lies over what is on the page. The point asked for is
+the chemist's and is kept exactly where its box - atoms with half a bond
+round each, and labels - touches nothing (`pageBoxes`, and the
+conversations' frames), however near. Only where it touches something
+does it go to the nearest free room, a bond's length clear, by the finder
+a conversation's frame and a file opened use (utils/freePlace
+`freeRoomFor`), and the view goes to it where it is not seen whole
+(`requestShow`). A conversation's frame is taken whole, the point asked
+inside it or not: never inside one, nor half - what lies inside it is what
+it may send, and goes in only by the chemist's own drag; so are a set's
+frame, steps' cards and renders under way. A slide is not a thing: only
+what stands on it is taken, and a structure asked for on a slide is put on
+it. Near a catalytic cycle's line it is put on the line first, as before.
 
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an

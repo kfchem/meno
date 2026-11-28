@@ -215,17 +215,23 @@ export function drawnFoot(model: Model, at: Pt, style: DrawingStyle): Box {
 
 /**
  * Where a drawing asked for at `at` goes on `st`'s page (its own box `foot`
- * about the point it is put at): at `at` where that is free; else in the
- * nearest free room about it (`freePlace`), clear by a bond's length of all
- * there is (`pageBoxes`) and of the conversations' frames - as a
- * conversation's frame is put down (conversationsSlice `freeFrame`). Every
- * frame is clear of it, `at` inside one or not - a conversation's, a set, a
- * slide: never inside one, nor half: what lies inside a conversation's
- * frame is what it may send, and goes in only by the chemist's own hand.
+ * about the point it is put at, half a bond round its atoms already): the
+ * point asked is the chemist's, kept exactly wherever its box touches
+ * nothing there is (`pageBoxes`), however near; else the nearest free room
+ * about it (`freePlace`), clear by a bond's length - as a conversation's
+ * frame is put down (conversationsSlice `freeFrame`). A conversation's
+ * frame is taken whole, `at` inside it or not: never inside one, nor half -
+ * what lies inside it is what it may send, and goes in only by the
+ * chemist's own drag; so are a set's frame, steps' cards and renders under
+ * way. A slide is not: only what stands on it is taken, and a drawing asked
+ * for on a slide is put on it, as anything on the page is (docs/PRESENTING.md).
  */
 export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
   const frames = (st.conversations ?? []).filter((c) => !c.wholePage).map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }));
-  return freePlace([...pageBoxes(st, style), ...frames], foot, at, NOMINAL_BOND_LENGTH);
+  const there = [...pageBoxes({ ...st, slides: [] }, style), ...frames];
+  const touches = (b: Box) => b.x0 < at.x + foot.x1 && at.x + foot.x0 < b.x1 && b.y0 < at.y + foot.y1 && at.y + foot.y0 < b.y1;
+  if (!there.some(touches)) return at;
+  return freePlace(there, foot, at, NOMINAL_BOND_LENGTH);
 }
 
 /**
