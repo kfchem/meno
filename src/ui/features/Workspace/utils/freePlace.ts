@@ -223,12 +223,14 @@ export function drawnFoot(model: Model, at: Pt, style: DrawingStyle): Box {
  * frame is taken whole, `at` inside it or not: never inside one, nor half -
  * what lies inside it is what it may send, and goes in only by the
  * chemist's own drag; so are a set's frame, steps' cards and renders under
- * way. A slide is not: only what stands on it is taken, and a drawing asked
- * for on a slide is put on it, as anything on the page is (docs/PRESENTING.md).
+ * way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
+ * things or under them: only what stands on or in them is taken, and a
+ * drawing asked for there is put there, as anything on the page is
+ * (docs/PRESENTING.md).
  */
 export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
   const frames = (st.conversations ?? []).filter((c) => !c.wholePage).map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }));
-  const there = [...pageBoxes({ ...st, slides: [] }, style), ...frames];
+  const there = [...pageBoxes({ ...st, slides: [], shapes: [] }, style), ...frames];
   const touches = (b: Box) => b.x0 < at.x + foot.x1 && at.x + foot.x0 < b.x1 && b.y0 < at.y + foot.y1 && at.y + foot.y0 < b.y1;
   if (!there.some(touches)) return at;
   return freePlace(there, foot, at, NOMINAL_BOND_LENGTH);

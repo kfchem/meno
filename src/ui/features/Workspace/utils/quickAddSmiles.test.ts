@@ -228,6 +228,23 @@ describe("a SMILES typed in Quick Add at a point the chemist chose", () => {
     expect(overlap(first, boxOfAtoms(st().model.atoms.slice(3)))).toBe(false);
   });
 
+  it("stands inside a drawn rectangle where it was asked for in it: the shape is no thing", () => {
+    const { store, st } = editor();
+    st().addShape({ kind: "rect", x0: -20, y0: -12, x1: 20, y1: 12 });
+    st().setQuickAdd({ at: { x: 3, y: 2 }, x: 100, y: 100, within: { width: 800, height: 600 } });
+    putDownSmiles(store, st().quickAdd, ethanol());
+    near(middle(boxOfAtoms(st().model.atoms)), { x: 3, y: 2 });
+  });
+
+  it("is moved clear of a structure standing inside a drawn rectangle, asked for over it", () => {
+    const { store, st } = editor();
+    st().addShape({ kind: "rect", x0: -20, y0: -12, x1: 40, y1: 24 });
+    putDownSmiles(store, opened(st), ethanol());
+    const first = boxOfAtoms(st().model.atoms);
+    putDownSmiles(store, opened(st), ethanol());
+    expect(overlap(first, boxOfAtoms(st().model.atoms.slice(3)))).toBe(false);
+  });
+
   it("near a catalytic cycle's line, is put on the line, as one let go there is - and stays there, touching nothing", () => {
     const { store, st } = editor();
     const r = 4 * NOMINAL_BOND_LENGTH;

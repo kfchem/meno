@@ -521,9 +521,10 @@ a conversation's frame and a file opened use (utils/freePlace
 (`requestShow`). A conversation's frame is taken whole, the point asked
 inside it or not: never inside one, nor half - what lies inside it is what
 it may send, and goes in only by the chemist's own drag; so are a set's
-frame, steps' cards and renders under way. A slide is not a thing: only
-what stands on it is taken, and a structure asked for on a slide is put on
-it. Near a catalytic cycle's line it is put on the line first, as before.
+frame, steps' cards and renders under way. A slide is not a thing, nor a
+shape (a rectangle or an ellipse drawn round things or under them): only
+what stands on or in them is taken, and a structure asked for there is put
+there. Near a catalytic cycle's line it is put on the line first, as before.
 
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
