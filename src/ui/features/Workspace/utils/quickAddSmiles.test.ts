@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
-import type { EditorState, Model } from "../store/types";
+import type { EditorState, Model, Molecule3D } from "../store/types";
 import { namedDrawn, putDownSmiles } from "./quickAddSmiles";
+import { drawnFoot, freeRoomFor, pageBoxes } from "./freePlace";
+import { centredAt } from "./copyPaste";
+import { inScope } from "../conversation/scope";
+import { styleOf } from "../../../../lib/chem/style";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 
 function editor() {
@@ -61,6 +66,106 @@ describe("a SMILES typed in Quick Add", () => {
     expect(st().model.atoms).toHaveLength(3);
     doc.undo();
     expect(st().model.atoms).toHaveLength(0);
+  });
+});
+
+/** The box round a drawing's atoms, half a bond round each (as utils/freePlace `drawnFoot` takes it). */
+const boxOfAtoms = (atoms: readonly { x: number; y: number }[]) => {
+  const pad = NOMINAL_BOND_LENGTH / 2;
+  return { x0: Math.min(...atoms.map((a) => a.x)) - pad, y0: Math.min(...atoms.map((a) => a.y)) - pad, x1: Math.max(...atoms.map((a) => a.x)) + pad, y1: Math.max(...atoms.map((a) => a.y)) + pad };
+};
+type B = { x0: number; y0: number; x1: number; y1: number };
+const overlap = (a: B, b: B) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+const middle = (b: B) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
+const near = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+  expect(p.x).toBeCloseTo(q.x, 9);
+  expect(p.y).toBeCloseTo(q.y, 9);
+};
+
+/** HCN in 3D, along z, at the page's origin. */
+const hcn = {
+  id: 1,
+  atoms: [{ el: "H", x: 0, y: 0, z: -1.066 }, { el: "C", x: 0, y: 0, z: 0 }, { el: "N", x: 0, y: 0, z: 1.153 }],
+  bonds: [{ a1: 0, a2: 1, order: 1 }, { a1: 1, a2: 2, order: 3 }],
+  at: { x: 0, y: 0 },
+} as unknown as Molecule3D;
+
+describe("a SMILES typed in Quick Add, where something is there already", () => {
+  it("is put exactly where it was asked for where that is free: nothing else on the page near it", () => {
+    const { store, st } = editor();
+    st().addArrow(60, 60);
+    putDownSmiles(store, opened(st), ethanol());
+    near(middle(boxOfAtoms(st().model.atoms)), { x: 10, y: 5 });
+    expect(st().showRequest).toBeNull();
+  });
+
+  it("is put in the free room nearest, over nothing, where a structure stands at the point asked - and one undo takes it away", () => {
+    const { doc, store, st } = editor();
+    putDownSmiles(store, opened(st), ethanol());
+    const first = boxOfAtoms(st().model.atoms);
+    putDownSmiles(store, opened(st), ethanol());
+    expect(st().model.atoms).toHaveLength(6);
+    const second = boxOfAtoms(st().model.atoms.slice(3));
+    expect(overlap(first, second)).toBe(false);
+    // (nearest: just beside it, a bond apart and a grid's step at most further - not anywhere on the page)
+    const off = Math.hypot(middle(second).x - 10, middle(second).y - 5);
+    expect(off).toBeLessThanOrEqual(first.x1 - first.x0 + 2 * NOMINAL_BOND_LENGTH + 1e-9);
+    // (brought into view, should it lie past it)
+    expect(st().showRequest).not.toBeNull();
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(3);
+  });
+
+  it("is put clear of every kind of thing on the page: an arrow, a \"+\", words, a molecule in 3D, a conversation's frame", () => {
+    const style = styleOf(editor().st().docStyle);
+    const foot = drawnFoot(centredAt(ethanol(), { x: 0, y: 0 }), { x: 0, y: 0 }, style);
+    const things: [string, (e: ReturnType<typeof editor>) => void][] = [
+      ["arrow", (e) => void e.st().addArrow(0, 0)],
+      ["plus", (e) => void e.st().addPlus(0, 0)],
+      ["words", (e) => void e.st().addCaption("Pd(PPh3)4, K2CO3", 0, 0)],
+      ["molecule in 3D", (e) => e.store.setState({ molecules3d: [hcn] })],
+      ["conversation", (e) => void e.st().addConversation({ x0: 2, y0: -20, x1: 60, y1: 20 })],
+    ];
+    for (const [name, put] of things) {
+      const e = editor();
+      put(e);
+      const st = e.st();
+      const taken = [...pageBoxes(st, style), ...st.conversations.map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }))];
+      expect(taken.some((b) => overlap(b, foot)), name).toBe(true);
+      const p = freeRoomFor(st, foot, { x: 0, y: 0 }, style);
+      const box = { x0: p.x + foot.x0, y0: p.y + foot.y0, x1: p.x + foot.x1, y1: p.y + foot.y1 };
+      expect(taken.some((b) => overlap(b, box)), name).toBe(false);
+    }
+  });
+});
+
+describe("a SMILES typed in Quick Add where a conversation's frame is", () => {
+  // (a conversation's frame, empty, put down where nothing is)
+  const framed = () => {
+    const e = editor();
+    e.st().addConversation({ x0: 0, y0: 0, x1: 24 * NOMINAL_BOND_LENGTH, y1: 14 * NOMINAL_BOND_LENGTH });
+    const c = e.st().conversations[0];
+    return { ...e, id: c.id, frame: { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 } };
+  };
+  const ask = (st: () => EditorState, at: { x: number; y: number }) => {
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 } });
+    return st().quickAdd!;
+  };
+
+  it("never enters the frame by itself: asked for inside it - the middle of the view in it - it goes to the nearest free room outside, and the conversation holds nothing more", () => {
+    const { doc, store, st, frame } = framed();
+    const scope = { frame };
+    const before = inScope(doc.getState(), scope);
+    putDownSmiles(store, ask(st, { x: (frame.x0 + frame.x1) / 2, y: (frame.y0 + frame.y1) / 2 }), ethanol());
+    expect(st().model.atoms).toHaveLength(3);
+    expect(overlap(boxOfAtoms(st().model.atoms), frame)).toBe(false);
+    expect(inScope(doc.getState(), scope)).toEqual(before);
+  });
+
+  it("is put clear of the frame, never half inside it, where it was asked for just outside it", () => {
+    const { store, st, frame } = framed();
+    putDownSmiles(store, ask(st, { x: frame.x0 - 0.5, y: (frame.y0 + frame.y1) / 2 }), ethanol());
+    expect(overlap(boxOfAtoms(st().model.atoms), frame)).toBe(false);
   });
 });
 
