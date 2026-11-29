@@ -37,7 +37,7 @@ export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "cycl
 /** Each icon's size, in px; and the gap between two in a row (gap-0.5). */
 const SIZE = 36;
 const GAP = 2;
-/** How high the card is with its field alone (`typed`), in px: the field, 32, the room under it, 2, the card's padding and its border. */
+/** How high the card is with its field alone (`typed`), in px: the field, 32, the room under it, 2, the card's padding and its border (the field's clip reaches over that padding, taking no room of its own). */
 const TYPED_HIGH = 32 + 2 + 8 + 2;
 
 /** Each shape's icon, drawn as Quick Add's are, on a 20-unit square (lib/chem/shapes). An arrow is not one: the row's own *Arrow* draws it. */
@@ -413,8 +413,9 @@ export default function QuickAdd({
       {/* (the SMILES field, likewise) */}
       {!wired && (
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "smiles" ? "1fr" : "0fr", opacity: open === "smiles" ? 1 : 0 }}>
-          {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole) */}
-          <div className="-mx-1 px-1 overflow-hidden" inert={open !== "smiles"}>
+          {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
+               over it to leave room, above and below it too) */}
+          <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
             <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
@@ -618,6 +619,11 @@ function SmilesField({
       });
   };
   const going = !!looked && "going" in looked;
+  // (the lines under the field, each said once here)
+  const nothingFound = !!looked && "found" in looked && !!finder && "none" in looked.found;
+  const lookupError = looked && "found" in looked && "error" in looked.found ? looked.found.error : null;
+  const standing = !error && !needs ? chemistryLine(chem, share, busy, card) : null;
+  const offerName = !!error && !needs && !!onFound && !finder && !readings.length;
   return (
     <form
       className={alone ? "pb-0.5" : "mt-1 pt-1 pb-0.5 border-t border-gh-line"}
@@ -673,7 +679,8 @@ function SmilesField({
         autoComplete="off"
         className="w-full h-8 rounded-md border border-gh-line px-2 font-mono text-xs outline-none focus:border-accel-base focus:ring-2 focus:ring-accel-lightbase"
       />
-      {rows > 0 && !several && (
+      {/* (each line under the field comes and goes eased, the card growing down from the field: `Under`) */}
+      <Under shown={rows > 0 && !several}>
         <DrawAs
           offered={offered}
           chosen={chosen}
@@ -682,6 +689,7 @@ function SmilesField({
             lookable && finder
               ? {
                   text: going ? "Looking up…" : offline ? offlineSaid(finder) : finderAway ? notAddedSaid(finder) : `Look up “${text.trim()}” at ${finder.name}`,
+                  typed: going || offline || finderAway ? undefined : text.trim(),
                   chosen: lookupChosen,
                   dim: (offline || finderAway) && !going,
                   onChoose: () => {
@@ -692,52 +700,62 @@ function SmilesField({
               : undefined
           }
         />
-      )}
-      {several && finder && (
-        <FoundRows
-          found={several}
-          chosen={Math.min(pick, several.found.length - 1)}
-          service={finder.name}
-          onChoose={(i) => {
-            setPick(i);
-            draw(several.found[i]);
-          }}
-        />
-      )}
-      {looked && "found" in looked && finder && "none" in looked.found && <div className="px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">{finder.name} has no compound by this name</div>}
-      {looked && "found" in looked && "error" in looked.found && <div className="px-0.5 pt-1 text-[11px] leading-snug text-accel-accent break-words">{looked.found.error}</div>}
-      {/* (where chemistry stands, while it is got ready or started - many seconds on a first start: said here, where it is typed) */}
-      {!error && !needs && chemistryLine(chem, share, busy, card) && (
-        <div role="status" className="meno-fade-in px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">
-          {chemistryLine(chem, share, busy, card)}
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="px-0.5 pt-1 text-[11px] leading-snug text-accel-accent break-words">
-          {error}
-        </div>
-      )}
-      {/* (no plugin looks names up and nothing here reads the text: the role offered, quietly - looked up later only on the chemist's Enter) */}
-      {error && !needs && onFound && !finder && !readings.length && (
-        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setNeeds("names")} className="px-0.5 pt-1 text-[11px] text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
-          Look it up as a name…
-        </button>
-      )}
-      {needs && (
-        <div className="flex flex-wrap items-center gap-1.5 px-0.5 pt-1 text-[11px]">
-          <RoleOffer
-            role={needs}
-            // (added: what was typed is read again, and drawn - not typed again; a name is looked up only on the chemist's Enter)
-            done={() => {
-              const letGo = () => {
-                setError(null);
-                setNeeds(null);
-              };
-              offerDone(needs, foundAgain.current, text, reading.current, { read, draw, letGo });
+      </Under>
+      <Under shown={!!several && !!finder}>
+        {several && finder && (
+          <FoundRows
+            found={several}
+            chosen={Math.min(pick, several.found.length - 1)}
+            service={finder.name}
+            onChoose={(i) => {
+              setPick(i);
+              draw(several.found[i]);
             }}
           />
-        </div>
-      )}
+        )}
+      </Under>
+      <Under shown={nothingFound}>{nothingFound && <div className="px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">{finder!.name} has no compound by this name</div>}</Under>
+      <Under shown={!!lookupError}>{lookupError && <div className="px-0.5 pt-1 text-[11px] leading-snug text-accel-accent break-words">{lookupError}</div>}</Under>
+      {/* (where chemistry stands, while it is got ready or started - many seconds on a first start: said here, where it is typed) */}
+      <Under shown={!!standing}>
+        {standing && (
+          <div role="status" className="px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">
+            {standing}
+          </div>
+        )}
+      </Under>
+      <Under shown={!!error}>
+        {error && (
+          <div role="alert" className="px-0.5 pt-1 text-[11px] leading-snug text-accel-accent break-words">
+            {error}
+          </div>
+        )}
+      </Under>
+      {/* (no plugin looks names up and nothing here reads the text: the role offered, quietly - looked up later only on the chemist's Enter) */}
+      <Under shown={offerName}>
+        {offerName && (
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setNeeds("names")} className="px-0.5 pt-1 text-[11px] text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
+            Look it up as a name…
+          </button>
+        )}
+      </Under>
+      <Under shown={!!needs}>
+        {needs && (
+          <div className="flex flex-wrap items-center gap-1.5 px-0.5 pt-1 text-[11px]">
+            <RoleOffer
+              role={needs}
+              // (added: what was typed is read again, and drawn - not typed again; a name is looked up only on the chemist's Enter)
+              done={() => {
+                const letGo = () => {
+                  setError(null);
+                  setNeeds(null);
+                };
+                offerDone(needs, foundAgain.current, text, reading.current, { read, draw, letGo });
+              }}
+            />
+          </div>
+        )}
+      </Under>
     </form>
   );
 }
@@ -801,11 +819,15 @@ export function DrawAs({
   offered: readonly Reading[];
   chosen: Reading | undefined;
   onChoose: (i: number) => void;
-  /** The text looked up as a name, last: what the row says, whether it is chosen, dimmed where it cannot go out. */
-  lookup?: { text: string; chosen: boolean; dim: boolean; onChoose: () => void };
+  /** The text looked up as a name, last: what the row says (`typed`, the text typed, where the row says it), whether it is chosen, dimmed where it cannot go out. */
+  lookup?: { text: string; typed?: string; chosen: boolean; dim: boolean; onChoose: () => void };
 }) {
+  // (the typed text inside the lookup's words, where they hold it: shortened first, the words about it kept whole)
+  const quoted = lookup?.typed ? lookup.text.indexOf(`“${lookup.typed}”`) : -1;
+  const at = quoted < 0 ? -1 : quoted + 1;
   return (
-    <div role="radiogroup" aria-label="Draw as" className="flex flex-wrap gap-1 pt-1">
+    // (one line, always - the card keeps its height from key to key: where the chips do not fit, the lookup gives way first, then the readings)
+    <div role="radiogroup" aria-label="Draw as" className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
       {offered.map((r, i) => (
         <button
           key={i}
@@ -832,9 +854,18 @@ export function DrawAs({
           aria-disabled={lookup.dim || undefined}
           onMouseDown={(e) => e.preventDefault()}
           onClick={lookup.onChoose}
-          className={`h-6 max-w-full truncate rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${lookup.dim ? "border-gh-line text-gh-gray opacity-60" : lookup.chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
+          // (it shrinks so much faster than a reading that a reading is shortened only once it can shrink no more: its words about the typed text whole)
+          className={`h-6 shrink-[100000] rounded-full border px-2 text-[11px] leading-6 transition-colors duration-150 ease-meno ${at >= 0 ? "grid grid-cols-[auto_minmax(0,max-content)_auto]" : "max-w-full truncate"} ${lookup.dim ? "border-gh-line text-gh-gray opacity-60" : lookup.chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
         >
-          {lookup.text}
+          {at >= 0 ? (
+            <>
+              <span className="whitespace-pre">{lookup.text.slice(0, at)}</span>
+              <span className="truncate">{lookup.typed}</span>
+              <span className="whitespace-pre">{lookup.text.slice(at + lookup.typed!.length)}</span>
+            </>
+          ) : (
+            lookup.text
+          )}
         </button>
       )}
     </div>
@@ -854,6 +885,36 @@ function ReadingShown({ r }: { r: Reading }) {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * A line under the SMILES field: coming and going eased, as the card's own
+ * panels open and shut (its rows from nothing to their height, faded in), so
+ * that the card grows and shrinks down from the field and never jumps.
+ * Going, it keeps what it last showed - out of the keys' reach and unread -
+ * until it has shut, and lets it go then. Where the system asks for less
+ * motion it comes and goes at once.
+ */
+export function Under({ shown, children }: { shown: boolean; children: ReactNode }) {
+  // (what it last showed: kept while it shuts, so that it shuts from its height rather than from nothing)
+  const kept = useRef<ReactNode>(null);
+  const [, wake] = useState(0);
+  if (shown) kept.current = children;
+  return (
+    <div
+      className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno motion-reduce:transition-none"
+      style={{ gridTemplateRows: shown ? "1fr" : "0fr", opacity: shown ? 1 : 0 }}
+      onTransitionEnd={(e) => {
+        if (shown || e.target !== e.currentTarget || kept.current == null) return;
+        kept.current = null;
+        wake((n) => n + 1);
+      }}
+    >
+      <div className="min-h-0 overflow-hidden" inert={!shown} aria-hidden={!shown || undefined}>
+        {kept.current}
+      </div>
+    </div>
   );
 }
 
