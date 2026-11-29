@@ -211,7 +211,7 @@ function editor() {
   const step = st().addStep("optimise", "tightbind", 10, 0);
   st().connect({ set }, step);
   doc.markSaved();
-  return { doc, st, step };
+  return { doc, st, step, store };
 }
 
 const settle = () => new Promise((go) => setTimeout(go, 0));
@@ -252,7 +252,7 @@ describe("a step that runs a plugin's program", () => {
     const running = st().steps.find((s) => s.id === step)!.running!;
     expect(running.jobs).toEqual([{ id: idOf(1), entries: [0], reads: ["tbopt.log"], key: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
     // (to be saved - and read back, so that a workspace opened again picks it up - but nothing to undo)
-    expect(doc.history()).toMatchObject({ dirty: true, undoLabel: "wire" });
+    expect(doc.history()).toMatchObject({ dirty: true, undoLabel: "add wire" });
     expect(readWorkflow({ sets: st().sets, steps: st().steps, wires: st().wires })?.steps[0].running).toEqual(running);
 
     // its job running: the card says so, and what its log says last
@@ -275,7 +275,7 @@ describe("a step that runs a plugin's program", () => {
     expect(m.frames).toHaveLength(1);
     expect(st().frames3d[m.id]).toBe(1);
     // its results one step to undo: undone, the run stays over
-    expect(doc.history().undoLabel).toBe("results");
+    expect(doc.history().undoLabel).toBe("add results");
     doc.undo();
     expect(st().molecules3d).toHaveLength(1);
     expect(st().steps.find((s) => s.id === step)!.running).toBeUndefined();
@@ -565,7 +565,7 @@ describe("a step that runs a plugin's program", () => {
     await settle();
     await settle();
     // (its wire undone while its job runs: nothing comes into it now)
-    expect(doc.history().undoLabel).toBe("wire");
+    expect(doc.history().undoLabel).toBe("add wire");
     doc.undo();
     expect(st().wires).toHaveLength(0);
     end(1);
@@ -1341,6 +1341,89 @@ describe("a step that runs a plugin's program", () => {
     expect(ws?.texts.find((t) => t.name === log.name)?.of).toEqual({ step });
   });
 
+  it("shows its log, looked at, as no edit: the workspace as saved, no step to undo - the chemist's own last step what undo takes back - and kept at the next save", async () => {
+    const { doc, st, step } = editor();
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    Object.assign(jobs.get(idOf(1))!, { state: "done", started: 1000, ended: 2000, files: { "tbopt.log": "-5.0705" }, log: "cycle 1\n" });
+    await st().lookAtJobs();
+    await ran;
+    // (a real edit of the chemist's, then saved)
+    st().updateStep(step, { options: { method: "tb1", solvent: "none", level: "normal" } });
+    doc.markSaved();
+    const before = doc.history();
+    await st().showStepLog(step);
+    const log = st().texts.find((t) => t.name.endsWith("log"))!;
+    expect(log.text).toBe("cycle 1\n");
+    expect(doc.history()).toMatchObject({ dirty: false, undoDepth: before.undoDepth, undoLabel: before.undoLabel });
+    // (undo: the chemist's last step taken back - the log still there, its column still showing it)
+    expect(doc.undo()).toBe(true);
+    expect(st().steps.find((x) => x.id === step)!.options).not.toMatchObject({ method: "tb1" });
+    expect(st().texts.find((t) => t.id === log.id)?.text).toBe("cycle 1\n");
+    expect(st().textShown).toBe(log.id);
+    expect(doc.redo()).toBe(true);
+    expect(st().texts.find((t) => t.id === log.id)?.text).toBe("cycle 1\n");
+    // (one real edit, and saved: the file holds the log)
+    st().updateStep(step, { options: { method: "tb2", solvent: "none", level: "normal" } });
+    expect(doc.history().dirty).toBe(true);
+    const ws = readWorkspace(workspaceText(st(), new Set(), st().texts.map(() => "a".repeat(64))));
+    expect(ws?.texts.find((t) => t.name === log.name)?.of).toEqual({ step });
+    expect(st().texts.find((t) => t.id === log.id)?.text).toBe("cycle 1\n");
+  });
+
+  it("keeps one log for a step: shown twice, one text; shown, closed and shown again, one log of the step in every state an undo or a redo comes to", async () => {
+    const { doc, st, step } = editor();
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    Object.assign(jobs.get(idOf(1))!, { state: "done", started: 1000, ended: 2000, files: { "tbopt.log": "-5.0705" }, log: "cycle 1\n" });
+    await st().lookAtJobs();
+    await ran;
+    const logsOf = () => st().texts.filter((t) => t.of && "step" in t.of && t.of.step === step);
+    await st().showStepLog(step);
+    await st().showStepLog(step);
+    expect(logsOf()).toHaveLength(1);
+    const first = logsOf()[0].id;
+    st().removeText(first);
+    expect(logsOf()).toHaveLength(0);
+    // (its job's log grown meanwhile: shown again, as it is now)
+    jobs.get(idOf(1))!.log = "cycle 1\ncycle 2\n";
+    await st().showStepLog(step);
+    expect(logsOf()).toMatchObject([{ id: first, text: "cycle 1\ncycle 2\n" }]);
+    // (back past the close, and on again: one log of the step every time, under one id)
+    while (doc.undo()) expect(logsOf().map((t) => t.id)).toEqual([first]);
+    while (doc.redo()) expect(logsOf().map((t) => t.id)).toEqual([first]);
+  });
+
+  it("shows the log of a step that is not running as it is - looked at, not followed: its workspace left as saved while another step runs", async () => {
+    const { doc, st, step, store } = editor();
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    Object.assign(jobs.get(idOf(1))!, { state: "done", started: 1000, ended: 2000, files: { "tbopt.log": "-5.0705" } });
+    await st().lookAtJobs();
+    await ran;
+    // (as in a workspace opened again: none of its jobs looked at - and the job's folder gone, its results cleared)
+    store.setState({ jobsSeen: {} });
+    jobs.delete(idOf(1));
+    await st().showStepLog(step);
+    await st().showStepLog(step);
+    const log = st().texts.find((t) => t.name.endsWith("log"))!;
+    expect(log.text).toBe("(Nothing yet)");
+    // (saved; then another step runs, its jobs looked at - and nothing done to this workspace)
+    const other = st().addStep("optimise", "tightbind", 30, 0);
+    st().connect({ set: st().sets[0].id }, other);
+    void st().runStep(other);
+    await settle();
+    await settle();
+    doc.markSaved();
+    await st().lookAtJobs();
+    await st().lookAtJobs();
+    expect(st().texts.find((t) => t.id === log.id)!.text).toBe("(Nothing yet)");
+    expect(doc.history().dirty).toBe(false);
+  });
+
   it("shows the log of a step of several jobs in one text - the first, then another chosen - never a text for each", async () => {
     const { st, step, doc } = editor();
     // (three waters in its set: a job each)
@@ -1537,6 +1620,27 @@ describe("a step that runs a plugin's program", () => {
     const failedSet = resultOf(st(), step, "failed")!;
     const failedOnes = setMembers(st(), failedSet).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
     expect(failedOnes.map((m) => m.failed)).toEqual([[{ kind: "stopped", why: "It stopped without finishing" }]]);
+  });
+
+  it("marks a compound split by failures a part of its search on both sides - its conformers done, and the one that failed - so that no shares are shown over the two as if over all three", async () => {
+    const { doc, st, step } = editor();
+    // (one compound, three conformers of it from a search)
+    doc.edit("water", (d) => ({
+      ...d,
+      molecules3d: d.molecules3d!.map((m) => ({ ...m, conformerSet: true, frames: [m.atoms.flatMap((a) => [a.x, a.y + 0.01, a.z]), m.atoms.flatMap((a) => [a.x, a.y + 0.02, a.z])], energies: [-5.07, -5.069, -5.068] })),
+    }));
+    const ran = st().runStep(step);
+    await settle();
+    await settle();
+    expect(asked.started).toHaveLength(3);
+    end(1);
+    end(2, "gone");
+    end(3);
+    await st().lookAtJobs();
+    await ran;
+    const of = (exit: string) => setMembers(st(), resultOf(st(), step, exit)!).molecules.map((id) => st().molecules3d.find((m) => m.id === id)!);
+    expect(of("out").map((m) => [m.frames?.length ?? 0, !!m.partOf])).toEqual([[1, true]]);
+    expect(of("failed").map((m) => !!m.partOf)).toEqual([true]);
   });
 
   it("refuses an entry whose output says it ran in another solvation than its step asked - out of its Failed exit, saying both - whatever program ran it", async () => {
@@ -2233,7 +2337,7 @@ describe("Render as a step", () => {
     expect(setMembers(st(), set).pictures).toEqual([first[0].id]);
     expect(set.x0).toBeGreaterThan(st().steps.find((s) => s.id === step)!.x + CARD_W);
     expect(st().steps.find((s) => s.id === step)!.ran).toMatchObject({ ok: true, said: "0:12 \u00b7 1 picture" });
-    expect(doc.history().undoLabel).toBe("render");
+    expect(doc.history().undoLabel).toBe("render picture");
 
     // run again: its picture made anew, the earlier one gone - one step to undo
     rendering();
