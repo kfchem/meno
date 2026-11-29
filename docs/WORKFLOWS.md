@@ -176,6 +176,15 @@ in 3D, arrows, text - and is made of three things:
 - **Wires.** Curves from port to port, leaving and arriving level; while
   a step runs, the wire into it moves (a slow dash),
   and goes still when it is done.
+- **Running, unseen.** A running step's icon turns and its wire's dashes
+  move only while the page can be seen. With Meno's window minimised or
+  hidden (as the window itself says), the page's document hidden, or the
+  page's tab not the one shown, they ask for no frames, and seen again
+  they go on where they stood. A window merely not in front still moves -
+  a run is watched beside other work. A window covered by others, or on
+  another desktop, rests only where the system itself tells the page so.
+  Where the system asks for less motion, they stand still: the running
+  icon and the dashed wire still say that it runs.
 
 They are page items, as an arrow or a molecule in 3D is: they lie on the
 page, at the page's scale, zoom and pan with it, and are saved with it.
@@ -395,22 +404,23 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Minimise with restraints | Optimise's well, its floor hatched as Restraints' wall (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Restraints*: restraints tables | each minimised in a force field with the restraints wired in for it held (*Restraints wired in*) from where it is, or from where its restraints were first held; one that does not converge out of *Failed* (PLUGINS.md, RDKit) |
 | Energy | a level against an energy axis, measured up to (drawn) | molecules in 3D | each with its energy at its own geometry, kept as it came (its key with it, though the program turned it), and what it carried of the calculation it came from - a Frequencies step's correction to G, its vibrations - each with its own level; one whose atoms moved fails - the same kind of set |
 | Frequencies | two atoms on a spring (drawn) | molecules in 3D | each with its vibrations and thermal corrections - the same kind of set |
-| Path search | a way over a barrier between two structures, its top the point refined (drawn) | *Start* and *End*: molecules in 3D, or conformer sets - each conformer one - each start paired with an end - in order, each with each, or matched on a property - the two the same atoms in one numbering, of one charge and spin | **molecules in 3D**: one for each pair, its frames the path its program found, its entry the highest point it refined (*Path search*, below); a pair that cannot be worked out, or whose job failed, out of its second exit, *Failed*, saying why |
-| Follow the reaction path | from the top of a barrier, down both ways (drawn) | molecules in 3D: each a point to start from - a saddle point, as the chemist's *Filter* on its frequencies chose | **molecules in 3D**: one for each, its frames the path its program followed down both ways, one end to the other, its entry the point it started from (*Follow the reaction path*, below) - one whose side stopped before its end kept as far as it came, its ends where it stopped, said on the step's line; one whose job failed out of its second exit, *Failed*, saying why |
-| Optimise to a saddle point | a ball at the top of a barrier, an arrow up into it (drawn) | *Guesses*: molecules in 3D; and *Reactant side* and *Product side*, both or neither, each guess paired with one of each - in order, each with each, or matched on a property - the same atoms in one numbering, of one charge and spin; *Restraints*, where wanted: restraints tables (*Restraints wired in*) | **molecules in 3D**: each guess optimised by its program towards a saddle point, holding the restraints wired in for it as its plugin holds them, its way there as frames, its last its entry (*Optimise to a saddle point*, below); one that did not converge, at the last geometry it reached, or whose job failed, out of its second exit, *Failed*, saying why |
 | NCI | a cloud | molecules in 3D | each with its non-covalent interactions as a surface coloured by their strength (NCI.md) - the same kind of set |
+| Path search | a way over a barrier between two structures, its top the point refined (drawn) | *Start* and *End*: molecules in 3D, or conformer sets - each conformer one - each start paired with an end - in order, each with each, or matched on a property - the two the same atoms in one numbering, of one charge and spin | **molecules in 3D**: one for each pair, its frames the path its program found, its entry the highest point it refined (*Path search*, below); a pair that cannot be worked out, or whose job failed, out of its second exit, *Failed*, saying why |
+| Optimise to a saddle point | a ball at the top of a barrier, an arrow up into it (drawn) | *Guesses*: molecules in 3D; and *Reactant side* and *Product side*, both or neither, each guess paired with one of each - in order, each with each, or matched on a property - the same atoms in one numbering, of one charge and spin; *Restraints*, where wanted: restraints tables (*Restraints wired in*) | **molecules in 3D**: each guess optimised by its program towards a saddle point, holding the restraints wired in for it as its plugin holds them, its way there as frames, its last its entry (*Optimise to a saddle point*, below); one that did not converge, at the last geometry it reached, or whose job failed, out of its second exit, *Failed*, saying why |
+| Follow the reaction path | from the top of a barrier, down both ways (drawn) | molecules in 3D: each a point to start from - a saddle point, as the chemist's *Filter* on its frequencies chose | **molecules in 3D**: one for each, its frames the path its program followed down both ways, one end to the other, its entry the point it started from (*Follow the reaction path*, below) - one whose side stopped before its end kept as far as it came, its ends where it stopped, said on the step's line; one whose job failed out of its second exit, *Failed*, saying why |
 | Render | a picture | molecules in 3D | a set of pictures: each entry a picture of its own (RENDER.md, *Render as a step*); no step takes pictures |
 | Energy window | levels, the lowest few within a bracket (drawn) | a conformer set, with energies; or molecules, in each value of a property | those within the window of their compound's lowest, or of the lowest with their value of a property; the rest out of its second exit, *Outside it*, each saying why |
 | Duplicates | two squares, one over the other | molecules in 3D, or structures drawn (*Duplicates on structures drawn*, below) | on molecules in 3D: each unlike the others of its compound - or of its value of a property, across compounds - kept - alike, all atoms within 0.01 Å over its symmetries; a mirror image apart, or counted as one; the rest out of its second exit, *Alike* - the same kind of set. Entries of different charge or spin are never alike. On structures drawn: the first of each structure by Meno's identity kept, the rest out of *Alike*, each saying "Same as n" |
 | Populations | a pie, one slice drawn out (drawn) | a conformer set, with energies | each with its Boltzmann population within its compound - each conformer counted as many times as its search found it alike, where it said (CREST's degeneracy) |
-| Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
-| As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution - the same atoms, bonded the same way, of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - refuses it, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
 | Filter | a funnel | molecules in 3D, or a conformer set | those whose properties meet its conditions - each a property, a comparison and a value with its unit, or another of its properties ("its product"); all of them, or any; the rest out of its second exit, *The rest*, each saying why - one with no value for a property named, that it has none (*Filter*, below) |
 | Rank | a numbered list | molecules in 3D, or a conformer set | the first N by a value they carry - lowest or highest first - in each group, in each value of a property (*path*, *species*), or of all together; the rest out of its second exit, *The rest*, each saying its place, or why it was not ranked (*Rank*, below) |
+| Take frames | frames taken along a path (drawn) | molecules in 3D with frames - a path a step found, an optimisation's way down, a scan | **molecules in 3D**: the frames asked for, each a molecule of its one geometry - the highest in energy, the first, the last, its entry frame (what a set takes of it otherwise: a path's last), or the highest and as many either side - each with all its frame held (its energy, marks, properties) and the molecule and frame it came from - and, of what its molecule holds (on its entry frame), only what *Keep from its molecule* names, one name to a line, as it is: none, unless named, so that a value worked out for the molecule never reaches its frames unasked; a frame that holds one of them itself, of another value, keeps its own, the line saying so once; a name a molecule does not hold, said, with how many ("path not on 2 molecules", "pc not on any molecule") (2026-10-30); the highest of a molecule whose frames do not all have an energy refused, naming it, never the highest of those that do; of frames equally high the first taken, the step's line naming them all - nothing chosen silently (`workflow/takeFrames.ts`) |
+| As conformers | a ring, the others behind it, kept together in a bracket (drawn) | a compound set of molecules in 3D | **a conformer set**: entries of the same constitution - the same atoms, bonded the same way, of the same charge and spin - and the same stereoisomer, read from each one's own geometry before it runs (an entry whose stereoisomer is not known - not asked, not perceived, or left unspecified - refuses it, saying which: constitution alone would sum diastereomers), as conformers of one compound; only where each compound's entries come from one calculation, with energies from one source and the same stereo labels, else not at all and why (one list of energies at two levels means nothing). What its entries keep - the drawing each was made from, how - goes with the compound only where all keep it alike |
 | Choose one | a pointer choosing | a conformer set | **a compound set**: one conformer of each compound - its lowest in energy, or one by its number, in the order the step before gave them (a conformer search's, as its program made them; a *Rank* step's, as it ranked them); the rest out of its second exit, *The rest* - a conformer set |
 | Check structures | a ring, ticked (drawn) | structures drawn | each kept as drawn - never one changed - or set aside out of its second exit, *Set aside*, saying why: more than one part (a salt, a mixture), an atom with more bonds than it can have, a part with no electrons (H+), a radical; each looked for unless the step's options keep it. Meno's, on what the plugin that does the checks makes of each structure (PLUGINS.md, `structure_facts`): what that toolkit alone could not read or make sense of is said in its name and words ("RDKit could not read it (SANITIZE_KEKULIZE)") |
 | Stereoisomers | the letters R/S, as a drawing writes them | structures drawn | each that leaves stereo open as every stereoisomer of it that can be made in 3D, each a drawing - a C=N whose E/Z is none of its own never enumerated, and said so on each one's record (*C=N double bonds whose E/Z is none of their own*); each with AND or OR groups as each of its halves that can be made in 3D, the half as drawn first, said on each (*Stereoisomers is Meno's*, below); one with nothing open, or nothing that could go more than one way (a bridgehead its rings fix), as drawn; set aside out of its second exit, *Set aside*, saying why: an allene's axis left open, more than *At most* stereoisomers (32 unless changed: whole, never some of them - counted only as far as one past it, saying the most its open stereo could give), one that takes longer than its *Time for one* to look at (30 s unless changed: alone, the rest as they are), or - as the option says - all that leave stereo open. Meno's: what is open and how many by Meno's own reading and count, each made by the plugin that makes stereoisomers; an axis's or a run's configuration chosen by Meno among the embeddings made (*Stereoisomers is Meno's*, below) |
 | Descriptors | a ring and the lines of what is worked out for it (drawn) | structures drawn | each as drawn, with numbers worked out of it on its record (*A structure drawn's record*), each its unit and how: RDKit's average molecular weight (`mw`, g/mol), Wildman-Crippen logP (`logp`), topological polar surface area (`tpsa`, Å²), hydrogen-bond donors and acceptors (`hbd`, `hba`) and strict rotatable bonds (`rotatable`) - a lone atom or ion (Na+, Cl-) without its logP, which is defined for none, saying so (`not_given`: "logp: not defined for a lone ion"); one RDKit cannot make sense of set aside out of *Set aside*, saying why |
+| Enumerate | one ring, three made from it (drawn) | *Template*: one structure drawn - more than one is refused, saying how many came in | **structures drawn**, made from the template in 2D by rule, as *By* says: by *R groups*, its R atoms numbered (R1, R2) and a list of groups typed for each number ("R1: Me, Et"), every combination made, R1 outermost; by *Substituents*, atoms chosen on the drawing as *Positions* and one list of groups, each position's hydrogen replaced by a group, *One at a time* or *Together*. Each group is read as one typed on the canvas is, and drawn out as an abbreviation is; each product is numbered by its place in the order (its record's `number`). It does not run while a line cannot be read or the template's R atoms or positions cannot take the groups, saying which, nor past 10,000 combinations (`MOST_COMBINATIONS`); a combination that gives a structure made already, by Meno's identity, out of its second exit, *Aside*, saying "Same as n" (`workflow/enumerate`, `workflow/substituents`; WORKFLOWS-FOUNDATION.md, *Enumerate*) |
 | Tag | a tag | molecules in 3D, or a conformer set | each the same, with an ID of its own - *start-1*, *start-2* - under the name given, which rides along with every entry made from it, so that two inputs are matched on it later (STRUCTURE-STEPS.md); no name, it does not run; a name the entries carry already is refused |
 | Species | a plus and a minus, each in a circle (drawn) | molecules in 3D, or a conformer set | each with the charge and multiplicity given - one left blank as the entry has it - its energy and calculation, of another state, gone; one whose electrons cannot have them out of its second exit, *Failed*, saying why (STRUCTURE-STEPS.md, *Species*) |
 | Combine | two lines coming into one (drawn) | molecules in 3D | **one molecule**: the entries, in the set's order, as one complex, each part where it stands; a part's restraints and measures carried, its atoms numbered as in the complex, and none of its other properties, each named (STRUCTURE-STEPS.md, *Combine*) |
@@ -419,27 +429,34 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Merge | two lists made one (drawn) | *First* and *Second*: molecules in 3D, or conformer sets - both of one kind: a wire of the other kind is refused as it is drawn | **the same kind of set**: First's entries, then Second's - all, or one of each value of a property - a conformer set's compounds kept apart; those set aside out of *The rest*, each naming the one kept (STRUCTURE-STEPS.md, *Merge*) |
 | Pass the side with fewer | which of two sets go on (drawn) | *First* and *Second*: molecules in 3D, or conformer sets | **the same kind of set**: First's set out of its first exit and Second's out of *Second's*, each as it came or not at all. Left to choose (*Pass: The side with fewer, or both where alike*), it compares their entries per compound: within a quarter of their sum, both go on; else only the side with fewer - the rule ConfoTS's own code takes to choose which way its reaction paths run (`confots_step1.py`, its `path_flag` left `auto`). *Both*, *First only* and *Second only* pass those whatever the counts. Its line reads like *First 20, Second 3 per compound: only Second passed* (a whole count as an integer, any other with one decimal; *only First passed*, *only Second passed* or *both passed*) (`workflow/structureSteps` `fewerSideSet`) |
 | Re-bond | atoms, then the same atoms bonded (drawn) | *Geometry* and *Bonding*: molecules in 3D, or conformer sets | each geometry with a bonding entry's bonds and charges - each with each, or matched on a property - grouped by the two; one of other atoms, or with none to pair with, out of *Not re-bonded*, saying why (STRUCTURE-STEPS.md, *Re-bond*) |
-| Restraints | atoms held to a wall (drawn) | molecules in 3D, or conformer sets | **a table of restraints**, a row for each, made of each entry from itself - coordination bonds at a factor of their van der Waals radii together (Alvarez 2013), pairs kept at their distance, atoms fixed - each row for its entry by an ID a step wrote on it; the entries are not passed on. One it cannot make rows for out of *Failed*, saying why (STRUCTURE-STEPS.md, *Restraints*) |
-| Torsion restraints | four atoms anti, held (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Reference*, where wanted | **a table of torsion restraints**: torsions typed, at the angle typed; or, from the reference, each unlike here at 180° where trans or at the reference's own angle - by a strength or exactly, each row for its entry by an ID; one it cannot make rows for out of *Failed* (STRUCTURE-STEPS.md, *Torsion restraints*) |
-| Compare torsions | a torsion trans above one cis (drawn) | *Molecules* and *Reference*: molecules in 3D, or conformer sets | the same, each with how many torsions across its reference's double bonds are unlike here - trans there and cis here - and which, for a Filter to split on; one it cannot compare out of *Failed* (STRUCTURE-STEPS.md, *Compare torsions*) |
 | Compare bonding | a chain and its reference, equal (drawn) | *Molecules* and *Reference*: molecules in 3D, or conformer sets | those bonded as their reference out of *Same* - against each reference, the match written on it, or matched on a property - the rest out of *Different*, with their differences, or why they were not compared; bonds read within a reach of the covalent radii, 1.2 times unless set (STRUCTURE-STEPS.md, *Compare bonding*) |
 | Join | two tables, a row of each linked (drawn) | *Onto* and *From*: molecules in 3D, or conformer sets | *Onto*'s entries, each with properties of *From*'s put on - matched on a property both carry (an ID a Tag gave), each record as it was, under its own name or one given ("species as first end") - out of *Joined*; those with nothing put on out of *Not joined*, saying why (*Join*, below) |
 | 3D results onto structures | two tables, a row of each linked (drawn; its own to come) | *Structures*: structures drawn; *3D results*: molecules in 3D, or conformer sets | the same structures, none set aside, each with what was made of it in 3D - by its lasting id - written on its record: its conformers in the set, its lowest E and G, its share among the structures of its formula, its state in 3D (*3D results onto structures*, below) |
 | Barrier | a barrier's height above its start, measured (drawn) | *Saddle points* and *Starts*: molecules in 3D, or conformer sets - each conformer one - each saddle point paired with a start - in order, each with each, or matched on a property | **molecules in 3D**: each saddle point with its `barrier`, in kcal/mol, of its free energy G (by default) or its electronic energy E above its start's, out of *With barriers*; one it cannot give one, out of *Failed*, saying why (*Barrier*, below) |
+| Restraints | atoms held to a wall (drawn) | molecules in 3D, or conformer sets | **a table of restraints**, a row for each, made of each entry from itself - coordination bonds at a factor of their van der Waals radii together (Alvarez 2013), pairs kept at their distance, atoms fixed - each row for its entry by an ID a step wrote on it; the entries are not passed on. One it cannot make rows for out of *Failed*, saying why (STRUCTURE-STEPS.md, *Restraints*) |
+| Torsion restraints | four atoms anti, held (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Reference*, where wanted | **a table of torsion restraints**: torsions typed, at the angle typed; or, from the reference, each unlike here at 180° where trans or at the reference's own angle - by a strength or exactly, each row for its entry by an ID; one it cannot make rows for out of *Failed* (STRUCTURE-STEPS.md, *Torsion restraints*) |
+| Compare torsions | a torsion trans above one cis (drawn) | *Molecules* and *Reference*: molecules in 3D, or conformer sets | the same, each with how many torsions across its reference's double bonds are unlike here - trans there and cis here - and which, for a Filter to split on; one it cannot compare out of *Failed* (STRUCTURE-STEPS.md, *Compare torsions*) |
 | Number | a number typed in a field (drawn) | nothing | **a number** with its unit and what worked it out: the standard-state term, 1 atm to 1 mol/L, at its temperature, by its formula - or one typed (*Add and Number*, below) |
 | Add | two values summed (drawn) | *Molecules*: molecules in 3D, or conformer sets; *Number*, where wanted: a number | each entry with the sum of the values named - each of its own geometry, at one temperature and pressure - and the number wired in, written under the name given, each part as it was; those it cannot be worked out for out of *Not added*, saying why (*Add and Number*, below) |
 | Atom map | an atom, an arrow, the same atom after it, mapped (drawn) | *Molecules* and *Reference*: molecules in 3D with every hydrogen, each input's entries each a side of its own or one side together (matched on a property, one side for each value of it); against the one reference, in order or matched on a property; whether bonds may change (a reaction) or stay the same (conformers of the reference) | **the same kind**: each side in the reference's numbering, atom for atom - by its first map, or by every map - out of *Mapped*; one that does not map one to one, or changes a bond that was to stay the same, out of *Not mapped*, saying why; the bonds each map forms, breaks or changes in order, **a table**, out of *Bond changes* (STRUCTURE-STEPS.md, *Atom map*) |
 | Displace | an atom moved along, where it stood dashed (drawn) | molecules in 3D with vibrations, or a conformer set | **the same kind of set**: each geometry moved along its imaginary vibration - or one by number - the atom moving most by the amplitude (Å) given; one with no such vibration out of *Not displaced*, saying why (STRUCTURE-STEPS.md, *Displace*) |
 | Ensemble energy | levels made one (drawn) | molecules in 3D, or conformer sets | each group's free energy over its members, -RT ln Σ g exp(-G/RT) at the temperature they state, written on its lowest; the others out of *The rest*, each saying whose ensemble it is in (*Ensemble energy*, below) |
 
-The first six run a program; the next six work on a set's entries
+They stand in Meno's order of its kinds (`workflow/kinds`, `KINDS`), the
+order Quick Add lists each one's steps in, family by family
+(`STEP_FAMILIES`); *Chart*, *Energy diagram* and
+*Repeat*, Meno's too, are below (*Repeat*; *As built*). The first eleven
+run a program; the next eight work on a set's entries
 alone (*Who does a step*); of the three after them, *Check structures* is
 Meno's, on the facts the plugin that does the checks gives of each
 structure, *Stereoisomers* is Meno's, on what the plugin that finds
 stereoisomers perceives and makes, and *Descriptors* is a plugin's
 (RDKit's), done at once in its worker on structures drawn (PLUGINS.md,
 *steps on structures drawn*), each with its own options: they change no
-atom or bond of a structure they keep, and choose nothing for one. Those from Tag on
+atom or bond of a structure they keep, and choose nothing for one.
+*Enumerate*, after them, is Meno's own on structures drawn, and makes new
+ones (WORKFLOWS-FOUNDATION.md, *Enumerate*); it is not *Generate*, which
+a plugin's program or model fills. Those from Tag on
 are Meno's own on structures (STRUCTURE-STEPS.md), on a set's entries
 alone, and no plugin fills them. A step that keeps a set keeps its kind: a
 conformer set optimised is still one. A plugin's step may take less than
@@ -455,12 +472,7 @@ and says so on it and on the step's line - *one atom: its only conformer*;
 *one atom: nothing to optimise, no energy*. Its energy is an *Energy*
 step's (2026-11-01). More kinds come with Meno as they are needed - a
 free energy from an energy and its corrections, a template input written
-out - each specified before it is built. *Enumerate*, Meno's own, is
-specified and not yet built: structures made from one drawing by rule,
-such as each R group given a list of groups, in 2D, every combination
-numbered and any not made set aside with its reason
-(WORKFLOWS-FOUNDATION.md, *Enumerate*). It is not *Generate*, which a
-plugin's program or model fills.
+out - each specified before it is built.
 
 ### Path search
 
@@ -1238,7 +1250,16 @@ many jobs filled the column). Of several, it shows the first, and a
 compact chooser in the column's header - *Job 2 of 12 · failed* -
 shows another in its place, followed while it runs; the jobs and the one
 shown are kept with the workspace (`TextOf.jobs`, `job`). Run again, it
-shows the first of its new jobs. A log is a text of the workspace like
+shows the first of its new jobs. Only a job under way is followed: the
+log of one ended - or of a workspace opened again, or of a step whose
+results were cleared - is shown as it is, and never changes unasked, nor
+leaves the workspace unsaved while another step runs; where nothing can
+be read of a job's log, what its text shows stays. Looking at a log is
+no edit: *Show log* - and another of its jobs chosen in the chooser -
+leaves the workspace as saved, or as unsaved, as it was, and makes no
+step to undo (Undo takes back the chemist's own last step, the log
+staying open); the log is kept with the workspace at the next save made
+for any reason. A log is a text of the workspace like
 any other,
 but with no sheet on the page: its step is its body, and it rises out of
 the step's card into the column, and goes back into it as the column
@@ -1431,7 +1452,8 @@ set is (2026-10-21):
   energy out ("not stated" where nothing says). No share is shown: a
   share needs a temperature, and the set does not hold one.
 - **A row that did not finish says so** in its *Failed* column - the
-  failure in words ("not converged", "refused"), or "marks not read" -
+  failure in words ("not converged", "refused"), or "not known if
+  finished" where its file's record of which frames failed did not read -
   and its energy above is blank: the lowest is taken among those that
   finished alone, and the line at the top says so ("ΔE above the lowest of
   8 that finished; 2 not counted"). An SD file written of such a
@@ -1467,6 +1489,11 @@ so (`partOf`), and its chip shows no shares:
   keeps is the compound as it came, its copies merged into those kept -
   whole, unless what came in was a part. Out of a compound set, the
   copies are of a structure there twice, of no search, and not marked;
+- a compound split by failures: of a step a program does on a conformer
+  set - an optimisation of each conformer - what it did of a compound some
+  of whose conformers failed, and those out of its *Failed* exit (a
+  compound all done, or all failed, is whole; a search's conformers are
+  found anew, whole);
 - whatever any step makes of a part: an optimisation of it, a step of
   Meno's on it, *As conformers* grouping it with others.
 
@@ -1764,9 +1791,11 @@ is not held to one.
   Meno - their licences do not allow it. A plugin's manifest says which
   program it needs and how to know it (its name, and the line its version
   is read from); Meno looks for it where the system finds programs, and
-  Settings, *Plugins*, shows where - or *Not found - Locate…*. A step
-  whose program is not found says so on its card, and its *Run* opens
-  that place.
+  Settings, *Plugins*, shows where - or *Not found - Locate…*: looked for
+  as the page is shown, as Meno is come back to, and as a plugin's Add,
+  update or Remove has finished, so that a plugin just added says at once
+  what it found. A step whose program is not found says so on its card,
+  and its *Run* opens that place.
 
 ### What changes in the contract
 
@@ -1921,10 +1950,30 @@ Decided while building it, for the maintainer to confirm:
 - **Duplicates within each value of a property** (2026-10-31, the same
   transition state found by two paths): *Compared within: Each value of
   a property*, and *The property* named - "product", "path". Entries of
-  one value, of the same atoms bonded alike in the same order and the
-  same charge and spin, are compared across compounds - each saddle
-  point a path search gives is its own compound - with the same one
-  definition of alike, no threshold of its own; the lower kept, each
+  one value, of the same atoms and the same charge and spin, are compared
+  across compounds - each saddle point a path search gives is its own
+  compound - with the same one definition of alike, no threshold of its
+  own. They need not come numbered or bonded alike: the same saddle point
+  found from both directions is numbered and bonded by each side's own
+  map. So which atom of one is which of the other is found from where
+  they stand - each bonded by distance, as a file of atoms alone is, and
+  numbered in its own order by Meno's canonical numbering - never from
+  the numbers they came with; a mirror image is still another, unless
+  counted in. A bond half made, as at a saddle point, lies near the
+  reach: a pair whose distance is within a band of it is taken both as
+  made and as not, a numbering for each way, and two entries are
+  compared where any of their numberings agree - so whether two are the
+  same never turns on which side of the reach a stretched bond falls.
+  The band is half of the most two geometries within 0.01 Å RMSD of each
+  other can differ in one distance, 0.01 Å x √(2n) for n atoms (all the
+  difference in those two atoms): 0.027 Å either side for 15 atoms,
+  0.071 Å for 100. At most 4 such pairs are taken both ways (16
+  numberings); past that, each is bonded as its distance says, and the
+  step's line says so ("1 entry has more than 4 bonds half made:
+  duplicates of it could be missed") - a duplicate can be missed so,
+  never two different saddle points made one. Each entry's numberings
+  are worked out in a turn of its own, the page going on between. The
+  lower kept, each
   other one out of *Alike* naming it ("the same as b #1, which was
   kept"). Lower only where their energies were worked out alike - across
   paths they need not be: free energies where each has one, by the same
@@ -2526,6 +2575,24 @@ Decided while building it, for the maintainer to confirm:
 - **Quick Add offers every procedure saved**: one that needs a plugin
   not added is shown, but cannot be put down, and says what it needs.
   A wire let go on empty space offers none.
+- **A plugin not here is named as Settings, Plugins names it**, never by
+  its id: on a step's card, in a procedure's line and what it needs
+  ("Screen - needs Tool: add it in Settings, Plugins"), in what a step
+  says when run without it ("Tool is not added: add it in Settings,
+  Plugins"), and in why a plugin added is stopped - by the list of
+  plugins online's name where Meno has none of its own. Where Meno knows
+  no name of it, it is "a plugin Meno does not know the name of", and a
+  step run without it says "The plugin that does this step is not added,
+  and Meno does not know its name: plugins are added in Settings,
+  Plugins" (`absentName`, lib/calc/catalog; `absentSaid`, workflow/doers).
+- **Which frames finished is not known** where a file's record of which
+  frames failed, or are no minimum, did not read (`marksUnread`). One set
+  of words says it everywhere (workflow/failures `RECORD_UNREAD`): a
+  frame's bar and a file's line, "whether it finished is not known: its
+  file's record of which frames failed could not be read"; a table's
+  cell and Filter's `state`, "not known if finished"; a step that
+  refuses it, "whether it finished, and so whether it is a minimum, is
+  not known: ..." (`MARKS_UNREAD`).
 
 ### The look, and conformers chosen on purpose (2026-10-10)
 
@@ -2537,8 +2604,8 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   made round what is drawn, labels included (an OH reaches past its O); a
   result set is as large as its molecules reach, each in any of its
   frames as it is turned, with room for its frames chip below it - as
-  wide as all it says, of every frame: why its energy is not given ("none
-  finished: no lowest to stand above") and what it says after it - why it
+  wide as all it says, of every frame: why its energy is not given ("no frame
+  finished", "which frames finished is not known") and what it says after it - why it
   failed, its imaginary frequencies, its warnings (2026-10-31: a saddle
   point's chip ran into its neighbours', a failed one's past the frame) -
   and no larger than its name needs.
@@ -3841,12 +3908,17 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   record holds by that name said apart as `structure (record)` (2026-11-06); its SMILES as the step that made it
   gave it (`SMILES (record)`, `smiles` on its record, its stereo with it),
   where any did; its SMILES as Meno writes it from the drawing (`SMILES
-  (drawing, constitution only)`: Kekulé, a label of no element as `*`,
-  no `@` or `/`). Meno reads the drawing's stereo - wedged centres, cis
-  and trans, axes (lib/layout `readStereo`, as a structure's identity
-  does) - but does not write it in this SMILES yet: where a drawing
-  carries any, or wedges that do not read, its row says so in *stereo in
-  the drawing* ("stereo drawn, not written here"). The two SMILES are
+  (drawing)`: Kekulé, a label of no element as `*`, each wedged centre's
+  `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
+  the drawing - lib/layout `readStereo`, as a structure's identity does -
+  and none where the drawing leaves one open). What that SMILES does not
+  write - an axis, an odd cumulene's cis or trans, a metal's donors across
+  from each other where they tell isomers apart, centres drawn in an AND
+  or OR group (a SMILES would state one configuration of them), wedges
+  that do not read, and a centre or double bond the text cannot state
+  without stating another one wrong (lib/chem/smiles `smilesWritten`, which
+  reads its own text back) - its row says in *stereo in the drawing*
+  ("stereo drawn, not written here"). The two SMILES are
   never mixed in one column, and two enantiomers never read alike
   unsaid.
   Then its state - "finished", "failed: <why>", or "edited
@@ -4067,7 +4139,15 @@ in.
     centre open are one;
   - a salt is one whichever ion is written first;
   - tautomers and protonation states are the structures drawn: nothing is
-    made alike that is not drawn alike.
+    made alike that is not drawn alike;
+  - but a few pairs of compounds Meno cannot yet tell apart are counted as
+    one, the second set aside as a copy of the first: the two mirror-image
+    forms of an octahedral metal ([Co(en)3]3+), two metals sharing an edge
+    with their axial groups on one side or on opposite sides, cis and
+    trans of a six-bonded main-group atom such as SF4Cl2, and cis and
+    trans of a metal hydride whose H is written in the metal's label
+    rather than drawn as its own atom (WORKFLOWS-FOUNDATION.md, *what
+    identity joins*).
 - **The first of each is kept**, in the order they came; the rest go out
   of the second exit, *Alike*, each saying which it is the same as ("Same
   as 3"): by the number their records carry where every one carries one
@@ -4152,9 +4232,10 @@ it.
   entry's own goes on with it, unread.
 - **An entry's state** is Meno's own too (`state`, entries `entryState`):
   "finished" where it is a result to stand on - converged, not failed,
-  its file's marks read - else why not, in the words a step's line
-  counts failures in ("not converged", "refused", "the program stopped
-  with an error"), or "marks not read". "state = finished" keeps the
+  its file's record of which frames failed read - else why not, in the
+  words a step's line counts failures in ("not converged", "refused",
+  "the program stopped with an error"), or "not known if finished",
+  where that record did not read: the states a Filter's condition names. "state = finished" keeps the
   finished and sets the rest aside, each saying what it is ("not state =
   finished (not converged)"): the Filter a step's refusal names, where a
   value is read from results (an Energy diagram's levels: meno

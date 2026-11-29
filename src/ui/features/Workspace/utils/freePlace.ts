@@ -199,6 +199,44 @@ export function footOf(result: ProcessedFileResult, scheme: ImportedScheme, draw
   return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
 }
 
+/** The room a drawing takes about `at`: its atoms, half a bond round each, and its labels as far as they reach (`labelBoxes`) - as `footOf` takes a file's. */
+export function drawnFoot(model: Model, at: Pt, style: DrawingStyle): Box {
+  const pad = NOMINAL_BOND_LENGTH / 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = (b: Box) => {
+    x0 = Math.min(x0, b.x0 - at.x);
+    y0 = Math.min(y0, b.y0 - at.y);
+    x1 = Math.max(x1, b.x1 - at.x);
+    y1 = Math.max(y1, b.y1 - at.y);
+  };
+  for (const a of model.atoms) take({ x0: a.x - pad, y0: a.y - pad, x1: a.x + pad, y1: a.y + pad });
+  for (const b of labelBoxes(labelledPart(model), style)) take(b);
+  return x0 <= x1 ? { x0, y0, x1, y1 } : { x0: -pad, y0: -pad, x1: pad, y1: pad };
+}
+
+/**
+ * Where a drawing asked for at `at` goes on `st`'s page (its own box `foot`
+ * about the point it is put at, half a bond round its atoms already): the
+ * point asked is the chemist's, kept exactly wherever its box touches
+ * nothing there is (`pageBoxes`), however near; else the nearest free room
+ * about it (`freePlace`), clear by a bond's length - as a conversation's
+ * frame is put down (conversationsSlice `freeFrame`). A conversation's
+ * frame is taken whole, `at` inside it or not: never inside one, nor half -
+ * what lies inside it is what it may send, and goes in only by the
+ * chemist's own drag; so are a set's frame, steps' cards and renders under
+ * way. A slide is not, nor a shape - a rectangle or an ellipse drawn round
+ * things or under them: only what stands on or in them is taken, and a
+ * drawing asked for there is put there, as anything on the page is
+ * (docs/PRESENTING.md).
+ */
+export function freeRoomFor(st: EditorState, foot: Box, at: Pt, style: DrawingStyle): Pt {
+  const frames = (st.conversations ?? []).filter((c) => !c.wholePage).map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 }));
+  const there = [...pageBoxes({ ...st, slides: [], shapes: [] }, style), ...frames];
+  const touches = (b: Box) => b.x0 < at.x + foot.x1 && at.x + foot.x0 < b.x1 && b.y0 < at.y + foot.y1 && at.y + foot.y0 < b.y1;
+  if (!there.some(touches)) return at;
+  return freePlace(there, foot, at, NOMINAL_BOND_LENGTH);
+}
+
 /**
  * Where what a file brings goes, opened onto `st`'s page near `at` - the
  * middle of the view: in free space (`freePlace`), clear of all there is

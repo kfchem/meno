@@ -33,7 +33,7 @@ import { EXAMINE_MS, type IsomerConfiguration } from "../../../../../lib/chem/st
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
-import { byOf, doerName, installedFor, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
+import { absentSaid, byOf, doerName, installedFor, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
 import { heldBy, heldRows, type HeldRows } from "../../workflow/heldRows";
 import { HOLDS_RESTRAINTS } from "../../../../../lib/plugins/steps";
 import type { Restraint } from "../../../../../lib/entry";
@@ -53,20 +53,20 @@ import { setMolecules } from "../../workflow/entries";
 import { kindInfo, optionsOf, takesNothing, type Holds3D, type SetKind, type StepKind, isSetKind } from "../../workflow/kinds";
 import { failuresLine, folded, stoppedSaid, type Failure, type FailureKind } from "../../workflow/failures";
 import { setRan, setRunning } from "../../workflow/model";
-import { stoppedAt, clock, conformersWorked, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, type DrawnAnswer, type DrawnValue, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
+import { stoppedAt, clock, conformersWorked, splitByFailures, doneSaid, PAIRED, drawnSaid, readDrawnAnswers, type DrawnAnswer, type DrawnValue, isFailure, entryFiles, notFound, pluginEntry, programEntries, readCollected, readGenerated, notReadSaid, seedsSaid, unreadWhy, readKept, readNote, readPrepared, readRefused, type Prepared, workedOf, notReadNamed, NAMED_KEPT, passesAsLone, passedAsLone, passedSaid, notAsAsked, solvationAsked, fixedAtoms, exactRows, type CarriedRows, type Refusal, type ToRead, type ToSurfaces } from "../../workflow/programs";
 import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
 import { DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
-import { atomMapPlan, atomMapSet, moleculeOfEntry, type EntriesMapped } from "../../workflow/structureSteps";
+import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, type EntriesMapped } from "../../workflow/structureSteps";
 import { checked, CHECKS, type Checked } from "../../workflow/checkStructures";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
 import { askerFor } from "../../workflow/configurationsAsker";
-import type { DrawnModel, DrawnRecord, EditorState, JobSeen, Model, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
+import type { DrawnModel, DrawnRecord, EditorState, JobSeen, Model, WorkspaceText, Molecule3D, StepJob, StepRan, StepRunning, Turn3D, WorkflowStep } from "../types";
 import { askOf, CANVAS_LOOK, finishEntry, looksOffered } from "../../render/renderOptions";
 import { handOff, stepRefused, withPresets } from "../../render/presets";
 import { progressOf, SCENE } from "../../render/renders";
@@ -265,7 +265,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
 
   /** A step that could not run, said so - with what it was to run as. */
   const fail = (id: number, said: string, at: number, input: string) =>
-    doc.edit("run", (d) => {
+    doc.edit("run step", (d) => {
       const step = stepOf(d, id);
       // (a run that could not start: nothing it did, so nothing dropped for it)
       return step ? setRan(keepRun(d, step, false), id, { at, ok: false, said, input, kind: step.kind, ...(step.options ? { options: step.options } : {}) }) : d;
@@ -361,7 +361,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const turns3d = get().turns3d;
     const outTurns = viewKeptOrFirst(out, setEntries(input.molecules, holds), (e) => (e.from != null ? turns3d[e.from] : undefined));
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-    doc.edit("results", (x) => {
+    doc.edit("add results", (x) => {
       const s = stepOf(x, id);
       if (!s) return x;
       return setRan(fillExit(keepRun(x, s), s, REPEAT_OUT, out, holds, undefined, w, outTurns), id, { at, ok: !stopped, said, input: key, took: Date.now() - at, kind: s.kind, ...(stopped ? { stopped: true } : {}), ...(s.options ? { options: s.options } : {}) });
@@ -381,7 +381,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (why) return void fail(id, why, at, key);
     // (a branch that gave nothing this time: ended at once, its exits empty - no job, no worker asked)
     const none = emptyIn(d, step, by);
-    if (none) return void doc.edit("run", (x) => ranEmpty(x, id, none, key, { ...w, byOf, now: at }));
+    if (none) return void doc.edit("run step", (x) => ranEmpty(x, id, none, key, { ...w, byOf, now: at }));
     // (which stereoisomer each entry is, where the kind needs it known: asked first, every entry its own)
     const kind = kindInfo(step.kind);
     if (by === "meno" && kind.perceives === "configurations" && (kind.perceivesWith?.(stepValues(step)) ?? true)) {
@@ -394,14 +394,15 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (by === "meno" && step.kind === "enumerate") return enumerateChecked(id, at);
     if (by === "meno" && step.kind === "check-structures") return checkDrawn(id, at);
     if (by === "meno" && step.kind === "stereoisomers") return stereoDrawn(id, at);
+    if (by === "meno" && step.kind === "rebond") return rebondOff(id, at);
     if (by === "meno") {
       const d0 = doc.getState();
       const before = new Set((d0.molecules3d ?? []).map((m) => m.id));
-      doc.edit("run", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsFor }));
+      doc.edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsFor }));
       return void viewsKept(d0, id, before);
     }
     const plugin = pluginById(by);
-    if (!plugin) return void fail(id, "Nothing added does this step", at, key);
+    if (!plugin) return void fail(id, by ? absentSaid(by) : "Nothing added does this step", at, key);
     // (a plugin stopped - one it uses not added, or not of a version it works with - runs nothing, saying why)
     const stopped = stoppedOf(plugin, addedNow());
     if (stopped) return void fail(id, `${plugin.name} is stopped. ${stopped}.`, at, key);
@@ -468,7 +469,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const a = answers[i];
       return "aside" in a ? [{ ...e, record: { ...carried(e), status: { aside: a.aside } } }] : [];
     });
-    doc.edit("run", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers) }, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers) }, key, { ...w, byOf, now: at }));
   }
 
   /**
@@ -521,7 +522,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (stopped) {
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
-      return void doc.edit("run", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     return putDrawn(id, at, key, "stereoisomers", entries, answers, by);
   }
@@ -597,10 +598,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (!still) return;
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(step.options ? { options: step.options } : {}) };
-      return void doc.edit("run", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     const outcome = made.ok ? { ...made, said: `${made.said} \u00b7 ${open}` } : made;
-    doc.edit("run", (x) => ranAs(x, id, outcome, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, outcome, key, { ...w, byOf, now: at }));
   }
 
   /**
@@ -655,6 +656,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   const menoStops = new Set<number>();
   /** How to stop at once a step worked in a plugin's worker as Meno's are (a conformer search on structures drawn): its worker stopped. */
   const menoKills = new Map<number, () => void>();
+  /** The Re-bonds waiting on their keys, shown working or not yet (`rebondOff`): Run pressed again meanwhile starts nothing. */
+  const rebondWaiting = new Set<number>();
 
   /**
    * Meno's Duplicates, worked out in turns that let the page go on - a
@@ -699,12 +702,12 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (!still) return;
     const took = Date.now() - at;
     const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
-    if (!outcome) return void doc.edit("run", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+    if (!outcome) return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     // (what came in changed meanwhile - an edit, an undo, its set deleted: its results are of what came in when it started, put in all the same, and the step says it has changed)
     // (how long it took said first, as a program's step says it: it may take seconds)
     const said = outcome.ok ? { ...outcome, said: `${clock(took)} \u00b7 ${outcome.said}` } : outcome;
     const before = new Set((doc.getState().molecules3d ?? []).map((m) => m.id));
-    doc.edit("run", (x) => ranAs(x, id, said, key, { ...w, byOf, now: at, turnsOf: turnsFor }));
+    doc.edit("run step", (x) => ranAs(x, id, said, key, { ...w, byOf, now: at, turnsOf: turnsFor }));
     viewsKept(d, id, before);
   }
 
@@ -766,11 +769,77 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
     if (stopped || menoStops.has(id) || mapped.length < plan.groups.length) {
       menoStops.delete(id);
-      return void doc.edit("run", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     // (no time said: Meno's own steps say none)
     const outcome = atomMapSet(entries, references, m.holds as Holds3D, v, mapped);
-    doc.edit("run", (x) => ranAs(x, id, outcome, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, outcome, key, { ...w, byOf, now: at }));
+  }
+
+  /**
+   * *Re-bond* (workflow/structureSteps `rebondedSet`): each bonding entry's structure as its key - which a large one, a metal with
+   * its phosphines, takes long to work out - asked off the drawing thread first (`rebondKeysAsked`); then run as any Meno step is,
+   * one edit, reading them. Known already, or small enough to work out here, it runs at once. Shown working - how many are known
+   * of how many - only once the keys have taken `REBOND_WORKING_AFTER_MS`, so that a short wait flashes nothing. Stopped
+   * meanwhile (`menoKills`), the wait ends at once: it is said stopped, nothing is made, and the keys that land later are only
+   * kept for the next run.
+   */
+  async function rebondOff(id: number, at: number): Promise<void> {
+    if (get().menoWorking[id] || rebondWaiting.has(id)) return;
+    const d = doc.getState();
+    const step = stepOf(d, id)!;
+    const bonding = inputOf(d, id, "bonding");
+    const entries = bonding ? setEntries(bonding.molecules, bonding.holds as Holds3D) : [];
+    if (!rebondKeysKnown(entries)) {
+      const key = inputKey(d, step, "meno");
+      menoStops.delete(id);
+      let done = 0;
+      let shown = false;
+      // (waiting still: a key landing after a Stop shows nothing)
+      let waiting = true;
+      const working = (patch: { done: number } | null) =>
+        set((prev) => {
+          const rest = { ...prev.menoWorking };
+          if (patch) rest[id] = { since: at, total: entries.length, ...patch };
+          else delete rest[id];
+          return { ...prev, menoWorking: rest };
+        });
+      const later = setTimeout(() => {
+        shown = true;
+        working({ done });
+      }, REBOND_WORKING_AFTER_MS);
+      let stop: () => void = () => {};
+      const stopped = new Promise<"stopped">((end) => (stop = () => end("stopped")));
+      rebondWaiting.add(id);
+      menoKills.set(id, stop);
+      let ended: "stopped" | void;
+      try {
+        ended = await Promise.race([
+          rebondKeysAsked(entries, (n) => {
+            done = n;
+            if (waiting && shown) working({ done });
+          }),
+          stopped,
+        ]);
+      } finally {
+        waiting = false;
+        clearTimeout(later);
+        rebondWaiting.delete(id);
+        menoKills.delete(id);
+        menoStops.delete(id);
+        if (shown) working(null);
+      }
+      const still = stepOf(doc.getState(), id);
+      if (!still) return;
+      if (ended === "stopped") {
+        const took = Date.now() - at;
+        return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, kind: still.kind, ...(still.options ? { options: still.options } : {}) }));
+      }
+    }
+    const d0 = doc.getState();
+    const before = new Set((d0.molecules3d ?? []).map((m) => m.id));
+    doc.edit("run step", (x) => runMenoStep(x, id, { ...w, byOf, now: at, turnsOf: turnsFor }));
+    viewsKept(d0, id, before);
   }
 
   /**
@@ -794,14 +863,14 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     // (what it did before kept among its runs)
     // (nothing it gave and nothing set aside: its run alone - those that failed out of its Failed exit even where none was done,
     //  for a run again to start from)
-    if (!worked.length && !aside.length && !asideDrawn.length) return void doc.edit("run", (x) => setRan(keepRun(x, stepOf(x, id)!), id, ran));
+    if (!worked.length && !aside.length && !asideDrawn.length) return void doc.edit("run step", (x) => setRan(keepRun(x, stepOf(x, id)!), id, ran));
     const outcome = { ok: true as const, holds, kept: worked, aside, said: ran.said, ...(asideDrawn.length ? { asideDrawn } : {}) };
     const results = resultsOf(outcome, ran.kind ?? step.kind);
     const turns = turnsFor(d, id, ran.kind ?? step.kind, results);
     // (the structures it draws, their identities known first - off the drawing thread, workflow/entries `whenDrawnKnown` - so
     //  that putting them down works none out)
     whenDrawnKnown(recorded(results), () => {
-      doc.edit("results", (x) => setRan(withResults(keepRun(x, stepOf(x, id)!), step, outcome, w, turns), id, ran));
+      doc.edit("add results", (x) => setRan(withResults(keepRun(x, stepOf(x, id)!), step, outcome, w, turns), id, ran));
       atTheirEnds(before);
       turnNew(before, turns);
       listsShown(before);
@@ -1119,7 +1188,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (!still) return;
       const took = Date.now() - at;
       const as = { kind: still.kind, ...(still.options ? { options: still.options } : {}) };
-      return void doc.edit("run", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
+      return void doc.edit("stop step", (x) => setRan(keepRun(x, still), id, { at, ok: false, stopped: true, said: `Stopped after ${clock(took)}`, input: key, took, ...as }));
     }
     const of = drawnIn(input);
     // (each not made said: those that could not be, and those whose stereo is left open)
@@ -1283,7 +1352,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       else if ("made" in a) made[i].forEach((m, k) => kept.push({ place: kept.length, drawn: m.drawn, record: madeRecord(e, k, a) }));
       else aside.push({ ...e, record: { ...carried(e), status: { aside: a.aside } } });
     });
-    doc.edit("run", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers) }, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside, said: drawnSaid(answers) }, key, { ...w, byOf, now: at }));
   }
 
   /**
@@ -1387,7 +1456,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       ...(unexamined ? [`${unexamined} with stereo not examined`] : []),
       ...(notRead.length ? [notReadSaid(notRead)] : []),
     ].join(" \u00b7 ");
-    doc.edit("run", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside: [], said }, key, { ...w, byOf, now: at }));
+    doc.edit("run step", (x) => ranAs(x, id, { ok: true, holds: "structures", kept, aside: [], said }, key, { ...w, byOf, now: at }));
     nameAll(id, namedAll);
   }
 
@@ -1750,7 +1819,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
    * place of those it held, with what it did, as one edit; why not, where
    * none was.
    */
-  async function finishRender(id: number, run: StepRunning, records: readonly (Job | null)[], plugin: PythonPlugin | undefined, ran: Omit<StepRan, "ok" | "said">) {
+  async function finishRender(id: number, run: StepRunning, records: readonly (Job | null)[], by: string, plugin: PythonPlugin | undefined, ran: Omit<StepRan, "ok" | "said">) {
     const client = plugin ? await pluginClient(plugin).catch(() => null) : null;
     const { theirs } = renderChoices("render", run.options);
     const made: Rendered[] = [];
@@ -1764,7 +1833,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         continue;
       }
       if (!client) {
-        whys.push("What did it is not added");
+        whys.push(absentSaid(by));
         continue;
       }
       try {
@@ -1801,7 +1870,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const said = ok ? `${clock(ran.took ?? 0)} \u00b7 ${picturesSaid(made.length, total)}${note}` : whys.length >= total ? whys[0] : `${whys.length} of ${total} failed \u00b7 ${whys[0]}`;
     const first = doc.getState().nextPictureId ?? 1;
     // (one edit: what it did before kept, its pictures - where it made any - in its set in place of those it held, and what it did)
-    doc.edit("render", (x) => {
+    doc.edit("render picture", (x) => {
       if (!stepOf(x, id)) return x;
       const kept = keepRun(x, stepOf(x, id)!);
       const next = made.length ? placePictures(kept, stepOf(kept, id)!, made) : kept;
@@ -1862,10 +1931,43 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const t = (doc.getState().texts ?? []).find((x) => x.id === text);
     if (!t?.of || !("step" in t.of)) return;
     const step = t.of.step;
-    doc.amend((x) => ops.setTextOf(ops.editText(x, text, all || "(Nothing yet)"), text, { step, ...(jobs.length > 1 ? { jobs, job: k } : {}) }), { unsaved: true });
+    // (a job under way: what it says is the run's, to be saved; one ended only looked at - another of its jobs chosen
+    // in the chooser, say - leaves the workspace as saved, or as unsaved, as it was)
+    const underWay = stepOf(doc.getState(), step)?.running?.jobs.some((j) => j.id === jobs[k]);
+    doc.amend((x) => ops.setTextOf(ops.editText(x, text, all || "(Nothing yet)"), text, { step, ...(jobs.length > 1 ? { jobs, job: k } : {}) }), underWay ? { unsaved: true } : {});
     for (const [job, at] of [...shown]) if (at === text) shown.delete(job);
+    // (followed only while its step runs it: the log of a job ended - or not known in this session, a workspace opened
+    // again, its results cleared - is looked at, not followed, and its text never changes unasked, nor the workspace with it)
     const seen = get().jobsSeen[jobs[k]];
-    if (!seen || !finished(seen.state)) shown.set(jobs[k], text);
+    if (underWay && (!seen || !finished(seen.state))) shown.set(jobs[k], text);
+  }
+
+  /**
+   * A step's log, looked at for the first time, added to the workspace as what is learnt of it, not done to it
+   * (`DocumentStore.amend`, as a log followed is written): no step to undo, and the workspace left as saved - or as
+   * unsaved - as it was; kept with it at the next save made for any reason. In every state its history holds, under
+   * one id none of them uses, so that an undo or a redo keeps it, its column still showing it. Its id.
+   */
+  function lookedAt(text: WorkspaceText): number {
+    // (one step, one log: where a state holds the step's log already - one closed since, back by an undo - that one, brought up to date)
+    const step = text.of && "step" in text.of ? text.of.step : null;
+    const logOf = (x: WorkspaceDocument) => (step == null ? undefined : (x.texts ?? []).find((t) => !t.at && t.of && "step" in t.of && t.of.step === step));
+    let held: number | null = null;
+    let id = text.id;
+    doc.amend((x) => {
+      held ??= logOf(x)?.id ?? null;
+      id = Math.max(id, x.nextTextId ?? 0, ...(x.texts ?? []).map((t) => t.id + 1));
+      return x;
+    });
+    if (held != null) id = held;
+    const kept = { ...text, id };
+    doc.amend((x) => {
+      const log = logOf(x);
+      if (!log) return { ...x, texts: [...(x.texts ?? []), kept], nextTextId: Math.max(x.nextTextId ?? 0, id + 1) };
+      if (log.text === kept.text && log.name === kept.name && JSON.stringify(log.of) === JSON.stringify(kept.of)) return x;
+      return { ...x, texts: x.texts!.map((t) => (t === log ? { ...log, name: kept.name, text: kept.text, of: kept.of } : t)) };
+    });
+    return id;
   }
 
   /** The texts that show a job's log, followed: what it has said since, added - with no step to undo, and to be kept when the workspace is saved. */
@@ -1878,7 +1980,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       }
       const seen = get().jobsSeen[job];
       const all = await wholeLog(job);
-      if (all !== t.text) doc.amend((x) => ops.editText(x, text, all), { unsaved: true });
+      // (nothing read - none written yet, or none there to read: what it shows stays)
+      if (all && all !== t.text) doc.amend((x) => ops.editText(x, text, all), { unsaved: true });
       if (seen && finished(seen.state)) shown.delete(job);
     }
   }
@@ -1936,7 +2039,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       }
       // (Render's: pictures, beside the step - no set)
       if (kind === "render") {
-        await finishRender(id, run, records, plugin, { at: run.at, input: run.input, took, jobs: ids, ...as });
+        await finishRender(id, run, records, by, plugin, { at: run.at, input: run.input, took, jobs: ids, ...as });
         return close();
       }
       // (what came in when it started, as it was taken then; opened again, what comes in now, where it is still what came in - its options aside, which may change as it runs)
@@ -2010,7 +2113,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
         }
         const record = records[k]!;
         if (!client || !plugin) {
-          fails(mine, "not-started", "What did it is not added");
+          fails(mine, "not-started", absentSaid(by));
           continue;
         }
         if (mine.some((e) => !e)) {
@@ -2176,7 +2279,9 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       const adopted = run.adopted && Object.keys(run.adopted).length ? { adopted: run.adopted } : {};
       const gives = givesFor(kind, holds ?? "molecules");
       // (refused, and its run closed as any other)
-      if (gives) bringIn(id, worked, gives, { at: run.at, ok, said, input: run.input, took, jobs: ids, ...keys, ...adopted, ...as }, failedOnes);
+      // (a compound some of whose conformers failed: what was done of it, and what failed, each a part of it)
+      const split = gives ? splitByFailures(kind, gives, worked, failedOnes) : null;
+      if (gives && split) bringIn(id, split.worked, gives, { at: run.at, ok, said, input: run.input, took, jobs: ids, ...keys, ...adopted, ...as }, split.failed);
       else fail(id, ON_DRAWN, run.at, run.input);
       close();
     } catch (e) {
@@ -2321,7 +2426,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       for (const s of doc.getState().steps ?? []) for (const j of s.running?.jobs ?? []) void stopJob(j.id).catch(() => {});
       void lookAtJobs();
     },
-    keepRunOf: (id: number, index: number, keep: boolean) => doc.edit(keep ? "keep run" : "keep run no longer", (x) => keptRun(x, id, index, keep)),
+    keepRunOf: (id: number, index: number, keep: boolean) => doc.edit(keep ? "keep run" : "stop keeping run", (x) => keptRun(x, id, index, keep)),
     showRun: (id: number, index: number) => {
       const shown = stepOf(doc.getState(), id)?.runs?.[index]?.results;
       whenDrawnKnown(shown ? recorded(shown) : [], () => {
@@ -2347,17 +2452,16 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
       if (open) {
         last = open.id;
         // (a log of one of several jobs as it was named before - *Optimise log 1* - named as the step's log now)
-        if (open.name !== `${name} log`) doc.amend((x) => ({ ...x, texts: (x.texts ?? []).map((t) => (t.id === open.id ? { ...t, name: `${name} log` } : t)) }), { unsaved: true });
+        if (open.name !== `${name} log`) doc.amend((x) => ({ ...x, texts: (x.texts ?? []).map((t) => (t.id === open.id ? { ...t, name: `${name} log` } : t)) }));
         const of = open.of as { step: number; jobs?: string[]; job?: number };
         // (its jobs as they are now - run again since: the first shown; one job: its log as it is now)
         if (!several || JSON.stringify(of.jobs) !== JSON.stringify(jobs)) await showLogJob(open.id, jobs, 0);
       } else {
         const text = await wholeLog(jobs[0], step);
         const made = ops.addTexts(doc.getState(), [{ name: `${name} log`, text: text || "(Nothing yet)", of: { step: id, ...(several ? { jobs, job: 0 } : {}) } }]);
-        if (made.doc !== doc.getState()) doc.edit("open text", () => made.doc);
         if (made.last == null) return;
-        last = made.last;
-        if (step.running) shown.set(jobs[0], made.last);
+        last = made.doc !== doc.getState() ? lookedAt(made.doc.texts!.find((t) => t.id === made.last)!) : made.last;
+        if (step.running) shown.set(jobs[0], last);
       }
       // (rising out of its step into the column, where the column is not showing it already)
       set({ textShown: last, textsOpen: true, pdfShown: null, setTableShown: null, conversationShown: null, ...(showing === last ? {} : { textFlight: { id: last, to: "column" as const, start: performance.now() } }) });
