@@ -12,9 +12,20 @@
  * arithmetic counts nothing - so a test that counts says, beside it, what
  * the work it protects calls (a lookup in a map, a distance), and is seen
  * once to fail with that work done the way it is meant not to be.
+ *
+ * A plain loop over an array (`for ... of`, an index) calls nothing, so
+ * `run` is handed `counted`: an array passed through it counts each of its
+ * items read, by a loop or by any of its own ways, as a step too.
  */
-export function stepsOf(run: () => void): number {
+export function stepsOf(run: (counted: <X>(xs: X[]) => X[]) => void): number {
   let steps = 0;
+  const counted = <X>(xs: X[]): X[] =>
+    new Proxy(xs, {
+      get(t, k, r) {
+        if (typeof k === "string" && /^\d+$/.test(k)) steps++;
+        return Reflect.get(t, k, r);
+      },
+    });
   const undo: (() => void)[] = [];
   const count = (owner: object, names: readonly string[]) => {
     const o = owner as Record<string, unknown>;
@@ -34,7 +45,7 @@ export function stepsOf(run: () => void): number {
   count(Array.prototype, ["forEach", "map", "filter", "some", "every", "find", "findIndex", "indexOf", "includes", "flatMap", "reduce", "push"]);
   steps = 0;
   try {
-    run();
+    run(counted);
   } finally {
     for (const u of undo.reverse()) u();
   }

@@ -12,6 +12,15 @@ describe("stepsOf", () => {
     expect(stepsOf(pairs(30)) / stepsOf(pairs(10))).toBe(9);
   });
 
+  it("counts each item read of an array handed through `counted`, a plain loop's too", () => {
+    const xs = [1, 2, 3, 4];
+    const read = (ys: number[]) => {
+      for (const y of ys) void y;
+    };
+    expect(stepsOf((counted) => read(counted(xs)))).toBe(4);
+    expect(stepsOf(() => read(xs))).toBe(0);
+  });
+
   it("puts every function counted back as it was, a run that throws or not", () => {
     const own = [Math.max, Map.prototype.get, Set.prototype.add, Array.prototype.push];
     expect(() =>
