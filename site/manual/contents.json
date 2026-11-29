@@ -43,5 +43,5 @@
       "wholeWindow": "ウィンドウ全体を表示"
     }
   },
-  "howTo": ["draw-3d", "draw-catalytic-cycle", "draw-chair", "run-conformer-search", "make-a-picture"]
+  "howTo": ["draw-3d", "put-down-by-name", "draw-reaction-scheme", "draw-catalytic-cycle", "draw-chair", "look-through-conformers", "paper-to-slides", "run-conformer-search", "make-a-picture"]
 }
