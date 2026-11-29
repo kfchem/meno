@@ -37,7 +37,11 @@ export type EditDone = "field" | "document" | "held" | "nothing";
  * else a step of the active document (`doc`, none while no tab holds one),
  * taken as the keys take it (`takeSteps`).
  */
-export function editFromMenu(command: EditCommand, o: { active: unknown; doc: StepsDoc | undefined; field: (command: EditCommand) => boolean }): EditDone {
+export function editFromMenu(
+  command: EditCommand,
+  o: { active: unknown; doc: StepsDoc | undefined; field: (command: EditCommand) => boolean; /** Told first that the chemist chose it: something done on the page. */ chosen?: () => void },
+): EditDone {
+  o.chosen?.();
   if (fieldHasUndo(o.active)) return o.field(command) ? "field" : "nothing";
   const done = takeSteps(o.doc, command === "undo" ? -1 : 1);
   return done === "taken" ? "document" : done;
