@@ -255,6 +255,32 @@ let go while still zooming, it glides as a trackpad's pinch does. A second
 finger later than that, the first drawing or moving, is no press at all. A
 pen writes as before.
 
+All this is for a touch begun on the page - on the canvas, or on what is
+laid on it (a chip, a step's card) - and the second finger is the page's
+wherever it lands. Whose a touch is, is decided once, as its first finger
+comes down, and holds until the last is lifted (`pageTouches`). A touch
+begun anywhere else - in the column, in Settings, a dialog, a menu, a field
+typed into, even on the page - is not the page's: the page hears none of
+its fingers, not even one put down on the page while it lasts, so two
+fingers on a PDF in the column pinch the column, and never the page beside
+it. With one finger in the column and another put down on the page, the
+column scrolls under its own and nothing on the page moves. This is
+decided by one listener on the window (`ownTouches`), put on before any
+other listener there: by `touchesFirst.ts`, the module main.tsx imports
+first, which imports only `pageTouches`, which imports nothing - modules
+are run in the order they are imported, so no other module's code has run
+yet (`touchesFirst.test.ts` keeps that order). A finger of a touch not the
+page's that comes down on the page is kept from every listener after it -
+its down, its moves and its lift or cancel alike - so nothing on the page
+hears one of them without the others. (Its pointerover, pointerleave and
+the like are not kept.) What is the page is marked on the canvas's box and
+on the layer the page's HTML is laid in (`PAGE_TOUCH`). A first finger (no
+other on the screen) always begins a new touch, and so does the next
+finger once the window has been left or hidden - a lift may go unheard
+then - so a finger whose lift never came decides nothing; a finger let go
+of that way is still kept from the page, or still the page's, till its own
+lift.
+
 On Windows Alt pressed and let go on its own does nothing. Windows would
 take it as the keyboard's way into the window's menu, which Meno's window
 does not show, and the next key would go to that menu and the page answer
@@ -274,8 +300,10 @@ the keys still zooms nothing of the WebView's own. The page takes every pinch fo
 touchpad's comes as the wheel with Ctrl held, which the canvas follows as
 on a Mac and whose default the page prevents everywhere (`main.tsx`), so
 that it zooms the page nowhere; a touch screen's finds no pinch allowed
-but the canvas's (`touch-action: none` on the canvas, `pan-x pan-y` on the
-page, `App.css`), and a list still scrolls under a finger.
+but the canvas's and the reading column's (`touch-action: none` on the
+canvas, and on what is read in the column, which follows the fingers
+itself - docs/PDF.md, *In the column*; `pan-x pan-y` on the page,
+`App.css`), and a list still scrolls under a finger.
 A drawing is laid out again as the view zooms only once the zoom has
 moved a hundredth from the one it was laid out at: the last of a wheel's
 zoom, in steps too small to see for most of a second, lays nothing out
@@ -500,6 +528,32 @@ the pad held.
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
+**Quick Add's field by Space** (the maintainer, 2026-11-29). Space pressed
+twice - two key-downs, the key up between, the second within `TWICE_MS`
+(400 ms, a chosen value: about a desktop's double-click) of the first, no
+modifier held, a held key's repeats no presses, any other key or a press
+of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
+Add's own field for a SMILES or a name alone, without the row of icons,
+in the middle of the view (of what the column leaves seen), easing in as
+Quick Add does; what is typed is put down there. Only with the page having
+the keys: never with the caret in a field, words typed on the page, a
+button, a reader or any card or menu focused or open, nor in a talk
+(hooks/useSpaceTwice). A structure put down from the field, however it
+was opened, never lies over what is on the page. The point asked for is
+the chemist's and is kept exactly where its box - atoms with half a bond
+round each, and labels - touches nothing (`pageBoxes`, and the
+conversations' frames), however near. Only where it touches something
+does it go to the nearest free room, a bond's length clear, by the finder
+a conversation's frame and a file opened use (utils/freePlace
+`freeRoomFor`), and the view goes to it where it is not seen whole
+(`requestShow`). A conversation's frame is taken whole, the point asked
+inside it or not: never inside one, nor half - what lies inside it is what
+it may send, and goes in only by the chemist's own drag; so are a set's
+frame, steps' cards and renders under way. A slide is not a thing, nor a
+shape (a rectangle or an ellipse drawn round things or under them): only
+what stands on or in them is taken, and a structure asked for there is put
+there. Near a catalytic cycle's line it is put on the line first, as before.
+
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
 icon - named as the pointer rests on it - and none in words. A key typed
@@ -559,7 +613,26 @@ brackets ("Na is written in brackets: [Na]"; Co, Cs, Pb too, read as
 an atom and an aromatic one), an H written as an atom ("H is left out of
 a SMILES"), an atom with more bonds than it can take (which, with its
 charge: "its 2nd atom, O-, has 3 bonds"), an aromatic atom in no ring, an
-aromatic ring that cannot alternate. A molecule the dictionary has - a
+aromatic ring that cannot alternate. Where a plugin, or what runs it, fails and
+nothing is known of the SMILES itself, the words say what could not be
+done and what truly can be, by what kind of failure it was (lib/plugins/
+failureSaid `failureKind`): no answer in time, or the plugin stopped -
+"<plugin> did not answer. Try again."; the plugin answered that it could
+not - "This SMILES could not be made into a structure.", nothing asked
+again; its set-up not whole - "<plugin> could not be started: its set-up
+is not whole. Remove it and add it again in Settings, Plugins." (removing
+it takes its environment away; adding it makes it anew); the network off
+or not allowed - "<plugin> needs the network; Meno is offline.", as the
+look-up row says it; anything else - that it could not be done, and
+"Meno's log, in Settings, General, can be sent with a report." The same
+words where a plugin is not added, in Settings, Plugins, and on the first
+start's card. Meno's log is told which plugin, where and what kind of
+failure ("Meno: Sketchkit: start failed: outside.") - never the words
+the failure came with, which may name a file. A compound found by its
+name is said so too ("This compound could not be made into a
+structure.", "<plugin> could not look this name up."); where no plugin
+here draws it, the plugins online that do are offered, as for a SMILES
+typed, and the compound is drawn once one is added. A molecule the dictionary has - a
 reagent, a formula read by rule, a ligand bound only by pairs it lends:
 DMF, Et3N, PdCl2, THF, typed as written or in small letters (dmf,
 et3n), as a label is given its case on the canvas; a formula in capitals
@@ -577,7 +650,14 @@ c1cccc1 (cyclopentadiene's ring written aromatic), c1ccnc1 (pyrrole
 without its [nH]), c1cncn1 - "its aromatic ring of 5 atoms (1, 2, 3, 4
 and 5) cannot have alternating double bonds: is a charge or an H
 missing?" (lib/chem/kekulize `aromaticRefusal`; the same words where the
-plugin that reads SMILES refuses it). A bond written with no symbol between
+plugin that reads SMILES refuses it). A ring carbon written as a cation
+or an anion with its H, [cH+] or [cH-], has its three bonds and takes no
+double bond - never a fourth bond at the C+ - so where the rest of its
+ring cannot alternate, it is refused, saying where to look:
+c1cc[cH+]cc1 - "its aromatic ring of 6 atoms (1, 2, 3, 4, 5 and 6) cannot
+have alternating double bonds as written: atom 4 is written with an H
+and a charge, which leave no room for a double bond" (the phenyl cation
+is c1cc[c+]cc1; a tropylium's c1cccc[cH+]c1 is read). A bond written with no symbol between
 two aromatic atoms is aromatic only in a ring of aromatic bonds: one that
 joins two rings - a biaryl written c1ccc(nc1)c1ccccn1, without the "-" -
 is single, and each ring is read as its own. A bond written aromatic
@@ -711,7 +791,8 @@ on a page), and the **Newman projection** (`newman`).
   down, McNaught 1996, 2-Carb-5.5, Chart II), nothing else moved; drawn atom by atom, its further atoms are the chemist's to place.
 - **R and S** are shown at once on the ring's atoms (`stereoShown`): none while there is no centre, each as a group makes one.
 - **Right-click** (an atom or a bond of a structure holding a chair): *Flip chair* - every ring atom takes the flipped solid's place and depth and each group
-  goes from axial to equatorial or back **on the same face**, what hangs from it carried with it; the compound is the same, and Meno's own guard
+  goes from axial to equatorial or back **on the same face**, what hangs from it carried with it and turned as its bond to the ring turns (a turn,
+  never a mirror: a centre off the ring - the CH of a 1-cyclohexylethanol - reads from its wedges as it did, its configuration kept); the compound is the same, and Meno's own guard
   (`sameStereo`) is asserted before anything moves - a failure is a fault of Meno's, said, nothing moved. Offered where the structure holds one chair
   and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at), and where the chair stands alone (`ringAlone`:
   a ring fused, bridged or spiro on it makes it no one chair of the tool's, and it is not flipped).
@@ -743,7 +824,11 @@ on a page), and the **Newman projection** (`newman`).
   as they were.
 - **Draw as chair** (a flat six-membered ring right-clicked, an atom or a bond of it; `projections/fromFlat`): the ring drawn as a chair of the
   tool's, each group moved onto the free position that states the configuration the flat drawing states (the reader's, asked of the solid's
-  own places), what hangs from it carried as drawn, the ring's wedges gone (its configuration is in the depth now), as one step; *Flip chair*
+  own places), what hangs from it carried as drawn, turned as its bond to the ring turns, the ring's wedges gone (its configuration is in the
+  depth now), as one step. A wedge narrow at an atom off the ring is that atom's - a centre beside the ring or further out, such as the CH of
+  1-cyclohexylethanol, its wedge on the bond to the ring or on one of its own - and stays as drawn, narrow at that centre, which reads as it did
+  in the chair, after *Flip chair* and after *Draw flat*. A wavy bond between a ring atom and a centre off the ring is taken off with the
+  ring's wedges, and that centre stays open, as it was drawn; *Flip chair*
   gives the other chair, *Draw flat* or Undo the flat drawing again. Which of the two chairs is drawn is this tool's convention, not a rule of
   any text and no statement of the favoured conformer (1-methyl-1-phenylcyclohexane comes out phenyl equatorial; 5 of the 16
   D-aldohexopyranoses, alpha-D-ido and alpha-D-altro among them, come out 1C4, a CH2OH counting as one group like an OH): each group given a kind by the atom bound to the ring, ordered after published conformational energies (A-values) -
@@ -765,9 +850,12 @@ on a page), and the **Newman projection** (`newman`).
   2006 ST-3.2: a perspective drawing states every centre's configuration): the item is greyed with the reason, "Its configuration is not
   drawn: a chair would state one." The centres counted are those of the whole ring together, so two ring atoms that are centres only to each
   other count: 1,4-dimethylcyclohexane, 4-tert-butylcyclohexanol and scyllo-inositol drawn with no wedge are not drawn as chairs, and
-  4-methylcyclohexanol with a wedge on its OH alone - which sets nothing - has its methyl on a wavy bond. Guarded: if the chair would read
-  as another compound - a configuration changed, or one stated that the drawing leaves open - nothing is changed and Meno says it is its
-  own fault. Offered on a single
+  4-methylcyclohexanol with a wedge on its OH alone - which sets nothing - has its methyl on a wavy bond. A ring carbon whose wedges state
+  no centre of the compound - a wedge and a hash on the two methyls of a 2,2-dimethyloxane, or on an oxane's C-4 - has each group on the
+  face its wedge says all the same, and a ring carbon drawn plain whose groups make no centre (methylcyclohexane's, a gem-dimethyl) states
+  none in the chair: the chair says what the flat drawing said, atom by atom. Guarded: if the chair would read as another compound - a
+  configuration changed, or one stated that the drawing leaves open - nothing is changed and Meno says it is its own fault; the item is
+  asked the same question before it is offered, so it is greyed with that line rather than offered and then refused. Offered on a single
   ring of single bonds at saturated atoms, nothing fused, spiro or bridged on it, not yet drawn with depth: no cyclohexanone or cyclohexene,
   no fused rings yet. Groups that come to lie over each other are left for the chemist.
 - **Clean-up keeps a chair as drawn**, its groups laid out onto it, as it keeps any ring in perspective (*Clean-up keeps a projection*,
@@ -806,18 +894,41 @@ on a page), and the **Newman projection** (`newman`).
   led out by a double-click or a drag and its label typed over it or given by *Edit label* (the atom keeps
   the way, `reads`, and the page and a picture made of it draw it so: an OH up from the right-hand front atom reads HO, its H off the bond going up from it, and
   keeps its full stem; in a five-ring, whose near edge's bonds rise steeply, a label up from a front atom
-  or down from a side atom reads away from its atom's rising bond). Then one that still meets something
+  or down from a side atom reads away from its atom's rising bond). Each time a label of a
+  Haworth ring is typed, that ring's labels inside its picture are set afresh from the ring's own stems,
+  each read as its bonds decide - never from where an earlier label put them - so that the picture depends
+  on what is drawn alone (a ManNAc relabelled a glucose is the glucose typed afresh); the other rings of
+  the page stand as they are. A stem inside the ring that was lengthened or shortened by hand goes back to
+  the ring's own length the next time a label of that ring is typed: the drawing cannot tell a length set
+  by hand from one Meno set. This is read first strictly - no touch at all between a label's ink and
+  another label, any line (its width counted) or any filled shape, and two labels on one row of text, one
+  of them inside the ring, at least a word space apart (the label font's own space, `wordSpace` in lib/chem/captions, as between a caption's words), so that
+  they never read as one word - an AcHN beside a lone H closer than that reads "HAcHN"; two labels level on
+  the ring's own stems that far apart or more stay level, as a mannopyranose's HO and OH. Where a
+  label still touches something so read, a back atom's down label gives way first, toward its atom; then
+  one front atom's up label is read either way and, where that is not enough, rises along its vertical
+  into the ring's middle, below the ring's back edge, by the least height that sets every label inside
+  the ring clear and adds no touch to any other - the others on the ring's own stems, as they gave way or
+  with every back atom's down label as short as it may be (an NHAc up from C-2 of a mannopyranose drawn
+  without its H atoms reads AcHN, above C-3's OH, which keeps its stem; a CH2OH up from a six-ring's front atom beside a label up from the
+  other likewise; an L-galactopyranose's CH2OH and an L-fucopyranose's CH3 down from C-5 give way above
+  C-2's HO). Only where nothing
+  clears them so is a graze let pass, as follows. Then one that still meets something
   steps along its vertical toward its atom by the least that clears every label:
   a back atom's down label first, to as little as 0.30, then a front atom's up label, to as little as
   0.40, the length before these; where no step clears them, the front atoms' up labels stand at 0.40 and
-  every label reads as before, so that nothing is drawn worse than it was. A label that meets nothing is
-  left as it reads. A group that is no label - a carbon drawn out, with
-  what it carries - is never moved, so a bond drawn on from it has its room. Clean-up and *Draw flat* let
-  the way a label reads go, so that its bonds decide again. Not yet clear, as before these lengths: a
-  CH2OH up from a front atom beside a second label up from the other, in either ring - wider than the
-  ring's near edge, read either way it meets that label or a bond rising from its own atom, and no row
-  above them stands clear of the ring O and the back bonds; and in the six-ring an OH up from the
-  right-hand front atom under a CH2OH down from C-5. Groups are led out to them as a chair's are, the tip saying "up" or "down". The
+  every label reads as its bonds decide, so that nothing is drawn worse than it was. A group that is no
+  label - a carbon drawn out, with what it carries - is never moved, so a bond drawn on from it has its
+  room; a carbon written out that carries nothing, a CH3, is a label. Clean-up and *Draw flat* let
+  the way a label reads go, so that its bonds decide again. Every aldohexose, pyranose and furanose, each
+  anomer, the 2- and 6-deoxy sugars, glucuronic and L-iduronic acid, the N-acetyl amino sugars, the methyl
+  glycosides and alpha-L-galactopyranose, each with and without its H atoms, are drawn so with no label
+  touching anything and none closer than a word space on a row (`haworthSugars.test.ts`; a furanose's Fischer
+  side chain led down from C-4 drawn half a bond longer than its free place, since a carbon drawn out is
+  never moved and a group across it at that place lies on the near edge's bold bond), except what is not
+  yet clear: a beta-ManNAc drawn with its H atoms, whose NHAc no height sets both off C-3's OH and a word
+  space from C-5's H; and in the five-ring a CH2OH up from a front atom beside a second label up from the other.
+  These stand as before the strict reading, a graze let pass. Groups are led out to them as a chair's are, the tip saying "up" or "down". The
   right-click *Draw flat*, Clean-up keeping it as drawn and the 3D notice are the chair's; laid flat, its near edge's bold and wedge-shaped bonds are drawn plain, as the depth they showed is gone (a look given to a flat bond stays). It is not flipped or fused. A Haworth ring is read by
   its depth, as any ring drawn in perspective is. Known answers (`haworth.test.ts`): beta- and alpha-D-glucopyranose drawn by the tool are
   each the compound of their SMILES, and two; beta laid flat by *Draw flat* is the same compound, and so is the 4C1 chair of it built with
@@ -847,8 +958,10 @@ on a page), and the **Newman projection** (`newman`).
   two swapped one of the chiral pair; a spoke turned round the circle leaves the compound the same.
   Not yet checked in the sweep of what reads a bond's length or direction: label places for a labelled or charged atom of the pair.
 - **Limits.** No five-ring or bridged ring from the tools beyond the Haworth furanose; a ring is fused only on a chair that stands
-  alone (no three-ring system from the tool yet); no boat or twist from a tool (one can be drawn bond by bond); flat to chair is not
-  offered; a fused system is not flipped by the tool; form 0 is reached only by the icon's second click, not on a chair already edited.
+  alone (no three-ring system from the tool yet); no boat or twist from a tool (one can be drawn bond by bond); a flat ring is drawn as
+  a chair only where it is a six-ring of single bonds standing alone (*Draw as chair*, above); a fused system is not flipped by the tool;
+  the icon puts form 0 down only on its second click, not on a chair already edited - *Flip chair* draws the form whose end atoms lie
+  nearest where they were (`chair`, `flipChairMoves`), and *Draw as chair* either form, as above.
 
 *SMILES*, *Scheme*, *Projections*, *Marks on the page* and *Calculations* open and shut their panels a click
 at a time - a double-click's second click not counted (`togglesOn`,
@@ -1402,7 +1515,7 @@ All hover-based, as above.
     is** (the maintainer, 2026-11-14; 2026-11-11 had it so only with the
     pointer on one of them): one atom selected, its label opens with the
     letter; several, the label is typed once and written on every one of
-    them as one undo step ("label 3 atoms: OMe"), the letters shown on each
+    them as one undo step ("change 3 atoms to OMe"), the letters shown on each
     as they are typed, their bonds drawing back for them, the caret on the
     one nearest the pointer, and the count beside it ("3 atoms", those out
     of view counted too). With atoms selected and the pointer on another
@@ -1667,9 +1780,14 @@ All hover-based, as above.
   kept, an atom put on another - is left as drawn and named by its formula
   and why, the others laid out all the same, as one undo step.)
   - **A four- or six-bond metal keeps its donors opposite each other as
-    drawn** (`oppositesKept`): which pairs stand opposite is its isomer -
+    drawn** (`oppositesKept`), and so does a main-group atom of six bonds
+    (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement
+    `arrangedCentre`): which pairs stand opposite is its isomer -
     transplatin and cisplatin are two compounds, as are trans- and
-    cis-[CoCl2(NH3)4]+ - so where the engine set them otherwise, the
+    cis-[CoCl2(NH3)4]+ and trans- and cis-SF4Cl2. A hydrogen bond drawn to
+    the metal is none of its donors, as identity reads them: where the
+    layout cannot then keep the others as drawn, nothing is moved, and
+    that is said. Where the engine set them otherwise, the
     donors' units are moved round the metal into the layout's places:
     each turned about it whole with all it carries, a chelate of two also
     mirrored across the line between its donors, its wedges turned over,
@@ -2259,18 +2377,46 @@ All hover-based, as above.
     its line opens, where it was right-clicked: one coming in curves in
     from outside and joins the circle along the way it goes; one going out
     leaves it so and curves out, its head at its far end. Each is given
-    words at its far end, typed at once, which go with the cycle; *Remove
-    this arrow* takes the one there away. One put there grows - in from
+    words at its far end, typed at once, which go with the cycle. They
+    stand past its head, or back past its tail, a small gap (0.3 of a
+    bond) clear of that end and of the arrow's line, however long they
+    grow and wherever the arrow is round the circle. Where the arrow runs
+    more across than up or down, they stand beside its end and run on
+    away from it; else they stand over or under it (`lib/chem/cycle`
+    `wordsBeyond`). Written again, longer or shorter, they grow and
+    shrink away from the arrow, their side facing it kept where it was.
+    Words are an arrow's own when they are typed at the arrow just put
+    there, or typed or dropped where an arrow that has no words sets its
+    words. They stay its own however long they are made and however they
+    are nudged: they go with the cycle as it is moved, sized, turned,
+    copied and pasted, and are kept so in the file. An arrow without
+    words never takes its neighbour's, and an arrow coming in and one
+    going out at the same place each keep their own. Words become free
+    text when they are dragged on their own well away from where their
+    arrow sets them (more than 0.8 of a bond), or when their arrow is
+    taken away. Words in a drawing saved before this open as free text.
+    Words emptied are gone, as any words are. One arrow of each way can
+    be put at one place: where one of a way is near (within 12 degrees
+    of where the menu was asked for), the menu's row for adding one that
+    way is dimmed, "(one is here)", and the other way's row still adds
+    one. *Remove
+    this arrow* takes the one there away; its words stay where they
+    are, as free text. One put there grows - in from
     its far end, or out from the circle - and one taken away goes the
     same way back.
   - **Turned round** from its menu, each stretch's head travels along it
     to its other end, smallest half way, where it turns; the arrows coming
     in and going out swing across to the other side of where they join,
-    their words carried with them - one step.
+    their words carried with them - one step. Words nudged by hand keep
+    their nudge mirrored with their arrow, so they stay as clear of it.
+    Turned back before the turn is done, everything goes back from where
+    it has got to, the words to exactly where they were.
   - **Selected** by a click on its line, or taken hold of by holding
     still on it a moment; selected, a drag moves it with what is on it and
     the words at its arrows' ends, and its handle at the lower right sizes
-    it, what is on it moved out or in with the line - each one undo step.
+    it, what is on it moved out or in with the line and the words at its
+    arrows' ends going with their arrows, as clear of them as before -
+    each one undo step.
   - **How far its arrows stop short** (the maintainer, 2026-10-16): half
     a bond, or what its menu sets for the cycle - a quarter, half, three
     quarters or a whole bond. Selected, each end of its arrows shows a
@@ -2408,7 +2554,47 @@ All hover-based, as above.
     Pd₂(dba)₃, Pd(PPh₃)₄), a prefix's t- in italics at a word's start
     (*t*-BuOK, not the o of co-solvent), a sign at a formula's end its
     charge (NH₄⁺); what has no letter in it - 60 °C, 12 h, (1:1), + - as
-    typed. Line under line, each centred, in the labels' typeface and size.
+    typed. A word is a formula only where it reads as one
+    (`lib/chem/captions` `formulaUnits`):
+    - each of its parts that has a count after it, or begins with a
+      capital, is an element's symbol (D too), R or X, or a group, ligand
+      or reagent Meno knows - the chemist's own abbreviations with them;
+      what a bracket holds is read the same way; nothing stands between
+      them but brackets, a dot (CuSO₄·5H₂O), a hyphen, a bond or a prime;
+      and a deuterated solvent's d and count after a hyphen is a count
+      (DMSO-d₆, its d upright).
+    - L, M and Ln are a ligand, a metal and a lanthanide (L₂Pd, ML₂,
+      M(CO)₆, Ln(OTf)₃) where one of them is counted or holds a bracket,
+      beside a metal or with no other capital in the word; else they are
+      letters of a name (B3LYP, PM6, IL6).
+    - A name keeps its digits as typed: AB1_CD002, TS1, Fig2, Run12, XPhos
+      Pd G3. So does an element's symbol and a number alone - P450, H1,
+      C18, S1, B12, C2 - but for an element's own molecules (H₂, D₂, N₂,
+      O₂, O₃, F₂, Cl₂, Br₂, I₂, S₈, P₄, C₆₀, C₇₀, X₂); and a short list of
+      names of mechanisms written as formulae are (`AS_TYPED_WORDS`: SN1,
+      SN2, SN2', SNi, SRN1, E1, E2, E1cB), within brackets, before a
+      stop or a comma and before a hyphen too - (SN2), SN2., SN2-type, the
+      words after the hyphen set as any; and pH with a number (pH7,
+      pH7.4).
+    - A sign at a word's end is a charge only on a formula or an element's
+      symbol (H⁺, Cl⁻, NH₄⁺, M⁺), and the electron (e⁻, 2e⁻); else it is
+      a hyphen as typed (ortho-, tert-, TS1-). Its number goes up with it:
+      a metal's one digit, M's and Ln's too (Fe³⁺, Cu²⁺, M²⁺, Ln³⁺), a
+      closing square bracket's ([Fe(CN)₆]⁴⁻; without a sign, [Rh(cod)Cl]₂
+      keeps its count), and the last of two digits or more where it is 2
+      to 9, a charge never being written 0 or 1 (SO₄²⁻, Cr₂O₇²⁻, Hg₂²⁺;
+      C₆₀⁻); one digit on a formula of several parts or a nonmetal stays
+      its count (PF₆⁻, MnO₄⁻, N₃⁻).
+    - The rule cannot tell some: a locant written as a formula is (C7-H,
+      C2-C3, N1-H, 6-H2), set as a formula; a cluster's charge after its
+      count (Au25-, set Au₂⁵⁻); names of cells and proteins written as
+      formulae are (CD4, PC3), set so; O2- and S2-, set as superoxide and
+      disulfide (O₂⁻, S₂⁻) - an oxide's or a sulfide's charge is set by
+      selecting the 2 and *Superscript*. *Superscript* and
+      *Subscript* raise and lower letters, but nothing yet sets a count
+      back on the line.
+
+    Line under line, each centred, in the labels' typeface and size.
   - Put down near an arrow - within its length and two and a half ems of
     it - they go over it or under it, on the side they were put, centred on
     its middle and half an em clear of it, beyond any words already there;
@@ -2513,8 +2699,10 @@ All hover-based, as above.
       from the palette (Settings, *General*), where they are right-clicked
       or among a selection. The words stay plain text: the marks are kept
       beside them as ranges of their letters, so that copying, smart words
-      and finding words are as they were. A formula's counts stay low and
-      its prefixes in italics, whatever is marked. Bold is drawn on the
+      and finding words are as they were. A formula's counts are low and
+      its prefixes in italics where nothing is marked; letters marked
+      *Superscript* or *Subscript* are raised or lowered as marked, a
+      count too. Bold is drawn on the
       canvas as an outline of the letters' own colour, and as bold type
       in pictures.
     - *Lists*: a line that starts - after a tab for each level it is in,
@@ -2600,8 +2788,11 @@ lipids each have their own way of being drawn, which it should know.
    (`chem/layoutWorker.ts`), as a large structure takes it up to a second.
    - What the engine is given is read out of the drawing itself
      (`lib/layout/drawn.ts`): each centre's configuration from its wedges,
-     read as RDKit reads them, and each double bond's from its sides. So
-     Clean-up no longer needs RDKit, and works before it is set up.
+     each read at its narrow end, its centre's: the atom at the wide end
+     of a solid wedge in front of the page, of a hashed wedge behind it,
+     and a hashed line from a centre read as the hashed wedge it states
+     (`perception/stereo/from2d.ts`) - and each double bond's from its
+     sides. So Clean-up needs no plugin, and works before any is set up.
    - An H drawn on a stereocentre is taken as the centre's own: kept if
      the engine draws one there, taken away if not, and one added where the
      engine draws an H the drawing had not. An H that is more than an H -

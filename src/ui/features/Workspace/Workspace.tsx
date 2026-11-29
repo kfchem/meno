@@ -148,7 +148,6 @@ import {
   presentIntent,
   saveIntent,
   shortcutLabel,
-  undoIntent,
 } from "../../../lib/doc/shortcuts";
 import { chemWorker, rolePlugin, useChem } from "../../../lib/roles/worker";
 import { stopWorker } from "../../../lib/plugins/process";
@@ -180,6 +179,7 @@ import { EYE_HEIGHT, eyeOf } from "./utils/page";
 import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import QuickAdd from "./QuickAdd";
+import { useSpaceTwice } from "./hooks/useSpaceTwice";
 import Captions2D from "./components/Captions2D";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
@@ -217,8 +217,8 @@ import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
-import { cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
-import { branchPath, CYCLE_RADIUS, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
+import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
+import { branchBeyond, branchPath, CYCLE_RADIUS, MARGIN as CYCLE_MARGIN } from "../../../lib/chem/cycle";
 import { CONVERSATION_FRAME } from "./conversation/ops";
 import { inRow } from "./components/structureDrag";
 import { pickedStructure } from "./utils/pdfStructures";
@@ -255,6 +255,7 @@ import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
+import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
 import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
@@ -1184,42 +1185,38 @@ function WorkspaceContent({
   const askDeleteStep = useEditor((s) => s.askDeleteStep);
   const askDeleteSet = useEditor((s) => s.askDeleteSet);
   const setsNow = useEditor((s) => s.sets);
-  // An undo or a redo that would take away a running step is held, and asks
-  // first what deleting it asks (heard before the app's own undo, App.tsx)
+  // Steps back or forward asked of this page's document - by the keys, Edit > Undo, the title bar's
+  // Undo or its history, all one way (lib/doc/takeSteps) - are held first where they should be: an undo
+  // or a redo that would take away a running step asks first what deleting it asks
   const askUndo = useEditor((s) => s.askUndo);
   useEffect(() => {
-    if (!active) return;
+    const doc = documentOf(store);
+    if (!active || !doc) return;
     // (not in a talk, where Escape ends the talk: a pen's stroke there is let be)
     const escape = () => {
       if (!store.getState().presenting) sendEscape();
     };
-    const onKey = (e: KeyboardEvent) => {
-      // (words typed on the page: their field's undo is theirs - undoIntent leaves it the keys)
-      const intent = undoIntent(e);
-      if (!intent) return;
+    const held = holdSteps(doc, (n) => {
       const s = store.getState();
-      // (an undo come from elsewhere while they are typed: nothing, never the document's under them;
-      // a gesture under way - a chain, a shape, a drag: let go as Escape lets it go, by its own Escape, and nothing more)
+      // (asked from elsewhere while words are typed on the page - their field's undo is theirs: nothing, never the document's
+      // under them; a gesture under way - a chain, a shape, a drag: let go as Escape lets it go, by its own Escape, and nothing more)
       const words = wordsUnderWay(s);
       if (words || gestureUnderWay(s) || viewPanning()) {
-        e.preventDefault();
-        e.stopPropagation();
         if (!words) escape();
-        return;
+        return true;
       }
-      if (!s.holdUndo(intent)) return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    window.addEventListener("keydown", onKey, true);
+      return s.holdUndo(n);
+    });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
     const lost = letLostGesturesGo(window, () => store.getState(), escape);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
+      held();
       lost();
     };
   }, [active, store]);
   const closeQuickAdd = useCallback(() => store.getState().setQuickAdd(null), [store]);
+  // (Space pressed twice on the page: Quick Add's field alone, in the middle of the view - not over a menu: hooks/useSpaceTwice)
+  useSpaceTwice(active, { store, canvas: () => domRef.current, toWorld: clientToWorld, shut: () => !!menu });
   // the canvas, for a menu to stand at its point on the page, and the view to ease along for it (useMenuAt)
   const menuAnchor = useMemo<MenuAnchor>(
     () => ({
@@ -1281,6 +1278,17 @@ function WorkspaceContent({
   const menuLink = menuMolecule ? linkOf(menuMolecule, store.getState().fullModel) : null;
   // a record of a stack of drawings right-clicked: its stack laid out as a grid, or stacked again
   const menuAtom = menu && (menu.kind === "atom" || menu.kind === "bond") && menu.id != null ? structureAt(menu.kind, menu.id) : null;
+  // (a flat six-ring right-clicked: drawn as a chair - or why not - worked out once for the menu opened on this drawing, not each time it is drawn)
+  const chairAtMenu = useMemo(() => {
+    if (!menu || (menu.kind !== "atom" && menu.kind !== "bond") || menu.id == null) return null;
+    const at = structureAt(menu.kind, menu.id);
+    if (at == null) return null;
+    const ids = fragmentOf(model, at);
+    if (isProjection(model, ids)) return null;
+    const part = { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
+    const atom = menu.kind === "atom" ? menu.id : model.bonds.find((b) => b.id === menu.id)?.a;
+    return atom == null ? null : chairFromFlat(part, atom);
+  }, [menu, model, structureAt]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
     menuStack && recordsOf(store.getState().fullModel, menuStack.id).length > 1
@@ -2122,6 +2130,7 @@ function WorkspaceContent({
             within={quickAdd.within}
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
+            typed={!!quickAdd.typed}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -2614,16 +2623,21 @@ function WorkspaceContent({
             // (where on its line it was right-clicked: an arrow put there; one there already, near it, can be taken away)
             const at = cyclePointed.id === cy.id ? cyclePointed.angle : 0;
             const branches = cy.branches ?? [];
-            const near = branches.findIndex((b) => Math.abs(Math.atan2(Math.sin(b.at - at), Math.cos(b.at - at))) < (12 * Math.PI) / 180);
+            const there = arrowsNear(branches, at);
+            const near = there.index;
             const add = (way: "in" | "out") => {
+              // (one arrow of each way at a place, at most: one near there already that way is not put there again)
+              if (there[way]) return;
               st.updateCycle(cy.id, { branches: [...branches, { at, way }] });
-              // (its words written at once where its far end is: Escape, or nothing written, leaves it without)
-              const label = branchPath(cy, { at, way }, NOMINAL_BOND_LENGTH).label;
-              st.setCaptionEdit({ id: null, at: label });
+              // (its words written at once, set on from its far end the gap clear of it as they grow, and kept as its own: Escape, or nothing written, leaves it without)
+              const path = branchPath(cy, { at, way }, NOMINAL_BOND_LENGTH);
+              st.setCaptionEdit({ id: null, at: path.end, beyond: { ...branchBeyond(path, NOMINAL_BOND_LENGTH), clear: path.points }, branch: { cycle: cy.id, at, way } });
             };
             return {
               onIn: () => add("in"),
               onOut: () => add("out"),
+              inHere: there.in,
+              outHere: there.out,
               ...(near >= 0 ? { onRemoveArrow: () => st.updateCycle(cy.id, { branches: branches.filter((_, i) => i !== near) }) } : {}),
               ccw: !!cy.ccw,
               onTurn: () => turnCycle(store, cy.id),
@@ -2794,17 +2808,7 @@ function WorkspaceContent({
             if (at != null) store.getState().selectStructure(at);
           }}
           asChair={(() => {
-            // (a flat six-ring right-clicked: drawn as a chair - or why not, where its configuration is not drawn)
-            if (menu.kind !== "atom" && menu.kind !== "bond") return undefined;
-            const at = structureAt(menu.kind, menu.id);
-            if (at == null || menu.id == null) return undefined;
-            const st = store.getState();
-            const ids = fragmentOf(st.model, at);
-            if (isProjection(st.model, ids)) return undefined;
-            const part = { atoms: st.model.atoms.filter((a) => ids.has(a.id)), bonds: st.model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
-            const atom = menu.kind === "atom" ? menu.id : st.model.bonds.find((b) => b.id === menu.id)?.a;
-            if (atom == null) return undefined;
-            const made = chairFromFlat(part, atom);
+            const made = chairAtMenu;
             if (!made) return undefined;
             if ("refused" in made) return { why: made.refused };
             return {
