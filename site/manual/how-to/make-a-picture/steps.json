@@ -1,0 +1,76 @@
+{
+  "meno": "0.1.29",
+  "size": {
+    "width": 2400,
+    "height": 1560
+  },
+  "needs": [
+    "Blender"
+  ],
+  "steps": [
+    {
+      "id": "choose",
+      "shot": "01-choose.webp",
+      "mark": {
+        "kind": "shortcut",
+        "text": "A"
+      }
+    },
+    {
+      "id": "right-click",
+      "shot": "02-right-click.webp",
+      "mark": {
+        "kind": "rightclick",
+        "x": 820,
+        "y": 830,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "render",
+      "shot": "03-render.webp",
+      "mark": {
+        "kind": "click",
+        "x": 850,
+        "y": 1062,
+        "w": 476,
+        "h": 64
+      }
+    },
+    {
+      "id": "eevee",
+      "shot": "04-eevee.webp",
+      "mark": {
+        "kind": "click",
+        "x": 846,
+        "y": 1082,
+        "w": 368,
+        "h": 50
+      }
+    },
+    {
+      "id": "render-go",
+      "shot": "05-render-go.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1410,
+        "y": 1442,
+        "w": 146,
+        "h": 68
+      }
+    },
+    {
+      "id": "let-go",
+      "shot": "06-let-go.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1900,
+        "y": 1450,
+        "w": 0,
+        "h": 0
+      }
+    }
+  ],
+  "result": "result.webp"
+}

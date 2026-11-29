@@ -1,0 +1,133 @@
+{
+  "meno": "0.1.29",
+  "size": {
+    "width": 2400,
+    "height": 1560
+  },
+  "needs": [
+    "RDKit",
+    "Claude"
+  ],
+  "steps": [
+    {
+      "id": "open-quick-add",
+      "shot": "01-open-quick-add.webp",
+      "mark": {
+        "kind": "doubleclick",
+        "x": 800,
+        "y": 300,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "type-smiles",
+      "shot": "02-type-smiles.webp",
+      "mark": {
+        "kind": "type",
+        "text": "NCC(=O)O"
+      }
+    },
+    {
+      "id": "put-down",
+      "shot": "03-put-down.webp",
+      "mark": {
+        "kind": "key",
+        "text": "Enter"
+      }
+    },
+    {
+      "id": "open-quick-add-again",
+      "shot": "04-open-quick-add-again.webp",
+      "mark": {
+        "kind": "doubleclick",
+        "x": 786,
+        "y": 522,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "conversation",
+      "shot": "05-conversation.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1432,
+        "y": 504,
+        "w": 72,
+        "h": 72
+      }
+    },
+    {
+      "id": "move-in",
+      "shot": "06-move-in.webp",
+      "mark": {
+        "kind": "drag",
+        "x": 768,
+        "y": 332,
+        "w": 0,
+        "h": 0,
+        "path": [
+          [
+            768,
+            332
+          ],
+          [
+            504,
+            828
+          ]
+        ]
+      }
+    },
+    {
+      "id": "field",
+      "shot": "07-field.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1100,
+        "y": 1168,
+        "w": 0,
+        "h": 0
+      }
+    },
+    {
+      "id": "type-question",
+      "shot": "08-type-question.webp",
+      "mark": {
+        "kind": "type",
+        "text": "Which functional groups does this molecule have? Answer in one short line."
+      }
+    },
+    {
+      "id": "ask",
+      "shot": "09-ask.webp",
+      "mark": {
+        "kind": "key",
+        "text": "Enter"
+      }
+    },
+    {
+      "id": "allow",
+      "shot": "10-allow.webp",
+      "mark": {
+        "kind": "click",
+        "x": 1458,
+        "y": 948,
+        "w": 120,
+        "h": 70
+      }
+    },
+    {
+      "id": "let-go",
+      "shot": "11-let-go.webp",
+      "mark": {
+        "kind": "click",
+        "x": 300,
+        "y": 1450,
+        "w": 0,
+        "h": 0
+      }
+    }
+  ],
+  "result": "result.webp"
+}
