@@ -778,7 +778,12 @@ on a page), and the **Newman projection** (`newman`).
   A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, paused or not, and
   nowhere between: the one whose seen direction is nearest the pointer's. Let go toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
-  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). All of it in page units: the same at every zoom.
+  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position held by a bond of a ring - a
+  ring drawn on the chair by hand, its bond at a ring-fusion atom, or a chain closed back onto the ring - holds no group to change places with:
+  the group let go toward it rests at its own position and nothing else moves, as carrying that ring across would pull it out of shape and
+  leave the ring's other atom with no configuration or with the opposite one. Known answers (`chairExchange.test.ts`): at every place of every
+  chair and fused pair the tool draws, short places too, the exchanged centre reads the other configuration and every other its own.
+  All of it in page units: the same at every zoom.
   Such a bond joins another atom only where the pointer is let go ON that atom, never by the reach that joins other strokes (`JOIN_REACH`): a
   group led up into a Haworth ring's picture toward the atom above it stays a group. The bond after a group - out of its first atom while that
   atom has that one bond and stands at its free position - turns 120 degrees from the group's bond, to the pointer's side, held or paused, and
