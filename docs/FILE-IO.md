@@ -289,8 +289,8 @@ definition (`writeXyz`, `lib/chem/xyzWriter.ts`):
   none), then, where there are several frames, `frame i/n`, then, where the
   frame's energy is known, `E = <hartrees to ten decimals> Eh`: for
   example `water frame 2/3 E = -76.0261000000 Eh`. Where the frame did
-  not finish - it failed, or its marks of which frames failed did not
-  read - why, after it, as an SD file's `> <Failed>` says it:
+  not finish - it failed, or whether it finished is not known, its file's
+  record of which frames failed not read - why, after it, as an SD file's `> <Failed>` says it:
   `oh frame 2/2 E = -75.3900000000 Eh failed: not converged: stopped at
   200 cycles`, so that no reader takes its energy for a result. On one
   line, and plain text, which programs that read the layout take as a
@@ -1015,7 +1015,11 @@ work.meno (zip)
   places in it; docs/PDF.md, step 3), and words given a size of their own
   or letters marked keep them (`captions[].size`, in points, and
   `captions[].marks`: ranges of their letters, each bold, italic, a colour
-  or raised or lowered; docs/EDITOR-2D.md, *Text*). Pictures on the page are listed in
+  or raised or lowered; docs/EDITOR-2D.md, *Text*). Words of a catalytic
+  cycle's arrow coming in or going out name it (`captions[].branch`: the
+  cycle's `id`, the angle `at` where the arrow joins the circle, and its
+  `way`, `in` or `out`; docs/EDITOR-2D.md, *Catalytic cycles*); one naming
+  an arrow the file does not hold reads as free words. Pictures on the page are listed in
   `pictures`, each by its image's SHA-256 with its place, size and turn
   (docs/PDF.md, step 4a); one cut out of a PDF keeps where it came from
   (`pictures[].from`: the PDF's SHA-256, its page and the box on it;
@@ -1162,8 +1166,9 @@ work.meno (zip)
     frames"). The molecule is kept whole - its geometry, frames, energies
     and the rest - and marked so (`marksUnread`), which is saved with it.
     Its frames are never taken for minima: *Populations* and *Energy
-    window* refuse it, saying "its frames' marks could not be read, so
-    whether it is a minimum is not known", its chip gives no shares, and
+    window* refuse it, saying "whether it finished, and so whether it is
+    a minimum, is not known: its file's record of which frames failed
+    could not be read", its chip gives no shares, and
     each of its entries says it as its status. The mark, like each frame's
     failure and imaginary frequencies, goes with its frames wherever a
     molecule is made of some of them - a step's results (*Duplicates*,
@@ -1245,9 +1250,20 @@ left out, with its size.
   another computer has its jobs' files in the `.meno` it was opened from.
   Saved again, Meno reads them from that file as the new one is written -
   each checked against its SHA-256 - while that file is still as it was
-  opened (its size and when it was written). Where it has changed, or the
-  workspace was opened with no path, they are kept from what was held of
-  it as it was opened, through the page.
+  opened (its size and when it was written). Each save then notes the file
+  it has just written, as Meno finds it the moment it is in its place, as
+  where every job file it holds is: the
+  next save reads them from that file in the same way, so that the second
+  save of a session, and every one after, costs the page what the first
+  did - never every job file read back into the page and packed again.
+  Where the file has changed since, or the workspace was opened with no
+  path, they are kept from what was held of it as it was opened, through
+  the page. A file written over by something else in a way that keeps its
+  size and time, so that it no longer holds what was noted, fails the save
+  as it is written - the file there left as it was - and Meno makes the
+  save again at once without that file, keeping each job file from what
+  the page holds of it; one it holds nothing of is recorded as not had,
+  as above.
 - **Raw outputs can name this computer.** A program's output and its logs
   often hold the user's name, the folders it ran in and the computer's
   name: Gaussian and ORCA print the host they ran on, for one. Meno never
