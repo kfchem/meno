@@ -197,3 +197,32 @@ describe("Quick Add's Calculations rows", () => {
     expect(html(true)).toContain(`style="width:${width}px"`);
   });
 });
+
+describe("Quick Add opened by Space pressed twice", () => {
+  const typed = (x = 400, y = 300) =>
+    renderToString(<QuickAdd typed x={x} y={y} within={{ width: 800, height: 600 }} steps={[]} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={async () => {}} onStep={none} onClose={none} />);
+
+  it("is its field for a SMILES or a name alone, open, the caret's to take: no row of icons, no rule over it", () => {
+    const html = typed();
+    expect(html).not.toContain('class="flex items-center gap-0.5"');
+    expect(html).not.toContain('aria-label="Calculations"');
+    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-mx-1 px-1 overflow-hidden"><form class="pb-0.5"/);
+    expect(html).toContain('aria-label="SMILES"');
+    expect(html).not.toMatch(/inert=""><form/);
+  });
+
+  it("stands about the point it is given - the middle of the view - as wide as Quick Add's field", () => {
+    const html = typed(400, 300);
+    const row = 10 * (36 + 2) + 8 + 9;
+    expect(html).toMatch(new RegExp(`left:${400 - row / 2}px;top:${300 - 22}px`));
+    expect(html).toMatch(new RegExp(`<form class="pb-0.5" style="width:${row - 8}px"`));
+  });
+
+  it("comes in eased, as Quick Add does: from nothing, a little lower and smaller, about its middle", () => {
+    const html = typed();
+    const card = /<div role="toolbar"[^>]*style="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(card).toMatch(/opacity:0/);
+    expect(card).toMatch(/transform:translateY\(4px\) scale\(0\.985\)/);
+    expect(card).toMatch(/transform-origin:center/);
+  });
+});
