@@ -96,6 +96,10 @@ built the way the 2D layers are, rather than the viewer moved in as it is.
 4. **One canvas, drawn only when needed.**
    - A 3D molecule's turning, with its inertia, requests frames while it
      moves, as panning does.
+   - What moves on its own for as long as something lasts - a running
+     step's marks - asks for frames only while the page is seen, and not
+     where the system asks for less motion (`pageGl/runningTick`: the one
+     place that decides it).
    - Atoms and bonds are instanced, so that a hundred conformers overlaid
      stay smooth.
 5. **The rules already in place hold.**
@@ -331,11 +335,12 @@ Taken while stage 1 was built, on 2026-10-03:
   - measured afresh in whatever frame is shown;
   - the pointer goes through a value to the molecule, but the menu and
     Delete over it are the measurement's.
-  - pictures - SVG, PNG, and the EMF for Office - draw them too, as the
-    canvas does: the line (a distance's dashed) and a faint fan in the
-    measurement's blue, and the value on a white ground, as large as the
-    drawing's R and S (agreed 2026-10-05). The frames chip is not drawn: it
-    is a control.
+  - pictures - SVG, PNG, and the EMF for Office - draw them too: the line
+    (a distance's dashed) and a faint fan in the measurement's blue, in
+    depth among the atoms, and the value beside it on a white ground, as
+    large as the drawing's R and S (agreed 2026-10-05), over no atom and
+    no bond the picture draws. The frames chip is not drawn: it is a
+    control.
   - The lines and fans are drawn into the molecules' image, with Meno's
     own drawing of them, so that they stand in depth among the atoms as on
     the canvas: a line running behind a ball is hidden by it (the
@@ -344,11 +349,29 @@ Taken while stage 1 was built, on 2026-10-03:
     as text. Without WebGL to draw the image, the molecules are drawn as
     discs, and the lines over them.
   - In a picture, a value is written where the canvas writes it, when it
-    covers no atom there. When it would, it moves off: beside its line,
-    on the side away from the molecule's middle, clear of the atoms and of
-    the values written before it. At that size, a value on a short
-    distance - an O and an N across two bonds - covered the very atoms it
-    measured (found on Windows, 2026-10-05).
+    stands clear there - a quarter of its letters' size off - of every
+    atom and bond the picture draws, every atom number drawn where the
+    sticks meet (the Sticks look) and every value written before it. When
+    it does not, it moves off: beside its line, on the side away from the
+    molecule's middle - for a line through the middle, as a ring's 1,4
+    distance is, the upper side (for a line up the page, the right), so
+    that turning the molecule a little does not send it across - near its
+    line, at the first clear place found round it, a little further out
+    each time. A hydrogen the look hides is not drawn, so not in the way.
+    At that size, a value on a short distance - an O and an N across two
+    bonds - covered the very atoms it measured (found on Windows,
+    2026-10-05); one across a ring is wider than the ring, and goes out
+    past it - further, space-filling, where the balls are larger. Of the
+    clear places, one plainly nearer its own line than any other
+    measurement's (by half its letters' size) is taken first, so that it reads as that line's; where there is none,
+    as with many lines through one place, it may stand nearer another's,
+    and nothing joins it to its own. In a molecule so crowded that no
+    place near the line is clear, the value goes where it covers least.
+  - What a molecule says over itself in a picture (*No H in file*, *C–H
+    hidden* and the rest: *Said over it*, below) is written after the
+    values and goes round them: up, or sideways along the molecule's top,
+    only as far as it must to stand clear of each by as much as a value
+    keeps; the picture grows to hold it.
 - **Frames.**
   - A molecule with frames has a chip under it: which frame, of how many.
     Clicked, the chip opens to a slider; clicked again, or with a press
@@ -801,7 +824,11 @@ Taken on 2026-10-13:
   for (THF, DMSO, MeOH, Et3N). A bare atom - Na+, Cl-, a lone metal, a label
   of nothing known - is not: alone, Meno says that one atom alone has no 3D
   structure; beside others made - a salt's counter-ions - it is left out,
-  and a notice names it (`standsForMolecule`, `bareWords`, chem/make3d).
+  and a notice names it and the way to take it along: "Na+ was left out:
+  one atom alone has no 3D structure. To take it with its counter-ion,
+  select both, right-click and choose Make one structure first." Made one structure,
+  an ion and its counter-ion are made in 3D as one molecule
+  (`standsForMolecule`, `bareWords`, chem/make3d).
 - **Rising out of the drawing.** Turned to lie over the drawing (Horn's
   quaternion, `utils/align3d`), its atoms grow on the drawing's, go over
   to their places in 3D as it comes up off the page, and it moves to rest
@@ -855,7 +882,9 @@ Taken on 2026-10-13:
   "No R or S: its groups lie nearly in a plane here." where its places
   give it no sense (its volume under the flat bound, never a sign
   guessed), "No R or S: this N does not keep a configuration." for an N
-  that exchanges its H (as the drawing's tip says it), and the drawing's
+  that exchanges its H (as the drawing's tip says it), "No Ra or Sa: the
+  groups at its two ends lie nearly in one plane here." for an allene
+  whose places give it no hand, and the drawing's
   words for a structure too large to work out; the units of one reason on one row,
   named by their atoms (C4, C7), counted past six. Nothing is said of an
   atom or a bond that is no unit - two of its groups alike (under the
@@ -2196,7 +2225,9 @@ as R and S are, cannot be told from its neighbours'.
   is drawn smaller, and not at all under half its size. While the molecule
   turns, a number keeps its place for as long as it still fits there, and
   glides to a new one rather than hopping. Past 600 atoms every number is
-  set in its ball's middle.
+  set in its ball's middle. The numbers keep their places while the page
+  is moved or zoomed, and are placed again when the molecule is turned or
+  changes shape (a film, a conformer's frame, a style going over).
 - **Too small to read.** A number whose digits would be under 6 pixels
   high on the screen is not drawn, so that, zooming out, the hydrogens'
   go first. Numbers come and go eased (0.08 s), each on its own.
@@ -2427,7 +2458,9 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   no room over it in the view - never as the molecule itself is pointed at; a
   screen reader reads them at rest (`components/NotesMark3D`; the
   maintainer, 2026-11-25). None where there is nothing to say. Every
-  picture made of it (SVG, PNG, EMF) says them over it in words.
+  picture made of it (SVG, PNG, EMF) says them over it in words, centred
+  over its highest atom, moved up or sideways only as far as it must to
+  stand clear of a measurement's value (*Measurements*, above).
 - **Found from its shape.** As a molecule comes in, opened or pasted,
   with its orders unknown, they are sought once - with the request its
   formula is drawn by (`drawing_of`, `perceive`: RDKit's

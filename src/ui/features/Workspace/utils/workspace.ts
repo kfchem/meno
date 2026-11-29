@@ -40,6 +40,7 @@ import { sha256Hex } from "../../../../lib/binary/sha256";
 import type { CalcSource } from "../../../../lib/calc/output";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { jobFilesNamed, jobFilesNotHadSaid, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
+import { withEnding } from "../../../../lib/io/beside";
 
 export const WORKSPACE = "meno-workspace";
 /** The version a workspace's JSON is written at: 2 since sets keep their members (docs/FILE-IO.md, *The workspace file*). */
@@ -298,7 +299,7 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   for (const p of state.pictures ?? []) {
     want({ sha256: p.sha256, name: p.name, media: p.media, asked: { sha256: p.sha256 }, bytes: async () => pictureBytesNow(p.sha256) });
     // (a film on a transparent background: its film with transparency beside it, once)
-    if (p.forSlides) want({ sha256: p.forSlides, name: p.name.replace(/\.mp4$/i, "") + ".mov", media: FILM_FOR_SLIDES, asked: { sha256: p.forSlides }, bytes: async () => pictureBytesNow(p.forSlides!) });
+    if (p.forSlides) want({ sha256: p.forSlides, name: withEnding(p.name, "mov"), media: FILM_FOR_SLIDES, asked: { sha256: p.forSlides }, bytes: async () => pictureBytesNow(p.forSlides!) });
   }
   const all = [...wanted.values()];
   const places = savedPath && isWorkspaceFile(savedPath) ? [savedPath] : [];
@@ -409,7 +410,7 @@ export function keptNamedIn(text: string): KeptName[] {
     ...ws.texts.map((t) => ({ sha256: t.sha256, name: t.name, media: "text/plain" })),
     ...ws.pdfs.map((p) => ({ sha256: p.sha256, name: p.name, media: "application/pdf" })),
     ...(ws.drawn.pictures ?? []).map((p) => ({ sha256: p.sha256, name: p.name, media: p.media })),
-    ...(ws.drawn.pictures ?? []).flatMap((p) => (p.forSlides ? [{ sha256: p.forSlides, name: p.name.replace(/\.mp4$/i, "") + ".mov", media: FILM_FOR_SLIDES }] : [])),
+    ...(ws.drawn.pictures ?? []).flatMap((p) => (p.forSlides ? [{ sha256: p.forSlides, name: withEnding(p.name, "mov"), media: FILM_FOR_SLIDES }] : [])),
   ];
 }
 

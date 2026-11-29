@@ -289,8 +289,8 @@ definition (`writeXyz`, `lib/chem/xyzWriter.ts`):
   none), then, where there are several frames, `frame i/n`, then, where the
   frame's energy is known, `E = <hartrees to ten decimals> Eh`: for
   example `water frame 2/3 E = -76.0261000000 Eh`. Where the frame did
-  not finish - it failed, or its marks of which frames failed did not
-  read - why, after it, as an SD file's `> <Failed>` says it:
+  not finish - it failed, or whether it finished is not known, its file's
+  record of which frames failed not read - why, after it, as an SD file's `> <Failed>` says it:
   `oh frame 2/2 E = -75.3900000000 Eh failed: not converged: stopped at
   200 cycles`, so that no reader takes its energy for a result. On one
   line, and plain text, which programs that read the layout take as a
@@ -687,7 +687,12 @@ How these behave:
   failure is said. Meno stopped as it writes leaves the file as it was too,
   its hidden copy perhaps beside it; the next save of that file takes away
   such a copy left more than six hours before (`sweep_parts`): one can be as
-  large as the file.
+  large as the file. The page that asked for a save stopping under Meno
+  stops nothing of it: bytes handed over are written to the end, and the
+  file is as saved - or, where the write then fails, as it was; bytes not
+  yet handed over are never written after it, and the file is as it was.
+  Which it is, the page started again says once the write has ended, and
+  only then opens that file again (ARCHITECTURE.md, *When the page stops*).
 - **A workspace's file is never larger than Meno can open again** (#555).
   Opening reads the whole file into the page, and the reader takes no ZIP64
   (`lib/binary/zip.ts`), so a file of 4 GB or more would never open. On a
@@ -1015,7 +1020,11 @@ work.meno (zip)
   places in it; docs/PDF.md, step 3), and words given a size of their own
   or letters marked keep them (`captions[].size`, in points, and
   `captions[].marks`: ranges of their letters, each bold, italic, a colour
-  or raised or lowered; docs/EDITOR-2D.md, *Text*). Pictures on the page are listed in
+  or raised or lowered; docs/EDITOR-2D.md, *Text*). Words of a catalytic
+  cycle's arrow coming in or going out name it (`captions[].branch`: the
+  cycle's `id`, the angle `at` where the arrow joins the circle, and its
+  `way`, `in` or `out`; docs/EDITOR-2D.md, *Catalytic cycles*); one naming
+  an arrow the file does not hold reads as free words. Pictures on the page are listed in
   `pictures`, each by its image's SHA-256 with its place, size and turn
   (docs/PDF.md, step 4a); one cut out of a PDF keeps where it came from
   (`pictures[].from`: the PDF's SHA-256, its page and the box on it;
@@ -1173,8 +1182,9 @@ work.meno (zip)
     frames"). The molecule is kept whole - its geometry, frames, energies
     and the rest - and marked so (`marksUnread`), which is saved with it.
     Its frames are never taken for minima: *Populations* and *Energy
-    window* refuse it, saying "its frames' marks could not be read, so
-    whether it is a minimum is not known", its chip gives no shares, and
+    window* refuse it, saying "whether it finished, and so whether it is
+    a minimum, is not known: its file's record of which frames failed
+    could not be read", its chip gives no shares, and
     each of its entries says it as its status. The mark, like each frame's
     failure and imaginary frequencies, goes with its frames wherever a
     molecule is made of some of them - a step's results (*Duplicates*,

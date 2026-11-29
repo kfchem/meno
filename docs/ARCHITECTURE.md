@@ -62,7 +62,7 @@ src/
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core
-                          reads), facts.ts (a graph's neighbours, bonds, pieces and rings, worked out once per graph object), rings.ts (the smallest set of smallest rings, and what two rings share: spiro, fused, bridged), aromatic.ts (Meno's rule for an aromatic ring: an atom's pi electrons, counted 4n + 2 by ring and by pair of rings fused at a bond; its list of the elements that give a ring a lone pair is the one lib/chem/aromaticSides takes for a five-ring drawn as aromatic), elements.ts (what kind of element: the metals, the elements that are none, and each set a reader takes, under its name), hydrogens.ts (an atom's hydrogens that are no atoms of their own, counted once - hydrogenCounts, an aromatic bond by its Kekulé order - the valence they are counted against, and Meno's other valence tables side by side, each under its name - a formula's, a label's, a carrier's, OpenSMILES's, and the lone pair's and the CIP's valence electrons - each imported back by the file whose table it is; lib/chem/molecule re-exports the count), kekule.ts (Kekulé orders for aromatic bonds; lib/chem/kekulize re-exports them), fold.ts (the one test of a plain hydrogen, plainHydrogen, and the one fold of them into the atoms they are on, hydrogensFolded, its configuration carried; lib/chem/identity re-exports the fold), chalcogenEnds.ts (the end chalcogens on P, As, Sb, S, Se and Te as identity compares them: the uncharged form, and the ends of one centre sharing their double bonds, charges and - within one element - hydrogens), flatRings.ts (the rings a structure holds flat and its aromatic atoms as drawn, by aromatic.ts's rule: what a conformer search, what a structure leaves open and the lone-pair rule ask; lib/chem/aromaticity and lib/chem/conformersSought re-export them), stereo/units.ts (where a structure can carry a configuration and carries none, and identity's fill of each that sets nothing - filledIn; lib/chem/identity imports it back and re-exports it), stereo/candidates.ts (Meno's candidates by shape: every atom and bond that can carry a configuration, whether it carries one or not, each with why, and why not for a place asked that cannot - centres of four groups and of three with a lone pair, double bonds, runs of cumulated double bonds, axes the drawing states; the drawing's reader, stereo/from2d, reads a configuration only where it puts a centre), stereo/movingCN.ts (the C=N bonds whose E/Z is none of their own, with why; lib/chem/stereoOpen re-exports it), stereo/from3d.ts (a configuration read from atoms' places in space - a centre's sense, a double bond's side, an allene's axis and an odd cumulene's cis or trans - by stereo/geometry, each under its reader's named tolerance; lib/chem/stereoOpen re-exports `configuredFrom`, and the CIP's reading of a molecule in 3D reads its runs here), stereo/lonePairs.ts (which atoms of three keep a configuration by their lone pair - Meno's rule, with its known answers - and the other callers' lists of atoms with a lone pair, each under its name; lib/chem/lonePairCentres re-exports the rule), stereo/types.ts (the
+                          reads), facts.ts (a graph's neighbours, bonds, pieces and rings, worked out once per graph object), rings.ts (the smallest set of smallest rings, and what two rings share: spiro, fused, bridged), aromatic.ts (Meno's rule for an aromatic ring: an atom's pi electrons, counted 4n + 2 by ring and by pair of rings fused at a bond; its count of an atom's pi electrons, charge and all, is the one lib/chem/aromaticSides takes for a five-ring drawn as aromatic), elements.ts (what kind of element: the metals, the elements that are none, and each set a reader takes, under its name), hydrogens.ts (an atom's hydrogens that are no atoms of their own, counted once - hydrogenCounts, an aromatic bond by its Kekulé order - the valence they are counted against, and Meno's other valence tables side by side, each under its name - a formula's, a label's, a carrier's, OpenSMILES's, and the lone pair's and the CIP's valence electrons - each imported back by the file whose table it is; lib/chem/molecule re-exports the count), kekule.ts (Kekulé orders for aromatic bonds; lib/chem/kekulize re-exports them), fold.ts (the one test of a plain hydrogen, plainHydrogen, and the one fold of them into the atoms they are on, hydrogensFolded, its configuration carried; lib/chem/identity re-exports the fold), chalcogenEnds.ts (the end chalcogens on P, As, Sb, S, Se and Te as identity compares them: the uncharged form, and the ends of one centre sharing their double bonds, charges and - within one element - hydrogens), flatRings.ts (the rings a structure holds flat and its aromatic atoms as drawn, by aromatic.ts's rule: what a conformer search, what a structure leaves open and the lone-pair rule ask; lib/chem/aromaticity and lib/chem/conformersSought re-export them), stereo/units.ts (where a structure can carry a configuration and carries none, and identity's fill of each that sets nothing - filledIn; lib/chem/identity imports it back and re-exports it), stereo/candidates.ts (Meno's candidates by shape: every atom and bond that can carry a configuration, whether it carries one or not, each with why, and why not for a place asked that cannot - centres of four groups and of three with a lone pair, double bonds, runs of cumulated double bonds, axes the drawing states; the drawing's reader, stereo/from2d, reads a configuration only where it puts a centre), stereo/movingCN.ts (the C=N bonds whose E/Z is none of their own, with why; lib/chem/stereoOpen re-exports it), stereo/from3d.ts (a configuration read from atoms' places in space - a centre's sense, a double bond's side, an allene's axis and an odd cumulene's cis or trans - by stereo/geometry, each under its reader's named tolerance; lib/chem/stereoOpen re-exports `configuredFrom`, and the CIP's reading of a molecule in 3D reads its runs here), stereo/lonePairs.ts (which atoms of three keep a configuration by their lone pair - Meno's rule, with its known answers - the one test of a double bond's end as trigonal-planar, trigonalEnd, and the other callers' lists of atoms with a lone pair, each under its name; lib/chem/lonePairCentres re-exports the rule), stereo/types.ts (the
                           types for a centre, a double bond, an axis and an odd cumulene), stereo/from2d.ts (the reader of a drawing's
                           configuration: wedges, depth, the lines that say none; a cage's solid fitted to the drawing is the layout's, handed
                           in by lib/layout/drawn, which keeps every name it had), stereo/senses.ts (a volume and an axis's turn as drawn, a
@@ -93,6 +93,13 @@ src/
                           them, takes each letter from the first font that has it and places letters
                           by GPOS's kerning and marks alone, as a browser does (scripts/patch-troika.mjs,
                           run after every install)
+  ui/features/Workspace/components/PageHtml
+                          drei's Html, laid over the canvas. After every install (scripts/patch-three-react.mjs)
+                          its root is kept while its place changes and unmounted after React's commit once it
+                          has gone, and fiber's store keeps time with a clock of its own that reads as
+                          three's Clock does, which three now warns of at every start. Where the packages
+                          were installed before this script came in, run it once (`node scripts/patch-three-react.mjs`)
+                          or install again, and start a running dev server again
   ui/network/             consent dialog, activity cards, Settings › Network
   ui/views/registry       TabKind -> { Component, create } table
   ui/views/Deck           renders every open tab, hides inactive ones with CSS
@@ -141,6 +148,24 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
 
 - `tabOrder` is the visual order in the title bar; `mountOrder` is the stable
   render order so reordering tabs never remounts a WebGL canvas.
+- No tab is refused unseen in three ways it once was: `SELECT_TAB` takes
+  only a tab that is open (one gone meanwhile leaves the one in front as
+  it is, never a window with no page); `REORDER` keeps every open tab in
+  the bar once, whatever order a drag gives (one added or put in another's
+  place during it comes after the rest); and a drag of a tab is over at
+  every way it ends - its own end, its pointer let go or cancelled
+  anywhere on the window, the window left, Escape - in one place
+  (`ui/layouts/tabDrag` `endDrag`, `watchDragEnds`), a press by the same
+  pointer the last guard, so that no drag left marked under way refuses
+  the tabs pressed after it. A drag ended by Escape or by the window left,
+  its pointer still down, goes no further: the tab back in its place, no
+  other order taken from it, its release choosing nothing. A new primary
+  pointer of the drag's kind going down - a touch is primary only with no
+  other on the screen - finds a drag whose end never came over, and is a
+  press; a second pointer pressing during a drag chooses nothing and
+  leaves that drag as it is. Closing the tab in front
+  brings the one beside it forward - on its right, else on its left - and
+  opens none.
 - `Deck` renders **all** open tabs and hides the inactive ones; views receive an
   `active` flag and are expected to pause expensive work (e.g. set the R3F
   `frameloop` to `"never"`) while inactive. (Workflow tabs, whose nodes held
@@ -167,7 +192,20 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
   on the right-click menus, with their keys: what is under the pointer, or
   the selection, has its own; on empty space, what the workspace does as a
   whole - Open…, Save As…, New text, Fit to content (Ctrl/Cmd+1), R/S and E/Z,
-  the texts, Drawing style, Run all. Save is a button in the title bar, by
+  the texts, Drawing style, Run all. Undo is a button in the title bar,
+  before Save (`ui/layouts/UndoButton`): a click is Edit > Undo's
+  (`editFromMenu`), held for the long press (`longPressMs`) or
+  right-clicked it opens the front tab's history under it - its steps by
+  their labels, a conversation's said as its, those to redo faint above
+  *Now* - and a step chosen is gone to in one change (`travel`). The keys,
+  Edit > Undo and Redo, the button and the list take steps one way
+  (`lib/doc/takeSteps`): the page's hold is asked first - a gesture let
+  go, nothing while words are typed, a question before a running step
+  is taken away - whichever asked. A press on the button or the list is
+  no press on the page (`ui/layouts/pressKeepsPage`): the focus, and what
+  is under way there, are left as they are. There is no button for redo:
+  the keys, Edit > Redo and the list do it. Save is a
+  button in the title bar, by
   Settings (`ctl.save`, the front tab's saver from `lib/doc/savers`), and
   Ctrl/Cmd+S; Export is the selection's (Select all first, for the whole
   page); a SMILES is drawn from Quick Add. Open… from the menu goes through
@@ -186,7 +224,11 @@ Drawing that line is what makes one undo mechanism work for every view, lets a
 wiring.
 
 `createDocument(initial)` returns a store with `edit(label, updater)`, `undo`,
-`redo`, `reset`, `markSaved` and `history()`. History is snapshots: updates are
+`redo`, `reset`, `markSaved` and `history()`; `steps()` names every step to
+undo and to redo (label, and maker where not the person), and `travel(n)`
+goes `n` steps back or forward as one change, told once - the title bar's
+history. A label is shown to the chemist (capitalised): it says what the
+step does, as an instruction - "add bond", "change drawing style". History is snapshots: updates are
 immutable, so untouched parts are shared rather than copied. Each document has
 its own history (Ctrl+Z belongs to the active tab, not the whole app), edits
 sharing a `coalesceKey` inside a short window collapse into one step (a drag
@@ -286,6 +328,108 @@ the tab's, not the canvas's (`TabFiles` round `CanvasBoundary`:
 `useFileActions`, `setSaver`, Ctrl/Cmd+S): while the canvas is stopped,
 the title bar's Save, Ctrl/Cmd+S and closing the tab with Save still write
 the document, and a save that fails says so under the canvas's card.
+
+## When the page stops (`pagestop.rs`)
+
+The page itself can stop under Meno: the system takes its process away
+(short of memory), or it ends of itself. The back end goes on; what it does
+(`src-tauri/src/pagestop.rs`, `lib/pageBack.ts`):
+
+- **One line in Meno's log**: that the window's page stopped, how where the
+  system says (its process ended; on Windows, the web view's own process
+  ended), whether a save was under way - never which file - and what Meno
+  did.
+- **The page started again** in the same window, at once. The workspace
+  files its tabs were tied to as it stopped - each tab's file however it
+  was opened (Open, a double-click, a second Meno handing it over, a
+  come-back), where it is saved now after a Save As, a tab closed not
+  among them (`savedPaths` in `lib/doc/savers.ts`: where the tab's view
+  says it is saved, or else the file it was opened from, the view not yet
+  knowing it) - are opened again from their files, as a file opened
+  from outside Meno is (`opened.rs`): each as it was last saved. The page
+  tells the back end which they are as its tabs change and after each save
+  (`page_files`, looked at off the window's thread); only workspace files it
+  may read are kept, in memory alone - each list numbered by the page that
+  sends it, so that a page started again is believed from its first list
+  and a stopped page's late list never. Tabs never saved, Settings and the
+  like are not opened again: where nothing was saved, the page comes back
+  empty, never half of what was there.
+- **Said once**, by the page started again as it comes up
+  (`page_came_back`; none at any other start), in the window's notice -
+  kept before anything said after it, a file that could not be read among
+  them, till OK: "Meno's window stopped working and was started again. What
+  was not saved is lost.", then "The files that were open are open again,
+  as they were last saved." where every one of them is; a file gone or
+  that cannot be read since is named instead, as Meno names a file it
+  could not open ("b.meno could not be read: it is no longer where it
+  was."). What came back is what the back end holds till the page started
+  again tells its own, so a second stop before it does opens the same
+  again.
+- **A save under way.** The page tells the back end the name of the
+  workspace file it saves as the save begins - and is given a token for
+  that save, which its write is sent with - and that it ended as it ends
+  (`page_saving`, `page_saved`, round `saveTo` in `fileActions.ts`;
+  `writeDocument`'s `save` header). Its bytes are written by the back end
+  (`write_document`; FILE-IO.md, *Save and Export*), apart from the page,
+  and the write's end is marked however it ends - written, failed, or its
+  task gone without saying (`Mark`, dropped at its end). So what is said is
+  what the file is:
+  - its bytes not yet handed over as the page stopped: never written after
+    it (a write with that save's token is refused; a later save of the same
+    file has a token of its own) - "Route.meno was being saved, and that
+    save did not happen: Route.meno is as it was before.";
+  - written already, or failed: "... and the save was finished: Route.meno
+    is as saved." or the words above, at once;
+  - still being written: said at once that what came of it is said once it
+    has ended ("Route.meno was being saved: what came of that save is said
+    here once it has ended."). That file is not opened again till then -
+    the rest are, at once - nor is it opened meanwhile by any way the
+    chemist opens it by its path (Open, a double-click from outside: the
+    page asks before it reads anything, `page_hold_opens`): each is opened
+    once, after the write's end, as saved, so that no tab holds the file as
+    it was before while the save puts the new one in its place. That file
+    is the one the save writes, however its path is spelled
+    (`savefile::same_file`: links followed; then the system's own count of
+    the file on macOS and Linux, so another case on a volume that does not
+    tell case apart is the same file; on Windows the paths compared without
+    case) - never another file of the same name. A save over it meanwhile -
+    Save As onto it from another tab - waits on the back end for that
+    write's end, never writing alongside it, at most as long; past it, it
+    is refused: "Route.meno is still being written by the save made as
+    Meno's window stopped; save again once that save has ended". Once it has ended (waited
+    for at most `REOPEN_WAIT`, ten minutes, as a large file to a slow disk
+    may take), it is opened again and what it is said after the first words
+    (`page_came_back_later`, told by `page-came-back`): finished, did not
+    happen, or, where its write ended without saying how, "Meno cannot tell
+    whether that save was finished: look at Route.meno before saving over
+    it." Past the limit it is not opened, and it is said: "that save has not
+    ended yet: open Route.meno again later, to see what it holds."
+- **Never a loop.** A page that stops again within two minutes of being
+  started again (`SOON`: long enough to read the files opened again, so
+  that one that stops the page as it opens is caught) is not started a
+  third time; nor is one where, on Windows, the web view's own process
+  ended and no page can be shown. Then a native message - the one place
+  Meno uses one, as no page is there to say it - says the same ("Meno's
+  window stopped working again, soon after it was started again." or
+  "Meno's window stopped working.", what was not saved, the save, "Meno
+  will close."), and Meno closes as a quit closes it once it is
+  dismissed (`RunEvent::Exit`: its sidecars ended; a running job goes on
+  apart from Meno, as after any quit). A save being written is waited for
+  first, at most `CLOSE_WAIT`, half a minute, as the window shows nothing
+  meanwhile; past it the message says "that save had not ended: once Meno is
+  started again, open Route.meno to see what it holds." Stops after Meno has
+  begun to close are let be: one message only.
+- **A page that stops answering** but has not ended (Windows tells this
+  apart): logged once, nothing more. It is not started again: a long piece
+  of work in the page may still end, and starting it again would lose it.
+
+How it is heard: on macOS through Tauri's `on_web_content_process_terminate`
+(any other window's page, the talk's, is started again, as the web view
+does where nothing is asked of it); on Windows through WebView2's
+`ProcessFailed`, its kind read - the page's process ended, it stopped
+answering, or the web view's own process ended; the others (a frame's, the
+GPU's, a helper's) WebView2 sees to. On Linux it is not handled: nothing in
+Tauri tells of it there, and Meno does nothing of its own.
 
 ## The main window's size and place (`windowstate.rs`)
 
@@ -551,8 +695,10 @@ What is left before the editor counts as finished, and in what order, is in
   not yet answered is worked out in place only where it is small, and is
   otherwise pending - a record kept as it stands, a table's cell said to be
   still worked out, re-made as the answer lands - while a step putting its
-  structures down, a file being written, a 3D make and a conversation's
-  search ask first and wait. A worker that fails, or says nothing for a
+  structures down, Re-bond (the constitution keys of the entries it
+  bonds onto, `workflow/structureSteps.ts#rebondKeysAsked`), a file
+  being written, a 3D make and a conversation's search ask first and
+  wait. A worker that fails, or says nothing for a
   minute while anything waits on it, is let go and what waited is worked
   out in place; the minute is counted from its last answer, so structures
   asked together wait behind each other. Enumerate and Substituents, for each product
@@ -1195,6 +1341,30 @@ data, local data and caches (`folders.rs`; tauri.conf.json's
 | local data: environments, tools, jobs, plugins' downloads | the data folder | `%LOCALAPPDATA%\Meno\data` | the data folder |
 | caches: PDFs' pages, ligand data | `~/Library/Caches/Meno` | the local data folder | `$XDG_CACHE_HOME/Meno` |
 
+A build given other folders - a release candidate built with a config of
+its own beside tauri.conf.json, whose `appDirectoriesOverride` names folders
+apart from the released Meno's - keeps everything in those: at a start,
+before anything uses them, Meno takes the folders from the config it was
+built with (`folders::built_with`), so its log, its settings and a job's
+runner, which has no window to ask, find the same folders as Tauri's
+`app_*_dir` and the window. Meno works a named folder out as Tauri does
+where it begins with `$DATA`, `$LOCALDATA`, `$CONFIG`, `$CACHE` or `$HOME`,
+or is absolute; a folder the config does not name is Tauri's own, under
+the build's identifier. Two failures are told apart. A name the config
+gets wrong - another of Tauri's variables, or a relative path, which Tauri
+puts beside the app in a place that differs by system - Meno does not
+guess: it does not start, a job's runner with it, rather than keep
+anything in the released Meno's folders in their place. It says why on its
+standard error, which a windowed build shows nobody, so the refusal is for
+whoever builds such a config and starts it from a terminal or a runner. A
+known variable this computer gives no folder for (no data folder; on a Mac
+or Linux a relative `HOME`) is no fault of the config: Meno starts as it
+did before, with no such folder - no log, and a job's runner that finds no
+folder ends without running the job - and never the released Meno's
+folders in its place. What a Meno
+before 0.1.14 kept is still moved into the released Meno's folders, whose
+it is.
+
 The local app data dir (`local_data_dir` in `lib.rs`, `BaseDirectory.AppLocalData`
 in the webview) holds what is large and of this computer alone: uv's and pixi's
 environments, caches and Pythons, the tools (`tools.rs`), jobs and what plugins
@@ -1479,6 +1649,7 @@ closing quits Meno once they have been asked to stop.
 | `present_window` | `ui/presenting.ts` | The window made to cover its screen for a talk, or back; whether that changed it (`present.rs`). |
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |
 | `update_state`, `update_check`, `update_restart_after_quit` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; a restart into the update downloaded. |
+| `window_seen` | `ui/features/Workspace/pageGl/windowSeen.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
 | `job_start` | `lib/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
 | `program_where` | `lib/plugins/installed.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
 | `job_state`, `jobs_list` | `lib/jobs.ts` | A job's record, or every job's - *gone* where its runner went without saying how it ended. |
@@ -1493,7 +1664,8 @@ per sidecar, whether it exits by itself or through `ext_kill`. `net:task` and
 keeping Meno up to date is; `plugin-files:progress` (`{ plugin, done, total }`,
 in bytes), how far a plugin's files have come as they download; `opened-files`
 (no payload), that a workspace file was opened from outside Meno - the page
-takes it with `opened_files`. On Windows only: `native-drag` (`{ phase, x, y }`,
+takes it with `opened_files`; `window:seen` (true or false, to the main window), whether
+the main window can be seen as its own state says, at each change. On Windows only: `native-drag` (`{ phase, x, y }`,
 to the main window: `enter`, `over`, `leave`, `drop` or `gone`, and where the
 drag is, in the page's coordinates); `ole-open` and `ole-close` (a structure's
 id), as Office opens one of Meno's structures or closes it; `ole-idle` (no
@@ -1746,8 +1918,45 @@ to be able to work with nothing going out at all.
   one other: begun as a task under its own purpose (`model:<id>@<hosts>`,
   `lookup:<id>@<hosts>`) with the hosts its manifest in place names, read
   by the backend (`model.rs` `hosted_of`), never taken from the page; till
-  that purpose is allowed it has no task, and goes nowhere. A plugin fills
-  at most one such role. What Meno fetches itself is a task too, under
+  that purpose is allowed it has no task, and goes nowhere. Its task is
+  begun at rest (`Net::begin_resting`): its way out stands for as long as
+  the worker runs, but it is under way - told to the window, its notice in
+  the corner, on the network's record - only while something holds it
+  (`net.rs` `Spell`): a request written to the worker that waits for its
+  answer (`model.rs` `asking`, `heard`), or a connection open on its token,
+  which the proxy holds it by from the moment it is opened, so nothing goes
+  out on it unshown or off the record. Each time it is held from rest is a
+  task of its own (a spell), and a connection's bytes count under the spell
+  they flow in. A connection holds its spell while bytes move on it, or a
+  request waits; kept open for reuse and quiet for two seconds (`net.rs`
+  `QUIET`) with no request waiting, it lets go - the spell ends with its
+  answer, its notice going - and is on the record as done for then. Bytes
+  on it again begin a spell of their own before they are carried, and it
+  is on the record again under that spell. Every chunk either way, on such
+  a connection held or let go of, is looked at first (`Holding::moved`):
+  where Meno is offline, the yes for its purpose has been withdrawn
+  (`Net::revoke`) or its task has ended, nothing more is carried, the
+  connection is cut, and it is on the record as refused, saying why - under
+  the spell it held, which then fails, or as a line of its own, kept from
+  the network. Where it is the chemist's own switch - Meno set offline, or
+  the yes withdrawn - that stopped a spell under way, the spell ends done,
+  saying what stopped it (`Task::stopped`), and its notice goes as a
+  finished one's does with no fault shown; the connection's refused line on
+  the record is as any other's. A server's closing of it once let go of -
+  its end, and the few bytes that come just before it (`CLOSING`, at most
+  `CLOSING_MOST`), where the host said the last that went before it let go
+  - begins no spell and passes nothing on (where the worker said last, what
+  the host says may be its reply, and goes as any bytes do): the worker's side is closed, and
+  the closing is on the record as a closed line of its own, its bytes
+  counted, with no notice. A worker that closes such a connection with no
+  bytes is on the record the same way; one that says bytes as it closes
+  (its own closing notice) begins a short spell for them, as any bytes do. The last hold let
+  go, the spell ends and its notice goes as any finished task's does:
+  failed where anything in it went wrong (an answer that said `"ok":
+  false`, a connection that failed or was refused, a request made while
+  Meno is offline - "Meno is offline", as the proxy says it), done where
+  nothing did; the worker gone with a request unanswered, that spell fails
+  too. A plugin fills at most one such role. What Meno fetches itself is a task too, under
   the purpose of what asked for it: uv and pixi the first time an
   environment needs one (`tools.rs`), a plugin's downloads as it is set up
   - a model's weights, Blender (`plugfiles.rs`, under the plugin's

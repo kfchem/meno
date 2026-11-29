@@ -10,6 +10,7 @@ import { MOST_FILE } from "../../../lib/doc/menoFile";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere } from "../../../lib/doc/savers";
+import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pairedSdf } from "./chem/structureMaps";
 import { useCallback, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -37,7 +38,7 @@ import { carriedOf, isWorkspaceFile, notKeptSaid, workspaceFile } from "./utils/
 import { leftOutSavedSaid } from "./utils/readNotes";
 import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from "./utils/molecule3d";
 import { isSkeleton } from "./utils/completeness";
-import { FAILURE_WORDS } from "./workflow/failures";
+import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { measurePictureMarks } from "./utils/measure3d";
 import { MARK_SCALE, STEREO_GAP, stereoPictureItems, stereoTextItem } from "./chem/marks";
@@ -55,7 +56,7 @@ import { readerClient } from "../../../lib/calc/workers";
 import { writtenAtoms, writtenOf } from "./utils/written";
 import { writePdb } from "../../../lib/chem/pdb";
 import { writeXyz, xyzComment } from "../../../lib/chem/xyzWriter";
-import { firstFreeBeside, takenBeside } from "../../../lib/io/beside";
+import { firstFreeBeside, takenBeside, withEnding } from "../../../lib/io/beside";
 import { greatest, least } from "../../../lib/chem/lists";
 import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStructures";
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
@@ -108,10 +109,8 @@ export function exportKinds(what: Holds): WriterId[] {
   return ["mol", "sdf", ...pdb, "svg"];
 }
 
-/** `path` with the extension `ext` in place of its own. */
-function withExtension(path: string, ext: string): string {
-  return `${path.replace(/\.[^.\\/]*$/, "")}.${ext}`;
-}
+/** `path` with the extension `ext` in place of its own (lib/io/beside `withEnding`). */
+const withExtension = withEnding;
 
 /** How a workspace's file is written, each part given apart where tests give their own (`writtenWhere`). */
 export type SaveWays = {
@@ -552,7 +551,7 @@ export function propertiesSaid(drawn: Drawn): string[] {
  */
 function failedSaid(m: Carried3D, i: number): string | null {
   const n = 1 + (m.frames?.length ?? 0);
-  if (m.marksUnread) return "its marks of which frames failed could not be read";
+  if (m.marksUnread) return UNREAD_SAID;
   return m.failed?.length === n && m.failed[i] ? `${FAILURE_WORDS[m.failed[i]!.kind]}: ${m.failed[i]!.why}` : null;
 }
 
@@ -819,12 +818,19 @@ export function drawingLayout(
     take(xs, ys);
   }
   // and their measurements, over them: their values as large as the
-  // drawing's R and S, and clear of the atoms
+  // drawing's R and S, beside what they measure, clear of the balls and
+  // sticks drawn and of each other
   const markSize = (opts.units === "px" ? opts.fontPx / layout.zoom : opts.fontPx) * MARK_SCALE;
   const family = labelSetOf(opts).fontFamily;
-  const measures = (model.molecules3d ?? []).flatMap((m) => measurePictureMarks(m, style3dOf(aromatic), markSize, undefined, family));
-  // and over each, what it says of itself: its hydrogens hidden or not in its file, its bond orders not known
-  (model.molecules3d ?? []).forEach((m, i) => measures.push(...notePictureMarks(m, style3dOf(aromatic), markSize, undefined, marksOf[i])));
+  const boxOf = (m: MeasureMark) => {
+    const box = measureLabelBox(m, family);
+    return { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, hx: (box.max.x - box.min.x) / 2, hy: (box.max.y - box.min.y) / 2 };
+  };
+  const measures: MeasureMark[] = [];
+  for (const m of model.molecules3d ?? []) measures.push(...measurePictureMarks(m, style3dOf(aromatic), markSize, undefined, family, solids, measures.map(boxOf)));
+  // and over each, what it says of itself - its hydrogens hidden or not in its file, its bond orders not known -
+  // round the values, and round what those before it say
+  (model.molecules3d ?? []).forEach((m, i) => measures.push(...notePictureMarks(m, style3dOf(aromatic), markSize, undefined, marksOf[i], measures.map(boxOf), family)));
   if (measures.length) {
     layout.measures = measures;
     const xs: number[] = [];
@@ -845,10 +851,7 @@ export function drawingLayout(
   // each other (utils/molecule3d stereoPictureSpots3d), as large as the
   // drawing's (without the canvas's least size, which has no meaning at a
   // picture's size in print), in its blue on a white halo
-  const values = measures.map((m) => {
-    const box = measureLabelBox(m, family);
-    return { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, hx: (box.max.x - box.min.x) / 2, hy: (box.max.y - box.min.y) / 2 };
-  });
+  const values = measures.map(boxOf);
   const parentheses = !!opts.stereoParentheses;
   const gap = opts.stereoGap ?? STEREO_GAP;
   const stereo = (model.molecules3d ?? []).flatMap((m) =>
@@ -1049,7 +1052,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (!picked) return false;
         // (a workspace, whatever it was called)
         const path = isWorkspaceFile(picked) ? picked : `${picked}.meno`;
-        return saveTo(path);
+        // (the app told of it, should the page stop meanwhile: lib/pageBack)
+        return whileSaving(path, () => saveTo(path));
       })) === true,
     [attempt, saveTo, store],
   );
@@ -1057,7 +1061,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
   /** The canvas saved where it was saved last, or else where the chemist says; whether it was. */
   const saveNow = useCallback(async () => {
     const { savedPath: path } = store.getState();
-    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => saveTo(path))) === true;
+    if (path && isWorkspaceFile(path)) return (await attempt("Save", () => whileSaving(path, () => saveTo(path)))) === true;
     return saveAsNow();
   }, [attempt, saveAsNow, saveTo, store]);
 
