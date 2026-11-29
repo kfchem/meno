@@ -17,14 +17,10 @@ to keep in mind when writing a test:
 - **Paths.** `node:path` writes Windows paths with backslashes. A path
   compared with one written in the test, or in a list, is put in one form
   first (`relative(root, file).split(sep).join("/")`).
-- **Processor time.** Windows counts `process.cpuUsage()` in steps of about
-  15.6 ms, so a run quicker than that reads as 0 ms or as one step. A test
-  that compares processor times repeats a quick run until enough time has
-  gone to read it, and shares the time out (`slower` in
-  `lib/chem/groupLabelClear.test.ts`). Better still, a test that proves
-  some work does not grow faster than its input counts the work rather than
-  timing it (`stepsOver` in `chem/cleanUp.test.ts`): a count is the same on
-  any machine, busy or not, where a ratio of times is not.
+- **Processor time.** No test compares processor times, which Windows
+  counts in steps of about 15.6 ms, too coarse to read a quick run: a test
+  that guards how much work is done counts the work instead (`stepsOf` in
+  `src/testing/steps.ts`; *Work, not time* below).
 
 ## Timeouts
 
@@ -150,3 +146,25 @@ table lists every timeout changed; all others are as they were:
 | lib/layout/cage.test.ts | are as given in a solid found from bond distances, a ring fusion th... | 0.3 s | 5 s | 30 s |
 | ui/features/Workspace/utils/frames.property.test.ts | an XYZ file, as the page takes it (readStructures, then checkedStru... | 0.3 s | 5 s | 30 s |
 | ui/features/Workspace/components/drawnZoom.test.tsx | is read through useDrawnZoom by every layer of the drawing sized on... | 0.3 s | 5 s | 30 s |
+
+## Work, not time
+
+A test that guards how much work something does - that work kept is not
+done again, that an index is made once and not at every step, that work
+grows as its input does and not as its square - counts the work rather
+than timing it. A count is the same on any machine, busy or not; a time,
+or a ratio of times, is not, and such a test failed on a busy machine for
+a reason not the code's.
+
+`stepsOf(run)` in `src/testing/steps.ts` counts the calls `run` makes of a
+`Math` function, of a `Map`'s or a `Set`'s look-ups and changes, and of an
+array's own ways of going over itself. It counts calls, not plain
+arithmetic; an array `run` passes through the `counted` it is handed counts
+each item read too, a plain loop's as well. So the test says beside it what
+the work it guards calls, and is seen once to fail with that work done the
+wrong way: everything done again (`utils/byStructure.test.ts`,
+`layoutStructures.test.ts`), the drawing gone over at every step of a
+stroke (`utils/stroke.test.ts`), each note tried against every bond
+(`lib/chem/groupLabelClear.test.ts`), the bonds gone over again for each
+structure found (`chem/cleanUp.test.ts`). A bound is set between the two
+counts, well clear of each.
