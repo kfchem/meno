@@ -36,6 +36,8 @@ export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "cycl
 /** Each icon's size, in px; and the gap between two in a row (gap-0.5). */
 const SIZE = 36;
 const GAP = 2;
+/** How high the card is with its field alone (`typed`), in px: the field, 32, the room under it, 2, the card's padding and its border. */
+const TYPED_HIGH = 32 + 2 + 8 + 2;
 
 /** Each shape's icon, drawn as Quick Add's are, on a 20-unit square (lib/chem/shapes). An arrow is not one: the row's own *Arrow* draws it. */
 const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
@@ -251,7 +253,10 @@ export default function QuickAdd({
   onProcedure,
   onClose,
   anchor,
+  typed = false,
 }: {
+  /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
+  typed?: boolean;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -284,7 +289,7 @@ export default function QuickAdd({
   onProcedure?: (id: string) => void;
   onClose: () => void;
 }) {
-  const [open, setOpen] = useState<QuickPanel>(wired ? "calculations" : "none");
+  const [open, setOpen] = useState<QuickPanel>(wired ? "calculations" : typed ? "smiles" : "none");
   // (the SMILES icon named for names too, once a plugin looks them up)
   const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && rolePlugin("names") ? "SMILES or name" : c.name);
   const calcOpen = open === "calculations";
@@ -345,8 +350,10 @@ export default function QuickAdd({
   const rowWidth = (ROW.length + 1) * (SIZE + GAP) + 8 + 9;
   // (a wire's: as wide as its rows, or the words saying there are none)
   const width = wired ? (steps.length ? calcWidth + 8 : 200) : calcOpen ? Math.max(rowWidth, calcWidth + 8) : rowWidth;
-  // opened at its point on the page, up and to the right, whatever its size; the view eases along where it would lie past the canvas (useMenuAt)
-  useMenuAt(ref, { x, y }, anchor);
+  // opened at its point on the page, up and to the right, whatever its size; the view eases along where it would lie past the canvas (useMenuAt) -
+  // its field alone about its point, the point given as that up and to the right of which it would stand
+  const from = typed ? { x: x - width / 2 - MENU_OFF, y: y - TYPED_HIGH / 2 + MENU_OFF } : { x, y };
+  useMenuAt(ref, from, anchor);
   return (
     <motion.div
       ref={ref}
@@ -356,9 +363,9 @@ export default function QuickAdd({
       aria-label="Add"
       data-guide="quick-add"
       className="absolute z-50 rounded-lg border border-gh-line bg-white p-1 shadow-lg"
-      style={{ left: x + MENU_OFF, top: y - MENU_OFF, transformOrigin: "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto" }}
+      style={{ left: from.x + MENU_OFF, top: from.y - MENU_OFF, transformOrigin: typed ? "center" : "top left", maxHeight: within.height - 2 * MENU_MARGIN, overflowY: "auto" }}
     >
-      {!wired && (
+      {!wired && !typed && (
         <div className="flex items-center gap-0.5">
           {ROW.map((c) => (
             <button
@@ -407,12 +414,12 @@ export default function QuickAdd({
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "smiles" ? "1fr" : "0fr", opacity: open === "smiles" ? 1 : 0 }}>
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole) */}
           <div className="-mx-1 px-1 overflow-hidden" inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} seed={seed} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
       {/* (a scheme's row, likewise: each put down where Quick Add was opened, as the row's own are) */}
-      {!wired && (
+      {!wired && !typed && (
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "scheme" ? "1fr" : "0fr", opacity: open === "scheme" ? 1 : 0 }}>
           <div className="overflow-hidden" inert={open !== "scheme"}>
             <div role="group" aria-label="Scheme" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
@@ -424,7 +431,7 @@ export default function QuickAdd({
         </div>
       )}
       {/* (the projections, likewise: each tool puts its solid down where Quick Add was opened) */}
-      {!wired && (
+      {!wired && !typed && (
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "projections" ? "1fr" : "0fr", opacity: open === "projections" ? 1 : 0 }}>
           <div className="overflow-hidden" inert={open !== "projections"}>
             <div role="group" aria-label="Projections" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
@@ -436,7 +443,7 @@ export default function QuickAdd({
         </div>
       )}
       {/* (the marks on the page, likewise: each shape drawn from where Quick Add was opened, by a drag from its icon or traced with the button up; the pen, its card opened) */}
-      {!wired && (
+      {!wired && !typed && (
         <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: open === "marks" ? "1fr" : "0fr", opacity: open === "marks" ? 1 : 0 }}>
           <div className="overflow-hidden" inert={open !== "marks"}>
             <div role="group" aria-label="Marks on the page" className="mt-1 pt-1 border-t border-gh-line flex items-center gap-0.5" style={{ width: width - 8 }}>
@@ -449,6 +456,7 @@ export default function QuickAdd({
         </div>
       )}
       {/* (opening below the row in a short ease, not at once) */}
+      {!typed && (
       <div className="grid transition-[grid-template-rows,opacity] duration-200 ease-meno" style={{ gridTemplateRows: calcOpen ? "1fr" : "0fr", opacity: calcOpen ? 1 : 0 }}>
         <div className="overflow-hidden">
           <div className={wired ? "" : "mt-1 pt-1 border-t border-gh-line"} style={{ width: width - 8 }}>
@@ -460,6 +468,7 @@ export default function QuickAdd({
           </div>
         </div>
       </div>
+      )}
     </motion.div>
   );
 }
@@ -483,6 +492,7 @@ export default function QuickAdd({
 function SmilesField({
   width,
   open,
+  alone = false,
   seed,
   onSmiles,
   onNamed,
@@ -492,6 +502,8 @@ function SmilesField({
 }: {
   width: number;
   open: boolean;
+  /** The card's field alone, no row over it: no rule above it. */
+  alone?: boolean;
   /** A key typed in Quick Add with no icon chosen: the field begun with it (each its own `n`). */
   seed?: { text: string; n: number } | null;
   onSmiles: (smiles: string) => Promise<void>;
@@ -597,7 +609,7 @@ function SmilesField({
   const going = !!looked && "going" in looked;
   return (
     <form
-      className="mt-1 pt-1 pb-0.5 border-t border-gh-line"
+      className={alone ? "pb-0.5" : "mt-1 pt-1 pb-0.5 border-t border-gh-line"}
       style={{ width }}
       onSubmit={(e) => {
         e.preventDefault();

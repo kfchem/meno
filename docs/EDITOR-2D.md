@@ -500,6 +500,32 @@ the pad held.
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
+**Quick Add's field by Space** (the maintainer, 2026-11-29). Space pressed
+twice - two key-downs, the key up between, the second within `TWICE_MS`
+(400 ms, a chosen value: about a desktop's double-click) of the first, no
+modifier held, a held key's repeats no presses, any other key or a press
+of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
+Add's own field for a SMILES or a name alone, without the row of icons,
+in the middle of the view (of what the column leaves seen), easing in as
+Quick Add does; what is typed is put down there. Only with the page having
+the keys: never with the caret in a field, words typed on the page, a
+button, a reader or any card or menu focused or open, nor in a talk
+(hooks/useSpaceTwice). A structure put down from the field, however it
+was opened, never lies over what is on the page. The point asked for is
+the chemist's and is kept exactly where its box - atoms with half a bond
+round each, and labels - touches nothing (`pageBoxes`, and the
+conversations' frames), however near. Only where it touches something
+does it go to the nearest free room, a bond's length clear, by the finder
+a conversation's frame and a file opened use (utils/freePlace
+`freeRoomFor`), and the view goes to it where it is not seen whole
+(`requestShow`). A conversation's frame is taken whole, the point asked
+inside it or not: never inside one, nor half - what lies inside it is what
+it may send, and goes in only by the chemist's own drag; so are a set's
+frame, steps' cards and renders under way. A slide is not a thing, nor a
+shape (a rectangle or an ellipse drawn round things or under them): only
+what stands on or in them is taken, and a structure asked for there is put
+there. Near a catalytic cycle's line it is put on the line first, as before.
+
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
 icon - named as the pointer rests on it - and none in words. A key typed

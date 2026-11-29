@@ -21,6 +21,10 @@ Double-click empty space. A row of icons opens there, one for each thing that ca
 
 Or just type a SMILES: the first key opens the SMILES field with it, the rest goes in after it, and Enter draws it. The first SMILES takes a moment. A label Meno's dictionary knows - DMF, THF, Et3N - is drawn from the dictionary, its name and formula shown under the field as you type. Where the text could be read two ways, each is offered there - *SMILES* and a formula for the letters read as a SMILES, or the dictionary's name and its formula: click one, or choose it with the up and down arrows, then press Enter.
 
+The same field opens by itself in the middle of the view when you press Space twice, quickly, while nothing else has the keys - no field with the caret, no menu open. Type a SMILES or a name there, as in the row's field, and press Enter: the structure is put in the middle of the view. Escape closes the field, and nothing is put down.
+
+A structure put down from the field never lies over what is already on the page. Where something is in the way, it goes in the nearest free room, and the view follows it if it lands out of sight. It never goes into a conversation's frame by itself: drag it in when you want the conversation to see it. One undo takes the structure away.
+
 ## A structure by its name {#by-name}
 
 A name is looked up in an online database, through a plugin that does it: add one in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*.
