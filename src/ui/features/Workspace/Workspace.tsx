@@ -98,6 +98,9 @@ import { knownOfMolecules } from "./utils/written";
 import { carriedOf, cutShort } from "./utils/workspace";
 import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
+import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
+import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
+import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
@@ -253,6 +256,8 @@ import type { SelectableKind } from "./store/slices/selectionSlice";
 import { isScopedKind, menuScope, reachedOf, selectionCount } from "./utils/menuScope";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
+import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
+import { useTiedSaying } from "./utils/tiedSaying";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
 import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, unpairedSaid } from "./chem/atomMap";
@@ -477,6 +482,8 @@ function WorkspaceContent({
   // (a plugin's kept files read through for their fingerprints, where that takes more than a moment: a model's weights - said, as setting up is)
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
+  // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
+  const { shown: chemShown, sayAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
   // (what the chemistry's line offers to do, where it offers something: a plugin chosen to read pictures, by name, where Meno read none -
   //  with the words it was offered beside, shown only while the line says them: another error put there lets it go)
   const [chemOffer, setChemOffer] = useState<{ what: string; run: () => void; beside: string | null } | null>(null);
@@ -490,16 +497,14 @@ function WorkspaceContent({
       setChemError(null);
       cleanUp(store, aroundAtom, flat)
         .catch((e: unknown) =>
-          setChemError(
-            // (what it left as drawn, named - the rest laid out: its own words; anything else, a failure)
-            e instanceof CleanUpRefused ? e.message : `Clean-up failed: ${e instanceof Error ? e.message : String(e)}`,
-          ),
+          // (what it left as drawn, named - the rest laid out: its own words, about those structures; anything else, a failure)
+          e instanceof CleanUpRefused ? sayAbout(e.message, e.atoms) : setChemError(`Clean-up failed: ${e instanceof Error ? e.message : String(e)}`),
         )
         .finally(() => {
           cleaningNow.current = false;
         });
     },
-    [store],
+    [store, sayAbout],
   );
   // The page in view, in world units: what the camera sees of it
   const viewBox = useCallback((): Box | null => {
@@ -512,6 +517,27 @@ function WorkspaceContent({
     const covered = store.getState().cover / cam.zoom;
     return { x0: cam.position.x - w, x1: cam.position.x + w - covered, y0: cam.position.y - h, y1: cam.position.y + h };
   }, [camRef, domRef]);
+  // A run - Run, Run from here, Run all alike - and the sets its steps made shown once all have ended, where they are not seen
+  // whole - as what is put down is shown (utils/viewShow) - only where the chemist has done nothing on the page since they asked
+  // for it: no press, no key, the same selection, tab and view; else nothing moves and nothing is said (workflow/runShown)
+  const frontNow = useRef(active);
+  frontNow.current = active;
+  const pageNow = useCallback((): PageNow => {
+    const st = store.getState();
+    return { view: viewBox(), acts: actsSoFar(), selected: [st.sel, st.sel3d, st.selFlow], tab: frontNow.current, held: pressHeld(), typing: typing() };
+  }, [store, viewBox]);
+  const runShown = useCallback(
+    async (targets: readonly number[], run: () => Promise<void>) => {
+      const ran = ranBy(store.getState(), targets);
+      const began = pageNow();
+      await run();
+      if (!untouchedSince(began, pageNow())) return;
+      const box = madeByRun(store.getState(), ran);
+      if (box) store.getState().requestShow(box);
+    },
+    [store, pageNow],
+  );
+  const runAllShown = () => runShown(allToRun(store.getState()), () => store.getState().runAll());
   // a talk given from the slide that is most nearly what is seen (docs/PRESENTING.md)
   const presentHere = useCallback(() => {
     const st = store.getState();
@@ -1147,6 +1173,9 @@ function WorkspaceContent({
       } else if (isDeselectKey(e) && (selected || st.chosen3d || st.pdfSel || st.pdfBox) && !busy && !menu) {
         // (Esc with the menu open closes the menu only)
         st.clearSel();
+      } else if (isDeselectKey(e) && st.textsOpen && !busy && !menu) {
+        // (and, nothing smaller left, Esc shuts the column as its Hide does - once no card over the page has taken it: ./columnEscape)
+        shutColumnOnceHeard(e, store);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1189,7 +1218,7 @@ function WorkspaceContent({
     if (!active || !doc) return;
     // (not in a talk, where Escape ends the talk: a pen's stroke there is let be)
     const escape = () => {
-      if (!store.getState().presenting) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+      if (!store.getState().presenting) sendEscape();
     };
     const held = holdSteps(doc, (n) => {
       const s = store.getState();
@@ -1684,7 +1713,7 @@ function WorkspaceContent({
     import: importError ? { text: importError.text, dismiss: dismissImportError } : null,
     files: { text: files.error, dismiss: files.dismissError },
     chem: {
-      text: chemError,
+      text: chemShown,
       dismiss: () => {
         setChemError(null);
         setChemOffer(null);
@@ -1818,7 +1847,7 @@ function WorkspaceContent({
     // a workflow's steps on the page: every one that has not run or has changed, run - or all stopped
     ...(steps.length
       ? [
-          { name: "Run all", keys: "", run: () => void store.getState().runAll(), divider: true, note: runAllNote(store.getState()) },
+          { name: "Run all", keys: "", run: () => void runAllShown(), divider: true, note: runAllNote(store.getState()) },
           ...(steps.some((x) => x.running) ? [{ name: "Stop all", keys: "", run: () => store.getState().stopAll() }] : []),
         ]
       : []),
@@ -2371,7 +2400,7 @@ function WorkspaceContent({
           onSaveAbbreviation={() => {
             const { model: m, sel } = store.getState();
             const made = abbreviationFromSelection(m, sel.atoms);
-            if ("problem" in made) setChemError(`This selection cannot be saved as an abbreviation. ${made.problem}`);
+            if ("problem" in made) sayAbout(`This selection cannot be saved as an abbreviation. ${made.problem}`, sel.atoms);
             else openSaveAbbreviation([...sel.atoms], made.smiles, made.notKept);
           }}
           onRunStep={() => {
@@ -2379,7 +2408,8 @@ function WorkspaceContent({
             // (a program installed separately found nowhere: Settings, Plugins, where it is located)
             const s = store.getState().steps.find((x) => x.id === menu.id);
             if (s && missingFor(s)) return openSettingsAt("plugins");
-            void store.getState().runStep(menu.id);
+            const id = menu.id;
+            void runShown([id], () => store.getState().runStep(id));
           }}
           step={(() => {
             const s = menu.kind === "step" ? store.getState().steps.find((x) => x.id === menu.id) : undefined;
@@ -2389,7 +2419,7 @@ function WorkspaceContent({
             const jobs = !!(s.running?.jobs.length || (s.ran?.jobs?.length && st.jobsKept(s)));
             return {
               // (its jobs under way, or Meno's own working in turns: Stop)
-              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void st.runFrom(s.id), note: runNote(st, s.id) }),
+              ...(s.running || st.menoWorking[s.id] ? { onStop: () => st.stopStep(s.id) } : { onRunFrom: () => void runShown(heldByRepeats(st, [s.id, ...stepsAfter(st, s.id)]), () => st.runFrom(s.id)), note: runNote(st, s.id) }),
               ...(jobs ? { onShowLog: () => void st.showStepLog(s.id), onShowFiles: () =>
                     void st
                       .showStepFiles(s.id)

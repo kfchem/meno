@@ -25,50 +25,9 @@ import { drawingOf as drawnFromBlock } from "./fromSmiles";
 import { blocksOf } from "./make3d";
 import messyTaxol from "../../../../../scripts/gui/fixtures/messy-taxol.mol?raw";
 import { measured } from "../../../../testing/timeouts";
+import { stepsOf } from "../../../../testing/steps";
 
 const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });
-
-/**
- * The steps `run` takes over `m`, counted, not timed - a count is the same
- * on any machine, busy or not: each atom or bond of `m` read, and each look
- * into or addition to a set or a map. Work that grows with the input as its
- * square shows here as its square on any machine.
- */
-function stepsOver(m: Model, run: (m: Model) => void): number {
-  let steps = 0;
-  const counted = <X extends object>(xs: X[]): X[] =>
-    new Proxy(xs, {
-      get(t, k, r) {
-        if (typeof k === "string" && /^\d+$/.test(k)) steps++;
-        return Reflect.get(t, k, r);
-      },
-    });
-  const watched = { atoms: counted(m.atoms), bonds: counted(m.bonds) };
-  const own = { has: Set.prototype.has, add: Set.prototype.add, get: Map.prototype.get, set: Map.prototype.set };
-  Set.prototype.has = function (this: Set<unknown>, v: unknown) {
-    steps++;
-    return own.has.call(this, v);
-  };
-  Set.prototype.add = function <T>(this: Set<T>, v: T) {
-    steps++;
-    return own.add.call(this, v);
-  };
-  Map.prototype.get = function <K, V>(this: Map<K, V>, k: K) {
-    steps++;
-    return own.get.call(this, k);
-  };
-  Map.prototype.set = function <K, V>(this: Map<K, V>, k: K, v: V) {
-    steps++;
-    return own.set.call(this, k, v);
-  };
-  try {
-    run(watched);
-  } finally {
-    Object.assign(Set.prototype, { has: own.has, add: own.add });
-    Object.assign(Map.prototype, { get: own.get, set: own.set });
-  }
-  return steps;
-}
 
 // a methyl on a wedge from a CH with two more carbons, drawn as a Y (as a
 // T, its two carbons in line, it would state no configuration: IUPAC 2006,
@@ -225,7 +184,7 @@ describe("fragmentOf and partOf", () => {
     const ids = (m: Model) => m.atoms.map((a) => a.id);
     const [few, many] = [small, large].map((m) => {
       const asked = ids(m);
-      return stepsOver(m, (w) => find(w, asked));
+      return stepsOf((counted) => find({ atoms: counted(m.atoms), bonds: counted(m.bonds) }, asked));
     });
     expect(many).toBeLessThanOrEqual(8 * few);
   });
@@ -416,6 +375,8 @@ describe("cleanUp", () => {
     );
     expect(refused).toBeInstanceOf(CleanUpRefused);
     expect((refused as CleanUpRefused).message).toMatch(/^Clean-up left 1 of 2 structures as drawn - C4H11N: the wedges at C .*, so it was left as it is\.$/);
+    // (its words about that structure: its atoms, as they are on the page - a warning tied to them, utils/tiedSaying - and not the butane's)
+    expect([...(refused as CleanUpRefused).atoms].sort((a, b) => a - b)).toEqual(cross.map((a) => a.id));
     const after = store.getState().model;
     for (const a of cross) expect(after.atoms.find((x) => x.id === a.id)).toEqual(a);
     const [p, q] = [300, 301].map((id) => after.atoms.find((x) => x.id === id)!);
