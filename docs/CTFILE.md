@@ -523,7 +523,9 @@ from a bridgehead) - on an explicit H atom added to the file for it, in
 the widest gap round the centre, after every atom there is
 (`chem/drawing.ts#forFlatReaders`, lib/layout/drawn `wedgesForFlat`;
 docs/EDITOR-2D.md). Each such wedge is checked by Meno's own reader to say
-the configuration the drawing shows. The depth itself is
+the configuration the drawing shows; a ring atom's two groups take a wedge
+and hashes only where the pair reads so, else the one wedge
+(lib/layout/stereo `placeStereo`). The depth itself is
 not written, so the cage opens again flat, its configuration wedged. A chair the Projections tool put down is written the
 same way (docs/EDITOR-2D.md, *Projections*): its 2D places, wedges for what
 its depth says, a z of 0 throughout, never the conformation it is drawn in;
