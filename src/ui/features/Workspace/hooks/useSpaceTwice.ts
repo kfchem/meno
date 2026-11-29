@@ -1,0 +1,67 @@
+import { useEffect, useRef } from "react";
+import type { EditorState } from "../store/types";
+import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
+import { viewPanning } from "../components/viewGoal";
+import { heardTwice, pageHasKeys, type Twice } from "../utils/spaceTwice";
+
+/** What the page is asked of to open the field: the canvas, where a point on the screen is on the page, and whether a menu or a card of its own is open. */
+export type SpaceTwicePage = {
+  store: { getState(): EditorState };
+  canvas: () => HTMLElement | null;
+  toWorld: (clientX: number, clientY: number) => { x: number; y: number } | null;
+  shut: () => boolean;
+};
+
+/**
+ * Whether the page is free to open the field: nothing is open over it -
+ * Quick Add, a menu, the pen's card, a talk - nothing is typed on it, and
+ * no gesture is under way.
+ */
+export function pageFree(s: EditorState): boolean {
+  return !s.quickAdd && !s.presenting && !s.inkMode && !wordsUnderWay(s) && !gestureUnderWay(s) && !viewPanning();
+}
+
+/**
+ * Space pressed twice on the page (utils/spaceTwice), the page having the
+ * keys and free (`pageFree`): Quick Add's field for a SMILES or a name, in
+ * the middle of the view - of what of the canvas the column leaves seen -
+ * what is typed put down there. An ordinary key does no more than forget
+ * a first press.
+ */
+export function useSpaceTwice(active: boolean, page: SpaceTwicePage): void {
+  const latest = useRef(page);
+  latest.current = page;
+  useEffect(() => {
+    if (!active) return;
+    let was: Twice = null;
+    const down = (e: KeyboardEvent) => {
+      // (a key typed into anything is no press of the page's: a Space in a field begins no pair)
+      if ((e.key === " " || e.key === "Spacebar") && !pageHasKeys(e.target)) return void (was = null);
+      const { twice, next } = heardTwice(was, { kind: "down", key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey, at: e.timeStamp });
+      was = next;
+      if (!twice) return;
+      const { store, canvas, toWorld, shut } = latest.current;
+      const st = store.getState();
+      if (e.defaultPrevented || !pageFree(st) || shut()) return;
+      const el = canvas();
+      const r = el?.getBoundingClientRect();
+      if (!r || !(r.width > 0) || !(r.height > 0)) return;
+      const x = (r.width - st.cover) / 2;
+      const y = r.height / 2;
+      const at = toWorld(r.left + x, r.top + y);
+      if (!at) return;
+      e.preventDefault();
+      st.setQuickAdd({ at, x, y, within: { width: r.width, height: r.height }, typed: true });
+    };
+    const up = (e: KeyboardEvent) => void (was = heardTwice(was, { kind: "up", key: e.key }).next);
+    const press = () => void (was = null);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("pointerdown", press, true);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("pointerdown", press, true);
+    };
+  }, [active]);
+}

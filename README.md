@@ -151,6 +151,11 @@ pure logic only. The built app is checked with real pointer and keyboard input
 by the harness in [`scripts/gui/`](scripts/gui/README.md), run by hand on
 Windows and macOS.
 
+The type check keeps what it learnt in `.cache/tsc/` (ignored by git), so the
+next `npm run typecheck` or `npm run build` checks again only the files that
+changed and those that depend on them; deleting the folder makes the next run
+start from nothing. Nothing else changes: it reports the same errors.
+
 Rust-side checks (run from `src-tauri/`):
 
 ```bash
@@ -223,7 +228,3 @@ Meno's reaction atom mapper (`src/lib/chem/accelMapper.ts`) is ported from ACCeL
 The npm packages in Meno's window and the Rust crates built into its program are each under their own licence; their names, versions, licences and notices are in [`src-tauri/resources/licenses/THIRD-PARTY-NOTICES.txt`](./src-tauri/resources/licenses/THIRD-PARTY-NOTICES.txt), which the app carries and shows, with the files above, in Settings (General, Licences).
 
 Meno carries no plugin: each is got, when the chemist adds it, from [`kfchem/meno-plugins`](https://github.com/kfchem/meno-plugins), where each plugin's folder says its own licence - the Blender plugin's, for one, is the **GNU General Public License, version 3 or later**. A plugin stands apart from Meno, which takes nothing from it and speaks to it only through files and arguments ([`docs/PLUGINS.md`](./docs/PLUGINS.md)). A program a plugin fetches as it is set up - Blender's official build, for one - is fetched for Meno's own use and never shipped with Meno (*A program Meno fetches*).
-
-## Acknowledgments
-
-Thanks to all contributors and users who provided feedback and ideas from related communities.
