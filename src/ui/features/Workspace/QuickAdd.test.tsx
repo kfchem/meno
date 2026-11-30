@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
-import QuickAdd, { DrawAs } from "./QuickAdd";
+import QuickAdd, { DrawAs, Under } from "./QuickAdd";
 import { CALC_MOST, CALC_ROW, LIST_LEAST, LIST_MOST, listWidth, stepsMost } from "./quickAddLabel";
 import { pastedAs } from "./quickAddPaste";
 import { calcMadeWith, toggledPanel } from "./quickAddPanel";
@@ -106,6 +106,37 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(row(false, true, "Names Service needs the network; Meno is offline")).toMatch(/aria-disabled="true"[^>]*class="[^"]*opacity-60[^"]*">Names Service needs the network; Meno is offline/);
   });
 
+  it("stands on one line, always: the chips never wrap, so the card keeps its height from key to key", () => {
+    const { readings } = resolve("NBS", "molecule");
+    const html = renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} lookup={{ text: "Look up \u201cNBS\u201d at Names Service", typed: "NBS", chosen: false, dim: false, onChoose: none }} />);
+    const row = /<div role="radiogroup" aria-label="Draw as" class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(row.split(" ")).toContain("flex-nowrap");
+    expect(row.split(" ")).not.toContain("flex-wrap");
+    expect(row.split(" ")).toContain("overflow-hidden");
+  });
+
+  it("the lookup gives way first: only the typed text inside its quotes is shortened, the words about it whole, its name the whole text", () => {
+    // (a reading beside it, whatever it reads: the chips as DrawAs is given them)
+    const { readings } = resolve("CCO", "molecule");
+    const text = "Look up \u201cLook\u201d at Names Service";
+    const html = renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} lookup={{ text, typed: "Look", chosen: false, dim: false, onChoose: none }} />);
+    const chip = /<button type="button" role="radio" aria-checked="false" aria-label="([^"]*)"[^>]*class="([^"]*)">(.*?)<\/button><\/div>$/.exec(html);
+    expect(chip?.[1]).toBe(text);
+    // (it shrinks before a reading does, and never below the words about the typed text)
+    expect(chip?.[2]).toMatch(/shrink-\[100000\]/);
+    expect(chip?.[2]).toMatch(/grid-cols-\[auto_minmax\(0,max-content\)_auto\]/);
+    expect(chip?.[2]).not.toMatch(/\btruncate\b/);
+    // (split at the quotes, not where the words happen to hold the same letters)
+    expect(chip?.[3]).toBe('<span class="whitespace-pre">Look up \u201c</span><span class="truncate">Look</span><span class="whitespace-pre">\u201d at Names Service</span>');
+    // (a reading's chip shortened only after it: shrinking as a chip does, its words cut short with an ellipsis)
+    const reading = /<button type="button" role="radio" aria-checked="true"[^>]*class="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(reading).toMatch(/\btruncate\b/);
+    expect(reading).not.toMatch(/shrink/);
+    // (what it says where it cannot go out holds no typed text: shortened whole, as before)
+    const away = renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} lookup={{ text: "Looking up\u2026", chosen: false, dim: false, onChoose: none }} />);
+    expect(away).toMatch(/class="[^"]*\btruncate\b[^"]*">Looking up\u2026<\/button>/);
+  });
+
   it("a formula's counts set below the line at the drawing's size, never a font's subscript digits", () => {
     const html = drawAs("DMF");
     expect(html).toContain("N,N-dimethylformamide");
@@ -206,9 +237,30 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     expect(html).not.toContain('class="flex items-center gap-0.5"');
     expect(html).not.toContain('aria-label="Calculations"');
-    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-mx-1 px-1 overflow-hidden"><form class="pb-0.5"/);
+    expect(html).toMatch(/grid-template-rows:1fr;opacity:1"><div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5"/);
     expect(html).toContain('aria-label="SMILES"');
     expect(html).not.toMatch(/inert=""><form/);
+  });
+
+  it("leaves its field's focus ring room above and below it, as Quick Add's own field has: its clip reaches over the card's padding, taking no room", () => {
+    const html = typed();
+    // (the card's padding, 4 px, and a ring of 2 px: the clip begins 4 px above the field and ends 4 px below the form, its own room given back)
+    expect(html).toMatch(/class="absolute z-50 rounded-lg border border-gh-line bg-white p-1 /);
+    expect(html).toMatch(/<div class="-m-1 p-1 overflow-hidden"><form class="pb-0.5"/);
+    // (Quick Add's own: the rule over the field leaves its room, the clip at its sides alone)
+    const quick = renderToString(
+      <QuickAdd x={10} y={10} within={{ width: 800, height: 600 }} steps={[]} onChoose={none} onChain={none} onArrow={none} onShape={none} onSmiles={async () => {}} onStep={none} onClose={none} />,
+    );
+    expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line"/);
+  });
+
+  it("has each line under its field standing in what eases it: the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
+    const html = typed();
+    const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
+    const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
+    // (the chips, the compounds found, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(8);
+    expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 
   it("stands about the point it is given - the middle of the view - as wide as Quick Add's field", () => {
@@ -224,5 +276,14 @@ describe("Quick Add opened by Space pressed twice", () => {
     expect(card).toMatch(/opacity:0/);
     expect(card).toMatch(/transform:translateY\(4px\) scale\(0\.985\)/);
     expect(card).toMatch(/transform-origin:center/);
+  });
+});
+
+describe("a line under the SMILES field", () => {
+  it("comes eased, as the card's panels open - from nothing to its height, faded in - and, shut, takes no room and no keys", () => {
+    const open = renderToString(<Under shown>words</Under>);
+    expect(open).toBe('<div class="grid transition-[grid-template-rows,opacity] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:1fr;opacity:1"><div class="min-h-0 overflow-hidden">words</div></div>');
+    const shut = renderToString(<Under shown={false}>words</Under>);
+    expect(shut).toMatch(/style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div>/);
   });
 });

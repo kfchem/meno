@@ -535,7 +535,8 @@ modifier held, a held key's repeats no presses, any other key or a press
 of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
 Add's own field for a SMILES or a name alone, without the row of icons,
 in the middle of the view (of what the column leaves seen), easing in as
-Quick Add does; what is typed is put down there. Only with the page having
+Quick Add does, its highlight whole round it as in Quick Add's own; what is
+typed is put down there. Only with the page having
 the keys: never with the caret in a field, words typed on the page, a
 button, a reader or any card or menu focused or open, nor in a talk
 (hooks/useSpaceTwice). A structure put down from the field, however it
@@ -568,7 +569,13 @@ as its files come, how far where that is reported, rounded, "Setting up
 chemistry: setting up <plugin>'s environment." as that is set up - and,
 where a SMILES typed waits for it, "This is drawn when it is ready."; and
 "Starting <plugin>. The first one takes a moment." as it starts; a SMILES
-no plugin here reads says what does, as before. The icons: a bond
+no plugin here reads says what does, as before. Each line under the field -
+this one, what the text is drawn as, what went wrong, an offer, the
+compounds found - comes and goes in the rows' short ease, the card growing
+and shrinking down from the field, which stays where it is; where a plugin
+looks names up, what the text is drawn as, once there, stays from key to key
+until the field is emptied, so the card keeps its height while typing.
+The icons: a bond
 (across at 30 degrees, as a chain from empty space begins), a chain, a
 SMILES, text and an arrow (*Arrows* below); then three groups, each with a
 small mark at its corner, each opening a row of its own below the first,
@@ -713,7 +720,10 @@ one between two atoms that both have room is read as single for now.
 **A name looked up** (where a plugin fills *A structure found by its name*,
 PLUGINS.md *Roles*; the icon is then named *SMILES or name*): one more row
 is offered under the field, last - `Look up "aspirin" at` the service, by
-its plugin's name - and first only where nothing else reads the text. Nothing
+its plugin's name - and first only where nothing else reads the text. The
+rows stand on one line, always: where they do not fit, the typed text in
+the lookup's quotes is shortened first, with an ellipsis, the words about it
+whole, and a reading only after that. Nothing
 goes out while typing: the name is sent only when that row is chosen, by
 Enter or a click, so that a name not yet published stays on the computer,
 and the requests come at a person's pace. The first time, the person is
