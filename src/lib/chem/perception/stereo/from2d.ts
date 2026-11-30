@@ -221,7 +221,7 @@ const IN_LINE_WHY = "two of its bonds in line or on top of each other";
  * Read as before: the forms the text gives a configuration with bonds on both sides of the centre, ST-1.1.4's cross (three plain, two half a
  * turn or more apart, the wedge in that space) and the upright cross with two like wedges across from each other among them.
  */
-function fourBondsSayNothing(at: { x: number; y: number }, around: readonly { x: number; y: number }[], lifts: readonly number[]): string | null {
+export function fourBondsSayNothing(at: { x: number; y: number }, around: readonly { x: number; y: number }[], lifts: readonly number[]): string | null {
   const t = around.map((p) => Math.atan2(p.y - at.y, p.x - at.x));
   const turn = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
   const order = [0, 1, 2, 3].sort((a, b) => turn(t[a]) - turn(t[b]));

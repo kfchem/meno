@@ -861,9 +861,13 @@ on a page), and the **Newman projection** (`newman`).
 - **Clean-up keeps a chair as drawn**, its groups laid out onto it, as it keeps any ring in perspective (*Clean-up keeps a projection*,
   below); *Draw flat* is `cleanUp` asked to lay it out flat, ring and all (`relayoutFrom`'s `flat`: no ring kept). **3D** from a chair takes its
   configuration through the wedges a flat reader is given (`forFlatReaders`) - a 2D block with every z zero, the places of the picture a start for
-  nothing - and the drawn conformation is neither a start nor a limit of the conformer search; a notice says so when it is made. Known answers
+  nothing - and the drawn conformation is neither a start nor a limit of the conformer search; a notice says so when it is made. A ring atom's
+  two groups are given a wedge and hashes only where the two read so (lib/layout/stereo `placeStereo`, by the reader's own rule): the chair's
+  two middle atoms - the low point of its upper line, the high point of its lower - draw their axial bond across the ring, so their groups
+  stand on either side of the ring bonds, where a wedge and hashes say nothing, and are given one wedge. Known answers
   (tests): every pair of groups on a chair, in either view and either flip, read back from the MOL a flat reader is given as the same identity; trans-
-  1,2-dimethylcyclohexane diequatorial and flipped diaxial are one compound, cis another.
+  1,2-dimethylcyclohexane diequatorial and flipped diaxial are one compound, cis another; at every centre the R or S shown and the one the MOL
+  says are the same, and none is left open, before and after two groups are exchanged or one is moved (`chairMiddleAtoms.test.ts`).
 - **What a chair states.** A projection always states a configuration (Brecher 2008, ST-3.2: every centre without a wavy bond): a group led out
   "wherever it fits" has drawn one, meant or not, and the R and S shown are the check. To leave a centre open, make its bond wavy. An atom dragged by
   hand keeps its depth: what is read may change, and only the labels say so.

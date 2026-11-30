@@ -17,6 +17,7 @@ import { hydrogenSpot, hydrogenWritten } from "./metrics";
 import { key, type Molecule } from "./perceive";
 import { atomDepth, isName, namesLaid } from "./names";
 import { drawnAxisSense, torsionSense } from "../chem/perception/stereo/senses";
+import { fourBondsSayNothing } from "../chem/perception/stereo/from2d";
 import type { Axial, Cumulated, Tetrahedral } from "../chem/perception/stereo/types";
 
 // (the reading of a drawn volume and of an axis, and the types, are the core's: lib/chem/perception/stereo)
@@ -79,6 +80,15 @@ export function placeStereo(
   const wideEnds = new Set<number>();
   const narrowEnds = new Set<number>();
   const centres = [...tetra.keys()].filter((c) => pos.has(c));
+  // (whether centre `c`'s bonds, drawn at `drawn` and lifted so - +1 a wedge, -1 hashes, 0 in the page - give its configuration: the
+  // volume they span, and never one of the four-bond forms that say none, as the reader of a drawing reads them (perception/stereo/
+  // from2d): a second wedge added to a ring atom's groups is read back by it, for 3D and a file, and must say there what one said)
+  const readsAs = (c: number, drawn: readonly (Point | null)[], lift: readonly number[]) => {
+    const at = pos.get(c)!;
+    if (drawnVolume(at, drawn, lift) !== tetra.get(c)!.volume) return false;
+    const here = drawn.flatMap((p, i) => (p ? [i] : []));
+    return here.length !== 4 || !fourBondsSayNothing(at, here.map((i) => drawn[i]!), here.map((i) => lift[i]));
+  };
   const ringBond = (a: number, b: number) => mol.ringBonds.has(key(a, b));
   // where the letters of each name lie - OAc read leftward under a ring as
   // AcO, its Ac reaching a bond's length from its atom - for an H drawn to
@@ -402,7 +412,24 @@ export function placeStereo(
           // page, one stands out of it and the other behind.)
           const out = mol.neighbours[c].filter((n) => !ringBond(c, n));
           const other = out.find((n) => n !== choice.to);
-          if (!hasH && out.length === 2 && out.includes(choice.to) && other != null && !used.has(key(c, other))) {
+          // (only where the two wedges read as the one did: a chair's middle atom, its axial bond drawn across the ring, has its two
+          // groups on either side of its ring bonds, a wedge and hashes across from each other, its plain bonds
+          // not side by side, that say nothing: it keeps the one wedge)
+          const up = stereo === "up" ? 1 : -1;
+          const both = (n: number) => (n === choice.to ? up : n === other ? -up : 0);
+          const t = tetra.get(c)!;
+          if (
+            !hasH &&
+            out.length === 2 &&
+            out.includes(choice.to) &&
+            other != null &&
+            !used.has(key(c, other)) &&
+            readsAs(
+              c,
+              t.neighbours.map((n) => pos.get(n) ?? null),
+              t.neighbours.map(both),
+            )
+          ) {
             wedges.push({ from: c, to: other, stereo: stereo === "up" ? "down" : "up" });
             used.add(key(c, other));
             wideEnds.add(other);
