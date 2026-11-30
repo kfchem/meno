@@ -90,7 +90,9 @@ export function projectionBond(model: { atoms: readonly Atom[]; bonds: readonly 
  * an atom of one bond to a ring atom of a chair or a Haworth ring of the tool's, or to an atom of a Newman pair. In page units, the same at every zoom.
  * - A chair's or a Haworth ring's group standing at one of its atom's two positions: the position whose seen direction is nearest the pointer's,
  *   its own or the other; the other held by a group, the two change places (`swap`: that group's atoms, all of them, moved by one step, so its
- *   first atom stands where the dragged one stood). Never between two, never two groups at one.
+ *   first atom stands where the dragged one stood). Never between two, never two groups at one. The other held by a bond of a ring - what
+ *   holds it comes back to the ring, as a ring drawn on the chair by hand does - it is no group to change places with: the dragged one rests
+ *   at its own position, and nothing else moves.
  * - Such a group standing at neither (drawn by hand): the nearest FREE position; both held, none (the drag goes as any).
  * - A Newman pair's group off every spoke of its atom's set (the set its other groups stand on, or the tool's default): the nearest free spoke of
  *   it, a bond length from the centre; one on a spoke is turned with its set instead (utils/newmanTurn), and none is free, none.
@@ -144,7 +146,11 @@ export function projectionDrop(model: { atoms: readonly Atom[]; bonds: readonly 
       swap.set(u, { x: a.x + dx, y: a.y + dy });
       for (const b of bonds) {
         const v = b.a === u ? b.b : b.b === u ? b.a : null;
-        if (v == null || seen.has(v) || found.ring.includes(v)) continue;
+        if (v == null || (v === stem && u === other)) continue;
+        // (what holds the place comes back to the ring - a ring drawn on it by hand, a chain closed onto it: a bond of a ring, no group, and
+        //  carried across it would pull the ring out of shape; the dragged group rests at its own place)
+        if (v === stem || found.ring.includes(v)) return { to: mine.at };
+        if (seen.has(v)) continue;
         seen.add(v);
         todo.push(v);
       }
