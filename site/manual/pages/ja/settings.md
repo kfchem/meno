@@ -32,7 +32,7 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 - 「Point out atoms with too many bonds」：許容される数より多くの結合が描かれた原子に印を付けます。印はキャンバス上にだけ表示されます。
 - Menoの各処理を担当するプラグイン（「Structures from SMILES, and SMILES from structures」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理を2つのプラグインが行える場合は、どちらを使うかを選びます。プラグインの設定項目は、その下に表示されます。
-- 「Keep conformers within」：キャンバス上で3D構造を生成するとき、その構造の最低エネルギー配座からこの値以内にある配座だけが残り、それより高い配座は除外されます。ワークフローの配座探索のステップには適用されません。
+- 「Keep conformers within」：キャンバス上で3D構造を生成するとき、その構造の最低エネルギー配座からこの値以内にある配座だけが残り、それより高い配座は除外されます。ワークフローの「Conformers」ステップには適用されず、すべての配座が残ります。
 
 ## Files {#files}
 

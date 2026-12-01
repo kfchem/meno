@@ -12,7 +12,7 @@
 - 「More kinds of bond」にある「Wavy bond」（波線結合）は、その原子の立体配置が不明であることを表します。
 - 立体中心ごとに通常の実線結合の十字を描き、十字を上下に並べたフィッシャー投影式の構造式からは、そのままではMenoは立体配置を読み取りません。この構造式の右クリックメニューに「Read as Fischer projection」が表示されます。選ぶと、各十字の左右の結合がくさび形結合になり、描いたとおりの立体配置が指定されます。1回の取り消しで元に戻ります。
 
-くさび形結合が、結合の並び方の偶然（2本の結合が一直線に並んでいるなど）によってしか立体配置を表していない場合や、二重結合のほぼ延長線上に置換基がある場合は、その原子や結合が破線の円で囲まれます。円にポインターを合わせると、「This stereocentre can be read either way as drawn.」または「This double bond can be read as cis or trans as drawn.」と表示されます。円が消えるまで原子を動かしてください。
+くさび形結合の表す立体配置が、結合の並び方しだいでどちらにも読める場合（2本の結合が一直線に並んでいるなど）や、二重結合のほぼ延長線上に置換基がある場合は、その原子や結合が破線の円で囲まれます。円にポインターを合わせると、「This stereocentre can be read either way as drawn.」または「This double bond can be read as cis or trans as drawn.」と表示されます。円が消えるまで原子を動かしてください。
 
 ## R・S、E・Zの表示 {#labels}
 
