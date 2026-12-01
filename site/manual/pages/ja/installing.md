@@ -6,7 +6,7 @@ Menoは、64ビット版のWindows 10・11と、M1以降のAppleシリコンを�
 
 ## ダウンロード {#download}
 
-どちらも[Menoのウェブサイト](/#download)からダウンロードできます。ファイルの提供元は、GitHubにあるプロジェクトの[リリース](https://github.com/kfchem/meno/releases/latest)です。
+どちらも[Menoのウェブサイト](/#download)からダウンロードできます。ダウンロード元は、GitHubにあるプロジェクトの[リリースページ](https://github.com/kfchem/meno/releases/latest)です。
 
 - Windows：`Meno_<version>_x64-setup.exe`
 - Mac：`Meno_<version>_aarch64.dmg`

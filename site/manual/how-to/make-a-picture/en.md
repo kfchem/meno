@@ -1,6 +1,6 @@
 # Make a picture of a molecule
 
-Render a molecule in 3D as a picture, and see the picture stand on the page beside it. *Render…* is on the menu only while a plugin that renders is added ([What a render needs](pictures#needs)). The same card offers other looks under *Look* ([The look](pictures#look)), and a film when *Film* is chosen at its top ([Films](pictures#films)).
+Render a molecule in 3D as a picture with the Blender plugin, and see the picture stand on the page beside it. *Render…* is on the menu only while that plugin is added ([What a render needs](pictures#needs)). The same card offers other looks under *Look* ([The look](pictures#look)), and a film when *Film* is chosen at its top ([Films](pictures#films)).
 
 1. {#choose} Start with a molecule in 3D on the page, such as the one *Draw a structure and see it in 3D* ends with. Here nothing else is on the page, so press ⌘A (Ctrl+A on Windows). The molecule is chosen.
 2. {#right-click} Right-click the molecule.
