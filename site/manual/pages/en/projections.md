@@ -4,7 +4,7 @@ How to put down a cyclohexane chair, a Haworth ring or a Newman projection, hang
 
 ## Putting one down {#putting-down}
 
-Double-click empty space and choose *Projections* in the row of icons ([Starting on empty space](drawing#quick-add)). Three icons open below the row: *Chair*, *Haworth ring* and *Newman projection*. Choose one, and it is put down where you double-clicked, every bond plain.
+Double-click empty space and choose *Projections* in the row of icons ([Starting on empty space](drawing#quick-add)). Three icons open below the row: *Chair*, *Haworth ring* and *Newman projection*. Choose one, and it is put down where you double-clicked. No bond of it is a wedge that states a configuration: a chair's and a Newman projection's bonds are all plain, and the bold and wedge-shaped bonds at the front of a Haworth ring only draw the ring in perspective.
 
 - *Chair* puts down a cyclohexane chair seen from above and from the right. For the view from the other side, double-click on the chair you just put down, before doing anything else to it, open *Projections* and choose *Chair* again. Again, and it comes back.
 - *Haworth ring* puts down a ring of six, as a pyranose is drawn: seen from slightly above, the ring oxygen behind, the front bond bold and the two bonds beside it wedge-shaped. Choose it again on the ring you just put down, in the same way, for a ring of five, as a furanose is drawn.

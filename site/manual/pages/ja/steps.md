@@ -1,104 +1,106 @@
-# ステップ
+# ワークフローのステップ一覧
 
-ワークフローに置けるステップの一つひとつについて、何を受け取り、何を渡すか、カードにどんなオプションがあるかを、Meno が並べるグループの順に説明します。ステップのつなぎ方、走らせ方、くり返し方は[ワークフロー](workflows)のページにあります。
+各ステップの入力、出力、設定項目を、画面のグループ順に説明します。
 
-## どこにあるか {#finding}
+ステップのつなぎ方、実行、繰り返しについては、[ワークフロー](workflows)で説明しています。
 
-何もないところをダブルクリックして「Calculations」を選びます。まず Meno の行があり、ステップを持つプラグインを加えていれば、その後にプラグインごとの行が並びます。どの行にも、いくつのステップがあるかが出ます。行を開くと、そのステップが並びます。最初は Meno の行が開いています。ステップは細い線で四つのグループに分かれ、順に、構造を作る・選ぶ・突き合わせるステップ、エネルギーとそこから求めるもの、経路と測定、チャートと画像です。このページも同じ順に並べています。
+## ステップの探し方 {#finding}
 
-- Meno の行は、はじめからあります。プログラムを走らせるステップは、それを走らせるプラグインの行にあります（[プラグイン](plugins#adding)）。
-- ワイヤーを何もないところで離すと、そのワイヤーが運ぶものを受け取れるステップだけが並びます（[ワークフロー](workflows#adding)）。
-- オプションにまだ値が要るステップは、置いたときにカードが開きます。それ以外のステップは、カードをクリックするとオプションが開きます。いちばん上の「Calculation」で、同じ行にある別のステップに変えられます。設定するもののないステップには「No options」と出ます。
-- カードには、何もつながっていない間は「No input」、つながると「Ready」と出ます。走らせる前にまだ何かが要るときは、「Ready」の代わりに、何が要るかがカードに出ます。たとえば「Give the window, in kcal/mol」や「Name the property to rank by」です。
-- たいていのステップには、外したものを渡す二つ目の出口があります（「The rest」「Alike」「Failed」など）。そこに出るものには一つずつ理由が書かれ、黙って捨てられるものはありません（[ワークフロー](workflows#results)）。
+キャンバス（ワークスペースの作業領域）の空白部分をダブルクリックし、「Calculations」を選びます。最初にMenoの行があり、ステップを提供するプラグインを追加している場合は、その下にプラグインごとの行が並びます。各行には、提供されるステップの数が表示されます。行を開くと、その行のステップが表示されます。最初はMenoの行が開いています。ステップは細い区切り線で4つのグループに分かれています。順に、構造の作成・選別・照合を行うステップ、エネルギーとそこから求める値、経路と測定、チャートと画像です。このページも同じグループ順に説明します。
 
-二つの入力のエントリーを突き合わせたり、エントリーをグループに分けたりするステップがいくつかあり、エントリーが持つプロパティで行います。そのためのプロパティは「Tag」ステップで付けられ、そのエントリーから作られるすべてのエントリーに引き継がれます。
+- Menoの行は最初からあります。プログラムを実行するステップは、そのプログラムを実行するプラグインの行にあります（[プラグイン](plugins#adding)）。
+- 接続線（ワイヤー）をキャンバスの空白部分で離すと、その接続線で送られる内容を受け取れるステップだけが表示されます（[ワークフロー](workflows#adding)）。
+- 設定項目にまだ値が必要なステップは、配置するとすぐにカードの設定項目が開きます。それ以外のステップでは、カードをクリックすると設定項目が開きます。上端の「Calculation」で、同じ行にある別のステップに切り替えられます。設定項目のないステップには「No options」と表示されます。
+- カードには、入力が何もつながっていない間は「No input」、つながると「Ready」と表示されます。実行する前にまだ指定が必要なステップでは、「Ready」の代わりに、必要な指定がカードに表示されます。たとえば「Give the window, in kcal/mol」や「Name the property to rank by」です。
+- 多くのステップには、除外したエントリーを送る2つ目の出力ポートがあります（「The rest」「Alike」「Failed」など）。除外されたエントリーはすべてこのポートに送られるので、気付かないうちに失われるエントリーはありません。「Choose one」で選ばれなかった配座を除き、送られたエントリーにはそれぞれ除外された理由が付きます（[ワークフロー](workflows#results)）。
 
-## 構造を作る・選ぶ・突き合わせる {#structures}
+2つの入力のエントリーを照合したり、エントリーをグループに分けたりするステップがいくつかあります。これらのステップは、エントリーが持つプロパティを使います。「Tag」ステップは、各エントリーにそのためのプロパティを付けます。付けたプロパティは、そのエントリーから作られるすべてのエントリーに引き継がれます。
 
-### 先へ渡すものを選ぶ {#choosing}
+## 構造の作成・選別・照合 {#structures}
 
-- 「Duplicates」は、3D 分子、配座のセット、描いた構造を受け取ります。同じものは一つだけ残し、残りを「Alike」から出します。3D 分子では、水素も含めたすべての原子が互いに 0.01 Å 以内に重なるとき同じとみなします。重ねるのは回転と平行移動だけなので、配座とその鏡像は別のものです。どのエントリーにもエネルギーがあれば、同じもののうちいちばん低いものが残ります。電荷やスピンの違うエントリーは、同じとはみなしません。オプションは「Mirror images」（「Kept apart」または「Counted in (degeneracy 2)」）と「Compared within」（「Each compound」、または「Each value of a property」で「The property」を指定）です。描いた構造では、原子、結合、電荷、描かれた立体配置が同じなら、描いた向きにかかわらず同じとみなします。最初のものが残り、ほかのものには残ったものと「Same as」と書かれます。
-- 「Filter」は、プロパティが「Conditions」を満たすエントリーを残します。条件は一行に一つずつか、セミコロンで区切って書きます。プロパティ、比較（< ≤ > ≥ = ≠、または <= >= != と入力）、値の順で、値に単位があれば単位も付けます（`energy ≤ -76.4 Eh` など）。値の代わりに、`its` に続けて同じエントリーの別のプロパティの名前を書くこともできます。「Kept where」は「All are met」か「Any is met」です。残らなかったものは「The rest」から出て、どの条件を満たさなかったかが書かれます。値は、同じ種類の単位どうしで換算してから比べます。
-- 「Rank」は、「By」の値（指定しなければ energy）で、「Lowest first」か「Highest first」に並べ、「Keep the first」の数だけ残します。「Within」は「Each group」（配座のセットでは化合物ごと）、「Each value of a property」、「All together」のどれかです。残らなかったものは「The rest」から出て、何番目だったかが書かれます。求め方の違う値どうしは並べません。失敗したエントリーや収束しなかったエントリーも並べません。
-- 「Choose one」は、配座のセットを受け取り、化合物ごとに配座を一つ渡します。「Lowest in energy」か、「By its number」（「Its number」で番号を指定）です。ほかの配座は「The rest」から出ます。
+### 次に送るエントリーを選ぶ {#choosing}
+
+- 「Duplicates」は、3D構造の分子、配座のセット、または構造式を受け取ります。重複するエントリーは1つだけを残し、ほかは理由を付けて「Alike」出力ポートに送ります。3D構造の分子では、回転と平行移動だけで（鏡映はせずに）重ね合わせたとき、水素を含む全原子のRMSDが0.01 Å以下であれば同じとみなします。このため、「Mirror images」が初期設定の「Kept apart」のときは、配座とその鏡像は別の配座として残ります。「Counted in (degeneracy 2)」にすると、配座の鏡像はその配座と同じ配座としてまとめられ、残った配座の縮重度が2になります。すべてのエントリーにエネルギーがある場合は、同じとみなされたエントリーのうちエネルギーが最も低いエントリーが残ります。電荷やスピンが異なるエントリーは、同じとはみなしません。設定項目は「Mirror images」（「Kept apart」または「Counted in (degeneracy 2)」）と「Compared within」（「Each compound」、または「Each value of a property」と「The property」）です。構造式では、原子、結合、電荷、描かれた立体配置が同じであれば、描かれた向きや位置にかかわらず同じとみなします。最初の構造式が残り、ほかの構造式には、残った構造式を示す「Same as」が表示されます。
+- 「Filter」は、プロパティが「Conditions」の条件を満たすエントリーを残します。条件は1行に1つずつ、またはセミコロンで区切って書きます。各条件は、プロパティ、比較演算子（< ≤ > ≥ = ≠、または入力用の <= >= !=）、値の順に書き、値に単位があれば単位も付けます（例：`energy ≤ -76.4 Eh`）。値の代わりに、`its`に続けて名前を書くと、同じエントリーの別のプロパティと比較できます。「Kept where」は「All are met」か「Any is met」です。残らなかったエントリーは「The rest」出力ポートに送られ、それぞれに満たさなかった条件が示されます。値は、同じ種類の単位どうしを換算してから比較します。
+- 「Rank」は、「By」の値（指定しなければエネルギー）でエントリーを「Lowest first」または「Highest first」の順に並べ、「Keep the first」で指定した数だけ残します。「Within」は「Each group」（配座のセットでは化合物ごと）、「Each value of a property」、「All together」のいずれかです。残らなかったエントリーは「The rest」出力ポートに送られ、それぞれに順位が示されます。求め方の異なる値どうしは順位付けしません。計算に失敗したエントリーや収束しなかったエントリーも順位付けしません。
+- 「Choose one」は、配座のセットを受け取り、化合物ごとに1つの配座を出力します。選び方は「Lowest in energy」か「By its number」（「Its number」で番号を指定）です。ほかの配座は「The rest」出力ポートに送られます。
 
 ### フレームと配座 {#frames}
 
-- 「Take frames」は、フレームを持つ分子（見つかった経路、最適化でたどった道すじ、スキャン）を受け取り、指定したフレームを一つずつ分子として渡します。「Take」は「The highest in energy」「The first」「The last」「Its entry frame」「The highest, and either side」のどれかで、最後のものは「Either side」で両側にいくつ取るかを決めます。「Keep from its molecule」には、各フレームが元の分子から受け継ぐプロパティを一行に一つずつ書きます。空のままなら、各フレームは自分のものだけを持ちます。
-- 「As conformers」は一覧にはありません。3D 分子のセットから出したワイヤーを何もないところで離すと出てきます。構成、電荷、スピン、立体異性体が同じエントリーを、一つの配座のセットにまとめます。エネルギーが一つの計算から来ているときに限ります。そうでなければ、作らずに理由を言います。
+- 「Take frames」は、フレームを持つ分子（経路、最適化の過程、スキャン）を受け取り、指定したフレームをそれぞれ独立した分子として出力します。「Take」は「The highest in energy」「The first」「The last」「Its entry frame」「The highest, and either side」のいずれかで、「The highest, and either side」では両側に取るフレームの数を「Either side」で指定します。「Keep from its molecule」には、各フレームが元の分子から引き継ぐプロパティを1行に1つずつ書きます。空欄の場合、各フレームは自身のプロパティだけを持ちます。
+- 「As conformers」は一覧にはありません。3D構造の分子のセットから接続線を引き出し、キャンバスの空白部分で離すと表示されます。原子どうしの結合のしかた（構成）、電荷、スピン、立体異性体が同じエントリーを、1つの配座のセットにまとめます。ただし、それらのエネルギーが同じ計算で求めた値である場合に限ります。そうでない場合は、配座のセットを作らずに理由を表示します。
 
-### 描いた構造 {#drawn}
+### 構造式 {#drawn}
 
-ここのステップは、3D 分子ではなく、描いた構造を受け取ります。「Check structures」と「Stereoisomers」には、3D 構造と同じく、化学のプラグインが要ります（[3D 構造](3d#making)）。
+これらのステップは、3D構造の分子ではなく構造式を受け取ります。「Check structures」と「Stereoisomers」には、3D構造の生成と同じく、化学のプラグインが必要です（[3D構造](3d#making)）。
 
-- 「Check structures」は構造を変えません。描いたまま「Checked」から出すか、理由を書いて「Set aside」から出すかです。調べることの一つひとつがオプションで、「Set aside」か「Keep」を選びます。「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」（こちらは「Keep as drawn」）、「A part with no electrons (H+)」、「Radicals」です。
-- 「Stereoisomers」は、立体中心や二重結合の立体を決めずに残した構造を、3D に作れる立体異性体すべてにして、それぞれ描いた構造として渡します。決めずに残したところのない構造は、描いたまま渡します。「Stereo left open」は「Every stereoisomer」か「Set aside」です。立体異性体が「At most」より多い構造は、一部ではなく丸ごと外します。「Time for one」（秒）より長くかかる構造も外します。軸を決めずに残したアレンも外します。
-- 「Enumerate」は、「Template」につないだ一つの図から構造を作ります。「By」は「R groups」か「Substituents」です。「R groups」では、図に R1、R2 などを描いておき、「R groups」の欄にそれぞれの R と置換基を `R1: Me, Et` のように書きます。すべての組み合わせが作られます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終わります）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。作れなかったものは、理由を書いて「Aside」から出ます。
+- 「Check structures」は構造式を変更しません。各構造式を、描かれたまま「Checked」出力ポートに送るか、理由を付けて「Set aside」出力ポートに送ります。チェック項目ごとに設定項目があり、「Set aside」か「Keep」を選びます。チェック項目は「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」、「A part with no electrons (H+)」、「Radicals」です。「An atom with more bonds than it can have」だけは、「Keep」の代わりに「Keep as drawn」を選びます。
+- 「Stereoisomers」は、立体中心や二重結合の立体配置が未指定の構造式から、3D構造にできるすべての立体異性体を生成し、それぞれを構造式として出力します。未指定の箇所がない構造式は、描かれたまま出力します。「Stereo left open」は「Every stereoisomer」か「Set aside」です。立体異性体の数が「At most」を超える構造式は、一部ではなく丸ごと除外されます。処理に「Time for one」（秒）より長くかかる構造式も除外されます。軸の立体配置が未指定のアレンも除外されます。
+- 「Enumerate」は、「Template」につないだ1つの構造式から、複数の構造式を生成します。「By」は「R groups」か「Substituents」です。「R groups」では、構造式にR1、R2などを描いておき、「R groups」に各Rとその置換基を`R1: Me, Et`のように書きます。すべての組み合わせが生成されます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終了）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。生成できなかった組み合わせは、理由を付けて「Aside」出力ポートに送られます。
 
-### ラベル、電荷、複合体 {#labels}
+### ID、電荷、複合体 {#labels}
 
-- 「Tag」は、入力した「Name」のもとで、エントリーごとに固有の ID を付けます。この ID は後のすべてのステップでエントリーについていくので、後のステップで二つの入力をこれで突き合わせられます。
-- 「Species」は、エントリーごとに「Charge」と「Multiplicity (blank: each entry's own)」を設定します。電荷だけを指定すると、多重度はその電荷で電子がとるものになります。前の電荷やスピンで求めたエネルギーは外され、そのことが行に出ます。電子数と合わない電荷と多重度や、水素のないエントリーは「Failed」から出ます。
-- 「Combine」は、セットのエントリーをセットの順に一つのエントリー、つまり複合体にします。各部分は置かれた場所から動きません。電荷は足し合わされます。開殻の部分が二つ以上あると、それらを高スピンでまとめ、そう言います。ほかのスピン状態にするなら「Species」で設定します。
+- 「Tag」は、各エントリーに固有のIDを、「Name」に入力した名前のプロパティとして付けます。IDは以降のすべてのステップでエントリーに引き継がれるので、後のステップで2つの入力をこのIDで照合できます。
+- 「Species」は、各エントリーの「Charge」と「Multiplicity (blank: each entry's own)」を設定します。電荷だけを指定して多重度を空欄にすると、Menoの初期設定の多重度が使われます。これは、その電荷での電子数で取りうる最も低い多重度に、ラジカルとして描かれた不対電子の分を加えた値です。以前の電荷やスピンで求めたエネルギーなどの計算結果は削除され、そのことがステップのカードに表示されます。電子数と両立しない電荷と多重度の組み合わせのエントリーや、水素原子がそろっていないエントリーは、理由を付けて「Failed」出力ポートに送られます。
+- 「Combine」は、セット内のエントリーを、セットの順に1つのエントリー（複合体）にまとめます。各部分の位置は変わりません。電荷は合計されます。開殻の部分が2つ以上ある場合は高スピンとしてまとめ、そのことを表示します。別のスピン状態にするには「Species」で設定します。
 
-### 二つの入力 {#two-inputs}
+### 2つの入力 {#two-inputs}
 
-ここのステップは、カードに名前の出る二つの入力を受け取り、両方がつながるまで走りません。
+これらのステップは、カードに名前が表示された2つの入力を受け取り、両方がつながるまで実行されません。
 
-- 「Merge」は、「First」と「Second」を一つのセットにします。First のエントリーが先、Second のエントリーが後です。「Keep」は「All」か、「Of each」に書いたプロパティの値ごとに一つ残す「One of each」です。残らなかったものは「The rest」から出ます。
-- 「Pass the side with fewer」は、First のセットを「First's」から、Second のセットを「Second's」から、それぞれ丸ごと渡すか、まったく渡さないかです。「Pass」は「The side with fewer, or both where alike」「Both」「First only」「Second only」のどれかです。任せたときは、化合物あたりのエントリー数が両者の和の 4 分の 1 以内なら両方を、そうでなければ少ないほうだけを渡します。
-- 「Re-bond」は、「Geometry」のエントリーに、「Bonding」のエントリーの結合と電荷を与えます。原子の位置は変わりません。たとえば、反応物の配座に生成物の結合を与えます。二つは同じ原子を同じ番号付けで持っていなければなりません（先に「Atom map」を使います）。「Pairs」は「Each with each」か、「Property」で突き合わせる「Matched on」です。結合を付け替えられなかったものは「Not re-bonded」から出ます。
-- 「Join」は、「From」のエントリーのプロパティを「Onto」のエントリーに載せます。「Matched on」に書いたプロパティの値が同じ、ただ一つの From のエントリーと組にします。載せるものは「Put on」に、一行に一つずつか、セミコロンで区切って書きます。`species as first end` と書くと、別の名前で載せます。相手のないエントリーや、相手が二つ以上あるエントリーは「Not joined」から出ます。
-- 「Atom map」は、「Molecules」の各エントリーを「Reference」に原子ごとに、水素まで対応づけ、参照と同じ番号に付け直します。反応の生成物を反応物に、配座をその化学種に、といった使い方です。どちらも、水素をすべて持つ 3D 分子でなければなりません。「Molecules」と「Reference」はそれぞれ「Each its own」か「One side together」（たとえば二つの反応物を一つの側として）で、「Bonds」は「May change (a reaction)」か「Stay the same (conformers)」です。この三つには既定値がなく、選ぶまでカードが求めます。「Against」は「The one reference」「In order」、または「Property」で突き合わせる「Matched on」で、「Maps」は「First map」か「Every map」です。全電荷が同じ参照にだけ対応づけます。番号を付け直したエントリーは「Mapped」から、対応づけられなかったものは「Not mapped」から、生じた・切れた・変わった結合の表は「Bond changes」から出ます。
+- 「Merge」は、「First」と「Second」を1つのセットにまとめます。「First」のエントリーが先、「Second」のエントリーが後に並びます。「Keep」は「All」か「One of each」です。「One of each」では、「Of each」に書いたプロパティの値ごとに1つだけを残します。残らなかったエントリーは、理由を付けて「The rest」出力ポートに送られます。
+- 「Pass the side with fewer」は、「First」のセットを「First's」出力ポートから、「Second」のセットを「Second's」出力ポートから出力します。どちらのセットも、丸ごと出力するか、まったく出力しないかのどちらかです。「Pass」は「The side with fewer, or both where alike」「Both」「First only」「Second only」のいずれかです。「The side with fewer, or both where alike」では、化合物あたりのエントリー数の差が両者の和の4分の1未満なら両方を、そうでなければ少ないほうだけを出力します。
+- 「Re-bond」は、「Geometry」の各エントリーに、「Bonding」のエントリーの結合と電荷を与えます。原子の位置は変わりません。たとえば、反応物の配座に生成物の結合を与えます。2つの入力は、同じ原子を同じ番号付けで持っている必要があります（先に「Atom map」を使います）。「Pairs」は「Each with each」か「Matched on」（「Property」で指定）です。結合を付け替えられなかったエントリーは、理由を付けて「Not re-bonded」出力ポートに送られます。
+- 「Join」は、「From」のエントリーのプロパティを「Onto」のエントリーに付けます。「Onto」の各エントリーは、「Matched on」に書いたプロパティの値が同じ「From」のエントリー1つと対応づけられます。付けるプロパティは「Put on」に、1行に1つずつ、またはセミコロンで区切って書きます。`species as first end`のように書くと、別の名前で付けます。対応するエントリーがない、または2つ以上あるエントリーは、理由を付けて「Not joined」出力ポートに送られます。
+- 「Atom map」は、「Molecules」の各エントリーを水素原子まで含めて原子ごとに「Reference」に対応づけ、参照と同じ番号に付け直します。反応の生成物を反応物に、配座をその化学種に対応づける、といった使い方をします。どちらの入力も、すべての水素原子を持つ3D構造の分子である必要があります。「Molecules」と「Reference」はそれぞれ「Each its own」か「One side together」（たとえば2つの反応物を一方の側としてまとめる）で、「Bonds」は「May change (a reaction)」か「Stay the same (conformers)」です。この3つには初期値がなく、すべて選ぶまでカードに選択を求める表示が出ます。「Against」は「The one reference」「In order」、または「Matched on」（「Property」で指定）で、「Maps」は「First map」か「Every map」です。一方の側は、全電荷が同じ参照にだけ対応づけられます。「Mapped」出力ポートからは番号を付け直したエントリー、「Not mapped」出力ポートからは対応づけられなかったエントリーが理由付きで、「Bond changes」出力ポートからは形成・切断・変化した結合ごとの表が出力されます。
 
 ### 拘束 {#restraints}
 
-「Restraints」と「Torsion restraints」が渡すのは分子ではなく、拘束一つにつき一行の表です。この表を、拘束を保つステップの「Restraints」入力につなぎます。どの行も、「Tag」が書いた ID でどの分子のものかを示します。その ID の名前を「Each row for the molecule by its」に書きます。
+「Restraints」と「Torsion restraints」は、分子ではなく表を出力します。表の1行が1つの拘束です。この表を、拘束を適用するステップの「Restraints」入力につなぎます。各行は、「Tag」が付けたIDで、どの分子に対する拘束かを示します。そのIDの名前を「Each row for the molecule by its」に書きます。
 
-- 「Restraints」は、配位結合を二つの原子のファンデルワールス半径の和に係数を掛けた距離に保ち（「Coordination bonds」、係数は「Kept at」）、原子の組をいまの距離に保ち（「Pairs kept at their distance, atoms from 1 (3-7, 1-12)」）、原子をいまの場所に固定します（「Atoms fixed, from 1 (1, 4-6)」）。係数を入力するまで、カードには「Set the factor」と出ます。距離をどれだけ強く保つかは「Strength of each distance, kcal/mol/Å²」で決めます。
-- 「Torsion restraints」は、ねじれ角を保ちます。「Torsions」は「Typed」か「From the reference」です。「Typed」では、「Four atoms to a line, from 1 (1-2-3-4)」に一行に四原子ずつ書き、「Held at, °」の角度に保ちます。「From the reference」では、「Reference」入力につないだ参照と違うねじれ角ごとに、「Held at」で「180° where trans」か「The reference's own angle」に保ちます。「Against」は「The one reference」か、「Property」で突き合わせる「Matched on」です。「Each held」は「By a strength」（「Strength, kcal/mol/rad²」）か「Exactly」です。三つの原子が一直線に並ぶねじれ角は受け付けません。
-- 「Compare torsions」は、エントリーごとに、参照の二重結合をまたぐねじれ角のうち、参照ではトランスでエントリーではシスのものを数え、その数とどれかをエントリーに書きます。後に置いた「Filter」で分けるためです。どちら向きにも 90° を超えるものをトランスとします。「Against」は「The one reference」か、「Property」で突き合わせる「Matched on」です。すべてのエントリーが先へ進みます。比べられなかったものは「Failed」から出ます。
+- 「Restraints」は、配位結合を、2つの原子のファンデルワールス半径の和に係数を掛けた距離に保ちます（「Coordination bonds」、係数は「Kept at」で指定）。また、原子の組を現在の距離に保ち（「Pairs kept at their distance, atoms from 1 (3-7, 1-12)」）、原子を現在の位置に固定します（「Atoms fixed, from 1 (1, 4-6)」）。係数を入力するまで、カードには「Set the factor」と表示されます。距離を保つ強さは「Strength of each distance, kcal/mol/Å²」で設定します。
+- 「Torsion restraints」は、ねじれ角を保ちます。「Torsions」は「Typed」か「From the reference」です。「Typed」では、「Four atoms to a line, from 1 (1-2-3-4)」に1行に4原子ずつ書き、「Held at, °」の角度に保ちます。「From the reference」では、「Reference」入力につないだ参照と異なるねじれ角をそれぞれ、「Held at」で選んだ「180° where trans」か「The reference's own angle」に保ちます。参照との対応は「Against」で「The one reference」か「Matched on」（「Property」で指定）を選びます。「Each held」は「By a strength」（「Strength, kcal/mol/rad²」）か「Exactly」です。4つの原子のうち3つが一直線上にあるねじれ角は受け付けません。
+- 「Compare torsions」は、各エントリーについて、参照の二重結合をまたぐねじれ角のうち、参照ではトランスでエントリーではシスになっているねじれ角を数え、その数と該当するねじれ角をエントリーに書き込みます。後に置く「Filter」で選別するために使います。ねじれ角の絶対値が90°を超えるとトランスとみなします。「Against」は「The one reference」か「Matched on」（「Property」で指定）です。すべてのエントリーが次に送られます。比較できなかったエントリーは、理由を付けて「Failed」出力ポートに送られます。
 
-### 振動に沿って動かす {#displace}
+### 振動に沿った変位 {#displace}
 
-「Displace」は、各構造を振動に沿って動かします。いちばん大きく動く原子が、「Amplitude (negative: against the mode as written)」（Å）だけ動きます。「Along」は「The imaginary vibration」か「A vibration by number」（「Vibration, from 1」）です。振幅を入力するまで、カードには「Give the amplitude」と出ます。その振動のないものは「Not displaced」から出ます。
+「Displace」は、各3D構造を振動に沿って動かし、動かした3D構造を出力します。最も大きく動く原子の変位が「Amplitude (negative: against the mode as written)」（Å）になるように動かします。「Along」は「The imaginary vibration」か「A vibration by number」（「Vibration, from 1」）です。振幅を入力するまで、カードには「Give the amplitude」と表示されます。該当する振動を持たないエントリーは、理由を付けて「Not displaced」出力ポートに送られます。
 
-「Repeat」は、Meno の行のこのグループの最後にあり、何もないところからだけ置けます。中のステップを一巡ずつくり返し走らせる枠を置きます（[ワークフロー](workflows)）。
+「Repeat」は、Menoの行でこのグループの最後にあり、キャンバスの空白部分からだけ配置できます。配置すると、中に置いたステップを1回ずつ繰り返し実行する枠が表示されます（[ワークフロー](workflows)）。
 
 ## エネルギー {#energies}
 
-- 「Energy window」は、エネルギーを持つ配座のセットか、分子を受け取り、いちばん低いものから「Within」kcal/mol 以内のものを残します。残らなかったものは「Outside it」から出ます。欄は値を入れるまで空で、その下に目安が出ます。「From the lowest in」は「Each compound」か、「Each value of a property」（「The property」、たとえば経路や生成物）です。
-- 「Populations」は、配座のセットの各配座に、化合物の中でのボルツマン分布の割合を、「At」の温度（K）で付けます。
-- 「3D results onto structures」は、3D で求めたものを、元になった描いた構造に戻します。描いた構造を「Structures」に、配座のセットを「3D results」につなぎます。各構造には、セットの中の配座の数、いちばん低いエネルギー、「Shares at」の温度での同じ分子式の構造の中での割合が付きます。外される構造はありません。
-- 「Barrier」は、各鞍点に、出発点からの高さを kcal/mol で書きます。「Saddle points」と「Starts」をつなぎます。「Of」は「Free energy G」か「Electronic energy E」で、「G is」には G を持つプロパティの名前を書きます。「Rotational symmetry」は「As each program read it」か「Left out (σ = 1 on both sides)」です。「Pairs」は「In order」「Each with each」、または「Property」で突き合わせる「Matched on」です。鞍点は虚振動を一つだけ持つ収束したもの、出発点は収束した最適化の結果でなければならず、そうでなければ鞍点は理由を書いて「Failed」から出ます。
-- 「Number」は何も受け取らず、数を一つ渡します。「Number」は「Standard state, 1 atm to 1 mol/L」（「At」の温度での、その変化の自由エネルギーの項）か、「Typed」（「Value」と「Unit」）です。
-- 「Add」は、「Add」に書いた値（一行に一つずつか、セミコロンで区切る）と、「Number」入力につないだ数があればそれを足し、「As」の名前で書きます。たとえば、エネルギー、別のレベルで求めた G への補正、標準状態の項の和です。どの値も、そのエントリー自身の構造で求めたものでなければなりません。失敗したエントリーや収束しなかったエントリーは足さず、「Not added」から出します。
-- 「Ensemble energy」は、グループの自由エネルギーを、メンバーそれぞれをボルツマン因子で重み付けし、縮重度の分だけ数えて、メンバーの値が示す温度で求め、グループでいちばん低いエントリーに書きます。「Of」は使う自由エネルギーの名前、「As」は書くときの名前です。「Within」は「Each group」「Each value of a property」「All together」のどれかです。ほかのメンバーは「The rest」から出ます。求め方や温度の違う値を持つメンバーがあると、そのグループは外されます。
+- 「Energy window」は、エネルギーを持つ配座のセット、または分子を受け取ります。最も低いエネルギーから「Within」に入力した値（kcal/mol）以内のエントリーを主出力に、それより高いエントリーを理由を付けて「Outside it」出力ポートに振り分けます。基準とする最低値は「From the lowest in」で選びます。「Each compound」（化合物ごと）か、「Each value of a property」（「The property」で指定。たとえば経路ごと、生成物ごと）です。「Within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
+- 「Populations」は、配座のセットの各配座に、化合物内でのボルツマン分布による存在比を、「At」の温度（K）で求めて付けます。
+- 「3D results onto structures」は、3D構造で求めた結果を、その元になった構造式に戻します。構造式を「Structures」に、配座のセットを「3D results」につなぎます。各構造式には、セット内の配座の数、最も低いエネルギーの値、「Shares at」の温度での同じ分子式の構造式の中での割合が付きます。除外される構造式はありません。
+- 「Barrier」は、各鞍点に、出発点からの障壁の高さ（kcal/mol）を書き込みます。「Saddle points」と「Starts」をつなぎます。「Of」は「Free energy G」か「Electronic energy E」で、「G is」にはGを持つプロパティの名前を書きます。「Rotational symmetry」は「As each program read it」か「Left out (σ = 1 on both sides)」です。「Pairs」は「In order」「Each with each」、または「Matched on」（「Property」で指定）です。鞍点は虚振動を1つだけ持つ収束した構造、出発点は収束した最適化の結果である必要があります。そうでない場合、鞍点は理由を付けて「Failed」出力ポートに送られます。
+- 「Number」は入力を受け取らず、数値を1つ出力します。「Number」は「Standard state, 1 atm to 1 mol/L」か「Typed」です。「Standard state, 1 atm to 1 mol/L」は、標準状態を1 atmから1 mol/Lに変えるときの自由エネルギーの項で、「At」の温度で求めます。「Typed」では「Value」と「Unit」を入力します。
+- 「Add」は、「Add」に書いた値（1行に1つずつ、またはセミコロンで区切る）と、「Number」入力に数値がつながっていればその数値を合計し、「As」の名前で書き込みます。たとえば、エネルギー、別の計算レベルで求めたGへの補正、標準状態の項の和です。各値は、そのエントリー自身の構造で求めた値である必要があります。計算に失敗したエントリーや収束しなかったエントリーは合計せず、理由を付けて「Not added」出力ポートに送ります。
+- 「Ensemble energy」は、各グループのアンサンブルとしての自由エネルギーを求め、グループで最もエネルギーの低いエントリーに書き込みます。この値は、最も低いメンバーの自由エネルギーから、各メンバーのボルツマン因子の和（それぞれ縮重度の分だけ数える）の対数にRTを掛けた値を引いたもので、温度にはメンバーの値が示す温度を使います。「Of」には使う自由エネルギーの名前、「As」には書き込むときの名前を指定します。「Within」は「Each group」「Each value of a property」「All together」のいずれかです。ほかのメンバーは、理由を付けて「The rest」出力ポートに送られます。求め方や温度の異なる値を持つメンバーがあると、そのグループは除外されます。
 
 ## 経路と測定 {#paths}
 
-- 「Measure」は、各エントリーに距離、角度、二面角を、`distance 3-7`、`angle 1-2-3`、`dihedral 1-2-3-4` のような名前のプロパティとして書きます。「Atoms」は「Typed」（「Atoms, from 1 (3-7, 1-2-3, 1-2-3-4)」）か、「From the table」です。「From the table」では、「Atom map」の「Bond changes」のような表を「Atoms」入力につなぎ、「Rows matched on (blank: every row)」を使います。距離は Å、角度は 0 から 180°、二面角は -180 から 180° です。
-- 「Mode on atoms」は、振動を持つエントリーごとに、いちばん低い虚振動が、反応で変わる原子を何番目に動かすかを書きます。原子は、振動で動く大きさの順に並べます。エントリーはすべて残り、選ぶのは後に置く「Filter」です。「Atoms」は「From the table」（「Rows」は「Bonds formed or broken」か「Every row」、それに「Rows matched on (blank: every row)」）か、「Typed」（「Atoms, from 1 (1, 5, 11)」）です。「Reach: ranks past the atoms' count」には既定値がないので、0 以上の整数を入力します。
-- 「Compare bonding」は、「Molecules」の各エントリーが「Reference」と同じように結合しているかを、構造から結合を読み取って調べます。同じものは「Same」から、違うものは違いを書いて「Different」から出ます。「Against」は、最初に一致した参照を「The match as」の名前でエントリーに書く「Each reference」（「Its value of (blank: its number)」も使います）か、「Property」で突き合わせる「Matched on」です。「R or S too」「E or Z too」「Every centre by number too」で、立体配置も比べます。「Pass over atoms, from 1」と「Pass over elements」で、金属などの原子を除けます。二つの原子は、共有結合半径の和に「Bonded within」を掛けた距離か、その和に「At least the sum plus, Å」を足した距離の、大きいほうより近ければ結合しているとみなします。比べるのはどの原子が結合しているかで、結合次数は比べません。
+- 「Measure」は、各エントリーに距離、角度、二面角を、`distance 3-7`、`angle 1-2-3`、`dihedral 1-2-3-4`のような名前のプロパティとして書き込みます。「Atoms」は「Typed」（「Atoms, from 1 (3-7, 1-2-3, 1-2-3-4)」に入力）か「From the table」です。「From the table」では、「Atom map」の「Bond changes」のような表を「Atoms」入力につなぎ、「Rows matched on (blank: every row)」を指定します。距離の単位はÅで、角度は0から180°、二面角は-180から180°で表します。
+- 「Mode on atoms」は、振動を持つ各エントリーについて、反応で変化する原子が、最も低い虚振動の中で何位に入るかを書き込みます。原子は、その振動で動く大きさの順に順位付けします。すべてのエントリーが残り、選別は後に置く「Filter」で行います。「Atoms」は「From the table」（「Rows」で「Bonds formed or broken」か「Every row」を選び、「Rows matched on (blank: every row)」も指定）か「Typed」（「Atoms, from 1 (1, 5, 11)」）です。「Reach: ranks past the atoms' count」には初期値がないため、0以上の整数を入力します。
+- 「Compare bonding」は、「Molecules」の各エントリーが「Reference」と同じ結合を持つかを、3D構造から結合を読み取って調べます。同じエントリーは「Same」出力ポートに、異なるエントリーはそれぞれの違いを付けて「Different」出力ポートに送られます。「Against」は「Each reference」か「Matched on」（「Property」で指定）です。「Each reference」では、最初に一致した参照を「The match as」の名前でエントリーに書き込みます（「Its value of (blank: its number)」も指定）。「R or S too」「E or Z too」「Every centre by number too」では、立体配置も比較します。「Pass over atoms, from 1」と「Pass over elements」で、金属原子などを比較から除外できます。2つの原子は、共有結合半径の和に「Bonded within」を掛けた距離と、その和に「At least the sum plus, Å」を足した距離のうち、大きいほうより近ければ結合しているとみなします。比較するのはどの原子どうしが結合しているかで、結合次数は比較しません。
 
 ## チャート {#charts}
 
-- 「Chart」は、表、分子、描いた構造を、どれも表として見て、チャートを描きます。「Across」と「Up」に列の名前を書きます。空のままなら、数の入った最初の二列を使います。
-- 「Energy diagram」は、各レベルをそのいちばん低いエネルギーで、一つのレベルを基準に描きます。分子か配座のセットを「Levels」につなぎます。どのレベルがどれとつながるかを示す表を「Connects」につなぐこともできます。つながなければ、各レベルが次のレベルとつながります。「Energy」にはエネルギーの名前、「Levels, in order」にはレベル（「Rename one by writing = and the name after it」）、「Relative to」にはゼロにするレベルを書きます。「Levels by」と「Joined by」には、各エントリーのレベルと、それが何とつながるかを示すプロパティの名前を書きます。「Conformers」は「The lowest」か「Every one」です。
+- 「Chart」は、表、分子、構造式のいずれかからチャートを描きます。分子や構造式も表として扱います。「Across」（横軸）と「Up」（縦軸）には列の名前を書きます。空欄の場合は、数値の入った最初の2列を使います。
+- 「Energy diagram」は、各レベルをその最も低いエネルギーで、1つのレベルを基準にしてエネルギー図を描きます。分子または配座のセットを「Levels」につなぎます。必要に応じて、どのレベルがどのレベルにつながるかを示す表を「Connects」につなぎます。表がなければ、各レベルは次のレベルとつながります。「Energy」にはエネルギーの名前、「Levels, in order」には各レベルを順に書きます（「Rename one by writing = and the name after it」：`=`に続けて名前を書くと、そのレベルの名前を変えられます）。「Relative to」にはゼロとするレベルを指定します。「Levels by」と「Joined by」には、各エントリーがどのレベルに属し、どのレベルにつながるかを示すプロパティの名前を書きます。「Conformers」は「The lowest」か「Every one」です。
 
-## プラグインが走らせるステップ {#plugins}
+## プラグインが実行するステップ {#plugins}
 
-ここのステップはプログラムを走らせるもので、それを走らせるプラグインの行に、この名前で並びます。オプションはプラグインのもので、カードに出ます。たいていは、プログラムができなかったものを渡す「Failed」の出口を持ちます。ジョブの走り方や、見守り方、止め方は、ページ [計算とそのプログラム](calculations) にあります。
+これらのステップはプログラムを実行します。各ステップは、そのプログラムを実行するプラグインの行に、以下の名前で表示されます。設定項目はプラグインが定め、カードに表示されます。多くのステップには、プログラムが処理できなかったエントリーを送る「Failed」出力ポートがあります。ジョブの実行方法、進行状況の確認と停止については、[計算プログラムとジョブの実行](calculations)で説明しています。
 
-- 「Generate」は何も受け取らず、モデルが出したものから描いた構造を渡します。
-- 「Conformers」は、描いた構造か 3D 分子を「Structures」で受け取り、配座のセットを渡します。プログラムが出す配座をすべて渡し、エネルギーの幅で外すことはしません。それは「Energy window」の仕事です。いくつ試すかを指定できる探索では、「Conformers sought」が「As many as the molecule needs」か「This many」（「How many」）になります。「As many as the molecule needs」では、新しい配座が「New conformers within」の範囲に出なくなるまで、何回かに分けて探します。この欄は値を入れるまで空で、その下に目安が出ます。
-- 「Descriptors」は、描いた構造ごとに、分子量など構造から求めた数を付けます。
-- 「Optimise」は各分子を最適化し、たどった道すじをフレームとして渡します。「Minimise with restraints」は、つないだ拘束を保ちながら、各分子を力場で最小化します。「Energy」は、各分子のその構造でのエネルギーを付けます。「Frequencies」は、振動と熱補正を付けます。
-- 「Path search」は、同じ原子を同じ番号付けで持つ「Start」と「End」を受け取り、組ごとに分子を一つ渡します。そのフレームが経路で、エントリーは精密化した最も高い点です。「Pairs」は「In order」、「Each with each」（「At most, pairs」まで）、または「Property」で突き合わせる「Matched on」です。
-- 「Optimise to a saddle point」は、「Guesses」の各構造を鞍点に向けて最適化します。「Reactant side」と「Product side」は、両方つなぐか、どちらもつながないかです。
-- 「Follow the reaction path」は、鞍点など、与えた点から両方向へ下る経路をたどります。
-- 「NCI」は、各分子に、非共有結合相互作用で色を付けた面を付けます。
-- 「Render」は、各分子の画像を渡します（[画像と動画](pictures)）。
+- 「Generate」は入力を受け取らず、生成モデルの出力から構造式を生成して出力します。
+- 「Conformers」は、構造式または3D構造の分子を「Structures」で受け取り、配座のセットを出力します。出力には、プログラムが生成した配座がすべて含まれ、エネルギー範囲による絞り込みは行いません（絞り込みは「Energy window」で行います）。試行する配座の数を指定できる探索では、「Conformers sought」で「As many as the molecule needs」か「This many」（「How many」で数を指定）を選びます。「As many as the molecule needs」では、探索を複数のラウンドに分けて行い、それまでに見つかった最低エネルギー配座から「New conformers within」以内に新しい配座が1つも見つからないラウンドがあれば、そこで探索を終えます。「New conformers within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
+- 「Descriptors」は、各構造式に、分子量など構造式から求めた数値を付けます。
+- 「Optimise」は、各分子の構造を最適化した3D構造を出力します。最適化の各段階の構造は、フレームとして含まれます。「Minimise with restraints」は、つないだ拘束を保ちながら、各分子のエネルギーを力場で最小化し、最小化した3D構造を出力します。「Energy」は、各分子にその構造でのエネルギーを付けます。「Frequencies」は、各分子に振動と熱補正を付けます。
+- 「Path search」は、同じ原子を同じ番号付けで持つ「Start」と「End」を受け取り、組ごとに分子を1つ出力します。その分子のフレームが経路で、分子そのものは経路上の最も高い点を精密化した構造です。「Pairs」は「In order」、「Each with each」（最大「At most, pairs」組）、または「Matched on」（「Property」で指定）です。
+- 「Optimise to a saddle point」は、「Guesses」の各3D構造を鞍点に向けて最適化し、最適化した3D構造を出力します。「Reactant side」と「Product side」は、両方つなぐか、どちらもつながないかのどちらかです。
+- 「Follow the reaction path」は、鞍点などの3D構造を受け取り、各構造から両方向に下る反応経路をたどって、経路をフレームとして持つ分子を出力します。
+- 「NCI」は、各分子に、非共有結合性相互作用で色分けした面を付けます。
+- 「Render」は、各分子の画像を出力します（[画像と動画](pictures)）。
 
-「Restraints」入力を持つステップは、そこにつないだ「Restraints」や「Torsion restraints」の表の行を保ちます。「Conformers」「Optimise」「Minimise with restraints」「Path search」「Optimise to a saddle point」です。
+「Restraints」入力を持つステップは、そこにつないだ「Restraints」または「Torsion restraints」の表の各行の拘束を適用します。該当するのは「Conformers」「Optimise」「Minimise with restraints」「Path search」「Optimise to a saddle point」です。

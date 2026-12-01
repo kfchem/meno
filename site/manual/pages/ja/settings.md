@@ -1,70 +1,70 @@
 # 設定
 
-Meno の設定がどこにあり、それぞれの部分に何があるかを説明します。設定はこのコンピューターの Meno のもので、変えるとすぐに保たれます。
+Menoの設定の開き方と、各セクションにある設定項目を説明します。設定の変更は、このコンピューターに自動で保存されます。
 
 ## 設定を開く {#opening}
 
-ウィンドウの右上にある「Settings」ボタンで、設定が専用のタブに開きます。ほかのタブと同じように閉じられます。上に部分ごとのタブが並びます。「General」「Drawing」「3D」「Chemistry」「Files」「Calculations」「Conversations」「Plugins」「Dictionary」「Network」です。
+ウィンドウ右上の「Settings」を選ぶと、設定が専用のタブで開きます。このタブは、ほかのタブと同じように閉じられます。タブの上部には、「General」「Drawing」「3D」「Chemistry」「Files」「Calculations」「Conversations」「Plugins」「Dictionary」「Network」の各セクションが並びます。
 
-## ワークスペースのスタイル {#workspace}
+## ワークスペースごとのスタイル {#workspace}
 
-設定にある構造式のスタイルと 3D のスタイルは、新しいワークスペースが使い始めるものです。ワークスペースは、作られたときのスタイルを自分のファイルに保ちます。変えるには、そのページの何もないところを右クリックして「Styles…」を選びます。そこの「Use Settings' styles」で、設定のスタイルに戻せます。ワークスペースを開いている間に設定のスタイルが変わると、Meno が尋ねます（「Settings has a new style」）。「Keep its style」か「Apply to this workspace」を選びます。
+ここで指定した構造式と3D構造のスタイルは、新規ワークスペースの初期設定になります。各ワークスペースは、作成時のスタイルを自身のファイルに保存しています。スタイルを変更するには、そのワークスペースのキャンバス（ワークスペースの作業領域）の空白部分を右クリックし、「Styles…」を選びます。そこで「Use Settings' styles」を選ぶと、設定のスタイルが再び使われます。ワークスペースを開いている間に設定のスタイルを変更すると、確認画面（「Settings has a new style」）が表示されます。「Keep its style」か「Apply to this workspace」を選びます。
 
 ## General {#general}
 
-- 「The wheel turned upwards」：「Zooms in」か「Zooms out」。
-- 「Drawing resolution」：ページをどれだけ細かく描くか。「2×」「Matching the screen」「1×」。
-- 「Read labels as they are meant」と「Write words on the page as they are meant」：略記で打ったラベルや言葉が、その意味の形になります。
-- 「Colours」：パレット。「Meno」「Okabe–Ito」か、「New set」で作る自分のセット。
-- 「Say a workspace is large past」：保存のときに大きなワークスペースについて尋ねる大きさ。
-- 「First steps」（「Show」）、「A long press」（「Shorter」「Normal」「Longer」）。
-- 「Meno's log」（「Open log folder」）と「Licences」。
+- 「The wheel turned upwards」：マウスホイールを上に回したときの動作を、「Zooms in」（拡大）または「Zooms out」（縮小）から選びます。
+- 「Drawing resolution」：キャンバスを描画する解像度を、「2×」「Matching the screen」「1×」から選びます。
+- 「Read labels as they are meant」と「Write words on the page as they are meant」：略記で入力したラベルや、ページ（キャンバス）上に入力したテキストが、意味に合った表記に自動で整形されます。
+- 「Colours」：カラーパレットを、「Meno」「Okabe–Ito」、または「New set」で作成した独自のセットから選びます。
+- 「Say a workspace is large past」：保存時に確認画面を表示する、ワークスペースのファイルサイズのしきい値です。
+- 「First steps」は、Menoでの描き方を、ウィンドウの該当箇所の横で1手順ずつ紹介する短いガイドで、「Show」を選ぶと表示されます。「A long press」は、構造式全体を選択するときや、キャンバスの空白部分から範囲選択を始めるときに、押したまま動かさずに待つ時間で、「Shorter」「Normal」「Longer」から選びます。
+- 「Meno's log」と、ログのフォルダーを開く「Open log folder」、そしてMenoに組み込まれたほかのソフトウェアとそれぞれのライセンスを示す「Licences」があります。
 
 ## Drawing {#drawing}
 
-「Drawing style」：新しいワークスペースの構造式のスタイルです。「Meno」「ACS 1996」「RSC」「Wiley」「Nature」か、それらから「Save as style…」で作る自分のスタイルを選びます。「Bond length」や「Line thickness」からラベル、矢印まで、どの部分も変えられます。「Find a setting」で項目を探せ、変えたところは元に戻せます。「Preview」に、いまのスタイルが見えます。
+「Drawing style」：新規ワークスペースで使う構造式のスタイルです。「Meno」「ACS 1996」「RSC」「Wiley」「Nature」、またはこれらをもとに「Save as style…」で作成した独自のスタイルから選びます。「Bond length」や「Line thickness」からラベルや矢印まで、すべての項目を変更できます。「Find a setting」で設定項目を検索でき、変更した項目はそれぞれ元に戻せます。「Preview」には、現在のスタイルが表示されます。
 
 ## 3D {#3d}
 
-「Molecules in 3D」：新しいワークスペースで分子を見せるスタイル（「Primary」と「Secondary」）、それぞれのスタイルが分子をどう描くか（「Atoms」「Hydrogens on carbon」、鎖、面、線など）、「Atom colours」、そして「Every style」の下に、光、軌道と密度、リボン、回転があります。「Preview」には、いま設定しているスタイルで分子が描かれます。ダブルクリックすると、「Primary」と「Secondary」のもう一方の設定に移ります。
+「Molecules in 3D」：新規ワークスペースで分子を表示するスタイル（「Primary」と「Secondary」）、各スタイルでの分子の描き方（「Atoms」「Hydrogens on carbon」、鎖、表面、線など）、「Atom colours」、そして「Every style」の下にある照明、軌道と密度、リボン、回転の設定です。「Preview」には、設定中のスタイルで分子が表示されます。「Preview」の分子をダブルクリックすると、「Primary」と「Secondary」のもう一方の設定に切り替わります。
 
 ## Chemistry {#chemistry}
 
-- 「Point out atoms with too many bonds」：結合が多すぎる原子に、ページの上だけの印を付けます。
-- Meno のためにどのプラグインが何をするか（「Structures from SMILES, and SMILES from structures」から「Pictures and films of molecules in 3D, rendered」まで）と、二つのプラグインができるときはそのどちらにするか。その指定は下に並びます。
-- 「Keep conformers within」：最も低いものよりずっと高い配座は、作るときに外されます。
+- 「Point out atoms with too many bonds」：許容される数より多くの結合が描かれた原子に印を付けます。印はキャンバス上にだけ表示されます。
+- Menoの各処理を担当するプラグイン（「Structures from SMILES, and SMILES from structures」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理を2つのプラグインが行える場合は、どちらを使うかを選びます。プラグインの設定項目は、その下に表示されます。
+- 「Keep conformers within」：キャンバス上で3D構造を生成するとき、その構造の最低エネルギー配座からこの値以内にある配座だけが残り、それより高い配座は除外されます。ワークフローの「Conformers」ステップには適用されず、すべての配座が残ります。
 
 ## Files {#files}
 
-- Meno が開くファイルの種類ごとに、何が読み、何が書くかの表。
-- 「Opening files」：Meno で開くようにできる形式と、「Use Meno」。
-- 「Copied pictures」：「Resolution」。
+- Menoで開けるファイルの種類ごとに、読み込みと書き出しを担当するものを示した表があります。
+- 「Opening files」：Menoをファイルの関連付け先にできる形式と、関連付けを行う「Use Meno」があります。
+- 「Copied pictures」：コピーした画像の解像度を決める「Resolution」があります。
 
 ## Calculations {#calculations}
 
-- 計算のステップの種類ごとの、最初の指定です。それを走らせるもの（加えた各プラグインと Meno）ごとに並びます。ページに置いたステップはこの指定で始まり、ステップの中で変えた指定はそのステップだけのものです。値のない指定（たとえば「Energy window」の幅）は、下に説明が出て、ここで決めた値が使われます。値がないまま置いたステップは、その値を尋ねます。
-- 「Jobs」：「Cores for each job」「Cores jobs may use」「Memory jobs may use」、「Where jobs run」（「Choose…」でフォルダーを選ぶか「Meno's own」）、「Clear」の付いた「Finished jobs' files」、そして初期値でオンの「Keep the computer awake while calculations run」。
-- 「Procedures」：ページから「Save as procedure…」で保存したもので、「Rename」「Save as file…」「Remove」があります。
+- 計算ステップの種類ごとの初期設定です。実行を担当するプラグイン（追加した各プラグインとMeno）ごとに並びます。キャンバスに配置したステップはこの設定で始まり、ステップ内で変更した設定項目はそのステップだけに適用されます。ステップ側に初期値のない設定項目（たとえば「Energy window」の「Within」）では、項目の下に説明が表示され、ここで設定した値が使われます。ここで値を設定していない状態でステップを配置すると、そのステップのカードに値の入力を求める表示が現れます。
+- 「Jobs」：「Cores for each job」「Cores jobs may use」「Memory jobs may use」、「Where jobs run」（「Choose…」でフォルダーを選ぶか、「Meno's own」）、「Clear」のある「Finished jobs' files」、そして初期設定でオンの「Keep the computer awake while calculations run」があります。
+- 「Procedures」：キャンバスから「Save as procedure…」で保存したステップの並びの一覧です。「Rename」「Save as file…」「Remove」があります。
 
 ## Conversations {#conversations}
 
-ページ上の会話で、モデルと話すのはどのプラグインか。「Chemistry」と同じように選び、そのプラグインの指定がその下に並びます。「Its key」は、そのプラグインのサービスのキーです。一度入力するとシステムのキーチェーンに保たれ、二度と表示されず、Meno のログにも書かれません。欄には「Kept」か「None kept」が出て、「Forget」で消せます。
+キャンバス上の会話枠で言語モデルとの通信を担当するプラグインと、その設定項目です。プラグインは「Chemistry」と同じ方法で選びます。「Its key」は、そのプラグインのサービスのAPIキーです。一度入力するとシステムのキーチェーンに保存され、二度と表示されず、Menoのログにも記録されません。入力欄には「Kept」または「None kept」と表示され、「Forget」でAPIキーを削除できます。
 
 ## Plugins {#plugins}
 
-Meno が用意しているすべてのプラグインが、「Add」と「Remove」とともに並びます。詳しくはマニュアルのプラグインのページにあります。
+Menoが提供するすべてのプラグインが、「Add」「Remove」とともに表示されます。詳しくは、このマニュアルのプラグインのページで説明しています。
 
 ## Dictionary {#dictionary}
 
-それぞれのラベルが何を表すか（Boc、DMP、XPhos、Grubbs II など）を、構造で示します。
+各ラベル（Boc、DMP、XPhos、Grubbs IIなど）が表す構造式を表示します。
 
-- 「Yours」：自分のラベル。「Add a label」で、ラベル、ほかの書き方、名前、そして付く位置を `*` で示した SMILES の構造を入れます。または、ページで基を選び、そのメニューの「Save as abbreviation…」を選びます。
-- そのあとに Meno のもの：「Groups」「Reagents」「Ligands」「Buchwald precatalysts」「Counter-anions」。
-- 「Find a label, name or SMILES」で、すべての中から探せます。
+- 「Yours」：独自のラベルです。「Add a label」を選ぶと、ラベル、別の表記、名前、結合位置を`*`で示したSMILESを入力する画面が開きます。または、キャンバス上で置換基を選択し、右クリックメニューから「Save as abbreviation…」を選びます。
+- 続いて、Menoに組み込まれたラベルが「Groups」「Reagents」「Ligands」「Buchwald precatalysts」「Counter-anions」に分かれて並びます。
+- 「Find a label, name or SMILES」で、すべてのラベルを検索できます。
 
 ## Network {#network}
 
-- 「Work offline」。
-- 「Keep Meno up to date」と「Look now」（[インストール](installing#updates)）。
-- 「Allowed」：ネットワークを使うことを許したもの。それぞれに「Withdraw」があります。
-- 「Connections since Meno started」：すべての接続について、いつ、何のために、どこへ、どれだけやり取りしたか。
+- 「Work offline」：オンにすると、オフラインで作業します。
+- 「Keep Meno up to date」と、新しいバージョンがあるかをすぐに確認する「Look now」があります（[インストール](installing#updates)）。
+- 「Allowed」：ネットワークの使用を許可した項目の一覧です。更新の確認、オンラインのプラグイン一覧の取得、プラグインなどのセットアップに伴うダウンロード、アシスタントとの会話の送信、プラグインによる化合物名の検索などの許可が、1件ずつ並びます。会話の送信と化合物名の検索の許可は、プラグインとその送信先ホストごとに1件です。各項目の「Withdraw」を選ぶと、許可を取り消せます。
+- 「Connections since Meno started」：Menoの起動以降のすべての接続について、日時、目的、接続先、送受信したデータ量が表示されます。
