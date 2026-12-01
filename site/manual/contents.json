@@ -37,7 +37,7 @@
       "howToLead": "目的に合った項目を選ぶと、画面を見ながら手順を確認できます。",
       "needs": "必要なもの",
       "stepCount": "全{n}手順",
-      "pictures": "画面はMeno {version}のものです。",
+      "pictures": "画像はMeno {version}の画面です。",
       "oneStep": "全1手順",
       "resultAlt": "すべての手順を終えたときのMenoのウィンドウ",
       "wholeWindow": "ウィンドウ全体を表示"

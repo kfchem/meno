@@ -12,7 +12,7 @@
 - 接続線（ワイヤー）をキャンバスの空白部分で離すと、その接続線で送られる内容を受け取れるステップだけが表示されます（[ワークフロー](workflows#adding)）。
 - 設定項目にまだ値が必要なステップは、配置するとすぐにカードの設定項目が開きます。それ以外のステップでは、カードをクリックすると設定項目が開きます。上端の「Calculation」で、同じ行にある別のステップに切り替えられます。設定項目のないステップには「No options」と表示されます。
 - カードには、入力が何もつながっていない間は「No input」、つながると「Ready」と表示されます。実行する前にまだ指定が必要なステップでは、「Ready」の代わりに、必要な指定がカードに表示されます。たとえば「Give the window, in kcal/mol」や「Name the property to rank by」です。
-- 多くのステップには、除外したエントリーを送る2つ目の出力ポートがあります（「The rest」「Alike」「Failed」など）。そこに送られたエントリーにはそれぞれ理由が付くので、気付かないうちに失われるエントリーはありません（[ワークフロー](workflows#results)）。
+- 多くのステップには、除外したエントリーを送る2つ目の出力ポートがあります（「The rest」「Alike」「Failed」など）。除外されたエントリーはすべてこのポートに送られるので、気付かないうちに失われるエントリーはありません。「Choose one」で選ばれなかった配座を除き、送られたエントリーにはそれぞれ除外された理由が付きます（[ワークフロー](workflows#results)）。
 
 2つの入力のエントリーを照合したり、エントリーをグループに分けたりするステップがいくつかあります。これらのステップは、エントリーが持つプロパティを使います。「Tag」ステップは、各エントリーにそのためのプロパティを付けます。付けたプロパティは、そのエントリーから作られるすべてのエントリーに引き継がれます。
 
@@ -23,25 +23,25 @@
 - 「Duplicates」は、3D構造の分子、配座のセット、または構造式を受け取ります。重複するエントリーは1つだけを残し、ほかは理由を付けて「Alike」出力ポートに送ります。3D構造の分子では、回転と平行移動だけで（鏡映はせずに）重ね合わせたとき、水素を含む全原子のRMSDが0.01 Å以下であれば同じとみなします。このため、「Mirror images」が初期設定の「Kept apart」のときは、配座とその鏡像は別の配座として残ります。「Counted in (degeneracy 2)」にすると、配座の鏡像はその配座と同じ配座としてまとめられ、残った配座の縮重度が2になります。すべてのエントリーにエネルギーがある場合は、同じとみなされたエントリーのうちエネルギーが最も低いエントリーが残ります。電荷やスピンが異なるエントリーは、同じとはみなしません。設定項目は「Mirror images」（「Kept apart」または「Counted in (degeneracy 2)」）と「Compared within」（「Each compound」、または「Each value of a property」と「The property」）です。構造式では、原子、結合、電荷、描かれた立体配置が同じであれば、描かれた向きや位置にかかわらず同じとみなします。最初の構造式が残り、ほかの構造式には、残った構造式を示す「Same as」が表示されます。
 - 「Filter」は、プロパティが「Conditions」の条件を満たすエントリーを残します。条件は1行に1つずつ、またはセミコロンで区切って書きます。各条件は、プロパティ、比較演算子（< ≤ > ≥ = ≠、または入力用の <= >= !=）、値の順に書き、値に単位があれば単位も付けます（例：`energy ≤ -76.4 Eh`）。値の代わりに、`its`に続けて名前を書くと、同じエントリーの別のプロパティと比較できます。「Kept where」は「All are met」か「Any is met」です。残らなかったエントリーは「The rest」出力ポートに送られ、それぞれに満たさなかった条件が示されます。値は、同じ種類の単位どうしを換算してから比較します。
 - 「Rank」は、「By」の値（指定しなければエネルギー）でエントリーを「Lowest first」または「Highest first」の順に並べ、「Keep the first」で指定した数だけ残します。「Within」は「Each group」（配座のセットでは化合物ごと）、「Each value of a property」、「All together」のいずれかです。残らなかったエントリーは「The rest」出力ポートに送られ、それぞれに順位が示されます。求め方の異なる値どうしは順位付けしません。計算に失敗したエントリーや収束しなかったエントリーも順位付けしません。
-- 「Choose one」は、配座のセットを受け取り、化合物ごとに1つの配座を出力します。選び方は「Lowest in energy」か「By its number」（「Its number」で番号を指定）です。ほかの配座は、理由を付けて「The rest」出力ポートに送られます。
+- 「Choose one」は、配座のセットを受け取り、化合物ごとに1つの配座を出力します。選び方は「Lowest in energy」か「By its number」（「Its number」で番号を指定）です。ほかの配座は「The rest」出力ポートに送られます。
 
 ### フレームと配座 {#frames}
 
 - 「Take frames」は、フレームを持つ分子（経路、最適化の過程、スキャン）を受け取り、指定したフレームをそれぞれ独立した分子として出力します。「Take」は「The highest in energy」「The first」「The last」「Its entry frame」「The highest, and either side」のいずれかで、「The highest, and either side」では両側に取るフレームの数を「Either side」で指定します。「Keep from its molecule」には、各フレームが元の分子から引き継ぐプロパティを1行に1つずつ書きます。空欄の場合、各フレームは自身のプロパティだけを持ちます。
-- 「As conformers」は一覧にはありません。3D構造の分子のセットから接続線を引き出し、キャンバスの空白部分で離すと表示されます。構成、電荷、スピン、立体異性体が同じエントリーを、1つの配座のセットにまとめます。ただし、それらのエネルギーが同じ計算で求めた値である場合に限ります。そうでない場合は、配座のセットを作らずに理由を表示します。
+- 「As conformers」は一覧にはありません。3D構造の分子のセットから接続線を引き出し、キャンバスの空白部分で離すと表示されます。原子どうしの結合のしかた（構成）、電荷、スピン、立体異性体が同じエントリーを、1つの配座のセットにまとめます。ただし、それらのエネルギーが同じ計算で求めた値である場合に限ります。そうでない場合は、配座のセットを作らずに理由を表示します。
 
 ### 構造式 {#drawn}
 
 これらのステップは、3D構造の分子ではなく構造式を受け取ります。「Check structures」と「Stereoisomers」には、3D構造の生成と同じく、化学のプラグインが必要です（[3D構造](3d#making)）。
 
-- 「Check structures」は構造式を変更しません。各構造式を、描かれたまま「Checked」出力ポートに送るか、理由を付けて「Set aside」出力ポートに送ります。チェック項目ごとに設定項目があり、「Set aside」か「Keep」を選びます。チェック項目は「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」（この項目は「Keep as drawn」）、「A part with no electrons (H+)」、「Radicals」です。
+- 「Check structures」は構造式を変更しません。各構造式を、描かれたまま「Checked」出力ポートに送るか、理由を付けて「Set aside」出力ポートに送ります。チェック項目ごとに設定項目があり、「Set aside」か「Keep」を選びます。チェック項目は「More than one part (a salt, a mixture)」、「An atom with more bonds than it can have」、「A part with no electrons (H+)」、「Radicals」です。「An atom with more bonds than it can have」だけは、「Keep」の代わりに「Keep as drawn」を選びます。
 - 「Stereoisomers」は、立体中心や二重結合の立体配置が未指定の構造式から、3D構造にできるすべての立体異性体を生成し、それぞれを構造式として出力します。未指定の箇所がない構造式は、描かれたまま出力します。「Stereo left open」は「Every stereoisomer」か「Set aside」です。立体異性体の数が「At most」を超える構造式は、一部ではなく丸ごと除外されます。処理に「Time for one」（秒）より長くかかる構造式も除外されます。軸の立体配置が未指定のアレンも除外されます。
 - 「Enumerate」は、「Template」につないだ1つの構造式から、複数の構造式を生成します。「By」は「R groups」か「Substituents」です。「R groups」では、構造式にR1、R2などを描いておき、「R groups」に各Rとその置換基を`R1: Me, Et`のように書きます。すべての組み合わせが生成されます。「Substituents」では、「Choose on the drawing」で「Positions」の原子を選び（「Done」で終了）、「Groups, one to a line」に置換基を並べ、「Combine」で「One at a time」か「Together」を選びます。生成できなかった組み合わせは、理由を付けて「Aside」出力ポートに送られます。
 
 ### ID、電荷、複合体 {#labels}
 
-- 「Tag」は、入力した「Name」の名前で、各エントリーに固有のIDを付けます。IDは以降のすべてのステップでエントリーに引き継がれるので、後のステップで2つの入力をこのIDで照合できます。
-- 「Species」は、各エントリーの「Charge」と「Multiplicity (blank: each entry's own)」を設定します。電荷だけを指定して多重度を空欄にすると、Menoの初期設定の多重度が使われます。これは、その電荷での電子数で取りうる最も低い多重度に、ラジカルとして描かれた不対電子の分を加えた値です。以前の電荷やスピンで求めたエネルギーは削除され、そのことがステップの行に表示されます。電子数と両立しない電荷と多重度の組み合わせのエントリーや、水素原子が含まれていないエントリーは、理由を付けて「Failed」出力ポートに送られます。
+- 「Tag」は、各エントリーに固有のIDを、「Name」に入力した名前のプロパティとして付けます。IDは以降のすべてのステップでエントリーに引き継がれるので、後のステップで2つの入力をこのIDで照合できます。
+- 「Species」は、各エントリーの「Charge」と「Multiplicity (blank: each entry's own)」を設定します。電荷だけを指定して多重度を空欄にすると、Menoの初期設定の多重度が使われます。これは、その電荷での電子数で取りうる最も低い多重度に、ラジカルとして描かれた不対電子の分を加えた値です。以前の電荷やスピンで求めたエネルギーなどの計算結果は削除され、そのことがステップのカードに表示されます。電子数と両立しない電荷と多重度の組み合わせのエントリーや、水素原子がそろっていないエントリーは、理由を付けて「Failed」出力ポートに送られます。
 - 「Combine」は、セット内のエントリーを、セットの順に1つのエントリー（複合体）にまとめます。各部分の位置は変わりません。電荷は合計されます。開殻の部分が2つ以上ある場合は高スピンとしてまとめ、そのことを表示します。別のスピン状態にするには「Species」で設定します。
 
 ### 2つの入力 {#two-inputs}
@@ -64,13 +64,13 @@
 
 ### 振動に沿った変位 {#displace}
 
-「Displace」は、各3D構造を振動に沿って動かします。最も大きく動く原子の変位が「Amplitude (negative: against the mode as written)」（Å）になるように動かします。「Along」は「The imaginary vibration」か「A vibration by number」（「Vibration, from 1」）です。振幅を入力するまで、カードには「Give the amplitude」と表示されます。該当する振動を持たないエントリーは、理由を付けて「Not displaced」出力ポートに送られます。
+「Displace」は、各3D構造を振動に沿って動かし、動かした3D構造を出力します。最も大きく動く原子の変位が「Amplitude (negative: against the mode as written)」（Å）になるように動かします。「Along」は「The imaginary vibration」か「A vibration by number」（「Vibration, from 1」）です。振幅を入力するまで、カードには「Give the amplitude」と表示されます。該当する振動を持たないエントリーは、理由を付けて「Not displaced」出力ポートに送られます。
 
 「Repeat」は、Menoの行でこのグループの最後にあり、キャンバスの空白部分からだけ配置できます。配置すると、中に置いたステップを1回ずつ繰り返し実行する枠が表示されます（[ワークフロー](workflows)）。
 
 ## エネルギー {#energies}
 
-- 「Energy window」は、エネルギーを持つ配座のセット、または分子を受け取ります。最も低いエネルギーから「Within」kcal/mol以内のエントリーを主出力に、それより高いエントリーを理由を付けて「Outside it」出力ポートに振り分けます。基準とする最低値は「From the lowest in」で選びます。「Each compound」（化合物ごと）か、「Each value of a property」（「The property」で指定。たとえば経路ごと、生成物ごと）です。「Within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
+- 「Energy window」は、エネルギーを持つ配座のセット、または分子を受け取ります。最も低いエネルギーから「Within」に入力した値（kcal/mol）以内のエントリーを主出力に、それより高いエントリーを理由を付けて「Outside it」出力ポートに振り分けます。基準とする最低値は「From the lowest in」で選びます。「Each compound」（化合物ごと）か、「Each value of a property」（「The property」で指定。たとえば経路ごと、生成物ごと）です。「Within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
 - 「Populations」は、配座のセットの各配座に、化合物内でのボルツマン分布による存在比を、「At」の温度（K）で求めて付けます。
 - 「3D results onto structures」は、3D構造で求めた結果を、その元になった構造式に戻します。構造式を「Structures」に、配座のセットを「3D results」につなぎます。各構造式には、セット内の配座の数、最も低いエネルギーの値、「Shares at」の温度での同じ分子式の構造式の中での割合が付きます。除外される構造式はありません。
 - 「Barrier」は、各鞍点に、出発点からの障壁の高さ（kcal/mol）を書き込みます。「Saddle points」と「Starts」をつなぎます。「Of」は「Free energy G」か「Electronic energy E」で、「G is」にはGを持つプロパティの名前を書きます。「Rotational symmetry」は「As each program read it」か「Left out (σ = 1 on both sides)」です。「Pairs」は「In order」「Each with each」、または「Matched on」（「Property」で指定）です。鞍点は虚振動を1つだけ持つ収束した構造、出発点は収束した最適化の結果である必要があります。そうでない場合、鞍点は理由を付けて「Failed」出力ポートに送られます。
@@ -87,19 +87,19 @@
 ## チャート {#charts}
 
 - 「Chart」は、表、分子、構造式のいずれかからチャートを描きます。分子や構造式も表として扱います。「Across」（横軸）と「Up」（縦軸）には列の名前を書きます。空欄の場合は、数値の入った最初の2列を使います。
-- 「Energy diagram」は、各レベルをその最も低いエネルギーで、1つのレベルを基準にしてエネルギー図を描きます。分子または配座のセットを「Levels」につなぎます。必要に応じて、どのレベルがどのレベルにつながるかを示す表を「Connects」につなぎます。表がなければ、各レベルは次のレベルとつながります。「Energy」にはエネルギーの名前、「Levels, in order」には各レベル（「Rename one by writing = and the name after it」）、「Relative to」にはゼロとするレベルを指定します。「Levels by」と「Joined by」には、各エントリーがどのレベルに属し、どのレベルにつながるかを示すプロパティの名前を書きます。「Conformers」は「The lowest」か「Every one」です。
+- 「Energy diagram」は、各レベルをその最も低いエネルギーで、1つのレベルを基準にしてエネルギー図を描きます。分子または配座のセットを「Levels」につなぎます。必要に応じて、どのレベルがどのレベルにつながるかを示す表を「Connects」につなぎます。表がなければ、各レベルは次のレベルとつながります。「Energy」にはエネルギーの名前、「Levels, in order」には各レベルを順に書きます（「Rename one by writing = and the name after it」：`=`に続けて名前を書くと、そのレベルの名前を変えられます）。「Relative to」にはゼロとするレベルを指定します。「Levels by」と「Joined by」には、各エントリーがどのレベルに属し、どのレベルにつながるかを示すプロパティの名前を書きます。「Conformers」は「The lowest」か「Every one」です。
 
 ## プラグインが実行するステップ {#plugins}
 
 これらのステップはプログラムを実行します。各ステップは、そのプログラムを実行するプラグインの行に、以下の名前で表示されます。設定項目はプラグインが定め、カードに表示されます。多くのステップには、プログラムが処理できなかったエントリーを送る「Failed」出力ポートがあります。ジョブの実行方法、進行状況の確認と停止については、[計算プログラムとジョブの実行](calculations)で説明しています。
 
-- 「Generate」は入力を受け取らず、モデルの出力から構造式を生成して出力します。
-- 「Conformers」は、構造式または3D構造の分子を「Structures」で受け取り、配座のセットを出力します。出力には、プログラムが生成した配座がすべて含まれ、エネルギー範囲による絞り込みは行いません（絞り込みは「Energy window」で行います）。試行する配座の数を指定できる探索では、「Conformers sought」で「As many as the molecule needs」か「This many」（「How many」で数を指定）を選びます。「As many as the molecule needs」では、探索を何回かに分けて行い、それまでに見つかった最低エネルギー配座から「New conformers within」以内に新しい配座が1つも見つからない回があれば、そこで探索を終えます。「New conformers within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
+- 「Generate」は入力を受け取らず、生成モデルの出力から構造式を生成して出力します。
+- 「Conformers」は、構造式または3D構造の分子を「Structures」で受け取り、配座のセットを出力します。出力には、プログラムが生成した配座がすべて含まれ、エネルギー範囲による絞り込みは行いません（絞り込みは「Energy window」で行います）。試行する配座の数を指定できる探索では、「Conformers sought」で「As many as the molecule needs」か「This many」（「How many」で数を指定）を選びます。「As many as the molecule needs」では、探索を複数のラウンドに分けて行い、それまでに見つかった最低エネルギー配座から「New conformers within」以内に新しい配座が1つも見つからないラウンドがあれば、そこで探索を終えます。「New conformers within」の入力欄は値を入力するまで空欄で、下に説明が表示されます。
 - 「Descriptors」は、各構造式に、分子量など構造式から求めた数値を付けます。
-- 「Optimise」は、各分子の構造を最適化した3D構造を出力します。最適化の各段階の構造は、フレームとして含まれます。「Minimise with restraints」は、つないだ拘束を保ちながら、各分子のエネルギーを力場で最小化します。「Energy」は、各分子にその構造でのエネルギーを付けます。「Frequencies」は、各分子に振動と熱補正を付けます。
+- 「Optimise」は、各分子の構造を最適化した3D構造を出力します。最適化の各段階の構造は、フレームとして含まれます。「Minimise with restraints」は、つないだ拘束を保ちながら、各分子のエネルギーを力場で最小化し、最小化した3D構造を出力します。「Energy」は、各分子にその構造でのエネルギーを付けます。「Frequencies」は、各分子に振動と熱補正を付けます。
 - 「Path search」は、同じ原子を同じ番号付けで持つ「Start」と「End」を受け取り、組ごとに分子を1つ出力します。その分子のフレームが経路で、分子そのものは経路上の最も高い点を精密化した構造です。「Pairs」は「In order」、「Each with each」（最大「At most, pairs」組）、または「Matched on」（「Property」で指定）です。
-- 「Optimise to a saddle point」は、「Guesses」の各構造を鞍点に向けて最適化します。「Reactant side」と「Product side」は、両方つなぐか、どちらもつながないかのどちらかです。
-- 「Follow the reaction path」は、鞍点など、与えた各点から両方向に下る反応経路をたどります。
+- 「Optimise to a saddle point」は、「Guesses」の各3D構造を鞍点に向けて最適化し、最適化した3D構造を出力します。「Reactant side」と「Product side」は、両方つなぐか、どちらもつながないかのどちらかです。
+- 「Follow the reaction path」は、鞍点などの3D構造を受け取り、各構造から両方向に下る反応経路をたどって、経路をフレームとして持つ分子を出力します。
 - 「NCI」は、各分子に、非共有結合性相互作用で色分けした面を付けます。
 - 「Render」は、各分子の画像を出力します（[画像と動画](pictures)）。
 

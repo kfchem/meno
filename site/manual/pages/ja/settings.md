@@ -4,7 +4,7 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 ## 設定を開く {#opening}
 
-ウィンドウ右上の「Settings」ボタンを押すと、設定が専用のタブで開きます。このタブは、ほかのタブと同じように閉じられます。タブの上部には、「General」「Drawing」「3D」「Chemistry」「Files」「Calculations」「Conversations」「Plugins」「Dictionary」「Network」の各セクションが並びます。
+ウィンドウ右上の「Settings」を選ぶと、設定が専用のタブで開きます。このタブは、ほかのタブと同じように閉じられます。タブの上部には、「General」「Drawing」「3D」「Chemistry」「Files」「Calculations」「Conversations」「Plugins」「Dictionary」「Network」の各セクションが並びます。
 
 ## ワークスペースごとのスタイル {#workspace}
 
@@ -12,13 +12,13 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 ## General {#general}
 
-- 「The wheel turned upwards」：マウスホイールを上に回したときの動作。「Zooms in」または「Zooms out」。
-- 「Drawing resolution」：キャンバスを描画する解像度。「2×」「Matching the screen」「1×」。
+- 「The wheel turned upwards」：マウスホイールを上に回したときの動作を、「Zooms in」（拡大）または「Zooms out」（縮小）から選びます。
+- 「Drawing resolution」：キャンバスを描画する解像度を、「2×」「Matching the screen」「1×」から選びます。
 - 「Read labels as they are meant」と「Write words on the page as they are meant」：略記で入力したラベルや、ページ（キャンバス）上に入力したテキストが、意味に合った表記に自動で整形されます。
-- 「Colours」：カラーパレット。「Meno」「Okabe–Ito」、または「New set」で作成した独自のセット。
-- 「Say a workspace is large past」：保存時に確認メッセージを表示するファイルサイズのしきい値。
-- 「First steps」と「Show」、「A long press」：長押しと判定されるまでの時間。「Shorter」「Normal」「Longer」。
-- 「Meno's log」と「Open log folder」、「Licences」。
+- 「Colours」：カラーパレットを、「Meno」「Okabe–Ito」、または「New set」で作成した独自のセットから選びます。
+- 「Say a workspace is large past」：保存時に確認画面を表示する、ワークスペースのファイルサイズのしきい値です。
+- 「First steps」は、Menoでの描き方を、ウィンドウの該当箇所の横で1手順ずつ紹介する短いガイドで、「Show」を選ぶと表示されます。「A long press」は、構造式全体を選択するときや、キャンバスの空白部分から範囲選択を始めるときに、押したまま動かさずに待つ時間で、「Shorter」「Normal」「Longer」から選びます。
+- 「Meno's log」と、ログのフォルダーを開く「Open log folder」、そしてMenoに組み込まれたほかのソフトウェアとそれぞれのライセンスを示す「Licences」があります。
 
 ## Drawing {#drawing}
 
@@ -32,19 +32,19 @@ Menoの設定の開き方と、各セクションにある設定項目を説明�
 
 - 「Point out atoms with too many bonds」：許容される数より多くの結合が描かれた原子に印を付けます。印はキャンバス上にだけ表示されます。
 - Menoの各処理を担当するプラグイン（「Structures from SMILES, and SMILES from structures」から「Pictures and films of molecules in 3D, rendered」まで）。同じ処理を2つのプラグインが行える場合は、どちらを使うかを選びます。プラグインの設定項目は、その下に表示されます。
-- 「Keep conformers within」：最低エネルギー配座よりエネルギーがこの値を超えて高い配座は、生成時に除外されます。
+- 「Keep conformers within」：キャンバス上で3D構造を生成するとき、その構造の最低エネルギー配座からこの値以内にある配座だけが残り、それより高い配座は除外されます。ワークフローの配座探索のステップには適用されません。
 
 ## Files {#files}
 
-- Menoで開けるファイルの種類ごとに、読み込みと書き出しの担当を示した表。
-- 「Opening files」：Menoをファイルの関連付け先にできる形式と、「Use Meno」。
-- 「Copied pictures」：「Resolution」（コピーした画像の解像度）。
+- Menoで開けるファイルの種類ごとに、読み込みと書き出しを担当するものを示した表があります。
+- 「Opening files」：Menoをファイルの関連付け先にできる形式と、関連付けを行う「Use Meno」があります。
+- 「Copied pictures」：コピーした画像の解像度を決める「Resolution」があります。
 
 ## Calculations {#calculations}
 
-- 計算ステップの種類ごとの初期設定。実行を担当するプラグイン（追加した各プラグインとMeno）ごとに並びます。キャンバスに配置したステップはこの設定で始まり、ステップ内で変更した設定項目はそのステップだけに適用されます。値を持たない設定項目（たとえば「Energy window」の範囲）には説明が下に表示され、ここで設定した値が使われます。ここで値が設定されていない状態でステップを配置すると、値の入力を求められます。
-- 「Jobs」：「Cores for each job」「Cores jobs may use」「Memory jobs may use」、「Where jobs run」（「Choose…」でフォルダーを選ぶか、「Meno's own」）、「Clear」ボタンのある「Finished jobs' files」、そして初期設定でオンの「Keep the computer awake while calculations run」。
-- 「Procedures」：キャンバスから「Save as procedure…」で保存したステップの並びの一覧。「Rename」「Save as file…」「Remove」があります。
+- 計算ステップの種類ごとの初期設定です。実行を担当するプラグイン（追加した各プラグインとMeno）ごとに並びます。キャンバスに配置したステップはこの設定で始まり、ステップ内で変更した設定項目はそのステップだけに適用されます。ステップ側に初期値のない設定項目（たとえば「Energy window」の「Within」）では、項目の下に説明が表示され、ここで設定した値が使われます。ここで値を設定していない状態でステップを配置すると、そのステップのカードに値の入力を求める表示が現れます。
+- 「Jobs」：「Cores for each job」「Cores jobs may use」「Memory jobs may use」、「Where jobs run」（「Choose…」でフォルダーを選ぶか、「Meno's own」）、「Clear」のある「Finished jobs' files」、そして初期設定でオンの「Keep the computer awake while calculations run」があります。
+- 「Procedures」：キャンバスから「Save as procedure…」で保存したステップの並びの一覧です。「Rename」「Save as file…」「Remove」があります。
 
 ## Conversations {#conversations}
 
@@ -58,13 +58,13 @@ Menoが提供するすべてのプラグインが、「Add」「Remove」とと�
 
 各ラベル（Boc、DMP、XPhos、Grubbs IIなど）が表す構造式を表示します。
 
-- 「Yours」：独自のラベル。「Add a label」を選ぶと、ラベル、別の表記、名前、結合位置を`*`で示したSMILESを入力する画面が開きます。または、キャンバス上で置換基を選択し、右クリックメニューから「Save as abbreviation…」を選びます。
-- 続いて、Menoに組み込まれたラベル：「Groups」「Reagents」「Ligands」「Buchwald precatalysts」「Counter-anions」。
+- 「Yours」：独自のラベルです。「Add a label」を選ぶと、ラベル、別の表記、名前、結合位置を`*`で示したSMILESを入力する画面が開きます。または、キャンバス上で置換基を選択し、右クリックメニューから「Save as abbreviation…」を選びます。
+- 続いて、Menoに組み込まれたラベルが「Groups」「Reagents」「Ligands」「Buchwald precatalysts」「Counter-anions」に分かれて並びます。
 - 「Find a label, name or SMILES」で、すべてのラベルを検索できます。
 
 ## Network {#network}
 
-- 「Work offline」。
-- 「Keep Meno up to date」と「Look now」（[インストール](installing#updates)）。
-- 「Allowed」：ネットワークの使用を許可した項目の一覧です。プラグインのダウンロードの許可や、アシスタントとの会話をプラグインと送信先ホストごとに送信する許可が表示されます。各項目の「Withdraw」を押すと、許可を取り消せます。
+- 「Work offline」：オンにすると、オフラインで作業します。
+- 「Keep Meno up to date」と、新しいバージョンがあるかをすぐに確認する「Look now」があります（[インストール](installing#updates)）。
+- 「Allowed」：ネットワークの使用を許可した項目の一覧です。更新の確認、オンラインのプラグイン一覧の取得、プラグインなどのセットアップに伴うダウンロード、アシスタントとの会話の送信、プラグインによる化合物名の検索などの許可が、1件ずつ並びます。会話の送信と化合物名の検索の許可は、プラグインとその送信先ホストごとに1件です。各項目の「Withdraw」を選ぶと、許可を取り消せます。
 - 「Connections since Meno started」：Menoの起動以降のすべての接続について、日時、目的、接続先、送受信したデータ量が表示されます。
