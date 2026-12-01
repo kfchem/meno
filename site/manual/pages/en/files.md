@@ -43,5 +43,5 @@ Settings, *Files*, has a table of the kinds of file Meno opens: what reads each,
 
 Settings, *Files*, under *Opening files*, lists the formats Meno can be the app for - .mol, .sdf, .rxn, .xyz, .pdb, .cube and .pdf - and which app opens each now. A .meno opens with Meno from the start.
 
-- On a Mac, where Meno runs as an installed app on macOS 12 or later, *Use Meno* makes Meno the app for that format; the system may ask first. Otherwise choose it in the Finder: *Get Info* on a file, *Open with*, then *Change All*. The app it replaced can have it back with the button named after it, as *Use Preview again*.
+- On a Mac, where Meno runs as an installed app, *Use Meno* makes Meno the app for that format; the system may ask first. Otherwise choose it in the Finder: *Get Info* on a file, *Open with*, then *Change All*. The app it replaced can have it back with the button named after it, as *Use Preview again*.
 - On Windows, only Windows' own Settings can choose a default. *Use Meno* offers Meno for that format and opens Settings, where you choose it. Until you have, the row has *Choose in Settings*, to open Settings there again, and *Stop offering Meno*, to take the offer back.

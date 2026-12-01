@@ -66,4 +66,4 @@ What was said and sent is saved with the workspace, in its file.
 
 ## What it never does {#never}
 
-A conversation never runs anything: a step it adds runs when you run it. It cannot stop a run, open a file or a folder, fetch anything from the network, or change Settings. It sees nothing outside its frame. Its replies are shown as plain words: no picture in them is loaded, and no link in them is opened.
+A conversation never runs anything: a step it adds runs when you run it. It cannot stop a run, open a file or a folder, fetch anything from the network, or change Settings. It sees nothing outside its frame unless *Sees the whole page* is on. Its replies are shown as plain words: no picture in them is loaded, and no link in them is opened.
