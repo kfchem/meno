@@ -1,29 +1,29 @@
 # 画像と動画
 
-ページにあるものを画像にする方法と、3D 分子をレンダリングして画像や動画（回転、配座から配座へ、振動など）を作り、保存したりスライドで見せたりする方法です。
+キャンバス上の内容を画像として書き出す方法と、3D構造をレンダリングして静止画や動画（回転、配座の切り替え、振動）を作り、保存したりスライドで使ったりする方法を説明します。
 
-## ページの画像 {#of-the-page}
+## キャンバスの内容を画像にする {#of-the-page}
 
-画像に入れたいものを選びます。⌘A（Windows では Ctrl+A）ですべてを選べます。そのあと、次のどちらかをします。
+画像に含める範囲を選択します。⌘A（WindowsではCtrl+A）を押すと、キャンバス（ワークスペースの作業領域）上のすべてを選択できます。続いて、次のどちらかを行います。
 
-- コピーして（⌘C、または Ctrl+C）、Word や PowerPoint などに貼り付けます（[Word と PowerPoint へ](drawing#office)）。
-- 右クリックして「Export…」を選び、「Export」カードで「SVG picture」を選んで「Export…」を押します。保存先は Meno がそのあと尋ねます（[ほかの形式で書き出す](files#export)）。
+- コピーし（⌘C、またはCtrl+C）、WordやPowerPointなどのプログラムに貼り付けます（[WordやPowerPointに貼り付ける](drawing#office)）。
+- 右クリックして「Export…」を選び、「Export」カードで「SVG picture」を選んで「Export…」を押します。続いて保存先を選びます（[ほかの形式で書き出す](files#export)）。
 
-構造式は線の図として入ります。3D 分子は、ページに見えているとおりのピクセルの画像として入り、線の図にはなりません。その細かさは、設定の「Files」、「Copied pictures」の「Resolution」で決めます。「300 dpi」「600 dpi」「1200 dpi」から選びます。
+構造式はベクター画像として出力されます。3D構造は、画面に表示されている向きのラスター画像として出力され、ベクター画像にはなりません。3D構造の画像の解像度は、設定の「Files」の「Copied pictures」にある「Resolution」で、「300 dpi」「600 dpi」「1200 dpi」から選びます。
 
-## レンダリングに要るもの {#needs}
+## レンダリングに必要なもの {#needs}
 
-レンダリングは Blender プラグインが行います。macOS と Windows で動きます。設定の「Plugins」で加えてください。Meno はプラグインと、Meno 専用の Blender をダウンロードする前に、どこから、どのライセンスで、どのくらいの大きさかを示して尋ねます。「Allow and download」で用意されます（[加える](plugins#adding)）。ほかに自分でインストールするものはありません。
+レンダリングはBlenderプラグインが行います。macOSとWindowsで動作します。設定の「Plugins」で追加してください。プラグインと、Meno専用のBlenderをダウンロードする前に、ダウンロード元、ライセンス、サイズを示した確認画面が表示されます。「Allow and download」を選ぶとセットアップされます（[プラグインの追加](plugins#adding)）。ほかにインストールが必要なものはありません。
 
-## レンダリングを頼む {#asking}
+## レンダリングを実行する {#asking}
 
-3D 分子を右クリックするか、3D 分子を含む選択を右クリックして、「Render…」を選びます。この項目は、レンダリングするプラグインを加えている間だけメニューに出ます。
+3D構造、または3D構造を含む選択範囲を右クリックし、「Render…」を選びます。この項目は、レンダリングを行うプラグインが追加されている間だけメニューに表示されます。
 
-ページの上に「Render」カードが開きます。いちばん上で「Picture」か「Film」を選びます。その下に、選ぶものが「Look」「Render」「Scene」、動画ならさらに「Motion」に分かれて並びます。「Render」を押すとレンダリングが始まります。閉じるには「Cancel」を押すか、Escape を押します。カードは、画像のときと動画のときで、それぞれ前に選んだものを覚えています。
+キャンバスの上に「Render」カードが開きます。上部で「Picture」（静止画）か「Film」（動画）を選びます。その下に、設定項目が「Look」「Render」「Scene」、動画の場合はさらに「Motion」に分かれて並びます。「Render」を押すとレンダリングが始まります。「Cancel」を押すかEscapeを押すと、カードが閉じます。カードで選んだ設定は、静止画と動画で別々に保存されます。
 
 ## 見た目 {#look}
 
-「Look」で、分子が何でできているように見せるかを決めます。「As the canvas draws them」か、Meno の見た目のどれかです。
+「Look」では、分子の質感を選びます。「As the canvas draws them」（キャンバスでの表示どおり）か、Menoが用意した次の見た目のいずれかです。
 
 - 「Lacquered: a clear coat over the element colours」
 - 「Flat: no shine, in the element colours」
@@ -32,41 +32,41 @@
 - 「Cartoon: one lit band, outlined」
 - 「Line art: white fill, outlined」
 
-これらを選ぶと、その下に、どんな見た目かが一行で出ます。
+これらのいずれかを選ぶと、その下に見た目の説明が1行で表示されます。
 
-その下にたたまれた「Adjust this look」を開くと、見た目を作っている部分が出ます。このレンダリングに限って変えられます。「Molecules made of」、表面を見せているときは「Surfaces made of」、「Shading」、そして「Outlines」と、その「Outline width」「Outline colour」です。当てはまらない部分は出ません。
+その下に折りたたまれている「Adjust this look」を開くと、見た目を構成する要素が表示され、このレンダリングに限って変更できます。要素は「Molecules made of」、表面を表示している場合は「Surfaces made of」、「Shading」、そして「Outlines」とその「Outline width」「Outline colour」です。該当しない要素は表示されません。
 
-## 大きさ・背景・光 {#scene}
+## サイズ・背景・照明 {#scene}
 
-- 「Render」には、ピクセルで表す「Width」と、「Shape」（「Fitted to the molecules」「16:9」「4:3」「Square」）があります。続いてプラグインの選択肢、「Renderer」「Samples for each pixel」「Remove noise」「Render on」「Colours」が並びます。
-- 「Scene」には「Background」があり、画像でも動画でも「Transparent」「White」「Black」「Grey」から選べます。続いて「Key light, against the canvas's」「Light all round, against the canvas's」「Shadows' softness」が並びます。
+- 「Render」には、ピクセル単位の「Width」と、「Shape」（「Fitted to the molecules」「16:9」「4:3」「Square」）があります。続いて、プラグイン固有の「Renderer」「Samples for each pixel」「Remove noise」「Render on」「Colours」が並びます。
+- 「Scene」には「Background」があり、静止画でも動画でも「Transparent」「White」「Black」「Grey」から選べます。続いて「Key light, against the canvas's」「Light all round, against the canvas's」「Shadows' softness」が並びます。
 
 ## 動画 {#films}
 
-動画では、「Motion」に次のものがあります。
+動画の場合、「Motion」には次の設定項目があります。
 
-- 「Moving」：「Turning once round」、分子が複数のフレーム（たとえば配座）を持つときは「Through its frames」、計算の振動を分子に見せているときは「In the vibration shown」です。
-- 「Once or Loop」：動きが最後に始めと同じ姿に戻るときに選べます。「Once: eases in and comes to rest」か「Loop: seamless, over and over」です。
-- 「Length」：秒で表す長さです。動画は、その動きが見て取れる長さより短くはなりません。いちばん短い長さが、「At least 3 s」のように下に出ます。それより短くすると、その長さまで延ばされ、「Raised to 3 s, the shortest」のように出ます。
+- 「Moving」：「Turning once round」（1回転）、分子が複数のフレーム（配座など）を持つ場合は「Through its frames」、計算で得られた振動を分子に表示している場合は「In the vibration shown」です。
+- 「Once or Loop」：開始時の状態に戻る動きの場合に選べます。「Once: eases in and comes to rest」か「Loop: seamless, over and over」です。
+- 「Length」：秒単位の長さです。動画は、動きを目で追える長さより短くはなりません。最短の長さが「At least 3 s」のように下に表示されます。それより短い値を指定すると最短の長さまで延ばされ、「Raised to 3 s, the shortest」のように表示されます。
 - 「Frames a second」：「24」「30」「60」から選びます。
 
-「Render」にある「A film's quality」で、ファイルの大きさが変わります。設定の「Plugins」で「Film looks and motions」プラグインを加えると、加えている間、見た目と動きが増え、「Studio」も選べるようになります。
+「Render」にある「A film's quality」で、動画のファイルサイズが決まります。設定の「Plugins」で「Film looks and motions」プラグインを追加すると、追加している間、カードで選べる見た目と動きが増え、「Studio」も使えるようになります。
 
-## レンダリングしている間 {#rendering}
+## レンダリング中の表示 {#rendering}
 
-結果が置かれる場所に、その大きさの破線の枠が出ます。場所は分子の右か、いちばん近い空いたところです。枠には進み具合（「Getting ready…」「Waiting for other jobs to finish…」「Rendering 37%…」など）が出て、止めるボタン（指すと「Stop rendering」と出ます）があります。枠をドラッグすると、結果を置く場所を変えられます。
+結果が配置される場所に、結果と同じ大きさの破線の枠が表示されます。場所は分子の右、またはいちばん近い空いている場所です。枠には進行状況（「Getting ready…」「Waiting for other jobs to finish…」「Rendering 37%…」など）と、レンダリングを止めるボタン（ポインターを合わせると「Stop rendering」と表示されます）が表示されます。枠をドラッグすると、結果を配置する場所を変えられます。
 
-うまくいかなかったときは、枠にその理由が出ます。ボタンは「Put away」に変わり、押すと枠が片付きます。ワークスペースのタブを閉じると、そのレンダリングは止まります。
+レンダリングに失敗した場合は、枠に理由が表示されます。ボタンは「Put away」に変わり、押すと枠が消えます。ワークスペースのタブを閉じると、そのワークスペースのレンダリングは停止します。
 
-## ページに置かれた結果 {#result}
+## キャンバスに配置された結果 {#result}
 
-画像は PNG として、動画は MP4 としてページに置かれます。動画はその場で、音なしで繰り返し再生されます。ほかの画像と同じように、動かしたり大きくしたりできます。
+静止画はPNGとして、動画はMP4としてキャンバスに配置されます。動画はその場で、音声なしで繰り返し再生されます。キャンバス上のほかの画像と同じように、移動したり拡大したりできます。
 
-- 画像を右クリックすると「Save picture…」と「Copy picture」、動画を右クリックすると「Pause」か「Play」と「Save film…」があります。どちらも「Delete picture」で消えます。
-- 「Transparent」でレンダリングした画像は、Meno の中でも、保存した PNG でも、透明なままです。
-- 「Transparent」でレンダリングした動画は、ページでは下にあるものの上に重なって見えます。「Save film…」では「Film with transparency (QuickTime)」として保存されます。この動画を読めないプログラムもあります。ほかのプログラムのスライドに載せるときは、スライドの色を背景にしてレンダリングしてください。
-- Meno のスライドでは、動画はそのスライドになったときに最初から再生され、クリックで止めたり続けたりできます（[発表する](slides#presenting)）。
+- 静止画を右クリックすると「Save picture…」と「Copy picture」、動画を右クリックすると「Pause」または「Play」と「Save film…」があります。どちらも「Delete picture」で削除できます。
+- 「Transparent」でレンダリングした静止画は、Meno上でも、保存したPNGでも、背景が透明のままです。
+- 「Transparent」でレンダリングした動画は、キャンバス上で下にあるものに重なって表示されます。「Save film…」では「Film with transparency (QuickTime)」として保存されます。この形式の動画を読み込めないプログラムもあります。ほかのプログラムのスライドに使う場合は、スライドの背景色でレンダリングしてください。
+- Menoのスライドでは、そのスライドが表示されたときに動画が最初から再生され、クリックで一時停止と再生を切り替えられます（[発表する](slides#presenting)）。
 
-## ワークフローの中の画像 {#step}
+## ワークフローで静止画を作る {#step}
 
-「Render」はワークフローのステップにもなります。何もないところをダブルクリックして「Calculations」を選び、「Blender」の下の「Render」を選びます（[ステップ](steps)）。3D 分子か配座を受け取り、それぞれの画像を作って、「Rendered」という名前のセットに入れます。作るのは画像だけで、動画は作りません。
+「Render」はワークフローのステップとしても使えます。キャンバスの空白部分をダブルクリックして「Calculations」を選び、「Blender」の下の「Render」を選びます（[ワークフローのステップ一覧](steps)）。3D構造または配座を受け取り、それぞれの静止画を作成して、「Rendered」という名前のセットに出力します。作成するのは静止画だけで、動画は作成しません。
