@@ -17,7 +17,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 - *Read labels as they are meant* and *Write words on the page as they are meant*: labels and words typed in shorthand become what they mean.
 - *Colours*: the palette - *Meno*, *Okabe–Ito*, or a set of your own, made with *New set*.
 - *Say a workspace is large past*: the size at which Meno asks about a large workspace as it saves it.
-- *First steps*, with *Show*; *A long press*: *Shorter*, *Normal* or *Longer*.
+- *First steps*, with *Show*, which starts Meno's short tour of drawing; *A long press*, how long a press is held still before it selects a whole structure or begins a box on empty space: *Shorter*, *Normal* or *Longer*.
 - *Meno's log*, with *Open log folder*, and *Licences*.
 
 ## Drawing {#drawing}
@@ -32,7 +32,7 @@ The drawing style and the 3D styles in Settings are the ones new workspaces star
 
 - *Point out atoms with too many bonds*: a mark, on the page only, on an atom drawn with more bonds than it takes.
 - Which plugin does each thing for Meno - from *Structures from SMILES, and SMILES from structures* to *Pictures and films of molecules in 3D, rendered* - and, where two plugins can, which of them; its options stand under it.
-- *Keep conformers within*: conformers far above the lowest are set aside as they are made.
+- *Keep conformers within*: when a structure is made in 3D on the page, conformers further than this above its lowest are set aside as they are made. A workflow's *Conformers* step keeps every one.
 
 ## Files {#files}
 
@@ -66,5 +66,5 @@ What each label stands for - Boc, DMP, XPhos, Grubbs II - drawn.
 
 - *Work offline*.
 - *Keep Meno up to date*, with *Look now* ([Installing](installing#updates)).
-- *Allowed*: what has been allowed to use the network, each with *Withdraw*.
+- *Allowed*: what has been allowed to use the network, each with *Withdraw*: looking for updates, the list of plugins, the downloads that set a plugin up, a plugin's look-ups of names, a conversation's sending, and others. Look-ups and conversations are allowed for one plugin and its hosts at a time.
 - *Connections since Meno started*: every connection, when, for what, where to, and how much went each way.

@@ -10,7 +10,7 @@ Double-click empty space and choose *Calculations*. There is a row for Meno, the
 - Let a wire go on empty space, and only the steps that take what it carries are offered ([Workflows](workflows#adding)).
 - A step put down while it still needs a value of its options opens its card at once; any other, click its card to open its options. At the top, *Calculation* changes the step to another one the same row offers. A step with nothing to set says *No options*.
 - A card says *No input* until something is wired into it, then *Ready*. Where a step still needs something before it can run, its card says what in place of *Ready*: "Give the window, in kcal/mol", "Name the property to rank by".
-- Most steps have a second exit for what they set aside, such as *The rest*, *Alike* or *Failed*. Each entry there says why, so nothing is dropped unseen ([Workflows](workflows#results)).
+- Most steps have a second exit for what they set aside, such as *The rest*, *Alike* or *Failed*. Each entry there says why - all but the conformers *Choose one* did not choose - so nothing is dropped unseen ([Workflows](workflows#results)).
 
 Several steps match entries of two inputs, or group entries, by a property they carry. A *Tag* step gives each entry such a property, and it stays with every entry made from it.
 
@@ -39,7 +39,7 @@ These take structures drawn, not molecules in 3D. *Check structures* and *Stereo
 ### Labels, charge and complexes {#labels}
 
 - *Tag* gives each entry an ID of its own under the *Name* you type. The ID follows the entry through every step after, so that a later step can match two inputs on it.
-- *Species* sets each entry's *Charge* and *Multiplicity (blank: each entry's own)*. With a charge and no multiplicity, Meno takes its own default: the lowest multiplicity the electrons allow at that charge, more by any unpaired electrons drawn as radicals. An energy worked out for the old charge or spin is dropped, and the line says so. A charge and multiplicity the electrons cannot have, or an entry without its hydrogens, goes out of *Failed*.
+- *Species* sets each entry's *Charge* and *Multiplicity (blank: each entry's own)*. With a charge and no multiplicity, Meno takes its own default: the lowest multiplicity the electrons allow at that charge, more by any unpaired electrons drawn as radicals. What was worked out for the old charge or spin - its energy, its calculation - is dropped, and the card says so. A charge and multiplicity the electrons cannot have, or an entry without its hydrogens, goes out of *Failed*.
 - *Combine* makes the entries of a set, in the set's order, one entry: a complex, each part where it stands. The charges add. With two or more open-shell parts, it takes them high-spin and says so; set another with *Species*.
 
 ### Two inputs {#two-inputs}

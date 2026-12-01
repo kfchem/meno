@@ -7,7 +7,7 @@ How to make a talk of what is on the page - slides, and presenting them - and ho
 A slide is a frame on the page: what lies under it is what the audience sees. Choose what a slide should hold, right-click, and choose *Slide around these*; or make one of what is in view: double-click empty space, choose *Scheme*, then *Slide*. A new slide goes last in the talk.
 
 - Its number stands at its upper left, and a dashed arrow leads on to the next slide. Neither shows in the talk, nor in any picture of the page.
-- Drag its number onto another slide to put it in that place; *Earlier in the talk* and *Later in the talk*, on its right-click menu, move it one place.
+- Drag its number onto another slide to give it that slide's place in the talk; nothing moves on the page. *Earlier in the talk* and *Later in the talk*, on its right-click menu, move it one place.
 - Press and hold its edge, then drag, to move it. Click its edge to choose it, then drag a corner to make it larger or smaller.
 - Its right-click menu, on its edge or its number, also has *Make it 4:3* (or *Make it 16:9*), *Select what is on it*, *Show the page around it* and *Delete slide*.
 
