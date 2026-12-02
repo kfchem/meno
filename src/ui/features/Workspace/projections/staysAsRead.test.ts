@@ -49,12 +49,12 @@ function read(name: string) {
 
 describe("what must stay as read, each drawn by Clean-up (what main does)", () => {
   it("reads tropinone and bicyclo[3.3.1]nonane without their depth as rings in perspective whose near and far are not marked", () => {
-    expect(read("tropinone")).toEqual({ depth: 10, wedges: 0, centres: 2, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 2, otherWithout: 0, chairs: 0, projection: false, flip: null });
-    expect(read("bicyclo[3.3.1]nonane")).toEqual({ depth: 9, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null });
+    expect(read("tropinone")).toEqual({ depth: 10, wedges: 0, centres: 2, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 2, otherWithout: 0, chairs: 1, projection: false, flip: null });
+    expect(read("bicyclo[3.3.1]nonane")).toEqual({ depth: 9, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 1, projection: false, flip: null });
   }, measured(500));
 
   it("reads adamantane without its depth as drawn in perspective but not clearly as one shape", () => {
-    expect(read("Adamantane")).toEqual({ depth: 10, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_ONE_SHAPE], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null });
+    expect(read("Adamantane")).toEqual({ depth: 10, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_ONE_SHAPE], unreadWithout: 0, otherWithout: 0, chairs: 1, projection: false, flip: null });
   });
 
   it("draws levoglucosan as a cage in perspective with one hashed wedge, which the reader of perspective passes over", () => {
@@ -63,14 +63,14 @@ describe("what must stay as read, each drawn by Clean-up (what main does)", () =
   });
 
   it.each([
-    ["Cocaine", { depth: 11, wedges: 0, centres: 4, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 4, otherWithout: 0, chairs: 0, projection: false, flip: null }],
+    ["Cocaine", { depth: 11, wedges: 0, centres: 4, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 4, otherWithout: 0, chairs: 1, projection: false, flip: null }],
     ["Camphor", { depth: 11, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["Norbornane", { depth: 7, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["DABCO", { depth: 8, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["Quinine", { depth: 10, wedges: 1, centres: 4, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 3, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     // (morphine's bridge drawn across with a depth, its centres on wedges: the depth taken off, every centre still read)
     ["Morphine", { depth: 18, wedges: 5, centres: 5, saidWithDepth: [], saidWithout: [], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
-    ["atropine", { depth: 10, wedges: 0, centres: 3, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 3, otherWithout: 0, chairs: 0, projection: false, flip: null }],
+    ["atropine", { depth: 10, wedges: 0, centres: 3, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 3, otherWithout: 0, chairs: 1, projection: false, flip: null }],
     ["quinuclidine", { depth: 8, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["1,8-cineole", { depth: 11, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["borneol", { depth: 11, wedges: 0, centres: 3, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 3, otherWithout: 0, chairs: 0, projection: false, flip: null }],
