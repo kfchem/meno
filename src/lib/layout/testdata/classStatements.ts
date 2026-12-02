@@ -63,7 +63,7 @@ export const offLevel = (degrees: number) => Math.min(Math.abs(degrees), 180 - M
 export type Statement = { molecule: string; says: string; holds: (s: Seen) => boolean; notYet?: string };
 
 /** What will change a statement that does not hold on main. */
-export const ROW = "to change when the row is built";
+export const ROW = "to change when Clean-up draws this class as its recorded ruling says";
 
 /** A flat pyranose: its ring O at the ring's top, C-1 at its right, C-5 at its left with C-6 up and left of it. */
 export function pyranose(molecule: string, ring: number[], o: number, c1: number, c5: number, c6: number): Statement[] {
