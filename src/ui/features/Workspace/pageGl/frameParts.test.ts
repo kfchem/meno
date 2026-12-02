@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colourMix } from "../../../theme/colors";
-import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LEVEL, LOOP_LINE, OUTWARD_LINE, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, lookShaped, OUTWARD_LINE, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
 import { NAME_DOWN, PX, TAB_INSET } from "../workflow/look";
 import { pagePx } from "./units";
 import { textWidth } from "./texts";
@@ -136,25 +137,44 @@ describe("a Repeat's frame line", () => {
   });
 });
 
-describe("a frame line eased between its tones", () => {
-  it("mixes a set's colour by its level: rest to pointed at, then pointed at to chosen", () => {
-    expect(frameLine({ tone: "hover", level: 0.5 }).color).toBe(colourMix(FRAME_COLORS.line, FRAME_COLORS.hover, 0.5));
-    expect(frameLine({ tone: "chosen", level: 1.5 }).color).toBe(colourMix(FRAME_COLORS.hover, FRAME_COLORS.chosen, 0.5));
-  });
-
-  it("is exactly the three tones' colours at level 0, 1 and 2", () => {
-    for (const tone of ["rest", "hover", "chosen"] as const) {
-      expect(frameLine({ tone, level: LEVEL[tone] }).color).toBe(frameLine({ tone }).color);
-      expect(frameLine({ tone, level: LEVEL[tone] }).widthPx).toBe(frameLine({ tone }).widthPx);
+describe("a frame line eased between its looks", () => {
+  const { line, hover, chosen, quiet } = FRAME_COLORS;
+  it("is exactly today's tone colours and widths at the ends of each look", () => {
+    for (const [tone, look] of [["rest", { pointed: 0, chosen: 0 }], ["hover", { pointed: 1, chosen: 0 }], ["chosen", { pointed: 0, chosen: 1 }], ["chosen", { pointed: 1, chosen: 1 }]] as const) {
+      for (const loop of [undefined, true as const]) {
+        expect(frameLine({ tone, look, ...(loop ? { loop } : {}) })).toEqual(frameLine({ tone, ...(loop ? { loop } : {}) }));
+      }
     }
   });
 
-  it("eases a Repeat's weight and colour: halfway to pointed at is halfway in weight, its colour still quiet; chosen is Meno's colour", () => {
-    const half = frameLine({ tone: "hover", loop: true, level: 0.5 });
-    expect(half.widthPx).toBe((LOOP_LINE.rest + LOOP_LINE.hover) / 2);
-    expect(half.color).toBe(FRAME_COLORS.quiet);
-    expect(half.dashed).toEqual(LOOP_LINE.dashed);
-    expect(frameLine({ tone: "chosen", loop: true, level: 2 })).toMatchObject({ widthPx: LOOP_LINE.chosen, color: FRAME_COLORS.chosen });
-    expect(frameLine({ tone: "chosen", loop: true, level: 1.5 }).color).toBe(colourMix(FRAME_COLORS.quiet, FRAME_COLORS.chosen, 0.5));
+  it("letting go of a chosen frame, the pointer away, goes straight to rest: halfway is the mix of those two, not pointed at", () => {
+    expect(frameLine({ tone: "rest", look: { pointed: 0, chosen: 0.5 } }).color).toBe(colourMix(line, chosen, 0.5));
+    expect(frameLine({ tone: "rest", look: { pointed: 0, chosen: 0.5 } }).color).not.toBe(hover);
+  });
+
+  it("letting go with the pointer on it goes from chosen to pointed at; pointed at halfway is halfway from rest", () => {
+    expect(frameLine({ tone: "hover", look: { pointed: 1, chosen: 0.5 } }).color).toBe(colourMix(hover, chosen, 0.5));
+    expect(frameLine({ tone: "hover", look: { pointed: 0.5, chosen: 0 } }).color).toBe(colourMix(line, hover, 0.5));
+  });
+
+  it("does the same for a Repeat's weight, and its colour goes quiet to Meno's colour by its chosen look alone", () => {
+    expect(frameLine({ tone: "rest", loop: true, look: { pointed: 0, chosen: 0.5 } }).widthPx).toBe((LOOP_LINE.rest + LOOP_LINE.chosen) / 2);
+    expect(frameLine({ tone: "hover", loop: true, look: { pointed: 0.5, chosen: 0 } })).toMatchObject({ widthPx: (LOOP_LINE.rest + LOOP_LINE.hover) / 2, color: quiet, dashed: LOOP_LINE.dashed });
+    expect(frameLine({ tone: "rest", loop: true, look: { pointed: 0, chosen: 0.5 } }).color).toBe(colourMix(quiet, chosen, 0.5));
+  });
+});
+
+describe("a look's arrival", () => {
+  it("runs 0 to 1 and back, coming with EASE and going with EASE_LEAVE", () => {
+    expect([lookShaped(0, 1), lookShaped(1, 1), lookShaped(0, 0), lookShaped(1, 0)]).toEqual([0, 1, 0, 1]);
+    expect(lookShaped(0.3, 1)).toBe(eased(EASE, 0.3));
+    expect(lookShaped(0.3, 0)).toBe(1 - eased(EASE_LEAVE, 0.7));
+  });
+
+  it("arrives softly in both directions: the last tenth of the way going down is no larger a step than the middle's", () => {
+    const step = (a: number, b: number) => Math.abs(lookShaped(a, 0) - lookShaped(b, 0));
+    expect(step(0.1, 0)).toBeLessThan(step(0.55, 0.45));
+    const up = (a: number, b: number) => Math.abs(lookShaped(a, 1) - lookShaped(b, 1));
+    expect(up(1, 0.9)).toBeLessThan(up(0.1, 0));
   });
 });

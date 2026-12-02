@@ -289,10 +289,12 @@ pointer does; put back by an undo, they glide back.
   nothing; and nothing is shown after letting go - the set's count and its
   frame growing round what came say it (`workflow/setSigns`);
 - a set's frame line, and a Repeat's, is darker while its tab is pointed
-  at and in Meno's colour while it is chosen, each eased in `quick`, as a
-  highlight is (docs/LOOK.md), so that it never jumps - not even where the
-  tab yields the pointer to a member's atom under it (`pageGl/frameParts`
-  `frameLine`);
+  at and in Meno's colour while it is chosen, each look eased on its own in
+  `quick` - coming with `EASE`, going with `EASE_LEAVE` - as a highlight is
+  (docs/LOOK.md), so that it never jumps, letting go of a chosen frame goes
+  straight to rest (or to pointed at, if the pointer is on it), and it
+  arrives softly either way - not even where the tab yields the pointer to
+  a member's atom under it (`pageGl/frameParts` `frameLine`);
 - deleted from the page, a member is gone from its set, with nothing
   asked; drawn on, a structure stays one member, and joined to another
   the two are one;

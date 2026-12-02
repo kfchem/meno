@@ -50,7 +50,7 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { dragSelection } from "../utils/dragSelection";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
-import { FRAME_PX, LEVEL, tabStart } from "../pageGl/frameParts";
+import { FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
 import { dropOn, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
@@ -1386,13 +1386,19 @@ export default function Workflow2D() {
       },
     ];
   });
-  // (each tab's tone eased to where it goes - a level a quick time, shaped as a sign is, a unit each way: the line mixes its colour and
-  //  weight by it, and never jumps as the tab is pointed at, chosen, or yielded to a member's atom under it)
-  const toneLevels = useEasedValues(new Map([...setTabs, ...repeatTabs].map((t) => [t.key, LEVEL[t.tone]] as [string, number])), DURATION.quick * 1000);
-  const levelOf = <T extends FrameTab>(t: T): T => {
-    const l = toneLevels.get(t.key) ?? LEVEL[t.tone];
-    return { ...t, level: l <= 1 ? eased(EASE, l) : 1 + eased(EASE, l - 1) };
+  // (each tab's look eased - pointed at, and chosen, each on its own, a quick time: it comes with EASE and goes with EASE_LEAVE, as a highlight
+  //  does (docs/LOOK.md), so its line never jumps, goes straight from where it is to where it is going, and arrives softly either way)
+  const pointedKeys = new Set([...(hoveredSet != null ? [`set:${hoveredSet}`] : []), ...(hoveredStep != null ? [`repeat:${hoveredStep}`] : [])]);
+  const lookTargets = new Map<string, number>();
+  for (const t of [...setTabs, ...repeatTabs]) {
+    lookTargets.set(`pointed:${t.key}`, pointedKeys.has(t.key) || t.tone === "hover" ? 1 : 0);
+    lookTargets.set(`chosen:${t.key}`, t.tone === "chosen" ? 1 : 0);
+  }
+  const lookLevels = useEasedValues(lookTargets, DURATION.quick * 1000);
+  const shaped = (key: string) => {
+    return lookShaped(lookLevels.get(key) ?? 0, lookTargets.get(key) === 1 ? 1 : 0);
   };
+  const levelOf = <T extends FrameTab>(t: T): T => ({ ...t, look: { pointed: shaped(`pointed:${t.key}`), chosen: shaped(`chosen:${t.key}`) } });
   const onRepeatTabs: FrameTabsOn = {
     tabDown: (key, e) => {
       const s = stepById.get(Number(key.slice("repeat:".length)));

@@ -1,6 +1,7 @@
 import type { Frame } from "../workflow/entries";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
 import { COLORS, colourMix } from "../../../theme/colors";
+import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import type { PageIcon } from "./icons";
 import { textWidth, type PageText } from "./texts";
 import type { Region, Side } from "./hits";
@@ -31,6 +32,8 @@ export type FrameTab = {
   loop?: true;
   /** How far its tone has come, eased (0 at rest, 1 pointed at, 2 chosen): an outward line's weight follows it. */
   level?: number;
+  /** A set's or a Repeat's line as far as each look has come, each eased on its own, 0..1: pointed at, and chosen - so that letting go of a chosen frame fades straight to rest (or to pointed at, if the pointer is on it), never by way of the other. */
+  look?: { pointed: number; chosen: number };
   tab: { icon: string; name?: string; status?: string; warn?: string };
   /** Its name alone, with no icon before it: a set's tab. */
   nameOnly?: true;
@@ -57,23 +60,25 @@ export const LOOP_LINE = { rest: 1, hover: 1.25, chosen: 1.5, dashed: { onPx: 10
 /** A tone's level: 0 at rest, 1 pointed at, 2 chosen - what `FrameTab.level` eases between, so a line's colour and weight are mixed, not switched. */
 export const LEVEL = { rest: 0, hover: 1, chosen: 2 } as const;
 
+/** A look's value (0..1, moving linearly toward `to`) as it is drawn: coming with `EASE`, going with `EASE_LEAVE` as a highlight does (docs/LOOK.md), so it arrives softly either way. */
+export function lookShaped(x: number, to: 0 | 1): number {
+  return to === 1 ? eased(EASE, x) : 1 - eased(EASE_LEAVE, 1 - x);
+}
+
 /** A frame's line as its tone has it, or as far as its level has come: a set's hairline, darker pointed at, Meno's colour chosen (each eased between); a Repeat's dashes; an outward one's dashes. */
-export function frameLine(it: Pick<FrameTab, "tone" | "outward" | "level" | "loop">): { widthPx: number; color: string; dashed?: { onPx: number; offPx: number } } {
+export function frameLine(it: Pick<FrameTab, "tone" | "outward" | "level" | "loop" | "look">): { widthPx: number; color: string; dashed?: { onPx: number; offPx: number } } {
   if (it.loop) {
-    if (it.level == null) return { widthPx: LOOP_LINE[it.tone], color: it.tone === "chosen" ? FRAME_COLORS.chosen : FRAME_COLORS.quiet, dashed: LOOP_LINE.dashed };
-    const l = it.level;
-    const widthPx = l <= 1 ? LOOP_LINE.rest + (LOOP_LINE.hover - LOOP_LINE.rest) * l : LOOP_LINE.hover + (LOOP_LINE.chosen - LOOP_LINE.hover) * (l - 1);
-    return { widthPx, color: colourMix(FRAME_COLORS.quiet, FRAME_COLORS.chosen, l - 1), dashed: LOOP_LINE.dashed };
+    if (!it.look) return { widthPx: LOOP_LINE[it.tone], color: it.tone === "chosen" ? FRAME_COLORS.chosen : FRAME_COLORS.quiet, dashed: LOOP_LINE.dashed };
+    const { pointed, chosen } = it.look;
+    const mix = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
+    return { widthPx: mix(mix(LOOP_LINE.rest, LOOP_LINE.hover, pointed), LOOP_LINE.chosen, chosen), color: colourMix(FRAME_COLORS.quiet, FRAME_COLORS.chosen, chosen), dashed: LOOP_LINE.dashed };
   }
   if (it.outward) {
     const level = it.level ?? LEVEL[it.tone];
     const widthPx = level <= 1 ? OUTWARD_LINE.rest + (OUTWARD_LINE.hover - OUTWARD_LINE.rest) * level : OUTWARD_LINE.hover + (OUTWARD_LINE.chosen - OUTWARD_LINE.hover) * (level - 1);
     return { widthPx, color: OUTWARD_LINE.color, dashed: OUTWARD_LINE.dashed };
   }
-  if (it.level != null) {
-    const l = it.level;
-    return { widthPx: FRAME_PX.line, color: l <= 1 ? colourMix(FRAME_COLORS.line, FRAME_COLORS.hover, l) : colourMix(FRAME_COLORS.hover, FRAME_COLORS.chosen, l - 1) };
-  }
+  if (it.look) return { widthPx: FRAME_PX.line, color: colourMix(colourMix(FRAME_COLORS.line, FRAME_COLORS.hover, it.look.pointed), FRAME_COLORS.chosen, it.look.chosen) };
   return { widthPx: FRAME_PX.line, color: it.tone === "chosen" ? FRAME_COLORS.chosen : it.tone === "hover" ? FRAME_COLORS.hover : FRAME_COLORS.line };
 }
 
