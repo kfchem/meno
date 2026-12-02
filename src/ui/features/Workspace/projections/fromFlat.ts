@@ -28,6 +28,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { aromaticIn } from "../../../../lib/chem/aromaticity";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { smallestRings } from "../../../../lib/layout/rings";
+import { chairsPlaced } from "../../../../lib/layout/chairTurns";
+import { isName } from "../../../../lib/layout/names";
 import { identityText } from "../../../../lib/chem/identity";
 import { canonicalRanks } from "../../../../lib/layout/canonical";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
@@ -287,6 +289,39 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
         atoms.set(h, { ...(atoms.get(h) ?? b), ...turned(b) });
       }
     }
+  }
+  // (a sugar unit's groups turned clear of the labels they meet, as every chair of a sugar is: the one place - lib/layout/chairTurns)
+  if (unit) {
+    const now = withChair(part, { atoms: [...atoms.values()], bonds: [] });
+    const at2 = new Map(now.atoms.map((a, i) => [a.id, i]));
+    const neighbours = now.atoms.map((): number[] => []);
+    const orders = now.atoms.map(() => 0);
+    for (const b of now.bonds) {
+      const [i, j] = [at2.get(b.a), at2.get(b.b)];
+      if (i == null || j == null) continue;
+      neighbours[i].push(j);
+      neighbours[j].push(i);
+      orders[i] += b.order;
+      orders[j] += b.order;
+    }
+    const hs = now.atoms.map((a, i) => (isName(a.el) ? 0 : implicitHydrogens(a.el, orders[i], a.charge ?? 0, a.radical)));
+    // (the ring from C-1 round to the ring O, last)
+    const from = ring.indexOf(unit.c1);
+    const way = ring[(from + 1) % 6] === unit.o ? -1 : 1;
+    const ordered = ring.map((_, i) => ring[(from + way * i + 6) % 6]);
+    const placed = chairsPlaced({
+      x: now.atoms.map((a) => a.x),
+      y: now.atoms.map((a) => a.y),
+      el: now.atoms.map((a) => a.el),
+      hs,
+      neighbours,
+      sides: now.atoms.map((a) => a.labelSide),
+      L: length,
+      units: [ordered.map((id) => at2.get(id)!)],
+    });
+    now.atoms.forEach((a, i) => {
+      if (Math.hypot(placed.x[i] - a.x, placed.y[i] - a.y) > 1e-12) atoms.set(a.id, { ...(atoms.get(a.id) ?? a), x: placed.x[i], y: placed.y[i] });
+    });
   }
   // (the ring's wedges gone - the configuration is in the depth now - and an open centre's group on a wavy bond; a wedge narrow at an
   //  atom off the ring is that atom's, a centre the chair does not draw, and stays: its group turned with its bond, it reads as it did)

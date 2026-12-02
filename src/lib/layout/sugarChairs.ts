@@ -7,7 +7,8 @@
  *
  * Each unit is handed to the engine as a ring system laid out already - its places, its depth, and where each group goes: on its axial or
  * equatorial place, as the chair puts it - held level and never turned: a unit hung from another by its glycosidic atom is only moved,
- * so that the atom sits one bond from each of the two places it has. What is not a ring goes by the general rules.
+ * so that the atom sits one bond from each of the two places it has. What is not a ring goes by the general rules. Then each link is
+ * bent and each group turned clear of the labels it meets, in the one place that does so for every chair of a sugar (./chairTurns).
  */
 import { knownChair, sideOnPicture, type ChairWay } from "../chem/perception/chairChoice";
 import { chair, flipped } from "../chem/perception/projection/solids";

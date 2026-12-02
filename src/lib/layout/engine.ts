@@ -34,6 +34,7 @@ import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { SugarUnit } from "../chem/perception/sugars";
 import { sugarChairs } from "./sugarChairs";
+import { chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -328,8 +329,9 @@ function laidOutKeepingToday(input: LayoutInput): Layout2D {
 }
 
 function layoutInOrder(input: LayoutInput): Layout2D {
-  // The sugars as chairs where they are drawn so (sugarChairs), and else, or where that drawing has a fault the flat drawing of the
-  // same structure has not, or does not read back as the compound: flat, every unit (one kind per structure)
+  // The sugars as chairs where they are drawn so (sugarChairs), and else, or where a chair keeps a label on a label or on a bond
+  // (chairTurns), or that drawing has a fault the flat drawing of the same structure has not, or does not read back as the compound:
+  // flat, every unit (one kind per structure)
   const asChairs = layoutKinds(input, false);
   if (!asChairs.chairs) return asChairs.out;
   const flat = layoutKinds(input, true);
@@ -354,7 +356,12 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   // is drawn as the solid too, and that kept where it reads better.
   const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set(), sugarsFlat };
   for (;;) {
-    const { out, mol, solidToo, wholeToo, chairs } = laidOut(input, redo);
+    const { out, mol, solidToo, wholeToo, chairs, chairFaults } = laidOut(input, redo);
+    // (a unit's chair with a label on a label or on a bond (chairTurns) that its turns cannot clear: every unit flat)
+    if (chairFaults > 0) {
+      redo.sugarsFlat = true;
+      continue;
+    }
     const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i));
     // (a unit's chair that does not read as given: every unit flat)
     if (wrong.some((i) => chairs.includes(i))) {
@@ -484,7 +491,7 @@ const CAGE_VIEW_MARGIN = 3;
 /** What is laid out again another way: systems drawn alone, flat, as a solid, as one whole solid; and the sugars flat (`sugarChairs`). */
 type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; sugarsFlat?: boolean };
 
-function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; chairs: number[] } {
+function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; chairs: number[]; chairFaults: number } {
   // (each bridged system with its rings the smallest set it lies flat from best)
   const mol = drawnRingSets(perceive(input), layoutFlat);
   // (the sugars as chairs, where they are drawn so: each unit's system laid out as its chair, held level)
@@ -735,6 +742,8 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   const y = new Array<number>(mol.n).fill(0);
   // where the ink of the pieces set down so far ends, on the right
   let right: number | null = null;
+  // (the faults left on the sugars' chairs, if any: such a drawing is never the one taken)
+  let chairFaults = 0;
   // the largest piece first, the rest after it to the right
   const pieces = [...mol.pieces].sort((p, q) => q.length - p.length);
   for (const piece of pieces) {
@@ -932,6 +941,16 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     propellers(mol, piece, best.pos, depth, measured, turned);
     if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted);
     else standUp(mol, piece, best.pos);
+    // (a sugar's chairs: each link between two bent, each group turned clear of the labels it meets - chairTurns - and what is left said)
+    const onPiece = chairs ? mol.sugars.units.filter((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1)).map((u) => u.atoms) : [];
+    if (onPiece.length) {
+      const px = new Array<number>(mol.n).fill(0);
+      const py = new Array<number>(mol.n).fill(0);
+      for (const a of piece) [px[a], py[a]] = [best.pos.get(a)!.x, best.pos.get(a)!.y];
+      const placed = chairsPlaced({ x: px, y: py, el: mol.el, hs: mol.hs, neighbours: mol.neighbours, L: 1, units: onPiece });
+      for (const a of piece) best.pos.set(a, { x: placed.x[a], y: placed.y[a] });
+      chairFaults += placed.faults.length;
+    }
     const xs = piece.map((a) => best.pos.get(a)!.x);
     const ys = piece.map((a) => best.pos.get(a)!.y);
     // a bond and a half of paper between one piece's ink and the next's:
@@ -1112,7 +1131,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     for (const a of ms) for (const b of mol.neighbours[a]) if (a < b && ms.includes(b)) dashed.push([a, b]);
   }
   const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
-  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) }, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [] };
+  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) }, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults };
 }
 
 /**

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { factsOf } from "../../../../lib/chem/perception/facts";
-import { layout2D, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
+import { layout2D, measureLaidOut, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
+import { chairFaults, GROUP_TURN } from "../../../../lib/layout/chairTurns";
 import { notAsGiven } from "../../../../lib/layout/readBack";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { asSeen, shuffled } from "../../../../lib/layout/testdata/shuffled";
 import type { Atom } from "../store/types";
-import { chairOf } from "./chair";
+import { chairDrawing, chairOf, placeHeld } from "./chair";
 
 // Free sugars whose chairs are known laid out as level chairs (lib/layout/sugarChairs), through the layout with the workspace's first
 // setting; and those that are not, flat, as with the style's "Flat" - each structure written here as its SMILES.
@@ -14,12 +15,21 @@ const CHAIRS = {
   "beta-D-glucopyranose": "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
   "alpha-D-glucopyranose": "OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O",
   "methyl beta-D-glucopyranoside": "OC[C@H]1O[C@@H](OC)[C@H](O)[C@@H](O)[C@@H]1O",
+  "methyl alpha-D-glucopyranoside": "OC[C@H]1O[C@H](OC)[C@H](O)[C@@H](O)[C@@H]1O",
+  "beta-D-galactopyranose": "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@H]1O",
+  "N-acetyl-beta-D-glucosamine": "OC[C@H]1O[C@@H](O)[C@H](NC(C)=O)[C@@H](O)[C@@H]1O",
   "D-glucopyranose, C1 not given": "C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O",
   lactose: "C([C@@H]1[C@@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](O[C@H]([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
   cellobiose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
 } as const;
 
 const FLAT = {
+  // (an axial group on C2 stands against the back of the ring, its label on the ring O's)
+  "beta-D-mannopyranose": "OC[C@H]1O[C@@H](O)[C@@H](O)[C@@H](O)[C@@H]1O",
+  // (a unit joined 1->6: where it is put is not yet a chair's)
+  gentiobiose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)OC[C@@H]2[C@H]([C@@H]([C@H](C(O2)O)O)O)O)O)O)O)O",
+  // (the link's axial bond and C2's OH of its unit meet however far each may turn)
+  maltose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
   sucrose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@H](O1)O[C@]2([C@H]([C@@H]([C@H](O2)CO)O)O)CO)O)O)O)O",
   "alpha-D-idopyranose": "OC[C@H]1O[C@H](O)[C@@H](O)[C@H](O)[C@H]1O",
   adenosine: "C1=NC(=C2C(=N1)N(C=N2)[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N",
@@ -62,33 +72,84 @@ describe("a free sugar whose chairs are known, laid out", { timeout: 60_000 }, (
     expect(notAsGiven(g, out)).toEqual([]);
   });
 
-  /** The groups of a unit on an upright bond, each with which way it points: +1 up, -1 down. */
-  const upright = (g: LayoutInput, out: Layout2D, unit: number) => {
+  /**
+   * Each group of a unit: its ring atom, its first atom, the place it stands on as the tools read it (`placeHeld`), and how far, in
+   * degrees, its bond is turned from that place's direction (counter-clockwise positive).
+   */
+  const placesOf = (g: LayoutInput, out: Layout2D, unit: number) => {
     const f = factsOf(g);
     const u = f.sugars.units[unit];
+    const atoms = pageAtoms(g, out);
+    const found = chairOf({ atoms }, u.atoms)!;
+    const d = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
     return u.atoms.flatMap((r) =>
       f.around[r]
-        .filter((x) => !u.atoms.includes(x) && Math.abs(out.x[x] - out.x[r]) < 1e-6)
-        .map((x) => ({ at: r, group: x, way: Math.sign(out.y[x] - out.y[r]) })),
+        .filter((x) => !u.atoms.includes(x))
+        .map((x) => {
+          const k = found.index.get(r)!;
+          const place = placeHeld(d, k, atoms[r], atoms[x]);
+          const w = place ? Math.atan2(place.place.y - d.atoms[k].y, place.place.x - d.atoms[k].x) : NaN;
+          const v = Math.atan2(out.y[x] - out.y[r], out.x[x] - out.x[r]);
+          return { at: r, group: x, kind: place?.free.kind, turn: (Math.atan2(Math.sin(v - w), Math.cos(v - w)) * 180) / Math.PI };
+        }),
     );
   };
+  const ringOf = (g: LayoutInput, unit = 0) => factsOf(g).sugars.units[unit].atoms;
 
-  it("beta-D-glucose has no group on an upright bond; alpha-D-glucose only C1's O, pointing down", () => {
-    const beta = fromSmiles(CHAIRS["beta-D-glucopyranose"]);
-    expect(upright(beta, layout2D(beta), 0)).toEqual([]);
-    const alpha = fromSmiles(CHAIRS["alpha-D-glucopyranose"]);
-    const c1 = factsOf(alpha).sugars.units[0].c1;
-    expect(upright(alpha, layout2D(alpha), 0).map(({ at, way }) => ({ at, way }))).toEqual([{ at: c1, way: -1 }]);
+  it.each(Object.entries(CHAIRS))("%s: every group on its place, no label on a label or on a bond", (_, smiles) => {
+    const g = fromSmiles(smiles);
+    const out = layout2D(g);
+    const f = factsOf(g);
+    f.sugars.units.forEach((_, k) => {
+      for (const p of placesOf(g, out, k)) {
+        expect(p.kind).toBeDefined();
+        expect(Math.abs(p.turn)).toBeLessThanOrEqual(GROUP_TURN + 1e-6);
+      }
+    });
+    const units = f.sugars.units.map((u) => u.atoms);
+    expect(chairFaults({ x: out.x, y: out.y, el: g.atoms.map((a) => a.el), hs: g.atoms.map((a) => a.hs ?? 0), neighbours: f.around, L: 1, units })).toEqual([]);
   });
 
-  it("lactose: the galactose's O4 on an upright bond pointing up, the reducing glucose to the right", () => {
+  it("beta-D-glucose: only the C3 and C4 hydroxyls turned, apart and alike; alpha-D-glucose: C1's axial OH and C2's OH too", () => {
+    const turned = (smiles: string) => {
+      const g = fromSmiles(smiles);
+      const ring = ringOf(g);
+      return new Map(placesOf(g, layout2D(g), 0).filter((p) => Math.abs(p.turn) > 1e-6).map((p) => [ring.indexOf(p.at), p]));
+    };
+    const beta = turned(CHAIRS["beta-D-glucopyranose"]);
+    expect([...beta.keys()].sort()).toEqual([2, 3]);
+    expect(beta.get(2)!.turn).toBeCloseTo(-beta.get(3)!.turn, 9);
+    const alpha = turned(CHAIRS["alpha-D-glucopyranose"]);
+    expect([...alpha.keys()].sort()).toEqual([0, 1, 2, 3]);
+    expect(alpha.get(0)!.kind).toBe("axial");
+    expect(alpha.get(0)!.turn).toBeCloseTo(-alpha.get(1)!.turn, 9);
+    // (C1's OH, pointing down, turned away from C2 - to the right)
+    expect(alpha.get(0)!.turn).toBeGreaterThan(0);
+  });
+
+  it.each(["lactose", "cellobiose"] as const)("%s: the link bent, 150 degrees at its O, C1-O rising 30 degrees, O-C4' level", (name) => {
+    const g = fromSmiles(CHAIRS[name]);
+    const out = layout2D(g);
+    const s = factsOf(g).sugars;
+    const [chain] = s.chains;
+    const other = s.units[chain.units.find((k) => k !== chain.reducing)!];
+    const c4 = s.units[chain.reducing].atoms[3];
+    const o = factsOf(g).around[other.c1].find((x) => factsOf(g).around[c4].includes(x))!;
+    const deg = (a: number, b: number) => (Math.atan2(out.y[b] - out.y[a], out.x[b] - out.x[a]) * 180) / Math.PI;
+    expect(deg(other.c1, o)).toBeCloseTo(30, 6);
+    expect(deg(o, c4)).toBeCloseTo(0, 6);
+  });
+
+  it("lactose: the galactose's O4 on its axial place pointing up, the reducing glucose to the right", () => {
     const g = fromSmiles(CHAIRS.lactose);
     const out = layout2D(g);
     const s = factsOf(g).sugars;
     const [chain] = s.chains;
     const other = chain.units.find((k) => k !== chain.reducing)!;
     const c4 = s.units[other].atoms[3];
-    expect(upright(g, out, other).filter((u) => u.at === c4).map((u) => u.way)).toEqual([1]);
+    const o4 = placesOf(g, out, other).filter((p) => p.at === c4);
+    expect(o4.map((p) => p.kind)).toEqual(["axial"]);
+    expect(out.y[o4[0].group]).toBeGreaterThan(out.y[c4]);
     const mean = (k: number) => s.units[k].atoms.reduce((sum, a) => sum + out.x[a], 0) / 6;
     expect(mean(chain.reducing)).toBeGreaterThan(mean(other));
   });
@@ -115,6 +176,17 @@ describe("drawn flat", { timeout: 120_000 }, () => {
   it.each(Object.entries(FLAT))("%s: as with the sugars flat", (_, smiles) => {
     const g = fromSmiles(smiles);
     expect(layout2D(g)).toEqual(flatOf(g));
+  });
+
+  it.each(["beta-D-mannopyranose", "gentiobiose", "maltose"] as const)("%s: drawn flat with no fault - no atom or label overlapping, no bond crossing, no label on a label or a bond", (name) => {
+    const g = fromSmiles(FLAT[name]);
+    const out = layout2D(g);
+    const f = factsOf(g);
+    expect(f.sugars.units.flatMap((u) => u.atoms).filter((a) => out.depth[a] != null)).toEqual([]);
+    const m = measureLaidOut(g, out);
+    expect(m.overlaps + m.crossings + m.clashes).toBe(0);
+    const units = f.sugars.units.map((u) => u.atoms);
+    expect(chairFaults({ x: out.x, y: out.y, el: g.atoms.map((a) => a.el), hs: g.atoms.map((a) => a.hs ?? 0), neighbours: f.around, L: 1, units })).toEqual([]);
   });
 
   it.each(Object.entries({ ...CHAIRS, ...FLAT }))("%s, with the sugars flat: no unit in depth", (_, smiles) => {

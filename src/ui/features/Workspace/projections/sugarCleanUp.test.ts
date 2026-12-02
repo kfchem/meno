@@ -34,8 +34,10 @@ const allIds = (m: Model) => new Set(m.atoms.map((a) => a.id));
 const places = (m: Model) => m.atoms.map((a) => [a.id, a.x, a.y, a.z ?? null]);
 
 describe("the engine's chair and the tool's", () => {
-  it("methyl beta-D-glucopyranoside: the unit the layout draws is Draw as chair's of its flat drawing, up to a shift", () => {
-    const smiles = "OC[C@H]1O[C@@H](OC)[C@H](O)[C@@H](O)[C@@H]1O";
+  it.each([
+    ["methyl beta-D-glucopyranoside", "OC[C@H]1O[C@@H](OC)[C@H](O)[C@@H](O)[C@@H]1O"],
+    ["methyl alpha-D-glucopyranoside, its groups at C1 and C2 turned clear", "OC[C@H]1O[C@H](OC)[C@H](O)[C@@H](O)[C@@H]1O"],
+  ])("%s: the unit the layout draws is Draw as chair's of its flat drawing, up to a shift", (_, smiles) => {
     const flat = flatDrawing(smiles);
     // (C1 is atom 4 of the SMILES; its ring 2, 3, 4, 7, 9, 11, and a group's first atom on each)
     const made = chairFromFlat(flat, 5);

@@ -10,6 +10,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { chair, flipped, type FreePosition, type Solid } from "../../../../lib/chem/perception/projection/solids";
 import { drawn, type Drawn } from "../../../../lib/chem/perception/projection/views";
 import { sideOnPicture } from "../../../../lib/chem/perception/chairChoice";
+import { GROUP_TURN } from "../../../../lib/layout/chairTurns";
 import type { Atom, Bond } from "../store/types";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { standsAlone } from "../../../../lib/chem/perception/sugars";
@@ -60,6 +61,24 @@ export function seenPlaces(d: ChairDrawing, k: number): SeenPlace[] {
   return d.drawing.free
     .filter((f) => f.free.at === k)
     .map((f) => ({ place: { x: atom.x + f.x * d.scale, y: atom.y + f.y * d.scale }, direction: { x: f.x, y: f.y, z: f.z }, free: f.free }));
+}
+
+/**
+ * The free position of atom `k` of a drawing that a group stands on, the ring atom on the page at `at` and the group's first atom at
+ * `group`: the one whose seen direction the group's bond lies within `GROUP_TURN` degrees of, the bond as long as the place's - a group
+ * turned clear of a label (lib/layout/chairTurns) stands on its place still. None where it stands on neither (drawn by hand: nothing is
+ * guessed). The one reading of a chair's places: *Flip chair*, *Fuse ring* and a bond drawn out of a ring atom ask it.
+ */
+export function placeHeld(d: Pick<ChairDrawing, "atoms" | "drawing" | "scale">, k: number, at: { x: number; y: number }, group: { x: number; y: number }): SeenPlace | undefined {
+  const v = { x: group.x - at.x, y: group.y - at.y };
+  const length = Math.hypot(v.x, v.y);
+  return seenPlaces(d as ChairDrawing, k).find((p) => {
+    const w = { x: p.place.x - d.atoms[k].x, y: p.place.y - d.atoms[k].y };
+    const along = Math.hypot(w.x, w.y);
+    if (Math.abs(length - along) > 1e-3 * d.scale || along < 1e-9) return false;
+    const cos = (v.x * w.x + v.y * w.y) / (length * along);
+    return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI <= GROUP_TURN + 1e-6;
+  });
 }
 
 /** Which of the two chairs (the core's `ChairWay.side`) a ring is when its atoms in order stand at the drawing's atoms `ks`. */
@@ -199,7 +218,7 @@ export function flipChairMoves(model: { atoms: Atom[]; bonds: Bond[] }, ring: re
       if (g == null || inRing.has(g)) continue;
       const atom = byId.get(g)!;
       // (which of its free positions the group stands at, by where it is drawn: the group's bond as the page has it)
-      const place = seenPlaces(was, k).find((p) => Math.hypot(atom.x - here.x - (p.place.x - was.atoms[k].x), atom.y - here.y - (p.place.y - was.atoms[k].y)) < 1e-6 * NOMINAL_BOND_LENGTH * 100);
+      const place = placeHeld(was, k, here, atom);
       if (!place) return null;
       const target = seenPlaces(now, k).find((p) => p.free.face === place.free.face && p.free.kind !== place.free.kind)!;
       const to = { x: target.place.x - now.atoms[k].x + moves.get(id)!.x, y: target.place.y - now.atoms[k].y + moves.get(id)!.y };
