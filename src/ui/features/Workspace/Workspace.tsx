@@ -2217,10 +2217,10 @@ function WorkspaceContent({
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
-              // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is; nothing,
-              //  should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
+              // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
+              //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
-              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled) && said) setChemError(said);
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) setChemError(said);
             }}
             onSaid={(words) => {
               if (here.current) setChemError(words);

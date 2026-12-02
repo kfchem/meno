@@ -738,7 +738,12 @@ and one compound found is put down where Quick Add was opened, at that
 place on the page wherever the view has gone since, the view not moved to
 it, one step to undo, in the workspace it was asked in (its tab closed
 since, it is dropped, nothing said); two sent one after another each come
-to their own place. What comes instead, Quick Add closed, is said on the
+to their own place. Arriving after Quick Add has closed, it is selected
+only where nothing is selected as it comes - what the chemist has chosen
+since stays chosen, and it comes unselected. It never comes inside a
+gesture or an edit under way - atoms dragged, a bond drawn, a box pulled, a
+label or words typed: it waits for that to end, then comes, its own undo
+step after the gesture's. What comes instead, Quick Add closed, is said on the
 page, in the line that says what was asked for and did not come: "“aspirin”
 was not added:" and why - the service has no compound by this name, the
 error in the plugin's words, or why it was not drawn; several found are

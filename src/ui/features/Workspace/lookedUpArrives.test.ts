@@ -80,7 +80,7 @@ function editor() {
       },
     };
   };
-  return { doc, st, said, field, lookUp };
+  return { doc, store, st, said, field, lookUp };
 }
 
 /** The middle of the atoms' box. */
@@ -175,5 +175,138 @@ describe("a name looked up from Quick Add", () => {
     expect(st().model.atoms).toHaveLength(3);
     doc.undo();
     expect(st().model.atoms).toHaveLength(0);
+  });
+});
+
+/** The atoms an arrival added: those not among `before`. */
+const newIds = (atoms: readonly { id: number }[], before: readonly number[]) => atoms.map((a) => a.id).filter((id) => !before.includes(id));
+
+describe("a name looked up from Quick Add, arriving after it closed", () => {
+  beforeEach(() => vi.stubGlobal("window", new EventTarget()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is selected where nothing is selected as it comes", async () => {
+    const { st, lookUp } = editor();
+    const q = lookUp({ x: 10, y: 5 });
+    q.press();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect([...st().sel.atoms].sort()).toEqual(st().model.atoms.map((a) => a.id).sort());
+  });
+
+  it("leaves what the chemist has chosen since chosen, and comes unselected", async () => {
+    const { st, lookUp } = editor();
+    const n = st().addAtom(-20, 0, "N");
+    const q = lookUp({ x: 10, y: 5 });
+    q.press();
+    st().selectAlone("atom", n);
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(4);
+    expect([...st().sel.atoms]).toEqual([n]);
+  });
+
+  it("with Quick Add still open as it is drawn, is selected as before, whatever was selected", () => {
+    const { store, st } = editor();
+    const n = st().addAtom(-20, 0, "N");
+    st().selectAlone("atom", n);
+    st().setQuickAdd({ at: { x: 10, y: 5 }, x: 100, y: 100, within: { width: 800, height: 600 } });
+    expect(putDownFound(store, st().quickAdd, drawn(), "Add aspirin (ID 1)", () => false)).toBe(true);
+    expect([...st().sel.atoms].sort()).toEqual(newIds(st().model.atoms, [n]).sort());
+  });
+
+  it("waits for atoms being dragged: the drag ends as it would have, and undo takes back the arrival, then the drag, as two steps", async () => {
+    const { doc, st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "N");
+    const depth = doc.history().undoDepth;
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().beginMoveDrag(a, { x: 0, y: 0 });
+    st().moveAtoms([{ id: a, x: 1, y: 0 }], "drag-1");
+    await q.answer({ found: [aspirin], more: 0 });
+    // (held: nothing put down inside the drag, the drag going on)
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().moveDrag.active).toBe(true);
+    st().moveAtoms([{ id: a, x: 2, y: 0 }], "drag-1");
+    st().endMoveDrag();
+    expect(st().model.atoms).toHaveLength(4);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().model.atoms[0]).toMatchObject({ x: 2, y: 0 });
+    doc.undo();
+    expect(st().model.atoms[0]).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("waits for a drag let go of by Escape: everything back where it was, then the arrival", async () => {
+    const { doc, st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "N");
+    const depth = doc.history().undoDepth;
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().beginMoveDrag(a, { x: 0, y: 0 });
+    st().moveAtoms([{ id: a, x: 1, y: 0 }], "drag-1");
+    await q.answer({ found: [aspirin], more: 0 });
+    st().dropMoveAtoms("drag-1");
+    st().endMoveDrag();
+    expect(st().model.atoms.find((x) => x.id === a)).toMatchObject({ x: 0, y: 0 });
+    expect(st().model.atoms).toHaveLength(4);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("waits for a bond being drawn, which is drawn whole, and comes after it as its own step", async () => {
+    const { doc, st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "C");
+    const depth = doc.history().undoDepth;
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().startExtend(a, "bond");
+    st().updateExtend(1.5, 0.3);
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().extend.active).toBe(true);
+    st().commitExtend();
+    expect(st().model.atoms).toHaveLength(5);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(2);
+  });
+
+  it("waits for a label being typed, leaving it open with what was typed, and comes once it is kept", async () => {
+    const { st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "C");
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().beginLabelEdit(a);
+    st().setLabelEditValue("O");
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().labelEdit).toMatchObject({ active: true, atomId: a, value: "O" });
+    st().commitLabelEdit();
+    expect(st().model.atoms).toHaveLength(4);
+    expect(st().model.atoms.find((x) => x.id === a)?.el).toBe("O");
+  });
+
+  it("waits for a box being pulled, and comes once it is let go", async () => {
+    const { st, lookUp } = editor();
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().setBoxSelect({ active: true, kind: "box", points: [{ x: -5, y: -5 }, { x: -1, y: -1 }] });
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(0);
+    st().setBoxSelect({ active: false, kind: "box", points: [] });
+    expect(st().model.atoms).toHaveLength(3);
+  });
+
+  it("is dropped, held for a gesture, where its workspace is closed before the gesture ends", () => {
+    const { store, st } = editor();
+    const a = st().addAtom(0, 0, "N");
+    st().setQuickAdd({ at: { x: 20, y: 0 }, x: 100, y: 100, within: { width: 800, height: 600 } });
+    const asked = st().quickAdd;
+    st().setQuickAdd(null);
+    let open = true;
+    st().beginMoveDrag(a, { x: 0, y: 0 });
+    expect(putDownFound(store, asked, drawn(), "Add aspirin (ID 1)", () => !open)).toBe(true);
+    open = false;
+    st().endMoveDrag();
+    expect(st().model.atoms).toHaveLength(1);
   });
 });

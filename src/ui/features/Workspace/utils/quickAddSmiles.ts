@@ -4,6 +4,8 @@ import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
 import { emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
+import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
+import { selectedOf } from "../store/slices/selectionSlice";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -35,15 +37,45 @@ export function putDownSmiles(store: { getState(): EditorState }, asked: EditorS
  * press elsewhere, a turn of the wheel, another opened, anything but
  * Escape - it is put down all the same, at the same place on the page,
  * wherever the view has gone since, and the view is not moved to it, nor a
- * Quick Add open now closed; one step to undo, named `step`. Escape while
- * it was looked up (`cancelled`) let it go: nothing is put down. Whether it
- * was put down.
+ * Quick Add open now closed; one step to undo, named `step`. Selected only
+ * where nothing is selected as it comes: what the chemist has chosen since
+ * stays chosen. Never inside a gesture or an edit under way - atoms
+ * dragged, a bond drawn, a box pulled, a label or words typed (store/gesture):
+ * held until it has ended, then put down, its own step after the
+ * gesture's. `dropped`: Escape pressed while it was looked up, or the
+ * workspace closed - nothing is put down. Whether it was, or will be.
  */
-export function putDownFound(store: { getState(): EditorState }, asked: EditorState["quickAdd"], drawn: Model, step: string, cancelled: () => boolean): boolean {
-  if (!asked || cancelled()) return false;
+export function putDownFound(store: FoundStore, asked: EditorState["quickAdd"], drawn: Model, step: string, dropped: () => boolean): boolean {
+  if (!asked || dropped()) return false;
   if (store.getState().quickAdd === asked) return putDownSmiles(store, asked, drawn, step);
-  placedAt(store.getState(), asked.at, drawn, step);
+  const busy = (st: EditorState) => gestureUnderWay(st) || wordsUnderWay(st);
+  const put = () => {
+    if (!dropped()) arrivedAt(store, asked.at, drawn, step);
+  };
+  if (!busy(store.getState())) {
+    put();
+    return true;
+  }
+  const off = store.subscribe((st) => {
+    if (busy(st)) return;
+    off();
+    put();
+  });
   return true;
+}
+
+/** What putting a found compound down needs of a workspace's store. */
+export type FoundStore = { getState(): EditorState; setState(partial: Partial<EditorState>): void; subscribe(listener: (st: EditorState) => void): () => void };
+
+/** The selection, all of it: what an arrival keeps as it was (`putDownFound`). */
+const SELECTION = ["sel", "sel3d", "selPictures", "selPdfs", "selSlides", "selShapes", "selInks", "selCycles", "selArrows", "selPluses", "selTexts", "selCaptions", "selFlow", "chosen3d", "selAnchor"] as const;
+
+/** Put down at `at`, the view left where it is; selected where nothing was, else the selection kept as it was. */
+function arrivedAt(store: FoundStore, at: { x: number; y: number }, drawn: Model, step: string): void {
+  const before = store.getState();
+  const kept = selectedOf(before).any ? Object.fromEntries(SELECTION.map((k) => [k, before[k]])) : null;
+  placedAt(before, at, drawn, step);
+  if (kept) store.setState(kept as Partial<EditorState>);
 }
 
 /**
