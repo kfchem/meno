@@ -37,7 +37,10 @@ type Said = {
 function measureOf(smiles: string, ring: readonly number[]): Said["measure"] {
   const g = fromSmiles(smiles);
   const near: number[][] = g.atoms.map(() => []);
-  for (const b of g.bonds) (near[b.a].push(b.b), near[b.b].push(b.a));
+  for (const b of g.bonds) {
+    near[b.a].push(b.b);
+    near[b.b].push(b.a);
+  }
   const n = ring.length;
   const o = ring.findIndex((a) => g.atoms[a].el === "O");
   const round = ring.map((_, k) => ring[(o + k) % n]);

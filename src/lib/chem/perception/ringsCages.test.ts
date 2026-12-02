@@ -19,14 +19,17 @@ function ringsInEveryOrder(smiles: string) {
   const marked = { ...g, atoms: g.atoms.map((a, i) => ({ ...a, place: i })) };
   const orders = [marked, ...Array.from({ length: 30 }, (_, k) => shuffled(marked, (k + 1) * 7919))];
   return orders.map((h) => {
-    const place = (i: number) => (h.atoms[i] as { place: number }).place;
+    const place = (i: number) => (h.atoms[i] as unknown as { place: number }).place;
     const rings = smallestRings(
       h.atoms.length,
       h.bonds.map((b) => [b.a, b.b] as const),
     );
     const system = ringSystemsOf(h.atoms.length, rings).sort((p, q) => q.atoms.length - p.atoms.length)[0];
     const neighbours: number[][] = h.atoms.map(() => []);
-    for (const b of h.bonds) (neighbours[b.a].push(b.b), neighbours[b.b].push(b.a));
+    for (const b of h.bonds) {
+      neighbours[b.a].push(b.b);
+      neighbours[b.b].push(b.a);
+    }
     const ofSystem = system.rings.map((r) => rings[r]);
     const asSet = (r: readonly number[]) => r.map(place).sort((p, q) => p - q).join(",");
     return {
