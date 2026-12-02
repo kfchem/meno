@@ -9,7 +9,7 @@ import { clearSavedJobs, dropNotedSources, findJobFiles, jobsToKeep, sendPieces,
 import { MOST_FILE } from "../../../lib/doc/menoFile";
 import { truePath } from "../../../lib/io/truePath";
 import { turnsOf } from "../../../lib/doc/saveTurns";
-import { heldElsewhere } from "../../../lib/doc/savers";
+import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
 import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
 import { pairedSdf } from "./chem/structureMaps";
@@ -120,15 +120,18 @@ export type SaveWays = {
   truePathOf?: (path: string) => Promise<string>;
   /** The label of the tab - another than the one saving - that holds the file at a one true path (lib/doc/savers `heldElsewhere`). */
   heldBy?: (path: string) => string | undefined;
-  /** Whether the file at a one true path, there now, is to be kept beside the new one: the file last saved to, still holding something the new one cannot keep (`SavedFile`'s `lastHolds`). */
+  /** Holds the file at a one true path for the tab saving, from the moment no other is found to hold it, while it is written (lib/doc/savers `writingTo`). */
+  claim?: (path: string) => void;
+  /** Whether the file at a one true path, there now, is to be kept beside the new one: the file last saved to, still holding something the new one cannot keep - of its own, or of a step's job (`SavedFile`'s `lastHolds`). */
   keepOld?: (path: string) => boolean;
 };
 
 /**
  * Whether the file at a one true path (`real`), there now, is to be kept
  * beside a workspace's new one: the file it was last saved to, or opened
- * from (`savedPath`), where it still holds something of a file the new one
- * cannot keep (`lastHolds`), or - the first time it is saved over - what
+ * from (`savedPath`), where it may still hold something of a file the new
+ * one cannot keep - its own, or a step's job's (`lastHolds`) - or - the
+ * first time it is saved over - what
  * could not be read as it opened (`leftOnOpen`): its only copy.
  */
 export function keepsOld(real: string, savedPath: string | null, lastHolds: boolean, leftOnOpen: EditorState["leftOnOpen"]): boolean {
@@ -143,15 +146,18 @@ export function keepsOld(real: string, savedPath: string | null, lastHolds: bool
  * of reaching that file comes to (lib/doc/savers, `tabHolding`); and where
  * the file it was saved over was kept, where it was (`keepOld`).
  *
- * Never a file another tab holds (`heldBy`): written, that tab's next save
- * would overwrite it unseen. Refused, as a save's failure is said, naming
- * the tab; nothing is written.
+ * Never a file another tab holds (`heldBy`) - saved to, opened from, or
+ * being saved to: written, that tab's next save would overwrite it unseen.
+ * Refused, as a save's failure is said, naming the tab; nothing is
+ * written. Else held for this one (`claim`) at once, as it is written.
  */
 export async function writtenWhere(path: string, bytes: Uint8Array, ways: SaveWays = {}, appended: readonly Appended[] = []): Promise<{ kept: string; old: string | null; now?: FileNow }> {
-  const { write = writeDocumentNow, truePathOf = truePath, heldBy = () => undefined, keepOld = () => false } = ways;
+  const { write = writeDocumentNow, truePathOf = truePath, heldBy = () => undefined, claim = () => undefined, keepOld = () => false } = ways;
   const before = await truePathOf(path);
   const holder = heldBy(before);
   if (holder !== undefined) throw new Error(`that file is open in the tab "${holder}"; save there, or close it first.`);
+  // (held at once, nothing awaited between: a save of another tab to the same file, under way, finds it held)
+  claim(before);
   // (written where the dialog said - where it let the page write - before its one true path is asked)
   const written = await write(path, bytes, keepOld(before), appended);
   const { kept: old, now } = typeof written === "object" && written ? written : { kept: written, now: null };
@@ -964,6 +970,8 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         return { written, savedPath, leftOnOpen, jobs, file, whole };
       };
       let at = await made();
+      // (the file this tab's save is written to, held by it until it holds it as saved: lib/doc/savers `writingTo`)
+      let unclaim: (() => void) | undefined;
       try {
         // (past the size Settings says, as the file it replaces was not: asked - never anything left out unasked - docs/FILE-IO.md, *A step's jobs*)
         const before = await fileNow(path).then((f) => f?.size ?? null, () => null);
@@ -991,8 +999,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
             path,
             bytes,
             {
-              // (never a file another tab saves to)
+              // (never a file another tab saves to, or is saving to)
               heldBy: (real) => heldElsewhere(real, tabId),
+              claim: (real) => {
+                unclaim?.();
+                unclaim = tabId === undefined ? undefined : writingTo(tabId, real);
+              },
               // (the file it was saved to, holding something of what this one cannot keep - its only copy, damaged: kept beside it)
               keepOld: (real) => keepsOld(real, at.savedPath, lastHolds, at.leftOnOpen),
             },
@@ -1030,11 +1042,12 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         naming.current?.(fileNameOf(kept));
         // (saved - new work is not lost for a file it could not keep - and each such file named, where Save's failures are, till dismissed; and, each time, what was left out as it opened)
         const keptAs = old && fileNameOf(old);
-        // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said)
-        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length ? null : keptAs)].filter(Boolean);
+        // (and the job files it holds nothing of, found nowhere: counted, as what else it could not keep is said - and the file kept beside it said with them, as with the rest)
+        const said = [notKeptSaid(notKept, keptAs, at.jobs.notHad), leftOutSavedSaid(at.leftOnOpen?.left, notKept.length || at.jobs.notHad ? null : keptAs)].filter(Boolean);
         setError(said.length ? said.join(" ") : null);
         return true;
       } finally {
+        unclaim?.();
         unstageAll(at);
       }
     },

@@ -128,7 +128,7 @@ export const jobFilesWhere = (target: string, asked: readonly AskedJobFile[], wh
 export type AskedKeptFile = { sha256: string; size?: number; at?: string; pdf?: boolean };
 /** Where Meno finds one: in the workspace file `from` (through the place `via`, where it is a copy kept beside one), its own file where it was (`at`), or where Meno holds its PDFs (`pdf`); its size, and about what it comes to in a workspace's file (`packed`). */
 export type FoundKeptFile = { from?: string; via?: string; at?: true; pdf?: true; size: number; packed: number };
-/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere (`holds`). */
+/** Where Meno finds each, and whether the file last saved to may still hold something of one found nowhere, or of a step's job file the save has from nowhere (`holds`). */
 export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean };
 /**
  * Where Meno finds each of a workspace's own files `asked` for a save to
@@ -136,10 +136,11 @@ export type KeptFilesWhere = { found: (FoundKeptFile | null)[]; holds: boolean }
  * (`places`), `target` as it is now, a copy kept beside any of them, an
  * output's own file, the PDFs Meno holds - so that the page sends only
  * those found nowhere; and whether `saved` holds something of one found
- * nowhere.
+ * nowhere, or of the steps' job files the save has from nowhere (`lost`,
+ * by SHA-256), or does not read as a whole workspace.
  */
-export const keptFilesWhere = (target: string, saved: string | null, places: readonly string[], asked: readonly AskedKeptFile[], whole: boolean) =>
-  invoke<KeptFilesWhere>("kept_files_where", { target, saved, places, asked, whole });
+export const keptFilesWhere = (target: string, saved: string | null, places: readonly string[], asked: readonly AskedKeptFile[], whole: boolean, lost: readonly string[] = []) =>
+  invoke<KeptFilesWhere>("kept_files_where", { target, saved, places, asked, lost, whole });
 /** One job file's bytes, sent alone, set down by Meno for the save `save` - checked by its SHA-256 - to be added to the file as it is written (keptjobs.rs `job_file_staged`). */
 export const stageJobFile = async (save: string, sha256: string, bytes: Uint8Array): Promise<void> => void (await invoke("job_file_staged", bytes, { headers: { save, sha256 } }));
 /** The job files set down for the save `save` taken away: a save that was not written (keptjobs.rs `job_files_unstaged`). */

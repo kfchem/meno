@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
-const { heldElsewhere, openEachOnce, savedPaths, setSavedPathOf, setTabsListed, tabHolding } = await import("./savers");
+const { heldElsewhere, openEachOnce, savedPaths, setSavedPathOf, setTabsListed, tabHolding, writingTo } = await import("./savers");
 const { truePath } = await import("../io/truePath");
 
 describe("the tab that holds a workspace's file", () => {
@@ -33,6 +33,22 @@ describe("the tab that holds a workspace's file", () => {
     // (its view gone: where it was opened from again)
     away();
     expect(tabHolding("/w/old.meno", tabs)).toBe("t1");
+  });
+
+  it("is, while its save is being written, the one saving there - from then on as saved; a mark taken away late never takes a newer one", () => {
+    const tabs = [{ id: "t1", openedFrom: "/w/one.meno" }, { id: "t2", openedFrom: "/w/two.meno" }];
+    const done = writingTo("t1", "/w/new.meno");
+    expect(tabHolding("/w/new.meno", tabs)).toBe("t1");
+    // (where it was opened from, still)
+    expect(tabHolding("/w/one.meno", tabs)).toBe("t1");
+    expect(heldElsewhere("/w/new.meno", "t2", [{ ...tabs[0], label: "one.meno" }, { ...tabs[1], label: "two.meno" }])).toBe("one.meno");
+    expect(heldElsewhere("/w/new.meno", "t1", [{ ...tabs[0], label: "one.meno" }])).toBeUndefined();
+    const again = writingTo("t1", "/w/other.meno");
+    done();
+    expect(tabHolding("/w/other.meno", tabs)).toBe("t1");
+    expect(tabHolding("/w/new.meno", tabs)).toBeUndefined();
+    again();
+    expect(tabHolding("/w/other.meno", tabs)).toBeUndefined();
   });
 
   it("is found by the file's one true path, however the path it was opened by was written", async () => {
