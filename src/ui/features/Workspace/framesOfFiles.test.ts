@@ -74,6 +74,52 @@ describe("which files can be one molecule's frames", () => {
   });
 });
 
+describe("several files that land without a question: one step to undo", () => {
+  const flatAt = (dx: number) => flat.replace(/^( +)(\d+\.\d{4})/gm, (_, sp: string, x: string) => `${sp}${(Number(x) + dx).toFixed(4)}`);
+  const land = async (get: () => ReturnType<ReturnType<typeof editor>["get"]>, files: File[]) => {
+    const reads = await Promise.all(files.map((f) => readOne(f)));
+    return putSeveral(get, reads, { x: 0, y: 0 }, { texts: (t) => get().addTexts(t.map((x) => ({ name: x.file.name, text: x.text })), { x: 0, y: 0 }), failed: () => {}, ask: async () => "each" });
+  };
+
+  it("puts three structures from three files down; one undo empties the page, one redo puts all three back", async () => {
+    const { doc, get } = editor();
+    const depth = doc.history().undoDepth;
+    expect(await land(get, [file("a.mol", flat), file("b.mol", flatAt(5)), file("c.mol", flatAt(10))])).toBe(true);
+    expect(get().model.atoms).toHaveLength(9);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    doc.undo();
+    expect(get().model.atoms).toHaveLength(0);
+    doc.redo();
+    expect(get().model.atoms).toHaveLength(9);
+  });
+
+  it("puts a mix - a drawing, a molecule in 3D, a text - down as one step, taken away and put back whole", async () => {
+    const { doc, get } = editor();
+    const depth = doc.history().undoDepth;
+    await land(get, [file("a.mol", flat), file("w.xyz", water(0.96)), file("notes.txt", "a note\n")]);
+    const had = { atoms: get().model.atoms.length, molecules: get().molecules3d.length, texts: get().texts.length };
+    expect(had).toEqual({ atoms: 3, molecules: 1, texts: 1 });
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    doc.undo();
+    expect({ atoms: get().model.atoms.length, molecules: get().molecules3d.length, texts: get().texts.length }).toEqual({ atoms: 0, molecules: 0, texts: 0 });
+    doc.redo();
+    expect({ atoms: get().model.atoms.length, molecules: get().molecules3d.length, texts: get().texts.length }).toEqual(had);
+  });
+
+  it("asked and answered, the files of the question are a step of their own, the rest of the drop one step", async () => {
+    const { doc, get } = editor();
+    const depth = doc.history().undoDepth;
+    await land(get, [file("w1.xyz", water(0.96)), file("w2.xyz", water(0.97)), file("a.mol", flat), file("b.mol", flatAt(5))]);
+    expect(get().molecules3d).toHaveLength(2);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    doc.undo();
+    expect(get().molecules3d).toHaveLength(0);
+    expect(get().model.atoms).toHaveLength(6);
+    doc.undo();
+    expect(get().model.atoms).toHaveLength(0);
+  });
+});
+
 describe("the answer, put down as one step", () => {
   const three = () => Promise.all([read("w10.xyz", water(0.95)), read("w2.xyz", water(0.97)), read("w1.xyz", water(0.96))]);
 

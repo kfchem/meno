@@ -112,7 +112,8 @@ export function putAnswered(st: EditorState, groups: readonly (readonly ReadFile
 type Text = Extract<FileRead, { kind: "text" }>;
 
 /**
- * Several files, each put down (`readOne` read them): PDFs, pictures and
+ * Several files, each put down (`readOne` read them) - all that lands without
+ * a question as ONE step to undo (store `asOneStep`): PDFs, pictures and
  * texts each in a row where they were dropped, clear of what lies there
  * (`texts`, as the canvas holds them); workspaces each in a tab of its own;
  * a record's drawing and a structure's file each in free space from `at`,
@@ -129,46 +130,41 @@ export async function putSeveral(
   to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][]) => Promise<FramesAnswer | null> },
 ): Promise<boolean> {
   const failed: string[] = [];
-  let put = false;
   const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
-  // PDFs: held, and put on the page where they were dropped (docs/PDF.md) - one refused, named with why
+  // PDFs held, and pictures - one refused, named with why - before anything is put down: what lands, lands as one step
   const pdfs = of("pdf");
-  if (pdfs.length) {
-    const { held, refused } = await heldEach(pdfs.map((r) => r.file), async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
-    if (held.length) get().addPdfs(held, at);
-    if (refused) failed.push(refused);
-    put ||= held.length > 0;
-  }
-  // pictures: held, and put on the page where they were dropped (docs/PDF.md, *A picture*)
-  const images = of("picture");
-  if (images.length) {
-    const held = await Promise.all(images.map(async (r) => ({ name: r.file.name, picture: await pictureToAdd(r.file.name, new Uint8Array(await r.file.arrayBuffer())).catch(() => null) })));
-    for (const h of held) if (!h.picture) failed.push(`${h.name} is not a PNG or JPEG picture Meno can show.`);
-    const pictures = held.flatMap((h) => (h.picture ? [h.picture] : []));
-    if (pictures.length) get().addPictures(pictures, at);
-    put ||= pictures.length > 0;
-  }
+  const heldPdfs = pdfs.length ? await heldEach(pdfs.map((r) => r.file), async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) })) : null;
+  if (heldPdfs?.refused) failed.push(heldPdfs.refused);
+  const images = await Promise.all(of("picture").map(async (r) => ({ name: r.file.name, picture: await pictureToAdd(r.file.name, new Uint8Array(await r.file.arrayBuffer())).catch(() => null) })));
+  for (const h of images) if (!h.picture) failed.push(`${h.name} is not a PNG or JPEG picture Meno can show.`);
+  const pictures = images.flatMap((h) => (h.picture ? [h.picture] : []));
   // workspace files: opened as Open opens them - each in a tab of its own (the maintainer, 2026-10-12)
   const workspaces = of("workspace");
   if (workspaces.length) askToOpenFiles(workspaces.map((r) => r.file));
-  // texts: held in the workspace, their sheets in a row where they were dropped
-  const texts = of("text");
-  if (texts.length) to.texts(texts);
-  put ||= workspaces.length > 0 || texts.length > 0;
-  // records: what each holds, in free space from the drop, selected
-  for (const r of of("record")) {
-    const st = get();
-    const style = styleOf(st.docStyle);
-    st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)));
-    put = true;
-  }
   for (const r of of("failed")) failed.push(failedSaid(r.name, r.error));
-  // structures' files: those that can be one molecule's frames asked about; the rest each in free space, one beside the other
+  const texts = of("text");
+  const records = of("record");
   const structures = of("structure");
   const { groups, alone } = framesGroups(structures);
-  for (const k of alone) putStructure(get(), structures[k].result, at, true);
-  put ||= alone.length > 0;
+  // what lands on the page without a question: one act of the chemist, one step to undo
+  get().asOneStep("add files", () => {
+    // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
+    if (heldPdfs?.held.length) get().addPdfs(heldPdfs.held, at);
+    if (pictures.length) get().addPictures(pictures, at);
+    // texts: held in the workspace, their sheets in a row where they were dropped
+    if (texts.length) to.texts(texts);
+    // records: what each holds, in free space from the drop, selected
+    for (const r of records) {
+      const st = get();
+      const style = styleOf(st.docStyle);
+      st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)));
+    }
+    // structures' files that are no group: each in free space, one beside the other
+    for (const k of alone) putStructure(get(), structures[k].result, at, true);
+  });
+  const put = !!heldPdfs?.held.length || pictures.length > 0 || workspaces.length > 0 || texts.length > 0 || records.length > 0 || alone.length > 0;
   to.failed(failed);
+  // those that can be one molecule's frames: asked about, and put down as answered - its own step
   if (!groups.length) return put;
   const answer = await to.ask(groups);
   if (!answer) return put;
