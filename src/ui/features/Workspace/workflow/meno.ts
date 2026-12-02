@@ -544,16 +544,36 @@ export const hasEnergy = (e: SetEntry): boolean => e.energy != null && Number.is
  * `freeEnergyOf`) and each compound's were all worked out alike - the same
  * temperature, pressure, solvent, program, method, basis and treatment
  * (lib/nodes `workedOutAs`) - at `kelvin`, where shares are asked at one;
- * else the electronic energy, and, where any had a G, why not it. Said
- * either way: which it was.
+ * else the energy each carries (`energiesWords`), and, where any had a G,
+ * why not it. Said either way: which it was.
  */
 export type Basis = { energy: (e: SetEntry) => number | undefined; free: boolean; words: string };
+
+/**
+ * What an entry's energy is, in the words Meno says it in elsewhere: where
+ * what made it names what its energies are from - a force field's, as a
+ * conformer search made it, as its chip says "Energies from" it - energies
+ * from that; else, read from a calculation that names its program or method,
+ * its electronic energy; else energies alone, of no kind Meno can name.
+ */
+export function energyWords(e: SetEntry): string {
+  const from = e.keep?.made?.energies;
+  if (from) return `energies from ${from}`;
+  return e.calc?.program || e.calc?.method ? "electronic energies" : "energies";
+}
+
+/** What entries' energies are (`energyWords`): their one kind, where all are of it - else energies alone, never one kind for all. */
+export const energiesWords = (entries: readonly SetEntry[]): string => {
+  const kinds = new Set(entries.filter(hasEnergy).map(energyWords));
+  return kinds.size === 1 ? [...kinds][0] : "energies";
+};
+
 export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: readonly { said: string; entries: readonly SetEntry[] }[] = byCompound(entries).map((c) => ({ said: `compound ${compoundLetter(c[0].compound)}'s`, entries: c }))): Basis {
   const name = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
   const electronic = (why?: string): Basis => ({
     energy: (e) => (hasEnergy(e) ? e.energy : undefined),
     free: false,
-    words: `electronic energies${why ? ` (not free energies: ${why})` : ""}`,
+    words: `${energiesWords(entries)}${why ? ` (not free energies: ${why})` : ""}`,
   });
   const g = new Map(entries.map((e) => [e, freeEnergyOf(e)]));
   if (![...g.values()].some(Boolean)) return electronic();

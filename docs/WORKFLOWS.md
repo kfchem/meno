@@ -1336,9 +1336,16 @@ beside its edge - being drawn over all of it.
   the free energy G where every entry has one and each compound's were
   worked out alike - the same temperature, pressure, solvent, program,
   method, basis and thermal treatment - and, for *Populations*, at the
-  temperature it is asked; else the electronic energy. The line says
-  which: "3 of 5 kept, on free energies (G, 298.15 K)", "1 compound at
-  298.15 K, from free energies (G)"; where any entry had a G but it was
+  temperature it is asked; else the energy each entry carries. The line
+  says which: "3 of 5 kept, on free energies (G, 298.15 K)", "1 compound at
+  298.15 K, from free energies (G)"; the energies each carries named as
+  their chips name them - "on energies from" the force field's name,
+  where what made them names what their energies are from (a conformer
+  search by a force field); "on electronic energies", read from a
+  calculation that names its program or method; "on energies" alone,
+  where nothing says what they are, or where the entries carry energies
+  of more than one kind - never one kind said of energies of another.
+  Where any entry had a G but it was
   not taken, why not: "from electronic energies (not free energies: a #2
   has none)", "(... a #1's G is at 298.15 K, not 350 K)", "(... compound
   a's differ in method: GFN2-xTB (a #1) and GFN1-xTB (a #3))". A G given

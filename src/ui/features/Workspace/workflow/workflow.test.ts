@@ -367,7 +367,7 @@ describe("Meno's own steps", () => {
     const out = runMeno("energy-window", entries(bent({ x: 0, y: 0 }, 4, [0, 1, 2.9, 3.1].map(kcal)), "conformers"), "conformers", { window: 3 });
     expect(out.ok && out.kept.map((e) => e.number)).toEqual([1, 2, 3]);
     expect(out.ok && out.aside.map((e) => e.number)).toEqual([4]);
-    expect(out.said).toBe("3 of 4 kept, on electronic energies");
+    expect(out.said).toBe("3 of 4 kept, on energies");
   });
 
   it("need energies for a window and for populations", () => {
@@ -586,7 +586,7 @@ describe("running", () => {
     const by = () => "meno";
     expect(stateOf(doc, doc.steps![0], by())).toBe("done");
     expect(stateOf(doc, doc.steps![1], by())).toBe("done");
-    expect(doc.steps![1].ran).toMatchObject({ ok: true, said: "3 of 5 kept, on electronic energies", at: 1000 });
+    expect(doc.steps![1].ran).toMatchObject({ ok: true, said: "3 of 5 kept, on energies", at: 1000 });
     const made = resultOf(doc, WINDOW)!;
     expect(made.made).toEqual({ step: WINDOW, exit: "out", holds: "conformers" });
     // a conformer set: one molecule, its conformers in play as frames, numbered as they were
@@ -604,7 +604,7 @@ describe("running", () => {
     expect(stateOf(doc, doc.steps![1], "meno")).toBe("changed");
     doc = runStep(doc, WINDOW, W);
     expect(stateOf(doc, doc.steps![1], "meno")).toBe("done");
-    expect(doc.steps![1].ran!.said).toBe("5 of 5 kept, on electronic energies");
+    expect(doc.steps![1].ran!.said).toBe("5 of 5 kept, on energies");
     // (its result sets' entries replaced, not added to: all five within it now, none outside)
     expect(held(doc, resultOf(doc, WINDOW)!.id).molecules[0].numbers).toEqual([1, 2, 3, 4, 5]);
     expect(countOf(doc, resultOf(doc, WINDOW, "rest")!).entries).toBe(0);
