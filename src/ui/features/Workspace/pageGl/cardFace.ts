@@ -62,6 +62,8 @@ export type CardFaceOf = {
   state: { icon?: string; turning?: boolean; text: string; tone: CardTone };
   /** What its log says last, while it runs. */
   said?: string;
+  /** What it says is Meno's own words, not a line of a program's log: set in the card's own face, not a monospaced one. */
+  saidInWords?: true;
   /** How far its jobs are, as a share, while it runs. */
   progress?: number;
   /** Its state's colour as it eases from one tone to the next (Workflow2D): its tone's, where none is given. */
@@ -212,7 +214,7 @@ export function cardFace(c: CardFaceOf, statePointed = false): CardDrawn {
   y += laid.state.length * CARD.line;
   // what its log says last, and how far its jobs are
   if (c.said) {
-    text("said", textLeft, y, CARD.line, c.said, 10, COLORS.quiet, { mono: true, maxWidthPx: col });
+    text("said", textLeft, y, CARD.line, c.said, 10, COLORS.quiet, { ...(c.saidInWords ? {} : { mono: true }), maxWidthPx: col });
     y += CARD.line;
   }
   if (c.progress != null) {

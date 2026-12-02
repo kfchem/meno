@@ -13,7 +13,7 @@ import FrameTabs, { FRAMES_ORDER, type FrameTab, type FrameTabsOn } from "../pag
 import { dashAdvance } from "../pageGl/runningTick";
 import { useRunningMotion } from "../pageGl/useRunningMotion";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
-import StepCard, { Port, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
+import StepCard, { Port, lineOf, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
 import { positionMarks } from "../workflow/substituents";
 import { schemeSaid } from "../workflow/schemeRoles";
@@ -1082,7 +1082,7 @@ export default function Workflow2D() {
       const seen = s.running.jobs.map((j) => jobsSeen[j.id]);
       const places = seen.flatMap((x) => (x?.place ? [x.place] : []));
       const starts = seen.flatMap((x) => (x?.started != null ? [x.started] : []));
-      const line = seen.find((x) => x?.state === "running" && x.line)?.line;
+      const line = lineOf(s.kind, seen);
       const quiet = Math.max(-1, ...seen.map((x) => quietFor(x, Date.now(), quietAfter) ?? -1));
       out.set(s.id, {
         waiting: seen.every((x) => !x || x.state === "waiting"),
@@ -1258,7 +1258,7 @@ export default function Workflow2D() {
           who,
           summary: [info.name, how && how !== line.text ? how : ""].filter(Boolean).join(" \u00b7 "),
           state: under ? { ...line, turning: false } : line,
-          ...(state === "running" && run?.view.line ? { said: run.view.line } : {}),
+          ...(state === "running" && run?.view.line ? { said: run.view.line, ...(s.kind === "render" ? { saidInWords: true as const } : {}) } : {}),
           ...(state === "running" && run && (run.view.share != null || run.view.total > 1) ? { progress: run.view.share ?? run.view.ended / run.view.total } : {}),
           stateTip: [line.text, s.ran?.named].filter(Boolean).join("\n"),
           selected: selFlow.steps.has(s.id),

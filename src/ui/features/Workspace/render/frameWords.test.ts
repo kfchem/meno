@@ -29,7 +29,7 @@ describe("a render's frame and its words", () => {
         expect(lines.length).toBeLessThanOrEqual(2);
         for (const l of lines) expect(textWidth(l, fw.px)).toBeLessThanOrEqual(w - 2 * SIDE);
       }
-      expect(2 * 12 + 2 * lineOf(fw.px) + 3 + 8 + 16 + 8).toBeLessThanOrEqual(h);
+      expect(2 * 12 + 2 * lineOf(fw.px) + 3 + 8 + 8).toBeLessThanOrEqual(h);
     }
     expect(inside).toBeGreaterThan(10);
   });
@@ -77,10 +77,10 @@ describe("a render's frame and its words", () => {
   it("keeps room inside for a note under its words where a render has one, or puts its words below", () => {
     for (const [w, h] of SIZES) {
       const noted = frameWords(w, h, undefined, false, true);
-      if (noted.place === "inside") expect(2 * 12 + 2 * lineOf(noted.px) + 3 + 8 + 16 + 8 + 16 + 8).toBeLessThanOrEqual(h);
+      if (noted.place === "inside") expect(2 * 12 + 2 * lineOf(noted.px) + 3 + 8 + 8 + 16 + 8).toBeLessThanOrEqual(h);
     }
     // (a frame just tall enough for its words alone: with a note, they go below it)
-    const h = 2 * 12 + 2 * lineOf(13) + 3 + 8 + 16 + 8 + 2;
+    const h = 2 * 12 + 2 * lineOf(13) + 3 + 8 + 8 + 2;
     expect(frameWords(400, h).place).toBe("inside");
     expect(frameWords(400, h, undefined, false, true).place).toBe("below");
   });

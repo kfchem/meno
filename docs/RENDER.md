@@ -281,8 +281,11 @@ options: [...]}]`; docs/PLUGINS.md, *The manifest*).
   that name is refused.
 - The job runs apart from Meno, as a workflow's do: waiting its turn among
   them, as many at once as Settings, *Calculations*, allows. Meno reads its
-  log as it runs, and shows its last line - and how far it is, where it
-  says so in a line of its own: `progress <done>/<all>`.
+  log as it runs for how far it is, where it
+  says so in a line of its own: `progress <done>/<all>`. What the card of
+  a render says while it works is Meno's own words from that alone
+  (*On the page*), never a line of the program's, which can hold a
+  folder's path.
 - `collect {step: "render", entries, options, files: {}, log, ended}` -
   answered `{made: [{entry, file, media}]}`, the file it made in the job's
   folder, `image/png` or `video/mp4`; or `{why}`. Meno reads the file
@@ -304,7 +307,13 @@ While it renders, a dashed frame stands where what it makes will lie,
 as large as it will be - beside the molecules, on the right, as large as
 they are drawn; or, where something lies there, in the free space nearest
 it, clear of all on the page and of other renders' frames - saying how
-far it is and what its job said last, with a button that stops it. Its
+far it is, with a button that stops it. It says it in Meno's own words
+and never a line its program wrote: a picture, *Rendering...*, and
+*Rendering 40%...* where the program tells a share done; a film, the
+frame it is on of how many and the percent, *Frame 12 of 90 · 13%...*
+(the percent is the job's own share of the whole, which the frame is
+reckoned from). A Render step's card (stills) says its words under its
+state, *Running 0:12*. Its
 words are set inside it in two lines at most, between margins clear of
 the button - at 13 px, or as little less, to 10, as holds the longest it
 may say; a frame too small for that - a small picture's - has them and
@@ -461,8 +470,8 @@ uv, no package), and the script Blender runs, `render.py`.
   as hundredths, and never goes back; between the statistics a graphics
   processor reports, seconds apart, the bar goes on by the clock along
   Blender's own estimate of the time remaining (never to the end before
-  the render says it). A film's line says it in hundredths of its length,
-  *Rendering 37%...*.
+  the render says it). A film's line says the frame it is on, and the
+  percent, *Frame 34 of 90 · 37%...*.
 - **Why one failed** is what the render script said as it stopped
   (`render.py: ...`, said without the script's name, which means nothing
   to the person) or what Python raised, as its traceback ends

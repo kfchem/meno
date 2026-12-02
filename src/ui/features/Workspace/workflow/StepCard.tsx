@@ -12,6 +12,7 @@ import { StepGlyph } from "./icons";
 import { cardHighOf, type KindInfo, type StepKind } from "./kinds";
 import { CARD_W, PORT_STEP, portDown, portSize, PX } from "./look";
 import { cardState } from "./cardState";
+import { renderWords } from "../render/renders";
 import { COPYABLE } from "../hooks/useKeepUnselected";
 import { settingLines, WORDS_COL } from "../pageGl/cardFace";
 
@@ -116,6 +117,19 @@ export function shareOf(seen: readonly (Pick<JobSeen, "state" | "progress"> | un
   const ended = seen.filter((x) => x && finished(x.state)).length;
   const partly = seen.reduce((n, x) => n + (x?.state === "running" && x.progress ? x.progress.done / x.progress.total : 0), 0);
   return seen.length ? (ended + partly) / seen.length : undefined;
+}
+
+/**
+ * What a running step's card says besides its state, under it: the last line
+ * a running job's log says - except for a Render step, whose card says how far
+ * it is in Meno's own words (`renderWords`) and never a line of its program's,
+ * which can hold a folder's path.
+ */
+export function lineOf(kind: string, seen: readonly (Pick<JobSeen, "state" | "progress" | "line"> | undefined)[]): string | undefined {
+  if (kind !== "render") return seen.find((x) => x?.state === "running" && x.line)?.line;
+  if (!seen.some((x) => x?.state === "running")) return undefined;
+  const share = shareOf(seen);
+  return renderWords(false, undefined, share != null ? { done: share, total: 1 } : null);
 }
 
 /** A run as its step lists it: when, what it said, how it was set, whether it is the one shown. */
@@ -244,7 +258,7 @@ export default function StepCard(p: StepCardProps) {
             {said && (
               <>
                 <span />
-                <span {...COPYABLE} className="truncate select-text font-mono text-[10px] leading-4 text-gh-gray" title={said}>
+                <span {...COPYABLE} className={clsx("truncate select-text text-[10px] leading-4 text-gh-gray", p.step.kind !== "render" && "font-mono")} title={said}>
                   {said}
                 </span>
               </>
