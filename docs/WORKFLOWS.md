@@ -3930,7 +3930,11 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   record holds by that name said apart as `structure (record)` (2026-11-06); its SMILES as the step that made it
   gave it (`SMILES (record)`, `smiles` on its record, its stereo with it),
   where any did; its SMILES as Meno writes it from the drawing (`SMILES
-  (drawing)`: Kekulé, a label of no element as `*`, each wedged centre's
+  (drawing)`: Kekulé; a label that stands for a group written as the
+  group's atoms, as the drawing's identity reads it - `OH` on an ethyl as
+  `CCO`, `Ph` as `CCC1=CC=CC=C1` - and one that names no group (an R
+  group, any other text) as `*`; a hydrogen bond left out, the molecules
+  it joins written apart after a dot; each wedged centre's
   `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
   the drawing - lib/layout `readStereo`, as a structure's identity does -
   and none where the drawing leaves one open). What that SMILES does not
