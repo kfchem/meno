@@ -9,6 +9,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { chair, flipped, type FreePosition, type Solid } from "../../../../lib/chem/perception/projection/solids";
 import { drawn, type Drawn } from "../../../../lib/chem/perception/projection/views";
+import { sideOnPicture } from "../../../../lib/chem/perception/chairChoice";
 import type { Atom, Bond } from "../store/types";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { standsAlone } from "../../../../lib/chem/perception/sugars";
@@ -59,6 +60,15 @@ export function seenPlaces(d: ChairDrawing, k: number): SeenPlace[] {
   return d.drawing.free
     .filter((f) => f.free.at === k)
     .map((f) => ({ place: { x: atom.x + f.x * d.scale, y: atom.y + f.y * d.scale }, direction: { x: f.x, y: f.y, z: f.z }, free: f.free }));
+}
+
+/** Which of the two chairs (the core's `ChairWay.side`) a ring is when its atoms in order stand at the drawing's atoms `ks`. */
+export function chairSide(d: ChairDrawing, ks: readonly number[]): 0 | 1 {
+  const axial = d.drawing.free.find((f) => f.free.at === ks[0] && f.free.kind === "axial")!;
+  return sideOnPicture(
+    ks.map((k) => d.drawing.atoms[k]),
+    axial,
+  );
 }
 
 /**
