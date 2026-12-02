@@ -15,6 +15,7 @@ import type { MenuAnchor } from "./useMenuAt";
 import { menuHolds } from "./menuRoom";
 import { holdingCardOpen } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
+import { useDropSaid } from "./utils/dropSaid";
 import { selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
@@ -486,6 +487,15 @@ function WorkspaceContent({
   const [chemError, setChemError] = useState<string | null>(null);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
   const { shown: chemShown, sayAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  // (a drag let go on this page and refused - a pair of chairs' junction that cannot be redrawn: said here, as a menu's refusal is)
+  //  (only one refused since this page was shown: an older one is not said again)
+  const dropSaid = useDropSaid();
+  const dropSeen = useRef(useDropSaid.getState().asked);
+  useEffect(() => {
+    if (dropSaid.asked <= dropSeen.current) return;
+    dropSeen.current = dropSaid.asked;
+    if (dropSaid.on === store) setChemError(dropSaid.said);
+  }, [dropSaid, store]);
   // (what the chemistry's line offers to do, where it offers something: a plugin chosen to read pictures, by name, where Meno read none -
   //  with the words it was offered beside, shown only while the line says them: another error put there lets it go)
   const [chemOffer, setChemOffer] = useState<{ what: string; run: () => void; beside: string | null } | null>(null);

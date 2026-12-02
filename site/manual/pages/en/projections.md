@@ -33,6 +33,7 @@ Some groups are drawn shorter than a bond so that they do not run into something
 ## Moving a group to its other place {#moving}
 
 - Drag a group of one atom - a label such as OH or CH2OH is one - round its ring atom: it rests at one of the two places, whichever is nearer the pointer. Let it go on a place another group holds, and the two groups change places.
+- On two fused chairs, drag the group at an atom the two rings share onto the bond that leads into the other ring and let go: the group and that bond change places, and the rings are redrawn with the other junction - trans becomes cis, cis becomes trans - every other group staying on its own face.
 - Pause while dragging a group, and from then on it goes exactly where the pointer is; let go, it stays there, and no groups change places. A group so placed counts as drawn by hand.
 - On a Newman projection, drag a group's bond round the circle to turn all three groups of its carbon together, with what hangs from them. They come to rest staggered or eclipsed; eclipsed groups are drawn a little apart so that both show. The compound stays the same.
 - A group drawn by hand off the places, dragged without a pause and let go, goes to the nearest free place.

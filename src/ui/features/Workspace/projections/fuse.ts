@@ -141,17 +141,20 @@ export function pairDrawing(found: FoundChair, bond: number, how: FuseHow): Chai
   return { atoms, bonds, ring: atoms.map((a) => a.id), solid, drawing, scale: found.scale };
 }
 
+/** The second ring of a fused pair the tool drew, as `fusedRingsOn` finds it. */
+export type FusedRing = { ring: number[]; drawing: ChairDrawing; index: Map<number, number>; how: FuseHow; bond: number };
+
 /**
  * The second ring of a fused pair the tool drew on chair `ring` of a page (`fusedOn`): the six-ring of `rings` (atom ids in order round it)
  * that shares one bond of the chair and whose four other atoms stand where one of the three ways of fusing puts them - on the page and in
  * the depth, to a part in a million of a bond, as `chairOf` finds a chair - with the pair's drawing (`pairDrawing`) and each of its atoms'
  * places in the pair's solid. So a group is led out of it to its own free positions, on the four lines the pair is drawn on, as out of
- * the first ring. None for a ring drawn on it by hand.
+ * the first ring - and which way it is fused (`how`), on which bond of the first ring's solid (`bond`). None for a ring drawn on it by hand.
  */
-export function fusedRingsOn(model: { atoms: Atom[] }, ring: readonly number[], found: FoundChair, rings: readonly number[][]): { ring: number[]; drawing: ChairDrawing; index: Map<number, number> }[] {
+export function fusedRingsOn(model: { atoms: Atom[] }, ring: readonly number[], found: FoundChair, rings: readonly number[][]): FusedRing[] {
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   const base = chair();
-  const out: { ring: number[]; drawing: ChairDrawing; index: Map<number, number> }[] = [];
+  const out: FusedRing[] = [];
   for (const other of rings) {
     const shared = other.filter((id) => ring.includes(id));
     if (shared.length !== 2) continue;
@@ -173,7 +176,7 @@ export function fusedRingsOn(model: { atoms: Atom[] }, ring: readonly number[], 
       const ks = other.map((id) => index.get(id));
       const closed = ks.every((k, n) => k != null && d.solid.bonds.some(([p, q]) => (p === k && q === ks[(n + 1) % 6]) || (q === k && p === ks[(n + 1) % 6])));
       if (index.size === 6 && new Set(index.values()).size === 6 && closed) {
-        out.push({ ring: [...other], drawing: d, index });
+        out.push({ ring: [...other], drawing: d, index, how, bond });
         break;
       }
     }

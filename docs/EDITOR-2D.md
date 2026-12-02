@@ -831,8 +831,25 @@ on a page), and the **Newman projection** (`newman`).
   the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
   as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
-  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position held by a bond of a ring - a
-  ring drawn on the chair by hand, its bond at a ring-fusion atom, or a chain closed back onto the ring - holds no group to change places with:
+  held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D).
+  At a ring-fusion atom of a pair of chairs the tool fused (*Fusing*), which has one position, the place the other ring's bond holds there is
+  one to let the group go on too (the maintainer, 2026-12-02: a chemist does this on paper to see the compound with the other junction). Let go
+  there unpaused, the group and that bond change places - the configuration at that atom turned, at no other - and the pair is drawn again,
+  eased, as the pair of chairs the compound now has, as one undo step: trans becomes cis on the face the group stood on, the first ring
+  staying where it is; cis becomes trans, the first ring staying where the group stood equatorial in it, and drawn flipped where the group
+  stood axial (kept, it would need the second ring on two axial bonds, which no pair of chairs has), its groups then moving as *Flip chair*
+  moves them. Every other group keeps its face of its ring, axial or equatorial as the new drawing has it, one longer than an atom turned with
+  its place. While dragged, the group springs toward that place as drawn; the rings move at the drop, by the glide of any change of places.
+  Refused, in words, nothing moved: a group of a ring that would move standing off its places (drawn by hand); more than lone groups joined
+  to one (a ring drawn on it by hand, a bridge, a chain closed back); another atom where the redrawn ring would go; and - a fault of Meno's,
+  said as one - a drawing after that would read otherwise than with that one centre turned, as the page reads it and as the step to 3D does,
+  or that is no pair of the tool's fused the way meant (`junctionChanged`, projections/junction). A ring-fusion atom with no group has
+  nothing to drag: the junction of a bare pair is changed by fusing anew. Known answers (`junction.test.ts`): for every pair the tool draws
+  (72) and both ring-fusion atoms, a methyl there, with or without a group on each ring on either face and one at the other ring-fusion atom,
+  chains of 2 and 4 among them: that centre alone turned, nothing unread, the pair the one the rule names, and the compound the one the tool
+  draws fresh that way with the same groups; let go there again, the first compound, and where the first ring never moved the first drawing.
+  A position held by a bond of a ring drawn by hand - a ring drawn on the chair, its bond at a ring-fusion atom, or a chain closed back onto
+  the ring - holds no group to change places with:
   the group let go toward it rests at its own position and nothing else moves, as carrying that ring across would pull it out of shape and
   leave the ring's other atom with no configuration or with the opposite one. Known answers (`chairExchange.test.ts`): at every place of every
   chair and fused pair the tool draws, short places too, the exchanged centre reads the other configuration and every other its own.

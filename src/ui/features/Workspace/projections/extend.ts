@@ -93,12 +93,20 @@ export function projectionBond(model: { atoms: readonly Atom[]; bonds: readonly 
  *   first atom stands where the dragged one stood). Never between two, never two groups at one. The other held by a bond of a ring - what
  *   holds it comes back to the ring, as a ring drawn on the chair by hand does - it is no group to change places with: the dragged one rests
  *   at its own position, and nothing else moves.
+ * - The lone group at a ring-fusion atom of a pair of chairs the tool fused, which has one position: the position, or the place the other
+ *   ring's bond holds there, as drawn now, at the group's own length - whichever's seen direction is nearer the pointer's. Let go on the
+ *   bond's, the ring junction changes (`junction`: that atom, the change projections/junction's); the bond of a ring drawn by hand there
+ *   has no drawing of the tool's, and the group rests at its own position.
  * - Such a group standing at neither (drawn by hand): the nearest FREE position; both held, none (the drag goes as any).
  * - A Newman pair's group off every spoke of its atom's set (the set its other groups stand on, or the tool's default): the nearest free spoke of
  *   it, a bond length from the centre; one on a spoke is turned with its set instead (utils/newmanTurn), and none is free, none.
  * None where `moving` is no such group.
  */
-export function projectionDrop(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, moving: number, pointer: { x: number; y: number }): { to: { x: number; y: number }; swap?: Map<number, { x: number; y: number }> } | null {
+export function projectionDrop(
+  model: { atoms: readonly Atom[]; bonds: readonly Bond[] },
+  moving: number,
+  pointer: { x: number; y: number },
+): { to: { x: number; y: number }; swap?: Map<number, { x: number; y: number }>; junction?: number } | null {
   const atoms = model.atoms as Atom[];
   const bonds = model.bonds as Bond[];
   const own = bonds.filter((b) => b.a === moving || b.b === moving);
@@ -111,7 +119,8 @@ export function projectionDrop(model: { atoms: readonly Atom[]; bonds: readonly 
   const pair = newmansIn(model).find((f) => f.front === stem || f.back === stem);
   if (pair) return spokeDrop(pair, moving, pointer);
   const want = Math.atan2(pointer.y - root.y, pointer.x - root.x);
-  for (const found of projectionsIn({ atoms, bonds })) {
+  const all = projectionsIn({ atoms, bonds });
+  for (const found of all) {
     if (!found.ring.includes(stem) || found.ring.includes(moving)) continue;
     const d = found.drawing;
     const k = found.index.get(stem)!;
@@ -131,6 +140,15 @@ export function projectionDrop(model: { atoms: readonly Atom[]; bonds: readonly 
     if (!mine) {
       const free = places.filter((p) => !holders.has(p.kind));
       return free.length ? { to: nearest(free).at } : null;
+    }
+    // (a ring-fusion atom of a pair the tool fused: its one position, or the place the other ring's bond holds, toward the atom it leads to)
+    const second = places.length === 1 ? all.find((f) => f !== found && f.kind === "chair" && f.ring.includes(stem)) : undefined;
+    const across = second && bonds.map((b) => (b.a === stem ? b.b : b.b === stem ? b.a : null)).find((v) => v != null && second.ring.includes(v) && !found.ring.includes(v));
+    if (across != null) {
+      const n = byId.get(across)!;
+      const scale = Math.hypot(mine.at.x - root.x, mine.at.y - root.y) / Math.hypot(n.x - root.x, n.y - root.y);
+      const held = { kind: mine.kind, at: { x: root.x + (n.x - root.x) * scale, y: root.y + (n.y - root.y) * scale } };
+      if (off(held) < off(mine)) return { to: held.at, junction: stem };
     }
     const target = nearest(places);
     const other = holders.get(target.kind);

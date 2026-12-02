@@ -144,6 +144,19 @@ export function turnedWith(from: { x: number; y: number }, was: { x: number; y: 
 }
 
 /**
+ * The chair a chair found on a page (`found`) becomes in its ring flip (`flipped`): the other picture, in the form whose end atoms - 0 and 3 -
+ * are nearest where they were, so that the chair stays where it is; each ring atom keeps its place in the solid.
+ */
+export function flipFound(found: FoundChair): FoundChair {
+  const was = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
+  const ends = (d: ChairDrawing) => [0, 3].reduce((sum, k) => sum + Math.hypot(d.atoms[k].x - was.atoms[k].x, d.atoms[k].y - was.atoms[k].y), 0);
+  const form = ([0, 1] as const)
+    .map((form) => ({ form, d: chairDrawing({ at: found.at, form, flip: !found.flip, firstId: 1, firstBondId: 1, length: found.scale }) }))
+    .sort((p, q) => ends(p.d) - ends(q.d))[0].form;
+  return { ...found, form, flip: !found.flip };
+}
+
+/**
  * The ring flip of a chair on a page (`flipped`): every ring atom takes the other picture's place and depth - drawn in the form whose end atoms
  * are the ends they were, so the chair stays where it is - and each group moves from axial to equatorial or back **on the same face**, a group
  * and everything beyond it carried by the same step. None where the ring is no chair of the tool's, or where a group of it stands at neither of
@@ -153,47 +166,81 @@ export function flipChairMoves(model: { atoms: Atom[]; bonds: Bond[] }, ring: re
   const found = chairOf(model, ring);
   if (!found) return null;
   const was = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
-  // (of the flipped chair's two forms, the one whose two end atoms - 0 and 3 - are nearest where they were)
-  const ends = (d: ChairDrawing) => [0, 3].reduce((sum, k) => sum + Math.hypot(d.atoms[k].x - was.atoms[k].x, d.atoms[k].y - was.atoms[k].y), 0);
-  const now = ([0, 1] as const)
-    .map((form) => chairDrawing({ at: found.at, form, flip: !found.flip, firstId: 1, firstBondId: 1, length: found.scale }))
-    .sort((p, q) => ends(p) - ends(q))[0];
-  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const turned = flipFound(found);
+  const now = chairDrawing({ at: turned.at, form: turned.form, flip: turned.flip, firstId: 1, firstBondId: 1, length: turned.scale });
   const moves: Moves = new Map();
   for (const id of ring) {
     const k = found.index.get(id)!;
     moves.set(id, { x: now.atoms[k].x, y: now.atoms[k].y, z: now.atoms[k].z });
   }
-  const inRing = new Set(ring);
-  const beyond = (from: number, through: number): number[] => {
-    // (the atoms reached from a group's atom without passing the ring)
+  const groups = groupsByFace(model, new Set(ring), found.index, was, now, moves);
+  return typeof groups === "string" ? null : moves;
+}
+
+/**
+ * The groups of ring atoms `atoms` (each id with its atom's place in the drawings) carried, each to its atom's free position **of the same
+ * face** in the drawing `now` as it stands at in `was` - or of the other face, at an atom of `otherFace` - its ring atom where `moves` puts it
+ * (where it is, if `moves` has it not), the rest of the group turned with its bond (`turnedWith`): added to `moves`. `inRing`: the atoms that
+ * are no group's - the ring's, or a fused pair's both rings'. `"off"` where a group stands at none of its atom's free positions (drawn by
+ * hand: nothing is guessed) and `"joined"` where what hangs from one comes back to `inRing` (a ring drawn on it by hand, a bridge, a chain
+ * closed back), unless `still`: then such a group is left where it is, and so is one whose place is where it was - a ring that keeps its own
+ * place leaves its groups there.
+ */
+export function groupsByFace(
+  model: { atoms: Atom[]; bonds: Bond[] },
+  inRing: ReadonlySet<number>,
+  atoms: ReadonlyMap<number, number>,
+  was: ChairDrawing,
+  now: ChairDrawing,
+  moves: Moves,
+  opts: { otherFace?: ReadonlySet<number>; still?: boolean } = {},
+): Moves | "off" | "joined" {
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const beyond = (from: number, through: number): number[] | null => {
+    // (the atoms reached from a group's atom without passing the ring; none where they come back to it)
     const out = [through];
     const seen = new Set([from, through]);
     for (let h = 0; h < out.length; h++) {
       for (const b of model.bonds) {
         const other = b.a === out[h] ? b.b : b.b === out[h] ? b.a : null;
-        if (other == null || seen.has(other) || inRing.has(other)) continue;
+        if (other == null || seen.has(other)) continue;
+        if (inRing.has(other)) {
+          if (out[h] === through && other === from) continue;
+          return null;
+        }
         seen.add(other);
         out.push(other);
       }
     }
     return out;
   };
-  for (const id of ring) {
-    const k = found.index.get(id)!;
+  const near = 1e-6 * NOMINAL_BOND_LENGTH * 100;
+  for (const [id, k] of atoms) {
     const here = byId.get(id)!;
+    const goes = moves.get(id) ?? here;
     for (const b of model.bonds) {
       const g = b.a === id ? b.b : b.b === id ? b.a : null;
       if (g == null || inRing.has(g)) continue;
       const atom = byId.get(g)!;
       // (which of its free positions the group stands at, by where it is drawn: the group's bond as the page has it)
-      const place = seenPlaces(was, k).find((p) => Math.hypot(atom.x - here.x - (p.place.x - was.atoms[k].x), atom.y - here.y - (p.place.y - was.atoms[k].y)) < 1e-6 * NOMINAL_BOND_LENGTH * 100);
-      if (!place) return null;
-      const target = seenPlaces(now, k).find((p) => p.free.face === place.free.face && p.free.kind !== place.free.kind)!;
-      const to = { x: target.place.x - now.atoms[k].x + moves.get(id)!.x, y: target.place.y - now.atoms[k].y + moves.get(id)!.y };
+      const place = seenPlaces(was, k).find((p) => Math.hypot(atom.x - here.x - (p.place.x - was.atoms[k].x), atom.y - here.y - (p.place.y - was.atoms[k].y)) < near);
+      if (!place) {
+        if (opts.still) continue;
+        return "off";
+      }
+      const face = opts.otherFace?.has(id) ? -place.free.face : place.free.face;
+      const target = seenPlaces(now, k).find((p) => p.free.face === face);
+      if (!target) return "off";
+      const to = { x: target.place.x - now.atoms[k].x + goes.x, y: target.place.y - now.atoms[k].y + goes.y };
+      if (opts.still && Math.hypot(to.x - atom.x, to.y - atom.y) < near && Math.hypot(goes.x - here.x, goes.y - here.y) < near) continue;
+      const hanging = beyond(id, g);
+      if (!hanging) {
+        if (opts.still) continue;
+        return "joined";
+      }
       // (the group's own atom to where it goes, relative to its ring atom, the rest of it turned with its bond: a centre in it reads as before)
-      const turned = turnedWith(here, atom, moves.get(id)!, to);
-      for (const m of beyond(id, g)) moves.set(m, turned(byId.get(m)!));
+      const turned = turnedWith(here, atom, goes, to);
+      for (const m of hanging) moves.set(m, turned(byId.get(m)!));
     }
   }
   return moves;
