@@ -17,6 +17,7 @@ import { elementOf, vdwRadius } from "./elements";
 import { transitionMetal } from "./perception/elements";
 import { valencesAt, type Radical } from "./molecule";
 import { hydrogensOn } from "./perception/hydrogens";
+import { pairingIn3d } from "./arrangement";
 
 /** An atom as the holds read it: its element, charge and unpaired electrons - and the hydrogens a file gives it that are not drawn as atoms (`hydrogens`: a metal's VAL past its bonds, a hydride). */
 export type HoldsAtom = { el: string; charge: number; radical?: Radical; hydrogens?: number };
@@ -331,12 +332,18 @@ export type MetalHolds = {
   bridges: { halogen: number; metals: [number, number] }[];
   bridgeSlack: number;
   standIn: { el: string; as: string }[];
+  /**
+   * The donors across from each other at each metal whose arrangement the drawing gives (lib/layout/perceive `Arranged`: a
+   * square-planar or an octahedral metal), by atom from 0 as the MOL block numbers them: a fact of the drawing, for the method to
+   * keep and for the checks (`MadeChecks`) to read back. None where the drawing gives none.
+   */
+  across: { metal: number; pairs: [number, number][] }[];
 };
 
 const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
 
 /** The holds of a structure with metals (`MetalHolds`), or null. */
-export function metalHolds(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[]): MetalHolds | null {
+export function metalHolds(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[], across: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[] = []): MetalHolds | null {
   const around = neighboursOf(atoms.length, bonds);
   if (!atoms.some((a, i) => transitionMetal.has(a.el) && (around[i].length || a.hydrogens))) return null;
   const eta = etaSystems(atoms, bonds);
@@ -372,7 +379,21 @@ export function metalHolds(atoms: readonly HoldsAtom[], bonds: readonly HoldsBon
     bridges,
     bridgeSlack: BRIDGE_SLACK,
     standIn: Object.entries(STAND_IN).flatMap(([el, as]) => (els.has(el) ? [{ el, as }] : [])),
+    across: acrossGiven(around, across),
   };
+}
+
+/**
+ * Of the donors across given, those of a metal of four or six donors whose every donor is in one pair, bonded to it: anything else
+ * names what the structure has not, and is left out.
+ */
+function acrossGiven(around: readonly number[][], across: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[]): MetalHolds["across"] {
+  return across.flatMap(({ metal, pairs }) => {
+    const donors = around[metal] ?? [];
+    const named = pairs.flat();
+    const whole = (donors.length === 4 || donors.length === 6) && named.length === donors.length && new Set(named).size === named.length && named.every((d) => donors.includes(d));
+    return whole ? [{ metal, pairs: pairs.map(([p, q]) => [Math.min(p, q), Math.max(p, q)] as [number, number]) }] : [];
+  });
 }
 
 /** A metal's distance to an atom of an eta system it binds (Å): their single-bond radii and ETA_EXTRA; null where either has none. */
@@ -409,9 +430,9 @@ export function holdsGraphOf(molblock: string): { atoms: HoldsAtom[]; bonds: Hol
 }
 
 /** The holds of the structure a MOL block draws, or null (`metalHolds`). */
-export function metalHoldsOf(molblock: string): MetalHolds | null {
+export function metalHoldsOf(molblock: string, across: Parameters<typeof metalHolds>[2] = []): MetalHolds | null {
   const g = holdsGraphOf(molblock);
-  return g ? metalHolds(g.atoms, g.bonds) : null;
+  return g ? metalHolds(g.atoms, g.bonds, across) : null;
 }
 
 /** The angle j-m-k in a frame of coordinates (degrees). */
@@ -494,7 +515,73 @@ export type MadeChecks = {
   floors: MetalHolds["floors"];
   contacts: { i: number; j: number; least: number }[];
   held: { metal: number; atom: number; length: number }[];
+  /**
+   * Each metal whose donors across are given (`MetalHolds` `across`): its donors, and the pairs across as the compound has them -
+   * each donor by its kind (`kindsOf`), so that two donors alike in the structure may change places (cisplatin's two Cl, either
+   * across from either N, are one compound). A conformer with other pairs across is another compound (`crossedAt`).
+   */
+  across?: { metal: number; donors: number[]; kinds: number[]; pairs: string }[];
 };
+
+/**
+ * Each atom's kind in a structure: alike where the structure cannot tell them apart by what they are and what they are bonded to,
+ * however far out (each atom's element and charge, then those of its neighbours, round after round until no kind splits). Two
+ * atoms one symmetry of the structure exchanges are always of one kind; two of one kind may still differ - so that a conformer
+ * read by kinds is never taken for another compound than it is.
+ */
+export function kindsOf(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[]): number[] {
+  const around = neighboursOf(atoms.length, bonds);
+  const ranked = (labels: string[]) => {
+    const order = [...new Set(labels)].sort();
+    return labels.map((l) => order.indexOf(l));
+  };
+  let kind = ranked(atoms.map((a, i) => `${a.el}|${a.charge}|${a.hydrogens ?? 0}|${around[i].length}`));
+  for (let round = 0; round < atoms.length; round++) {
+    const next = ranked(kind.map((k, i) => `${k}:${around[i].map((n) => kind[n]).sort((p, q) => p - q).join(",")}`));
+    const settled = new Set(next).size === new Set(kind).size;
+    kind = next;
+    if (settled) break;
+  }
+  return kind;
+}
+
+/**
+ * The checks' reading of the donors across given at each metal (`MadeChecks` `across`), of a structure as the holds read it: by
+ * the donors' kinds (`kindsOf`). For a molecule in 3D a step was given, the pairs its own places say (lib/chem/arrangement
+ * `arrangementsIn3d`), so that what comes back is checked against what went.
+ */
+export function acrossChecks(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[], across: readonly { metal: number; pairs: readonly (readonly [number, number])[] }[]): NonNullable<MadeChecks["across"]> {
+  if (!across.length) return [];
+  const kind = kindsOf(atoms, bonds);
+  return across.map(({ metal, pairs }) => {
+    const donors = pairs.flat();
+    return { metal, donors, kinds: donors.map((d) => kind[d]), pairs: pairsByKind(pairs, (d) => kind[d]) };
+  });
+}
+
+/** Pairs of donors written by their kinds, as one text that is the same however alike donors are numbered. */
+const pairsByKind = (pairs: readonly (readonly [number, number])[], kind: (atom: number) => number) =>
+  pairs
+    .map(([p, q]) => [kind(p), kind(q)].sort((x, y) => x - y).join("-"))
+    .sort()
+    .join(" ");
+
+/**
+ * The metal at which a conformer has other donors across than those given (`MadeChecks` `across`): the first such, by atom; else
+ * null. Read where its shape says it plainly (lib/chem/arrangement `pairingIn3d`: every donor with one partner at 150 degrees or
+ * more of four, 135 of six, no other donor within 15 of it); where its shape says no pairing - a square folded far towards a
+ * tetrahedron, an octahedron twisted towards a prism - nothing is read, and the conformer is never set aside for it.
+ */
+export function crossedAt(frame: readonly number[], across: NonNullable<MadeChecks["across"]>): number | null {
+  const at = (i: number) => [frame[3 * i], frame[3 * i + 1], frame[3 * i + 2]];
+  for (const { metal, donors, kinds, pairs } of across) {
+    const partner = pairingIn3d(at(metal), donors.map(at));
+    if (!partner) continue;
+    const found = partner.flatMap((j, i): [number, number][] => (i < j ? [[i, j]] : []));
+    if (pairsByKind(found, (k) => kinds[k]) !== pairs) return metal;
+  }
+  return null;
+}
 
 /**
  * A structure's checks (`MadeChecks`), from its atoms and bonds as the
@@ -506,7 +593,7 @@ export type MadeChecks = {
  * parts, a salt's ions, are placed by nothing but the embedding, and are no
  * pair here.
  */
-export function madeChecks(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[], holds: Pick<MetalHolds, "floors" | "eta" | "bonds"> | null): MadeChecks {
+export function madeChecks(atoms: readonly HoldsAtom[], bonds: readonly HoldsBond[], holds: (Pick<MetalHolds, "floors" | "eta" | "bonds"> & Partial<Pick<MetalHolds, "across">>) | null): MadeChecks {
   const around = neighboursOf(atoms.length, bonds);
   const part = atoms.map((_, i) => i);
   const root = (i: number): number => (part[i] === i ? i : (part[i] = root(part[i])));
@@ -529,7 +616,8 @@ export function madeChecks(atoms: readonly HoldsAtom[], bonds: readonly HoldsBon
     const sideOn = atoms[atom].el === "*" || near.some((y) => y !== atom && around[atom].includes(y));
     return sideOn ? [] : [{ metal, atom, length: b.length }];
   });
-  return { floors: holds?.floors ?? [], contacts, held };
+  const across = acrossChecks(atoms, bonds, holds?.across ?? []);
+  return { floors: holds?.floors ?? [], contacts, held, ...(across.length ? { across } : {}) };
 }
 
 const distance = (f: readonly number[], i: number, j: number) => Math.hypot(f[3 * i] - f[3 * j], f[3 * i + 1] - f[3 * j + 1], f[3 * i + 2] - f[3 * j + 2]);
@@ -565,7 +653,8 @@ function judged(frames: readonly number[][], checks: MadeChecks) {
   const under = frames.map((f) => (checks.floors.length ? underFloor(f, checks.floors) : null));
   const clashed = frames.map((f, k) => (under[k] ? null : runInto(f, checks.contacts)));
   const torn = frames.map((f, k) => (under[k] || clashed[k] ? null : tornFrom(f, checks.held)));
-  return { under, clashed, torn, keep: frames.map((_, k) => !under[k] && !clashed[k] && !torn[k]) };
+  const crossed = frames.map((f, k) => (under[k] || clashed[k] || torn[k] || !checks.across?.length ? null : crossedAt(f, checks.across)));
+  return { under, clashed, torn, crossed, keep: frames.map((_, k) => !under[k] && !clashed[k] && !torn[k] && crossed[k] == null) };
 }
 
 /** Which of the frames a search made its checks keep (`keptMade`), by index: all where there are no checks. */
@@ -585,11 +674,16 @@ export function keptFrames(frames: readonly number[][], checks: MadeChecks | nul
  */
 export function keptMade<T extends { atoms: MadeAtoms; frames: number[][]; energies?: number[]; modelEnergies?: number[]; how?: { label: string; text: string }[] }>(c: T, checks: MadeChecks | null): T {
   if (!checks) return c;
-  const { under, clashed, torn, keep } = judged(c.frames, checks);
+  const { under, clashed, torn, crossed, keep } = judged(c.frames, checks);
   if (keep.every(Boolean)) return c;
   const el = (i: number) => c.atoms[i].el;
+  // (a centre as Meno names atoms: its element and its number from 1)
+  const centre = (i: number) => `${el(i)}${i + 1}`;
+  const across = crossed.filter((x): x is number => x != null);
   if (!keep.some(Boolean)) {
     const first = under.find(Boolean);
+    // (every one another compound at a metal: said where, before anything else - nothing is shown of a compound not drawn)
+    if (across.length === c.frames.length) throw new Error(`every structure made of it came out with other donors across at ${centre(across[0])}`);
     if (first) throw new Error(`every structure made of it came out with two ligands at ${el(first.metal)} closer than the ${first.angle}\u00b0 they were held apart`);
     throw new Error("every structure made of it came out with two atoms run into one another, or a bond to a metal far from its length");
   }
@@ -612,9 +706,10 @@ export function keptMade<T extends { atoms: MadeAtoms; frames: number[][]; energ
     const w = offs.reduce((p, q) => (Math.abs(q.d / q.length - 1) > Math.abs(p.d / p.length - 1) ? q : p));
     parts.push([offs.length, `a bond to a metal far from its length (the worst: ${el(w.metal)}-${el(w.atom)} at ${w.d.toFixed(2)} \u00c5)`]);
   }
+  if (across.length) parts.push([across.length, `other donors across at ${[...new Set(across)].sort((p, q) => p - q).map(centre).join(", ")}`]);
   const dropped = keep.filter((k) => !k).length;
   // (under floors alone, each metal's said as it is; with more than one kind of reason, how many each)
-  const said = !hits.length && !offs.length ? parts.map(([, words]) => words).join("; ") : parts.length === 1 ? parts[0][1] : parts.map(([n, words]) => `${n} with ${words}`).join("; ");
+  const said = !hits.length && !offs.length && !across.length ? parts.map(([, words]) => words).join("; ") : parts.length === 1 ? parts[0][1] : parts.map(([n, words]) => `${n} with ${words}`).join("; ");
   const pick = <V,>(xs: V[] | undefined) => xs && xs.filter((_, i) => keep[i]);
   return {
     ...c,

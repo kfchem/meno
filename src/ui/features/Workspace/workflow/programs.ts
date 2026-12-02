@@ -14,7 +14,6 @@ import { factor } from "../../../../lib/units";
 import { isUnit, type Unit } from "../../../../lib/units";
 import { isotopeMass } from "../../../../lib/chem/isotopes";
 import { fragmentsOf } from "../../../../lib/chem/fragments";
-import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { calcOf, OUTPUT_SCHEMA, type CalcInfo, type CalcSource, type ReaderOutput } from "../../../../lib/calc/output";
 import { REFINED_SAID } from "../../../../lib/calc/paths";
@@ -30,7 +29,9 @@ import { bondedPairs, bondRadii } from "../../../../utils/structureParsers";
 import type { Worked } from "./run";
 import { failureKindOf, WORDS_MOST, type Failure, type FailureKind } from "./failures";
 import { inputsOf, kindInfo, type Holds3D, type StepKind } from "./kinds";
-import { keptFrames, keptMade, type MadeChecks } from "../../../../lib/chem/metalHolds";
+import { acrossChecks, crossedAt, holdsGraphOf3d, keptFrames, keptMade, type MadeChecks } from "../../../../lib/chem/metalHolds";
+import { arrangementsIn3d } from "../../../../lib/chem/arrangement";
+import { COORDINATION_BOND } from "../../../../lib/chem/molecule";
 import { partsOf, partsSideBySide } from "../chem/partsApart";
 import { whyCounted } from "../../../../lib/whyCounted";
 
@@ -466,6 +467,9 @@ export function workedOf(kind: StepKind, entry: SetEntry, out: ReaderOutput, rea
   const rows = (kind === "optimise" || kind === "saddle-point") && exact.length ? exact : undefined;
   const missed = out.optimised === true ? rows?.map((r) => exactMissed(r, last)).find((w) => w) : undefined;
   if (missed) return { kind: "failed", why: missed };
+  // (an optimisation that ended at another compound - other donors across at a metal than the entry has: failed, said where)
+  const crossed = optimising ? crossedAt(last, acrossWent(entry)) : null;
+  if (crossed != null) return { kind: "failed", why: `It came back as another compound: other donors across at ${entry.atoms[crossed].el}${crossed + 1}` };
   if (kind === "path-search") return pathWorked(entry, out, frames, energies, calc);
   if (kind === "energy") return singlePointWorked(entry, last, energies, calc);
   if (kind === "reaction-path") return reactionPathWorked(entry, out, frames, energies, calc);
@@ -841,6 +845,18 @@ export function splitByFailures<E extends SetEntry>(kind: StepKind, gives: Holds
 }
 
 /**
+ * The donors across at each metal of a molecule in 3D a step was given, as its own places say them where they say them plainly
+ * (lib/chem/arrangement `arrangementsIn3d`), read as Meno's checks read them (lib/chem/metalHolds `acrossChecks`): so that a
+ * conformer or an optimised geometry that came back with other donors across - another compound - is never handed on as this one.
+ */
+export function acrossWent(entry: Pick<SetEntry, "atoms" | "bonds" | "xyz">): NonNullable<MadeChecks["across"]> {
+  const arranged = arrangementsIn3d(entry.atoms, entry.bonds, entry.xyz);
+  if (!arranged.length) return [];
+  const g = holdsGraphOf3d(entry.atoms, entry.bonds, COORDINATION_BOND);
+  return acrossChecks(g.atoms, g.bonds, arranged);
+}
+
+/**
  * An entry's conformers, as a conformer search worked them out: each
  * geometry it gave a conformer of the entry's compound, numbered in order,
  * with its energy - and what the calculation was, kept with each, what it
@@ -850,7 +866,10 @@ export function splitByFailures<E extends SetEntry>(kind: StepKind, gives: Holds
  * another's (`partOf`); each linked to the structure drawn as `workedOf`
  * keeps it (`keptAnew`).
  */
-export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: readonly string[], source?: CalcSource, checks?: MadeChecks): Worked[] | Failure {
+export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: readonly string[], source?: CalcSource, asked?: MadeChecks): Worked[] | Failure {
+  // (and, whoever searched, each conformer the compound that went at its metals: its donors across as the entry's own - acrossWent)
+  const went = acrossWent(entry);
+  const checks = went.length ? { ...(asked ?? { floors: [], contacts: [], held: [] }), across: went } : asked;
   const n = entry.atoms.length;
   if (out.atoms.length !== n || out.atoms.some((el, i) => el !== entry.atoms[i].el)) return { kind: "wrong-molecule", why: "What came back is not the molecule that went" };
   const whole = out.frames.filter((f) => f.length === 3 * n && f.every(Number.isFinite));
@@ -860,8 +879,9 @@ export function conformersWorked(entry: SetEntry, out: ReaderOutput, readers: re
   let kept: { frames: number[][]; energies?: number[]; how?: { label: string; text: string }[] };
   try {
     kept = keptMade({ atoms: entry.atoms, frames: whole, ...(given ? { energies: given } : {}) }, checks ?? null);
-    // (a structure of more than one part - a salt - its parts side by side, where Meno checks what the search made: chem/partsApart)
-    if (checks) kept = partsSideBySide({ atoms: entry.atoms, ...kept }, partsOf(entry.atoms, entry.bonds));
+    // (a structure of more than one part - a salt - its parts side by side, where Meno asked the search with its checks:
+    //  chem/partsApart - a search of its own's places are as it gave them, its donors across read but nothing moved)
+    if (asked) kept = partsSideBySide({ atoms: entry.atoms, ...kept }, partsOf(entry.atoms, entry.bonds));
   } catch (e) {
     return { kind: "no-geometry", why: e instanceof Error ? e.message : String(e) };
   }

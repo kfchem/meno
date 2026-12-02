@@ -729,8 +729,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   plugin boundary, 2026-10-31): its metals' bonds at their covalent
   lengths, an η ring's atoms 0.15 Å beyond theirs, its ligands kept apart,
   which four-coordinate metals are square planar, its bridging halides'
-  angles and a square-planar metal's trans pairs held as embedded, a
-  metal's hydrides, and which lighter metal stands in where the force
+  angles and a square-planar metal's trans pairs held as embedded, which
+  donors are across from each other at a metal whose arrangement is given
+  (`across`, below), a metal's hydrides, and which lighter metal stands in where the force
   field has no type for one - all worked out by Meno and sent with
   `conformers` as `holds`, for a plugin that fills the role to hold as
   given. Which of what was made are kept is Meno's too (`keptMade`,
@@ -784,7 +785,11 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
     ring carbon;
   - a metal's bond to a point donor came out more than 0.15 of its length
     from it (`METAL_BOND_OFF`) - a bond the hold lost: of Pd(PPh3)4 made
-    300 times, 47 had a phosphine pulled off or into the metal.
+    300 times, 47 had a phosphine pulled off or into the metal;
+  - other donors came out across from each other at a metal than those
+    given (`across`, above), where its shape says its pairing plainly
+    (lib/chem/arrangement `pairingIn3d`) - another compound: "other donors
+    across at Pt1". Where every one did, that is said first.
 
   Where none is left, it is refused, saying which. The search's own rows
   are left as it wrote them - the RDKit plugin's *Dropped* row for those
@@ -793,6 +798,23 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   conformer kept, in how it was made; a program's populations are of all
   it made, so where Meno set any aside they are not carried, and each
   kept conformer's degeneracy is.
+- **Which donors are across at a metal is given in the holds**
+  (`across`: `[{metal, pairs}]`, each pair two donors of the metal by
+  atom from 0, as every index of the holds): at a square-planar or an
+  octahedral metal whose arrangement the drawing gives, or, for a
+  molecule in 3D a workflow's search is given, as its own places say it
+  (WORKSPACE.md and WORKFLOWS.md, *Donors across at a metal*). Every donor
+  of the metal is in one pair; a metal the drawing gives no arrangement
+  for is not listed. A plugin that fills `conformers` makes that
+  arrangement as its program's own method sets one - the RDKit plugin sets
+  the metal as RDKit's square-planar or octahedral configuration with
+  those donors across, at Meno's lengths, and holds a square-planar
+  metal's trans pairs to the pairs given rather than to those furthest
+  apart as embedded - and nothing past what that method would give. Which
+  of what was made keep it is Meno's (`keptMade`, below): a conformer
+  with other donors across is another compound, set aside and said. A
+  plugin that does not read `across` makes either arrangement as before,
+  and Meno's check sets the others aside, saying so.
 - **Four-coordinate metals are square planar, or not, by their d
   electrons** (`metalGeometries`): the d count is the metal's group less
   its oxidation state - its charge and one for each anionic donor (a

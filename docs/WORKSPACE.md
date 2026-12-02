@@ -688,6 +688,33 @@ Taken on 2026-10-13:
     until its search ends: at most one for each stereoisomer asked for.
   - An atom map's 3D structures are made as before: their search is asked
     to its end, the map waiting on it.
+- **Donors across at a metal.** A 3D structure made from a drawing is the
+  compound drawn at its metals too: which donors are across from each
+  other at a metal whose drawing gives its arrangement - a square-planar
+  metal drawn as the X, or as a cross where it is surely square planar,
+  an octahedral one drawn in three lines (chem/identityOf
+  `arrangementsDrawn`, as a structure's identity reads them) - go with the
+  holds the conformers are asked with (PLUGINS.md, `holds`), for the
+  plugin's program to keep, and each conformer that comes back is read
+  for its own (lib/chem/metalHolds `crossedAt`). One with other donors
+  across is another compound: it is set aside and counted on the *Set
+  aside* row ("1 of 2: other donors across at Pt1"); where none is left,
+  that stereoisomer is not shown, and the card says why ("No 3D structure
+  could be made: every structure made of it came out with other donors
+  across at Pt1"). Donors are compared by their kinds - alike where the
+  structure cannot tell them apart - so cisplatin's two Cl may lie across
+  either N. A conformer is read only where its shape says its pairing
+  plainly: two of four donors across at 150 degrees or more, of six at
+  135 or more, no other donor within 15 degrees of that (lib/chem/
+  arrangement `pairingIn3d`); a square folded far towards a tetrahedron,
+  an octahedron twisted towards a prism, is kept, never guessed. A metal
+  the drawing gives no arrangement for - still marked *Which donors are
+  next to each other is not given*, a cross at a metal not surely square
+  planar, a tetrahedral one - sets nothing aside. A drawing with a label
+  written out or a ring bound through a star is not read so: its atoms
+  are not the structure's one for one. The same holds for *Conformers* on
+  structures drawn, and for a workflow's steps (WORKFLOWS.md, *Donors
+  across at a metal*).
 - **A structure of several parts** (2026-11-13; the chemistry check's ruling, the
   maintainer's idea) - a salt, a mixture, drawn as one structure: each
   part's conformers are searched as the part alone, in rounds of its own

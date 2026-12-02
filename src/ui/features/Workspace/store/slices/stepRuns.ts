@@ -23,7 +23,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import { useAppSettings } from "../../../../../lib/settings/appSettings";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
-import { bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, CONFORMERS_MS, drawnBlocksOf, moleculeOf, stereoRows } from "../../chem/make3d";
+import { acrossOf, bareAtomsOf, bareNames, blocksOf, isNotStated, notStatedIn, CONFORMERS_MS, drawnBlocksOf, moleculeOf, stereoRows } from "../../chem/make3d";
 import { sentOf } from "../../../../../lib/chem/perception/stereo/configuration";
 import { anyOpen, isomersToMake, openStereo, withChosen, withOwnCip } from "../../chem/openStereo";
 import { blocksRead, leavesOpen } from "../../chem/menoIsomers";
@@ -31,6 +31,7 @@ import { partsOf, partsSideBySide } from "../../chem/partsApart";
 import { stereoisomersAnswer } from "../../workflow/stereoisomers";
 import { EXAMINE_MS, type IsomerConfiguration } from "../../../../../lib/chem/stereoOpen";
 import { holdsGraphOf3d, keptMade, madeChecks, madeChecksOf, metalHolds, metalHoldsOf } from "../../../../../lib/chem/metalHolds";
+import { arrangementsIn3d } from "../../../../../lib/chem/arrangement";
 import { COORDINATION_BOND } from "../../../../../lib/chem/molecule";
 import { boundGroups } from "../../../../../lib/boundOptions";
 import { absentSaid, byOf, doerName, installedFor, optionsFor, programsFor, renderPresets, roundsNeed, stepValues, takesNothingBy } from "../../workflow/doers";
@@ -106,10 +107,14 @@ const ON_DRAWN = "Not on structures drawn: only Meno's own steps take or give th
 const structuresAt = (places: readonly number[]) =>
   places.length === 1 ? `structure ${places[0]}` : `structures ${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}`;
 
-/** What a molecule in 3D with metals is held to while its conformers are made, as Meno sends it (lib/chem/metalHolds), or none. */
-function entryHolds(e: Pick<SetEntry, "atoms" | "bonds">) {
+/**
+ * What a molecule in 3D with metals is held to while its conformers are made, as Meno sends it (lib/chem/metalHolds), or none:
+ * with the donors across at each metal as its own places say them (lib/chem/arrangement `arrangementsIn3d`), for the search to
+ * keep the compound that went.
+ */
+function entryHolds(e: Pick<SetEntry, "atoms" | "bonds" | "xyz">) {
   const g = holdsGraphOf3d(e.atoms, e.bonds, COORDINATION_BOND);
-  return metalHolds(g.atoms, g.bonds);
+  return metalHolds(g.atoms, g.bonds, arrangementsIn3d(e.atoms, e.bonds, e.xyz));
 }
 
 /** What the conformers a search made of a molecule in 3D are checked by before any is kept (lib/chem/metalHolds `madeChecks`). */
@@ -1121,7 +1126,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           // (its window not given: refused before any was asked, above)
           if (rounds && "needs" in rounds) throw new Error(rounds.needs);
           // (a metal's holds, Meno's - and which of what was made stand: lib/chem/metalHolds)
-          const holds = metalHoldsOf(block.molblock);
+          // (and the drawing's donors across at each metal: each conformer the compound drawn - chem/make3d `acrossOf`)
+          const holds = metalHoldsOf(block.molblock, acrossOf(block));
           const ask = async (count: number | null, draw?: number) =>
             (await chem.request("conformers", { molblock: block.molblock, isomers: which.isomers.map(sentOf), ...(count != null ? { count } : {}), ...(draw != null ? { draw } : {}), ...(holds ? { holds } : {}), options: { ...options, threads: threadsOf(useAppSettings.getState().calculations) } }, CONFORMERS_MS)).isomers[0];
           let got = rounds ? undefined : await ask(tries);

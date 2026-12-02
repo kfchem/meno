@@ -3691,6 +3691,35 @@ those left open, *Generate*'s, and a SMILES pasted.
   as they were - each of the 51 others but one of an inositol's missed
   a double bond's - and now 236 do (2026-11-04).
 
+### Donors across at a metal
+
+A step hands on no conformer and no optimised geometry that came back as
+another compound at a metal than the one that went: which donors are
+across from each other at a square-planar or an octahedral metal is the
+compound (cis- and trans-[PtCl2(NH3)2], fac- and mer-[CoCl3(NH3)3]).
+An entry's own donors across are read from its places in 3D (lib/chem/
+arrangement `arrangementsIn3d`; workflow/programs `acrossWent`), and
+each geometry that comes back is read against them by the one check the
+page's 3D structures are (lib/chem/metalHolds `keptMade`; WORKSPACE.md,
+*Donors across at a metal*), compared by which kinds of donor lie across
+each other - two alike donors may change places.
+
+- **A conformer search**, by whatever program, Meno told how many to try
+  or not: a conformer with other donors across is set aside and counted
+  on the *Set aside* row with each conformer kept ("1 of 2: other donors
+  across at Pt1"); where every one is, the entry fails, saying so ("every
+  structure made of it came out with other donors across at Pt1"). A
+  search Meno did not tell how many to try is only read: its places are
+  as it gave them.
+- **An optimisation** (*Optimise*, *Optimise to a saddle point* and the
+  like) that ended with other donors across fails the entry, saying
+  where: "It came back as another compound: other donors across at Pt1".
+- **The holds a conformer search is sent** (PLUGINS.md, `holds`) carry
+  the entry's donors across, for its program to keep.
+- A metal whose places say no pairing - a square folded far towards a
+  tetrahedron, an octahedron twisted towards a prism - is not read, and
+  nothing is set aside for it.
+
 ### C=N double bonds whose E/Z is none of their own (2026-10-23)
 
 A guanidine a Generate made, CN=C(N)NCC(O)c1ccc(OC(F)F)cc1, came out of

@@ -49,6 +49,7 @@ import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart,
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { groupName, sentOf } from "../../../../lib/chem/perception/stereo/configuration";
 import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metalHolds";
+import { identityInputOf } from "./identityOf";
 import { partsOf, partsSideBySide } from "./partsApart";
 
 export { linkOf, signatureOf } from "../utils/drawnLink";
@@ -401,6 +402,18 @@ export function centresIn(molblock: string): { metal: number; atoms: number[] }[
     const metal = ct.atoms[b.a1]?.symbol === "*" ? b.a2 : b.a1;
     return b.endpoints.length >= 2 && !b.endpoints.includes(metal) ? [{ metal, atoms: [...b.endpoints] }] : [];
   });
+}
+
+/**
+ * The donors across at each metal whose arrangement the drawing gives (chem/identityOf `arrangementsDrawn`, as identity reads
+ * it), by atom of the block's MOL block: what its holds carry, so that each conformer made is the compound drawn at its metals
+ * too (lib/chem/metalHolds `crossedAt`). None where the drawing gives none, or where its atoms are not the block's one for one - a
+ * label written out, a ring bound through a star - so that nothing is read against atoms it does not name.
+ */
+export function acrossOf(block: Pick<Block, "part">): { metal: number; pairs: [number, number][] }[] {
+  const { part } = block;
+  if (part.atoms.some((a) => !isElementSymbol(a.el) || a.abbrev) || part.bonds.some((b) => b.endpoints?.length)) return [];
+  return (identityInputOf(part).input.arrangements ?? []).map((x) => ({ metal: x.metal, pairs: x.pairs.map(([p, q]) => [p, q] as [number, number]) }));
 }
 
 /** A block's bonds to centres, by the molecule in 3D's atom index (`at`): those whose atoms it keeps. */
@@ -792,7 +805,8 @@ export async function conformersOf(
   //  lib/chem/metalHolds)
   const holdsOf = new Map<string, ReturnType<typeof metalHoldsOf>>();
   const held = (molblock: string) => {
-    if (!holdsOf.has(molblock)) holdsOf.set(molblock, metalHoldsOf(molblock));
+    // (the drawing's donors across, its mirror image's the same: by the same atoms)
+    if (!holdsOf.has(molblock)) holdsOf.set(molblock, metalHoldsOf(molblock, acrossOf(block)));
     return holdsOf.get(molblock)!;
   };
   const once = async (molblock: string, isomers: Configuration[]) => {
@@ -925,7 +939,8 @@ export async function conformersGrowing(
   const made = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
   // (the page's own: one core left to the page where Settings sets none - lib/jobs `pageThreadsOf`, as conformersOnPage asks)
   const sent = { ...options, threads: pageThreadsOf(settings.calculations) };
-  const holds = metalHoldsOf(block.molblock);
+  const across = acrossOf(block);
+  const holds = metalHoldsOf(block.molblock, across);
   const checks = madeChecksOf(block.molblock, holds);
   // (a structure of several parts: each part searched alone - chem/partsAlone)
   const parts = partsAlone(block.part, block);
@@ -934,8 +949,9 @@ export async function conformersGrowing(
   const live: Live[] = [];
   // (the time they have run, all together: each takes what the others have left of the most)
   const spent = () => live.reduce((t, l) => t + l.search.spent, 0);
-  const start = async (molblock: string, iso: Configuration, reflect: boolean, own?: Live["w"], r: PageRounds = rounds): Promise<Live> => {
-    const asked = metalHoldsOf(molblock);
+  const start = async (molblock: string, iso: Configuration, reflect: boolean, own?: Live["w"] & { across?: ReturnType<typeof acrossOf> }, r: PageRounds = rounds): Promise<Live> => {
+    // (the drawing's donors across - its mirror image's the same - or a part's own)
+    const asked = metalHoldsOf(molblock, own?.across ?? across);
     const ask = async (n: number, draw: number) => {
       const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
@@ -1009,9 +1025,10 @@ export async function conformersGrowing(
           if (p.alike != null && sameConfiguration(configs[k], configs[p.alike])) each.push(p.alike);
           else if (takesNoSearch(p)) each.push(lone(p));
           else {
-            const own = metalHoldsOf(p.block.molblock);
+            const mine = acrossOf(p.block);
+            const own = metalHoldsOf(p.block.molblock, mine);
             // (in rounds of its own: its first round the part's, not the whole's - partRounds)
-            each.push(await start(p.block.molblock, configs[k], false, { open: NONE, checks: madeChecksOf(p.block.molblock, own), eta: own }, partRounds(rounds, p.block)));
+            each.push(await start(p.block.molblock, configs[k], false, { open: NONE, checks: madeChecksOf(p.block.molblock, own), eta: own, across: mine }, partRounds(rounds, p.block)));
           }
         }
         const unit: Unit = {
