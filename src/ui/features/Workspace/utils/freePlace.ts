@@ -119,7 +119,7 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
 export function labelBoxes(model: Model, style: DrawingStyle): Box[] {
   const opts = editorLayoutOptions(style);
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const atoms = model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a) }));
+  const atoms = model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.labelSide ? { labelSide: a.labelSide } : {}) }));
   const set = labelSetOf(opts);
   return buildTextLabels(atoms, opts, layoutBonds(model.bonds, index)).flatMap((t) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

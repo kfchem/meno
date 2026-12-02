@@ -45,6 +45,8 @@ export function layoutAtomOf(a: Atom, at?: { x: number; y: number }): LAtom {
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
     // (the way its label reads where it is put to - HO, HOH2C - inside a Haworth ring: projections/haworthLabels)
     ...(a.reads ? { reads: a.reads } : {}),
+    // (the side its label runs to, where the chemist set it)
+    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
     // (its colour, and its highlight)
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),

@@ -102,7 +102,18 @@ export type NameGeometry = {
   hydrogens?: readonly number[];
   /** Which way each atom's label reads where its one bond is upright, where it is put to (lib/chem/layout2d `Atom.reads`): HO or OH. */
   reads?: readonly ("left" | "right" | undefined)[];
+  /** The side each atom's label runs to where the chemist set it (lib/chem/layout2d `Atom.labelSide`): over the bonds, and over `reads`. */
+  sides?: readonly (LabelSide | undefined)[];
 };
+
+/**
+ * The side a label runs to from its atom, set by the chemist: to the left (HO, MeO, HOH2C), to the right (OH, OMe,
+ * CH2OH), or - a label's H - on a line above or below its symbol. Unset, the bonds decide.
+ */
+export type LabelSide = "left" | "right" | "above" | "below";
+
+/** Every side a label can be set to run to, left and right first. */
+export const LABEL_SIDES: readonly LabelSide[] = ["left", "right", "above", "below"];
 
 /**
  * Where the drawing sets a labelled atom's H, from the atom, in bond
@@ -113,7 +124,9 @@ export type NameGeometry = {
  * font is 0.69 of a bond: an H beside its symbol is half a bond off, one
  * under it 0.6.)
  */
-export function hydrogenSpot(ways: readonly { x: number; y: number }[]): { x: number; y: number } {
+export function hydrogenSpot(ways: readonly { x: number; y: number }[], side?: LabelSide): { x: number; y: number } {
+  // (the side the chemist set: there, whatever the bonds)
+  if (side) return side === "left" ? { x: -0.5, y: 0 } : side === "right" ? { x: 0.5, y: 0 } : { x: 0, y: side === "above" ? 0.6 : -0.6 };
   const band = Math.sin((10 * Math.PI) / 180);
   const sx = ways.reduce((sum, w) => sum + w.x, 0);
   const sy = ways.reduce((sum, w) => sum + w.y, 0);
@@ -218,6 +231,12 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
       const l = Math.hypot(w.x, w.y) || 1;
       return { x: w.x / l, y: w.y / l };
     });
+    // (the side the chemist set: left or right, whatever the bonds - a name has no line above or below)
+    const side = g.sides?.[a];
+    if (side === "left" || side === "right") {
+      out.set(a, place(a, side === "left"));
+      continue;
+    }
     const fromRight = bondsFromRight(ways);
     out.set(a, place(a, fromRight));
     // (its one bond upright: either way reads - the way it is put to read, else the way that runs into less, below)
@@ -235,10 +254,11 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
       const d = Math.hypot(g.x[c] - g.x[b], g.y[c] - g.y[b]) || 1;
       return { x: (g.x[c] - g.x[b]) / d, y: (g.y[c] - g.y[b]) / d };
     });
-    const spot = hydrogenSpot(ways);
+    const side = g.sides?.[b];
+    const spot = hydrogenSpot(ways, side);
     // (a label put to read one way where its one bond is upright: HO, or OH)
     const put = g.reads?.[b];
-    const h = put && ways.length === 1 && Math.abs(ways[0].x) <= Math.sin((10 * Math.PI) / 180) ? { x: put === "left" ? -0.5 : 0.5, y: 0 } : spot;
+    const h = !side && put && ways.length === 1 && Math.abs(ways[0].x) <= Math.sin((10 * Math.PI) / 180) ? { x: put === "left" ? -0.5 : 0.5, y: 0 } : spot;
     spots.push({ x: g.x[b] + h.x * L, y: g.y[b] + h.y * L });
   }
   const runsInto = (a: number, box: Box) => {

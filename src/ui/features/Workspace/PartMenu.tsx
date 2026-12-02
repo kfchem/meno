@@ -14,6 +14,8 @@ import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
 import { NOT_ALLOWED } from "../../../lib/pdf/print";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
+import { LABEL_SIDE_NAMES } from "./utils/labelSide";
+import type { LabelSide } from "../../../lib/layout/names";
 import { arrowMovesMenu, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
 import type { ChipCopy, CopyLine } from "./store/types";
@@ -289,6 +291,7 @@ export default function PartMenu({
   molecule3d,
   measure3d,
   magnify,
+  labelSide,
   onClose,
   anchor,
 }: {
@@ -597,6 +600,11 @@ export default function PartMenu({
    * can be shown no other way.
    */
   magnify?: { now: number; set: (k: number) => void };
+  /**
+   * The side an atom's label runs to (docs/EDITOR-2D.md, *Labels*): the one set (null, Automatic), the sides it can be set to,
+   * and the side set - on every atom selected with it; unset, for an atom whose label has nothing to place.
+   */
+  labelSide?: { now: LabelSide | null; sides: readonly LabelSide[]; set: (side: LabelSide | null) => void };
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -610,6 +618,7 @@ export default function PartMenu({
   const [more, setMore] = useState(() => !!bondKind?.current && OTHER_BOND_KINDS.includes(bondKind.current));
   // the magnifications offered, as "Magnification" is pressed
   const [magnifying, setMagnifying] = useState(false);
+  const [siding, setSiding] = useState(false);
   // opened at its point on the page, up and to the right; the view eases along where it would lie past the canvas (useMenuAt)
   useMenuAt(ref, target, anchor);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
@@ -798,6 +807,48 @@ export default function PartMenu({
           ),
         },
         ...(magnify.now !== 1 ? [{ name: "Back to 100 %", keys: "", run: () => magnify.set(1) }] : []),
+      ]
+    : [];
+  // (the side an atom's label runs to: the sides, in a row under "Label side" as it is pressed, the one set pressed in)
+  const labelSideItems: Item[] = labelSide
+    ? [
+        {
+          name: "Label side",
+          keys: labelSide.now ? LABEL_SIDE_NAMES[labelSide.now] : "Automatic",
+          run: () => setSiding((m) => !m),
+          keep: true,
+          after: (
+            <AnimatePresence initial={false}>
+              {siding && (
+                <motion.div
+                  key="label-sides"
+                  role="group"
+                  aria-label="Label sides"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: ROW2 + 4, opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+                  className="flex items-center gap-0.5 px-2 overflow-hidden"
+                >
+                  {[null, ...labelSide.sides].map((side) => (
+                    <button
+                      key={side ?? "automatic"}
+                      role="menuitem"
+                      aria-pressed={labelSide.now === side}
+                      onClick={() => {
+                        onClose();
+                        labelSide.set(side);
+                      }}
+                      className={`shrink-0 h-7 px-1.5 rounded-md text-xs outline-none transition-colors duration-150 ease-meno ${labelSide.now === side ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
+                    >
+                      {side ? LABEL_SIDE_NAMES[side] : "Automatic"}
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          ),
+        },
       ]
     : [];
   const items: Item[] =
@@ -1105,6 +1156,7 @@ export default function PartMenu({
           ...(target.kind === "atom" && !wholeSel
             ? [
                 ...(onEditLabel ? [{ name: "Edit label", keys: "", run: onEditLabel }] : []),
+                ...labelSideItems,
                 ...(onChain ? [{ name: "Chain from here", keys: "", run: onChain }] : []),
                 { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
                 ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),

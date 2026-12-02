@@ -313,6 +313,8 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
         ...(pi.has(i) ? { pi: pi.get(i)! } : {}),
         ...(straight.has(i) ? { linear: true } : {}),
         ...(fourForm.has(i) ? { fourForm: fourForm.get(i)! } : {}),
+        // (the side its label runs to, where the chemist set it: room left for it there)
+        ...(part.atoms[i].labelSide ? { labelSide: part.atoms[i].labelSide } : {}),
       };
     }),
     bonds: drawing.bonds.flatMap((b, k) => {
@@ -919,6 +921,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
     ...chemistry(a),
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
+    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)
@@ -1190,7 +1193,10 @@ export function labelsDrawn(model: Model, ids: readonly number[], style: Drawing
   const set = labelSetOf(opts);
   const k = NOMINAL_BOND_LENGTH;
   return (x, y) => {
-    const atoms = ids.map((id, i) => ({ id, x: x[i] * k, y: y[i] * k, el: byId.get(id)!.el, ...chemistry(byId.get(id)!) }));
+    const atoms = ids.map((id, i) => {
+      const a = byId.get(id)!;
+      return { id, x: x[i] * k, y: y[i] * k, el: a.el, ...chemistry(a), ...(a.labelSide ? { labelSide: a.labelSide } : {}) };
+    });
     const out = new Map<number, InkBox>();
     for (const t of buildTextLabels(atoms, opts, bonds)) {
       if (t.atom == null || t.beside) continue;

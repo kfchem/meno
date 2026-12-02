@@ -1,0 +1,172 @@
+// Held beside layout2d.test.ts: the side an atom's label runs to, set by the chemist (`Atom.labelSide`) - left (HO, MeO) or right
+// (OH, OMe), or its H on a line above or below its symbol - over the side its bonds would give it; unset, as the bonds give it.
+import { describe, expect, it } from "vitest";
+import { buildTextLabels, labelSidesFree, type Atom, type Bond } from "./layout2d";
+import { acsWorldOptions } from "./acs";
+import { hydrogenSpot, namesLaid } from "../layout/names";
+
+const L = 1.5;
+const opts = () => acsWorldOptions([], [], { units: "world" });
+const label = (atoms: Atom[], bonds: Bond[], i = 0) => {
+  const t = buildTextLabels(atoms, opts(), bonds).find((l) => l.atom === i && !l.beside)!;
+  return { text: t.text, atom: t.runs?.[t.anchorRun ?? 0]?.text, stack: t.stack };
+};
+
+/** Methanol's O, its one bond to the C going right (`way` 1) or left (-1), its label's side set or not. */
+const methanol = (way: 1 | -1, labelSide?: Atom["labelSide"]) =>
+  label(
+    [
+      { id: 1, x: 0, y: 0, el: "O", ...(labelSide ? { labelSide } : {}) },
+      { id: 2, x: way * L, y: 0, el: "C" },
+    ],
+    [{ a1: 0, a2: 1, order: 1 }],
+  );
+
+/** A label at the end of a chain, its bond coming in from the right (a left end) - as at a ring's left - its side set or not. */
+const leftEnd = (el: string, labelSide?: Atom["labelSide"]) =>
+  label(
+    [
+      { id: 1, x: 0, y: 0, el, ...(labelSide ? { labelSide } : {}) },
+      { id: 2, x: L, y: 0, el: "C" },
+      { id: 3, x: 2 * L, y: L / 2, el: "C" },
+    ],
+    [
+      { a1: 0, a2: 1, order: 1 },
+      { a1: 1, a2: 2, order: 1 },
+    ],
+  );
+
+/** An NH in a zigzag chain, its bonds on both sides falling to it, its side set or not. */
+const chainNH = (labelSide?: Atom["labelSide"]) =>
+  label(
+    [
+      { id: 1, x: 0, y: 0, el: "N", ...(labelSide ? { labelSide } : {}) },
+      { id: 2, x: -L * 0.866, y: L / 2, el: "C" },
+      { id: 3, x: L * 0.866, y: L / 2, el: "C" },
+    ],
+    [
+      { a1: 0, a2: 1, order: 1 },
+      { a1: 0, a2: 2, order: 1 },
+    ],
+  );
+
+/** An atom on a bond straight down to a carbon: either side of it free. */
+const onBondDown = (el: string, labelSide?: Atom["labelSide"], more: Partial<Atom> = {}) =>
+  label(
+    [
+      { id: 1, x: 0, y: 0, el, ...more, ...(labelSide ? { labelSide } : {}) },
+      { id: 2, x: 0, y: -L, el: "C" },
+    ],
+    [{ a1: 0, a2: 1, order: 1 }],
+  );
+
+describe("an element's label set to a side", () => {
+  it("methanol's O, its bond going right: HO by its bonds, and set left; set right - on its bond - drawn as its bonds give it", () => {
+    expect(methanol(1)).toMatchObject({ text: "HO", atom: "O" });
+    expect(methanol(1, "left")).toMatchObject({ text: "HO", atom: "O" });
+    expect(methanol(1, "right")).toMatchObject({ text: "HO", atom: "O" });
+  });
+
+  it("methanol's O, its bond going left: OH by its bonds; set above or below, the H over or under the O", () => {
+    expect(methanol(-1)).toMatchObject({ text: "OH", atom: "O" });
+    expect(methanol(-1, "left")).toMatchObject({ text: "OH" });
+    expect(methanol(-1, "above")).toMatchObject({ text: "OH", stack: "above" });
+    expect(methanol(-1, "below")).toMatchObject({ text: "OH", stack: "below" });
+  });
+
+  it("an O on a bond straight down: OH by its bonds; HO set left; set below - on its bond - as its bonds give it", () => {
+    expect(onBondDown("O")).toMatchObject({ text: "OH", atom: "O" });
+    expect(onBondDown("O", "left")).toMatchObject({ text: "HO", atom: "O" });
+    expect(onBondDown("O", "below")).toMatchObject({ text: "OH", stack: undefined });
+  });
+
+  it("an NH between two bonds rising to it: on a line of its own by its bonds; above or below as set; left or right - on its bonds - as its bonds give it", () => {
+    const auto = chainNH();
+    expect(auto.stack).toBeDefined();
+    expect(chainNH("above")).toMatchObject({ text: "NH", atom: "N", stack: "above" });
+    expect(chainNH("below")).toMatchObject({ text: "NH", atom: "N", stack: "below" });
+    expect(chainNH("right")).toEqual(auto);
+    expect(chainNH("left")).toEqual(auto);
+  });
+
+  it("a charged and an isotopic label set to a side: H3N+ and NH3+, H18O and 18OH", () => {
+    expect(onBondDown("N", "left", { charge: 1 }).text).toBe("H3N+");
+    expect(onBondDown("N", "right", { charge: 1 }).text).toBe("NH3+");
+    expect(onBondDown("O", "left", { isotope: 18 }).text).toBe("H18O");
+    expect(onBondDown("O", "right", { isotope: 18 }).text).toBe("18OH");
+  });
+
+  it("a side set over the way a Haworth ring's label is put to read: the chemist's", () => {
+    const upright = (labelSide?: Atom["labelSide"]) =>
+      label(
+        [
+          { id: 1, x: 0, y: 0, el: "O", reads: "left", ...(labelSide ? { labelSide } : {}) },
+          { id: 2, x: 0, y: -L, el: "C" },
+        ],
+        [{ a1: 0, a2: 1, order: 1 }],
+      );
+    expect(upright().text).toBe("HO");
+    expect(upright("right").text).toBe("OH");
+  });
+
+  it("a label with nothing to place - Cl - is drawn as it is whatever the side", () => {
+    const cl = label(
+      [
+        { id: 1, x: 0, y: 0, el: "Cl", labelSide: "left" },
+        { id: 2, x: L, y: 0, el: "C" },
+      ],
+      [{ a1: 0, a2: 1, order: 1 }],
+    );
+    expect(cl.text).toBe("Cl");
+  });
+});
+
+describe("a group's label set to a side", () => {
+  it("an OMe at a left end: MeO by its bond; set right - its bond would come out of the Me - drawn as its bond gives it", () => {
+    expect(leftEnd("OMe")).toMatchObject({ text: "MeO", atom: "O" });
+    expect(leftEnd("OMe", "right")).toMatchObject({ text: "MeO", atom: "O" });
+  });
+
+  it("an OMe, a PPh3 and a CO2Et on a bond straight down: MeO, Ph3P set left, turned as at a left end; OMe, PPh3 set right", () => {
+    expect(onBondDown("OMe", "left")).toMatchObject({ text: "MeO", atom: "O" });
+    expect(onBondDown("OMe", "right")).toMatchObject({ text: "OMe", atom: "O" });
+    expect(onBondDown("PPh3", "left")).toMatchObject({ text: "Ph3P", atom: "P" });
+    expect(onBondDown("PPh3", "right")).toMatchObject({ text: "PPh3", atom: "P" });
+    expect(onBondDown("CO2Et", "left").text).toBe(leftEnd("CO2Et").text);
+    expect(onBondDown("CO2Et", "right").text).toBe("CO2Et");
+  });
+});
+
+describe("the sides a label can be set to", () => {
+  const atoms = (el: string, more: Partial<Atom> = {}): Atom[] => [
+    { id: 1, x: 0, y: 0, el, ...more },
+    { id: 2, x: L, y: 0, el: "C" },
+  ];
+  const one: Bond[] = [{ a1: 0, a2: 1, order: 1 }];
+  it("of those its label takes, the ones no bond leaves toward (within 45 degrees): an O whose bond goes right, every side but right", () => {
+    expect(labelSidesFree(atoms("O"), one, opts()).get(0)).toEqual(["left", "above", "below"]);
+    expect(labelSidesFree(atoms("OMe"), one, opts()).get(0)).toEqual(["left"]);
+    expect(labelSidesFree(atoms("Cl"), one, opts()).get(0)).toBeUndefined();
+  });
+
+  it("a bond at 45 degrees closes both sides it lies between", () => {
+    const at45: Atom[] = [{ id: 1, x: 0, y: 0, el: "O" }, { id: 2, x: L, y: L, el: "C" }];
+    expect(labelSidesFree(at45, one, opts()).get(0)).toEqual(["left", "below"]);
+  });
+});
+
+describe("Clean-up's reckoning of a label set to a side", () => {
+  it("an H's spot: where the side says, whatever the bonds", () => {
+    const right = [{ x: 1, y: 0 }];
+    expect(hydrogenSpot(right)).toEqual({ x: -0.5, y: 0 });
+    expect(hydrogenSpot(right, "right")).toEqual({ x: 0.5, y: 0 });
+    expect(hydrogenSpot(right, "above")).toEqual({ x: 0, y: 0.6 });
+    expect(hydrogenSpot(right, "below")).toEqual({ x: 0, y: -0.6 });
+  });
+
+  it("a name's box: on the side set, not turned to where it runs into less", () => {
+    const g = { x: [0, 1], y: [0, 0], edges: [[0, 1] as const], elements: ["OMe", "C"] };
+    expect(namesLaid(g, 1).get(0)?.left).toBe(true);
+    expect(namesLaid({ ...g, sides: ["right", undefined] }, 1).get(0)?.left).toBe(false);
+  });
+});

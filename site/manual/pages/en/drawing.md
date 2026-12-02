@@ -88,6 +88,7 @@ With several atoms chosen, point at one of them or at empty space and just type:
 
 A label is read as a chemist means it: typed small, tbscl becomes TBSCl, and the name of a reagent or a ligand is read before a metal's symbol. Where Meno keeps something other than what you typed, the atom's right-click menu has *As typed:* and your text, to keep it as you typed it.
 
+- *Label side*, on the menu of a label such as OH, NH or OMe, sets the side the label runs to: *Left* writes HO or MeO, *Right* OH or OMe, and for a label with H, *Above* and *Below* put the H over or under the symbol. *Automatic* lets Meno choose again. Only the sides no bond of the atom points to are offered, so the H or the group never sits on a bond. With atoms chosen, it sets each of them that can take that side. If an edit later leaves the side on a bond, or the label can no longer take it (retyped, or its H gone), the side goes back to *Automatic* with that edit, and Undo brings both back. The side stays when you move the atom, clean up the structure, or copy it; when you rotate the structure or turn it over, the side turns with it, so an OH set to *Right* reads HO after *Turn over left to right*.
 - *Expand abbreviation*, on the menu of a label such as OTBS, draws the group out.
 - To keep a group of your own as a label, select its atoms and choose *Save as abbreviation…* on their right-click menu. It is kept in Settings, [*Dictionary*](settings#dictionary).
 
@@ -95,7 +96,7 @@ A label is read as a chemist means it: typed small, tbscl becomes TBSCl, and the
 
 Right-click an atom or a bond for what can be done to it: a row of icons, each saying its name as the pointer rests on it, then a list. A right-click chooses what it is on; the menu's first line says what it acts on - *This atom*, or *3 atoms, 2 bonds* when you right-click one of several chosen. Then an atom's charge, or a bond's kind, is set on every chosen atom or bond at once, and *Cut* and *Copy* take everything chosen.
 
-- An atom: the icons are *Charge one up*, *Charge one down*, *Clean up this structure*, *3D structure*, *Colour…* and *Delete atom*. The list holds *Edit label*, *Chain from here* (where the atom has room for another bond), *Unpaired electron*, *Select this structure* and *Magnification*.
+- An atom: the icons are *Charge one up*, *Charge one down*, *Clean up this structure*, *3D structure*, *Colour…* and *Delete atom*. The list holds *Edit label*, *Label side* (where the label has a side to choose), *Chain from here* (where the atom has room for another bond), *Unpaired electron*, *Select this structure* and *Magnification*.
 - A bond: the icons are its kinds - *Single bond*, *Double bond*, *Triple bond*, *Wedge*, *Hashed wedge* - then *More kinds of bond*. The icon of the bond's own kind is drawn as the bond lies; press it again to turn a wedge's narrow end to the other atom, or to move a double bond's second line. With several bonds chosen, a kind is set on all of them. *More kinds of bond* opens a second row: *Wavy bond*, *Bold bond*, *Bold dashed bond*, *Dashed bond* and *Dative bond*. *Delete bond* is last. The list holds *Clean up this structure*, *3D structure*, *Colour…*, *Select this structure* and the rest.
 
 ## Arrows for electrons {#electron-arrows}
