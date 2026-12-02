@@ -1,5 +1,5 @@
 //! Files opened from outside Meno - a workspace file (.meno) double-clicked,
-//! one Meno reads opened with it from the system's Open With, or either
+//! one Meno reads (structures, PDFs, Markdown texts) opened with it from the system's Open With, or either
 //! dropped on its icon (docs/FILE-IO.md, *Opening a workspace file from the
 //! system*): on macOS the system tells the running Meno (`RunEvent::Opened`,
 //! at its start as at any time after); on Windows each file comes as an
@@ -47,9 +47,9 @@ pub fn hide_instance_window(identifier: &str) {
 }
 
 /// What Meno is offered for in the system's Open With, beside its own .meno: the structure
-/// files and PDFs it reads - as Info.plist lists them, the two kept alike (a test holds them
+/// files, PDFs and Markdown texts it reads - as Info.plist lists them, the two kept alike (a test holds them
 /// so).
-pub const OPENED_WITH: [&str; 8] = ["mol", "sdf", "rxn", "xyz", "pdb", "cube", "cub", "pdf"];
+pub const OPENED_WITH: [&str; 10] = ["mol", "sdf", "rxn", "xyz", "pdb", "cube", "cub", "pdf", "md", "markdown"];
 
 /// The files opened from outside and not yet taken by the page.
 #[derive(Default)]
@@ -177,6 +177,25 @@ mod tests {
         let _ = fs::remove_dir_all(dir);
     }
 
+    #[test]
+    fn takes_markdown_texts_in_any_case_and_no_other_text() {
+        let dir = scratch();
+        let made = |name: &str| {
+            let p = dir.join(name);
+            fs::write(&p, b"# x").unwrap();
+            p
+        };
+        for name in ["a.md", "a.MD", "a.markdown"] {
+            assert!(is_opened(&made(name)), "{name}");
+        }
+        for name in ["a.mdx", "a.txt"] {
+            assert!(!is_opened(&made(name)), "{name}");
+        }
+        assert!(!is_opened(&dir.join("gone.md")), "a file that is not there");
+        assert_eq!(crate::defaults::icon_of("markdown"), "md");
+        let _ = fs::remove_dir_all(dir);
+    }
+
     /// Info.plist's document types, as the extensions Meno takes: the two alike - and Meno the
     /// owner of .meno alone, an Alternate for all the rest.
     #[test]
@@ -212,8 +231,9 @@ mod tests {
             uti.extend(utis);
         }
         assert_eq!(owners, 1);
-        let want: Vec<&str> = OPENED_WITH.iter().copied().filter(|e| *e != "pdf").collect();
+        // (PDF and Markdown texts are declared by the system's type, the rest by extension)
+        let want: Vec<&str> = OPENED_WITH.iter().copied().filter(|e| !["pdf", "md", "markdown"].contains(e)).collect();
         assert_eq!(extensions, want, "Info.plist's extensions");
-        assert_eq!(uti, ["com.adobe.pdf"], "Info.plist's other types");
+        assert_eq!(uti, ["com.adobe.pdf", "net.daringfireball.markdown"], "Info.plist's other types");
     }
 }

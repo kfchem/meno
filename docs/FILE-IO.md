@@ -1396,16 +1396,18 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
   `.meno` back what it was associated with before.
 - **Offered for the files it reads, never their default** (the
   maintainer, 2026-10-19): Meno is in the system's Open With for the
-  structure files and PDFs it reads - `.mol`, `.sdf`, `.rxn`, `.xyz`,
-  `.pdb`, `.cube`, `.cub`, `.pdf` (`OPENED_WITH` in `opened.rs`; not
+  structure files, PDFs and Markdown texts it reads - `.mol`, `.sdf`, `.rxn`,
+  `.xyz`, `.pdb`, `.cube`, `.cub`, `.pdf`, `.md`, `.markdown` (`OPENED_WITH` in `opened.rs`; not
   calculations' outputs, `.out` and `.log`, which other programs use too) -
   and whatever opens them still does - on macOS. A test holds the list and
   `Info.plist` alike.
-  - macOS (`Info.plist`): a document type for the structure files and one
-    for PDF, each with `LSHandlerRank` Alternate - "a secondary viewer of
+  - macOS (`Info.plist`): a document type for the structure files, one
+    for PDF and one for Markdown texts, each with `LSHandlerRank` Alternate - "a secondary viewer of
     files of this type", ranked after Owner and Default (Apple, Information
     Property List Key Reference) - and role Viewer. PDF by the system's
-    type, `com.adobe.pdf`. The structure files by their extensions
+    type, `com.adobe.pdf`, and Markdown texts by theirs,
+    `net.daringfireball.markdown`, which the system gives `.md` and
+    `.markdown` alike. The structure files by their extensions
     (`CFBundleTypeExtensions`), with no type of Meno's own declared: where
     another app declares a type for one of them, the system gives the file
     that type, and a claim on a type of Meno's would not reach it.
@@ -1428,7 +1430,8 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
   `scripts/icons/outline_text.swift`; made by
   `scripts/icons/document_icon.py`) - not Meno's own app icon. One for
   each of the formats Meno can be made the default for (`OPENED_WITH`),
-  a cube file's `.cube` and `.cub` sharing one. On macOS each format is a
+  a cube file's `.cube` and `.cub` sharing one, a Markdown text's `.md` and
+  `.markdown` another. On macOS each format is a
   document type of its own in `Info.plist`, its icon named by
   `CFBundleTypeIconFile` and put in the app's Resources; on Windows each
   has its own ProgID (above), whose `DefaultIcon` is its `.ico`, installed

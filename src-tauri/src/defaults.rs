@@ -79,9 +79,13 @@ pub fn prog_id_key(ext: &str) -> String {
 }
 
 /// The name of a format's icon, in `icons/formats` (`<name>.ico`, `<name>.icns`): its
-/// extension's, a cube file's two spellings one icon.
+/// extension's, a cube file's two spellings one icon, a Markdown text's too.
 pub fn icon_of(ext: &str) -> &str {
-    if ext == "cub" { "cube" } else { ext }
+    match ext {
+        "cub" => "cube",
+        "markdown" => "md",
+        _ => ext,
+    }
 }
 /// The name Meno is listed by: `RegisteredApplications`' value, and `ApplicationName`, which
 /// must be the same (Microsoft Learn, *Registering an Application for Use with Default
@@ -679,6 +683,8 @@ mod tests {
         assert_eq!(icon.2.as_deref(), Some(r"C:\Program Files\Meno\icons\formats\pdb.ico"));
         // (a cube file's two spellings, one icon)
         assert_eq!(format(r"C:\Meno\Meno.exe", "cub")[1].2.as_deref(), Some(r"C:\Meno\icons\formats\cube.ico"));
+        assert_eq!(icon_of("markdown"), "md");
+        assert_eq!(format(r"C:\Meno\Meno.exe", "markdown")[1].2.as_deref(), Some(r"C:\Meno\icons\formats\md.ico"));
     }
 
     #[test]

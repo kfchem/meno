@@ -41,7 +41,7 @@
 
 ## ファイルをMenoで開く {#default-app}
 
-設定の「Files」セクションの「Opening files」には、Menoに関連付けられる形式（.mol、.sdf、.rxn、.xyz、.pdb、.cube、.pdf）と、各形式に現在関連付けられているアプリが表示されます。.menoファイルは、最初からMenoに関連付けられています。
+設定の「Files」セクションの「Opening files」には、Menoに関連付けられる形式（.mol、.sdf、.rxn、.xyz、.pdb、.cube、.pdf、.md、.markdown）と、各形式に現在関連付けられているアプリが表示されます。.menoファイルは、最初からMenoに関連付けられています。
 
 - Macでは、インストールしたMenoを起動している場合、「Use Meno」を選ぶとその形式がMenoに関連付けられます（その前にシステムの確認画面が表示されることがあります）。それ以外の場合は、Finderでファイルの「情報を見る」（Get Info）を開き、「このアプリケーションで開く」（Open with）でMenoを選んで、「すべてを変更」（Change All）を選びます。元のアプリに戻すには、そのアプリの名前が付いたボタン（「Use Preview again」など）を選びます。
 - Windowsでは、既定のアプリを選べるのはWindowsの「設定」（Settings）だけです。「Use Meno」を選ぶと、その形式の候補にMenoが追加され、Windowsの設定が開きます。そこでMenoを選びます。選ぶまでは、行に「Choose in Settings」（設定をもう一度開く）と「Stop offering Meno」（候補からMenoを取り下げる）が表示されます。

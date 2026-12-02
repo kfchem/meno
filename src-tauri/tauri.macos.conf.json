@@ -40,7 +40,8 @@
         "Resources/meno-rxn.icns": "icons/formats/rxn.icns",
         "Resources/meno-xyz.icns": "icons/formats/xyz.icns",
         "Resources/meno-pdb.icns": "icons/formats/pdb.icns",
-        "Resources/meno-cube.icns": "icons/formats/cube.icns"
+        "Resources/meno-cube.icns": "icons/formats/cube.icns",
+        "Resources/meno-md.icns": "icons/formats/md.icns"
       }
     }
   }

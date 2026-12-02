@@ -11,9 +11,10 @@
   opens "safe" downloads would unpack one that said it was an archive.
 
   Meno is also offered in the Finder's Open With for the files it reads -
-  structures and PDFs (src/opened.rs, OPENED_WITH) - as an Alternate: a
-  secondary viewer, never chosen to open them unless asked, so whatever
-  opens them still does. PDF by the system's type, com.adobe.pdf. The
+  structures, PDFs and Markdown texts (src/opened.rs, OPENED_WITH) - as an
+  Alternate: a secondary viewer, never chosen to open them unless asked, so
+  whatever opens them still does. PDF by the system's type, com.adobe.pdf,
+  and Markdown texts by theirs, net.daringfireball.markdown. The
   structure files by their extensions (CFBundleTypeExtensions), declaring
   no type of Meno's own: where another app declares a type for one, the
   system takes its, and a claim on a type of Meno's would not be found.
@@ -138,6 +139,20 @@
       </array>
       <key>CFBundleTypeIconFile</key>
       <string>meno-pdf.icns</string>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Markdown text</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>net.daringfireball.markdown</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>meno-md.icns</string>
     </dict>
   </array>
   <key>UTExportedTypeDeclarations</key>
