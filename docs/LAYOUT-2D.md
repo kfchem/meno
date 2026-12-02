@@ -1428,6 +1428,13 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   the same rest, given with their atoms in any order, come out the same -
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
+- **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
+  outside the part moves). No branch is moved onto a new bond: the part,
+  on two bonds or more, is set down by the turn and shift alone, its bonds
+  to the rest ending within `MISMATCH_LIMIT` of the standard length. A
+  centre beside the part keeps its own wedges, one on its bond to the
+  part turned to hashes and back where only that keeps its configuration
+  as the read-back finds it; never a new wedge on a bond of the rest.
 - **Flat.** The drawing it hands back is flat. A rest drawn in
   perspective keeps its depth only as the caller keeps it. Clean-up keeps
   it: a ring system drawn in perspective in the part (a chair, a cage's

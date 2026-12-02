@@ -244,8 +244,9 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
 
 /**
  * `piece` with the part `chosen` (ids) drawn afresh between the rest's atoms (lib/layout/around `layoutAround`, in the worker) and
- * nothing else of it redrawn: as edits to `model`, only the part's atoms, the branches of the rest carried onto its new bonds, and
- * the H's and wedges of the centres in it or beside it. A ring system drawn in perspective is held with the rest. Throws, moving
+ * nothing else of it redrawn: as edits to `model`, only the part's atoms, their H's, and the bonds of the part and to it. Every atom
+ * outside the part stays exactly where it is and every bond outside it keeps its look; a centre beside the part keeps its wedges on
+ * its own bonds (lib/layout/around `FixedDrawing.held`). A ring system drawn in perspective is held with the rest. Throws, moving
  * nothing, where the part cannot be cleaned up alone, saying why.
  */
 async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle): Promise<Relayout> {
@@ -284,7 +285,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
       hydrogens.push({ on: from, at: { x: h.x / k, y: h.y / k } });
     } else if (index.has(other)) wedges.push({ from, to: index.get(other)!, stereo: b.stereo });
   }
-  const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1 };
+  const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true };
   const r = await layOutAround(input, part, fixed);
   if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
@@ -292,10 +293,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   const moving = new Set([...r.part, ...r.moved.flat()]);
   const flipped = new Set(r.flipped);
   const still = new Set(ids.flatMap((id, i) => (i < n && !moving.has(i) ? [id] : [])));
-  const beside = new Set(input.bonds.flatMap((b) => (moving.has(b.a) && !moving.has(b.b) ? [b.b] : moving.has(b.b) && !moving.has(b.a) ? [b.a] : [])));
-  const stays = (id: number) => still.has(id) || (foldedInto.has(id) && !moving.has(foldedInto.get(id)!) && !beside.has(foldedInto.get(id)!));
-  // (a centre beside the part has its wedges given afresh, on whichever of its bonds)
-  const atEdge = (id: number) => beside.has(index.get(id) ?? -1);
+  const stays = (id: number) => still.has(id) || (foldedInto.has(id) && !moving.has(foldedInto.get(id)!));
   const carried = (a: Relayout["atoms"][number]): Relayout["atoms"][number] => {
     const i = index.get(a.id);
     const was = byId.get(a.id);
@@ -308,7 +306,8 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
     atoms: change.atoms.filter((a) => !stays(a.id)).map(carried),
     bonds: change.bonds.filter((b) => {
       const bond = piece.bonds.find((x) => x.id === b.id);
-      return !bond || !(stays(bond.a) && stays(bond.b)) || atEdge(bond.a) || atEdge(bond.b);
+      // (a bond outside the part keeps its look exactly)
+      return !bond || !(stays(bond.a) && stays(bond.b));
     }),
   };
 }

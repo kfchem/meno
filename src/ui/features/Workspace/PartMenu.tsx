@@ -245,6 +245,7 @@ export default function PartMenu({
   onDelete,
   onCleanUp,
   onCleanUpPart,
+  keyCleansPart,
   onMake3d,
   onSelectStructure,
   bondKind,
@@ -324,6 +325,8 @@ export default function PartMenu({
    * structure's own, the key beside it, as the key cleans that part.
    */
   onCleanUpPart?: () => void;
+  /** The key cleans a part of a structure the selection holds only some of: it is then shown on no entry that cleans whole structures. */
+  keyCleansPart?: boolean;
   /** The part's structure made in 3D, or the selection's structures. */
   onMake3d: () => void;
   onSelectStructure: () => void;
@@ -1178,7 +1181,7 @@ export default function PartMenu({
               ]
             : []),
           ...[
-            { name: "Clean up this structure", keys: keys && !onCleanUpPart ? cleanUpKey : "", run: onCleanUp, icon: MENU_ICONS.cleanUp },
+            { name: "Clean up this structure", keys: keys && !onCleanUpPart && !keyCleansPart ? cleanUpKey : "", run: onCleanUp, icon: MENU_ICONS.cleanUp },
             ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
             { name: "3D structure", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
             ...pushFrom,
@@ -1249,7 +1252,7 @@ export default function PartMenu({
         // (on empty space: the selection's own clean up, 3D and colour)
         ...(target.kind == null && drawing
           ? [
-              { name: "Clean up these structures", keys: cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
+              { name: "Clean up these structures", keys: keyCleansPart ? "" : cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
               { name: "3D structures", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
             ]
           : []),

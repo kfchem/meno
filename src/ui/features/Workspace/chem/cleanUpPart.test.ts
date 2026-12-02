@@ -7,7 +7,9 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cleanUp, partSelected, PART_NOT_ALONE } from "./cleanUp";
-import { sameStereo } from "./engineLayout";
+import { sameStereo, stereoOf } from "./engineLayout";
+import { compared } from "../../../../lib/chem/perception/stereo/compare";
+import benchmark from "../../../../../scripts/layout/molecules.json";
 import { chair } from "../../../../lib/layout/testdata/projections";
 import { identityOfDrawn } from "./identityOf";
 import { PART_IN_PERSPECTIVE } from "./cleanUp";
@@ -59,6 +61,19 @@ const wedgesOf = (m: Model) => new Map(m.bonds.filter((b) => b.stereo === "up" |
 function seen(m: Model): string[] {
   const at = (id: number) => `${(place(m, id).x / k).toFixed(4)},${(place(m, id).y / k).toFixed(4)}`;
   return [...m.atoms.map((a) => `${a.el}@${at(a.id)}`), ...m.bonds.map((b) => [at(b.a), at(b.b)].sort().join("-") + `:${b.order}:${b.stereo ?? ""}`)].sort();
+}
+
+/**
+ * After Clean-up of `part` (ids, widened as Clean-up widens it): every atom outside it exactly where it was - an H on an atom of the
+ * part goes with it - every bond outside it drawn exactly as it was, and the structure read back the same, centre for centre.
+ */
+function expectRestHeld(before: Model, after: Model, part: readonly number[]) {
+  const widened = new Set(partSelected(before, new Set(before.atoms.map((a) => a.id)), part, []) ?? part);
+  const onPart = (id: number) => before.bonds.some((b) => (b.a === id && widened.has(b.b)) || (b.b === id && widened.has(b.a)));
+  const outside = (id: number) => !widened.has(id) && !(place(before, id).el === "H" && onPart(id));
+  for (const a of before.atoms) if (outside(a.id)) expect([a.id, place(after, a.id).x, place(after, a.id).y, place(after, a.id).z]).toEqual([a.id, a.x, a.y, a.z]);
+  for (const b of before.bonds) if (outside(b.a) && outside(b.b)) expect(after.bonds.find((x) => x.id === b.id)).toEqual(b);
+  expect(compared(stereoOf(before), stereoOf(after))).toEqual([]);
 }
 
 /** Each part asked by its atoms (ids), cleaned up alone. */
@@ -134,17 +149,16 @@ describe("Clean-up of a selected part", () => {
     ["1,4-dipropylbenzene", "CCCc1ccc(CCC)cc1", [4, 5, 6, 7, 11, 12], [[1, 2, 3], [8, 9, 10]]],
     ["a 1,4-disubstituted cyclohexane", "CCCC1CCC(CC)CC1", [4, 5, 6, 7, 10, 11], [[1, 2, 3], [8, 9]]],
   ] as const) {
-    it(`redraws the ring of ${what} drawn out of shape, each chain carried whole onto its new bond`, async () => {
+    it(`redraws the ring of ${what} drawn out of shape between its chains, which do not move`, async () => {
       const before = tangled(drawn(fromSmiles(smiles)), ring);
       const { after } = await cleanedPart(before, [...ring]);
       // the ring regular
       const own = after.bonds.filter((b) => ring.includes(b.a as never) && ring.includes(b.b as never));
       for (const b of own) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
-      // each chain congruent with itself before, its bond to the ring at the standard length
-      for (const branch of branches) {
-        for (const p of branch) for (const q of branch) expect(length(after, p, q)).toBeCloseTo(length(before, p, q), 6);
-      }
-      for (const b of after.bonds) if (ring.includes(b.a as never) !== ring.includes(b.b as never) && place(after, b.a).el !== "H" && place(after, b.b).el !== "H") expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+      // each chain exactly where it was, its bond to the ring within a bond of the standard length
+      expect(branches.flat().length).toBeGreaterThan(0);
+      expectRestHeld(before, after, ring);
+      for (const b of after.bonds) if (ring.includes(b.a as never) !== ring.includes(b.b as never) && place(after, b.a).el !== "H" && place(after, b.b).el !== "H") expect(Math.abs(length(after, b.a, b.b) - k)).toBeLessThanOrEqual(k);
     });
   }
 
@@ -218,6 +232,35 @@ describe("Clean-up of a selected part", () => {
     const { store } = canvas(before);
     await expect(cleanUp(store, ring, false, { part: { atoms: ring, bonds: [] } })).rejects.toThrow(`${PART_IN_PERSPECTIVE}.`);
     expect(store.getState().model).toEqual(before);
+  });
+
+  it("moves nothing outside the part, and keeps the look of every bond outside it: the structure reads back the same", async () => {
+    const smilesOf = (name: string) => benchmark.molecules.find((m) => m.name === name)!.smiles!;
+    // (the part: a ring system, by a test of its atoms and their neighbours)
+    const ringWhere = (input: LayoutInput, test: (atoms: number[], around: (a: number) => number[]) => boolean) => {
+      const facts = factsOf(input);
+      const sys = facts.ringSystems.find((s) => test(s.atoms, (a) => [...facts.around[a]]))!;
+      return sys.atoms.map((a) => a + 1);
+    };
+    const cases: [string, LayoutInput, (input: LayoutInput) => number[]][] = [
+      // a sugar ring of erythromycin: the one carrying the dimethylamino group, the macrocycle and the other sugar on it
+      ["erythromycin's desosamine", fromSmiles(smilesOf("Erythromycin")), (g) => ringWhere(g, (atoms, around) => atoms.length === 6 && atoms.some((a) => around(a).some((n) => g.atoms[n].el === "N")))],
+      // the phenyl of paclitaxel's side chain on the carbon that bears the NH, a centre drawn with a wedge
+      ["paclitaxel's side-chain phenyl", fromSmiles(smilesOf("Paclitaxel")), (g) => ringWhere(g, (atoms, around) => atoms.length === 6 && atoms.some((a) => around(a).some((c) => !atoms.includes(c) && around(c).some((n) => g.atoms[n].el === "N"))))],
+      // a ring hanging by one bond
+      ["a phenyl on a chain", fromSmiles("OCCCCc1ccccc1"), (g) => ringWhere(g, () => true)],
+      // a ring of a fused system: the system is the part, the chain on it held
+      ["a ring of cholesterol", fromSmiles(CHOLESTEROL), () => [10, 11, 12]],
+      // a chain between two rings
+      ["a chain between two rings", fromSmiles("c1ccccc1CC(C)CCc1ccccc1"), () => [7, 8, 9, 10, 11]],
+    ];
+    for (const [what, input, pick] of cases) {
+      const part = pick(input);
+      const before = drawn(input);
+      const { after } = await cleanedPart(before, part);
+      expect(after, what).not.toBe(before);
+      expectRestHeld(before, after, part);
+    }
   });
 
   for (const [what, smiles, part, words] of [

@@ -140,7 +140,7 @@ describe("the right-click menu", () => {
     expect(menu(target({ selection: "here", drawing: true }), { onEditLabel: none }).listed).not.toContain("Edit label");
   });
 
-  it("lists Clean up this part directly under Clean up this structure where part of the structure is selected, the key beside it", () => {
+  it("shows Clean up this part next after Clean up this structure where part of the structure is selected, the key on it alone", () => {
     const m = menu(target({ kind: "atom", id: 1, selection: "here" }), { onCleanUpPart: none });
     const names = [...m.icons, ...m.listed];
     expect(names.indexOf("Clean up this part")).toBe(names.indexOf("Clean up this structure") + 1);
@@ -148,6 +148,11 @@ describe("the right-click menu", () => {
     const key = (name: string) => new RegExp(`aria-label="${name}"[^>]*data-tip="${name} \\(`).test(m.html);
     expect([key("Clean up this part"), key("Clean up this structure")]).toEqual([true, false]);
     expect([...menu(target({ kind: "atom", id: 1 })).icons, ...menu(target({ kind: "atom", id: 1 })).listed]).not.toContain("Clean up this part");
+    // (on empty space, the selection's own entry cleans whole structures: the key on it only where the key does that too)
+    const tip = (html: string) => /aria-label="Clean up these structures"[^>]*data-tip="Clean up these structures \(/.test(html);
+    expect(tip(menu(target({ selection: "here", drawing: true })).html)).toBe(true);
+    expect(tip(menu(target({ selection: "here", drawing: true }), { keyCleansPart: true }).html)).toBe(false);
+    expect(key("Clean up this structure")).toBe(false);
   });
 
   it("puts what is done most to an atom first, as icons, Delete at the end, and lists the rest", () => {

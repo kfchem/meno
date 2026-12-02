@@ -2868,6 +2868,12 @@ function WorkspaceContent({
                 : structureAt(menu.kind, menu.id),
             )
           }
+          keyCleansPart={(() => {
+            // (the key, with a selection, cleans each structure it holds only some of by its part)
+            const { model, sel } = store.getState();
+            if (!sel.atoms.size && !sel.bonds.size) return false;
+            return fragmentsHolding(model, [...sel.atoms, ...model.bonds.filter((b) => sel.bonds.has(b.id)).map((b) => b.a)], false).some((f) => !!partSelected(model, f, sel.atoms, sel.bonds));
+          })()}
           onCleanUpPart={(() => {
             // (two or more atoms or bonds of the structure under the pointer selected, and the part they make less than all of it)
             const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;

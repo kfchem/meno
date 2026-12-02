@@ -1906,11 +1906,16 @@ All hover-based, as above.
     Ctrl/Cmd+Shift+K draws that part afresh - widened to whole ring
     systems, ending at single bonds in no ring - between the rest's atoms,
     and nothing else of the structure is redrawn (docs/LAYOUT-2D.md, *A
-    part between fixed neighbours*): the rest keeps its places, wedges, H's
-    and depth, a branch on two bonds or more carried whole onto its new
-    bond. The right-click menu lists *Clean up this part* directly under
-    *Clean up this structure*, which still cleans the whole; the key is
-    shown beside the one it does. Nothing selected, the whole structure, or
+    part between fixed neighbours*): every atom outside the part stays
+    exactly where it is and every bond outside it keeps its look - its
+    wedges, H's and depth - and the structure reads back the same. A
+    centre beside the part keeps its wedges on its own bonds; one on its
+    bond to the part is turned to hashes and back where only that keeps
+    its configuration. The right-click menu shows *Clean up this part* as
+    an icon next to *Clean up this structure* (to its right), which still
+    cleans the whole; the key is shown only on the entry it runs - with
+    part of a structure selected, not on the entries that clean whole
+    structures. Nothing selected, the whole structure, or
     one atom or one bond of it (a bond with its two ends is one): the whole
     structure, as before. Of several structures, one wholly selected is
     cleaned whole and one partly selected by its part, in one undo step.
