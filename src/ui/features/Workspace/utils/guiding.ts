@@ -2,7 +2,7 @@ import type { EditorStore } from "../store";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
-import { besidesBoxes, selectedBox } from "./extent";
+import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
 
 type Pt = { x: number; y: number };
 /** The keys held at a step of a move: Ctrl (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
@@ -38,13 +38,15 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
  * press, on the screen - it says, at each step, how far it goes for a move
  * of (`dx`, `dy`), and shows what lines up; `end` takes the guides away.
  * Shift keeps the move to the way it goes most; Ctrl (⌘) holds them off.
+ * `alone` names one arrow moved by itself, selected or not: its own box is
+ * what moves, and it is no other's to line up with.
  */
-export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt): { step: (dx: number, dy: number, keys: Held) => Pt; end: () => void } {
+export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone?: { arrow: number }): { step: (dx: number, dy: number, keys: Held) => Pt; end: () => void } {
   const st = store.getState();
   const style = styleNow(store);
   const px = pixelOn(toWorld, from);
-  const moving = selectedBox(st, style, 1 / px, undefined, true);
-  const others = moving ? nearOf(moving, besidesBoxes(st, style), NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
+  const moving = alone ? arrowBoxOf(st, alone.arrow) : selectedBox(st, style, 1 / px, undefined, true);
+  const others = moving ? nearOf(moving, besidesBoxes(st, style, undefined, alone), NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
   let heldY = false;

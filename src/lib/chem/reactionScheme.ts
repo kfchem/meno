@@ -250,6 +250,26 @@ export function schemeOutlines(scheme: { arrows?: readonly DrawnArrow[]; pluses?
 /** A new reaction arrow's length, in bonds: what a file's arrow is given too. */
 export const ARROW_LENGTH_BONDS = 8 / 3;
 
+/** The steps an arrow's direction is drawn in: 15 degrees, as a bond's. */
+export const ARROW_STEP = Math.PI / 12;
+
+/** A direction (radians) taken to the nearest whole `step`. */
+export function steppedAngle(angle: number, step: number): number {
+  return Math.round(angle / step) * step;
+}
+
+/**
+ * Where an arrow drawn from `from` ends for a pointer at `pointer`: its
+ * direction in steps of 15 degrees - level and upright among them - its
+ * length as pointed; as pointed, with `free`.
+ */
+export function drawnArrowPoint(from: P, pointer: P, free = false): P {
+  if (free) return { x: pointer.x, y: pointer.y };
+  const len = Math.hypot(pointer.x - from.x, pointer.y - from.y);
+  const angle = steppedAngle(Math.atan2(pointer.y - from.y, pointer.x - from.x), ARROW_STEP);
+  return { x: from.x + len * Math.cos(angle), y: from.y + len * Math.sin(angle) };
+}
+
 /**
  * The arrow with one end - its point (`head`) or its tail - taken to
  * `pointer`, the other end staying at `fixed`: its direction a multiple of
@@ -262,7 +282,7 @@ export function reshapedArrow(
   { step, minLength }: { step?: number; minLength: number },
 ): SchemeArrow {
   let angle = Math.atan2(pointer.y - fixed.y, pointer.x - fixed.x);
-  if (step) angle = Math.round(angle / step) * step;
+  if (step) angle = steppedAngle(angle, step);
   const length = Math.max(minLength, Math.hypot(pointer.x - fixed.x, pointer.y - fixed.y));
   const moving = { x: fixed.x + Math.cos(angle) * length, y: fixed.y + Math.sin(angle) * length };
   const [from, to] = end === "head" ? [fixed, moving] : [moving, fixed];

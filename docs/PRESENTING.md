@@ -213,7 +213,7 @@ words, a width they break into lines at, and how their lines lie.
   from end to end of what lines up. Spaces between things in a row or a
   column come to the same as others there, each marked. Made larger or
   smaller, a thing takes another's width or height.
-- **For what is moved whole** - the selection, a structure, words, a
+- **For what is moved whole** - the selection, a structure, words, an arrow, a
   picture, a shape, a slide, a PDF, a molecule in 3D - and what is made
   larger or smaller. An atom dragged alone keeps its own snapping to the
   drawing's lengths and angles.

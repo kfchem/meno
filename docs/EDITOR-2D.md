@@ -2346,7 +2346,7 @@ All hover-based, as above.
   adamantyl - is told so too: on the safe side.
 - Reaction arrows, "+" and text: create, move, edit, delete. (An arrow or
   a "+" is added from Quick Add, where it was opened: the arrow pointing right, two and two-thirds of a bond long.
-  Either is moved by dragging it and deleted by Delete or Backspace under
+  Either is moved by dragging it - an arrow dragged alone lines up with what is near, as anything moved whole (docs/PRESENTING.md, *Guides*) - and deleted by Delete or Backspace under
   the pointer, or from its menu. The arrow under the pointer shows a handle
   at each end: dragged, that end goes where the pointer goes and the other
   stays, its direction in steps of 15 degrees, as a bond's, or freely after
@@ -2389,8 +2389,9 @@ All hover-based, as above.
     same distance from that point, measured along and across its
     tail-to-point line.
   - **Drawn from point to point**: pressed on Quick Add's arrow and dragged,
-    from where Quick Add was opened to where the pointer is let go - Shift
-    to steps of 15 degrees - as one step; a click puts one as before.
+    from where Quick Add was opened to where the pointer is let go - in
+    steps of 15 degrees, as a bond's, or freely after a pause - as one
+    step; a click puts one as before.
   - **Saved** with all of it in the .meno and in Meno's own copies; an RXN
     file holds no arrow's kind, and writes a plain reaction whatever it is
     - only for an arrow with a structure drawn near its tail or its point:

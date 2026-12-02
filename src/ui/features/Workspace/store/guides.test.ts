@@ -35,6 +35,23 @@ describe("guides as what is selected is moved", () => {
     expect(state().guides).toBeNull();
   });
 
+  it("line an arrow moved by itself up with what is near, Shift keeping one way and the guide key holding them off", () => {
+    const { store, state } = editor();
+    // (a structure's middle at y 0; the arrow's 0.03 below it: 3 pixels)
+    state().addAtom(0, 0, "C");
+    state().addAtom(10, 0, "C");
+    const arrow = state().addArrow(5, -0.03, 0, 3);
+    const g = guideMove(store, toWorld, { x: 0, y: 0 }, { arrow });
+    expect(g.step(0.4, 0, keys).y).toBeCloseTo(0.03);
+    expect(state().guides?.lines.length).toBeGreaterThan(0);
+    // (Shift: across alone)
+    expect(g.step(1, 0.03, { ...keys, shiftKey: true })).toEqual({ x: 1, y: 0 });
+    // (the guide key: as moved)
+    expect(g.step(1, 0.03, { ...keys, ctrlKey: true, metaKey: true })).toEqual({ x: 1, y: 0.03 });
+    expect(state().guides).toBeNull();
+    g.end();
+  });
+
   it("change nothing in the page's state at a step that lines up with nothing, as none was shown", () => {
     const { store, state } = editor();
     const a = state().addCaption("Alpha", 0, 0);
