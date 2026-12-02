@@ -1,0 +1,82 @@
+import type { StateCreator } from "zustand";
+import type { EditorState } from "./types";
+
+/**
+ * The page has one selection (the maintainer, 2026-12-02: docs/WORKSPACE.md,
+ * *Selecting*): the atoms and bonds selected in a molecule in 3D
+ * (`chosen3d`) are it, or everything else selected is - never both. Every
+ * change of the store passes `oneSelection`: atoms or bonds selected in 3D,
+ * started or grown, let go of everything else selected; anything else
+ * selected lets go of them.
+ */
+
+/** Each kind selected besides the atoms and bonds selected in 3D, with nothing of it selected. */
+const NONE = {
+  sel: () => ({ atoms: new Set<number>(), bonds: new Set<number>() }),
+  sel3d: () => new Set<number>(),
+  selFlow: () => ({ sets: new Set<number>(), steps: new Set<number>() }),
+  pdfSel: () => null,
+  pdfBox: () => null,
+  selPictures: () => new Set<number>(),
+  selTexts: () => new Set<number>(),
+  selCaptions: () => new Set<number>(),
+  selPdfs: () => new Set<number>(),
+  selSlides: () => new Set<number>(),
+  selShapes: () => new Set<number>(),
+  selArrows: () => new Set<number>(),
+  selPluses: () => new Set<number>(),
+  selInks: () => new Set<number>(),
+  selCycles: () => new Set<number>(),
+} as const;
+type Other = keyof typeof NONE;
+const OTHERS = Object.keys(NONE) as Other[];
+type Held = Pick<EditorState, Other | "chosen3d">;
+
+/** Whether anything of a kind is selected. */
+function held(v: Held[Other]): boolean {
+  if (v == null) return false;
+  if (v instanceof Set) return v.size > 0;
+  if ("atoms" in v && v.atoms instanceof Set) return v.atoms.size > 0 || (v as { bonds: Set<number> }).bonds.size > 0;
+  if ("sets" in v && v.sets instanceof Set) return v.sets.size > 0 || (v as { steps: Set<number> }).steps.size > 0;
+  return true;
+}
+
+/**
+ * What a change from `prev` to `next` lets go of besides, for the page to keep one selection; null, nothing. Atoms or
+ * bonds selected in 3D anew (started, grown or changed) let go of every other kind; another kind selected anew lets go of
+ * them. (`next` read by key: a change names only what it changes.)
+ */
+export function oneSelectionOf(prev: Held, next: Partial<Held>): Partial<EditorState> | null {
+  const at = <K extends keyof Held>(k: K): Held[K] => (k in next ? (next[k] as Held[K]) : prev[k]);
+  const chosen = at("chosen3d");
+  if (!chosen) return null;
+  if (chosen !== prev.chosen3d) {
+    const out: Partial<EditorState> = {};
+    for (const k of OTHERS) if (held(at(k))) Object.assign(out, { [k]: NONE[k]() }, k === "sel" ? { selAnchor: null } : {});
+    return Object.keys(out).length ? out : null;
+  }
+  return OTHERS.some((k) => at(k) !== prev[k] && held(at(k))) ? { chosen3d: null } : null;
+}
+
+/** The store's maker, every change made to the store - by its actions, or set from outside (`setState`) - kept to one selection. */
+export function oneSelection(make: StateCreator<EditorState>): StateCreator<EditorState> {
+  return (set, get, api) => {
+    const setOne = (partial: unknown, replace?: boolean) => {
+      const prev = get();
+      const next = (typeof partial === "function" ? partial(prev) : partial) as Partial<EditorState>;
+      if (next === prev || next == null) return;
+      const fix = oneSelectionOf(prev, next);
+      (set as (p: unknown, r?: boolean) => void)(fix ? { ...next, ...fix } : next, replace);
+    };
+    api.setState = setOne as typeof set;
+    return make(setOne as typeof set, get, api);
+  };
+}
+
+/** The page's selection as it stands, every kind of it: to be put back as it was (`setState`). */
+export type SelectionHeld = Pick<EditorState, Other | "chosen3d" | "selAnchor">;
+export function selectionHeld(st: SelectionHeld): SelectionHeld {
+  const out = { chosen3d: st.chosen3d, selAnchor: st.selAnchor } as SelectionHeld;
+  for (const k of OTHERS) Object.assign(out, { [k]: st[k] });
+  return out;
+}

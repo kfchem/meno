@@ -1,8 +1,9 @@
 /**
  * Atom numbers shown on what is asked (docs/WORKSPACE.md, *Atom numbers*),
  * as R and S are (./stereoShown): what "Show" or "Hide" on a menu acts on -
- * the molecule in 3D right-clicked, or the atoms chosen in it, or the
- * selection there; and the atom right-clicked, alone - and what each says;
+ * right-clicked on an atom or a bond of a molecule in 3D, the atoms selected
+ * in it ("this atom's number", "these atoms' numbers"); elsewhere on it, the
+ * molecule whole, or the molecules selected with it - and what each says;
  * and the kinds of number offered, where those it acts on show some.
  */
 import { ATOM_NUMBER_KINDS, numbersShownOn, type AtomNumberKind } from "./atomNumbers";
@@ -18,7 +19,7 @@ export type NumbersItems = {
 };
 
 /** What a menu was opened on, as far as this looks into it. */
-export type NumbersMenuAt = { kind: string | null; id: number | null; selection: "none" | "elsewhere" | "here"; atom?: number };
+export type NumbersMenuAt = { kind: string | null; id: number | null; selection: "none" | "elsewhere" | "here"; atom?: number; parts3d?: true };
 
 type Held = {
   molecules3d: readonly Molecule3D[];
@@ -29,23 +30,19 @@ type Held = {
 export function numbersItemsFor(st: Held, at: NumbersMenuAt): NumbersItems | null {
   const molecule = (id: number | null) => st.molecules3d.find((m) => m.id === id);
   const of: NumbersOf = [];
-  let alone: { id: number; atom: number } | null = null;
   const c = st.chosen3d;
-  if (at.selection === "here") {
-    for (const id of st.sel3d) if (molecule(id)) of.push({ id });
-    const cm = c && !st.sel3d.has(c.id) ? molecule(c.id) : undefined;
-    if (cm && c && c.atoms.length) of.push({ id: c.id, atoms: [...c.atoms] });
-  } else if (at.kind === "molecule3d") {
+  // (what it is said to be on: the molecules, or one atom, or the atoms selected)
+  let said = "atom numbers";
+  if (at.parts3d) {
+    // (an atom or a bond of it right-clicked: the atoms selected in it)
     const m = molecule(at.id);
-    if (m) {
-      // (the atoms chosen in it; else all of it - and the atom right-clicked, alone)
-      if (c && c.id === m.id && c.atoms.length) of.push({ id: m.id, atoms: [...c.atoms] });
-      else {
-        of.push({ id: m.id });
-        if (at.atom != null && at.atom >= 0 && at.atom < m.atoms.length) alone = { id: m.id, atom: at.atom };
-      }
+    if (m && c && c.id === m.id && c.atoms.length) {
+      of.push({ id: m.id, atoms: [...c.atoms] });
+      said = c.atoms.length === 1 ? "this atom's number" : "these atoms' numbers";
     }
-  }
+  } else if (at.selection === "here") {
+    for (const id of st.sel3d) if (molecule(id)) of.push({ id });
+  } else if (at.kind === "molecule3d" && molecule(at.id)) of.push({ id: at.id! });
   if (!of.length) return null;
   const shown = (g: { id: number; atoms?: number[] }) => {
     const m = molecule(g.id);
@@ -54,11 +51,7 @@ export function numbersItemsFor(st: Held, at: NumbersMenuAt): NumbersItems | nul
     return (g.atoms ?? m.atoms.map((_, i) => i)).every((i) => on[i] === 1);
   };
   const all = of.every(shown);
-  const items: NumbersItems["items"] = [{ name: `${all ? "Hide" : "Show"} atom numbers`, show: !all, of }];
-  if (alone) {
-    const one = shown({ id: alone.id, atoms: [alone.atom] });
-    items.push({ name: `${one ? "Hide" : "Show"} this atom's number`, show: !one, of: [{ id: alone.id, atoms: [alone.atom] }] });
-  }
+  const items: NumbersItems["items"] = [{ name: `${all ? "Hide" : "Show"} ${said}`, show: !all, of }];
   // (the kinds, where those it acts on show numbers and could show another kind)
   const showing = of.map((g) => molecule(g.id)).filter((m): m is Molecule3D => !!m?.atomNumbers);
   const offered = ATOM_NUMBER_KINDS.filter((k) => showing.some((m) => k.has(m)));

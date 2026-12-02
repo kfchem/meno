@@ -16,6 +16,7 @@ import type { Caption, Cycle, EditorState, Growing3D, Model, PushArrow, PdfItem,
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
+import { oneSelection } from "./oneSelection";
 import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
 import { createUiSlice } from "./slices/uiSlice";
@@ -314,7 +315,8 @@ export function connectStoreToDocument(
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
-  const store = create<EditorState>((set, get) => ({
+  // (one selection on the page, whatever changes it: ./oneSelection)
+  const store = create<EditorState>()(oneSelection((set, get) => ({
     // Document state, mirrored. Never written directly: the slices edit the
     // document and the subscription below brings the change back here.
     ...mirrorOf(doc.getState(), NO_RECORDS),
@@ -375,6 +377,7 @@ export function createEditorStore(
     sel3d: new Set<number>(),
     selFlow: { sets: new Set<number>(), steps: new Set<number>() },
     chosen3d: null,
+    pressed3d: null,
     hoveredMeasure3d: null,
     measureEdit3d: null,
     copied3d: null,
@@ -471,7 +474,7 @@ export function createEditorStore(
     ...createConversationsSlice(doc, set, get),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
-  }));
+  })));
 
   return store;
 }

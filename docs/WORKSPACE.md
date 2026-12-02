@@ -78,7 +78,7 @@ built the way the 2D layers are, rather than the viewer moved in as it is.
    structures, its conformers and the results of its calculations are
    tied by which atom is which (a 2D atom's id, a 3D atom's index).
    - Any of them can be taken up from any view.
-   - Hovering or choosing atoms in one shows the same atoms in the others.
+   - Hovering or selecting atoms in one shows the same atoms in the others.
 3. **The workspace is a document.**
    - What is on the page - drawings, 3D molecules, text, PDFs, workflow
      steps - are items of one document. Each item has a place, and a 3D
@@ -143,7 +143,7 @@ built the way the 2D layers are, rather than the viewer moved in as it is.
 4. **Opening.** XYZ files, and MOL or SDF files with real 3D coordinates,
    open as 3D molecules on the canvas, by the Open button or a drop.
 5. **Working them.**
-   - Turn, move, zoom and choose, as the pointer table has it.
+   - Turn, move, zoom and select, as the pointer table has it.
    - Measurements from the right-click menu, holding across frames.
    - The frame slider and the energy ladder beside their molecule.
    - Ball-and-stick and space-filling.
@@ -231,8 +231,8 @@ Taken on 2026-10-03:
   | Under the pointer | Left drag | Right or middle drag | Wheel, pinch | Click |
   |---|---|---|---|---|
   | A 2D drawing | as today | moves the view | zooms the page | as today |
-  | A 3D molecule | turns it about its centre, with inertia; selected, moves it and all that is selected with it | moves the view | zooms the page | on an atom or a bond, chooses it |
-  | Empty page | moves the view | moves the view | zooms the page | chooses nothing |
+  | A 3D molecule | turns it about its centre, with inertia; selected whole, moves it and all that is selected with it | moves the view | zooms the page | on an atom or a bond, selects it after those clicked before |
+  | Empty page | moves the view | moves the view | zooms the page | selects nothing |
 
   - **A 3D molecule's reach** follows its shape: its atoms, its bonds and
     within its rings, and a few pixels about them, so a drag between two
@@ -314,26 +314,48 @@ Taken on 2026-10-03:
 
 Taken while stage 1 was built, on 2026-10-03:
 
-- **Choosing and selecting.**
-  - A click on an atom or a bond of a 3D molecule chooses it, or lets it
-    go. Atoms are chosen in order, up to four, as in the old viewer, and
-    bonds up to three; one in another molecule starts afresh. What is
-    chosen makes a measurement: atoms in the order chosen, or along the
-    bonds - one bond's length, two bonds' angle, three in a row their
-    torsion angle - an atom besides going on from an end it is bonded to.
-  - A long press selects the molecule whole. A click with Ctrl (⌘ on a
-    Mac) takes it into the selection or out of it.
+- **Selecting.** The gestures are those of 2026-10-03; since 2026-12-02
+  they make one selection (the maintainer: the atoms clicked for measuring
+  are the selection itself, not something beside it).
+  - A click on an atom or a bond of a 3D molecule selects it, or lets it
+    go. Atoms are selected in order, up to four, as in the old viewer, and
+    bonds up to three; one more, or one in another molecule, starts
+    afresh. What is selected makes a measurement: atoms in the order
+    clicked, or along the bonds - one bond's length, two bonds' angle,
+    three in a row their torsion angle - an atom besides going on from an
+    end it is bonded to. Each is drawn with a ring round its ball, a bond
+    with a sleeve.
+  - The page has one selection. Atoms or bonds selected in a 3D molecule
+    let go of everything else selected - the drawing's atoms and bonds,
+    molecules selected whole, and every other kind - and anything else
+    selected, by any gesture, lets go of them.
+  - A long press selects the molecule whole, drawn with a broad pale
+    outline. A click with Ctrl (⌘ on a Mac) takes it into the selection or
+    out of it.
   - A box, a lasso or select all takes 3D molecules by their centres,
     with the drawing.
-  - Delete, Cut, Copy and Escape include them. A drag on any of what is
-    selected moves all of it, drawing and molecules, as one step.
-- **The right-click menu on a 3D molecule:**
-  - a measurement of what is chosen of it (two, three or four atoms),
-    kept by the right-click that opens the menu;
-  - its other look, the 3D style's secondary or back to the primary (since
-    2026-10-10: *Styles in 3D*);
-  - reset orientation;
-  - cut, copy and delete.
+  - Delete, Cut, Copy and Escape include molecules selected whole. With
+    only atoms or bonds of a 3D molecule selected, Delete, Cut and Copy do
+    what they do with nothing selected - a molecule in 3D cannot lose an
+    atom - and take the molecule under the pointer, whole; Escape lets the
+    atoms and bonds go. A drag on any of what is selected moves all of
+    it, drawing and molecules, as one step; a drag on a molecule not
+    selected whole turns it, atoms selected in it or not.
+- **The right-click menu on a 3D molecule.** In 3D the thing under the
+  pointer is the atom or the bond, as in 2D (the maintainer, 2026-12-02):
+  - on an atom or a bond, the menu of the atoms and bonds selected in the
+    molecule - that one selected alone first, unless it is among them; the
+    molecule is not selected by it. The first line says what is selected
+    (*This atom*, *3 atoms*, *This bond*); then a measurement of it (two,
+    three or four atoms), and its R/S and atom numbers; then *Select this
+    molecule*, which selects it whole and lets the atoms go, and the
+    molecule's own rows, each acting on it alone: its other look, Turn
+    once, reset orientation, its frames and conformers, cut, copy and
+    delete (named as the molecule's);
+  - on the molecule selected whole, or off its atoms and bonds (between
+    them, within a ring), the molecule's own menu, it selected: its other
+    look, the 3D style's secondary or back to the primary (since
+    2026-10-10: *Styles in 3D*); reset orientation; cut, copy and delete.
 - **Measurements** are the document's:
   - a dashed line for a distance, or an arc and a faint fan for an angle
     or a torsion angle (IUPAC's sign), with the value beside;
@@ -1971,8 +1993,8 @@ space-filling side by side is better science than either alone.
   every molecule shown in it. Copies and the saved workspace carry it.
 - **One step.** A double-click on a molecule switches it to its other
   look; with others selected with it, they all go to the clicked one's
-  other look, in one undo step. What the double-click's first click chose
-  is let go again. A double-click on a measurement's value is the
+  other look, in one undo step. The selection is again what it was before
+  the double-click's first click. A double-click on a measurement's value is the
   measurement's. The right-click menu's icon row has the same switch,
   named after the style it goes to and drawn as balls or as spheres.
 - **No jump.** Going over, each atom's ball grows or shrinks between its
@@ -2151,11 +2173,11 @@ its shape changes; what it is made of stays the drawing's business (draw
 it, then *Make again*). Holding values fixed while a force field tidies
 the rest is for later, through a plugin.
 
-- **Picking.** As before: atoms (or bonds) clicked in order choose what is
-  measured. With two, three or four chosen, the right-click menu has *Set
-  distance…*, *Set angle…* or *Set torsion angle…* beside *Measure …*: it
-  measures them, in the order chosen, and opens the value to be typed. A
-  measurement right-clicked has the same item.
+- **Picking.** As before: atoms (or bonds) clicked in order select what is
+  measured. With two, three or four selected, the right-click menu on one
+  of them has *Set distance…*, *Set angle…* or *Set torsion angle…* beside
+  *Measure …*: it measures them, in the order clicked, and opens the value
+  to be typed. A measurement right-clicked has the same item.
 - **The value.** A double-click on a measurement's value opens it to type
   a number (a comma and a true minus are read too): Enter sets it, Escape
   or leaving the field lets it go. A drag across the value sets it as the
@@ -2163,7 +2185,7 @@ the rest is for later, through a plugin.
   in one undo step; the pointer turns to the sideways one over it.
   Distances go from 0.5 to 20 Å, angles from 1 to 179°, and a torsion
   angle goes round (IUPAC's sign, as it is measured).
-- **What moves.** The side of the last atom chosen - for a torsion angle,
+- **What moves.** The side of the last atom clicked - for a torsion angle,
   of the third - cut off at the bond before it: along the bond for a
   distance, about the middle atom in the three atoms' plane for an angle,
   about the middle bond for a torsion angle. Where that bond is in a ring,
@@ -2212,10 +2234,11 @@ the atom, never beside it: with many atoms, a number set beside its atom,
 as R and S are, cannot be told from its neighbours'.
 
 - **What is shown.** The right-click menu has *Show atom numbers* and
-  *Hide atom numbers*, beside R/S, and acts as that does: on the molecule
-  right-clicked, or on the atoms chosen in it, or on the selection there.
-  Right-clicked on an atom with none chosen, the menu also has *Show this
-  atom's number* (or *Hide*), for that atom alone. A molecule keeps which
+  *Hide atom numbers*, beside R/S, and acts as that does: right-clicked on
+  an atom or a bond, on the atoms selected in the molecule - *Show this
+  atom's number* (or *Hide*) for one atom, *Show these atoms' numbers* for
+  more; elsewhere on it, on the molecule whole, or on the molecules
+  selected with it. A molecule keeps which
   atoms show their numbers: saved with the workspace and carried by a copy,
   each change one undo step.
 - **The kinds.** *Atom order*, the default, numbers the atoms from 1 in
