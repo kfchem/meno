@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { cipLabels } from "../chem/cip";
 import { identity } from "../chem/identity";
 import { compared, saidOf } from "../chem/perception/stereo/compare";
-import { BOLD_BETWEEN, BOLD_RING, BOLD_TO_LARGE, BOLD_TWO, HASHED_RING, linesOpen } from "../chem/perception/stereo/from2d";
+import { BOLD_BETWEEN, BOLD_RING, BOLD_TWO, HASHED_RING, linesOpen } from "../chem/perception/stereo/from2d";
 import { readStereo, unreadWhy, unsureStereo, type DrawnAtom, type DrawnBond } from "./drawn";
 import type { IdentityInput } from "../chem/identity";
 import { haworth } from "./testdata/projections";
@@ -117,8 +117,8 @@ describe("an unwedged bold bond out of a ring carbon to an end group, read as th
   });
 });
 
-describe("an unwedged bold bond that states nothing: the centre open, and why", () => {
-  it("to a phenyl: which end it belongs to is not said", () => {
+describe("an unwedged bold bond to an atom that is no place for a stereocentre", () => {
+  it("to a phenyl: read as the solid wedge it stands for, the ipso carbon trigonal - which end it belongs to not in doubt", () => {
     // (2-phenylcyclohexan-1-one's C2, its bond to the phenyl's ipso carbon bold: the phenyl a hexagon on out at 30 degrees, Kekule)
     const d = ketone([{ el: "C", hs: 0, at: 30, look: "bold" }]);
     const ipso = 7;
@@ -128,11 +128,15 @@ describe("an unwedged bold bond that states nothing: the centre open, and why", 
     ring.slice(1).forEach((p) => d.atoms.push({ ...p, el: "C", hs: 1 }));
     const at = (k: number) => (k === 0 ? ipso : ipso + k);
     for (let k = 0; k < 6; k++) d.bonds.push({ a: at(k), b: at((k + 1) % 6), order: k % 2 ? 1 : 2 });
-    expect(rs(d)).toBeUndefined();
-    expect(unreadWhy(d.atoms, d.bonds, 1)).toBe(BOLD_TO_LARGE);
-    expect(linesOpen(d.atoms, d.bonds).get(1)).toBe(BOLD_TO_LARGE);
-    expect(unsureStereo(d.atoms, d.bonds).atoms).toContain(1);
+    const wedged = { atoms: d.atoms, bonds: d.bonds.map((b) => (b.a === 1 && b.b === ipso ? { a: 1, b: ipso, order: 1, wedge: { narrow: 1, stereo: "up" as const } } : b)) };
+    expect(rs(d)).toBeDefined();
+    expect(rs(d)).toBe(rs(wedged));
+    expect(linesOpen(d.atoms, d.bonds).get(1)).toBeUndefined();
+    expect(unsureStereo(d.atoms, d.bonds).atoms).not.toContain(1);
   });
+});
+
+describe("an unwedged bold bond that states nothing: the centre open, and why", () => {
 
   it("between two stereocentres (2,3-butanediol's C2-C3 drawn bold): states neither, both open", () => {
     const atoms: DrawnAtom[] = [

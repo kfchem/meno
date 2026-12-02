@@ -2,7 +2,6 @@
 // (lib/layout/drawingOf `drawingRead`, lib/layout/drawn `readStereo`) reads none, in the reader's own words where its lines say why. Each
 // structure here a stand-in made for the test.
 import { describe, expect, it } from "vitest";
-import { BOLD_TO_LARGE } from "../../../../lib/chem/perception/stereo/from2d";
 import type { FigureRead, ReadAtom, ReadBond } from "../../../../lib/figure/read";
 import { drawingModelOf, FISCHER_CROSS, NOT_DRAWN, structureOf } from "../../../../lib/figure/structure";
 import { drawingRead } from "../../../../lib/layout/drawingOf";
@@ -64,7 +63,7 @@ describe("the figure's note of a stereocentre none is read at", () => {
     expect(pageRead(f)).toEqual([0]);
   });
 
-  it("a bold plain bond to a phenyl, no wedge: which end it belongs to not said - the words once", () => {
+  it("a bold plain bond to a phenyl, no wedge: the ipso carbon no place for a stereocentre - read, no note", () => {
     const ph = ring6(-1.73, -1);
     const f = figure(
       chloro({ bold: true }, ph, [
@@ -76,8 +75,8 @@ describe("the figure's note of a stereocentre none is read at", () => {
         [8, 3],
       ]),
     );
-    const said = [...noted(f)];
-    expect(said).toEqual([[0, `${BOLD_TO_LARGE[0].toUpperCase()}${BOLD_TO_LARGE.slice(1)}: none is read here.`]]);
+    expect(noted(f).size).toBe(0);
+    expect(pageRead(f)).toEqual([0]);
   });
 
   it("a hashed line between two stereocentres: the words the reader gives, where before the figure said nothing", () => {

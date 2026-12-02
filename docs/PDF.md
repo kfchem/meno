@@ -1558,7 +1558,8 @@ it where it lies out of view.
     near edge is a little over twice - a bold one - but not one more than two
     and a half bonds long that meets others only square, or none: a frame's
     side, a graph's axis, a page's rule. A bold line is a bond drawn thick,
-    toward the viewer (2026-11-13) - from a stereocentre to an end group, a
+    toward the viewer (2026-11-13) - from a stereocentre to an end group, or
+    to an atom that is no place for a stereocentre, a
     single one read as the solid wedge it stands for (*A hashed or bold
     line read*, EDITOR-2D.md; since 2026-12-03): single, or double where a thin line,
     shorter than it (under 0.85 of its length), runs inside it within the

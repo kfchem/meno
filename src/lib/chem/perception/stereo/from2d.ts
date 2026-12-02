@@ -43,8 +43,10 @@
  *   (`lift`); a bond's hashed look with no wedge states no centre but where
  *   the text grades it acceptable: a hashed line, or a hashed wedge drawn
  *   the wrong way round, from a stereocentre to an end group, read as the
- *   hashed wedge it states (`linesRead`). A bold bond with no wedge from a
- *   stereocentre to an end group is read on the same terms as the solid
+ *   hashed wedge it states (`linesRead`) - and, beside the text, to an atom
+ *   that is no place for a stereocentre at all, which end it belongs to not
+ *   in doubt. A bold bond with no wedge from a stereocentre to such an end
+ *   is read on the same terms as the solid
  *   wedge it stands for - a departure from ST-0.3, which does not accept
  *   it, for a notation in very common use (the maintainer, 2026-12-03);
  *   a bold ring bond is a ring's near edge in perspective (ST-3.3).
@@ -140,7 +142,8 @@ export type DrawnBond = {
   hashed?: boolean;
   /**
    * A bond drawn bold, or as a near edge: in a ring, the edge of a ring in perspective that is the nearer; out of a stereocentre to an
-   * end group with no wedge, read as the solid wedge it stands for (`linesRead`); else it states nothing.
+   * end group, or to an atom that is no place for a stereocentre, with no wedge, read as the solid wedge it stands for (`linesRead`);
+   * else it states nothing.
    */
   bold?: boolean;
   /** A hydrogen bond: no bond of the structure (perception/graph `ofTheStructure`), so read as if it were not there. */
@@ -1192,13 +1195,16 @@ export function lineOpenSaid(words: string): string {
  * Lines read as the wedges they stand for: hashes drawn as a line, and a hashed wedge drawn the wrong way round, as IUPAC grades them
  * (Brecher 2006, ST-0.3): acceptable, and read as "below" at the centre, only where the line runs from a stereocentre to an end group - an
  * atom with at most one other group not a hydrogen (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the centre with no
- * wedge of its own and no other such line. And a bold single bond with no wedge, on the same terms, read as "above" - the solid wedge it
+ * wedge of its own and no other such line. Beside the text, the line is read so too where its other end is no place for a stereocentre
+ * whatever its size, by the core's candidates (perception/stereo/candidates): a trigonal carbon (an isopropenyl's, a vinyl's, an aryl
+ * ring's, a carbonyl's), a triply bonded carbon, an amide's or an amine's N - which end the line belongs to is then not in doubt; a
+ * place by its count of groups (an isopropyl's CH, a tert-butyl's C) or by its lone pair (a sulfoxide's S) is not such an end. And a bold single bond with no wedge, on the same terms, read as "above" - the solid wedge it
  * stands for (the maintainer, 2026-12-03: a notation in very common use, which ST-0.3 does not accept for drawing a configuration; Meno
  * reads it, and draws a wedge itself). Each such bond comes back as the wedge it states, narrow at the centre: one bold line and one
  * hashed line at a centre are both read, a quaternary centre with one group up and one down. A centre with a wedge narrow at it is read
  * from the wedge, the line not looked at. In every other case the line states nothing, and a centre with no wedge of its own is open,
- * saying why (`why`, by the centre): between two stereocentres; to a group of two other groups or more, which end it belongs to not
- * said; or two lines of one kind at it; or along a ring bond - a hashed one a ring's far edge in perspective, no configuration of either
+ * saying why (`why`, by the centre): between two stereocentres (or to a place for one by its lone pair); to a group of two other
+ * groups or more that is a place for a stereocentre, which end it belongs to not said; or two lines of one kind at it; or along a ring bond - a hashed one a ring's far edge in perspective, no configuration of either
  * end, nor a hashed wedge so. A bold ring bond is the near edge of a ring in perspective (ST-3.3), never a wedge: at a centre with a
  * depth the reading in perspective reads it, and nothing is said here; at one with none it states neither end. The end of a cumulated
  * double bond (an allene's) is no end group: a wedge out of it states the allene's axis. A solid wedge the wrong way round stays unread,
@@ -1232,10 +1238,15 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
     }
     return false;
   };
-  const centre = lineCentres(atoms, bonds);
+  // (the core's one answer for where a stereocentre can be - perception/stereo/candidates - which `centre` narrows)
+  const place = candidateCentres(atoms, bonds);
+  const centre = lineCentres(atoms, bonds, place);
   // (its other groups not hydrogens, the bond to `from` aside)
   const others = (i: number, from: number) => around[i].filter((n) => n !== from && !isH(n)).length;
   const endGroup = (i: number, from: number) => others(i, from) <= 1 && !cumulatedEnd(i);
+  // (an end the line is read from: an end group, or an atom that is no place for a stereocentre whatever its size - a trigonal or a
+  //  triply bonded carbon, an amide's or an amine's N - so that which end the line belongs to is not in doubt; an allene's end stays none)
+  const readFrom = (i: number, from: number) => endGroup(i, from) || (!place(i) && !cumulatedEnd(i));
   const wedged = (i: number) => bonds.some((b) => b.wedge && b.wedge.narrow === i && (b.a === i || b.b === i));
   // (for the words alone - the centre is open either way: whether the far end looks a stereocentre, its four groups unlike by what each
   // first atom is - an isopropyl's CH, its two methyls alike, does not)
@@ -1260,7 +1271,7 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
     if (b.wedge?.stereo === "down" && !b.hashed) {
       const narrow = b.wedge.narrow;
       const wide = narrow === b.a ? b.b : b.a;
-      if (!centre(narrow) && endGroup(narrow, wide) && centre(wide) && !wedged(wide) && !hashedAt(wide).length && !ringBond(b)) out[k] = { ...b, wedge: { narrow: wide, stereo: "down" } };
+      if (!centre(narrow) && readFrom(narrow, wide) && centre(wide) && !wedged(wide) && !hashedAt(wide).length && !ringBond(b)) out[k] = { ...b, wedge: { narrow: wide, stereo: "down" } };
       return;
     }
     const kind = KINDS.find((x) => x.is(b));
@@ -1280,11 +1291,13 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
         say(c, kind.two);
         continue;
       }
-      if (endGroup(far, c) && !(centre(far) && !wedged(far) && endGroup(c, far))) {
+      if (readFrom(far, c) && !(centre(far) && !wedged(far) && endGroup(c, far))) {
         out[k] = { ...b, hashed: undefined, bold: undefined, wedge: { narrow: c, stereo: kind.stereo } };
         continue;
       }
-      if (!endGroup(far, c)) say(c, stereocentreLike(far) ? kind.between : kind.large);
+      // (else a place for a stereocentre at the far end: between two, where its groups look unlike or it is one by its lone pair - a
+      //  sulfoxide's S, a phosphine's P; else to a group of this size, whether its groups differ not this reading's to tell)
+      if (!readFrom(far, c)) say(c, stereocentreLike(far) || (place(far) && !centre(far)) ? kind.between : kind.large);
     }
   });
   return { bonds: out, why };
@@ -1294,10 +1307,9 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
 const boldLine = (b: DrawnBond): boolean => !!b.bold && b.order === 1 && !b.wedge && !b.hashed && !b.either;
 
 /** Whether atom `i` is a centre as `linesRead` takes one: four groups, its hydrogens counted, at most one of them an H, where the core's candidates put a centre. */
-function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (i: number) => boolean {
+function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], candidate = candidateCentres(atoms, bonds)): (i: number) => boolean {
   const degree = atoms.map(() => 0);
   for (const b of bonds) if (b.a !== b.b) [b.a, b.b].forEach((i) => degree[i]++);
-  const candidate = candidateCentres(atoms, bonds);
   return (i) => degree[i] + atoms[i].hs === 4 && atoms[i].hs <= 1 && candidate(i);
 }
 

@@ -368,7 +368,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   //  with each H drawn as an atom counted on its atom)
   const centres = centresOf(read, orders, els, charges, (i) => implicitHydrogens(els[i], valence[i], charges[i], radicals[i]));
   // (a hashed bond whose narrow end is not drawn - its hashes even - is a hashed line, read by the reader's one rule for lines
-  //  (perception/stereo/from2d `linesRead`): "below" at a stereocentre where the line runs to an end group, else nothing, the centre
+  //  (perception/stereo/from2d `linesRead`): "below" at a stereocentre where the line runs to an end group or to no place for a stereocentre, else nothing, the centre
   //  open and said. A wedge of which only the nearer end is known is narrow at the end that is a candidate centre: `centres`, the core's)
   const centre = (i: number) => centres.has(i);
   const bonds = read.bonds.map((b, i): StructureBond => {

@@ -49,9 +49,11 @@ describe("a hashed line, read as IUPAC grades it", () => {
   });
 
   it("to a group of two other groups or more - an isopropyl, a tert-butyl - is read as nothing: open, saying which end is not said", () => {
-    // (an isopropyl, a tert-butyl, a COOH's C)
-    for (const down of [["C", "C", "C"], ["C", "C", "C", "C"], ["C", "O", "O"]]) {
+    // (an isopropyl, its CH with its H, and a tert-butyl: each a place for a stereocentre by its count of groups, whether its groups
+    //  differ not the line's to tell)
+    for (const down of [["C", "C", "C"], ["C", "C", "C", "C"]]) {
       const d = centre(down, "line");
+      if (down.length === 3) d.atoms[4] = { ...d.atoms[4], hs: 1 };
       expect(tetra(d), down.join("")).toBeUndefined();
       expect(unreadWhy(d.atoms, d.bonds, 0)).toBe(HASHED_TO_LARGE);
       expect(unsureStereo(d.atoms, d.bonds).atoms).toContain(0);

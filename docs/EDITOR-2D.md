@@ -1380,7 +1380,16 @@ Both go together, because both touch every layer.
   to an end group - an atom with at most one other group not a hydrogen
   (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the
   centre with no wedge of its own and no other such line
-  (`perception/stereo/from2d` `linesRead`). A bold bond with no wedge (the
+  (`perception/stereo/from2d` `linesRead`). Beside the text, the line is
+  read so too where its other end is no place for a stereocentre whatever
+  its size, as the core's candidates have it: a trigonal carbon (an
+  isopropenyl's, a vinyl's, an aryl ring's, a carbonyl's or a carboxyl's),
+  a triply bonded carbon, an amide's or an amine's N - which end the line
+  belongs to is then not in doubt (the maintainer, 2026-12-03: a bold bar
+  or a row of hashes from a ring stereocentre to an isopropenyl, a phenyl
+  or an acyl group is among the commonest uses of the notation). A place
+  by its count of groups (an isopropyl's CH, a tert-butyl's C) is not such
+  an end, whether or not its groups differ. A bold bond with no wedge (the
   bold bond) is read on the same terms as "above", the solid wedge it
   stands for (the maintainer, 2026-12-03: a notation in very common use).
   This is a departure in what Meno reads: ST-0.3 does not accept the
@@ -1391,7 +1400,8 @@ Both go together, because both touch every layer.
   looked at. Otherwise the line states nothing, and a centre with no
   wedge of its own is open, saying why: "a hashed line between two
   stereocentres states neither", "a hashed line to a group of this size
-  does not say which end it belongs to" (an isopropyl, a phenyl, a COOH),
+  does not say which end it belongs to" (an isopropyl, a tert-butyl; to a
+  sulfoxide's S, a place by its lone pair, the "between" words),
   or "two hashed lines at one atom" - and for a bold line "a bold bond
   between two stereocentres states neither", "a bold bond to a group of
   this size does not say which end it belongs to", "two bold bonds at one
