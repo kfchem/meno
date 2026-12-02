@@ -460,12 +460,12 @@ export function Atoms2D() {
         if (copies) {
           cand.current.started = true;
           suppressDoubleClick?.(600);
-          const copied = dragCopy(store, toWorld, { x: cx, y: cy }, { kind: "atom", id: a.id }, (ev) => {
+          const copied = dragCopy(store, toWorld, { x: cx, y: cy }, { kind: "atom", id: a.id }, (up) => {
             resetCand();
             endedByInteractive.current = true;
             suppressDoubleClick?.(480);
-            endPanHold(ev.pointerId ?? pid);
-          });
+            endPanHold(up.pointerId ?? pid);
+          }, ev);
           if (copied) return;
         }
         const st = store.getState();

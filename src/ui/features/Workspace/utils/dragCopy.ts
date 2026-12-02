@@ -14,7 +14,9 @@ import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { dragsSelection, type SelectableKind } from "../store/slices/selectionSlice";
 import { DOUBLE_CLICK_MS } from "../constants";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { dragSelection } from "./dragSelection";
+import { selectionScheme } from "./selectionScheme";
 import { partTaken } from "./partTaken";
 import { keyedPress, onMoveOrClick, type PressKeys } from "./pressKeys";
 
@@ -33,16 +35,20 @@ export function pressedSelected(st: EditorState, p: Pressed): boolean {
   switch (p.kind) {
     case "atom":
       return dragsSelection(st, p.id);
-    case "bond":
-      return st.sel.bonds.has(p.id);
+    case "bond": {
+      // (its two atoms selected with more, as Ctrl/⌘-clicks on atoms leave a selection: the bond is in it)
+      const b = st.model.bonds.find((x) => x.id === p.id);
+      return st.sel.bonds.has(p.id) || (!!b && st.sel.atoms.has(b.a) && st.sel.atoms.has(b.b) && dragsSelection(st, b.a));
+    }
     case "molecule3d":
       return st.sel3d.has(p.id);
+    // (an arrow, a "+" or words among the atoms selected - as a box leaves a scheme - are the selection's: utils/selectionScheme)
     case "arrow":
-      return st.selArrows.has(p.id);
+      return st.selArrows.has(p.id) || selectionScheme(st).arrows.some((a) => a.id === p.id);
     case "plus":
-      return st.selPluses.has(p.id);
+      return st.selPluses.has(p.id) || selectionScheme(st).pluses.some((x) => x.id === p.id);
     case "caption":
-      return st.selCaptions.has(p.id);
+      return st.selCaptions.has(p.id) || selectionScheme(st).captions.some((c) => c.id === p.id);
     case "text":
       return st.selTexts.has(p.id);
     case "ink":
@@ -80,7 +86,7 @@ function selectPressed(store: EditorStore, p: Pressed): void {
  * it began is taken back, as one let go of by Escape. Returns false where
  * there was nothing to copy, nothing changed.
  */
-export function dragCopy(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, p: Pressed, done: (ev: PointerEvent, moved: boolean) => void): boolean {
+export function dragCopy(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, p: Pressed, done: (ev: PointerEvent, moved: boolean) => void, first?: PointerEvent): boolean {
   const was = selectionOf(store.getState());
   const back = () => store.setState(was);
   if (!pressedSelected(store.getState(), p)) selectPressed(store, p);
@@ -91,6 +97,9 @@ export function dragCopy(store: EditorStore, toWorld: (cx: number, cy: number) =
     return false;
   }
   const gesture = `copy-${performance.now()}`;
+  // (what was there before the copy - the first scheme's arrows, "+" signs and words under the copy - stays, the copy's own go)
+  const st0 = store.getState();
+  const leave = { arrows: new Set(st0.arrows.map((a) => a.id)), pluses: new Set(st0.pluses.map((x) => x.id)), captions: new Set(st0.captions.map((c) => c.id)) };
   store.getState().pasteModel(taken.part, undefined, gesture);
   dragSelection(
     store,
@@ -103,15 +112,15 @@ export function dragCopy(store: EditorStore, toWorld: (cx: number, cy: number) =
       }
       done(ev, moved);
     },
-    { gesture, letGo: back },
+    { gesture, letGo: back, leave, first },
   );
   return true;
 }
 
 /** The thing pressed moved from `from`, as the selection is - selected alone first where it is not selected - kept on one axis while Shift is held. */
-export function dragPressed(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, p: Pressed, done: (ev: PointerEvent, moved: boolean) => void): void {
+export function dragPressed(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, p: Pressed, done: (ev: PointerEvent, moved: boolean) => void, first?: PointerEvent): void {
   if (!pressedSelected(store.getState(), p)) selectPressed(store, p);
-  dragSelection(store, toWorld, from, done);
+  dragSelection(store, toWorld, from, done, first ? { gesture: `drag-${performance.now()}`, first } : undefined);
 }
 
 /** What a press on a thing with keys held turns out to be, let go before it moved: added or taken out, a path, or a click as with no key. */
@@ -130,6 +139,7 @@ export function pressWithKeys(
   ev: PressKeys & { clientX: number; clientY: number; pointerId?: number },
   p: Pressed,
   then: { click: (kind: KeyedClick, up: PointerEvent) => void; move?: (m: PointerEvent) => void; path?: boolean },
+  mac = IS_MAC,
 ): void {
   const keys: PressKeys = { shiftKey: ev.shiftKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, altKey: ev.altKey };
   const from = { x: ev.clientX, y: ev.clientY };
@@ -141,16 +151,16 @@ export function pressWithKeys(
   };
   onMoveOrClick(from, {
     moved: (m) => {
-      if (keyedPress(keys, true) === "copy") {
-        if (!dragCopy(store, toWorld, from, p, end)) store.getState().endPanHold(m.pointerId);
+      if (keyedPress(keys, true, mac) === "copy") {
+        if (!dragCopy(store, toWorld, from, p, end, m)) store.getState().endPanHold(m.pointerId);
         return;
       }
       if (then.move) return then.move(m);
-      dragPressed(store, toWorld, from, p, end);
+      dragPressed(store, toWorld, from, p, end, m);
     },
     click: (u) => {
       store.getState().endPanHold(u.pointerId);
-      then.click(keyedPress(keys, false, undefined, then.path) as KeyedClick, u);
+      then.click(keyedPress(keys, false, mac, then.path) as KeyedClick, u);
     },
   });
 }

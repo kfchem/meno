@@ -309,14 +309,14 @@ export default function BondsPick2D() {
         if (native && copiesOnDrag(native)) {
           const from = { x: native.clientX, y: native.clientY };
           onMoveOrClick(from, {
-            moved: () => {
+            moved: (m) => {
               // (no click of the bond's, now)
               clickState.current.armed = false;
               clickState.current.downBondId = null;
               dragCopy(store, toWorld, from, { kind: "bond", id: b.id }, (ev) => {
                 store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
                 endPanHold(ev.pointerId ?? null);
-              });
+              }, m);
             },
             click: () => {},
           });

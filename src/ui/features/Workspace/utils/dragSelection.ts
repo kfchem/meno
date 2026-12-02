@@ -28,14 +28,16 @@ export const selectionMoving = { active: false };
  * let go of by Escape did: it was no click). `step`: the step it is made in
  * where it began already - a copy put down to be dragged (`pasteModel` with
  * its `gesture`), which Escape takes back with it - and what is told of the
- * Escape (`letGo`).
+ * Escape (`letGo`); the arrows, "+" signs and words it does not carry though
+ * they lie among what it moves (`leave`: a copy's first, under the copy as it
+ * is put down); and the move that began it (`first`), gone with at once.
  */
 export function dragSelection(
   store: EditorStore,
   toWorld: (cx: number, cy: number) => Pt,
   from: Pt,
   done: (ev: PointerEvent, moved: boolean) => void,
-  step?: { gesture: string; letGo?: () => void },
+  step?: { gesture: string; letGo?: () => void; leave?: { arrows: Set<number>; pluses: Set<number>; captions: Set<number> }; first?: PointerEvent },
 ) {
   const st = store.getState();
   // (a set selected takes what it holds along, selected or not)
@@ -49,7 +51,11 @@ export function dragSelection(
   const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)
-  const among = selectionScheme(st, takenAtoms);
+  const carried = selectionScheme(st, takenAtoms);
+  const leave = step?.leave;
+  const among = leave
+    ? { arrows: carried.arrows.filter((a) => !leave.arrows.has(a.id)), pluses: carried.pluses.filter((p) => !leave.pluses.has(p.id)), captions: carried.captions.filter((c) => !leave.captions.has(c.id)) }
+    : carried;
   const words = [...among.captions, ...st.captions.filter((c) => onCycles.some((o) => o.captions.includes(c.id)) && !among.captions.some((w) => w.id === c.id)).map((c) => ({ id: c.id, x: c.x, y: c.y }))];
   const solids = st.molecules3d.filter((m) => takenSolids.has(m.id)).map((m) => ({ id: m.id, at: m.at }));
   const steps = st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
@@ -161,4 +167,5 @@ export function dragSelection(
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("keydown", onKey, true);
+  if (step?.first) onMove(step.first);
 }

@@ -434,7 +434,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             store.getState().endPanHold(u.pointerId);
             swallowClick();
             invalidate();
-          });
+          }, e);
           if (copied) return;
           gesture.current = g;
         }
