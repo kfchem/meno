@@ -246,12 +246,19 @@ group of each, and whether the two are on one side (`Cumulated`).
   a worker, the last structures' answers kept. A unit asked for with none
   says why while the pointer is on it (*No label, and why*); a Z or E that
   turns in the mirror image says so.
-- **On a molecule in 3D** (lib/chem/cip/in3d): every candidate unit read
-  from where its atoms are - an atom of four bonds and a double bond by
-  its places (lib/chem/perception/stereo/from3d `configuredFrom`), an atom of three by
-  Meno's rule on lone pairs (lib/chem/lonePairsIn3d) - never the toolkit's
-  list of centres, and the CIP's own ranking deciding which have a
-  descriptor. A double bond in a ring of seven atoms or fewer has none of
+- **On a molecule in 3D** (lib/chem/cip/in3d): the units are the
+  drawing's - Meno's candidates (lib/chem/perception/stereo/candidates) of
+  the molecule with its plain hydrogens counted on the atoms they are on -
+  each read from where its atoms are: a centre of four groups and a double
+  bond by its places (lib/chem/perception/stereo/from3d `configuredFrom`), a
+  centre of three and a lone pair by its pyramid (lib/chem/lonePairsIn3d) -
+  never the toolkit's list of centres, and the CIP's own ranking deciding
+  which have a descriptor. So an amidine's C=N, whose H moves between its
+  two N, has no E or Z in 3D, as on the drawing; an aluminate's Al, whose
+  four groups are not surely tetrahedral, no R or S; and an atom of four
+  groups is a unit whatever the orders of its bonds, as on the drawing (a
+  carbon drawn with five bonds then says it is unsure). A double bond in a
+  ring of seven atoms or fewer has none of
   its own, and a cumulated double bond none: an allene's axis is read from
   the turn between its ends' groups, an odd cumulene's E or Z from their
   sides, each shown on the first double bond of its run. An allene whose
@@ -274,8 +281,11 @@ group of each, and whether the two are on one side (`Cumulated`).
 - **A protonated amine's N (R3NH+)** has none, on the drawing or in 3D:
   in solution it gives its H up and takes one back, turning over as it
   does - but where its amine's N keeps its configuration by Meno's rule on
-  lone pairs (a small cage's bridgehead), it keeps it too
-  (lib/chem/perception/stereo/lonePairs `protonatedAmineHeld`).
+  lone pairs (a small cage's bridgehead, an N-chloroaziridine's N), it
+  keeps it too, and is a centre as its amine's is: a wedge at it is read
+  on the drawing, its R or S given in 3D (lib/chem/perception/stereo/candidates,
+  which asks lib/chem/perception/stereo/lonePairs `protonatedAmineHeld`). One
+  that turns over says so where a label would be.
 - **The plugin's labels are never read.**
 
 ## No label, and why
