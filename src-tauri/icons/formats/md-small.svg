@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A Markdown text opened by Meno, for 16 to 32 pixels: the sheet's lines bolder, the band and its letters larger, no mark. -->
+  <path d="M232 64h416l184 184v680a32 32 0 0 1-32 32H232a32 32 0 0 1-32-32V96a32 32 0 0 1 32-32z" fill="#ffffff" stroke="#c9d1d9" stroke-width="40" stroke-linejoin="round"/><path d="M648 64v152a32 32 0 0 0 32 32h152" fill="#eef1f4" stroke="#c9d1d9" stroke-width="40" stroke-linejoin="round"/>
+  <rect x="140" y="440" width="744" height="420" rx="40" fill="#1a1f2b"/>
+  <path d="M464.6 600.7L463.3 600.7L445.5 637.3L398.3 724.4L351.1 637.3L333.3 600.7L332 600.7L332 766L290.7 766L290.7 535.7L339.9 535.7L399 648.2L400.3 648.2L458.7 535.7L505.9 535.7L505.9 766L464.6 766ZM560 535.7L643.8 535.7Q666.3 535.7 684.6 542.9Q702.9 550.2 715.9 564.5Q729 578.9 736.1 600.5Q743.2 622.1 743.2 650.8Q743.2 679.5 736.1 701.2Q729 722.8 715.9 737.1Q702.9 751.5 684.6 758.7Q666.3 766 643.8 766L560 766ZM643.8 727.4Q668.3 727.4 682.6 713Q697 698.7 697 669L697 632.7Q697 603 682.6 588.6Q668.3 574.3 643.8 574.3L603.6 574.3L603.6 727.4Z" fill="#ffffff"><title>MD</title></path>
+</svg>
