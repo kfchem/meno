@@ -21,7 +21,8 @@ import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { addPageIcon } from "../pageGl/icons";
-import type { FrameTab } from "../pageGl/frameParts";
+import { FRAME_CURSOR, type FrameTab } from "../pageGl/frameParts";
+import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
 import type { Rect, Region, Side } from "../pageGl/hits";
@@ -222,16 +223,18 @@ export default function ConversationFrames() {
     const p = pageAt(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, camera as THREE.Camera);
     return { x: p.x, y: p.y };
   };
-  /** A press followed till its button comes up: each move told where the pointer is on the page; at the end, whether it moved past a click's reach. */
-  const follow = (start: PagePointer, move: (at: { x: number; y: number }) => void, end: (moved: boolean) => void) => {
+  /** A press followed till its button comes up: each move told where the pointer is on the page; at the end, whether it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost. */
+  const follow = (start: PagePointer, move: (at: { x: number; y: number }) => void, end: (moved: boolean) => void, held?: CursorName) => {
     const from = start.screen;
     let moved = false;
+    const letCursorGo = held ? holdCursor(held) : null;
     const onMove = (e: PointerEvent) => {
       if (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < MOV_PX) return;
       moved = true;
       move(pageOf(e));
     };
     const onUp = () => {
+      letCursorGo?.();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       end(moved);
@@ -352,6 +355,7 @@ export default function ConversationFrames() {
                 store.getState().resizeConversation(c.id, f, gesture);
               },
               () => {},
+              FRAME_CURSOR[side],
             );
           },
           hover: (key, on) => {

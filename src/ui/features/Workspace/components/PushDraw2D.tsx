@@ -12,6 +12,7 @@ import { partAt, pushShapes, pushTargetAt } from "../utils/pushes";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
+import { writeCursor } from "../../../theme/cursors";
 
 /**
  * An electron-pushing arrow being drawn (docs/EDITOR-2D.md,
@@ -106,13 +107,14 @@ export default function PushDraw2D() {
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("keydown", onKey, true);
-    el.style.cursor = "crosshair";
+    // (Meno's crosshair written on the canvas itself: over all else asked for there while it is drawn)
+    writeCursor(el, "crosshair");
     return () => {
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("keydown", onKey, true);
-      el.style.cursor = "";
+      writeCursor(el, null);
     };
     // (begun, or let go: the listeners are the drawing's while it lasts)
     // eslint-disable-next-line react-hooks/exhaustive-deps

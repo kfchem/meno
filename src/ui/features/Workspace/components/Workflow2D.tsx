@@ -50,7 +50,8 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { dragSelection } from "../utils/dragSelection";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
-import { FRAME_PX, tabStart } from "../pageGl/frameParts";
+import { FRAME_CURSOR, FRAME_PX, tabStart } from "../pageGl/frameParts";
+import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
 import { dropOn, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
@@ -762,12 +763,13 @@ export default function Workflow2D() {
   // (a card or a set being dragged: the wires not on it kept in their lanes till it is let go - `useWirePoints`)
   const [moving, setMoving] = useState(false);
 
-  /** A press followed: each move past MOV_PX, at its place on the page, and the button coming up - whether it moved; or lost, without a click (`onCancel`). */
-  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void) => {
+  /** A press followed: each move past MOV_PX, at its place on the page, and the button coming up - whether it moved; or lost, without a click (`onCancel`). `held`: Meno's pointer kept over the whole page till it ends (theme/cursors). */
+  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void, held?: CursorName) => {
     e.stopPropagation();
     const sx = e.clientX;
     const sy = e.clientY;
     let moved = false;
+    const letCursorGo = held ? holdCursor(held) : null;
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
       moved = true;
@@ -775,6 +777,7 @@ export default function Workflow2D() {
       invalidate();
     };
     const stop = () => {
+      letCursorGo?.();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onCancel, true);
@@ -857,6 +860,7 @@ export default function Workflow2D() {
           st.setQuickAdd({ at: worldOf(ev.clientX, ev.clientY), x: ev.clientX - r.left, y: ev.clientY - r.top, within: { width: r.width, height: r.height }, wire: from });
         }
       },
+      "crosshair",
     );
   };
 
@@ -888,6 +892,7 @@ export default function Workflow2D() {
           } else s.removeWire(was.id);
         } else if (there && there !== "empty" && "give" in there) wireTo(there.give, step, port);
       },
+      "crosshair",
     );
   };
 
@@ -953,6 +958,7 @@ export default function Workflow2D() {
         store.getState().sizeSet(set.id, side, f, gesture);
       },
       () => {},
+      FRAME_CURSOR[side],
     );
   };
 

@@ -1,6 +1,7 @@
 import type { Frame } from "../workflow/entries";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
 import { COLORS } from "../../../theme/colors";
+import type { CursorName } from "../../../theme/cursors";
 import type { PageIcon } from "./icons";
 import { textWidth, type PageText } from "./texts";
 import type { Region, Side } from "./hits";
@@ -69,7 +70,13 @@ export function frameLine(it: Pick<FrameTab, "tone" | "outward" | "level" | "loo
 const BAND = 2 * NAME_DOWN;
 
 const SIDES: readonly Side[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
-const CURSOR: Record<Side, string> = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", ne: "nesw-resize", sw: "nesw-resize", nw: "nwse-resize", se: "nwse-resize" };
+/**
+ * The pointer a frame's side or corner shows, Meno's own (theme/cursors), as
+ * a shape's handles show: up and down at its top and bottom, sideways at its
+ * sides, aslant at its corners as each points on the screen - and held
+ * through the drag that sizes it.
+ */
+export const FRAME_CURSOR: Record<Side, CursorName> = { n: "updown", s: "updown", e: "sideways", w: "sideways", ne: "corner-up", sw: "corner-up", nw: "corner-down", se: "corner-down" };
 
 /** How wide a tab's words are, in page pixels: its icon, and its name, status and warning, each after a gap. */
 export function tabWidthPx(tab: FrameTab["tab"], nameOnly = false): number {
@@ -132,7 +139,7 @@ export function frameTabParts(items: readonly FrameTab[]): { shapes: Shape[]; te
     // (what takes the pointer: its tab - along the frame's whole top, or its own box - and, where it is sized, its edges)
     if (it.noHits) continue;
     regions.push({ key: it.key, part: "tab", rect: { x0, y0: top - BAND, x1: it.tabOnly ? tabRight : x1, y1: top }, z: 1, cursor: "default" });
-    if (it.edges && !it.tabOnly) for (const side of SIDES) regions.push({ key: it.key, part: `edge:${side}`, band: { x0, y0, x1, y1, widthPx: FRAME_PX.edge, side }, z: 0, cursor: CURSOR[side] });
+    if (it.edges && !it.tabOnly) for (const side of SIDES) regions.push({ key: it.key, part: `edge:${side}`, band: { x0, y0, x1, y1, widthPx: FRAME_PX.edge, side }, z: 0, cursor: FRAME_CURSOR[side] });
   }
   return { shapes, texts, icons, regions };
 }
