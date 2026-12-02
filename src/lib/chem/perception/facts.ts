@@ -3,10 +3,12 @@
  * between two atoms, and the connected pieces. Kept per graph object in a WeakMap and made on first use, as `canonical.ts` keeps its classes
  * per input: two equal graphs that are different objects each have their own; the same object asked twice is given the same arrays.
  * The rings: a smallest set of them, each atom's, each bond's, the size of the smallest ring through a bond or an atom, and the ring systems (rings
- * sharing an atom) and fused sets (rings sharing a bond) - worked out on first use, from the graph's distinct bonds (`distinctEdges`).
+ * sharing an atom) and fused sets (rings sharing a bond) - worked out on first use, from the graph's distinct bonds (`distinctEdges`). The
+ * sugar units and chains (`sugars`): worked out from the rings on their first asking, not with them.
  */
 import type { ChemGraph } from "./graph";
 import { distinctEdges, ringSystemsOf, fusedSetsOf, SMALL_RING, smallestRings, type Ring } from "./rings";
+import { sugarsOf, type Sugars } from "./sugars";
 
 export type Facts = {
   /** Each atom's neighbours, in the order of its bonds - a bond to itself, to an atom the graph does not have, or to an atom already bonded to it, counted once, by its first bond. */
@@ -39,6 +41,8 @@ export type Facts = {
   readonly ringSystems: readonly { atoms: number[]; rings: number[] }[];
   /** The fused sets: rings sharing a bond, each as the indices of its rings. */
   readonly fusedSets: readonly (readonly number[])[];
+  /** The sugar units, the chains they make, each chain's reducing end and whether it is free (./sugars). */
+  readonly sugars: Sugars;
 };
 
 /** A pair of atoms as one key, the lower first. */
@@ -74,6 +78,7 @@ export function factsOf(g: ChemGraph): Facts {
   let ringsMade: Rings | undefined;
   const ringed = (): Rings =>
     (ringsMade ??= ringsOfGraph(g, n));
+  let sugarsMade: Sugars | undefined;
   const facts: Facts = {
     around,
     bondsAt,
@@ -104,6 +109,9 @@ export function factsOf(g: ChemGraph): Facts {
     },
     get fusedSets() {
       return ringed().fused;
+    },
+    get sugars() {
+      return (sugarsMade ??= sugarsOf(g, facts));
     },
   };
   made.set(g, facts);

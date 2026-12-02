@@ -8,6 +8,7 @@ import type { LabelSide } from "./names";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
+import type { Sugars } from "../chem/perception/sugars";
 import { smallestRings } from "../chem/perception/rings";
 
 export type { CisTrans } from "../chem/perception/stereo/types";
@@ -124,6 +125,8 @@ export type Molecule = {
    * through a metal to its rings and on.
    */
   linked: number[][];
+  /** The sugar units and chains, as the core has them (`Facts.sugars`): asked once, here, and carried. */
+  sugars: Sugars;
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -367,6 +370,7 @@ export function perceive(input: LayoutInput): Molecule {
     systemOf,
     ringBonds,
     pieces,
+    sugars: facts.sugars,
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),

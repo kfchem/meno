@@ -16,6 +16,25 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
+import { factsOf } from "../chem/perception/facts";
+import type { SugarUnit } from "../chem/perception/sugars";
+
+/** The sugar units of a geometry measured with no units given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
+const sugarUnitsAsked = new WeakMap<readonly Edge[], readonly SugarUnit[]>();
+
+/** A geometry's sugar units: those it gives, else the core's, asked of its elements and bonds. */
+function sugarUnitsOf(g: Geometry): readonly SugarUnit[] {
+  if (g.sugars) return g.sugars;
+  if (!g.elements) return [];
+  const had = sugarUnitsAsked.get(g.edges);
+  if (had) return had;
+  const units = factsOf({
+    atoms: g.elements.map((el, i) => ({ el, ...(g.hydrogens ? { hs: g.hydrogens[i] } : {}) })),
+    bonds: g.edges.map(([a, b], i) => ({ a, b, order: g.orders?.[i] ?? 1 })),
+  }).sugars.units;
+  sugarUnitsAsked.set(g.edges, units);
+  return units;
+}
 
 export type Geometry = {
   x: readonly number[];
@@ -107,6 +126,11 @@ export type Geometry = {
    * counting it, and turns each sugar over last where it must.
    */
   sugarFaces?: boolean;
+  /**
+   * The sugar units, by this geometry's atoms, where the caller has them already (the core's `Facts.sugars`, asked once per
+   * structure): asked of the core here where not given.
+   */
+  sugars?: readonly SugarUnit[];
 };
 
 export type LayoutMetrics = {
@@ -1735,24 +1759,17 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
       );
       if (acid && y[a] > y[alpha] - 0.25 * L) readingOrder += 0.5;
     }
-    // a sugar - a ring of five or six with one oxygen in it, and oxygens on
-    // its carbons - drawn as its Haworth projection seen from above: the
-    // ring oxygen at the back, which is the top
-    for (const r of rings) {
-      if (r.length !== 5 && r.length !== 6) continue;
-      const ox = r.filter((a) => el[a] === "O");
-      if (ox.length !== 1 || r.some((a) => el[a] !== "C" && el[a] !== "O")) continue;
-      // (saturated, as a sugar's ring is: not a lactone, as artemisinin's is)
-      if (r.some((a) => neighbours[a].some((b) => orderAt(a, b) !== 1))) continue;
-      const hydroxylated = r.filter(
-        (a) => el[a] === "C" && neighbours[a].some((b) => !r.includes(b) && el[b] === "O"),
-      ).length;
-      if (hydroxylated < 2) continue;
+    // a sugar unit (the core's: lib/chem/perception/sugars) drawn as its
+    // Haworth projection seen from above: the ring oxygen at the back,
+    // which is the top
+    for (const unit of sugarUnitsOf(g)) {
+      const r = unit.atoms;
+      const ringO = unit.o;
       // A sugar hung on a macrolide's ring faces it, whichever side that is:
       // its anomeric carbon toward the aglycone, as erythromycin's are, and
       // so its ring oxygen wherever that then falls - but it is still seen
       // from the face its carbons number clockwise from.
-      const onMacrocycle = neighbours[ox[0]].some(
+      const onMacrocycle = neighbours[ringO].some(
         (c) =>
           r.includes(c) &&
           neighbours[c].some(
@@ -1765,7 +1782,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
       // (one hung from the macrocycle by an O of its own is turned over to
       // its face last, where the drawing is set without it; one the ring
       // runs through, a cyclodextrin's, is set with it)
-      const hung = neighbours[ox[0]].some(
+      const hung = neighbours[ringO].some(
         (c) =>
           r.includes(c) &&
           neighbours[c].some(
@@ -1778,27 +1795,20 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
       );
       if (hung && g.sugarFaces === false) continue;
       const ry = r.reduce((sum, a) => sum + y[a], 0) / r.length;
-      if (!onMacrocycle && y[ox[0]] < ry + 0.25 * L) readingOrder++;
-      // and its anomeric carbon - on the ring oxygen, with an oxygen or a
-      // nitrogen of its own: a glycoside's link, a nucleoside's base - on
-      // the right-hand side of the ring. Where two sugars are linked by
+      if (!onMacrocycle && y[ringO] < ry + 0.25 * L) readingOrder++;
+      // and its anomeric carbon - a glycoside's link, a nucleoside's base -
+      // on the right-hand side of the ring. Where two sugars are linked by
       // their anomeric carbons (sucrose) one of them cannot be; an aldose's
       // (the anomeric carbon on one carbon) keeps its place first.
       const rx = r.reduce((sum, a) => sum + x[a], 0) / r.length;
-      for (const c of neighbours[ox[0]]) {
-        if (!r.includes(c)) continue;
-        const own = neighbours[c].some((b) => !r.includes(b) && (el[b] === "O" || el[b] === "N"));
-        if (!own) continue;
-        const carbons = neighbours[c].filter((b) => el[b] === "C").length;
-        if (!onMacrocycle && x[c] < rx + 0.25 * L) readingOrder += carbons <= 1 ? 1 : 0.5;
-        // and the carbons numbered on from it clockwise round the ring, as
-        // the Haworth projection has them: the face it is seen from
-        const next = neighbours[c].find((b) => r.includes(b) && b !== ox[0]);
-        if (next != null) {
-          const turn = (x[c] - rx) * (y[next] - ry) - (y[c] - ry) * (x[next] - rx);
-          if (turn > 0) readingOrder += carbons <= 1 ? 1 : 0.5;
-        }
-      }
+      const c = unit.c1;
+      const carbons = neighbours[c].filter((b) => el[b] === "C").length;
+      if (!onMacrocycle && x[c] < rx + 0.25 * L) readingOrder += carbons <= 1 ? 1 : 0.5;
+      // and the carbons numbered on from it clockwise round the ring, as
+      // the Haworth projection has them: the face it is seen from
+      const next = r[1];
+      const turn = (x[c] - rx) * (y[next] - ry) - (y[c] - ry) * (x[next] - rx);
+      if (turn > 0) readingOrder += carbons <= 1 ? 1 : 0.5;
     }
     // (a chain's own C=O - a ketone's, an ester's, an amide's, the chain running on through its carbon either side: below)
     const chainCarbonyl = (a: number): number | null => {

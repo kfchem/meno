@@ -10,6 +10,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { chair, flipped, type FreePosition, type Solid } from "../../../../lib/chem/perception/projection/solids";
 import { drawn, type Drawn } from "../../../../lib/chem/perception/projection/views";
 import type { Atom, Bond } from "../store/types";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { standsAlone } from "../../../../lib/chem/perception/sugars";
 
 /** The drawing a tool makes: its atoms and bonds, the ring atoms' ids in the solid's order (atom 0 first), the solid as drawn (`drawn`), and how long a bond is drawn. */
 export type ChairDrawing = { atoms: Atom[]; bonds: Bond[]; ring: number[]; solid: Solid; scale: number; drawing: Drawn };
@@ -204,32 +206,11 @@ export function flipChairMoves(model: { atoms: Atom[]; bonds: Bond[] }, ring: re
  * from one of its atoms to another. What the tool flips and fuses on is a chair that stands alone (a fused pair is not one chair of the tool's).
  */
 export function ringAlone(model: { atoms: Atom[]; bonds: Bond[] }, ring: readonly number[]): boolean {
-  const inRing = new Set(ring);
-  const near = new Map<number, number[]>();
-  for (const b of model.bonds) {
-    near.set(b.a, [...(near.get(b.a) ?? []), b.b]);
-    near.set(b.b, [...(near.get(b.b) ?? []), b.a]);
-  }
-  for (const from of ring) {
-    for (const first of near.get(from) ?? []) {
-      if (inRing.has(first)) continue;
-      // (everything reached from this neighbour but by its own bond to the ring atom: the ring atom among it - by another ring atom, round the
-      // ring, or straight back - and the ring is not alone)
-      const seen = new Set([from, first]);
-      const todo = [first];
-      while (todo.length) {
-        const at = todo.pop()!;
-        for (const n of near.get(at) ?? []) {
-          if (n === from && at === first) continue;
-          if (n === from) return false;
-          if (seen.has(n)) continue;
-          seen.add(n);
-          todo.push(n);
-        }
-      }
-    }
-  }
-  return true;
+  // (the core's rule, asked of the drawing's structure: lib/chem/perception/sugars `standsAlone`)
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  if (ring.some((id) => !index.has(id))) return false;
+  const bonds = model.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: 1 }] : []));
+  return standsAlone(factsOf({ atoms: model.atoms.map((a) => ({ el: a.el })), bonds }), ring.map((id) => index.get(id)!));
 }
 
 /** The chairs among the atoms `ids` (a structure's) of a drawing: the rings of it that are the tool's chair, each as atom ids in order round it. */

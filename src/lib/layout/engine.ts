@@ -32,6 +32,7 @@ import { extendRingSystem, metalHub, misshapen, narrowGap, placeRingSystem, regu
 import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
+import type { SugarUnit } from "../chem/perception/sugars";
 import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -431,6 +432,7 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     perspective: [...out.solid, ...out.hydrogens.map(() => false)],
     depth: [...out.depth, ...out.hydrogens.map(() => null)],
     tetra: input.atoms.map((a) => a.tetra),
+    sugars: mol.sugars.units,
     labelRoom: 0,
     inkRoom: 0,
   });
@@ -2308,7 +2310,7 @@ function stereoScore(
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
   const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
-  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1 }).score;
+  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index) }).score;
 }
 
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
@@ -2773,12 +2775,16 @@ function sugarLinks(mol: Molecule): [number, number][] {
   return out;
 }
 
-/** Whether an atom is in a sugar's ring: five- or six-membered, with one oxygen in it. */
+/** The sugar units of a piece, by its own atoms (`index`): the core's, asked once with the structure. */
+function sugarsIn(mol: Molecule, index: ReadonlyMap<number, number>): SugarUnit[] {
+  return mol.sugars.units
+    .filter((u) => index.has(u.c1))
+    .map((u) => ({ ...u, atoms: u.atoms.map((a) => index.get(a)!), c1: index.get(u.c1)!, c5: index.get(u.c5)!, o: index.get(u.o)! }));
+}
+
+/** Whether an atom is in a sugar unit's ring (the core's `Facts.sugars`). */
 function inSugarRing(mol: Molecule, a: number): boolean {
-  return mol.ringsOf[a].some((r) => {
-    const ring = mol.rings[r];
-    return (ring.length === 5 || ring.length === 6) && ring.filter((v) => mol.el[v] === "O").length === 1;
-  });
+  return mol.sugars.unitAt.has(a);
 }
 
 /** The benchmark's score for a piece as laid out. */
@@ -2820,6 +2826,7 @@ export function scorer(
   const labelled = piece.map((a) => (mol.el[a] !== "C" && mol.el[a] !== "*") || mol.charge[a] !== 0);
   const perspective = piece.map((a) => solid[a] ?? false);
   const depths = piece.map((a) => depth[a] ?? null);
+  const sugars = sugarsIn(mol, index);
   const tetra = piece.map((a) => {
     const t = mol.tetra.get(a);
     return t && { neighbours: t.neighbours.map((b) => (b < 0 ? -1 : index.get(b)!)), volume: t.volume };
@@ -2853,6 +2860,7 @@ export function scorer(
       labelRoom: labelRoom ?? 0,
       inkRoom: inkRoom ?? 0,
       sugarFaces,
+      sugars,
     });
   return Object.assign((pos: Grown) => metrics(pos).score, { metrics });
 }

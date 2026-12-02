@@ -34,6 +34,8 @@ import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { sameStereo, stereoOf } from "../chem/engineLayout";
 import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
 import type { Atom, Bond, Model } from "../store/types";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import type { ChemGraph } from "../../../../lib/chem/perception/graph";
 import { chairDrawing, FIRST_FORM, ringAlone, seenPlaces, turnedWith, type ChairDrawing } from "./chair";
 
 /**
@@ -89,6 +91,27 @@ export function tertiaryAlkyl(part: Model, x: number, ring: number, aromatic: Re
   if (groupKind(part, x, ring, aromatic) !== 5) return false;
   const others = part.bonds.filter((b) => (b.a === x || b.b === x) && b.a !== ring && b.b !== ring).map((b) => (b.a === x ? b.b : b.a));
   return others.length === 3 && others.every((o) => part.atoms.find((a) => a.id === o)?.el === "C");
+}
+
+/** A drawing's structure as the core reads it, by atom index, and each atom id's index: its elements and bonds, the drawing's order kept. */
+function graphOf(part: Model): { graph: ChemGraph; index: Map<number, number> } {
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const bonds = part.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : []));
+  // (an atom with an unpaired electron given its H as its bonds and that leave: the core counts none for it)
+  const count = (id: number) => part.bonds.filter((b) => b.a === id || b.b === id).length;
+  const atoms = part.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { hs: implicitHydrogens(a.el, count(a.id), a.charge ?? 0, a.radical) } : {}) }));
+  return { graph: { atoms, bonds }, index };
+}
+
+/** The sugar unit (the core's `Facts.sugars`) a ring of a drawing is, by atom id: none where it is none. */
+function sugarUnitOf(part: Model, ring: readonly number[]): { o: number; c1: number } | null {
+  const { graph, index } = graphOf(part);
+  const sugars = factsOf(graph).sugars;
+  const k = sugars.unitAt.get(index.get(ring[0])!);
+  if (k == null) return null;
+  const unit = sugars.units[k];
+  if (!ring.every((id) => unit.atoms.includes(index.get(id)!))) return null;
+  return { o: part.atoms[unit.o].id, c1: part.atoms[unit.c1].id };
 }
 
 /** What *Draw as chair* changes: the atoms moved (with their depth and flags) and the bonds whose look changes, whole. */
@@ -245,11 +268,11 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
   const middle = { x: ring.reduce((s, r) => s + at.get(r)!.x, 0) / 6, y: ring.reduce((s, r) => s + at.get(r)!.y, 0) / 6 };
   const ringBonds = ring.map((r, i) => Math.hypot(at.get(r)!.x - at.get(ring[(i + 1) % 6])!.x, at.get(r)!.y - at.get(ring[(i + 1) % 6])!.y));
   const length = ringBonds.reduce((s, l) => s + l, 0) / 6 || NOMINAL_BOND_LENGTH;
-  // (a pyranose's ring: the ring O, and the ring carbon beside it that carries an O off the ring, on a single bond, as every bond at the
-  //  ring's atoms is here - C-1; none where both carbons beside the ring O carry one, a 2,6-dialkoxyoxane: laid as any other ring)
-  const ringO = ring.filter((r) => at.get(r)!.el === "O");
-  const carrying = ringO.length === 1 ? near(ringO[0]).filter((n) => inRing.has(n) && at.get(n)!.el === "C" && groups.get(n)!.some((g) => at.get(g)!.el === "O")) : [];
-  const c1 = carrying.length === 1 ? carrying[0] : undefined;
+  // (a pyranose's ring - a sugar unit, as the core has it (lib/chem/perception/sugars): its ring O, and C-1 - the structure's own, its
+  //  labels drawn out; none where the ring is no unit, a 2,6-dialkoxyoxane: laid as any other ring)
+  const unit = sugarUnitOf(read, ring);
+  const ringO = unit ? [unit.o] : [];
+  const c1 = unit?.c1;
   // (a group's non-hydrogen atoms, what hangs from it counted: of chairs with as many groups axial, the one whose axial groups are the
   //  smaller; still tied, the group whose first atom ranks lowest in the canonical order equatorial)
   const heavy = (r: number, g: number) => readHanging(r, g).filter((h) => readAt.get(h)!.el !== "H").length;
