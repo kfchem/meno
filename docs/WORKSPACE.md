@@ -351,8 +351,19 @@ Taken while stage 1 was built, on 2026-10-03:
     the canvas: a line running behind a ball is hidden by it (the
     maintainer, 2026-10-05: drawn over the image, they had come in front of
     atoms they pass behind). Only the values are written over the image,
-    as text. Without WebGL to draw the image, the molecules are drawn as
-    discs, and the lines over them.
+    as text. A molecule in 3D is in a picture only as Meno drew it (the
+    maintainer, 2026-11-25, and for Export, Copy and the Office object
+    2026-12-02): where that image cannot be had, no picture is made in
+    its place. Export to SVG writes no file, and the line under the page
+    says that the molecules in 3D could not be drawn and nothing was
+    saved; Copy puts the structure on the clipboard - Meno's record and
+    the text forms - with no picture of any kind, not one of the 2D part
+    alone either, and the line says that no picture was made and that what
+    was copied can still be pasted into Meno; an Office document's object
+    keeps the picture it has, and the next change tries again. The
+    picture writers refuse such a drawing outright (`SolidsNotDrawn`,
+    lib/chem/layout2d), so that no molecule is left out of a picture
+    without a word.
   - In a picture, a value is written where the canvas writes it, when it
     stands clear there - a quarter of its letters' size off - of every
     atom and bond the picture draws, every atom number drawn where the

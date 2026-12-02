@@ -16,7 +16,8 @@ import { structureOnClipboard } from "./chem/fromClipboard";
 import { asCameSaid, stereoOpenSaid, withoutStereoOpen, type NotShown, type StereoOpen } from "./chem/fromSmiles";
 import { leftOutSaid } from "./utils/readNotes";
 import { drawnOf } from "./fileActions";
-import { pictureItems } from "./picture";
+import { PICTURE_NOT_MADE, pictureItems } from "./picture";
+import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import type { EditorStore } from "./store";
 import type { Carried3D, Drawn } from "./store/types";
 import { centredAt, clipItems, drawsPicture, hasFlow, partToCopy, pastePlace, recordText, type PastesAt } from "./utils/copyPaste";
@@ -198,7 +199,9 @@ export function useClipboardActions(
             // (a copy begun since: this one's pictures are not made on)
             () => mine !== begun.current,
           ).catch((e: unknown) => {
-            console.warn("the structure is copied without its pictures", e);
+            // (its molecules in 3D not drawn: no picture, and said; the structure copied all the same)
+            if (e instanceof SolidsNotDrawn) onError(PICTURE_NOT_MADE);
+            else console.warn("the structure is copied without its pictures", e);
             return [];
           });
       // (a text's sheet alone: its words too, for other programs)

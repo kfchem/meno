@@ -3507,6 +3507,8 @@ traced from reference drawings.
   resolution (`picture.ts` `solidsPng`). In an EMF the molecules were a
   bitmap too, at that resolution: only the letters over them were vectors.
   The molecules are drawn once, not drawn and then drawn again from an SVG.
+  Where they cannot be drawn, the copy carries no picture at all, and says
+  so (docs/WORKSPACE.md, *Measurements*: the maintainer, 2026-12-02).
   On Windows the EMF is still made, for Windows' other programs and for
   the object. A picture with anything drawn flat - a bond,
   a label, an arrow - carries its EMF in the clip format as before, its
