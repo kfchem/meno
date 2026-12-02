@@ -1027,6 +1027,38 @@ export const createModelSlice = (
     }));
   },
 
+  asOneStep: (label: string, put: () => void) => {
+    const depth = doc.history().undoDepth;
+    const before = doc.getState();
+    const turnsWere = get().turns3d;
+    put();
+    // (none or one step made: as it is)
+    if (doc.history().undoDepth <= depth + 1) return;
+    const after = doc.getState();
+    // (what the chemist sees as the puts left it - what is selected, the record a stack shows, the text or PDF the column shows)
+    const seen = get();
+    const view = {
+      sel: seen.sel,
+      selAnchor: seen.selAnchor,
+      sel3d: seen.sel3d,
+      selPictures: seen.selPictures,
+      selPdfs: seen.selPdfs,
+      selTexts: seen.selTexts,
+      recordsShown: seen.recordsShown,
+      textShown: seen.textShown,
+      textsOpen: seen.textsOpen,
+      pdfShown: seen.pdfShown,
+      textFlight: seen.textFlight,
+      showRequest: seen.showRequest,
+      fitNonce: seen.fitNonce,
+    };
+    // (the steps the puts made, taken back as if never made, and made again as one: the molecules they brought the same, seen as they were)
+    doc.takeBackTo(depth, before);
+    doc.edit(label, () => after);
+    set((prev: EditorState) => ({ ...prev, ...view, model: shownModel(prev.fullModel, view.recordsShown) }));
+    journalTurns(doc, before, turnsWere, get().turns3d);
+  },
+
   addArrow: (
     x: number,
     y: number,

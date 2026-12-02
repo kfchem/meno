@@ -110,6 +110,8 @@ import { structureValues } from "./utils/byStructure";
 import ColourCard, { type ColourTarget } from "./ColourCard";
 import CornersCard from "./CornersCard";
 import SettingsStyleAsk from "./SettingsStyleAsk";
+import AskCard from "./AskCard";
+import { askedAt } from "./utils/askedAt";
 import LargeWorkspaceAsk from "./LargeWorkspaceAsk";
 import { PdfNumbersCard, PdfPagesCard } from "./PdfMakeCards";
 import { combined, putBeside, savePdfFile } from "./pdfMake";
@@ -255,7 +257,8 @@ import { flipOf } from "./projections/flip";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
-import { isScopedKind, menuScope, reachedOf, selectionCount } from "./utils/menuScope";
+import { isScopedKind, menuScope, partsScope, reachedOf, selectionCount } from "./utils/menuScope";
+import { menuOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
@@ -371,6 +374,7 @@ function WorkspaceContent({
     draggedOver,
     opened,
     openFilesAt,
+    framesAsked,
     importError,
     dismissImportError,
     handleMouseDownCapture,
@@ -1329,8 +1333,10 @@ function WorkspaceContent({
           run: () => (menuStack.spread ? store.getState().gatherRecords(menuStack.id, menuStack.record) : store.getState().spreadRecords(menuStack.id)),
         }
       : undefined;
-  const menuPart = menuMolecule ? partOf(menuMolecule, menu?.atom ?? null) : null;
-  // (what is chosen of it, or the measurement right-clicked, can be set: utils/edit3d)
+  // (the atom right-clicked - a bond's first, on a bond - which of its ligands the molecule's rows are about)
+  const menuAtom3d = menuMolecule ? (menu?.atom ?? (menu?.bond != null ? (menuMolecule.bonds[menu.bond]?.a1 ?? null) : null)) : null;
+  const menuPart = menuMolecule ? partOf(menuMolecule, menuAtom3d) : null;
+  // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
   const chosenPathOf = menuMolecule && chosen3d?.id === menuMolecule.id ? chosenPath(menuMolecule, chosen3d) : null;
   const chosenSettable =
@@ -1397,18 +1403,20 @@ function WorkspaceContent({
           : {}),
         onCut: () => void clip.cut(menuMolecule.id),
         onCopy: () => void clip.copy(menuMolecule.id),
+        // (from an atom's or a bond's menu: the molecule selected whole, its atoms let go - as *Select this structure* in 2D)
+        onSelectWhole: () => store.getState().selectAlone("molecule3d", menuMolecule.id),
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
         ...(menuLink == null || menuLink === "gone" ? { onDrawFormula: () => void drawFormula(menuMolecule.id) } : {}),
         // (its bond orders given, its hydrogens added: its ligand's, for a PDB entry - utils/completeness)
         ...(canAskDictionary(menuMolecule) ? { onOrdersFromDictionary: () => void lookUpComponents(menuMolecule.id) } : {}),
-        ...(canGiveOrders(menuMolecule, menuPart) ? { onOrdersFromSmiles: () => setGivingOrders({ id: menuMolecule.id, atom: menu?.atom ?? null }) } : {}),
+        ...(canGiveOrders(menuMolecule, menuPart) ? { onOrdersFromSmiles: () => setGivingOrders({ id: menuMolecule.id, atom: menuAtom3d }) } : {}),
         ...(canGiveOrders(menuMolecule, menuPart)
           ? {
               onEstimateOrders: () => {
                 setChemError(null);
                 try {
-                  estimateOrders(store, menuMolecule.id, menu?.atom ?? null);
+                  estimateOrders(store, menuMolecule.id, menuAtom3d);
                 } catch (e: unknown) {
                   setChemError(e instanceof Error ? e.message : String(e));
                 }
@@ -1419,7 +1427,7 @@ function WorkspaceContent({
           ? {
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
-                setProtonating(protonationOf(menuMolecule, menu?.atom ?? null));
+                setProtonating(protonationOf(menuMolecule, menuAtom3d));
               },
             }
           : {}),
@@ -1544,7 +1552,7 @@ function WorkspaceContent({
     e.preventDefault(); // no browser menu over the drawing
     // (none in the middle of a drag: pressed with the primary button held)
     if (chordedPress(e.buttons, buttonsHeld.current)) return;
-    const { hovered, hoveredArrow, arrows, hoveredPlus, pluses, hoveredCaption, captions, hovered3d, sel3d, hoveredMeasure3d, hoveredAtom3d } = store.getState();
+    const { hovered, hoveredArrow, arrows, hoveredPlus, pluses, hoveredCaption, captions, hovered3d, hoveredMeasure3d } = store.getState();
     const box = e.currentTarget.getBoundingClientRect();
     const place = {
       at: clientToWorld(e.clientX, e.clientY) ?? pasteTarget(),
@@ -1575,10 +1583,10 @@ function WorkspaceContent({
       open({ kind: "measure3d", id: hoveredMeasure3d.id, measure: hoveredMeasure3d.measure, selection: "none", ...place });
       return;
     }
-    // on a molecule in 3D: its own menu, it selected
+    // on a molecule in 3D: on an atom or a bond, the menu of the atoms and bonds selected in it; elsewhere on it, or on it
+    // selected whole, its own menu, it selected (utils/menuOn3d)
     if (hovered3d) {
-      // (the atom under the pointer: which of its ligands the menu is about)
-      onThing("molecule3d", hovered3d.id, sel3d.has(hovered3d.id), hoveredAtom3d?.id === hovered3d.id && hoveredAtom3d.atom != null ? { atom: hoveredAtom3d.atom } : {});
+      open(() => ({ ...menuOn3d(store, hovered3d.id), ...place }));
       return;
     }
     // on an electron-pushing arrow, and nothing else: its menu
@@ -2074,6 +2082,22 @@ function WorkspaceContent({
           />
         )}
       </AnimatePresence>
+      {/* (several files dropped or pasted together that can be one molecule's frames: asked where they were dropped, every time - utils/framesOfFiles) */}
+      <AnimatePresence>
+        {active && framesAsked && (
+          <AskCard
+            key="frames-of-files"
+            id="frames-of-files-title"
+            title={framesAsked.words.title}
+            plain={{ label: framesAsked.words.each, on: () => framesAsked.answer("each") }}
+            main={{ label: framesAsked.words.frames, on: () => framesAsked.answer("frames") }}
+            onLetGo={() => framesAsked.answer(null)}
+            at={askedAt(framesAsked.at, dropRef.current?.getBoundingClientRect())}
+          >
+            <p className="text-gh-gray mb-1">{framesAsked.words.said}</p>
+          </AskCard>
+        )}
+      </AnimatePresence>
       {/* (a style changed in Settings while it was open, offered to it: a tab's own workspace alone) */}
       {ownTab && <SettingsStyleAsk active={active} />}
       <AnimatePresence>
@@ -2401,6 +2425,8 @@ function WorkspaceContent({
           // (what it acts on, said first)
           scope={(() => {
             const st = store.getState();
+            // (an atom's or a bond's of a molecule in 3D: the atoms and bonds selected in it)
+            if (menu.parts3d) return partsScope(st.chosen3d);
             if (menu.selection !== "here") return undefined;
             if (menu.kind != null && menu.id != null && isScopedKind(menu.kind)) return menuScope(st, menu.kind, menu.id);
             const all = selectionCount(st);
