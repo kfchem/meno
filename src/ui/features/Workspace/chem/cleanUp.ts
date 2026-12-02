@@ -91,7 +91,7 @@ function piecesOf(model: Model): number[][] {
       if (w != null) pi[u].push(w);
     }
   }
-  const { pieces } = factsOf({ atoms: model.atoms.map((a, i) => ({ el: a.el, ...(pi[i].length ? { pi: pi[i] } : {}) })), bonds });
+  const { pieces } = factsOf({ atoms: model.atoms.map((a, i) => ({ el: readAs(a), ...(pi[i].length ? { pi: pi[i] } : {}) })), bonds });
   return pieces.map((p) => p.map((i) => model.atoms[i].id));
 }
 
@@ -226,7 +226,7 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
   if (chosenBonds.length + lone.length < 2) return null;
   const ids = [...structure];
   const index = new Map(ids.map((id, i) => [id, i]));
-  const el = new Map(model.atoms.map((a) => [a.id, a.el]));
+  const el = new Map(model.atoms.map((a) => [a.id, readAs(a)]));
   const graph = { atoms: ids.map((id) => ({ el: el.get(id) ?? "C" })), bonds: own.filter(ofTheStructure).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })) };
   const facts = factsOf(graph);
   const part = new Set([...ends, ...lone].map((id) => index.get(id)!));
