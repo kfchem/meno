@@ -130,3 +130,128 @@ describe("an atom of a ring dragged alone", () => {
     }
   });
 });
+
+/** Pointers 0.1, 0.2 and 0.3 bond lengths from `at`, in eight directions. */
+const around = (at: { x: number; y: number }) => {
+  const out: { x: number; y: number }[] = [];
+  for (const d of [0.1, 0.2, 0.3]) {
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      out.push({ x: at.x + d * L * Math.cos(a), y: at.y + d * L * Math.sin(a) });
+    }
+  }
+  return out;
+};
+
+const S = 0.5; // sin 30
+const C = H; // cos 30
+
+/** A model from atoms [id, x, y, element?] and bonds [a, b], all single. */
+const mol = (atoms: [number, number, number, string?][], bonds: [number, number][]): Model => ({
+  atoms: atoms.map(([id, x, y, el]) => atom(id, x, y, el ?? "C")),
+  bonds: bonds.map(([a, b], k) => bond(100 + k, a, b)),
+});
+
+/** Every pointer around the atom's regular place gives that place, to 1e-6. */
+const landsRegular = (model: Model, id: number) => {
+  const at = model.atoms.find((a) => a.id === id)!;
+  for (const p of around(at)) {
+    const snap = computeMoveSnap(model, id, p);
+    expect(Math.abs(snap.px - at.x)).toBeLessThan(1e-6 * L);
+    expect(Math.abs(snap.py - at.y)).toBeLessThan(1e-6 * L);
+  }
+};
+
+// cyclopropane, its third carbon (3) above the bond 1-2
+const cyclopropane = (el1 = "C", el3 = "C") =>
+  mol([[1, 0, 0, el1], [2, L, 0], [3, S * L, C * L, el3]], [[1, 2], [2, 3], [3, 1]]);
+
+// spiro[2.5]octane: the spiro carbon 1 at the origin, its three-membered ring (1, 2, 3) to the right, its six-membered ring to the left
+const spiro25 = () => {
+  const hex = [1, 2, 3, 4, 5].map((k) => ({ x: -L + L * Math.cos((k * Math.PI) / 3), y: L * Math.sin((k * Math.PI) / 3) }));
+  return mol(
+    [[1, 0, 0], [2, C * L, S * L], [3, C * L, -S * L], ...hex.map((p, k): [number, number, number] => [4 + k, p.x, p.y])],
+    [[1, 2], [2, 3], [3, 1], [1, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 1]]
+  );
+};
+
+// spiro[3.3]heptane: the spiro carbon 1 at the origin, one square to the right, one to the left, each turned 45 degrees
+const spiro33 = () => {
+  const r = Math.SQRT1_2 * L;
+  return mol(
+    [[1, 0, 0], [2, r, r], [3, 2 * r, 0], [4, r, -r], [5, -r, r], [6, -2 * r, 0], [7, -r, -r]],
+    [[1, 2], [2, 3], [3, 4], [4, 1], [1, 5], [5, 6], [6, 7], [7, 1]]
+  );
+};
+
+describe("an atom of a three- or four-membered ring let go near its regular place", () => {
+  it("lands on it in cyclopropane, whichever atom", () => {
+    for (const id of [1, 2, 3]) landsRegular(cyclopropane(), id);
+  });
+
+  it("lands on it in cyclobutane, whichever atom", () => {
+    const model = mol([[1, 0, 0], [2, L, 0], [3, L, L], [4, 0, L]], [[1, 2], [2, 3], [3, 4], [4, 1]]);
+    for (const id of [1, 2, 3, 4]) landsRegular(model, id);
+  });
+
+  it("lands on it in oxirane, a carbon and the oxygen", () => {
+    const model = cyclopropane("C", "O");
+    landsRegular(model, 1);
+    landsRegular(model, 3);
+  });
+
+  it("lands on it in aziridine, a carbon", () => {
+    const model = cyclopropane("C", "N");
+    landsRegular(model, 1);
+  });
+
+  it("lands on it in methylcyclopropane, the substituted ring carbon and an unsubstituted one", () => {
+    const base = cyclopropane();
+    const model: Model = { atoms: [...base.atoms, atom(4, S * L, (C + 1) * L)], bonds: [...base.bonds, bond(14, 3, 4)] };
+    landsRegular(model, 3);
+    landsRegular(model, 1);
+  });
+
+  it("lands on it in the three-membered ring of spiro[2.5]octane", () => {
+    landsRegular(spiro25(), 2);
+    landsRegular(spiro25(), 3);
+  });
+
+  it("brings the spiro carbon back to where all its rings are regular", () => {
+    landsRegular(spiro25(), 1);
+    landsRegular(spiro33(), 1);
+  });
+});
+
+/**
+ * Every pointer around atom `id` (at (0, y0)) gives (0, y), where y is `near`, or `beyond` for the pointers
+ * whose indices in `around` order are in `toBeyond` (0.1, 0.2, 0.3 bond lengths, each at 0, 45, ..., 315 degrees).
+ */
+const landsOnAxis = (model: Model, id: number, y0: number, near: number, beyond: number, toBeyond: number[]) =>
+  around({ x: 0, y: y0 }).forEach((p, n) => {
+    const snap = computeMoveSnap(model, id, p);
+    expect(snap.px).toBeCloseTo(0, 6);
+    expect(snap.py).toBeCloseTo(toBeyond.includes(n) ? beyond : near, 6);
+  });
+
+describe("an atom of no three- or four-membered ring let go near its place", () => {
+  it("lands a chain's middle atom at 120 degrees, or pulled 0.3 bond lengths out one bond beyond its neighbours' midpoint", () => {
+    const model = mol([[1, 0, 0], [2, -C * L, -S * L], [3, C * L, -S * L]], [[1, 2], [1, 3]]);
+    landsOnAxis(model, 1, 0, 0, -S * L + L, [16 + 2]);
+  });
+
+  it("lands a six-membered ring's corner at 120 degrees, or pulled 0.3 bond lengths out one bond beyond its neighbours' midpoint", () => {
+    const ring = [0, 1, 2, 3, 4, 5].map((k): [number, number, number] => [k + 1, L * Math.cos(Math.PI / 2 + (k * Math.PI) / 3), L * Math.sin(Math.PI / 2 + (k * Math.PI) / 3)]);
+    landsOnAxis(mol(ring, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]]), 1, L, L, S * L + L, [16 + 2]);
+  });
+
+  it("lands a five-membered ring's atom where its neighbours meet at 120 degrees, or one bond beyond their midpoint", () => {
+    const R = L / (2 * Math.sin(Math.PI / 5));
+    const ring = [0, 1, 2, 3, 4].map((k): [number, number, number] => [k + 1, R * Math.cos(Math.PI / 2 + (k * 2 * Math.PI) / 5), R * Math.sin(Math.PI / 2 + (k * 2 * Math.PI) / 5)]);
+    const model = mol(ring, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 1]]);
+    // (the neighbours' midpoint, and their distance apart)
+    const midY = R * Math.cos((2 * Math.PI) / 5);
+    const c = 2 * R * Math.sin((2 * Math.PI) / 5);
+    landsOnAxis(model, 1, R, midY - c / (2 * Math.sqrt(3)) + c / Math.sqrt(3), midY + L, [8 + 2, 16 + 1, 16 + 2, 16 + 3]);
+  });
+});
