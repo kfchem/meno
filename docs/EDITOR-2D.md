@@ -1042,7 +1042,10 @@ molecule in 3D or a picture.
     was selected let go, as a file browser does - as the menu opens; it
     stays selected if the menu is closed with nothing chosen. That is no
     step of the document: Undo does not bring the old selection back. Its
-    first line: "This atom", "This bond", "This shape".
+    first line: "This atom", "This bond", "This shape". On a molecule in
+    3D the atoms and bonds chosen in it stay chosen, for the menu to
+    measure or set them (and to say R/S of them); a choice in another
+    molecule is let go.
   - On a thing selected with more, its menu is the same, and its first
     line counts the selection by kind ("3 atoms, 2 bonds"). Its kind's own
     items reach every selected thing of that kind, one step: an atom's
