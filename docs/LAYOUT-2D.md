@@ -822,7 +822,11 @@ chairs - the ring, each group's first atom, the links - so that a chair is turne
 One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on an
 aglycone and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
 on the chairs still meets a label or a bond, where a link cannot be bent within those angles, where the chairs would have a fault
-the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn. The workspace's drawing style can
+the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn
+- a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
+in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no
+projection the chemist chose: Clean-up of the whole structure draws the unit as this section draws that sugar, its depth read for the
+configuration only (`projections/projection` `sugarDepthLost`). Any other ring in perspective is kept as it lies. The workspace's drawing style can
 draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
 
 This departs from the recommendations, said as one: for carbohydrates they prefer the Haworth projection (GR-3.3.1) and keep

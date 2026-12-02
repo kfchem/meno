@@ -44,6 +44,27 @@ function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
 }
 
 /**
+ * The atoms of the structure of the atoms `ids` whose stored depth no longer holds a projection, by id: the ring atoms, carrying a depth, of
+ * each sugar unit (lib/chem/perception/sugars) whose ring is no chair and no Haworth ring of the tool's as it lies (./rings `projectionsIn`) -
+ * an atom of it moved off its place. Such a ring states no projection the chemist chose any more: Clean-up draws the unit as the layout
+ * draws that sugar. The depth still states the configuration, which is read from it as before. Empty where there is none.
+ */
+export function sugarDepthLost(model: Model, ids: ReadonlySet<number>): Set<number> {
+  const part: Model = { ...model, atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
+  if (!part.atoms.some((a) => a.z != null)) return new Set();
+  // (the structure as the drawing states it, by atom index, as `onlyStandardSugarChairs` reads it)
+  const { input } = identityInputOf(part);
+  const found = projectionsIn(model, ids).map((p) => new Set(p.ring));
+  const lost = new Set<number>();
+  for (const unit of factsOf(input).sugars.units) {
+    const ring = unit.atoms.map((i) => part.atoms[i]);
+    if (ring.some((a) => !a) || !ring.some((a) => a.z != null) || found.some((p) => ring.every((a) => p.has(a.id)))) continue;
+    for (const a of ring) if (a.z != null) lost.add(a.id);
+  }
+  return lost;
+}
+
+/**
  * Whether the projections of the structure of the atoms `ids` are all sugar units drawn in the chair Meno draws them in (lib/chem/perception/
  * chairChoice `knownChair`): Meno's standard drawing of them, which states no conformation the chemist chose - 3D says nothing of one.
  * False where there is none, or another (a unit in its other chair, a chair of any other ring, a Haworth ring, a Newman pair).

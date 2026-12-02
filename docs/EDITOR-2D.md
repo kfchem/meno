@@ -3165,6 +3165,20 @@ lipids each have their own way of being drawn, which it should know.
        chemist to mark it. 3D and a file are told its configuration by
        wedges, as for a projection drawn with depth: the configuration
        read, never the shape drawn.
+       A sugar unit's ring with a depth stored is kept so only while it
+       still reads as a projection - a chair or a Haworth ring of the
+       tool's, as `projections/rings` `projectionsIn` finds them - and is
+       not Meno's own chair of the unit, which is drawn again the same:
+       an atom of it moved off its place, by a tenth of a bond as much as
+       by half, the ring reads as none and the unit is drawn as the
+       layout draws that sugar (docs/LAYOUT-2D.md, *Sugars and
+       nucleosides*), the stored depth read for its configuration only
+       (`projections/projection` `sugarDepthLost`, asked once for both
+       the choice of a chair and what is kept). Where another ring of the
+       structure is kept, its sugars are laid out flat, as any structure
+       holding a kept ring's are. A ring in perspective that is no sugar
+       unit's - a cyclohexane's chair, a cage - is kept as it lies,
+       moved atom and all.
    - The new drawing is read back before anything moves: if it would not
      say the stereochemistry the old one said, Clean-up refuses. So it does
      for a wedge it cannot carry - wedge and hashes drawn opposite each
