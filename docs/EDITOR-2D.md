@@ -774,8 +774,26 @@ and the requests come at a person's pace. The first time, the person is
 asked whether names may go to the service's hosts ("Each name you choose to
 look up goes there. Nothing else does."), remembered as any purpose and
 withdrawn in Settings, *Network*; a no sends nothing, and says so. While it
-is looked up the row says *Looking up…*; Escape or a press elsewhere lets it
-go, and an answer that comes after is dropped. One compound found is drawn
+is looked up the row says *Looking up…*; Escape, Quick Add still open,
+lets it go, and an answer that comes after is dropped. Anything else that
+closes Quick Add meanwhile - a press elsewhere, a turn of the wheel, a
+choice, another opened - only closes it: the name sent is still looked up,
+and one compound found is put down where Quick Add was opened, at that
+place on the page wherever the view has gone since, the view not moved to
+it, one step to undo, in the workspace it was asked in (its tab closed
+since, it is dropped, nothing said); two sent one after another each come
+to their own place. Arriving after Quick Add has closed, it is selected
+only where nothing is selected as it comes - what the chemist has chosen
+since stays chosen, and it comes unselected. It never comes inside a
+gesture or an edit under way - atoms dragged, a bond drawn, a box pulled, a
+label or words typed: it waits for that to end, then comes, its own undo
+step after the gesture's. What comes instead, Quick Add closed, is said on the
+page, in the line that says what was asked for and did not come: "“aspirin”
+was not added:" and why - the service has no compound by this name, the
+error in the plugin's words, or why it was not drawn; several found are
+chosen among only in the field, so it says how many and to look it up
+again (`sendLookUp`, Workspace/quickAddSmiles; `putDownFound`,
+utils/quickAddSmiles). One compound found is drawn
 at once, as a typed SMILES is, one step to undo named by its title and id
 ("Add aspirin (CID 2244)"); several are offered in the service's order, none
 chosen for the chemist - each by its title, formula and id, and in words
@@ -805,7 +823,9 @@ is refused where Meno reads the SMILES itself - a group typed with its
 (lib/chem/smiles); Meno has no bond of that order, and never reads it
 as another. Drawn once however fast Enter is pressed
 again, and not at all should Quick Add be closed while it is read -
-Escape, a press elsewhere, another opened (`putDownSmiles`). A double-click on an atom still draws one
+Escape, a press elsewhere, another opened (`putDownSmiles`) - but a
+compound found by a name looked up, which comes all the same, unless by
+Escape (*A name looked up*, above). A double-click on an atom still draws one
 bond; on an arrow, a "+" or text, none of this (`Selection2D`, `QuickAdd`,
 `chainFrom`). With the column open beside the canvas (PDF.md, *One
 canvas*), a double-click on empty space shuts it instead - the work comes
@@ -3528,6 +3548,8 @@ traced from reference drawings.
   resolution (`picture.ts` `solidsPng`). In an EMF the molecules were a
   bitmap too, at that resolution: only the letters over them were vectors.
   The molecules are drawn once, not drawn and then drawn again from an SVG.
+  Where they cannot be drawn, the copy carries no picture at all, and says
+  so (docs/WORKSPACE.md, *Measurements*: the maintainer, 2026-12-02).
   On Windows the EMF is still made, for Windows' other programs and for
   the object. A picture with anything drawn flat - a bond,
   a label, an arrow - carries its EMF in the clip format as before, its
