@@ -168,7 +168,11 @@ for each topic (one pull request per dependent chain).
   copied picture is, is it made at a lower resolution. Its balls are as
   smooth as they are large in it - at 1200 dpi a ball can be hundreds of
   pixels across, and one of a fixed 48 sides showed them - within twenty
-  million triangles for all of them. A structure opened from Word or PowerPoint
+  million triangles for all of them. The smoothed edge of a ball or a stick
+  is its own colour, part clear, as is a surface seen through: the
+  picture's context holds its colours premultiplied by their alpha
+  (`render3d`'s `PICTURE_CONTEXT`), as the GPU writes them, so no edge
+  shows as a darker line on a slide. A structure opened from Word or PowerPoint
   goes back with its molecules in 3D, turned as they are, and one holding
   only molecules in 3D is updated too.
 - Opening: XYZ files, and 3D MOL and SD records, by Open, a drop or a new
