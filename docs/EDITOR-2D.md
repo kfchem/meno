@@ -2709,6 +2709,15 @@ All hover-based, as above.
     exported SVG. What is saved is the length it was made; drawn out by an
     end, it is no shorter than its words need, the other end staying where
     it is (`lib/chem/captions` `wordsNeed`, `components/drawnArrows`).
+    - while they stand on its middle part (the maintainer, 2026-12-02:
+      words moved along it, off its middle, no longer draw it out; they
+      stay its words). Its middle part is the middle third of the length
+      it was made: words whose middle stands within a sixth of that
+      either way of the arrow's middle (`lib/chem/captions`
+      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection
+      that does not hold the arrow, or by the arrow moved alone along
+      under them - the arrow goes back to the length it was made, gently;
+      brought back over its middle, it is drawn out for them again.
   - Lit from behind under the pointer. Held still a moment (a long press,
     as on a structure), they are taken hold of - lit from the pointer out -
     and selected, as one thing, with the selection's shade; a drag on from
