@@ -67,13 +67,13 @@ export function molecules3dIn(molecules: readonly { id: number; at: Pt }[], kind
 }
 
 /**
- * The words on the page a box or a lasso takes: those over no arrow, by
- * where they stand, as a slide's "Select what is on it" takes them (words
- * over an arrow go with the arrow). A box never took words before
- * 2026-10-13, though Select all did.
+ * The words on the page a box or a lasso takes: every words, by where it
+ * stands, those over an arrow too (an arrow's words are tied to it for their
+ * place and its length only), as Select all and a slide's "Select what is
+ * on it" take them.
  */
 export function wordsIn(captions: readonly { id: number; x: number; y: number; arrow?: number }[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
-  return molecules3dIn(captions.filter((c) => c.arrow == null).map((c) => ({ id: c.id, at: c })), kind, points);
+  return molecules3dIn(captions.map((c) => ({ id: c.id, at: c })), kind, points);
 }
 
 /** Whether `q` lies in a box (its two corners) or within a lasso, as `molecules3dIn` takes a middle. */

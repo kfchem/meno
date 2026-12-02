@@ -45,14 +45,14 @@ describe("inBox and inLasso", () => {
 });
 
 describe("wordsIn", () => {
-  it("takes the words on the page a box or a lasso holds - not those over an arrow, which go with it", () => {
+  it("takes the words on the page a box or a lasso holds, those over an arrow too", () => {
     const words = [
       { id: 1, x: 1, y: 1 },
       { id: 2, x: 9, y: 9 },
       { id: 3, x: 2, y: 2, arrow: 7 },
     ];
-    expect(wordsIn(words, "box", [{ x: 0, y: 0 }, { x: 5, y: 5 }])).toEqual([1]);
-    expect(wordsIn(words, "lasso", [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }])).toEqual([1, 2]);
+    expect(wordsIn(words, "box", [{ x: 0, y: 0 }, { x: 5, y: 5 }])).toEqual([1, 3]);
+    expect(wordsIn(words, "lasso", [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }])).toEqual([1, 2, 3]);
     expect(wordsIn(words, "box", [{ x: 20, y: 20 }, { x: 30, y: 30 }])).toEqual([]);
   });
 });
