@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, freedAngle, springAngle, springSettled, wrapPi } from "./angleSpring";
-import { turnReference, turnSnapped } from "./selection";
+import { turnReference, turnSnapped, turnStops } from "./selection";
 
 const deg = (d: number) => (d * Math.PI) / 180;
 
@@ -164,5 +164,63 @@ describe("the drop of a turn", () => {
     // (the first bond has only atom 2 of the selection: the second is the one)
     expect(turnReference(model, new Set([2, 3]))).toBeCloseTo(deg(20));
     expect(turnReference(model, new Set([1, 2]))).toBeCloseTo(deg(50));
+  });
+});
+
+/** A ring walked bond by bond along `directions` (degrees), atoms 1..n, each bond to the next and the last back to the first. */
+function ring(directions: number[]) {
+  const atoms: { id: number; x: number; y: number }[] = [];
+  let x = 0;
+  let y = 0;
+  directions.forEach((d, i) => {
+    atoms.push({ id: i + 1, x, y });
+    x += Math.cos(deg(d));
+    y += Math.sin(deg(d));
+  });
+  const bonds = directions.map((_, i) => ({ a: i + 1, b: ((i + 1) % directions.length) + 1 }));
+  return { atoms, bonds, all: new Set(atoms.map((a) => a.id)) };
+}
+
+describe("a turn's stops where a bond stands upright or level", () => {
+  const pentagon = ring([0, 72, 144, 216, 288]);
+  const stops = turnStops(pentagon, pentagon.all);
+  const turn = (d: number) => turnSnapped(deg(d), false, stops.from, stops.upright);
+  /** The direction (radians) bond `i` of the pentagon has after a turn of `t` radians. */
+  const after = (i: number, t: number) => (i * 72 * Math.PI) / 180 + t;
+
+  it("takes each of a five-membered ring's sides once, modulo 90 degrees", () => {
+    expect(stops.from).toBeCloseTo(0);
+    expect([...stops.upright].sort((a, b) => a - b).map((u) => (u * 180) / Math.PI)).toEqual([0, 18, 36, 54, 72].map((d) => expect.closeTo(d, 9)));
+  });
+
+  it("stands a side of a flat-bottomed five-membered ring upright, off the steps, near the pointer", () => {
+    const t = turn(17);
+    expect(t).toBeCloseTo(deg(18), 12);
+    expect(Math.abs(after(1, t) - Math.PI / 2)).toBeLessThan(1e-9);
+    const back = turn(-16);
+    expect(back).toBeCloseTo(deg(-18), 12);
+    expect(Math.abs(after(4, back) - deg(270))).toBeLessThan(1e-9);
+  });
+
+  it("keeps to the step where no side comes upright or level near the pointer", () => {
+    expect(turn(30)).toBeCloseTo(deg(30), 12);
+    expect(turn(45)).toBeCloseTo(deg(45), 12);
+    // (let go of the steps: the pointer's angle as it is)
+    expect(turnSnapped(deg(17), true, stops.from, stops.upright)).toBe(deg(17));
+  });
+
+  it("turns a drawing on the 30-degree grid as it did, at every pointer angle", () => {
+    for (const benzene of [ring([30, 90, 150, 210, 270, 330]), ring([0, 60, 120, 180, 240, 300])]) {
+      const its = turnStops(benzene, benzene.all);
+      expect(its.upright).toHaveLength(3);
+      for (let d = 0; d < 360; d++) expect(turnSnapped(deg(d), false, its.from, its.upright)).toBe(turnSnapped(deg(d), false, its.from));
+    }
+  });
+
+  it("turns a selection with no bond in it as it did", () => {
+    const words = { atoms: [{ id: 1, x: 0, y: 0 }, { id: 2, x: 3, y: 1 }], bonds: [] };
+    const none = turnStops(words, new Set([1, 2]));
+    expect(none).toEqual({ from: 0, upright: [] });
+    for (let d = -180; d < 180; d++) expect(turnSnapped(deg(d), false, none.from, none.upright)).toBe(turnSnapped(deg(d), false));
   });
 });

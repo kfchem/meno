@@ -241,16 +241,18 @@ describe("molecules in 3D, chosen and selected", () => {
   it("are forgotten by the view when the document no longer has them", () => {
     const { doc, state } = editor();
     state().selectMolecules3d([1, 2]);
-    state().chooseAtom3d(2, 1);
     state().setTurn3d(2, [0, 0, 0, 1]);
     state().setFrame3d(2, 0);
     state().setHovered3d({ id: 2 });
     doc.edit("delete", (d) => ({ ...d, molecules3d: d.molecules3d!.filter((m) => m.id !== 2) }));
     expect([...state().sel3d]).toEqual([1]);
-    expect(state().chosen3d).toBeNull();
     expect(state().turns3d).toEqual({});
     expect(state().frames3d).toEqual({});
     expect(state().hovered3d).toBeNull();
+    // (and the atoms selected in one taken away)
+    state().chooseAtom3d(1, 1);
+    doc.edit("delete", (d) => ({ ...d, molecules3d: d.molecules3d!.filter((m) => m.id !== 1) }));
+    expect(state().chosen3d).toBeNull();
   });
 
   it("are taken by a box or a lasso round their centres", () => {

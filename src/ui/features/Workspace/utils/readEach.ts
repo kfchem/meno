@@ -1,0 +1,173 @@
+/**
+ * Files put on the page - dropped, pasted from the Finder or Explorer, or
+ * opened - each read as what it is, one at a time (`readOne`), and what
+ * structures' files bring put down (`putStructure`, `putAnswered`): the
+ * reading behind hooks/useStructureEvents `openFilesAt`, off the page.
+ */
+import { isPictureName } from "../../../../lib/picture/image";
+import { isMenoFile } from "../../../../lib/doc/menoFile";
+import { kindOfFile } from "../../../../lib/calc/probe";
+import { MARK_REACH, MENO_KINDS } from "../../../../lib/io/kinds";
+import { headOfFile, textOfFile } from "../../../../lib/io/text";
+import { isMarkdown } from "../../../../lib/text/markdown";
+import { styleOf } from "../../../../lib/chem/style";
+import { editorModelOf, opensAsText, processFileContent, type ProcessedFileResult } from "./io";
+import { readRecord } from "./copyPaste";
+import { drawnFoot, freeRoomFor, importedScheme, placeOpened } from "./freePlace";
+import { style3dOf } from "../style3dOf";
+import { asFrames } from "./asConformers";
+import { framesGroups, moleculeOf, type FramesAnswer, type ReadFile } from "./framesOfFiles";
+import { holdPdfBytes } from "../../../../lib/pdf/reader";
+import { pictureToAdd } from "./pictures";
+import { heldEach } from "./heldEach";
+import { askToOpenFiles, opensAsWorkspace } from "../../../layouts/commands";
+import { centredAt } from "./copyPaste";
+import type { Drawn, EditorState, Molecule3D } from "../store/types";
+
+/** One file, read as what it is - as Open reads it - not yet on the page. */
+export type FileRead =
+  | { kind: "pdf"; file: File }
+  | { kind: "picture"; file: File }
+  | { kind: "workspace"; file: File }
+  | { kind: "text"; file: File; head: string; text: string; markdown?: true }
+  | { kind: "record"; name: string; drawn: Drawn }
+  | { kind: "structure"; name: string; result: ProcessedFileResult }
+  | { kind: "failed"; name: string; error: unknown };
+
+/**
+ * One file read: a PDF or a picture, by its name or type, to be held; a
+ * workspace's, by its bytes or what Meno reads it as, to open in a tab of
+ * its own; a text Meno has no reader for, held as a text; Meno's own record
+ * of a structure; else a structure's file or a calculation's output, read
+ * by its reader (`path`, where Open said it is) - or why it could not be.
+ */
+export async function readOne(f: File, path?: string): Promise<FileRead> {
+  const head = await headOfFile(f, MARK_REACH);
+  const kind = await kindOfFile(f.name, head);
+  if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return { kind: "pdf", file: f };
+  if (isPictureName(f.name) || f.type === "image/png" || f.type === "image/jpeg") return { kind: "picture", file: f };
+  // (the maintainer, 2026-10-12: a workspace file opened as Open opens it, in a tab of its own - not pasted in part)
+  if (opensAsWorkspace(isMenoFile(new Uint8Array(await f.slice(0, 128).arrayBuffer())), kind?.id, MENO_KINDS.workspace.id)) return { kind: "workspace", file: f };
+  if (!kind && opensAsText(f.name, head)) return { kind: "text", file: f, head, text: await textOfFile(f), ...(isMarkdown(f.name) ? { markdown: true as const } : {}) };
+  const text = await textOfFile(f);
+  if (kind?.id === MENO_KINDS.record.id) {
+    const drawn = readRecord(text);
+    return drawn ? { kind: "record", name: f.name, drawn } : { kind: "failed", name: f.name, error: new Error(`${f.name} could not be read.`) };
+  }
+  try {
+    return { kind: "structure", name: f.name, result: await processFileContent(f.name, text, kind, path) };
+  } catch (error) {
+    return { kind: "failed", name: f.name, error };
+  }
+}
+
+/** Why a file could not be read, naming it where its reader's words do not. */
+export function failedSaid(name: string, error: unknown): string {
+  const said = error instanceof Error ? error.message : String(error);
+  return said.includes(name) ? said : `${name}: ${said}`;
+}
+
+type Pt = { x: number; y: number };
+
+/**
+ * What a structure's file brings, added to the page as one step: at `at`
+ * (dropped), or in free space near it (`free`: opened, or one of several
+ * files) - its arrow, "+" signs and molecules in 3D placed with its atoms.
+ */
+export function putStructure(st: EditorState, result: ProcessedFileResult, at: Pt, free: boolean): void {
+  const drawingStyle = styleOf(st.docStyle);
+  const style = style3dOf(st);
+  const place = free ? placeOpened(st, result, importedScheme(result, -result.centroid.x, -result.centroid.y, style), at, drawingStyle) : at;
+  const dx = place.x - result.centroid.x;
+  const dy = place.y - result.centroid.y;
+  const shifted = { atoms: result.model.atoms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), bonds: result.model.bonds };
+  // (put past the edge of a page wider than the view: the view goes to show it, eased - modelSlice `appendModel`)
+  st.appendModel(editorModelOf(shifted), importedScheme(result, dx, dy, style, place));
+}
+
+/**
+ * The files of a drop or a paste that can be one molecule's frames, put
+ * down as the chemist answered (utils/framesOfFiles): each group's files a
+ * molecule each (`each`), or each group one molecule of their frames in the
+ * files' name order (`frames`, utils/asConformers `asFrames`) - all side by
+ * side, in free space from `at`, as ONE step to undo.
+ */
+export function putAnswered(st: EditorState, groups: readonly (readonly ReadFile[])[], answer: FramesAnswer, at: Pt): void {
+  const placed = (f: ReadFile) => ({ ...(moleculeOf(f) as Omit<Molecule3D, "id" | "at">), id: 0, at: { x: 0, y: 0 } }) as Molecule3D;
+  const molecules =
+    answer === "each"
+      ? groups.flatMap((g) => g.flatMap((f) => (moleculeOf(f) ? [moleculeOf(f)!] : [])))
+      : groups.map((g) => {
+          // (one molecule now: its first frame shown, no file's own caption or frame told)
+          const { id: _id, at: _at, frame: _frame, caption: _caption, ...m } = asFrames(g.map((f) => ({ name: f.name, molecule: placed(f) }))) as Molecule3D & { frame?: number; caption?: string };
+          return m;
+        });
+  if (!molecules.length) return;
+  const result: ProcessedFileResult = { model: { atoms: [], bonds: [] } as unknown as ProcessedFileResult["model"], centroid: { x: 0, y: 0 }, molecules3d: molecules };
+  const style = style3dOf(st);
+  const place = placeOpened(st, result, importedScheme(result, 0, 0, style, { x: 0, y: 0 }, true), at, styleOf(st.docStyle));
+  st.appendModel(editorModelOf(result.model), importedScheme(result, place.x, place.y, style, place, true));
+}
+
+type Text = Extract<FileRead, { kind: "text" }>;
+
+/**
+ * Several files, each put down (`readOne` read them) - all that lands without
+ * a question as ONE step to undo (store `asOneStep`): PDFs, pictures and
+ * texts each in a row where they were dropped, clear of what lies there
+ * (`texts`, as the canvas holds them); workspaces each in a tab of its own;
+ * a record's drawing and a structure's file each in free space from `at`,
+ * one beside the other. Those that cannot be read named together
+ * (`failed`, none where all were), keeping none of the rest off the page.
+ * The files that can be one molecule's frames (utils/framesOfFiles) wait
+ * for the question's answer (`ask`): none - the question let go - and none
+ * of them is put down. Whether anything was.
+ */
+export async function putSeveral(
+  get: () => EditorState,
+  reads: readonly FileRead[],
+  at: Pt,
+  to: { texts: (texts: Text[]) => void; failed: (failed: string[]) => void; ask: (groups: number[][]) => Promise<FramesAnswer | null> },
+): Promise<boolean> {
+  const failed: string[] = [];
+  const of = <K extends FileRead["kind"]>(kind: K) => reads.filter((r): r is Extract<FileRead, { kind: K }> => r.kind === kind);
+  // PDFs held, and pictures - one refused, named with why - before anything is put down: what lands, lands as one step
+  const pdfs = of("pdf");
+  const heldPdfs = pdfs.length ? await heldEach(pdfs.map((r) => r.file), async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) })) : null;
+  if (heldPdfs?.refused) failed.push(heldPdfs.refused);
+  const images = await Promise.all(of("picture").map(async (r) => ({ name: r.file.name, picture: await pictureToAdd(r.file.name, new Uint8Array(await r.file.arrayBuffer())).catch(() => null) })));
+  for (const h of images) if (!h.picture) failed.push(`${h.name} is not a PNG or JPEG picture Meno can show.`);
+  const pictures = images.flatMap((h) => (h.picture ? [h.picture] : []));
+  // workspace files: opened as Open opens them - each in a tab of its own (the maintainer, 2026-10-12)
+  const workspaces = of("workspace");
+  if (workspaces.length) askToOpenFiles(workspaces.map((r) => r.file));
+  for (const r of of("failed")) failed.push(failedSaid(r.name, r.error));
+  const texts = of("text");
+  const records = of("record");
+  const structures = of("structure");
+  const { groups, alone } = framesGroups(structures);
+  // what lands on the page without a question: one act of the chemist, one step to undo
+  get().asOneStep("add files", () => {
+    // PDFs and pictures put on the page where they were dropped (docs/PDF.md)
+    if (heldPdfs?.held.length) get().addPdfs(heldPdfs.held, at);
+    if (pictures.length) get().addPictures(pictures, at);
+    // texts: held in the workspace, their sheets in a row where they were dropped
+    if (texts.length) to.texts(texts);
+    // records: what each holds, in free space from the drop, selected
+    for (const r of records) {
+      const st = get();
+      const style = styleOf(st.docStyle);
+      st.pasteModel(centredAt(r.drawn, freeRoomFor(st, drawnFoot(centredAt(r.drawn, at), at, style), at, style)));
+    }
+    // structures' files that are no group: each in free space, one beside the other
+    for (const k of alone) putStructure(get(), structures[k].result, at, true);
+  });
+  const put = !!heldPdfs?.held.length || pictures.length > 0 || workspaces.length > 0 || texts.length > 0 || records.length > 0 || alone.length > 0;
+  to.failed(failed);
+  // those that can be one molecule's frames: asked about, and put down as answered - its own step
+  if (!groups.length) return put;
+  const answer = await to.ask(groups);
+  if (!answer) return put;
+  putAnswered(get(), groups.map((g) => g.map((k) => structures[k])), answer, at);
+  return true;
+}

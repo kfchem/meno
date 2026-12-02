@@ -173,7 +173,7 @@ export function createSelectionSlice(set: SetState) {
         };
       }),
 
-    /** Nothing selected, and no atom of a molecule in 3D chosen. */
+    /** Nothing selected: the atoms and bonds selected in a molecule in 3D let go with the rest. */
     clearSel: () =>
       set((prev: EditorState) =>
         prev.sel.atoms.size || prev.sel.bonds.size || prev.sel3d.size || prev.chosen3d || prev.selFlow.sets.size || prev.selFlow.steps.size || prev.pdfSel || prev.pdfBox || prev.selPictures.size || prev.selTexts.size || prev.selCaptions.size || prev.selPdfs.size || prev.selSlides.size || prev.selShapes.size || prev.selArrows.size || prev.selPluses.size || prev.selInks.size || prev.selCycles.size
@@ -184,8 +184,7 @@ export function createSelectionSlice(set: SetState) {
     /**
      * The thing right-clicked, selected alone - whatever was selected let go, as a file browser does (the maintainer,
      * 2026-11-14: docs/EDITOR-2D.md, *Selecting*). Not a step of the document. A kind with no selection of its own leaves the
-     * selection as it is. A molecule in 3D keeps the atoms and bonds chosen in it, for its menu to measure, set or label them;
-     * a choice in another molecule, as everything else, is let go.
+     * selection as it is. A molecule in 3D is selected whole, the atoms and bonds selected in it let go with the rest.
      */
     selectAlone: (kind: SelectableKind, id: number) =>
       set((prev: EditorState) => {
@@ -199,7 +198,7 @@ export function createSelectionSlice(set: SetState) {
             return b ? { ...prev, ...cleared, sel: { atoms: new Set([b.a, b.b]), bonds: one }, selAnchor: b.a } : prev;
           }
           case "molecule3d":
-            return { ...prev, ...cleared, sel3d: one, chosen3d: prev.chosen3d?.id === id ? prev.chosen3d : null };
+            return { ...prev, ...cleared, sel3d: one };
           case "arrow":
             return { ...prev, ...cleared, selArrows: one };
           case "plus":
@@ -225,6 +224,27 @@ export function createSelectionSlice(set: SetState) {
           case "step":
             return { ...prev, ...cleared, selFlow: { sets: new Set<number>(), steps: one } };
         }
+      }),
+
+    /**
+     * An atom or a bond of a molecule in 3D right-clicked (by index): it selected alone, everything else let go - or, where
+     * it is among the atoms and bonds selected in that molecule (an atom of a bond selected among them), the selection as it
+     * is, their order kept for a measurement (the maintainer, 2026-12-02: in 3D the thing under the pointer is the atom or the
+     * bond). An atom or a bond the molecule has not selects nothing.
+     */
+    selectAlone3d: (id: number, part: { atom: number } | { bond: number }) =>
+      set((prev: EditorState) => {
+        const m = prev.molecules3d.find((x) => x.id === id);
+        if (!m) return prev;
+        const c = prev.chosen3d?.id === id ? prev.chosen3d : null;
+        if ("atom" in part) {
+          if (part.atom < 0 || part.atom >= m.atoms.length) return prev;
+          if (c && (c.atoms.includes(part.atom) || c.bonds.some((b) => m.bonds[b]?.a1 === part.atom || m.bonds[b]?.a2 === part.atom))) return prev;
+          return { ...prev, chosen3d: { id, atoms: [part.atom], bonds: [] } };
+        }
+        if (part.bond < 0 || part.bond >= m.bonds.length) return prev;
+        if (c?.bonds.includes(part.bond)) return prev;
+        return { ...prev, chosen3d: { id, atoms: [], bonds: [part.bond] } };
       }),
 
     /** Arrows and "+" signs selected for themselves - added to those selected, or in their place. */

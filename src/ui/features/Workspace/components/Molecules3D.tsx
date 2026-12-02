@@ -10,7 +10,8 @@ import ScreenShade3D from "./ScreenShade3D";
 import WarmShaders3D from "./WarmShaders3D";
 import { MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
-import type { EditorState, Molecule3D, Turn3D } from "../store/types";
+import type { Molecule3D, Turn3D } from "../store/types";
+import { selectionHeld, type SelectionHeld } from "../store/oneSelection";
 import { atomAt, bondAt, frameOf, lookOf, nearestAtom, onMolecule, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { movingFor, placesOf, valueOf } from "../utils/edit3d";
 import { kindOf, type MeasureKind } from "../utils/measure3d";
@@ -123,12 +124,14 @@ type Going = Exclude<Gesture, { kind: "press" }>;
  *   spreading out from the atom pressed on as it is held; a drag on a
  *   molecule selected moves it - and all that is selected with it - on the
  *   page. The selection's handle turns them (Selection2D).
- * - A click on an atom or a bond chooses it, for a measurement, or lets it
- *   go; with Ctrl (⌘ on a Mac), it takes the molecule into the selection,
- *   or out of it.
+ * - A click on an atom or a bond selects it, with those clicked before in
+ *   it, in their order - what a measurement is of - or lets it go; it is
+ *   then the page's one selection (store/oneSelection). With Ctrl (⌘ on a
+ *   Mac), a click takes the molecule into the selection, or out of it.
  * - A double-click switches it to its other look - the 3D style's
- *   secondary, or back to its primary - and those selected with it; what
- *   its first click chose is let go again (the maintainer, 2026-10-10).
+ *   secondary, or back to its primary - and those selected with it; the
+ *   selection is again as it was before its first click (the maintainer,
+ *   2026-10-10).
  * - A measurement's value, pointed at, lights the atoms setting it moves; a
  *   drag across it sets it, as the pointer goes, in one undo step; a
  *   double-click opens it to type a value (utils/edit3d).
@@ -215,9 +218,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const scrub = useRef<{ id: number; measure: number; pointerId: number; sx: number; start: number; kind: MeasureKind; key: string; moved: boolean } | null>(null);
   const [scrubbing, setScrubbing] = useState<{ id: number; measure: number } | null>(null);
   const measureEdit = useEditor((s) => s.measureEdit3d);
-  // what was chosen before each of the last two presses on a molecule: a
+  // the selection before each of the last two presses on a molecule: a
   // double-click puts back what its first click changed
-  const chosenBefore = useRef<EditorState["chosen3d"][]>([null, null]);
+  const selectedBefore = useRef<(SelectionHeld | null)[]>([null, null]);
   const [active, setActive] = useState<{ kind: "turn" | "move"; group: number[] } | null>(null);
   // (the molecules turned or moved by a drag now: a step to a lower conformer found waits for the release - store `inHand3d`)
   useEffect(() => store.getState().setInHand3d(active?.group ?? []), [active, store]);
@@ -341,6 +344,15 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     const poseNow = (m: Molecule3D) => {
       const st = store.getState();
       return poseOf(m, solidOf(m, style), lookOf(m), st.turns3d[m.id], st.frames3d[m.id]);
+    };
+    // the atom of a molecule under the pointer, or else the bond - none of its bonds in a space-filling look
+    const partAt = (m: Molecule3D, e: PointerEvent): { atom: number | null; bond: number | null } => {
+      const p = pageOf(e);
+      const pose = poseNow(m);
+      const atom = atomAt(pose, eyeOf(camera), p.x, p.y);
+      const look = lookOf(m);
+      const bond = atom == null && style[look].atoms !== "space" ? bondAt(m, pose, eyeOf(camera), p.x, p.y, style[look].bondRadius) : null;
+      return { atom, bond };
     };
     // the molecule the pointer is on: the last placed, on top
     const hit = (e: PointerEvent): { id: number } | null => {
@@ -511,7 +523,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       store.getState().setHovered3d(hit(e));
       const label = labelAt(e);
       store.getState().setHoveredMeasure3d(label);
-      // (a press that asks for the menu - a Ctrl-click on a Mac too - leaves what is chosen as it is, and turns nothing)
+      // (and the atom or the bond it is on: what a right press's menu is about)
+      const on = store.getState().hovered3d;
+      const onMolecule3d = on && store.getState().molecules3d.find((x) => x.id === on.id);
+      store.getState().setPressed3d(onMolecule3d ? { id: onMolecule3d.id, ...partAt(onMolecule3d, e) } : null);
+      // (a press that asks for the menu - a Ctrl-click on a Mac too - leaves the selection to the menu, and turns nothing)
       if (e.button !== 0 || asksForMenu(e, IS_MAC)) return;
       // on a measurement's value that can be set: a drag across it sets it
       if (label) {
@@ -536,7 +552,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const h = store.getState().hovered3d;
       if (!h) return;
       const st = store.getState();
-      chosenBefore.current = [chosenBefore.current[1], st.chosen3d];
+      selectedBefore.current = [selectedBefore.current[1], selectionHeld(st)];
       const m = st.molecules3d.find((x) => x.id === h.id);
       if (!m) return;
       e.stopPropagation();
@@ -547,9 +563,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       } catch {}
       const p = pageOf(e);
       const pose = poseNow(m);
-      const atom = atomAt(pose, eyeOf(camera), p.x, p.y);
-      const look = lookOf(m);
-      const bond = atom == null && style[look].atoms !== "space" ? bondAt(m, pose, eyeOf(camera), p.x, p.y, style[look].bondRadius) : null;
+      const { atom, bond } = partAt(m, e);
       const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), moved: false };
       // held still, it selects the molecule - spreading out from the atom pressed on
       const selected = st.sel3d.has(m.id);
@@ -606,7 +620,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const st = store.getState();
       if (g.kind === "press") {
         if (g.timer != null) window.clearTimeout(g.timer);
-        // a click: the molecule taken into the selection or out, or an atom or a bond chosen
+        // a click: the molecule taken into the selection or out, or an atom or a bond selected (or let go)
         // (not where the view has moved under the press: what it was on is no longer under it)
         if (!g.held && !pressMovedUnder(camera)) {
           if (g.add) st.toggleMolecule3dSel(g.id);
@@ -645,7 +659,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const h = hit(p);
       if (!h) return;
       e.stopPropagation();
-      store.setState({ chosen3d: chosenBefore.current[0] });
+      const before = selectedBefore.current[0];
+      if (before) store.setState(before);
       st.switchLook3d(h.id);
       invalidate();
     };

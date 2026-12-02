@@ -323,9 +323,10 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     onTurnOnce: none,
     onCut: none,
     onCopy: none,
+    onSelectWhole: none,
     ...extra,
   });
-  it("offers to set what is chosen, beside measuring it, where it can be set", () => {
+  it("offers to set what is selected of it, beside measuring it, where it can be set", () => {
     const t = target({ kind: "molecule3d", id: 1 });
     expect(menu(t, { molecule3d: molecule3d({ onSetChosen: none }) }).listed).toEqual(["Measure angle", "Set angle…", "Reset orientation"]);
     // (a torsion angle about a ring's bond cannot be set: measured only)
@@ -357,6 +358,32 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }), magnify: { now: 1, set: none } }).listed).not.toContain("Back to 100 %");
     expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }), magnify: { now: 1.5, set: none } }).listed).toContain("Back to 100 %");
     expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }) }).listed).not.toContain("Magnification");
+  });
+  it("on an atom or a bond of it, acts on the atoms and bonds selected first, then offers its own rows as the molecule's and Select this molecule", () => {
+    const t = target({ kind: "molecule3d", id: 1, parts3d: true, atom: 2 });
+    const four = menu(t, {
+      molecule3d: molecule3d({ chosen: 4 }),
+      scope: { thing: "This atom", count: "4 atoms", more: true, ofKind: "4 atoms", whole: false },
+      stereo: { name: "Show R/S of 2 atoms", run: none },
+      numbers: { items: [{ name: "Show atom numbers", run: none }], kinds: [] },
+      onAddText: none,
+    });
+    expect(four.lines).toEqual(["4 atoms"]);
+    // (the molecule's own icons, named as its; Delete the molecule's, never "Delete selection")
+    expect(four.icons).toEqual(["Cut molecule", "Copy molecule", "Space-filling", "Turn once", "Delete molecule"]);
+    expect(four.selIcons).toEqual([]);
+    expect(four.listed).toEqual(["Measure torsion angle", "Show R/S of 2 atoms", "Show atom numbers", "Select this molecule", "Add text", "Reset orientation"]);
+    expect(four.html).toContain('aria-label="Selection"');
+    // (one atom: said so, nothing to measure)
+    const one = menu(t, { molecule3d: molecule3d({ chosen: 0 }), scope: { thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false } });
+    expect(one.lines).toEqual(["This atom"]);
+    expect(one.listed).toEqual(["Select this molecule", "Reset orientation"]);
+    expect(one.html).toContain('aria-label="Atom"');
+    // (a bond alone: its length)
+    const bond = menu(target({ kind: "molecule3d", id: 1, parts3d: true, bond: 0 }), { molecule3d: molecule3d({ chosen: 2 }), scope: { thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false } });
+    expect(bond.lines).toEqual(["This bond"]);
+    expect(bond.listed[0]).toBe("Measure distance");
+    expect(bond.html).toContain('aria-label="Bond"');
   });
   it("offers to set a measurement right-clicked, where it can be set", () => {
     const t = target({ kind: "measure3d", id: 1, measure: 1 });
@@ -572,7 +599,7 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     const page = menu(target({ selection: "here", drawing: false }), { onJoinConformers: none });
     expect(page.listed).toContain("Join as conformers");
     expect(menu(target({ selection: "here", drawing: false })).listed).not.toContain("Join as conformers");
-    const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none };
+    const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none, onSelectWhole: none };
     const on = menu(target({ kind: "molecule3d", id: 1, selection: "here" }), { molecule3d: { ...base, onJoinConformers: none, framesConformers: { on: false, set: none } } as never });
     expect(on.listed).toContain("Join as conformers");
     expect(on.listed).toContain("Frames are conformers");

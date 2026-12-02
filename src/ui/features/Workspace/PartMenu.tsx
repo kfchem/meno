@@ -47,6 +47,13 @@ export type MenuTarget = {
   lines?: CopyLine[];
   /** A molecule in 3D's atom under the pointer as it was right-clicked, by index: which of its ligands the menu is about. */
   atom?: number;
+  /** A molecule in 3D's bond under the pointer as it was right-clicked, by index (no atom under it). */
+  bond?: number;
+  /**
+   * A molecule in 3D right-clicked on an atom or a bond: the menu of the atoms and bonds selected in it (store `chosen3d`),
+   * the molecule's own rows after theirs, acting on it alone - it is not selected (`selection` none).
+   */
+  parts3d?: true;
   /**
    * Whether there is a selection, and whether the menu is its: right-clicked
    * on something selected, or on nothing.
@@ -117,10 +124,10 @@ export type MenuMolecule3D = {
    * space-filling (its icon), and the switch.
    */
   otherLook: { name: string; atoms: "balls" | "space"; run: () => void };
-  /** How many atoms what is chosen of it measures: two, three or four make a measurement. */
+  /** How many atoms what is selected of it measures: two, three or four make a measurement. */
   chosen: number;
   onMeasure: () => void;
-  /** What is chosen measured and its value opened to be typed, to set it; unset, where it cannot be set (a torsion angle about a ring's bond). */
+  /** What is selected of it measured and its value opened to be typed, to set it; unset, where it cannot be set (a torsion angle about a ring's bond). */
   onSetChosen?: () => void;
   /** Turned back to face as its file has it. */
   onResetTurn: () => void;
@@ -129,6 +136,8 @@ export type MenuMolecule3D = {
   /** It alone, cut or copied. */
   onCut: () => void;
   onCopy: () => void;
+  /** It selected whole, alone - the atoms and bonds selected in it let go: from the menu of one of its atoms or bonds. */
+  onSelectWhole: () => void;
   /** Turned to lie as the drawing it was made from does; unset, where it was made from none there is. */
   onTurnLikeDrawing?: () => void;
   /** Made again from its drawing, which has changed since; unset, where it has not. */
@@ -722,7 +731,7 @@ export default function PartMenu({
         ]
       : []),
   ];
-  // a molecule in 3D: its look and its turn, as icons; a measurement of its chosen atoms, its frames, what its calculation gave and its drawing, listed
+  // a molecule in 3D: its look and its turn, as icons; a measurement of the atoms selected in it, its frames, what its calculation gave and its drawing, listed
   const measureName = ["", "", "Measure distance", "Measure angle", "Measure torsion angle"];
   const moleculeRow: Item[] = molecule3d
     ? [
@@ -731,7 +740,7 @@ export default function PartMenu({
         { name: "Turn once", keys: "", run: molecule3d.onTurnOnce, icon: MENU_ICONS.turnOnce },
       ]
     : [];
-  const moleculeList: Item[] = molecule3d
+  const measureItems: Item[] = molecule3d
     ? [
         ...(molecule3d.chosen >= 2 && molecule3d.chosen <= 4
           ? [{ name: measureName[molecule3d.chosen], keys: "", run: molecule3d.onMeasure }]
@@ -739,6 +748,10 @@ export default function PartMenu({
         ...(molecule3d.chosen >= 2 && molecule3d.chosen <= 4 && molecule3d.onSetChosen
           ? [{ name: SET_NAME[molecule3d.chosen], keys: "", run: molecule3d.onSetChosen }]
           : []),
+      ]
+    : [];
+  const moleculeOwn: Item[] = molecule3d
+    ? [
         ...(molecule3d.overlay
           ? [
               {
@@ -770,6 +783,7 @@ export default function PartMenu({
         ].map((item, k) => (k === 0 ? { ...item, divider: true } : item)),
       ]
     : [];
+  const moleculeList: Item[] = [...measureItems, ...moleculeOwn];
   // What each target's menu has: the frequent, as icons along its top -
   // Delete at its right end, always - and the rest listed under them.
   // (shown larger or smaller: the magnifications, in a row under "Magnification" as it is pressed, and back to its true size)
@@ -861,6 +875,22 @@ export default function PartMenu({
   const items: Item[] =
     target.kind === "measure3d"
       ? [del("Delete measurement"), ...(measure3d ? [{ name: SET_NAME[measure3d.atoms], keys: "", run: measure3d.onSet }] : [])]
+      : target.kind === "molecule3d" && molecule3d && target.parts3d
+      ? [
+          // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it first, then the molecule's
+          // own - named as its where a name could be taken for theirs - acting on it alone (the maintainer, 2026-12-02)
+          { name: "Cut molecule", keys: "", run: molecule3d.onCut, icon: MENU_ICONS.cut },
+          { name: "Copy molecule", keys: "", run: molecule3d.onCopy, icon: MENU_ICONS.copy },
+          ...moleculeRow,
+          del("Delete molecule", false),
+          ...measureItems,
+          ...stereoItem,
+          { name: "Select this molecule", keys: "", run: molecule3d.onSelectWhole, divider: true },
+          ...(onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
+          ...moleculeOwn,
+          ...(onRender ? [{ name: "Render…", keys: "", run: onRender, divider: true }] : []),
+          ...magnifyItems,
+        ]
       : target.kind === "molecule3d" && molecule3d
       ? [
           { name: "Cut", keys: keys ? shortcut("X") : "", run: molecule3d.onCut, icon: MENU_ICONS.cut },
@@ -1200,7 +1230,8 @@ export default function PartMenu({
   //  and what is about the one thing stays its own; clean up, 3D, colour and Delete reach the whole selection: each said for what
   //  it reaches where the selection holds more - "Charge one up on 3 atoms", "Delete selection" - docs/EDITOR-2D.md, *Selecting*)
   const own: Item[] = items.map((i): Item => {
-    if (!scope?.more || target.kind == null) return i;
+    // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
+    if (!scope?.more || target.kind == null || target.parts3d) return i;
     if (i.del) return { ...i, name: "Delete selection" };
     if (i.name === "Clean up this structure") return { ...i, name: "Clean up these structures" };
     if (i.name === "3D structure") return { ...i, name: "3D structures" };
@@ -1300,7 +1331,13 @@ export default function PartMenu({
                   : target.kind === "wire"
                     ? "Wire"
                   : target.kind === "molecule3d"
-                    ? "Molecule"
+                    ? target.parts3d
+                      ? scope?.more
+                        ? "Selection"
+                        : target.bond != null
+                          ? "Bond"
+                          : "Atom"
+                      : "Molecule"
                   : target.kind === "chip"
                     ? "Frames"
                     : target.kind === "measure3d"
