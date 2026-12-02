@@ -1383,10 +1383,19 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
     at 120 degrees from it. The rest does not move.
-  - **On two bonds or more**, by the turn and shift that put the stubs
-    nearest the rest's atoms, the part's drawing or its mirror image, its
-    stubs alike (a gem-dimethyl's two methyls) paired with the rest's
-    atoms each way its symmetries allow.
+  - **On two bonds or more**, as a chemist redrawing it would: as many
+    of the bonds to the rest as can be are kept at the standard - each as
+    long as a bond and along the way the part's own drawing has it - and
+    the others are let be off, so that a part already drawn clean is put
+    back as it was. The turns and shifts tried: for every two of the
+    bonds, the one that puts both at the standard (or, where they cannot
+    both be, nearest), and the one that puts all the stubs nearest the
+    rest's atoms. Taken: the most bonds at the standard (`AT_STANDARD_LENGTH`,
+    `AT_STANDARD_ANGLE`), then the least misfit of the others, then the
+    least turn from how the part lay. The part's drawing or its mirror
+    image, its stubs alike (a gem-dimethyl's two methyls) paired with the
+    rest's atoms each way its symmetries allow. On one bond, of two ways
+    as good, the one nearer how the part lay.
     Each branch of the rest (what hangs from one bond to the part) is
     then moved as a whole onto its new bond: it keeps its own drawing and
     is turned, about its atom, only as far as the new bond needs to lie in
@@ -1430,7 +1439,8 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   another.
 - **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
   outside the part moves). No branch is moved onto a new bond: the part,
-  on two bonds or more, is set down by the turn and shift alone, its bonds
+  on two bonds or more, is set down by the turn and shift alone (as many
+  of its bonds to the rest at the standard as can be), its bonds
   to the rest ending within `MISMATCH_LIMIT` of the standard length. A
   centre beside the part keeps its own wedges, one on its bond to the
   part turned to hashes and back where only that keeps its configuration

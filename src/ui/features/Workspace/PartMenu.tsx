@@ -321,8 +321,8 @@ export default function PartMenu({
   onCleanUp: () => void;
   /**
    * The selected part of the structure under the pointer cleaned up alone, the rest of it as it is: where two or more of its atoms or
-   * bonds are selected and the part they make is less than the whole (chem/cleanUp `partSelected`). Listed directly under the
-   * structure's own, the key beside it, as the key cleans that part.
+   * bonds are selected and the part they make is less than the whole (chem/cleanUp `partSelected`). An icon next to the
+   * structure's own, to its right, the key on it, as the key cleans that part.
    */
   onCleanUpPart?: () => void;
   /** The key cleans a part of a structure the selection holds only some of: it is then shown on no entry that cleans whole structures. */

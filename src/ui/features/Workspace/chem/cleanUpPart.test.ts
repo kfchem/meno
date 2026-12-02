@@ -263,6 +263,63 @@ describe("Clean-up of a selected part", () => {
     }
   });
 
+  it("puts back a part that is already clean: every atom of it where it was, every bond of it and to the rest as it looked", async () => {
+    const smilesOf = (name: string) => benchmark.molecules.find((m) => m.name === name)!.smiles!;
+    const sixRing = (g: LayoutInput, test: (atoms: number[], around: (a: number) => number[]) => boolean) => {
+      const facts = factsOf(g);
+      return facts.ringSystems.find((s) => s.atoms.length === 6 && test(s.atoms, (a) => [...facts.around[a]]))!.atoms.map((a) => a + 1);
+    };
+    const ery = fromSmiles(smilesOf("Erythromycin"));
+    const tax = fromSmiles(smilesOf("Paclitaxel"));
+    const desosamine = sixRing(ery, (atoms, around) => atoms.some((a) => around(a).some((n) => ery.atoms[n].el === "N")));
+    const cases: [string, LayoutInput, number[]][] = [
+      ["erythromycin's desosamine", ery, desosamine],
+      ["erythromycin's cladinose", ery, sixRing(ery, (atoms, around) => atoms.some((a) => ery.atoms[a - 0].el === "O") && !atoms.some((a) => around(a).some((n) => ery.atoms[n].el === "N")))],
+      ["a ring of cholesterol", fromSmiles(CHOLESTEROL), [10, 11, 12]],
+      ["a phenyl on a chain", fromSmiles("OCCCCc1ccccc1"), [6, 7, 8, 9, 10, 11]],
+      ["paclitaxel's side-chain phenyl", tax, sixRing(tax, (atoms, around) => atoms.some((a) => around(a).some((c) => !atoms.includes(c) && around(c).some((n) => tax.atoms[n].el === "N"))))],
+    ];
+    for (const [what, input, part] of cases) {
+      const before = drawn(input);
+      const { after } = await cleanedPart(before, part);
+      const widened = new Set(partSelected(before, new Set(before.atoms.map((a) => a.id)), part, []) ?? part);
+      for (const id of widened) {
+        const [p, q] = [place(before, id), place(after, id)];
+        expect([what, id, Math.abs(p.x - q.x) / k < 1e-6 && Math.abs(p.y - q.y) / k < 1e-6]).toEqual([what, id, true]);
+      }
+      for (const b of before.bonds) {
+        if (!widened.has(b.a) && !widened.has(b.b)) continue;
+        const now = after.bonds.find((x) => x.id === b.id);
+        // (a bond to an H, or a wedge: the part's centres are given their wedges afresh - the same configuration, read back below)
+        if (place(before, b.a).el === "H" || place(before, b.b).el === "H" || (b.stereo ?? "none") !== (now?.stereo ?? "none")) continue;
+        expect([what, b.id, now?.order, now?.display]).toEqual([what, b.id, b.order, b.display]);
+      }
+      expectRestHeld(before, after, part);
+    }
+  });
+
+  it("puts a ring spoiled by one atom moved back where the engine drew it", async () => {
+    const ery = fromSmiles(benchmark.molecules.find((m) => m.name === "Erythromycin")!.smiles!);
+    const facts = factsOf(ery);
+    const ring = facts.ringSystems.find((s) => s.atoms.length === 6 && s.atoms.some((a) => facts.around[a].some((n) => ery.atoms[n].el === "N")))!.atoms.map((a) => a + 1);
+    const clean = drawn(ery);
+    const spoiled: Model = { ...clean, atoms: clean.atoms.map((a) => (a.id === ring[2] ? { ...a, x: a.x + 0.5 * k } : a)) };
+    const { after } = await cleanedPart(spoiled, ring);
+    for (const id of ring) {
+      const [p, q] = [place(clean, id), place(after, id)];
+      expect([id, Math.abs(p.x - q.x) / k < 1e-6 && Math.abs(p.y - q.y) / k < 1e-6]).toEqual([id, true]);
+    }
+    expectRestHeld(spoiled, after, ring);
+  });
+
+  it("draws a chain tangled between two rings as a zigzag, the rings unmoved", async () => {
+    const before = tangled(drawn(fromSmiles("c1ccccc1CC(C)CCc1ccccc1")), [8, 9, 10]);
+    const chain = [7, 8, 9, 10, 11];
+    const { after } = await cleanedPart(before, chain);
+    for (const b of after.bonds) if (chain.includes(b.a) && chain.includes(b.b)) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+    expectRestHeld(before, after, chain);
+  });
+
   for (const [what, smiles, part, words] of [
     ["joined to the rest by a double bond", "CC=C1CCCCC1", [3, 4, 5, 6, 7, 8], "it is joined to the rest by a double bond"],
     ["in pieces", "CCCCCCCC", [2, 6], "it is in pieces, not bonded together"],

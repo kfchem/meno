@@ -172,7 +172,21 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
     drawings.push(p, p.map((q) => ({ x: -q.x, y: q.y })));
   }
   const kept = keptStereo(input, stereo, part, attachments, held);
-  const candidates: { layout: Layout2D; moved: number[][]; flipped: number[]; mismatch: number; score: number; seen: string }[] = [];
+  const candidates: { layout: Layout2D; moved: number[][]; flipped: number[]; mismatch: number; exact: number; misfit: number; turn: number; score: number; seen: string }[] = [];
+  // (how far a placement turns the part from how it lay, where the caller gave its atoms' places: none where it did not)
+  const turnFrom = (placed: readonly Point[]) => {
+    if (inPart.some((a) => !rest[a])) return 0;
+    const [was, now] = [inPart.map((a) => rest[a]!), placed];
+    const mid = (ps: readonly Point[]) => ({ x: ps.reduce((t, q) => t + q.x, 0) / ps.length, y: ps.reduce((t, q) => t + q.y, 0) / ps.length });
+    const [wc, nc] = [mid(was), mid(now)];
+    let [c, s] = [0, 0];
+    was.forEach((q, k) => {
+      const [u, v] = [sub(q, wc), sub(now[k], nc)];
+      c += dot(u, v);
+      s += cross(u, v);
+    });
+    return Math.abs(Math.atan2(s, c));
+  };
   for (const p of drawings) {
     for (const placed of setDown(mol, p, attachments, attachments.map(({ a }) => sub2.get(a)!), inPart.length, rest, part)) {
       if (placed.mismatch > MISMATCH_LIMIT + 1e-9) continue;
@@ -221,15 +235,17 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
       //  benzene's double bonds where they are, which its symmetries as perceived may not tell apart)
       const where = (i: number) => `${layout.x[i].toFixed(6)},${layout.y[i].toFixed(6)}`;
       const seen = [...input.atoms.map((atom, i) => `${atom.el}@${where(i)}`).sort(), ...input.bonds.map((b) => `${[where(b.a), where(b.b)].sort().join("-")}:${b.order}`).sort()].join(" ");
-      candidates.push({ layout, moved, flipped, mismatch: placed.mismatch, score, seen });
+      candidates.push({ layout, moved, flipped, mismatch: placed.mismatch, exact: placed.exact, misfit: placed.misfit, turn: turnFrom(inPart.map((_, k) => placed.move(p[k]))), score, seen });
     }
   }
   if (!candidates.length) {
     return { refused: "drawn as it should be, it does not fit between the atoms it is bonded to" };
   }
-  // (nearest the rest's atoms first, then the drawing that reads best - each to a millionth, so that sums taken in another order do not part them - then by each element where it is: never by the order the atoms came in)
+  // (then nearest the rest's atoms, then the drawing that reads best - each to a millionth, so that sums taken in another order do not part them - then by each element where it is: never by the order the atoms came in)
   const cut = (v: number) => Math.round(v * 1e6);
-  candidates.sort((p, q) => cut(p.mismatch) - cut(q.mismatch) || cut(p.score) - cut(q.score) || (p.seen < q.seen ? -1 : p.seen > q.seen ? 1 : 0));
+  // (on two bonds or more: most bonds to the rest at the standard first, then the least misfit of the others, then the least turn from how
+  //  the part lay - so that a part already drawn so is put back as it was)
+  candidates.sort((p, q) => q.exact - p.exact || cut(p.misfit) - cut(q.misfit) || cut(p.turn) - cut(q.turn) || cut(p.mismatch) - cut(q.mismatch) || cut(p.score) - cut(q.score) || (p.seen < q.seen ? -1 : p.seen > q.seen ? 1 : 0));
   // (a wedge kept at a centre beside the part on its bond to the part: as drawn, or turned to hashes and back where the bond's new
   //  direction turns what it says - each way tried, the fewest turned first)
   const edge = kept.wedges.flatMap((w, k) => (w.to >= 0 && part.has(w.to) ? [k] : []));
@@ -330,13 +346,22 @@ function openings(mol: Molecule, f: number, a: number, rest: readonly (Point | n
 }
 
 /**
- * Each way the part's drawing `p` (its stubs after its own atoms, from
- * `stubs`; each bond's own atom in it, `ak`) is set down onto the rest, by a turn and a shift - and how far
- * its stubs then are from the rest's atoms they stand for, the farthest.
- * On one bond, exactly: its stub on the rest's atom, the bond along an
- * opening the rest leaves (or, with none, as the part was drawn). On two
- * or more, by the turn and shift that put the stubs nearest those atoms,
- * the squares of the distances summed.
+ * How near a bond to the rest must be to the standard to count as at it, in length (a share of a bond) and in direction (radians): far
+ * below anything an eye tells apart on the page, and far above what sums of floating-point turns and shifts leave of a bond that is at it.
+ */
+export const AT_STANDARD_LENGTH = 1e-3;
+export const AT_STANDARD_ANGLE = (0.5 * Math.PI) / 180;
+
+/** A way of setting the part down: the motion, and how its bonds to the rest come out - the farthest stub from its atom, how many at the standard, the squares of the others' misfits summed. */
+type SetDown = { move: (q: Point) => Point; mismatch: number; exact: number; misfit: number };
+
+/**
+ * Each way the part's drawing `p` (its stubs after its own atoms, from `stubs`; each bond's own atom in it, `ak`) is set down onto the
+ * rest, by a turn and a shift. On one bond, exactly: its stub on the rest's atom, the bond along an opening the rest leaves (or, with
+ * none, as the part was drawn). On two or more, as a chemist redrawing it keeps as many of its bonds to the rest as can be at the
+ * standard and lets the others be off: for every two of the bonds, the turn and shift that put both stubs on their atoms (or, where
+ * the two cannot both be, put them nearest), and the turn and shift that put all the stubs nearest, the squares of the distances
+ * summed. The caller chooses among them (`inOwnOrder`): most bonds at the standard first.
  */
 function setDown(
   mol: Molecule,
@@ -346,7 +371,7 @@ function setDown(
   stubs: number,
   rest: readonly (Point | null)[],
   part: ReadonlySet<number>,
-): { move: (q: Point) => Point; mismatch: number }[] {
+): SetDown[] {
   const motion = (turn: number, from: Point, onto: Point) => (q: Point) => {
     const v = rotate(sub(q, from), turn);
     return { x: onto.x + v.x, y: onto.y + v.y };
@@ -356,22 +381,40 @@ function setDown(
     const stub = p[stubs];
     const along = angleOf(sub(p[ak[0]], stub));
     const ways = openings(mol, f, a, rest, part);
-    if (!ways.length) return [{ move: motion(0, stub, rest[f]!), mismatch: 0 }];
-    return ways.map((w) => ({ move: motion(w - along, stub, rest[f]!), mismatch: 0 }));
+    if (!ways.length) return [{ move: motion(0, stub, rest[f]!), mismatch: 0, exact: 1, misfit: 0 }];
+    return ways.map((w) => ({ move: motion(w - along, stub, rest[f]!), mismatch: 0, exact: 1, misfit: 0 }));
   }
   const from = attachments.map((_, k) => p[stubs + k]);
   const onto = attachments.map(({ f }) => rest[f]!);
   const mid = (ps: readonly Point[]) => ({ x: ps.reduce((s, q) => s + q.x, 0) / ps.length, y: ps.reduce((s, q) => s + q.y, 0) / ps.length });
-  const [pc, qc] = [mid(from), mid(onto)];
-  let [c, s] = [0, 0];
-  from.forEach((q, k) => {
-    const [u, v] = [sub(q, pc), sub(onto[k], qc)];
-    c += dot(u, v);
-    s += cross(u, v);
-  });
-  const move = motion(Math.atan2(s, c), pc, qc);
-  const mismatch = Math.max(...from.map((q, k) => dist(move(q), onto[k])));
-  return [{ move, mismatch }];
+  // (the turn and shift that put the stubs `ks` nearest their atoms)
+  const fit = (ks: readonly number[]) => {
+    const [pc, qc] = [mid(ks.map((k) => from[k])), mid(ks.map((k) => onto[k]))];
+    let [c, s] = [0, 0];
+    for (const k of ks) {
+      const [u, v] = [sub(from[k], pc), sub(onto[k], qc)];
+      c += dot(u, v);
+      s += cross(u, v);
+    }
+    return motion(Math.atan2(s, c), pc, qc);
+  };
+  // (a bond at the standard: from its part atom, as long as a bond and along the way the part's own drawing has it)
+  const judged = (move: (q: Point) => Point): SetDown => {
+    let [exact, misfit, mismatch] = [0, 0, 0];
+    attachments.forEach((_, k) => {
+      const [atA, stub] = [move(p[ak[k]]), move(from[k])];
+      const d = dist(stub, onto[k]);
+      mismatch = Math.max(mismatch, d);
+      const off = Math.abs(wrap(angleOf(sub(onto[k], atA)) - angleOf(sub(stub, atA))));
+      if (Math.abs(dist(atA, onto[k]) - 1) <= AT_STANDARD_LENGTH && off <= AT_STANDARD_ANGLE) exact++;
+      else misfit += d * d;
+    });
+    return { move, mismatch, exact, misfit };
+  };
+  const all = attachments.map((_, k) => k);
+  const ways = [judged(fit(all))];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) ways.push(judged(fit([i, j])));
+  return ways;
 }
 
 /**
