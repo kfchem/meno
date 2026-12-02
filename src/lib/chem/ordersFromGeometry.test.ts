@@ -158,9 +158,9 @@ describe("bond orders estimated from where atoms stand", () => {
   it("counts a ring's pi electrons as a drawing's: a tellurophene, a phosphole and an arsole get their two C=C where a thiophene does", () => {
     // (a flat five-ring E-C=C-C=C, its hydrogens not there, laid out by hand: the C-C bonds at 2 and 3 apart along x, each C angle
     //  112 degrees, E on the axis at its own E-C length. Its E gives the ring a lone pair - two electrons - as a pyrrole's N and a
-    //  thiophene's S do, so with two C=C it has six, 4n+2: aromatic, by the rule a drawing is read by. With its four C-C bonds all
-    //  at 1.43 A - between a single bond and a double by their length - that ring's credit is what gives the diene over four
-    //  single bonds, and it is the same credit whichever of these elements the ring has)
+    //  thiophene's S do, so with two C=C it has six, 4n+2: aromatic, by the rule a drawing is read by. With its three C-C bonds all
+    //  at 1.43 A - between a single bond and a double by their length - that ring's credit is what gives the diene over single
+    //  bonds all round, and it is the same credit whichever of these elements the ring has)
     const ring = (el: string, ec: number, cc: number, withH: boolean, eh?: number): { atoms: GeoAtom[]; bonds: { a1: number; a2: number }[] } => {
       const turn = (68 * Math.PI) / 180;
       const c2 = [cc / 2, 0];
