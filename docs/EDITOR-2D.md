@@ -536,6 +536,15 @@ thin line in Meno's attention colour (#cd4560) showing each. A slide, a picture 
 larger takes another's width or height, and words made wider another's width.
 Ctrl (⌘) held holds them off; Shift keeps a move across or up and down. An
 atom dragged alone snaps as before, to the drawing's lengths and angles.
+An atom of a three-, four- or five-membered ring snaps only to the places one
+bond from both its neighbours in that ring - for a four- or five-membered ring
+the one outside the ring, never the one that dents it - so the ring comes back
+regular: a cyclopropane or an epoxide equilateral, a cyclobutane square, a
+cyclopentane or a furan a regular pentagon, a substituted, fused or spiro ring
+too (an atom of two such rings goes where both are regular), never stretched;
+the preview springs to the place it is dropped at, and a pause still frees it
+(`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
+larger rings among them, snap as before.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
