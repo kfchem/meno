@@ -14,7 +14,7 @@ Chosen anywhere else, each icon puts down another one there. The ring oxygen of 
 
 ## Groups and their places {#groups}
 
-Each atom of a chair or a Haworth ring has two places for a group; each carbon of a Newman projection has three. A group goes to one of them and never in between.
+Each atom of a chair or a Haworth ring has two places for a group; each carbon of a Newman projection has three. A group goes to one of them and never in between, unless you pause while dragging it ([below](#moving)).
 
 - Double-click a ring atom to add a group at its first free place: on a chair the equatorial one, then the axial one; on a Haworth ring the one up, then the one down. Once both places are taken, a double-click adds nothing more.
 - On a Newman projection, double-click the centre to add a group to the front carbon, or the circle's line to add one to the back carbon. The first front group and the first back group stand anti to each other. Once a carbon has three groups, nothing more is added.
@@ -33,8 +33,9 @@ Some groups are drawn shorter than a bond so that they do not run into something
 ## Moving a group to its other place {#moving}
 
 - Drag a group of one atom - a label such as OH or CH2OH is one - round its ring atom: it rests at one of the two places, whichever is nearer the pointer. Let it go on a place another group holds, and the two groups change places.
+- Pause while dragging a group, and from then on it goes exactly where the pointer is; let go, it stays there, and no groups change places. A group so placed counts as drawn by hand.
 - On a Newman projection, drag a group's bond round the circle to turn all three groups of its carbon together, with what hangs from them. They come to rest staggered or eclipsed; eclipsed groups are drawn a little apart so that both show. The compound stays the same.
-- A group drawn by hand off the places, dragged and let go, goes to the nearest free place.
+- A group drawn by hand off the places, dragged without a pause and let go, goes to the nearest free place.
 
 ## Axial and equatorial: Flip chair {#flip}
 

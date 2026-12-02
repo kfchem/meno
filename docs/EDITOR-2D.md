@@ -785,8 +785,10 @@ on a page), and the **Newman projection** (`newman`).
   A **double-click** on a ring atom of a chair or a Haworth ring (or a click with Option or Alt held) adds one group at the atom's first free
   position - a chair's equatorial, then its axial; a Haworth ring's up, then its down - at the length the drawing gives it, a new atom always,
   never joined to one already near; with both positions held it adds nothing (`projectionBond`, the store's `bondOut`).
-  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, paused or not, and
-  nowhere between: the one whose seen direction is nearest the pointer's. Let go toward the other position while a group holds it, the two
+  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
+  between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`): then, as any atom, it goes exactly where
+  the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
+  as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position held by a bond of a ring - a
   ring drawn on the chair by hand, its bond at a ring-fusion atom, or a chain closed back onto the ring - holds no group to change places with:

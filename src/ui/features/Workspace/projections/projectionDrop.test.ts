@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { cipMarksOf } from "../chem/cipMarks";
 import type { Atom, Bond, Model } from "../store/types";
 import { dropOutcome } from "../utils/dropOutcome";
 import { chairDrawing, seenPlaces } from "./chair";
@@ -35,17 +36,17 @@ describe("a group of a chair dragged round its ring atom", () => {
   // (the tool's chair, form 1; atom 0 - the left end, id 1 - has its axial position at 90 and its equatorial at -165, each a bond long)
   const chair = chairDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 1 });
   const c0 = chair.atoms[0];
-  it("rests at the equatorial position (-165) when let go toward -150, and at the axial (90) toward 60 - paused or not", () => {
+  it("rests at the equatorial position (-165) when let go toward -150, and at the axial (90) toward 60; held still, where the pointer is", () => {
     const m = withGroups(chair, [{ on: 1, deg: 90 }]);
-    for (const free of [false, true]) {
-      const eq = movedTo(drop(m, 50, toward(c0, -150), free));
-      expect(same(angle(c0, eq), -165)).toBe(true);
-      expect(Math.hypot(eq.x - c0.x, eq.y - c0.y)).toBeCloseTo(L, 6);
-      const ax = movedTo(drop(m, 50, toward(c0, 60), free));
-      expect(same(angle(c0, ax), 90)).toBe(true);
-    }
+    const eq = movedTo(drop(m, 50, toward(c0, -150)));
+    expect(same(angle(c0, eq), -165)).toBe(true);
+    expect(Math.hypot(eq.x - c0.x, eq.y - c0.y)).toBeCloseTo(L, 6);
+    const ax = movedTo(drop(m, 50, toward(c0, 60)));
+    expect(same(angle(c0, ax), 90)).toBe(true);
     // (and nowhere between: toward 180, where a 30-degree step would put it, the equatorial)
     expect(same(angle(c0, movedTo(drop(m, 50, toward(c0, 180)))), -165)).toBe(true);
+    // (held still: exactly the pointer, between the two or not)
+    for (const deg of [-150, 60, 180]) expect(movedTo(drop(m, 50, toward(c0, deg), true))).toEqual(toward(c0, deg));
   });
 
   it("changes places with the group at the other position, that group carried whole", () => {
@@ -75,6 +76,62 @@ describe("a group of a chair dragged round its ring atom", () => {
     const full = withGroups(chair, [{ on: 1, deg: 180 }, { on: 1, deg: 90 }, { on: 1, deg: -165 }]);
     // (the 30-degree rule: 150, a place neither position is)
     expect(same(angle(c0, movedTo(drop(full, 50, toward(c0, 150)))), 150)).toBe(true);
+  });
+});
+
+describe("a projection's group dragged and held still", () => {
+  const chair = chairDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 1 });
+  const c0 = chair.atoms[0];
+  it("a chair's equatorial methyl let go toward 120: the axial position as ever, held still the pointer itself", () => {
+    const m = withGroups(chair, [{ on: 1, deg: -165 }]);
+    expect(same(angle(c0, movedTo(drop(m, 50, toward(c0, 120)))), 90)).toBe(true);
+    expect(movedTo(drop(m, 50, toward(c0, 120), true))).toEqual(toward(c0, 120));
+  });
+
+  it("changes places with no group when held still: it goes to the pointer, the other stays", () => {
+    // (a methyl axial, a methyl equatorial: the axial one let go toward -120, nearer the equatorial)
+    const m = withGroups(chair, [{ on: 1, deg: 90 }, { on: 1, deg: -165 }]);
+    const p = toward(c0, -120, 1.2 * L);
+    expect("swap" in drop(m, 50, p)).toBe(true);
+    expect(drop(m, 50, p, true)).toEqual({ move: p });
+  });
+
+  it("let go with the pointer on another atom, held still or not, it does the same", () => {
+    const m = withGroups(chair, [{ on: 1, deg: 90 }, { on: 1, deg: -165 }]);
+    const other = m.atoms.find((a) => a.id === 51)!;
+    const ring = m.atoms.find((a) => a.id === 2)!;
+    for (const p of [{ x: other.x, y: other.y }, { x: ring.x, y: ring.y }]) expect(drop(m, 50, p, true)).toEqual(drop(m, 50, p, false));
+  });
+
+  it("a Haworth ring's group and a Newman pair's front group, held still: the pointer itself", () => {
+    const h = haworthDrawing({ at: { x: 0, y: 0 }, size: 6, firstId: 1, firstBondId: 1 });
+    const up = seenPlaces(h, 1).find((p) => p.free.kind === "up")!;
+    const c1 = h.atoms[1];
+    const hm = withGroups(h, [{ on: 2, deg: 90, length: Math.hypot(up.place.x - c1.x, up.place.y - c1.y) }]);
+    expect(same(angle(c1, movedTo(drop(hm, 50, toward(c1, -45)))), -90)).toBe(true);
+    expect(movedTo(drop(hm, 50, toward(c1, -45), true))).toEqual(toward(c1, -45));
+    const pair = newmanDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 1 });
+    const front = withGroups(pair, [{ on: 1, deg: 90 }, { on: 1, deg: 60 }]);
+    const centre = { x: 0, y: 0 };
+    expect(same(angle(centre, movedTo(drop(front, 51, toward(centre, 200)))), 210)).toBe(true);
+    expect(movedTo(drop(front, 51, toward(centre, 200), true))).toEqual(toward(centre, 200));
+  });
+
+  it("a chair's methyl moved 10 degrees off its equatorial position: R and S of the ring read as before", () => {
+    // (trans-1,2-dimethyl: both methyls equatorial, on the left end and the atom after it)
+    const k1 = seenPlaces(chair, 1).find((p) => p.free.kind === "equatorial")!;
+    const c1 = chair.atoms[1];
+    const m = withGroups(chair, [{ on: 1, deg: -165 }, { on: c1.id, deg: angle(c1, k1.place), length: Math.hypot(k1.place.x - c1.x, k1.place.y - c1.y) }]);
+    const marks = cipMarksOf(m).centres;
+    expect(marks.get(c0.id)).toMatch(/^[RS]$/);
+    expect(marks.get(c1.id)).toMatch(/^[RS]$/);
+    for (const deg of [-155, -175]) {
+      const to = movedTo(drop(m, 50, toward(c0, deg, L), true));
+      const moved = { ...m, atoms: m.atoms.map((a) => (a.id === 50 ? { ...a, ...to } : a)) };
+      const now = cipMarksOf(moved).centres;
+      expect(now.get(c0.id), `${deg}`).toBe(marks.get(c0.id));
+      expect(now.get(c1.id), `${deg}`).toBe(marks.get(c1.id));
+    }
   });
 });
 
