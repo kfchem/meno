@@ -1734,6 +1734,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       count,
       frame: 0,
       energies: m.energies?.length === count ? m.energies : undefined,
+      ...(m.zero != null ? { zero: m.zero } : {}),
       numbers: m.numbers?.length === count ? m.numbers : undefined,
       title: named3d(m) ? m.title : undefined,
       names: m.frameNames?.length === count && m.frameNames.some(Boolean) ? m.frameNames : undefined,

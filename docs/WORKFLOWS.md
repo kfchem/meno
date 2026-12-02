@@ -1151,6 +1151,19 @@ Conformers go through a workflow as any set does (decided):
   its chip saying the entry, its energy and population; entries set aside
   are not among its frames - they are in the second exit's set. A compound set's entries are separate
   molecules, each its own.
+- **One zero**: a conformer's energy on its chip, above the lowest, is
+  counted from one zero in every frame an *Energy window* puts out: the
+  lowest of its compound's conformers the step was given, the same in
+  *Within* and *Outside it*. So a conformer reads one energy in both, and
+  the first outside a window of 5 kcal/mol reads more than 5, never 0.00.
+  The step writes that zero with each conformer it puts out, of the same
+  energy the chip shows, in hartrees; a frame no step put out, or one a
+  step gave no zero, counts from its own lowest, as before. It changes
+  only what the chip says: a later step that reads the lowest of a set -
+  a sort, a second window, *Choose one* - works on the energies alone, as
+  before. Shares are as before: none is shown of only a part of a
+  compound's conformers, so a compound the window splits shows none in
+  either frame, and one kept whole shows its shares over all of them.
 - **A set's count says what it holds**: a compound set of molecules in
   3D, its compounds (*2 compounds*); a conformer set, its compounds and
   its conformers (*81 conformers of 2 compounds*); structures drawn, or a

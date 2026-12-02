@@ -28,6 +28,8 @@ export type SetChip = {
   count: number;
   frame: number;
   energies?: readonly number[];
+  /** What its energies above are counted from, where the step that put it out said (Molecule3D `zero`); none, its own lowest. */
+  zero?: number;
   numbers?: readonly number[];
   title?: string;
   /** Each frame's own name (Molecule3D `frameNames`): said in place of its title, for the frame told that has one. */
@@ -61,7 +63,7 @@ export function chipMarks(c: Pick<SetChip, "failed" | "imaginary" | "warnings">,
  */
 export function setChipRuns(c: SetChip): SaidRun[] {
   const told = c.frame;
-  const bars = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread) : null;
+  const bars = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero) : null;
   const above = bars?.above;
   const marks = chipMarks(c, told);
   const runs: SaidRun[] = [];
@@ -187,7 +189,7 @@ export function chipCopy(c: ChipFacts, told: number): string {
  */
 export function chipEnergies(c: ChipFacts): string | null {
   if (!c.energies || c.energies.length !== c.count) return null;
-  const bars = barsAbove(c.energies, c.failed, c.marksUnread);
+  const bars = barsAbove(c.energies, c.failed, c.marksUnread, c.zero);
   const shares = c.populations?.length === c.count;
   const named = c.names?.length === c.count && c.names.some(Boolean);
   const head = ["Frame", ...(named ? ["Name"] : []), "Energy (Eh)", c.fromStart ? "From its start (kcal/mol)" : "Above the lowest (kcal/mol)", ...(shares ? ["Share (%)"] : [])];

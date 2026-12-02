@@ -29,12 +29,15 @@ export const aboveSaid = (bars: ReturnType<typeof barsAbove>, k: number, fromSta
  * none of one that did not - it failed - which is no frame's zero either.
  * All of them none, where none finished (`noBaseline`), or where which
  * finished is not known (`why`): its marks did not read (`marksUnread`), or
- * are not one to each frame.
+ * are not one to each frame. Counted from `zero` instead, where the step
+ * that put the frames out gave one (Molecule3D `zero`: its compound's lowest
+ * of those it was given) and it is no higher than their lowest.
  */
 export function barsAbove(
   energies: readonly number[],
   failed?: readonly (Failure | null)[],
   marksUnread?: boolean,
+  zero?: number,
 ): { above: (number | null)[]; noBaseline: boolean; why?: string; given: boolean[] } {
   // (which frames were given an energy at all: one given none - NaN, its file's line holding none - says so, not that it did not finish)
   const given = energies.map((e) => Number.isFinite(e));
@@ -43,6 +46,8 @@ export function barsAbove(
   const finished = (i: number) => !failed?.[i] && given[i];
   const done = energies.filter((_, i) => finished(i));
   if (!done.length) return { above: energies.map(() => null), noBaseline: true, given };
-  const lowest = least(done);
+  const own = least(done);
+  // (a zero below its own lowest - its compound's lowest, in another frame - else its own: never one above a frame shown, which would read below 0)
+  const lowest = zero != null && Number.isFinite(zero) && zero <= own ? zero : own;
   return { above: energies.map((e, i) => (finished(i) ? (e - lowest) * factor("Eh", "kcal/mol") : null)), noBaseline: false, given };
 }

@@ -32,7 +32,7 @@ export const named3d = (m: Partial<Pick<Molecule3D, "title" | "stack">>) => !!m.
  * geometry's shows only while it is pointed at, over what is beside it:
  * none.
  */
-export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "failed" | "imaginary" | "calc" | "marksUnread" | "frameNames">>): number {
+export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | "numbers" | "conformerSet"> & Partial<Pick<Molecule3D, "title" | "stack" | "partOf" | "degeneracies" | "failed" | "imaginary" | "calc" | "marksUnread" | "frameNames" | "zero">>): number {
   const n = framesOf(m);
   // (a single geometry called by its name: its name, and its energy where it has one)
   if (!setShown(m)) return named3d(m) ? `${m.title}${m.energies?.length === 1 ? " · -1234.567890" : ""}`.length * CHIP_CHAR + CHIP_SIDES : 0;
@@ -40,7 +40,7 @@ export function chipWide(m: Pick<Molecule3D, "frames" | "energies" | "shares" | 
   const shares = sharesOf(m) ? " · 100%" : "";
   // (each frame's energy as it says it - its height above the lowest, or why it has none - and what it says of the frame after
   //  that: why it failed, its imaginary frequencies, its warnings. The widest, as any frame may be the one shown)
-  const bars = m.energies?.length === n ? barsAbove(m.energies, m.failed, m.marksUnread) : null;
+  const bars = m.energies?.length === n ? barsAbove(m.energies, m.failed, m.marksUnread, m.zero) : null;
   // (a path whose highest point was refined says each frame's energy from its start, as Molecule3DView tells its chip)
   const fromStart = refinedFrame(m) != null;
   const said = Math.max(0, greatest(Array.from({ length: n }, (_, k) => {

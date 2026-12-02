@@ -181,7 +181,7 @@ export function chipMeasures(c: ChipFacts, told: number): ChipMeasures {
   const longest = !single && c.names?.length ? c.names.reduce((a, b) => (b.length > a.length ? b : a), "") : "";
   const said = longest ? Math.max(said0, chipLine(setChipRuns({ ...c, frame: told, names: c.names!.map(() => longest) })).width) : said0;
   const details = detailsLaid(chipDetails(c, told));
-  const above = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread).above : null;
+  const above = c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero).above : null;
   const under = single ? [] : c.about ? wrapText(aboutLine(c, told), CHIP.size, width) : above && c.made?.energies ? wrapText(`Energies from ${c.made.energies}`, CHIP.size, width) : [];
   return { single, width, runs, lines, said, details, under };
 }
@@ -296,7 +296,7 @@ export function liveChip(s: ChipState, at: { x: number; y: number }, view: PageV
   const widths = { shut: s.widths.shut, open: s.widths.open, details: s.widths.details, made: m.details.made ? m.details.made.width + 2 * LIVE.detailsSide : 0, grown: s.read.grown, madeGrown: s.made.grown };
   const width = chipWidthOf(widths);
   // (how tall each part is, as far as it has opened)
-  const above = !m.single && c.energies ? barsAbove(c.energies, c.failed, c.marksUnread) : null;
+  const above = !m.single && c.energies ? barsAbove(c.energies, c.failed, c.marksUnread, c.zero) : null;
   const { barsH, saidH, height } = chipHeights(s);
   const made = m.details.made;
   const cx = at.x;

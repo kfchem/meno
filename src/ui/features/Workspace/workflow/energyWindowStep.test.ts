@@ -3,8 +3,10 @@ import type { Property } from "../../../../lib/entry";
 import { factor, GAS_CONSTANT_HARTREE } from "../../../../lib/units";
 import { addMolecule3d, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { Molecule3D } from "../store/types";
-import { setMolecules, type SetEntry } from "./entries";
-import { energiesWords, energyWords } from "./meno";
+import { setEntries, setMolecules, type SetEntry } from "./entries";
+import { energiesWords, energyWords, runMeno } from "./meno";
+import { setChipRuns } from "../utils/chipSaid";
+import { sharesOf } from "../utils/molecule3d";
 import { resultOf } from "./flow";
 import { howOf, kindInfo, madeName, needsOf, WINDOW_GUIDE } from "./kinds";
 import { addSet, addStep, connect } from "./model";
@@ -128,8 +130,83 @@ describe("Energy window, of the lowest in each value of a property", () => {
   });
 });
 
-// docs/WORKFLOWS.md, *Which energy*: a step's line names the energies the
-// entries carry.
+// docs/WORKFLOWS.md, *Which energy* and *One zero*: a step's line names the
+// energies the entries carry, and a conformer reads one energy above in
+// every frame the step puts out.
+
+/** Ten conformers of one water, made up, the energy of each `k` kcal/mol above -76 Eh: as a search by a force field gives them - what made them naming the force field its energies are from. */
+function searched(x = 0): Omit<Molecule3D, "id"> {
+  const one = water(0, x);
+  const frame = (k: number) => [0, 0, 0, 0.96 + 0.001 * k, 0, 0, -0.24, 0.93, 0.001 * k];
+  return {
+    ...one,
+    frames: Array.from({ length: 9 }, (_, k) => frame(k + 1)),
+    energies: Array.from({ length: 10 }, (_, k) => above(k)),
+    numbers: Array.from({ length: 10 }, (_, k) => k + 1),
+    properties: undefined,
+    conformerSet: true,
+    calc: { readers: [], program: "A made-up search", method: "FF-1" },
+    made: { how: [], energies: "FF-1" },
+  };
+}
+
+/** What a frames chip says of each of a molecule's frames, as its view tells it (components/Molecule3DView). */
+const chips = (m: Molecule3D) =>
+  (m.energies ?? []).map((_, k) =>
+    setChipRuns({ count: m.energies!.length, frame: k, energies: m.energies, ...(m.zero != null ? { zero: m.zero } : {}), numbers: m.numbers, populations: sharesOf(m) })
+      .map((r) => r.text)
+      .join(""),
+  );
+
+describe("Energy window on energies from a force field", () => {
+  it("names the energies as what made them names them, and counts each frame's chips from its compound's lowest of those it was given", () => {
+    const doc = runStep(windowed([searched()], { window: 5 }), 2, W);
+    // (the kind the entries carry, as their chips say it: never electronic energies)
+    expect(ran(doc)?.said).toBe("6 of 10 kept, on energies from FF-1");
+    const [kept] = out(doc);
+    const [rest] = out(doc, "rest");
+    // (one zero, the compound's lowest of the ten given: the same in both frames)
+    expect(kept.zero).toBe(above(0));
+    expect(rest.zero).toBe(above(0));
+    expect(chips(kept)).toEqual([0, 1, 2, 3, 4, 5].map((k) => `${k + 1} / 6 · ${k}.00 kcal/mol`));
+    // (outside a window of 5: the first reads above 5, never 0.00)
+    expect(chips(rest)).toEqual([6, 7, 8, 9].map((k, i) => `#${k + 1} · ${i + 1} / 4 · ${k}.00 kcal/mol`));
+    // (shares: a part of the compound's conformers in each frame, so neither shows any - as before)
+    expect(sharesOf(kept)).toBeUndefined();
+    expect(sharesOf(rest)).toBeUndefined();
+  });
+
+  it("changes what no later step works out: Rank, a second window and Choose one read the energies alone", () => {
+    const doc = runStep(windowed([searched()], { window: 5 }), 2, W);
+    const without = (ms: Molecule3D[]) => ms.map(({ zero: _zero, ...m }) => m as Molecule3D);
+    for (const exit of ["out", "rest"]) {
+      const ms = out(doc, exit);
+      const given = setEntries(ms, "conformers");
+      const bare = setEntries(without(ms), "conformers");
+      for (const [kind, options] of [
+        ["rank", { property: "energy", keep: 2 }],
+        ["energy-window", { window: 1.5 }],
+        ["choose", { which: "lowest" }],
+      ] as const) {
+        const a = runMeno(kind, given, "conformers", options);
+        const b = runMeno(kind, bare, "conformers", options);
+        expect(a.ok).toBe(true);
+        const kept = (o: typeof a) => (o.ok ? [o.kept, o.aside].map((es) => es.map((e) => [e.compound, e.number, e.energy])) : []);
+        expect(kept(a)).toEqual(kept(b));
+        expect(a.ok && b.ok && a.said).toBe(b.ok && b.said);
+      }
+    }
+  });
+
+  it("keeps a frame's own lowest as its zero where no step said one", () => {
+    const m = { ...searched(), id: 1 } as Molecule3D;
+    expect(chips(m).map((c) => c.split(" · ").slice(0, 2).join(" · "))).toEqual(Array.from({ length: 10 }, (_, k) => `${k + 1} / 10 · ${k}.00 kcal/mol`));
+    // (a step's frame read alone, its zero gone: its own lowest again)
+    const doc = runStep(windowed([searched()], { window: 5 }), 2, W);
+    const { zero: _zero, ...rest } = out(doc, "rest")[0];
+    expect(chips(rest as Molecule3D)[0]).toBe("#7 · 1 / 4 · 0.00 kcal/mol");
+  });
+});
 
 describe("the energies a step's line names", () => {
   const entry = (extra: Partial<SetEntry>): SetEntry => ({ compound: 0, number: 1, atoms: [], bonds: [], xyz: [], energy: -76, ...extra });

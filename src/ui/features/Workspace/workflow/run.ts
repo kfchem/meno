@@ -1401,11 +1401,14 @@ function moleculesOf(outcome: Extract<Outcome3D, { ok: true }>, search = false):
     const calc = alike ? (first as Worked).calc : undefined;
     // (what they were made from, where all were made from the same: a compound's conformers, of one structure drawn)
     const madeOf = first.madeOf?.length && g.every((e) => JSON.stringify(e.madeOf ?? []) === JSON.stringify(first.madeOf)) ? first.madeOf : undefined;
+    // (the zero its step counted its energies above from, where it said one for each, the same: else its own lowest - workflow/meno `zerosOf`)
+    const zero = energies && first.zero != null && g.every((e) => e.zero === first.zero) ? first.zero : undefined;
     return {
       atoms: atomsAt(first),
       bonds: first.bonds.map((b) => ({ ...b })),
       ...(g.length > 1 ? { frames: g.slice(1).map((e) => [...e.xyz]) } : {}),
       ...(energies ? { energies } : {}),
+      ...(zero != null ? { zero } : {}),
       numbers: g.map((e) => e.number),
       ...(shares ? { shares } : {}),
       ...(degeneracies ? { degeneracies } : {}),

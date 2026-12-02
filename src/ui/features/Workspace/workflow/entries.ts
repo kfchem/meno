@@ -738,6 +738,8 @@ export type SetEntry = {
   xyz: readonly number[];
   /** In hartrees, where it has one. */
   energy?: number;
+  /** The energy, in hartrees, its energy above is counted from, where a step put it out with one (Molecule3D `zero`): its compound's lowest of those the step was given. */
+  zero?: number;
   /**
    * Its charge and spin multiplicity, where the calculation it was read
    * from said them: the state it was in, which a step given it keeps -
