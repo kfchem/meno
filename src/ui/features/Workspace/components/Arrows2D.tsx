@@ -13,6 +13,7 @@ import { useEditor, useEditorStore } from "../store";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { strokeTriangles } from "../../../../lib/chem/shapes";
 import { dragSelection } from "../utils/dragSelection";
+import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnArrows, wordsKeptBy } from "./drawnArrows";
@@ -185,9 +186,12 @@ export default function Arrows2D() {
     // and over it again where it is put within their reach. Both go when both are selected: dragSelection, above)
     const words = st.captions.filter((c) => c.arrow === id).map((c) => c.id);
     const letGo = new Map(words.map((w) => [w, null]));
+    // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*; its own box is what moves, so a click still selects it alone)
+    const guide = guideMove(store, toWorld, { x: ev.clientX, y: ev.clientY }, { arrow: id });
     const at = (m: PointerEvent) => {
       const q = toWorld(m.clientX, m.clientY);
-      return { x: q.x + off.x, y: q.y + off.y };
+      const d = guide.step(q.x - p.x, q.y - p.y, m);
+      return { x: p.x + d.x + off.x, y: p.y + d.y + off.y };
     };
     const onMove = (m: PointerEvent) => {
       if (!moved && Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < MOV_PX) return;
@@ -203,6 +207,7 @@ export default function Arrows2D() {
         s.moveArrowAlone(id, at(u), letGo, gesture);
         s.moveArrowAlone(id, at(u), wordsKeptBy(store.getState(), id, words, opts, labelSetOf(opts)), gesture);
       }
+      guide.end();
       // (a click: it alone selected)
       if (!moved) {
         s.clearSel();
