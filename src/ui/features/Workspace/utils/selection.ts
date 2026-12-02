@@ -207,6 +207,9 @@ export const turnedBy = (angle: number) => (p: MarkAt): MarkAt => ({
 /** A drawing's turn snaps to steps of this many degrees, until a pause lets it go (FREE_MS, as a bond's angle does). */
 export const TURN_STEP = 15;
 
+/** How near the pointer's angle, in degrees, a turn standing one of the drawing's bonds upright or level must be to be taken. */
+export const TURN_UPRIGHT_WINDOW = 5;
+
 /**
  * The turn a drawing is given for the angle the pointer has gone round: to
  * the steps of `TURN_STEP`, or as it is once let go of them. The steps are
@@ -214,12 +217,55 @@ export const TURN_STEP = 15;
  * a bond's, so that a drawing laid out on Meno's 30-degree grid lands back on
  * it, and one a little off it lands on it at the first step. With no
  * direction to go by (`from` 0) they are the turn's own, from where it began.
+ *
+ * It stops too where a bond of the drawing stands upright or level: `upright`
+ * holds the directions (radians) of its bonds, and a turn bringing one of
+ * them to a multiple of 90 degrees within `TURN_UPRIGHT_WINDOW` of the
+ * pointer's angle is taken before the step - a five-membered ring's side
+ * upright, whose sides lie 72 degrees apart, off every step. Within the
+ * window it is taken over a step a few degrees away, so that the two kinds
+ * of stop never stand a few degrees apart. On the 30-degree grid every such
+ * stop is a step already.
  */
-export const turnSnapped = (angle: number, free: boolean, from = 0) => {
+export const turnSnapped = (angle: number, free: boolean, from = 0, upright: readonly number[] = []) => {
   if (free) return angle;
   const step = (TURN_STEP * Math.PI) / 180;
-  return Math.round((from + angle) / step) * step - from;
+  const stepped = Math.round((from + angle) / step) * step - from;
+  const quarter = Math.PI / 2;
+  const window = (TURN_UPRIGHT_WINDOW * Math.PI) / 180;
+  let best = stepped;
+  let off = Infinity;
+  for (const d of upright) {
+    const t = Math.round((angle + d) / quarter) * quarter - d;
+    const o = Math.abs(t - angle);
+    if (o <= window && o < off) {
+      best = t;
+      off = o;
+    }
+  }
+  // (a stop that is the step itself: the step, as it was)
+  return Math.abs(best - stepped) < 1e-9 ? stepped : best;
 };
+
+/** What a drawing's turn stops at: the steps from the direction `from` of its first bond, and the directions of all its bonds, each brought upright or level (`turnSnapped`). */
+export type TurnStops = { from: number; upright: readonly number[] };
+
+/** The stops of a turn of the selected atoms: the steps from `turnReference`, and the directions of every bond lying wholly in them, taken modulo 90 degrees, each once. */
+export function turnStops(model: { atoms: readonly { id: number; x: number; y: number }[]; bonds: readonly { a: number; b: number }[] }, selected: ReadonlySet<number>): TurnStops {
+  const at = new Map(model.atoms.map((a) => [a.id, a] as const));
+  const quarter = Math.PI / 2;
+  const upright: number[] = [];
+  for (const bond of model.bonds) {
+    if (!selected.has(bond.a) || !selected.has(bond.b)) continue;
+    const a = at.get(bond.a);
+    const b = at.get(bond.b);
+    if (!a || !b || (a.x === b.x && a.y === b.y)) continue;
+    const d = Math.atan2(b.y - a.y, b.x - a.x);
+    const r = ((d % quarter) + quarter) % quarter;
+    if (!upright.some((u) => Math.abs(u - r) < 1e-9 || quarter - Math.abs(u - r) < 1e-9)) upright.push(r);
+  }
+  return { from: turnReference(model, selected), upright };
+}
 
 /** The direction, in radians, of the first bond lying wholly in the selected atoms: what a drawing's steps are measured from (0 where there is none). */
 export function turnReference(model: { atoms: readonly { id: number; x: number; y: number }[]; bonds: readonly { a: number; b: number }[] }, selected: ReadonlySet<number>): number {
