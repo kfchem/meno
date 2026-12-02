@@ -42,10 +42,12 @@ export function snapAngleAbout(model: Model, movingId: number, nb: Point, pointe
 
 /**
  * The pairs of the atom's neighbours (indices into `nbrIds`, "i|j", i < j)
- * that close a three-membered ring with it (the two bonded) or a
- * four-membered one (the two sharing a neighbour other than it).
+ * that close a three-, four- or five-membered ring with it: the two bonded
+ * (`both`: either side of them is regular), or joined through one other atom
+ * or two (`away`: the middle of those, the regular place being on the side
+ * of the two neighbours away from it).
  */
-function smallRingPairs(model: Model, movingId: number, nbrIds: readonly number[]): Set<string> {
+function smallRingPairs(model: Model, movingId: number, nbrIds: readonly number[]): Map<string, { both: boolean; away: Point[] }> {
   const around = new Map<number, Set<number>>();
   for (const b of model.bonds) {
     if (!around.has(b.a)) around.set(b.a, new Set());
@@ -53,12 +55,31 @@ function smallRingPairs(model: Model, movingId: number, nbrIds: readonly number[
     around.get(b.a)!.add(b.b);
     around.get(b.b)!.add(b.a);
   }
-  const pairs = new Set<string>();
+  const pos = new Map(model.atoms.map((a) => [a.id, a]));
+  const none = new Set<number>();
+  const pairs = new Map<string, { both: boolean; away: Point[] }>();
   for (let i = 0; i < nbrIds.length; i++) {
     for (let j = i + 1; j < nbrIds.length; j++) {
-      const u = around.get(nbrIds[i]) ?? new Set<number>();
-      const v = around.get(nbrIds[j]) ?? new Set<number>();
-      if (u.has(nbrIds[j]) || [...u].some((w) => w !== movingId && v.has(w))) pairs.add(`${i}|${j}`);
+      const u = nbrIds[i];
+      const v = nbrIds[j];
+      const nu = around.get(u) ?? none;
+      const nv = around.get(v) ?? none;
+      const both = nu.has(v);
+      const away: Point[] = [];
+      for (const x of nu) {
+        if (x === movingId || x === v) continue;
+        const px = pos.get(x);
+        if (!px) continue;
+        // (a four-membered ring: u - x - v)
+        if (nv.has(x)) away.push({ x: px.x, y: px.y });
+        // (a five-membered ring: u - x - y - v)
+        for (const y of around.get(x) ?? none) {
+          if (y === movingId || y === u || y === v || !nv.has(y)) continue;
+          const py = pos.get(y);
+          if (py) away.push({ x: (px.x + py.x) / 2, y: (px.y + py.y) / 2 });
+        }
+      }
+      if (both || away.length > 0) pairs.set(`${i}|${j}`, { both, away });
     }
   }
   return pairs;
@@ -219,20 +240,42 @@ export function computeMoveSnap(
       }
     }
   }
-  // the places one bond length from both of two neighbours - a three-membered ring's equilateral place, a four-membered ring's corner -
-  // about one of them, at one bond length, as the preview springs to them: offered for the pairs that close such a ring with the atom
+  // the places one bond length from both of two neighbours that close a three-, four- or five-membered ring with the atom - a
+  // three-membered ring's equilateral place on either side, a four- or five-membered ring's corner on the side away from the ring
+  // (the other side dents it) - about one of them, at one bond length, as the preview springs to them
   for (let i = 0; i < nbrPos.length; i++) {
     for (let j = i + 1; j < nbrPos.length; j++) {
-      if (!smallRing.has(`${i}|${j}`)) continue;
+      const ring = smallRing.get(`${i}|${j}`);
+      if (!ring) continue;
       const U = nbrPos[i];
       const V = nbrPos[j];
       const c = Math.hypot(V.x - U.x, V.y - U.y);
       if (c <= 1e-6 || c > 2 * L) continue;
       const toV = Math.atan2(V.y - U.y, V.x - U.x);
       const apex = Math.acos(Math.min(1, c / (2 * L)));
-      pushCandPos(U.x, U.y, L, toV + apex);
-      pushCandPos(U.x, U.y, L, toV - apex);
+      if (ring.both) {
+        pushCandPos(U.x, U.y, L, toV + apex);
+        pushCandPos(U.x, U.y, L, toV - apex);
+      }
+      // ((toV + apex) lies to the left of U -> V: the side whose normal is (-dy, dx))
+      const mx = (U.x + V.x) / 2;
+      const my = (U.y + V.y) / 2;
+      for (const G of ring.away) {
+        const left = -(V.y - U.y) * (G.x - mx) + (V.x - U.x) * (G.y - my) > 0;
+        pushCandPos(U.x, U.y, L, left ? toV - apex : toV + apex);
+      }
     }
+  }
+  // (an atom of two such rings, a spiro or fused one: the places regular for all of them, where there are any)
+  if (smallRing.size > 1) {
+    const ringTol = Math.max(1e-4, L * 0.01);
+    const regularForAll = cands.filter((cd) =>
+      [...smallRing.keys()].every((key) => {
+        const [i, j] = key.split("|").map(Number);
+        return [nbrPos[i], nbrPos[j]].every((n) => Math.abs(Math.hypot(cd.px - n.x, cd.py - n.y) - L) <= ringTol);
+      })
+    );
+    if (regularForAll.length > 0) cands.splice(0, cands.length, ...regularForAll);
   }
   // no place on another atom, or all but: dropped there, the drag would merge the two (the places clear of every atom first)
   for (const clear of [SNAP_CLEAR, DROP_REACH]) {

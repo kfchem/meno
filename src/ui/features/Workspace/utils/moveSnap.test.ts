@@ -147,9 +147,9 @@ const S = 0.5; // sin 30
 const C = H; // cos 30
 
 /** A model from atoms [id, x, y, element?] and bonds [a, b], all single. */
-const mol = (atoms: [number, number, number, string?][], bonds: [number, number][]): Model => ({
+const mol = (atoms: [number, number, number, string?][], bonds: [number, number, (1 | 2)?][]): Model => ({
   atoms: atoms.map(([id, x, y, el]) => atom(id, x, y, el ?? "C")),
-  bonds: bonds.map(([a, b], k) => bond(100 + k, a, b)),
+  bonds: bonds.map(([a, b, order], k) => ({ ...bond(100 + k, a, b), order: order ?? 1 })),
 });
 
 /** Every pointer around the atom's regular place gives that place, to 1e-6. */
@@ -245,13 +245,74 @@ describe("an atom of no three- or four-membered ring let go near its place", () 
     landsOnAxis(mol(ring, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1]]), 1, L, L, S * L + L, [16 + 2]);
   });
 
-  it("lands a five-membered ring's atom where its neighbours meet at 120 degrees, or one bond beyond their midpoint", () => {
-    const R = L / (2 * Math.sin(Math.PI / 5));
-    const ring = [0, 1, 2, 3, 4].map((k): [number, number, number] => [k + 1, R * Math.cos(Math.PI / 2 + (k * 2 * Math.PI) / 5), R * Math.sin(Math.PI / 2 + (k * 2 * Math.PI) / 5)]);
-    const model = mol(ring, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 1]]);
+  it("lands a seven-membered ring's atom where its neighbours meet at 120 degrees", () => {
+    const R = L / (2 * Math.sin(Math.PI / 7));
+    const ring = [0, 1, 2, 3, 4, 5, 6].map((k): [number, number, number] => [k + 1, R * Math.cos(Math.PI / 2 + (k * 2 * Math.PI) / 7), R * Math.sin(Math.PI / 2 + (k * 2 * Math.PI) / 7)]);
+    const model = mol(ring, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 1]]);
     // (the neighbours' midpoint, and their distance apart)
-    const midY = R * Math.cos((2 * Math.PI) / 5);
-    const c = 2 * R * Math.sin((2 * Math.PI) / 5);
-    landsOnAxis(model, 1, R, midY - c / (2 * Math.sqrt(3)) + c / Math.sqrt(3), midY + L, [8 + 2, 16 + 1, 16 + 2, 16 + 3]);
+    const midY = R * Math.cos((2 * Math.PI) / 7);
+    const c = 2 * R * Math.sin((2 * Math.PI) / 7);
+    landsOnAxis(model, 1, R, midY - c / (2 * Math.sqrt(3)) + c / Math.sqrt(3), midY + L, []);
+  });
+});
+
+const R5 = L / (2 * Math.sin(Math.PI / 5)); // a regular pentagon's circumradius
+const A5 = L / (2 * Math.tan(Math.PI / 5)); // and its apothem
+/** A regular pentagon of side L about (cx, cy), its first corner at `from` radians, numbered from `id`. */
+const pentagon = (id: number, cx: number, cy: number, from: number): [number, number, number][] =>
+  [0, 1, 2, 3, 4].map((k) => [id + k, cx + R5 * Math.cos(from + (k * 2 * Math.PI) / 5), cy + R5 * Math.sin(from + (k * 2 * Math.PI) / 5)]);
+const fiveBonds = (id: number): [number, number][] => [0, 1, 2, 3, 4].map((k) => [id + k, id + ((k + 1) % 5)]);
+const withEl = (atoms: [number, number, number][], id: number, el: string): [number, number, number, string?][] =>
+  atoms.map((a) => (a[0] === id ? [a[0], a[1], a[2], el] : a));
+
+describe("an atom of a five-membered ring let go near its regular place", () => {
+  it("lands on it in cyclopentane, whichever atom", () => {
+    const model = mol(pentagon(1, 0, 0, Math.PI / 2), fiveBonds(1));
+    for (const id of [1, 2, 3, 4, 5]) landsRegular(model, id);
+  });
+
+  it("lands on it in cyclopentadiene", () => {
+    const model = mol(pentagon(1, 0, 0, Math.PI / 2), [[1, 2], [2, 3, 2], [3, 4], [4, 5, 2], [5, 1]]);
+    for (const id of [1, 2, 3]) landsRegular(model, id);
+  });
+
+  it("lands on it in furan, a carbon and the oxygen", () => {
+    const model = mol(withEl(pentagon(1, 0, 0, Math.PI / 2), 1, "O"), [[1, 2], [2, 3, 2], [3, 4], [4, 5, 2], [5, 1]]);
+    landsRegular(model, 1);
+    landsRegular(model, 2);
+    landsRegular(model, 3);
+  });
+
+  it("lands on it in pyrrole, the nitrogen", () => {
+    landsRegular(mol(withEl(pentagon(1, 0, 0, Math.PI / 2), 1, "N"), [[1, 2], [2, 3, 2], [3, 4], [4, 5, 2], [5, 1]]), 1);
+  });
+
+  it("lands on it in methylcyclopentane, the substituted carbon", () => {
+    const model = mol([...pentagon(1, 0, 0, Math.PI / 2), [6, 0, R5 + L]], [...fiveBonds(1), [1, 6]]);
+    landsRegular(model, 1);
+  });
+
+  it("lands on it in indane, the five-membered ring's CH2 atoms and a fusion atom", () => {
+    // the fusion atoms 1 (0, L/2) and 2 (0, -L/2); the five-membered ring to the right (1, 2, 3, 4, 5), the benzene ring to the left
+    const five = pentagon(1, A5, 0, (4 * Math.PI) / 5).map((a, k): [number, number, number] => [[1, 2, 3, 4, 5][k], a[1], a[2]]);
+    const hex = [1, 2, 3, 4].map((k): [number, number, number] => [6 + k - 1, -C * L + L * Math.cos(Math.PI / 6 + (k * Math.PI) / 3), L * Math.sin(Math.PI / 6 + (k * Math.PI) / 3)]);
+    // (five's first corner, at 144 degrees, is 1 at (0, L/2); its last, at 72 degrees past 360, closes back to it through 2 at 216)
+    expect(five[0][1]).toBeCloseTo(0, 9);
+    expect(five[0][2]).toBeCloseTo(S * L, 9);
+    expect(five[1][2]).toBeCloseTo(-S * L, 9);
+    const model = mol(
+      [...five, ...hex],
+      [[1, 2], [2, 3], [3, 4], [4, 5], [5, 1], [1, 6, 2], [6, 7], [7, 8, 2], [8, 9], [9, 2, 2]]
+    );
+    for (const id of [3, 4, 5, 1]) landsRegular(model, id);
+  });
+
+  it("brings the spiro carbon of spiro[4.4]nonane and of spiro[2.4]heptane back to where all its rings are regular", () => {
+    // the spiro carbon 1 at the origin, a five-membered ring to the right
+    const right = pentagon(1, R5, 0, Math.PI);
+    const left = pentagon(5, -R5, 0, 0).slice(1);
+    landsRegular(mol([...right, ...left], [...fiveBonds(1), [1, 6], [6, 7], [7, 8], [8, 9], [9, 1]]), 1);
+    // (a three-membered ring to the left)
+    landsRegular(mol([...right, [6, -C * L, S * L], [7, -C * L, -S * L]], [...fiveBonds(1), [1, 6], [6, 7], [7, 1]]), 1);
   });
 });
