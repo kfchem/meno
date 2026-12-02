@@ -1363,9 +1363,11 @@ one would be, and set out together (`src/lib/layout/many.ts`).
 
 A part of a structure can be drawn afresh while the rest stays where the
 chemist drew it (`src/lib/layout/around.ts` `layoutAround(input, part,
-fixed)`): the new scaffold of a scaffold swap, its substituents as they
-were. Clean-up draws whole structures; this is for a caller that replaces
-one part of a drawing (the maintainer's rulings, 2026-10-23).
+fixed)`). Its caller is Clean-up of a part: with part of a structure
+selected, Clean-up draws that part afresh and nothing else of the
+structure (the maintainer, 2026-12-02: with a part selected, Clean-up
+cleans the selected part; `chem/cleanUp.ts` `partCleaned`, in the layout
+worker). The rules below are the maintainer's rulings of 2026-10-23.
 
 - **Where the part ends.** Only at single bonds in no ring. A part whose
   edge would cut a ring system takes the whole system in, and the result
@@ -1374,7 +1376,9 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **The part as the engine draws it.** The part is laid out on its own by
   `layout2D`, each bond to the rest a stub (the rest's atom, alone), and
   set down onto the rest without being bent: its rings stay regular, its
-  bonds of one length (the rest's own, the middle of its bonds).
+  bonds of one length - the caller's (`FixedDrawing.unit`: Clean-up gives
+  the style's bond length, so a part is never drawn smaller), else the
+  rest's own, the middle of its bonds.
   - **On one bond**, exactly. The stub lies on the rest's atom and the
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
@@ -1392,8 +1396,11 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
     clears more: its bond, and so its direction, as before, and its kept
     wedges turned to hashes and back, which keeps their centres as they
     were. The rest is never otherwise moved.
-- **Refused, and why said**, so that the caller draws the whole structure
-  afresh instead: a part's stubs ending more than one bond from the
+- **Refused, and why said**, in a chemist's words: what is in the way,
+  never how it is drawn. A part that cannot be drawn alone moves nothing
+  (the maintainer, 2026-12-02; it was: "so that the caller draws the whole
+  structure afresh instead"); Clean-up says "This part cannot be cleaned
+  up alone:" and the reason. Refused: a part's stubs ending more than one bond from the
   rest's atoms (`MISMATCH_LIMIT`: a 1,2-substituted ring swapped for a
   part with its substituents far apart); a metal complex or an axis of
   chirality in the part; a part that holds a cage, drawn in perspective;
@@ -1401,7 +1408,7 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
   rest; a part whose bonds to the rest alike could be paired with the
   rest's atoms more ways than are compared (96), or whose symmetries the
   search cannot all find - a few of the ways would go by the order of the
-  atoms.
+  atoms; one that would not read back as the structure given.
 - **Stereochemistry.** The rest's wedges and drawn H's are kept, except
   at a centre in the part or bonded to it. Those centres are given theirs
   afresh, as `layout2D` places them. The whole drawing is then read back
@@ -1415,13 +1422,19 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **In any order.** The molecule is worked in its own order (`canonical.ts`, over the core's ranks),
   as `layout2D` is, and every choice goes by the drawing or by that order;
   placements are compared to a millionth, and of two that read alike the
-  one taken goes by each element where it lies, not by how the atoms are
-  numbered. The same structure and
+  one taken goes by each element where it lies and each bond between two
+  places (a benzene's double bonds where they are), not by how the atoms
+  are numbered. The same structure and
   the same rest, given with their atoms in any order, come out the same -
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
 - **Flat.** The drawing it hands back is flat. A rest drawn in
-  perspective keeps its depth only as the caller keeps it.
+  perspective keeps its depth only as the caller keeps it. Clean-up keeps
+  it: a ring system drawn in perspective in the part (a chair, a cage's
+  solid) is held with the rest, as Clean-up of a whole structure keeps a
+  projection, and the flat rest of the part is laid onto it; a part that
+  is only such a ring system moves nothing ("This part is drawn in
+  perspective and stays as it is"). A branch carried keeps its depth.
 
 ## A drawing made regular, cleared keeping its arrangement
 

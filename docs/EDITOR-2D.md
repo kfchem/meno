@@ -1857,6 +1857,24 @@ All hover-based, as above.
   2026-10-27. A structure Clean-up cannot lay out - its stereochemistry not
   kept, an atom put on another - is left as drawn and named by its formula
   and why, the others laid out all the same, as one undo step.)
+  - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
+    part selected, Clean-up cleans the selected part). With two or more
+    atoms or bonds of a structure selected, but not all of it,
+    Ctrl/Cmd+Shift+K draws that part afresh - widened to whole ring
+    systems, ending at single bonds in no ring - between the rest's atoms,
+    and nothing else of the structure is redrawn (docs/LAYOUT-2D.md, *A
+    part between fixed neighbours*): the rest keeps its places, wedges, H's
+    and depth, a branch on two bonds or more carried whole onto its new
+    bond. The right-click menu lists *Clean up this part* directly under
+    *Clean up this structure*, which still cleans the whole; the key is
+    shown beside the one it does. Nothing selected, the whole structure, or
+    one atom or one bond of it (a bond with its two ends is one): the whole
+    structure, as before. Of several structures, one wholly selected is
+    cleaned whole and one partly selected by its part, in one undo step.
+    Where the part cannot be cleaned alone nothing moves and one line says
+    why ("This part cannot be cleaned up alone: it is joined to the rest by
+    a double bond"). A projection is still kept as drawn; one undo step; no
+    notice for what was done.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
     (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement

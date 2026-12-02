@@ -1,0 +1,259 @@
+import { describe, expect, it } from "vitest";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { layout2D, type LayoutInput } from "../../../../lib/layout/engine";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Bond, Model } from "../store/types";
+import { cleanUp, partSelected, PART_NOT_ALONE } from "./cleanUp";
+import { sameStereo } from "./engineLayout";
+import { chair } from "../../../../lib/layout/testdata/projections";
+import { identityOfDrawn } from "./identityOf";
+import { PART_IN_PERSPECTIVE } from "./cleanUp";
+
+const k = NOMINAL_BOND_LENGTH;
+const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });
+
+/** `input` drawn as the engine draws it, at the style's bond length: each atom's id its index and 1, each H it draws an atom of its own. */
+function drawn(input: LayoutInput, at = { x: 0, y: 0 }, first = 1): Model {
+  const out = layout2D(input);
+  const atoms = input.atoms.map((a, i) => ({ ...atom(first + i, at.x + out.x[i] * k, at.y + out.y[i] * k, a.el), ...(a.charge ? { charge: a.charge } : {}) }));
+  const bonds: Bond[] = input.bonds.map((b, i) => ({ id: first + 1000 + i, a: first + b.a, b: first + b.b, order: b.order as 1 | 2 | 3 }));
+  const hOf = new Map<number, number>();
+  for (const h of out.hydrogens) {
+    const id = first + 500 + h.on;
+    atoms.push(atom(id, at.x + h.at.x * k, at.y + h.at.y * k, "H"));
+    bonds.push({ id: first + 2000 + h.on, a: first + h.on, b: id, order: 1 });
+    hOf.set(h.on, id);
+  }
+  for (const w of out.wedges) {
+    const to = w.to === -1 ? hOf.get(w.from)! : first + w.to;
+    const i = bonds.findIndex((b) => (b.a === first + w.from && b.b === to) || (b.a === to && b.b === first + w.from));
+    bonds[i] = { ...bonds[i], stereo: w.stereo, narrow: first + w.from };
+  }
+  return { atoms, bonds };
+}
+
+/** `m` with each of the atoms `ids` moved off its place, each its own way: drawn out of shape. */
+function tangled(m: Model, ids: readonly number[]): Model {
+  const off = new Set(ids);
+  return { ...m, atoms: m.atoms.map((a, i) => (off.has(a.id) ? { ...a, x: a.x + 0.35 * k * Math.cos(2.1 * i), y: a.y + 0.3 * k * Math.sin(1.7 * i + 1) } : a)) };
+}
+
+/** A canvas holding `m`, the way a workspace tab is put together. */
+function canvas(m: Model) {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model: m, nextId: 9000 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  return { doc, store };
+}
+
+const place = (m: Model, id: number) => m.atoms.find((a) => a.id === id)!;
+const length = (m: Model, a: number, b: number) => Math.hypot(place(m, a).x - place(m, b).x, place(m, a).y - place(m, b).y);
+const angle = (m: Model, from: number, to: number) => Math.atan2(place(m, to).y - place(m, from).y, place(m, to).x - place(m, from).x);
+const wedgesOf = (m: Model) => new Map(m.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => [b.id, `${b.stereo}@${b.narrow}`]));
+
+/** A drawing as a reader sees it, to the order test's rounding: each element where it is, each bond by its two places. */
+function seen(m: Model): string[] {
+  const at = (id: number) => `${(place(m, id).x / k).toFixed(4)},${(place(m, id).y / k).toFixed(4)}`;
+  return [...m.atoms.map((a) => `${a.el}@${at(a.id)}`), ...m.bonds.map((b) => [at(b.a), at(b.b)].sort().join("-") + `:${b.order}:${b.stereo ?? ""}`)].sort();
+}
+
+/** Each part asked by its atoms (ids), cleaned up alone. */
+async function cleanedPart(m: Model, ids: readonly number[], bonds: readonly number[] = []) {
+  const c = canvas(m);
+  await cleanUp(c.store, ids, false, { part: { atoms: ids, bonds } });
+  return { ...c, after: c.store.getState().model };
+}
+
+// cholesterol; its side chain C20 to C27 the SMILES's first eight atoms, the ring atom it hangs from the ninth
+const CHOLESTEROL = "CC(C)CCC[C@@H](C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C";
+
+describe("Clean-up of a selected part", () => {
+  it("draws a side chain tangled by hand to the standard, hanging from the rings, which do not move", async () => {
+    const input = fromSmiles(CHOLESTEROL);
+    const before = tangled(drawn(input), [1, 2, 3, 4, 5, 6, 7, 8].filter((id) => id !== 7));
+    const chain = [1, 2, 3, 4, 5, 6, 7, 8];
+    const { doc, after } = await cleanedPart(before, chain);
+    expect(doc.history().undoDepth).toBe(1);
+    const facts = factsOf(input);
+    const ringAtoms = input.atoms.flatMap((_, i) => (facts.ringsAt[i].length ? [i + 1] : []));
+    // every ring atom exactly where it was; each wedge of the rest away from the chain as it was
+    for (const id of ringAtoms) expect([id, place(after, id).x, place(after, id).y]).toEqual([id, place(before, id).x, place(before, id).y]);
+    const [w0, w1] = [wedgesOf(before), wedgesOf(after)];
+    const join = 9;
+    for (const [id, w] of w0) {
+      const b = before.bonds.find((x) => x.id === id)!;
+      if (b.narrow !== join && !chain.includes(b.narrow!)) expect(w1.get(id)).toBe(w);
+    }
+    // the chain at the standard length, each angle of its zigzag 120 degrees
+    for (const b of after.bonds) if (chain.includes(b.a) && (chain.includes(b.b) || b.b === join)) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+    for (const c of [2, 4, 5, 6, 7]) {
+      const around = after.bonds.flatMap((b) => (b.a === c && place(after, b.b).el !== "H" ? [b.b] : b.b === c && place(after, b.a).el !== "H" ? [b.a] : []));
+      const turns = around.map((o) => angle(after, c, o)).sort((p, q) => p - q);
+      const gaps = turns.map((t, i) => (i + 1 < turns.length ? turns[i + 1] - t : turns[0] + 2 * Math.PI - t));
+      for (const g of gaps) if (around.length === 3) expect(g).toBeCloseTo((2 * Math.PI) / 3, 6);
+      if (around.length === 2) expect(Math.min(...gaps)).toBeCloseTo((2 * Math.PI) / 3, 6);
+    }
+    // the bond to the rings into the widest gap the rings leave at their atom
+    const others = after.bonds.flatMap((b) => (b.a === join && b.b !== 7 && place(after, b.b).el !== "H" ? [b.b] : b.b === join && b.a !== 7 && place(after, b.a).el !== "H" ? [b.a] : []));
+    const ts = others.map((o) => angle(before, join, o)).sort((p, q) => p - q);
+    let widest = -1;
+    let middle = 0;
+    ts.forEach((t, i) => {
+      const next = i + 1 < ts.length ? ts[i + 1] : ts[0] + 2 * Math.PI;
+      if (next - t > widest) [widest, middle] = [next - t, t + (next - t) / 2];
+    });
+    const off = Math.abs(Math.atan2(Math.sin(angle(after, join, 7) - middle), Math.cos(angle(after, join, 7) - middle)));
+    expect(off).toBeLessThan(1e-6);
+    // the same compound
+    expect(sameStereo(before, after)).toBe(true);
+  });
+
+  it("puts back every atom with one undo", async () => {
+    const before = tangled(drawn(fromSmiles(CHOLESTEROL)), [1, 2, 3, 4, 5, 6]);
+    const { doc, store, after } = await cleanedPart(before, [1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(after).not.toEqual(before);
+    doc.undo();
+    expect(store.getState().model).toEqual(before);
+  });
+
+  it("moves nothing where the structure is changed while the part is laid out", async () => {
+    const before = tangled(drawn(fromSmiles(CHOLESTEROL)), [1, 2, 3]);
+    const { store } = canvas(before);
+    const asked = cleanUp(store, [1, 2, 3, 4], false, { part: { atoms: [1, 2, 3, 4], bonds: [] } });
+    store.getState().addAtom(50 * k, 50 * k);
+    const edited = store.getState().model;
+    await expect(asked).rejects.toThrow(/changed while it was being cleaned up, so nothing was moved/);
+    expect(store.getState().model).toBe(edited);
+  });
+
+  for (const [what, smiles, ring, branches] of [
+    ["1,4-dipropylbenzene", "CCCc1ccc(CCC)cc1", [4, 5, 6, 7, 11, 12], [[1, 2, 3], [8, 9, 10]]],
+    ["a 1,4-disubstituted cyclohexane", "CCCC1CCC(CC)CC1", [4, 5, 6, 7, 10, 11], [[1, 2, 3], [8, 9]]],
+  ] as const) {
+    it(`redraws the ring of ${what} drawn out of shape, each chain carried whole onto its new bond`, async () => {
+      const before = tangled(drawn(fromSmiles(smiles)), ring);
+      const { after } = await cleanedPart(before, [...ring]);
+      // the ring regular
+      const own = after.bonds.filter((b) => ring.includes(b.a as never) && ring.includes(b.b as never));
+      for (const b of own) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+      // each chain congruent with itself before, its bond to the ring at the standard length
+      for (const branch of branches) {
+        for (const p of branch) for (const q of branch) expect(length(after, p, q)).toBeCloseTo(length(before, p, q), 6);
+      }
+      for (const b of after.bonds) if (ring.includes(b.a as never) !== ring.includes(b.b as never) && place(after, b.a).el !== "H" && place(after, b.b).el !== "H") expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+    });
+  }
+
+  it("cleans the whole structure where the part widens to all of it, coordinate for coordinate as the whole Clean-up", async () => {
+    const before = tangled(drawn(fromSmiles("c1ccc2ccccc2c1")), [1, 2]);
+    expect(partSelected(before, new Set(before.atoms.map((a) => a.id)), [1, 2], [])).toBeNull();
+    const { after } = await cleanedPart(before, [1, 2]);
+    const whole = canvas(before);
+    await cleanUp(whole.store, [1]);
+    expect(after).toEqual(whole.store.getState().model);
+  });
+
+  it("cleans the whole structure, as before, where one atom or one bond of it is selected", async () => {
+    const before = tangled(drawn(fromSmiles("CCCc1ccc(CCC)cc1")), [1, 2]);
+    const whole = canvas(before);
+    await cleanUp(whole.store, [1]);
+    const bond = before.bonds.find((b) => b.a === 1 && b.b === 2)!;
+    for (const [atoms, bonds] of [[[1], []], [[1, 2], [bond.id]], [[], [bond.id]]] as const) {
+      const c = canvas(before);
+      await cleanUp(c.store, atoms.length ? atoms : [1], false, { part: { atoms, bonds } });
+      expect(c.store.getState().model).toEqual(whole.store.getState().model);
+    }
+  });
+
+  it("cleans a structure wholly selected whole and one partly selected by its part, in one step", async () => {
+    const first = tangled(drawn(fromSmiles("CCCc1ccccc1")), [1, 2]);
+    const second = tangled(drawn(fromSmiles("CCCc1ccc(CCC)cc1"), { x: 20 * k, y: 0 }, 101), [104, 105, 106]);
+    const both: Model = { atoms: [...first.atoms, ...second.atoms], bonds: [...first.bonds, ...second.bonds] };
+    const ring = [104, 105, 106, 107, 111, 112];
+    const selected = [...first.atoms.map((a) => a.id), ...ring];
+    const c = canvas(both);
+    await cleanUp(c.store, selected, false, { part: { atoms: selected, bonds: [] } });
+    expect(c.doc.history().undoDepth).toBe(1);
+    const after = c.store.getState().model;
+    const alone = canvas(first);
+    await cleanUp(alone.store, [1]);
+    for (const a of alone.store.getState().model.atoms) expect(place(after, a.id)).toEqual(a);
+    const part = await cleanedPart(both, ring);
+    for (const a of second.atoms) expect(place(after, a.id)).toEqual(place(part.after, a.id));
+  });
+
+  it("keeps a chair put down in perspective as it lies and lays the chain on it onto it; the chair alone moves nothing, and says so", async () => {
+    const d = chair({ 0: { place: "equatorial", el: "O", hs: 1 }, 1: { place: "equatorial", hs: 1, branches: 2 }, 4: "equatorial" });
+    const model: Model = {
+      atoms: d.atoms.map((a, i) => ({ ...atom(i + 1, a.x * k, a.y * k, a.el ?? "C"), ...(a.z != null ? { z: a.z * k } : {}), ...(a.centre ? { stereoCentre: true as const } : {}) })),
+      bonds: d.bonds.map((b, i) => ({ id: 100 + i, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),
+    };
+    const ring = [1, 2, 3, 4, 5, 6];
+    // (the isopropyl on the ring's second atom: what is reached from it away from the ring, its H's left out)
+    const reach = new Set<number>([2]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const b of model.bonds)
+        for (const [p, q] of [[b.a, b.b], [b.b, b.a]])
+          if (reach.has(p) && !reach.has(q) && !ring.includes(q) && place(model, q).el === "C") {
+            reach.add(q);
+            grew = true;
+          }
+    }
+    const chain = [...reach].filter((id) => id !== 2);
+    expect(chain.length).toBe(3);
+    const before = tangled(model, chain.slice(1));
+    const { after } = await cleanedPart(before, [...ring, ...chain]);
+    for (const id of ring) {
+      const [was, now] = [place(before, id), place(after, id)];
+      expect([now.x, now.y, now.z, !!now.stereoCentre]).toEqual([was.x, was.y, was.z, !!was.stereoCentre]);
+    }
+    for (const b of after.bonds) if (chain.includes(b.a) && chain.includes(b.b)) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
+    expect(identityOfDrawn(after).text).toBe(identityOfDrawn(before).text);
+    // the chair alone
+    const { store } = canvas(before);
+    await expect(cleanUp(store, ring, false, { part: { atoms: ring, bonds: [] } })).rejects.toThrow(`${PART_IN_PERSPECTIVE}.`);
+    expect(store.getState().model).toEqual(before);
+  });
+
+  for (const [what, smiles, part, words] of [
+    ["joined to the rest by a double bond", "CC=C1CCCCC1", [3, 4, 5, 6, 7, 8], "it is joined to the rest by a double bond"],
+    ["in pieces", "CCCCCCCC", [2, 6], "it is in pieces, not bonded together"],
+    ["holding a metal", "CC[Zn]CC", [2, 3], "it holds a metal, whose surroundings are drawn as a whole"],
+  ] as const) {
+    it(`moves nothing where the part is ${what}, and says why`, async () => {
+      const before = tangled(drawn(fromSmiles(smiles)), [...part]);
+      const { store } = canvas(before);
+      await expect(cleanUp(store, [...part], false, { part: { atoms: part, bonds: [] } })).rejects.toThrow(`${PART_NOT_ALONE}${words}.`);
+      expect(store.getState().model).toEqual(before);
+    });
+  }
+
+  it("draws the same part the same whatever order its atoms come in", async () => {
+    const input = fromSmiles("CCCc1ccc(CCC)cc1");
+    const before = tangled(drawn(input), [4, 5, 6, 7, 11, 12]);
+    const ring = [4, 5, 6, 7, 11, 12];
+    const { after: first } = await cleanedPart(before, ring);
+    const n = before.atoms.length;
+    for (let seed = 1; seed <= 30; seed++) {
+      // (the atoms in another order, each with another id)
+      let r = seed * 7919;
+      const random = () => ((r = (r * 48271) % 2147483647) / 2147483647);
+      const order = before.atoms.map((_, i) => i).sort(() => random() - 0.5);
+      const idOf = new Map(order.map((i, j) => [before.atoms[i].id, 3000 + j * 7]));
+      const m: Model = {
+        atoms: order.map((i) => ({ ...before.atoms[i], id: idOf.get(before.atoms[i].id)! })),
+        bonds: [...before.bonds].reverse().map((b) => ({ ...b, a: idOf.get(b.a)!, b: idOf.get(b.b)!, ...(b.narrow != null ? { narrow: idOf.get(b.narrow)! } : {}) })),
+      };
+      expect(m.atoms).toHaveLength(n);
+      const { after } = await cleanedPart(m, ring.map((id) => idOf.get(id)!));
+      // (as a reader sees it: each element where it is, each bond between two places, whatever its atoms are numbered)
+      const [p, q] = [seen(after), seen(first)];
+      expect([seed, p.filter((x) => !q.includes(x)), q.filter((x) => !p.includes(x))]).toEqual([seed, [], []]);
+    }
+  });
+});

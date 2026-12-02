@@ -140,6 +140,16 @@ describe("the right-click menu", () => {
     expect(menu(target({ selection: "here", drawing: true }), { onEditLabel: none }).listed).not.toContain("Edit label");
   });
 
+  it("lists Clean up this part directly under Clean up this structure where part of the structure is selected, the key beside it", () => {
+    const m = menu(target({ kind: "atom", id: 1, selection: "here" }), { onCleanUpPart: none });
+    const names = [...m.icons, ...m.listed];
+    expect(names.indexOf("Clean up this part")).toBe(names.indexOf("Clean up this structure") + 1);
+    // (the key cleans the part: shown beside it, and not beside the structure's)
+    const key = (name: string) => new RegExp(`aria-label="${name}"[^>]*data-tip="${name} \\(`).test(m.html);
+    expect([key("Clean up this part"), key("Clean up this structure")]).toEqual([true, false]);
+    expect([...menu(target({ kind: "atom", id: 1 })).icons, ...menu(target({ kind: "atom", id: 1 })).listed]).not.toContain("Clean up this part");
+  });
+
   it("puts what is done most to an atom first, as icons, Delete at the end, and lists the rest", () => {
     expect(menu(target({ kind: "atom", id: 1 }))).toMatchObject({
       icons: ["Charge one up", "Charge one down", "Clean up this structure", "3D structure", "Delete atom"],

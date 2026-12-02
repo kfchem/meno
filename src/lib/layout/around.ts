@@ -12,8 +12,9 @@
  * part is never bent to meet the rest. Where the drawing cannot be made so
  * - a part joined to the rest through a ring that is not taken whole, by a
  * double bond, a metal complex or a cage in it, its stubs too far from
- * where the rest's atoms are - nothing is drawn, and why is said: the
- * caller draws the whole structure afresh instead.
+ * where the rest's atoms are - nothing is drawn, and why is said, in a
+ * chemist's words: Clean-up of a part then moves nothing (the maintainer,
+ * 2026-12-02).
  */
 import { canonicalRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { notAsGiven } from "./readBack";
@@ -22,10 +23,15 @@ import { angleOf, cross, dist, dot, rotate, sub, wrap, type Point } from "./geom
 import { isMetal, key, perceive, type LayoutAtom, type LayoutBond, type LayoutInput, type Molecule } from "./perceive";
 import { placeStereo, type Stereo, type Tetrahedral, type Wedge } from "./stereo";
 
-/** The rest of a structure as the chemist drew it: where each atom not in the part is (any unit; the part's own are not read), and its wedges and drawn H's. */
+/**
+ * The rest of a structure as the chemist drew it: where each atom not in the part is (any unit; the part's own are not read), and its
+ * wedges and drawn H's; `unit`, how long the standard bond is in that unit - by default the rest's bonds' middle length, so that the
+ * part is drawn at the rest's size.
+ */
 export type FixedDrawing = {
   at: readonly (Point | null | undefined)[];
   stereo?: Stereo;
+  unit?: number;
 };
 
 /**
@@ -34,9 +40,11 @@ export type FixedDrawing = {
  * because a ring system cannot be cut (`taken`), each branch of the rest
  * moved onto its new bond (`moved`), how far the part's stubs were from
  * the rest's atoms, in bonds (`mismatch`), and where the drawing is
- * crowded (`crowded`, in words). Or why it cannot be drawn so (`refused`).
+ * crowded (`crowded`, in words); the atoms of the branches turned over
+ * their new bond (`flipped`). Or why it cannot be drawn so (`refused`),
+ * said of the part as a chemist would say it.
  */
-export type Around = { layout: Layout2D; part: number[]; taken: number[]; moved: number[][]; mismatch: number; crowded: string[] } | { refused: string };
+export type Around = { layout: Layout2D; part: number[]; taken: number[]; moved: number[][]; flipped: number[]; mismatch: number; crowded: string[] } | { refused: string };
 
 /** How far, in bonds, the part's stubs may be from the rest's atoms they stand for: past it the substituents would end up elsewhere than drawn. */
 export const MISMATCH_LIMIT = 1;
@@ -47,9 +55,33 @@ const PAIRINGS_TRIED = 96;
 /** How many times each moved branch is tried flipped over its bond while the drawing has faults. */
 const BRANCH_ROUNDS = 3;
 
+/**
+ * The part a selection of atoms makes: those atoms and every ring system a bond of a ring crossing out of them is in, until none does -
+ * a cut through a ring system would leave half its rings to bend. It then ends only at bonds in no ring (`layoutAround` draws it
+ * where those are single). Sorted.
+ */
+export function partWidened(input: LayoutInput, part: Iterable<number>): number[] {
+  const mol = perceive(input);
+  return [...widenedIn(input, mol, new Set(part))].sort((p, q) => p - q);
+}
+
+/** `asked` widened to whole ring systems (`partWidened`), in the molecule `mol` perceived from `input`. */
+function widenedIn(input: LayoutInput, mol: Molecule, asked: ReadonlySet<number>): Set<number> {
+  const part = new Set(asked);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const b of input.bonds) {
+      if (part.has(b.a) === part.has(b.b) || !mol.ringBonds.has(key(b.a, b.b))) continue;
+      for (const a of mol.systems[mol.systemOf[b.a]].atoms) part.add(a);
+      grew = true;
+    }
+  }
+  return part;
+}
+
 export function layoutAround(input: LayoutInput, part: readonly number[], fixed: FixedDrawing): Around {
   const n = input.atoms.length;
-  if (!part.length || part.some((a) => !Number.isInteger(a) || a < 0 || a >= n)) return { refused: "No part of the structure was given to draw." };
+  if (!part.length || part.some((a) => !Number.isInteger(a) || a < 0 || a >= n)) return { refused: "no part of the structure was given" };
   // (worked in the molecule's own order, as layout2D is: the same molecule given with its atoms in any order comes out the same)
   const to = walkOrder(input, canonicalRanks(input));
   const back = new Array<number>(n);
@@ -65,10 +97,10 @@ export function layoutAround(input: LayoutInput, part: readonly number[], fixed:
   };
   // (and read back against the structure as given, so that what it says of an atom is said of it as given)
   const readBack = (layout: Layout2D) => notAsGiven(input, restored(layout, to));
-  const r = inOwnOrder(own, new Set(part.map((a) => to[a])), at, stereo, (a) => back[a], readBack);
+  const r = inOwnOrder(own, new Set(part.map((a) => to[a])), at, stereo, fixed.unit, (a) => back[a], readBack);
   if ("refused" in r) return r;
   const named = (atoms: readonly number[]) => atoms.map((a) => back[a]).sort((p, q) => p - q);
-  return { ...r, layout: restored(r.layout, to), part: named(r.part), taken: named(r.taken), moved: r.moved.map(named) };
+  return { ...r, layout: restored(r.layout, to), part: named(r.part), taken: named(r.taken), moved: r.moved.map(named), flipped: named(r.flipped) };
 }
 
 /**
@@ -76,39 +108,30 @@ export function layoutAround(input: LayoutInput, part: readonly number[], fixed:
  * each atom's index as given, by which words name it (as readBack.ts
  * does);
  * `readBack`, what a drawing does not show as given (readBack.ts
- * `notAsGiven`, against the structure as given).
+ * `notAsGiven`, against the structure as given). `given`'s unit, where the
+ * caller says it (`FixedDrawing.unit`).
  */
-function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[], stereo: Stereo | undefined, given: (a: number) => number, readBack: (layout: Layout2D) => string[]): Around {
+function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[], stereo: Stereo | undefined, unitGiven: number | undefined, given: (a: number) => number, readBack: (layout: Layout2D) => string[]): Around {
   const n = input.atoms.length;
-  const said = (a: number) => `${input.atoms[a].el}${given(a)}`;
   const mol = perceive(input);
-  const part = new Set(asked);
   // (a cut through a ring system would leave half its rings to bend: the system is taken whole)
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const b of input.bonds) {
-      if (part.has(b.a) === part.has(b.b) || !mol.ringBonds.has(key(b.a, b.b))) continue;
-      for (const a of mol.systems[mol.systemOf[b.a]].atoms) part.add(a);
-      grew = true;
-    }
-  }
+  const part = widenedIn(input, mol, asked);
   const inPart = [...part].sort((p, q) => p - q);
   const taken = inPart.filter((a) => !asked.has(a));
-  if (part.size === n) return { refused: "The part is the whole structure, so it is drawn whole." };
-  const metal = inPart.find((a) => isMetal(input.atoms[a].el) || input.atoms[a].el === "*" || input.atoms[a].pi);
-  if (metal != null) return { refused: `${said(metal)} makes the part a metal complex, which is drawn whole.` };
-  if (input.axes?.some((x) => x.atoms.some((a) => part.has(a)))) return { refused: "An axis of chirality runs through the part, so the structure is drawn whole." };
+  // (each said as a chemist would say it of the part: what is in the way, never how it is drawn)
+  if (part.size === n) return { refused: "it takes in the whole structure" };
+  if (inPart.some((a) => isMetal(input.atoms[a].el) || input.atoms[a].el === "*" || input.atoms[a].pi)) return { refused: "it holds a metal, whose surroundings are drawn as a whole" };
+  if (input.axes?.some((x) => x.atoms.some((a) => part.has(a)))) return { refused: "an axis of chirality runs through it" };
   const joins = input.bonds.filter((b) => part.has(b.a) !== part.has(b.b));
   const multiple = joins.find((b) => b.order !== 1);
-  if (multiple) return { refused: `The part is joined to the rest by a ${multiple.order === 2 ? "double" : multiple.order === 3 ? "triple" : "non-single"} bond (${said(multiple.a)}-${said(multiple.b)}), so the structure is drawn whole.` };
-  if (!joins.length) return { refused: "The part is not bonded to the rest." };
-  if (!connected(mol, inPart)) return { refused: "The part is in pieces, so the structure is drawn whole." };
-  const unplaced = input.atoms.findIndex((_, a) => !part.has(a) && !at[a]);
-  if (unplaced >= 0) return { refused: `${said(unplaced)} of the rest is not placed.` };
+  if (multiple) return { refused: `it is joined to the rest by a ${multiple.order === 2 ? "double" : multiple.order === 3 ? "triple" : "multiple"} bond` };
+  if (!joins.length) return { refused: "it is not bonded to the rest" };
+  if (!connected(mol, inPart)) return { refused: "it is in pieces, not bonded together" };
+  if (input.atoms.some((_, a) => !part.has(a) && !at[a])) return { refused: "the rest of the structure is not all drawn" };
 
-  // (worked at the engine's unit, a bond of length 1: the rest's bonds' middle length)
+  // (worked at the engine's unit, a bond of length 1: the caller's, or the rest's bonds' middle length)
   const lengths = input.bonds.filter((b) => !part.has(b.a) && !part.has(b.b)).map((b) => dist(at[b.a]!, at[b.b]!)).filter((l) => l > 1e-9).sort((p, q) => p - q);
-  const unit = lengths.length ? lengths[lengths.length >> 1] : 1;
+  const unit = unitGiven ?? (lengths.length ? lengths[lengths.length >> 1] : 1);
   const rest = at.map((p) => (p ? { x: p.x / unit, y: p.y / unit } : null));
 
   // (each bond to the rest, by the rest's atom: one at most to each, as each is a bridge)
@@ -134,7 +157,7 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
   const pairings = pairingsOf(subInput, inPart.length);
   if ("why" in pairings) return { refused: pairings.why };
   const laid = layout2D(subInput);
-  if (laid.depth.some((d) => d != null) || laid.solid.some(Boolean)) return { refused: "The part holds a cage, drawn in perspective, so the structure is drawn whole." };
+  if (laid.depth.some((d) => d != null) || laid.solid.some(Boolean)) return { refused: "it holds a cage, which is drawn in perspective with the whole structure" };
 
   // the part's drawing as each of its symmetries has it - its stubs alike paired with the rest's atoms each way, not only as the order of the atoms pairs them - and each mirrored
   const drawings: Point[][] = [];
@@ -143,7 +166,7 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
     drawings.push(p, p.map((q) => ({ x: -q.x, y: q.y })));
   }
   const kept = keptStereo(input, stereo, part, attachments);
-  const candidates: { layout: Layout2D; moved: number[][]; mismatch: number; score: number; seen: string }[] = [];
+  const candidates: { layout: Layout2D; moved: number[][]; flipped: number[]; mismatch: number; score: number; seen: string }[] = [];
   for (const p of drawings) {
     for (const placed of setDown(mol, p, attachments, attachments.map(({ a }) => sub2.get(a)!), inPart.length, rest, part)) {
       if (placed.mismatch > MISMATCH_LIMIT + 1e-9) continue;
@@ -173,7 +196,7 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
         });
         const layout = drawingOf(input, mol, pos, kept, motions, flipped);
         const m = measureLaidOut(input, layout);
-        return { layout, moved, faults: m.overlaps + m.crossings + m.clashes, score: m.score };
+        return { layout, moved, flipped: [...flipped], faults: m.overlaps + m.crossings + m.clashes, score: m.score };
       };
       // (a branch that lands on the rest - atoms on atoms, bonds crossing, an atom on a bond - flipped over its new bond, each in turn, where that clears more than it costs: its bond, and so its direction, as before)
       let flips = attachments.map(() => false);
@@ -187,29 +210,26 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
         });
         if (!changed) break;
       }
-      const { layout, moved, score } = best;
-      // (and as a reader sees it, whatever its atoms are numbered: each element where it is)
-      const seen = input.atoms.map((atom, i) => `${atom.el}@${layout.x[i].toFixed(6)},${layout.y[i].toFixed(6)}`).sort().join(" ");
-      candidates.push({ layout, moved, mismatch: placed.mismatch, score, seen });
+      const { layout, moved, flipped, score } = best;
+      // (and as a reader sees it, whatever its atoms are numbered: each element where it is, and each bond between two places - a
+      //  benzene's double bonds where they are, which its symmetries as perceived may not tell apart)
+      const where = (i: number) => `${layout.x[i].toFixed(6)},${layout.y[i].toFixed(6)}`;
+      const seen = [...input.atoms.map((atom, i) => `${atom.el}@${where(i)}`).sort(), ...input.bonds.map((b) => `${[where(b.a), where(b.b)].sort().join("-")}:${b.order}`).sort()].join(" ");
+      candidates.push({ layout, moved, flipped, mismatch: placed.mismatch, score, seen });
     }
   }
   if (!candidates.length) {
-    return { refused: `The new part's bonds to the rest end more than ${MISMATCH_LIMIT} bond${MISMATCH_LIMIT === 1 ? "" : "s"} from where the rest's atoms are, so the structure is drawn whole.` };
+    return { refused: "drawn as it should be, it does not fit between the atoms it is bonded to" };
   }
   // (nearest the rest's atoms first, then the drawing that reads best - each to a millionth, so that sums taken in another order do not part them - then by each element where it is: never by the order the atoms came in)
   const cut = (v: number) => Math.round(v * 1e6);
   candidates.sort((p, q) => cut(p.mismatch) - cut(q.mismatch) || cut(p.score) - cut(q.score) || (p.seen < q.seen ? -1 : p.seen > q.seen ? 1 : 0));
-  let why = "";
   for (const c of candidates) {
-    const wrong = readBack(c.layout);
-    if (wrong.length) {
-      why ||= wrong[0];
-      continue;
-    }
+    if (readBack(c.layout).length) continue;
     const layout = inUnit(c.layout, unit, at, part, c.moved);
-    return { layout, part: inPart, taken, moved: c.moved, mismatch: c.mismatch, crowded: crowding(input, c.layout, part, c.moved, given) };
+    return { layout, part: inPart, taken, moved: c.moved, flipped: c.flipped, mismatch: c.mismatch, crowded: crowding(input, c.layout, part, c.moved, given) };
   }
-  return { refused: `Drawn so, it would not read back as the structure given (${why}), so the structure is drawn whole.` };
+  return { refused: "drawn alone, it would not show the structure's stereochemistry as it is" };
 }
 
 /** Whether `atoms` are one piece by their own bonds. */
@@ -254,7 +274,7 @@ function branchOf(mol: Molecule, f: number, a: number, part: ReadonlySet<number>
 function pairingsOf(input: LayoutInput, stubs: number): number[][] | { why: string } {
   const identity = input.atoms.map((_, k) => k);
   const { automorphisms: generators, complete } = symmetryOrbits(input);
-  if (!complete) return { why: "The part is too symmetric for each of its symmetries to be found, so the structure is drawn whole." };
+  if (!complete) return { why: "it is too symmetric to tell its bonds to the rest apart" };
   const where = (g: readonly number[]) => g.slice(stubs).join(",");
   const found = new Map([[where(identity), identity]]);
   const todo = [identity];
@@ -263,7 +283,7 @@ function pairingsOf(input: LayoutInput, stubs: number): number[][] | { why: stri
     for (const h of generators) {
       const gh = g.map((k) => h[k]);
       if (found.has(where(gh))) continue;
-      if (found.size >= PAIRINGS_TRIED) return { why: "The part has too many bonds to the rest that are alike to compare each way of pairing them, so the structure is drawn whole." };
+      if (found.size >= PAIRINGS_TRIED) return { why: "too many of its bonds to the rest are alike to tell them apart" };
       found.set(where(gh), gh);
       todo.push(gh);
     }

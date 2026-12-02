@@ -416,9 +416,12 @@ const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
  * at a terminal atom is drawn long enough for the two (roomForLabels).
  * Throws, changing nothing, if the new drawing would not say the
  * stereochemistry the old one said. `flat`: a ring in perspective laid
- * out flat as well, none kept (a chair's *Draw flat*).
+ * out flat as well, none kept (a chair's *Draw flat*). `placed`: the
+ * layout is where the drawing is already, at the page's scale over the
+ * style's bond length (a part drawn between the rest's atoms, lib/layout
+ * around), and is not moved to the part's middle.
  */
-export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false): Relayout {
+export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false, placed = false): Relayout {
   const { input, ids } = job;
   // (the drawing's own atoms: the stars given for rings bound atom by atom are not)
   const n = ids.length;
@@ -471,7 +474,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const oy = mid(was.map((a) => a.y));
   const nx = mid(laid.x.slice(0, n));
   const ny = mid(laid.y.slice(0, n));
-  const place = (x: number, y: number) => ({ x: ox + (x - nx) * k, y: oy + (y - ny) * k });
+  const place = placed ? (x: number, y: number) => ({ x: x * k, y: y * k }) : (x: number, y: number) => ({ x: ox + (x - nx) * k, y: oy + (y - ny) * k });
 
   // (a square-planar centre whose donors can lie round it more than one way, laid out with none given - not as the chemist drew
   // it, or drawn so and still marked: the upright cross, marked "which donors are next to each other is not given")
