@@ -23,6 +23,8 @@ import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { alikeIn } from "./alikeGroups";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -38,8 +40,7 @@ export function fragmentOf(model: Model, atomId: number): Set<number> {
  * The atoms each atom is bonded to: through a haptic bond, every atom of the
  * pi system and its metal - and, `joined`, every atom that shares its
  * structure of several parts, bonded or not (docs/EDITOR-2D.md, *One
- * structure of several parts*). Clean-up asks without: it lays out each
- * piece as it is, and the parts keep where they stand.
+ * structure of several parts*).
  */
 function neighboursIn(model: Model, joined = true): Map<number, number[]> {
   const next = new Map<number, number[]>();
@@ -65,6 +66,28 @@ function neighboursIn(model: Model, joined = true): Map<number, number[]> {
     }
   }
   return next;
+}
+
+/**
+ * The pieces of a drawing, by ids: atoms bonded together, a haptic bond's pi system with its star - as the core finds them
+ * (lib/chem/perception/facts `pieces`), a lone atom a piece of its own. What Clean-up lays out: each piece as it is, the parts of a
+ * structure of several parts keeping where they stand.
+ */
+function piecesOf(model: Model): number[][] {
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const pi: number[][] = model.atoms.map(() => []);
+  const bonds: { a: number; b: number; order: number }[] = [];
+  for (const b of model.bonds) {
+    const [u, v] = [index.get(b.a), index.get(b.b)];
+    if (u == null || v == null) continue;
+    bonds.push({ a: u, b: v, order: b.order });
+    for (const e of b.endpoints ?? []) {
+      const w = index.get(e);
+      if (w != null) pi[u].push(w);
+    }
+  }
+  const { pieces } = factsOf({ atoms: model.atoms.map((a, i) => ({ el: a.el, ...(pi[i].length ? { pi: pi[i] } : {}) })), bonds });
+  return pieces.map((p) => p.map((i) => model.atoms[i].id));
 }
 
 /** An atom and every atom `next` leads to from it, however far along. */
@@ -97,10 +120,11 @@ export function partOf(model: Model, ids: Set<number>): Model {
  * lone ion in one with the rest (Clean-up asks for the pieces).
  */
 export function fragmentsOf(model: Model, joined = true): Set<number>[] {
+  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b]));
+  if (!joined) return piecesOf(model).flatMap((p) => (p.some((id) => bonded.has(id)) ? [new Set(p)] : []));
   const seen = new Set<number>();
   const out: Set<number>[] = [];
-  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b]));
-  if (joined) for (const a of model.atoms) if (a.joined != null) bonded.add(a.id);
+  for (const a of model.atoms) if (a.joined != null) bonded.add(a.id);
   // (the bonds gone over once for them all, not again for each: a thousand
   // structures took 17 s)
   const next = neighboursIn(model, joined);
@@ -115,6 +139,19 @@ export function fragmentsOf(model: Model, joined = true): Set<number>[] {
 
 /** The fragments that hold any of `atoms`, each once - a structure of several parts as one, unless not `joined` (Clean-up's pieces). */
 export function fragmentsHolding(model: Model, atoms: Iterable<number>, joined = true): Set<number>[] {
+  if (!joined) {
+    const pieceOf = new Map<number, Set<number>>();
+    for (const p of piecesOf(model)) {
+      const set = new Set(p);
+      for (const id of p) pieceOf.set(id, set);
+    }
+    const held = new Set<Set<number>>();
+    for (const id of atoms) {
+      const p = pieceOf.get(id);
+      if (p) held.add(p);
+    }
+    return [...held];
+  }
   const out: Set<number>[] = [];
   const next = neighboursIn(model, joined);
   const there = new Set(model.atoms.map((a) => a.id));
@@ -403,7 +440,8 @@ export function notShownOf(model: Model, given: Given): { centres: [number, numb
   if (!givenFits(read, model)) return null;
   const stated = statedOf(withGiven(read, model, given), model);
   // (each unit given and not shown as given: lost, turned or no longer one - lib/chem/perception/stereo/compare `compared`)
-  const lost = compared(stated, stereoOf(model)).filter((d) => d.how !== "closed");
+  const shown = stereoOf(model);
+  const lost = compared(stated, shown, new Map(), { was: alikeIn(model, stated), now: alikeIn(model, shown) }).filter((d) => d.how !== "closed");
   const [centres, doubles, axes] = (["centre", "double", "axis"] as const).map((kind) => lost.filter((d) => d.kind === kind).length);
   return { centres: [centres, stated.centres.size], doubles: [doubles, stated.doubles.size], axes: [axes, stated.axes.size] };
 }

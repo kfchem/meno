@@ -26,6 +26,7 @@ import type { Layout2D, LayoutInput } from "../../../../lib/layout/engine";
 import { etaBondedAtomByAtom, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
 import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
+import { alikeIn } from "./alikeGroups";
 import { ARRANGED, arrangementAs } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
@@ -1017,7 +1018,9 @@ function stereoChange(was: Model, after: Model, asked?: { centres: Set<number>; 
   const place = new Map(was.atoms.map((a) => [a.id, a]));
   const drawnApart = (...ids: number[]) => ids.some((id) => ids.some((other) => Math.hypot(place.get(id)!.x - place.get(other)!.x, place.get(id)!.y - place.get(other)!.y) > 1e-6));
   const now = stereoOf(after);
-  const differences = compared(stereoOf(was), now);
+  const before = stereoOf(was);
+  // (as the one comparison is meant: a unit at an atom two of whose groups are alike, either side, is none there)
+  const differences = compared(before, now, new Map(), { was: alikeIn(was, before), now: alikeIn(after, now) });
   const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
   // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
   const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
