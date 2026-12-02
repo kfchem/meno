@@ -18,6 +18,11 @@ type Pt = { x: number; y: number };
 /** How many moves are going on, each a drag's or a turn's frame being put (`whileMoving`): while one is, a mark between bonds left apart is kept. */
 let moving = 0;
 
+/** Whether a move goes on now - a drag's or a turn's frame being put (`whileMoving`). */
+export function movingNow(): boolean {
+  return moving > 0;
+}
+
 /**
  * `edit` run as a frame of a move that goes on - a drag's, a turn's: a mark between two bonds it leaves apart is kept for now, to be drawn again
  * if they cross again before the move ends (its end: `crossingsApart`).

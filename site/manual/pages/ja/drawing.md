@@ -88,7 +88,7 @@
 
 認識された略記は、自動で整形されます。たとえば小文字で tbscl と入力すると、TBSCl と表示されます。試薬や配位子の名前は、金属の元素記号より優先して読み取られます。入力した文字列と異なる形で保存された場合は、原子の右クリックメニューに「As typed:」と入力した文字列が表示されます。これを選ぶと、入力したとおりのラベルになります。
 
-- OH、NH、OMeのようなラベルの右クリックメニューで「Label side」を選ぶと、ラベルを原子のどちら側に書くかを設定できます。「Left」ではHOやMeO、「Right」ではOHやOMeになります。Hのあるラベルでは、「Above」と「Below」でHを元素記号の上または下に置けます。「Automatic」を選ぶと、Menoが決める書き方に戻ります。原子を選択している場合は、選択したすべての原子に設定されます。設定した向きは、原子を動かしても、構造式を整えても、コピーしても変わりません。構造式を回転したり裏返したりすると、向きも一緒に回ります。たとえば「Right」にしたOHは、「Turn over left to right」で裏返すとHOになります。
+- OH、NH、OMeのようなラベルの右クリックメニューで「Label side」を選ぶと、ラベルを原子のどちら側に書くかを設定できます。「Left」ではHOやMeO、「Right」ではOHやOMeになります。Hのあるラベルでは、「Above」と「Below」でHを元素記号の上または下に置けます。「Automatic」を選ぶと、Menoが決める書き方に戻ります。選べるのは、その原子から結合が伸びていない側だけです。このため、Hや置換基が結合に重なることはありません。原子を選択している場合は、選択した原子のうち、その側を選べるものすべてに設定されます。あとの編集で結合がその側に来たり、ラベルをその側に書けなくなったり（別のラベルに書き換えた、Hがなくなったなど）すると、その編集と同時に「Automatic」に戻ります。元に戻すと、編集と側がそろって戻ります。設定した側は、原子を動かしても、構造式を整えても、コピーしても変わりません。構造式を回転したり裏返したりすると、側も一緒に回ります。たとえば「Right」にしたOHは、「Turn over left to right」で裏返すとHOになります。
 - OTBSのようなラベルの右クリックメニューで「Expand abbreviation」を選ぶと、略記が展開され、置換基が構造式で描かれます。
 - 独自の置換基をラベルとして登録するには、その原子を選択し、右クリックメニューで「Save as abbreviation…」を選びます。登録した略記は、設定の[「Dictionary」](settings#dictionary)に保存されます。
 
@@ -96,7 +96,7 @@
 
 原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。右クリックした原子や結合は選択された状態になり、メニューの最初の行に操作の対象が表示されます。1つなら「This atom」、複数を選択した中の1つを右クリックした場合は「3 atoms, 2 bonds」のように表示されます。この場合、原子の電荷や結合の種類は選択したすべての原子・結合に一度に設定され、「Cut」と「Copy」は選択したすべてが対象になります。
 
-- 原子：アイコンは「Charge one up」「Charge one down」「Clean up this structure」「3D structure」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルの向きを選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」「Select this structure」「Magnification」があります。
+- 原子：アイコンは「Charge one up」「Charge one down」「Clean up this structure」「3D structure」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」「Select this structure」「Magnification」があります。
 - 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Delete bond」です。一覧には「Clean up this structure」「3D structure」「Colour…」「Select this structure」などがあります。
 
 ## 電子の動きを示す矢印 {#electron-arrows}

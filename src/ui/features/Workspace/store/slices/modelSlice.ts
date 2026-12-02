@@ -5,6 +5,7 @@ import { styleOf } from "../../../../../lib/chem/style";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
+import { labelSidesIn, labelSidesKept } from "../../utils/labelSide";
 import type { ShowBox } from "../../utils/viewShow";
 import { bondPtOf, labelPtOf, wordsKept } from "../../restyle";
 import { centredAt, restyledDrawn } from "../../utils/copyPaste";
@@ -278,9 +279,12 @@ export const createModelSlice = (
   settleMove: (gesture: string, atoms: Iterable<number>) => {
     // (a mark between two bonds the move has left apart - one with an atom it moved - taken away, in the move's own step: chem/crossings
     // `crossingsApart`)
+    // (and each label side set by hand the move has left on a bond let go, in the same step: utils/labelSide `labelSidesKept`)
     const moved = new Set(atoms);
-    if (!moved.size || crossingsApart(get().model, moved) === get().model) return;
-    doc.edit("move atoms", (d) => ({ ...d, model: crossingsApart(d.model, moved) }), gestureStep(`move-atoms:${gesture}`));
+    if (!moved.size) return;
+    const settled = (m: Model) => labelSidesKept(crossingsApart(m, moved), editorLayoutOptions(styleOf(doc.getState().style)));
+    if (settled(get().model) === get().model) return;
+    doc.edit("move atoms", (d) => ({ ...d, model: settled(d.model) }), gestureStep(`move-atoms:${gesture}`));
   },
 
   turnSelectionOver: (axis: "vertical" | "horizontal") => {
@@ -513,7 +517,12 @@ export const createModelSlice = (
 
   // (the side each atom's label runs to, set from its menu - every atom selected with it - as one step; null, Meno's again)
   setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => {
-    doc.edit("label side", (d) => ops.setLabelSides(d, ids, side));
+    // (a side set only on the atoms whose labels can take it and run so clear of their bonds - the others refused: utils/labelSide)
+    const d0 = doc.getState();
+    const free = side ? labelSidesIn(d0.model, ids, editorLayoutOptions(styleOf(d0.style))) : null;
+    const taking = free ? [...free].filter(([, sides]) => sides.includes(side!)).map(([id]) => id) : [...ids];
+    if (!taking.length) return;
+    doc.edit("label side", (d) => ops.setLabelSides(d, taking, side));
   },
 
   deleteAtom: (id: number) => {

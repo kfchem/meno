@@ -2549,6 +2549,7 @@ export function roomForHydrogens(
       piece.map((a) => mol.el[a] !== "C" && mol.el[a] !== "*"),
       piece.map((a) => mol.neighbours[a].flatMap((b) => (at.has(b) ? [at.get(b)!] : []))),
       (i, j) => mol.neighbours[piece[i]].includes(piece[j]),
+      piece.map((a) => mol.input.atoms[a]?.labelSide),
     );
     for (const { a: i, b: j } of near) {
       out.set(piece[i], [...new Set([...(out.get(piece[i]) ?? []), piece[j]])]);

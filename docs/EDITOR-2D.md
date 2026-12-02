@@ -208,20 +208,31 @@ and in particular:
   element's label with hydrogens to place, *Above* and *Below*. *Left* writes
   HO, MeO, Ph3P (a group read outward unit by unit, as at a left end);
   *Right* writes OH, OMe, PPh3; *Above* and *Below* put the H on a line of
-  their own over or under the symbol, whatever the bonds. *Automatic* is the
-  rules above and in *Placements*. The side set is saved with the atom
-  (`labelSide`) and kept through moves, typing a new label, Clean-up (which
-  leaves room on that side), a Haworth ring's labels (which read only those
-  not set) and copy and paste; it is the chemist's, over the way a Haworth
-  ring's label is put to read (`reads`, Meno's own). It is offered on one
-  atom, or on each atom picked with it, never on the menu of whole
-  structures; not for a label with nothing to place (Cl, a lone letter, an
-  Rgroup, an atom list). One undo step. The side belongs to the structure,
-  not to the page: turned (its handle) or turned over (left to right, top
-  to bottom), each set side is carried through the same turn and stored as
-  the nearest of the sides its label takes - an OH set *Right* turned over
-  left to right is HO (*Left*), turned a quarter clockwise its H is below;
-  a turn under 45 degrees leaves it, and where two are as near (exactly 45
+  their own over or under the symbol. *Automatic* is the rules above and in
+  *Placements*. A side is offered, and drawn, only where no bond of the atom
+  leaves within 45 degrees of its way, so that the H or the group never sits
+  on a bond nor a bond comes out of them (lib/chem/layout2d
+  `labelSidesFree`, one rule for the menu, the store and the drawing).
+  A set side is kept only while it can be drawn: an edit after which it
+  cannot - its label retyped to one that cannot take it, its H gone, a bond
+  now on that side, Clean-up's new drawing among them - lets it go in that
+  edit's own undo step (a drag's at its drop; while it goes on, the drawing
+  draws such a side as the bonds give it), and the menu always names the
+  side drawn. The side set is saved with the atom (`labelSide`) and kept
+  through moves, typing a new label that can take it, Clean-up where its
+  drawing leaves the side free (Clean-up places the label's H and name, and
+  measures its ink, on that side), a Haworth ring's labels (which read only
+  those not set) and copy and paste; it is the chemist's, over the way a
+  Haworth ring's label is put to read (`reads`, Meno's own). It is offered
+  on one atom, or on each atom picked with it that can take it, never on
+  the menu of whole structures; not for a label with nothing to place (Cl,
+  a lone letter, an Rgroup, an atom list). One undo step. The side belongs
+  to the structure, not to the page: turned (its handle) or turned over
+  (left to right, top to bottom), each set side is carried through the same
+  turn and stored as the nearest of the sides its label takes that its
+  bonds, turned with it, leave free - an OH set *Right* turned over left to
+  right is HO (*Left*), turned a quarter clockwise its H is below; a turn
+  under 45 degrees leaves it, and where two are as near (exactly 45
   degrees, a group's label a quarter turned) it keeps the side it had. In
   the same undo step as the turn.
 

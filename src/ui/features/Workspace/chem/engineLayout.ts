@@ -1193,7 +1193,10 @@ export function labelsDrawn(model: Model, ids: readonly number[], style: Drawing
   const set = labelSetOf(opts);
   const k = NOMINAL_BOND_LENGTH;
   return (x, y) => {
-    const atoms = ids.map((id, i) => ({ id, x: x[i] * k, y: y[i] * k, el: byId.get(id)!.el, ...chemistry(byId.get(id)!) }));
+    const atoms = ids.map((id, i) => {
+      const a = byId.get(id)!;
+      return { id, x: x[i] * k, y: y[i] * k, el: a.el, ...chemistry(a), ...(a.labelSide ? { labelSide: a.labelSide } : {}) };
+    });
     const out = new Map<number, InkBox>();
     for (const t of buildTextLabels(atoms, opts, bonds)) {
       if (t.atom == null || t.beside) continue;

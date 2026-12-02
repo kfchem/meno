@@ -1727,6 +1727,9 @@ function WorkspaceContent({
   const style = useDrawingStyle();
   // words on the page: a size of their own, or the labels'; a box keeping its top as its lines change (docs/EDITOR-2D.md, *Text*)
   const layoutOpts = useMemo(() => editorLayoutOptions(style), [style]);
+  // (the sides the right-clicked atom's label can be set to: worked out once as the menu opens, again only as its drawing changes)
+  const menuSidesAtom = menu?.kind === "atom" && menu.id != null ? menu.id : null;
+  const menuLabelSides = useMemo(() => (menuSidesAtom != null ? labelSidesOf(model, menuSidesAtom, layoutOpts) : null), [menuSidesAtom, model, layoutOpts]);
   const keepTop = (c: Caption, next: Partial<Pick<Caption, "text" | "size" | "font" | "lines" | "marks">>): { y?: number } => {
     if (!c.width || c.arrow != null) return {};
     const set = labelSetOf(layoutOpts);
@@ -2948,17 +2951,18 @@ function WorkspaceContent({
           })()}
           labelSide={(() => {
             // (the side its label runs to - on every atom selected with it whose label can be set so: one step)
+            // (the store sets it only where it can be drawn so, in one pass: store setLabelSides)
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
-            const sides = a ? labelSidesOf(model, a.id, layoutOpts) : null;
+            const sides = menuLabelSides;
             if (!a || !sides) return undefined;
             return {
-              now: a.labelSide ?? null,
+              // (what is drawn: a side set that cannot be, as Automatic)
+              now: a.labelSide && sides.includes(a.labelSide) ? a.labelSide : null,
               sides,
               set: (side: LabelSide | null) => {
                 const st = store.getState();
                 const many = menu.selection === "here" && st.sel.atoms.has(a.id) && st.sel.atoms.size > 1;
-                const ids = many ? [...st.sel.atoms].filter((id) => id === a.id || (side == null ? true : !!labelSidesOf(st.model, id, layoutOpts)?.includes(side))) : [a.id];
-                st.setLabelSides(ids, side);
+                st.setLabelSides(many ? st.sel.atoms : [a.id], side);
               },
             };
           })()}

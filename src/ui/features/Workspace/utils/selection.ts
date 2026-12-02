@@ -13,6 +13,7 @@ import { wedgesExchanged, type WedgeChange } from "../chem/drawing";
 import type { Bond, MarkAt, Model, Sel } from "../store/types";
 import type { MarksAt } from "../document";
 import { ELEMENTS } from "../../../../lib/chem/elements";
+import { LABEL_SIDE_CLEAR_DEG } from "../../../../lib/chem/layout2d";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { middleOfPoints } from "../../../../lib/chem/lists";
@@ -147,13 +148,27 @@ export function middleOf(model: Model, atoms: ReadonlySet<number>): Pt | null {
  */
 export function marksAtOf(model: Model, atoms: ReadonlySet<number>, f: (p: MarkAt) => MarkAt): MarksAt | undefined {
   const out: MarksAt = { atoms: [], bonds: [] };
+  // (each atom with a label side set: the ways its bonds leave it, turned as it is)
+  const at = new Map(model.atoms.map((a) => [a.id, a]));
+  const ways = new Map<number, MarkAt[]>(model.atoms.filter((a) => a.labelSide && atoms.has(a.id)).map((a) => [a.id, []]));
+  if (ways.size) {
+    for (const b of model.bonds) {
+      for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) {
+        const here = ways.get(p);
+        const [from, to] = [at.get(p), at.get(q)];
+        if (!here || !from || !to) continue;
+        const d = Math.hypot(to.x - from.x, to.y - from.y);
+        if (d > 1e-9) here.push(f({ x: (to.x - from.x) / d, y: (to.y - from.y) / d }));
+      }
+    }
+  }
   for (const a of model.atoms) {
     if (!atoms.has(a.id) || (!a.chargeAt && !a.stereoAt && !a.labelSide)) continue;
     out.atoms.push({
       id: a.id,
       ...(a.chargeAt ? { chargeAt: f(a.chargeAt) } : {}),
       ...(a.stereoAt ? { stereoAt: f(a.stereoAt) } : {}),
-      ...(a.labelSide ? { labelSide: sideTurned(a.labelSide, SYMBOLS.has(a.el) && !a.abbrev, f) } : {}),
+      ...(a.labelSide ? { labelSide: sideTurned(a.labelSide, SYMBOLS.has(a.el) && !a.abbrev, f, ways.get(a.id)) } : {}),
     });
   }
   for (const b of model.bonds) {
@@ -168,12 +183,16 @@ const SIDE_WAY: Record<LabelSide, MarkAt> = { left: { x: -1, y: 0 }, right: { x:
 /**
  * The side a label set by hand runs to once its structure is turned or turned over by `f` (a mark's place from its atom, so turned):
  * the side nearest the way it ran, carried through `f` - an OH set right, turned over left to right, runs left (HO); turned a
- * quarter clockwise, its H below. Of the sides the label takes: an element's (its H) any of the four, a group's left or right.
- * Where two are as near - a turn of exactly 45 degrees, a group's label a quarter turned - the side it had.
+ * quarter clockwise, its H below. Of the sides the label takes - an element's (its H) any of the four, a group's left or right -
+ * and, its bonds' ways as turned given (`ways`), those clear of them (lib/chem/layout2d `labelSidesFree`), so that a turn never
+ * leaves it on a bond. Where two are as near - a turn of exactly 45 degrees, a group's label a quarter turned - the side it had.
+ * None where no side it takes is clear.
  */
-export function sideTurned(side: LabelSide, element: boolean, f: (p: MarkAt) => MarkAt): LabelSide {
+export function sideTurned(side: LabelSide, element: boolean, f: (p: MarkAt) => MarkAt, ways: readonly MarkAt[] = []): LabelSide | undefined {
   const w = f(SIDE_WAY[side]);
-  const sides = element ? LABEL_SIDES : LABEL_SIDES.slice(0, 2);
+  const clear = Math.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const sides = (element ? LABEL_SIDES : LABEL_SIDES.slice(0, 2)).filter((s) => ways.every((v) => v.x * SIDE_WAY[s].x + v.y * SIDE_WAY[s].y < clear));
+  if (!sides.length) return undefined;
   const by = sides.map((s) => ({ s, dot: SIDE_WAY[s].x * w.x + SIDE_WAY[s].y * w.y })).sort((p, q) => q.dot - p.dot);
   // (the nearest; among as near, the side it had)
   return by.some((b) => b.s === side && by[0].dot - b.dot < 1e-6) ? side : by[0].s;

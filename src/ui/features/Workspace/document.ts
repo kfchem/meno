@@ -30,7 +30,9 @@ import { numbers3d, sideMolecules, type StructureMap } from "./chem/structureMap
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
-import { behindRemapped, crossingsHeld, orderedCrossing } from "./chem/crossings";
+import { behindRemapped, crossingsHeld, movingNow, orderedCrossing } from "./chem/crossings";
+import { labelSidesKept } from "./utils/labelSide";
+import { editorLayoutOptions } from "./layoutOptions";
 import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, PushArrow, PushEnd, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
@@ -245,12 +247,24 @@ export function createWorkspaceDocument(
       // (members as the edit leaves them, then each frame its members' room - where none is being dragged: workflow/fitFrames)
       const members = repeatsSettled(membersSettled(withOneMagnification(held, before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
-      return tiedCaptionsSettled(framesFitted(mapsSettled(joinsDocSettled(withRecordsSettled(members, before)), before), before, extentOf), before);
+      // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
+      return tiedCaptionsSettled(framesFitted(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before, extentOf), before);
     },
     cost: stepCost,
   });
   if (readFilled) opensFilled.add(made);
   return made;
+}
+
+/**
+ * `doc` with each label side set by hand that its edit left undrawable let go (utils/labelSide `labelSidesKept`) - its label retyped
+ * to one that cannot take it, its H gone, a bond now on that side - in that edit's own step. Not while a move goes on (chem/crossings
+ * `movingNow`): the drawing draws such a side as its bonds give it meanwhile, and the move's end lets it go.
+ */
+export function labelSidesSettled(doc: WorkspaceDocument, before?: WorkspaceDocument): WorkspaceDocument {
+  if ((before && doc.model === before.model) || movingNow() || !doc.model.atoms.some((a) => a.labelSide)) return doc;
+  const model = labelSidesKept(doc.model, editorLayoutOptions(styleOf(doc.style)));
+  return model === doc.model ? doc : { ...doc, model };
 }
 
 /** What keeping a workspace's state in its history costs beyond the one before it: the atom and bond lists it does not share with it. */

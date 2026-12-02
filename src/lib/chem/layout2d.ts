@@ -2376,6 +2376,90 @@ export function showsLabel(
 const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 
 /**
+ * Each atom's bond orders summed as its label's H are counted from them (`labelHydrogens`): toward its own valence (a dative bond
+ * lends a pair and takes no H), toward a valence a file sets (molecule `setValenceOrder`), and its bonds to metals.
+ */
+export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]): { orderSum: Map<number, number>; setSum: Map<number, number>; toMetals: Map<number, number> } {
+  const orderSum = new Map<number, number>();
+  const setSum = new Map<number, number>();
+  const toMetals = new Map<number, number>();
+  for (const b of bonds) {
+    const kind = { ...b, dative: bondKind(b) === "dative" };
+    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) {
+      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el));
+      setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder(kind, atoms[i]?.el));
+    }
+  }
+  return { orderSum, setSum, toMetals };
+}
+
+/** An atom's H as its label writes them: by a valence the file sets, what its bonds leave of it - else by its own valence. */
+export function labelHydrogens(
+  a: Atom,
+  i: number,
+  sums: ReturnType<typeof bondValenceSums>,
+  opts: Pick<LayoutOptions, "showImplicitHydrogens">,
+): number {
+  if (opts.showImplicitHydrogens === false) return 0;
+  return a.valence != null
+    ? Math.max(0, a.valence - (sums.setSum.get(i) ?? 0))
+    : implicitHydrogens(a.el, sums.orderSum.get(i) ?? 0, a.charge ?? 0, a.radical, sums.toMetals.get(i) ?? 0);
+}
+
+/** How near a bond may come to the way a label's side runs, in degrees, and leave it free: nearer, the label would sit on it. */
+export const LABEL_SIDE_CLEAR_DEG = 45;
+const SIDE_WAYS: Record<LabelSide, Vec2> = { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, above: { x: 0, y: 1 }, below: { x: 0, y: -1 } };
+
+/**
+ * The sides each atom's label (of those `only` names, by index; all, unset) can be set to run to and drawn so: of the sides its
+ * label takes - left and right, and above and below, for an element's label with H to place (OH, NH, NH2); left and right for a
+ * group's of more than one letter (OMe, CO2Et, PPh3) - those no bond of it leaves toward: each bond more than
+ * `LABEL_SIDE_CLEAR_DEG` from the side's way, so that the H or the group never sits on a bond, nor a bond comes out of them. None
+ * for an atom drawn with no label, a label with nothing to place (Cl, a lone letter, an Rgroup, an atom list) or a haptic bond's
+ * centre. One pass over the bonds, however many atoms are asked.
+ */
+export function labelSidesFree(
+  atoms: readonly Atom[],
+  bonds: readonly Bond[],
+  opts: Pick<LayoutOptions, "showImplicitHydrogens" | "showCarbonLabels" | "showChargedCarbons">,
+  only?: readonly number[],
+): Map<number, LabelSide[]> {
+  const asked = only ?? atoms.map((_, i) => i);
+  const sums = bondValenceSums(atoms, bonds);
+  const ways = new Map<number, Vec2[]>(asked.map((i) => [i, []]));
+  const haptic = new Set<number>();
+  for (const b of bonds) {
+    for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) {
+      if (b.endpoints?.length && atoms[i]?.el === "*") haptic.add(i);
+      const here = ways.get(i);
+      if (!here || !atoms[i] || !atoms[j]) continue;
+      const d = vsub({ x: atoms[j].x, y: atoms[j].y }, { x: atoms[i].x, y: atoms[i].y });
+      if (vlen(d) > 1e-9) here.push(vnorm(d));
+    }
+  }
+  const clear = Math.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const out = new Map<number, LabelSide[]>();
+  for (const i of asked) {
+    const a = atoms[i];
+    if (!a || haptic.has(i) || a.el === "*" || a.el === "R#" || a.rgroups?.length || a.list) continue;
+    const bonded = ways.get(i)!.length > 0;
+    if (!showsLabel(a, opts) && bonded) continue;
+    const element = ELEMENT_SYMBOLS.has(a.el) && !a.abbrev;
+    const takes: LabelSide[] = element
+      ? labelHydrogens(a, i, sums, opts) > 0
+        ? ["left", "right", "above", "below"]
+        : []
+      : labelRuns(a.el).filter((r) => !r.mark).reduce((n, r) => n + [...r.text].length, 0) > 1
+        ? ["left", "right"]
+        : [];
+    const sides = takes.filter((side) => ways.get(i)!.every((w) => w.x * SIDE_WAYS[side].x + w.y * SIDE_WAYS[side].y < clear));
+    if (sides.length) out.set(i, sides);
+  }
+  return out;
+}
+
+/**
  * How an atom that is not an element is labelled, or nothing for one that
  * is: an Rgroup R with its numbers set superscript (IUPAC GR-9.1: R¹, not
  * R₁); an atom list in brackets (GR-9.1); any other label - an
@@ -2669,13 +2753,12 @@ export function buildTextLabels(
     .map((b) => Math.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y))
     .filter((d) => d > 1e-9)
     .sort((p, q) => p - q);
-  // (each atom's H as its label writes it: by a valence the file sets, what its bonds leave of it - else by its own valence)
-  const hydrogensAt = (a: Atom, i: number) =>
-    opts.showImplicitHydrogens === false
-      ? 0
-      : a.valence != null
-        ? Math.max(0, a.valence - (setSum.get(i) ?? 0))
-        : implicitHydrogens(a.el, orderSum.get(i) ?? 0, a.charge ?? 0, a.radical, toMetals.get(i) ?? 0);
+  // (each atom's H as its label writes it: `labelHydrogens`)
+  const hydrogensAt = (a: Atom, i: number) => labelHydrogens(a, i, { orderSum, setSum, toMetals }, opts);
+  // (the side each label set to one runs to, where it is free: `labelSidesFree` - else as its bonds give it)
+  const setSides = atoms.flatMap((a, i) => (a.labelSide ? [i] : []));
+  const free = setSides.length ? labelSidesFree(atoms, bonds, opts, setSides) : null;
+  const sideOf = (a: Atom, i: number): LabelSide | undefined => (a.labelSide && free?.get(i)?.includes(a.labelSide) ? a.labelSide : undefined);
   const names = namesLaid(
     {
       x: atoms.map((a) => a.x),
@@ -2685,7 +2768,7 @@ export function buildTextLabels(
       // (each label's H, counted as the label writes it below)
       hydrogens: atoms.map(hydrogensAt),
       reads: atoms.map((a) => a.reads),
-      sides: atoms.map((a) => a.labelSide),
+      sides: atoms.map(sideOf),
     },
     lengths.length ? lengths[lengths.length >> 1] : 1,
   );
@@ -2760,7 +2843,7 @@ export function buildTextLabels(
     const towardAll = away.get(i) ?? { x: 0, y: 0 };
     // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right)
     const fromRight =
-      (a.labelSide === "left" ? true : a.labelSide === "right" ? false : undefined) ??
+      (sideOf(a, i) === "left" ? true : sideOf(a, i) === "right" ? false : undefined) ??
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > Math.hypot(towardAll.x, towardAll.y) * band);
     const special = specialLabel(a, fromRight);
     if (special) {
@@ -2814,7 +2897,7 @@ export function buildTextLabels(
     const dirs = (ways.get(i) ?? []).map((w) => w.dir);
     const onRow = leftward.has(i) && rightward.has(i) && rowClearer(dirs);
     // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row)
-    const side = a.labelSide;
+    const side = sideOf(a, i);
     const setStack = side === "above" || side === "below" ? side : undefined;
     const setRow = side === "left" || side === "right";
     if (setStack || (leftward.has(i) && rightward.has(i) && !onRow && !setRow)) {

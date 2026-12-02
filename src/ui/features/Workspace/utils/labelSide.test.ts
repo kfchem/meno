@@ -15,6 +15,9 @@ import { labelSidesOf } from "./labelSide";
 import { marksAtOf, middleOf, turned, turnedBy } from "./selection";
 import { buildTextLabels } from "../../../../lib/chem/layout2d";
 import { layoutAtomOf, layoutBonds } from "../layoutOptions";
+import { labelBoxes } from "./freePlace";
+import { drawnStructureBox } from "./tiedCaptions";
+import { labelsDrawn } from "../chem/engineLayout";
 
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const L = 1.5;
@@ -45,10 +48,10 @@ function canvas(m: Model) {
 }
 
 describe("the sides an atom's label is offered", () => {
-  it("an OH: left, right, above and below; a group: left and right; Cl and a bare carbon: none", () => {
+  it("an OH: every side but the one its bond goes to; an OMe: the side away from its bond; Cl and a bare carbon: none", () => {
     const m = chain();
-    expect(labelSidesOf(m, 1, opts)).toEqual(["left", "right", "above", "below"]);
-    expect(labelSidesOf(m, 4, opts)).toEqual(["left", "right"]);
+    expect(labelSidesOf(m, 1, opts)).toEqual(["left", "above", "below"]);
+    expect(labelSidesOf(m, 4, opts)).toEqual(["right"]);
     expect(labelSidesOf(m, 5, opts)).toBeNull();
     expect(labelSidesOf(m, 2, opts)).toBeNull();
   });
@@ -61,17 +64,28 @@ describe("the sides an atom's label is offered", () => {
 });
 
 describe("a label's side set", () => {
-  it("on two atoms picked, as one step named for it; undone, as it was; Automatic gives it back", () => {
-    const { doc, store } = canvas(chain());
-    store.getState().setLabelSides([1, 4], "left");
+  it("on two atoms picked, in one pass, as one step named for it; undone, as it was; Automatic gives it back", () => {
+    const { doc, store } = canvas(chain("N"));
+    store.getState().setLabelSides([1, 4], "above");
     const sides = () => store.getState().model.atoms.filter((a) => a.id === 1 || a.id === 4).map((a) => a.labelSide);
-    expect(sides()).toEqual(["left", "left"]);
+    expect(sides()).toEqual(["above", "above"]);
+    expect(doc.history().undoLabel).toBe("label side");
     doc.undo();
     expect(sides()).toEqual([undefined, undefined]);
     doc.redo();
-    expect(sides()).toEqual(["left", "left"]);
+    expect(sides()).toEqual(["above", "above"]);
     store.getState().setLabelSides([1], null);
-    expect(sides()).toEqual([undefined, "left"]);
+    expect(sides()).toEqual([undefined, "above"]);
+  });
+
+  it("refused on an atom whose bond lies on that side - the others picked with it set", () => {
+    const { doc, store } = canvas(chain());
+    const depth = doc.history().undoDepth;
+    store.getState().setLabelSides([4], "left");
+    expect(store.getState().model.atoms.find((a) => a.id === 4)!.labelSide).toBeUndefined();
+    expect(doc.history().undoDepth).toBe(depth);
+    store.getState().setLabelSides([1, 4], "left");
+    expect(store.getState().model.atoms.filter((a) => a.id === 1 || a.id === 4).map((a) => a.labelSide)).toEqual(["left", undefined]);
   });
 
   it("is kept through a copy, and a save and its opening; a side that is none is left out", () => {
@@ -92,13 +106,14 @@ describe("a label's side set", () => {
     expect(o.reads).toBeUndefined();
   });
 
-  it("is kept by Clean-up", async () => {
+  it("is kept by Clean-up where its new drawing leaves the side free, else let go in Clean-up's step", async () => {
     const m = chain();
     const { store } = canvas({ ...m, atoms: m.atoms.map((a) => (a.id === 1 ? { ...a, labelSide: "above" as const } : a.id === 4 ? { ...a, labelSide: "right" as const } : a)) });
     await cleanUp(store);
-    const by = new Map(store.getState().model.atoms.map((a) => [a.id, a.labelSide]));
-    expect(by.get(1)).toBe("above");
-    expect(by.get(4)).toBe("right");
+    const after = store.getState().model;
+    const by = new Map(after.atoms.map((a) => [a.id, a.labelSide]));
+    expect(by.get(1)).toBe(labelSidesOf(after, 1, opts)?.includes("above") ? "above" : undefined);
+    expect(by.get(4)).toBe(labelSidesOf(after, 4, opts)?.includes("right") ? "right" : undefined);
   });
 
   it("is left as set by a Haworth ring's labels: none read for it", () => {
@@ -192,5 +207,67 @@ describe("a label's side set, with its structure turned or turned over", () => {
     plain.store.getState().turnSelectionOver("vertical");
     turn(plain.store, 90);
     expect(plain.store.getState().model.atoms.some((a) => "labelSide" in a)).toBe(false);
+  });
+});
+
+describe("a label's side set, let go where it can no longer be drawn", () => {
+  /** An NH2 on a carbon to its left, set right; and a methyl's carbon straight below the N, to be moved. */
+  function amine(more: Model["atoms"] = [], bonds: Model["bonds"] = []) {
+    return canvas({ atoms: [atom(1, "C", 0, 0), atom(2, "N", L, 0, { labelSide: "right" }), ...more], bonds: [bond(101, 1, 2), ...bonds] });
+  }
+  const sideOf = (store: ReturnType<typeof canvas>["store"], id = 2) => store.getState().model.atoms.find((a) => a.id === id)!.labelSide;
+
+  it("retyped to a label that cannot take it - OH set above to OMe - let go in the label's own step, undone back; OMe set right typed C: a CH3 written out, its side kept", () => {
+    const { doc, store } = canvas({ atoms: [atom(1, "C", 0, 0), atom(2, "O", L, 0, { labelSide: "above" })], bonds: [bond(101, 1, 2)] });
+    store.getState().beginLabelEdit(2);
+    store.getState().setLabelEditValue("OMe");
+    store.getState().commitLabelEdit();
+    expect(store.getState().model.atoms.find((a) => a.id === 2)!.el).toBe("OMe");
+    expect(sideOf(store)).toBeUndefined();
+    doc.undo();
+    expect(store.getState().model.atoms.find((a) => a.id === 2)).toMatchObject({ el: "O", labelSide: "above" });
+    const g = canvas({ atoms: [atom(1, "C", 0, 0), atom(2, "OMe", L, 0, { labelSide: "right" })], bonds: [bond(101, 1, 2)] });
+    g.store.getState().beginLabelEdit(2);
+    g.store.getState().setLabelEditValue("C");
+    g.store.getState().commitLabelEdit();
+    expect(g.store.getState().model.atoms.find((a) => a.id === 2)).toMatchObject({ el: "C", shown: true, labelSide: "right" });
+  });
+
+  it("a bond added on its side lets it go, in that bond's step", () => {
+    const { doc, store } = amine();
+    store.getState().addAtomBonded(2, 2 * L, 0, "C", 1);
+    expect(sideOf(store)).toBeUndefined();
+    doc.undo();
+    expect(sideOf(store)).toBe("right");
+  });
+
+  it("an atom dragged so that its bond comes onto the side: kept while the drag goes on, let go at the drop, one step with it", () => {
+    const { doc, store } = amine([atom(3, "C", L, -L)], [bond(102, 2, 3)]);
+    expect(sideOf(store)).toBe("right");
+    store.getState().moveAtoms([{ id: 3, x: 1.5 * L, y: -0.5 * L }], "drag-test");
+    store.getState().moveAtoms([{ id: 3, x: 2 * L, y: 0 }], "drag-test");
+    expect(sideOf(store)).toBe("right");
+    store.getState().settleMove("drag-test", [3]);
+    expect(sideOf(store)).toBeUndefined();
+    doc.undo();
+    expect(sideOf(store)).toBe("right");
+    expect(store.getState().model.atoms.find((a) => a.id === 3)).toMatchObject({ x: L, y: -L });
+    // (a lone atom's drag: one move at the drop)
+    store.getState().moveAtom(3, 2 * L, 0);
+    expect(sideOf(store)).toBeUndefined();
+  });
+});
+
+describe("what measures a label, by its side set", () => {
+  /** An O on a bond straight down, set left (HO) or not (OH). */
+  const upright = (side?: "left"): Model => ({ atoms: [atom(1, "O", 0, 0, side ? { labelSide: side } : {}), atom(2, "C", 0, -L)], bonds: [bond(101, 1, 2)] });
+  const style = styleOf(DEFAULT_STYLE_CHOICE);
+
+  it("the boxes things are placed clear of, the box words tied to it are kept against, and Clean-up's label boxes: reaching left for HO", () => {
+    const leftOf = (boxes: { x0: number }[]) => Math.min(...boxes.map((b) => b.x0));
+    expect(leftOf(labelBoxes(upright("left"), style))).toBeLessThan(leftOf(labelBoxes(upright(), style)) - 0.1);
+    expect(drawnStructureBox(upright("left"), new Set([1, 2]))!.x0).toBeLessThan(drawnStructureBox(upright(), new Set([1, 2]))!.x0 - 0.1);
+    const drawn = (m: Model) => labelsDrawn(m, [1, 2], style)([0, 0], [0, -1]).get(0)!;
+    expect(drawn(upright("left")).x0).toBeLessThan(drawn(upright()).x0 - 0.05);
   });
 });
