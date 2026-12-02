@@ -74,7 +74,7 @@ describe("what must stay as read, each drawn by Clean-up (what main does)", () =
     ["quinuclidine", { depth: 8, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["1,8-cineole", { depth: 11, wedges: 0, centres: 0, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 0, otherWithout: 0, chairs: 0, projection: false, flip: null }],
     ["borneol", { depth: 11, wedges: 0, centres: 3, saidWithDepth: [], saidWithout: [NOT_MARKED], unreadWithout: 3, otherWithout: 0, chairs: 0, projection: false, flip: null }],
-  ])("reads %s as main does today, and the tools find no chair in it", (name, today) => {
+  ])("reads %s as main does today, the tools finding a chair only where a cage's face lies on a chair's picture", (name, today) => {
     expect(read(name)).toEqual(today);
   }, measured(500));
 });
