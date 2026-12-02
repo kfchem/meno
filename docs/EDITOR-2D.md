@@ -1373,27 +1373,45 @@ Both go together, because both touch every layer.
   or at an N+ with an H (which loses its configuration through the free
   amine), states none, and the atom's tip says why: "it is a metal, whose
   groups are not surely tetrahedral, so a wedge at it states none".
-- **A hashed line read** (2026-11-19; IUPAC 2006 ST-0.3). Hashes drawn as
-  a line (the bold dashed bond), and a hashed wedge drawn the wrong way
-  round, are read as "below" at a stereocentre only where the text grades
-  them acceptable: from the centre to an end group - an atom with at most
-  one other group not a hydrogen (an H, a halogen, OH, NH2, a methyl, an
-  ethyl, an ethoxy, a CHO) - the centre with no wedge of its own and no
-  other such line (`perception/stereo/from2d` `hashedLinesRead`). A
+- **A hashed or bold line read** (2026-11-19, the bold line 2026-12-03;
+  IUPAC 2006 ST-0.3). Hashes drawn as a line (the bold dashed bond), and a
+  hashed wedge drawn the wrong way round, are read as "below" at a
+  stereocentre only where the text grades them acceptable: from the centre
+  to an end group - an atom with at most one other group not a hydrogen
+  (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the
+  centre with no wedge of its own and no other such line
+  (`perception/stereo/from2d` `linesRead`). A bold bond with no wedge (the
+  bold bond) is read on the same terms as "above", the solid wedge it
+  stands for (the maintainer, 2026-12-03: a notation in very common use).
+  This is a departure in what Meno reads: ST-0.3 does not accept the
+  unwedged bold bond for drawing a configuration; what Meno draws itself
+  is unchanged, a wedge. One bold line and one hashed line at a centre are
+  both read (a quaternary centre with one group up and one down). A
   centre with a wedge narrow at it is read from the wedge, the line not
   looked at. Otherwise the line states nothing, and a centre with no
   wedge of its own is open, saying why: "a hashed line between two
   stereocentres states neither", "a hashed line to a group of this size
   does not say which end it belongs to" (an isopropyl, a phenyl, a COOH),
-  or "two hashed lines at one atom". A hashed line along a ring bond - a
-  ring's far edge in perspective - states nothing ("a hashed line along a
-  ring bond states neither end"), nor a reversed hashed wedge along one;
-  and an allene's end is no end group: a wedge out of it states the
-  allene's axis. Exactly one such line is narrower
-  than the text, which allows two: the safe side. A solid wedge the wrong
-  way round, a bold line and a dashed line state nothing, as ever. Meno
-  never draws these forms; it reads them where a chemist or a figure
-  does. A figure's even hashes - no end narrower - are such a line.
+  or "two hashed lines at one atom" - and for a bold line "a bold bond
+  between two stereocentres states neither", "a bold bond to a group of
+  this size does not say which end it belongs to", "two bold bonds at one
+  atom". A hashed line along a ring bond - a ring's far edge in
+  perspective - states nothing ("a hashed line along a ring bond states
+  neither end"), nor a reversed hashed wedge along one. A bold ring bond is
+  a ring's near edge in perspective (ST-3.3), never a wedge: at a centre
+  of a ring read in perspective it is read as that edge, and nothing is
+  said of it; at a centre of a ring drawn flat it states neither end ("a
+  bold bond along a ring bond states neither end"), a centre left open for
+  it not marked on the canvas, as it is no line out of the centre. An
+  allene's end is no end group: a wedge out of it states the allene's
+  axis. Exactly one such line is narrower than the text, which allows
+  two: the safe side. A solid wedge the wrong way round and a dashed line
+  state nothing, as ever. Meno never draws these forms; it reads them
+  where a chemist or a figure does. A figure's even hashes - no end
+  narrower - are such a line, and its bold bars such a bold bond.
+  Turning such a line over (exchanging wedges) makes it the wedge it then
+  states, its look let go; Clean-up lays out what it reads, its own
+  wedges placed, and a line it puts no wedge on stays as drawn.
 - **A wedge's narrow end is kept by atom** (`Bond.narrow`). A wedge or
   hashes, and a ring's bond in perspective, are narrow at the atom they
   were drawn, read or laid out narrow at, and stay so while bonds are
@@ -2932,7 +2950,8 @@ lipids each have their own way of being drawn, which it should know.
      (`lib/layout/drawn.ts`): each centre's configuration from its wedges,
      each read at its narrow end, its centre's: the atom at the wide end
      of a solid wedge in front of the page, of a hashed wedge behind it,
-     and a hashed line from a centre read as the hashed wedge it states
+     a hashed line from a centre read as the hashed wedge it states, and a
+     bold bond with no wedge as the solid wedge it stands for
      (`perception/stereo/from2d.ts`) - and each double bond's from its
      sides. So Clean-up needs no plugin, and works before any is set up.
    - An H drawn on a stereocentre is taken as the centre's own: kept if

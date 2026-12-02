@@ -9,46 +9,22 @@
  * drawing itself, which such a reader cannot see, so it is given the wedges
  * (and H) that say it.
  */
-import { isEndOn, wedgeNarrowAtom } from "../../../../lib/chem/layout2d";
-import { setValenceOrder } from "../../../../lib/chem/molecule";
-import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
+import { isEndOn } from "../../../../lib/chem/layout2d";
 import type { WriterModel } from "../../../../lib/chem/molWriter";
-import { readStereo, unsureStereo, wedgesForFlat, wedgesRead, type DrawnAtom, type DrawnBond } from "../../../../lib/layout/drawn";
+import { readStereo, unsureStereo, wedgesForFlat, wedgesRead } from "../../../../lib/layout/drawn";
 import { saidOf } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE } from "../../../../lib/chem/perception/projection/recognise";
-import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Bond, Model } from "../store/types";
 import { byStructure, type StructureValues } from "../utils/byStructure";
 import { greatest } from "../../../../lib/chem/lists";
-import { heldName } from "../../../../lib/layout/names";
+import { degrees, drawingOf, narrowEnd } from "../../../../lib/layout/drawingOf";
 
-/**
- * What a drawing's atom is to a reader of elements - the layout, identity, the CIP, a metal's tests: its element, or the label it carries.
- * A group the drawing holds under a label that is also an element's symbol (a typed Pr, propyl; Ac, Ts, Fm, At: `abbrev`) is given as
- * that group's name, never as the element (lib/layout/names `heldName`); a Pr with nothing held - from a file's element column, a SMILES,
- * 3D - is praseodymium. The one way an atom's `el` reaches such a reader: a new one needs nothing of the rule (foundation part 3, B2).
- */
-export function readAs(a: { el: string; abbrev?: unknown }): string {
-  return a.abbrev ? heldName(a.el) : a.el;
-}
-
-/** How many bonds each atom has, as the drawing counts them to say which end of a wedge is narrow. */
-export function degrees(bonds: readonly Pick<Bond, "a" | "b">[]): Map<number, number> {
-  const degree = new Map<number, number>();
-  for (const b of bonds) {
-    degree.set(b.a, (degree.get(b.a) ?? 0) + 1);
-    degree.set(b.b, (degree.get(b.b) ?? 0) + 1);
-  }
-  return degree;
-}
-
-/** Which end of a wedged bond is narrow: its stereocentre (`Bond.narrow`; none given, the end with more bonds by `degree`). */
-export function narrowEnd(b: Pick<Bond, "a" | "b" | "narrow">, degree: Map<number, number>): number {
-  return wedgeNarrowAtom({ a1: b.a, a2: b.b, narrow: b.narrow }, degree);
-}
+// (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
+//  figure's - lib/layout/drawingOf)
+export { degrees, drawingOf, narrowEnd, readAs, undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 
 /** Whether a bond is drawn narrow at one end: a wedge or hashed wedge, or a ring's bond in perspective toward the viewer. */
 export function isWedge(b: Pick<Bond, "stereo" | "display">): boolean {
@@ -79,82 +55,6 @@ export function wedgesHeld(model: Model, before?: Model): Model {
     return { ...b, narrow: kept === b.a || kept === b.b ? kept : narrowEnd(b, now) };
   });
   return { ...model, bonds };
-}
-
-/**
- * The H an atom carries and the drawing does not show: a valence a file sets, first - what its bonds leave of it, a metal's coordination
- * bonds counted as the file counts them (lib/chem/molecule `setValenceOrder`); else by the core's one count (lib/chem/perception/hydrogens
- * `hydrogenCounts`: a dative, coordination or hydrogen bond as a drawing counts it, a P's or an S's valence chosen by its bonds to
- * non-metals); none for a label.
- */
-export function undrawnHydrogens(model: Model): Map<number, number> {
-  const at = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const el = new Map(model.atoms.map((a) => [a.id, a.el]));
-  const setSum = new Map<number, number>();
-  for (const b of model.bonds) {
-    setSum.set(b.a, (setSum.get(b.a) ?? 0) + setValenceOrder(b, el.get(b.a)));
-    setSum.set(b.b, (setSum.get(b.b) ?? 0) + setValenceOrder(b, el.get(b.b)));
-  }
-  const counted = hydrogenCounts(
-    model.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
-    model.bonds.flatMap((b) => {
-      const [p, q] = [at.get(b.a), at.get(b.b)];
-      return p == null || q == null ? [] : [{ ...b, a: p, b: q }];
-    }),
-  );
-  return new Map(
-    model.atoms.map((a, i) => [
-      a.id,
-      !isElementSymbol(a.el) || a.abbrev
-        ? 0
-        : a.valence != null
-          ? // (a valence a file sets: what the bonds leave of it)
-            Math.max(0, a.valence - (setSum.get(a.id) ?? 0))
-          : counted[i],
-    ]),
-  );
-}
-
-/** The structure as lib/layout/drawn reads it, atoms in the model's order. */
-export function drawingOf(model: Model): { atoms: DrawnAtom[]; bonds: DrawnBond[]; index: Map<number, number> } {
-  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
-  const hs = undrawnHydrogens(model);
-  const degree = degrees(model.bonds);
-  const atoms: DrawnAtom[] = model.atoms.map((a) => ({
-    x: a.x,
-    y: a.y,
-    el: readAs(a),
-    hs: hs.get(a.id) ?? 0,
-    ...(a.charge ? { charge: a.charge } : {}),
-    ...(a.isotope ? { isotope: a.isotope } : {}),
-    ...(a.radical ? { radical: a.radical } : {}),
-    ...(a.z != null ? { z: a.z } : {}),
-    ...(a.stereoCentre ? { centre: true } : {}),
-  }));
-  const bonds: DrawnBond[] = model.bonds.flatMap((b) => {
-    const a = index.get(b.a);
-    const c = index.get(b.b);
-    if (a == null || c == null) return [];
-    const wedged = b.stereo === "up" || b.stereo === "down";
-    return [
-      {
-        a,
-        b: c,
-        order: b.order,
-        ...(wedged ? { wedge: { narrow: index.get(narrowEnd(b, degree))!, stereo: b.stereo as "up" | "down" } } : {}),
-        // (either configuration: a wavy bond's at its ends, and a double bond's own - a MOL file's crossed one, V2000's 3, V3000's
-        //  CFG=2 - whose cis or trans is not known, however its ends happen to lie)
-        ...(b.stereo === "wavy" || (b.order === 2 && b.stereo === "either") ? { either: true } : {}),
-        // (a ring bond drawn bold, or as a ring in perspective's near edge: the edge that is the nearer)
-        ...(b.order === 1 && (b.display === "bold" || b.display === "wedge") ? { bold: true } : {}),
-        // (hashes drawn as a line, no wedge: read as "below" only where IUPAC grades it acceptable - perception/stereo/from2d `hashedLinesRead`)
-        ...(b.order === 1 && !wedged && b.display === "hashed" ? { hashed: true } : {}),
-        // (a hydrogen bond: kept, in its place, and read as no bond of the structure)
-        ...(b.hydrogen ? { hydrogen: true } : {}),
-      },
-    ];
-  });
-  return { atoms, bonds, index };
 }
 
 /** A bond's wedge changed: which way it points and where it is narrow - and, a line of hashes made a wedge, its look taken away. */
@@ -219,7 +119,7 @@ export function wedgesTurned(model: Model, turned: readonly { bond: Bond; at: nu
       id: b.id,
       stereo: stereo === "up" ? "down" : "up",
       ...(!wedged || narrowEnd(b, degree) !== at ? { narrow: at } : {}),
-      ...(b.display === "hashed" ? { display: undefined } : {}),
+      ...(b.display === "hashed" || b.display === "bold" ? { display: undefined } : {}),
     });
   }
   if (!changes.size) return [];

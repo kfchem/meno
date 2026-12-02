@@ -63,8 +63,11 @@ describe("a hashed line, read as IUPAC grades it", () => {
     expect(tetra(centre(["O"], "solid-reverse"))).toBeUndefined();
   });
 
-  it("a bold line to an OH at a centre states nothing: open", () => {
-    expect(tetra(centre(["O"], "bold"))).toBeUndefined();
+  it("a bold line to an OH at a centre is read as the solid wedge it stands for, as a hashed line is read as its hashed wedge", () => {
+    const solid = centre(["O"], "wedge");
+    solid.bonds[solid.bonds.length - 1].wedge = { narrow: 0, stereo: "up" };
+    expect(tetra(solid)).toBeDefined();
+    expect(tetra(centre(["O"], "bold"))).toEqual(tetra(solid));
   });
 
   it("a centre with a solid wedge of its own and a hashed line to its OH is read from the wedge, the same as without the line", () => {

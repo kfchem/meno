@@ -1558,7 +1558,9 @@ it where it lies out of view.
     near edge is a little over twice - a bold one - but not one more than two
     and a half bonds long that meets others only square, or none: a frame's
     side, a graph's axis, a page's rule. A bold line is a bond drawn thick,
-    toward the viewer (2026-11-13): single, or double where a thin line,
+    toward the viewer (2026-11-13) - from a stereocentre to an end group, a
+    single one read as the solid wedge it stands for (*A hashed or bold
+    line read*, EDITOR-2D.md; since 2026-12-03): single, or double where a thin line,
     shorter than it (under 0.85 of its length), runs inside it within the
     usual double-bond spacing - the double bond kept bold; never one line of
     three, and never joined by a thin line as long as it, whatever its spacing,
@@ -1622,7 +1624,7 @@ it where it lies out of view.
     widths where a long bond's many lines are set close - are a bond
     behind, narrow where its lines are shortest - lines all of one length
     a hashed line, no end narrow, read by the reader's one rule for a
-    hashed line (*A hashed line read*, EDITOR-2D.md; since 2026-11-19) (its lines, not the joints
+    hashed line (*A hashed or bold line read*, EDITOR-2D.md; since 2026-11-19) (its lines, not the joints
     of the bonds at its ends, drawn as dots or thinner pieces; the first
     of its own lines may be a dot: a small filled shape, or a line next to
     nothing long whose round ends make it one, as Meno's own style draws
@@ -2023,13 +2025,22 @@ it where it lies out of view.
     ("Its bond is drawn short, as one to a label is, but no label is read
     at its end.");
   - a stereocentre whose configuration the figure does not show - no
-    wedge or hash narrow at it, as a cage drawn in perspective has none -
-    where Meno's candidates put a centre (four groups, a P=O's or an
-    S=O's too, or three and a lone pair it keeps, a sulfoxide's S; never
-    a metal's, nor an N+ with an H: docs/WORKFLOWS-FOUNDATION.md), its
-    groups each other than the rest, its hydrogens one at most: none is
-    read, and none guessed ("A stereocentre whose
-    configuration is not drawn: none is read.");
+    wedge narrow at it, and none read from it by the reading the page
+    makes of the same structure (lib/layout/drawn `readStereo`: its hashed
+    and bold lines, a ring drawn in perspective, its depth recognised, a
+    cage's fit) - where Meno's candidates put a centre (four groups, a
+    P=O's or an S=O's too, or three and a lone pair it keeps, a
+    sulfoxide's S; never a metal's, nor an N+ with an H:
+    docs/WORKFLOWS-FOUNDATION.md), its groups each other than the rest,
+    its hydrogens one at most, no wavy bond at it: none is read, and none
+    guessed. Where a hashed or bold line at it says why, in the reader's
+    words ("A bold bond to a group of this size does not say which end it
+    belongs to: none is read here.", "A hashed line between two
+    stereocentres states neither: none is read here."); four plain bonds
+    as a cross, the Fischer cross's words; else "A stereocentre whose
+    configuration is not drawn: none is read.". A wedge of which the
+    figure shows only the nearer end is narrow at the end that is a
+    candidate centre - a sulfoxide's S, a phosphine's P among them;
   - an O alone, or a label with its hydrogens written, with more bonds
     coming to it than it takes, where one let go was all but as near as
     those kept ("More bonds come to it than it takes: those nearest its
