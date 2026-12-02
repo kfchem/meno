@@ -35,7 +35,7 @@ export function portColours(tone: number): { fill: string; line: string } {
   return { fill: colourMix(COLORS.lightBase, COLORS.base, tone - 1), line: COLORS.base };
 }
 
-/** A port drawn at `tone`, its ring and the place that takes the pointer (none where it takes none). */
+/** A port drawn at `tone`, its ring and the place that takes the pointer (none where it takes none), Meno's own crosshair over it (theme/cursors). */
 export function portParts(p: PortAt, tone: number, opacity = 1): { ring: Ring; region: Region | null } {
   const size = portControl(p.ofPx);
   const c = portColours(tone);

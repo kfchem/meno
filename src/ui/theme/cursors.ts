@@ -2,7 +2,8 @@
  * Meno's own pointers, in place of the system's hands and arrows wherever
  * Meno asks for one of its own (docs/ARCHITECTURE.md, *Pointers*): each says
  * what a drag there does - turns a molecule, moves it, slides sideways -
- * drawn as Meno draws, dark with a white edge to be seen on anything. The
+ * drawn as Meno draws, dark with a white edge to be seen on anything - and
+ * the crosshair a port, a drawing tool and ink aim with. The
  * plain arrow and the text cursor stay the system's, as the chemist has set
  * them up.
  *
@@ -14,8 +15,8 @@
  * behind it, where neither is to be had.
  */
 
-/** The pointers Meno draws, by what a drag under them does: a corner's, down to the right (and up to the left), or up to the right. */
-export type CursorName = "turn" | "turning" | "move" | "sideways" | "updown" | "corner-down" | "corner-up";
+/** The pointers Meno draws, by what a drag under them does: a corner's, down to the right (and up to the left), or up to the right; and the crosshair, for aiming at a point. */
+export type CursorName = "turn" | "turning" | "move" | "sideways" | "updown" | "corner-down" | "corner-up" | "crosshair";
 
 const INK = "#1f2328";
 const ACCENT = "#317689";
@@ -82,24 +83,41 @@ export const CURSORS: Record<CursorName, Cursor> = {
     ink: INK,
     fallback: "nesw-resize",
   },
+  // (four short arms about the spot, the middle open: what lies under the spot - an atom, a port - seen as it is aimed at)
+  crosshair: {
+    lines: "M12,3.5 L12,8 M12,16 L12,20.5 M3.5,12 L8,12 M16,12 L20.5,12",
+    fills: "",
+    ink: INK,
+    fallback: "crosshair",
+  },
 };
 
 /** A pointer drawn as SVG, `scale` times its size: a white edge under its ink. */
 export function cursorSvg(name: CursorName, scale = 1): string {
   const c = CURSORS[name];
   const px = SIZE * scale;
+  const filled = (fill: string, width: number) => (c.fills ? `<path d="${c.fills}" fill="${fill}" stroke="${fill}" stroke-width="${width}"/>` : "");
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${SIZE} ${SIZE}">` +
     `<g fill="none" stroke-linecap="round" stroke-linejoin="round">` +
     `<path d="${c.lines}" stroke="${EDGE}" stroke-width="4.5"/>` +
-    `<path d="${c.fills}" fill="${EDGE}" stroke="${EDGE}" stroke-width="2.6"/>` +
+    filled(EDGE, 2.6) +
     `<path d="${c.lines}" stroke="${c.ink}" stroke-width="1.8"/>` +
-    `<path d="${c.fills}" fill="${c.ink}" stroke="${c.ink}" stroke-width="0.6"/>` +
+    filled(c.ink, 0.6) +
     `</g></svg>`
   );
 }
 
 const url = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+
+/** A pointer as the CSS `cursor` takes it: at 1x, and at the screen's scale where the webview reads `-webkit-image-set` - each with its spot, the middle, and the system's behind. */
+function cursorValues(name: CursorName): { plain: string; scaled: string } {
+  const spot = `${SIZE / 2} ${SIZE / 2}`;
+  const { fallback } = CURSORS[name];
+  const one = url(cursorSvg(name, 1));
+  const set = `-webkit-image-set(${one} 1x, ${url(cursorSvg(name, 2))} 2x, ${url(cursorSvg(name, 3))} 3x)`;
+  return { plain: `${one} ${spot}, ${fallback}`, scaled: `${set} ${spot}, ${fallback}` };
+}
 
 /**
  * The CSS that gives each pointer to the elements that ask for it: at 1x
@@ -109,17 +127,11 @@ const url = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}
  * words over which a drag passes ask for the text cursor.
  */
 export function cursorCss(): string {
-  const spot = `${SIZE / 2} ${SIZE / 2}`;
   return (Object.keys(CURSORS) as CursorName[])
     .flatMap((name) => {
-      const { fallback } = CURSORS[name];
-      const one = url(cursorSvg(name, 1));
-      const set = `-webkit-image-set(${one} 1x, ${url(cursorSvg(name, 2))} 2x, ${url(cursorSvg(name, 3))} 3x)`;
+      const { plain, scaled } = cursorValues(name);
       const held = `[data-cursor-held="${name}"]`;
-      return [
-        `[data-cursor="${name}"] { cursor: ${one} ${spot}, ${fallback}; cursor: ${set} ${spot}, ${fallback}; }`,
-        `${held}, ${held} * { cursor: ${one} ${spot}, ${fallback} !important; cursor: ${set} ${spot}, ${fallback} !important; }`,
-      ];
+      return [`[data-cursor="${name}"] { cursor: ${plain}; cursor: ${scaled}; }`, `${held}, ${held} * { cursor: ${plain} !important; cursor: ${scaled} !important; }`];
     })
     .join("\n");
 }
@@ -137,6 +149,23 @@ export function installCursors(doc: Document = document): void {
 export function setCursor(el: HTMLElement, name: CursorName | null): void {
   if (name) el.dataset.cursor = name;
   else delete el.dataset.cursor;
+}
+
+/**
+ * One of Meno's pointers written on `el` itself - none, the system's again:
+ * where it is to win over any asked for there by `data-cursor` (a drawing
+ * tool's crosshair, over a molecule that asks for its turn). At the screen's
+ * scale where the webview reads it, else at 1x.
+ */
+export function writeCursor(el: HTMLElement, name: CursorName | null): void {
+  if (!name) {
+    el.style.cursor = "";
+    return;
+  }
+  const { plain, scaled } = cursorValues(name);
+  el.style.cursor = plain;
+  // (a value the webview does not read is not taken: the 1x one stays)
+  el.style.cursor = scaled;
 }
 
 /** The latest hold (`holdCursor`): only it lets the page's pointer go. */

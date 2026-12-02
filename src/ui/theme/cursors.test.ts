@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CURSORS, cursorCss, cursorSvg, holdCursor, installCursors, setCursor, type CursorName } from "./cursors";
+import { CURSORS, cursorCss, cursorSvg, holdCursor, installCursors, setCursor, writeCursor, type CursorName } from "./cursors";
 
 const NAMES = Object.keys(CURSORS) as CursorName[];
 
@@ -72,6 +72,54 @@ describe("Meno's pointers", () => {
     expect(page.documentElement.dataset.cursorHeld).toBe("sideways");
     second();
     expect("cursorHeld" in page.documentElement.dataset).toBe(false);
+  });
+
+  it("have a crosshair to aim with: four arms about the spot, the middle open, the system's crosshair behind", () => {
+    const { lines, fills, fallback, ink } = CURSORS.crosshair;
+    expect(fallback).toBe("crosshair");
+    expect(ink).toBe(CURSORS.move.ink);
+    expect(fills).toBe("");
+    const arms = [...lines.matchAll(/M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)/g)].map((m) => m.slice(1).map(Number));
+    expect(arms).toHaveLength(4);
+    // (each along a line through the spot, the four in pairs about it - so the spot is the middle - and none reaching it: what is under it seen)
+    let sx = 0;
+    let sy = 0;
+    for (const [x0, y0, x1, y1] of arms) {
+      expect((x0 === 12 && x1 === 12) || (y0 === 12 && y1 === 12)).toBe(true);
+      expect(Math.min(Math.hypot(x0 - 12, y0 - 12), Math.hypot(x1 - 12, y1 - 12))).toBeGreaterThanOrEqual(3.5);
+      sx += x0 + x1 - 24;
+      sy += y0 + y1 - 24;
+    }
+    expect([sx, sy]).toEqual([0, 0]);
+    // (drawn at 1x, 2x and 3x, of lines alone, the white edge under the ink)
+    for (const scale of [1, 2, 3]) {
+      const svg = cursorSvg("crosshair", scale);
+      expect(svg).toContain(`width="${24 * scale}" height="${24 * scale}" viewBox="0 0 24 24"`);
+      expect(svg).not.toContain('d=""');
+      expect(svg.match(/<path /g)).toHaveLength(2);
+    }
+    expect(cursorCss()).toContain('[data-cursor="crosshair"] {');
+  });
+
+  it("are written on an element itself where they are to win over one asked for, and taken off again", () => {
+    // (the element's style as far as it is touched: what was written last, and each value written)
+    const written: string[] = [];
+    const style = {
+      get cursor() {
+        return written[written.length - 1] ?? "";
+      },
+      set cursor(v: string) {
+        written.push(v);
+      },
+    };
+    const el = { style } as unknown as HTMLElement;
+    writeCursor(el, "crosshair");
+    // (1x first, kept where the second is not read; then at the screen's scale - as a rule of cursorCss has them)
+    const rule = cursorCss().split("\n").find((r) => r.startsWith('[data-cursor="crosshair"]'))!;
+    expect(rule).toBe(`[data-cursor="crosshair"] { cursor: ${written[0]}; cursor: ${written[1]}; }`);
+    expect(written[1]).toMatch(/^-webkit-image-set\(/);
+    writeCursor(el, null);
+    expect(el.style.cursor).toBe("");
   });
 
   it("let go where the drag is lost: the window left, or the pointer taken from it", () => {
