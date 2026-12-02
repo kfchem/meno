@@ -559,16 +559,22 @@ what a drag there does, not what grabs it, and none is a hand:
 
 | Pointer | Where | The system's behind it |
 | --- | --- | --- |
-| `turn`, a ring with its arrowhead | over a molecule in 3D, which a drag turns | `grab` |
-| `turning`, the same in Meno's base colour (#317689) | while it turns | `grabbing` |
+| `turn`, a ring with its arrowhead | over a molecule in 3D, which a drag turns; over the turn handle of what is selected in 2D | `grab` |
+| `turning`, the same in Meno's base colour (#317689) | while it turns - held through the drag, from the handle too | `grabbing` |
 | `move`, four arrowheads | over a molecule in 3D selected, which a drag moves, and while it moves | `move` |
-| `sideways`, a double arrowhead | a slider, and a chip's bars, dragged along | `ew-resize` |
-| `corner-down`, `corner-up`, a double arrowhead aslant | a selected picture's corner, which a drag makes larger or smaller, as the corner points on the screen | `nwse-resize`, `nesw-resize` |
+| `sideways`, a double arrowhead | a slider, and a chip's bars, dragged along; a caption's edge; a shape's side; a set's or a conversation's frame at its left or right side, which a drag sizes | `ew-resize` |
+| `updown`, a double arrowhead upright | a shape's top or bottom; a frame's top or bottom side | `ns-resize` |
+| `corner-down`, `corner-up`, a double arrowhead aslant | a selected picture's, a shape's, a slide's or a frame's corner, which a drag makes larger or smaller, as the corner points on the screen | `nwse-resize`, `nesw-resize` |
+| `crosshair`, four short arms about an open middle | a workflow's port, and a wire pulled from it, held through the drag; an electron-pushing arrow being drawn; ink being written - aimed at a point, what lies under the spot seen | `crosshair` |
 
 - **One place**: `ui/theme/cursors.ts` draws each as SVG on a 24-pixel
   grid, dark with a white edge to be seen on anything, its spot in the
   middle, and writes their rules once as Meno starts (`installCursors`).
-  An element asks for one with `data-cursor` (`setCursor`).
+  An element asks for one with `data-cursor` (`setCursor`); a mode that is
+  to win over any asked for under it - a drawing tool's crosshair, over a
+  molecule that asks for its turn - writes it on the canvas itself
+  (`writeCursor`), and takes it off as the mode ends. The page's regions
+  (`pageGl`) name theirs, a frame's sides and corners `FRAME_CURSOR`.
 - **Held for a drag**: `holdCursor` puts one over the whole page until
   the drag lets it go (`data-cursor-held` on the root, its rule
   `!important`), so that the pointer stays what the drag does wherever
