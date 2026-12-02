@@ -4,6 +4,7 @@
  * sharing an atom or more, laid out together as one piece.
  */
 import type { Cumulated, Tetrahedral } from "./stereo";
+import type { LabelSide } from "./names";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
@@ -31,6 +32,11 @@ export type LayoutAtom = ChemAtom & {
    * though bonded to nothing else (a CF3 on it is a group on a skeleton, its trident fanned).
    */
   onward?: true;
+  /**
+   * The side its label runs to, where the chemist set it (lib/layout/names `LabelSide`): its H, or its name, put there, and room
+   * left for them there.
+   */
+  labelSide?: LabelSide;
 };
 export type LayoutBond = ChemBond;
 export type LayoutInput = Omit<ChemGraph, "atoms"> & {

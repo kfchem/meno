@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS } from "../../../theme/colors";
+import { holdCursor, setCursor } from "../../../theme/cursors";
 import { sheetMiddle, sheetOfText } from "../utils/textSheets";
 import { pdfBounds, pointOf } from "../../../../lib/pdf/layout";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -210,7 +211,7 @@ export default function Selection2D() {
         // (and arrows standing wholly in it - each end and corner - and "+" signs, by their middles: those among the atoms it takes are carried with them, once)
         s.selectArrows(arrowsIn(s.arrows, kind, points), add);
         s.selectPluses(molecules3dIn(s.pluses.map((x) => ({ id: x.id, at: x })), kind, points), add);
-        // (and words on the page over no arrow, by where they stand)
+        // (and words on the page, those over an arrow too, by where they stand)
         s.selectCaptions(wordsIn(s.captions, kind, points), add);
         s.selectFlow(flowIn(s, kind, points), add);
         s.setSel({ atoms, bonds }, taken.length ? taken[taken.length - 1] : s.selAnchor);
@@ -662,6 +663,39 @@ export default function Selection2D() {
     invalidate();
   }, [outline, invalidate]);
 
+  // the pointer over the handle Meno's turn, and held turning through the turn, as over a molecule in 3D (theme/cursors)
+  const turnAsked = useRef(false);
+  const askTurn = (on: boolean) => {
+    if (on === turnAsked.current) return;
+    turnAsked.current = on;
+    setCursor(gl.domElement, on ? "turn" : null);
+  };
+  // (the handle gone from under the pointer - the selection let go, or turned no longer: its pointer with it)
+  useEffect(() => {
+    if (!handleAt && turnAsked.current) {
+      turnAsked.current = false;
+      setCursor(gl.domElement, null);
+    }
+  });
+  useEffect(
+    () => () => {
+      if (turnAsked.current) setCursor(gl.domElement, null);
+    },
+    [gl],
+  );
+  /** `turning` held over the whole page from the press on the handle till its button comes up, or Escape lets the turn go. */
+  const holdTurning = () => {
+    const letGo = holdCursor("turning");
+    const end = (ev: Event) => {
+      if (ev instanceof KeyboardEvent && ev.key !== "Escape") return;
+      window.removeEventListener("pointerup", end, true);
+      window.removeEventListener("keydown", end, true);
+      letGo();
+    };
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("keydown", end, true);
+  };
+
   const lastBox = box.current.outline;
   const handlePlace = handleSeen.current.at;
   return (
@@ -673,10 +707,15 @@ export default function Selection2D() {
         <group
           ref={handle}
           position={[handlePlace.x, handlePlace.y, 0.006]}
+          onPointerOver={() => {
+            if (handleAt) askTurn(true);
+          }}
+          onPointerOut={() => askTurn(false)}
           onPointerDown={(e) => {
             if ((e.nativeEvent?.button ?? 0) !== 0) return;
             if (!handleAt) return;
             e.stopPropagation();
+            holdTurning();
             startTurn(e.nativeEvent);
           }}
         >

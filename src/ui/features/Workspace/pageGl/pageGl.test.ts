@@ -326,7 +326,10 @@ describe("the canvas's cursor as the pointer moves over what the page's WebGL dr
     expect(cursorChange(null, hit("set:1", "tab", "default"))).toEqual({ clear: false, set: "default" });
     expect(cursorChange(hit("set:1", "tab", "default"), null)).toEqual({ clear: true, set: null });
     expect(cursorChange(hit("step:2", "card"), null)).toEqual({ clear: false, set: null });
-    expect(cursorChange(hit("set:1", "edge:n", "ns-resize"), hit("set:1", "tab", "default"))).toEqual({ clear: true, set: "default" });
+    expect(cursorChange(hit("set:1", "edge:n", "updown"), hit("set:1", "tab", "default"))).toEqual({ clear: true, set: "default" });
+    // (from an edge to a corner of the same frame, and from a port to the next: Meno's own, each in its turn)
+    expect(cursorChange(hit("set:1", "edge:n", "updown"), hit("set:1", "edge:ne", "corner-up"))).toEqual({ clear: true, set: "corner-up" });
+    expect(cursorChange(hit("port:give:3", "port", "crosshair"), hit("port:take:4:in", "port", "crosshair"))).toEqual({ clear: true, set: "crosshair" });
   });
 });
 

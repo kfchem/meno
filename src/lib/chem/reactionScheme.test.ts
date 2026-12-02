@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "./acs";
-import { arrowEnds, arrowPoints, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, wordsLine } from "./reactionScheme";
+import { arrowEnds, arrowPoints, drawnArrowPoint, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, wordsLine } from "./reactionScheme";
 import { ACS_1996, bondFraction } from "./style";
 
 const L = NOMINAL_BOND_LENGTH;
@@ -206,5 +206,22 @@ describe("whether an arrow means a reaction", () => {
     // (a crossed-out or retrosynthetic arrow is said so, two-headed or not)
     expect(reactionMeant({ kind: "noReaction", heads: 2 })).toEqual({ why: "a crossed-out arrow: no reaction" });
     expect(reactionMeant({ kind: "retrosynthetic", heads: 2 })).toEqual({ why: "a retrosynthetic arrow: draw the reaction forward to map it" });
+  });
+});
+
+describe("an arrow drawn out from a point", () => {
+  const from = { x: 0, y: 0 };
+  const deg = (p: { x: number; y: number }) => (Math.atan2(p.y, p.x) * 180) / Math.PI;
+
+  it("takes its direction in steps of 15 degrees, its length as pointed", () => {
+    const level = drawnArrowPoint(from, { x: 4, y: 0.2 });
+    expect(deg(level)).toBeCloseTo(0, 9);
+    expect(Math.hypot(level.x, level.y)).toBeCloseTo(Math.hypot(4, 0.2), 9);
+    expect(deg(drawnArrowPoint(from, { x: 0.2, y: 4 }))).toBeCloseTo(90, 9);
+    expect(deg(drawnArrowPoint(from, { x: 4, y: 4.3 }))).toBeCloseTo(45, 9);
+  });
+
+  it("goes where it is pointed when free", () => {
+    expect(drawnArrowPoint(from, { x: 4, y: 0.2 }, true)).toEqual({ x: 4, y: 0.2 });
   });
 });

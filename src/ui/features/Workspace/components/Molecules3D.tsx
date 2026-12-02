@@ -3,7 +3,7 @@ import { longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import KeyLight3D from "./KeyLight3D";
 import ScreenShade3D from "./ScreenShade3D";
@@ -511,7 +511,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       store.getState().setHovered3d(hit(e));
       const label = labelAt(e);
       store.getState().setHoveredMeasure3d(label);
-      if (e.button !== 0) return;
+      // (a press that asks for the menu - a Ctrl-click on a Mac too - leaves what is chosen as it is, and turns nothing)
+      if (e.button !== 0 || asksForMenu(e, IS_MAC)) return;
       // on a measurement's value that can be set: a drag across it sets it
       if (label) {
         const st = store.getState();
@@ -549,7 +550,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const atom = atomAt(pose, eyeOf(camera), p.x, p.y);
       const look = lookOf(m);
       const bond = atom == null && style[look].atoms !== "space" ? bondAt(m, pose, eyeOf(camera), p.x, p.y, style[look].bondRadius) : null;
-      const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e), moved: false };
+      const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), moved: false };
       // held still, it selects the molecule - spreading out from the atom pressed on
       const selected = st.sel3d.has(m.id);
       const timer = selected

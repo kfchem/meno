@@ -36,6 +36,7 @@ import { stageOf } from "../presenting/stage";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { RESUME_MS, StrokeTaking } from "../utils/strokeTaking";
 import { useDrawnLayout } from "./drawnLayoutContext";
+import { writeCursor } from "../../../theme/cursors";
 
 /** How long after one stroke the next may come and join it, in ms. */
 const JOIN_MS = 1500;
@@ -65,9 +66,8 @@ export default function InkWriting() {
     const dom = gl.domElement;
     // (no pan or zoom of the system's own from a pen or a touch: it would take the stroke back, with a pointercancel, as it is written)
     dom.style.touchAction = "none";
-    const sync = () => {
-      dom.style.cursor = store.getState().inkMode ? "crosshair" : "";
-    };
+    // (Meno's crosshair written on the canvas itself, over all else asked for there while ink is written; the system's again after)
+    const sync = () => writeCursor(dom, store.getState().inkMode ? "crosshair" : null);
     sync();
     return store.subscribe((s, p) => {
       if (s.inkMode !== p.inkMode) sync();

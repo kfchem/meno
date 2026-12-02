@@ -37,6 +37,7 @@ import type { Matte } from "../../../../lib/picture/matte";
 import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
 import type { KeptBond, KeptCentre } from "../configuration/kept";
+import type { LabelSide } from "../../../../lib/layout/names";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), where it is, and more. */
 export type Atom = EditorAtom & {
@@ -45,9 +46,15 @@ export type Atom = EditorAtom & {
   /**
    * Which way its label reads where its one bond is upright and either way reads - leftward (HO, HOH2C) or rightward (OH, CH2OH): put so
    * by a Haworth ring's labels where the other way would run into the drawing (projections/haworthLabels; lib/chem/layout2d `Atom.reads`).
-   * Clean-up takes it away.
+   * Clean-up takes it away. Meno's own: the side the chemist sets is `labelSide`, over it.
    */
   reads?: "left" | "right";
+  /**
+   * The side its label runs to, where the chemist set it from the atom's menu (*Label side*): left (HO, MeO), right (OH, OMe), or
+   * its H on a line above or below its symbol (lib/chem/layout2d `Atom.labelSide`). Kept through moves, Clean-up and a Haworth
+   * ring's labels; unset, Meno decides.
+   */
+  labelSide?: LabelSide;
   /**
    * How near the viewer the atom is, where its structure is drawn in
    * perspective - a cage, as Clean-up draws one: a bond passing behind
@@ -2223,6 +2230,8 @@ export type EditorState = {
   toggleRadical: (id: number) => void;
   /** An unpaired electron given to every atom of `ids`, or taken from each, one step. */
   setRadicals: (ids: Iterable<number>, on: boolean) => void;
+  /** The side the label of every atom of `ids` runs to, set by the chemist (`Atom.labelSide`), one step; null, Meno decides again. */
+  setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => void;
   deleteAtom: (id: number) => void;
   deleteBond: (id: number) => void;
   /**

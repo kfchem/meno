@@ -21,10 +21,13 @@ export type DropOutcome = { merge: number } | { move: Point } | { swap: { id: nu
 export function dropOutcome(model: Model, movingId: number, pointer: Point, grab: Point, free: boolean): DropOutcome {
   const moving = model.atoms.find((a) => a.id === movingId);
   if (!moving) return { stay: true };
-  // (a group of a chair, a Haworth ring or a Newman pair: to one of its atom's positions, paused or not, joined to nothing - projections/extend)
-  const place = projectionDrop(model, movingId, pointer);
+  // (as long as the bonds of its structure are shown)
+  const L = bondLengthFrom(model.atoms, movingId);
+  // (a group of a chair, a Haworth ring or a Newman pair: to one of its atom's positions, joined to nothing - projections/extend; held still, it
+  //  goes where the pointer is, as any atom, and changes places with nothing - but not onto an atom, where it keeps to its positions)
+  const place = free && !onAnotherAtom(model, movingId, pointer, L) ? null : projectionDrop(model, movingId, pointer);
   if (place?.swap) return { swap: [...place.swap].map(([id, p]) => ({ id, x: p.x, y: p.y })) };
-  if (place) return onAnotherAtom(model, movingId, place.to, bondLengthFrom(model.atoms, movingId)) ? { stay: true } : { move: place.to };
+  if (place) return onAnotherAtom(model, movingId, place.to, L) ? { stay: true } : { move: place.to };
   const onto = mergeTarget(model, movingId, pointer);
   if (onto != null) return { merge: onto };
   const nbrs: number[] = [];
@@ -32,8 +35,6 @@ export function dropOutcome(model: Model, movingId: number, pointer: Point, grab
     if (b.a === movingId) nbrs.push(b.b);
     else if (b.b === movingId) nbrs.push(b.a);
   }
-  // (as long as the bonds of its structure are shown)
-  const L = bondLengthFrom(model.atoms, movingId);
   const only = nbrs.length === 1 ? model.atoms.find((a) => a.id === nbrs[0]) : undefined;
   let at: Point = { x: pointer.x + grab.x, y: pointer.y + grab.y };
   if (free && !onAnotherAtom(model, movingId, pointer, L)) {

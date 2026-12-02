@@ -203,6 +203,38 @@ and in particular:
   toolbar across the window. Keys are shortcuts, never the only way.
 - **Labels**: hydrogens go on the side away from the bonds, and on the right
   when the bonds are within 10 degrees of vertical (#24).
+- **A label's side, set by hand** (the maintainer, 2026-12-02): the atom's
+  menu has *Label side* - *Automatic*, *Left*, *Right*, and, for an
+  element's label with hydrogens to place, *Above* and *Below*. *Left* writes
+  HO, MeO, Ph3P (a group read outward unit by unit, as at a left end);
+  *Right* writes OH, OMe, PPh3; *Above* and *Below* put the H on a line of
+  their own over or under the symbol. *Automatic* is the rules above and in
+  *Placements*. A side is offered, and drawn, only where no bond of the atom
+  leaves within 45 degrees of its way, so that the H or the group never sits
+  on a bond nor a bond comes out of them (lib/chem/layout2d
+  `labelSidesFree`, one rule for the menu, the store and the drawing).
+  A set side is kept only while it can be drawn: an edit after which it
+  cannot - its label retyped to one that cannot take it, its H gone, a bond
+  now on that side, Clean-up's new drawing among them - lets it go in that
+  edit's own undo step (a drag's at its drop; while it goes on, the drawing
+  draws such a side as the bonds give it), and the menu always names the
+  side drawn. The side set is saved with the atom (`labelSide`) and kept
+  through moves, typing a new label that can take it, Clean-up where its
+  drawing leaves the side free (Clean-up places the label's H and name, and
+  measures its ink, on that side), a Haworth ring's labels (which read only
+  those not set) and copy and paste; it is the chemist's, over the way a
+  Haworth ring's label is put to read (`reads`, Meno's own). It is offered
+  on one atom, or on each atom picked with it that can take it, never on
+  the menu of whole structures; not for a label with nothing to place (Cl,
+  a lone letter, an Rgroup, an atom list). One undo step. The side belongs
+  to the structure, not to the page: turned (its handle) or turned over
+  (left to right, top to bottom), each set side is carried through the same
+  turn and stored as the nearest of the sides its label takes that its
+  bonds, turned with it, leave free - an OH set *Right* turned over left to
+  right is HO (*Left*), turned a quarter clockwise its H is below; a turn
+  under 45 degrees leaves it, and where two are as near (exactly 45
+  degrees, a group's label a quarter turned) it keeps the side it had. In
+  the same undo step as the turn.
 
 ### Pointer and keys, in 2D and 3D
 
@@ -440,7 +472,7 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up its structure, its structure in 3D, an electron-pushing arrow from it, a fishhook from it, colour; Delete | unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
+| An atom | charge one up, one down, clean up its structure, its structure in 3D, an electron-pushing arrow from it, a fishhook from it, colour; Delete | label side (a row eased in under it: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those); Delete | clean up, 3D, an electron-pushing arrow from it, a fishhook from it, colour, select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from the charge or from a lone pair (from an atom with a negative charge), lone pair (where it leaves an atom that has one), bend as Meno does (where it was bent by hand) |
 | The selection - added to the menu of any thing in it, and of empty space (*Selecting*, below) | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
@@ -504,6 +536,15 @@ thin line in Meno's attention colour (#cd4560) showing each. A slide, a picture 
 larger takes another's width or height, and words made wider another's width.
 Ctrl (⌘) held holds them off; Shift keeps a move across or up and down. An
 atom dragged alone snaps as before, to the drawing's lengths and angles.
+An atom of a three-, four- or five-membered ring snaps only to the places one
+bond from both its neighbours in that ring - for a four- or five-membered ring
+the one outside the ring, never the one that dents it - so the ring comes back
+regular: a cyclopropane or an epoxide equilateral, a cyclobutane square, a
+cyclopentane or a furan a regular pentagon, a substituted, fused or spiro ring
+too (an atom of two such rings goes where both are regular), never stretched;
+the preview springs to the place it is dropped at, and a pause still frees it
+(`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
+larger rings among them, snap as before.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
@@ -785,8 +826,10 @@ on a page), and the **Newman projection** (`newman`).
   A **double-click** on a ring atom of a chair or a Haworth ring (or a click with Option or Alt held) adds one group at the atom's first free
   position - a chair's equatorial, then its axial; a Haworth ring's up, then its down - at the length the drawing gives it, a new atom always,
   never joined to one already near; with both positions held it adds nothing (`projectionBond`, the store's `bondOut`).
-  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, paused or not, and
-  nowhere between: the one whose seen direction is nearest the pointer's. Let go toward the other position while a group holds it, the two
+  A group's atom (one bond, to a ring atom) **dragged** round its ring atom rests at one of that atom's two positions, eased, and nowhere
+  between: the one whose seen direction is nearest the pointer's - unless the drag pauses (`FREE_MS`): then, as any atom, it goes exactly where
+  the pointer is, eased over from its position, stays where let go and changes places with no group (on another atom, it keeps to its positions,
+  as a free drop never lands on one); it then stands as drawn by hand. Let go unpaused toward the other position while a group holds it, the two
   groups change places, each carried whole, as one undo step; a group drawn off both positions goes to the nearer free one, and only with both
   held by other groups does the drag go as any (`projectionDrop`, utils/dropOutcome, MovePreview2D). A position held by a bond of a ring - a
   ring drawn on the chair by hand, its bond at a ring-fusion atom, or a chain closed back onto the ring - holds no group to change places with:
@@ -1042,7 +1085,10 @@ molecule in 3D or a picture.
     was selected let go, as a file browser does - as the menu opens; it
     stays selected if the menu is closed with nothing chosen. That is no
     step of the document: Undo does not bring the old selection back. Its
-    first line: "This atom", "This bond", "This shape".
+    first line: "This atom", "This bond", "This shape". On a molecule in
+    3D the atoms and bonds chosen in it stay chosen, for the menu to
+    measure or set them (and to say R/S of them); a choice in another
+    molecule is let go.
   - On a thing selected with more, its menu is the same, and its first
     line counts the selection by kind ("3 atoms, 2 bonds"). Its kind's own
     items reach every selected thing of that kind, one step: an atom's
@@ -1100,10 +1146,10 @@ molecule in 3D or a picture.
   one standing alone - an arrow pointing at something on a slide - as a
   shape is. A click selects one alone, Ctrl/⌘ and a click adds it or takes
   it out, and a box or a lasso takes an arrow wholly in it (each end and
-  each corner) and a "+" by its middle - and words on the page over no
-  arrow by where they stand (2026-10-13: a box never took them, though
-  Select All and a slide's did); Select All and a slide's *Select
-  what is on it* take them as well. Selected, one is lit round, and goes
+  each corner) and a "+" by its middle - and words on the page by where
+  they stand, those over an arrow too (an arrow's words are tied to it
+  for their place and its length only); Select All and a slide's
+  *Select what is on it* take them as well. Selected, one is lit round, and goes
   with the selection when it is moved, turned, copied, cut, deleted,
   coloured (an arrow) or pasted, the words over an arrow with it. An
   arrow or a "+" among the selection's atoms is carried as before, and
@@ -1530,16 +1576,29 @@ All hover-based, as above.
   that an input method's candidates show there - an input method's
   full-width letters are taken as the ordinary ones once it gives them;
   Cut, Copy, Paste and Select All work on its letters as on words.
-  - **A letter typed goes to the selection's atoms, wherever the pointer
-    is** (the maintainer, 2026-11-14; 2026-11-11 had it so only with the
-    pointer on one of them): one atom selected, its label opens with the
-    letter; several, the label is typed once and written on every one of
-    them as one undo step ("change 3 atoms to OMe"), the letters shown on each
-    as they are typed, their bonds drawing back for them, the caret on the
-    one nearest the pointer, and the count beside it ("3 atoms", those out
-    of view counted too). With atoms selected and the pointer on another
-    atom, the selected ones take it. Only with no atom selected does the
-    atom under the pointer take it, as before. Begun on several, the pointer
+  - **A letter typed goes to the atom under the pointer when it is not
+    among those selected, and to a whole structure's atom alone; several
+    atoms picked take it together** (the maintainer, 2026-12-02; until then
+    the selection's atoms took it wherever the pointer was, 2026-11-14, and
+    before that only with the pointer on one of them, 2026-11-11). The
+    pointer on an atom not selected, that atom alone takes the letter,
+    whatever is selected, and the selection stays as it was. Several atoms
+    picked - part of a structure - take it together, the pointer on one of
+    them or on empty space: the label is typed once and written on every
+    one of them as one undo step ("change 3 atoms to OMe"), the letters
+    shown on each as they are typed, their bonds drawing back for them, the
+    caret on the one nearest the pointer, and the count beside it ("3
+    atoms", those out of view counted too). Whole structures selected -
+    every atom and bond of each, more than one atom or bond, the menu's own
+    test (`wholeStructures`, utils/menuScope) - the atom under the pointer
+    alone takes it, and with the pointer on no atom the letter does
+    nothing, as nobody relabels a whole molecule. One atom selected and the
+    pointer on no atom, its label opens with the letter; with no atom
+    selected the atom under the pointer takes it, as before
+    (utils/labelTyping `labelBegunOn`). Kept, by Enter or a press
+    elsewhere, it is written on exactly the atoms it was begun on - those
+    its letters were shown on while it was typed - whatever is selected
+    then (`labelEdit.atoms`). Begun on several, the pointer
     moving does nothing to it: Enter keeps it, a press elsewhere keeps it,
     Escape lets it go. *Edit label* on a selected atom's menu writes on
     every atom selected, the field opened on that atom. Atoms alone take
@@ -2238,7 +2297,11 @@ All hover-based, as above.
     or its middle dragged bends it through the pointer; an end dragged onto
     an atom, a bond or a gap takes it there; each one step. Two clicks on
     it bend it as Meno does again. Delete or Backspace under the pointer
-    deletes it.
+    deletes it. Where its middle lies near an atom, the two share the
+    place, the nearer centre taking the pointer: nearer the middle, the
+    arrow lights and a press there bends it, lit before or not; nearer the
+    atom, the atom does, as anywhere (within the middle's handle, the
+    middle is taken over a bond).
   - Saved with the workspace, carried by a copy that holds both its ends
     (on their new ids where it is pasted), and drawn in an exported SVG and
     in a copy's pictures, as on the canvas - its line there as the curve it
@@ -2324,7 +2387,7 @@ All hover-based, as above.
   adamantyl - is told so too: on the safe side.
 - Reaction arrows, "+" and text: create, move, edit, delete. (An arrow or
   a "+" is added from Quick Add, where it was opened: the arrow pointing right, two and two-thirds of a bond long.
-  Either is moved by dragging it and deleted by Delete or Backspace under
+  Either is moved by dragging it - an arrow dragged alone lines up with what is near, as anything moved whole (docs/PRESENTING.md, *Guides*) - and deleted by Delete or Backspace under
   the pointer, or from its menu. The arrow under the pointer shows a handle
   at each end: dragged, that end goes where the pointer goes and the other
   stays, its direction in steps of 15 degrees, as a bond's, or freely after
@@ -2367,8 +2430,9 @@ All hover-based, as above.
     same distance from that point, measured along and across its
     tail-to-point line.
   - **Drawn from point to point**: pressed on Quick Add's arrow and dragged,
-    from where Quick Add was opened to where the pointer is let go - Shift
-    to steps of 15 degrees - as one step; a click puts one as before.
+    from where Quick Add was opened to where the pointer is let go - in
+    steps of 15 degrees, as a bond's, or freely after a pause - as one
+    step; a click puts one as before.
   - **Saved** with all of it in the .meno and in Meno's own copies; an RXN
     file holds no arrow's kind, and writes a plain reaction whatever it is
     - only for an arrow with a structure drawn near its tail or its point:
@@ -2645,6 +2709,15 @@ All hover-based, as above.
     exported SVG. What is saved is the length it was made; drawn out by an
     end, it is no shorter than its words need, the other end staying where
     it is (`lib/chem/captions` `wordsNeed`, `components/drawnArrows`).
+    - while they stand on its middle part (the maintainer, 2026-12-02:
+      words moved along it, off its middle, no longer draw it out; they
+      stay its words). Its middle part is the middle third of the length
+      it was made: words whose middle stands within a sixth of that
+      either way of the arrow's middle (`lib/chem/captions`
+      `MIDDLE_SHARE`, `onArrowMiddle`). Moved off it - with a selection
+      that does not hold the arrow, or by the arrow moved alone along
+      under them - the arrow goes back to the length it was made, gently;
+      brought back over its middle, it is drawn out for them again.
   - Lit from behind under the pointer. Held still a moment (a long press,
     as on a structure), they are taken hold of - lit from the pointer out -
     and selected, as one thing, with the selection's shade; a drag on from

@@ -56,7 +56,7 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     const index = new Map<number, number>();
     const la: LAtom[] = atoms.map((a, i) => {
       index.set(a.id, i);
-      return { id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}), ...(a.reads ? { reads: a.reads } : {}) };
+      return { id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}), ...(a.reads ? { reads: a.reads } : {}), ...(a.labelSide ? { labelSide: a.labelSide } : {}) };
     });
     const lb: LBond[] = layoutBonds(
       st.model.bonds.filter((x) => index.has(x.a) && index.has(x.b)),
@@ -118,6 +118,12 @@ export function captionBox(c: Words, opts: LayoutOptions): Box {
   return { x0: c.x - set.halfW, y0: c.y - set.halfH, x1: c.x + set.halfW, y1: c.y + set.halfH };
 }
 
+/** The box round one arrow of the page, or null where there is none by that id. */
+export function arrowBoxOf(st: Selected, id: number): Box | null {
+  const a = st.arrows.find((x) => x.id === id);
+  return a ? arrowBox(a) : null;
+}
+
 /**
  * Boxes round what is on the page and not selected, each as it is drawn -
  * each structure, each reaction arrow and "+" and words, each molecule in
@@ -125,7 +131,7 @@ export function captionBox(c: Words, opts: LayoutOptions): Box {
  * with (presenting/guides). A structure's box is its atoms', and half a
  * label more round those that show one.
  */
-export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: number, leave?: { caption?: number }): Box[] {
+export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: number, leave?: { caption?: number; arrow?: number }): Box[] {
   const out: Box[] = [];
   const opts = editorLayoutOptions(style);
   const pad = opts.fontPx * 0.45;
@@ -153,7 +159,7 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
   const among = selectionScheme(st);
   const taken = (xs: readonly { id: number }[], id: number) => xs.some((x) => x.id === id);
   for (const a of st.arrows) {
-    if (taken(among.arrows, a.id)) continue;
+    if (taken(among.arrows, a.id) || a.id === leave?.arrow) continue;
     out.push(arrowBox(a));
   }
   for (const p of st.pluses) if (!taken(among.pluses, p.id)) out.push({ x0: p.x - opts.fontPx / 2, y0: p.y - opts.fontPx / 2, x1: p.x + opts.fontPx / 2, y1: p.y + opts.fontPx / 2 });

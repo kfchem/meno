@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COLORS } from "../../../theme/colors";
+import { CURSORS } from "../../../theme/cursors";
 import { dropOn, portColours, portControl, portCount, portOfKey, portParts, sourcesSaid } from "./ports";
 import { controlSize } from "./units";
 
@@ -20,6 +21,8 @@ describe("a workflow's port as WebGL draws it", () => {
   it("is taken hold of over 12 screen pixels about its middle, over the cards - but one only drawn takes nothing", () => {
     const p = portParts({ key: "port:give:3", x: 1, y: 2, label: "Out of Input" }, 0);
     expect(p.region).toMatchObject({ key: "port:give:3", part: "port", circle: { x: 1, y: 2, diameterPx: 12 }, z: 5, cursor: "crosshair" });
+    // (the crosshair Meno draws, not the system's: the page asks for it by name - pageGl/PageHits)
+    expect(p.region!.cursor! in CURSORS).toBe(true);
     expect(portParts({ key: "port:into:3", x: 1, y: 2, label: "Into", noHits: true }, 0).region).toBeNull();
   });
 

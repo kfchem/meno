@@ -134,8 +134,8 @@ export default function MovePreview2D() {
     let pxSnap = ptr.x,
       pySnap = ptr.y;
     // (free, but never on an atom: there it keeps to the snap, as the drop does)
-    // (a projection's group is never free: it rests at one of its atom's positions, held still or not)
-    const isFree = (moveDrag as any).mode === "free" && !onAnotherAtom(model as any, moving.id, ptr, bondL) && !(deg === 1 && projectionDrop(model as any, moving.id, ptr));
+    // (a projection's group too, held still: eased from its position to the pointer, as the drop goes there - utils/dropOutcome)
+    const isFree = (moveDrag as any).mode === "free" && !onAnotherAtom(model as any, moving.id, ptr, bondL);
     if (deg === 1) {
       // simple: center at neighbor, angle snap + angle spring, fixed radius L
       const nb = model.atoms.find((a) => a.id === nbrIds[0]);

@@ -1,13 +1,14 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushShape } from "../../../../lib/chem/pushArrow";
 import { COLORS } from "../../../theme/colors";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
-import { DOUBLE_CLICK_MS } from "../constants";
+import { ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore, type PushArrow } from "../store";
 import { pageAt } from "../utils/page";
+import { handleTakes } from "../utils/pushHandle";
 import { carriedShapes, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -44,7 +45,9 @@ function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number 
  * and shows a handle at its middle and one at each end: its line or its
  * middle dragged bends it through the pointer; an end dragged onto an atom,
  * a bond or the gap between two atoms takes it there; each one step. Two
- * clicks on it bend it as Meno does again.
+ * clicks on it bend it as Meno does again. Where its middle lies near an
+ * atom, the two share the place: the nearer centre takes the pointer
+ * (utils/pushHandle) - its middle is taken hold of there lit or not.
  */
 /** `value` as it was when `key` was last other than it is: the same object while what it is said to be stays the same. */
 function useKept<T>(value: T, key: string): T {
@@ -150,13 +153,16 @@ export default function PushArrows2D() {
     return { x: p.x, y: p.y };
   };
 
-  /** A press on an arrow or its middle: it bends through the pointer as it goes, one step. */
-  const startBend = (id: number, e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
+  /**
+   * A press on an arrow's line, or on its middle where the middle takes it
+   * (`handleTakes`, `held`): it bends through the pointer as it goes, one step.
+   */
+  const startBend = (id: number, e: { nativeEvent: PointerEvent; stopPropagation: () => void }, held = false) => {
     const ev = e.nativeEvent;
     if (ev.button !== 0) return;
     const s = store.getState();
-    // (over an atom or a bond, the press is theirs: an arrow's room runs up to them)
-    if (s.hovered.atomId != null || s.hovered.bondId != null) return;
+    // (on its line, over an atom or a bond, the press is theirs: an arrow's room runs up to them)
+    if (!held && (s.hovered.atomId != null || s.hovered.bondId != null)) return;
     e.stopPropagation();
     const now = shapes.find((x) => x.push.id === id);
     if (!now) return;
@@ -240,6 +246,8 @@ export default function PushArrows2D() {
   // here again: every frame of a zoom, all of it was drawn again for handles not shown, found on Windows, 2026-10-16)
   const lit = hoveredPush != null || moving != null || [...level.current.values()].some((v) => v > 0);
   const k = HANDLE_PX / Math.max(useDrawnZoom((z) => (lit ? z : 1)), 1e-6);
+  // (where an arrow's middle lies near an atom, the two share the place: the nearer centre takes the pointer - utils/pushHandle)
+  const reach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   return (
     <group>
       {drawn.map(({ key, color, opacity, geometry }) => (
@@ -260,6 +268,16 @@ export default function PushArrows2D() {
           }}
           onBend={(e) => startBend(push.id, e)}
           onEnd={(end, e) => startEnd(push.id, end, e)}
+          takes={(p, middle) => handleTakes(p, middle, atoms, reach)}
+          onTake={() => {
+            const s = store.getState();
+            s.clearHovered();
+            if (s.hoveredPush !== push.id) s.setHoveredPush(push.id);
+          }}
+          onGive={() => {
+            if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
+          }}
+          onHold={(e) => startBend(push.id, e, true)}
         />
       ))}
     </group>
@@ -276,6 +294,10 @@ function PushHold({
   onLeave,
   onBend,
   onEnd,
+  takes,
+  onTake,
+  onGive,
+  onHold,
 }: {
   id: number;
   shape: PushShape;
@@ -285,6 +307,14 @@ function PushHold({
   onLeave: () => void;
   onBend: (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void;
   onEnd: (end: "from" | "to", e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void;
+  /** Whether the middle handle at `middle` takes the pointer at `p`, rather than an atom beside it (utils/pushHandle). */
+  takes: (p: P, middle: P) => boolean;
+  /** The pointer on the middle where the middle takes it: the arrow lit, and nothing behind it. */
+  onTake: () => void;
+  /** The pointer on the middle where an atom takes it: the arrow not lit by it. */
+  onGive: () => void;
+  /** A press on the middle where the middle takes it. */
+  onHold: (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void;
 }) {
   const band = useMemo(() => {
     const L = NOMINAL_BOND_LENGTH;
@@ -293,34 +323,79 @@ function PushHold({
   }, [shape]);
   useEffect(() => () => band.dispose(), [band]);
   const middle = pointAt(shape, 0.5);
-  const handles: [string, P, (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void][] = [
+  const middleHit = useRef<THREE.Mesh>(null);
+  // (the middle's grab, beside an atom: whose the pointer is there - the middle's or the atom's)
+  const onMiddle = (e: { object: THREE.Object3D }) => middleHit.current != null && e.object === middleHit.current;
+  const handles: [string, P, ((e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => void) | undefined][] = [
     ["from", shape.start, (e) => onEnd("from", e)],
-    ["middle", middle, onBend],
+    // (its press heard with its grab, above)
+    ["middle", middle, undefined],
     ["to", shape.end, (e) => onEnd("to", e)],
   ];
   return (
-    <group name={`push-${id}`} onPointerOver={onEnter} onPointerOut={onLeave}>
-      {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
-      <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} onPointerDown={onBend}>
-        <meshBasicMaterial color={COLORS.highlight} transparent opacity={LIT * level} visible={level > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
-      </mesh>
-      {level > 0 &&
-        handles.map(([key, at, press]) => (
-          <group key={key} position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)} onPointerDown={press}>
-            <mesh>
-              <circleGeometry args={[2, 20]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            </mesh>
-            <mesh renderOrder={41}>
-              <circleGeometry args={[1, 24]} />
-              <meshBasicMaterial color="#ffffff" depthTest={false} toneMapped={false} transparent opacity={level} />
-            </mesh>
-            <mesh renderOrder={42}>
-              <ringGeometry args={[0.68, 1, 24]} />
-              <meshBasicMaterial color={COLORS.highlight} depthTest={false} toneMapped={false} transparent opacity={level} />
-            </mesh>
-          </group>
-        ))}
+    // (the middle's grab heard here, past the arrow's own lighting - where the middle takes the pointer, nothing behind it
+    // hears it: this group keeps no hover of its own, so that the pointer going on across to an atom's side is heard
+    // again at each move)
+    <group
+      onPointerMove={(e) => {
+        if (!onMiddle(e)) return;
+        if (takes(e.point, middle)) {
+          e.stopPropagation();
+          onTake();
+        } else onGive();
+      }}
+      onPointerDown={(e) => {
+        if (!onMiddle(e) || !takes(e.point, middle)) return;
+        e.stopPropagation();
+        onHold(e);
+      }}
+    >
+      <group
+        name={`push-${id}`}
+        onPointerOver={(e) => {
+          // (coming onto the middle's grab where an atom takes the pointer: not lit by it)
+          if (onMiddle(e) && !takes(e.point, middle)) return;
+          onEnter();
+        }}
+        onPointerOut={onLeave}
+      >
+        {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
+        <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} onPointerDown={onBend}>
+          <meshBasicMaterial color={COLORS.highlight} transparent opacity={LIT * level} visible={level > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+        </mesh>
+        {/* (the middle's grab, taking the pointer lit or not, as large as a lit handle's - never drawn) */}
+        <MiddleHit id={id} at={middle} hit={middleHit} />
+        {level > 0 &&
+          handles.map(([key, at, press]) => (
+            <group key={key} position={[at.x, at.y, 0.03]} scale={handle * (0.6 + 0.4 * level)} onPointerDown={press}>
+              {press && (
+                <mesh name={`push-${id}-${key}`}>
+                  <circleGeometry args={[2, 20]} />
+                  <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+                </mesh>
+              )}
+              <mesh renderOrder={41} raycast={() => {}}>
+                <circleGeometry args={[1, 24]} />
+                <meshBasicMaterial color="#ffffff" depthTest={false} toneMapped={false} transparent opacity={level} />
+              </mesh>
+              <mesh renderOrder={42} raycast={() => {}}>
+                <ringGeometry args={[0.68, 1, 24]} />
+                <meshBasicMaterial color={COLORS.highlight} depthTest={false} toneMapped={false} transparent opacity={level} />
+              </mesh>
+            </group>
+          ))}
+      </group>
     </group>
+  );
+}
+
+/** An arrow's middle grab: a disc as large on the screen as a lit handle's grab at every zoom, taking the pointer, never drawn. */
+function MiddleHit({ id, at, hit }: { id: number; at: P; hit: RefObject<THREE.Mesh | null> }) {
+  const r = HANDLE_PX / Math.max(useDrawnZoom(), 1e-6);
+  return (
+    <mesh ref={hit} name={`push-${id}-middle`} position={[at.x, at.y, 0.03]} scale={r} frustumCulled={false}>
+      <circleGeometry args={[2, 20]} />
+      <meshBasicMaterial visible={false} transparent opacity={0} depthWrite={false} />
+    </mesh>
   );
 }

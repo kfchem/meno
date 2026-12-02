@@ -66,7 +66,16 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
     if (a.length || b.length) of.molecules.push({ id: m.id, atoms: a, bonds: b });
   };
   const molecule = (id: number | null) => st.molecules3d.find((m) => m.id === id);
-  if (at.selection === "here") {
+  // (a molecule in 3D right-clicked on an atom chosen in it - or on either atom of a bond chosen - what is chosen there,
+  //  whatever is selected: the right-click keeps the choice in the molecule it selects)
+  const m3 = at.kind === "molecule3d" ? molecule(at.id) : undefined;
+  const c3 = st.chosen3d;
+  const onChosen =
+    !!m3?.stereo && !!c3 && c3.id === m3.id && at.atom != null && (c3.atoms.includes(at.atom) || c3.bonds.some((i) => m3.bonds[i]?.a1 === at.atom || m3.bonds[i]?.a2 === at.atom));
+  if (onChosen && m3 && c3) {
+    in3d(m3, c3.atoms, c3.bonds);
+    chosen = true;
+  } else if (at.selection === "here") {
     of.atoms = [...st.sel.atoms].filter(centre);
     of.bonds = [...st.sel.bonds].filter(double);
     for (const id of st.sel3d) {
@@ -81,17 +90,8 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
   } else if (at.kind === "bond" && at.id != null) {
     if (double(at.id)) of.bonds = [at.id];
   } else if (at.kind === "molecule3d") {
-    const m = molecule(at.id);
-    const c = st.chosen3d;
-    if (m?.stereo) {
-      // (right-clicked on an atom chosen in it - or on either atom of a bond chosen - what is chosen there; else all of it)
-      const onChosen =
-        c && c.id === m.id && at.atom != null && (c.atoms.includes(at.atom) || c.bonds.some((i) => m.bonds[i]?.a1 === at.atom || m.bonds[i]?.a2 === at.atom));
-      if (onChosen && c) {
-        in3d(m, c.atoms, c.bonds);
-        chosen = true;
-      } else in3d(m);
-    }
+    // (elsewhere on it: all of it)
+    if (m3?.stereo) in3d(m3);
   }
   const atoms = of.atoms.length > 0 || of.molecules.some((g) => g.atoms?.length);
   const bonds = of.bonds.length > 0 || of.molecules.some((g) => g.bonds?.length);

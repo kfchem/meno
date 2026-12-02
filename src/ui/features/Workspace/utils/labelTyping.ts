@@ -15,6 +15,8 @@ import { abbreviationOf, GENERIC_SYMBOLS } from "../../../../lib/chem/abbreviati
 import { reagentOf } from "../../../../lib/chem/reagents";
 import type { Reading } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import type { EditorState } from "../store/types";
+import { wholeStructures } from "./menuScope";
 
 type KeyLike = { key: string; code?: string; keyCode?: number; isComposing?: boolean };
 
@@ -117,8 +119,10 @@ export function labelTextOf(a: { el: string; charge?: number; isotope?: number; 
 }
 
 /**
- * Where a letter typed begins a label (docs/EDITOR-2D.md, *Labels typed in place*): on the selection's atoms, wherever the
- * pointer is - the caret on the one nearest the pointer `at` (on the page; none known, the one chosen first, `anchor`, or the
+ * Where a letter typed begins a label (docs/EDITOR-2D.md, *Labels typed in place*): on the atom under the pointer when it is
+ * not among those selected; with whole structures selected (`whole`), on the atom under the pointer alone, and on nobody with
+ * the pointer on none - nobody relabels a whole molecule; else on the selection's atoms, the pointer on one of them or on the
+ * page - the caret on the one nearest the pointer `at` (on the page; none known, the one chosen first, `anchor`, or the
  * first) - and, with no atom selected, on the atom under the pointer; nowhere with neither. `atoms`, every atom it is written
  * on, where there are several.
  */
@@ -127,10 +131,28 @@ export function labelBegunOn(
   hovered: number | null,
   at: { x: number; y: number } | null,
   anchor: number | null,
+  whole = false,
 ): { id: number; atoms?: number[] } | null {
-  if (!selected.length) return hovered != null ? { id: hovered } : null;
+  if (hovered != null && !selected.some((a) => a.id === hovered)) return { id: hovered };
+  if (whole) return hovered != null ? { id: hovered } : null;
+  if (!selected.length) return null;
   const near = at
     ? selected.reduce((m, a) => (Math.hypot(a.x - at.x, a.y - at.y) < Math.hypot(m.x - at.x, m.y - at.y) ? a : m))
     : (selected.find((a) => a.id === anchor) ?? selected[0]);
   return selected.length > 1 ? { id: near.id, atoms: selected.map((a) => a.id) } : { id: near.id };
+}
+
+/**
+ * Where a letter typed begins a label with the selection `st` holds and the atom under the pointer `hovered` (`labelBegunOn`):
+ * whole structures are the menu's own (`wholeStructures`, utils/menuScope), more than one atom or bond selected - an atom
+ * selected by itself is one atom.
+ */
+export function labelBegunOnSelection(
+  st: Pick<EditorState, "model" | "sel" | "selAnchor">,
+  hovered: number | null,
+  at: { x: number; y: number } | null,
+): { id: number; atoms?: number[] } | null {
+  const selected = st.model.atoms.filter((a) => st.sel.atoms.has(a.id));
+  const whole = st.sel.atoms.size + st.sel.bonds.size > 1 && wholeStructures(st);
+  return labelBegunOn(selected, hovered, at, st.selAnchor, whole);
 }

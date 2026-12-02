@@ -80,7 +80,7 @@ export function drawnStructureBox(model: Page["model"], ids: ReadonlySet<number>
   const index = new Map<number, number>();
   const la: LAtom[] = atoms.map((a, i) => {
     index.set(a.id, i);
-    return { id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}) };
+    return { id: a.id, x: a.x, y: a.y, el: a.el, ...chemistry(a), ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}), ...(a.labelSide ? { labelSide: a.labelSide } : {}) };
   });
   const lb: LBond[] = layoutBonds(model.bonds.filter((b) => index.has(b.a) && index.has(b.b)), index);
   const r = layoutByStructure(la, lb, editorLayoutOptions(styleOf(style)), 1, structureLayouts()).bounds;

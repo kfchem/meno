@@ -4,6 +4,7 @@ import { EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, lookShaped, OUTWARD_LINE, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
 import { NAME_DOWN, PX, TAB_INSET } from "../workflow/look";
 import { pagePx } from "./units";
+import { CURSORS } from "../../../theme/cursors";
 import { textWidth } from "./texts";
 import type { Box } from "./shapes";
 
@@ -80,7 +81,19 @@ describe("a frame with its tab, drawn as a set's", () => {
     const regions = frameTabParts([frame({ edges: true })]).regions;
     expect(regions.map((r) => r.part)).toEqual(["tab", "edge:n", "edge:s", "edge:e", "edge:w", "edge:ne", "edge:nw", "edge:se", "edge:sw"]);
     expect(regions[0]).toMatchObject({ rect: { x0: 0, y0: 10 - 2 * NAME_DOWN, x1: 20, y1: 10 } });
-    expect(regions[1]).toMatchObject({ band: { widthPx: FRAME_PX.edge, side: "n" }, cursor: "ns-resize" });
+    expect(regions[1]).toMatchObject({ band: { widthPx: FRAME_PX.edge, side: "n" }, cursor: "updown" });
+    // (Meno's own pointers at each, as a shape's handles have them: up and down, sideways, and aslant as each corner points on the screen)
+    expect(Object.fromEntries(regions.slice(1).map((r) => [r.part, r.cursor]))).toEqual({
+      "edge:n": "updown",
+      "edge:s": "updown",
+      "edge:e": "sideways",
+      "edge:w": "sideways",
+      "edge:ne": "corner-up",
+      "edge:sw": "corner-up",
+      "edge:nw": "corner-down",
+      "edge:se": "corner-down",
+    });
+    for (const r of regions.slice(1)) expect(r.cursor! in CURSORS, r.part).toBe(true);
     expect(frameTabParts([frame()]).regions.map((r) => r.part)).toEqual(["tab"]);
   });
 

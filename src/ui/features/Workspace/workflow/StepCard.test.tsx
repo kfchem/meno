@@ -14,6 +14,12 @@ describe("a port", () => {
     expect(html).toMatch(/class="[^"]*\bselect-none\b/);
   });
 
+  it("asks for Meno's own crosshair, as a port the page draws does - none of the system's written on it", () => {
+    const html = renderToString(<Port look="plain" label="Into Filter" data={{}} onPointerDown={() => {}} style={{}} />);
+    expect(html).toContain('data-cursor="crosshair"');
+    expect(html).not.toMatch(/style="[^"]*cursor:/);
+  });
+
   it("is 9 page px, nor more than a sixth of its set's height, at every zoom - no least on the screen: round, its ring a page px or a fifth of it", () => {
     // (a set 300 px tall: its own 9 px - as many of the screen's pixels as the layer's scale makes them)
     expect(portSize(300)).toBe("calc(var(--scale, 1) * 9.00px)");

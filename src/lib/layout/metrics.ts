@@ -7,7 +7,7 @@
  * so the scale it was drawn at does not matter.
  */
 import { drawnVolume, insidePolygon } from "./geometry";
-import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, segmentMeetsBox } from "./names";
+import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
 
 // (where a label's H goes is the names' business too: there for all that ask here)
 export { hydrogenSpot } from "./names";
@@ -32,6 +32,8 @@ export type Geometry = {
   /** Element symbols and hydrogen counts, where known: an acid is told by them. */
   elements?: readonly string[];
   hydrogens?: readonly number[];
+  /** The side each atom's label runs to where the chemist set it (`LayoutAtom.labelSide`): its H, or its name, there. */
+  sides?: readonly (LabelSide | undefined)[];
   /** Each atom's formal charge, where given: a four-coordinate metal's oxidation state is counted with it. */
   charges?: readonly number[];
   /** A four-bond metal's form as the chemist drew it, where it is kept (`LayoutAtom.fourForm`): over the form chosen. */
@@ -390,12 +392,12 @@ export function ringIrregularity(
  * rest after it, and its H where the drawing puts it (hydrogenSpot), with
  * its count. A charged carbon, a bare vertex, has none here.
  */
-function inkBoxes(el: string, hs: number, ways: readonly { x: number; y: number }[]): { x0: number; x1: number; y0: number; y1: number }[] {
+function inkBoxes(el: string, hs: number, ways: readonly { x: number; y: number }[], side?: LabelSide): { x0: number; x1: number; y0: number; y1: number }[] {
   const symbol = el === "C" ? 0 : el.length;
   if (!symbol) return [];
   const boxes = [{ x0: -0.25, x1: 0.25 + 0.4 * (symbol - 1), y0: -0.25, y1: 0.25 }];
   if (hs > 0) {
-    const h = ways.length ? hydrogenSpot(ways) : { x: 0.5, y: 0 };
+    const h = ways.length || side ? hydrogenSpot(ways, side) : { x: 0.5, y: 0 };
     const count = hs > 1 ? 0.3 : 0;
     boxes.push(
       h.x < 0
@@ -432,6 +434,8 @@ export function labelsCrowding(
   labelled: readonly boolean[],
   neighbours: readonly (readonly number[])[],
   apart: (a: number, b: number) => boolean,
+  /** The side each label runs to where the chemist set it (`LayoutAtom.labelSide`): its H there. */
+  sides?: readonly (LabelSide | undefined)[],
 ): { a: number; b: number; by: number }[] {
   const reach = (1 + INK_GAP) * L;
   const inks: ({ x0: number; x1: number; y0: number; y1: number }[] | null)[] = x.map((_, a) => {
@@ -440,7 +444,7 @@ export function labelsCrowding(
       const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
       return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
     });
-    const boxes = inkBoxes(elements[a], hydrogens[a] ?? 0, ways);
+    const boxes = inkBoxes(elements[a], hydrogens[a] ?? 0, ways, sides?.[a]);
     return boxes.length ? boxes.map((b) => ({ x0: x[a] + b.x0 * L, x1: x[a] + b.x1 * L, y0: y[a] + b.y0 * L, y1: y[a] + b.y1 * L })) : null;
   });
   const out: { a: number; b: number; by: number }[] = [];
@@ -473,8 +477,8 @@ export function labelsCrowding(
  * the drawing sets it (hydrogenSpot), as inkReach reckons them. A charged
  * carbon, a bare vertex, reaches nowhere.
  */
-function labelInk(el: string, hs: number, ways: readonly { x: number; y: number }[], d: { x: number; y: number }): number {
-  const boxes = inkBoxes(el, hs, ways);
+function labelInk(el: string, hs: number, ways: readonly { x: number; y: number }[], d: { x: number; y: number }, side?: LabelSide): number {
+  const boxes = inkBoxes(el, hs, ways, side);
   if (!boxes.length) return 0;
   // (the band a line and a little paper either side of it take)
   const band = 0.1;
@@ -1170,6 +1174,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
   if (inkRoom > 0 && g.labelled && g.elements) {
     const near = labelsCrowding(x, y, L, g.elements, g.hydrogens ?? [], g.labelled, neighbours, (a, b) =>
       bonded.has(pair(a, b)) || solid(a, b) || Math.hypot(x[a] - x[b], y[a] - y[b]) < 0.8 * L,
+      g.sides,
     );
     for (const { by } of near) crowdedLabels += inkRoom * by;
   }
@@ -1188,6 +1193,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
           return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
         }),
+        g.sides?.[a],
       );
       const w = hydrogenWritten(h, g.hydrogens[a]);
       spots.push({ a, x: x[a] + w.x * L, y: y[a] + w.y * L, count: w.count });
@@ -1228,8 +1234,8 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
       if (len < 1e-9) continue;
       const d = { x: (x[q] - x[p]) / len, y: (y[q] - y[p]) / len };
       const covered =
-        labelInk(g.elements[p], g.hydrogens?.[p] ?? 0, ways(p), d) +
-        labelInk(g.elements[q], g.hydrogens?.[q] ?? 0, ways(q), { x: -d.x, y: -d.y });
+        labelInk(g.elements[p], g.hydrogens?.[p] ?? 0, ways(p), d, g.sides?.[p]) +
+        labelInk(g.elements[q], g.hydrogens?.[q] ?? 0, ways(q), { x: -d.x, y: -d.y }, g.sides?.[q]);
       if (len - covered * L < 0.05 * L) crowdedLabels++;
     }
   }
@@ -1240,7 +1246,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
   // a bond deep, so that a little clear of it is a little better
   const nameRoom = g.nameRoom ?? 1;
   if (g.labelled && g.elements && nameRoom > 0) {
-    const named = [...namesLaid({ x, y, edges, elements: g.elements, hydrogens: g.hydrogens }, L)];
+    const named = [...namesLaid({ x, y, edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}) }, L)];
     // (and a label's H, where the drawing sets it: OH's H in BzO's way as much as its O)
     const spots: { a: number; x: number; y: number }[] = [];
     for (let a = 0; a < n; a++) {
@@ -1250,6 +1256,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
           return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
         }),
+        g.sides?.[a],
       );
       spots.push({ a, x: x[a] + h.x * L, y: y[a] + h.y * L });
     }

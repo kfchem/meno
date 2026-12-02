@@ -69,6 +69,8 @@ export function Port({
       {...data}
       role="button"
       aria-label={label}
+      // (Meno's crosshair over it, as over a port the page draws: theme/cursors)
+      data-cursor="crosshair"
       onPointerDown={onPointerDown}
       onContextMenu={onContextMenu}
       {...(onHover ? { onPointerEnter: () => onHover(true), onPointerLeave: () => onHover(false) } : {})}
@@ -91,7 +93,6 @@ export function Port({
         borderWidth: `min(calc(var(--scale, 1) * 1px), calc(${size} / 5))`,
         borderStyle: "solid",
         pointerEvents: "auto",
-        cursor: "crosshair",
         ...style,
       }}
     />

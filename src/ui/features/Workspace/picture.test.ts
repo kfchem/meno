@@ -8,7 +8,7 @@ import { ACS_1996, inPoints } from "../../../lib/chem/style";
 import { structureInDrop, structureOnClipboard } from "./chem/fromClipboard";
 import { onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture } from "./picture";
 import type { Layout } from "../../../lib/chem/layout2d";
-import { ballSegmentsFor, tilesOf } from "./render3d";
+import { ballSegmentsFor, PICTURE_CONTEXT, tilesOf } from "./render3d";
 import type { Model } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
 
@@ -211,5 +211,15 @@ describe("a picture's frame", () => {
     // (10 px to the unit at 96 dpi, twice that at 192)
     expect(frame.perUnit).toBe(20);
     expect([frame.width, frame.height]).toEqual([200, 100]);
+  });
+});
+
+describe("the context a picture of molecules in 3D is drawn in", () => {
+  it("holds its colours premultiplied by their alpha, so a smoothed edge is read as its own colour, part clear, not as a darker one", () => {
+    // (a pixel half covered by a light ball leaves the GPU as half its colour with half the alpha:
+    // read as not premultiplied, that is a grey twice as dark, a line round the ball on a white slide)
+    expect(PICTURE_CONTEXT.premultipliedAlpha).toBe(true);
+    // (clear round the molecules, smoothed, and kept to be read into the picture)
+    expect(PICTURE_CONTEXT).toMatchObject({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   });
 });

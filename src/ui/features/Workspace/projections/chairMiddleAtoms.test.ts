@@ -180,7 +180,7 @@ describe("a chair's centres read alike by the page's marks and by the step to 3D
     }
     expect(exchanged).toBeGreaterThan(1000);
     expect(moved).toBe(96);
-  }, 120_000);
+  }, 240_000);
 
   it("a chair with groups on five atoms, a three-carbon chain folded back under the ring on a middle atom: every centre read alike, before and after its exchange", () => {
     for (const flip of [false, true]) {

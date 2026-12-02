@@ -100,9 +100,20 @@ export function tilesOf(w: number, h: number, most: number): { x: number; y: num
  * 300 dpi, 300 / 96); what lies further
  * back fades toward white, the page's colour, as on the canvas.
  */
+/**
+ * How a picture's context holds its drawing: clear round the molecules,
+ * smoothed, kept to be read - and its colours premultiplied by their alpha,
+ * which is how a smoothed edge leaves the GPU (a pixel half covered by a ball
+ * holds half its colour and half its alpha) and how a surface seen through is
+ * blended. Read as colours not premultiplied, every edge came out darker than
+ * what it is the edge of: a grey line round a light atom on a white slide, one
+ * pixel of the picture wide - so the wider, the lower the picture's resolution.
+ */
+export const PICTURE_CONTEXT = { alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: true } as const;
+
 /** A renderer as a picture is drawn with: its own context, its drawing kept to be read. */
 export function pictureRenderer(): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: false });
+  const renderer = new THREE.WebGLRenderer({ ...PICTURE_CONTEXT });
   watchShaderErrors(renderer);
   return renderer;
 }
