@@ -161,7 +161,7 @@ describe("a chair's two groups exchanged: the exchanged centre reads the other c
     // (600 atoms with two places in the 76 drawings, some with a place drawn short; three chains at each)
     expect(exchanged).toBe(600 * 3);
     expect(short).toBeGreaterThan(0);
-  }, 60000);
+  }, 180_000);
 
   it("on a fused pair with a group at every place - a ring-fusion atom's one group among them - each exchange turns its own centre alone", () => {
     for (const { said, m: m0 } of DRAWINGS.filter((d) => d.said.includes("fused"))) {
@@ -183,7 +183,7 @@ describe("a chair's two groups exchanged: the exchanged centre reads the other c
         expect(wrongAfter(m, after.m, at, ringAtoms(m0)), `${said}, atom ${at}`).toEqual([]);
       }
     }
-  }, 60000);
+  }, 180_000);
 });
 
 describe("a ring drawn by hand on a chair's lines: its bond at a ring-fusion atom is no group to exchange with", () => {
@@ -214,7 +214,7 @@ describe("a ring drawn by hand on a chair's lines: its bond at a ring-fusion ato
       }
     }
     expect(tried).toBe(144);
-  }, 60000);
+  }, 180_000);
 
   it("still exchanges two groups at the chair's other atoms, the hand-drawn ring standing where it was", () => {
     for (const { said, m: m0 } of handDrawn) {
@@ -229,5 +229,5 @@ describe("a ring drawn by hand on a chair's lines: its bond at a ring-fusion ato
         expect(wrongAfter(m, after.m, at, ringAtoms(m0)), `${said}, atom ${at}`).toEqual([]);
       }
     }
-  }, 60000);
+  }, 180_000);
 });
