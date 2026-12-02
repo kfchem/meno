@@ -2483,6 +2483,12 @@ export type EditorState = {
   openWorkspace: (ws: Workspace, start?: boolean) => void;
   /** A file dropped onto the canvas, or a SMILES beside what is drawn: added, selected, as one undo step. */
   appendModel: (next: Model, scheme?: ImportedScheme) => void;
+  /**
+   * What `put` adds to the page - several files dropped or pasted, each by
+   * its own action - as ONE undo step, `label`: one undo takes all of it
+   * away, one redo puts all of it back. `put` does its work at once.
+   */
+  asOneStep: (label: string, put: () => void) => void;
   /** Clears hover, selection and gestures after the structure is replaced. */
   forgetInteraction: () => void;
   /** A reaction arrow added, pointing `angle` radians from the x axis (right), as one step; its id. */
