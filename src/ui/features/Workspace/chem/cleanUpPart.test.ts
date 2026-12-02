@@ -43,6 +43,9 @@ function tangled(m: Model, ids: readonly number[]): Model {
   return { ...m, atoms: m.atoms.map((a, i) => (off.has(a.id) ? { ...a, x: a.x + 0.35 * k * Math.cos(2.1 * i), y: a.y + 0.3 * k * Math.sin(1.7 * i + 1) } : a)) };
 }
 
+/** `m` with the atom `id` moved half a bond to the right. */
+const moved = (m: Model, id: number): Model => ({ ...m, atoms: m.atoms.map((a) => (a.id === id ? { ...a, x: a.x + 0.5 * k } : a)) });
+
 /** A canvas holding `m`, the way a workspace tab is put together. */
 function canvas(m: Model) {
   const doc = createWorkspaceDocument();
@@ -256,9 +259,10 @@ describe("Clean-up of a selected part", () => {
     ];
     for (const [what, input, pick] of cases) {
       const part = pick(input);
-      const before = drawn(input);
+      // (one atom of the part moved by half a bond, so that the part is drawn afresh: a clean one is left as drawn)
+      const before = moved(drawn(input), part[0]);
       const { after } = await cleanedPart(before, part);
-      expect(after, what).not.toBe(before);
+      expect(after, what).not.toEqual(before);
       expectRestHeld(before, after, part);
     }
   });
@@ -290,7 +294,7 @@ describe("Clean-up of a selected part", () => {
       for (const b of before.bonds) {
         if (!widened.has(b.a) && !widened.has(b.b)) continue;
         const now = after.bonds.find((x) => x.id === b.id);
-        // (a bond to an H, or a wedge: the part's centres are given their wedges afresh - the same configuration, read back below)
+        // (a bond to an H, or a wedge: their looks are held to the drawing as it was by the tests of a clean part left exactly as drawn)
         if (place(before, b.a).el === "H" || place(before, b.b).el === "H" || (b.stereo ?? "none") !== (now?.stereo ?? "none")) continue;
         expect([what, b.id, now?.order, now?.display]).toEqual([what, b.id, b.order, b.display]);
       }
@@ -318,6 +322,71 @@ describe("Clean-up of a selected part", () => {
     const { after } = await cleanedPart(before, chain);
     for (const b of after.bonds) if (chain.includes(b.a) && chain.includes(b.b)) expect(length(after, b.a, b.b)).toBeCloseTo(k, 6);
     expectRestHeld(before, after, chain);
+  });
+
+  // (each wedge from its narrow end - to an atom, or "H" to a drawn H - and each drawn H by the atom it is on: a drawing's stereo as a
+  //  reader sees it, whatever ids its H's were given)
+  const looks = (m: Model) => {
+    const isH = (id: number) => place(m, id).el === "H";
+    const wedges = m.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => {
+      const other = b.narrow === b.a ? b.b : b.a;
+      return `${b.narrow}>${isH(other) ? "H" : other}:${b.stereo}`;
+    });
+    const hs = m.bonds.flatMap((b) => (isH(b.b) ? [b.a] : isH(b.a) ? [b.b] : []));
+    return { wedges: wedges.sort(), hydrogensOn: hs.sort((p, q) => p - q) };
+  };
+  // (every atom but the H's where `clean` has it, and the same wedges and drawn H's)
+  const expectDrawnAs = (after: Model, clean: Model) => {
+    for (const a of clean.atoms) {
+      if (a.el === "H") continue;
+      const q = place(after, a.id);
+      expect([a.id, Math.abs(a.x - q.x) / k < 1e-6 && Math.abs(a.y - q.y) / k < 1e-6]).toEqual([a.id, true]);
+    }
+    expect(looks(after)).toEqual(looks(clean));
+  };
+  // cholesterol's ring B (C5 to C10), the ring a chemist selects; the part widens to the whole ring system, C17 on its edge bonded to
+  // C20 of the side chain, itself a centre with its own hashed methyl
+  const RING_B = [16, 17, 18, 19, 20, 21];
+  const [C17, C20] = [9, 7];
+
+  it("leaves a clean ring system exactly as drawn: C17 keeps its hashed H and its bond to C20, a centre of the rest, stays plain", async () => {
+    const before = drawn(fromSmiles(CHOLESTEROL));
+    const bond = before.bonds.find((b) => (b.a === C17 && b.b === C20) || (b.a === C20 && b.b === C17))!;
+    expect(bond.stereo).toBeUndefined();
+    expect(looks(before).wedges).toContain(`${C17}>H:down`);
+    const { after } = await cleanedPart(before, RING_B);
+    // (put back where it was, the part is the drawing it was: every atom, every bond's look, every drawn H)
+    expect(after).toEqual(before);
+  });
+
+  it("draws a ring system spoiled by one atom as the whole structure is laid out: every atom's place, every wedge and drawn H", async () => {
+    const clean = drawn(fromSmiles(CHOLESTEROL));
+    const spoiled = moved(clean, 18);
+    const { after } = await cleanedPart(spoiled, RING_B);
+    // (C17's H drawn, as the whole structure has it, not a wedge from C17 to C20: a bond between two centres stays plain)
+    expectDrawnAs(after, clean);
+    expectRestHeld(spoiled, after, RING_B);
+  });
+
+  // a cyclohexanol whose ring carbon beside the OH carries a butan-2-yl, a centre of its own outside the ring
+  const BUTYL_CYCLOHEXANOL = "O[C@@H]1CCCC[C@H]1[C@@H](C)CC";
+  const RING = [2, 3, 4, 5, 6, 7];
+  // the side chain's centre, bonded to the ring
+  const SIDE_CENTRE = 8;
+  const wideAt = (m: Model, c: number) => looks(m).wedges.filter((w) => w.split(">")[1].startsWith(`${c}:`));
+
+  it("gives a ring's centre beside a centre of the rest its wedges as the whole structure's layout does, never a wedge wide at that centre", async () => {
+    const clean = drawn(fromSmiles(BUTYL_CYCLOHEXANOL));
+    expect(wideAt(clean, SIDE_CENTRE)).toEqual([]);
+    // clean: left exactly as drawn
+    const put = await cleanedPart(clean, RING);
+    expect(put.after).toEqual(clean);
+    // one ring atom moved by half a bond: drawn back as the whole structure is drawn, the ring's centre showing its H
+    const spoiled = moved(clean, 4);
+    const { after } = await cleanedPart(spoiled, RING);
+    expect(wideAt(after, SIDE_CENTRE)).toEqual([]);
+    expectDrawnAs(after, clean);
+    expectRestHeld(spoiled, after, RING);
   });
 
   for (const [what, smiles, part, words] of [

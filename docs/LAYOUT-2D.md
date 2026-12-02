@@ -1420,7 +1420,14 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   atoms; one that would not read back as the structure given.
 - **Stereochemistry.** The rest's wedges and drawn H's are kept, except
   at a centre in the part or bonded to it. Those centres are given theirs
-  afresh, as `layout2D` places them. The whole drawing is then read back
+  afresh by the chooser `layout2D` uses (`stereo.ts` `placeStereo`), told
+  what the rest shows (`shown`): each centre of the rest that keeps its
+  own is a centre to the part's centres beside it, as in the whole
+  structure - a bond to it is one between two centres, a wedge narrow at
+  it starts a run - and its wedges and drawn H's are there. A part's
+  centre beside a centre of the rest so shows itself as the whole
+  structure's layout shows it (its H drawn rather than a wedge wide at
+  the other centre). The whole drawing is then read back
   (`readBack.ts` `notAsGiven`), and one that does not read as the
   structure given is not handed over.
 - **Crowding** left is said, not mended by moving the rest: atoms of the part
@@ -1445,6 +1452,10 @@ worker). The rules below are the maintainer's rulings of 2026-10-23.
   centre beside the part keeps its own wedges, one on its bond to the
   part turned to hashes and back where only that keeps its configuration
   as the read-back finds it; never a new wedge on a bond of the rest.
+  A part that comes back where it was - every atom of it within
+  `AT_STANDARD_LENGTH` of its place - is left exactly as drawn: no atom
+  moved, no bond's look changed, no drawn H added or taken away. Clean-up
+  never makes a clean part worse (`chem/cleanUp.ts` `partCleaned`).
 - **Flat.** The drawing it hands back is flat. A rest drawn in
   perspective keeps its depth only as the caller keeps it. Clean-up keeps
   it: a ring system drawn in perspective in the part (a chair, a cage's

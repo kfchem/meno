@@ -17,7 +17,7 @@ import { layoutJob, nextFree, relayoutFrom, statedOf, stereoOf, type LayoutJob }
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { layOut, layOutAround } from "./layOut";
-import { partWidened, type FixedDrawing } from "../../../../lib/layout/around";
+import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -246,10 +246,11 @@ export function partSelected(model: Model, structure: ReadonlySet<number>, atoms
  * `piece` with the part `chosen` (ids) drawn afresh between the rest's atoms (lib/layout/around `layoutAround`, in the worker) and
  * nothing else of it redrawn: as edits to `model`, only the part's atoms, their H's, and the bonds of the part and to it. Every atom
  * outside the part stays exactly where it is and every bond outside it keeps its look; a centre beside the part keeps its wedges on
- * its own bonds (lib/layout/around `FixedDrawing.held`). A ring system drawn in perspective is held with the rest. Throws, moving
- * nothing, where the part cannot be cleaned up alone, saying why.
+ * its own bonds (lib/layout/around `FixedDrawing.held`). A ring system drawn in perspective is held with the rest. None where every
+ * atom of the part comes back to its place (`AT_STANDARD_LENGTH`): the part is left exactly as drawn. Throws, moving nothing, where
+ * the part cannot be cleaned up alone, saying why.
  */
-async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle): Promise<Relayout> {
+async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle): Promise<Relayout | null> {
   const job = layoutJob(piece);
   const { input, ids } = job;
   const n = ids.length;
@@ -288,6 +289,8 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true };
   const r = await layOutAround(input, part, fixed);
   if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
+  // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
+  if (r.part.every((i) => !!at[i] && Math.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
   const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
   // (nothing of the rest redrawn: what stays where it is takes no edit - its places exact, its depth, its wedges as drawn)
   const moving = new Set([...r.part, ...r.moved.flat()]);
@@ -415,7 +418,7 @@ export async function cleanUp(
     ...settled.flatMap((r, i) => (r.status === "rejected" ? [{ part: wholes[i], why: why(r.reason) }] : [])),
     ...partSettled.flatMap((r, i) => (r.status === "rejected" ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
   ];
-  const partChanges = partSettled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const partChanges = partSettled.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
   if (store.getState().model !== held) {
     throw new Error(
       "The structure changed while it was being cleaned up, so nothing was moved.",

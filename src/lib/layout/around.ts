@@ -461,7 +461,8 @@ function keptStereo(input: LayoutInput, stereo: Stereo | undefined, part: Readon
  * wedges and H's (each H moved with its branch, by `motions`; a wedge in a
  * branch flipped over, `flipped`, turned to hashes and back, which keeps
  * its centre as it was), and every
- * other centre's wedges placed afresh, as layout2D places them. Flat: the
+ * other centre's wedges placed afresh by layout2D's own chooser, which is told the kept ones: a centre of the rest is a centre to the
+ * part's centres beside it, as in the whole structure. Flat: the
  * rest drawn in perspective is the caller's to keep.
  */
 function drawingOf(input: LayoutInput, mol: Molecule, pos: Map<number, Point>, kept: Stereo, motions: ReadonlyMap<number, (q: Point) => Point>, flipped: ReadonlySet<number>): Layout2D {
@@ -473,9 +474,10 @@ function drawingOf(input: LayoutInput, mol: Molecule, pos: Map<number, Point>, k
   input.atoms.forEach((a, c) => {
     if (a.tetra && !wedged.has(c)) tetra.set(c, a.tetra);
   });
-  const taken = new Set(kept.wedges.filter((w) => w.to >= 0).map((w) => key(w.from, w.to)));
-  const placed = placeStereo(mol, pos, tetra, taken);
-  const wedges: Wedge[] = [...kept.wedges.map((w) => (flipped.has(w.from) ? { ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) } : w)), ...placed.wedges];
+  const keptWedges = kept.wedges.map((w) => (flipped.has(w.from) ? { ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) } : w));
+  // (by the one chooser the whole structure's layout uses, knowing what the rest shows: its centres there, and their wedges and H's)
+  const placed = placeStereo(mol, pos, tetra, new Set(), { centres: wedged, stereo: { wedges: keptWedges, hydrogens } });
+  const wedges: Wedge[] = [...keptWedges, ...placed.wedges];
   return {
     x: Array.from({ length: n }, (_, a) => pos.get(a)!.x),
     y: Array.from({ length: n }, (_, a) => pos.get(a)!.y),
