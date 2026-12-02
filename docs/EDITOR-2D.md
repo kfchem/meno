@@ -1549,7 +1549,10 @@ All hover-based, as above.
     nothing, as nobody relabels a whole molecule. One atom selected and the
     pointer on no atom, its label opens with the letter; with no atom
     selected the atom under the pointer takes it, as before
-    (utils/labelTyping `labelBegunOn`). Begun on several, the pointer
+    (utils/labelTyping `labelBegunOn`). Kept, by Enter or a press
+    elsewhere, it is written on exactly the atoms it was begun on - those
+    its letters were shown on while it was typed - whatever is selected
+    then (`labelEdit.atoms`). Begun on several, the pointer
     moving does nothing to it: Enter keeps it, a press elsewhere keeps it,
     Escape lets it go. *Edit label* on a selected atom's menu writes on
     every atom selected, the field opened on that atom. Atoms alone take

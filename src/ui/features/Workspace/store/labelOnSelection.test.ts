@@ -106,6 +106,104 @@ describe("a letter typed with a selection on the page", () => {
   });
 });
 
+describe("a letter typed and kept: written on exactly the atoms it was begun on", () => {
+  type Keep = "enter" | "press" | "escape";
+  const page = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const st = () => store.getState();
+    // (a chain of `n` carbons, from x0 along the page)
+    const chain = (n: number, x0 = 0) => {
+      const ids = Array.from({ length: n }, (_, i) => st().addAtom(x0 + i * 1.3, i % 2 ? 0.75 : 0, "C"));
+      for (let i = 1; i < n; i++) st().addBond(ids[i - 1], ids[i]);
+      return ids;
+    };
+    // (the letter typed with the pointer on `hovered` - or on no atom - typed on to `label`, then kept or let go)
+    const typed = (hovered: number | null, letter: string, label: string, keep: Keep) => {
+      const on = labelBegunOnSelection(st(), hovered, null);
+      if (!on) return null;
+      st().beginLabelEdit(on.id, letter, on.atoms ? { atoms: on.atoms } : undefined);
+      st().setLabelEditValue(label);
+      if (keep === "enter") st().commitLabelEdit(label, true);
+      else if (keep === "press") st().commitLabelEdit();
+      else st().cancelLabelEdit();
+      return on;
+    };
+    const els = () => st().model.atoms.map((x) => x.el);
+    return { doc, st, chain, typed, els };
+  };
+
+  for (const keep of ["enter", "press"] as const) {
+    it(`a whole hexane selected, the pointer on its third atom: that atom alone, one undo step (kept by ${keep === "enter" ? "Enter" : "a press elsewhere"})`, () => {
+      const { doc, st, chain, typed, els } = page();
+      const h = chain(6);
+      st().selectStructure(h[2]);
+      expect(st().sel.atoms.size).toBe(6);
+      const depth = doc.history().undoDepth;
+      typed(h[2], "n", "N", keep);
+      expect(els()).toEqual(["C", "C", "N", "C", "C", "C"]);
+      expect(doc.history().undoDepth).toBe(depth + 1);
+      expect(st().sel.atoms.size).toBe(6);
+      doc.undo();
+      expect(els()).toEqual(["C", "C", "C", "C", "C", "C"]);
+    });
+  }
+
+  it("two atoms picked and the pointer on the page: both", () => {
+    const { st, chain, typed, els } = page();
+    const h = chain(6);
+    st().setSel({ atoms: new Set([h[1], h[4]]), bonds: new Set() });
+    typed(null, "o", "O", "enter");
+    expect(els()).toEqual(["C", "O", "C", "C", "O", "C"]);
+  });
+
+  it("two atoms picked and the pointer on one of them: both", () => {
+    const { st, chain, typed, els } = page();
+    const h = chain(6);
+    st().setSel({ atoms: new Set([h[1], h[4]]), bonds: new Set() });
+    typed(h[4], "o", "O", "press");
+    expect(els()).toEqual(["C", "O", "C", "C", "O", "C"]);
+  });
+
+  it("two atoms picked and the pointer on a third not picked: the third alone, the two untouched and still selected", () => {
+    const { st, chain, typed, els } = page();
+    const h = chain(6);
+    st().setSel({ atoms: new Set([h[1], h[4]]), bonds: new Set() });
+    typed(h[2], "o", "O", "enter");
+    expect(els()).toEqual(["C", "C", "O", "C", "C", "C"]);
+    expect([...st().sel.atoms].sort()).toEqual([h[1], h[4]].sort());
+  });
+
+  it("several whole structures selected and the pointer on an atom of one: that atom alone", () => {
+    const { st, chain, typed, els } = page();
+    chain(3);
+    const b = chain(3, 10);
+    st().selectAll();
+    typed(b[1], "n", "N", "enter");
+    expect(els()).toEqual(["C", "C", "C", "C", "N", "C"]);
+  });
+
+  it("let go by Escape, changes nothing - in each of these", () => {
+    const cases: [(h: number[]) => Set<number>, (h: number[]) => number | null][] = [
+      [(h) => new Set(h), (h) => h[2]],
+      [(h) => new Set([h[1], h[4]]), () => null],
+      [(h) => new Set([h[1], h[4]]), (h) => h[4]],
+      [(h) => new Set([h[1], h[4]]), (h) => h[2]],
+    ];
+    for (const [sel, hovered] of cases) {
+      const { doc, st, chain, typed } = page();
+      const h = chain(6);
+      st().setSel({ atoms: sel(h), bonds: new Set() });
+      const was = doc.getState().model;
+      const depth = doc.history().undoDepth;
+      typed(hovered(h), "n", "N", "escape");
+      expect(doc.getState().model).toBe(was);
+      expect(doc.history().undoDepth).toBe(depth);
+    }
+  });
+});
+
 describe("a label typed on the selection's atoms", () => {
   it("is written on every one when kept, as one undo step named for it - the selection kept", () => {
     const doc = createWorkspaceDocument();

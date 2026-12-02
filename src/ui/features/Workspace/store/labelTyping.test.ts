@@ -155,7 +155,8 @@ describe("a label typed over an atom that is selected with others (docs/EDITOR-2
     const before = st().model.bonds.length;
     const depth = doc.history().undoDepth;
     st().setSel({ atoms: new Set([c, x]), bonds: new Set([st().model.bonds[0].id]) }, c);
-    st().beginLabelEdit(c, "N");
+    // (begun on the atoms selected, as a letter typed over one of them begins it: utils/labelTyping `labelBegunOn`)
+    st().beginLabelEdit(c, "N", { atoms: [c, x] });
     st().setLabelEditValue("N");
     st().commitLabelEdit();
     expect(st().model.atoms.map((a) => a.el)).toEqual(["N", "N"]);
@@ -210,7 +211,7 @@ describe("a label typed over an atom that is selected with others (docs/EDITOR-2
     const { doc, st, c, x } = editor();
     doc.edit("set", (d) => setAtomChemistry(d, c, { el: "N", radical: "doublet" }));
     st().setSel({ atoms: new Set([c, x]), bonds: new Set() }, c);
-    st().beginLabelEdit(c, "+");
+    st().beginLabelEdit(c, "+", { atoms: [c, x] });
     st().setLabelEditValue("+");
     st().commitLabelEdit();
     const [n, carbon] = [c, x].map((id) => st().model.atoms.find((a) => a.id === id)!);
