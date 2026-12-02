@@ -860,6 +860,14 @@ on a page), and the **Newman projection** (`newman`).
   keeps as drawn, *Draw flat* lays out flat, and 3D made from it says it takes the configuration only, as from the tool's chair. *Flip chair*
   stays the tool's chair's. A cage or a bridged system drawn by hand in perspective is not asked after for it: fitting one to the engine's
   views takes up to a second, too long for a menu.
+- **A ring of a bridged system drawn as a chair** (`lib/chem/perception/projection/chairDrawn`, the one definition the tools ask: its places on
+  one of the chair's level pictures after a shift and one even scale, each within a part in ten thousand of a bond, and its near and far in
+  the picture's order, the numbers of its depths not compared): a face of a cage that Clean-up draws on a chair's picture - tetrodotoxin's
+  carbocycle - is a chair to new bonds. A bond led out of one of its atoms goes to an axial or equatorial place of a chair through it: each
+  bond of the atom that is not a bond of that ring holds the place nearest the way it is drawn, so an atom where the cage branches offers the
+  one place left and a full atom none; the place is named only where every six-ring through the atom is drawn as a chair and all give it the
+  same kind. Its menu is as for any cage - no *Draw flat*, no *Flip chair*, nothing fused - since Clean-up draws such a system in perspective
+  either way, and 3D made from it says nothing of a conformation on its account.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
   *Fuse a chair, cis on the upper face*, *Fuse a chair, cis on the lower face* - a second chair fused on the bond (`fused` of the solids), drawn on
   the first ring's four lines, each bond one bond long, as one step. trans takes the two equatorial places of the bond's atoms, which point apart,
