@@ -237,7 +237,7 @@ describe("Clean-up of a selected part", () => {
     expect(store.getState().model).toEqual(before);
   });
 
-  it("moves nothing outside the part, and keeps the look of every bond outside it: the structure reads back the same", async () => {
+  describe("moves nothing outside the part, and keeps the look of every bond outside it: the structure reads back the same", () => {
     const smilesOf = (name: string) => benchmark.molecules.find((m) => m.name === name)!.smiles!;
     // (the part: a ring system, by a test of its atoms and their neighbours)
     const ringWhere = (input: LayoutInput, test: (atoms: number[], around: (a: number) => number[]) => boolean) => {
@@ -257,14 +257,15 @@ describe("Clean-up of a selected part", () => {
       // a chain between two rings
       ["a chain between two rings", fromSmiles("c1ccccc1CC(C)CCc1ccccc1"), () => [7, 8, 9, 10, 11]],
     ];
-    for (const [what, input, pick] of cases) {
+    // (each structure a test of its own: one layout and one part cleaned per test)
+    it.each(cases)("%s", async (_what, input, pick) => {
       const part = pick(input);
       // (one atom of the part moved by half a bond, so that the part is drawn afresh: a clean one is left as drawn)
       const before = moved(drawn(input), part[0]);
       const { after } = await cleanedPart(before, part);
-      expect(after, what).not.toEqual(before);
+      expect(after).not.toEqual(before);
       expectRestHeld(before, after, part);
-    }
+    });
   });
 
   it("puts back a part that is already clean: every atom of it where it was, every bond of it and to the rest as it looked", async () => {
