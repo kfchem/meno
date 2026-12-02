@@ -12,6 +12,9 @@ import { haworthDrawing } from "../projections/haworth";
 import { haworthLabelsStepped } from "../projections/haworthLabels";
 import { readDrawn } from "./copyPaste";
 import { labelSidesOf } from "./labelSide";
+import { marksAtOf, middleOf, turned, turnedBy } from "./selection";
+import { buildTextLabels } from "../../../../lib/chem/layout2d";
+import { layoutAtomOf, layoutBonds } from "../layoutOptions";
 
 const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
 const L = 1.5;
@@ -111,5 +114,83 @@ describe("a label's side set", () => {
     const set = { ...plain, atoms: plain.atoms.map((a) => (a.id === 50 ? { ...a, labelSide: "right" as const } : a)) };
     const steps = haworthLabelsStepped(set, opts);
     expect(steps.find((s) => s.id === 50)?.reads ?? null).toBeNull();
+  });
+});
+
+describe("a label's side set, with its structure turned or turned over", () => {
+  /** Methanol drawn at a right end: the C, then the O to its right, its label set as asked; every atom selected. */
+  function methanol(side?: Model["atoms"][number]["labelSide"], el = "O") {
+    const { doc, store } = canvas({ atoms: [atom(1, "C", 0, 0), atom(2, el, L, 0, side ? { labelSide: side } : {})], bonds: [bond(101, 1, 2)] });
+    store.getState().setSel({ atoms: new Set([1, 2]), bonds: new Set([101]) });
+    return { doc, store };
+  }
+  type Store = ReturnType<typeof canvas>["store"];
+  const label = (store: Store) => {
+    const m = store.getState().model;
+    const index = new Map(m.atoms.map((a, i) => [a.id, i]));
+    const t = buildTextLabels(m.atoms.map((a) => layoutAtomOf(a)), opts, layoutBonds(m.bonds, index)).find((x) => x.atom === index.get(2) && !x.beside)!;
+    return { side: m.atoms.find((a) => a.id === 2)!.labelSide, text: t.text, stack: t.stack };
+  };
+  /** The selection turned as its handle turns it: frame by frame to `degrees` (anticlockwise), one gesture. */
+  const turn = (store: Store, degrees: number) => {
+    const st = store.getState();
+    const about = middleOf(st.model, st.sel.atoms)!;
+    const from = st.model.atoms.filter((a) => st.sel.atoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
+    const model0 = st.model;
+    for (const k of [0.5, 1]) {
+      const angle = (k * degrees * Math.PI) / 180;
+      const markAts = marksAtOf(model0, st.sel.atoms, turnedBy(angle));
+      store.getState().moveAtoms(turned(from, about, angle), "turn-test", markAts ? { markAts } : undefined);
+    }
+  };
+
+  it("an OH set right, turned over left to right: left, HO; turned by 180 degrees: the same", () => {
+    const a = methanol("right");
+    expect(label(a.store)).toMatchObject({ side: "right", text: "OH" });
+    a.store.getState().turnSelectionOver("vertical");
+    expect(label(a.store)).toMatchObject({ side: "left", text: "HO" });
+    const b = methanol("right");
+    turn(b.store, 180);
+    expect(label(b.store)).toMatchObject({ side: "left", text: "HO" });
+  });
+
+  it("turned a quarter clockwise: below, the H under the O; turned 30 degrees: as it was; 45: as it was", () => {
+    const a = methanol("right");
+    turn(a.store, -90);
+    expect(label(a.store)).toMatchObject({ side: "below", stack: "below" });
+    const b = methanol("right");
+    turn(b.store, 30);
+    expect(label(b.store).side).toBe("right");
+    const c = methanol("right");
+    turn(c.store, 45);
+    expect(label(c.store).side).toBe("right");
+  });
+
+  it("set above, turned over top to bottom: below", () => {
+    const { store } = methanol("above");
+    store.getState().turnSelectionOver("horizontal");
+    expect(label(store)).toMatchObject({ side: "below", stack: "below" });
+  });
+
+  it("an OMe set right, turned over left to right: left, MeO; a quarter turned: right as it was, a group's label has no H to stack", () => {
+    const a = methanol("right", "OMe");
+    expect(label(a.store)).toMatchObject({ side: "right", text: "OMe" });
+    a.store.getState().turnSelectionOver("vertical");
+    expect(label(a.store)).toMatchObject({ side: "left", text: "MeO" });
+    const b = methanol("right", "OMe");
+    turn(b.store, 90);
+    expect(label(b.store).side).toBe("right");
+  });
+
+  it("undone, its places and its side as they were, the turn one step; a label with no side set gets none", () => {
+    const { doc, store } = methanol("right");
+    const before = store.getState().model.atoms.map((a) => ({ ...a }));
+    turn(store, 180);
+    doc.undo();
+    expect(store.getState().model.atoms).toEqual(before);
+    const plain = methanol();
+    plain.store.getState().turnSelectionOver("vertical");
+    turn(plain.store, 90);
+    expect(plain.store.getState().model.atoms.some((a) => "labelSide" in a)).toBe(false);
   });
 });

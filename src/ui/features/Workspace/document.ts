@@ -2156,7 +2156,7 @@ export type MarkPlaces = {
 };
 
 /** Where marks put by hand stand from what they are of - each atom's charge and R or S, each bond's E or Z - none, put back. */
-export type MarksAt = { atoms: { id: number; chargeAt?: MarkAt; stereoAt?: MarkAt }[]; bonds: { id: number; stereoAt?: MarkAt }[] };
+export type MarksAt = { atoms: { id: number; chargeAt?: MarkAt; stereoAt?: MarkAt; labelSide?: LabelSide }[]; bonds: { id: number; stereoAt?: MarkAt }[] };
 
 /** `doc` with the arrows, pluses, molecules in 3D, sets and steps `places` names where it says. */
 export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): WorkspaceDocument {
@@ -2287,10 +2287,12 @@ export function withMarksAt(doc: WorkspaceDocument, marks: MarksAt): WorkspaceDo
   const same = (p?: MarkAt, q?: MarkAt) => (p && q ? p.x === q.x && p.y === q.y : !p && !q);
   const atoms = doc.model.atoms.map((a) => {
     const m = atomAt.get(a.id);
-    if (!m || (same(a.chargeAt, m.chargeAt) && same(a.stereoAt, m.stereoAt))) return a;
+    // (the side its label runs to, where it was set by hand: only where the marks say it - turned with the rest - else as it is)
+    const side = m && "labelSide" in m ? m.labelSide : a.labelSide;
+    if (!m || (same(a.chargeAt, m.chargeAt) && same(a.stereoAt, m.stereoAt) && side === a.labelSide)) return a;
     changed = true;
-    const { chargeAt: _q, stereoAt: _s, ...rest } = a;
-    return { ...rest, ...(m.chargeAt ? { chargeAt: m.chargeAt } : {}), ...(m.stereoAt ? { stereoAt: m.stereoAt } : {}) };
+    const { chargeAt: _q, stereoAt: _s, labelSide: _l, ...rest } = a;
+    return { ...rest, ...(m.chargeAt ? { chargeAt: m.chargeAt } : {}), ...(m.stereoAt ? { stereoAt: m.stereoAt } : {}), ...(side ? { labelSide: side } : {}) };
   });
   const bonds = doc.model.bonds.map((b) => {
     const m = bondAt.get(b.id);

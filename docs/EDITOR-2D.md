@@ -216,7 +216,14 @@ and in particular:
   ring's label is put to read (`reads`, Meno's own). It is offered on one
   atom, or on each atom picked with it, never on the menu of whole
   structures; not for a label with nothing to place (Cl, a lone letter, an
-  Rgroup, an atom list). One undo step.
+  Rgroup, an atom list). One undo step. The side belongs to the structure,
+  not to the page: turned (its handle) or turned over (left to right, top
+  to bottom), each set side is carried through the same turn and stored as
+  the nearest of the sides its label takes - an OH set *Right* turned over
+  left to right is HO (*Left*), turned a quarter clockwise its H is below;
+  a turn under 45 degrees leaves it, and where two are as near (exactly 45
+  degrees, a group's label a quarter turned) it keeps the side it had. In
+  the same undo step as the turn.
 
 ### Pointer and keys, in 2D and 3D
 
