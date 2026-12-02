@@ -135,12 +135,12 @@ describe("what a conversation sees: what lies inside its frame", () => {
       expect(inScope(d, { frame: about({ x: c.middle.x, y: c.middle.y + 30 }) })[c.kind], `${c.kind} away`).toEqual([]);
       if (c.corner) expect(inScope(d, { frame: about(c.corner, 0.2) })[c.kind], `${c.kind} by a corner`).toEqual([]);
     }
-    // (a frame about one sees the arrow and the words over it, not the other arrow)
+    // (a frame about one sees that one alone: the arrow, not its words, nor the other arrow)
     const seen = (f: Frame) => SEEN_KINDS.flatMap((k) => inScope(d, { frame: f })[k].map((id) => `${k}:${id}`));
-    expect(seen(about({ x: 150, y: 0 }, 2))).toEqual(["arrow:1", "caption:1"]);
+    expect(seen(about({ x: 150, y: 0 }, 2))).toEqual(["arrow:1"]);
   });
 
-  it("never sees a text with no sheet, at any scope, and sees words over an arrow as it sees any words", () => {
+  it("never sees a text with no sheet, nor a caption that goes with an arrow alone, at any scope", () => {
     const { doc, call } = page();
     // (a text with no place on the page and no step it is of: still no sheet)
     doc.edit("placeless", (d) => ({ ...d, texts: [...d.texts!, { id: 4, name: "placeless.txt", text: "no sheet" }], nextTextId: 5 }));
@@ -152,6 +152,8 @@ describe("what a conversation sees: what lies inside its frame", () => {
       expect(s.text).not.toContain(4);
       expect(listOf(call({ tool: "list" }, scope)).things.map((t) => t.id)).not.toContain("text:4");
       expect(call({ tool: "read", args: { id: "text:4" } }, scope)).toEqual({ ok: false, why: NO_SUCH });
+      expect(s.caption).not.toContain(1);
+      expect(s.caption).not.toContain(2);
     }
   });
 
@@ -211,9 +213,9 @@ describe("what a conversation sees: what lies inside its frame", () => {
   it("sees the whole page where it was made a conversation of the whole page - still never a text with no sheet", () => {
     const { call } = page();
     const all = listOf(call({ tool: "list" }, { page: true })).things.map((t) => t.id);
-    expect(all).toEqual(expect.arrayContaining(["structure:1", "structure:10", "molecule:1", "text:1", "picture:1", "pdf:1", "arrow:1", "arrow:2", "caption:1", "caption:2", "caption:3", "plus:1", "set:50"]));
+    expect(all).toEqual(expect.arrayContaining(["structure:1", "structure:10", "molecule:1", "text:1", "picture:1", "pdf:1", "arrow:1", "arrow:2", "caption:3", "plus:1", "set:50"]));
     expect(all.some((id) => id.startsWith("step:"))).toBe(true);
-    for (const never of ["text:2", "text:3"]) expect(all).not.toContain(never);
+    for (const never of ["text:2", "text:3", "caption:1", "caption:2"]) expect(all).not.toContain(never);
   });
 
   it("cuts a long text, a long list and a large molecule, saying so", () => {

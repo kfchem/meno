@@ -65,8 +65,8 @@ export function inScope(d: WorkspaceDocument, scope: Scope): InScope {
     pdf: (d.pdfs ?? []).flatMap((p) => (within(setMiddle(pdfBounds(p))) ? [p.id] : [])),
     arrow: d.arrows.flatMap((a) => (within(a) ? [a.id] : [])),
     plus: d.pluses.flatMap((p) => (within(p) ? [p.id] : [])),
-    // (words by where they stand, those over an arrow too, as a box takes them)
-    caption: (d.captions ?? []).flatMap((c) => (within(c) ? [c.id] : [])),
+    // (words that go with an arrow: the arrow's, seen with it)
+    caption: (d.captions ?? []).flatMap((c) => (c.arrow == null && within(c) ? [c.id] : [])),
     // (a set by its frame's middle, a step by its card's - as a box takes them: workflow/parts)
     set: (d.sets ?? []).flatMap((s) => (within(setMiddle(s)) ? [s.id] : [])),
     step: (d.steps ?? []).flatMap((s) => (within(stepMiddle(s)) ? [s.id] : [])),
