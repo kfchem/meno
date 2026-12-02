@@ -24,7 +24,7 @@ import { measured, measurementName, measurementsTyped } from "../../../../lib/st
 import { speciesNeeds, speciesTyped, withSpecies } from "../../../../lib/steps/species";
 import { keyNow, NONE_FOUND, NUMBERING, restraintRows, restraintsTable, torsionRowsFromReference, torsionRowsTyped, torsionsUnlike, torsionUnlikeText, type NothingRow, type RestraintRow } from "../../../../lib/steps/restraints";
 import type { OptionValues } from "../../../../lib/options";
-import { atomMapNeeds, compareTorsionsNeeds, kindInfo, ONE_EXIT, restraintsTyped, torsionsRead } from "./kinds";
+import { atomMapNeeds, compareTorsionsNeeds, FLOOR_REFUSED, kindInfo, ONE_EXIT, REACH_REFUSED, restraintsTyped, torsionsRead } from "./kinds";
 import { boundValue, type Bound } from "../../../../lib/boundOptions";
 import { bondChangesTable, CHANGE, CHANGE_WORDS, MAPPED_ENTRY, renumberedEntry } from "../../../../lib/steps/reaction";
 import { MODE_NAMES, modeOnAtomsEntry } from "../../../../lib/steps/modeOnAtoms";
@@ -348,8 +348,8 @@ export function comparedSet(entries: readonly SetEntry[], references: readonly S
   const elements = o.elements.split(/[\s,]+/).filter(Boolean);
   if (o.reference === "property" && !o.property.trim()) return { ok: false, said: "Name the property to pair them on" };
   if (o.reference === "each" && !o.writes.trim()) return { ok: false, said: "Name the property the match is written as" };
-  if (!(o.reach >= 1 && o.reach <= 2)) return { ok: false, said: "Bonded within must be from 1 to 2 times the sum of the covalent radii" };
-  if (!(o.floor >= 0 && o.floor <= 1)) return { ok: false, said: "At least over the sum must be from 0 to 1 Å" };
+  if (!(o.reach >= 1 && o.reach <= 2)) return { ok: false, said: REACH_REFUSED };
+  if (!(o.floor >= 0 && o.floor <= 1)) return { ok: false, said: FLOOR_REFUSED };
   const options: CompareOptions = { rs: o.rs, ez: o.ez, numbered: o.numbered, passOver: { atoms, elements }, reach: o.reach, floor: o.floor };
   const es = entries.map((e, i) => entryOfSet(e, String(i)));
   const rs = references.map((e, i) => entryOfSet(e, String(i)));

@@ -170,7 +170,12 @@ in 3D, arrows, text - and is made of three things:
   line ending in an ellipsis, on the card shut and opened alike: a
   setting of long numbers (five digits in each of *Compare bonding*'s)
   or a long text typed into an option can take more. Opened, the card's
-  options show each value whole. And what it is doing (*Ready*, *Running
+  options show each value whole. A number it says is one the run will
+  use: one not given yet - a window the chemist has still to give - is
+  left out of the line, its unit with it, and the card's state asks for
+  it; one the run would refuse (a Rank keeping no whole number, a reach
+  out of its range) is said as the run would say it, never as a number
+  that is none. And what it is doing (*Ready*, *Running
   0:42*), with its state's icon under the first. It takes on its left
   edge and gives on its right.
 - **Wires.** Curves from port to port, leaving and arriving level; while

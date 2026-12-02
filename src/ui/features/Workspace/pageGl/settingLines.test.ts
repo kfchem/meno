@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHECK_OPTIONS } from "../workflow/checkStructures";
-import { howOf, KINDS } from "../workflow/kinds";
+import { soughtOptions } from "../../../../lib/chem/conformersSought";
+import { compareNeeds, FLOOR_REFUSED, howOf, KINDS, madeName, RANK_KEEP_NEEDED, rankNeeds, REACH_REFUSED } from "../workflow/kinds";
 import { cardLines, listLines, SETTING_MOST, settingLines, WORDS_COL } from "./cardFace";
 import { textWidth } from "./texts";
 
@@ -77,6 +78,31 @@ describe("a number that is not given yet", () => {
   });
   it("is said with its unit once it is given", () => {
     expect(howOf(options, { window: 5 })).toBe("50 \u00b7 5 kcal/mol \u00b7 Force field: A");
+  });
+});
+
+describe("a number that is none, on any step's card", () => {
+  it("is never said as NaN: each number of each kind of step emptied, its line and its result's name say none", () => {
+    for (const k of KINDS) {
+      // (Meno's options of the kind, those it gives any plugin's step of it, and a Conformers step's, its window the chemist's own)
+      const options = [...(k.options ?? []), ...(k.own ?? []), ...(k.kind === "conformers" ? soughtOptions("needed", 10, {}) : [])];
+      for (const o of options.filter((x) => x.type === "number")) {
+        for (const v of [Number.NaN, "", Number.POSITIVE_INFINITY]) {
+          const own = { [o.id]: v };
+          const said = `${howOf(options, own, k.runs === "entries" ? k.how : undefined)} | ${madeName(k.kind, options, own)}`;
+          expect(said, `${k.kind}: ${o.id} given ${String(v)}`).not.toMatch(/NaN|Infinity|undefined/);
+        }
+      }
+    }
+  });
+
+  it("says what the run would say of it instead, where the step runs only with one", () => {
+    expect(rankNeeds({ property: "energy", keep: Number.NaN })).toBe(RANK_KEEP_NEEDED);
+    expect(rankNeeds({ property: "energy", keep: 0 })).toBe(RANK_KEEP_NEEDED);
+    expect(rankNeeds({ property: "energy", keep: 2 })).toBeUndefined();
+    expect(compareNeeds({ reach: Number.NaN })).toBe(REACH_REFUSED);
+    expect(compareNeeds({ reach: 1.25, floor: Number.NaN })).toBe(FLOOR_REFUSED);
+    expect(compareNeeds({ reach: 1.25, floor: 0.4 })).toBeUndefined();
   });
 });
 
