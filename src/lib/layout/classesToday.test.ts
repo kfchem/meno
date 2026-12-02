@@ -3,8 +3,8 @@ import { measured } from "../../testing/timeouts";
 import { faces, nucleoside, pyranose, ROW, seen, type Statement, steroid } from "./testdata/classStatements";
 
 // The classes as ruled today, each statement asserted on main's drawing of the benchmark's molecule (docs/LAYOUT-2D.md: "Sugars and
-// nucleosides", "the way steroids are always drawn"; and, for the large rings and cages in ./classesTodayRings.test.ts and the chains in
-// ./classesTodayChains.test.ts, "Rings hung on a macrocycle", "A macrolide has its lactone", "acids, and fatty acids, with the COOH on the right", "peptides from
+// nucleosides", "the way steroids are always drawn"; and, for the sugars on a macrocycle, the lactones, the cages and the chains in the
+// files classesToday*.test.ts beside it, "Rings hung on a macrocycle", "A macrolide has its lactone", "acids, and fatty acids, with the COOH on the right", "peptides from
 // N-terminus", "A chain folded back on itself"). The rules they rest on: a flat ring shows its configuration by wedges (ST-1.10), one in
 // perspective is seen from above and drawn with plain bonds (ST-3.1, ST-3.3), chains lie level and in zigzag (GR-3.2.1, GR-3.2.2,
 // GR-4.1.1), a class's own orientation is preferred (GR-3.4.2, GR-3.6), a large ring is drawn as its own shape (GR-3.3.2). A statement
