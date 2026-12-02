@@ -1,10 +1,10 @@
 /**
  * An electron-pushing arrow's handles on the page (PushArrows2D), drawn into
- * a scene without WebGL: its middle takes the pointer whether it is lit or
- * not - so that, where its middle lies near an atom, the two share the place
- * (utils/pushHandle) - and its ends only once it is lit. The pointer is
- * heard as the page hears it, nearest first, beside a stand-in for an atom
- * that takes it as an atom does.
+ * a scene without WebGL: its middle and its ends take the pointer whether it
+ * is lit or not - so that, where its middle lies near an atom, the two share
+ * the place (utils/pushHandle; its ends beside atoms, pushEnds.test). The
+ * pointer is heard as the page hears it, nearest first, beside a stand-in
+ * for an atom that takes it as an atom does.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -109,17 +109,17 @@ async function drawn(px: number, beside?: (middle: { x: number; y: number }) => 
 }
 
 describe("an arrow's handles on the page", () => {
-  it("are its middle's grab alone while it is unlit, as large as a lit handle's at any zoom, and all three once it is lit", async () => {
+  it("are its three grabs while it is unlit, never drawn, as large as a lit handle's at any zoom, and all three once it is lit", async () => {
     const { st, id, grab, zoom } = await drawn(2);
-    // (unlit: its middle's grab, not drawn, 6 pixels to a unit at the zoom - its ends' not there)
-    expect(grab("middle")).toBeDefined();
-    expect((grab("middle")!.material as THREE.Material).visible).toBe(false);
-    expect(grab("middle")!.scale.x).toBeCloseTo(6 / 2);
-    expect(grab("from")).toBeUndefined();
-    expect(grab("to")).toBeUndefined();
-    // (a zoom: the grab as large on the screen)
+    // (unlit: its three grabs, not drawn, 6 pixels to a unit at the zoom)
+    for (const end of ["from", "middle", "to"]) {
+      expect(grab(end)).toBeDefined();
+      expect((grab(end)!.material as THREE.Material).visible).toBe(false);
+      expect(grab(end)!.scale.x).toBeCloseTo(6 / 2);
+    }
+    // (a zoom: the grabs as large on the screen)
     await act(async () => zoom.set(3));
-    expect(grab("middle")!.scale.x).toBeCloseTo(6 / 3);
+    for (const end of ["from", "middle", "to"]) expect(grab(end)!.scale.x).toBeCloseTo(6 / 3);
 
     // (lit: all three)
     await act(async () => st().setHoveredPush(id));

@@ -2297,11 +2297,13 @@ All hover-based, as above.
     or its middle dragged bends it through the pointer; an end dragged onto
     an atom, a bond or a gap takes it there; each one step. Two clicks on
     it bend it as Meno does again. Delete or Backspace under the pointer
-    deletes it. Where its middle lies near an atom, the two share the
-    place, the nearer centre taking the pointer: nearer the middle, the
-    arrow lights and a press there bends it, lit before or not; nearer the
-    atom, the atom does, as anywhere (within the middle's handle, the
-    middle is taken over a bond).
+    deletes it. Where its middle or an end lies near an atom, the two
+    share the place, the nearer centre taking the pointer: nearer the
+    handle, the arrow lights and a press there bends it at its middle or
+    takes hold of the end, lit before or not; nearer the atom, the atom
+    does, as anywhere (within a handle, the handle is taken over a bond).
+    Beside the atom it is on, an end shares the place so only once the
+    arrow is lit: unlit, the atom is taken wherever it is pressed.
   - Saved with the workspace, carried by a copy that holds both its ends
     (on their new ids where it is pasted), and drawn in an exported SVG and
     in a copy's pictures, as on the canvas - its line there as the curve it

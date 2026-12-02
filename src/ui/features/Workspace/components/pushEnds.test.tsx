@@ -1,0 +1,245 @@
+/**
+ * An electron-pushing arrow's end handles on the page (PushArrows2D), drawn
+ * into a scene without WebGL, beside stand-ins for the drawing's atoms that
+ * take the pointer and a press as an atom does: where an end lies near an
+ * atom, the two share the place as the middle and an atom do - the nearer
+ * centre takes the pointer (utils/pushHandle) - and the atom an end is on
+ * is the end's only once the arrow is lit.
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { act } from "react";
+import { _roots, advance, createRoot, events as pointerEvents, extend } from "@react-three/fiber";
+import { EditorProvider, storeOf } from "../store";
+import { createWorkspaceDocument } from "../document";
+import { DrawnLayoutContext, DrawnZoomContext, drawnZoomOf, type DrawnLayout } from "./drawnLayoutContext";
+import { editorLayoutOptions } from "../layoutOptions";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { ATOM_PICK_RADIUS_RATIO } from "../constants";
+import PushArrows2D from "./PushArrows2D";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+extend(THREE as never);
+
+/** A renderer that draws nothing. */
+function nothingDrawn(): object {
+  const none = () => undefined;
+  const handler: ProxyHandler<object> = {
+    get(target, key) {
+      if (key === "then" || typeof key === "symbol") return undefined;
+      if (key in target) return (target as Record<string, unknown>)[key];
+      return new Proxy(none, handler);
+    },
+    apply: () => undefined,
+  };
+  const own = { render: none, getPixelRatio: () => 1, domElement: { style: {}, dataset: {}, addEventListener: none, removeEventListener: none, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) }, xr: { enabled: false, isPresenting: false, addEventListener: none, removeEventListener: none, setAnimationLoop: none } };
+  return new Proxy(own, handler);
+}
+
+const mounted: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const unmount of mounted.splice(0)) await unmount();
+});
+
+// (the window a press's drag is heard on: its listeners kept, to be called as the pointer goes on)
+const heard = new Map<string, Set<(e: unknown) => void>>();
+(globalThis as { window?: unknown }).window = {
+  addEventListener: (kind: string, f: (e: unknown) => void) => heard.set(kind, (heard.get(kind) ?? new Set()).add(f)),
+  removeEventListener: (kind: string, f: (e: unknown) => void) => heard.get(kind)?.delete(f),
+};
+const onWindow = (kind: string, e: unknown) => [...(heard.get(kind) ?? [])].forEach((f) => f(e));
+
+type Root = { store: { getState(): { scene: THREE.Scene; events: { handlers?: Record<string, (e: unknown) => void> } } } };
+type P = { x: number; y: number };
+
+/** Pixels to a unit on the page: an atom's reach about 17 pixels, an end's handle 12 - the tail's handle about 26 from its O. */
+const PX = 37;
+const B = NOMINAL_BOND_LENGTH;
+const REACH = ATOM_PICK_RADIUS_RATIO * B;
+
+/**
+ * Ethanol's heavy atoms - O, C, C - and an arrow from the O's lone pair to
+ * the C-C bond, each atom with a stand-in under it taking the pointer as an
+ * atom does; where `beside` is given, one more atom drawn where it says from
+ * the arrow's tail, as far again from the O.
+ */
+async function drawn(beside?: (tail: P, o: P) => P) {
+  const doc = createWorkspaceDocument();
+  const store = storeOf(doc);
+  const st = () => store.getState();
+  const o = st().addAtom(0, 0, "O");
+  const c1 = st().addAtom(B, 0, "C");
+  const c2 = st().addAtom(1.5 * B, (Math.sqrt(3) / 2) * B, "C");
+  st().addBond(o, c1, 1);
+  st().addBond(c1, c2, 1);
+  const cc = doc.getState().model.bonds[1].id;
+  const id = st().addPush({ atom: o }, { bond: cc }, false);
+  // (bent by hand: where it goes, whatever is drawn beside it)
+  st().updatePush(id, { bend: { along: 0.5, out: 0.4 } });
+  const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+  const pressed: number[] = [];
+  const zoom = drawnZoomOf(PX);
+  const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
+  const root = createRoot(canvas);
+  const render = () => {
+    const model = doc.getState().model;
+    const atoms = model.atoms.map((x) => ({ id: x.id, x: x.x, y: x.y, el: x.el }));
+    const bonds = model.bonds.map((x) => ({ a: atoms.findIndex((y) => y.id === x.a), b: atoms.findIndex((y) => y.id === x.b), order: x.order }));
+    const lines = model.bonds.map((x) => ({ x1: atoms.find((y) => y.id === x.a)!.x, y1: atoms.find((y) => y.id === x.a)!.y, x2: atoms.find((y) => y.id === x.b)!.x, y2: atoms.find((y) => y.id === x.b)!.y }));
+    const laid = { atoms, bonds, opts, layout: { texts: [], lines }, laidAt: 1 } as unknown as DrawnLayout;
+    return root.render(
+      <EditorProvider tabId="t" document={doc}>
+        <DrawnLayoutContext.Provider value={laid}>
+          <DrawnZoomContext.Provider value={zoom}>
+            <PushArrows2D />
+            {atoms.map((at) => (
+              <mesh
+                key={at.id}
+                position={[at.x, at.y, 1e-3]}
+                onPointerMove={(e) => {
+                  st().setHoveredFromId(at.id);
+                  e.stopPropagation();
+                }}
+                onPointerOut={() => st().clearAtomHover()}
+                onPointerDown={(e) => {
+                  pressed.push(at.id);
+                  e.stopPropagation();
+                }}
+              >
+                <circleGeometry args={[REACH, 32]} />
+                <meshBasicMaterial visible={false} />
+              </mesh>
+            ))}
+          </DrawnZoomContext.Provider>
+        </DrawnLayoutContext.Provider>
+      </EditorProvider>
+    );
+  };
+  await act(async () => {
+    await root.configure({ gl: nothingDrawn() as never, events: pointerEvents, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, camera: { zoom: PX, position: [0, 0, 5] } });
+    render();
+  });
+  mounted.push(() => act(async () => void root.unmount()));
+  const state = (_roots as unknown as Map<HTMLCanvasElement, Root>).get(canvas)!.store.getState();
+  /** The arrow lit, or not, as far as it goes: frames drawn on from the last. */
+  let now = 0;
+  const light = async (on: boolean) => {
+    await act(async () => st().setHoveredPush(on ? id : null));
+    for (let t = 1; t <= 30; t++) await act(async () => advance((now += 16)));
+  };
+  // (where its ends are: read off their handles, lit)
+  const ends = async () => {
+    await light(true);
+    const at = (end: string) => (state.scene.getObjectByName(`push-${id}-${end}`) as THREE.Object3D).getWorldPosition(new THREE.Vector3());
+    const out = { from: at("from"), to: at("to") };
+    await light(false);
+    return out;
+  };
+  const O = { x: 0, y: 0 };
+  let near: { id: number; x: number; y: number } | null = null;
+  if (beside) {
+    const { from } = await ends();
+    const at = beside(from, O);
+    await act(async () => {
+      near = { id: st().addAtom(at.x, at.y, "C"), ...at };
+      render();
+    });
+  }
+  const { from, to } = await ends();
+  // (a pointer at a page point, as the page hears it - where everything is placed as a frame drawn would place it)
+  const pointer = (kind: "onPointerMove" | "onPointerDown", p: P) =>
+    act(async () => {
+      state.scene.updateMatrixWorld(true);
+      const e = { offsetX: 400 + p.x * PX, offsetY: 300 - p.y * PX, clientX: 400 + p.x * PX, clientY: 300 - p.y * PX, pointerId: 1, button: 0, type: kind === "onPointerMove" ? "pointermove" : "pointerdown", target: { setPointerCapture: () => undefined } };
+      state.events.handlers![kind](e);
+    });
+  const screen = (p: P) => ({ clientX: 400 + p.x * PX, clientY: 300 - p.y * PX, pointerId: 1, button: 0 });
+  /**
+   * A press at `p`, the pointer come there first: whose it is - an atom's
+   * (its id), the arrow's end taken hold of ("end": the arrow not bent as
+   * the pointer goes on), the arrow bent ("bend"), or nothing's.
+   */
+  const press = async (p: P) => {
+    await pointer("onPointerMove", p);
+    const before = pressed.length;
+    await pointer("onPointerDown", p);
+    if (pressed.length > before) return pressed[pressed.length - 1];
+    if (!st().panHold.active) return null;
+    const was = st().pushes[0];
+    await act(async () => onWindow("pointermove", screen({ x: p.x + 20 / PX, y: p.y + 20 / PX })));
+    const bent = st().pushes[0].bend !== was.bend;
+    await act(async () => onWindow("pointermove", screen(p)));
+    await act(async () => onWindow("pointerup", screen(p)));
+    // (the arrow as it was, for the next press: an end let go goes onto what it is let go on)
+    if (st().pushes[0] !== was) await act(async () => st().updatePush(id, { from: was.from, to: was.to, bend: was.bend ?? null }));
+    return bent ? "bend" : "end";
+  };
+  return { st, id, o, from, to, near: near as { id: number; x: number; y: number } | null, light, pointer, press };
+}
+
+/** The point `t` page units from `a` toward `b`. */
+const toward = (a: P, b: P, t: number): P => {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  return { x: a.x + ((b.x - a.x) * t) / d, y: a.y + ((b.y - a.y) * t) / d };
+};
+
+describe("an arrow's end beside an atom it does not end on", () => {
+  // (an atom 26 pixels from the tail's handle, on its far side from the O: the handle's centre past its reach, its edge within it)
+  const beside = (tail: P, o: P) => toward(tail, { x: 2 * tail.x - o.x, y: 2 * tail.y - o.y }, 26 / PX);
+
+  it("takes a press on its handle, lit before or not; the atom takes one midway and on itself", async () => {
+    const d = await drawn(beside);
+    const atom = d.near!;
+    expect(Math.hypot(atom.x - d.from.x, atom.y - d.from.y) * PX).toBeCloseTo(26, 0);
+    const overlap = toward(d.from, atom, 10.5 / PX);
+    // (unlit: the handle's centre is the end's, and the arrow lit by the pointer there)
+    expect(await d.press(d.from)).toBe("end");
+    expect(d.st().hoveredPush).toBe(d.id);
+    expect(d.st().hovered.atomId).toBeNull();
+    // (where the handle and the atom overlap, nearer the handle's centre: the end's, unlit; midway, and on the atom: the atom's)
+    await d.light(false);
+    expect(await d.press(overlap)).toBe("end");
+    await d.light(false);
+    expect(await d.press(toward(d.from, atom, 13.5 / PX))).toBe(atom.id);
+    expect(await d.press(atom)).toBe(atom.id);
+    // (lit: the same)
+    await d.light(true);
+    expect(await d.press(d.from)).toBe("end");
+    await d.light(true);
+    expect(await d.press(atom)).toBe(atom.id);
+  });
+});
+
+describe("an arrow's end beside the atom it is on", () => {
+  it("takes a press on its handle's centre; where the handle and the atom overlap, the atom's while the arrow is unlit and the end's once lit", async () => {
+    const d = await drawn();
+    const O = { x: 0, y: 0 };
+    // (the tail's handle about 26 pixels from its O: its centre past the O's reach, its edge within it)
+    expect(Math.hypot(d.from.x, d.from.y) * PX).toBeCloseTo(26, 0);
+    const overlap = toward(d.from, O, 10.5 / PX);
+    expect(Math.hypot(overlap.x, overlap.y)).toBeLessThan(REACH);
+    // (unlit: the handle's centre the end's, the overlap the atom's)
+    expect(await d.press(d.from)).toBe("end");
+    await d.light(false);
+    expect(await d.press(overlap)).toBe(d.o);
+    expect(d.st().hoveredPush).toBeNull();
+    // (lit: the overlap the end's - nearer its centre than the atom's; the atom's centre the atom's)
+    await d.light(true);
+    expect(await d.press(overlap)).toBe("end");
+    await d.light(true);
+    expect(await d.press(O)).toBe(d.o);
+  });
+});
+
+describe("an arrow's end far from any atom", () => {
+  it("takes a press on its handle, lit before or not", async () => {
+    const d = await drawn();
+    // (its head at the C-C bond's middle: no atom within reach of the handle)
+    expect(Math.hypot(d.to.x - B, d.to.y) - REACH).toBeGreaterThan(12 / PX);
+    await d.light(true);
+    expect(await d.press(d.to)).toBe("end");
+    await d.light(false);
+    expect(await d.press(d.to)).toBe("end");
+  });
+});
