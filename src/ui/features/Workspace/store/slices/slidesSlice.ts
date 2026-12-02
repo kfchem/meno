@@ -75,7 +75,7 @@ export function createSlidesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
           box,
         ),
       );
-      st.selectCaptions(st.captions.filter((c) => c.arrow == null && within(c)).map((c) => c.id));
+      st.selectCaptions(st.captions.filter((c) => within(c)).map((c) => c.id));
       // (and the shapes whose middles lie in it)
       st.selectShapes(st.shapes.filter((x) => within(middleOf(x))).map((x) => x.id));
       st.selectFlow(flowIn(st, "box", box));

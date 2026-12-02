@@ -211,7 +211,7 @@ export default function Selection2D() {
         // (and arrows standing wholly in it - each end and corner - and "+" signs, by their middles: those among the atoms it takes are carried with them, once)
         s.selectArrows(arrowsIn(s.arrows, kind, points), add);
         s.selectPluses(molecules3dIn(s.pluses.map((x) => ({ id: x.id, at: x })), kind, points), add);
-        // (and words on the page over no arrow, by where they stand)
+        // (and words on the page, those over an arrow too, by where they stand)
         s.selectCaptions(wordsIn(s.captions, kind, points), add);
         s.selectFlow(flowIn(s, kind, points), add);
         s.setSel({ atoms, bonds }, taken.length ? taken[taken.length - 1] : s.selAnchor);
