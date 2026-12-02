@@ -63,11 +63,13 @@ export type LayoutJob = {
    */
   recognised?: Map<number, number>;
   /**
-   * The atoms, by id, whose stored depth holds no projection the chemist chose (projections/projection `sugarDepthLost`): a sugar's ring in
-   * depth with an atom off its place, or Meno's own chair of every unit. Its depth states the configuration as before, but no ring is kept
-   * in perspective by it.
+   * The atoms, by id, whose stored depth keeps no ring in perspective (chem/cleanUp, from projections/projection `sugarDepthLost`): a sugar's
+   * ring in depth with an atom off its place, and Meno's own chair of the units where it is laid aside. Its depth states the configuration as
+   * before.
    */
   depthLost?: ReadonlySet<number>;
+  /** The atoms, by id, of Meno's own chair of the sugar units (projections/projection `sugarDepthLost`): not taken as in depth when the layout chooses chairs. */
+  depthOwn?: ReadonlySet<number>;
   /** The axes and cumulenes of `input` are the structure's own text's, given in place of what its drawing says (`laidOut`): the drawing's reading of them is not to be kept. */
   given?: true;
   /**
@@ -392,12 +394,12 @@ const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 /**
  * `job` with its sugars laid out flat, where they are to be: the style says so, *Draw flat* asks it (`flat`), or a sugar's ring of the part
  * is drawn in perspective already - kept as it lies (chem/projectionKept), and not drawn again as Meno's chair. A depth that holds no
- * projection the chemist chose (`LayoutJob.depthLost`: Meno's own chair of every unit, or a ring off its places) keeps nothing. Else as it
+ * projection the chemist chose (`LayoutJob.depthLost`, `depthOwn`: a ring off its places, Meno's own chair of every unit) keeps nothing. Else as it
  * is: each sugar a chair where it is known which (lib/layout/sugarChairs).
  */
 export function withSugarsAsStyled(job: LayoutJob, part: Model, style: Pick<DrawingStyle, "sugars"> | undefined, flat = false): LayoutJob {
   // (in depth: a depth stored that still holds a projection, or a ring read as drawn in perspective with none - `LayoutJob.recognised`)
-  const stored = (id: number) => part.atoms.find((a) => a.id === id)?.z != null && !job.depthLost?.has(id);
+  const stored = (id: number) => part.atoms.find((a) => a.id === id)?.z != null && !job.depthLost?.has(id) && !job.depthOwn?.has(id);
   const inDepth = job.ids.flatMap((id, i) => (stored(id) || job.recognised?.has(i) ? [i] : []));
   const units = inDepth.length ? factsOf(job.input).sugars.unitAt : new Map<number, number>();
   const kept = inDepth.some((i) => units.has(i));

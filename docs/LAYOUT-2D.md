@@ -826,9 +826,10 @@ the flat drawing has not, or where they do not read back as the compound. A ring
 - a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
 in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no
 projection the chemist chose, and nor does Meno's own chair of a unit: where every sugar unit's ring in depth is one of these two,
-Clean-up of the whole structure draws the compound the drawing states as this section draws it, every unit alike - all chairs, or all
-flat where the chairs are not drawn or the style says *Flat* - its depth read for the configuration only (`projections/projection`
-`sugarDepthLost`). Where an atom was pulled so far that the drawing states another configuration at the centres beside it (the page
+Clean-up of the whole structure asks for the compound the drawing states as this section draws it, its depth read for the
+configuration only (`projections/projection` `sugarDepthLost`). Where a ring was moved off its places, or the style says *Flat*, it is
+so drawn, every unit alike - all chairs, or all flat. Otherwise a unit's own chair stays as it lies where the layout draws the
+structure flat for a reason of its own (beta-D-mannose, a label it cannot clear): only *Draw as chair* puts such a chair there. Where an atom was pulled so far that the drawing states another configuration at the centres beside it (the page
 says so as it happens), that is the compound drawn. Any other ring in perspective is kept as it lies. The workspace's drawing style can
 draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
 

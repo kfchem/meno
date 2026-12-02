@@ -44,18 +44,18 @@ function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
 }
 
 /**
- * The atoms of the structure of the atoms `ids` whose stored depth holds no projection the chemist chose, by id - the sugar units' ring
- * atoms carrying a depth that Clean-up of the whole structure draws as the layout draws the compound the drawing states, keeping none of
- * them as they lie. A sugar unit's (lib/chem/perception/sugars) ring in depth that is no chair and no Haworth ring of the tool's as it lies
- * (./rings `projectionsIn`) - an atom of it moved off its place - is so always. And where every sugar unit's ring in depth is either so or
- * Meno's own chair of its unit (`ownSugarChair`), no ring of a sugar is a projection the chemist chose: every one of them is so, so that one
- * kind of sugar drawing holds for the structure - all chairs where the layout draws chairs, all flat where it draws flat. A chair flipped, a
- * Haworth ring, a chair of a unit not in the chair Meno draws it in, beside them, keeps the units' rings that are still projections as they
- * lie. The depth still states the configuration, read from it as before. Empty where there is none.
+ * The sugar units' ring atoms of the structure of the atoms `ids` whose stored depth holds no projection the chemist chose, by id, in two
+ * kinds. `lost`: the ring atoms, carrying a depth, of a unit (lib/chem/perception/sugars) whose ring is no chair and no Haworth ring of the
+ * tool's as it lies (./rings `projectionsIn`) - an atom of it moved off its place; Clean-up of the whole structure keeps none of them and
+ * draws the compound the drawing states as the layout draws it. `own`: where no other projection the chemist chose (a chair flipped, a
+ * Haworth ring) is among the units, those of each unit drawn as Meno's own chair of it (`ownSugarChair`): the layout is asked for its own
+ * drawing, and the chair on the page is laid aside only where the style draws sugars flat or a unit is `lost` - else, where the layout draws
+ * the structure flat for a reason of its own, it is kept as it lies (chem/cleanUp). The depth still states the configuration, read from it
+ * as before.
  */
-export function sugarDepthLost(model: Model, ids: ReadonlySet<number>): Set<number> {
+export function sugarDepthLost(model: Model, ids: ReadonlySet<number>): { lost: Set<number>; own: Set<number> } {
   const part: Model = { ...model, atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
-  if (!part.atoms.some((a) => a.z != null)) return new Set();
+  if (!part.atoms.some((a) => a.z != null)) return { lost: new Set(), own: new Set() };
   // (the structure as the drawing states it, its configuration read as identity reads it, by atom index)
   const { input } = identityInputOf(part);
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
@@ -72,7 +72,7 @@ export function sugarDepthLost(model: Model, ids: ReadonlySet<number>): Set<numb
     if (!to) chosen = true;
     else for (const a of ring) if (a.z != null) to.add(a.id);
   }
-  return chosen ? lost : new Set([...lost, ...own]);
+  return { lost, own: chosen ? new Set() : own };
 }
 
 /** Whether a projection found is a sugar unit's ring drawn in the chair Meno draws the unit in (lib/chem/perception/chairChoice `knownChair`). */

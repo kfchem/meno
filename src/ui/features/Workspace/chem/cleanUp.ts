@@ -186,9 +186,12 @@ async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>, sty
     const all = new Set(written.atoms.map((a) => a.id));
     // (a sugar's ring in depth that holds no projection the chemist chose - off its places, or Meno's own chair of every unit: drawn as the
     //  layout draws the compound - projections/projection `sugarDepthLost`)
-    const lost = flat ? new Set<number>() : sugarDepthLost(written, all);
+    const { lost, own } = flat ? { lost: new Set<number>(), own: new Set<number>() } : sugarDepthLost(written, all);
+    // (Meno's own chairs laid aside where the style draws sugars flat or a unit is drawn afresh - one kind of drawing; else kept where the
+    //  layout draws the structure flat for a reason of its own: only the chemist's Draw as chair puts such a chair there)
+    const aside = style?.sugars === "flat" || lost.size ? new Set([...lost, ...own]) : lost;
     const read = layoutJob(written);
-    const job = withSugarsAsStyled(lost.size ? { ...read, depthLost: lost } : read, written, style, flat);
+    const job = withSugarsAsStyled({ ...read, ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) }, written, style, flat);
     const laid = await layOut(job.input);
     const hidden = hiddenIn(job.input, laid);
     if (!best || hidden < best.hidden) best = { labels, part: written, job, laid, hidden };

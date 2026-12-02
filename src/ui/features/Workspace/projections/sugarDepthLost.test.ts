@@ -101,7 +101,7 @@ describe("Clean-up of a sugar's chair with a ring atom off its place", () => {
     const p = await laidOut(GLUCOSE);
     moved(p, 7, by);
     const was = p.doc.getState().model;
-    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).size).toBe(6);
+    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).lost.size).toBe(6);
     await cleanUp(p.store);
     const now = p.doc.getState().model;
     expectSameDrawing(now, ref);
@@ -114,7 +114,7 @@ describe("Clean-up of a sugar's chair with a ring atom off its place", () => {
   it("untouched: Meno's own chair, no projection the chemist chose, drawn again the same", async () => {
     const p = await laidOut(GLUCOSE);
     const was = p.doc.getState().model;
-    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).size).toBe(6);
+    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).own.size).toBe(6);
     await cleanUp(p.store);
     expectSameDrawing(p.doc.getState().model, was);
   });
@@ -238,21 +238,28 @@ describe("the style's Sugars: Flat", () => {
 });
 
 describe("Draw as chair, and a ring that is no sugar's", () => {
-  it("beta-D-mannose, which the layout draws flat, put as a chair by Draw as chair: the layout's flat drawing, moved atom or not", async () => {
-    // (the tool puts mannose in the chair Meno names for it - Meno's own chair, no projection the chemist chose - and the layout draws
-    // mannose flat: one kind of sugar drawing, the layout's)
+  it("beta-D-mannose, which the layout draws flat, put as a chair by Draw as chair: kept exactly; with a ring atom moved, or in the style Flat: the layout's flat drawing", async () => {
+    // (the layout never draws mannose as a chair - a label it cannot clear - so a mannose chair on the page is the chemist's choice, kept;
+    // pulled off its places it states no projection any more, and in a style that draws sugars flat the standard drawing is flat)
     const flat = drawnFromSmiles(MANNOSE);
     const made = chairFromFlat(flat, 5);
     if (!made || "refused" in made) throw new Error("no chair");
     const ring = unitRings(MANNOSE)[0];
     const ref = (await laidOut(MANNOSE)).doc.getState().model;
-    const chair = pageOf(withChair(flat, made));
-    await cleanUp(chair.store);
-    expectSameDrawing(chair.doc.getState().model, ref);
+    const kept = pageOf(withChair(flat, made));
+    const chair = kept.doc.getState().model;
+    await cleanUp(kept.store);
+    const now = kept.doc.getState().model;
+    for (const id of ring) expect([at(now, id).x, at(now, id).y, at(now, id).z]).toEqual([at(chair, id).x, at(chair, id).y, at(chair, id).z]);
     const damaged = pageOf(withChair(flat, made));
     moved(damaged, ring[2], 0.1);
     await cleanUp(damaged.store);
     expectSameDrawing(damaged.doc.getState().model, ref);
+    const styled = pageOf(withChair(flat, made));
+    await laidOutFlatStyle(styled);
+    await cleanUp(styled.store);
+    expect(inDepth(styled.doc.getState().model)).toBe(0);
+    expectSameDrawing(styled.doc.getState().model, ref);
   });
 
   it("a cyclohexanol chair put down by Draw as chair, a ring atom moved: kept as it lies - no sugar", async () => {
@@ -262,7 +269,7 @@ describe("Draw as chair, and a ring that is no sugar's", () => {
     const p = pageOf(withChair(flat, made));
     moved(p, 4, 0.3);
     const was = p.doc.getState().model;
-    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).size).toBe(0);
+    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).lost.size).toBe(0);
     await cleanUp(p.store);
     const now = p.doc.getState().model;
     for (const id of [2, 3, 4, 5, 6, 7]) expect([at(now, id).x, at(now, id).y, at(now, id).z]).toEqual([at(was, id).x, at(was, id).y, at(was, id).z]);

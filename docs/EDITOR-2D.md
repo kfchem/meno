@@ -3171,10 +3171,13 @@ lipids each have their own way of being drawn, which it should know.
        finds them, that is not Meno's own chair of the unit. An atom of
        it moved off its place, by a tenth of a bond as much as by half,
        the ring reads as none. Where every sugar unit's ring in depth is
-       Meno's own chair or reads as none, no sugar ring is kept: the
-       compound the drawing states is drawn as the layout draws it
-       (docs/LAYOUT-2D.md, *Sugars and nucleosides*), every unit alike -
-       all chairs, or all flat - the stored depth read for its
+       Meno's own chair or reads as none, the compound the drawing
+       states is drawn as the layout draws it (docs/LAYOUT-2D.md, *Sugars
+       and nucleosides*): where a ring reads as none, or the style's
+       *Sugars* is *Flat*, no sugar ring is kept, every unit alike - all
+       chairs, or all flat; otherwise an own chair is kept as it lies
+       where the layout draws the structure flat for a reason of its own
+       (a mannose chair put by *Draw as chair*) - the stored depth read for its
        configuration only (`projections/projection` `sugarDepthLost`,
        asked once for both the choice of a chair and what is kept). A
        pull that changes the configuration the drawing states, as the
