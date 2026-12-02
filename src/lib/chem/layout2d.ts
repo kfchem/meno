@@ -4267,10 +4267,6 @@ function primitivesOf(
   const joins = joinsAtAtoms(atoms, bonds, opts, deg, doubleSides);
   // (a join in the colour its bonds share, where they share one)
   const joinColor = (i: number) => sameColor(adjBonds.get(i) ?? []);
-  for (const i of roundJoins ? joins.caps : []) {
-    const color = joinColor(i);
-    fills.push({ c: { x: atoms[i].x, y: atoms[i].y }, r: rWorld, ...(color ? { color } : {}) });
-  }
   if (!roundJoins) {
     for (const [i, dirs] of joins.mitres) {
       const color = joinColor(i);
@@ -4340,15 +4336,29 @@ function primitivesOf(
   // (every bond is built before any is broken: a bond behind is cut by the width of what is drawn in front of it)
   // (a drawing whose lines thin out with the zoom, the page's, keeps no least clear space either: its gap scales with it - leastLinePx)
   const breakWith = { zoom, round: roundJoins, raster: !opts.thinDrawn && (opts.minLinePx ?? 1) > 0 };
+  // (of a bond broken behind another, the pieces kept: what its ends, meets and bends - and a join at its atom - are kept by)
+  const brokenInk = new Map<Bond, { lines: LineSeg[]; polys: Poly[] }>();
   for (const b of bonds) {
     const r = drawn.get(b)!;
     const behind = brokenBehind(atoms, bonds, b, r, drawn, rWorld, breakWith, depthOf);
     const tint = <T extends object>(x: T): T & { color?: string } => (b.color ? { ...x, color: b.color } : x);
     lines.push(...behind.lines.map(tint));
     polys.push(...behind.polys.map(tint));
-    meets.push(...(r.meets ?? []).map(tint));
-    freeEnds.push(...[...(r.ends ?? []), ...behind.ends].map(tint));
-    bends.push(...(r.bends ?? []).map(tint));
+    // (of a piece of the bond not drawn, nothing is drawn: a round end, a meet or a bend is the piece's it lies on, kept with it)
+    const broken = behind.lines !== r.lines || behind.polys !== r.polys;
+    if (broken) brokenInk.set(b, behind);
+    const kept = <T,>(at: (x: T) => Vec2) => (x: T) => !broken || inkHolds(behind, at(x), zoom);
+    meets.push(...(r.meets ?? []).filter(kept((m: Meet) => m.at)).map(tint));
+    freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint));
+    bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint));
+  }
+  // a join at an atom, round: kept where a bond there is drawn to it - not where every bond reaching it is broken and its piece there not drawn
+  for (const i of roundJoins ? joins.caps : []) {
+    const at = { x: atoms[i].x, y: atoms[i].y };
+    const here = adjBonds.get(i) ?? [];
+    if (here.some((b) => brokenInk.has(b)) && !here.some((b) => inkHolds(brokenInk.get(b) ?? drawn.get(b)!, at, zoom))) continue;
+    const color = joinColor(i);
+    fills.push({ c: at, r: rWorld, ...(color ? { color } : {}) });
   }
   // a ring in perspective: where its bold edges and wedges meet, the outer
   // corner filled to a point
@@ -4614,6 +4624,35 @@ function lineShape(l: LineSeg, half: number): Vec2[] {
     { x: l.x2 - n.x, y: l.y2 - n.y },
     { x: l.x1 - n.x, y: l.y1 - n.y },
   ];
+}
+
+/**
+ * Whether the ink of a bond - its lines, each as wide as it is drawn, and its shapes - holds `at`, within or on its edge: where a round
+ * end, a meet or a bend of the bond lies on a piece of it that is drawn.
+ */
+function inkHolds(ink: { lines: readonly LineSeg[]; polys: readonly Poly[] }, at: Vec2, zoom: number): boolean {
+  const near = 1e-7;
+  for (const l of ink.lines) {
+    const d = { x: l.x2 - l.x1, y: l.y2 - l.y1 };
+    const len2 = vdot(d, d);
+    const t = len2 > 0 ? Math.min(1, Math.max(0, vdot(vsub(at, { x: l.x1, y: l.y1 }), d) / len2)) : 0;
+    if (vlen(vsub(at, { x: l.x1 + d.x * t, y: l.y1 + d.y * t })) <= pxToWorld(l.widthPx, zoom) / 2 + near) return true;
+  }
+  for (const poly of ink.polys) {
+    const pts = poly.points;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [p, q] = [pts[i], pts[j]];
+      if (p.y > at.y !== q.y > at.y && at.x < ((q.x - p.x) * (at.y - p.y)) / (q.y - p.y) + p.x) inside = !inside;
+      // (on an edge: a cut piece's uncut end has the line's end at the middle of its edge)
+      const e = vsub(q, p);
+      const len2 = vdot(e, e);
+      const t = len2 > 0 ? Math.min(1, Math.max(0, vdot(vsub(at, p), e) / len2)) : 0;
+      if (vlen(vsub(at, { x: p.x + e.x * t, y: p.y + e.y * t })) <= near) return true;
+    }
+    if (inside) return true;
+  }
+  return false;
 }
 
 /**
