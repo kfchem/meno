@@ -17,6 +17,9 @@ export const DURATION = {
   move: 0.22,
 } as const;
 
+/** How long the pointer rests on something before its tip shows, in ms: a default chosen here, so that crossing a thing shows no tip. */
+export const TIP_WAIT_MS = 400;
+
 /** The easing of all of it: quick out of the start, settling gently (CSS's `--ease-meno`). */
 export const EASE: [number, number, number, number] = [0.2, 0.8, 0.2, 1];
 

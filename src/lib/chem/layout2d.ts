@@ -602,9 +602,9 @@ function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
 }
 
 /**
- * Something of a molecule in 3D as a picture shows it, as seen: a ball,
- * shaded as if lit from above right, or a stick from end to end. A picture
- * draws them in the order given, from the back forward, over the drawing.
+ * Something of a molecule in 3D as seen, from the back forward: a ball, or a
+ * stick from end to end - where the molecule is on the page. A picture shows
+ * the molecule itself only as the image it was drawn as (`Layout.solidsImage`).
  */
 export type SolidMark =
   | { kind: "ball"; c: Vec2; r: number; color: string }
@@ -648,18 +648,6 @@ export function measureLabelBox(
   };
 }
 
-/** A ball's shading: its colour lightened where the light falls, darkened at its edge away from it. */
-export const BALL_SHADE = { light: 0.4, dark: 0.42, focus: { x: 0.18, y: 0.18 } } as const;
-
-/** A colour (#rrggbb) mixed towards white (`t` > 0) or black (`t` < 0), as #rrggbb. */
-export function shadeOf(hex: string, t: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  const n = m ? parseInt(m[1], 16) : 0x808080;
-  const mix = (c: number) => Math.round(t >= 0 ? c + (255 - c) * t : c * (1 + t));
-  const r = mix((n >> 16) & 0xff), g = mix((n >> 8) & 0xff), b = mix(n & 0xff);
-  return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
-}
-
 export type Layout = {
   /** Shapes on the page, under all of it, from the back. */
   shapes?: ShapeMark[];
@@ -679,9 +667,9 @@ export type Layout = {
   /**
    * The same molecules drawn as the canvas draws them, lit and in depth, as
    * an image (a data URL) and where on the page it goes: a picture shows
-   * that rather than the marks, which as flat discs one over another cannot
-   * show balls running into one another. With no href, the image is drawn
-   * under the SVG by whoever draws it, and the SVG holds only what is over it.
+   * them only so - without it, a picture of a layout that holds them is
+   * refused (`SolidsNotDrawn`). With no href, the image is drawn under the
+   * SVG by whoever draws it, and the SVG holds only what is over it.
    */
   solidsImage?: { href: string; bounds: { min: Vec2; max: Vec2 } };
   /** Measurements on the molecules in 3D, drawn over them. */
@@ -5866,6 +5854,24 @@ function svgLabel(
 }
 
 /**
+ * A drawing that holds molecules in 3D, asked to be written as a picture
+ * without the image they were drawn as (`Layout.solidsImage`, or the bitmap
+ * an EMF is given): a molecule in 3D is in a picture only as it was drawn,
+ * never as flat marks standing in for it, and never left out of it.
+ */
+export class SolidsNotDrawn extends Error {
+  constructor() {
+    super("The molecules in 3D were not drawn, so no picture of them is made.");
+    this.name = "SolidsNotDrawn";
+  }
+}
+
+/** Whether `layout` holds molecules in 3D - their balls and sticks, or a measurement's lines on them - which a picture shows only as their image. */
+export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean {
+  return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0);
+}
+
+/**
  * The same drawing as the canvas, as SVG. Everything is written in the
  * coordinates the layout is in: a line's width and a label's font size are
  * converted out of pixels with the zoom the layout was built for, so the
@@ -5873,6 +5879,7 @@ function svgLabel(
  * layout was built for is kept as the SVG's own width and height.
  */
 export function createSVG(layout: Layout, opts: LayoutOptions): string {
+  if (solidsHeld(layout) && !layout.solidsImage) throw new SolidsNotDrawn();
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const toCoord = (px: number) => px / zoom;
   const b = expandBounds(layout.bounds, toCoord(opts.paddingPx));
@@ -5967,19 +5974,17 @@ export function createSVG(layout: Layout, opts: LayoutOptions): string {
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
-  s += img
-    ? img.href
-      ? `<image href="${xmlAttr(img.href)}" x="${img.bounds.min.x}" y="${-img.bounds.max.y}"` +
-        ` width="${img.bounds.max.x - img.bounds.min.x}" height="${img.bounds.max.y - img.bounds.min.y}" preserveAspectRatio="none" />`
-      : ""
-    : svgSolids(layout.solids ?? []);
+  if (img?.href) {
+    s += `<image href="${xmlAttr(img.href)}" x="${img.bounds.min.x}" y="${-img.bounds.max.y}"` +
+      ` width="${img.bounds.max.x - img.bounds.min.x}" height="${img.bounds.max.y - img.bounds.min.y}" preserveAspectRatio="none" />`;
+  }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
     s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill));
   }
-  // (with the molecules an image, their measurements' lines and fans are in
-  // it, in depth among the atoms: only the values are written over it)
-  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily, !img);
+  // (their measurements' lines and fans are in the molecules' image, in
+  // depth among the atoms: only the values are written over it)
+  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily);
   // a pen's writing, over everything
   for (const k of layout.inks ?? []) if (k.over) s += svgInk(k);
   s += `</svg>`;
@@ -5996,28 +6001,17 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
   return css && /^#[0-9a-f]{6}$/i.test(css) ? css : otherwise;
 }
 
-/** A measurement as an SVG draws it: its fan, its lines, and its value on its white ground. */
-function svgMeasure(m: MeasureMark, family: string | undefined, lines = true): string {
-  let s = "";
-  for (const [a, b, c] of lines ? m.fan : []) {
-    s += `<path d="M${a.x} ${-a.y}L${b.x} ${-b.y}L${c.x} ${-c.y}Z" fill="${xmlAttr(m.color)}" fill-opacity="${m.fanOpacity}" stroke="none" />`;
-  }
-  for (const [a, b] of lines ? m.lines : []) {
-    s += `<line x1="${a.x}" y1="${-a.y}" x2="${b.x}" y2="${-b.y}" stroke="${xmlAttr(m.color)}" stroke-width="${m.width}" stroke-linecap="butt" />`;
-  }
+/** A measurement's value as an SVG writes it, on its white ground. */
+function svgMeasure(m: MeasureMark, family: string | undefined): string {
   const box = measureLabelBox(m, family);
-  s +=
+  return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +
     `<text x="${box.baseline.x}" y="${-box.baseline.y}" font-family="${xmlAttr(fontStack(family ?? "Arial"))}"` +
-    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`;
-  return s;
+    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`
+  );
 }
 
-/**
- * Molecules in 3D as an SVG draws them: each ball filled with a radial
- * gradient of its colour, light where the light falls, each stick a line.
- */
 /** How far molecules in 3D reach on the page, drawn as their marks are; null with none. */
 export function solidsBounds(marks: readonly SolidMark[]): { min: Vec2; max: Vec2 } | null {
   if (!marks.length) return null;
@@ -6037,31 +6031,4 @@ export function solidsBounds(marks: readonly SolidMark[]): { min: Vec2; max: Vec
     }
   }
   return { min, max };
-}
-
-function svgSolids(marks: SolidMark[]): string {
-  if (!marks.length) return "";
-  const ids = new Map<string, string>();
-  let defs = "";
-  for (const m of marks) {
-    if (m.kind !== "ball" || ids.has(m.color)) continue;
-    const id = `ball${ids.size}`;
-    ids.set(m.color, id);
-    const fx = 0.5 + BALL_SHADE.focus.x;
-    const fy = 0.5 - BALL_SHADE.focus.y;
-    defs +=
-      `<radialGradient id="${id}" cx="0.5" cy="0.5" r="0.5" fx="${fx}" fy="${fy}">` +
-      `<stop offset="0" stop-color="${shadeOf(m.color, BALL_SHADE.light)}"/>` +
-      `<stop offset="0.6" stop-color="${xmlAttr(m.color)}"/>` +
-      `<stop offset="1" stop-color="${shadeOf(m.color, -BALL_SHADE.dark)}"/>` +
-      `</radialGradient>`;
-  }
-  let s = defs ? `<defs>${defs}</defs>` : "";
-  for (const m of marks) {
-    s +=
-      m.kind === "ball"
-        ? `<circle cx="${m.c.x}" cy="${-m.c.y}" r="${m.r}" fill="url(#${ids.get(m.color)})" stroke="none" />`
-        : `<line x1="${m.a.x}" y1="${-m.a.y}" x2="${m.b.x}" y2="${-m.b.y}" stroke="${xmlAttr(m.color)}" stroke-width="${m.width}" stroke-linecap="butt" />`;
-  }
-  return s;
 }

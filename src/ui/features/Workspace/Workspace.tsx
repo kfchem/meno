@@ -246,7 +246,7 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { namedDrawn, putDownSmiles } from "./utils/quickAddSmiles";
+import { namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -408,6 +408,12 @@ function WorkspaceContent({
   // the plugins that fill the chemistry roles: their marks on the structure
   // and R/S on request; and clean-up, by Meno's own layout engine (chem/cleanUp)
   const store = useEditorStore();
+  // (whether this workspace is still open: a name looked up from its Quick Add, answered after its tab was closed, is dropped)
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   // (how finely the canvas is drawn, as Settings has it: a change shows at once)
   const canvasRatio = useCanvasRatio();
   // (no menu over a talk)
@@ -2203,14 +2209,20 @@ function WorkspaceContent({
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
               putDownSmiles(store, quickAdd, namedDrawn(label));
             }}
-            onFound={async (found, service) => {
+            onFound={async (found, service, ask) => {
               // (a compound found by its name: its SMILES drawn as a typed one is - but only where Meno reads it as the service's
               //  formula and charge; its stereo left undefined there drawn open, and said, never given: chem/nameLookup)
               const read = await structureFromSmiles(found.smiles, style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
-              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read), addedName(found)) && said) setChemError(said);
+              // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
+              //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
+              if (!here.current) return;
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) setChemError(said);
+            }}
+            onSaid={(words) => {
+              if (here.current) setChemError(words);
             }}
             onCoordinates={(structures) => {
               const { at } = quickAdd;
