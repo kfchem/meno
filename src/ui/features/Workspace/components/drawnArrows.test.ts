@@ -52,3 +52,14 @@ describe("an arrow put down by itself", () => {
     expect([...wordsKeptBy({ arrows, captions: words }, 1, [99], { fontPx: fs }, ACS_LABEL_SET)]).toEqual([[99, null]]);
   });
 });
+
+describe("an arrow moved alone along under its words", () => {
+  it("keeps them as its words and is drawn as long as it was made, once they stand off its middle", () => {
+    // (the arrow moved 15 along: "THF" over it at 15 back from its middle, outside a sixth of 40)
+    const moved = [{ id: 1, x: 15, y: 0, angle: 0, length: 40 }];
+    const words: Caption[] = [{ id: 7, x: 0, y: 8, text: "THF", arrow: 1 }];
+    expect([...wordsKeptBy({ arrows: moved, captions: words }, 1, [7], { fontPx: fs }, ACS_LABEL_SET)]).toEqual([[7, 1]]);
+    expect(drawnArrows({ arrows: moved, captions: words, wordsWriting: null }, null, { fontPx: fs }, ACS_LABEL_SET)[0].length).toBe(40);
+    expect(arrowsBeside({ arrows: moved, captions: words }, { fontPx: fs }, ACS_LABEL_SET)[0].length).toBe(40);
+  });
+});
