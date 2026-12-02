@@ -13,6 +13,7 @@ import { sugarDepthLost } from "./projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { drawnWritten } from "../workflow/structuresTable";
 
 // Clean-up of a whole structure and a sugar's ring in depth with an atom moved off its place (docs/EDITOR-2D.md, *Drawn in perspective*):
 // such a ring reads as no projection any more, so the unit is drawn as the layout draws that sugar; a ring that still reads as a projection
@@ -41,6 +42,33 @@ async function laidOut(smiles: string) {
   await cleanUp(p.store);
   return p;
 }
+
+/** A page holding the SMILES as the layout draws it, in the drawing style whose *Sugars* item is *Flat*. */
+async function laidOutFlatStyle(p: ReturnType<typeof pageOf>) {
+  const style = p.store.getState().docStyle;
+  p.store.getState().setDocumentStyle({ ...style, changes: { ...style.changes, sugars: "flat" } });
+}
+
+/**
+ * Ring atom `id` put across the line through its two ring neighbours, its depth as it was - a pull so far that the drawing states the
+ * other configuration at the centres beside it, as the page says when it happens.
+ */
+function pulledAcross(p: ReturnType<typeof pageOf>, id: number) {
+  const m = p.doc.getState().model;
+  const [u, v] = m.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : [])).map((n) => at(m, n)).filter((a) => a.z != null);
+  const a = at(m, id);
+  const [dx, dy] = [v.x - u.x, v.y - u.y];
+  const t = ((a.x - u.x) * dx + (a.y - u.y) * dy) / (dx * dx + dy * dy);
+  p.store.getState().moveAtoms([{ id, x: 2 * (u.x + t * dx) - a.x, y: 2 * (u.y + t * dy) - a.y }], "drag");
+}
+
+/** Every distance between two atoms of the drawing other than H, in bonds, in order: the same picture, wherever it stands and whatever its atoms' ids. */
+const shape = (m: Model) => {
+  const heavy = m.atoms.filter((a) => a.el !== "H");
+  return heavy.flatMap((a, i) => heavy.slice(i + 1).map((b) => Math.round((Math.hypot(a.x - b.x, a.y - b.y) / L) * 1e4) / 1e4)).sort((p, q) => p - q);
+};
+const inDepth = (m: Model) => m.atoms.filter((a) => a.z != null).length;
+const wedged = (m: Model) => m.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").length;
 
 /** Atom `id` moved `by` bonds to the right, as a drag moves it: its depth as it was. */
 function moved(p: ReturnType<typeof pageOf>, id: number, by: number) {
@@ -83,10 +111,10 @@ describe("Clean-up of a sugar's chair with a ring atom off its place", () => {
     expect(places(p.doc.getState().model)).toEqual(places(was));
   });
 
-  it("untouched: the same drawing, and no depth taken as lost", async () => {
+  it("untouched: Meno's own chair, no projection the chemist chose, drawn again the same", async () => {
     const p = await laidOut(GLUCOSE);
     const was = p.doc.getState().model;
-    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).size).toBe(0);
+    expect(sugarDepthLost(was, new Set(was.atoms.map((a) => a.id))).size).toBe(6);
     await cleanUp(p.store);
     expectSameDrawing(p.doc.getState().model, was);
   });
@@ -142,8 +170,10 @@ describe("Clean-up of lactose with a ring atom of one unit off its place", () =>
   });
 
   it("one unit flipped by Flip chair, a ring atom of the other moved: refused as with the flipped unit alone, nothing moved", async () => {
-    // (one kept projection lays the structure's sugars flat, as a ring in perspective always has; laid out so onto the flipped chair, lactose
-    // would put one atom on another - as it would with no atom moved - so Clean-up leaves it as drawn and says so)
+    // (a chair flipped is a projection the chemist chose and is kept; one kept projection lays the structure's sugars flat, as a ring in
+    // perspective always has, and lactose laid out so onto the flipped chair would put one atom on another - as with no atom moved - so
+    // Clean-up leaves it as drawn and says so. The menu offers *Flip chair* only on a structure holding one chair, so no chain is flipped
+    // from it today: the flip's moves are placed here as the tool makes them, to pin the rule for a chain that holds a chemist's projection)
     const p = await laidOut(LACTOSE);
     const [one, other] = unitRings(LACTOSE);
     const m = p.doc.getState().model;
@@ -160,19 +190,65 @@ describe("Clean-up of lactose with a ring atom of one unit off its place", () =>
   });
 });
 
-describe("what is kept as it was", () => {
-  it("beta-D-mannose, which the layout draws flat, put as a chair by Draw as chair: kept; with a ring atom moved: the layout's flat ring", async () => {
+describe("a pull that changes the configuration the drawing states", () => {
+  // (pulled across its neighbours, a ring atom makes the drawing state another compound; Clean-up draws the compound now stated as the
+  // layout draws it - every unit alike, nothing of the old chairs kept - the same picture as that compound's SMILES laid out afresh)
+  it("lactose, the galactose unit's C1 pulled across: the compound now stated, as the layout draws it, both units flat and nothing on anything", async () => {
+    // (C1 of the galactose unit turned over: the alpha-galactoside, whose chairs the layout draws flat, so both units are flat - before
+    // this, the glucose unit's chair stayed in depth and the other unit was laid flat on top of it)
+    const p = await laidOut(LACTOSE);
+    pulledAcross(p, 6);
+    const stated = drawnWritten(p.doc.getState().model).smiles;
+    expect(stated).not.toBe(drawnWritten((await laidOut(LACTOSE)).doc.getState().model).smiles);
+    await cleanUp(p.store);
+    const now = p.doc.getState().model;
+    const fresh = (await laidOut(stated)).doc.getState().model;
+    expect(inDepth(now)).toBe(0);
+    expect(inDepth(fresh)).toBe(0);
+    expect(wedged(now)).toBe(wedged(fresh));
+    expect(shape(now)).toEqual(shape(fresh));
+  });
+
+  it("beta-D-glucose, C5 pulled across: the compound now stated, whose chair is not known, flat with wedges - as its SMILES laid out", async () => {
+    // (C5 turned over makes the L-idopyranose; the layout knows no chair of it - its CH2OH would be axial - and draws it flat)
+    const p = await laidOut(GLUCOSE);
+    pulledAcross(p, 3);
+    const stated = drawnWritten(p.doc.getState().model).smiles;
+    await cleanUp(p.store);
+    const now = p.doc.getState().model;
+    const fresh = (await laidOut(stated)).doc.getState().model;
+    expect(inDepth(now)).toBe(0);
+    expect(wedged(now)).toBeGreaterThan(0);
+    expect(shape(now)).toEqual(shape(fresh));
+  });
+});
+
+describe("the style's Sugars: Flat", () => {
+  it("Meno's own chair of glucose, cleaned up in a style that draws sugars flat: flat with wedges", async () => {
+    // (Meno's own chair is no projection the chemist chose: the layout in that style draws glucose flat, so Clean-up does)
+    const p = await laidOut(GLUCOSE);
+    const was = p.doc.getState().model;
+    await laidOutFlatStyle(p);
+    await cleanUp(p.store);
+    const now = p.doc.getState().model;
+    expect(inDepth(now)).toBe(0);
+    expect(wedged(now)).toBeGreaterThan(0);
+    expect(sameStereo(was, now)).toBe(true);
+  });
+});
+
+describe("Draw as chair, and a ring that is no sugar's", () => {
+  it("beta-D-mannose, which the layout draws flat, put as a chair by Draw as chair: the layout's flat drawing, moved atom or not", async () => {
+    // (the tool puts mannose in the chair Meno names for it - Meno's own chair, no projection the chemist chose - and the layout draws
+    // mannose flat: one kind of sugar drawing, the layout's)
     const flat = drawnFromSmiles(MANNOSE);
     const made = chairFromFlat(flat, 5);
     if (!made || "refused" in made) throw new Error("no chair");
     const ring = unitRings(MANNOSE)[0];
-    const kept = pageOf(withChair(flat, made));
-    const chair = kept.doc.getState().model;
-    await cleanUp(kept.store);
-    const now = kept.doc.getState().model;
-    for (const id of ring) expect([at(now, id).x, at(now, id).y, at(now, id).z]).toEqual([at(chair, id).x, at(chair, id).y, at(chair, id).z]);
-
     const ref = (await laidOut(MANNOSE)).doc.getState().model;
+    const chair = pageOf(withChair(flat, made));
+    await cleanUp(chair.store);
+    expectSameDrawing(chair.doc.getState().model, ref);
     const damaged = pageOf(withChair(flat, made));
     moved(damaged, ring[2], 0.1);
     await cleanUp(damaged.store);

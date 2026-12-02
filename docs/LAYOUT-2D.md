@@ -825,8 +825,11 @@ on the chairs still meets a label or a bond, where a link cannot be bent within 
 the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn
 - a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
 in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no
-projection the chemist chose: Clean-up of the whole structure draws the unit as this section draws that sugar, its depth read for the
-configuration only (`projections/projection` `sugarDepthLost`). Any other ring in perspective is kept as it lies. The workspace's drawing style can
+projection the chemist chose, and nor does Meno's own chair of a unit: where every sugar unit's ring in depth is one of these two,
+Clean-up of the whole structure draws the compound the drawing states as this section draws it, every unit alike - all chairs, or all
+flat where the chairs are not drawn or the style says *Flat* - its depth read for the configuration only (`projections/projection`
+`sugarDepthLost`). Where an atom was pulled so far that the drawing states another configuration at the centres beside it (the page
+says so as it happens), that is the compound drawn. Any other ring in perspective is kept as it lies. The workspace's drawing style can
 draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
 
 This departs from the recommendations, said as one: for carbohydrates they prefer the Haworth projection (GR-3.3.1) and keep

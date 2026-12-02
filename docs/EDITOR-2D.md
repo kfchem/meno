@@ -3166,19 +3166,24 @@ lipids each have their own way of being drawn, which it should know.
        wedges, as for a projection drawn with depth: the configuration
        read, never the shape drawn.
        A sugar unit's ring with a depth stored is kept so only while it
-       still reads as a projection - a chair or a Haworth ring of the
-       tool's, as `projections/rings` `projectionsIn` finds them - and is
-       not Meno's own chair of the unit, which is drawn again the same:
-       an atom of it moved off its place, by a tenth of a bond as much as
-       by half, the ring reads as none and the unit is drawn as the
-       layout draws that sugar (docs/LAYOUT-2D.md, *Sugars and
-       nucleosides*), the stored depth read for its configuration only
-       (`projections/projection` `sugarDepthLost`, asked once for both
-       the choice of a chair and what is kept). Where another ring of the
-       structure is kept, its sugars are laid out flat, as any structure
-       holding a kept ring's are. A ring in perspective that is no sugar
-       unit's - a cyclohexane's chair, a cage - is kept as it lies,
-       moved atom and all.
+       still reads as a projection the chemist chose - a chair or a
+       Haworth ring of the tool's, as `projections/rings` `projectionsIn`
+       finds them, that is not Meno's own chair of the unit. An atom of
+       it moved off its place, by a tenth of a bond as much as by half,
+       the ring reads as none. Where every sugar unit's ring in depth is
+       Meno's own chair or reads as none, no sugar ring is kept: the
+       compound the drawing states is drawn as the layout draws it
+       (docs/LAYOUT-2D.md, *Sugars and nucleosides*), every unit alike -
+       all chairs, or all flat - the stored depth read for its
+       configuration only (`projections/projection` `sugarDepthLost`,
+       asked once for both the choice of a chair and what is kept). A
+       pull that changes the configuration the drawing states, as the
+       page says at the centres, so gives the compound now stated. Where
+       a projection the chemist chose is among the units, it is kept and
+       the structure's sugars are laid out flat, as any structure holding
+       a kept ring's are. A ring in perspective that is no sugar unit's -
+       a cyclohexane's chair, a cage - is kept as it lies, moved atom and
+       all.
    - The new drawing is read back before anything moves: if it would not
      say the stereochemistry the old one said, Clean-up refuses. So it does
      for a wedge it cannot carry - wedge and hashes drawn opposite each

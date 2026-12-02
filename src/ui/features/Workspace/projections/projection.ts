@@ -6,7 +6,7 @@ import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth
 import { drawingOf } from "../chem/drawing";
 import type { Model } from "../store/types";
 import { newmansIn } from "./newman";
-import { projectionsIn } from "./rings";
+import { projectionsIn, type FoundProjection } from "./rings";
 import { knownChair } from "../../../../lib/chem/perception/chairChoice";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { identityInputOf } from "../chem/identityOf";
@@ -44,24 +44,47 @@ function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
 }
 
 /**
- * The atoms of the structure of the atoms `ids` whose stored depth no longer holds a projection, by id: the ring atoms, carrying a depth, of
- * each sugar unit (lib/chem/perception/sugars) whose ring is no chair and no Haworth ring of the tool's as it lies (./rings `projectionsIn`) -
- * an atom of it moved off its place. Such a ring states no projection the chemist chose any more: Clean-up draws the unit as the layout
- * draws that sugar. The depth still states the configuration, which is read from it as before. Empty where there is none.
+ * The atoms of the structure of the atoms `ids` whose stored depth holds no projection the chemist chose, by id - the sugar units' ring
+ * atoms carrying a depth that Clean-up of the whole structure draws as the layout draws the compound the drawing states, keeping none of
+ * them as they lie. A sugar unit's (lib/chem/perception/sugars) ring in depth that is no chair and no Haworth ring of the tool's as it lies
+ * (./rings `projectionsIn`) - an atom of it moved off its place - is so always. And where every sugar unit's ring in depth is either so or
+ * Meno's own chair of its unit (`ownSugarChair`), no ring of a sugar is a projection the chemist chose: every one of them is so, so that one
+ * kind of sugar drawing holds for the structure - all chairs where the layout draws chairs, all flat where it draws flat. A chair flipped, a
+ * Haworth ring, a chair of a unit not in the chair Meno draws it in, beside them, keeps the units' rings that are still projections as they
+ * lie. The depth still states the configuration, read from it as before. Empty where there is none.
  */
 export function sugarDepthLost(model: Model, ids: ReadonlySet<number>): Set<number> {
   const part: Model = { ...model, atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
   if (!part.atoms.some((a) => a.z != null)) return new Set();
-  // (the structure as the drawing states it, by atom index, as `onlyStandardSugarChairs` reads it)
+  // (the structure as the drawing states it, its configuration read as identity reads it, by atom index)
   const { input } = identityInputOf(part);
-  const found = projectionsIn(model, ids).map((p) => new Set(p.ring));
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const sugars = factsOf(input).sugars;
+  const found = projectionsIn(model, ids);
   const lost = new Set<number>();
-  for (const unit of factsOf(input).sugars.units) {
+  const own = new Set<number>();
+  let chosen = false;
+  for (const unit of sugars.units) {
     const ring = unit.atoms.map((i) => part.atoms[i]);
-    if (ring.some((a) => !a) || !ring.some((a) => a.z != null) || found.some((p) => ring.every((a) => p.has(a.id)))) continue;
-    for (const a of ring) if (a.z != null) lost.add(a.id);
+    if (ring.some((a) => !a) || !ring.some((a) => a.z != null)) continue;
+    const p = found.find((q) => ring.every((a) => q.ring.includes(a.id)));
+    const to = !p ? lost : ownSugarChair(input, sugars, index, p) ? own : null;
+    if (!to) chosen = true;
+    else for (const a of ring) if (a.z != null) to.add(a.id);
   }
-  return lost;
+  return chosen ? lost : new Set([...lost, ...own]);
+}
+
+/** Whether a projection found is a sugar unit's ring drawn in the chair Meno draws the unit in (lib/chem/perception/chairChoice `knownChair`). */
+function ownSugarChair(input: ReturnType<typeof identityInputOf>["input"], sugars: ReturnType<typeof factsOf>["sugars"], index: ReadonlyMap<number, number>, p: FoundProjection): boolean {
+  if (p.kind !== "chair") return false;
+  const k = sugars.unitAt.get(index.get(p.ring[0])!);
+  const unit = k == null ? undefined : sugars.units[k];
+  if (!unit || !p.ring.every((id) => unit.atoms.includes(index.get(id)!))) return false;
+  const known = knownChair(input, unit);
+  if (!known) return false;
+  const byIndex = new Map(p.ring.map((id) => [index.get(id)!, p.index.get(id)!]));
+  return chairSide(p.drawing, unit.atoms.map((a) => byIndex.get(a)!)) === known.way.side;
 }
 
 /**
@@ -77,15 +100,7 @@ export function onlyStandardSugarChairs(model: Model, ids: ReadonlySet<number>):
   const { input } = identityInputOf(part);
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const sugars = factsOf(input).sugars;
-  const standard = found.every((p) => {
-    const k = sugars.unitAt.get(index.get(p.ring[0])!);
-    const unit = k == null ? undefined : sugars.units[k];
-    if (!unit || !p.ring.every((id) => unit.atoms.includes(index.get(id)!))) return false;
-    const known = knownChair(input, unit);
-    if (!known) return false;
-    const byIndex = new Map(p.ring.map((id) => [index.get(id)!, p.index.get(id)!]));
-    return chairSide(p.drawing, unit.atoms.map((a) => byIndex.get(a)!)) === known.way.side;
-  });
+  const standard = found.every((p) => ownSugarChair(input, sugars, index, p));
   if (!standard) return false;
   // (and nothing else of it read as drawn in perspective)
   const inChairs = new Set(found.flatMap((p) => p.ring.map((id) => index.get(id)!)));

@@ -23,7 +23,7 @@ import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
-import { onlyStandardSugarChairs, sugarDepthLost } from "../projections/projection";
+import { sugarDepthLost } from "../projections/projection";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -184,10 +184,11 @@ async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>, sty
     }));
     const written = labels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model: part }, labels).model : part;
     const all = new Set(written.atoms.map((a) => a.id));
-    // (a sugar's ring in depth with an atom off its place holds no projection: drawn as the layout draws that sugar - projections/projection `sugarDepthLost`)
+    // (a sugar's ring in depth that holds no projection the chemist chose - off its places, or Meno's own chair of every unit: drawn as the
+    //  layout draws the compound - projections/projection `sugarDepthLost`)
     const lost = flat ? new Set<number>() : sugarDepthLost(written, all);
     const read = layoutJob(written);
-    const job = withSugarsAsStyled(lost.size ? { ...read, depthLost: lost } : read, written, style, flat, !flat && onlyStandardSugarChairs(written, all));
+    const job = withSugarsAsStyled(lost.size ? { ...read, depthLost: lost } : read, written, style, flat);
     const laid = await layOut(job.input);
     const hidden = hiddenIn(job.input, laid);
     if (!best || hidden < best.hidden) best = { labels, part: written, job, laid, hidden };
