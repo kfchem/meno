@@ -1042,7 +1042,12 @@ molecule in 3D or a picture.
   those of the direction of its first bond, so that a drawing laid out on
   the 30 degree grid lands back on it, and one a little off it lands on it
   at the first step (`turnReference`); with no bond to go by, the turn's
-  own, from where it began. The shown angle does not jump from step to
+  own, from where it began. And it stops too where any of its bonds stands
+  upright or level - a five-membered ring's side upright, as one draws an
+  indane - within a few degrees of the pointer (`TURN_UPRIGHT_WINDOW`, 5
+  degrees; such a stop is taken over a step that near, so that the two
+  never stand a few degrees apart): `turnStops`. On the 30 degree grid
+  every such stop is a step already. The shown angle does not jump from step to
   step: it springs to the one it snaps to, as a bond's angle and a moved
   atom's do - one spring for all three (`utils/angleSpring`) - and a pause
   of `FREE_MS` since the last move, the bond's own rule, lets it go of the
