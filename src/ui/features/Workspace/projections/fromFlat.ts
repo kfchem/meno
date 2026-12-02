@@ -30,6 +30,7 @@ import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { smallestRings } from "../../../../lib/layout/rings";
 import { chairsPlaced } from "../../../../lib/layout/chairTurns";
 import { isName } from "../../../../lib/layout/names";
+import { readAs } from "../chem/drawing";
 import { identityText } from "../../../../lib/chem/identity";
 import { canonicalRanks } from "../../../../lib/layout/canonical";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
@@ -53,7 +54,7 @@ function graphOf(part: Model): { graph: ChemGraph; index: Map<number, number> } 
   const bonds = part.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : []));
   // (an atom with an unpaired electron given its H as its bonds and that leave: the core counts none for it)
   const count = (id: number) => part.bonds.filter((b) => b.a === id || b.b === id).length;
-  const atoms = part.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { hs: implicitHydrogens(a.el, count(a.id), a.charge ?? 0, a.radical) } : {}) }));
+  const atoms = part.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { hs: implicitHydrogens(a.el, count(a.id), a.charge ?? 0, a.radical) } : {}) }));
   return { graph: { atoms, bonds }, index };
 }
 
@@ -304,7 +305,7 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
       orders[i] += b.order;
       orders[j] += b.order;
     }
-    const hs = now.atoms.map((a, i) => (isName(a.el) ? 0 : implicitHydrogens(a.el, orders[i], a.charge ?? 0, a.radical)));
+    const hs = now.atoms.map((a, i) => (isName(readAs(a)) ? 0 : implicitHydrogens(readAs(a), orders[i], a.charge ?? 0, a.radical)));
     // (the ring from C-1 round to the ring O, last)
     const from = ring.indexOf(unit.c1);
     const way = ring[(from + 1) % 6] === unit.o ? -1 : 1;
@@ -312,7 +313,7 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
     const placed = chairsPlaced({
       x: now.atoms.map((a) => a.x),
       y: now.atoms.map((a) => a.y),
-      el: now.atoms.map((a) => a.el),
+      el: now.atoms.map((a) => readAs(a)),
       hs,
       neighbours,
       sides: now.atoms.map((a) => a.labelSide),
