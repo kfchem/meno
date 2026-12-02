@@ -924,8 +924,21 @@ Taken on 2026-10-13:
   others over the one shown, each as dark as it is likely.
 - **Frames taken as conformers** (`utils/asConformers.ts`). A molecule
   read from a file with several frames stays a molecule with frames, and
-  a file's records stay compounds of their own; nothing is asked as the
-  file is read. On purpose, the chemist says otherwise:
+  a file's records stay compounds of their own; nothing is asked as a
+  single file is read. Several files dropped or pasted together that are
+  each read as a molecule in 3D with the same atoms in the same order -
+  whatever their formats - are asked about every time (the maintainer,
+  2026-12-02; `utils/framesOfFiles.ts`): *Each on its own*, a molecule of
+  each file, side by side; or *As frames of one molecule*, one molecule
+  whose frames are the files', in their names' order (numbers in names
+  counted as numbers: a2 before a10), each frame named by its file - not
+  a conformer set, and not judged one compound (`asFrames`). One question
+  for the drop, its answer for every such group; either is one step to
+  undo. Escape, or a press elsewhere, lets it go, and none of those files
+  is put down; the drop's other files are put down without waiting for
+  it. Nothing is remembered: the next drop is asked again. A molecule so
+  made is like any molecule with frames: *Frames are conformers* applies
+  to it. On purpose, the chemist says otherwise:
   - *Frames are conformers*, ticked, on the menu of a molecule whose
     frames each have the same atoms in the same order and the same joins
     as Meno perceives them - bonds where the atoms stand close enough,

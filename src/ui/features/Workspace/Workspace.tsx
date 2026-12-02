@@ -110,6 +110,8 @@ import { structureValues } from "./utils/byStructure";
 import ColourCard, { type ColourTarget } from "./ColourCard";
 import CornersCard from "./CornersCard";
 import SettingsStyleAsk from "./SettingsStyleAsk";
+import AskCard from "./AskCard";
+import { askedAt } from "./utils/askedAt";
 import LargeWorkspaceAsk from "./LargeWorkspaceAsk";
 import { PdfNumbersCard, PdfPagesCard } from "./PdfMakeCards";
 import { combined, putBeside, savePdfFile } from "./pdfMake";
@@ -371,6 +373,7 @@ function WorkspaceContent({
     draggedOver,
     opened,
     openFilesAt,
+    framesAsked,
     importError,
     dismissImportError,
     handleMouseDownCapture,
@@ -2066,6 +2069,22 @@ function WorkspaceContent({
             onSaveAll={() => files.sizeAsked?.answer("all")}
             onCancel={() => files.sizeAsked?.answer("cancel")}
           />
+        )}
+      </AnimatePresence>
+      {/* (several files dropped or pasted together that can be one molecule's frames: asked where they were dropped, every time - utils/framesOfFiles) */}
+      <AnimatePresence>
+        {active && framesAsked && (
+          <AskCard
+            key="frames-of-files"
+            id="frames-of-files-title"
+            title={framesAsked.words.title}
+            plain={{ label: framesAsked.words.each, on: () => framesAsked.answer("each") }}
+            main={{ label: framesAsked.words.frames, on: () => framesAsked.answer("frames") }}
+            onLetGo={() => framesAsked.answer(null)}
+            at={askedAt(framesAsked.at, dropRef.current?.getBoundingClientRect())}
+          >
+            <p className="text-gh-gray mb-1">{framesAsked.words.said}</p>
+          </AskCard>
         )}
       </AnimatePresence>
       {/* (a style changed in Settings while it was open, offered to it: a tab's own workspace alone) */}
