@@ -43,6 +43,16 @@ export const IS_MAC =
   /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /**
+ * Whether a press asks for the menu rather than for the thing under it: the
+ * secondary button, or on a Mac a click with Ctrl held - the system's own
+ * right-click. Such a press chooses, selects, turns and drags nothing; the
+ * menu it opens acts.
+ */
+export function asksForMenu(event: { button: number; ctrlKey?: boolean }, mac = IS_MAC): boolean {
+  return event.button === 2 || (mac && event.button === 0 && event.ctrlKey === true);
+}
+
+/**
  * Ctrl (⌘ on a Mac) with a click or a drag adds to the selection, or takes
  * out of it.
  */

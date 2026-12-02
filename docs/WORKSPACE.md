@@ -324,7 +324,8 @@ Taken while stage 1 was built, on 2026-10-03:
   - Delete, Cut, Copy and Escape include them. A drag on any of what is
     selected moves all of it, drawing and molecules, as one step.
 - **The right-click menu on a 3D molecule:**
-  - a measurement of what is chosen of it (two, three or four atoms);
+  - a measurement of what is chosen of it (two, three or four atoms),
+    kept by the right-click that opens the menu;
   - its other look, the 3D style's secondary or back to the primary (since
     2026-10-10: *Styles in 3D*);
   - reset orientation;

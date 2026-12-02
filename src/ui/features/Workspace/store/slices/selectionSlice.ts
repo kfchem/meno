@@ -184,7 +184,8 @@ export function createSelectionSlice(set: SetState) {
     /**
      * The thing right-clicked, selected alone - whatever was selected let go, as a file browser does (the maintainer,
      * 2026-11-14: docs/EDITOR-2D.md, *Selecting*). Not a step of the document. A kind with no selection of its own leaves the
-     * selection as it is.
+     * selection as it is. A molecule in 3D keeps the atoms and bonds chosen in it, for its menu to measure, set or label them;
+     * a choice in another molecule, as everything else, is let go.
      */
     selectAlone: (kind: SelectableKind, id: number) =>
       set((prev: EditorState) => {
@@ -198,7 +199,7 @@ export function createSelectionSlice(set: SetState) {
             return b ? { ...prev, ...cleared, sel: { atoms: new Set([b.a, b.b]), bonds: one }, selAnchor: b.a } : prev;
           }
           case "molecule3d":
-            return { ...prev, ...cleared, sel3d: one };
+            return { ...prev, ...cleared, sel3d: one, chosen3d: prev.chosen3d?.id === id ? prev.chosen3d : null };
           case "arrow":
             return { ...prev, ...cleared, selArrows: one };
           case "plus":

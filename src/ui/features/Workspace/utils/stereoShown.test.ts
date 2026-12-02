@@ -184,6 +184,26 @@ describe("R/S and E/Z, shown on what they are asked for on", () => {
     }
   });
 
+  it("in 3D, right-clicked as the page does - the molecule selected by it: what is chosen where it is right-clicked on it; elsewhere on it, all of it", () => {
+    const { st, m3d } = editor();
+    const at = (atom: number) => ({ kind: "molecule3d", id: m3d, selection: "here" as const, atom });
+    st().chooseAtom3d(m3d, 0);
+    st().chooseAtom3d(m3d, 1);
+    st().selectAlone("molecule3d", m3d);
+    expect([...st().sel3d]).toEqual([m3d]);
+    expect(stereoItemFor(st(), at(1))).toMatchObject({ name: "Hide R/S of 2 atoms", of: { molecules: [{ id: m3d, atoms: [0, 1], bonds: [] }] } });
+    // (on an atom not chosen: the whole molecule)
+    expect(stereoItemFor(st(), at(2))).toMatchObject({ name: "Hide R/S and E/Z", of: { molecules: [{ id: m3d, atoms: [0, 1], bonds: [1] }] } });
+    // (the two let go, a bond chosen: reached from either of its atoms)
+    st().chooseAtom3d(m3d, 0);
+    st().chooseAtom3d(m3d, 1);
+    st().chooseBond3d(m3d, 1);
+    st().selectAlone("molecule3d", m3d);
+    for (const atom of [1, 2]) {
+      expect(stereoItemFor(st(), at(atom)), `${atom}`).toMatchObject({ name: "Show E/Z of 1 bond", of: { molecules: [{ id: m3d, atoms: [], bonds: [1] }] } });
+    }
+  });
+
   it("on a selection of the drawing's and a molecule in 3D: hidden only where all of it is shown, as the drawing's is", () => {
     const { st, c2, double, m3d } = editor();
     const sel3d = new Set([m3d]);
