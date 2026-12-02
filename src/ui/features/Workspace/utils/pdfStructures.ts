@@ -64,7 +64,8 @@ export function figureStructuresHad(sha256: string, page: number, figures: reado
     if (begun) return;
     begun = true;
     hurried.delete(key);
-    const job = (drawn: ArrayBuffer): FigurePngJob => ({ objects, text: textHad(sha256, page), figures: [...figures], k, drawn, sha256, page });
+    // (with the system's letters, drawn here by the window: a worker has nothing to draw them on, and a figure whose labels are outlines is read against them)
+    const job = (drawn: ArrayBuffer): FigurePngJob => ({ objects, text: textHad(sha256, page), figures: [...figures], k, drawn, sha256, page, known: systemGlyphs() });
     invoke<ArrayBuffer>("pdf_figure_raw", { sha: sha256, page, box: figures[k] })
       .then((drawn) => figureReadOff(job(drawn), now))
       // (a figure that is a picture: drawn by the PDF's reader as finely as the worker said, and read again, traced)
