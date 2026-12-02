@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, keptWords, LIST_INDENT, listItem, marksOf, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
+import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, keptWords, LIST_INDENT, listItem, marksOf, MIDDLE_SHARE, onArrowMiddle, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
 import { ACS_LABEL_SET, labelBox, placeLabel, runsWidth } from "./layout2d";
 
 const shown = (line: string) =>
@@ -488,6 +488,53 @@ describe("an arrow and its words", () => {
   it("takes no words that are another arrow's, or none's", () => {
     const need = wordsNeed([arrow], [{ arrow: 3, x: 0, y: 8, halfW: 90, halfH: 5 }, { x: 0, y: 8, halfW: 90, halfH: 5 }], fs);
     expect(need.has(1)).toBe(false);
+  });
+});
+
+describe("an arrow and its words moved along it", () => {
+  const fs = 10;
+  const arrow = { id: 1, x: 0, y: 0, angle: 0, length: 40 };
+  const thf = captionSet("THF", 0, 8, fs).halfW;
+
+  it("has a middle part of a third of the length it was made: a sixth of it either way of its middle, across it anywhere", () => {
+    expect(MIDDLE_SHARE * arrow.length).toBeCloseTo(40 / 6, 9);
+    expect(onArrowMiddle({ x: 0, y: 8 }, arrow)).toBe(true);
+    expect(onArrowMiddle({ x: 6.6, y: -30 }, arrow)).toBe(true);
+    expect(onArrowMiddle({ x: -6.7, y: 8 }, arrow)).toBe(false);
+    expect(onArrowMiddle({ x: 15, y: 8 }, arrow)).toBe(false);
+    // (an arrow at an angle: measured along it)
+    expect(onArrowMiddle({ x: 0, y: 6 }, { ...arrow, angle: Math.PI / 2 })).toBe(true);
+    expect(onArrowMiddle({ x: 6, y: 7 }, { ...arrow, angle: Math.PI / 2 })).toBe(false);
+  });
+
+  it("stays as long as it was made for short words off its middle - not drawn out to them", () => {
+    expect(arrowsWithWords([arrow], [{ arrow: 1, x: 0, y: 8, text: "THF" }], fs)[0].length).toBe(40);
+    expect(arrowsWithWords([arrow], [{ arrow: 1, x: 15, y: 8, text: "THF" }], fs)[0].length).toBe(40);
+    expect(arrowsWithWords([arrow], [{ arrow: 1, x: -20, y: -8, text: "THF" }], fs)[0].length).toBe(40);
+    expect(wordsNeed([arrow], [{ arrow: 1, x: 15, y: 8, halfW: thf, halfH: 5 }], fs).has(1)).toBe(false);
+  });
+
+  it("is drawn out for words on its middle part, by their reach along it from its middle", () => {
+    const need = 2 * (5 + thf + ARROW_PAST_WORDS * fs);
+    expect(need).toBeGreaterThan(40);
+    expect(arrowsWithWords([arrow], [{ arrow: 1, x: 5, y: 8, text: "THF" }], fs)[0].length).toBeCloseTo(need, 6);
+  });
+
+  it("is drawn out for long words centred on it, as before, and not for the same words off its middle", () => {
+    const text = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const { halfW } = captionSet(text, 0, 8, fs);
+    expect(arrowsWithWords([arrow], [{ arrow: 1, x: 0, y: 8, text }], fs)[0].length).toBeCloseTo(2 * (halfW + ARROW_PAST_WORDS * fs), 6);
+    expect(arrowsWithWords([arrow], [{ arrow: 1, x: 10, y: 8, text }], fs)[0].length).toBe(40);
+  });
+
+  it("measures its middle part on the length it was made, not on the length long words draw it out to", () => {
+    const text = "Pd(PPh3)4, K2CO3, dioxane, 100 °C";
+    const drawn = arrowsWithWords([arrow], [{ arrow: 1, x: 0, y: 8, text }], fs)[0];
+    // (drawn out well past 40: a sixth of it would reach past 10, a sixth of 40 does not)
+    expect(drawn.length / 6).toBeGreaterThan(10);
+    const both = arrowsWithWords([arrow], [{ arrow: 1, x: 0, y: 8, text }, { arrow: 1, x: 10, y: -8, text: "12 h" }], fs)[0];
+    expect(both.length).toBeCloseTo(drawn.length, 9);
+    expect(wordsNeed([arrow], [{ arrow: 1, x: 10, y: -8, halfW: 200, halfH: 5 }], fs).has(1)).toBe(false);
   });
 });
 

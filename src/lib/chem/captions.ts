@@ -865,6 +865,20 @@ export function inArrowReach(at: { x: number; y: number }, half: { w: number; h:
   return Math.abs(along) <= a.length / 2 && Math.abs(across) <= ARROW_REACH * fontSize + half.h;
 }
 
+/** How far either way of an arrow's middle its middle part reaches, as a share of the length it was made: words standing there draw it out (`wordsNeed`). */
+export const MIDDLE_SHARE = 1 / 6;
+
+/**
+ * Whether words whose middle is at `at` stand on the middle part of the
+ * arrow `a` (its straight line, as it was made: `wordsLine`): along it,
+ * within `MIDDLE_SHARE` of its length either way of its middle - across
+ * it, anywhere.
+ */
+export function onArrowMiddle(at: { x: number; y: number }, a: SchemeArrow): boolean {
+  const along = (at.x - a.x) * Math.cos(a.angle) + (at.y - a.y) * Math.sin(a.angle);
+  return Math.abs(along) <= MIDDLE_SHARE * a.length;
+}
+
 /**
  * Where a caption put down at `at` - reaching `half` either way of its
  * middle - goes: near an arrow, within its length and `ARROW_REACH` ems
@@ -914,8 +928,12 @@ export type ArrowWords = { arrow?: number; x: number; y: number; halfW: number; 
 /**
  * How long each arrow's words need it to be, by its id: long enough, its
  * middle where it is, to reach `ARROW_PAST_WORDS` ems past the words over it
- * and under it at either end - each word's reach along it, wherever it
- * stands. An arrow with no words needs nothing, and is not named.
+ * and under it at either end - each word's reach along it - counting only
+ * words that stand on its middle part (`onArrowMiddle`, measured on the
+ * arrows as they were made, `arrows`, so that part does not grow with the
+ * words). Words of an arrow standing elsewhere along it stay its words but
+ * need nothing of it; an arrow with no words on its middle part needs
+ * nothing, and is not named.
  */
 export function wordsNeed(
   arrows: readonly (SchemeArrow & { id: number; corners?: readonly ArrowCorner[] })[],
@@ -927,7 +945,7 @@ export function wordsNeed(
     const ux = Math.cos(a.angle);
     const uy = Math.sin(a.angle);
     for (const w of words) {
-      if (w.arrow !== a.id) continue;
+      if (w.arrow !== a.id || !onArrowMiddle(w, a)) continue;
       const along = Math.abs((w.x - a.x) * ux + (w.y - a.y) * uy) + Math.abs(ux) * w.halfW + Math.abs(uy) * w.halfH;
       need.set(a.id, Math.max(need.get(a.id) ?? 0, 2 * (along + ARROW_PAST_WORDS * fontSize)));
     }

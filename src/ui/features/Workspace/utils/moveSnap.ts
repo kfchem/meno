@@ -40,6 +40,51 @@ export function snapAngleAbout(model: Model, movingId: number, nb: Point, pointe
   return near * STEP;
 }
 
+/**
+ * The pairs of the atom's neighbours (indices into `nbrIds`, "i|j", i < j)
+ * that close a three-, four- or five-membered ring with it: the two bonded
+ * (`both`: either side of them is regular), or joined through one other atom
+ * or two (`away`: the middle of those, the regular place being on the side
+ * of the two neighbours away from it).
+ */
+function smallRingPairs(model: Model, movingId: number, nbrIds: readonly number[]): Map<string, { both: boolean; away: Point[] }> {
+  const around = new Map<number, Set<number>>();
+  for (const b of model.bonds) {
+    if (!around.has(b.a)) around.set(b.a, new Set());
+    if (!around.has(b.b)) around.set(b.b, new Set());
+    around.get(b.a)!.add(b.b);
+    around.get(b.b)!.add(b.a);
+  }
+  const pos = new Map(model.atoms.map((a) => [a.id, a]));
+  const none = new Set<number>();
+  const pairs = new Map<string, { both: boolean; away: Point[] }>();
+  for (let i = 0; i < nbrIds.length; i++) {
+    for (let j = i + 1; j < nbrIds.length; j++) {
+      const u = nbrIds[i];
+      const v = nbrIds[j];
+      const nu = around.get(u) ?? none;
+      const nv = around.get(v) ?? none;
+      const both = nu.has(v);
+      const away: Point[] = [];
+      for (const x of nu) {
+        if (x === movingId || x === v) continue;
+        const px = pos.get(x);
+        if (!px) continue;
+        // (a four-membered ring: u - x - v)
+        if (nv.has(x)) away.push({ x: px.x, y: px.y });
+        // (a five-membered ring: u - x - y - v)
+        for (const y of around.get(x) ?? none) {
+          if (y === movingId || y === u || y === v || !nv.has(y)) continue;
+          const py = pos.get(y);
+          if (py) away.push({ x: (px.x + py.x) / 2, y: (px.y + py.y) / 2 });
+        }
+      }
+      if (both || away.length > 0) pairs.set(`${i}|${j}`, { both, away });
+    }
+  }
+  return pairs;
+}
+
 export function computeMoveSnap(
   model: Model,
   movingId: number,
@@ -74,6 +119,7 @@ export function computeMoveSnap(
     hubY = 0,
     kcnt = 0;
   const nbrPos: { x: number; y: number }[] = [];
+  const nbrFound: number[] = [];
   const nbrAngles: number[] = [];
   for (const id of nbrIds) {
     const na = model.atoms.find((a) => a.id === id);
@@ -82,7 +128,9 @@ export function computeMoveSnap(
     hubY += na.y;
     kcnt++;
     nbrPos.push({ x: na.x, y: na.y });
+    nbrFound.push(id);
   }
+  const smallRing = smallRingPairs(model, movingId, nbrFound);
   if (kcnt > 0) {
     hubX /= kcnt;
     hubY /= kcnt;
@@ -112,43 +160,46 @@ export function computeMoveSnap(
     }
   };
   const angPtrHub = Math.atan2(pointer.y - hubY, pointer.x - hubX);
-  // 30° grid around pointer direction
-  for (let kk = -6; kk <= 6; kk++)
-    pushCandPos(hubX, hubY, L, Math.round(angPtrHub / STEP + kk) * STEP);
-  // 15° phase-shifted grid
-  const half = STEP * 0.5;
-  for (let kk = -6; kk <= 6; kk++)
-    pushCandPos(
-      hubX,
-      hubY,
-      L,
-      Math.round((angPtrHub + half) / STEP + kk) * STEP - half
-    );
-  // bisectors of neighbor gaps
-  for (const na of nbrPos) nbrAngles.push(Math.atan2(na.y - hubY, na.x - hubX));
-  const sorted = [...nbrAngles].sort((a, b) => norm(a) - norm(b));
-  for (let i = 0; i < sorted.length; i++) {
-    const a0 = sorted[i];
-    const a1 = sorted[(i + 1) % sorted.length];
-    let d = norm(a1) - norm(a0);
-    if (d <= 0) d += TAU;
-    const mid = norm(a0 + d / 2);
-    pushCandPos(hubX, hubY, L, Math.round(mid / STEP) * STEP);
-  }
-  // uniform sectors based on (deg+1)-gon
-  const sector = TAU / (deg + 1);
-  for (let kk = -deg - 2; kk <= deg + 2; kk++)
-    pushCandPos(hubX, hubY, L, Math.round(angPtrHub / sector + kk) * sector);
-  // offsets from neighbors by exterior angles
-  const exts = [120, 90, 72, 60, 45, 30].map((d) => (d * Math.PI) / 180);
-  for (const a of sorted) {
-    for (const ex of exts) {
-      pushCandPos(hubX, hubY, L, a + ex);
-      pushCandPos(hubX, hubY, L, a - ex);
+  // (an atom of a three- or four-membered ring: only the places where those rings are regular, below - never a strained one)
+  if (smallRing.size === 0) {
+    // 30° grid around pointer direction
+    for (let kk = -6; kk <= 6; kk++)
+      pushCandPos(hubX, hubY, L, Math.round(angPtrHub / STEP + kk) * STEP);
+    // 15° phase-shifted grid
+    const half = STEP * 0.5;
+    for (let kk = -6; kk <= 6; kk++)
+      pushCandPos(
+        hubX,
+        hubY,
+        L,
+        Math.round((angPtrHub + half) / STEP + kk) * STEP - half
+      );
+    // bisectors of neighbor gaps
+    for (const na of nbrPos) nbrAngles.push(Math.atan2(na.y - hubY, na.x - hubX));
+    const sorted = [...nbrAngles].sort((a, b) => norm(a) - norm(b));
+    for (let i = 0; i < sorted.length; i++) {
+      const a0 = sorted[i];
+      const a1 = sorted[(i + 1) % sorted.length];
+      let d = norm(a1) - norm(a0);
+      if (d <= 0) d += TAU;
+      const mid = norm(a0 + d / 2);
+      pushCandPos(hubX, hubY, L, Math.round(mid / STEP) * STEP);
+    }
+    // uniform sectors based on (deg+1)-gon
+    const sector = TAU / (deg + 1);
+    for (let kk = -deg - 2; kk <= deg + 2; kk++)
+      pushCandPos(hubX, hubY, L, Math.round(angPtrHub / sector + kk) * sector);
+    // offsets from neighbors by exterior angles
+    const exts = [120, 90, 72, 60, 45, 30].map((d) => (d * Math.PI) / 180);
+    for (const a of sorted) {
+      for (const ex of exts) {
+        pushCandPos(hubX, hubY, L, a + ex);
+        pushCandPos(hubX, hubY, L, a - ex);
+      }
     }
   }
   // 120° circle loci from neighbor pairs
-  if (nbrPos.length >= 2) {
+  if (smallRing.size === 0 && nbrPos.length >= 2) {
     const wrapPiArc = (t: number) => {
       let v = (t + Math.PI) % (2 * Math.PI);
       if (v < 0) v += 2 * Math.PI;
@@ -188,6 +239,43 @@ export function computeMoveSnap(
         }
       }
     }
+  }
+  // the places one bond length from both of two neighbours that close a three-, four- or five-membered ring with the atom - a
+  // three-membered ring's equilateral place on either side, a four- or five-membered ring's corner on the side away from the ring
+  // (the other side dents it) - about one of them, at one bond length, as the preview springs to them
+  for (let i = 0; i < nbrPos.length; i++) {
+    for (let j = i + 1; j < nbrPos.length; j++) {
+      const ring = smallRing.get(`${i}|${j}`);
+      if (!ring) continue;
+      const U = nbrPos[i];
+      const V = nbrPos[j];
+      const c = Math.hypot(V.x - U.x, V.y - U.y);
+      if (c <= 1e-6 || c > 2 * L) continue;
+      const toV = Math.atan2(V.y - U.y, V.x - U.x);
+      const apex = Math.acos(Math.min(1, c / (2 * L)));
+      if (ring.both) {
+        pushCandPos(U.x, U.y, L, toV + apex);
+        pushCandPos(U.x, U.y, L, toV - apex);
+      }
+      // ((toV + apex) lies to the left of U -> V: the side whose normal is (-dy, dx))
+      const mx = (U.x + V.x) / 2;
+      const my = (U.y + V.y) / 2;
+      for (const G of ring.away) {
+        const left = -(V.y - U.y) * (G.x - mx) + (V.x - U.x) * (G.y - my) > 0;
+        pushCandPos(U.x, U.y, L, left ? toV - apex : toV + apex);
+      }
+    }
+  }
+  // (an atom of two such rings, a spiro or fused one: the places regular for all of them, where there are any)
+  if (smallRing.size > 1) {
+    const ringTol = Math.max(1e-4, L * 0.01);
+    const regularForAll = cands.filter((cd) =>
+      [...smallRing.keys()].every((key) => {
+        const [i, j] = key.split("|").map(Number);
+        return [nbrPos[i], nbrPos[j]].every((n) => Math.abs(Math.hypot(cd.px - n.x, cd.py - n.y) - L) <= ringTol);
+      })
+    );
+    if (regularForAll.length > 0) cands.splice(0, cands.length, ...regularForAll);
   }
   // no place on another atom, or all but: dropped there, the drag would merge the two (the places clear of every atom first)
   for (const clear of [SNAP_CLEAR, DROP_REACH]) {

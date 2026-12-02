@@ -1,0 +1,312 @@
+// A name looked up from Quick Add arrives where it was asked for, whatever has closed Quick Add since but Escape (docs/EDITOR-2D.md,
+// *Quick Add*): the look-up stubbed - nothing goes out - and Quick Add's closing driven as the window hands it on (./quickAddLeave).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectStoreToDocument, createEditorStore } from "./store";
+import { createWorkspaceDocument } from "./document";
+import { quickAddLeaves } from "./quickAddLeave";
+import { quickAddAsk, quickAddClosed, sendLookUp } from "./quickAddSmiles";
+import { putDownFound } from "./utils/quickAddSmiles";
+import type { NameFound, NamedStructure } from "./chem/nameLookup";
+import type { EditorState, Model } from "./store/types";
+
+const SERVICE = "Names plugin";
+
+/** Aspirin as a look-up stub gives it back. */
+const aspirin: NamedStructure = {
+  id: "ID 1",
+  page: "https://names.example.org/1",
+  title: "aspirin",
+  smiles: "CC(=O)Oc1ccccc1C(=O)O",
+  formula: "C9H8O4",
+  charge: 0,
+  centres: { defined: 0, undefined: 0 },
+  doubleBonds: { defined: 0, undefined: 0 },
+  parts: 1,
+};
+
+/** What Meno draws for it, made up here: three atoms in a row - no plugin run. */
+const drawn = (): Model => ({
+  atoms: [
+    { id: 1, x: 0, y: 0, r: 0.9, el: "C" },
+    { id: 2, x: 1.3, y: 0.75, r: 0.9, el: "C" },
+    { id: 3, x: 2.6, y: 0, r: 0.9, el: "O" },
+  ],
+  bonds: [
+    { id: 1, a: 1, b: 2, order: 1 },
+    { id: 2, a: 2, b: 3, order: 1 },
+  ],
+});
+
+/** An event as the window hands it on. */
+const event = (type: string, key?: string) => ({ type, target: {}, key, preventDefault: vi.fn(), stopPropagation: vi.fn() }) as unknown as Event & KeyboardEvent;
+
+function editor() {
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const st = () => store.getState();
+  const said: string[] = [];
+  const field: NameFound[] = [];
+  /**
+   * Quick Add opened at `at` on the page, and `name` looked up from its field: its answer to be given (`answer`), and Quick Add's
+   * closing heard as QuickAdd hears it - a press elsewhere (`press`), a turn of the wheel (`wheel`), Escape (`escape`).
+   */
+  const lookUp = (at: { x: number; y: number }, name = "aspirin") => {
+    st().setQuickAdd({ at, x: 100, y: 100, within: { width: 800, height: 600 } });
+    const asked = st().quickAdd as NonNullable<EditorState["quickAdd"]>;
+    const ask = quickAddAsk();
+    const leaves = quickAddLeaves(
+      () => false,
+      (by) => {
+        quickAddClosed(ask, by);
+        st().setQuickAdd(null);
+      },
+      () => false,
+    );
+    let answer!: (found: NameFound) => void;
+    const sent = sendLookUp(name, SERVICE, () => new Promise<NameFound>((r) => (answer = r)), ask, () => true, {
+      inField: (found) => field.push(found),
+      draw: (f) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
+      say: (words) => said.push(words),
+    });
+    return {
+      asked,
+      press: () => leaves.outside(event("pointerdown")),
+      wheel: () => leaves.outside(event("wheel")),
+      escape: () => leaves.key(event("keydown", "Escape")),
+      answer: async (found: NameFound) => {
+        answer(found);
+        await sent;
+      },
+    };
+  };
+  return { doc, store, st, said, field, lookUp };
+}
+
+/** The middle of the atoms' box. */
+const middle = (atoms: readonly { x: number; y: number }[]) => ({
+  x: (Math.min(...atoms.map((a) => a.x)) + Math.max(...atoms.map((a) => a.x))) / 2,
+  y: (Math.min(...atoms.map((a) => a.y)) + Math.max(...atoms.map((a) => a.y))) / 2,
+});
+
+describe("a name looked up from Quick Add", () => {
+  // (a press elsewhere is swallowed on the window: one made up for it)
+  beforeEach(() => vi.stubGlobal("window", new EventTarget()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("arrives after a press elsewhere closed Quick Add while it was looked up", async () => {
+    const { st, said, field, lookUp } = editor();
+    const q = lookUp({ x: 10, y: 5 });
+    q.press();
+    expect(st().quickAdd).toBeNull();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(3);
+    expect(middle(st().model.atoms).x).toBeCloseTo(10);
+    expect(field).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it("arrives where Quick Add was opened on the page, the view moved meanwhile - and does not move the view to it, put off into free room", async () => {
+    const { st, lookUp } = editor();
+    // (something at that place already: put down in the free room nearest, which, Quick Add open, would bring it into view)
+    st().addAtom(10, 5, "N");
+    const q = lookUp({ x: 10, y: 5 });
+    // (the wheel zooms the view, and closes Quick Add)
+    q.wheel();
+    const shown = st().showRequest;
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(4);
+    expect(q.asked.at).toEqual({ x: 10, y: 5 });
+    expect(st().showRequest).toBe(shown);
+  });
+
+  it("adds nothing after Escape pressed while it was looked up, Quick Add still open", async () => {
+    const { st, said, field, lookUp } = editor();
+    const q = lookUp({ x: 10, y: 5 });
+    q.escape();
+    expect(st().quickAdd).toBeNull();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(0);
+    expect(field).toEqual([]);
+    expect(said).toEqual([]);
+  });
+
+  it("adds nothing where the look-up fails after Quick Add closed, and says on the page what came instead", async () => {
+    const { st, said, lookUp } = editor();
+    const failed = lookUp({ x: 10, y: 5 });
+    failed.press();
+    await failed.answer({ error: `${SERVICE} could not look this name up.` });
+    const none = lookUp({ x: 30, y: 5 });
+    none.press();
+    await none.answer({ none: true });
+    const several = lookUp({ x: 50, y: 5 });
+    several.press();
+    await several.answer({ found: [aspirin, { ...aspirin, id: "ID 2" }], more: 1 });
+    expect(st().model.atoms).toHaveLength(0);
+    expect(said).toEqual([
+      `“aspirin” was not added: ${SERVICE} could not look this name up.`,
+      `“aspirin” was not added: ${SERVICE} has no compound by this name.`,
+      `“aspirin” was not added: ${SERVICE} has 3 compounds by this name; look it up again to choose one.`,
+    ]);
+  });
+
+  it("two looked up one after another each arrive at their own place - the first not closing the Quick Add opened since", async () => {
+    const { st, lookUp } = editor();
+    const first = lookUp({ x: 0, y: 0 });
+    first.press();
+    const second = lookUp({ x: 40, y: -20 });
+    await first.answer({ found: [aspirin], more: 0 });
+    expect(st().quickAdd).toBe(second.asked);
+    second.press();
+    await second.answer({ found: [aspirin], more: 0 });
+    const atoms = st().model.atoms;
+    expect(atoms).toHaveLength(6);
+    const a = middle(atoms.slice(0, 3));
+    const b = middle(atoms.slice(3));
+    expect([a.x, a.y]).toEqual([expect.closeTo(0), expect.closeTo(0)]);
+    expect([b.x, b.y]).toEqual([expect.closeTo(40), expect.closeTo(-20)]);
+  });
+
+  it("is taken away by one undo step", async () => {
+    const { doc, st, lookUp } = editor();
+    const q = lookUp({ x: 10, y: 5 });
+    q.press();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(3);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(0);
+  });
+});
+
+/** The atoms an arrival added: those not among `before`. */
+const newIds = (atoms: readonly { id: number }[], before: readonly number[]) => atoms.map((a) => a.id).filter((id) => !before.includes(id));
+
+describe("a name looked up from Quick Add, arriving after it closed", () => {
+  beforeEach(() => vi.stubGlobal("window", new EventTarget()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is selected where nothing is selected as it comes", async () => {
+    const { st, lookUp } = editor();
+    const q = lookUp({ x: 10, y: 5 });
+    q.press();
+    await q.answer({ found: [aspirin], more: 0 });
+    expect([...st().sel.atoms].sort()).toEqual(st().model.atoms.map((a) => a.id).sort());
+  });
+
+  it("leaves what the chemist has chosen since chosen, and comes unselected", async () => {
+    const { st, lookUp } = editor();
+    const n = st().addAtom(-20, 0, "N");
+    const q = lookUp({ x: 10, y: 5 });
+    q.press();
+    st().selectAlone("atom", n);
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(4);
+    expect([...st().sel.atoms]).toEqual([n]);
+  });
+
+  it("with Quick Add still open as it is drawn, is selected as before, whatever was selected", () => {
+    const { store, st } = editor();
+    const n = st().addAtom(-20, 0, "N");
+    st().selectAlone("atom", n);
+    st().setQuickAdd({ at: { x: 10, y: 5 }, x: 100, y: 100, within: { width: 800, height: 600 } });
+    expect(putDownFound(store, st().quickAdd, drawn(), "Add aspirin (ID 1)", () => false)).toBe(true);
+    expect([...st().sel.atoms].sort()).toEqual(newIds(st().model.atoms, [n]).sort());
+  });
+
+  it("waits for atoms being dragged: the drag ends as it would have, and undo takes back the arrival, then the drag, as two steps", async () => {
+    const { doc, st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "N");
+    const depth = doc.history().undoDepth;
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().beginMoveDrag(a, { x: 0, y: 0 });
+    st().moveAtoms([{ id: a, x: 1, y: 0 }], "drag-1");
+    await q.answer({ found: [aspirin], more: 0 });
+    // (held: nothing put down inside the drag, the drag going on)
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().moveDrag.active).toBe(true);
+    st().moveAtoms([{ id: a, x: 2, y: 0 }], "drag-1");
+    st().endMoveDrag();
+    expect(st().model.atoms).toHaveLength(4);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().model.atoms[0]).toMatchObject({ x: 2, y: 0 });
+    doc.undo();
+    expect(st().model.atoms[0]).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it("waits for a drag let go of by Escape: everything back where it was, then the arrival", async () => {
+    const { doc, st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "N");
+    const depth = doc.history().undoDepth;
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().beginMoveDrag(a, { x: 0, y: 0 });
+    st().moveAtoms([{ id: a, x: 1, y: 0 }], "drag-1");
+    await q.answer({ found: [aspirin], more: 0 });
+    st().dropMoveAtoms("drag-1");
+    st().endMoveDrag();
+    expect(st().model.atoms.find((x) => x.id === a)).toMatchObject({ x: 0, y: 0 });
+    expect(st().model.atoms).toHaveLength(4);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("waits for a bond being drawn, which is drawn whole, and comes after it as its own step", async () => {
+    const { doc, st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "C");
+    const depth = doc.history().undoDepth;
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().startExtend(a, "bond");
+    st().updateExtend(1.5, 0.3);
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().extend.active).toBe(true);
+    st().commitExtend();
+    expect(st().model.atoms).toHaveLength(5);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    doc.undo();
+    expect(st().model.atoms).toHaveLength(2);
+  });
+
+  it("waits for a label being typed, leaving it open with what was typed, and comes once it is kept", async () => {
+    const { st, lookUp } = editor();
+    const a = st().addAtom(0, 0, "C");
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().beginLabelEdit(a);
+    st().setLabelEditValue("O");
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(1);
+    expect(st().labelEdit).toMatchObject({ active: true, atomId: a, value: "O" });
+    st().commitLabelEdit();
+    expect(st().model.atoms).toHaveLength(4);
+    expect(st().model.atoms.find((x) => x.id === a)?.el).toBe("O");
+  });
+
+  it("waits for a box being pulled, and comes once it is let go", async () => {
+    const { st, lookUp } = editor();
+    const q = lookUp({ x: 20, y: 0 });
+    q.press();
+    st().setBoxSelect({ active: true, kind: "box", points: [{ x: -5, y: -5 }, { x: -1, y: -1 }] });
+    await q.answer({ found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(0);
+    st().setBoxSelect({ active: false, kind: "box", points: [] });
+    expect(st().model.atoms).toHaveLength(3);
+  });
+
+  it("is dropped, held for a gesture, where its workspace is closed before the gesture ends", () => {
+    const { store, st } = editor();
+    const a = st().addAtom(0, 0, "N");
+    st().setQuickAdd({ at: { x: 20, y: 0 }, x: 100, y: 100, within: { width: 800, height: 600 } });
+    const asked = st().quickAdd;
+    st().setQuickAdd(null);
+    let open = true;
+    st().beginMoveDrag(a, { x: 0, y: 0 });
+    expect(putDownFound(store, asked, drawn(), "Add aspirin (ID 1)", () => !open)).toBe(true);
+    open = false;
+    st().endMoveDrag();
+    expect(st().model.atoms).toHaveLength(1);
+  });
+});
