@@ -155,6 +155,55 @@ describe("bond orders estimated from where atoms stand", () => {
     expect(r.orders).toEqual([2, 1, 1, 1]);
   });
 
+  it("counts a ring's pi electrons as a drawing's: a tellurophene, a phosphole and an arsole get their two C=C where a thiophene does", () => {
+    // (a flat five-ring E-C=C-C=C, its hydrogens not there, laid out by hand: the C-C bonds at 2 and 3 apart along x, each C angle
+    //  112 degrees, E on the axis at its own E-C length. Its E gives the ring a lone pair - two electrons - as a pyrrole's N and a
+    //  thiophene's S do, so with two C=C it has six, 4n+2: aromatic, by the rule a drawing is read by. With its four C-C bonds all
+    //  at 1.43 A - between a single bond and a double by their length - that ring's credit is what gives the diene over four
+    //  single bonds, and it is the same credit whichever of these elements the ring has)
+    const ring = (el: string, ec: number, cc: number, withH: boolean, eh?: number): { atoms: GeoAtom[]; bonds: { a1: number; a2: number }[] } => {
+      const turn = (68 * Math.PI) / 180;
+      const c2 = [cc / 2, 0];
+      const c1 = [c2[0] + cc * Math.cos(turn), cc * Math.sin(turn)];
+      const places = [[0, c1[1] + Math.sqrt(ec * ec - c1[0] * c1[0])], c1, c2, [-c2[0], 0], [-c1[0], c1[1]]];
+      const atoms: GeoAtom[] = places.map(([x, y], i) => ({ el: i ? "C" : el, x, y, z: 0 }));
+      const bonds = places.map((_, i) => ({ a1: i, a2: (i + 1) % 5 }));
+      if (withH) {
+        // (each carbon's H 1.08 A out from the ring's centre, and E's, where it has one, `eh` out)
+        const centre = places.reduce((s, [, y]) => s + y, 0) / 5;
+        for (let i = 0; i < 5; i++) {
+          const out = i ? 1.08 : eh;
+          if (out == null) continue;
+          const [x, y] = places[i];
+          const d = Math.hypot(x, y - centre);
+          bonds.push({ a1: i, a2: atoms.length });
+          atoms.push({ el: "H", x: x + (out * x) / d, y: y + (out * (y - centre)) / d, z: 0 });
+        }
+      }
+      return { atoms, bonds };
+    };
+    // (each E-C bond a little shorter than its single-bond radii's sum, as in these rings)
+    const lengths = { O: 1.36, N: 1.37, S: 1.71, Se: 1.86, P: 1.78, As: 1.9, Te: 2.05 } as const;
+    for (const [el, ec] of Object.entries(lengths)) {
+      const m = ring(el, ec, 1.43, false);
+      const r = ordersFromGeometry(m.atoms, m.bonds);
+      expect(r.decided, el).toBe(true);
+      // (C1=C2 and C3=C4: each carbon on one double bond, E on none)
+      const doubled = m.atoms.map((_, i) => m.bonds.filter((b, k) => (b.a1 === i || b.a2 === i) && r.orders[k] === 2).length);
+      expect(doubled, el).toEqual([0, 1, 1, 1, 1]);
+      expect(r.charges.every((c) => c === 0), el).toBe(true);
+    }
+    // (and with C-C bonds of 1.40 A, plainly between, with their hydrogens - a phosphole's P-H 1.42 A - and without: the diene, as before)
+    for (const withH of [false, true])
+      for (const [el, eh] of [["S"], ["P", 1.42], ["Te"]] as const) {
+        const m = ring(el, lengths[el], 1.4, withH, eh);
+        const r = ordersFromGeometry(m.atoms, m.bonds);
+        const doubled = m.atoms.slice(0, 5).map((_, i) => m.bonds.filter((b, k) => (b.a1 === i || b.a2 === i) && r.orders[k] === 2).length);
+        expect(r.decided, el).toBe(true);
+        expect(doubled, el).toEqual([0, 1, 1, 1, 1]);
+      }
+  });
+
   it("is not decided where a carbon's shape asks a double bond it cannot have", () => {
     // (a carbon flat among three chlorines: a radical, as drawn, or a cation)
     const atoms: GeoAtom[] = [
