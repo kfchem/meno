@@ -13,7 +13,7 @@ import { emptyWorkspaceDocument, endpointsHeld, relayout, writtenAsLabels, type 
 import type { EditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
-import { layoutJob, nextFree, relayoutFrom, statedOf, stereoOf, type LayoutJob } from "./engineLayout";
+import { layoutJob, nextFree, relayoutFrom, statedOf, stereoOf, withSugarsAsStyled, type LayoutJob } from "./engineLayout";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { layOut } from "./layOut";
@@ -23,6 +23,7 @@ import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
+import { onlyStandardSugarChairs } from "../projections/projection";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -161,7 +162,7 @@ type Cleaned = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: La
  * name written so: those the rules choose, and more, where the drawing
  * would hide something, as long as each more hides less (contractionTrials).
  */
-async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>): Promise<Cleaned> {
+async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>, style?: DrawingStyle, flat = false): Promise<Cleaned> {
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const graph = contractGraph(
     part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -182,7 +183,7 @@ async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>): Pr
       label: c.label,
     }));
     const written = labels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model: part }, labels).model : part;
-    const job = layoutJob(written);
+    const job = withSugarsAsStyled(layoutJob(written), written, style, flat, !flat && onlyStandardSugarChairs(written, new Set(written.atoms.map((a) => a.id))));
     const laid = await layOut(job.input);
     const hidden = hiddenIn(job.input, laid);
     if (!best || hidden < best.hidden) best = { labels, part: written, job, laid, hidden };
@@ -229,7 +230,9 @@ export async function cleanUp(
   const pairs = all.filter(isKept).map((part) => ({ part, formula: partFormula(part), why: "it is a Newman projection, drawn as it is - Draw flat, in its right-click menu, lays it out flat" }));
   if (!parts.length) throw new CleanUpRefused(pairs, all.length);
   // (each on its own: one whose wedges cannot be kept, refused before it is laid out, named with the rest below)
-  const settled = await Promise.allSettled(parts.map((part) => laidOutWithLabels(part, expanded)));
+  // (in the style it is drawn in: its sugars as chairs or flat, and a bond to a terminal label drawn long enough for its labels)
+  const style = styleOf(store.getState().docStyle);
+  const settled = await Promise.allSettled(parts.map((part) => laidOutWithLabels(part, expanded, style, flat)));
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
   const cleaned = settled.flatMap((r, i) => (r.status === "fulfilled" ? [{ ...r.value, from: parts[i] }] : []));
   const unlaid = settled.flatMap((r, i) => (r.status === "rejected" ? [{ part: parts[i], why: r.reason instanceof Error ? r.reason.message : String(r.reason) }] : []));
@@ -240,8 +243,6 @@ export async function cleanUp(
   }
   const allLabels = cleaned.flatMap((c) => c.labels);
   const written = allLabels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model }, allLabels).model : model;
-  // (in the style it is drawn in: a bond to a terminal label drawn long enough for its labels)
-  const style = styleOf(store.getState().docStyle);
   // each structure laid out on its own: one that cannot be - its stereochemistry not kept, an atom put on
   // another - left as it is drawn, named, and the rest laid out all the same, as one step
   const tried = cleaned.map((c) => {
@@ -514,6 +515,7 @@ export async function laidOut(
       },
     };
   }
+  job = withSugarsAsStyled(job, m, style);
   const change = relayoutFrom(m, m, job, await layOut(job.input), style);
   return relayout({ ...emptyWorkspaceDocument(), model: m, nextId: nextFree(m) }, change).model;
 }

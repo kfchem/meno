@@ -33,6 +33,7 @@ import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { SugarUnit } from "../chem/perception/sugars";
+import { sugarChairs } from "./sugarChairs";
 import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -73,6 +74,8 @@ export type Layout2D = {
   toward: [number, number][];
   /** The bonds between a cluster's metals - contacts, as they are written - drawn dashed. */
   dashed: [number, number][];
+  /** The bonds drawn wavy: a sugar's chair's centre left open, and its group on it - [the centre, its group]. */
+  wavy?: [number, number][];
 } & Stereo;
 
 export function layout2D(input: LayoutInput): Layout2D {
@@ -325,6 +328,17 @@ function laidOutKeepingToday(input: LayoutInput): Layout2D {
 }
 
 function layoutInOrder(input: LayoutInput): Layout2D {
+  // The sugars as chairs where they are drawn so (sugarChairs), and else, or where that drawing has a fault the flat drawing of the
+  // same structure has not, or does not read back as the compound: flat, every unit (one kind per structure)
+  const asChairs = layoutKinds(input, false);
+  if (!asChairs.chairs) return asChairs.out;
+  const flat = layoutKinds(input, true);
+  const faults = (k: { out: Layout2D; mol: Molecule }) => faultsIn(measureDrawing(input, k.mol, k.out));
+  return faults(asChairs) > faults(flat) ? flat.out : asChairs.out;
+}
+
+/** `layoutInOrder`'s drawing with the sugars as chairs where they are drawn so, or flat (`sugarsFlat`): whether any unit is a chair. */
+function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; mol: Molecule; chairs: boolean } {
   // Drawn, then read back as Meno reads a drawing (drawn.ts): a ring system
   // drawn as a solid whose stereocentres do not read as given - a bond out
   // of it drawn nearer the other of the two ways the solid leaves free than
@@ -338,17 +352,22 @@ function layoutInOrder(input: LayoutInput): Layout2D {
   // can still crowd what hangs from it (ginkgolide B's OHs).
   // And the other way: one drawn flat with a fault, where a solid would do,
   // is drawn as the solid too, and that kept where it reads better.
-  const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set() };
+  const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set(), sugarsFlat };
   for (;;) {
-    const { out, mol, solidToo, wholeToo } = laidOut(input, redo);
+    const { out, mol, solidToo, wholeToo, chairs } = laidOut(input, redo);
     const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i));
+    // (a unit's chair that does not read as given: every unit flat)
+    if (wrong.some((i) => chairs.includes(i))) {
+      redo.sugarsFlat = true;
+      continue;
+    }
     if (wrong.length) {
       for (const i of wrong) (redo.alone.has(i) ? redo.flat : redo.alone).add(i);
       continue;
     }
     let best = out;
     let bestScore = drawingScore(input, mol, out);
-    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !isCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
+    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !isCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
     if (chosen.length) {
       const flat = laidOut(input, { ...redo, flat: new Set([...redo.flat, ...chosen]) });
       const score = drawingScore(input, mol, flat.out);
@@ -380,7 +399,7 @@ function layoutInOrder(input: LayoutInput): Layout2D {
       const score = drawingScore(input, mol, whole.out);
       if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore] = [whole.out, score];
     }
-    return best;
+    return { out: best, mol, chairs: chairs.length > 0 };
   }
 }
 
@@ -462,11 +481,14 @@ const CAGE_VIEW_MARGIN = 3;
  * flat, as a solid where they would be flat, or as one whole solid where
  * a cage's core would be drawn in perspective with the rest flat onto it.
  */
-type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number> };
+/** What is laid out again another way: systems drawn alone, flat, as a solid, as one whole solid; and the sugars flat (`sugarChairs`). */
+type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; sugarsFlat?: boolean };
 
-function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[] } {
+function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; chairs: number[] } {
   // (each bridged system with its rings the smallest set it lies flat from best)
   const mol = drawnRingSets(perceive(input), layoutFlat);
+  // (the sugars as chairs, where they are drawn so: each unit's system laid out as its chair, held level)
+  const chairs = redo.sugarsFlat || input.sugarsFlat ? null : sugarChairs(mol);
   const local = new Map<number, Map<number, Point>>();
   const depth = new Array<number | null>(mol.n).fill(null);
   const hints = new Map<number, Map<number, Point>>();
@@ -541,6 +563,15 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   };
   mol.systems.forEach((sys, i) => {
     if (etaOf.has(i) || unitOf.has(i)) return setVariant(i, 0);
+    const asChair = chairs?.get(i);
+    if (asChair) {
+      local.set(i, asChair.pos);
+      asChair.depth.forEach((d, a) => (depth[a] = d));
+      asChair.hints.forEach((m, a) => hints.set(a, m));
+      upright.add(i);
+      for (const a of sys.atoms) solid[a] = true;
+      return;
+    }
     const laid = redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i));
     if (laid.solidToo) solidToo.push(i);
     if (laid.wholeToo) wholeToo.push(i);
@@ -575,8 +606,10 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   };
   // (nor is a ring bound face-on turned or mirrored on its own: it stays
   // square to its metal)
+  // (nor a group on a sugar's chair moved off the chair's place for it: its first atom is held where the chair puts it)
+  const onChair = new Set(chairs ? [...chairs.values()].flatMap((c) => [...c.hints.values()].flatMap((m) => [...m.keys()])) : []);
   const fixed = (atoms: readonly number[]) =>
-    atoms.some((a) => upright.has(mol.systemOf[a]) || etaOf.has(mol.systemOf[a]) || unitOf.has(mol.systemOf[a]));
+    atoms.some((a) => upright.has(mol.systemOf[a]) || etaOf.has(mol.systemOf[a]) || unitOf.has(mol.systemOf[a]) || onChair.has(a));
   const sides = sidesOf(mol);
   // (a biaryl's groups beside its bond kept anti, as they were grown: no
   // drawing that turns them syn is taken on the way)
@@ -636,7 +669,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
       const grown = framesFor(mol, piece)
         .flatMap((frame) => {
           const { L, H } = setUp(frame);
-          const pos = grow(mol, piece, L, frame, sides, H, upright);
+          const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
           const out = [{ pos, score: score(pos), scoreOf: score }];
           const crowded = hubs.length ? clashing(mol, piece, pos) : new Set<number>();
           if (hubs.some((hub) => hub.rings.some((c) => sideAtoms(mol, hub.x, c).some((v) => crowded.has(v))))) {
@@ -661,7 +694,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
         // camphor as it is always drawn, not the other way round)
         // (views as good by the system's own measure go to what hangs from them)
         const views = cageViews.get(i);
-        const done = untangle(mol, piece, better.pos, better.score, score, fixed);
+        const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair);
         const s = done.score + (views && v && !views[v].tied ? CAGE_VIEW_MARGIN : 0);
         // (what it misstates first - a double bond turned, never chosen for
         // fewer faults - then the fewest faults, whatever else they cost: a
@@ -740,7 +773,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const tried = framesFor(mol, piece)
       .flatMap((frame) => {
         const { L, H } = setUp(frame);
-        const pos = grow(mol, piece, L, frame, sides, H, upright);
+        const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
         const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored }];
         // (where the blades grown flat are crowded: on a bond, crossing
         // one, on an atom - as at the end, below)
@@ -801,7 +834,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const set = finalists
       .map((cand) => {
         const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, fixed);
-        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, fixed);
+        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, fixed, onChair);
         return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored };
       })
       .sort(bestFirst(mol, piece));
@@ -1050,10 +1083,12 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   // turned 15 degrees either way, it still reads as given - a bond drawn
   // between the two corners the solid leaves free says nothing)
   const tetra = new Map<number, Tetrahedral>();
-  mol.systems.forEach((sys) => {
+  mol.systems.forEach((sys, i) => {
     const own = sys.atoms.filter((a) => solid[a]);
     if (!own.some((a) => input.atoms[a].tetra)) return;
-    const unsure = byAHair(input, mol, x, y, depth, own.filter((a) => input.atoms[a].tetra), groupDepth);
+    // (a sugar's chair: its groups on the chair's own places, which the reader takes as they are - read as given there, it shows them)
+    const centres = own.filter((a) => input.atoms[a].tetra);
+    const unsure = byAHair(input, mol, x, y, depth, centres, groupDepth, centres, chairs?.has(i) ? [] : [-15, 15]);
     for (const a of own) if (input.atoms[a].tetra && unsure.has(a)) solid[a] = false;
   });
   input.atoms.forEach((a, i) => a.tetra && !solid[i] && tetra.set(i, a.tetra));
@@ -1076,7 +1111,8 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const ms = u.cluster.metals;
     for (const a of ms) for (const b of mol.neighbours[a]) if (a < b && ms.includes(b)) dashed.push([a, b]);
   }
-  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo }, mol, solidToo, wholeToo };
+  const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
+  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) }, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [] };
 }
 
 /**
@@ -1121,6 +1157,8 @@ function byAHair(
   groups: ReadonlyMap<number, number> = new Map(),
   /** Which of the centres to test: all, unless given (the rest are read as centres still). */
   test: readonly number[] = centres,
+  /** How far each bond out is turned either way, in degrees, and must still read as given: none for a sugar's chair, set on its places. */
+  turns: readonly number[] = [-15, 15],
 ): Set<number> {
   const out = new Set<number>();
   if (!centres.length) return out;
@@ -1146,7 +1184,7 @@ function byAHair(
     }
     for (const n of mol.neighbours[c]) {
       if ((depth[n] != null && !groups.has(n)) || out.has(c)) continue;
-      for (const deg of [-15, 15]) {
+      for (const deg of turns) {
         const r = (deg * Math.PI) / 180;
         const v = { x: x[n] - x[c], y: y[n] - y[c] };
         const turned = atoms.map((a, i) =>
@@ -2351,6 +2389,8 @@ export function untangle(
   startScore: number,
   score: (pos: Grown) => number,
   fixed: (atoms: readonly number[]) => boolean = () => false,
+  /** Atoms held where they are, a bond to them not stretched either: a group on a sugar's chair, on the chair's place for it. */
+  held: ReadonlySet<number> = new Set(),
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
@@ -2409,7 +2449,7 @@ export function untangle(
         // many rounds stretch it)
         const own = isMetal(mol.el[from]) !== isMetal(mol.el[to]) && mol.el[from] !== "*" && mol.el[to] !== "*" ? METAL_BOND : 1;
         const now = dist(pos.get(from)!, pos.get(to)!);
-        for (const by of UNTANGLE_STRETCHES) {
+        for (const by of side.some((v) => held.has(v)) ? [] : UNTANGLE_STRETCHES) {
           if (now + by > own + UNTANGLE_STRETCHES[UNTANGLE_STRETCHES.length - 1] + 1e-6) continue;
           moves.push([{ kind: 1, atoms: [from, to], step: by }, (p) => stretchSide(p, side, p.get(from)!, p.get(to)!, by)]);
         }

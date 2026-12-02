@@ -791,6 +791,28 @@ aglycone is set, which it leaves as it is); where two anomeric carbons are linke
 the aldose keeps its C1 on the right and the ketose gives way. In a nucleoside the base, on C1', is on the right, and the chain from
 C5' - the phosphates of ATP - runs off to the left.
 
+What a sugar is, is the foundation's (`src/lib/chem/perception/sugars.ts`): a sugar unit is a ring of five or six with one O, every bond
+at its atoms single, standing alone, with an anomeric carbon that can be named and two carbons carrying an O or an N; units joined
+from a C1 through an O, N or S make a chain, whose reducing end is the unit whose C1 is joined to none of it, and which is free where
+that C1 is bound to nothing holding a ring. A free pyranose chain whose chairs are known is drawn as chairs, not flat (the
+maintainer, 2026-12-02: sugars are in principle chairs; where it is not known which chair, flat). Each unit is a level chair: C1 at
+the right-hand end, the ring O at the back right, C2 and C3 in front, C4 at the left-hand end, the ring numbered clockwise as seen
+from above; its configuration in the depth, its bonds plain, its groups on the chair's axial and equatorial places, axial bonds
+upright. Which chair is the one rule *Draw as chair* uses - fewer axial tertiary alkyl groups, then fewer axial groups, then the
+axial groups' kinds and sizes (`src/lib/chem/perception/chairChoice.ts`) - and it is known where every centre of the ring is stated
+(C1 alone may be open, its group then equatorial on a wavy bond), the two chairs differ by that rule, and C5's carbon is equatorial
+in the one chosen. The units of a chain lie in a row from the reducing end, which is at the right; each chair is held level and only
+moved, so that its glycosidic atom sits a bond from each of the two places it has. One kind per structure: the flat drawing above
+stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on an aglycone and every unit whose chair is not known, and
+where one unit of a structure is drawn flat, all are; so too where the chairs would have a fault the flat drawing has not, or do not
+read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn. The workspace's drawing style can
+draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
+
+This departs from the recommendations, said as one: for carbohydrates they prefer the Haworth projection (GR-3.3.1) and keep
+perspective mostly for bridged ring systems (ST-3.1), while both accept the chair (GR-3.3.1, ST-3.3); the ground for the chair is
+the maintainer's word and the practice of the field. Clean-up never makes a Haworth projection (ST-1.9 warns against one where a
+computer must read the drawing).
+
 ## 5. Room
 
 When parts clash, in this order:
@@ -1286,10 +1308,13 @@ its SMILES writes, by a mark of its own.
 ## How the engine goes about it
 
 1. Find the rings (smallest set of smallest rings) and the ring systems -
-   fused, bridged, spiro - and the chains between them.
+   fused, bridged, spiro - and the chains between them; and ask the
+   foundation, once, for the sugar units and chains and, for each unit,
+   whether its chair is known and which (*Sugars and nucleosides*).
 2. Lay each ring system out in its own frame, square on the lattice - or,
-   for a cage, in perspective and upright; a ring bound face-on to a metal,
-   with the metal, in perspective (section 7).
+   for a cage, in perspective and upright; a sugar unit drawn as a chair,
+   as its chair, level; a ring bound face-on to a metal, with the metal,
+   in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
    from the middle of its longest chain, placing each bond by the rules of
    section 2 and choosing among free placements by section 5.

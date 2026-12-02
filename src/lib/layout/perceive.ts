@@ -46,6 +46,8 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   cumulated?: readonly Cumulated[];
   /** Which of a metal's donors are across from each other, where that is given (`Arranged`): identity's, not the layout's. */
   arrangements?: readonly Arranged[];
+  /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
+  sugarsFlat?: true;
 };
 
 /**

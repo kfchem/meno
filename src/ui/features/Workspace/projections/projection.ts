@@ -7,6 +7,10 @@ import { drawingOf } from "../chem/drawing";
 import type { Model } from "../store/types";
 import { newmansIn } from "./newman";
 import { projectionsIn } from "./rings";
+import { knownChair } from "../../../../lib/chem/perception/chairChoice";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { identityInputOf } from "../chem/identityOf";
+import { chairSide } from "./chair";
 
 /** What was asked of each drawing, by its atoms: a menu asks it at every turn while it is open, and the drawing is a new one when changed. */
 const asked = new WeakMap<Model, Map<string, boolean>>();
@@ -37,4 +41,33 @@ function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
   if (!part.bonds.length) return false;
   const { atoms, bonds } = drawingOf(part);
   return recognisedSaid(atoms, bonds).size > 0;
+}
+
+/**
+ * Whether the projections of the structure of the atoms `ids` are all sugar units drawn in the chair Meno draws them in (lib/chem/perception/
+ * chairChoice `knownChair`): Meno's standard drawing of them, which states no conformation the chemist chose - 3D says nothing of one.
+ * False where there is none, or another (a unit in its other chair, a chair of any other ring, a Haworth ring, a Newman pair).
+ */
+export function onlyStandardSugarChairs(model: Model, ids: ReadonlySet<number>): boolean {
+  const found = projectionsIn(model, ids);
+  if (!found.length || found.some((p) => p.kind !== "chair") || newmansIn(model, ids).length) return false;
+  const part: Model = { ...model, atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
+  // (the structure as the drawing states it, its configuration read as identity reads it, by atom index)
+  const { input } = identityInputOf(part);
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const sugars = factsOf(input).sugars;
+  const standard = found.every((p) => {
+    const k = sugars.unitAt.get(index.get(p.ring[0])!);
+    const unit = k == null ? undefined : sugars.units[k];
+    if (!unit || !p.ring.every((id) => unit.atoms.includes(index.get(id)!))) return false;
+    const known = knownChair(input, unit);
+    if (!known) return false;
+    const byIndex = new Map(p.ring.map((id) => [index.get(id)!, p.index.get(id)!]));
+    return chairSide(p.drawing, unit.atoms.map((a) => byIndex.get(a)!)) === known.way.side;
+  });
+  if (!standard) return false;
+  // (and nothing else of it read as drawn in perspective)
+  const inChairs = new Set(found.flatMap((p) => p.ring.map((id) => index.get(id)!)));
+  const { atoms, bonds } = drawingOf(part);
+  return [...recognisedSaid(atoms, bonds).keys()].every((i) => inChairs.has(i));
 }

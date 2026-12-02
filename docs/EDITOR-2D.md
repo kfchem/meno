@@ -15,7 +15,10 @@ and in particular:
 - **Drawing style as settings**: bond length, line width, double-bond
   spacing, wedge shape, hash spacing, rounding at ends and joins, label font
   and size - adjustable, with ACS 1996 as the preset rather than the only
-  option.
+  option. One setting is read when a structure is laid out rather than when
+  it is drawn: *Sugars*, *As chairs* (the first setting) or *Flat*
+  (docs/LAYOUT-2D.md, *Sugars and nucleosides*); a style that does not have
+  it draws sugars as chairs.
 - **SVG export**, drawn exactly as on the canvas.
 - **Pasting into Word and PowerPoint** as an object.
 

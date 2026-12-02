@@ -1794,6 +1794,8 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           ),
       );
       if (hung && g.sugarFaces === false) continue;
+      // (a unit drawn as a chair is a solid seen in perspective, measured as one: not as a ring seen from above)
+      if (persp && r.every((a) => persp[a])) continue;
       const ry = r.reduce((sum, a) => sum + y[a], 0) / r.length;
       if (!onMacrocycle && y[ringO] < ry + 0.25 * L) readingOrder++;
       // and its anomeric carbon - a glycoside's link, a nucleoside's base -

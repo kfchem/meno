@@ -123,6 +123,8 @@ Right-click what is chosen to copy it, clean it up, make it in 3D, colour it or 
 
 Right-click a structure and choose *Clean up this structure* - or, for what is chosen, *Clean up these structures*. Meno lays it out again as such structures are drawn in papers, and you can go on from there.
 
+A pyranose, or a chain of them such as lactose, is drawn as chairs where it is clear which chair each ring takes: every centre of the ring given, and one chair clearly preferred. Any other sugar is drawn flat, with wedges. To draw sugars flat always, set *Sugars* to *Flat* in the drawing style ([Settings](settings)).
+
 ## Undo {#undo}
 
 ⌘Z (Ctrl+Z on Windows) takes back the last thing done. In the middle of a stroke - a chain, an arrow, a box being drawn - it lets that stroke go and nothing more.

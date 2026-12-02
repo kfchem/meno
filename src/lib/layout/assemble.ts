@@ -136,6 +136,8 @@ export function grow(
   sides: Map<string, number>,
   hints: Map<number, Map<number, Point>> = new Map(),
   upright: ReadonlySet<number> = new Set(),
+  /** Groups set exactly where their hint puts them, not a bond off along it: a group on a sugar's chair, on the chair's place for it. */
+  exact: ReadonlySet<number> = new Set(),
 ): Grown {
   const pos: Grown = new Map();
   const queue: number[] = [];
@@ -281,7 +283,7 @@ export function grow(
       ? assign(mol, pos, sides, a, placed, [...taken, ...byHint.map(([, t]) => t), ...closing.map(([, t]) => t)], rest)
       : [];
     for (const [child, t] of [...byHint, ...assigned]) {
-      const h = faceOn.has(a) && mol.systemOf[child] < 0 && T ? hinted?.get(child) : undefined;
+      const h = (faceOn.has(a) || exact.has(child)) && mol.systemOf[child] < 0 && T ? hinted?.get(child) : undefined;
       if (h) {
         pos.set(child, T!(h));
         queue.push(child);
