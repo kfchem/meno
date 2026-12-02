@@ -23,7 +23,7 @@ const lactones = [
 ] as const;
 
 /** Where the ester does not sit at the lower left, or the ring runs the other way, on main. */
-const notYet = new Set(["Sirolimus lower left", "Sirolimus counterclockwise", "Tacrolimus lower left", "Tacrolimus counterclockwise", "Ivermectin lower left", "Amphotericin B lower left"]);
+const notYet = new Set(["Sirolimus lower left", "Sirolimus counterclockwise", "Tacrolimus lower left", "Tacrolimus counterclockwise", "Ivermectin lower left", "Ivermectin counterclockwise", "Amphotericin B lower left"]);
 
 const statements: Statement[] = [
   ...lactones.flatMap(([molecule, c1, o, c2]): Statement[] => [

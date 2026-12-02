@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { shuffled } from "../../layout/testdata/shuffled";
 import { factsOf } from "./facts";
+import { ringsDrawnAsSugars } from "./sugars";
 import type { ChemGraph } from "./graph";
 
 // The sugar unit, the chain, its reducing end and C1 (`Facts.sugars`): known answers worked out by hand from the definition (./sugars),
@@ -152,4 +153,47 @@ describe("in any order", () => {
       for (let k = 1; k <= 30; k++) expect(described(SMILES[name], k * 7919)).toEqual(own);
     },
   );
+});
+
+describe("the rings drawn as a sugar's ring", () => {
+  // `ringsDrawnAsSugars`: the scope of the drawing convention (ring O at the back, the acetal carbon to the right, the carbons numbered
+  // clockwise) - every sugar unit, and every other saturated ring of five or six with one O whose carbons carry two O's or more. Known
+  // answers worked out by hand, the atoms by their place in the SMILES.
+  const drawn = (smiles: string) => {
+    const g = fromSmiles(smiles);
+    return ringsDrawnAsSugars(g, factsOf(g));
+  };
+
+  it("a glucopyranose: its one unit ring, in the unit's order, its acetal carbon C1", () => {
+    // (atoms: 0 O6, 1 C6, 2 C5, 3 O5, 4 C1, 5 O1, 6 C2, 7 O2, 8 C3, 9 O3, 10 C4, 11 O4)
+    expect(drawn(SMILES.betaGlucose)).toEqual([{ atoms: [4, 6, 8, 10, 2, 3], o: 3, acetal: [4], unit: true }]);
+  });
+
+  it("a spiroketal with an OH on its ring: the ring holding the OH, its acetal carbon the spiro carbon; the other ring is not", () => {
+    // 1,7-dioxaspiro[5.5]undecan-4-ol (atoms: 0 O, 1 C4, 2 C3, 3 C2, 4 O1, 5 C6 the spiro carbon, 6 C5, 7 C11, 8 C10, 9 C9, 10 C8, 11 O7).
+    // The ring O1-C6: C6 carries O7 outside it and C4 the OH - two oxygenated carbons; of O1's ring neighbours C2 carries nothing outside
+    // and C6 carries O7, so C6 is its acetal carbon. The ring C6-O7: only C6 carries an O outside it (O1), so it is not taken. Neither is a
+    // sugar unit: they share C6.
+    const rings = drawn("OC1CCOC2(C1)CCCCO2");
+    expect(rings).toHaveLength(1);
+    const [r] = rings;
+    expect([...r.atoms].sort((p, q) => p - q)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(r.o).toBe(4);
+    expect(r.acetal).toEqual([5]);
+    expect(r.unit).toBe(false);
+  });
+
+  it("a tetrahydropyran-2-yl ether alone is not: one of its carbons carries an O", () => {
+    expect(drawn("CCCCOC1CCCCO1")).toEqual([]);
+  });
+
+  it("a 2-deoxyribofuranose with a base's N on C1 is a unit, its acetal carbon C1", () => {
+    // 2'-deoxycytidine (atoms: 0 N, 1-4 the base, 5 C1', 6 C2', 7 C3', 8 O3', 9 C4', 10 C5', 11 O5', 12 O4'): C1' carries the N and C3' the
+    // OH - two carbons with an O or an N outside, C1' named by its N
+    expect(drawn("Nc1ccn([C@H]2C[C@H](O)[C@@H](CO)O2)c(=O)n1")).toEqual([{ atoms: [5, 6, 7, 9, 12], o: 12, acetal: [5], unit: true }]);
+  });
+
+  it("a lactone's ring is not: a double bond at one of its atoms", () => {
+    expect(drawn(SMILES.gluconolactone)).toEqual([]);
+  });
 });

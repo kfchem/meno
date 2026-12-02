@@ -32,7 +32,7 @@ import { extendRingSystem, metalHub, misshapen, narrowGap, placeRingSystem, regu
 import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
-import type { SugarUnit } from "../chem/perception/sugars";
+import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { sugarChairs } from "./sugarChairs";
 import { chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
@@ -458,7 +458,7 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     perspective: [...out.solid, ...out.hydrogens.map(() => false)],
     depth: [...out.depth, ...out.hydrogens.map(() => null)],
     tetra: input.atoms.map((a) => a.tetra),
-    sugars: mol.sugars.units,
+    sugars: mol.sugarRings,
     labelRoom: 0,
     inkRoom: 0,
   });
@@ -2834,11 +2834,11 @@ function sugarLinks(mol: Molecule): [number, number][] {
   return out;
 }
 
-/** The sugar units of a piece, by its own atoms (`index`): the core's, asked once with the structure. */
-function sugarsIn(mol: Molecule, index: ReadonlyMap<number, number>): SugarUnit[] {
-  return mol.sugars.units
-    .filter((u) => index.has(u.c1))
-    .map((u) => ({ ...u, atoms: u.atoms.map((a) => index.get(a)!), c1: index.get(u.c1)!, c5: index.get(u.c5)!, o: index.get(u.o)! }));
+/** The rings drawn as a sugar's ring of a piece, by its own atoms (`index`): the core's, asked once with the structure. */
+function sugarsIn(mol: Molecule, index: ReadonlyMap<number, number>): RingDrawnAsSugar[] {
+  return mol.sugarRings
+    .filter((r) => r.atoms.every((a) => index.has(a)))
+    .map((r) => ({ ...r, atoms: r.atoms.map((a) => index.get(a)!), o: index.get(r.o)!, acetal: r.acetal.map((a) => index.get(a)!) }));
 }
 
 /** Whether an atom is in a sugar unit's ring (the core's `Facts.sugars`). */

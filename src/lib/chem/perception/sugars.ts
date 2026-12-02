@@ -94,6 +94,39 @@ export function sugarsOf(g: ChemGraph, f: Facts): Sugars {
 }
 
 /**
+ * A ring drawn as a sugar's ring: its atoms in order round it (a unit's from C1, so `atoms[1]` is C2), its ring O, its acetal carbons (the
+ * ring O's ring neighbours that carry an O or an N outside the ring: a unit's C1 alone), and whether it is a sugar unit.
+ */
+export type RingDrawnAsSugar = { atoms: readonly number[]; o: number; acetal: readonly number[]; unit: boolean };
+
+/**
+ * The rings a drawing convention is for - the ring O at the back, the acetal carbon to the right, the carbons numbered clockwise from it -
+ * as chemists draw a saturated oxygen ring oxygenated on its carbons, a sugar's or not. The convention's scope, not a statement that such a
+ * ring is a sugar: every sugar unit, and every other ring of the smallest set of five or six atoms, exactly one of them an O and the rest
+ * carbons, every bond at its atoms single (in the ring and out of it), two or more of its carbons carrying an O outside the ring - a
+ * spiroketal's ring, a polyether's.
+ */
+export function ringsDrawnAsSugars(g: ChemGraph, f: Facts): RingDrawnAsSugar[] {
+  const el = (a: number) => g.atoms[a]?.el;
+  const { units } = f.sugars;
+  const out: RingDrawnAsSugar[] = units.map((u) => ({ atoms: u.atoms, o: u.o, acetal: [u.c1], unit: true }));
+  const unitRings = new Set(units.map((u) => u.ring));
+  f.rings.forEach((r, i) => {
+    if (unitRings.has(i) || (r.length !== 5 && r.length !== 6)) return;
+    const os = r.filter((a) => el(a) === "O");
+    if (os.length !== 1 || r.some((a) => el(a) !== "C" && el(a) !== "O")) return;
+    if (r.some((a) => f.bondsAt[a].some((b) => g.bonds[b].order !== 1))) return;
+    const inRing = new Set(r);
+    const outside = (a: number) => f.around[a].filter((b) => !inRing.has(b));
+    if (r.filter((a) => el(a) === "C" && outside(a).some((b) => el(b) === "O")).length < 2) return;
+    const o = os[0];
+    const acetal = f.around[o].filter((c) => inRing.has(c) && outside(c).some((b) => el(b) === "O" || el(b) === "N"));
+    out.push({ atoms: r, o, acetal, unit: false });
+  });
+  return out;
+}
+
+/**
  * Whether a ring stands alone: no ring shares an atom with it and nothing leads from one of its atoms back to another outside it - every
  * atom of it in no other ring of the smallest set (a ring fused, spiro or bridged on it puts one in two). `ring`: its atoms.
  */

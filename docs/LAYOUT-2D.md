@@ -791,6 +791,13 @@ aglycone is set, which it leaves as it is); where two anomeric carbons are linke
 the aldose keeps its C1 on the right and the ketose gives way. In a nucleoside the base, on C1', is on the right, and the chain from
 C5' - the phosphates of ATP - runs off to the left.
 
+The convention is how chemists draw a saturated oxygen ring oxygenated on its carbons, a sugar's or not, and the layout keeps it for
+each such ring: every sugar unit (below), its C1 the carbon on the right, and every other ring of five or six with one O and the rest
+carbons, every bond at its atoms single, two or more of its carbons carrying an O outside it - a spiroketal's ring, a polyether's -
+its ring O at the top and each ring carbon beside that O carrying an O or an N outside the ring on the right, numbered clockwise from
+it. Which rings these are is said once, in the foundation (`ringsDrawnAsSugars` in `src/lib/chem/perception/sugars.ts`), as the
+convention's scope, not as a statement that such a ring is a sugar; the layout asks it.
+
 What a sugar is, is the foundation's (`src/lib/chem/perception/sugars.ts`): a sugar unit is a ring of five or six with one O, every bond
 at its atoms single, standing alone, with an anomeric carbon that can be named and two carbons carrying an O or an N; units joined
 from a C1 through an O, N or S make a chain, whose reducing end is the unit whose C1 is joined to none of it, and which is free where

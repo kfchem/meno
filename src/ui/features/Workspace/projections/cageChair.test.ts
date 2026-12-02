@@ -65,7 +65,7 @@ describe("tetrodotoxin as Clean-up draws it: a ring of its cage on the chair too
     const on = rings.filter((r) => onAPicture(ttx, r));
     // (atoms 2, 3, 4, 9, 10 and 11 by id, all carbon: the cage's carbocycle)
     expect(on.map(ids)).toEqual([[2, 3, 4, 9, 10, 11]]);
-    expect(onAPicture(ttx, on[0])).toEqual({ form: 0, flip: true, sameDepths: false });
+    expect(onAPicture(ttx, on[0])).toEqual({ form: 0, flip: false, sameDepths: false });
     // (a second ring has a chair's outline - the one through the ortho ester's O12 and O16 - but lies on no picture)
     const outlined = rings.filter((r) => drawnAsChair(r.map((id) => ttx.atoms.find((a) => a.id === id)!)));
     expect(outlined.map(ids)).toEqual([
