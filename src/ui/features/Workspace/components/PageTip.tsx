@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { DURATION } from "../../../theme/motion";
+import { DURATION, TIP_WAIT_MS } from "../../../theme/motion";
+import { TipWait } from "../pageGl/tipWait";
 import { useEditor } from "../store";
 import { usePageHtmlLayer } from "./coverLayer";
 import { TIP_GAP_PX, TipFade, tipPlace, tipUnder, type ScreenBox, type TipAt } from "./markTip";
@@ -26,7 +27,7 @@ const BACK = `opacity ${LEAVE_MS}ms var(--ease-meno)`;
  * `key`) comes in afresh, in place of the one before. Kept by its owner:
  * where its owner goes, it goes with it. It never takes the pointer.
  */
-export default function PageTip({ at, zoom, zIndexRange = [20, 10], aboveFirst = false }: { at: TipAt | null; zoom: number; zIndexRange?: [number, number]; aboveFirst?: boolean }) {
+export default function PageTip({ at: pointed, zoom, zIndexRange = [20, 10], aboveFirst = false }: { at: TipAt | null; zoom: number; zIndexRange?: [number, number]; aboveFirst?: boolean }) {
   // (what can be seen of the canvas, the column over its right side left out: where it is kept)
   const gl = useThree((s) => s.gl);
   const layer = usePageHtmlLayer();
@@ -36,6 +37,13 @@ export default function PageTip({ at, zoom, zIndexRange = [20, 10], aboveFirst =
     return { left: r.left, top: r.top, right: r.right - cover, bottom: r.bottom };
   }, [layer, gl, cover]);
   const [, wake] = useReducer((n: number) => n + 1, 0);
+  // (it shows once the pointer has rested on its thing for `TIP_WAIT_MS`: crossing a thing shows nothing)
+  const wait = useRef<TipWait | null>(null);
+  wait.current ??= new TipWait(TIP_WAIT_MS, wake);
+  const pointedKey = pointed?.key ?? null;
+  useEffect(() => wait.current?.follow(pointedKey), [pointedKey]);
+  const at = pointed && wait.current.shows(pointed.key) ? pointed : null;
+  useEffect(() => () => wait.current?.stop(), []);
   const fade = useRef<TipFade | null>(null);
   fade.current ??= new TipFade(LEAVE_MS, wake);
   const shown = fade.current.shown(at);

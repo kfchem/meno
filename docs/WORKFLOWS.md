@@ -288,13 +288,25 @@ pointer does; put back by an undo, they glide back.
   would not do; a step's result set, which takes nothing in, shows
   nothing; and nothing is shown after letting go - the set's count and its
   frame growing round what came say it (`workflow/setSigns`);
-- a set's frame line, and a Repeat's, is darker while its tab is pointed
+- a set's frame line, and a Repeat's, is darker while it is pointed
   at and in Meno's colour while it is chosen, each look eased on its own in
   `quick` - coming with `EASE`, going with `EASE_LEAVE` - as a highlight is
   (docs/LOOK.md), so that it never jumps, letting go of a chosen frame goes
   straight to rest (or to pointed at, if the pointer is on it), and it
   arrives softly either way - not even where the tab yields the pointer to
-  a member's atom under it (`pageGl/frameParts` `frameLine`);
+  a member's atom under it (`pageGl/frameParts` `frameLine`).
+  **Pointed at = the pointer anywhere inside the frame's outline** - its
+  tab, its inside, its edges, over a structure's atoms and bonds, and as far
+  past it as its own ports reach (a Repeat's frame also while the pointer
+  is on its card or its card's ports) - so the look changes once as the
+  pointer comes in and once as it goes out, never as it moves about
+  inside. Where outlines overlap, the frame whose tab holds the pointer is
+  lit, else the smallest. It is the look only: what takes a press, a move
+  or a cursor is as before (`pageGl/framePointed`). A wire is lit
+  only while the pointer is on it, its colour eased as a frame's is, and is
+  not lit once the pointer has gone on to a tab, a card or a port; a port's
+  ring eases as a frame's look does; a tip of the page shows once the
+  pointer has rested on its thing (400 ms), not as it crosses;
 - deleted from the page, a member is gone from its set, with nothing
   asked; drawn on, a structure stays one member, and joined to another
   the two are one;
