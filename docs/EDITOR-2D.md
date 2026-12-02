@@ -1395,7 +1395,11 @@ Both go together, because both touch every layer.
   or "two hashed lines at one atom" - and for a bold line "a bold bond
   between two stereocentres states neither", "a bold bond to a group of
   this size does not say which end it belongs to", "two bold bonds at one
-  atom". A hashed line along a ring bond - a ring's far edge in
+  atom". On the canvas such a centre is marked with the dashed ring, its
+  words the sentence a figure's note gives for the same line ("A bold bond
+  to a group of this size does not say which end it belongs to: none is
+  read here."; `lineOpenSaid`), whether or not the structure holds a wedge
+  or a double bond elsewhere. A hashed line along a ring bond - a ring's far edge in
   perspective - states nothing ("a hashed line along a ring bond states
   neither end"), nor a reversed hashed wedge along one. A bold ring bond is
   a ring's near edge in perspective (ST-3.3), never a wedge: at a centre
@@ -2030,7 +2034,9 @@ All hover-based, as above.
     the page - and a double bond with a group almost in line with it, which
     a reader may take either way, are marked as a valence problem is, the
     ring dashed: "This stereocentre can be read either way as drawn", "This
-    double bond can be read as cis or trans as drawn". Worked out by Meno
+    double bond can be read as cis or trans as drawn". A centre a hashed
+    or bold line leaves open (*A hashed or bold line read*) is marked so
+    too, in that line's words. Worked out by Meno
     itself, with or without the plugin, whatever made the drawing - a
     Clean-up, a SMILES, a hand - and never in an exported picture
     (`unsureStereo`, `unsureOf`). The engine draws none so where it can

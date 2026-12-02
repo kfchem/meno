@@ -781,14 +781,14 @@ function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c
  * double bond with no cis or trans to show - an end of two alike groups -
  * is none, however it is drawn.
  */
-export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[] } {
+export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[]; said: Map<number, string> } {
   const kept = structureOf(bonds);
   const read = linesRead(atoms, kept.bonds);
   const unsure = unsureStereoOf(atoms, read.bonds);
-  // (and a centre a line leaves open, saying why: `linesRead` - but not one a bold ring bond alone leaves so, a ring's near edge drawn
-  //  bold, which is no line out of the centre)
-  const open = [...read.why].filter(([c, words]) => words !== BOLD_RING && !unsure.atoms.includes(c)).map(([c]) => c);
-  return { atoms: [...unsure.atoms, ...open], bonds: unsure.bonds.map(kept.at) };
+  // (and a centre a line leaves open, saying why in `lineOpenSaid`'s sentence: `linesRead` - but not one a bold ring bond alone leaves
+  //  so, a ring's near edge drawn bold, which is no line out of the centre)
+  const open = [...read.why].filter(([c, words]) => words !== BOLD_RING && !unsure.atoms.includes(c));
+  return { atoms: [...unsure.atoms, ...open.map(([c]) => c)], bonds: unsure.bonds.map(kept.at), said: new Map(open.map(([c, words]) => [c, lineOpenSaid(words)])) };
 }
 
 function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[] } {
@@ -1179,6 +1179,14 @@ export const BOLD_BETWEEN = "a bold bond between two stereocentres states neithe
 export const BOLD_TO_LARGE = "a bold bond to a group of this size does not say which end it belongs to";
 export const BOLD_TWO = "two bold bonds at one atom";
 export const BOLD_RING = "a bold bond along a ring bond states neither end";
+
+/**
+ * What is said at a centre a line leaves open, from `linesRead`'s words for why (the `HASHED_` and `BOLD_` words): one sentence, which a
+ * structure read from a figure notes at the centre and the page's mark on it gives.
+ */
+export function lineOpenSaid(words: string): string {
+  return `${words[0].toUpperCase()}${words.slice(1)}: none is read here.`;
+}
 
 /**
  * Lines read as the wedges they stand for: hashes drawn as a line, and a hashed wedge drawn the wrong way round, as IUPAC grades them

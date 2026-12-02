@@ -242,10 +242,13 @@ export function unsureOf(model: Model, kept?: StructureValues<Unsure>): { atoms:
 export type Unsure = { atoms: number[]; bonds: number[]; said?: [number, string][] };
 
 function unsureIn(model: Model): Unsure {
-  const wedged = model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.order === 2);
+  // (a wedge, a double bond, or a bold or hashed line, which may leave a centre open - lib/layout/drawingOf takes a single bond so drawn
+  //  for a line: one cheap test of the bonds, nothing read where a structure has none)
+  const line = (b: Bond) => b.order === 1 && (b.display === "bold" || b.display === "hashed" || b.display === "wedge");
+  const wedged = model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.order === 2 || line(b));
   if (!wedged && !holdsRing(model)) return { atoms: [], bonds: [] };
   const { atoms, bonds } = drawingOf(model);
-  const found = wedged ? unsureStereo(atoms, bonds) : { atoms: [], bonds: [] };
+  const found = wedged ? unsureStereo(atoms, bonds) : { atoms: [], bonds: [], said: new Map<number, string>() };
   // (the bonds as drawingOf takes them: those between atoms there are)
   const ids = new Set(model.atoms.map((a) => a.id));
   const kept = model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b));
@@ -257,6 +260,10 @@ function unsureIn(model: Model): Unsure {
   return {
     atoms: [...found.atoms, ...marked].map((i) => model.atoms[i].id),
     bonds: found.bonds.map((i) => kept[i].id),
-    ...(marked.length ? { said: marked.map((i): [number, string] => [model.atoms[i].id, `No R or S: ${unread.get(i)!}.`]) } : {}),
+    // (a centre a line leaves open: the line's words, as a structure read from a figure notes them - lib/chem/perception/stereo/from2d
+    //  `lineOpenSaid`)
+    ...(marked.length || found.said.size
+      ? { said: [...[...found.said].map(([i, words]): [number, string] => [model.atoms[i].id, words]), ...marked.map((i): [number, string] => [model.atoms[i].id, `No R or S: ${unread.get(i)!}.`])] }
+      : {}),
   };
 }

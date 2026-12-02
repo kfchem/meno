@@ -2036,7 +2036,8 @@ it where it lies out of view.
     guessed. Where a hashed or bold line at it says why, in the reader's
     words ("A bold bond to a group of this size does not say which end it
     belongs to: none is read here.", "A hashed line between two
-    stereocentres states neither: none is read here."); four plain bonds
+    stereocentres states neither: none is read here." - the one sentence
+    the page's mark on such a centre gives too, `lineOpenSaid`); four plain bonds
     as a cross, the Fischer cross's words; else "A stereocentre whose
     configuration is not drawn: none is read.". A wedge of which the
     figure shows only the nearer end is narrow at the end that is a

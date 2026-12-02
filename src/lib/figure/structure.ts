@@ -12,7 +12,7 @@ import { hydrogenCounts } from "../chem/perception/hydrogens";
 import { coordinatedByDonors } from "../chem/perception/elements";
 import { bondsFromRight } from "../layout/names";
 import { candidates } from "../chem/perception/stereo/candidates";
-import { IN_LINE } from "../chem/perception/stereo/from2d";
+import { IN_LINE, lineOpenSaid } from "../chem/perception/stereo/from2d";
 import { drawingRead, type DrawingModel } from "../layout/drawingOf";
 import { bondLength, type FigureRead } from "./read";
 
@@ -447,7 +447,7 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     for (const i of asked) {
       if (read.has(i)) continue;
       const words = why.get(i);
-      (atoms[i].unsure ??= []).push(crossed(i) ? FISCHER_CROSS : words ? `${words[0].toUpperCase()}${words.slice(1)}: none is read here.` : NOT_DRAWN);
+      (atoms[i].unsure ??= []).push(crossed(i) ? FISCHER_CROSS : words ? lineOpenSaid(words) : NOT_DRAWN);
     }
   }
   // a bond's open end - an atom of one bond, with no label - drawn short, as a bond to a label is: a letter there not read (an
