@@ -4,7 +4,9 @@
  * and a file's records stay compounds of their own, until the chemist says
  * otherwise - on the molecule's menu, *Frames are conformers*, or, with
  * several molecules of one compound selected, *Join as conformers*. Nothing
- * is asked as a file is read.
+ * is asked as a single file is read; several files of the same atoms in the
+ * same order, dropped or pasted together, are asked about (`asFrames`,
+ * ./framesOfFiles).
  */
 import type { Molecule3D } from "../store/types";
 import { frameBondsOf } from "./molecule3d";
@@ -120,6 +122,35 @@ export async function notOneCompound(ms: readonly Molecule3D[], asker: Asker): P
  * shares, a calculation's results - is not, as it is of none of the set.
  */
 export function joined(ms: readonly Molecule3D[]): Molecule3D {
+  return { ...framesJoined(ms), conformerSet: true };
+}
+
+/**
+ * Molecules read from several files as the frames of ONE molecule - files
+ * dropped or pasted together that hold the same atoms in the same order,
+ * taken so when the chemist answers so (docs/WORKSPACE.md, *Frames taken as
+ * conformers*): joined as `joined` joins them, in the files' name order
+ * (`byName`), each frame named by its file - and by its own name or number
+ * after it, where its file gives several. Not a conformer set, and not
+ * judged one compound: a reaction path's frames are not conformers.
+ */
+export function asFrames<M extends Molecule3D>(files: readonly { name: string; molecule: M }[]): Molecule3D {
+  const ordered = [...files].sort((a, b) => byName(a.name, b.name));
+  return framesJoined(
+    ordered.map(({ name, molecule: m }) => {
+      const n = 1 + (m.frames?.length ?? 0);
+      const frameNames = Array.from({ length: n }, (_, f) => (n === 1 ? name : `${name} ${m.frameNames?.[f] || f + 1}`));
+      return { ...m, frameNames };
+    }),
+  );
+}
+
+/** Files' names in order as a chemist reads them: numbers in them counted as numbers - a2 before a10 - letters' case aside. */
+export const byName = (a: string, b: string): number => NAMES.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+const NAMES = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+/** The molecules' frames, one after another, as one molecule (`joined`, `asFrames`). */
+function framesJoined(ms: readonly Molecule3D[]): Molecule3D {
   const [base] = ms;
   const each = ms.flatMap((m) => Array.from({ length: 1 + (m.frames?.length ?? 0) }, (_, f) => ({ m, f })));
   const xyz = each.map(({ m, f }) => frameXyz(m, f));
@@ -145,6 +176,7 @@ export function joined(ms: readonly Molecule3D[]): Molecule3D {
     partsAlone: _partsAlone,
     title: _title,
     calc: _calc,
+    conformerSet: _conformerSet,
     ...rest
   } = base;
   return {
@@ -155,6 +187,5 @@ export function joined(ms: readonly Molecule3D[]): Molecule3D {
     ...(names.some(Boolean) ? { frameNames: names } : {}),
     ...(failed.some(Boolean) ? { failed } : {}),
     ...(calc ? { calc } : {}),
-    conformerSet: true,
   };
 }

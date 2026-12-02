@@ -390,8 +390,9 @@ second line on its next side (`bondKindStepPatch`, `bondLie`). A single or
 a triple pressed again changes nothing. With several bonds selected, each
 of that kind steps on about itself, and the others are set to it, one
 step. In 3D a
-click on an atom chooses it, for a measurement, and a click elsewhere on the
-molecule selects it. A right-click, or a press with two fingers,
+click on an atom or a bond selects it, after those clicked before in that
+molecule, for a measurement; a click elsewhere on the molecule leaves the
+selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu.
 
@@ -481,7 +482,8 @@ which looks like no other part of Meno and was not shown in every view).
 | The selection - added to the menu of any thing in it, and of empty space (*Selecting*, below) | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, nothing selected | colour | select its structure |
 | Empty space | paste, select all | open, save as, new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
-| A molecule in 3D | cut, copy, the other look, reset its turn; Delete | add text (where it has none of its own), measure what is chosen, set its distance, angle or torsion angle, all its conformers (or frames), lay out as a grid or stack again (one of a stack), its lists, its output, turn like its drawing, make it again, draw its formula; bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens; render |
+| A molecule in 3D, selected whole or right-clicked off its atoms and bonds | cut, copy, the other look, turn once; Delete | add text (where it has none of its own), R/S and atom numbers of it, all its conformers (or frames), lay out as a grid or stack again (one of a stack), its lists, its output, reset orientation, turn like its drawing, make it again, draw its formula; bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens; render |
+| An atom or a bond of a molecule in 3D | the molecule's: cut molecule, copy molecule, the other look, turn once; Delete molecule | measure what is selected, set its distance, angle or torsion angle; R/S and atom numbers of what is selected; select this molecule; then the molecule's own rows, as above, acting on it alone |
 | Words on the page | edit, size, bold, italic, bullets, colour; Delete | free from its structure (text that belongs to one), align left, centre, right, justify; superscript, subscript; as wide as its words, show in the PDF |
 | A PDF | read, previous page, next page (its pages stacked), an icon or full size; Delete | copy (words chosen on it), put on the page, copy picture, read as structure (a box drawn on it), spread or gather pages, put pages in rows (spread, some in places of their own), write on it |
 | A text's sheet | read, an icon or full size; Delete | |
@@ -519,7 +521,8 @@ selected keeps its menu as above (`wholeStructures`, utils/menuScope). What Quic
 words - is no longer on the menus on empty space; and what concerns the
 whole workspace is done by selecting all of it first.
 
-**Selecting**, the same in both views:
+**Selecting** in the drawing (a molecule in 3D has clicks of its own,
+under the table):
 
 | | Windows | macOS |
 |---|---|---|
@@ -530,6 +533,16 @@ whole workspace is done by selecting all of it first.
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or right-click, *Select this structure* | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
+
+In 3D (docs/WORKSPACE.md, *Selecting*) a click on an atom or a bond of a
+molecule selects it after those clicked before, in their order, up to four
+atoms and three bonds of one molecule - one more, or one in another
+molecule, starts afresh - and a click on one selected lets it go;
+Ctrl/⌘+click takes the molecule whole into the selection or out of it; a
+long press, a box, a lasso and select all take it whole. The page has one
+selection (the maintainer, 2026-12-02): atoms or bonds selected in 3D let
+go of everything else selected, and anything else selected lets go of
+them.
 
 **Guides** (docs/PRESENTING.md, *Guides*). Whatever is moved whole - the
 selection, a structure, words, a picture, a PDF, a slide, a molecule in 3D
@@ -1074,7 +1087,12 @@ molecule in 3D or a picture.
   those of the direction of its first bond, so that a drawing laid out on
   the 30 degree grid lands back on it, and one a little off it lands on it
   at the first step (`turnReference`); with no bond to go by, the turn's
-  own, from where it began. The shown angle does not jump from step to
+  own, from where it began. And it stops too where any of its bonds stands
+  upright or level - a five-membered ring's side upright, as one draws an
+  indane - within a few degrees of the pointer (`TURN_UPRIGHT_WINDOW`, 5
+  degrees; such a stop is taken over a step that near, so that the two
+  never stand a few degrees apart): `turnStops`. On the 30 degree grid
+  every such stop is a step already. The shown angle does not jump from step to
   step: it springs to the one it snaps to, as a bond's angle and a moved
   atom's do - one spring for all three (`utils/angleSpring`) - and a pause
   of `FREE_MS` since the last move, the bond's own rule, lets it go of the
@@ -1108,10 +1126,15 @@ molecule in 3D or a picture.
     was selected let go, as a file browser does - as the menu opens; it
     stays selected if the menu is closed with nothing chosen. That is no
     step of the document: Undo does not bring the old selection back. Its
-    first line: "This atom", "This bond", "This shape". On a molecule in
-    3D the atoms and bonds chosen in it stay chosen, for the menu to
-    measure or set them (and to say R/S of them); a choice in another
-    molecule is let go.
+    first line: "This atom", "This bond", "This shape". In 3D the thing
+    under the pointer is the atom or the bond, as in 2D (the maintainer,
+    2026-12-02): a right-click on an atom or a bond of a molecule selects
+    that one alone, unless it is among the atoms and bonds selected in
+    the molecule, which then stay selected, in their order, for the menu
+    to measure or set them (and to say R/S of them); it never selects the
+    molecule by itself. Its first line: "This atom", "4 atoms", "This
+    bond". On the molecule selected whole, or off its atoms and bonds,
+    the menu is the molecule's, the molecule selected.
   - On a thing selected with more, its menu is the same, and its first
     line counts the selection by kind ("3 atoms, 2 bonds"). Its kind's own
     items reach every selected thing of that kind, one step: an atom's
@@ -2060,15 +2083,15 @@ All hover-based, as above.
     (norbornane's, camphor's, quinuclidine's N) is offered where the CIP
     gives it a label as drawn, and not where it gives none. On a
     molecule in 3D (the maintainer's right-click rule, 2026-11-14: the menu's
-    thing, reaching the selection when the thing is in it): the molecule
-    right-clicked, all of it, wherever on it - right-clicked on an atom or
-    a bond chosen in it, what is chosen there, its count said (*Hide R/S
-    of 2 atoms*); right-clicked within the selection, the selection - and
-    *Hide* where any of it is shown, so that one press clears what shows,
-    else *Show*. The words name only the kinds it has: *R/S*, *E/Z* or
-    both. Never the atom under the pointer alone: before, an atom with a
-    label was taken alone, so the item's reach changed from atom to atom
-    of one molecule. The item is worked out once, as the menu opens, so
+    thing, reaching the selection when the thing is in it; in 3D that thing
+    is the atom or the bond, 2026-12-02): right-clicked on an atom or a
+    bond, the atoms and bonds selected in the molecule, their count said
+    (*Hide R/S of 2 atoms*); right-clicked elsewhere on it, the molecule,
+    all of it, or the selection it is in - and *Hide* where any of it is
+    shown, so that one press clears what shows, else *Show*. The words
+    name only the kinds it has: *R/S*, *E/Z* or both. Its reach is what is
+    selected, as the menu's first line says - the atom under the pointer
+    alone only where it alone is selected. The item is worked out once, as the menu opens, so
     what it says is what it does, whatever changes while it is open.
     Kept in the document - each
     atom's and bond's own, `stereoShown`, on a drawing; a molecule in 3D's
