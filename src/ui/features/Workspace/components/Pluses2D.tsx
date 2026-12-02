@@ -7,7 +7,8 @@ import { plusMeasures, plusOutline } from "../../../../lib/chem/reactionScheme";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection } from "../utils/dragSelection";
 import { carriedWithMore } from "../utils/selectionScheme";
 import { useDrawingStyle } from "../useDrawingStyle";
@@ -79,10 +80,20 @@ export default function Pluses2D() {
             e.stopPropagation();
             const cx = (e as any).clientX ?? (e as any).nativeEvent?.clientX;
             const cy = (e as any).clientY ?? (e as any).nativeEvent?.clientY;
-            const keys = { ctrlKey: !!e.nativeEvent?.ctrlKey, metaKey: !!e.nativeEvent?.metaKey };
-            if (addsToSelection(keys)) {
-              store.getState().togglePlusSel(p.id);
-              store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+            // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a
+            //  drag a move kept on one axis with Shift, or of a copy with the copy key: utils/pressKeys, utils/dragCopy)
+            if (e.nativeEvent && waitsToSee(e.nativeEvent)) {
+              pressWithKeys(store, toWorld, e.nativeEvent, { kind: "plus", id: p.id }, {
+                click: (kind) => {
+                  const sk = store.getState();
+                  if (kind === "toggle") sk.togglePlusSel(p.id);
+                  else if (!carriedWithMore(store, "plus", p.id)) {
+                    sk.clearSel();
+                    sk.selectPluses([p.id]);
+                  }
+                  sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+                },
+              });
               return;
             }
             beginPanHold((e as any).pointerId ?? (e as any).nativeEvent?.pointerId ?? null);

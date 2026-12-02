@@ -25,13 +25,17 @@ export const selectionMoving = { active: false };
  * all of it back where it was, as if it had not been dragged (the
  * maintainer, 2026-10-12). `toWorld` takes a point of the screen to the
  * page; `done` is told when the button comes up, and whether it moved (one
- * let go of by Escape did: it was no click).
+ * let go of by Escape did: it was no click). `step`: the step it is made in
+ * where it began already - a copy put down to be dragged (`pasteModel` with
+ * its `gesture`), which Escape takes back with it - and what is told of the
+ * Escape (`letGo`).
  */
 export function dragSelection(
   store: EditorStore,
   toWorld: (cx: number, cy: number) => Pt,
   from: Pt,
   done: (ev: PointerEvent, moved: boolean) => void,
+  step?: { gesture: string; letGo?: () => void },
 ) {
   const st = store.getState();
   // (a set selected takes what it holds along, selected or not)
@@ -60,8 +64,8 @@ export function dragSelection(
   const p0 = toWorld(from.x, from.y);
   // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*)
   const guide = guideMove(store, toWorld, from);
-  let keys: Held = { shiftKey: false, metaKey: false, ctrlKey: false };
-  const gesture = `drag-${performance.now()}`;
+  let keys: Held = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
+  const gesture = step?.gesture ?? `drag-${performance.now()}`;
   selectionMoving.active = true;
   let frame: number | null = null;
   let last = p0;
@@ -132,6 +136,7 @@ export function dragSelection(
     guide.end();
     selectionMoving.active = false;
     store.getState().dropMoveAtoms(gesture);
+    step?.letGo?.();
   };
   const onUp = (ev: PointerEvent) => {
     window.removeEventListener("pointermove", onMove);

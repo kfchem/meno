@@ -15,7 +15,8 @@ import { dropOutcome } from "../utils/dropOutcome";
 import { tapConnects } from "../utils/tapConnect";
 import { ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { oncePerEvent, pressNumber } from "../utils/clickCount";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, copiesOnDrag } from "../../../../lib/doc/shortcuts";
+import { dragCopy } from "../utils/dragCopy";
 import { commitInstanceMatrices } from "./instances";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { labelReach } from "../workflow/selectionSet";
@@ -358,22 +359,22 @@ export function Atoms2D() {
       const pid =
         (e as any).nativeEvent?.pointerId ?? (e as any).pointerId ?? null;
       // Ctrl (⌘) and a click adds the atom to the selection or takes it
-      // out; Shift and a click, everything along the bonds to it.
+      // out; Shift and a click, everything along the bonds to it - a click
+      // known as the button comes up: moved before, the press is a drag
+      // (utils/pressKeys), kept on one axis with Shift where it takes the selection.
       const native = (e as any).nativeEvent as PointerEvent | undefined;
-      if (native && (addsToSelection(native) || native.shiftKey)) {
-        (e as any).stopPropagation?.();
-        forgetPresses();
-        if (native.shiftKey) selectPathTo(a.id);
-        else toggleAtomSel(a.id);
-        return;
-      }
+      const keyed = !!native && (addsToSelection(native) || native.shiftKey);
+      // (Option held, Ctrl elsewhere: a drag moves a copy of its structure, or of the selection it is in - utils/dragCopy)
+      const copies = !!native && copiesOnDrag(native);
+      if (keyed) (e as any).stopPropagation?.();
       const DBL_MS = DOUBLE_CLICK_MS;
       // (Option or Alt held: a click draws one bond out of the atom where there is room, as a double-click does - each
-      //  click its own, never the first of a double-click; a drag moves it as ever - docs/EDITOR-2D.md, *A bond by one click*)
-      const bondByClick = !!native?.altKey;
+      //  click its own, never the first of a double-click; a drag moves it as ever, or on a Mac a copy of its structure -
+      //  docs/EDITOR-2D.md, *A bond by one click*)
+      const bondByClick = !keyed && !!native?.altKey;
       if (bondByClick) native?.preventDefault();
       // (a third click is a click like the first: a double-click is two, and a press after it starts again)
-      const count = bondByClick ? 1 : pressNumber(lastDown.current, a.id, now, DBL_MS);
+      const count = bondByClick || keyed ? 1 : pressNumber(lastDown.current, a.id, now, DBL_MS);
       const second = count === 2;
       cand.current = {
         active: true,
@@ -416,7 +417,7 @@ export function Atoms2D() {
         });
         return;
       }
-      if (bondByClick) forgetPresses();
+      if (bondByClick || keyed) forgetPresses();
       else lastDown.current = { t: now, id: a.id, x: cx, y: cy, count: 1 };
       // A drag moves the atom - or, the atom selected with others, the
       // selection; a click selects it. Held still, the press selects
@@ -424,7 +425,7 @@ export function Atoms2D() {
       // it is held (HoldProgress2D); a drag from there moves it.
       let held = false;
       // (with Option or Alt held, no long press: the press is the bond's - longPress `atomLongPressMs`)
-      const holdMs = atomLongPressMs(native);
+      const holdMs = keyed ? null : atomLongPressMs(native);
       if (holdMs != null) store.getState().setPressHold({ atomId: a.id, start: now });
       const hold = holdMs == null ? undefined : window.setTimeout(() => {
         // (nor where the view has moved under the press: viewGoal)
@@ -456,6 +457,17 @@ export function Atoms2D() {
         letGo();
         // a drag is not the first click of a double-click
         forgetPresses();
+        if (copies) {
+          cand.current.started = true;
+          suppressDoubleClick?.(600);
+          const copied = dragCopy(store, toWorld, { x: cx, y: cy }, { kind: "atom", id: a.id }, (ev) => {
+            resetCand();
+            endedByInteractive.current = true;
+            suppressDoubleClick?.(480);
+            endPanHold(ev.pointerId ?? pid);
+          });
+          if (copied) return;
+        }
         const st = store.getState();
         // (an atom of a Newman pair is never moved alone: they lie at one place, and parted they are no projection - its whole structure goes)
         const ofPair = !held && newmansIn(st.model).some((p) => p.front === a.id || p.back === a.id);
@@ -483,6 +495,13 @@ export function Atoms2D() {
         // (the view moved under the press: the atom is no longer under the pointer - no click)
         if (pressMovedUnder(camera)) {
           forgetPresses();
+          return;
+        }
+        // (Ctrl or ⌘: added to the selection or taken out; Shift, the path along the bonds to it)
+        if (keyed) {
+          forgetPresses();
+          if (native!.shiftKey) selectPathTo(a.id);
+          else toggleAtomSel(a.id);
           return;
         }
         // (Option or Alt held: the click's bond, out of the atom where there is room - toward the pointer where it has none)

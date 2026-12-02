@@ -21,7 +21,8 @@ import { useEditor, useEditorStore } from "../store";
 import type { WorkspaceText } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { ICON_NAME_WIDTH, pointOf, scaleOf } from "../../../../lib/pdf/layout";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { iconScaleOf, restWords, SHEET_LINE_PT, SHEET_PAD_PT, SHEET_TYPE_PT, sheetBoxAt, sheetNameRoom, sheetOfText } from "../utils/textSheets";
 import { dragSelection } from "../utils/dragSelection";
@@ -200,9 +201,20 @@ function Sheet({
     // (what is drawn over it is pressed, not it)
     if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || st.hoveredArrow != null || st.hoveredPlus != null || st.hoveredCaption != null || st.hoveredPicture != null) return;
     e.stopPropagation();
-    if (addsToSelection(ev)) {
-      st.toggleTextSel(t.id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
+    //  move kept on one axis with Shift, or of a copy with the copy key: utils/pressKeys, utils/dragCopy)
+    if (waitsToSee(ev)) {
+      pressWithKeys(store, toWorld, ev, { kind: "text", id: t.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.toggleTextSel(t.id);
+          else if (!sk.selTexts.has(t.id)) {
+            sk.clearSel();
+            sk.selectTexts([t.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const from = { x: ev.clientX, y: ev.clientY };

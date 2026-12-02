@@ -867,7 +867,7 @@ export const createModelSlice = (
     haworthPuts.set(get().model, { ids, at: { x: middle.x + shift.x, y: middle.y + shift.y }, size });
   },
 
-  pasteModel: (given: Drawn, step?: string) => {
+  pasteModel: (given: Drawn, step?: string, gesture?: string) => {
     // (from a workspace in another style: converted by its bond over this one's, about its middle - a record that says none, as it is)
     const converted = given.bondPt ? restyledDrawn(given, given.bondPt / bondPtOf(get().docStyle), style3dOf(get())) : given;
     // (and its words as large in print: those given no size at the labels' size it was copied in)
@@ -917,6 +917,7 @@ export const createModelSlice = (
       ...(words.some((w) => w.of) ? { captions: words.map((w) => tieRenumbered(w, (id) => idOf.get(id), (k) => (k < carried.length ? k : undefined))) } : {}),
     };
     let pastedFlow: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
+    // (put down as a drag begins - a copy dragged: the drag's own step, one undo for both, and Escape takes both back - dropMoveAtoms)
     const pasted = doc.edit(step ?? "paste", (d) => {
       const model = next.atoms.length || carried.length ? ops.withImportedScheme(ops.appendModel(d, next), ops.schemeOf(tied)) : words.length || shapes.length || arrows.length || pluses.length || cycles.length ? ops.withImportedScheme(d, ops.schemeOf(tied)) : d;
       const withPictures = pictures.reduce((doc2, { id: _, ...p }) => ops.addPicture(doc2, p), model);
@@ -929,7 +930,7 @@ export const createModelSlice = (
       const added = appendParts(drawn, carriedRenumbered(flow, (id) => idOf.get(id)));
       pastedFlow = added;
       return added.doc;
-    });
+    }, gesture != null ? gestureStep(`move-atoms:${gesture}`) : undefined);
     if (!pasted) return;
     // (a stack of drawings pasted showing the record it showed: utils/stacks)
     const recordsShown = { ...get().recordsShown, ...recordsShownAdded(next.atoms, doc.getState().model, (id) => idOf.get(id)) };

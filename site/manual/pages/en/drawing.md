@@ -114,6 +114,8 @@ A click on nothing, or Escape, lets it go. The arrow stays with its atoms as the
 
 - Click an atom to choose it alone. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is chosen with ⌘ (Ctrl), a right-click, a box or a lasso.
 - Press and hold on an atom or a bond to choose its whole structure; drag from there to move it.
+- Hold Option (Ctrl on Windows) and drag from something to drag a copy of it: from an atom or a bond, a copy of its whole structure; from what is chosen, a copy of all of it. The original stays where it is; the copy is chosen when you let go. ⌘Z (Ctrl+Z) takes the copy away; Escape before you let go puts nothing down.
+- Hold Shift and drag to keep a move straight across or straight up and down. While anything is moved, hold ⌘ (Alt on Windows) to move it without the guide lines.
 - Press and hold on empty space, then drag, to choose what a box holds - with Option (Alt on Windows) held, what a lasso encloses.
 - ⌘A (Ctrl+A) chooses everything; a click on empty space, or Escape, nothing.
 

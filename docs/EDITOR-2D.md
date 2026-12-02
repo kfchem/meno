@@ -63,9 +63,12 @@ and in particular:
     Linux) draws the one bond a double-click would, where there is room
     (`bondOut`, utils/geometry `newBondFrom`). Each click is its own step,
     never the first of a double-click, so clicking along a chain draws it a
-    bond at a time; a drag with the key held moves the atom as without it,
-    and a press with it held is never a long press: made slowly, it does
-    not select the structure instead (the maintainer's ruling).
+    bond at a time; on a Mac a drag with Option held moves a copy of its
+    structure (*Selecting*: Option is the copy key there), while on Windows
+    and Linux, where Alt is not the copy key, a drag with Alt held still
+    moves the atom as without it, the guides held off; a press with it held
+    is never a long press: made slowly, it does not select the structure
+    instead (the maintainer's ruling).
     While the key is held and the pointer is on an atom, a thin line in the
     highlight's colour shows where the bond would go, easing in, and out as
     the key is let go (`ClickBondPreview2D`).
@@ -522,6 +525,8 @@ whole workspace is done by selecting all of it first.
 |---|---|---|
 | Add or take out one atom or bond | Ctrl+click | ⌘+click |
 | Everything along the bonds from the last atom chosen to this one | Shift+click | Shift+click |
+| A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down | Ctrl+drag from the thing | Option+drag from the thing |
+| A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
 | A box: what it holds | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or right-click, *Select this structure* | the same |
@@ -534,8 +539,17 @@ selection, a structure, words, a picture, a PDF, a slide, a molecule in 3D
 and a space in a row or a column with another there, within 6 pixels, a
 thin line in Meno's attention colour (#cd4560) showing each. A slide, a picture or a shape made
 larger takes another's width or height, and words made wider another's width.
-Ctrl (⌘) held holds them off; Shift keeps a move across or up and down. An
-atom dragged alone snaps as before, to the drawing's lengths and angles.
+Alt (Windows) or ⌘ (macOS) held holds them off; Shift keeps a move across or
+up and down, held from the press or pressed during it. An atom dragged alone
+snaps as before, to the drawing's lengths and angles, Shift held or not.
+
+A press on a thing with Ctrl or ⌘, Shift, or the copy key held is a click or
+a drag as the pointer says: let go before it has gone a click's wobble
+(`MOV_PX`), it is the click it always was - Ctrl (⌘) adds or takes out, Shift
+on an atom or a bond selects the path, Option (Alt) on an atom draws a bond -
+and moved further, a drag: a copy with the copy key, else a move
+(`utils/pressKeys`, `utils/dragCopy`). The copy key is read at the press: a
+key pressed or let go during the drag does not change what it is.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
