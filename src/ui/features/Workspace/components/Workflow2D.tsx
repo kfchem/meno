@@ -50,7 +50,7 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { dragSelection } from "../utils/dragSelection";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
-import { FRAME_PX, tabStart } from "../pageGl/frameParts";
+import { FRAME_PX, LEVEL, tabStart } from "../pageGl/frameParts";
 import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
 import { dropOn, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
@@ -1353,7 +1353,7 @@ export default function Workflow2D() {
   }
   const onMarks: HitHandlers = { hover: (key, _part, on) => setRecordPointed((was) => (on ? key : was === key ? null : was)) };
   // the sets' frames and tabs, by WebGL (pageGl/FrameTabs): a set's name and count along its top; its line darker while its tab is
-  // pointed at, Meno's colour chosen
+  // pointed at, Meno's colour chosen - eased from one to the next (`levelOf`)
   const setTabs: FrameTab[] = onPage.map((b) => {
     const info = setInfo.get(b.id)!;
     const maker = b.made ? stepById.get(b.made.step) : undefined;
@@ -1386,6 +1386,13 @@ export default function Workflow2D() {
       },
     ];
   });
+  // (each tab's tone eased to where it goes - a level a quick time, shaped as a sign is, a unit each way: the line mixes its colour and
+  //  weight by it, and never jumps as the tab is pointed at, chosen, or yielded to a member's atom under it)
+  const toneLevels = useEasedValues(new Map([...setTabs, ...repeatTabs].map((t) => [t.key, LEVEL[t.tone]] as [string, number])), DURATION.quick * 1000);
+  const levelOf = <T extends FrameTab>(t: T): T => {
+    const l = toneLevels.get(t.key) ?? LEVEL[t.tone];
+    return { ...t, level: l <= 1 ? eased(EASE, l) : 1 + eased(EASE, l - 1) };
+  };
   const onRepeatTabs: FrameTabsOn = {
     tabDown: (key, e) => {
       const s = stepById.get(Number(key.slice("repeat:".length)));
@@ -1401,7 +1408,7 @@ export default function Workflow2D() {
   // (a step's result set folding into its exit's port as it comes to be drawn nowhere - held, or an exit's for what its step sets
   //  aside, given nothing - and growing out of it as it is shown again - about that port, as its HTML did: its frame drawn that far
   //  from the port, as present as it is)
-  const tabsShown = useFaded(setTabs, (t) => t.key).map(({ item, opacity, leaving }) => {
+  const tabsShown = useFaded(setTabs.map(levelOf), (t) => t.key).map(({ item, opacity, leaving }) => {
     const b = setById.get(stepOfKey(item.key));
     const p = b?.made && (leaving ? unseen.has(b.id) : growing(b.id)) ? exitGives(b) : null;
     return { ...item, ...(p ? { box: towards(item.box, p, opacity) } : {}), opacity, ...(leaving ? { noHits: true as const } : {}) };
@@ -1651,7 +1658,7 @@ export default function Workflow2D() {
       <PageLayer shapes={marks.shapes} texts={marks.texts} regions={marks.regions} on={onMarks} tip={marks.tip} order={MARKS_ORDER} />
       {/* the sets' frames and tabs, by WebGL: under the cards (FrameTabs `FRAMES_ORDER`) */}
       <FrameTabs items={tabsShown} on={onSetTabs} />
-      {repeatTabs.length > 0 && <FrameTabs items={repeatTabs} on={onRepeatTabs} />}
+      {repeatTabs.length > 0 && <FrameTabs items={repeatTabs.map(levelOf)} on={onRepeatTabs} />}
       {/* the steps' cards, shut, by WebGL: over the wires and the drawing, under the molecules' chips (CARDS_ORDER) */}
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
       {/* Sets and steps drawn in HTML on one layer laid on the page at its

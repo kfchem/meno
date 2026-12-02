@@ -1,6 +1,6 @@
 import type { Frame } from "../workflow/entries";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
-import { COLORS } from "../../../theme/colors";
+import { COLORS, colourMix } from "../../../theme/colors";
 import type { PageIcon } from "./icons";
 import { textWidth, type PageText } from "./texts";
 import type { Region, Side } from "./hits";
@@ -51,16 +51,28 @@ export const FRAME_PX = { radius: 12, line: 1, words: 11, icon: 14, gap: 6, edge
 /** An outward frame's line (`FrameTab.outward`): dashed in Meno's colour - a little heavier pointed at, heavier chosen - in page px. */
 export const OUTWARD_LINE = { color: COLORS.base, rest: 1, hover: 1.5, chosen: 2, dashed: { onPx: 6, offPx: 4 } } as const;
 
-/** A frame's line as its tone has it: a set's hairline, darker pointed at, Meno's colour chosen; an outward one's dashes. */
 /** A Repeat's frame's line (`FrameTab.loop`): dashed, quiet at rest, Meno's colour chosen - longer dashes than an outward frame's, in page px. */
 export const LOOP_LINE = { rest: 1, hover: 1.25, chosen: 1.5, dashed: { onPx: 10, offPx: 5 } } as const;
 
+/** A tone's level: 0 at rest, 1 pointed at, 2 chosen - what `FrameTab.level` eases between, so a line's colour and weight are mixed, not switched. */
+export const LEVEL = { rest: 0, hover: 1, chosen: 2 } as const;
+
+/** A frame's line as its tone has it, or as far as its level has come: a set's hairline, darker pointed at, Meno's colour chosen (each eased between); a Repeat's dashes; an outward one's dashes. */
 export function frameLine(it: Pick<FrameTab, "tone" | "outward" | "level" | "loop">): { widthPx: number; color: string; dashed?: { onPx: number; offPx: number } } {
-  if (it.loop) return { widthPx: LOOP_LINE[it.tone], color: it.tone === "chosen" ? FRAME_COLORS.chosen : FRAME_COLORS.quiet, dashed: LOOP_LINE.dashed };
+  if (it.loop) {
+    if (it.level == null) return { widthPx: LOOP_LINE[it.tone], color: it.tone === "chosen" ? FRAME_COLORS.chosen : FRAME_COLORS.quiet, dashed: LOOP_LINE.dashed };
+    const l = it.level;
+    const widthPx = l <= 1 ? LOOP_LINE.rest + (LOOP_LINE.hover - LOOP_LINE.rest) * l : LOOP_LINE.hover + (LOOP_LINE.chosen - LOOP_LINE.hover) * (l - 1);
+    return { widthPx, color: colourMix(FRAME_COLORS.quiet, FRAME_COLORS.chosen, l - 1), dashed: LOOP_LINE.dashed };
+  }
   if (it.outward) {
-    const level = it.level ?? { rest: 0, hover: 1, chosen: 2 }[it.tone];
+    const level = it.level ?? LEVEL[it.tone];
     const widthPx = level <= 1 ? OUTWARD_LINE.rest + (OUTWARD_LINE.hover - OUTWARD_LINE.rest) * level : OUTWARD_LINE.hover + (OUTWARD_LINE.chosen - OUTWARD_LINE.hover) * (level - 1);
     return { widthPx, color: OUTWARD_LINE.color, dashed: OUTWARD_LINE.dashed };
+  }
+  if (it.level != null) {
+    const l = it.level;
+    return { widthPx: FRAME_PX.line, color: l <= 1 ? colourMix(FRAME_COLORS.line, FRAME_COLORS.hover, l) : colourMix(FRAME_COLORS.hover, FRAME_COLORS.chosen, l - 1) };
   }
   return { widthPx: FRAME_PX.line, color: it.tone === "chosen" ? FRAME_COLORS.chosen : it.tone === "hover" ? FRAME_COLORS.hover : FRAME_COLORS.line };
 }

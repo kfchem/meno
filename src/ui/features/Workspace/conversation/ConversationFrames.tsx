@@ -21,7 +21,7 @@ import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { addPageIcon } from "../pageGl/icons";
-import type { FrameTab } from "../pageGl/frameParts";
+import { LEVEL, type FrameTab } from "../pageGl/frameParts";
 import { fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
 import type { Rect, Region, Side } from "../pageGl/hits";
@@ -36,9 +36,6 @@ addPageIcon("chat", (size) => <ChatBubbleLeftRightIcon width={size} height={size
 // (where what is in a conversation's frame may go: away from this computer, or staying on it)
 addPageIcon("sent-away", (size) => <CloudArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon("this-computer", (size) => <ComputerDesktopIcon width={size} height={size} strokeWidth={1.5} />);
-
-/** A tone's level: 0 at rest, 1 pointed at, 2 chosen - an outward frame's line weighs more as it rises (pageGl/frameParts `frameLine`). */
-const LEVEL = { rest: 0, hover: 1, chosen: 2 } as const;
 
 /** Where a card is drawn among the page's WebGL: over its frame's line and under the steps' cards - the frame's order, a little over it. */
 const CARD_ORDER = FRAMES_ORDER + 0.25;

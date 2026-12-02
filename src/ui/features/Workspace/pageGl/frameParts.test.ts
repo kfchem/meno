@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LOOP_LINE, OUTWARD_LINE, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
+import { colourMix } from "../../../theme/colors";
+import { FRAME_COLORS, FRAME_PX, frameLine, frameTabParts, LEVEL, LOOP_LINE, OUTWARD_LINE, tabStart, tabWidthPx, type FrameTab } from "./frameParts";
 import { NAME_DOWN, PX, TAB_INSET } from "../workflow/look";
 import { pagePx } from "./units";
 import { textWidth } from "./texts";
@@ -132,5 +133,28 @@ describe("a Repeat's frame line", () => {
     expect(rest.color).toBe(FRAME_COLORS.quiet);
     expect(frameLine({ tone: "chosen", loop: true }).color).toBe(FRAME_COLORS.chosen);
     expect(rest.dashed).not.toEqual(OUTWARD_LINE.dashed);
+  });
+});
+
+describe("a frame line eased between its tones", () => {
+  it("mixes a set's colour by its level: rest to pointed at, then pointed at to chosen", () => {
+    expect(frameLine({ tone: "hover", level: 0.5 }).color).toBe(colourMix(FRAME_COLORS.line, FRAME_COLORS.hover, 0.5));
+    expect(frameLine({ tone: "chosen", level: 1.5 }).color).toBe(colourMix(FRAME_COLORS.hover, FRAME_COLORS.chosen, 0.5));
+  });
+
+  it("is exactly the three tones' colours at level 0, 1 and 2", () => {
+    for (const tone of ["rest", "hover", "chosen"] as const) {
+      expect(frameLine({ tone, level: LEVEL[tone] }).color).toBe(frameLine({ tone }).color);
+      expect(frameLine({ tone, level: LEVEL[tone] }).widthPx).toBe(frameLine({ tone }).widthPx);
+    }
+  });
+
+  it("eases a Repeat's weight and colour: halfway to pointed at is halfway in weight, its colour still quiet; chosen is Meno's colour", () => {
+    const half = frameLine({ tone: "hover", loop: true, level: 0.5 });
+    expect(half.widthPx).toBe((LOOP_LINE.rest + LOOP_LINE.hover) / 2);
+    expect(half.color).toBe(FRAME_COLORS.quiet);
+    expect(half.dashed).toEqual(LOOP_LINE.dashed);
+    expect(frameLine({ tone: "chosen", loop: true, level: 2 })).toMatchObject({ widthPx: LOOP_LINE.chosen, color: FRAME_COLORS.chosen });
+    expect(frameLine({ tone: "chosen", loop: true, level: 1.5 }).color).toBe(colourMix(FRAME_COLORS.quiet, FRAME_COLORS.chosen, 0.5));
   });
 });
