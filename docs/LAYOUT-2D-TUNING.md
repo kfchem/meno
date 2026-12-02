@@ -135,6 +135,9 @@ npm run typecheck
 Then look at every molecule that moved on the sheet (`.layout/index.html`),
 not only the one aimed at: the score is a guide, the drawings decide. Add
 a test with a small molecule built by hand, and a line to `LAYOUT-2D.md`.
+Whether the change moved any other drawing, or made the engine slower, is
+measured against the checkout it started from as "Measuring a change" in
+[`scripts/layout/README.md`](../scripts/layout/README.md#measuring-a-change) says.
 
 ## What has gone wrong before
 
