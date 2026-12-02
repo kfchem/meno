@@ -802,10 +802,20 @@ upright. Which chair is the one rule *Draw as chair* uses - fewer axial tertiary
 axial groups' kinds and sizes (`src/lib/chem/perception/chairChoice.ts`) - and it is known where every centre of the ring is stated
 (C1 alone may be open, its group then equatorial on a wavy bond), the two chairs differ by that rule, and C5's carbon is equatorial
 in the one chosen. The units of a chain lie in a row from the reducing end, which is at the right; each chair is held level and only
-moved, so that its glycosidic atom sits a bond from each of the two places it has. One kind per structure: the flat drawing above
-stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on an aglycone and every unit whose chair is not known, and
-where one unit of a structure is drawn flat, all are; so too where the chairs would have a fault the flat drawing has not, or do not
-read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn. The workspace's drawing style can
+moved. A link between two chairs is drawn bent: each of its two bonds may turn up to 15 degrees from its place's direction, chosen
+so that the angle at the linking atom is as near 120 degrees as they allow, never above 150 nor below 90 (of choices as good, the
+smaller total turn, then the anomeric bond turning less, then the linking atom higher on the page); the next unit is moved, held
+level, to where the link puts it. A beta(1->4) link so rises 30 degrees from C1 to its O and runs level on to C4'. Where a label
+on a chair meets another label, or a bond not its own, the groups concerned turn about their ring atoms, apart, by the least angle
+that clears them by the style's label clearance - both alike where both are free groups, a link's bond never - and never more than
+20 degrees from their place's direction; ring atoms never move and no bond changes its length (Rule 1 above: nothing hidden). So
+D-glucose's C3 and C4 hydroxyls stand a little apart, and an alpha anomer's axial group on C1 and the OH on C2 turn away from each
+other. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen by what stands on the
+chairs - the ring, each group's first atom, the links - so that a chair is turned alike however what hangs further out is drawn.
+One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on an
+aglycone and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
+on the chairs still meets a label or a bond, where a link cannot be bent within those angles, where the chairs would have a fault
+the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn. The workspace's drawing style can
 draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
 
 This departs from the recommendations, said as one: for carbohydrates they prefer the Haworth projection (GR-3.3.1) and keep
