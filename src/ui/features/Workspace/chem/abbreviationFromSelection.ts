@@ -80,7 +80,7 @@ export function abbreviationFromSelection(
     return {
       problem: [...inner, out].some((b) => b.dative)
         ? "It holds a dative bond, which an abbreviation cannot hold yet."
-        : "Put down again, it would not be the same structure: an abbreviation cannot hold it yet.",
+        : "It would not come back as the same structure.",
     };
   }
   const notKept = stereoNotKept([...inner, out], cisTransDrawn(model, ids, [...inner, out]), inside.some((a) => a.z != null || a.stereoCentre));
