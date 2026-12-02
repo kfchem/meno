@@ -29,7 +29,7 @@ import type { TypingField } from "../../TextEditor/typingField";
 import { useEditor, useEditorStore } from "../store";
 import { keptLabel, liveLabel } from "../../../../lib/chem/smartLabel";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
-import { labelBegunOn, labelKey, labelReading } from "../utils/labelTyping";
+import { labelBegunOnSelection, labelKey, labelReading } from "../utils/labelTyping";
 import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -80,9 +80,10 @@ export default function LabelTyping2D() {
   const [, setTick] = useState(0);
   const { camera, gl } = useThree();
 
-  // a letter typed begins a label with it: on the selection's atoms, wherever the pointer is - the caret on the one nearest the
-  // pointer - and, with no atom selected, on the atom under the pointer (the maintainer, 2026-11-14: docs/EDITOR-2D.md, *Labels
-  // typed in place*)
+  // a letter typed begins a label with it: on the atom under the pointer when it is not among those selected, and on a whole
+  // structure's atom alone; on several atoms picked together, the pointer on one of them or on the page - the caret on the one
+  // nearest the pointer; on nobody with whole structures selected and the pointer on no atom (docs/EDITOR-2D.md, *Labels typed in
+  // place*: utils/labelTyping `labelBegunOnSelection`)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (edit.active) return;
@@ -91,14 +92,13 @@ export default function LabelTyping2D() {
       const t = e.target as HTMLElement | null;
       if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.dataset.textField != null)) return;
       const s = store.getState();
-      const selected = s.model.atoms.filter((a) => s.sel.atoms.has(a.id));
-      if (!selected.length && hoveredAtom == null) return;
+      if (!s.sel.atoms.size && hoveredAtom == null) return;
       const ch = labelKey(e);
       if (!ch) return;
       // (the pointer where it is on the page: which of the selected atoms takes the caret - utils/labelTyping `labelBegunOn`)
       const r = gl.domElement.getBoundingClientRect();
       const q = pointer.x != null && pointer.y != null ? pageAt(((pointer.x - r.left) / r.width) * 2 - 1, -(((pointer.y - r.top) / r.height) * 2 - 1), camera) : null;
-      const on = labelBegunOn(selected, hoveredAtom, q ? { x: q.x, y: q.y } : null, s.selAnchor);
+      const on = labelBegunOnSelection(s, hoveredAtom, q ? { x: q.x, y: q.y } : null);
       if (!on) return;
       s.beginLabelEdit(on.id, ch, on.atoms ? { atoms: on.atoms } : undefined);
       e.preventDefault();

@@ -1,26 +1,108 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { labelBegunOn } from "../utils/labelTyping";
+import { labelBegunOn, labelBegunOnSelection } from "../utils/labelTyping";
 
-// A letter typed goes to the selection's atoms, wherever the pointer is (the maintainer, 2026-11-14: docs/EDITOR-2D.md,
-// *Labels typed in place*).
+// A letter typed goes to the atom under the pointer when it is not among those selected, and to a whole structure's atom
+// alone; several atoms picked take it together, the pointer on one of them or on the page; whole structures selected and the
+// pointer on no atom take none (docs/EDITOR-2D.md, *Labels typed in place*).
 
 const at = (id: number, x: number, y = 0) => ({ id, x, y });
 
 describe("where a letter typed begins a label", () => {
-  it("on the one atom selected, the pointer anywhere - on the page, on another atom", () => {
-    expect(labelBegunOn([at(1, 0)], null, { x: 9, y: 9 }, 1)).toEqual({ id: 1 });
-    expect(labelBegunOn([at(1, 0)], 7, { x: 9, y: 9 }, 1)).toEqual({ id: 1 });
+  it("on the atom under the pointer when it is not among those selected - one selected or several", () => {
+    expect(labelBegunOn([at(1, 0)], 7, { x: 9, y: 9 }, 1, false)).toEqual({ id: 7 });
+    expect(labelBegunOn([at(1, 0), at(2, 3)], 9, { x: 9, y: 9 }, 1, false)).toEqual({ id: 9 });
+    expect(labelBegunOn([at(1, 0), at(2, 3)], 9, { x: 9, y: 9 }, 1, true)).toEqual({ id: 9 });
   });
-  it("on every atom selected, the caret on the one nearest the pointer - not on an atom under it that is not selected", () => {
-    expect(labelBegunOn([at(1, 0), at(2, 3), at(3, 6)], 9, { x: 5.6, y: 0 }, 1)).toEqual({ id: 3, atoms: [1, 2, 3] });
+  it("on the one atom selected with the pointer on no atom", () => {
+    expect(labelBegunOn([at(1, 0)], null, { x: 9, y: 9 }, 1, false)).toEqual({ id: 1 });
+  });
+  it("on every atom picked, the pointer on one of them or on the page - the caret on the one nearest the pointer", () => {
+    expect(labelBegunOn([at(1, 0), at(2, 3), at(3, 6)], 2, { x: 3, y: 0 }, 1, false)).toEqual({ id: 2, atoms: [1, 2, 3] });
+    expect(labelBegunOn([at(1, 0), at(2, 3), at(3, 6)], null, { x: 5.6, y: 0 }, 1)).toEqual({ id: 3, atoms: [1, 2, 3] });
     // (the pointer's place not known: the one chosen first)
     expect(labelBegunOn([at(1, 0), at(2, 3)], null, null, 2)).toEqual({ id: 2, atoms: [1, 2] });
+  });
+  it("with whole structures selected, on the atom under the pointer alone - on nobody with the pointer on none", () => {
+    expect(labelBegunOn([at(1, 0), at(2, 3), at(3, 6)], 2, { x: 3, y: 0 }, 1, true)).toEqual({ id: 2 });
+    expect(labelBegunOn([at(1, 0), at(2, 3), at(3, 6)], null, { x: 3, y: 0 }, 1, true)).toBeNull();
   });
   it("with no atom selected, on the atom under the pointer, as before - and nowhere with none", () => {
     expect(labelBegunOn([], 4, { x: 0, y: 0 }, null)).toEqual({ id: 4 });
     expect(labelBegunOn([], null, { x: 0, y: 0 }, null)).toBeNull();
+  });
+});
+
+describe("a letter typed with a selection on the page", () => {
+  const drawn = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return { doc, store, st: () => store.getState() };
+  };
+  const ethanol = (st: () => ReturnType<ReturnType<typeof createEditorStore>["getState"]>) => {
+    const a = st().addAtom(0, 0, "C");
+    const b = st().addAtom(1.5, 0.9, "C");
+    const c = st().addAtom(3, 0, "O");
+    st().addBond(a, b);
+    st().addBond(b, c);
+    return [a, b, c] as const;
+  };
+
+  it("all of a molecule selected and the pointer on no atom: no label begun, nothing changed", () => {
+    const { doc, st } = drawn();
+    const [a, b, c] = ethanol(st);
+    st().selectAll();
+    expect([...st().sel.atoms].sort()).toEqual([a, b, c].sort());
+    const was = doc.getState().model;
+    expect(labelBegunOnSelection(st(), null, { x: 9, y: 9 })).toBeNull();
+    expect(doc.getState().model).toBe(was);
+    expect(st().labelEdit.active).toBe(false);
+  });
+
+  it("all of a molecule selected and the pointer on one of its atoms: that atom alone", () => {
+    const { st } = drawn();
+    const [, b] = ethanol(st);
+    st().selectAll();
+    expect(labelBegunOnSelection(st(), b, { x: 1.5, y: 0.9 })).toEqual({ id: b });
+  });
+
+  it("part of a molecule selected and the pointer on no atom: every atom selected", () => {
+    const { st } = drawn();
+    const [a, b] = ethanol(st);
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set() });
+    expect(labelBegunOnSelection(st(), null, { x: 0, y: 0 })).toEqual({ id: a, atoms: [a, b] });
+  });
+
+  it("one atom selected and the pointer on another: that other takes it, kept as one undo step, the selection kept", () => {
+    const { doc, st } = drawn();
+    const [a, , c] = ethanol(st);
+    st().setSel({ atoms: new Set([a]), bonds: new Set() });
+    const on = labelBegunOnSelection(st(), c, { x: 3, y: 0 });
+    expect(on).toEqual({ id: c });
+    const depth = doc.history().undoDepth;
+    st().beginLabelEdit(on!.id, "N");
+    st().setLabelEditValue("N");
+    st().commitLabelEdit("N", true);
+    expect(st().model.atoms.map((x) => x.el)).toEqual(["C", "C", "N"]);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    expect([...st().sel.atoms]).toEqual([a]);
+  });
+
+  it("two lone atoms both selected - each a whole structure - and the pointer on no atom: nobody", () => {
+    const { st } = drawn();
+    const a = st().addAtom(0, 0, "C");
+    const b = st().addAtom(5, 0, "C");
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set() });
+    expect(labelBegunOnSelection(st(), null, { x: 0, y: 0 })).toBeNull();
+  });
+
+  it("a lone atom selected by itself is one atom: it takes the letter", () => {
+    const { st } = drawn();
+    const a = st().addAtom(0, 0, "C");
+    st().setSel({ atoms: new Set([a]), bonds: new Set() });
+    expect(labelBegunOnSelection(st(), null, { x: 9, y: 9 })).toEqual({ id: a });
   });
 });
 

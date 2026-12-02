@@ -84,7 +84,7 @@ Beside *Chair*, *Projections* has a Haworth ring of six atoms (a pyranose); doub
 
 Point at an atom and type: O, NH2, OMe, Ph. The label is written where it stands, and kept when the pointer moves on. To change a label, choose *Edit label* on the atom's right-click menu.
 
-With atoms chosen, just type: the label goes to every chosen atom, wherever the pointer is, and a small count says how many. Press Enter to keep it, Escape to let it go.
+With several atoms chosen, point at one of them or at empty space and just type: the label goes to every chosen atom, and a small count says how many. Press Enter to keep it, Escape to let it go. One atom chosen takes the label the same way. Pointing at an atom that is not chosen, that atom alone takes the label, whatever is chosen. With a whole molecule chosen, only the atom you point at takes the label; pointing at empty space, typing does nothing.
 
 A label is read as a chemist means it: typed small, tbscl becomes TBSCl, and the name of a reagent or a ligand is read before a metal's symbol. Where Meno keeps something other than what you typed, the atom's right-click menu has *As typed:* and your text, to keep it as you typed it.
 

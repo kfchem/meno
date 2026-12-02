@@ -1530,16 +1530,26 @@ All hover-based, as above.
   that an input method's candidates show there - an input method's
   full-width letters are taken as the ordinary ones once it gives them;
   Cut, Copy, Paste and Select All work on its letters as on words.
-  - **A letter typed goes to the selection's atoms, wherever the pointer
-    is** (the maintainer, 2026-11-14; 2026-11-11 had it so only with the
-    pointer on one of them): one atom selected, its label opens with the
-    letter; several, the label is typed once and written on every one of
-    them as one undo step ("change 3 atoms to OMe"), the letters shown on each
-    as they are typed, their bonds drawing back for them, the caret on the
-    one nearest the pointer, and the count beside it ("3 atoms", those out
-    of view counted too). With atoms selected and the pointer on another
-    atom, the selected ones take it. Only with no atom selected does the
-    atom under the pointer take it, as before. Begun on several, the pointer
+  - **A letter typed goes to the atom under the pointer when it is not
+    among those selected, and to a whole structure's atom alone; several
+    atoms picked take it together** (the maintainer, 2026-12-02; until then
+    the selection's atoms took it wherever the pointer was, 2026-11-14, and
+    before that only with the pointer on one of them, 2026-11-11). The
+    pointer on an atom not selected, that atom alone takes the letter,
+    whatever is selected, and the selection stays as it was. Several atoms
+    picked - part of a structure - take it together, the pointer on one of
+    them or on empty space: the label is typed once and written on every
+    one of them as one undo step ("change 3 atoms to OMe"), the letters
+    shown on each as they are typed, their bonds drawing back for them, the
+    caret on the one nearest the pointer, and the count beside it ("3
+    atoms", those out of view counted too). Whole structures selected -
+    every atom and bond of each, more than one atom or bond, the menu's own
+    test (`wholeStructures`, utils/menuScope) - the atom under the pointer
+    alone takes it, and with the pointer on no atom the letter does
+    nothing, as nobody relabels a whole molecule. One atom selected and the
+    pointer on no atom, its label opens with the letter; with no atom
+    selected the atom under the pointer takes it, as before
+    (utils/labelTyping `labelBegunOn`). Begun on several, the pointer
     moving does nothing to it: Enter keeps it, a press elsewhere keeps it,
     Escape lets it go. *Edit label* on a selected atom's menu writes on
     every atom selected, the field opened on that atom. Atoms alone take
