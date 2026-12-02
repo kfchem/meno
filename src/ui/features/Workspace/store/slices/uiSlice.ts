@@ -142,10 +142,9 @@ export function createUiSlice(
                 : { el: read.el };
         // (what was typed, where it is read as something else: to be had back from the atom's menu)
         const as = typed != null && typed.normalize("NFKC").trim() !== value ? typed.normalize("NFKC").trim() : undefined;
-        // (begun by a letter typed over an atom that is selected, it is written on every atom selected, in the one step: atoms
-        // alone - bonds, words and the rest selected with them have no label; one begun from a menu is that atom's alone)
-        const sel = get().sel.atoms;
-        const ids = labelEdit.atoms && labelEdit.atoms.length > 1 ? [id, ...labelEdit.atoms.filter((x) => x !== id)] : labelEdit.grow && sel.has(id) && sel.size > 1 ? [id, ...[...sel].filter((x) => x !== id)] : [id];
+        // (written on the atoms the edit was begun on, in the one step - those decided as it began, `atoms`, shown on each while it
+        // was typed (utils/labelTyping `labelBegunOn`, the menu's *Edit label*); else on the one atom alone, whatever is selected)
+        const ids = labelEdit.atoms && labelEdit.atoms.length > 1 ? [id, ...labelEdit.atoms.filter((x) => x !== id)] : [id];
         // (what each atom was, where it was an element or a group: its symbol or its label)
         const before = new Map(
           ids.flatMap((i) => {

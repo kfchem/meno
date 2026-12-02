@@ -150,7 +150,7 @@ describe("a carbon typed with its hydrogens", () => {
     const t = typing("CC(C)C");
     const [end, middle] = [t.s().model.atoms[0].id, t.s().model.atoms[1].id];
     t.s().setSel({ atoms: new Set([end, middle]), bonds: new Set() });
-    t.s().beginLabelEdit(middle, "C");
+    t.s().beginLabelEdit(middle, "C", { atoms: [end, middle] });
     t.s().setLabelEditValue("CH2");
     t.s().commitLabelEdit("CH2");
     expect(t.s().model.atoms.filter((a) => a.shown).map((a) => a.id).sort()).toEqual([end, middle].sort());
@@ -197,7 +197,7 @@ describe("letters that read as nothing, typed over an atom", () => {
     const t = typing("CCNCC");
     const [c, n] = [t.s().model.atoms[1].id, t.s().model.atoms[2].id];
     t.s().setSel({ atoms: new Set([c, n]), bonds: new Set() });
-    t.s().beginLabelEdit(n, "x");
+    t.s().beginLabelEdit(n, "x", { atoms: [c, n] });
     t.s().setLabelEditValue("xyz");
     t.s().commitLabelEdit("xyz");
     expect(t.s().model.atoms.filter((a) => a.id === c || a.id === n).map((a) => a.el)).toEqual(["xyz", "xyz"]);
