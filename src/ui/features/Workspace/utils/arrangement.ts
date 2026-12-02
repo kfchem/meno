@@ -34,3 +34,21 @@ export function arrangementAs(a: Pick<Atom, "id" | "el" | "charge" | "x" | "y">,
   });
   return `${ARRANGED}${atomAs(a, bonds)}|${[...new Set(pairs)].sort().join(",")}`;
 }
+
+/**
+ * An arrangement mark's `as` (`arrangementAs`) with its atoms numbered anew (`idOf`: old id to new) - a structure pasted onto a page
+ * takes the next free numbers: its pairs said by the new ids, so the mark stays while its neighbours lie as they did. Any other
+ * `as` as it is, and a pair with an atom not numbered anew as it was.
+ */
+export function arrangementRenumbered(as: string, idOf: (id: number) => number | undefined): string {
+  if (!as.startsWith(ARRANGED)) return as;
+  const cut = as.lastIndexOf("|");
+  const pairs = as.slice(cut + 1);
+  if (!pairs) return as;
+  const renamed = pairs.split(",").map((pair) => {
+    const [p, q] = pair.split("-").map((x) => Number.parseInt(x, 10));
+    const [a, b] = [idOf(p) ?? p, idOf(q) ?? q];
+    return a < b ? `${a}-${b}` : `${b}-${a}`;
+  });
+  return `${as.slice(0, cut + 1)}${[...new Set(renamed)].sort().join(",")}`;
+}

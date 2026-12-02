@@ -255,10 +255,11 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
   for (const [at, written] of chiral) {
     let mark = written;
     // (a bare @ or @@ at a metal of six neighbours: the octahedral class's first two, @OH1 and @OH2 - the default class for six
-    //  connections (Daylight; OpenSMILES's own table writes [Co@] so). At four it stays a tetrahedral mark, refused below: never
-    //  read as square planar)
+    //  connections (Daylight; OpenSMILES's own table writes [Co@] so). On any other count it is a tetrahedral mark, which says
+    //  nothing of which donors are across: never read as square planar - the metal is given no arrangement, as one written with no
+    //  mark, and the rest of the text is read)
     if (metalMarks && (mark === "@" || mark === "@@") && isMetal(atoms[at].el)) {
-      if (around[at].length !== 6) throw new Error(`Cannot read the arrangement at [${atoms[at].el}${mark}] in ${text}: a bare ${mark} at a metal of ${around[at].length} neighbours states none`);
+      if (around[at].length !== 6) continue;
       mark = mark === "@" ? "@OH1" : "@OH2";
     }
     // (a metal's @SP or @OH: its neighbours across, from the order they are written in - none of them its own H)

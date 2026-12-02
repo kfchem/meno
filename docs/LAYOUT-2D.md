@@ -561,7 +561,9 @@ they hang from.
   to lie there (`laidOut`'s `asNew`) - but at a metal whose arrangement
   the SMILES gives, a mark at the metal's own atom (@SP1 to @SP3 on four
   neighbours, @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or
-  @OH2; any other mark states no pairs, and the metal is not given), the
+  @OH2; any other mark states no pairs, and the metal is not given - a
+  bare @ at four, a tetrahedral mark, among them, the rest of the SMILES
+  read all the same), the
   pairs across are read from the mark itself by Meno's one SMILES reader
   (`readSmiles` with its metal marks, `metalPairsIn`: the OpenSMILES shapes
   and table, by the neighbours' written order - ring closures, two-digit
@@ -576,7 +578,10 @@ they hang from.
   mark that would put across two ends of one chelate whose ring, the metal
   counted, has seven atoms or fewer - `CHELATE_RING` - or any mark of the
   SMILES the reader refuses), no metal of it is taken as given: each is
-  laid out as new and marked as not given
+  laid out as new and marked as not given. A SMILES typed in Quick Add and
+  one pasted as text are read and put down alike, and a metal's mark goes
+  onto the page with it, whatever numbers its atoms take there; a metal
+  not given is marked
   where its donors could lie more ways than one, as above - two metals
   held by bridges among them, as in [Pt2Cl4(NH3)2], whose cis and trans
   dimers differ only together, each marked alike (a bridge's charge
