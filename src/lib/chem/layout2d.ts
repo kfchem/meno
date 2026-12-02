@@ -24,7 +24,7 @@ import { runsOf } from "./perception/stereo/runs";
 import { symmetryClasses } from "./perception/symmetry";
 import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
-import { clearRowSide, namesLaid, rowClearer } from "../layout/names";
+import { clearRowSide, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 
 export { implicitHydrogens };
 
@@ -57,6 +57,12 @@ export type Atom = AtomChem & {
    * projections/haworthLabels). Unset, or its bond not upright, its bonds decide.
    */
   reads?: "left" | "right";
+  /**
+   * The side its label runs to, where the chemist set it: to the left (HO, MeO, HOH2C) or the right (OH, OMe, CH2OH) - an
+   * element's H before or after its symbol, a name read outward to the left or set as typed - or, an element's H, on a line above
+   * or below its symbol. Over the bonds and over `reads`. Unset, they decide.
+   */
+  labelSide?: LabelSide;
   /** The colour its label is drawn in - its charge with it - where it is given one (as CSS: "#d55e00"). */
   color?: string;
   /** The colour it is highlighted in, behind the drawing, where it is: drawn in it exactly. */
@@ -2679,6 +2685,7 @@ export function buildTextLabels(
       // (each label's H, counted as the label writes it below)
       hydrogens: atoms.map(hydrogensAt),
       reads: atoms.map((a) => a.reads),
+      sides: atoms.map((a) => a.labelSide),
     },
     lengths.length ? lengths[lengths.length >> 1] : 1,
   );
@@ -2751,7 +2758,9 @@ export function buildTextLabels(
     // (read outward from its bonds where they come in from the right, all of them together and none leaving to the left - a
     // ring's atom on its left side, an NFmoc at a ring's lower left reading FmocN, as one bond so does)
     const towardAll = away.get(i) ?? { x: 0, y: 0 };
+    // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right)
     const fromRight =
+      (a.labelSide === "left" ? true : a.labelSide === "right" ? false : undefined) ??
       names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > Math.hypot(towardAll.x, towardAll.y) * band);
     const special = specialLabel(a, fromRight);
     if (special) {
@@ -2804,10 +2813,14 @@ export function buildTextLabels(
     // (lib/layout/names `rowClearer`, as the engine reckons where the H goes)
     const dirs = (ways.get(i) ?? []).map((w) => w.dir);
     const onRow = leftward.has(i) && rightward.has(i) && rowClearer(dirs);
-    if (leftward.has(i) && rightward.has(i) && !onRow) {
+    // (the side the chemist set: above or below on a line of their own, whatever the bonds; left or right on the row)
+    const side = a.labelSide;
+    const setStack = side === "above" || side === "below" ? side : undefined;
+    const setRow = side === "left" || side === "right";
+    if (setStack || (leftward.has(i) && rightward.has(i) && !onRow && !setRow)) {
       const rise = Math.max(...(ways.get(i) ?? []).map((w) => w.dir.y));
       const fall = Math.max(...(ways.get(i) ?? []).map((w) => -w.dir.y));
-      const stack = rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : toward.y >= 0 ? "below" : "above";
+      const stack = setStack ?? (rise < fall - 1e-6 ? "above" : fall < rise - 1e-6 ? "below" : toward.y >= 0 ? "below" : "above");
       const runs = [...head, { text: a.el }, ...tail, ...hydrogens];
       push({
         x: a.x,
@@ -2834,6 +2847,8 @@ export function buildTextLabels(
     if (onRow) neighboursRight = clearRowSide(dirs) === "before";
     // (its one bond upright, where either way reads: the way it is put to read - HO, or OH)
     if (a.reads && dirs.length === 1 && !leftward.has(i) && !rightward.has(i)) neighboursRight = a.reads === "left";
+    // (the side the chemist set: HO to the left, OH to the right, whatever the bonds and over the way it is put to read)
+    if (setRow) neighboursRight = side === "left";
     // (the charge after all of it where the H follow the symbol: NH3+; after
     // the symbol where they come first: H3N+)
     const runs = neighboursRight

@@ -4,6 +4,7 @@ import { tieRenumbered } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../../lib/chem/layout2d";
+import type { LabelSide } from "../../../../../lib/layout/names";
 import type { ShowBox } from "../../utils/viewShow";
 import { bondPtOf, labelPtOf, wordsKept } from "../../restyle";
 import { centredAt, restyledDrawn } from "../../utils/copyPaste";
@@ -508,6 +509,11 @@ export const createModelSlice = (
     doc.edit(on ? "add unpaired electron" : "remove unpaired electron", (d) =>
       changing.reduce((acc, atom) => ops.setAtomChemistry(acc, atom.id, { ...atom, radical: on ? "doublet" : undefined }), d),
     );
+  },
+
+  // (the side each atom's label runs to, set from its menu - every atom selected with it - as one step; null, Meno's again)
+  setLabelSides: (ids: Iterable<number>, side: LabelSide | null) => {
+    doc.edit("label side", (d) => ops.setLabelSides(d, ids, side));
   },
 
   deleteAtom: (id: number) => {

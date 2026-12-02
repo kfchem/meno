@@ -43,6 +43,7 @@ import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { tiedAmong } from "./tiedCaptions";
+import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 
 type Pt = { x: number; y: number };
 
@@ -492,6 +493,12 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
       };
     return out;
   };
+  // (the side its label runs to, where it reads as one: docs/EDITOR-2D.md, *Labels*)
+  const withSide = <T extends { labelSide?: unknown }>(x: T): T => {
+    const out = { ...x };
+    if (!LABEL_SIDES.includes(x.labelSide as LabelSide)) delete out.labelSide;
+    return out;
+  };
   // (how large its structure is shown, where it reads as such: docs/WORKSPACE.md, *Magnified display*)
   const withMagnified = <T extends { magnified?: unknown }>(x: T): T => {
     const out = { ...x };
@@ -525,7 +532,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ),
   ) as Record<string, string>;
   return {
-    atoms: atoms.map((a) => withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))) as Atom),
+    atoms: atoms.map((a) => withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"]))))))) as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => withBondKept(withBehindRead(withRead(withColours(withMarks(b, ["stereoAt"])))))) as Bond[] }).bonds,
     ...(pushes.length ? { pushes } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),

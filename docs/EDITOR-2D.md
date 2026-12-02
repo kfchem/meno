@@ -203,6 +203,20 @@ and in particular:
   toolbar across the window. Keys are shortcuts, never the only way.
 - **Labels**: hydrogens go on the side away from the bonds, and on the right
   when the bonds are within 10 degrees of vertical (#24).
+- **A label's side, set by hand** (the maintainer, 2026-12-02): the atom's
+  menu has *Label side* - *Automatic*, *Left*, *Right*, and, for an
+  element's label with hydrogens to place, *Above* and *Below*. *Left* writes
+  HO, MeO, Ph3P (a group read outward unit by unit, as at a left end);
+  *Right* writes OH, OMe, PPh3; *Above* and *Below* put the H on a line of
+  their own over or under the symbol, whatever the bonds. *Automatic* is the
+  rules above and in *Placements*. The side set is saved with the atom
+  (`labelSide`) and kept through moves, typing a new label, Clean-up (which
+  leaves room on that side), a Haworth ring's labels (which read only those
+  not set) and copy and paste; it is the chemist's, over the way a Haworth
+  ring's label is put to read (`reads`, Meno's own). It is offered on one
+  atom, or on each atom picked with it, never on the menu of whole
+  structures; not for a label with nothing to place (Cl, a lone letter, an
+  Rgroup, an atom list). One undo step.
 
 ### Pointer and keys, in 2D and 3D
 
@@ -440,7 +454,7 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up its structure, its structure in 3D, an electron-pushing arrow from it, a fishhook from it, colour; Delete | unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
+| An atom | charge one up, one down, clean up its structure, its structure in 3D, an electron-pushing arrow from it, a fishhook from it, colour; Delete | label side (a row eased in under it: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those); Delete | clean up, 3D, an electron-pushing arrow from it, a fishhook from it, colour, select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from the charge or from a lone pair (from an atom with a negative charge), lone pair (where it leaves an atom that has one), bend as Meno does (where it was bent by hand) |
 | The selection - added to the menu of any thing in it, and of empty space (*Selecting*, below) | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |

@@ -426,6 +426,7 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     charges: mol.charge.slice(0, input.atoms.length),
     fourForm: input.atoms.map((_, i) => mol.fourForm.get(i)),
     onward: input.atoms.map((_, i) => mol.onward.has(i)),
+    sides: input.atoms.map((a) => a.labelSide),
     cisTrans: input.bonds.flatMap((b, i) => (b.stereo ? [{ bond: i, refs: b.stereo.refs, cis: b.stereo.cis }] : [])),
     perspective: [...out.solid, ...out.hydrogens.map(() => false)],
     depth: [...out.depth, ...out.hydrogens.map(() => null)],
@@ -1634,6 +1635,7 @@ export function inkReach(mol: Molecule, a: number, pos: ReadonlyMap<number, Poin
             const d = dist(p, at) || 1;
             return { x: (p.x - at.x) / d, y: (p.y - at.y) / d };
           }),
+          mol.input.atoms[a]?.labelSide,
         )
       : { x: 0.5, y: 0 };
     const beyond = Math.abs(h.x) + 0.2 + (mol.hs[a] > 1 ? 0.3 : 0);
@@ -2305,7 +2307,8 @@ function stereoScore(
   const charges = piece.map((a) => mol.charge[a]);
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
-  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1 }).score;
+  const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
+  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1 }).score;
 }
 
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
@@ -2447,6 +2450,7 @@ function namesInTheWay(mol: Molecule, piece: number[], p: Grown): Map<number, nu
       edges: edges.map(([a, b]) => [index.get(a)!, index.get(b)!] as const),
       elements: piece.map((a) => mol.el[a]),
       hydrogens: piece.map((a) => mol.hs[a]),
+      sides: piece.map((a) => mol.input.atoms[a]?.labelSide),
     },
     1,
   );
@@ -2507,6 +2511,7 @@ export function roomForHydrogens(
           const d = Math.hypot(v.x, v.y) || 1;
           return { x: v.x / d, y: v.y / d };
         }),
+        mol.input.atoms[a]?.labelSide,
       );
       const w = hydrogenWritten(off, mol.hs[a]);
       const h = { x: at.x + w.x, y: at.y + w.y };
@@ -2830,6 +2835,7 @@ export function scorer(
       charges,
       fourForm,
       onward,
+      sides: piece.map((a) => mol.input.atoms[a]?.labelSide),
       labelled,
       rings,
       cisTrans,

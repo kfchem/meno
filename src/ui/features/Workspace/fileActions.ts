@@ -658,6 +658,7 @@ export function drawingLayout(
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
     ...(a.reads ? { reads: a.reads } : {}),
+    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),
   }));

@@ -123,12 +123,13 @@ export function haworthLabelsStepped(
         return g && written(g) ? [{ ring: a, group: g, way, least: least * h.scale }] : [];
       });
     const movers = [...inside(edge(Math.max(...ys)), -1, HAWORTH_DOWN_LEAST), ...inside(edge(Math.min(...ys)), 1, HAWORTH_UP_BEFORE)];
-    // (every labelled group of the ring straight up or down its vertical - each may be read either way - and what it is read against)
+    // (every labelled group of the ring straight up or down its vertical - each may be read either way - and what it is read against;
+    //  not one whose side the chemist set: it reads as set)
     const upright = ring.flatMap((id) => {
       const a = byId.get(id)!;
       return (around.get(id) ?? [])
         .map((n) => byId.get(n)!)
-        .filter((n) => !inRing.has(n.id) && written(n) && Math.abs(n.x - a.x) < 1e-6 * h.scale && (around.get(n.id) ?? []).length === 1)
+        .filter((n) => !inRing.has(n.id) && written(n) && !n.labelSide && Math.abs(n.x - a.x) < 1e-6 * h.scale && (around.get(n.id) ?? []).length === 1)
         .map((g) => ({ ring: a, group: g }));
     });
     if (!movers.length && !upright.length) continue;

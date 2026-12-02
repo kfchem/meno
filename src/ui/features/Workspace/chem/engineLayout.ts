@@ -313,6 +313,8 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
         ...(pi.has(i) ? { pi: pi.get(i)! } : {}),
         ...(straight.has(i) ? { linear: true } : {}),
         ...(fourForm.has(i) ? { fourForm: fourForm.get(i)! } : {}),
+        // (the side its label runs to, where the chemist set it: room left for it there)
+        ...(part.atoms[i].labelSide ? { labelSide: part.atoms[i].labelSide } : {}),
       };
     }),
     bonds: drawing.bonds.flatMap((b, k) => {
@@ -919,6 +921,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
     ...chemistry(a),
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
+    ...(a.labelSide ? { labelSide: a.labelSide } : {}),
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)

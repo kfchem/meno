@@ -7,7 +7,7 @@
  * so the scale it was drawn at does not matter.
  */
 import { drawnVolume, insidePolygon } from "./geometry";
-import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, segmentMeetsBox } from "./names";
+import { atomDepth, boxesDepth, hydrogenSpot, isName, namesLaid, segmentMeetsBox, type LabelSide } from "./names";
 
 // (where a label's H goes is the names' business too: there for all that ask here)
 export { hydrogenSpot } from "./names";
@@ -32,6 +32,8 @@ export type Geometry = {
   /** Element symbols and hydrogen counts, where known: an acid is told by them. */
   elements?: readonly string[];
   hydrogens?: readonly number[];
+  /** The side each atom's label runs to where the chemist set it (`LayoutAtom.labelSide`): its H, or its name, there. */
+  sides?: readonly (LabelSide | undefined)[];
   /** Each atom's formal charge, where given: a four-coordinate metal's oxidation state is counted with it. */
   charges?: readonly number[];
   /** A four-bond metal's form as the chemist drew it, where it is kept (`LayoutAtom.fourForm`): over the form chosen. */
@@ -1188,6 +1190,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
           return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
         }),
+        g.sides?.[a],
       );
       const w = hydrogenWritten(h, g.hydrogens[a]);
       spots.push({ a, x: x[a] + w.x * L, y: y[a] + w.y * L, count: w.count });
@@ -1240,7 +1243,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
   // a bond deep, so that a little clear of it is a little better
   const nameRoom = g.nameRoom ?? 1;
   if (g.labelled && g.elements && nameRoom > 0) {
-    const named = [...namesLaid({ x, y, edges, elements: g.elements, hydrogens: g.hydrogens }, L)];
+    const named = [...namesLaid({ x, y, edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}) }, L)];
     // (and a label's H, where the drawing sets it: OH's H in BzO's way as much as its O)
     const spots: { a: number; x: number; y: number }[] = [];
     for (let a = 0; a < n; a++) {
@@ -1250,6 +1253,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
           return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
         }),
+        g.sides?.[a],
       );
       spots.push({ a, x: x[a] + h.x * L, y: y[a] + h.y * L });
     }

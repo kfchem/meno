@@ -39,6 +39,7 @@ import type { WordsMark } from "../../../lib/chem/captions";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
+import type { LabelSide } from "../../../lib/layout/names";
 import { ICON_NAME_WIDTH, pdfRoom, POINT, scaleOf } from "../../../lib/pdf/layout";
 import { sheetOf, sheetRoom } from "./utils/textSheets";
 import { tiedCaptionsSettled } from "./utils/tiedCaptions";
@@ -281,6 +282,22 @@ export function setMagnified2d(doc: WorkspaceDocument, ids: readonly number[], k
   const to = magnificationWithin(k);
   const atoms = magnifiedTo(doc.model.atoms, doc.model.bonds, new Set(ids), to);
   return atoms.every((a, i) => a === doc.model.atoms[i]) ? doc : { ...doc, model: { ...doc.model, atoms } };
+}
+
+/**
+ * `doc` with the label of each atom of `ids` set to run to `side` - left (HO, MeO), right (OH, OMe), or its H above or below its
+ * symbol - or, `side` null, given back to Meno to decide (store/types `Atom.labelSide`).
+ */
+export function setLabelSides(doc: WorkspaceDocument, ids: Iterable<number>, side: LabelSide | null): WorkspaceDocument {
+  const these = new Set(ids);
+  let changed = false;
+  const atoms = doc.model.atoms.map((a) => {
+    if (!these.has(a.id) || (a.labelSide ?? null) === side) return a;
+    changed = true;
+    const { labelSide: _was, ...rest } = a;
+    return side ? { ...rest, labelSide: side } : rest;
+  });
+  return changed ? { ...doc, model: { ...doc.model, atoms } } : doc;
 }
 
 /** `doc` with the atoms `ids` that were read from a figure said to have been checked against it, or not (FigureSpot `checked`). */

@@ -169,6 +169,8 @@ import { setSavedPathOf, setSaver } from "../../../lib/doc/savers";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
+import { labelSidesOf } from "./utils/labelSide";
+import type { LabelSide } from "../../../lib/layout/names";
 import { labelSetOf } from "../../../lib/chem/layout2d";
 import { useDrawingStyle } from "./useDrawingStyle";
 import { DrawnLayoutProvider } from "./components/DrawnLayout";
@@ -2943,6 +2945,22 @@ function WorkspaceContent({
             // (a carbon drawn as a corner: a C, selected, to be typed over)
             const bare = labelTextOf(a) === "";
             return () => store.getState().beginLabelEdit(a.id, bare ? "C" : "", { select: bare, ...(atoms ? { atoms } : {}) });
+          })()}
+          labelSide={(() => {
+            // (the side its label runs to - on every atom selected with it whose label can be set so: one step)
+            const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
+            const sides = a ? labelSidesOf(model, a.id, layoutOpts) : null;
+            if (!a || !sides) return undefined;
+            return {
+              now: a.labelSide ?? null,
+              sides,
+              set: (side: LabelSide | null) => {
+                const st = store.getState();
+                const many = menu.selection === "here" && st.sel.atoms.has(a.id) && st.sel.atoms.size > 1;
+                const ids = many ? [...st.sel.atoms].filter((id) => id === a.id || (side == null ? true : !!labelSidesOf(st.model, id, layoutOpts)?.includes(side))) : [a.id];
+                st.setLabelSides(ids, side);
+              },
+            };
           })()}
           asTyped={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
