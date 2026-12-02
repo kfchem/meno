@@ -188,6 +188,20 @@ export function computeMoveSnap(
         }
       }
     }
+    // the places one bond length from both of two neighbours - a three-membered ring's equilateral place, a four-membered ring's corner -
+    // about one of them, at one bond length, as the preview springs to them
+    for (let i = 0; i < nbrPos.length; i++) {
+      for (let j = i + 1; j < nbrPos.length; j++) {
+        const U = nbrPos[i];
+        const V = nbrPos[j];
+        const c = Math.hypot(V.x - U.x, V.y - U.y);
+        if (c <= 1e-6 || c > 2 * L) continue;
+        const toV = Math.atan2(V.y - U.y, V.x - U.x);
+        const apex = Math.acos(Math.min(1, c / (2 * L)));
+        pushCandPos(U.x, U.y, L, toV + apex);
+        pushCandPos(U.x, U.y, L, toV - apex);
+      }
+    }
   }
   // no place on another atom, or all but: dropped there, the drag would merge the two (the places clear of every atom first)
   for (const clear of [SNAP_CLEAR, DROP_REACH]) {
