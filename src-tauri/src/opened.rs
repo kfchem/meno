@@ -226,7 +226,12 @@ mod tests {
                 owners += 1;
                 continue;
             }
-            assert_eq!(rank, "Alternate", "every type but the workspace's: {d}");
+            // (Markdown texts differ: the system has an app of its own for them by another route,
+            // opening them as plain text, so no other app declares their type - and an Alternate
+            // claim on it makes Meno the app that opens them, by itself. Ranked None, Meno is
+            // never chosen for them unless the user chooses it in Settings.)
+            let want_rank = if utis == ["net.daringfireball.markdown"] { "None" } else { "Alternate" };
+            assert_eq!(rank, want_rank, "every type but the workspace's: {d}");
             extensions.extend(strings(d, "CFBundleTypeExtensions"));
             uti.extend(utis);
         }

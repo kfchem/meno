@@ -1407,7 +1407,13 @@ so a workspace file double-clicked opens in Meno, with an icon of its own.
     Property List Key Reference) - and role Viewer. PDF by the system's
     type, `com.adobe.pdf`, and Markdown texts by theirs,
     `net.daringfireball.markdown`, which the system gives `.md` and
-    `.markdown` alike. The structure files by their extensions
+    `.markdown` alike - ranked None, not Alternate: no other app declares
+    that type (the system opens a Markdown text as plain text), and an
+    Alternate claim on it was found to make Meno the app that opens it by
+    itself. So on a Mac Meno opens a Markdown text handed to it (dropped
+    on it, opened from within Meno) and, after *Use Meno* in Settings,
+    by double-click; it does not take Markdown texts over when installed,
+    and Finder's Open With list may not show it for them. The structure files by their extensions
     (`CFBundleTypeExtensions`), with no type of Meno's own declared: where
     another app declares a type for one of them, the system gives the file
     that type, and a claim on a type of Meno's would not reach it.

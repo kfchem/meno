@@ -63,7 +63,8 @@ describe("Meno as the app for its workspace files", () => {
     expect(plist.match(/<string>Owner<\/string>/g)).toHaveLength(1);
     const types = [...plist.matchAll(/<key>CFBundleTypeRole<\/key>\s*<string>(\w+)<\/string>\s*<key>LSHandlerRank<\/key>\s*<string>(\w+)<\/string>/g)].map((m) => `${m[1]} ${m[2]}`);
     expect(types[0]).toBe("Editor Owner");
-    expect(new Set(types.slice(1))).toEqual(new Set(["Viewer Alternate"]));
+    // (Markdown texts alone are ranked None: no other app declares their type, so an Alternate claim made Meno the app that opens them by itself)
+    expect(types.slice(1).filter((t) => t !== "Viewer Alternate")).toEqual(["Viewer None"]);
     const files: Record<string, string> = JSON.parse(read("src-tauri/tauri.macos.conf.json")).bundle.macOS.files;
     expect(files["Resources/meno-document.icns"]).toBe("icons/document/meno-document.icns");
     // (the others, the formats' icons: each from icons/formats, by its name)
