@@ -217,8 +217,9 @@ words, a width they break into lines at, and how their lines lie.
   picture, a shape, a slide, a PDF, a molecule in 3D - and what is made
   larger or smaller. An atom dragged alone keeps its own snapping to the
   drawing's lengths and angles.
-- **Held off** while Cmd (Mac) or Ctrl (Windows) is held during the drag;
-  Shift keeps the move across or up and down.
+- **Held off** while Cmd (Mac) or Alt (Windows) is held during the drag;
+  Shift, held from the press or pressed during the drag, keeps the move
+  across or up and down.
 - **Fading in and out** (the maintainer, 2026-10-15: they flickered):
   each guide fades in over 100 ms and out over 150 ms; one that is there
   for less than 80 ms - an alignment passed in a fast drag - is not shown
@@ -433,8 +434,8 @@ Shift+Enter, since Enter keeps the words, as it did before.
   (`shapeFrame`), an arrow's heads not counted. An
   atom dragged alone keeps its own snapping to the drawing's lengths and
   angles.
-- Ctrl (⌘ on a Mac) held during the drag holds them off; Shift keeps the
-  move across or up and down, the way it has gone most.
+- Alt (⌘ on a Mac) held during the drag holds them off (`holdsGuidesOff`);
+  Shift keeps the move across or up and down, the way it has gone most.
 - `components/Guides2D.tsx`: the lines and marks in Meno's attention
   colour (#cd4560, `COLORS.attention`), a page pixel wide, scaled with
   the page at every zoom, coming and going in a short ease.

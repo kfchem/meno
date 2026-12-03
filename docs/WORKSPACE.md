@@ -78,7 +78,7 @@ built the way the 2D layers are, rather than the viewer moved in as it is.
    structures, its conformers and the results of its calculations are
    tied by which atom is which (a 2D atom's id, a 3D atom's index).
    - Any of them can be taken up from any view.
-   - Hovering or choosing atoms in one shows the same atoms in the others.
+   - Hovering or selecting atoms in one shows the same atoms in the others.
 3. **The workspace is a document.**
    - What is on the page - drawings, 3D molecules, text, PDFs, workflow
      steps - are items of one document. Each item has a place, and a 3D
@@ -143,7 +143,7 @@ built the way the 2D layers are, rather than the viewer moved in as it is.
 4. **Opening.** XYZ files, and MOL or SDF files with real 3D coordinates,
    open as 3D molecules on the canvas, by the Open button or a drop.
 5. **Working them.**
-   - Turn, move, zoom and choose, as the pointer table has it.
+   - Turn, move, zoom and select, as the pointer table has it.
    - Measurements from the right-click menu, holding across frames.
    - The frame slider and the energy ladder beside their molecule.
    - Ball-and-stick and space-filling.
@@ -231,8 +231,8 @@ Taken on 2026-10-03:
   | Under the pointer | Left drag | Right or middle drag | Wheel, pinch | Click |
   |---|---|---|---|---|
   | A 2D drawing | as today | moves the view | zooms the page | as today |
-  | A 3D molecule | turns it about its centre, with inertia; selected, moves it and all that is selected with it | moves the view | zooms the page | on an atom or a bond, chooses it |
-  | Empty page | moves the view | moves the view | zooms the page | chooses nothing |
+  | A 3D molecule | turns it about its centre, with inertia; selected whole, moves it and all that is selected with it | moves the view | zooms the page | on an atom or a bond, selects it after those clicked before |
+  | Empty page | moves the view | moves the view | zooms the page | selects nothing |
 
   - **A 3D molecule's reach** follows its shape: its atoms, its bonds and
     within its rings, and a few pixels about them, so a drag between two
@@ -314,26 +314,48 @@ Taken on 2026-10-03:
 
 Taken while stage 1 was built, on 2026-10-03:
 
-- **Choosing and selecting.**
-  - A click on an atom or a bond of a 3D molecule chooses it, or lets it
-    go. Atoms are chosen in order, up to four, as in the old viewer, and
-    bonds up to three; one in another molecule starts afresh. What is
-    chosen makes a measurement: atoms in the order chosen, or along the
-    bonds - one bond's length, two bonds' angle, three in a row their
-    torsion angle - an atom besides going on from an end it is bonded to.
-  - A long press selects the molecule whole. A click with Ctrl (⌘ on a
-    Mac) takes it into the selection or out of it.
+- **Selecting.** The gestures are those of 2026-10-03; since 2026-12-02
+  they make one selection (the maintainer: the atoms clicked for measuring
+  are the selection itself, not something beside it).
+  - A click on an atom or a bond of a 3D molecule selects it, or lets it
+    go. Atoms are selected in order, up to four, as in the old viewer, and
+    bonds up to three; one more, or one in another molecule, starts
+    afresh. What is selected makes a measurement: atoms in the order
+    clicked, or along the bonds - one bond's length, two bonds' angle,
+    three in a row their torsion angle - an atom besides going on from an
+    end it is bonded to. Each is drawn with a ring round its ball, a bond
+    with a sleeve.
+  - The page has one selection. Atoms or bonds selected in a 3D molecule
+    let go of everything else selected - the drawing's atoms and bonds,
+    molecules selected whole, and every other kind - and anything else
+    selected, by any gesture, lets go of them.
+  - A long press selects the molecule whole, drawn with a broad pale
+    outline. A click with Ctrl (⌘ on a Mac) takes it into the selection or
+    out of it.
   - A box, a lasso or select all takes 3D molecules by their centres,
     with the drawing.
-  - Delete, Cut, Copy and Escape include them. A drag on any of what is
-    selected moves all of it, drawing and molecules, as one step.
-- **The right-click menu on a 3D molecule:**
-  - a measurement of what is chosen of it (two, three or four atoms),
-    kept by the right-click that opens the menu;
-  - its other look, the 3D style's secondary or back to the primary (since
-    2026-10-10: *Styles in 3D*);
-  - reset orientation;
-  - cut, copy and delete.
+  - Delete, Cut, Copy and Escape include molecules selected whole. With
+    only atoms or bonds of a 3D molecule selected, Delete, Cut and Copy do
+    what they do with nothing selected - a molecule in 3D cannot lose an
+    atom - and take the molecule under the pointer, whole; Escape lets the
+    atoms and bonds go. A drag on any of what is selected moves all of
+    it, drawing and molecules, as one step; a drag on a molecule not
+    selected whole turns it, atoms selected in it or not.
+- **The right-click menu on a 3D molecule.** In 3D the thing under the
+  pointer is the atom or the bond, as in 2D (the maintainer, 2026-12-02):
+  - on an atom or a bond, the menu of the atoms and bonds selected in the
+    molecule - that one selected alone first, unless it is among them; the
+    molecule is not selected by it. The first line says what is selected
+    (*This atom*, *3 atoms*, *This bond*); then a measurement of it (two,
+    three or four atoms), and its R/S and atom numbers; then *Select this
+    molecule*, which selects it whole and lets the atoms go, and the
+    molecule's own rows, each acting on it alone: its other look, Turn
+    once, reset orientation, its frames and conformers, cut, copy and
+    delete (named as the molecule's);
+  - on the molecule selected whole, or off its atoms and bonds (between
+    them, within a ring), the molecule's own menu, it selected: its other
+    look, the 3D style's secondary or back to the primary (since
+    2026-10-10: *Styles in 3D*); reset orientation; cut, copy and delete.
 - **Measurements** are the document's:
   - a dashed line for a distance, or an arc and a faint fan for an angle
     or a torsion angle (IUPAC's sign), with the value beside;
@@ -351,8 +373,19 @@ Taken while stage 1 was built, on 2026-10-03:
     the canvas: a line running behind a ball is hidden by it (the
     maintainer, 2026-10-05: drawn over the image, they had come in front of
     atoms they pass behind). Only the values are written over the image,
-    as text. Without WebGL to draw the image, the molecules are drawn as
-    discs, and the lines over them.
+    as text. A molecule in 3D is in a picture only as Meno drew it (the
+    maintainer, 2026-11-25, and for Export, Copy and the Office object
+    2026-12-02): where that image cannot be had, no picture is made in
+    its place. Export to SVG writes no file, and the line under the page
+    says that the molecules in 3D could not be drawn and nothing was
+    saved; Copy puts the structure on the clipboard - Meno's record and
+    the text forms - with no picture of any kind, not one of the 2D part
+    alone either, and the line says that no picture was made and that what
+    was copied can still be pasted into Meno; an Office document's object
+    keeps the picture it has, and the next change tries again. The
+    picture writers refuse such a drawing outright (`SolidsNotDrawn`,
+    lib/chem/layout2d), so that no molecule is left out of a picture
+    without a word.
   - In a picture, a value is written where the canvas writes it, when it
     stands clear there - a quarter of its letters' size off - of every
     atom and bond the picture draws, every atom number drawn where the
@@ -924,8 +957,21 @@ Taken on 2026-10-13:
   others over the one shown, each as dark as it is likely.
 - **Frames taken as conformers** (`utils/asConformers.ts`). A molecule
   read from a file with several frames stays a molecule with frames, and
-  a file's records stay compounds of their own; nothing is asked as the
-  file is read. On purpose, the chemist says otherwise:
+  a file's records stay compounds of their own; nothing is asked as a
+  single file is read. Several files dropped or pasted together that are
+  each read as a molecule in 3D with the same atoms in the same order -
+  whatever their formats - are asked about every time (the maintainer,
+  2026-12-02; `utils/framesOfFiles.ts`): *Each on its own*, a molecule of
+  each file, side by side; or *As frames of one molecule*, one molecule
+  whose frames are the files', in their names' order (numbers in names
+  counted as numbers: a2 before a10), each frame named by its file - not
+  a conformer set, and not judged one compound (`asFrames`). One question
+  for the drop, its answer for every such group; either is one step to
+  undo. Escape, or a press elsewhere, lets it go, and none of those files
+  is put down; the drop's other files are put down without waiting for
+  it. Nothing is remembered: the next drop is asked again. A molecule so
+  made is like any molecule with frames: *Frames are conformers* applies
+  to it. On purpose, the chemist says otherwise:
   - *Frames are conformers*, ticked, on the menu of a molecule whose
     frames each have the same atoms in the same order and the same joins
     as Meno perceives them - bonds where the atoms stand close enough,
@@ -936,12 +982,20 @@ Taken on 2026-10-13:
     energy; chosen again, the mark is taken off. Undo takes the mark back
     and shows again the frame shown before it; redo gives both again.
   - *Join as conformers*, on the menu of molecules in 3D selected - on
-    any of them, or on the page beside them - that are of one
-    constitution (the same atoms in the same order, bonded the
-    same way, of the same charge and spin; not offered where they
-    differ). Chosen, they are judged as *As conformers* judges them -
-    which stereoisomer each is asked first, as that step asks it, then
-    the same constitution and the same stereoisomer, energies from one
+    any of them, or on the page beside them - that have the same atoms
+    in the same order (each atom the same element at the same place in
+    its file, the same atoms bonded to each other, whatever the bonds'
+    orders), as their frames are joined atom by atom, and are of one
+    constitution as *Group* by constitution takes one (the same atoms
+    bonded the same way, a ring drawn in either of its Kekule structures
+    one, of the same charge and spin). Not offered where they are of
+    another constitution, nor where they are one compound whose atoms
+    one file lists in another order: the menu then has no *Join as
+    conformers*. A large molecule's constitution takes a moment to work
+    out, off the page's way; until it is known the item is offered, and
+    chosen, waits for it. Chosen, they are judged as *As conformers*
+    judges them - one compound, then which stereoisomer each is asked,
+    as that step asks it, then the same stereoisomer, energies from one
     source - and, one compound, made one set of them, in the page's
     order, where the first stands: each frame keeps the name it had (a
     frame's own, else its record's title) and the energy it had - none
@@ -950,7 +1004,7 @@ Taken on 2026-10-13:
     coordinates (none is turned onto another) - a one-frame XYZ file's
     name and energy too, read from its comment line (docs/FILE-IO.md). Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
-    selected - not all the same stereoisomer; nothing added tells which
+    selected - not all one compound; not all the same stereoisomer; nothing added tells which
     stereoisomer they are; one's stereoisomer could not be told; one has
     a stereocentre or double bond left unspecified; from different
     calculations; energies from different sources; stereo labels that
@@ -1960,8 +2014,8 @@ space-filling side by side is better science than either alone.
   every molecule shown in it. Copies and the saved workspace carry it.
 - **One step.** A double-click on a molecule switches it to its other
   look; with others selected with it, they all go to the clicked one's
-  other look, in one undo step. What the double-click's first click chose
-  is let go again. A double-click on a measurement's value is the
+  other look, in one undo step. The selection is again what it was before
+  the double-click's first click. A double-click on a measurement's value is the
   measurement's. The right-click menu's icon row has the same switch,
   named after the style it goes to and drawn as balls or as spheres.
 - **No jump.** Going over, each atom's ball grows or shrinks between its
@@ -2140,11 +2194,11 @@ its shape changes; what it is made of stays the drawing's business (draw
 it, then *Make again*). Holding values fixed while a force field tidies
 the rest is for later, through a plugin.
 
-- **Picking.** As before: atoms (or bonds) clicked in order choose what is
-  measured. With two, three or four chosen, the right-click menu has *Set
-  distance…*, *Set angle…* or *Set torsion angle…* beside *Measure …*: it
-  measures them, in the order chosen, and opens the value to be typed. A
-  measurement right-clicked has the same item.
+- **Picking.** As before: atoms (or bonds) clicked in order select what is
+  measured. With two, three or four selected, the right-click menu on one
+  of them has *Set distance…*, *Set angle…* or *Set torsion angle…* beside
+  *Measure …*: it measures them, in the order clicked, and opens the value
+  to be typed. A measurement right-clicked has the same item.
 - **The value.** A double-click on a measurement's value opens it to type
   a number (a comma and a true minus are read too): Enter sets it, Escape
   or leaving the field lets it go. A drag across the value sets it as the
@@ -2152,7 +2206,7 @@ the rest is for later, through a plugin.
   in one undo step; the pointer turns to the sideways one over it.
   Distances go from 0.5 to 20 Å, angles from 1 to 179°, and a torsion
   angle goes round (IUPAC's sign, as it is measured).
-- **What moves.** The side of the last atom chosen - for a torsion angle,
+- **What moves.** The side of the last atom clicked - for a torsion angle,
   of the third - cut off at the bond before it: along the bond for a
   distance, about the middle atom in the three atoms' plane for an angle,
   about the middle bond for a torsion angle. Where that bond is in a ring,
@@ -2201,10 +2255,11 @@ the atom, never beside it: with many atoms, a number set beside its atom,
 as R and S are, cannot be told from its neighbours'.
 
 - **What is shown.** The right-click menu has *Show atom numbers* and
-  *Hide atom numbers*, beside R/S, and acts as that does: on the molecule
-  right-clicked, or on the atoms chosen in it, or on the selection there.
-  Right-clicked on an atom with none chosen, the menu also has *Show this
-  atom's number* (or *Hide*), for that atom alone. A molecule keeps which
+  *Hide atom numbers*, beside R/S, and acts as that does: right-clicked on
+  an atom or a bond, on the atoms selected in the molecule - *Show this
+  atom's number* (or *Hide*) for one atom, *Show these atoms' numbers* for
+  more; elsewhere on it, on the molecule whole, or on the molecules
+  selected with it. A molecule keeps which
   atoms show their numbers: saved with the workspace and carried by a copy,
   each change one undo step.
 - **The kinds.** *Atom order*, the default, numbers the atoms from 1 in
@@ -2491,8 +2546,15 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   3511). An atom's shape says how many double bonds it can have: a carbon
   with three neighbours in a plane has one; pyramidal, none; with two in
   a line, a triple or two doubles. A flat five- or six-membered ring
-  whose double bonds and lone pairs make 4n+2 electrons is taken as
-  aromatic, which is how such rings almost always are. The orders chosen
+  whose electrons make 4n+2 is taken as aromatic, which is how such rings
+  almost always are - each atom's electrons counted as a drawing's are
+  for the aromatic rings it shows (`lib/chem/perception/aromatic.ts`), so
+  a phosphole's P, an arsole's As and a tellurophene's Te give the ring
+  their lone pair as a pyrrole's N and a thiophene's S do, and an atom's
+  double bond into a ring fused with its own counts for its ring. No atom
+  is charged while the orders are chosen, so a ring aromatic only as an
+  ion (a cyclopentadienide, a tropylium) is not taken as aromatic; and a
+  seven-membered ring is not looked at. The orders chosen
   are those, of all the shapes allow, that fit the lengths best with the
   most aromatic rings: a search over each conjugated part. A sulfonyl
   has two S=O and a phosphate one P=O, to its shortest oxygens, as an

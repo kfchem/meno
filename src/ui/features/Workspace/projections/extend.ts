@@ -4,15 +4,14 @@
  * nowhere between, so that nothing a projection is extended with is left unread. Pure: the model in, where the bond ends and what the place is called out.
  */
 import type { Atom, Bond } from "../store/types";
-import { seenPlaces, snapTo, type SeenPlace } from "./chair";
+import { placeHeld, seenPlaces, snapTo, type SeenPlace } from "./chair";
 import { apart, newmanExtension, newmansIn, nextSpoke, setOf, spokeAngles, type FoundNewman } from "./newman";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { projectionsIn, type FoundProjection } from "./rings";
+import { projectionsIn, sixRingsAt, type FoundProjection } from "./rings";
 
-/** Where a bond out of `tip` ends, and what the place is called ("axial", "equatorial", "up", "down"). */
+/** Where a bond out of `tip` ends, and what the place is called ("axial", "equatorial", "up", "down"): "" where its rings do not agree. */
 export type ChairExtension = { end: { x: number; y: number }; name: string };
 
-const NEAR = 1e-3;
 
 /**
  * The place a bond dragged out of atom `tip` to `pointer` takes, where `tip` is an atom of a projection of the tool's: the nearer of its free
@@ -24,6 +23,13 @@ export function chairExtension(model: { atoms: readonly Atom[]; bonds: readonly 
   // (a Newman pair: the front atom's spokes and the back's, a bond length from the centre)
   const spoke = newmanExtension({ atoms, bonds }, tip, pointer);
   if (spoke) return spoke;
+  // (an atom of a ring of a bridged system drawn as a chair: the free places of every chair through it, the nearest the pointer's)
+  const cage = cagePlaces({ atoms, bonds }, tip);
+  if (cage) {
+    const here = atoms.find((a) => a.id === tip)!;
+    const best = nearestTo(cage, here, pointer);
+    return best ? { end: best.end, name: best.name ?? "" } : null;
+  }
   for (const found of projectionsIn({ atoms, bonds })) {
     if (!found.ring.includes(tip)) continue;
     const d = found.drawing;
@@ -45,17 +51,92 @@ export function chairExtension(model: { atoms: readonly Atom[]; bonds: readonly 
 function heldKinds(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, ring: readonly number[], tip: number, d: FoundProjection["drawing"], k: number): SeenPlace["free"]["kind"][] {
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   const here = byId.get(tip)!;
-  const places = seenPlaces(d, k);
   const taken: SeenPlace["free"]["kind"][] = [];
   for (const b of model.bonds) {
     const other = b.a === tip ? b.b : b.b === tip ? b.a : null;
     if (other == null || ring.includes(other)) continue;
     const g = byId.get(other);
     if (!g) continue;
-    const held = places.find((p) => Math.hypot(g.x - here.x - (p.place.x - d.atoms[k].x), g.y - here.y - (p.place.y - d.atoms[k].y)) < NEAR * 100);
+    const held = placeHeld(d, k, here, g);
     if (held) taken.push(held.free.kind);
   }
   return taken;
+}
+
+/** A free place of an atom of a ring of a bridged system: where the bond ends, what it is, and the name shown (none where its rings disagree). */
+type CagePlace = { end: { x: number; y: number }; kind: SeenPlace["free"]["kind"]; name?: string };
+
+/**
+ * The free places of atom `tip` where it is an atom of a ring of a bridged system drawn as a chair (./rings `bridgedRing`): the places of every
+ * chair through it, each less those its bonds hold - each bond of the atom that is not a bond of that ring holds the place nearest its seen
+ * direction, a group standing on one or a bond of the cage drawn off it (`heldByBonds`). A place is named only where every six-ring through
+ * the atom is drawn as a chair and each gives the place nearest it the same kind. None where `tip` is on no such ring.
+ */
+function cagePlaces(model: { atoms: Atom[]; bonds: Bond[] }, tip: number): CagePlace[] | null {
+  const chairs = projectionsIn(model).filter((f) => f.kind === "chair" && f.ring.includes(tip));
+  if (!chairs.some((f) => f.bridged)) return null;
+  const here = model.atoms.find((a) => a.id === tip)!;
+  const placesOf = (f: FoundProjection) => {
+    const d = f.drawing;
+    const k = f.index.get(tip)!;
+    return seenPlaces(d, k).map((p) => ({ end: { x: here.x + p.place.x - d.atoms[k].x, y: here.y + p.place.y - d.atoms[k].y }, kind: p.free.kind }));
+  };
+  const angle = (p: { x: number; y: number }) => Math.atan2(p.y - here.y, p.x - here.x);
+  const apartBy = (p: number, q: number) => Math.abs(Math.atan2(Math.sin(p - q), Math.cos(p - q)));
+  // (every six-ring through the atom drawn as a chair: else no name is given)
+  const six = sixRingsAt(model, tip);
+  const allChairs = six.every((r) => chairs.some((f) => f.ring.length === r.length && f.ring.every((id) => r.includes(id))));
+  const out: CagePlace[] = [];
+  for (const f of chairs) {
+    const held = heldByBonds(model, f.ring, tip, placesOf(f));
+    for (const p of placesOf(f)) {
+      if (held.includes(p.kind)) continue;
+      const agreed =
+        allChairs &&
+        chairs.every((g) => {
+          if (g === f) return true;
+          const theirs = placesOf(g).sort((a, b) => apartBy(angle(a.end), angle(p.end)) - apartBy(angle(b.end), angle(p.end)))[0];
+          return theirs?.kind === p.kind;
+        });
+      out.push({ ...p, ...(agreed ? { name: p.kind } : {}) });
+    }
+  }
+  return out;
+}
+
+/**
+ * The places of `tip` on ring `ring` that its bonds hold: each bond of the atom that is not a bond of the ring (`except` left out) holds the place
+ * nearest its seen direction, the nearest pairs first, one place to a bond.
+ */
+function heldByBonds(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, ring: readonly number[], tip: number, places: { end: { x: number; y: number }; kind: SeenPlace["free"]["kind"] }[], except?: number): SeenPlace["free"]["kind"][] {
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const here = byId.get(tip)!;
+  const at = ring.indexOf(tip);
+  const inRing = new Set([ring[(at + 1) % ring.length], ring[(at + ring.length - 1) % ring.length]]);
+  const angle = (p: { x: number; y: number }) => Math.atan2(p.y - here.y, p.x - here.x);
+  const pairs: { bond: number; kind: SeenPlace["free"]["kind"]; off: number }[] = [];
+  for (const b of model.bonds) {
+    const other = b.a === tip ? b.b : b.b === tip ? b.a : null;
+    if (other == null || other === except || inRing.has(other)) continue;
+    const g = byId.get(other);
+    if (!g) continue;
+    for (const p of places) pairs.push({ bond: b.id, kind: p.kind, off: Math.abs(Math.atan2(Math.sin(angle(g) - angle(p.end)), Math.cos(angle(g) - angle(p.end)))) });
+  }
+  const held: SeenPlace["free"]["kind"][] = [];
+  const used = new Set<number>();
+  for (const pair of pairs.sort((p, q) => p.off - q.off)) {
+    if (used.has(pair.bond) || held.includes(pair.kind)) continue;
+    used.add(pair.bond);
+    held.push(pair.kind);
+  }
+  return held;
+}
+
+/** Of `places`, the one whose direction from `here` is nearest the pointer's. */
+function nearestTo<P extends { end: { x: number; y: number } }>(places: readonly P[], here: { x: number; y: number }, pointer: { x: number; y: number }): P | null {
+  const want = Math.atan2(pointer.y - here.y, pointer.x - here.x);
+  const off = (p: P) => Math.abs(Math.atan2(Math.sin(Math.atan2(p.end.y - here.y, p.end.x - here.x) - want), Math.cos(Math.atan2(p.end.y - here.y, p.end.x - here.x) - want)));
+  return [...places].sort((p, q) => off(p) - off(q))[0] ?? null;
 }
 
 /** The order a double-click fills an atom's free positions in: a chair's equatorial before its axial, a Haworth ring's up before its down. */
@@ -70,6 +151,12 @@ const FILL_ORDER: readonly SeenPlace["free"]["kind"][] = ["equatorial", "axial",
 export function projectionBond(model: { atoms: readonly Atom[]; bonds: readonly Bond[] }, tip: number): { x: number; y: number } | "full" | null {
   const spoke = nextSpoke(model, tip);
   if (spoke) return spoke;
+  // (an atom of a ring of a bridged system drawn as a chair: its first free place of every chair through it)
+  const cage = cagePlaces({ atoms: model.atoms as Atom[], bonds: model.bonds as Bond[] }, tip);
+  if (cage) {
+    const first = [...cage].sort((p, q) => FILL_ORDER.indexOf(p.kind) - FILL_ORDER.indexOf(q.kind))[0];
+    return first ? first.end : "full";
+  }
   for (const found of projectionsIn({ atoms: model.atoms as Atom[], bonds: model.bonds as Bond[] })) {
     if (!found.ring.includes(tip)) continue;
     const d = found.drawing;
@@ -125,7 +212,10 @@ export function projectionDrop(
     const d = found.drawing;
     const k = found.index.get(stem)!;
     const places = seenPlaces(d, k).map((p) => ({ kind: p.free.kind, at: { x: root.x + p.place.x - d.atoms[k].x, y: root.y + p.place.y - d.atoms[k].y } }));
-    const placeOf = (a: { x: number; y: number }) => places.find((p) => Math.hypot(a.x - p.at.x, a.y - p.at.y) < NEAR * 100);
+    const placeOf = (a: { x: number; y: number }) => {
+      const held = placeHeld(d, k, root, a);
+      return held && places.find((p) => p.kind === held.free.kind);
+    };
     // (the positions the atom's other groups hold, by kind)
     const holders = new Map<string, number>();
     for (const b of bonds) {
@@ -134,11 +224,14 @@ export function projectionDrop(
       const p = placeOf(byId.get(g)!);
       if (p) holders.set(p.kind, g);
     }
+    // (a ring of a bridged system: a place a bond of the cage holds, drawn off it, is no place to rest at)
+    const blocked = found.bridged ? heldByBonds(model, found.ring, stem, places.map((p) => ({ end: p.at, kind: p.kind })), moving).filter((kind) => !holders.has(kind)) : [];
+    const open = places.filter((p) => !blocked.includes(p.kind));
     const off = (p: (typeof places)[number]) => Math.abs(Math.atan2(Math.sin(Math.atan2(p.at.y - root.y, p.at.x - root.x) - want), Math.cos(Math.atan2(p.at.y - root.y, p.at.x - root.x) - want)));
     const nearest = (among: typeof places) => [...among].sort((p, q) => off(p) - off(q))[0];
     const mine = placeOf(here);
     if (!mine) {
-      const free = places.filter((p) => !holders.has(p.kind));
+      const free = open.filter((p) => !holders.has(p.kind));
       return free.length ? { to: nearest(free).at } : null;
     }
     // (a ring-fusion atom of a pair the tool fused: its one position, or the place the other ring's bond holds, toward the atom it leads to)
@@ -150,7 +243,7 @@ export function projectionDrop(
       const held = { kind: mine.kind, at: { x: root.x + (n.x - root.x) * scale, y: root.y + (n.y - root.y) * scale } };
       if (off(held) < off(mine)) return { to: held.at, junction: stem };
     }
-    const target = nearest(places);
+    const target = nearest(open) ?? mine;
     const other = holders.get(target.kind);
     if (target.kind === mine.kind || other == null) return { to: target.at };
     // (the two groups change places: the other one, with all that hangs from it, by the step that takes its first atom to the dragged one's place)
@@ -226,7 +319,7 @@ export function groupBend(model: { atoms: readonly Atom[]; bonds: readonly Bond[
     const d = found.drawing;
     const k = found.index.get(stem)!;
     // (the group stands at one of the ring atom's free positions: a bond drawn elsewhere by hand is the chemist's own)
-    const at = seenPlaces(d, k).some((p) => Math.hypot(here.x - root.x - (p.place.x - d.atoms[k].x), here.y - root.y - (p.place.y - d.atoms[k].y)) < NEAR * 100);
+    const at = placeHeld(d, k, root, here) != null;
     if (!at) return null;
     const back = Math.atan2(root.y - here.y, root.x - here.x);
     const want = Math.atan2(pointer.y - here.y, pointer.x - here.x);
@@ -263,7 +356,7 @@ export function straightenedGroup(model: { atoms: readonly Atom[]; bonds: readon
     if (!found) continue;
     const d = found.drawing;
     const k = found.index.get(stem)!;
-    const at = seenPlaces(d, k).some((p) => Math.hypot(here.x - root.x - (p.place.x - d.atoms[k].x), here.y - root.y - (p.place.y - d.atoms[k].y)) < NEAR * 100);
+    const at = placeHeld(d, k, root, here) != null;
     if (!at) return null;
     const onBond = own.find((b) => b !== stemBond)!;
     const far = onBond.a === atom ? onBond.b : onBond.a;

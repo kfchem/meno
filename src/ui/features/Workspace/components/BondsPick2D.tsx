@@ -12,7 +12,9 @@ import { pressOnBond, type BondPress } from "../utils/clickCount";
 import { dragSelection } from "../utils/dragSelection";
 import { onChord } from "../utils/press";
 import { commitInstanceMatrices } from "./instances";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, copiesOnDrag } from "../../../../lib/doc/shortcuts";
+import { dragCopy, pressWithKeys } from "../utils/dragCopy";
+import { onMoveOrClick } from "../utils/pressKeys";
 import { bondTakesPress, flushesClick, releaseClicksBond, turnTakenBack, type TurnedBond } from "../utils/press";
 import { atomLitAt } from "../utils/labelHits";
 import { bondLengthFrom } from "../utils/magnified";
@@ -284,17 +286,40 @@ export default function BondsPick2D() {
         } catch {}
         // Ctrl (⌘) and a click adds the bond to the selection, with its
         // atoms, or takes it out; Shift and a click, everything along the
-        // bonds to it.
+        // bonds to it - a click known as the button comes up: moved before,
+        // the press is a drag of its structure or of the selection it is in,
+        // or of a copy with the copy key (utils/pressKeys, utils/dragCopy).
         const native = (e as any).nativeEvent as PointerEvent | undefined;
         if (native && (addsToSelection(native) || native.shiftKey)) {
           clickState.current.armed = false;
           clickState.current.downBondId = null;
           (e as any).stopPropagation?.();
-          if (native.shiftKey) {
-            selectPathTo(b.a);
-            selectPathTo(b.b);
-          } else toggleBondSel(b.id);
+          pressWithKeys(store, toWorld, native, { kind: "bond", id: b.id }, {
+            path: true,
+            click: (kind) => {
+              if (kind === "path") {
+                selectPathTo(b.a);
+                selectPathTo(b.b);
+              } else if (kind === "toggle") toggleBondSel(b.id);
+            },
+          });
           return;
+        }
+        // (Option held: a click is the bond's as ever; a drag moves a copy of its structure, or of the selection it is in)
+        if (native && copiesOnDrag(native)) {
+          const from = { x: native.clientX, y: native.clientY };
+          onMoveOrClick(from, {
+            moved: (m) => {
+              // (no click of the bond's, now)
+              clickState.current.armed = false;
+              clickState.current.downBondId = null;
+              dragCopy(store, toWorld, from, { kind: "bond", id: b.id }, (ev) => {
+                store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+                endPanHold(ev.pointerId ?? null);
+              }, m);
+            },
+            click: () => {},
+          });
         }
         clickState.current.armed = true;
         clickState.current.downBondId = b.id;

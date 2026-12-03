@@ -12,6 +12,7 @@ import { blocksRead } from "../chem/menoIsomers";
 import type { Atom, Bond, Model } from "../store/types";
 import { chairOf, chairsIn, depthRings, flipFound, groupsByFace, seenPlaces, type FoundChair, type Moves } from "./chair";
 import { fusedRingsOn, pairDrawing, type FusedRing, type FuseHow } from "./fuse";
+import { bridgedRing } from "./rings";
 
 /** What the change is: every atom that moves, and where - or, refused, what is in the way, in words. */
 export type JunctionChange = { moves: { id: number; x: number; y: number; z?: number }[] } | { refused: string };
@@ -21,10 +22,14 @@ export function pairAt(model: { atoms: Atom[]; bonds: Bond[] }, at: number): { f
   const rings = depthRings(model);
   const chairs = chairsIn(model, new Set(model.atoms.map((a) => a.id)));
   const same = (p: readonly number[], q: readonly number[]) => p.length === q.length && p.every((id) => q.includes(id));
-  for (const first of chairs) {
-    if (!first.includes(at)) continue;
+  // (as ./rings `projectionsIn` finds a pair: the second ring lies on a chair's picture too, and is found as the first ring's second)
+  const fits = chairs.map((first) => {
     const found = chairOf(model, first)!;
-    const pairs = fusedRingsOn(model, first, found, rings.filter((r) => !chairs.some((q) => same(q, r))));
+    return { first, found, pairs: bridgedRing(model, first) ? [] : fusedRingsOn(model, first, found, rings.filter((r) => !same(r, first))) };
+  });
+  const seconds = fits.flatMap((f) => f.pairs.map((p) => p.ring));
+  for (const { first, found, pairs } of fits) {
+    if (!first.includes(at) || seconds.some((r) => same(r, first))) continue;
     if (pairs.length !== 1 || !pairs[0].ring.includes(at)) return null;
     return { first, found, second: pairs[0] };
   }

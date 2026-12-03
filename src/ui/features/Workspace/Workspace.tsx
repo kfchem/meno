@@ -111,6 +111,8 @@ import { structureValues } from "./utils/byStructure";
 import ColourCard, { type ColourTarget } from "./ColourCard";
 import CornersCard from "./CornersCard";
 import SettingsStyleAsk from "./SettingsStyleAsk";
+import AskCard from "./AskCard";
+import { askedAt } from "./utils/askedAt";
 import LargeWorkspaceAsk from "./LargeWorkspaceAsk";
 import { PdfNumbersCard, PdfPagesCard } from "./PdfMakeCards";
 import { combined, putBeside, savePdfFile } from "./pdfMake";
@@ -163,7 +165,7 @@ import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
 import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, fragmentOf } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver } from "../../../lib/doc/savers";
@@ -247,16 +249,16 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { namedDrawn, putDownSmiles } from "./utils/quickAddSmiles";
+import { namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
-import { isProjection } from "./projections/projection";
-import { chairFromFlat } from "./projections/fromFlat";
-import { FUSE_WAYS, fusedOn, fusableBonds } from "./projections/fuse";
-import { flipOf } from "./projections/flip";
+import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
+import { FUSE_WAYS, fusedOn } from "./projections/fuse";
+import { chairOffered, projectionOffered } from "./projections/ringMenu";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
-import { isScopedKind, menuScope, reachedOf, selectionCount } from "./utils/menuScope";
+import { isScopedKind, menuScope, partsScope, reachedOf, selectionCount } from "./utils/menuScope";
+import { menuOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
@@ -372,6 +374,7 @@ function WorkspaceContent({
     draggedOver,
     opened,
     openFilesAt,
+    framesAsked,
     importError,
     dismissImportError,
     handleMouseDownCapture,
@@ -410,6 +413,12 @@ function WorkspaceContent({
   // the plugins that fill the chemistry roles: their marks on the structure
   // and R/S on request; and clean-up, by Meno's own layout engine (chem/cleanUp)
   const store = useEditorStore();
+  // (whether this workspace is still open: a name looked up from its Quick Add, answered after its tab was closed, is dropped)
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   // (how finely the canvas is drawn, as Settings has it: a change shows at once)
   const canvasRatio = useCanvasRatio();
   // (no menu over a talk)
@@ -503,11 +512,11 @@ function WorkspaceContent({
   const offerRole = useRoleOffer((s) => s.role);
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
   const runCleanUp = useCallback(
-    (aroundAtom: number | Iterable<number> | null, flat = false) => {
+    (aroundAtom: number | Iterable<number> | null, flat = false, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      cleanUp(store, aroundAtom, flat)
+      cleanUp(store, aroundAtom, flat, asked)
         .catch((e: unknown) =>
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; anything else, a failure)
           e instanceof CleanUpRefused ? sayAbout(e.message, e.atoms) : setChemError(`Clean-up failed: ${e instanceof Error ? e.message : String(e)}`),
@@ -763,7 +772,8 @@ function WorkspaceContent({
       setChemError(null);
       if (bare.length) useNotices.getState().show({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) });
       // (a projection drawn as a conformation: its configuration is taken, the conformation is not - the maintainer's ruling)
-      if (blocks.some((b) => isProjection(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
+      // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
+      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
       try {
         const chem = await chemWorker("stereoisomers");
         const open = await Promise.all(
@@ -1061,7 +1071,8 @@ function WorkspaceContent({
         else presentHere();
       } else if (isCleanUpKey(e)) {
         e.preventDefault();
-        runCleanUp(drawingSelected ? sel.atoms : structureAt(kind, id));
+        // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
+        runCleanUp(drawingSelected ? sel.atoms : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -1318,12 +1329,7 @@ function WorkspaceContent({
   const chairAtMenu = useMemo(() => {
     if (!menu || (menu.kind !== "atom" && menu.kind !== "bond") || menu.id == null) return null;
     const at = structureAt(menu.kind, menu.id);
-    if (at == null) return null;
-    const ids = fragmentOf(model, at);
-    if (isProjection(model, ids)) return null;
-    const part = { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
-    const atom = menu.kind === "atom" ? menu.id : model.bonds.find((b) => b.id === menu.id)?.a;
-    return atom == null ? null : chairFromFlat(part, atom);
+    return at == null ? null : chairOffered(model, { kind: menu.kind, id: menu.id, at });
   }, [menu, model, structureAt]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
@@ -1333,8 +1339,10 @@ function WorkspaceContent({
           run: () => (menuStack.spread ? store.getState().gatherRecords(menuStack.id, menuStack.record) : store.getState().spreadRecords(menuStack.id)),
         }
       : undefined;
-  const menuPart = menuMolecule ? partOf(menuMolecule, menu?.atom ?? null) : null;
-  // (what is chosen of it, or the measurement right-clicked, can be set: utils/edit3d)
+  // (the atom right-clicked - a bond's first, on a bond - which of its ligands the molecule's rows are about)
+  const menuAtom3d = menuMolecule ? (menu?.atom ?? (menu?.bond != null ? (menuMolecule.bonds[menu.bond]?.a1 ?? null) : null)) : null;
+  const menuPart = menuMolecule ? partOf(menuMolecule, menuAtom3d) : null;
+  // (what is selected of it, or the measurement right-clicked, can be set: utils/edit3d)
   const frameShown = (id: number) => store.getState().frames3d[id] ?? 0;
   const chosenPathOf = menuMolecule && chosen3d?.id === menuMolecule.id ? chosenPath(menuMolecule, chosen3d) : null;
   const chosenSettable =
@@ -1401,18 +1409,20 @@ function WorkspaceContent({
           : {}),
         onCut: () => void clip.cut(menuMolecule.id),
         onCopy: () => void clip.copy(menuMolecule.id),
+        // (from an atom's or a bond's menu: the molecule selected whole, its atoms let go - as *Select this structure* in 2D)
+        onSelectWhole: () => store.getState().selectAlone("molecule3d", menuMolecule.id),
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
         ...(menuLink == null || menuLink === "gone" ? { onDrawFormula: () => void drawFormula(menuMolecule.id) } : {}),
         // (its bond orders given, its hydrogens added: its ligand's, for a PDB entry - utils/completeness)
         ...(canAskDictionary(menuMolecule) ? { onOrdersFromDictionary: () => void lookUpComponents(menuMolecule.id) } : {}),
-        ...(canGiveOrders(menuMolecule, menuPart) ? { onOrdersFromSmiles: () => setGivingOrders({ id: menuMolecule.id, atom: menu?.atom ?? null }) } : {}),
+        ...(canGiveOrders(menuMolecule, menuPart) ? { onOrdersFromSmiles: () => setGivingOrders({ id: menuMolecule.id, atom: menuAtom3d }) } : {}),
         ...(canGiveOrders(menuMolecule, menuPart)
           ? {
               onEstimateOrders: () => {
                 setChemError(null);
                 try {
-                  estimateOrders(store, menuMolecule.id, menu?.atom ?? null);
+                  estimateOrders(store, menuMolecule.id, menuAtom3d);
                 } catch (e: unknown) {
                   setChemError(e instanceof Error ? e.message : String(e));
                 }
@@ -1423,7 +1433,7 @@ function WorkspaceContent({
           ? {
               onAddHydrogens: () => {
                 setProtonatingTurn((n) => n + 1);
-                setProtonating(protonationOf(menuMolecule, menu?.atom ?? null));
+                setProtonating(protonationOf(menuMolecule, menuAtom3d));
               },
             }
           : {}),
@@ -1548,7 +1558,7 @@ function WorkspaceContent({
     e.preventDefault(); // no browser menu over the drawing
     // (none in the middle of a drag: pressed with the primary button held)
     if (chordedPress(e.buttons, buttonsHeld.current)) return;
-    const { hovered, hoveredArrow, arrows, hoveredPlus, pluses, hoveredCaption, captions, hovered3d, sel3d, hoveredMeasure3d, hoveredAtom3d } = store.getState();
+    const { hovered, hoveredArrow, arrows, hoveredPlus, pluses, hoveredCaption, captions, hovered3d, hoveredMeasure3d } = store.getState();
     const box = e.currentTarget.getBoundingClientRect();
     const place = {
       at: clientToWorld(e.clientX, e.clientY) ?? pasteTarget(),
@@ -1579,10 +1589,10 @@ function WorkspaceContent({
       open({ kind: "measure3d", id: hoveredMeasure3d.id, measure: hoveredMeasure3d.measure, selection: "none", ...place });
       return;
     }
-    // on a molecule in 3D: its own menu, it selected
+    // on a molecule in 3D: on an atom or a bond, the menu of the atoms and bonds selected in it; elsewhere on it, or on it
+    // selected whole, its own menu, it selected (utils/menuOn3d)
     if (hovered3d) {
-      // (the atom under the pointer: which of its ligands the menu is about)
-      onThing("molecule3d", hovered3d.id, sel3d.has(hovered3d.id), hoveredAtom3d?.id === hovered3d.id && hoveredAtom3d.atom != null ? { atom: hoveredAtom3d.atom } : {});
+      open(() => ({ ...menuOn3d(store, hovered3d.id), ...place }));
       return;
     }
     // on an electron-pushing arrow, and nothing else: its menu
@@ -2078,6 +2088,22 @@ function WorkspaceContent({
           />
         )}
       </AnimatePresence>
+      {/* (several files dropped or pasted together that can be one molecule's frames: asked where they were dropped, every time - utils/framesOfFiles) */}
+      <AnimatePresence>
+        {active && framesAsked && (
+          <AskCard
+            key="frames-of-files"
+            id="frames-of-files-title"
+            title={framesAsked.words.title}
+            plain={{ label: framesAsked.words.each, on: () => framesAsked.answer("each") }}
+            main={{ label: framesAsked.words.frames, on: () => framesAsked.answer("frames") }}
+            onLetGo={() => framesAsked.answer(null)}
+            at={askedAt(framesAsked.at, dropRef.current?.getBoundingClientRect())}
+          >
+            <p className="text-gh-gray mb-1">{framesAsked.words.said}</p>
+          </AskCard>
+        )}
+      </AnimatePresence>
       {/* (a style changed in Settings while it was open, offered to it: a tab's own workspace alone) */}
       {ownTab && <SettingsStyleAsk active={active} />}
       <AnimatePresence>
@@ -2219,14 +2245,20 @@ function WorkspaceContent({
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
               putDownSmiles(store, quickAdd, namedDrawn(label));
             }}
-            onFound={async (found, service) => {
+            onFound={async (found, service, ask) => {
               // (a compound found by its name: its SMILES drawn as a typed one is - but only where Meno reads it as the service's
               //  formula and charge; its stereo left undefined there drawn open, and said, never given: chem/nameLookup)
               const read = await structureFromSmiles(found.smiles, style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
-              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read), addedName(found)) && said) setChemError(said);
+              // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
+              //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
+              if (!here.current) return;
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) setChemError(said);
+            }}
+            onSaid={(words) => {
+              if (here.current) setChemError(words);
             }}
             onCoordinates={(structures) => {
               const { at } = quickAdd;
@@ -2399,6 +2431,8 @@ function WorkspaceContent({
           // (what it acts on, said first)
           scope={(() => {
             const st = store.getState();
+            // (an atom's or a bond's of a molecule in 3D: the atoms and bonds selected in it)
+            if (menu.parts3d) return partsScope(st.chosen3d);
             if (menu.selection !== "here") return undefined;
             if (menu.kind != null && menu.id != null && isScopedKind(menu.kind)) return menuScope(st, menu.kind, menu.id);
             const all = selectionCount(st);
@@ -2839,6 +2873,21 @@ function WorkspaceContent({
                 : structureAt(menu.kind, menu.id),
             )
           }
+          keyCleansPart={(() => {
+            // (the key, with a selection, cleans each structure it holds only some of by its part)
+            const { model, sel } = store.getState();
+            if (!sel.atoms.size && !sel.bonds.size) return false;
+            return fragmentsHolding(model, [...sel.atoms, ...model.bonds.filter((b) => sel.bonds.has(b.id)).map((b) => b.a)], false).some((f) => !!partSelected(model, f, sel.atoms, sel.bonds));
+          })()}
+          onCleanUpPart={(() => {
+            // (two or more atoms or bonds of the structure under the pointer selected, and the part they make less than all of it)
+            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
+            if (at == null) return undefined;
+            const { model, sel } = store.getState();
+            const [structure] = fragmentsHolding(model, [at], false);
+            if (!structure || !partSelected(model, structure, sel.atoms, sel.bonds)) return undefined;
+            return () => runCleanUp(at, false, { part: store.getState().sel });
+          })()}
           onMake3d={() => {
             const around = menu.selection === "here" ? store.getState().sel.atoms : structureAt(menu.kind, menu.id);
             if (around != null) void make3d(typeof around === "number" ? [around] : around);
@@ -2860,14 +2909,12 @@ function WorkspaceContent({
           })()}
           projection={(() => {
             // (a chair the Projections tool put down: laid out flat, wedges for its depth - and flipped, where it can be)
-            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
+            if (menu.kind !== "atom" && menu.kind !== "bond") return undefined;
+            const at = structureAt(menu.kind, menu.id);
             if (at == null) return undefined;
-            const st = store.getState();
-            const ids = fragmentOf(st.model, at);
-            if (!isProjection(st.model, ids)) return undefined;
-            const flip = flipOf(st.model, ids);
-            // (a ring bond of the chair right-clicked: a ring fused on it, the three ways)
-            const bondId = menu.kind === "bond" && menu.id != null && fusableBonds(st.model, ids).includes(menu.id) ? menu.id : null;
+            const offered = projectionOffered(store.getState().model, { kind: menu.kind, id: menu.id, at });
+            if (!offered) return undefined;
+            const { flip, fuseOn: bondId } = offered;
             return {
               flat: () => runCleanUp(at, true),
               ...(bondId != null

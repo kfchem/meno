@@ -4,7 +4,9 @@ import { connectStoreToDocument, createEditorStore } from "./store";
 import * as ops from "./document";
 import { createWorkspaceDocument } from "./document";
 import { readStructures } from "../../../lib/io/structures";
-import { conformersOffered, framesAlike, joinable, joined, joinOffered, lowestFrame, notOneCompound } from "./utils/asConformers";
+import { conformersOffered, framesAlike, joinable, joined, joinOffered, lowestFrame, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
+import { setEntries } from "./workflow/entries";
+import { runMeno } from "./workflow/meno";
 import { sharesOf, sharesWithheld } from "./utils/molecule3d";
 import { processFileContent } from "./utils/io";
 import type { Molecule3D } from "./store/types";
@@ -205,6 +207,96 @@ describe("molecules joined as conformers", () => {
     expect(joinOffered(ms, new Set([a]), { kind: null, id: null, selection: "here" })).toEqual([]);
     expect(joinOffered(ms, sel, { kind: "molecule3d", id: 99, selection: "here" })).toEqual([]);
     expect(joinOffered(ms, sel, { kind: null, id: null, selection: "none" })).toEqual([]);
+  });
+});
+
+/**
+ * Toluene, invented: the methyl carbon (0), the ring's six carbons (1 to 6, 1 the ipso carbon), then the eight hydrogens - three
+ * on the methyl, one on each ring carbon but the ipso. `kekule` 0 or 1 puts the ring's double bonds on its 1-2, 3-4, 5-6 bonds
+ * or on its 2-3, 4-5, 6-1 bonds: the two Kekule structures of one ring. `order`, where given, lists the atoms anew - its k-th
+ * atom the k-th of that list - each bond still between the same two atoms.
+ */
+function toluene(id: number, kekule: 0 | 1, order?: number[]): Molecule3D {
+  const atoms: { el: string; x: number; y: number; z: number }[] = [];
+  const bonds: { a1: number; a2: number; order: number }[] = [];
+  const add = (el: string, x: number, y: number) => atoms.push({ el, x, y, z: 0 }) - 1;
+  const methyl = add("C", 0, 2.9);
+  const ring = [0, 1, 2, 3, 4, 5].map((k) => add("C", 1.4 * Math.sin((k * Math.PI) / 3), 1.4 * Math.cos((k * Math.PI) / 3)));
+  bonds.push({ a1: methyl, a2: ring[0], order: 1 });
+  ring.forEach((c, k) => bonds.push({ a1: c, a2: ring[(k + 1) % 6], order: (k + kekule) % 2 === 0 ? 2 : 1 }));
+  for (const [x, y] of [[0.9, 3.3], [-0.5, 3.3], [0, 3.3]]) bonds.push({ a1: methyl, a2: add("H", x, y), order: 1 });
+  for (const k of [1, 2, 3, 4, 5]) bonds.push({ a1: ring[k], a2: add("H", 2.5 * Math.sin((k * Math.PI) / 3), 2.5 * Math.cos((k * Math.PI) / 3)), order: 1 });
+  const placed = (as: typeof atoms, bs: typeof bonds) => ({ id, at: { x: 0, y: 0 }, atoms: as, bonds: bs }) as unknown as Molecule3D;
+  if (!order) return placed(atoms, bonds);
+  const now = new Map(order.map((was, k) => [was, k]));
+  return placed(
+    order.map((was) => atoms[was]),
+    bonds.map((b) => ({ ...b, a1: now.get(b.a1)!, a2: now.get(b.a2)! })),
+  );
+}
+/** Toluene's atoms listed backwards: the same molecule, numbered another way. */
+const backwards = Array.from({ length: 15 }, (_, k) => 14 - k);
+
+describe("one compound for a join, as Group by constitution takes one", () => {
+  it("two files of toluene, its ring in either Kekule structure and the atoms in the same order: one compound, joined as conformers", async () => {
+    // (a benzene ring's two Kekule structures are one molecule - its six ring bonds are alike - so toluene drawn with either is toluene)
+    const [a, b] = [toluene(1, 0), toluene(2, 1)];
+    expect(sameAtomsInOrder(a, b)).toBe(true);
+    expect(oneCompound([a, b])).toBe(true);
+    expect(joinable([a, b])).toBe(true);
+    expect(await notOneCompound([a, b], teller())).toBeNull();
+    const { state, add } = editor();
+    const ids = [add(a), add({ ...b, at: { x: 7, y: 0 } })];
+    expect(await state().joinAsConformers(ids, teller())).toBeNull();
+    expect(state().molecules3d).toHaveLength(1);
+    expect(state().molecules3d[0].frames).toHaveLength(1);
+  });
+
+  it("toluene with its atoms listed in another order: one compound, but the same atoms in the same order it is not, so no join is offered", async () => {
+    // (the same molecule, numbered backwards: the methyl carbon last, the hydrogens first - a frame joined atom by atom would put
+    //  a hydrogen where the other file has its methyl carbon)
+    const [a, b] = [toluene(1, 0), toluene(2, 0, backwards)];
+    expect(oneCompound([a, b])).toBe(true);
+    expect(sameAtomsInOrder(a, b)).toBe(false);
+    expect(joinable([a, b])).toBe(false);
+    const { state, add } = editor();
+    const ids = [add(a), add({ ...b, at: { x: 7, y: 0 } })];
+    state().selectAll();
+    expect(joinOffered(state().molecules3d, state().sel3d, { kind: null, id: null, selection: "here" })).toEqual([]);
+    expect(await state().joinAsConformers(ids, teller())).toBeNull();
+    expect(state().molecules3d).toHaveLength(2);
+  });
+
+  it("the same atoms in the same order, joined otherwise, are not the same atoms in the same order", () => {
+    // (the methyl moved from ring carbon 1 to ring carbon 2 in the list's bonds, every element still in its place: toluene still,
+    //  but its atom 1 is no longer the ipso carbon, so no frame of it lines up atom by atom with the first)
+    const a = toluene(1, 0);
+    const moved = { ...a, id: 2, bonds: a.bonds.map((b) => (b.a1 === 0 && b.a2 === 1 ? { ...b, a2: 2 } : b.a1 === 2 && b.a2 > 6 ? { ...b, a1: 1 } : b)) } as Molecule3D;
+    expect(sameAtomsInOrder(a, moved)).toBe(false);
+    expect(joinable([a, moved])).toBe(false);
+  });
+
+  it("water and its radical anion, read from calculations, the same atoms in the same order: not one compound, said so", async () => {
+    // (an anion with one electron unpaired is another species - never a conformer of its neutral - whatever its atoms)
+    const placed = readStructures("sdf", "two.sdf", record("alpha, made up", -76.1) + record("beta, made up", -76.3, 0.97)).molecules3d!.map((m, i) => ({ ...(m as never as Molecule3D), id: i + 1, at: { x: 0, y: 0 } }));
+    const neutral = { ...placed[0], calc: { program: "invented", charge: 0, multiplicity: 1 } as never };
+    const anion = { ...placed[1], calc: { program: "invented", charge: -1, multiplicity: 2 } as never };
+    expect(sameAtomsInOrder(neutral, anion)).toBe(true);
+    expect(oneCompound([neutral, anion])).toBe(false);
+    expect(joinable([neutral, anion])).toBe(false);
+    expect(await notOneCompound([neutral, anion], teller())).toBe("Not joined as conformers: the selected molecules are not all one compound.");
+  });
+
+  it("As conformers takes toluene in its two Kekule structures as one compound's conformers, and in another atom order too", () => {
+    const told = (m: Molecule3D) => setEntries([m], "molecules").map((e) => ({ ...e, stereo: { perceived: true as const, elements: [], key: "A", by: { plugin: "invented", version: "1.0.0" } } }));
+    for (const other of [toluene(2, 1), toluene(2, 0, backwards)]) {
+      const out = runMeno("as-conformers", [...told(toluene(1, 0)), ...told(other)].map((e, i) => ({ ...e, compound: i })), "molecules");
+      expect(out.ok && out.kept.map((e) => [e.compound, e.number])).toEqual([
+        [0, 1],
+        [0, 2],
+      ]);
+      expect(out.said).toBe("1 compound · 2");
+    }
   });
 });
 

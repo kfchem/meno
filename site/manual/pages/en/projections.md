@@ -61,6 +61,7 @@ A chair, a Haworth ring and a Newman projection state the configuration of every
 - Where the flat ring gives no configuration at all, the menu shows *Draw as chair* greyed with the reason: "Its configuration is not drawn: a chair would state one."
 - *Draw as chair* is offered on a ring of single bonds with nothing fused, spiro or bridged on it.
 - *Clean up this structure* keeps a chair or a Haworth ring as it is drawn and tidies what hangs from it. It leaves a Newman projection as it is and says so.
+- A sugar drawn flat comes out of *Clean up this structure* as Meno's chair where it is clear which chair it takes. *Draw flat* lays it out flat for that once, and a chair you flipped with *Flip chair* stays as you flipped it.
 - A 3D structure made from any of them ([3D structures](3d#making)) takes the drawing's configuration, not the conformation it is drawn in, and a note says so.
 
 ## Undo {#undo}

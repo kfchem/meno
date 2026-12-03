@@ -10,20 +10,22 @@ import { swallowPress } from "./utils/press";
  * and Quick Add stays open, with what was typed in it, for the answer - a
  * "List the plugins online?" or a "Download RDKit?" asked from its own
  * SMILES field was answered with the second click, the first only closing
- * it and the SMILES typed lost.
+ * it and the SMILES typed lost. `close` is told which: Escape lets a
+ * look-up Quick Add waits for go; a press elsewhere or the wheel only
+ * closes it, the look-up going on (./quickAddSmiles `sendLookUp`).
  */
-export function quickAddLeaves(inside: (target: EventTarget | null) => boolean, close: () => void, asked: () => boolean = questionAsked) {
+export function quickAddLeaves(inside: (target: EventTarget | null) => boolean, close: (by: "escape" | "elsewhere") => void, asked: () => boolean = questionAsked) {
   return {
     outside: (e: Event) => {
       if (inside(e.target) || asked()) return;
       if (e.type === "pointerdown") swallowPress(e);
-      close();
+      close("elsewhere");
     },
     key: (e: KeyboardEvent) => {
       if (e.key !== "Escape" || asked()) return;
       e.preventDefault();
       e.stopPropagation();
-      close();
+      close("escape");
     },
   };
 }

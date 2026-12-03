@@ -264,13 +264,15 @@ export function importedScheme(
   dy: number,
   style: Style3D,
   at: { x: number; y: number } = { x: 0, y: 0 },
+  /** Several files' molecules, put down together: side by side, never a stack. */
+  sideBySide = false,
 ): ImportedScheme {
   const a = result.arrow;
   const solids = (result.molecules3d ?? []).map((m) => ({ ...m, id: 0, at }));
   // (several - an SD file's records - a stack, standing in one place, one
   // shown at a time: utils/stacks; numbered as the document's own when added.
-  // An output's jobs stand side by side)
-  const stacked = openedAsStack(solids);
+  // An output's jobs stand side by side, as several files' molecules do)
+  const stacked = !sideBySide && openedAsStack(solids);
   const reaches = solids.map((m) => solidOf(m, style).reach[lookOf(m)]);
   const room = stacked ? [greatest(reaches)] : reaches;
   // (beside a drawing the same file brings, to its right)

@@ -312,7 +312,11 @@ they hang from.
   least twice a single bond's width). Every line, hash and shape of the
   bond behind is cut by the same band, the pieces left have nothing
   between them in the page, the SVG and the EMF alike, and a piece left
-  shorter than the clear space is not drawn. A piece between two breaks -
+  shorter than the clear space is not drawn - nor anything of it: of a
+  piece not drawn nothing is drawn, its round end, the meet of its line
+  with another, a join at its atom that only it reached, none of them; the
+  round ends belong to the pieces kept (norbornene's second line, past the
+  breaks the CH2's bonds make in it, leaves no dot). A piece between two breaks -
   a short bond passing behind two others - is drawn only where it is at
   least as long as a break (twice the clear space and a line width):
   shorter, it would float between the gaps as a dot or a dash, and the two
@@ -545,8 +549,8 @@ they hang from.
   while its donors lie round it as they were laid out (`arrangementAs`):
   moved round by the chemist, the arrangement is theirs and the mark goes;
   a Clean-up that keeps the cross keeps the mark. A chemist's own X or
-  cross carries none. (A SMILES's square-planar marks, @SP1 to @SP3, are
-  not read: Meno's reader refuses them, saying so.) Where they go on - a
+  cross carries none. (A SMILES's square-planar mark at the metal, @SP1 to
+  @SP3, gives its arrangement where Meno's reader reads it: below.) Where they go on - a
   phosphine's phenyls, set on the lattice their own way - the centre is
   left as it grows (PdCl2(PPh3)2 upright, RhCl(PPh3)3 as before), held to
   the X there its angles would bend between the two. Clean-up keeps a
@@ -560,21 +564,28 @@ they hang from.
   happen to have, nor with its donors opposite each other as they happen
   to lie there (`laidOut`'s `asNew`) - but at a metal whose arrangement
   the SMILES gives, a mark at the metal's own atom (@SP1 to @SP3 on four
-  neighbours, @OH1 to @OH30 on six; a bare @ or any other mark states no
-  pairs, and the metal is not given), the
-  plugin's drawing carries it, and its places and its form are kept: the
-  isomer typed, no mark (`metalsArrangedIn`) - save a metal two of whose
-  donors are joined other than through it, a chelate or a bridge: there the
-  plugin's picture was found not to carry the pairs the mark states
-  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). So the pairs
-  are read from the mark itself (`metalPairsIn`: the OpenSMILES shapes and
-  table, by the neighbours' written order), and a marked metal - chelated
-  or not - is taken as given only where the finished drawing has those
-  pairs; where it has others, it is marked as not given (`marksKept`),
-  never an isomer the input did not write. Where Meno cannot read the
-  mark (an H written in the metal's bracket, a mark that would put a
-  small chelate's two ends across), a chelated metal is laid out as new
-  and marked as not given
+  neighbours, @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or
+  @OH2; any other mark states no pairs, and the metal is not given - a
+  bare @ at four, a tetrahedral mark, among them, the rest of the SMILES
+  read all the same), the
+  pairs across are read from the mark itself by Meno's one SMILES reader
+  (`readSmiles` with its metal marks, `metalPairsIn`: the OpenSMILES shapes
+  and table, by the neighbours' written order - ring closures, two-digit
+  ones too, as their digits come; an atom class says nothing of where),
+  and the plugin's places and its form are kept: the isomer typed, no
+  mark. A marked metal - chelated or not - is taken as given only where
+  the finished drawing has those pairs; where it has others, it is marked
+  as not given (`marksKept`), never an isomer the input did not write: the
+  plugin's picture was found not always to carry the pairs the mark states
+  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). Where Meno
+  cannot read the SMILES's marks (an H written in the metal's bracket, a
+  mark that would put across two ends of one chelate whose ring, the metal
+  counted, has seven atoms or fewer - `CHELATE_RING` - or any mark of the
+  SMILES the reader refuses), no metal of it is taken as given: each is
+  laid out as new and marked as not given. A SMILES typed in Quick Add and
+  one pasted as text are read and put down alike, and a metal's mark goes
+  onto the page with it, whatever numbers its atoms take there; a metal
+  not given is marked
   where its donors could lie more ways than one, as above - two metals
   held by bridges among them, as in [Pt2Cl4(NH3)2], whose cis and trans
   dimers differ only together, each marked alike (a bridge's charge
@@ -790,6 +801,53 @@ where that puts it: turned over on its link, and swung clear, once the
 aglycone is set, which it leaves as it is); where two anomeric carbons are linked (sucrose),
 the aldose keeps its C1 on the right and the ketose gives way. In a nucleoside the base, on C1', is on the right, and the chain from
 C5' - the phosphates of ATP - runs off to the left.
+
+The convention is how chemists draw a saturated oxygen ring oxygenated on its carbons, a sugar's or not, and the layout keeps it for
+each such ring: every sugar unit (below), its C1 the carbon on the right, and every other ring of five or six with one O and the rest
+carbons, every bond at its atoms single, two or more of its carbons carrying an O outside it - a spiroketal's ring, a polyether's -
+its ring O at the top and each ring carbon beside that O carrying an O or an N outside the ring on the right, numbered clockwise from
+it. Which rings these are is said once, in the foundation (`ringsDrawnAsSugars` in `src/lib/chem/perception/sugars.ts`), as the
+convention's scope, not as a statement that such a ring is a sugar; the layout asks it.
+
+What a sugar is, is the foundation's (`src/lib/chem/perception/sugars.ts`): a sugar unit is a ring of five or six with one O, every bond
+at its atoms single, standing alone, with an anomeric carbon that can be named and two carbons carrying an O or an N; units joined
+from a C1 through an O, N or S make a chain, whose reducing end is the unit whose C1 is joined to none of it, and which is free where
+that C1 is bound to nothing holding a ring. A free pyranose chain whose chairs are known is drawn as chairs, not flat (the
+maintainer, 2026-12-02: sugars are in principle chairs; where it is not known which chair, flat). Each unit is a level chair: C1 at
+the right-hand end, the ring O at the back right, C2 and C3 in front, C4 at the left-hand end, the ring numbered clockwise as seen
+from above; its configuration in the depth, its bonds plain, its groups on the chair's axial and equatorial places, axial bonds
+upright. Which chair is the one rule *Draw as chair* uses - fewer axial tertiary alkyl groups, then fewer axial groups, then the
+axial groups' kinds and sizes (`src/lib/chem/perception/chairChoice.ts`) - and it is known where every centre of the ring is stated
+(C1 alone may be open, its group then equatorial on a wavy bond), the two chairs differ by that rule, and C5's carbon is equatorial
+in the one chosen. The units of a chain lie in a row from the reducing end, which is at the right; each chair is held level and only
+moved. A link between two chairs is drawn bent: each of its two bonds may turn up to 15 degrees from its place's direction, chosen
+so that the angle at the linking atom is as near 120 degrees as they allow, never above 150 nor below 90 (of choices as good, the
+smaller total turn, then the anomeric bond turning less, then the linking atom higher on the page); the next unit is moved, held
+level, to where the link puts it. A beta(1->4) link so rises 30 degrees from C1 to its O and runs level on to C4'. Where a label
+on a chair meets another label, or a bond not its own, the groups concerned turn about their ring atoms, apart, by the least angle
+that clears them by the style's label clearance - both alike where both are free groups, a link's bond never - and never more than
+20 degrees from their place's direction; ring atoms never move and no bond changes its length (Rule 1 above: nothing hidden). So
+D-glucose's C3 and C4 hydroxyls stand a little apart, and an alpha anomer's axial group on C1 and the OH on C2 turn away from each
+other. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen by what stands on the
+chairs - the ring, each group's first atom, the links - so that a chair is turned alike however what hangs further out is drawn.
+One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on an
+aglycone and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
+on the chairs still meets a label or a bond, where a link cannot be bent within those angles, where the chairs would have a fault
+the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn
+- a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
+in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no
+projection the chemist chose, and nor does Meno's own chair of a unit: where every sugar unit's ring in depth is one of these two,
+Clean-up of the whole structure asks for the compound the drawing states as this section draws it, its depth read for the
+configuration only (`projections/projection` `sugarDepthLost`). Where a ring was moved off its places, or the style says *Flat*, it is
+so drawn, every unit alike - all chairs, or all flat. Otherwise a unit's own chair stays as it lies where the layout draws the
+structure flat for a reason of its own (beta-D-mannose, a label it cannot clear): only *Draw as chair* puts such a chair there. Where an atom was pulled so far that the drawing states another configuration at the centres beside it (the page
+says so as it happens), that is the compound drawn. Any other ring in perspective is kept as it lies. The workspace's drawing style can
+draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
+
+This departs from the recommendations, said as one: for carbohydrates they prefer the Haworth projection (GR-3.3.1) and keep
+perspective mostly for bridged ring systems (ST-3.1), while both accept the chair (GR-3.3.1, ST-3.3); the ground for the chair is
+the maintainer's word and the practice of the field. Clean-up never makes a Haworth projection (ST-1.9 warns against one where a
+computer must read the drawing).
 
 ## 5. Room
 
@@ -1286,10 +1344,13 @@ its SMILES writes, by a mark of its own.
 ## How the engine goes about it
 
 1. Find the rings (smallest set of smallest rings) and the ring systems -
-   fused, bridged, spiro - and the chains between them.
+   fused, bridged, spiro - and the chains between them; and ask the
+   foundation, once, for the sugar units and chains and, for each unit,
+   whether its chair is known and which (*Sugars and nucleosides*).
 2. Lay each ring system out in its own frame, square on the lattice - or,
-   for a cage, in perspective and upright; a ring bound face-on to a metal,
-   with the metal, in perspective (section 7).
+   for a cage, in perspective and upright; a sugar unit drawn as a chair,
+   as its chair, level; a ring bound face-on to a metal, with the metal,
+   in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
    from the middle of its longest chain, placing each bond by the rules of
    section 2 and choosing among free placements by section 5.
@@ -1363,9 +1424,11 @@ one would be, and set out together (`src/lib/layout/many.ts`).
 
 A part of a structure can be drawn afresh while the rest stays where the
 chemist drew it (`src/lib/layout/around.ts` `layoutAround(input, part,
-fixed)`): the new scaffold of a scaffold swap, its substituents as they
-were. Clean-up draws whole structures; this is for a caller that replaces
-one part of a drawing (the maintainer's rulings, 2026-10-23).
+fixed)`). Its caller is Clean-up of a part: with part of a structure
+selected, Clean-up draws that part afresh and nothing else of the
+structure (the maintainer, 2026-12-02: with a part selected, Clean-up
+cleans the selected part; `chem/cleanUp.ts` `partCleaned`, in the layout
+worker). The rules below are the maintainer's rulings of 2026-10-23.
 
 - **Where the part ends.** Only at single bonds in no ring. A part whose
   edge would cut a ring system takes the whole system in, and the result
@@ -1374,15 +1437,26 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **The part as the engine draws it.** The part is laid out on its own by
   `layout2D`, each bond to the rest a stub (the rest's atom, alone), and
   set down onto the rest without being bent: its rings stay regular, its
-  bonds of one length (the rest's own, the middle of its bonds).
+  bonds of one length - the caller's (`FixedDrawing.unit`: Clean-up gives
+  the style's bond length, so a part is never drawn smaller), else the
+  rest's own, the middle of its bonds.
   - **On one bond**, exactly. The stub lies on the rest's atom and the
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
     at 120 degrees from it. The rest does not move.
-  - **On two bonds or more**, by the turn and shift that put the stubs
-    nearest the rest's atoms, the part's drawing or its mirror image, its
-    stubs alike (a gem-dimethyl's two methyls) paired with the rest's
-    atoms each way its symmetries allow.
+  - **On two bonds or more**, as a chemist redrawing it would: as many
+    of the bonds to the rest as can be are kept at the standard - each as
+    long as a bond and along the way the part's own drawing has it - and
+    the others are let be off, so that a part already drawn clean is put
+    back as it was. The turns and shifts tried: for every two of the
+    bonds, the one that puts both at the standard (or, where they cannot
+    both be, nearest), and the one that puts all the stubs nearest the
+    rest's atoms. Taken: the most bonds at the standard (`AT_STANDARD_LENGTH`,
+    `AT_STANDARD_ANGLE`), then the least misfit of the others, then the
+    least turn from how the part lay. The part's drawing or its mirror
+    image, its stubs alike (a gem-dimethyl's two methyls) paired with the
+    rest's atoms each way its symmetries allow. On one bond, of two ways
+    as good, the one nearer how the part lay.
     Each branch of the rest (what hangs from one bond to the part) is
     then moved as a whole onto its new bond: it keeps its own drawing and
     is turned, about its atom, only as far as the new bond needs to lie in
@@ -1392,8 +1466,11 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
     clears more: its bond, and so its direction, as before, and its kept
     wedges turned to hashes and back, which keeps their centres as they
     were. The rest is never otherwise moved.
-- **Refused, and why said**, so that the caller draws the whole structure
-  afresh instead: a part's stubs ending more than one bond from the
+- **Refused, and why said**, in a chemist's words: what is in the way,
+  never how it is drawn. A part that cannot be drawn alone moves nothing
+  (the maintainer, 2026-12-02; it was: "so that the caller draws the whole
+  structure afresh instead"); Clean-up says "This part cannot be cleaned
+  up alone:" and the reason. Refused: a part's stubs ending more than one bond from the
   rest's atoms (`MISMATCH_LIMIT`: a 1,2-substituted ring swapped for a
   part with its substituents far apart); a metal complex or an axis of
   chirality in the part; a part that holds a cage, drawn in perspective;
@@ -1401,10 +1478,17 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
   rest; a part whose bonds to the rest alike could be paired with the
   rest's atoms more ways than are compared (96), or whose symmetries the
   search cannot all find - a few of the ways would go by the order of the
-  atoms.
+  atoms; one that would not read back as the structure given.
 - **Stereochemistry.** The rest's wedges and drawn H's are kept, except
   at a centre in the part or bonded to it. Those centres are given theirs
-  afresh, as `layout2D` places them. The whole drawing is then read back
+  afresh by the chooser `layout2D` uses (`stereo.ts` `placeStereo`), told
+  what the rest shows (`shown`): each centre of the rest that keeps its
+  own is a centre to the part's centres beside it, as in the whole
+  structure - a bond to it is one between two centres, a wedge narrow at
+  it starts a run - and its wedges and drawn H's are there. A part's
+  centre beside a centre of the rest so shows itself as the whole
+  structure's layout shows it (its H drawn rather than a wedge wide at
+  the other centre). The whole drawing is then read back
   (`readBack.ts` `notAsGiven`), and one that does not read as the
   structure given is not handed over.
 - **Crowding** left is said, not mended by moving the rest: atoms of the part
@@ -1415,13 +1499,31 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **In any order.** The molecule is worked in its own order (`canonical.ts`, over the core's ranks),
   as `layout2D` is, and every choice goes by the drawing or by that order;
   placements are compared to a millionth, and of two that read alike the
-  one taken goes by each element where it lies, not by how the atoms are
-  numbered. The same structure and
+  one taken goes by each element where it lies and each bond between two
+  places (a benzene's double bonds where they are), not by how the atoms
+  are numbered. The same structure and
   the same rest, given with their atoms in any order, come out the same -
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
+- **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
+  outside the part moves). No branch is moved onto a new bond: the part,
+  on two bonds or more, is set down by the turn and shift alone (as many
+  of its bonds to the rest at the standard as can be), its bonds
+  to the rest ending within `MISMATCH_LIMIT` of the standard length. A
+  centre beside the part keeps its own wedges, one on its bond to the
+  part turned to hashes and back where only that keeps its configuration
+  as the read-back finds it; never a new wedge on a bond of the rest.
+  A part that comes back where it was - every atom of it within
+  `AT_STANDARD_LENGTH` of its place - is left exactly as drawn: no atom
+  moved, no bond's look changed, no drawn H added or taken away. Clean-up
+  never makes a clean part worse (`chem/cleanUp.ts` `partCleaned`).
 - **Flat.** The drawing it hands back is flat. A rest drawn in
-  perspective keeps its depth only as the caller keeps it.
+  perspective keeps its depth only as the caller keeps it. Clean-up keeps
+  it: a ring system drawn in perspective in the part (a chair, a cage's
+  solid) is held with the rest, as Clean-up of a whole structure keeps a
+  projection, and the flat rest of the part is laid onto it; a part that
+  is only such a ring system moves nothing ("This part is drawn in
+  perspective and stays as it is"). A branch carried keeps its depth.
 
 ## A drawing made regular, cleared keeping its arrangement
 

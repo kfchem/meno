@@ -1,7 +1,7 @@
 import type { GroupStructure, StructureBond } from "./ligands";
 import type { SmilesAtom } from "./smiles";
 import { movedBond } from "./structureBonds";
-import { FORMULA_HIGHER as HIGHER, FORMULA_OUTER as OUTER, FORMULA_VALENCE as VALENCE } from "./perception/hydrogens";
+import { FORMULA_HIGHER as HIGHER, FORMULA_OUTER as OUTER, FORMULA_VALENCE as VALENCE, SECOND_PERIOD } from "./perception/hydrogens";
 
 /**
  * A formula's parts - groups and elements, each as often as its count - and
@@ -13,9 +13,6 @@ import { FORMULA_HIGHER as HIGHER, FORMULA_OUTER as OUTER, FORMULA_VALENCE as VA
 
 /** The valence each element of such a formula has first. */
 export { VALENCE };
-
-/** The second row's, which have no more than an octet: four bonds. */
-const SECOND_ROW = new Set(["B", "C", "N", "O"]);
 
 /** The halogens, bound by one bond in an anion. */
 const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
@@ -129,7 +126,8 @@ export function anionOf(parts: readonly Part[], charge: number): GroupStructure 
     let oxygens: { charge: number; hs: number; order: number }[] = [];
     if (m === 0) {
       const v = valences.find((x) => others.length + h === x + 1 && OUTER[centre] === x);
-      if (charge !== 1 || v == null || (SECOND_ROW.has(centre) && v + 1 > 4)) continue;
+      // (an atom of the second period has no more than an octet: four bonds)
+      if (charge !== 1 || v == null || (SECOND_PERIOD.has(centre) && v + 1 > 4)) continue;
       own = { el: centre, hs: h, charge: -1 };
     } else {
       if (charge + h > m || !valences.includes(others.length + 2 * m - charge - h)) continue;

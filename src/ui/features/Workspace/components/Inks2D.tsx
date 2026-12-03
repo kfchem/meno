@@ -18,7 +18,8 @@ import { useEditor, useEditorStore } from "../store";
 import type { Ink, InkLook } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeHit, strokesBounds, type InkStroke } from "../../../../lib/chem/ink";
 import { setInUse } from "../../../../lib/chem/palette";
@@ -155,9 +156,20 @@ const InkItem = memo(function InkItem({ k, z, pointPx, ink, selected, hovered, t
     if (ev.button !== 0 || drawingHas() || !hit({ x: e.point.x, y: e.point.y })) return;
     e.stopPropagation();
     st.setHoveredInk(k.id);
-    if (addsToSelection(ev)) {
-      st.toggleInkSel(k.id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
+    //  move kept on one axis with Shift, or of a copy with the copy key: utils/pressKeys, utils/dragCopy)
+    if (waitsToSee(ev)) {
+      pressWithKeys(store, toWorld, ev, { kind: "ink", id: k.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.toggleInkSel(k.id);
+          else if (!sk.selInks.has(k.id)) {
+            sk.clearSel();
+            sk.selectInks([k.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const from = { x: ev.clientX, y: ev.clientY };

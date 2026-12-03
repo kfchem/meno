@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutAround, MISMATCH_LIMIT, type FixedDrawing } from "./around";
+import { layoutAround, type FixedDrawing } from "./around";
 import { reordered } from "./canonical";
 import { layout2D, type Layout2D } from "./engine";
 import { dist, type Point } from "./geometry";
@@ -118,14 +118,14 @@ describe("a part drawn afresh between fixed neighbours", () => {
     expect(notAsGiven(g, r.layout)).toEqual([]);
   });
 
-  it("on two bonds: substituents drawn 1,2 on a benzene, the new part a biphenyl with them 4,4' - too far, so drawn whole, and said", () => {
+  it("on two bonds: substituents drawn 1,2 on a benzene, the new part a biphenyl with them 4,4' - too far, so not drawn, and said", () => {
     const old = fromSmiles("CCc1ccccc1CC");
     const drawn = layout2D(old);
     const g = fromSmiles("CCc1ccc(cc1)-c1ccc(CC)cc1");
     const rings = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15];
     const fixed = restOf(drawnFrom(drawn, [0, 1, 8, 9].map((a, k) => [a, [0, 1, 12, 13][k]]), g.atoms.length), rings);
     const r = layoutAround(g, rings, fixed);
-    expect(r).toEqual({ refused: `The new part's bonds to the rest end more than ${MISMATCH_LIMIT} bond from where the rest's atoms are, so the structure is drawn whole.` });
+    expect(r).toEqual({ refused: "drawn as it should be, it does not fit between the atoms it is bonded to" });
   });
 
   it("through a ring: its whole ring system taken in, and said", () => {
@@ -145,9 +145,9 @@ describe("a part drawn afresh between fixed neighbours", () => {
       const r = layoutAround(g, part, restOf(layout2D(g), part));
       return "refused" in r ? r.refused : null;
     };
-    expect(refused("CC=C1CCCCC1", [2, 3, 4, 5, 6, 7])).toBe("The part is joined to the rest by a double bond (C1-C2), so the structure is drawn whole.");
-    expect(refused("CC[Zn]CC", [2])).toBe("Zn2 makes the part a metal complex, which is drawn whole.");
-    expect(refused("c1ccccc1", [0])).toBe("The part is the whole structure, so it is drawn whole.");
+    expect(refused("CC=C1CCCCC1", [2, 3, 4, 5, 6, 7])).toBe("it is joined to the rest by a double bond");
+    expect(refused("CC[Zn]CC", [2])).toBe("it holds a metal, whose surroundings are drawn as a whole");
+    expect(refused("c1ccccc1", [0])).toBe("it takes in the whole structure");
   });
 
   it("is refused, and says why, where its bonds to the rest alike can be paired more ways than are compared, or its symmetries cannot all be found", () => {
@@ -159,16 +159,16 @@ describe("a part drawn afresh between fixed neighbours", () => {
       return "refused" in r ? r.refused : null;
     };
     // (1,3,5-tri-tert-butylbenzene's ring and its three quaternary carbons the part, its nine methyls the rest)
-    expect(refused("CC(C)(C)c1cc(C(C)(C)C)cc(C(C)(C)C)c1", (_, bonds) => bonds > 1)).toBe("The part has too many bonds to the rest that are alike to compare each way of pairing them, so the structure is drawn whole.");
+    expect(refused("CC(C)(C)c1cc(C(C)(C)C)cc(C(C)(C)C)c1", (_, bonds) => bonds > 1)).toBe("too many of its bonds to the rest are alike to tell them apart");
     // (tri-tert-butylmethane, one methyl the rest: its symmetries more than the search finds)
-    expect(refused("CC(C)(C)C(C(C)(C)C)C(C)(C)C", (i) => i !== 0)).toBe("The part is too symmetric for each of its symmetries to be found, so the structure is drawn whole.");
+    expect(refused("CC(C)(C)C(C(C)(C)C)C(C)(C)C", (i) => i !== 0)).toBe("it is too symmetric to tell its bonds to the rest apart");
   });
 
   it("is refused where the part holds a cage, drawn in perspective", () => {
     // (ethylcubane, its cube the part: the ethyl placed by hand, so that only the part is laid out)
     const g = fromSmiles("CCC12C3C4C1C5C2C3C45");
     const r = layoutAround(g, [2, 3, 4, 5, 6, 7, 8, 9], { at: [{ x: 1.299, y: 0.75 }, { x: 0, y: 0 }] });
-    expect(r).toEqual({ refused: "The part holds a cage, drawn in perspective, so the structure is drawn whole." });
+    expect(r).toEqual({ refused: "it holds a cage, which is drawn in perspective with the whole structure" });
     // (its cube laid out in perspective: 0.25 s alone, 3.2 s seen with other lanes running)
   }, measured(300));
 
@@ -189,7 +189,7 @@ describe("a part drawn afresh between fixed neighbours", () => {
     const wedges = drawn.wedges.map((w) => ({ ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) }));
     expect(wedges.length).toBeGreaterThan(0);
     const r = layoutAround(g, [6], { ...restOf(drawn, [6]), stereo: { wedges, hydrogens: drawn.hydrogens } });
-    expect(r).toEqual({ refused: "Drawn so, it would not read back as the structure given (C1 (flat): the other configuration), so the structure is drawn whole." });
+    expect(r).toEqual({ refused: "drawn alone, it would not show the structure's stereochemistry as it is" });
   });
 
   it("comes out the same whatever order the atoms are given in, its wedges too", () => {

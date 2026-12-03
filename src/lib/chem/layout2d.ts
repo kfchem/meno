@@ -602,9 +602,9 @@ function chargesAsDrawn(atoms: Atom[], bonds: readonly Bond[]): Atom[] {
 }
 
 /**
- * Something of a molecule in 3D as a picture shows it, as seen: a ball,
- * shaded as if lit from above right, or a stick from end to end. A picture
- * draws them in the order given, from the back forward, over the drawing.
+ * Something of a molecule in 3D as seen, from the back forward: a ball, or a
+ * stick from end to end - where the molecule is on the page. A picture shows
+ * the molecule itself only as the image it was drawn as (`Layout.solidsImage`).
  */
 export type SolidMark =
   | { kind: "ball"; c: Vec2; r: number; color: string }
@@ -648,18 +648,6 @@ export function measureLabelBox(
   };
 }
 
-/** A ball's shading: its colour lightened where the light falls, darkened at its edge away from it. */
-export const BALL_SHADE = { light: 0.4, dark: 0.42, focus: { x: 0.18, y: 0.18 } } as const;
-
-/** A colour (#rrggbb) mixed towards white (`t` > 0) or black (`t` < 0), as #rrggbb. */
-export function shadeOf(hex: string, t: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  const n = m ? parseInt(m[1], 16) : 0x808080;
-  const mix = (c: number) => Math.round(t >= 0 ? c + (255 - c) * t : c * (1 + t));
-  const r = mix((n >> 16) & 0xff), g = mix((n >> 8) & 0xff), b = mix(n & 0xff);
-  return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
-}
-
 export type Layout = {
   /** Shapes on the page, under all of it, from the back. */
   shapes?: ShapeMark[];
@@ -679,9 +667,9 @@ export type Layout = {
   /**
    * The same molecules drawn as the canvas draws them, lit and in depth, as
    * an image (a data URL) and where on the page it goes: a picture shows
-   * that rather than the marks, which as flat discs one over another cannot
-   * show balls running into one another. With no href, the image is drawn
-   * under the SVG by whoever draws it, and the SVG holds only what is over it.
+   * them only so - without it, a picture of a layout that holds them is
+   * refused (`SolidsNotDrawn`). With no href, the image is drawn under the
+   * SVG by whoever draws it, and the SVG holds only what is over it.
    */
   solidsImage?: { href: string; bounds: { min: Vec2; max: Vec2 } };
   /** Measurements on the molecules in 3D, drawn over them. */
@@ -1212,17 +1200,28 @@ function vperp(a: Vec2): Vec2 {
 
 /**
  * How far out from an atom, along `d`, a bond stops for the atom's label: the
- * label margin beyond the furthest the label's letters reach in that
- * direction. That is how ACS 1996 keeps a bond clear of a label - measured
- * along the bond, not to the nearest letter - so a bond meeting the flat side
- * of an N at a slant stops as far out as the N's corner reaches, while one
- * meeting an O's round side comes in closer.
+ * label margin beyond the furthest the letter it ends at reaches in that
+ * direction. That is how ACS 1996 keeps a bond clear of the letter it ends
+ * at - measured along the bond, not to the nearest point of the letter - so a
+ * bond meeting the flat side of an N at a slant stops as far out as the N's
+ * corner reaches, while one meeting an O's round side comes in closer.
  *
  * The letter on the atom is measured whole: the bond leaves from within it.
- * Of the letters beside it only what lies in the bond's path counts - within
- * `band`, how far the bond's ink reaches either side of its line along `n`,
- * and the margin: one the bond passes clear of (the H set below an N whose
- * two bonds leave it downward at a slant) does not stop it.
+ * Every other letter, index and charge of the label is kept the margin clear
+ * of the bond's ink at every angle, letter by letter: the bond stops where the
+ * nearest of them is the margin from it - square to it or slantwise past its
+ * end, as near as it comes - so that a letter beside the bond's path, an H
+ * set below an N or a Cl's l the bond rises past, is kept as far from it as
+ * the letter it ends at, never nearer and never further. One the bond passes
+ * clear of (the H set below an N whose two bonds leave it downward at a
+ * slant) does not stop it, nor does the space between two letters' tops.
+ * `band` is how far the bond's ink reaches either side of its line along `n`;
+ * `cap` how far a round end reaches back past where the line stops (half the
+ * line's width; none for a flat end): the margin is the clearance the letter
+ * it ends at is kept, measured to the line's end, the end's round taken from
+ * it as it is head on (IUPAC GR-2.1.5: close to the label, never touching its letters).
+ * Without the margin (`whole` false) only what lies where the line runs counts,
+ * as far as it reaches along the bond.
  */
 function labelClearance(
   hulls: Vec2[][],
@@ -1231,16 +1230,23 @@ function labelClearance(
   band: { n: Vec2; lo: number; hi: number },
   /** The letter on the atom measured whole (the bond leaves from within it); false: only where the line runs, as of the others. */
   whole = true,
+  cap = 0,
 ): number {
   const lo = band.lo - margin;
   const hi = band.hi + margin;
   let reach = -Infinity;
+  // (the line's middles, where the ink is a round end's reach in from the band's edges)
+  const inner = [Math.min(band.lo + cap, (band.lo + band.hi) / 2), Math.max(band.hi - cap, (band.lo + band.hi) / 2)] as const;
   // (each hull is convex and in order round: its part in the band is cut by
   // the band's edges, and reaches furthest at a corner of it or where an edge
   // crosses the band's)
   for (const hull of hulls) {
     if (whole && aroundOrigin(hull)) {
       for (const p of hull) reach = Math.max(reach, vdot(p, d));
+      continue;
+    }
+    if (whole && margin > 0) {
+      reach = Math.max(reach, clearPast(hull, d, band.n, inner, margin) - margin);
       continue;
     }
     hull.forEach((p, i) => {
@@ -1256,6 +1262,49 @@ function labelClearance(
     });
   }
   return reach === -Infinity ? 0 : Math.max(0, reach + margin);
+}
+
+/**
+ * How far along `d` a bond must stop for the convex outline `hull` to be `margin` clear of it: of every point of the outline, how far along
+ * it lies and, where it lies within `margin` across of the bond's middles (`inner`, along `n`), the rest of the margin past it - as near
+ * as a point beside the line's end can come, square or slantwise. -Infinity where no point of it is that near the line. The furthest is
+ * at a corner, where an edge crosses the middles' or the margin's edges, or where an edge slants past the end as far as the margin round
+ * it reaches.
+ */
+function clearPast(hull: readonly Vec2[], d: Vec2, n: Vec2, inner: readonly [number, number], margin: number): number {
+  const [lo, hi] = inner;
+  let most = -Infinity;
+  // (how far across a point lies off the middles: 0 between them)
+  const off = (s: number) => (s < lo ? lo - s : s > hi ? s - hi : 0);
+  const past = (a: number, s: number) => {
+    const o = off(s);
+    if (o <= margin) most = Math.max(most, a + Math.sqrt(Math.max(0, margin * margin - o * o)));
+  };
+  hull.forEach((p, i) => {
+    const q = hull[(i + 1) % hull.length];
+    const [ap, aq, sp, sq] = [vdot(p, d), vdot(q, d), vdot(p, n), vdot(q, n)];
+    // (the edge in stretches over which it is off the middles to one side, or between them)
+    const ts = [0, 1];
+    for (const edge of [lo - margin, lo, hi, hi + margin]) if ((sp - edge) * (sq - edge) < 0) ts.push((edge - sp) / (sq - sp));
+    ts.sort((x, y) => x - y);
+    for (const t of ts) past(ap + t * (aq - ap), sp + t * (sq - sp));
+    // (within a stretch off them to one side, as far as it slants past the end: where the margin's round turns to the edge's way)
+    for (let k = 0; k + 1 < ts.length; k++) {
+      const mid = sp + ((ts[k] + ts[k + 1]) / 2) * (sq - sp);
+      const side = mid > hi ? 1 : mid < lo ? -1 : 0;
+      if (!side) continue;
+      const off1 = side * (sq - sp);
+      const a1 = aq - ap;
+      if (Math.abs(off1) < 1e-15 || a1 / off1 <= 0) continue;
+      const slope = a1 / off1;
+      const o = (margin * slope) / Math.sqrt(1 + slope * slope);
+      // (the offset on this side as a line through the stretch: o0 at the edge's start)
+      const o0 = side > 0 ? sp - hi : lo - sp;
+      const t = (o - o0) / off1;
+      if (t > ts[k] && t < ts[k + 1]) past(ap + t * a1, sp + t * (sq - sp));
+    }
+  });
+  return most;
 }
 /** Whether a convex outline, in order round, has the origin within it. */
 function aroundOrigin(hull: readonly Vec2[]): boolean {
@@ -3023,6 +3072,8 @@ export function labelTrims(
   const dir = L0 > 1e-9 ? { x: (q.x - p.x) / L0, y: (q.y - p.y) / L0 } : { x: 1, y: 0 };
   const n = vperp(dir);
   const across = bondReach(bond, opts, zoom, deg, doubleSides);
+  // (how far a round end reaches back past where the line stops: none for a flat one)
+  const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
   const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined = margin) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
@@ -3031,7 +3082,7 @@ export function labelTrims(
       const set = labelSetOf(opts);
       const clear = (w: Writing): number => {
         const k = Math.min(1, Math.max(0, w.k));
-        const now = w.items ? labelClearance(itemsHulls(w.items, fontWorld, set), towards, margined, band, margined > 0) : drawn(idx, at, towards, band, margined);
+        const now = w.items ? labelClearance(itemsHulls(w.items, fontWorld, set), towards, margined, band, margined > 0, cap) : drawn(idx, at, towards, band, margined);
         return k >= 1 ? now : (w.was ? clear(w.was) : 0) * (1 - k) + now * k;
       };
       return clear(at.writing);
@@ -3046,7 +3097,7 @@ export function labelTrims(
     const hulls =
       (idx >= 0 ? labelShapes?.get(idx) : undefined) ??
       labelHulls({ x: 0, y: 0, text: at.el, fontPx: opts.fontPx, runs: [{ text: at.el }] }, fontWorld, labelSetOf(opts));
-    return labelClearance(hulls, towards, margined, band, margined > 0);
+    return labelClearance(hulls, towards, margined, band, margined > 0, cap);
   };
   // (and how far each label's letters reach where the line itself runs, with no margin - the letter on the atom measured there too, not
   // whole: what the line's end would run into, `seenTrims`)
@@ -3098,9 +3149,9 @@ function blendPrimitives(a: BondPrimitives, b: BondPrimitives, t: number): BondP
   return { ...near, lines, polys, ends: t > 0 ? b.ends : a.ends };
 }
 
-/** The ink of letters set about an atom (each `TextItem` where it is set, the atom at the origin), its tail aside: labelHulls of each. */
+/** The ink of letters set about an atom (each `TextItem` where it is set, the atom at the origin), its charge with it: labelHulls of each. */
 function itemsHulls(items: readonly TextItem[], fontSize: number, set: LabelSet): Vec2[][] {
-  return items.flatMap((t) => labelHulls(t, fontSize, set, false).map((h) => h.map((p) => ({ x: p.x + t.x, y: p.y + t.y }))));
+  return items.flatMap((t) => labelHulls(t, fontSize, set).map((h) => h.map((p) => ({ x: p.x + t.x, y: p.y + t.y }))));
 }
 
 /** The least share of a bond seen between the labels at its ends, however much of it they would take. */
@@ -4228,7 +4279,7 @@ function primitivesOf(
   const labelShapes = new Map<number, Vec2[][]>();
   for (const tx of labels) {
     if (tx.atom != null) {
-      labelShapes.set(tx.atom, labelHulls(tx, fontWorld, labelSetOf(opts), false));
+      labelShapes.set(tx.atom, labelHulls(tx, fontWorld, labelSetOf(opts)));
     }
   }
   // bonds at each atom
@@ -4267,10 +4318,6 @@ function primitivesOf(
   const joins = joinsAtAtoms(atoms, bonds, opts, deg, doubleSides);
   // (a join in the colour its bonds share, where they share one)
   const joinColor = (i: number) => sameColor(adjBonds.get(i) ?? []);
-  for (const i of roundJoins ? joins.caps : []) {
-    const color = joinColor(i);
-    fills.push({ c: { x: atoms[i].x, y: atoms[i].y }, r: rWorld, ...(color ? { color } : {}) });
-  }
   if (!roundJoins) {
     for (const [i, dirs] of joins.mitres) {
       const color = joinColor(i);
@@ -4340,15 +4387,29 @@ function primitivesOf(
   // (every bond is built before any is broken: a bond behind is cut by the width of what is drawn in front of it)
   // (a drawing whose lines thin out with the zoom, the page's, keeps no least clear space either: its gap scales with it - leastLinePx)
   const breakWith = { zoom, round: roundJoins, raster: !opts.thinDrawn && (opts.minLinePx ?? 1) > 0 };
+  // (of a bond broken behind another, the pieces kept: what its ends, meets and bends - and a join at its atom - are kept by)
+  const brokenInk = new Map<Bond, { lines: LineSeg[]; polys: Poly[] }>();
   for (const b of bonds) {
     const r = drawn.get(b)!;
     const behind = brokenBehind(atoms, bonds, b, r, drawn, rWorld, breakWith, depthOf);
     const tint = <T extends object>(x: T): T & { color?: string } => (b.color ? { ...x, color: b.color } : x);
     lines.push(...behind.lines.map(tint));
     polys.push(...behind.polys.map(tint));
-    meets.push(...(r.meets ?? []).map(tint));
-    freeEnds.push(...[...(r.ends ?? []), ...behind.ends].map(tint));
-    bends.push(...(r.bends ?? []).map(tint));
+    // (of a piece of the bond not drawn, nothing is drawn: a round end, a meet or a bend is the piece's it lies on, kept with it)
+    const broken = behind.lines !== r.lines || behind.polys !== r.polys;
+    if (broken) brokenInk.set(b, behind);
+    const kept = <T,>(at: (x: T) => Vec2) => (x: T) => !broken || inkHolds(behind, at(x), zoom);
+    meets.push(...(r.meets ?? []).filter(kept((m: Meet) => m.at)).map(tint));
+    freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint));
+    bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint));
+  }
+  // a join at an atom, round: kept where a bond there is drawn to it - not where every bond reaching it is broken and its piece there not drawn
+  for (const i of roundJoins ? joins.caps : []) {
+    const at = { x: atoms[i].x, y: atoms[i].y };
+    const here = adjBonds.get(i) ?? [];
+    if (here.some((b) => brokenInk.has(b)) && !here.some((b) => inkHolds(brokenInk.get(b) ?? drawn.get(b)!, at, zoom))) continue;
+    const color = joinColor(i);
+    fills.push({ c: at, r: rWorld, ...(color ? { color } : {}) });
   }
   // a ring in perspective: where its bold edges and wedges meet, the outer
   // corner filled to a point
@@ -4617,6 +4678,35 @@ function lineShape(l: LineSeg, half: number): Vec2[] {
 }
 
 /**
+ * Whether the ink of a bond - its lines, each as wide as it is drawn, and its shapes - holds `at`, within or on its edge: where a round
+ * end, a meet or a bend of the bond lies on a piece of it that is drawn.
+ */
+function inkHolds(ink: { lines: readonly LineSeg[]; polys: readonly Poly[] }, at: Vec2, zoom: number): boolean {
+  const near = 1e-7;
+  for (const l of ink.lines) {
+    const d = { x: l.x2 - l.x1, y: l.y2 - l.y1 };
+    const len2 = vdot(d, d);
+    const t = len2 > 0 ? Math.min(1, Math.max(0, vdot(vsub(at, { x: l.x1, y: l.y1 }), d) / len2)) : 0;
+    if (vlen(vsub(at, { x: l.x1 + d.x * t, y: l.y1 + d.y * t })) <= pxToWorld(l.widthPx, zoom) / 2 + near) return true;
+  }
+  for (const poly of ink.polys) {
+    const pts = poly.points;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [p, q] = [pts[i], pts[j]];
+      if (p.y > at.y !== q.y > at.y && at.x < ((q.x - p.x) * (at.y - p.y)) / (q.y - p.y) + p.x) inside = !inside;
+      // (on an edge: a cut piece's uncut end has the line's end at the middle of its edge)
+      const e = vsub(q, p);
+      const len2 = vdot(e, e);
+      const t = len2 > 0 ? Math.min(1, Math.max(0, vdot(vsub(at, p), e) / len2)) : 0;
+      if (vlen(vsub(at, { x: p.x + e.x * t, y: p.y + e.y * t })) <= near) return true;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+
+/**
  * Whether `bond` passes behind `o` where they cross, at `t` along the one and `u` along the other - in one place, three sources in turn:
  * where all four atoms have a depth (`depths`: `bond`'s two ends, then `o`'s - each atom's own `z`, or a group's out of a ring in
  * perspective, `depthsOf`), the depth says it (a ring drawn in perspective, a cage as Clean-up draws it); else the chemist's mark,
@@ -4853,19 +4943,19 @@ export function buildDots(p: Vec2, q: Vec2, r: number, gap: number): Poly[] {
  * The bonds as they are drawn where a double bond's configuration is not
  * known: the double bond as it is, and a wavy bond beside it on a single
  * substituent - as IUPAC's ST-4.4 prefers, rather than a crossed double bond,
- * which it does not accept. Never on a bond to another stereocentre; on both
+ * which it does not accept. Never on a bond to another stereocentre - one
+ * the page reads as a centre (`wedgedCentres`), not every atom a wedge starts
+ * at: an isopropyl's CH, wedged, its two methyls alike, is none; on both
  * substituents of an end that has two, where no end has one; and none where
  * the drawing shows no configuration anyway - a substituent straight on, or
  * an end with none. The same bonds, in the same order: only how they look.
+ * `centres`: the page's read of them, where the layout has it already.
  */
-export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[]): Bond[] {
+export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => ReadonlySet<number> = () => wedgedCentres(atoms, bonds)): Bond[] {
   if (!bonds.some((b) => b.order === 2 && b.stereo === "either")) return bonds;
+  // (the atoms a wedge starts at: only one of them can be a centre, and the page is asked only where a double bond's group leads to one)
   const deg = degreeMap(bonds);
-  // a stereocentre: where a wedge or a hashed wedge starts
-  const centres = new Set<number>();
-  for (const b of bonds) {
-    if (b.stereo === "up" || b.stereo === "down") centres.add(wedgeNarrowAtom(b, deg));
-  }
+  const wedged = new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => wedgeNarrowAtom(b, deg)));
   const out = bonds.map((b) => (b.order === 2 && b.stereo === "either" ? { ...b, stereo: "none" as const } : b));
   // each atom's bonds, by index, in their order
   const at = new Map<number, number[]>();
@@ -4916,7 +5006,7 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[]): Bond[] {
           const lw = vlen(w);
           return lu > 1e-9 && lw > 1e-9 && vdot(u, w) / (lu * lw) > Math.cos((10 * Math.PI) / 180);
         })();
-      const free = (k: number) => plain(bonds[k]) && !centres.has(far(k));
+      const free = (k: number) => plain(bonds[k]) && !(wedged.has(far(k)) && centres().has(far(k)));
       return { subs, straight, free };
     });
     if (ends.some((e) => e.subs.length === 0 || e.straight)) return;
@@ -4956,7 +5046,7 @@ const groupText = (g: StereoGroup) => (g.kind === "abs" ? "abs" : `${g.kind}${g.
  * (`structureNotes`), as IUPAC's ST-6.3 would have it - and an absolute
  * one needs nothing said.
  */
-function centresLabelled(atoms: Atom[], bonds: Bond[], held = false): { atoms: Set<number>; bonds: Set<number>; notes: { atoms: number[]; text: string }[] } {
+function centresLabelled(atoms: Atom[], bonds: Bond[], centres: () => ReadonlySet<number>): { atoms: Set<number>; bonds: Set<number>; notes: { atoms: number[]; text: string }[] } {
   const parts = components(atoms.length, bonds);
   const out = { atoms: new Set<number>(), bonds: new Set<number>(), notes: [] as { atoms: number[]; text: string }[] };
   // (each part's bonds in a group, by the part their first atom is in)
@@ -4967,24 +5057,14 @@ function centresLabelled(atoms: Atom[], bonds: Bond[], held = false): { atoms: S
     const p = b.stereoGroup ? partOf.get(b.a1) : undefined;
     if (p != null) grouped[p].push(k);
   });
-  // (a centre drawn with a wedge and in no group: a centre of the structure not of its group - only one the reader reads as a centre or an
-  //  axis's end, not a wedge that sets none, an isopropyl's CH, an unread one; read only where a group is drawn at all)
+  // (a centre drawn with a wedge and in no group: a centre of the structure not of its group - only one the page reads as a centre
+  //  (`wedgedCentres`), not a wedge that sets none, an isopropyl's CH, an unread one; read only where a group is drawn at all)
   const deg = degreeMap(bonds);
   const ungrouped = new Set<number>();
   const wedged = bonds.filter((b) => (b.stereo === "up" || b.stereo === "down") && !atoms[wedgeNarrowAtom(b, deg)]?.stereoGroup);
   if (wedged.length && (atoms.some((a) => a.stereoGroup) || bonds.some((b) => b.stereoGroup))) {
-    const narrows = wedged.map((w) => wedgeNarrowAtom(w, deg));
-    // (while a gesture lasts - an atom dragged - taken as last read where it was read of this structure, by its first atom, with the same
-    //  atoms and wedges: read again once it ends, never at each frame of it; and worked out once for a drawing as it stands: laid out
-    //  again unchanged, a zoom, a redraw)
-    const shape = `${atoms[0]?.id ?? ""}|${atoms.length}|${narrows.join(",")}`;
-    if (!(held && wedgedRead?.shape === shape)) {
-      const drawn = bonds.filter((b) => atoms[b.a1] && atoms[b.a2] && b.a1 !== b.a2 && !b.endpoints?.length);
-      const d = drawnOf(atoms, drawn);
-      const key = JSON.stringify([d.atoms, d.bonds, narrows]);
-      if (wedgedRead?.key !== key) wedgedRead = { key, shape, centres: centresInNoGroup(d, narrows) };
-    }
-    for (const c of wedgedRead.centres) ungrouped.add(c);
+    const read = centres();
+    for (const w of wedged) if (read.has(wedgeNarrowAtom(w, deg))) ungrouped.add(wedgeNarrowAtom(w, deg));
   }
   for (const [p, part] of parts.entries()) {
     const groups = new Set<string>();
@@ -5005,8 +5085,32 @@ function centresLabelled(atoms: Atom[], bonds: Bond[], held = false): { atoms: S
   return out;
 }
 
-/** The last drawing `centresLabelled` read for its wedges, and the centres it found among them. */
+/** The last drawing `wedgedCentres` read for its wedges, and the centres it found among them. */
 let wedgedRead: { key: string; shape: string; centres: number[] } | null = null;
+
+/**
+ * Of the atoms at the narrow ends of the drawing's wedges and hashed wedges, those the page reads as stereocentres (`centresInNoGroup`):
+ * the one answer the labels of enhanced stereo groups (`centresLabelled`) and the wavy bond beside a double bond of either configuration
+ * (`unspecifiedDoubles`) both take. A double bond of either configuration is read with no cis or trans, as the wavy bond drawn beside it
+ * says. `held`: a gesture under way.
+ */
+function wedgedCentres(atoms: Atom[], bonds: Bond[], held = false): ReadonlySet<number> {
+  const deg = degreeMap(bonds);
+  const narrows = [...new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((w) => wedgeNarrowAtom(w, deg)))];
+  if (!narrows.length) return new Set();
+  // (while a gesture lasts - an atom dragged - taken as last read where it was read of this structure, by its first atom, with the same
+  //  atoms and wedges: read again once it ends, never at each frame of it; and worked out once for a drawing as it stands: laid out
+  //  again unchanged, a zoom, a redraw)
+  const shape = `${atoms[0]?.id ?? ""}|${atoms.length}|${narrows.join(",")}`;
+  if (!(held && wedgedRead?.shape === shape)) {
+    const drawn = bonds.filter((b) => atoms[b.a1] && atoms[b.a2] && b.a1 !== b.a2 && !b.endpoints?.length);
+    const d = drawnOf(atoms, drawn);
+    const either = drawn.flatMap((b, k) => (b.order === 2 && b.stereo === "either" ? [k] : []));
+    const key = JSON.stringify([d.atoms, d.bonds, narrows, either]);
+    if (wedgedRead?.key !== key) wedgedRead = { key, shape, centres: centresInNoGroup(d, narrows, new Set(either)) };
+  }
+  return new Set(wedgedRead.centres);
+}
 
 /**
  * Of the atoms at the narrow ends of wedges (`narrows`), those that are centres of the drawing `d`: each the reader reads as a centre whose
@@ -5015,7 +5119,7 @@ let wedgedRead: { key: string; shape: string; centres: number[] } | null = null;
  * other centre's and double bond's configuration kept, as read - a pseudoasymmetric centre's two arms, pentane-2,3,4-triol's C3 between
  * an R and an S, are not alike, though a cis-1,4-dimethylcyclohexane's ring carbon's two ring branches are.
  */
-function centresInNoGroup(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, narrows: readonly number[]): number[] {
+function centresInNoGroup(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, narrows: readonly number[], either: ReadonlySet<number> = new Set()): number[] {
   const read = readStereo(d.atoms, d.bonds);
   const ends = new Set(read.axes.flatMap((ax) => [...ax.atoms]));
   // (the structure each atom is in, by its first atom: its classes worked out once for it)
@@ -5052,7 +5156,7 @@ function centresInNoGroup(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, narrows
         ...(d.atoms[x].charge ? { charge: d.atoms[x].charge } : {}),
         ...(configured != null && x !== configured && read.tetra.has(x) ? { tetra: { ...read.tetra.get(x)!, neighbours: read.tetra.get(x)!.neighbours.map((n) => (n < 0 ? n : at.get(n)!)) } } : {}),
       })),
-      bonds: bonds.map(({ k, a, b, order }) => ({ a, b, order, ...(configured != null && read.cisTrans.has(k) ? { stereo: { ...read.cisTrans.get(k)!, refs: read.cisTrans.get(k)!.refs.map((n) => at.get(n)!) as [number, number] } } : {}) })),
+      bonds: bonds.map(({ k, a, b, order }) => ({ a, b, order, ...(configured != null && read.cisTrans.has(k) && !either.has(k) ? { stereo: { ...read.cisTrans.get(k)!, refs: read.cisTrans.get(k)!.refs.map((n) => at.get(n)!) as [number, number] } } : {}) })),
     });
     return new Map(atoms.map((x, i) => [x, classes[i]]));
   };
@@ -5561,8 +5665,13 @@ export function layoutMolecule(
   /** A gesture under way on the drawing (a drag): what is read of its configuration kept as last read, read again once it ends (`centresLabelled`). */
   held = false,
 ): Layout {
-  const bonds = unspecifiedDoubles(drawn, given);
-  const atoms = cumulatedShown(chargesAsDrawn(drawn, bonds), bonds);
+  // (the page's stereocentres among the wedges' narrow ends, read once for the layout and only where asked: the wavy bond's side, the
+  //  groups' labels)
+  const charged = chargesAsDrawn(drawn, given);
+  let read: ReadonlySet<number> | undefined;
+  const centres = () => (read ??= wedgedCentres(charged, given, held));
+  const bonds = unspecifiedDoubles(drawn, given, centres);
+  const atoms = cumulatedShown(charged, bonds);
   // (each label in its atom's colour, where it has one - a charge set
   // beside a bare vertex too)
   const labels = buildTextLabels(atoms, opts, bonds).map((t) => {
@@ -5571,7 +5680,7 @@ export function layoutMolecule(
   });
   const prim = buildAllPrimitives(atoms, bonds, opts, zoom, labels);
   // what is said about bonds, atoms and whole structures (IUPAC GR-11)
-  const groups = centresLabelled(atoms, bonds, held);
+  const groups = centresLabelled(atoms, bonds, centres);
   // (each list put on as it is, not spread into one call: one may be as long as the drawing's atoms - lib/chem/lists)
   pushAll(prim.lines, centreStrokes(atoms, bonds, opts, zoom));
   const sgroups = sgroupDrawing(atoms, bonds, opts, zoom);
@@ -5866,6 +5975,24 @@ function svgLabel(
 }
 
 /**
+ * A drawing that holds molecules in 3D, asked to be written as a picture
+ * without the image they were drawn as (`Layout.solidsImage`, or the bitmap
+ * an EMF is given): a molecule in 3D is in a picture only as it was drawn,
+ * never as flat marks standing in for it, and never left out of it.
+ */
+export class SolidsNotDrawn extends Error {
+  constructor() {
+    super("The molecules in 3D were not drawn, so no picture of them is made.");
+    this.name = "SolidsNotDrawn";
+  }
+}
+
+/** Whether `layout` holds molecules in 3D - their balls and sticks, or a measurement's lines on them - which a picture shows only as their image. */
+export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean {
+  return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0);
+}
+
+/**
  * The same drawing as the canvas, as SVG. Everything is written in the
  * coordinates the layout is in: a line's width and a label's font size are
  * converted out of pixels with the zoom the layout was built for, so the
@@ -5873,6 +6000,7 @@ function svgLabel(
  * layout was built for is kept as the SVG's own width and height.
  */
 export function createSVG(layout: Layout, opts: LayoutOptions): string {
+  if (solidsHeld(layout) && !layout.solidsImage) throw new SolidsNotDrawn();
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const toCoord = (px: number) => px / zoom;
   const b = expandBounds(layout.bounds, toCoord(opts.paddingPx));
@@ -5967,19 +6095,17 @@ export function createSVG(layout: Layout, opts: LayoutOptions): string {
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
-  s += img
-    ? img.href
-      ? `<image href="${xmlAttr(img.href)}" x="${img.bounds.min.x}" y="${-img.bounds.max.y}"` +
-        ` width="${img.bounds.max.x - img.bounds.min.x}" height="${img.bounds.max.y - img.bounds.min.y}" preserveAspectRatio="none" />`
-      : ""
-    : svgSolids(layout.solids ?? []);
+  if (img?.href) {
+    s += `<image href="${xmlAttr(img.href)}" x="${img.bounds.min.x}" y="${-img.bounds.max.y}"` +
+      ` width="${img.bounds.max.x - img.bounds.min.x}" height="${img.bounds.max.y - img.bounds.min.y}" preserveAspectRatio="none" />`;
+  }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
     s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill));
   }
-  // (with the molecules an image, their measurements' lines and fans are in
-  // it, in depth among the atoms: only the values are written over it)
-  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily, !img);
+  // (their measurements' lines and fans are in the molecules' image, in
+  // depth among the atoms: only the values are written over it)
+  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily);
   // a pen's writing, over everything
   for (const k of layout.inks ?? []) if (k.over) s += svgInk(k);
   s += `</svg>`;
@@ -5996,28 +6122,17 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
   return css && /^#[0-9a-f]{6}$/i.test(css) ? css : otherwise;
 }
 
-/** A measurement as an SVG draws it: its fan, its lines, and its value on its white ground. */
-function svgMeasure(m: MeasureMark, family: string | undefined, lines = true): string {
-  let s = "";
-  for (const [a, b, c] of lines ? m.fan : []) {
-    s += `<path d="M${a.x} ${-a.y}L${b.x} ${-b.y}L${c.x} ${-c.y}Z" fill="${xmlAttr(m.color)}" fill-opacity="${m.fanOpacity}" stroke="none" />`;
-  }
-  for (const [a, b] of lines ? m.lines : []) {
-    s += `<line x1="${a.x}" y1="${-a.y}" x2="${b.x}" y2="${-b.y}" stroke="${xmlAttr(m.color)}" stroke-width="${m.width}" stroke-linecap="butt" />`;
-  }
+/** A measurement's value as an SVG writes it, on its white ground. */
+function svgMeasure(m: MeasureMark, family: string | undefined): string {
   const box = measureLabelBox(m, family);
-  s +=
+  return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +
     `<text x="${box.baseline.x}" y="${-box.baseline.y}" font-family="${xmlAttr(fontStack(family ?? "Arial"))}"` +
-    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`;
-  return s;
+    ` font-size="${m.size}" fill="${xmlAttr(m.color)}" stroke="none" text-anchor="start">${escapeXml(m.text)}</text>`
+  );
 }
 
-/**
- * Molecules in 3D as an SVG draws them: each ball filled with a radial
- * gradient of its colour, light where the light falls, each stick a line.
- */
 /** How far molecules in 3D reach on the page, drawn as their marks are; null with none. */
 export function solidsBounds(marks: readonly SolidMark[]): { min: Vec2; max: Vec2 } | null {
   if (!marks.length) return null;
@@ -6037,31 +6152,4 @@ export function solidsBounds(marks: readonly SolidMark[]): { min: Vec2; max: Vec
     }
   }
   return { min, max };
-}
-
-function svgSolids(marks: SolidMark[]): string {
-  if (!marks.length) return "";
-  const ids = new Map<string, string>();
-  let defs = "";
-  for (const m of marks) {
-    if (m.kind !== "ball" || ids.has(m.color)) continue;
-    const id = `ball${ids.size}`;
-    ids.set(m.color, id);
-    const fx = 0.5 + BALL_SHADE.focus.x;
-    const fy = 0.5 - BALL_SHADE.focus.y;
-    defs +=
-      `<radialGradient id="${id}" cx="0.5" cy="0.5" r="0.5" fx="${fx}" fy="${fy}">` +
-      `<stop offset="0" stop-color="${shadeOf(m.color, BALL_SHADE.light)}"/>` +
-      `<stop offset="0.6" stop-color="${xmlAttr(m.color)}"/>` +
-      `<stop offset="1" stop-color="${shadeOf(m.color, -BALL_SHADE.dark)}"/>` +
-      `</radialGradient>`;
-  }
-  let s = defs ? `<defs>${defs}</defs>` : "";
-  for (const m of marks) {
-    s +=
-      m.kind === "ball"
-        ? `<circle cx="${m.c.x}" cy="${-m.c.y}" r="${m.r}" fill="url(#${ids.get(m.color)})" stroke="none" />`
-        : `<line x1="${m.a.x}" y1="${-m.a.y}" x2="${m.b.x}" y2="${-m.b.y}" stroke="${xmlAttr(m.color)}" stroke-width="${m.width}" stroke-linecap="butt" />`;
-  }
-  return s;
 }

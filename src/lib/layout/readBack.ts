@@ -11,13 +11,14 @@ import { readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from ".
 import type { Layout2D } from "./engine";
 import { perceive, type LayoutInput } from "./perceive";
 import { FLAT_VOLUME_DRAWN, volumeSign } from "../chem/perception/stereo/geometry";
+import { SMALL_RING } from "../chem/perception/rings";
 
 /**
  * The double bonds a drawing shows the other way round: one the molecule
  * gives cis or trans, its two given neighbours drawn on the other sides of
- * it; one in a ring of seven atoms or fewer, cis as such a ring must be,
- * its neighbours round the ring drawn on opposite sides (it would read
- * trans). By where the atoms are on the page, as any reader sees them.
+ * it; one in a ring of `SMALL_RING` atoms or fewer (the core's: seven),
+ * cis as such a ring must be, its neighbours round the ring drawn on
+ * opposite sides (it would read trans). By where the atoms are on the page, as any reader sees them.
  * The smallest rings (`perceive`, a minimum cycle basis) hold, for every
  * bond, a ring as small as the smallest through it - where rings tie, and
  * the one kept is another - so a ring of seven or fewer through a double
@@ -38,7 +39,7 @@ export function turnedDoubleBonds(input: LayoutInput, out: { x: readonly number[
       const cis = drawnCis(a, b, p, q);
       return cis === stereo.cis ? [] : [`${input.atoms[a].el}${a}=${input.atoms[b].el}${b}: drawn ${cis == null ? "with a neighbour on its line" : cis ? "cis" : "trans"}, given ${stereo.cis ? "cis" : "trans"}`];
     }
-    const ring = rings.find((r) => r.length <= 7 && r.includes(a) && r.includes(b));
+    const ring = rings.find((r) => r.length <= SMALL_RING && r.includes(a) && r.includes(b));
     if (!ring) return [];
     const n = ring.length;
     const beside = (v: number, other: number) => {

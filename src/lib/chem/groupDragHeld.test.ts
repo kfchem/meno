@@ -75,4 +75,28 @@ describe("a grouped, wedged structure dragged", () => {
       expect(said(layoutByStructure(moved, bonds, o, 40, kept, [], true).texts), `frame ${f}`).toEqual([2, 1]);
     }
   });
+
+  it("with a double bond of either configuration beside a wedged centre: one read for its wavy bond and its labels, none at a frame", () => {
+    // (the chain's C5=C6 made either: each end's other group, C4 and C7, wedged - the wavy bond's side asked of the same read as the labels)
+    const { atoms, bonds } = chain(30);
+    const either = bonds.map((b): Bond => (b.a1 === 5 && b.a2 === 6 ? { ...b, order: 2, stereo: "either" as const } : b));
+    const o = acsWorldOptions([], [], { units: "world" });
+    const kept = structureLayouts();
+    const read = vi.mocked(drawn.readStereo);
+    const at = (f: number) => atoms.map((a, i) => (i === 29 ? { ...a, y: a.y + f * 0.02 } : a));
+    const before = read.mock.calls.length;
+    layoutByStructure(atoms, either, o, 40, kept);
+    expect(read.mock.calls.length).toBe(before + 1);
+    for (const f of [1, 2, 3].map(at)) layoutByStructure(f, either, o, 40, kept, [], true);
+    expect(read.mock.calls.length).toBe(before + 1);
+  });
+
+  it("reads nothing of a structure with no either double bond and no group", () => {
+    const { atoms, bonds } = chain(30);
+    const plain = atoms.map(({ stereoGroup: _, ...a }) => a);
+    const read = vi.mocked(drawn.readStereo);
+    const before = read.mock.calls.length;
+    layoutByStructure(plain, bonds, acsWorldOptions([], [], { units: "world" }), 40, structureLayouts());
+    expect(read.mock.calls.length).toBe(before);
+  });
 });

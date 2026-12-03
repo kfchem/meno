@@ -73,12 +73,25 @@ export function placeStereo(
   tetra: ReadonlyMap<number, Tetrahedral>,
   /** Bonds that carry a wedge already, by `key`: another centre's, not to be taken. */
   taken: ReadonlySet<string> = new Set(),
+  /**
+   * Centres already shown, by wedges and H's drawn before (`shown`): not given theirs here, but each still a centre to the centres
+   * beside it, as the whole structure laid out has it - a bond to it is one between two centres, a wedge narrow at it starts a run.
+   */
+  shown: { centres: Iterable<number>; stereo: Stereo } = { centres: [], stereo: { wedges: [], hydrogens: [] } },
 ): Stereo {
   const wedges: Wedge[] = [];
   const hydrogens: { on: number; at: Point }[] = [];
   const used = new Set<string>(taken);
   const wideEnds = new Set<number>();
   const narrowEnds = new Set<number>();
+  const elsewhere = new Set(shown.centres);
+  const isCentre = (n: number) => tetra.has(n) || elsewhere.has(n);
+  for (const w of shown.stereo.wedges) {
+    narrowEnds.add(w.from);
+    if (w.to < 0) continue;
+    used.add(key(w.from, w.to));
+    wideEnds.add(w.to);
+  }
   const centres = [...tetra.keys()].filter((c) => pos.has(c));
   // (whether centre `c`'s bonds, drawn at `drawn` and lifted so - +1 a wedge, -1 hashes, 0 in the page - give its configuration: the
   // volume they span, and never one of the four-bond forms that say none, as the reader of a drawing reads them (perception/stereo/
@@ -142,7 +155,7 @@ export function placeStereo(
     if (nb.length !== 4 || nb.some((n) => !pos.has(n))) return [];
     // (and never a double bond: a phosphine oxide's P=O stays plain - ST-1.5)
     const single = (n: number) => (mol.bonds[mol.bondIndex.get(key(c, n)) ?? -1]?.order ?? 1) === 1;
-    const free = (n: number) => !used.has(key(c, n)) && !tetra.has(n) && single(n);
+    const free = (n: number) => !used.has(key(c, n)) && !isCentre(n) && single(n);
     const toward = (n: number) => angleOf(sub(pos.get(n)!, at));
     const ccw = (u: number, v: number) => (((toward(v) - toward(u)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     let pairs: { pair: [number, number]; size: number; gap: number }[] = [];
@@ -197,12 +210,12 @@ export function placeStereo(
     // every bond out of the rings to another centre, a wedge on a ring bond
     // rather than one between two centres - Brecher 2006, ST-0.2, ST-0.5)
     const outs = mol.neighbours[c].filter((n) => !ringBond(c, n));
-    const ringFirst = !hasH && outs.length > 0 && outs.every((n) => tetra.has(n));
+    const ringFirst = !hasH && outs.length > 0 && outs.every((n) => isCentre(n));
     for (const n of mol.neighbours[c]) {
       if (used.has(key(c, n))) continue;
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
-      const centre = tetra.has(n);
+      const centre = isCentre(n);
       const rank =
         (inRing ? (ringFirst ? 1 : 100) : 0) +
         (end ? 0 : 2) +
@@ -235,7 +248,7 @@ export function placeStereo(
       // than room enough)
       const close = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y) < 3;
       const others = atomsAround.filter((o) => o.a !== c && close(o.p));
-      others.push(...hydrogens.filter((h) => close(h.at)).map((h) => ({ a: -1, p: h.at, label: true, letters: 1 })));
+      others.push(...[...shown.stereo.hydrogens, ...hydrogens].filter((h) => close(h.at)).map((h) => ({ a: -1, p: h.at, label: true, letters: 1 })));
       const bonds = bondsAround.filter(([a, b, u, v]) => a !== c && b !== c && (close(u) || close(v))).map(([, , u, v]) => [u, v] as const);
       const own = mol.neighbours[c].map((n) => angleOf(sub(pos.get(n)!, at)));
       // (its own rings, and whether each has a double bond of its own - one

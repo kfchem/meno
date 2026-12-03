@@ -7,7 +7,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { chair, flipped, fused } from "../../../../lib/chem/perception/projection/solids";
 import { drawn, type Drawn } from "../../../../lib/chem/perception/projection/views";
 import type { Atom, Bond, Model } from "../store/types";
-import { chairOf, chairsIn, ringAlone, seenPlaces, chairDrawing, type ChairDrawing, type FoundChair } from "./chair";
+import { chairOf, chairsIn, ringAlone, placeHeld, chairDrawing, type ChairDrawing, type FoundChair } from "./chair";
 
 /** How the new ring is fused: trans, or cis on the upper (1) or lower (-1) face of the first ring. */
 export type FuseHow = "trans" | { cis: 1 | -1 };
@@ -62,7 +62,7 @@ export function fusedOn(model: Model, ids: ReadonlySet<number>, bondId: number, 
       const other = b.a === id ? b.b : b.b === id ? b.a : null;
       if (other == null || ring.includes(other)) continue;
       const g = model.atoms.find((a) => a.id === other)!;
-      const place = seenPlaces(d, k).find((p) => Math.hypot(g.x - here.x - (p.place.x - d.atoms[k].x), g.y - here.y - (p.place.y - d.atoms[k].y)) < 1e-3);
+      const place = placeHeld(d, k, here, g);
       if (place) out.push(`${place.free.face}:${place.free.kind}`);
     }
     return out;

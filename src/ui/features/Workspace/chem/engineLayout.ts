@@ -23,7 +23,10 @@ import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Layout2D, LayoutInput } from "../../../../lib/layout/engine";
-import { etaBondedAtomByAtom, isMetal, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { etaBondedAtomByAtom, type Arranged, type CisTrans } from "../../../../lib/layout/perceive";
+import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
+import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
+import { alikeIn } from "./alikeGroups";
 import { ARRANGED, arrangementAs } from "../utils/arrangement";
 import { arrangementNotGiven } from "./arrangementsMarked";
 import { allylCurve } from "../../../../lib/chem/allylArc";
@@ -45,7 +48,7 @@ export type LayoutJob = {
   input: LayoutInput;
   /** A drawing nobody made - a plugin's (`laidOut`'s `asNew`): which donors of a metal lie opposite each other in it is not kept (`oppositesKept`), as it says nothing - */
   asNew?: true;
-  /** - but at these metals, by id: those its input gave the arrangement of (a SMILES's mark at the metal, `metalsArrangedIn`), which the plugin's drawing carries, its form kept (`laidOut`) and so not marked. */
+  /** - but at these metals, by id: those its input gave the arrangement of (a SMILES's mark at the metal as Meno's reader reads it, `metalPairsIn`), which the plugin's drawing carries, its form kept (`laidOut`) and so not marked. */
   arranged?: ReadonlySet<number>;
   /** The octahedra drawn with wedges (Brecher 2006, ST-2.11's first, third and fourth forms), by input index: each kept as drawn - every donor on its drawn spoke, every wedge on its bond (`octahedraKept`). */
   octahedra?: Octahedron[];
@@ -62,6 +65,14 @@ export type LayoutJob = {
    * index - so that Clean-up keeps it as drawn, as it keeps one drawn with depth, and stores no depth for it.
    */
   recognised?: Map<number, number>;
+  /**
+   * The atoms, by id, whose stored depth keeps no ring in perspective (chem/cleanUp, from projections/projection `sugarDepthLost`): a sugar's
+   * ring in depth with an atom off its place, and Meno's own chair of the units where it is laid aside. Its depth states the configuration as
+   * before.
+   */
+  depthLost?: ReadonlySet<number>;
+  /** The atoms, by id, of Meno's own chair of the sugar units (projections/projection `sugarDepthLost`): not taken as in depth when the layout chooses chairs. */
+  depthOwn?: ReadonlySet<number>;
   /** The axes and cumulenes of `input` are the structure's own text's, given in place of what its drawing says (`laidOut`): the drawing's reading of them is not to be kept. */
   given?: true;
   /**
@@ -104,7 +115,7 @@ export type Octahedron = { at: number; donors: { d: number; angle: number; stere
  * (ST-2.12), a line of two wedges alike - and for any other atom.
  */
 export function wedgeOctahedron(drawing: ReturnType<typeof drawingOf>, at: number): Octahedron | null {
-  if (!isMetal(drawing.atoms[at].el ?? "")) return null;
+  if (!drawnRoundMetal.has(drawing.atoms[at].el ?? "")) return null;
   const mine = drawing.bonds.flatMap((b, k) => (b.a === at || b.b === at ? [k] : []));
   if (mine.length !== 6) return null;
   const c = drawing.atoms[at];
@@ -211,8 +222,28 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
   return pi;
 }
 
-/** An H that is only an H: no mass number, charge or anything more a centre's count of its H's would lose. */
-const plainH = (a: Model["atoms"][number]) => a.el === "H" && !Object.keys(chemistry(a)).length;
+/** What of an atom's chemistry the core's test of a plain hydrogen reads (perception/fold `FoldedAtom`): any more keeps an H an atom. */
+const READ_BY_THE_CORE: ReadonlySet<string> = new Set(["charge", "isotope", "radical", "map", "mapText"]);
+
+/**
+ * Which atoms of `part` are plain hydrogens, by their places, as the core tells one (perception/fold `plainHydrogenAtoms`): an H with no
+ * mass number, charge, unpaired electron or map, on one single bond to an atom neither an H nor a metal ligands are drawn round - its
+ * bonds those of `bonds`, as each caller counts them. An H carrying anything more the page keeps (a valence, a query, a group of a file)
+ * is kept an atom, as the core keeps one with a mark it reads.
+ */
+function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: number; order: number }[]): boolean[] {
+  const plain = plainHydrogenAtoms({
+    atoms: part.atoms.map((a) => ({
+      el: readAs(a),
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.isotope ? { isotope: a.isotope } : {}),
+      ...(a.radical ? { radical: a.radical } : {}),
+      ...(a.map ? { mapped: true as const } : {}),
+    })),
+    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
+  });
+  return plain.map((p, i) => p && Object.keys(chemistry(part.atoms[i])).every((k) => READ_BY_THE_CORE.has(k)));
+}
 
 export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): LayoutJob {
   const drawing = drawingOf(part);
@@ -232,7 +263,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
   part.atoms.forEach((a, i) => {
     // (a hydrogen bond to it is none of its donors: lib/chem/perception/graph `ofTheStructure`, as identity reads them)
     const mine = (bondsOf.get(i) ?? []).filter((k) => ofTheStructure(drawing.bonds[k]));
-    if (!isMetal(readAs(a)) || mine.length !== 4) return;
+    if (!drawnRoundMetal.has(readAs(a)) || mine.length !== 4) return;
     // (not a chelate's metal - two of its donors joined other than through it: its own rules lay it out)
     const donors = mine.map((k) => (drawing.bonds[k].a === i ? drawing.bonds[k].b : drawing.bonds[k].a));
     const reached = new Set([donors[0]]);
@@ -272,13 +303,14 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
   // an H on a stereocentre, bonded to nothing else: the centre's own - but an H that is more than an H (a 2H, a 3H), which folded
   // into its centre's count would be lost, and would leave the centre two H's alike where its groups differ only by isotope
   const foldedInto = new Map<number, number>();
-  part.atoms.forEach((a, h) => {
-    const mine = bondsOf.get(h) ?? [];
-    if (!plainH(a) || mine.length !== 1) return;
-    const b = drawing.bonds[mine[0]];
+  // (each bond of the drawing counted, a hydrogen bond too: an H drawn with one stays an atom here. Never into a metal of the d or f
+  //  block: its H is an atom of its own, as identity keeps it - the core's test says so)
+  const plain = plainHydrogensOf(part, drawing.bonds);
+  part.atoms.forEach((_, h) => {
+    if (!plain[h]) return;
+    const b = drawing.bonds[bondsOf.get(h)![0]];
     const c = b.a === h ? b.b : b.a;
-    // (never into a metal of the d or f block: its H is an atom of its own, as identity keeps it - backlog 177)
-    if (b.order === 1 && part.atoms[c].el !== "H" && !isMetal(readAs(part.atoms[c])) && tetra.has(c)) foldedInto.set(h, c);
+    if (tetra.has(c)) foldedInto.set(h, c);
   });
   const kept = part.atoms.map((_, i) => i).filter((i) => !foldedInto.has(i));
   const at = new Map(kept.map((i, k) => [i, k]));
@@ -384,6 +416,21 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
 /**
+ * `job` with its sugars laid out flat, where they are to be: the style says so, *Draw flat* asks it (`flat`), or a sugar's ring of the part
+ * is drawn in perspective already - kept as it lies (chem/projectionKept), and not drawn again as Meno's chair. A depth that holds no
+ * projection the chemist chose (`LayoutJob.depthLost`, `depthOwn`: a ring off its places, Meno's own chair of every unit) keeps nothing. Else as it
+ * is: each sugar a chair where it is known which (lib/layout/sugarChairs).
+ */
+export function withSugarsAsStyled(job: LayoutJob, part: Model, style: Pick<DrawingStyle, "sugars"> | undefined, flat = false): LayoutJob {
+  // (in depth: a depth stored that still holds a projection, or a ring read as drawn in perspective with none - `LayoutJob.recognised`)
+  const stored = (id: number) => part.atoms.find((a) => a.id === id)?.z != null && !job.depthLost?.has(id) && !job.depthOwn?.has(id);
+  const inDepth = job.ids.flatMap((id, i) => (stored(id) || job.recognised?.has(i) ? [i] : []));
+  const units = inDepth.length ? factsOf(job.input).sugars.unitAt : new Map<number, number>();
+  const kept = inDepth.some((i) => units.has(i));
+  return flat || kept || style?.sugars === "flat" ? { ...job, input: { ...job.input, sugarsFlat: true } } : job;
+}
+
+/**
  * The engine's layout of `job` as edits to `model`: the part where it was
  * - its middle kept - but laid out afresh, at the style's bond length;
  * its wedges, and only those, the ones the engine draws; each H the engine
@@ -392,9 +439,12 @@ const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
  * at a terminal atom is drawn long enough for the two (roomForLabels).
  * Throws, changing nothing, if the new drawing would not say the
  * stereochemistry the old one said. `flat`: a ring in perspective laid
- * out flat as well, none kept (a chair's *Draw flat*).
+ * out flat as well, none kept (a chair's *Draw flat*). `placed`: the
+ * layout is where the drawing is already, at the page's scale over the
+ * style's bond length (a part drawn between the rest's atoms, lib/layout
+ * around), and is not moved to the part's middle.
  */
-export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false): Relayout {
+export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: Layout2D, style?: DrawingStyle, flat = false, placed = false): Relayout {
   const { input, ids } = job;
   // (the drawing's own atoms: the stars given for rings bound atom by atom are not)
   const n = ids.length;
@@ -431,7 +481,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
         return sum + Math.abs(t - 90 * Math.round(t / 90));
       }, 0);
     // (not one bound to a pi system's centre or to another metal: its form is no X or cross)
-    if (round.length !== 4 || round.some((o) => input.atoms[o].el === "*" || isMetal(input.atoms[o].el))) continue;
+    if (round.length !== 4 || round.some((o) => input.atoms[o].el === "*" || drawnRoundMetal.has(input.atoms[o].el))) continue;
     if (a.fourForm === "x" && off(0) <= off(45)) throw new Error(`the ${a.el} drawn as an X could not be laid out as one, so nothing was moved`);
     if (a.fourForm === "cross" && off(45) < off(0)) throw new Error(`the ${a.el} drawn as an upright cross could not be laid out as one, so nothing was moved`);
   }
@@ -447,7 +497,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   const oy = mid(was.map((a) => a.y));
   const nx = mid(laid.x.slice(0, n));
   const ny = mid(laid.y.slice(0, n));
-  const place = (x: number, y: number) => ({ x: ox + (x - nx) * k, y: oy + (y - ny) * k });
+  const place = placed ? (x: number, y: number) => ({ x: x * k, y: y * k }) : (x: number, y: number) => ({ x: ox + (x - nx) * k, y: oy + (y - ny) * k });
 
   // (a square-planar centre whose donors can lie round it more than one way, laid out with none given - not as the chemist drew
   // it, or drawn so and still marked: the upright cross, marked "which donors are next to each other is not given")
@@ -512,7 +562,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     was.map((a, i) => {
       // (laid out flat: no ring kept in perspective - none is given a depth to keep it by)
       if (i >= n || flat) return undefined;
-      const z = a.z ?? recognised.get(i);
+      // (a depth that no longer holds a projection keeps no ring: `LayoutJob.depthLost`)
+      const z = (job.depthLost?.has(a.id) ? undefined : a.z) ?? recognised.get(i);
       return { x: a.x, y: a.y, ...(z != null ? { z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}) };
     }),
     (i) => laid.depth[i] == null,
@@ -592,11 +643,14 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const want = boldOnes.has(key) ? "bold" : dashedOnes.has(key) ? "dashed" : undefined;
     return want === b.display || (!want && b.display !== "bold" && b.display !== "wedge") ? null : { display: want };
   };
+  // (a sugar's chair's centre left open: its group's bond wavy, as the chair tool draws one)
+  const wavyOnes = new Set((laid.wavy ?? []).map(([u, v]) => pairKey(ids[u], ids[v])));
   const bonds: Relayout["bonds"] = model.bonds.flatMap((b): Relayout["bonds"] => {
     if (!inPart.has(b.a) || !inPart.has(b.b) || gone.has(b.a) || gone.has(b.b)) return [];
     const w = wedgeOn.get(b.id);
     const d = display(b);
     if (w) return [{ id: b.id, stereo: w.stereo, narrow: w.narrow, ...d }];
+    if (wavyOnes.has(pairKey(b.a, b.b))) return b.stereo === "wavy" && !d ? [] : [{ id: b.id, stereo: "wavy", ...d }];
     // (a wedge on a group of a projection's centre is read as it was drawn: out, behind)
     const onProjection = kept.projected.has(indexOf.get(b.a) ?? -1) || kept.projected.has(indexOf.get(b.b) ?? -1);
     if ((b.stereo === "up" || b.stereo === "down") && !onProjection) return [{ id: b.id, stereo: "none", ...d }];
@@ -783,7 +837,7 @@ function poseAllyls(
         if (b.endpoints?.length || (b.a !== u && b.b !== u)) continue;
         const v = b.a === u ? b.b : b.a;
         if (v === sys.metal || ligand.has(v)) continue;
-        if (isMetal(el.get(v) ?? "")) {
+        if (drawnRoundMetal.has(el.get(v) ?? "")) {
           alone = false;
           break;
         }
@@ -994,7 +1048,9 @@ function stereoChange(was: Model, after: Model, asked?: { centres: Set<number>; 
   const place = new Map(was.atoms.map((a) => [a.id, a]));
   const drawnApart = (...ids: number[]) => ids.some((id) => ids.some((other) => Math.hypot(place.get(id)!.x - place.get(other)!.x, place.get(id)!.y - place.get(other)!.y) > 1e-6));
   const now = stereoOf(after);
-  const differences = compared(stereoOf(was), now);
+  const before = stereoOf(was);
+  // (as the one comparison is meant: a unit at an atom two of whose groups are alike, either side, is none there)
+  const differences = compared(before, now, new Map(), { was: alikeIn(was, before), now: alikeIn(after, now) });
   const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
   // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
   const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
@@ -1054,9 +1110,10 @@ export function stereoAgainst(stated: StereoShown, now: StereoShown): "changed" 
  */
 export function stereoOf(m: Model): Said {
   const d = drawingOf(m);
-  // (an H on a metal of the d or f block is no plain H, as identity keeps it an atom: backlog 177)
-  const onMetal = new Set(d.bonds.flatMap((b) => (isMetal(readAs(m.atoms[b.a])) ? [b.b] : isMetal(readAs(m.atoms[b.b])) ? [b.a] : [])));
-  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plainH(m.atoms[i]) && !onMetal.has(i), readStereo(d.atoms, d.bonds));
+  // (the structure's bonds only, as the reader takes them: an H drawn with a hydrogen bond is still its centre's own. An H on a metal
+  //  of the d or f block is no plain H, as identity keeps it an atom: the core's test says so)
+  const plain = plainHydrogensOf(m, d.bonds.filter(ofTheStructure));
+  return saidOf(d.atoms, d.bonds, m.atoms.map((a) => a.id), (i) => plain[i], readStereo(d.atoms, d.bonds));
 }
 
 /** The first id no atom or bond of `model` has. */
@@ -1119,9 +1176,9 @@ export function donorsCloseRound(input: LayoutInput, m: number): boolean {
 }
 
 export function sixWithTridentate(input: LayoutInput, m: number): boolean {
-  if (!isMetal(input.atoms[m].el)) return false;
+  if (!drawnRoundMetal.has(input.atoms[m].el)) return false;
   const round = input.bonds.flatMap((b) => (b.a === m ? [b.b] : b.b === m ? [b.a] : []));
-  if (round.length !== 6 || round.some((o) => input.atoms[o].el === "*" || isMetal(input.atoms[o].el))) return false;
+  if (round.length !== 6 || round.some((o) => input.atoms[o].el === "*" || drawnRoundMetal.has(input.atoms[o].el))) return false;
   const near = new Map<number, number[]>();
   for (const b of input.bonds) {
     near.set(b.a, [...(near.get(b.a) ?? []), b.b]);
@@ -1289,7 +1346,7 @@ export function oppositesKept(
     // a little from above, stays where it is: turned, it would carry the other metal round with its ring's depth; the metal's own
     // donors change places round it instead. Laid flat - a chain of three metals' middle one - it is turned or mirrored as any
     // unit is, the other metal's donors with it, their pairs as they were)
-    const holdsMetal = (i: number) => [...reach[i]].some((a) => a !== donors[i] && isMetal(input.atoms[a].el));
+    const holdsMetal = (i: number) => [...reach[i]].some((a) => a !== donors[i] && drawnRoundMetal.has(input.atoms[a].el));
     // (a metal drawn in perspective is not - save one in perspective only by its bridges to another metal, their ring seen a little
     // from above (placePair): its donors lie round it as drawn, in the page's plane, and its bridges stay)
     if (laid.depth[m] != null && (donors.some((_, i) => inDepth(i) && !holdsMetal(i)) || !donors.some((_, i) => inDepth(i)))) continue;

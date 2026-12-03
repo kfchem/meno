@@ -7,7 +7,8 @@ import type { Property } from "../../../../lib/entry";
 import { drawnFromSmiles } from "../chem/testdata/identityCases";
 import { BEFORE_THE_EDIT, readAsTable } from "./entries";
 import { resultOf } from "./flow";
-import { drawnSmiles, drawnStereo, sortedRows, structuresAsTable } from "./structuresTable";
+import { sortedRows, structuresAsTable } from "./structuresTable";
+import { drawnSmiles, drawnStereo } from "../chem/drawnSmiles";
 import { cipInput, cipSaid } from "../../../../lib/chem/cip/testdata/cipFrom";
 import { setStructures, setStructuresTable } from "./run";
 import StructuresTableBody from "./StructuresTableBody";
@@ -313,10 +314,10 @@ describe("a set of structures drawn as a table", () => {
     expect(readAsTable(st(), st().sets.find((b) => b.id === out.id)!)).toBe(true);
   });
 
-  it("writes a structure's SMILES from its drawing where no step gave one: its constitution, a label of no element as *", () => {
+  it("writes a structure's SMILES from its drawing where no step gave one: its constitution, a label of a group as its atoms", () => {
     expect(drawnSmiles(ethanol(1, 0))).toBe("CCO");
     const labelled = { ...ethanol(1, 0), atoms: ethanol(1, 0).atoms.map((a, i) => (i === 2 ? { ...a, el: "Ph" } : a)) };
-    expect(drawnSmiles(labelled)).toBe("CC*");
+    expect(column(structuresAsTable([{ place: 0, drawn: labelled }]), "SMILES (drawing)")).toEqual(["CCC1=CC=CC=C1"]);
   });
 
   it("shows in the column every row - drawn only where seen - its values' names with their units", () => {

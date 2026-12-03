@@ -137,7 +137,8 @@ function asMolecule(typed: string): Resolved {
 function smilesMolecule(text: string): GroupStructure | null {
   let read: Smiles;
   try {
-    read = readSmiles(text);
+    // (read as a pasted SMILES is, its metals' marks too - @SP, @OH - as the one reader reads them: chem/fromSmiles `metalPairsIn`)
+    read = readSmiles(text, { metalMarks: true });
   } catch {
     return null;
   }
