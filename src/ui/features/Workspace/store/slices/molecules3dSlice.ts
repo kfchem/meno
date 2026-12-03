@@ -71,8 +71,8 @@ let kept = 0;
 /**
  * Molecules in 3D on the page: where they stand, how they look and what is
  * measured on them are the document's, and are undone; how they are turned,
- * which frame they show, which is under the pointer and what is selected or
- * chosen of them are the view's - save that a turn of several as one body,
+ * which frame they show, which is under the pointer and what is selected of
+ * them - whole, or their atoms and bonds - are the view's - save that a turn of several as one body,
  * which moves them, a turn by the selection's handle and molecules made
  * (or made again) are undone with their turns (../turnJournal).
  */
@@ -87,6 +87,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
         if (atom == null) return was?.id === id ? { ...prev, hoveredAtom3d: null } : prev;
         return was?.id === id && was.atom === atom ? prev : { ...prev, hoveredAtom3d: { id, atom } };
       }),
+    setPressed3d: (p: { id: number; atom: number | null; bond: number | null } | null) =>
+      set((prev) => (prev.pressed3d?.id === p?.id && prev.pressed3d?.atom === p?.atom && prev.pressed3d?.bond === p?.bond ? prev : { ...prev, pressed3d: p })),
     setHoveredMeasure3d: (h: { id: number; measure: number } | null) =>
       set((prev) =>
         prev.hoveredMeasure3d?.id === h?.id && prev.hoveredMeasure3d?.measure === h?.measure
@@ -252,7 +254,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
       set((prev) => {
         const sel3d = new Set(add ? prev.sel3d : []);
         for (const id of ids) sel3d.add(id);
-        // (alone: the drawing's selection goes, as a click on one part lets the others go)
+        // (alone: the drawing's selection goes, as a click on one part lets the others go; with others or alone, the atoms
+        //  and bonds selected in 3D go - one selection: ../oneSelection)
         return add
           ? { ...prev, sel3d }
           : { ...prev, sel3d, sel: { atoms: new Set(), bonds: new Set() }, selAnchor: null, chosen3d: null, selFlow: { sets: new Set(), steps: new Set() } };
@@ -549,8 +552,8 @@ export function createMolecules3dSlice(doc: DocumentStore<WorkspaceDocument>, se
 }
 
 /**
- * What is chosen in a molecule in 3D with an atom or a bond (`kind`, by
- * index) chosen too: or let go, if it was; one in another molecule, or one
+ * What is selected in a molecule in 3D with an atom or a bond (`kind`, by
+ * index) clicked too: or let go, if it was; one in another molecule, or one
  * more than `most` of its kind, starts afresh.
  */
 function chosenWith(
@@ -579,8 +582,8 @@ const seenAsLetGo = new WeakMap<Molecule3D, { turn?: Turn3D; frame?: number; ove
 /**
  * The view's hold on molecules in 3D, kept to those the document still has:
  * an undo, a deletion or a file opened afresh takes the others away - their
- * turn, their frame, their place in the selection, their chosen atoms and
- * the hover. One brought back as it was let go is turned, and shows the
+ * turn, their frame, their place in the selection, their atoms and bonds
+ * selected and the hover. One brought back as it was let go is turned, and shows the
  * frame, as it did.
  */
 export function heldOf(prev: EditorState, molecules: Molecule3D[]): Partial<EditorState> {

@@ -38,4 +38,18 @@ describe("Quick Add's field, where a plugin looks names up", () => {
     // (several found on show: Enter draws the one chosen among them)
     expect(enterDoes(rows, 0, true)).toBe("found");
   });
+
+  it("a SMILES with a metal's arrangement mark (@SP, @OH, a bare @): offered as a structure first, as any SMILES is - the lookup after it, never alone", () => {
+    for (const smiles of [
+      "Cl[Pt@SP1-2](Cl)(Br)Br",
+      "Cl[Pt@SP1-2](Br)(Cl)Br",
+      "Cl[Pt@SP1-2](Cl)(Br)Br.Cl[Pd@-2](Cl)(Br)Br",
+      "[Co@OH1+]123456.Cl1.[NH2]2CC[NH2]3.[NH2]4CC[NH2]5.Cl6",
+    ]) {
+      const rows = field(smiles, true);
+      expect([smiles, rows.offered.map((r) => r.as), rows.rows, enterDoes(rows, 0, false)]).toEqual([smiles, ["smiles"], 2, "smiles"]);
+    }
+    // (a name still goes where it went: the lookup, alone)
+    expect(field("cisplatin", true)).toMatchObject({ offered: [], lookup: true, rows: 1 });
+  });
 });

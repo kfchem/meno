@@ -32,7 +32,8 @@ import { useNotHad } from "../../../../lib/doc/notHad";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { setCursor } from "../../../theme/cursors";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { cornersOf } from "../utils/selection";
@@ -296,9 +297,20 @@ const Picture = memo(function Picture({
     // (what is drawn over it is pressed, not it)
     if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || st.hoveredArrow != null || st.hoveredPlus != null || st.hoveredCaption != null) return;
     e.stopPropagation();
-    if (addsToSelection(ev)) {
-      st.togglePictureSel(p.id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
+    //  move kept on one axis with Shift, or of a copy with the copy key: utils/pressKeys, utils/dragCopy)
+    if (waitsToSee(ev)) {
+      pressWithKeys(store, toWorld, ev, { kind: "picture", id: p.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.togglePictureSel(p.id);
+          else if (!sk.selPictures.has(p.id)) {
+            sk.clearSel();
+            sk.selectPictures([p.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const from = { x: ev.clientX, y: ev.clientY };

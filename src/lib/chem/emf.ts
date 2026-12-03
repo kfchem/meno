@@ -10,11 +10,9 @@
  * with jagged edges but which every reader of EMF understands. A reader
  * that knows EMF+ draws those and passes over the rest ("EMF+ Dual").
  *
- * Molecules in 3D are shaded balls, which vectors draw only as discs one
- * inside the next - and Office draws those with a grain at each disc's
- * edge (PowerPoint for Mac draws an EMF's GDI records, not its EMF+). Given
- * a bitmap of them, drawn as the canvas shades them, both draw that instead:
- * EMF+ the PNG, GDI the same pixels blended in over the page.
+ * Molecules in 3D are in it only as the bitmap the canvas drew them as:
+ * EMF+ the PNG, GDI the same pixels blended in over the page. Without that
+ * bitmap no EMF is made of a drawing that holds them.
  *
  * Records follow [MS-EMF] and [MS-EMFPLUS]; every record's size is a
  * multiple of four, which PowerPoint's reader is strict about.
@@ -22,12 +20,12 @@
 import { labelFont } from "./labelFonts";
 import { greatest, least } from "./lists";
 import {
-  BALL_SHADE,
   circlePoints,
   labelSetOf,
   measureLabelBox,
   placeLabel,
-  shadeOf,
+  SolidsNotDrawn,
+  solidsHeld,
   type Layout,
   type LayoutOptions,
   type Poly,
@@ -167,15 +165,14 @@ export function colorRef(css: string | undefined): number {
 }
 
 /**
- * Molecules in 3D drawn as a bitmap: a PNG, the same pixels (RGBA, top row
- * first, not premultiplied, as a canvas gives them), its size in pixels, and
- * where on the page it goes (the drawing's own coordinates) - what
- * layout2d's `solidsSVG` draws, rasterised. Without the pixels, GDI keeps
- * the discs.
+ * Molecules in 3D drawn as a bitmap, as the canvas draws them: a PNG, the
+ * same pixels (RGBA, top row first, not premultiplied, as a canvas gives
+ * them), its size in pixels, and where on the page it goes (the drawing's
+ * own coordinates).
  */
 export type SolidsPicture = {
   png: Uint8Array;
-  rgba?: Uint8Array | Uint8ClampedArray;
+  rgba: Uint8Array | Uint8ClampedArray;
   width: number;
   height: number;
   bounds: { min: { x: number; y: number }; max: { x: number; y: number } };
@@ -183,8 +180,10 @@ export type SolidsPicture = {
 
 /**
  * The drawing `layout` as an EMF, `comment` carried in it (the first record
- * after EMF+'s header), and its size in points; its molecules in 3D drawn
- * from `solids` by a reader of EMF+, where that is given.
+ * after EMF+'s header), and its size in points; its molecules in 3D the
+ * bitmap `solids`, for EMF+ and GDI alike. A layout that holds molecules in
+ * 3D is refused (`SolidsNotDrawn`) without that bitmap, or with its pixels
+ * not the size it says.
  */
 export function layoutEmf(
   layout: Layout,
@@ -192,6 +191,7 @@ export function layoutEmf(
   comment?: Uint8Array,
   solids?: SolidsPicture,
 ): { emf: Uint8Array; widthPt: number; heightPt: number } {
+  if (solidsHeld(layout) && !(solids && solids.rgba.length === solids.width * solids.height * 4)) throw new SolidsNotDrawn();
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const pad = opts.paddingPx / zoom;
   const min = { x: layout.bounds.min.x - pad, y: layout.bounds.min.y - pad };
@@ -639,9 +639,7 @@ export function layoutEmf(
       }
     }
   }
-  // molecules in 3D, from the back forward: a stick a band, a ball discs
-  // one inside the next, each lighter and nearer the light, as the SVG's
-  // gradient shades it - for GDI, and for EMF+ unless it has the bitmap
+  // molecules in 3D: the bitmap they were drawn as, for EMF+ the PNG
   const marks = layout.solids ?? [];
   if (marks.length && solids) {
     // (its attributes: drawn as it is, nothing round it)
@@ -673,7 +671,7 @@ export function layoutEmf(
   }
   // GDI: the same pixels, blended in over the page - its alpha premultiplied,
   // the rows bottom up, as a DIB has them
-  if (marks.length && solids?.rgba && solids.rgba.length === solids.width * solids.height * 4) {
+  if (marks.length && solids) {
     const { width, height, rgba } = solids;
     const l = X(solids.bounds.min.x);
     const t = Y(solids.bounds.max.y);
@@ -719,87 +717,21 @@ export function layoutEmf(
         }
       }
     });
-  } else if (marks.length) {
-    select(NULL_PEN);
-    const brushes = new Map<number, number>();
-    const fillWith = (color: number) => {
-      let h = brushes.get(color);
-      if (h == null) {
-        h = brush(color);
-        brushes.set(color, h);
-      }
-      select(h);
-    };
-    const filled = (pts: readonly (readonly [number, number])[], color: number) => {
-      if (!solids) {
-        w.plus(PLUS.FILL_POLYGON, SOLID, 8 + 8 * pts.length, (v) => {
-          v.setUint32(0, argb(color), true);
-          v.setUint32(4, pts.length, true);
-          plusPoints(v, 8, pts);
-        });
-      }
-      fillWith(color);
-      poly(EMR.POLYGON, pts);
-    };
-    for (const m of marks) {
-      if (m.kind === "stick") {
-        const len = Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y);
-        if (len < 1e-9) continue;
-        const nx = (-(m.b.y - m.a.y) / len) * (m.width / 2);
-        const ny = ((m.b.x - m.a.x) / len) * (m.width / 2);
-        filled(
-          points([
-            { x: m.a.x + nx, y: m.a.y + ny },
-            { x: m.b.x + nx, y: m.b.y + ny },
-            { x: m.b.x - nx, y: m.b.y - ny },
-            { x: m.a.x - nx, y: m.a.y - ny },
-          ]),
-          colorRef(m.color),
-        );
-        continue;
-      }
-      for (let k = 0; k < BALL_STEPS; k++) {
-        const u = 1 - k / BALL_STEPS; // (1 at the edge, nearer 0 towards the light)
-        const r = m.r * u;
-        const c = {
-          x: m.c.x + 2 * m.r * BALL_SHADE.focus.x * (1 - u),
-          y: m.c.y + 2 * m.r * BALL_SHADE.focus.y * (1 - u),
-        };
-        const color = colorRef(ballShade(m.color, u));
-        if (!solids) {
-          w.plus(PLUS.FILL_ELLIPSE, SOLID, 20, (v) => {
-            v.setUint32(0, argb(color), true);
-            plusBox(v, 4, c, r);
-          });
-        }
-        fillWith(color);
-        ellipse(c, r);
-      }
-    }
-    select(NULL_BRUSH);
-    for (const h of brushes.values()) remove(h);
   }
 
-  // measurements over the molecules in 3D: the fan faint (for EMF+; GDI
-  // has no way to fill faintly), the lines as bands, the value on its white
-  // ground. Where the molecules are the bitmap - EMF+'s where `solids` is
-  // given, GDI's where its pixels are - their lines and fans are in it, in
-  // depth among the atoms, and only the values are written over it.
+  // measurements over the molecules in 3D: their lines and fans are in the
+  // molecules' bitmap, in depth among the atoms; only the values are
+  // written over it, each on its white ground
   const measures = layout.measures ?? [];
   if (measures.length) {
-    const inPlus = marks.length > 0 && !!solids;
-    const inGdi = marks.length > 0 && !!solids?.rgba && solids.rgba.length === solids.width * solids.height * 4;
     select(NULL_PEN);
     const brushes = new Map<number, number>();
-    const fill = (pts: readonly (readonly [number, number])[], color: number, alpha = 1, gdi = true, plus = true) => {
-      if (plus) {
-        w.plus(PLUS.FILL_POLYGON, SOLID, 8 + 8 * pts.length, (v) => {
-          v.setUint32(0, ((Math.round(alpha * 255) << 24) | (argb(color) & 0xffffff)) >>> 0, true);
-          v.setUint32(4, pts.length, true);
-          plusPoints(v, 8, pts);
-        });
-      }
-      if (!gdi) return;
+    const fill = (pts: readonly (readonly [number, number])[], color: number, alpha = 1) => {
+      w.plus(PLUS.FILL_POLYGON, SOLID, 8 + 8 * pts.length, (v) => {
+        v.setUint32(0, ((Math.round(alpha * 255) << 24) | (argb(color) & 0xffffff)) >>> 0, true);
+        v.setUint32(4, pts.length, true);
+        plusPoints(v, 8, pts);
+      });
       let h = brushes.get(color);
       if (h == null) {
         h = brush(color);
@@ -811,14 +743,6 @@ export function layoutEmf(
     const white = colorRef("#ffffff");
     for (const m of measures) {
       const color = colorRef(m.color);
-      if (!inPlus) for (const tri of m.fan) fill(points(tri), color, m.fanOpacity, false);
-      for (const [a, b] of inPlus && inGdi ? [] : m.lines) {
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        if (len < 1e-9) continue;
-        const nx = (-(b.y - a.y) / len) * (m.width / 2);
-        const ny = ((b.x - a.x) / len) * (m.width / 2);
-        fill(points([{ x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, { x: b.x - nx, y: b.y - ny }, { x: a.x - nx, y: a.y - ny }]), color, 1, !inGdi, !inPlus);
-      }
       const box = measureLabelBox(m, family);
       fill(points([box.min, { x: box.max.x, y: box.min.y }, box.max, { x: box.min.x, y: box.max.y }]), white, 0.9);
       writeRun({ x: box.baseline.x, y: box.baseline.y, size: m.size, text: m.text }, color);
@@ -891,27 +815,6 @@ export function layoutEmf(
     at += r.length;
   }
   return { emf, widthPt: (widthPx * 72) / 96, heightPt: (heightPx * 72) / 96 };
-}
-
-/** How many discs a ball is drawn with. */
-const BALL_STEPS = 12;
-
-/**
- * A ball's colour `u` of the way from its lit spot (0) to its edge (1): the
- * SVG gradient's stops - light, its own colour at 0.6, dark - between.
- */
-function ballShade(color: string, u: number): string {
-  const light = shadeOf(color, BALL_SHADE.light);
-  const dark = shadeOf(color, -BALL_SHADE.dark);
-  return u <= 0.6 ? mixHex(light, color, u / 0.6) : mixHex(color, dark, (u - 0.6) / 0.4);
-}
-
-/** Two colours (#rrggbb) mixed, `t` of the way from the first to the second. */
-function mixHex(a: string, b: string, t: number): string {
-  const n = (h: string) => parseInt(h.replace("#", ""), 16);
-  const x = n(a), y = n(b);
-  const ch = (shift: number) => Math.round(((x >> shift) & 0xff) * (1 - t) + ((y >> shift) & 0xff) * t);
-  return "#" + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
 }
 
 /** The records of an EMF, as type and body; null if it is not one. */

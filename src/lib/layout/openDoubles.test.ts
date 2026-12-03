@@ -248,10 +248,11 @@ describe("the wavy bond of an odd cumulene's double bond: the run's far end take
 
 describe("the wavy bond's end, where both ends have two groups", () => {
   it("is the end with a free group, though the end listed first has none: the bond to each centre kept plain", () => {
-    // (C0=C1; C0's groups 2 and 3 and C1's group 5 each a stereocentre - a wedge narrow there - C1's group 4 a methyl)
+    // (C0=C1; C0's groups 2 and 3 and C1's group 5 each a stereocentre - a CH bearing the double bond's carbon, a wedged methyl (6, 7, 8)
+    //  and an OH (9, 10, 11), its four groups unlike - C1's group 4 a methyl)
     const atoms: Atom[] = [
-      [0, 0], [1.3, 0], [-0.7, 1.1], [-0.7, -1.1], [2, 1.1], [2, -1.1], [-0.2, 2.2], [-0.2, -2.2], [1.5, -2.2],
-    ].map(([x, y], i) => ({ id: i, x, y, el: "C" }));
+      [0, 0], [1.3, 0], [-0.7, 1.1], [-0.7, -1.1], [2, 1.1], [2, -1.1], [-0.2, 2.2], [-0.2, -2.2], [1.5, -2.2], [-1.9, 1.3], [-1.9, -1.3], [3.2, -1.3],
+    ].map(([x, y], i) => ({ id: i, x, y, el: i >= 9 ? "O" : "C" }));
     const bonds: Bond[] = [
       { a1: 0, a2: 1, order: 2, stereo: "either" },
       { a1: 0, a2: 2, order: 1 },
@@ -261,6 +262,9 @@ describe("the wavy bond's end, where both ends have two groups", () => {
       { a1: 2, a2: 6, order: 1, stereo: "up", narrow: 2 },
       { a1: 3, a2: 7, order: 1, stereo: "down", narrow: 3 },
       { a1: 5, a2: 8, order: 1, stereo: "up", narrow: 5 },
+      { a1: 2, a2: 9, order: 1 },
+      { a1: 3, a2: 10, order: 1 },
+      { a1: 5, a2: 11, order: 1 },
     ];
     const wavy = unspecifiedDoubles(atoms, bonds).flatMap((b, k) => (b.stereo === "wavy" ? [k] : []));
     expect(wavy).toEqual([3]);

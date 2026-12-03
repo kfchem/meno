@@ -354,10 +354,28 @@ describe("a bridged system drawn bond by bond, a bold bond its near edge (norbor
     const atoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: out.x[i], y: out.y[i], hs: a.hs ?? 0, el: a.el, ...(out.depth[i] != null ? { z: out.depth[i]!, centre: true } : {}) }));
     return { atoms, bonds: input.bonds.map(({ a, b, order }): DrawnBond => ({ a, b, order })) };
   };
+  /** Whether bond `k` is in a ring: another way round from one end to the other. A bold bond out of a ring is a line, read as a wedge. */
+  const inRing = (bonds: readonly DrawnBond[], k: number) => {
+    const [from, to] = [bonds[k].a, bonds[k].b];
+    const seen = new Set([from]);
+    const todo = [from];
+    while (todo.length) {
+      const n = todo.pop()!;
+      for (const [j, b] of bonds.entries()) {
+        if (j === k || (b.a !== n && b.b !== n)) continue;
+        const m = b.a === n ? b.b : b.a;
+        if (m === to) return true;
+        if (seen.has(m)) continue;
+        seen.add(m);
+        todo.push(m);
+      }
+    }
+    return false;
+  };
   /** The ring bond nearest the viewer, by the depth drawn: the one a chemist draws bold. */
   const nearest = (d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }) =>
     d.bonds
-      .map((b, k) => ({ k, z: (d.atoms[b.a].z ?? -Infinity) + (d.atoms[b.b].z ?? -Infinity), ring: d.atoms[b.a].el === "C" && d.atoms[b.b].el === "C" }))
+      .map((b, k) => ({ k, z: (d.atoms[b.a].z ?? -Infinity) + (d.atoms[b.b].z ?? -Infinity), ring: d.atoms[b.a].el === "C" && d.atoms[b.b].el === "C" && inRing(d.bonds, k) }))
       .filter((b) => b.ring)
       .sort((p, q) => q.z - p.z)[0].k;
   const marked = (d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, k: number) => ({ atoms: d.atoms, bonds: d.bonds.map((b, j) => (j === k ? { ...b, bold: true } : b)) });

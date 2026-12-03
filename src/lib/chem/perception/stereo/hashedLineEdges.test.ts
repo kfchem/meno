@@ -49,8 +49,11 @@ describe("what counts as a group of the end", () => {
 
 describe("a hashed wedge drawn the wrong way round, read only where the text allows", () => {
   const reversed = (group: { atom: DrawnAtom; order?: 1 | 2 }[], first: DrawnAtom) => build(first, group, { wedge: { narrow: 4, stereo: "down" } });
-  it("narrow at a group of two others (an NMe2, an isopropyl): states nothing", () => {
-    expect(tetra(reversed([{ atom: at("C", 3, -0.5, -2) }, { atom: at("C", 3, 0.5, -2) }], at("N", 0, 0, -1)))).toBeUndefined();
+  it("narrow at a group of two others that is a place for a stereocentre (an isopropyl): states nothing; at an amine's N, no place: read", () => {
+    expect(tetra(reversed([{ atom: at("C", 3, -0.5, -2) }, { atom: at("C", 3, 0.5, -2) }], at("N", 0, 0, -1)))).toEqual(
+      tetra(build(at("N", 0, 0, -1), [{ atom: at("C", 3, -0.5, -2) }, { atom: at("C", 3, 0.5, -2) }], { wedge: { narrow: 0, stereo: "down" } })),
+    );
+    expect(tetra(reversed([{ atom: at("C", 3, -0.5, -2) }, { atom: at("C", 3, 0.5, -2) }], at("N", 0, 0, -1)))).toBeDefined();
     expect(tetra(reversed([{ atom: at("C", 3, -0.5, -2) }, { atom: at("C", 3, 0.5, -2) }], at("C", 1, 0, -1)))).toBeUndefined();
     // (and at an OH it is read: the control)
     expect(tetra(reversed([], at("O", 1, 0, -1)))).toBeDefined();

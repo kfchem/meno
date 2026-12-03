@@ -3,7 +3,7 @@ import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { guideSides, guideWidth } from "./guiding";
 
-const none = { shiftKey: false, metaKey: false, ctrlKey: false };
+const none = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
 const world = (cx: number, cy: number) => ({ x: cx, y: cy });
 
 function page() {

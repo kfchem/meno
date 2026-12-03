@@ -19,7 +19,7 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { chemistryLine, offerDone, enterDoes, fieldRows, notDrawnSaid, readingParts, readingSaid, readSmiles } from "./quickAddSmiles";
+import { chemistryLine, offerDone, enterDoes, fieldRows, lookedUpNotAdded, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type QuickAddAsk } from "./quickAddSmiles";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
@@ -232,7 +232,8 @@ const opens = (id: string): id is (typeof OPENS)[number] => (OPENS as readonly s
  * those that take what the wire carries.
  * It stands up and to the right of that point, inside the canvas, and
  * closes on a choice, on Escape, on a press anywhere else and on a turn of
- * the wheel.
+ * the wheel. A name looked up from it arrives all the same where it was
+ * closed by anything but Escape (./quickAddSmiles `sendLookUp`).
  */
 export default function QuickAdd({
   x,
@@ -248,6 +249,7 @@ export default function QuickAdd({
   onSmiles,
   onNamed,
   onFound,
+  onSaid,
   onCoordinates,
   onOutput,
   onStep,
@@ -280,8 +282,14 @@ export default function QuickAdd({
   onSmiles: (smiles: string) => Promise<void>;
   /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label. */
   onNamed?: (label: string) => void;
-  /** A compound found by its name through the plugin filling the names role (`service`, its name), chosen to be drawn: done, or failing with what to say (chem/nameLookup). */
-  onFound?: (found: NamedStructure, service: string) => Promise<void>;
+  /**
+   * A compound found by its name through the plugin filling the names role (`service`, its name), chosen to be drawn: done, or
+   * failing with what to say (chem/nameLookup) - put down where Quick Add was opened, should it have closed meanwhile by anything but
+   * Escape (`ask`: utils/quickAddSmiles `putDownFound`).
+   */
+  onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk) => Promise<void>;
+  /** What a name looked up brought instead of a structure, once Quick Add has closed: said on the page, as what was asked and did not come is. */
+  onSaid?: (words: string) => void;
   /** Coordinates pasted in the SMILES field - a paper's, copied from a PDF: the structures they hold, shown before they are placed (lib/io/coordinates). */
   onCoordinates?: (structures: CoordinateStructure[]) => void;
   /** A calculation's output pasted whole in the SMILES field (lib/calc/probe `outputKindIn`): read as one opened is, put down where Quick Add was opened. */
@@ -302,6 +310,11 @@ export default function QuickAdd({
   const ref = useRef<HTMLDivElement>(null);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
+  // (what a name looked up from it hears of it: Escape lets the look-up go, any other closing only closes - ./quickAddSmiles)
+  const [ask] = useState(quickAddAsk);
+  useEffect(() => {
+    if (leaving) quickAddClosed(ask, "elsewhere");
+  }, [leaving, ask]);
   // (opened: a guide's step waiting for it goes on)
   useEffect(() => guideNotice("quick-add"), []);
   // (and what reads a SMILES started, should it be at hand, so that the first one typed waits for no start - not for a wire's calculations, which have no field)
@@ -310,8 +323,15 @@ export default function QuickAdd({
   }, [wired]);
   useEffect(() => {
     if (leaving) return;
-    // (a press elsewhere only closes it; a turn of the wheel closes it and zooms; Escape closes it - none while a question is asked: ./quickAddLeave)
-    const { outside, key: onKey } = quickAddLeaves((t) => !!ref.current?.contains(t as Node), onClose);
+    // (a press elsewhere only closes it; a turn of the wheel closes it and zooms; Escape closes it, and lets a look-up it waits for
+    //  go - none while a question is asked: ./quickAddLeave)
+    const { outside, key: onKey } = quickAddLeaves(
+      (t) => !!ref.current?.contains(t as Node),
+      (by) => {
+        quickAddClosed(ask, by);
+        onClose();
+      },
+    );
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("wheel", outside, true);
     window.addEventListener("keydown", onKey, true);
@@ -320,7 +340,7 @@ export default function QuickAdd({
       window.removeEventListener("wheel", outside, true);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [onClose, leaving]);
+  }, [onClose, leaving, ask]);
   // (a key typed with no icon chosen: the SMILES field opens with it - typing is what a first-time chemist tries - an input
   //  method's composing there: ./quickAddLeave `typedIntoQuickAdd`)
   const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
@@ -416,7 +436,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -499,6 +519,8 @@ function SmilesField({
   onSmiles,
   onNamed,
   onFound,
+  onSaid,
+  ask,
   onCoordinates,
   onOutput,
 }: {
@@ -510,7 +532,10 @@ function SmilesField({
   seed?: { text: string; n: number } | null;
   onSmiles: (smiles: string) => Promise<void>;
   onNamed?: (label: string) => void;
-  onFound?: (found: NamedStructure, service: string) => Promise<void>;
+  onFound?: (found: NamedStructure, service: string, ask: QuickAddAsk) => Promise<void>;
+  onSaid?: (words: string) => void;
+  /** The Quick Add it is in, as a look-up sent from it hears of it: let go by Escape, or closed otherwise and going on. */
+  ask: QuickAddAsk;
   onCoordinates?: (structures: CoordinateStructure[]) => void;
   onOutput?: (text: string) => void;
 }) {
@@ -545,9 +570,9 @@ function SmilesField({
   const [looked, setLooked] = useState<{ name: string; going: true } | { name: string; found: NameFound } | null>(null);
   const [pick, setPick] = useState(0);
   const several = looked && "found" in looked && "found" in looked.found && looked.found.found.length > 1 ? looked.found : null;
-  // (each lookup's own number: one asked again, or the text changed, and an answer that comes after is dropped)
+  // (each lookup's own number: one asked again, or the text changed, and an answer that comes after is dropped - not Quick Add
+  //  closed, but by Escape: a look-up sent arrives where it was asked for: ./quickAddSmiles `sendLookUp`)
   const asked = useRef(0);
-  useEffect(() => () => void (asked.current += 1), []);
   // (a SMILES being read: a second Enter as quick as the first finds it so, though React has not drawn the first's yet)
   const reading = useRef(false);
   // (a compound found that a plugin missing kept from being drawn: drawn once that plugin is added, not looked up again)
@@ -582,17 +607,21 @@ function SmilesField({
         setBusy(false);
       });
   };
-  /** A compound found drawn; or why not, said under the field. */
-  const draw = (f: NamedStructure) => {
+  /** A compound found (by the name `name`) drawn; or why not, said under the field - or, Quick Add closed since, on the page. */
+  const draw = (f: NamedStructure, name: string) => {
     if (!finder || !onFound) return;
     foundAgain.current = null;
     reading.current = true;
     setBusy(true);
     setError(null);
-    void onFound(f, finder.name)
+    void onFound(f, finder.name, ask)
       .catch((e: unknown) => {
         // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
         const r = notDrawnSaid(e, "compound", rolePlugin("smiles")?.name ?? "Its plugin");
+        if (ask.closed) {
+          if (!ask.cancelled) onSaid?.(lookedUpNotAdded(name, r, finder.name));
+          return;
+        }
         foundAgain.current = r.needs ? f : null;
         setError(r.error);
         setNeeds(r.needs);
@@ -602,7 +631,7 @@ function SmilesField({
         setBusy(false);
       });
   };
-  /** The text looked up, as the chemist chose: one found drawn at once, several offered, none or an error said. */
+  /** The text looked up, as the chemist chose: one found drawn at once, several offered, none or an error said - or, Quick Add closed since, said on the page. */
   const lookUp = (name: string) => {
     if (!finder || offline || finderAway) return;
     const mine = ++asked.current;
@@ -610,13 +639,21 @@ function SmilesField({
     setNeeds(null);
     setPick(0);
     setLooked({ name, going: true });
-    void lookUpName(finder, name)
-      .catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", finder.name) }))
-      .then((found) => {
-        if (asked.current !== mine) return;
-        setLooked({ name, found });
-        if ("found" in found && found.found.length === 1) draw(found.found[0]);
-      });
+    void sendLookUp(
+      name,
+      finder.name,
+      () => lookUpName(finder, name).catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", finder.name) })),
+      ask,
+      () => asked.current === mine,
+      {
+        inField: (found) => {
+          setLooked({ name, found });
+          if ("found" in found && found.found.length === 1) draw(found.found[0], name);
+        },
+        draw: (f) => draw(f, name),
+        say: (words) => onSaid?.(words),
+      },
+    );
   };
   const going = !!looked && "going" in looked;
   // (the lines under the field, each said once here)
@@ -633,7 +670,7 @@ function SmilesField({
         const smiles = text.trim();
         if (!smiles || busy || going || reading.current) return;
         const does = enterDoes(shown, choice, !!several);
-        if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)]);
+        if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)], looked!.name);
         else if (does === "look up") lookUp(smiles);
         else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
         else read(smiles);
@@ -709,7 +746,8 @@ function SmilesField({
             service={finder.name}
             onChoose={(i) => {
               setPick(i);
-              draw(several.found[i]);
+              // (one drawn at a time: a second chosen while the first is read is not drawn over it)
+              if (!reading.current) draw(several.found[i], looked!.name);
             }}
           />
         )}
@@ -750,7 +788,7 @@ function SmilesField({
                   setError(null);
                   setNeeds(null);
                 };
-                offerDone(needs, foundAgain.current, text, reading.current, { read, draw, letGo });
+                offerDone(needs, foundAgain.current, text, reading.current, { read, draw: (f) => draw(f, looked?.name ?? text.trim()), letGo });
               }}
             />
           </div>
