@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
-import { arrowsIn, cornersOf, inBox, inLasso, marksAtOf, middleOf, molecules3dIn, turnReference, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
+import { arrowsIn, cornersOf, inBox, inLasso, marksAtOf, middleOf, molecules3dIn, turnStops, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -383,8 +383,8 @@ export default function Selection2D() {
     const gesture = `turn-${performance.now()}`;
     // (a ring in perspective with no depth: its depth stored as the turn begins, so the turn keeps the compound - chem/depthHeld)
     if (st.sel.atoms.size) store.getState().holdRecognisedDepth(st.sel.atoms, gesture);
-    // (the steps are the drawing's own: from the direction of a bond of it)
-    const reference = turnReference(st.model, st.sel.atoms);
+    // (the steps are the drawing's own: from the direction of a bond of it; and it stops where any bond of it stands upright or level)
+    const stops = turnStops(st.model, st.sel.atoms);
     let pause: number | null = null;
     let frame: number | null = null;
     let last = p0;
@@ -421,7 +421,7 @@ export default function Selection2D() {
     // (one turn a frame, every turn laying the drawing out again: the angle shown springs to its step - as a bond's does - or, let go of the steps, eases to the pointer's; frames go on while it is on its way)
     const frameAt = (now: number) => {
       frame = null;
-      const next = turnFrame(g, pointed(), reference, now);
+      const next = turnFrame(g, pointed(), stops, now);
       g = next.gesture;
       lay(g.shown);
       if (next.onItsWay) frame = window.requestAnimationFrame(frameAt);
@@ -459,7 +459,7 @@ export default function Selection2D() {
       if (frame != null) window.cancelAnimationFrame(frame);
       frame = null;
       // (dropped where it is heading, the step - or the pointer's angle, once let go of them - never an angle the spring is passing through)
-      const drop = turnDropped(g, pointed(), reference);
+      const drop = turnDropped(g, pointed(), stops);
       if (drop != null) lay(drop);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);

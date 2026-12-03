@@ -1,6 +1,6 @@
 /**
  * The reader reads a configuration only where the core's candidates put a centre (./candidates): a wedge at a metal of the d or
- * f block, or at an N+ with an H, states none, and says why; a centre of four groups or of three and a lone pair it keeps reads
+ * f block, or at an N+ with an H whose amine's N turns over, states none, and says why; a centre of four groups or of three and a lone pair it keeps reads
  * as before. Drawn by the layout engine from SMILES, as the chemist's drawing would be.
  */
 import { describe, expect, it } from "vitest";
@@ -42,6 +42,11 @@ describe("the reader takes a centre where the core's candidates put one", () => 
     const r = read("C[N@@H+](CC)CCC");
     expect(r.centres).toEqual([]);
     for (const why of r.unread) expect(why).toBe("it is an N+ with an H, which loses its configuration through the free amine (Meno's rule), so a wedge at it states none");
+  });
+
+  it("a wedge at an N+ with an H reads where its amine's N keeps its configuration: an N-chloroaziridinium's, as its amine's", () => {
+    expect(read("C[C@@H]1[N@H+](Cl)C1")).toEqual(read("C[C@@H]1[N@](Cl)C1"));
+    expect(read("C[C@@H]1[N@H+](Cl)C1").centres).toEqual(["C", "N"]);
   });
 
   it("a quaternary ammonium, a phosphonium with an H, a silane, a sulfoxide, a sulfonium, a phosphine and a carbon read as before", () => {

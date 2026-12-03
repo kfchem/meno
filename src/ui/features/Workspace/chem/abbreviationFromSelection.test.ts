@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
 import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import type { Model } from "../store/types";
 import { abbreviationFromSelection, stereoNotKept } from "./abbreviationFromSelection";
+import { undrawnHydrogens } from "./drawing";
 
 const atom = (id: number, x: number, y: number, el = "C") => ({ id, x, y, r: 0.9, el });
 // an ethyl ester's ethoxy, drawn out: C1-C2(=O3)-O4-C5-C6, and a methyl on C1's other side, C7
@@ -160,6 +162,67 @@ describe("a selection saved as an abbreviation", () => {
     expect(readSmiles((made as { smiles: string }).smiles).atoms.filter((a) => a.el === "C")).toHaveLength(10);
     // (all three kinds at once)
     expect(stereoNotKept([{ stereo: "up" }], true, true)).toBe("Its wedges, the cis or trans of its double bonds and its perspective drawing, and any configuration it shows, are not kept: an abbreviation has no stereo.");
+  });
+
+  // each group atom's H in a saved SMILES read back, by the core's one count (bracket H as written, else the valence's)
+  const savedHs = (smiles: string) => {
+    const read = readSmiles(smiles);
+    return hydrogenCounts(read.atoms, read.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order }))).slice(1);
+  };
+  const pageHs = (m: Model, ids: number[]) => ids.map((id) => undrawnHydrogens(m).get(id));
+  const saved = (m: Model, ids: number[]) => abbreviationFromSelection(m, new Set(ids)) as { smiles: string };
+  const bond = (id: number, a: number, b: number, order: 1 | 2 | 3 = 1) => ({ id, a, b, order });
+
+  it("is saved with each atom's hydrogens as the page counts them, and comes back as the group selected", () => {
+    // the ethoxycarbonyl: C2 none, O3 and O4 none, C5 two, C6 three - the page's count
+    expect(savedHs(saved(ester, [2, 3, 4, 5, 6]).smiles)).toEqual(pageHs(ester, [2, 3, 4, 5, 6]));
+    // a nitro group on a methyl, written with its charges: N+ with =O and O-, no H on any - saved with both charges
+    const nitro: Model = {
+      atoms: [atom(1, 0, 0), { ...atom(2, L, 0, "N"), charge: 1 }, atom(3, 2 * L, L, "O"), { ...atom(4, 2 * L, -L, "O"), charge: -1 }],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3, 2), bond(13, 2, 4)],
+    };
+    expect(saved(nitro, [2, 3, 4])).toEqual({ smiles: "*[N+](=O)[O-]" });
+    // a cyclohexyl on a methyl: a ring of six CH2 but the CH it hangs by
+    const ring = Array.from({ length: 6 }, (_, k) => atom(k + 2, L * (1 + Math.cos((k * Math.PI) / 3)), L * Math.sin((k * Math.PI) / 3)));
+    const cyclohexyl: Model = {
+      atoms: [atom(1, -L, 0), ...ring],
+      bonds: [bond(11, 1, 2), ...ring.map((_, k) => bond(12 + k, k + 2, ((k + 1) % 6) + 2))],
+    };
+    const ringIds = [2, 3, 4, 5, 6, 7];
+    expect(savedHs(saved(cyclohexyl, ringIds).smiles)).toEqual([1, 2, 2, 2, 2, 2]);
+    // a vinyl, CH=CH2: a double bond, one H and two
+    const vinyl: Model = { atoms: [atom(1, 0, 0), atom(2, L, 0), atom(3, 2 * L, L)], bonds: [bond(11, 1, 2), bond(12, 2, 3, 2)] };
+    expect(saved(vinyl, [2, 3])).toEqual({ smiles: "*C=C" });
+    // a hydroxy with its H drawn as an atom: O with one H, the same group as one with its H not drawn
+    const hydroxy: Model = { atoms: [atom(1, 0, 0), atom(2, L, 0, "O"), atom(3, 2 * L, 0, "H")], bonds: [bond(11, 1, 2), bond(12, 2, 3)] };
+    expect(saved(hydroxy, [2, 3])).toHaveProperty("smiles");
+    // a methoxy, hanging by its O: O none, CH3
+    const methoxy: Model = { atoms: [atom(1, 0, 0), atom(2, L, 0, "O"), atom(3, 2 * L, 0)], bonds: [bond(11, 1, 2), bond(12, 2, 3)] };
+    expect(saved(methoxy, [2, 3])).toEqual({ smiles: "*OC" });
+  });
+
+  it("carries no query's least number of hydrogens as the atom's count: the page's count is carried", () => {
+    // an ethyl whose CH3 bears a query's "at least one H": the page counts three H on it, and three are saved - never one
+    const query: Model = { atoms: [atom(1, 0, 0), atom(2, L, 0), { ...atom(3, 2 * L, 0), hCount: 1 }], bonds: [bond(11, 1, 2), bond(12, 2, 3)] };
+    expect(saved(query, [2, 3])).toEqual({ smiles: "*CC" });
+  });
+
+  it("is not saved where it would come back as another compound: a group holding a dative bond", () => {
+    // C1-C2H2-N3H2->B4H3, an amine-borane on a methyl: the N lends its lone pair to the B, the arrow taking none of the N's
+    // valence nor the B's (N two H, B three). A SMILES has no such bond: put down again, the N-B bond is a plain one, which takes
+    // one of each - an aminoborane, CH2-NH-BH2 - so the group is not saved, and the chemist is told why.
+    const borane: Model = {
+      atoms: [atom(1, 0, 0), atom(2, L, 0), atom(3, 2 * L, 0, "N"), atom(4, 3 * L, 0, "B")],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3), { ...bond(13, 3, 4), dative: true }],
+    };
+    expect(pageHs(borane, [2, 3, 4])).toEqual([2, 2, 3]);
+    expect(abbreviationFromSelection(borane, new Set([2, 3, 4]))).toEqual({ problem: "It holds a dative bond, which an abbreviation cannot hold yet." });
+    // C1-C2H2-N3(C5)(C6)->O4, an amine oxide drawn with its arrow: not saved either, for the same reason
+    const oxide: Model = {
+      atoms: [atom(1, 0, 0), atom(2, L, 0), atom(3, 2 * L, 0, "N"), atom(4, 3 * L, 0, "O"), atom(5, 2 * L, L), atom(6, 2 * L, -L)],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3), { ...bond(13, 3, 4), dative: true }, bond(14, 3, 5), bond(15, 3, 6)],
+    };
+    expect(abbreviationFromSelection(oxide, new Set([2, 3, 4, 5, 6]))).toEqual({ problem: "It holds a dative bond, which an abbreviation cannot hold yet." });
   });
 
   it("says why where it cannot be one", () => {

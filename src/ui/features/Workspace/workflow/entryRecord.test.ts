@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FREQUENCY, geometryKey } from "../../../../lib/entry";
 import { entryOfSet, type SetEntry } from "./entries";
-import { constitutionOf, runMeno } from "./meno";
+import { compoundKey, runMeno } from "./meno";
 import { speciesKept } from "./run";
 import type { StepKind } from "./kinds";
 
@@ -65,7 +65,7 @@ describe("the fixed numbering, on the steps there are", () => {
 
 describe("a molecule's species through Meno's own steps", () => {
   it("tells an anion read from a calculation from its neutral, though its atoms carry no charge", () => {
-    expect(constitutionOf(water(1, 0, undefined, { charge: -1, multiplicity: 2 }))).not.toBe(constitutionOf(water(1, 0)));
+    expect(compoundKey(water(1, 0, undefined, { charge: -1, multiplicity: 2 }))).not.toBe(compoundKey(water(1, 0)));
     const out = runMeno("duplicates", [water(1, 0, -76.4, { charge: -1, multiplicity: 2 }), water(2, 0, -76.4)], "molecules");
     expect(out.ok && out.kept.length).toBe(2);
   });

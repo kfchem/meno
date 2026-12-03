@@ -24,7 +24,7 @@ import type { WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { nameOf, setMembers } from "../workflow/entries";
 import { kindInfo } from "../workflow/kinds";
-import { drawnSmiles, drawnWritten } from "../workflow/structuresTable";
+import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
 import { inScope, readSeenId, seenId, SEEN_KINDS, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
 
 /** A tool's answer: what it found, or why not, in plain words. */

@@ -107,7 +107,7 @@ holds whole: the file is read (before, either failed as it was read).
 
 | What | How | Why |
 |---|---|---|
-| A double bond of either configuration | The double bond as it is, and a wavy bond on a single substituent beside it (on an odd cumulene's double bond, a butatriene's, beside the run's ends): never on a bond to another stereocentre; on both substituents of an end that has two, where no end has one free; none where the drawing shows no configuration anyway (a substituent straight on, or an end with none). Read so, it has no cis or trans, wherever its ends lie (V2000's 3, V3000's CFG=2, in a MOL file or a reaction's): identity, Clean-up and the rest read none from its drawing (until 2026-11-06 the drawing's shape was read as E or Z). | IUPAC ST-4.4 prefers this; it does not accept a crossed double bond for general use. |
+| A double bond of either configuration | The double bond as it is, and a wavy bond on a single substituent beside it (on an odd cumulene's double bond, a butatriene's, beside the run's ends): never on a bond to another stereocentre (one the page reads as a centre: an isopropyl's CH, wedged, its two methyls alike, is none, and its side takes the wavy bond as any other); on both substituents of an end that has two, where no end has one free; none where the drawing shows no configuration anyway (a substituent straight on, or an end with none). Read so, it has no cis or trans, wherever its ends lie (V2000's 3, V3000's CFG=2, in a MOL file or a reaction's): identity, Clean-up and the rest read none from its drawing (until 2026-11-06 the drawing's shape was read as E or Z). | IUPAC ST-4.4 prefers this; it does not accept a crossed double bond for general use. |
 | A hydrogen bond (type 10) | Dotted: round dots a line and a half wide, three line widths apart, at least three. | GR-1.8: partial bonds dotted, at least three dots; GR-1.3: gaps of 2 to 4 line widths. |
 | A coordination bond (type 9; V3000's DISP=COORD, or no DISP) | A plain line, its first atom kept as the donor: written back as type 9, read back plain. A type 9 with no DISP was drawn as a dative arrow before. | GR-1.7.1: a coordination bond to a single atom is a plain single bond; a dative arrow for it is not acceptable, nor (GR-1.7) a dashed bond. |
 | A coordination bond the file shows as DATIVE (V3000) | A dative arrow, from the first atom to the second - the file's own choice; an arrow drawn in Meno is written so (DISP=DATIVE), and comes back an arrow. | |
@@ -633,10 +633,15 @@ with the bond to atom 4 behind the plane of atoms 1, 2 and 3, 1 where they
 turn clockwise, 2 where counterclockwise; 3 for a centre at a wavy bond
 (`lib/chem/ctfileParity`). It is worked out from the wedges the file
 carries, so the two never disagree: a reader that takes the parity finds
-what one that reads the wedges finds. Not written: a parity for a centre
-by its lone pair (the text defines it for four atoms only), and the 3 the
-text gives an unmarked stereocentre - such an atom is written 0, as a
-centre the drawing does not mark (telling a stereocentre from a centre of
+what one that reads the wedges finds. The centres and their hydrogens are
+those Meno reads everywhere else: each atom's hydrogens as the core counts
+them (an H-phosphinate's P(V) carries one, its fourth group), and a centre
+at a wavy bond wherever the core finds a place for a stereocentre - a
+carbon of four groups, and a sulfoxide's S or a phosphine's P by its lone
+pair, each written 3. Not written: a 1 or 2 for a centre by its lone pair
+(the text numbers four atoms round a centre), and the 3 the text gives an
+unmarked stereocentre - such an atom is written 0, as a centre the drawing
+does not mark (telling a stereocentre from a centre of
 two alike groups is the identity's search, not the writer's). A wedge
 that sets nothing (an isopropyl's CH) has its parity as any wedge, the
 file stating what the drawing states (2026-11-20; before, every atom's

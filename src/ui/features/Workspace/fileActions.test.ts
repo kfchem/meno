@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   drawingLayout,
   drawingSvg,
@@ -17,7 +17,7 @@ import {
 import { optionsFor, WRITERS } from "../../../lib/io/writers";
 import { heldElsewhere, setSavedPathOf, writingTo } from "../../../lib/doc/savers";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
-import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, runsWidth } from "../../../lib/chem/layout2d";
+import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, runsWidth, SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { MARK_HALF_HEIGHT, MARK_SCALE, MARKS_APART, STEREO_GAP, stereoPlaces, stereoTextEms } from "./chem/marks";
 import { ACS_1996, DEFAULT_STYLE_CHOICE, RSC, styleOf } from "../../../lib/chem/style";
 import { labelFont } from "../../../lib/chem/labelFonts";
@@ -26,6 +26,25 @@ import { readStructures } from "../../../lib/io/structures";
 import type { OptionValues } from "../../../lib/options";
 import { readPdb } from "../../../lib/chem/pdb";
 import { readMolfile } from "../../../lib/chem/ctfile";
+
+// (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: an image of them where they are, or, `drawn` false, none)
+const drawing = vi.hoisted(() => ({ drawn: true }));
+vi.mock("./render3d", async (real) => {
+  const own = await real<typeof import("./render3d")>();
+  const { solidsBounds } = await import("../../../lib/chem/layout2d");
+  return {
+    ...own,
+    withSolidsImage: (_ms: unknown, layout: Parameters<typeof own.withSolidsImage>[1]) => {
+      const bounds = drawing.drawn ? solidsBounds(layout.solids ?? []) : null;
+      if (!bounds) return null;
+      layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds };
+      return { png: new Uint8Array(4), rgba: new Uint8Array(4), width: 1, height: 1, bounds };
+    },
+  };
+});
+afterEach(() => {
+  drawing.drawn = true;
+});
 
 /** Fe and a five-ring of carbons round the z axis above it, bound to it through all of them: a half-sandwich, synthetic. */
 const halfSandwich = (id = 1) => ({
@@ -268,13 +287,13 @@ describe("drawingSvg", () => {
       bonds: [1, 2, 3, 4].map((h) => ({ a1: 0, a2: h, order: 1 })),
       at: { x: 6 * L, y: 0 },
     };
-    expect(drawingSvg({ ...model, molecules3d: [methane] }, aromatic, ACS_1996)).not.toContain("hidden");
+    expect(drawingSvg({ ...model, molecules3d: [methane] }, aromatic, ACS_1996, true)).not.toContain("hidden");
     // (in a workspace whose primary style hides them)
     const hiding = { ...aromatic, docStyle3d: workspace3dOf({ ...DEFAULT_STYLE_3D_CHOICE, looks: { balls: { hydrogens: "carbonHidden" } } }) };
-    const hidden = drawingSvg({ ...model, molecules3d: [methane] }, hiding, ACS_1996);
+    const hidden = drawingSvg({ ...model, molecules3d: [methane] }, hiding, ACS_1996, true);
     expect(hidden).toContain(">C\u2013H hidden</text>");
     // (its other look, the secondary, keeps them)
-    expect(drawingSvg({ ...model, molecules3d: [{ ...methane, look: "secondary" as const }] }, hiding, ACS_1996)).not.toContain("hidden");
+    expect(drawingSvg({ ...model, molecules3d: [{ ...methane, look: "secondary" as const }] }, hiding, ACS_1996, true)).not.toContain("hidden");
   });
 
   it("writes a molecule in 3D's R, S, E and Z, those it shows, over it as the canvas writes them: off its atom, in its blue on a white halo", () => {
@@ -303,9 +322,9 @@ describe("drawingSvg", () => {
     const rBox = labelBox(r, r.fontPx, labelSetOf(drawingLayout(model, aromatic, ACS_1996).opts));
     expect(layout.bounds.max.y).toBeGreaterThanOrEqual(r.y + rBox.top + HALO_EMS * r.fontPx - 1e-9);
     // (written over the molecules, after them: every run's halo first, then every run's letters, in the canvas's blue)
-    const svg = drawingSvg({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingSvg>[0], aromatic, ACS_1996);
+    const svg = drawingSvg({ ...model, molecules3d: [centre] } as unknown as Parameters<typeof drawingSvg>[0], aromatic, ACS_1996, true);
     const texts = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => ({ tag: m[0], text: m[1], at: m.index! }));
-    const label = texts.filter((t) => ["(", "R", ")"].includes(t.text) && t.at > svg.lastIndexOf("<circle"));
+    const label = texts.filter((t) => ["(", "R", ")"].includes(t.text) && t.at > svg.indexOf("<image"));
     expect(label.map((t) => t.text)).toEqual(["(", "R", ")", "(", "R", ")"]);
     for (const t of label.slice(0, 3)) {
       expect(t.tag).toContain('fill="none" stroke="#ffffff"');
@@ -347,15 +366,44 @@ describe("drawingSvg", () => {
       at: { x: 6 * L, y: 0 },
       bondOrders: "unknown" as const,
     };
-    const drawn = drawingSvg({ ...model, molecules3d: [bare] }, aromatic, ACS_1996);
+    const drawn = drawingSvg({ ...model, molecules3d: [bare] }, aromatic, ACS_1996, true);
     expect(drawn).toContain(">No H in file</text>");
     expect(drawn).toContain(">Bond orders unknown</text>");
     const y = (text: string) => Number(new RegExp(`y="([-\\d.]+)"[^>]*>${text}</text>`).exec(drawn)![1]);
     expect(y("No H in file")).toBeLessThan(y("Bond orders unknown"));
     // (its orders given: it says only that its hydrogens are not there)
-    const given = drawingSvg({ ...model, molecules3d: [{ ...bare, bonds: [{ a1: 0, a2: 1, order: 2 }], bondOrders: undefined }] }, aromatic, ACS_1996);
+    const given = drawingSvg({ ...model, molecules3d: [{ ...bare, bonds: [{ a1: 0, a2: 1, order: 2 }], bondOrders: undefined }] }, aromatic, ACS_1996, true);
     expect(given).toContain(">No H in file</text>");
     expect(given).not.toContain("Bond orders");
+  });
+
+  it("has a molecule in 3D only as the image it was drawn as - and is refused, nothing to write, where it could not be drawn", () => {
+    const water = {
+      atoms: [
+        { el: "O", x: 0, y: 0, z: 0 },
+        { el: "H", x: 0.76, y: 0.59, z: 0 },
+        { el: "H", x: -0.76, y: 0.59, z: 0 },
+      ],
+      bonds: [
+        { a1: 0, a2: 1, order: 1 },
+        { a1: 0, a2: 2, order: 1 },
+      ],
+      at: { x: 6 * L, y: 0 },
+    };
+    const both = { ...model, molecules3d: [water] };
+    const drawn = drawingSvg(both, aromatic, ACS_1996, true);
+    expect(drawn).toContain('<image href="data:image/png;base64,AAAA"');
+    expect(drawn).not.toContain("<circle");
+    // (the 2D drawing beside it as it is alone)
+    expect(drawn).toContain(">O</text>");
+    drawing.drawn = false;
+    expect(() => drawingSvg(both, aromatic, ACS_1996, true)).toThrow(SolidsNotDrawn);
+    // (nor drawn where not asked to be)
+    drawing.drawn = true;
+    expect(() => drawingSvg(both, aromatic, ACS_1996)).toThrow(SolidsNotDrawn);
+    // a drawing with no molecule in 3D: the same either way
+    drawing.drawn = false;
+    expect(drawingSvg(model, aromatic, ACS_1996, true)).toBe(svg);
   });
 
   it("writes the label in Arial", () => {

@@ -217,8 +217,10 @@ describe("an SVG of what a document gives it", () => {
       ],
     };
     layout.texts.push({ x: 0, y: 2, text: "a", fontPx: o.fontPx, runs: [{ text: "a", color: HOSTILE }], color: HOSTILE });
-    const marks = createSVG(layout, o);
-    const image = createSVG({ ...layout, solidsImage: { href: HOSTILE, bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } } } }, o);
+    // (the molecules in 3D as the image they were drawn as)
+    const bounds = { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } };
+    const marks = createSVG({ ...layout, solidsImage: { href: "data:image/png;base64,AAAA", bounds } }, o);
+    const image = createSVG({ ...layout, solidsImage: { href: HOSTILE, bounds } }, o);
     for (const svg of [marks, image, arrowSampleSvg(style)]) {
       expect(xmlProblems(svg, SVG_ELEMENTS)).toEqual([]);
       expect(svg).not.toContain("<script");
@@ -227,7 +229,7 @@ describe("an SVG of what a document gives it", () => {
     const families = [...marks.matchAll(/font-family="([^"]*)"/g)].map((m) => unescaped(m[1]));
     expect(families.length).toBeGreaterThan(1);
     for (const f of families) expect(f).toBe(fontStack(HOSTILE));
-    const colours = [...marks.matchAll(/ (?:fill|stroke|stop-color)="([^"]*)"/g)].map((m) => unescaped(m[1]));
+    const colours = [...marks.matchAll(/ (?:fill|stroke)="([^"]*)"/g)].map((m) => unescaped(m[1]));
     expect(colours).toContain(HOSTILE);
     expect(unescaped(/ href="([^"]*)"/.exec(image)![1])).toBe(HOSTILE);
     // (the measurement's value, as text)
@@ -245,7 +247,7 @@ describe("an SVG of what a document gives it", () => {
     const layout = layoutMolecule(atoms, bonds, o, 60);
     layout.texts.push({ x: 0, y: 2, text: pasted, fontPx: o.fontPx, runs: [{ text: pasted }] });
     const svg = createSVG(
-      { ...layout, measures: [{ ...measure, text: pasted }] },
+      { ...layout, measures: [{ ...measure, text: pasted }], solidsImage: { href: "data:image/png;base64,AAAA", bounds: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 } } } },
       { ...o, labelSet: { ...o.labelSet!, fontFamily: "Arial\x01Black" } },
     );
     expect(xmlProblems(svg, SVG_ELEMENTS)).toEqual([]);

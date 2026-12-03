@@ -52,7 +52,6 @@ describe("a thing selected alone", () => {
         selPluses: new Set(many),
         selInks: new Set(many),
         selCycles: new Set(many),
-        chosen3d: { id: 7, atoms: [0, 1], bonds: [] },
       } as Partial<EditorState>);
     const kinds = [
       ["molecule3d", "molecules3d"],
@@ -74,7 +73,9 @@ describe("a thing selected alone", () => {
       st().selectAlone(kind, 5);
       const left = selected(st());
       for (const [k, ids] of Object.entries(left)) expect(ids, `${kind}: ${k}`).toEqual(k === field ? [5] : []);
-      // (the atoms chosen in molecule 7 let go: 5 is another molecule, or no molecule at all)
+      // (and atoms selected in a molecule in 3D - in molecule 5 too - let go)
+      store.setState({ chosen3d: { id: 5, atoms: [0, 1], bonds: [] } } as Partial<EditorState>);
+      st().selectAlone(kind, 5);
       expect(st().chosen3d, kind).toBeNull();
     }
     // (an atom: it alone, as the anchor a Shift-click's path starts from)
@@ -86,28 +87,19 @@ describe("a thing selected alone", () => {
     expect(st().chosen3d).toBeNull();
   });
 
-  it("a molecule in 3D keeps the atoms chosen in it, in their order, for its menu to measure them", () => {
+  it("a molecule in 3D selected alone lets go of the atoms and bonds selected in it, and of those in another", () => {
     const { store, st } = editor();
-    store.setState({ sel3d: new Set([91]), selArrows: new Set([92]), chosen3d: { id: 5, atoms: [0, 1, 2, 3], bonds: [] } } as Partial<EditorState>);
+    store.setState({ chosen3d: { id: 5, atoms: [0, 1, 2, 3], bonds: [] } } as Partial<EditorState>);
     st().selectAlone("molecule3d", 5);
-    expect(st().chosen3d).toEqual({ id: 5, atoms: [0, 1, 2, 3], bonds: [] });
-    const left = selected(st());
-    for (const [k, ids] of Object.entries(left)) expect(ids, k).toEqual(k === "molecules3d" ? [5] : []);
-    // (bonds chosen stay alike)
-    store.setState({ chosen3d: { id: 5, atoms: [], bonds: [1, 2] } } as Partial<EditorState>);
-    st().selectAlone("molecule3d", 5);
-    expect(st().chosen3d).toEqual({ id: 5, atoms: [], bonds: [1, 2] });
-  });
-
-  it("a molecule in 3D lets go of the atoms chosen in another", () => {
-    const { store, st } = editor();
-    store.setState({ chosen3d: { id: 7, atoms: [0, 1, 2], bonds: [] } } as Partial<EditorState>);
+    expect(st().chosen3d).toBeNull();
+    expect([...st().sel3d]).toEqual([5]);
+    store.setState({ chosen3d: { id: 7, atoms: [], bonds: [1, 2] } } as Partial<EditorState>);
     st().selectAlone("molecule3d", 5);
     expect(st().chosen3d).toBeNull();
     expect([...st().sel3d]).toEqual([5]);
   });
 
-  it("butane in 3D, four atoms clicked in turn, then right-clicked: four still chosen, its torsion angle to measure", () => {
+  it("butane in 3D, four atoms clicked in turn, then one of them right-clicked: the four still selected in their order, the molecule not, its torsion angle to measure", () => {
     const doc = createWorkspaceDocument();
     const butane = {
       atoms: [
@@ -127,15 +119,18 @@ describe("a thing selected alone", () => {
     connectStoreToDocument(store, doc);
     const st = () => store.getState();
     const m = st().molecules3d[0];
-    for (const atom of [0, 1, 2, 3]) st().chooseAtom3d(m.id, atom);
-    // (choosing does not select it: the right-click selects it alone)
-    expect(st().sel3d.has(m.id)).toBe(false);
-    st().selectAlone("molecule3d", m.id);
-    expect([...st().sel3d]).toEqual([m.id]);
+    for (const atom of [3, 2, 1, 0]) st().chooseAtom3d(m.id, atom);
+    // (the right-click on one of them keeps them: the molecule is not selected whole)
+    st().selectAlone3d(m.id, { atom: 1 });
+    expect(st().chosen3d).toEqual({ id: m.id, atoms: [3, 2, 1, 0], bonds: [] });
+    expect(st().sel3d.size).toBe(0);
     // (the count the menu goes by: four, a torsion angle)
     const c = st().chosen3d;
     expect(c && c.id === m.id ? chosenPath(m, c)?.length : 0).toBe(4);
     st().measureChosen3d();
-    expect(st().molecules3d[0].measures).toEqual([{ id: 1, atoms: [0, 1, 2, 3] }]);
+    // (in the order clicked)
+    expect(st().molecules3d[0].measures).toEqual([{ id: 1, atoms: [3, 2, 1, 0] }]);
+    // (and, made, they are let go)
+    expect(st().chosen3d).toBeNull();
   });
 });

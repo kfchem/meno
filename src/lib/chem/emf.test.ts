@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf } from "./emf";
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
 import { ACS_1996 } from "./style";
-import { createSVG } from "./layout2d";
+import { createSVG, SolidsNotDrawn } from "./layout2d";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { MARK_SCALE } from "../../ui/features/Workspace/chem/marks";
 import type { Model } from "../../ui/features/Workspace/store/types";
@@ -21,6 +21,14 @@ const model: Model = {
   ],
 };
 const aromatic = { aromaticEnabled: false, aromaticRings: {} };
+/** A bitmap of molecules in 3D, `width` by `height`, as the canvas gives one: its PNG and its pixels. */
+const drawnAs = (bounds: { min: { x: number; y: number }; max: { x: number; y: number } }, png = new Uint8Array([137, 80, 78, 71]), width = 2, height = 2) => ({
+  png,
+  rgba: new Uint8Array(width * height * 4),
+  width,
+  height,
+  bounds,
+});
 
 describe("layoutEmf", () => {
   const { layout, opts } = drawingLayout(model, aromatic, ACS_1996);
@@ -180,9 +188,9 @@ describe("molecules in 3D in an EMF", () => {
     at: { x: 6, y: 0 },
   };
   const { layout, opts } = drawingLayout({ ...model, molecules3d: [water3d] }, aromatic, ACS_1996);
-  const { emf } = layoutEmf(layout, opts, new TextEncoder().encode("MENO{}"));
-  const records = emfRecords(emf)!;
-  const plus = emfPlusRecords(emf);
+  // (the drawing alone: an EMF with no picture in it)
+  const flat = drawingLayout(model, aromatic, ACS_1996);
+  const emf = layoutEmf(flat.layout, flat.opts).emf;
 
   it("takes in the molecule, beside the drawing", () => {
     expect(layout.solids!.filter((m) => m.kind === "ball")).toHaveLength(3);
@@ -190,26 +198,25 @@ describe("molecules in 3D in an EMF", () => {
     expect(layout.bounds.max.x).toBeGreaterThan(6);
   });
 
-  it("draws each ball as discs, one inside the next, twice over - EMF+ and GDI - and each stick as a band", () => {
-    const fillsPlus = plus.filter((r) => r.type === 0x400e).length;
-    const ellipses = records.filter((r) => r.type === 42).length;
-    expect(fillsPlus).toBe(3 * 12);
-    expect(ellipses).toBe(fillsPlus);
-    expect(plus.filter((r) => r.type === 0x400c).length).toBeGreaterThanOrEqual(2);
-    // (still read back)
-    expect(emfComments(emf).some((c) => new TextDecoder().decode(c).startsWith("MENO"))).toBe(true);
+  it("is refused without the bitmap the molecules were drawn as - none given, or its pixels not the size it says - and no EMF made of them", () => {
+    const bounds = { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } };
+    expect(() => layoutEmf(layout, opts, new TextEncoder().encode("MENO{}"))).toThrow(SolidsNotDrawn);
+    expect(() => layoutEmf(layout, opts, undefined, { ...drawnAs(bounds), rgba: new Uint8Array(3) })).toThrow(SolidsNotDrawn);
+    // (the drawing alone needs none)
+    expect(emfComments(emf)).toEqual([]);
     expect(emf.length % 4).toBe(0);
   });
 
-  it("draws the molecules from a bitmap of them in EMF+, given one - whole, or in parts when large - and keeps GDI's discs", () => {
+  it("draws the molecules from the bitmap they were drawn as, EMF+ its PNG - whole, or in parts when large - and GDI its pixels, nothing else for them", () => {
     const bounds = { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } };
     for (const size of [200, 200000]) {
       const png = new Uint8Array(size).map((_, i) => i % 251);
-      const withPicture = layoutEmf(layout, opts, undefined, { png, width: 300, height: 300, bounds }).emf;
+      const withPicture = layoutEmf(layout, opts, undefined, drawnAs(bounds, png, 300, 300)).emf;
       const p = emfPlusRecords(withPicture);
-      // no discs for EMF+, the picture instead; GDI's discs as they were
+      // no ellipse for either - the picture for EMF+, its pixels blended in for GDI
       expect(p.filter((r) => r.type === 0x400e)).toHaveLength(0);
-      expect(emfRecords(withPicture)!.filter((r) => r.type === 42)).toHaveLength(3 * 12);
+      expect(emfRecords(withPicture)!.filter((r) => r.type === 42)).toHaveLength(0);
+      expect(emfRecords(withPicture)!.filter((r) => r.type === 114)).toHaveLength(1);
       const images = p.filter((r) => r.type === 0x4008 && ((r.flags >> 8) & 0x7f) === 5);
       const draw = p.filter((r) => r.type === 0x401a);
       expect(draw).toHaveLength(1);
@@ -241,7 +248,7 @@ describe("molecules in 3D in an EMF", () => {
     const bounds = { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } };
     for (const size of [200, 200000]) {
       const png = new Uint8Array(size).map((_, i) => i % 251);
-      const c = plusComments(layoutEmf(layout, opts, undefined, { png, width: 300, height: 300, bounds }).emf);
+      const c = plusComments(layoutEmf(layout, opts, undefined, drawnAs(bounds, png, 300, 300)).emf);
       const draws = c.map((x, i) => (x[4] === 0x1a && x[5] === 0x40 ? i : -1)).filter((i) => i >= 0);
       expect(draws).toHaveLength(1);
       for (const i of draws) expect(c[i - 1]).toEqual(smooth);
@@ -255,7 +262,7 @@ describe("molecules in 3D in an EMF", () => {
     const lengths = [0xfff0 - 28 - 3, 0xfff0 - 28, 0xfff0 - 28 + 1, 0xfff0 - 28 + 2, 0xfff0 - 28 + 3, 0xfff0 - 28 + 4, 200000, 200001, 200002, 200003];
     for (const size of lengths) {
       const png = new Uint8Array(size).map((_, i) => 1 + (i % 251));
-      const p = emfPlusRecords(layoutEmf(layout, opts, undefined, { png, width: 300, height: 300, bounds }).emf);
+      const p = emfPlusRecords(layoutEmf(layout, opts, undefined, drawnAs(bounds, png, 300, 300)).emf);
       const parts = p.filter((r) => r.type === 0x4008 && ((r.flags >> 8) & 0x7f) === 5);
       const whole = 28 + size;
       const padded = whole + ((4 - (whole % 4)) % 4);
@@ -281,7 +288,7 @@ describe("molecules in 3D in an EMF", () => {
     }
   });
 
-  it("blends the same pixels in for GDI, given them, in place of the discs: premultiplied, bottom row first", () => {
+  it("blends the same pixels in for GDI: premultiplied, bottom row first", () => {
     const bounds = { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } };
     // two pixels across, two down: the top row red, half there; the bottom blue
     const rgba = new Uint8Array([255, 0, 0, 128, 255, 0, 0, 128, 0, 0, 255, 255, 0, 0, 255, 255]);
@@ -299,12 +306,12 @@ describe("molecules in 3D in an EMF", () => {
     expect(emf2.length % 4).toBe(0);
   });
 
-  it("is an image in the SVG, given one drawn in 3D, in place of the discs - where the image says", () => {
+  it("is the image drawn in 3D in the SVG, where the image says - and refused with none", () => {
     const image = { href: "data:image/png;base64,AAAA", bounds: { min: { x: 4, y: -2 }, max: { x: 8, y: 2 } } };
     const svg = createSVG({ ...layout, solidsImage: image }, opts);
     expect(svg).toContain('<image href="data:image/png;base64,AAAA" x="4" y="-2" width="4" height="4"');
-    expect(svg).not.toContain("radialGradient");
-    expect(createSVG(layout, opts)).toContain("radialGradient");
+    expect(svg).not.toContain("<circle");
+    expect(() => createSVG(layout, opts)).toThrow(SolidsNotDrawn);
   });
 
   it("is only the molecule, where there is no drawing", () => {
@@ -331,6 +338,11 @@ describe("measurements in a picture", () => {
   };
   const { layout, opts } = drawingLayout({ ...model, molecules3d: [water3d] }, aromatic, ACS_1996);
   const text = "1.520 Å";
+  // the molecules as a picture made with WebGL has them: an image, their
+  // measurements' lines and fans drawn into it, in depth among the atoms
+  const bounds = { min: { x: 5, y: -1 }, max: { x: 7, y: 1 } };
+  const imaged = { ...layout, solidsImage: { href: "data:image/png;base64,AAAA", bounds } };
+  const solids = drawnAs(bounds);
 
   it("are taken in, over the molecules: dashes, the value, and room for it", () => {
     expect(layout.measures).toHaveLength(1);
@@ -342,16 +354,15 @@ describe("measurements in a picture", () => {
     expect(layout.bounds.max.x).toBeGreaterThan(m.label.x);
   });
 
-  it("are drawn in an SVG after the molecules: the dashes, a white ground and the value", () => {
-    const svg = createSVG(layout, opts);
-    const at = svg.indexOf(`>${text}</text>`);
-    expect(at).toBeGreaterThan(svg.lastIndexOf("<circle"));
-    expect(svg).toContain('fill="white" fill-opacity="0.9"');
-    expect(svg.match(/<line [^>]*stroke="#1e90ff"/g)!.length).toBe(layout.measures![0].lines.length);
+  it("are not drawn without the molecules' image: the SVG and the EMF refused", () => {
+    expect(() => createSVG(layout, opts)).toThrow(SolidsNotDrawn);
+    expect(() => layoutEmf(layout, opts)).toThrow(SolidsNotDrawn);
+    // (nor with the molecules gone and a measurement's lines left: they are of the molecules)
+    expect(() => createSVG({ ...layout, solids: [] }, opts)).toThrow(SolidsNotDrawn);
   });
 
   it("are drawn in an EMF, twice over: the value written in GDI and EMF+, its letters in its colour", () => {
-    const { emf } = layoutEmf(layout, opts);
+    const { emf } = layoutEmf(layout, opts, undefined, solids);
     const records = emfRecords(emf)!;
     const units = [...text].map((c) => c.charCodeAt(0));
     const written = records.filter((r) => r.type === 84).some((r) => {
@@ -367,11 +378,6 @@ describe("measurements in a picture", () => {
     expect(emf.length % 4).toBe(0);
   });
 
-  // the molecules as a picture made with WebGL has them: an image, their
-  // measurements' lines and fans drawn into it, in depth among the atoms
-  const bounds = { min: { x: 5, y: -1 }, max: { x: 7, y: 1 } };
-  const imaged = { ...layout, solidsImage: { href: "data:image/png;base64,AAAA", bounds } };
-
   it("leave their lines to the molecules' image, in an SVG, and write only the values over it", () => {
     const svg = createSVG(imaged, opts);
     expect(svg).not.toMatch(/<line [^>]*stroke="#1e90ff"/);
@@ -381,22 +387,14 @@ describe("measurements in a picture", () => {
   });
 
   it("leave their lines to the molecules' bitmap, in an EMF - EMF+'s and GDI's both - and write only the values over it", () => {
-    const solids = { png: new Uint8Array([137, 80, 78, 71]), rgba: new Uint8Array(2 * 2 * 4), width: 2, height: 2, bounds };
     const polygons = (emf: Uint8Array) => emfRecords(emf)!.filter((r) => r.type === 3).length;
     const fills = (emf: Uint8Array) => emfPlusRecords(emf).filter((r) => r.type === 0x400c).length;
-    const vector = layoutEmf(layout, opts).emf;
     const bitmap = layoutEmf(layout, opts, undefined, solids).emf;
     // (the same picture with no measurement: what the rest of it fills)
     const none = layoutEmf({ ...layout, measures: [] }, opts, undefined, solids).emf;
     // the value's white ground is all the measurement adds: one in each
     expect(fills(bitmap) - fills(none)).toBe(1);
     expect(polygons(bitmap) - polygons(none)).toBe(1);
-    expect(fills(vector)).toBeGreaterThan(fills(bitmap));
-    expect(polygons(vector)).toBeGreaterThan(polygons(bitmap));
-    // (given the PNG alone, GDI keeps its discs, and the lines with them)
-    const plusOnly = layoutEmf(layout, opts, undefined, { ...solids, rgba: undefined }).emf;
-    expect(fills(plusOnly) - fills(none)).toBe(1);
-    expect(polygons(plusOnly)).toBeGreaterThan(polygons(bitmap));
   });
 });
 
@@ -445,7 +443,7 @@ describe("layoutEmf with R and S on a molecule in 3D", () => {
     stereo: { atoms: { 0: "R" }, bonds: {}, chosen: { atoms: [0], bonds: [] } },
   };
   const { layout, opts } = drawingLayout({ ...model, molecules3d: [centre] } as unknown as Model, aromatic, ACS_1996);
-  const records = emfRecords(layoutEmf(layout, opts).emf)!;
+  const records = emfRecords(layoutEmf(layout, opts, undefined, drawnAs({ min: { x: 5 * L, y: -L }, max: { x: 7 * L, y: L } })).emf)!;
 
   it("writes it over the molecule - after the drawing's own label - in the canvas's blue", () => {
     const texts = records.filter((r) => r.type === 84).map((text) => {

@@ -170,9 +170,12 @@ describe("a metal's square-planar or octahedral mark, read as which neighbours a
     expect(across("F[Co@@](S)(I)(C)(Cl)Br")).toEqual(["Br-F", "C-S", "Cl-I"]);
   });
 
-  it("a bare @ at a metal of four neighbours is never read as square planar: refused, as a tetrahedral mark at a metal", () => {
-    expect(() => readSmiles("[NH3][Pt@](Cl)([NH3])Cl", { metalMarks: true })).toThrow();
-    expect(() => readSmiles("[NH3][Pt@@](Cl)([NH3])Cl", { metalMarks: true })).toThrow();
+  it("a bare @ at a metal of four neighbours is never read as square planar: a tetrahedral mark, it gives the metal no arrangement", () => {
+    expect(readSmiles("[NH3][Pt@](Cl)([NH3])Cl", { metalMarks: true }).arrangements).toBeUndefined();
+    expect(readSmiles("[NH3][Pt@@](Cl)([NH3])Cl", { metalMarks: true }).arrangements).toBeUndefined();
+    // (and another metal's mark in the same text read all the same: Cl0, Cl2, Br3, Br4 round the Pt, @SP1 a U - Cl0 across Br3, Cl2
+    //  across Br4, cis)
+    expect(readSmiles("Cl[Pt@SP1-2](Cl)(Br)Br.Cl[Pd@-2](Cl)(Br)Br", { metalMarks: true }).arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
   });
 
   it("every one of the thirty: an axis from the first and a shape for the other four, three pairs of the six", () => {

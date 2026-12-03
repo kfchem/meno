@@ -120,6 +120,21 @@ export function menuScope(st: Held, kind: ScopedKind, id: number): MenuScope {
   return { thing, count: count || thing, more: true, ofKind, whole: (kind === "atom" || kind === "bond") && wholeStructures(st) };
 }
 
+/**
+ * The first line of the menu of a molecule in 3D right-clicked on an atom or a bond (PartMenu `parts3d`): the atoms and bonds
+ * selected in it, said as the drawing's are - "This atom", "This bond", "2 atoms, 1 bond". The molecule's own rows in that
+ * menu act on it alone, so nothing is said of it.
+ */
+export function partsScope(chosen: { atoms: readonly number[]; bonds: readonly number[] } | null): MenuScope {
+  const held: [ScopedKind, number][] = ([["atom", chosen?.atoms.length ?? 0], ["bond", chosen?.bonds.length ?? 0]] as [ScopedKind, number][]).filter(([, n]) => n > 0);
+  const kind: ScopedKind = held[0]?.[0] ?? "atom";
+  const thing = `This ${NAMES[kind][0]}`;
+  const said = (k: ScopedKind, n: number) => `${n} ${NAMES[k][n === 1 ? 0 : 1]}`;
+  const ofKind = said(kind, held[0]?.[1] ?? 1);
+  const alone = held.length === 1 && held[0][1] === 1;
+  return { thing, count: alone || !held.length ? thing : held.map(([k, n]) => said(k, n)).join(", "), more: !alone && held.length > 0, ofKind, whole: false };
+}
+
 /** Whether a menu's kind is one a first line names (a selectable thing's). */
 export function isScopedKind(kind: string): kind is ScopedKind {
   return kind in NAMES;

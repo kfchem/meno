@@ -5,8 +5,8 @@ import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLik
 import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
 
 type Pt = { x: number; y: number };
-/** The keys held at a step of a move: Ctrl (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
-export type Held = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean };
+/** The keys held at a step of a move: Alt (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
+export type Held = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altKey: boolean };
 
 /** How many boxes' sides round what moves the guides look as far as, and a little more, in pixels. */
 const NEAR_SIDES = 3;
@@ -24,8 +24,14 @@ function pixelOn(toWorld: (cx: number, cy: number) => Pt, at: Pt): number {
   return Math.hypot(b.x - a.x, b.y - a.y) || 1;
 }
 
-/** Whether the keys held keep the guides off: Ctrl, or ⌘ on a Mac. */
-const off = (k: Held) => (IS_MAC ? k.metaKey : k.ctrlKey);
+/**
+ * Whether the keys held keep the guides off: Alt, or ⌘ on a Mac. (Ctrl
+ * elsewhere, as Option on a Mac, makes a drag a copy's: `copiesOnDrag`.)
+ */
+export function holdsGuidesOff(k: Held, mac = IS_MAC): boolean {
+  return mac ? k.metaKey : k.altKey;
+}
+const off = (k: Held) => holdsGuidesOff(k);
 
 /** The guides shown, or none: none again is no change (the move's steps come at every frame). */
 function showGuides(store: EditorStore, guides: GuideMarks | null): void {
@@ -37,7 +43,7 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
  * docs/PRESENTING.md, *Guides*): begun as the move begins - `from`, the
  * press, on the screen - it says, at each step, how far it goes for a move
  * of (`dx`, `dy`), and shows what lines up; `end` takes the guides away.
- * Shift keeps the move to the way it goes most; Ctrl (⌘) holds them off.
+ * Shift keeps the move to the way it goes most; Alt (⌘) holds them off.
  * `alone` names one arrow moved by itself, selected or not: its own box is
  * what moves, and it is no other's to line up with.
  */

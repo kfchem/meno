@@ -18,7 +18,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
-import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
+import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
 import { withRingStars, writeMolfile, writeMolfile3d, writeSdf, type Atom3D } from "../../../lib/chem/molWriter";
@@ -111,6 +111,9 @@ export function exportKinds(what: Holds): WriterId[] {
 
 /** `path` with the extension `ext` in place of its own (lib/io/beside `withEnding`). */
 const withExtension = withEnding;
+
+/** What Export to SVG says where the molecules in 3D cannot be drawn: no file is written. */
+export const SOLIDS_NOT_EXPORTED = "The molecules in 3D could not be drawn, so nothing was saved.";
 
 /** How a workspace's file is written, each part given apart where tests give their own (`writtenWhere`). */
 export type SaveWays = {
@@ -888,8 +891,9 @@ export function drawingLayout(
 
 /**
  * The drawing as SVG (drawingLayout); its molecules in 3D, `seen`, as an
- * image drawn as the canvas draws them (./render3d), where there is WebGL
- * to draw it with.
+ * image drawn as the canvas draws them (./render3d). Where they cannot be
+ * drawn - or are not asked to be, `seen` false - refused (lib/chem/layout2d
+ * `SolidsNotDrawn`): they are in a picture only as drawn.
  */
 export function drawingSvg(
   model: Drawn,
@@ -905,7 +909,7 @@ export function drawingSvg(
       // (at the resolution copied pictures are made at)
       withSolidsImage(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), useAppSettings.getState().pictures.dpi);
     } catch {
-      // (the marks, then)
+      // (not drawn: refused, below)
     }
   }
   return createSVG(layout, opts);
@@ -1120,7 +1124,14 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         if (kind === "svg") {
           // The style the canvas is drawn in: the document's own, or the app's.
           const style = styleOf(state.docStyle);
-          await writeDocument(path, drawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true));
+          // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
+          let svg: string;
+          try {
+            svg = drawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true);
+          } catch (e) {
+            throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
+          }
+          await writeDocument(path, svg);
           return;
         }
         // (and of each set - those selected, or every one on the canvas - what it holds off the page too: every structure it holds is written)

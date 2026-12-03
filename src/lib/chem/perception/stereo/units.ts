@@ -8,7 +8,7 @@ import { AROMATIC } from "../aromatic";
 import { elementOf, endsAsDrawn } from "../chalcogenEnds";
 import { drawnRoundMetal } from "../elements";
 import { canonicalSearched, canonicalWritten, settingCisTrans, symmetryClasses, type SymmetryInput } from "../symmetry";
-import { inSmallRing } from "./candidates";
+import { CENTRE_ELEMENTS, inSmallRing } from "./candidates";
 import { lonePairCentres, trigonalEnd } from "./lonePairs";
 import { runsOf } from "./runs";
 
@@ -22,9 +22,6 @@ export const CHELATE_RING = 7;
 
 /** A metal, as identity's fill asks: one ligands are drawn round (../elements `drawnRoundMetal`). */
 const isMetal = (el: string): boolean => drawnRoundMetal.has(el);
-
-/** The elements a centre of four groups may be (as the chemistry check ruled them: never a metal). */
-const CENTRES = new Set(["B", "C", "Si", "Ge", "Sn", "Pb", "N", "P", "As", "Sb", "Bi", "S", "Se", "Te"]);
 
 
 /**
@@ -78,7 +75,7 @@ export function blanksOf(g: SymmetryInput): Blank[] {
   );
   const out: Blank[] = [];
   for (let i = 0; i < n; i++) {
-    if (g.atoms[i].tetra || !CENTRES.has(element(i)) || hs(i) > 1) continue;
+    if (g.atoms[i].tetra || !CENTRE_ELEMENTS.has(element(i)) || hs(i) > 1) continue;
     if (around[i].length + hs(i) === 4) out.push({ kind: "centre", at: i, neighbours: [...around[i], ...(hs(i) ? [-1] : [])], own: [i], sides: [around[i]] });
     // (three groups and a lone pair it keeps - with an H among the three, carried, a P's, As's, Sb's or Bi's as it is without one: a
     //  secondary phosphine's P, the maintainer's ruling of 2026-11-06, ./lonePairs; its H last, the lone pair understood)
