@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { drawnFromSmiles } from "./smilesDrawn";
+import { readSmiles } from "../../../../lib/chem/smiles";
+import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 
-// A SMILES drawn as Meno's engine draws it keeps the H's it writes on an atom where they are not the atom's usual: as a file's valence, the
+// A SMILES drawn as Meno's engine draws it keeps the H's it writes on an atom where they are not those the page counts there: as a file's valence, the
 // H's its bonds leave of it (`drawnFromSmiles`).
 
-/** Each atom's valence as drawn, by element and the order written: none where it is the atom's usual. */
+/** Each atom's valence as drawn, by element and the order written: none where the page counts the written H's itself. */
 const valences = (smiles: string) => drawnFromSmiles(smiles).atoms.map((a) => `${a.el}${(a as { valence?: number }).valence ?? "-"}`);
 
 describe("a SMILES drawn by the engine", () => {
@@ -18,5 +20,42 @@ describe("a SMILES drawn by the engine", () => {
     expect(valences("[NH4+]")).toEqual(["N-"]);
     expect(valences("[OH3+]")).toEqual(["O-"]);
     expect(valences("[CH4]")).toEqual(["C-"]);
+  });
+});
+
+describe("a SMILES's written H's, checked against the page's own count", () => {
+  it("sets none on a P, an S or an Se whose written H is the one its higher valence leaves: an H-phosphonate, a sulfinic and a seleninic H", () => {
+    // (P(V) of four bonds to non-metals - phosphorous acid's P=O and two OH - carries one H; S(IV) and Se(IV) of three, one: the page
+    //  counts that H itself, so the drawing keeps no valence of its own for it)
+    expect(valences("[PH](=O)(O)O")).toEqual(["P-", "O-", "O-", "O-"]);
+    expect(valences("C[SH](=O)")).toEqual(["C-", "S-", "O-"]);
+    expect(valences("C[SeH](=O)")).toEqual(["C-", "Se-", "O-"]);
+  });
+
+  it("still sets one where the written H's are past the page's count, on a metal or not", () => {
+    // (a phosphine on a metal stays P(III) by its bonds to non-metals, the bond to the metal counted among its three: on platinum with
+    //  two carbons the page counts no H, on nickel with one carbon one - the written H's past it are the file's valence, 5 and 4; a
+    //  thiol S on iron counts one H, a second written is past it; PH2 with four carbons is past P(V), whose count leaves one)
+    expect(valences("C[PH2](C)[Pt]")).toEqual(["C-", "P5", "C-", "Pt-"]);
+    expect(valences("C[PH2][Ni]")).toEqual(["C-", "P4", "Ni-"]);
+    expect(valences("[SH2][Fe]")).toEqual(["S3", "Fe-"]);
+    expect(valences("[PH2](C)(C)(C)C")).toEqual(["P6", "C-", "C-", "C-", "C-"]);
+  });
+
+  it("sets none where a thiol's or a thiolate's written H's are the page's count on a metal", () => {
+    // (a thiol's S on iron: its one bond to the metal leaves S(II) one H; a thiolate's S, bonded to carbon and iron, none)
+    expect(valences("[SH][Fe]")).toEqual(["S-", "Fe-"]);
+    expect(valences("C[S][Fe]")).toEqual(["C-", "S-", "Fe-"]);
+  });
+
+  it("draws every atom with the H's its SMILES writes, as the page counts them", () => {
+    // (whether a valence is kept or not, the page shows each bracket atom's written H's: the drawing says what the SMILES says)
+    for (const smiles of ["[PH](=O)(O)O", "C[SH](=O)", "C[PH2](C)[Pt]", "C[PH2][Ni]", "[SH2][Fe]", "[NH3][Pt](Cl)(Cl)[NH3]", "C[NH2][BH3]", "[NH4+]"]) {
+      const drawn = drawnFromSmiles(smiles);
+      const hs = undrawnHydrogens(drawn);
+      readSmiles(smiles).atoms.forEach((a, i) => {
+        if (a.hs != null) expect([smiles, i, hs.get(drawn.atoms[i].id)]).toEqual([smiles, i, a.hs]);
+      });
+    }
   });
 });

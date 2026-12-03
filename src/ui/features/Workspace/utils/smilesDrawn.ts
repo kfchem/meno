@@ -1,5 +1,5 @@
 import { readSmiles } from "../../../../lib/chem/smiles";
-import { implicitHydrogens } from "../../../../lib/chem/molecule";
+import { valenceCounts } from "../../../../lib/chem/perception/hydrogens";
 import { layout2D } from "../../../../lib/layout/engine";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { emptyWorkspaceDocument, relayout } from "../document";
@@ -9,8 +9,9 @@ import { relayoutFrom } from "../chem/engineLayout";
 /**
  * A SMILES drawn as Meno's engine draws it, as a drawing on the page: its
  * atoms (ids from 1, in the SMILES's order), each with its charge and mass
- * number, the H's it writes on an atom where they are not the atom's usual
- * ([NH3] or [OH2] on a metal, [BH3]: its valence, as a file sets one), its
+ * number, the H's it writes on an atom where they are not those the page
+ * counts there ([NH3] or [OH2] on a metal, [BH3]: its valence, as a file
+ * sets one; an H-phosphonate's [PH](=O) none, the page counting that H), its
  * bonds Kekulé, laid out and wedged by the engine - the same
  * path Clean-up takes (`relayoutFrom`), given the SMILES's configurations
  * in place of a drawing's. Read by Meno's own reader (lib/chem/smiles): it
@@ -21,14 +22,16 @@ import { relayoutFrom } from "../chem/engineLayout";
 export function drawnFromSmiles(smiles: string, sugars: "flat" | "chairs" = "flat"): Model {
   const s = readSmiles(smiles);
   const input = smilesInput(smiles);
-  const sum = s.atoms.map(() => 0);
-  for (const b of input.bonds) {
-    sum[b.a] += b.order;
-    sum[b.b] += b.order;
-  }
+  // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
+  //  or an S's valence chosen by its bonds to non-metals - and its bonds' orders summed: an atom whose written H's are the page's own
+  //  count keeps no valence, one whose are not keeps the sum and its H's)
+  const counts = valenceCounts(
+    s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })),
+    input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
+  );
   const written = (i: number) => {
-    const { el, hs, charge } = s.atoms[i];
-    return hs == null || hs === implicitHydrogens(el, sum[i], charge ?? 0) ? {} : { valence: sum[i] + hs };
+    const { hs } = s.atoms[i];
+    return hs == null || hs === counts.hs[i] ? {} : { valence: Math.round(counts.sum[i]) + hs };
   };
   const model: Model = {
     atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i) })) as Model["atoms"],
