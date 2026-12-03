@@ -49,9 +49,11 @@ describe("a hashed line, read as IUPAC grades it", () => {
   });
 
   it("to a group of two other groups or more - an isopropyl, a tert-butyl - is read as nothing: open, saying which end is not said", () => {
-    // (an isopropyl, a tert-butyl, a COOH's C)
-    for (const down of [["C", "C", "C"], ["C", "C", "C", "C"], ["C", "O", "O"]]) {
+    // (an isopropyl, its CH with its H, and a tert-butyl: each a place for a stereocentre by its count of groups, whether its groups
+    //  differ not the line's to tell)
+    for (const down of [["C", "C", "C"], ["C", "C", "C", "C"]]) {
       const d = centre(down, "line");
+      if (down.length === 3) d.atoms[4] = { ...d.atoms[4], hs: 1 };
       expect(tetra(d), down.join("")).toBeUndefined();
       expect(unreadWhy(d.atoms, d.bonds, 0)).toBe(HASHED_TO_LARGE);
       expect(unsureStereo(d.atoms, d.bonds).atoms).toContain(0);
@@ -63,8 +65,11 @@ describe("a hashed line, read as IUPAC grades it", () => {
     expect(tetra(centre(["O"], "solid-reverse"))).toBeUndefined();
   });
 
-  it("a bold line to an OH at a centre states nothing: open", () => {
-    expect(tetra(centre(["O"], "bold"))).toBeUndefined();
+  it("a bold line to an OH at a centre is read as the solid wedge it stands for, as a hashed line is read as its hashed wedge", () => {
+    const solid = centre(["O"], "wedge");
+    solid.bonds[solid.bonds.length - 1].wedge = { narrow: 0, stereo: "up" };
+    expect(tetra(solid)).toBeDefined();
+    expect(tetra(centre(["O"], "bold"))).toEqual(tetra(solid));
   });
 
   it("a centre with a solid wedge of its own and a hashed line to its OH is read from the wedge, the same as without the line", () => {

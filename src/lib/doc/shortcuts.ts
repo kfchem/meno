@@ -63,6 +63,18 @@ export function addsToSelection(
   return (mac ? event.metaKey : event.ctrlKey) === true;
 }
 
+/**
+ * Option (Ctrl elsewhere) held at a press on a thing: dragged, the thing
+ * stays where it is and a copy of it follows the pointer. A Ctrl-click on
+ * a Mac is a right-click, so there Option is the key.
+ */
+export function copiesOnDrag(
+  event: Pick<KeyLike, "ctrlKey" | "altKey">,
+  mac = IS_MAC,
+): boolean {
+  return (mac ? event.altKey : event.ctrlKey) === true;
+}
+
 /** Ctrl/Cmd+A selects everything - but not while a text field has the keys. */
 /** Ctrl/Cmd+Shift+F has the PDF or text in the column fill the workspace, or go back beside the canvas - not while a text field has the keys. */
 export function isFillKey(event: KeyLike & { altKey?: boolean }): boolean {

@@ -244,7 +244,7 @@ export function perceive(input: LayoutInput): Molecule {
     if (system < 0 || systemOf[star] >= 0) continue;
     systems[system].atoms.push(star);
     systemOf[star] = system;
-    const metal = neighbours[star].find((m) => isMetal(input.atoms[m].el)) ?? -1;
+    const metal = neighbours[star].find((m) => drawnRoundMetal.has(input.atoms[m].el)) ?? -1;
     eta.push({ star, ring, metal, atoms: systems[system].atoms, system });
   }
   // each ring bound by two C=C, its stars joined to its system
@@ -267,12 +267,12 @@ export function perceive(input: LayoutInput): Molecule {
     const r = rings[sys.rings[0]];
     // (a main-group metal bridged to one - the Tebbe reagent's aluminium -
     // as much as a second of them)
-    const metal = (a: number) => isMetal(input.atoms[a].el) || bridgesToMetal.has(input.atoms[a].el);
+    const metal = (a: number) => drawnRoundMetal.has(input.atoms[a].el) || bridgesToMetal.has(input.atoms[a].el);
     const k = metal(r[0]) && metal(r[2]) ? 0 : 1;
     if (!metal(r[k]) || !metal(r[k + 2]) || metal(r[k + 1]) || metal(r[(k + 3) % 4])) return;
-    if (!isMetal(input.atoms[r[k]].el) && !isMetal(input.atoms[r[k + 2]].el)) return;
+    if (!drawnRoundMetal.has(input.atoms[r[k]].el) && !drawnRoundMetal.has(input.atoms[r[k + 2]].el)) return;
     // (the transition metal first)
-    const [m1, m2] = isMetal(input.atoms[r[k]].el) ? [r[k], r[k + 2]] : [r[k + 2], r[k]];
+    const [m1, m2] = drawnRoundMetal.has(input.atoms[r[k]].el) ? [r[k], r[k + 2]] : [r[k + 2], r[k]];
     const own = eta.filter((e) => e.metal === m1 || e.metal === m2);
     const tubs = dienes.filter((d) => d.metal === m1 || d.metal === m2);
     const parts = [...own, ...tubs];
@@ -290,7 +290,7 @@ export function perceive(input: LayoutInput): Molecule {
   // six metals each in contact with four of the others - an octahedron -
   // and atoms each bridging two of them, nothing else in their system
   systems.forEach((sys, i) => {
-    const metals = sys.atoms.filter((a) => isMetal(input.atoms[a].el));
+    const metals = sys.atoms.filter((a) => drawnRoundMetal.has(input.atoms[a].el));
     if (metals.length !== 6) return;
     const inSys = new Set(sys.atoms);
     const corners = metals.every((m) => neighbours[m].filter((b) => metals.includes(b)).length === 4);
@@ -306,7 +306,7 @@ export function perceive(input: LayoutInput): Molecule {
   for (let m = 0; m < n; m++) {
     const own = eta.filter((e) => e.metal === m);
     const tubs = dienes.filter((d) => d.metal === m);
-    if ((!own.length && !tubs.length) || !isMetal(input.atoms[m].el)) continue;
+    if ((!own.length && !tubs.length) || !drawnRoundMetal.has(input.atoms[m].el)) continue;
     const at = systemOf[m];
     if (at >= 0 && (!tubs.length || units.some((u) => u.system === at))) continue;
     const chelate = at >= 0 ? systems[at] : undefined;
@@ -421,7 +421,7 @@ export function ringsBondedAtomByAtom(input: LayoutInput): { metal: number; ring
       [b.a, b.b],
       [b.b, b.a],
     ]) {
-      if (!isMetal(input.atoms[m]?.el ?? "") || isMetal(input.atoms[x]?.el ?? "")) continue;
+      if (!drawnRoundMetal.has(input.atoms[m]?.el ?? "") || drawnRoundMetal.has(input.atoms[x]?.el ?? "")) continue;
       if (!toMetal.has(m)) toMetal.set(m, new Map());
       toMetal.get(m)!.set(x, i);
     }
@@ -464,7 +464,7 @@ export function etaBondedAtomByAtom(input: LayoutInput): { metal: number; ring: 
     ]) {
       // (not an H - a hydride - nor a star already at a pi system's centre)
       const el = input.atoms[x]?.el ?? "";
-      if (!isMetal(input.atoms[m]?.el ?? "") || isMetal(el) || el === "H" || el === "*") continue;
+      if (!drawnRoundMetal.has(input.atoms[m]?.el ?? "") || drawnRoundMetal.has(el) || el === "H" || el === "*") continue;
       if (!toMetal.has(m)) toMetal.set(m, new Map());
       toMetal.get(m)!.set(x, i);
     }
@@ -519,7 +519,7 @@ export function etaBondedAtomByAtom(input: LayoutInput): { metal: number; ring: 
 
 /**
  * Whether an atom is a metal's: one ligands are drawn round (docs/LAYOUT-2D.md, section 7) - the core's `drawnRoundMetal`, under the name its
- * importers use.
+ * importers use. This file asks the core's set itself; the name is handed on for those importers until each asks the core.
  */
 export function isMetal(el: string): boolean {
   return drawnRoundMetal.has(el);
@@ -547,7 +547,7 @@ function dieneRings(input: LayoutInput, neighbours: number[][]): Omit<DieneRing,
   const faceOn = new Set<number>();
   input.atoms.forEach((a, star) => {
     if (!a.pi || a.pi.length < 2) return;
-    const metal = neighbours[star].find((m) => isMetal(input.atoms[m].el)) ?? -1;
+    const metal = neighbours[star].find((m) => drawnRoundMetal.has(input.atoms[m].el)) ?? -1;
     if (metal < 0) return;
     if (cycleOf(a.pi, neighbours)) return void faceOn.add(metal);
     if (a.pi.length !== 2 || !neighbours[a.pi[0]].includes(a.pi[1])) return;
@@ -665,8 +665,8 @@ const SQUARE_PLANAR: Record<string, number> = { Pt: 2, Pd: 2, Au: 3, Rh: 1, Ir: 
 export function squarePlanarMetal(v: FourView, a: number, valence: (el: string, charge: number) => number | undefined, chelated = false): { sure: boolean; ends: boolean; open: boolean } | null {
   const el = v.el(a);
   const nb = v.neighbours(a);
-  if (!isMetal(el) || nb.length !== 4) return null;
-  if (nb.some((d) => v.el(d) === "*" || isMetal(v.el(d)))) return null;
+  if (!drawnRoundMetal.has(el) || nb.length !== 4) return null;
+  if (nb.some((d) => v.el(d) === "*" || drawnRoundMetal.has(v.el(d)))) return null;
   const reached = new Set([nb[0]]);
   for (const todo = [nb[0]]; todo.length; ) {
     const u = todo.pop()!;
@@ -694,7 +694,7 @@ export function squarePlanarMetal(v: FourView, a: number, valence: (el: string, 
     if (full == null) return { sure: false, ends, open };
     // (a donor that bridges metals - a halide between two - its bonds but the metals' its own: what it lacks shared among them,
     //  each [Pt2Cl4(NH3)2]'s Pt given a half of each of its two Cl bridges, Pt(II))
-    const metals = v.neighbours(d).filter((e) => e !== a && isMetal(v.el(e)));
+    const metals = v.neighbours(d).filter((e) => e !== a && drawnRoundMetal.has(v.el(e)));
     const others = v.neighbours(d).filter((e) => e !== a && !metals.includes(e)).reduce((s, e) => s + v.order(d, e), 0) + v.hs(d);
     if (metals.length) {
       if (others < full) state += (full - others) / (metals.length + 1);
@@ -716,8 +716,8 @@ export function squarePlanarMetal(v: FourView, a: number, valence: (el: string, 
  */
 export function octahedralOpen(v: FourView, a: number): boolean {
   const nb = v.neighbours(a);
-  if (!isMetal(v.el(a)) || nb.length !== 6) return false;
-  if (nb.some((d) => v.el(d) === "*" || isMetal(v.el(d)))) return false;
+  if (!drawnRoundMetal.has(v.el(a)) || nb.length !== 6) return false;
+  if (nb.some((d) => v.el(d) === "*" || drawnRoundMetal.has(v.el(d)))) return false;
   const kind = donorKinds(v, a);
   // (two donors of one chelate: joined other than through the metal, and only those two of its donors in that unit)
   const unit = nb.map(() => -1);

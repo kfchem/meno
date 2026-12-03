@@ -982,12 +982,20 @@ Taken on 2026-10-13:
     energy; chosen again, the mark is taken off. Undo takes the mark back
     and shows again the frame shown before it; redo gives both again.
   - *Join as conformers*, on the menu of molecules in 3D selected - on
-    any of them, or on the page beside them - that are of one
-    constitution (the same atoms in the same order, bonded the
-    same way, of the same charge and spin; not offered where they
-    differ). Chosen, they are judged as *As conformers* judges them -
-    which stereoisomer each is asked first, as that step asks it, then
-    the same constitution and the same stereoisomer, energies from one
+    any of them, or on the page beside them - that have the same atoms
+    in the same order (each atom the same element at the same place in
+    its file, the same atoms bonded to each other, whatever the bonds'
+    orders), as their frames are joined atom by atom, and are of one
+    constitution as *Group* by constitution takes one (the same atoms
+    bonded the same way, a ring drawn in either of its Kekule structures
+    one, of the same charge and spin). Not offered where they are of
+    another constitution, nor where they are one compound whose atoms
+    one file lists in another order: the menu then has no *Join as
+    conformers*. A large molecule's constitution takes a moment to work
+    out, off the page's way; until it is known the item is offered, and
+    chosen, waits for it. Chosen, they are judged as *As conformers*
+    judges them - one compound, then which stereoisomer each is asked,
+    as that step asks it, then the same stereoisomer, energies from one
     source - and, one compound, made one set of them, in the page's
     order, where the first stands: each frame keeps the name it had (a
     frame's own, else its record's title) and the energy it had - none
@@ -996,7 +1004,7 @@ Taken on 2026-10-13:
     coordinates (none is turned onto another) - a one-frame XYZ file's
     name and energy too, read from its comment line (docs/FILE-IO.md). Where they are not one compound they are not
     joined, and why is said in one plain sentence of the molecules
-    selected - not all the same stereoisomer; nothing added tells which
+    selected - not all one compound; not all the same stereoisomer; nothing added tells which
     stereoisomer they are; one's stereoisomer could not be told; one has
     a stereocentre or double bond left unspecified; from different
     calculations; energies from different sources; stereo labels that
@@ -2538,8 +2546,15 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   3511). An atom's shape says how many double bonds it can have: a carbon
   with three neighbours in a plane has one; pyramidal, none; with two in
   a line, a triple or two doubles. A flat five- or six-membered ring
-  whose double bonds and lone pairs make 4n+2 electrons is taken as
-  aromatic, which is how such rings almost always are. The orders chosen
+  whose electrons make 4n+2 is taken as aromatic, which is how such rings
+  almost always are - each atom's electrons counted as a drawing's are
+  for the aromatic rings it shows (`lib/chem/perception/aromatic.ts`), so
+  a phosphole's P, an arsole's As and a tellurophene's Te give the ring
+  their lone pair as a pyrrole's N and a thiophene's S do, and an atom's
+  double bond into a ring fused with its own counts for its ring. No atom
+  is charged while the orders are chosen, so a ring aromatic only as an
+  ion (a cyclopentadienide, a tropylium) is not taken as aromatic; and a
+  seven-membered ring is not looked at. The orders chosen
   are those, of all the shapes allow, that fit the lengths best with the
   most aromatic rings: a search over each conjugated part. A sulfonyl
   has two S=O and a phosphate one P=O, to its shortest oxygens, as an

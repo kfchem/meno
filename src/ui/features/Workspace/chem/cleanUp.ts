@@ -16,7 +16,12 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { layoutJob, nextFree, relayoutFrom, statedOf, stereoOf, withSugarsAsStyled, type LayoutJob } from "./engineLayout";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
-import { layOut } from "./layOut";
+import { layOut, layOutAround } from "./layOut";
+import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
+import type { Wedge } from "../../../../lib/layout/stereo";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import type { Relayout } from "../document";
 import { cisTransOfGiven, givenAtoms, tetraOfGiven, type Given } from "./givenConfiguration";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
 import type { Cumulated } from "../../../../lib/layout/stereo";
@@ -24,6 +29,8 @@ import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { alikeIn } from "./alikeGroups";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -39,8 +46,7 @@ export function fragmentOf(model: Model, atomId: number): Set<number> {
  * The atoms each atom is bonded to: through a haptic bond, every atom of the
  * pi system and its metal - and, `joined`, every atom that shares its
  * structure of several parts, bonded or not (docs/EDITOR-2D.md, *One
- * structure of several parts*). Clean-up asks without: it lays out each
- * piece as it is, and the parts keep where they stand.
+ * structure of several parts*).
  */
 function neighboursIn(model: Model, joined = true): Map<number, number[]> {
   const next = new Map<number, number[]>();
@@ -66,6 +72,28 @@ function neighboursIn(model: Model, joined = true): Map<number, number[]> {
     }
   }
   return next;
+}
+
+/**
+ * The pieces of a drawing, by ids: atoms bonded together, a haptic bond's pi system with its star - as the core finds them
+ * (lib/chem/perception/facts `pieces`), a lone atom a piece of its own. What Clean-up lays out: each piece as it is, the parts of a
+ * structure of several parts keeping where they stand.
+ */
+function piecesOf(model: Model): number[][] {
+  const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  const pi: number[][] = model.atoms.map(() => []);
+  const bonds: { a: number; b: number; order: number }[] = [];
+  for (const b of model.bonds) {
+    const [u, v] = [index.get(b.a), index.get(b.b)];
+    if (u == null || v == null) continue;
+    bonds.push({ a: u, b: v, order: b.order });
+    for (const e of b.endpoints ?? []) {
+      const w = index.get(e);
+      if (w != null) pi[u].push(w);
+    }
+  }
+  const { pieces } = factsOf({ atoms: model.atoms.map((a, i) => ({ el: readAs(a), ...(pi[i].length ? { pi: pi[i] } : {}) })), bonds });
+  return pieces.map((p) => p.map((i) => model.atoms[i].id));
 }
 
 /** An atom and every atom `next` leads to from it, however far along. */
@@ -98,10 +126,11 @@ export function partOf(model: Model, ids: Set<number>): Model {
  * lone ion in one with the rest (Clean-up asks for the pieces).
  */
 export function fragmentsOf(model: Model, joined = true): Set<number>[] {
+  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b]));
+  if (!joined) return piecesOf(model).flatMap((p) => (p.some((id) => bonded.has(id)) ? [new Set(p)] : []));
   const seen = new Set<number>();
   const out: Set<number>[] = [];
-  const bonded = new Set(model.bonds.flatMap((b) => [b.a, b.b]));
-  if (joined) for (const a of model.atoms) if (a.joined != null) bonded.add(a.id);
+  for (const a of model.atoms) if (a.joined != null) bonded.add(a.id);
   // (the bonds gone over once for them all, not again for each: a thousand
   // structures took 17 s)
   const next = neighboursIn(model, joined);
@@ -116,6 +145,19 @@ export function fragmentsOf(model: Model, joined = true): Set<number>[] {
 
 /** The fragments that hold any of `atoms`, each once - a structure of several parts as one, unless not `joined` (Clean-up's pieces). */
 export function fragmentsHolding(model: Model, atoms: Iterable<number>, joined = true): Set<number>[] {
+  if (!joined) {
+    const pieceOf = new Map<number, Set<number>>();
+    for (const p of piecesOf(model)) {
+      const set = new Set(p);
+      for (const id of p) pieceOf.set(id, set);
+    }
+    const held = new Set<Set<number>>();
+    for (const id of atoms) {
+      const p = pieceOf.get(id);
+      if (p) held.add(p);
+    }
+    return [...held];
+  }
   const out: Set<number>[] = [];
   const next = neighboursIn(model, joined);
   const there = new Set(model.atoms.map((a) => a.id));
@@ -156,6 +198,126 @@ function saysMore(a: Model["atoms"][number], key: string): boolean {
 }
 
 type Cleaned = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layout2D };
+
+/**
+ * What a Clean-up is asked, beside which structures: of a selection, each structure only partly selected is cleaned by that part
+ * (`part`: the selection's atoms and bonds, a bond counting by its two ends). A way round and a shape to fold toward are to come
+ * beside it.
+ */
+export type CleanUpAsked = { part?: { atoms: Iterable<number>; bonds: Iterable<number> } };
+
+/** The words before why a part could not be cleaned up alone. */
+export const PART_NOT_ALONE = "This part cannot be cleaned up alone: ";
+
+/** Said where the part selected is only a ring system drawn in perspective, which Clean-up keeps as drawn. */
+export const PART_IN_PERSPECTIVE = "This part is drawn in perspective and stays as it is";
+
+/**
+ * The atoms of `structure` (ids) the selection makes a part of (docs/LAYOUT-2D.md, *A part between fixed neighbours*): its selected
+ * atoms and the two ends of each selected bond, widened to whole ring systems - or null where the structure is cleaned whole: where
+ * one atom or one bond of it is selected (a bond with its two ends is one), none, or where the part widened takes in all of it. The
+ * rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
+ */
+export function partSelected(model: Model, structure: ReadonlySet<number>, atoms: Iterable<number>, bonds: Iterable<number>): number[] | null {
+  const own = model.bonds.filter((b) => structure.has(b.a) && structure.has(b.b));
+  const byId = new Map(own.map((b) => [b.id, b]));
+  const chosenBonds = [...new Set(bonds)].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  const ends = new Set(chosenBonds.flatMap((b) => [b.a, b.b]));
+  const lone = [...new Set(atoms)].filter((id) => structure.has(id) && !ends.has(id));
+  if (chosenBonds.length + lone.length < 2) return null;
+  const ids = [...structure];
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const el = new Map(model.atoms.map((a) => [a.id, readAs(a)]));
+  const graph = { atoms: ids.map((id) => ({ el: el.get(id) ?? "C" })), bonds: own.filter(ofTheStructure).map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })) };
+  const facts = factsOf(graph);
+  const part = new Set([...ends, ...lone].map((id) => index.get(id)!));
+  for (let grew = true; grew; ) {
+    grew = false;
+    graph.bonds.forEach((b, k) => {
+      if (part.has(b.a) === part.has(b.b) || !facts.inRing[k]) return;
+      const system = facts.ringSystems.find((sys) => sys.atoms.includes(b.a))!;
+      for (const a of system.atoms) part.add(a);
+      grew = true;
+    });
+  }
+  return part.size < ids.length ? [...part].map((i) => ids[i]).sort((p, q) => p - q) : null;
+}
+
+/**
+ * `piece` with the part `chosen` (ids) drawn afresh between the rest's atoms (lib/layout/around `layoutAround`, in the worker) and
+ * nothing else of it redrawn: as edits to `model`, only the part's atoms, their H's, and the bonds of the part and to it. Every atom
+ * outside the part stays exactly where it is and every bond outside it keeps its look; a centre beside the part keeps its wedges on
+ * its own bonds (lib/layout/around `FixedDrawing.held`). A ring system drawn in perspective is held with the rest. None where every
+ * atom of the part comes back to its place (`AT_STANDARD_LENGTH`): the part is left exactly as drawn. Throws, moving nothing, where
+ * the part cannot be cleaned up alone, saying why.
+ */
+async function partCleaned(model: Model, piece: Model, chosen: readonly number[], style: DrawingStyle): Promise<Relayout | null> {
+  const job = layoutJob(piece);
+  const { input, ids } = job;
+  const n = ids.length;
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const byId = new Map(piece.atoms.map((a) => [a.id, a]));
+  // (a ring system drawn in perspective - a chair, a cage's solid - is kept as it lies, as Clean-up of the whole keeps it: held with the rest)
+  const deep = (i: number) => i < n && (byId.get(ids[i])?.z != null || !!job.recognised?.has(i));
+  const widened = partWidened(input, chosen.flatMap((id) => (index.has(id) ? [index.get(id)!] : [])));
+  const held = new Set(widened.filter(deep));
+  if (held.size) {
+    const systems = factsOf(input).ringSystems;
+    for (const sys of systems) if (sys.atoms.some((a) => held.has(a))) for (const a of sys.atoms) held.add(a);
+  }
+  const part = widened.filter((a) => !held.has(a) && a < n);
+  if (!part.length) throw new PartRefused(PART_IN_PERSPECTIVE);
+  // (where the drawing is, over the style's bond length: the part drawn at the standard length, never smaller)
+  const k = NOMINAL_BOND_LENGTH;
+  const at = input.atoms.map((_, i) => (i < n ? { x: byId.get(ids[i])!.x / k, y: byId.get(ids[i])!.y / k } : null));
+  // (the rest's wedges and drawn H's, as the layout has them: each wedge from its narrow end, to an H folded into its centre as -1)
+  const foldedInto = new Map<number, number>();
+  for (const [c, hs] of job.folded) for (const h of hs) foldedInto.set(h, c);
+  const wedges: Wedge[] = [];
+  const hydrogens: { on: number; at: { x: number; y: number } }[] = [];
+  for (const b of piece.bonds) {
+    if (b.stereo !== "up" && b.stereo !== "down") continue;
+    const narrow = b.narrow ?? b.a;
+    const other = narrow === b.a ? b.b : b.a;
+    const from = index.get(narrow);
+    if (from == null) continue;
+    if (foldedInto.get(other) === from) {
+      const h = byId.get(other)!;
+      wedges.push({ from, to: -1, stereo: b.stereo });
+      hydrogens.push({ on: from, at: { x: h.x / k, y: h.y / k } });
+    } else if (index.has(other)) wedges.push({ from, to: index.get(other)!, stereo: b.stereo });
+  }
+  const fixed: FixedDrawing = { at, stereo: { wedges, hydrogens }, unit: 1, held: true };
+  const r = await layOutAround(input, part, fixed);
+  if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
+  // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
+  if (r.part.every((i) => !!at[i] && Math.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
+  const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
+  // (nothing of the rest redrawn: what stays where it is takes no edit - its places exact, its depth, its wedges as drawn)
+  const moving = new Set([...r.part, ...r.moved.flat()]);
+  const flipped = new Set(r.flipped);
+  const still = new Set(ids.flatMap((id, i) => (i < n && !moving.has(i) ? [id] : [])));
+  const stays = (id: number) => still.has(id) || (foldedInto.has(id) && !moving.has(foldedInto.get(id)!));
+  const carried = (a: Relayout["atoms"][number]): Relayout["atoms"][number] => {
+    const i = index.get(a.id);
+    const was = byId.get(a.id);
+    if (i == null || !r.moved.some((b) => b.includes(i)) || was?.z == null) return a;
+    // (a branch carried keeps its depth - turned over its bond, the other way)
+    return { ...a, z: flipped.has(i) ? -was.z : was.z, ...(was.stereoCentre ? { stereoCentre: true } : {}) };
+  };
+  return {
+    ...change,
+    atoms: change.atoms.filter((a) => !stays(a.id)).map(carried),
+    bonds: change.bonds.filter((b) => {
+      const bond = piece.bonds.find((x) => x.id === b.id);
+      // (a bond outside the part keeps its look exactly)
+      return !bond || !(stays(bond.a) && stays(bond.b));
+    }),
+  };
+}
+
+/** A part that could not be cleaned up alone, and why: said as it is, a sentence of its own. */
+class PartRefused extends Error {}
 
 /**
  * `part` laid out by the engine with the groups a chemist would write by
@@ -208,7 +370,9 @@ async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>, sty
  * written so, and applied as one undo step. What *Expand abbreviation* has
  * just drawn out is left drawn out. Refuses, rather than changing anything,
  * if the structure changed meanwhile, or if the new layout would not say
- * the stereochemistry the old one said. A projection - a ring drawn in
+ * the stereochemistry the old one said. Of a structure only partly
+ * selected (`asked.part`), only that part is drawn afresh, between the
+ * rest's atoms, and nothing else of it (`partCleaned`). A projection - a ring drawn in
  * perspective, a chair the Projections tool put down - is kept where it is
  * and what is flat on it laid out onto it (`relayoutFrom`); `flat` lays it
  * out flat as any structure (a chair's right-click *Draw flat*).
@@ -217,6 +381,7 @@ export async function cleanUp(
   store: EditorStore,
   around: number | Iterable<number> | null = null,
   flat = false,
+  asked: CleanUpAsked = {},
 ): Promise<void> {
   // (each structure shown magnified laid out at its true size, and shown as large again: store relayout, utils/trueSize)
   const held = store.getState().model;
@@ -237,13 +402,32 @@ export async function cleanUp(
   const parts = all.filter((part) => !isKept(part));
   const pairs = all.filter(isKept).map((part) => ({ part, formula: partFormula(part), why: "it is a Newman projection, drawn as it is - Draw flat, in its right-click menu, lays it out flat" }));
   if (!parts.length) throw new CleanUpRefused(pairs, all.length);
-  // (each on its own: one whose wedges cannot be kept, refused before it is laid out, named with the rest below)
   // (in the style it is drawn in: its sugars as chairs or flat, and a bond to a terminal label drawn long enough for its labels)
   const style = styleOf(store.getState().docStyle);
-  const settled = await Promise.allSettled(parts.map((part) => laidOutWithLabels(part, expanded, style, flat)));
+  // (a structure only partly selected, by its part; one wholly selected, or by one atom or bond of it, whole)
+  const chosen = new Map<Model, number[]>();
+  if (asked.part) {
+    const [atoms, bonds] = [[...asked.part.atoms], [...asked.part.bonds]];
+    for (const part of parts) {
+      const c = partSelected(model, new Set(part.atoms.map((a) => a.id)), atoms, bonds);
+      if (c) chosen.set(part, c);
+    }
+  }
+  const wholes = parts.filter((part) => !chosen.has(part));
+  const partly = [...chosen];
+  // (each on its own: one whose wedges cannot be kept, refused before it is laid out, named with the rest below)
+  const [settled, partSettled] = await Promise.all([
+    Promise.allSettled(wholes.map((part) => laidOutWithLabels(part, expanded, style, flat))),
+    Promise.allSettled(partly.map(([part, ids]) => partCleaned(model, part, ids, style))),
+  ]);
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
-  const cleaned = settled.flatMap((r, i) => (r.status === "fulfilled" ? [{ ...r.value, from: parts[i] }] : []));
-  const unlaid = settled.flatMap((r, i) => (r.status === "rejected" ? [{ part: parts[i], why: r.reason instanceof Error ? r.reason.message : String(r.reason) }] : []));
+  const cleaned = settled.flatMap((r, i) => (r.status === "fulfilled" ? [{ ...r.value, from: wholes[i] }] : []));
+  const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const unlaid = [
+    ...settled.flatMap((r, i) => (r.status === "rejected" ? [{ part: wholes[i], why: why(r.reason) }] : [])),
+    ...partSettled.flatMap((r, i) => (r.status === "rejected" ? [{ part: partly[i][0], why: why(r.reason), ...(r.reason instanceof PartRefused ? { said: true as const } : {}) }] : [])),
+  ];
+  const partChanges = partSettled.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
   if (store.getState().model !== held) {
     throw new Error(
       "The structure changed while it was being cleaned up, so nothing was moved.",
@@ -262,8 +446,8 @@ export async function cleanUp(
   });
   const done = tried.flatMap((t) => (t.change ? [{ ...t, change: t.change }] : []));
   const refused = tried.filter((t) => !t.change);
-  if (done.length) {
-    const changes = done.map((t) => t.change);
+  if (done.length || partChanges.length) {
+    const changes = [...done.map((t) => t.change), ...partChanges];
     store.getState().relayout(
       {
         atoms: changes.flatMap((c) => c.atoms),
@@ -276,8 +460,8 @@ export async function cleanUp(
     );
   }
   // (`from`, the part as it is on the page - what is named by its atoms; `part`, as it was laid out - what its formula is read from)
-  const left: { part: Model; from: Model; why: string }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused.map((t) => ({ part: t.c.part, from: t.c.from, why: t.why! }))];
-  const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why })), ...pairs];
+  const left: { part: Model; from: Model; why: string; said?: true }[] = [...unlaid.map((u) => ({ ...u, from: u.part })), ...refused.map((t) => ({ part: t.c.part, from: t.c.from, why: t.why! }))];
+  const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why, ...(l.said ? { said: l.said } : {}) })), ...pairs];
   if (named.length) throw new CleanUpRefused(named, all.length);
 }
 
@@ -292,12 +476,12 @@ export class CleanUpRefused extends Error {
   /** The atoms of what it left as drawn, as they are on the page: what its words are about. */
   readonly atoms: readonly number[];
   constructor(
-    refused: readonly { formula: string; why: string; part?: Model }[],
+    refused: readonly { formula: string; why: string; part?: Model; said?: true }[],
     readonly of: number,
   ) {
-    // (of one among others laid out, not "nothing was moved": that one was left as it is)
-    const each = refused.map((r) => `${r.formula}: ${r.why.replace(/, so nothing was moved\.?$/, ", so it was left as it is")}`).join("; ");
-    super(of === 1 ? `Clean-up left ${refused[0].formula} as drawn: ${refused[0].why}.` : `Clean-up left ${refused.length} of ${of} structures as drawn - ${each}.`);
+    // (of one among others laid out, not "nothing was moved": that one was left as it is; a part's words, said as they are)
+    const each = refused.map((r) => `${r.formula}: ${r.said ? r.why : r.why.replace(/, so nothing was moved\.?$/, ", so it was left as it is")}`).join("; ");
+    super(of === 1 ? (refused[0].said ? `${refused[0].why}.` : `Clean-up left ${refused[0].formula} as drawn: ${refused[0].why}.`) : `Clean-up left ${refused.length} of ${of} structures as drawn - ${each}.`);
     this.name = "CleanUpRefused";
     this.atoms = refused.flatMap((r) => r.part?.atoms.map((a) => a.id) ?? []);
     this.refused = refused.map(({ formula, why }) => ({ formula, why }));
@@ -412,7 +596,8 @@ export function notShownOf(model: Model, given: Given): { centres: [number, numb
   if (!givenFits(read, model)) return null;
   const stated = statedOf(withGiven(read, model, given), model);
   // (each unit given and not shown as given: lost, turned or no longer one - lib/chem/perception/stereo/compare `compared`)
-  const lost = compared(stated, stereoOf(model)).filter((d) => d.how !== "closed");
+  const shown = stereoOf(model);
+  const lost = compared(stated, shown, new Map(), { was: alikeIn(model, stated), now: alikeIn(model, shown) }).filter((d) => d.how !== "closed");
   const [centres, doubles, axes] = (["centre", "double", "axis"] as const).map((kind) => lost.filter((d) => d.kind === kind).length);
   return { centres: [centres, stated.centres.size], doubles: [doubles, stated.doubles.size], axes: [axes, stated.axes.size] };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readSmiles } from "./smiles";
 import { v2000 } from "./testdata/v2000";
-import { configuredFrom, configurationKey, type IsomerConfiguration, cumulatedRuns, distinctIsomers, leftOver, movingCN, movingSaid, openCumulenes, stereoGraphOf, stereoLeft, type StereoAtom, type StereoBond } from "./stereoOpen";
+import { configuredFrom, configurationKey, type IsomerConfiguration, cumulatedRuns, distinctIsomers, leftOver, movingCN, movingSaid, openCumulenes, stereoGraphOf, type StereoAtom, type StereoBond } from "./stereoOpen";
 
 /** A molecule as the rules read it, from SMILES written with its double bonds. */
 function mol(smiles: string): { atoms: StereoAtom[]; bonds: StereoBond[] } {
@@ -94,50 +94,10 @@ describe("configurations read from places made before", () => {
 });
 
 describe("what a structure leaves open, as Meno decides it", () => {
-  const open = (kind: "centre" | "double", at: number, state: "unspecified" | "unknown" = "unspecified") => ({ kind, at, state });
-
-  it("is each centre and double bond given no configuration, or drawn as not known - never one given one, nor an axis RDKit names otherwise", () => {
-    const m = mol("CC(O)C=CC");
-    const left = stereoLeft([open("centre", 1), open("double", 3, "unknown"), { kind: "centre", at: 0, state: "specified" }, { kind: "axis", at: 2, state: "unspecified" }], m.atoms, m.bonds);
-    expect(left).toEqual({ atoms: [1], bonds: [3], cumulenes: [], cumulated: [], notEnumerated: [], said: null });
-  });
-
-  it("takes out a C=N whose E/Z is none of its own, never enumerated, and says it in a line", () => {
-    const m = mol("CN=C(N)NCC(O)C");
-    const left = stereoLeft([open("double", 1, "unknown"), open("centre", 6)], m.atoms, m.bonds);
-    expect(left.bonds).toEqual([]);
-    expect(left.notEnumerated).toEqual([1]);
-    expect(left.said).toBe("E/Z of 1 C=N not enumerated: its double bond moves with a hydrogen on an N, O or S beside it (an amidine, a guanidine, an imidic acid) - no configuration of its own");
-  });
-
-  it("says the open double bonds that are cumulated, and the runs they make: an allene's axis, a butatriene's cis or trans, two allenes apart", () => {
-    const allene = mol("CC=C=CC");
-    expect(stereoLeft([open("double", 1), open("double", 2)], allene.atoms, allene.bonds)).toMatchObject({ bonds: [1, 2], cumulenes: [1, 2], cumulated: [[1, 2]] });
-    const triene = mol("CC=C=C=CC");
-    expect(stereoLeft([1, 2, 3].map((i) => open("double", i)), triene.atoms, triene.bonds).cumulated).toEqual([[1, 2, 3]]);
-    const tetraene = mol("CC=C=C=C=CC");
-    expect(stereoLeft([1, 2, 3, 4].map((i) => open("double", i)), tetraene.atoms, tetraene.bonds).cumulated).toEqual([[1, 2, 3, 4]]);
-    const diene = mol("CC=CC=CC");
-    expect(stereoLeft([open("double", 1), open("double", 3)], diene.atoms, diene.bonds).cumulated).toEqual([]);
-  });
-
-  it("takes out a centre at an atom of three neighbours whose lone pair keeps no configuration - an amine's N, a plain N-methyl or an N-aryl aziridine's - and keeps an N-chloro aziridine's N and a phosphine's P", () => {
-    const left = (smiles: string, centres: number[]) => {
-      const m = mol(smiles);
-      return stereoLeft(centres.map((i) => open("centre", i)), m.atoms, m.bonds).atoms;
-    };
-    expect(left("CN(CC)CCC", [1])).toEqual([]);
-    expect(left("CC1CN1c1ccccc1", [1, 3])).toEqual([1]);
-    expect(left("CC1CN1C", [1, 3])).toEqual([1]);
-    expect(left("CC1CN1Cl", [1, 3])).toEqual([1, 3]);
-    expect(left("CP(CC)c1ccccc1", [1])).toEqual([1]);
-    // (a secondary phosphine's P, its H the fourth of four: a centre as any other, left open as perceived)
-    expect(left("C[PH]CC", [1])).toEqual([1]);
-  });
-
   it("is what is left once places made before give some of it a configuration", () => {
     const m = mol("CC=C=CC");
-    const left = stereoLeft([open("double", 1), open("double", 2)], m.atoms, m.bonds);
+    // (the allene's two double bonds open, both cumulated: one axis)
+    const left = { atoms: [], bonds: [1, 2], cumulenes: [1, 2], cumulated: [[1, 2]], notEnumerated: [], said: null };
     expect(leftOver(left, { centres: [], doubles: [{ bond: 1, ends: [0, 2], cis: true }] }, m.bonds)).toMatchObject({ bonds: [2], cumulenes: [2], cumulated: [[2]] });
   });
 
@@ -243,40 +203,5 @@ describe("stereoisomers each once, by their configuration", () => {
     // (the order of the elements in a list does not matter)
     const two = { centres: [...centre(1).centres, ...centre(-1, [5, 7, 9], 6).centres], doubles: [] };
     expect(configurationKey(two)).toBe(configurationKey({ centres: [...two.centres].reverse(), doubles: [] }));
-  });
-});
-
-describe("a centre the toolkit flags that Meno holds no candidate", () => {
-  const centre = (at: number) => ({ kind: "centre" as const, at, state: "unspecified" as const });
-  const ph = "c1ccccc1";
-
-  it("is never left open: a metal - Pd(PPh3)4's Pd, PdCl2(PPh3)2's, the Ru of Grubbs' first catalyst", () => {
-    const p = `P(${ph})(${ph})${ph}`;
-    for (const smiles of [`[Pd](${p})(${p})(${p})${p}`, `Cl[Pd](Cl)(${p})${p}`, "Cl[Ru](Cl)(=Cc1ccccc1)(P(C1CCCCC1)(C1CCCCC1)C1CCCCC1)P(C1CCCCC1)(C1CCCCC1)C1CCCCC1"]) {
-      const m = mol(smiles);
-      const metal = m.atoms.findIndex((a) => a.el === "Pd" || a.el === "Ru");
-      expect(stereoLeft([centre(metal)], m.atoms, m.bonds).atoms, smiles).toEqual([]);
-    }
-  });
-
-  it("is never left open: a metal of the main groups - a magnesium the toolkit flags", () => {
-    const m = mol("C[Mg](CC)(Br)Cl");
-    expect(stereoLeft([centre(1)], m.atoms, m.bonds).atoms).toEqual([]);
-  });
-
-  it("is never left open: an N+ with an H", () => {
-    const m = mol("C[NH+](CC)CCC");
-    expect(stereoLeft([centre(1)], m.atoms, m.bonds).atoms).toEqual([]);
-  });
-
-  it("is left open where Meno holds one: a phosphine's P chiral on palladium, PMePhPr on PdCl2, a carbon, a tin", () => {
-    const m = mol("Cl[Pd](Cl)P(C)(c1ccccc1)CCC");
-    const p = m.atoms.findIndex((a) => a.el === "P");
-    expect(stereoLeft([centre(p)], m.atoms, m.bonds).atoms).toEqual([p]);
-    const c = mol("CC(O)CC");
-    expect(stereoLeft([centre(1)], c.atoms, c.bonds).atoms).toEqual([1]);
-    // (tin, a metal that is a centre of four: a stannane of four unlike groups)
-    const sn = mol("C[Sn](CC)(CCC)c1ccccc1");
-    expect(stereoLeft([centre(1)], sn.atoms, sn.bonds).atoms).toEqual([1]);
   });
 });

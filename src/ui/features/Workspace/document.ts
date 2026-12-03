@@ -17,7 +17,7 @@ import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
-import { arrangementAs, arrangementSaid } from "./utils/arrangement";
+import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
@@ -1186,6 +1186,8 @@ export function appendModel(
   const atoms = joinedAdded(addedStacks(next.atoms, freshRecordsId(doc.model.atoms)), doc.model.atoms).map((a) => ({
     ...centreOf(a),
     id: idMap.get(a.id)!,
+    // (an arrangement's mark said by its neighbours' new numbers: kept while they lie as they did - utils/arrangement)
+    ...(a.unsure ? { unsure: { ...a.unsure, as: arrangementRenumbered(a.unsure.as, (id) => idMap.get(id)) } } : {}),
     ...(a.sgroups
       ? {
           sgroups: a.sgroups.map((g) => ({

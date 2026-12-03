@@ -13,7 +13,7 @@ import { sugarDepthLost } from "./projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { drawnWritten } from "../workflow/structuresTable";
+import { drawnWritten } from "../chem/drawnSmiles";
 
 // Clean-up of a whole structure and a sugar's ring in depth with an atom moved off its place (docs/EDITOR-2D.md, *Drawn in perspective*):
 // such a ring reads as no projection any more, so the unit is drawn as the layout draws that sugar; a ring that still reads as a projection

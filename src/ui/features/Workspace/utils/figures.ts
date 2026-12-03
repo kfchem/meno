@@ -18,7 +18,7 @@ import { cornerAt } from "../../../../lib/chem/reactionArrow";
 import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import type { ImportedScheme } from "../document";
 import { setAtomLabel } from "../../../../lib/pdf/figures";
-import { drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
+import { drawingModelOf, drawnBond, readDrawnLabel, saysChargeTooMuch, structureOf, type LabelReader } from "../../../../lib/figure/structure";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
@@ -285,20 +285,9 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
     const id = s.atoms.length + s.bonds.length + groups.indexOf(a.multiple.group) + 1;
     atoms[i].sgroups = [{ id, type: "MUL", multiplier: a.multiple.n, ...(a.multiple.paradigm ? { paradigm: true } : {}) }];
   });
-  const bonds: Bond[] = s.bonds.map((b, i) => ({
-    id: atoms.length + i + 1,
-    a: b.a + 1,
-    b: b.b + 1,
-    order: b.order,
-    ...(b.stereo ? { stereo: b.stereo } : {}),
-    // (a wedge narrow where the figure has it, at its first atom)
-    ...(b.stereo === "up" || b.stereo === "down" ? { narrow: b.a + 1 } : {}),
-    ...(b.bold ? { display: "bold" as const } : {}),
-    // (hashes drawn even: a hashed line, read by the reader's one rule for it)
-    ...(b.hashed ? { display: "hashed" as const } : {}),
-    // (a dative bond's arrow: a dative bond, from its donor)
-    ...(b.dative ? { dative: true } : {}),
-  }));
+  // (each bond as the reader of a structure's stereochemistry takes it - the figure's own note asked of the same: lib/figure/structure
+  //  `drawingModelOf` - a wedge narrow where the figure has it, a bold bond bold, even hashes a hashed line, a dative bond's arrow)
+  const bonds: Bond[] = drawingModelOf(s).bonds;
   // (made regular, its arrangement kept - its rings and chains where and as they go, at the style's bond and angles: lib/layout/
   // regularise - where that shows the stereochemistry it is drawn with, and moves nothing far; else as drawn)
   const drawn = { atoms: atoms.map((a) => ({ ...a })), bonds };

@@ -179,19 +179,21 @@ describe("an allene's axis and an odd cumulene's cis or trans in 3D, read from i
     expect(cipIn3d(butatriene(-1)).bonds).toEqual({ "1": "E" });
   });
 
-  it("reads a P or an S whose double bond to O is taken as single (CIP 1966, convention b: a phosphine oxide's P, a sulfone's S) as a centre, and no other atom with a double bond among its four", () => {
+  it("reads a P or an S whose double bond to O is taken as single (CIP 1966, convention b: a phosphine oxide's P, a sulfone's S) as a centre; a carbon of four groups with a double bond among them is a unit as on the drawing, and has none", () => {
     // (the centre at the middle of a tetrahedron: O (double), F, Cl, Br - or with F and Cl swapped)
     const centre = (el: string, order: string[]) => {
       const atoms = [{ el }, ...order.map((e) => ({ el: e }))];
       const bonds = order.map((_, k) => ({ a1: 0, a2: k + 1, order: k === 0 ? 2 : 1 }));
-      return cipIn3d({ atoms, bonds, xyz: [0, 0, 0, ...tetrahedron.flatMap((p) => p.map((v) => v * 0.63))] }).atoms["0"];
+      return cipIn3d({ atoms, bonds, xyz: [0, 0, 0, ...tetrahedron.flatMap((p) => p.map((v) => v * 0.63))] });
     };
     for (const el of ["P", "S"]) {
-      const [one, other] = [centre(el, ["O", "F", "Cl", "Br"]), centre(el, ["O", "Cl", "F", "Br"])];
+      const [one, other] = [centre(el, ["O", "F", "Cl", "Br"]).atoms["0"], centre(el, ["O", "Cl", "F", "Br"]).atoms["0"]];
       expect(new Set([one, other]), el).toEqual(new Set(["R", "S"]));
     }
-    // (a carbon with a double bond among its four is none: a centre has four single bonds)
-    expect(centre("C", ["O", "F", "Cl", "Br"])).toBeUndefined();
+    // (a carbon of four groups, one of them by a double bond, has five bonds - more than a carbon has. The drawing's rule takes an atom
+    //  of four groups as a centre whatever the orders of its bonds, and 3D now takes it so too, where it once took only four single
+    //  bonds: a unit, but the CIP names no tetrahedron with too many bonds, so it has no R or S and says it is unsure)
+    expect(centre("C", ["O", "F", "Cl", "Br"])).toEqual({ atoms: {}, bonds: {}, said: { atoms: { "0": "unsure" }, bonds: {} } });
   });
 
   it("gives a double bond in a ring of eight atoms its E or Z, and one in a ring of six none - the same places otherwise", () => {
@@ -318,5 +320,69 @@ describe("an allene's axis in 3D: when there is none, and why", () => {
     const r = cipIn3d(ylide);
     expect(r.bonds).toEqual({});
     expect(r.said?.bonds ?? {}).toEqual({});
+  });
+});
+
+describe("the units of a molecule in 3D are its drawing's", () => {
+  /** A molecule of single bonds, given as its atoms, its bonds by pairs of atom numbers, and its places. */
+  const single = (atoms: { el: string; charge?: number }[], pairs: number[][], xyz: number[]) => ({ atoms, bonds: pairs.map(([a1, a2]) => ({ a1, a2, order: 1 })), xyz });
+  const mirrored = <M extends { xyz: number[] }>(m: M): M => ({ ...m, xyz: m.xyz.map((v, k) => (k % 3 === 0 ? -v : v)) });
+
+  it("gives an amidine's C=N no E or Z, nor says why: its H moves between the two N and turns the bond, as on the drawing", () => {
+    // (N,N'-dimethylacetamidine in the plane z = 0: C0(-C6H3)(=N1-C2H3)-N3H5-C4H3 - its CH3 groups' H left out, its NH's H placed)
+    const amidine = {
+      atoms: [{ el: "C" }, { el: "N" }, { el: "C" }, { el: "N" }, { el: "C" }, { el: "H" }, { el: "C" }],
+      bonds: [
+        { a1: 0, a2: 1, order: 2 },
+        { a1: 1, a2: 2, order: 1 },
+        { a1: 0, a2: 3, order: 1 },
+        { a1: 3, a2: 4, order: 1 },
+        { a1: 3, a2: 5, order: 1 },
+        { a1: 0, a2: 6, order: 1 },
+      ],
+      xyz: [0, 0, 0, 1.17, 0.68, 0, 2.4, 0, 0, -1.17, 0.68, 0, -2.4, 0, 0, -1.17, 1.7, 0, 0, -1.5, 0],
+    };
+    expect(cipIn3d(amidine)).toEqual({ atoms: {}, bonds: {} });
+  });
+
+  it("gives an aluminate's Al of four different groups no R or S, nor says why: Al is no centre, its four groups not surely tetrahedral", () => {
+    // (the methyl(bromo)(chloro)fluoroaluminate ion at the middle of a tetrahedron: CH3, F, Cl, Br - its CH3's H left out)
+    const aluminate = single([{ el: "Al", charge: -1 }, { el: "C" }, { el: "F" }, { el: "Cl" }, { el: "Br" }], [[0, 1], [0, 2], [0, 3], [0, 4]], [0, 0, 0, ...tetrahedron.flatMap((p) => p.map((v) => v * 1.1))]);
+    expect(cipIn3d(aluminate)).toEqual({ atoms: {}, bonds: {} });
+  });
+
+  // (2-methyl-1-chloroaziridine's N at the middle of a tetrahedron: Cl 1, the ring's CH2 3 and CH 4 with its methyl 5 - the ring's H
+  //  left out - and the N's H 2 where the protonated one has it. Its amine's N, with a Cl on it in a ring of three, keeps its
+  //  configuration: the protonated one gives its H up and takes it back on the same side, so it keeps it too)
+  const aziridine = (protonated: boolean) => {
+    const at = (p: number[], s: number) => p.map((v) => v * s);
+    const xyz = [0, 0, 0, ...at(tetrahedron[0], 0.85), ...at(tetrahedron[1], 0.6), ...at(tetrahedron[2], 0.85), ...at(tetrahedron[3], 0.85), ...at(tetrahedron[3], 1.7)];
+    const atoms = [{ el: "N", ...(protonated ? { charge: 1 } : {}) }, { el: "Cl" }, { el: "H" }, { el: "C" }, { el: "C" }, { el: "C" }];
+    const m = single(atoms, [[0, 1], [0, 2], [0, 3], [0, 4], [3, 4], [4, 5]], xyz);
+    return protonated ? m : { atoms: m.atoms.filter((_, i) => i !== 2), bonds: [[0, 1], [0, 2], [0, 3], [2, 3], [3, 4]].map(([a1, a2]) => ({ a1, a2, order: 1 })), xyz: xyz.filter((_, k) => k < 6 || k >= 9) };
+  };
+
+  it("reads a protonated amine's N where its amine's N keeps its configuration - an N-chloroaziridinium's - R or S as its amine's", () => {
+    const [nh, n] = [cipIn3d(aziridine(true)).atoms["0"], cipIn3d(aziridine(false)).atoms["0"]];
+    expect(nh).toBe(n);
+    expect(new Set([nh, cipIn3d(mirrored(aziridine(true))).atoms["0"]])).toEqual(new Set(["R", "S"]));
+  });
+
+  it("reads a quinuclidinium's N as its amine's: a bridgehead of a small cage, held - its groups told apart by a methyl and an ethyl", () => {
+    // (1-azabicyclo[2.2.2]octane along z: N0 at the top, C1 at the bottom; each bridge's atom by the N at height 0.75, by C1 at -0.75,
+    //  the bridges a third of a turn apart - the first's carrying a methyl by the N, the second's an ethyl by C1. The carbons' H left out;
+    //  the N's H, where it is protonated, on the axis above it)
+    const cage = (protonated: boolean) => {
+      const round = (k: number, r: number, z: number) => [r * Math.cos((2 * Math.PI * k) / 3), r * Math.sin((2 * Math.PI * k) / 3), z];
+      const atoms = [{ el: "N", ...(protonated ? { charge: 1 } : {}) }, ...Array.from({ length: 10 }, () => ({ el: "C" }))];
+      // (2, 3: the first bridge; 4, 5: the second; 6, 7: the third; 8 the methyl on 2; 9 and 10 the ethyl on 5)
+      const xyz = [0, 0, 1.25, 0, 0, -1.25, ...round(0, 1.45, 0.75), ...round(0, 1.45, -0.75), ...round(1, 1.45, 0.75), ...round(1, 1.45, -0.75), ...round(2, 1.45, 0.75), ...round(2, 1.45, -0.75), ...round(0, 2.9, 1.2), ...round(1, 2.9, -1.2), ...round(1, 4.3, -0.9)];
+      const pairs = [[0, 2], [2, 3], [3, 1], [0, 4], [4, 5], [5, 1], [0, 6], [6, 7], [7, 1], [2, 8], [5, 9], [9, 10]];
+      return protonated ? single([...atoms, { el: "H" }], [...pairs, [0, 11]], [...xyz, 0, 0, 2.25]) : single(atoms, pairs, xyz);
+    };
+    const [nh, n] = [cipIn3d(cage(true)).atoms["0"], cipIn3d(cage(false)).atoms["0"]];
+    expect(nh).toMatch(/^[RS]$/);
+    expect(nh).toBe(n);
+    expect(cipIn3d(mirrored(cage(true))).atoms["0"]).not.toBe(nh);
   });
 });

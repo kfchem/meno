@@ -66,9 +66,12 @@ and in particular:
     Linux) draws the one bond a double-click would, where there is room
     (`bondOut`, utils/geometry `newBondFrom`). Each click is its own step,
     never the first of a double-click, so clicking along a chain draws it a
-    bond at a time; a drag with the key held moves the atom as without it,
-    and a press with it held is never a long press: made slowly, it does
-    not select the structure instead (the maintainer's ruling).
+    bond at a time; on a Mac a drag with Option held moves a copy of its
+    structure (*Selecting*: Option is the copy key there), while on Windows
+    and Linux, where Alt is not the copy key, a drag with Alt held still
+    moves the atom as without it, the guides held off; a press with it held
+    is never a long press: made slowly, it does not select the structure
+    instead (the maintainer's ruling).
     While the key is held and the pointer is on an atom, a thin line in the
     highlight's colour shows where the bond would go, easing in, and out as
     the key is let go (`ClickBondPreview2D`).
@@ -528,6 +531,8 @@ under the table):
 |---|---|---|
 | Add or take out one atom or bond | Ctrl+click | ⌘+click |
 | Everything along the bonds from the last atom chosen to this one | Shift+click | Shift+click |
+| A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down | Ctrl+drag from the thing | Option+drag from the thing |
+| A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
 | A box: what it holds | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or right-click, *Select this structure* | the same |
@@ -550,8 +555,9 @@ selection, a structure, words, a picture, a PDF, a slide, a molecule in 3D
 and a space in a row or a column with another there, within 6 pixels, a
 thin line in Meno's attention colour (#cd4560) showing each. A slide, a picture or a shape made
 larger takes another's width or height, and words made wider another's width.
-Ctrl (⌘) held holds them off; Shift keeps a move across or up and down. An
-atom dragged alone snaps as before, to the drawing's lengths and angles.
+Alt (Windows) or ⌘ (macOS) held holds them off; Shift keeps a move across or
+up and down, held from the press or pressed during it. An atom dragged alone
+snaps as before, to the drawing's lengths and angles, Shift held or not.
 An atom of a three-, four- or five-membered ring snaps only to the places one
 bond from both its neighbours in that ring - for a four- or five-membered ring
 the one outside the ring, never the one that dents it - so the ring comes back
@@ -561,6 +567,14 @@ too (an atom of two such rings goes where both are regular), never stretched;
 the preview springs to the place it is dropped at, and a pause still frees it
 (`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
 larger rings among them, snap as before.
+
+A press on a thing with Ctrl or ⌘, Shift, or the copy key held is a click or
+a drag as the pointer says: let go before it has gone a click's wobble
+(`MOV_PX`), it is the click it always was - Ctrl (⌘) adds or takes out, Shift
+on an atom or a bond selects the path, Option (Alt) on an atom draws a bond -
+and moved further, a drag: a copy with the copy key, else a move
+(`utils/pressKeys`, `utils/dragCopy`). The copy key is read at the press: a
+key pressed or let go during the drag does not change what it is.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
@@ -898,6 +912,14 @@ on a page), and the **Newman projection** (`newman`).
   keeps as drawn, *Draw flat* lays out flat, and 3D made from it says it takes the configuration only, as from the tool's chair. *Flip chair*
   stays the tool's chair's. A cage or a bridged system drawn by hand in perspective is not asked after for it: fitting one to the engine's
   views takes up to a second, too long for a menu.
+- **A ring of a bridged system drawn as a chair** (`lib/chem/perception/projection/chairDrawn`, the one definition the tools ask: its places on
+  one of the chair's level pictures after a shift and one even scale, each within a part in ten thousand of a bond, and its near and far in
+  the picture's order, the numbers of its depths not compared): a face of a cage that Clean-up draws on a chair's picture - tetrodotoxin's
+  carbocycle - is a chair to new bonds. A bond led out of one of its atoms goes to an axial or equatorial place of a chair through it: each
+  bond of the atom that is not a bond of that ring holds the place nearest the way it is drawn, so an atom where the cage branches offers the
+  one place left and a full atom none; the place is named only where every six-ring through the atom is drawn as a chair and all give it the
+  same kind. Its menu is as for any cage - no *Draw flat*, no *Flip chair*, nothing fused - since Clean-up draws such a system in perspective
+  either way, and 3D made from it says nothing of a conformation on its account.
 - **Fusing** (a ring bond of a chair that stands alone right-clicked; `projections/fuse`): three ways, never two - *Fuse a chair, trans*,
   *Fuse a chair, cis on the upper face*, *Fuse a chair, cis on the lower face* - a second chair fused on the bond (`fused` of the solids), drawn on
   the first ring's four lines, each bond one bond long, as one step. trans takes the two equatorial places of the bond's atoms, which point apart,
@@ -1378,30 +1400,64 @@ Both go together, because both touch every layer.
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
   `perception/stereo/candidates`). A wedge at a metal of the d or f block,
-  or at an N+ with an H (which loses its configuration through the free
-  amine), states none, and the atom's tip says why: "it is a metal, whose
+  or at an N+ with an H whose amine's N turns over (it loses its
+  configuration through the free amine; one whose amine's N keeps its
+  configuration is a centre as its amine's is, docs/CIP.md), states none,
+  and the atom's tip says why: "it is a metal, whose
   groups are not surely tetrahedral, so a wedge at it states none".
-- **A hashed line read** (2026-11-19; IUPAC 2006 ST-0.3). Hashes drawn as
-  a line (the bold dashed bond), and a hashed wedge drawn the wrong way
-  round, are read as "below" at a stereocentre only where the text grades
-  them acceptable: from the centre to an end group - an atom with at most
-  one other group not a hydrogen (an H, a halogen, OH, NH2, a methyl, an
-  ethyl, an ethoxy, a CHO) - the centre with no wedge of its own and no
-  other such line (`perception/stereo/from2d` `hashedLinesRead`). A
+- **A hashed or bold line read** (2026-11-19, the bold line 2026-12-03;
+  IUPAC 2006 ST-0.3). Hashes drawn as a line (the bold dashed bond), and a
+  hashed wedge drawn the wrong way round, are read as "below" at a
+  stereocentre only where the text grades them acceptable: from the centre
+  to an end group - an atom with at most one other group not a hydrogen
+  (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the
+  centre with no wedge of its own and no other such line
+  (`perception/stereo/from2d` `linesRead`). Beside the text, the line is
+  read so too where its other end is no place for a stereocentre whatever
+  its size, as the core's candidates have it: a trigonal carbon (an
+  isopropenyl's, a vinyl's, an aryl ring's, a carbonyl's or a carboxyl's),
+  a triply bonded carbon, an amide's or an amine's N - which end the line
+  belongs to is then not in doubt (the maintainer, 2026-12-03: a bold bar
+  or a row of hashes from a ring stereocentre to an isopropenyl, a phenyl
+  or an acyl group is among the commonest uses of the notation). A place
+  by its count of groups (an isopropyl's CH, a tert-butyl's C) is not such
+  an end, whether or not its groups differ. A bold bond with no wedge (the
+  bold bond) is read on the same terms as "above", the solid wedge it
+  stands for (the maintainer, 2026-12-03: a notation in very common use).
+  This is a departure in what Meno reads: ST-0.3 does not accept the
+  unwedged bold bond for drawing a configuration; what Meno draws itself
+  is unchanged, a wedge. One bold line and one hashed line at a centre are
+  both read (a quaternary centre with one group up and one down). A
   centre with a wedge narrow at it is read from the wedge, the line not
   looked at. Otherwise the line states nothing, and a centre with no
   wedge of its own is open, saying why: "a hashed line between two
   stereocentres states neither", "a hashed line to a group of this size
-  does not say which end it belongs to" (an isopropyl, a phenyl, a COOH),
-  or "two hashed lines at one atom". A hashed line along a ring bond - a
-  ring's far edge in perspective - states nothing ("a hashed line along a
-  ring bond states neither end"), nor a reversed hashed wedge along one;
-  and an allene's end is no end group: a wedge out of it states the
-  allene's axis. Exactly one such line is narrower
-  than the text, which allows two: the safe side. A solid wedge the wrong
-  way round, a bold line and a dashed line state nothing, as ever. Meno
-  never draws these forms; it reads them where a chemist or a figure
-  does. A figure's even hashes - no end narrower - are such a line.
+  does not say which end it belongs to" (an isopropyl, a tert-butyl; to a
+  sulfoxide's S, a place by its lone pair, the "between" words),
+  or "two hashed lines at one atom" - and for a bold line "a bold bond
+  between two stereocentres states neither", "a bold bond to a group of
+  this size does not say which end it belongs to", "two bold bonds at one
+  atom". On the canvas such a centre is marked with the dashed ring, its
+  words the sentence a figure's note gives for the same line ("A bold bond
+  to a group of this size does not say which end it belongs to: none is
+  read here."; `lineOpenSaid`), whether or not the structure holds a wedge
+  or a double bond elsewhere. A hashed line along a ring bond - a ring's far edge in
+  perspective - states nothing ("a hashed line along a ring bond states
+  neither end"), nor a reversed hashed wedge along one. A bold ring bond is
+  a ring's near edge in perspective (ST-3.3), never a wedge: at a centre
+  of a ring read in perspective it is read as that edge, and nothing is
+  said of it; at a centre of a ring drawn flat it states neither end ("a
+  bold bond along a ring bond states neither end"), a centre left open for
+  it not marked on the canvas, as it is no line out of the centre. An
+  allene's end is no end group: a wedge out of it states the allene's
+  axis. Exactly one such line is narrower than the text, which allows
+  two: the safe side. A solid wedge the wrong way round and a dashed line
+  state nothing, as ever. Meno never draws these forms; it reads them
+  where a chemist or a figure does. A figure's even hashes - no end
+  narrower - are such a line, and its bold bars such a bold bond.
+  Turning such a line over (exchanging wedges) makes it the wedge it then
+  states, its look let go; Clean-up lays out what it reads, its own
+  wedges placed, and a line it puts no wedge on stays as drawn.
 - **A wedge's narrow end is kept by atom** (`Bond.narrow`). A wedge or
   hashes, and a ring's bond in perspective, are narrow at the atom they
   were drawn, read or laid out narrow at, and stay so while bonds are
@@ -1908,6 +1964,29 @@ All hover-based, as above.
   2026-10-27. A structure Clean-up cannot lay out - its stereochemistry not
   kept, an atom put on another - is left as drawn and named by its formula
   and why, the others laid out all the same, as one undo step.)
+  - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
+    part selected, Clean-up cleans the selected part). With two or more
+    atoms or bonds of a structure selected, but not all of it,
+    Ctrl/Cmd+Shift+K draws that part afresh - widened to whole ring
+    systems, ending at single bonds in no ring - between the rest's atoms,
+    and nothing else of the structure is redrawn (docs/LAYOUT-2D.md, *A
+    part between fixed neighbours*): every atom outside the part stays
+    exactly where it is and every bond outside it keeps its look - its
+    wedges, H's and depth - and the structure reads back the same. A
+    centre beside the part keeps its wedges on its own bonds; one on its
+    bond to the part is turned to hashes and back where only that keeps
+    its configuration. The right-click menu shows *Clean up this part* as
+    an icon next to *Clean up this structure* (to its right), which still
+    cleans the whole; the key is shown only on the entry it runs - with
+    part of a structure selected, not on the entries that clean whole
+    structures. Nothing selected, the whole structure, or
+    one atom or one bond of it (a bond with its two ends is one): the whole
+    structure, as before. Of several structures, one wholly selected is
+    cleaned whole and one partly selected by its part, in one undo step.
+    Where the part cannot be cleaned alone nothing moves and one line says
+    why ("This part cannot be cleaned up alone: it is joined to the rest by
+    a double bond"). A projection is still kept as drawn; one undo step; no
+    notice for what was done.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
     (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement
@@ -2013,14 +2092,16 @@ All hover-based, as above.
     or mer); one whose SMILES marks its arrangement at the metal (@SP1 to
     @SP3, @OH1 to @OH30) is drawn as given, unmarked, where the drawing has
     the pairs the mark states - and marked as above where it has others,
-    or where the mark cannot be read and a chelate joins its donors.
+    or where the SMILES's marks cannot be read.
   - **Stereochemistry drawn by luck** (the maintainer, 2026-10-11): a
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of
     the page - and a double bond with a group almost in line with it, which
     a reader may take either way, are marked as a valence problem is, the
     ring dashed: "This stereocentre can be read either way as drawn", "This
-    double bond can be read as cis or trans as drawn". Worked out by Meno
+    double bond can be read as cis or trans as drawn". A centre a hashed
+    or bold line leaves open (*A hashed or bold line read*) is marked so
+    too, in that line's words. Worked out by Meno
     itself, with or without the plugin, whatever made the drawing - a
     Clean-up, a SMILES, a hand - and never in an exported picture
     (`unsureStereo`, `unsureOf`). The engine draws none so where it can
@@ -2940,7 +3021,8 @@ lipids each have their own way of being drawn, which it should know.
      (`lib/layout/drawn.ts`): each centre's configuration from its wedges,
      each read at its narrow end, its centre's: the atom at the wide end
      of a solid wedge in front of the page, of a hashed wedge behind it,
-     and a hashed line from a centre read as the hashed wedge it states
+     a hashed line from a centre read as the hashed wedge it states, and a
+     bold bond with no wedge as the solid wedge it stands for
      (`perception/stereo/from2d.ts`) - and each double bond's from its
      sides. So Clean-up needs no plugin, and works before any is set up.
    - An H drawn on a stereocentre is taken as the centre's own: kept if

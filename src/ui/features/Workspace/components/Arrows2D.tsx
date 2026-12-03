@@ -10,7 +10,9 @@ import { arrowPath, cornerAt, levelCorner, type ArrowCorner } from "../../../../
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { strokeTriangles } from "../../../../lib/chem/shapes";
 import { dragSelection } from "../utils/dragSelection";
 import { guideMove } from "../utils/guiding";
@@ -38,7 +40,7 @@ const MID_SHARE = 0.7;
 const LIT_PX = 4;
 const CHOSEN = 0.38;
 
-type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean };
+type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
 
 /**
@@ -162,9 +164,20 @@ export default function Arrows2D() {
     // moves at once, each its own undo step)
     e.stopPropagation();
     const st = store.getState();
-    if (addsToSelection({ ctrlKey: !!ev.ctrlKey, metaKey: !!ev.metaKey })) {
-      st.toggleArrowSel(id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl or ⌘, or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a move,
+    //  or of a copy with the copy key: utils/pressKeys, utils/dragCopy. Shift needs none of it: its own drag keeps one axis)
+    if (waitsToSee(ev, IS_MAC, false)) {
+      pressWithKeys(store, toWorld, ev, { kind: "arrow", id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.toggleArrowSel(id);
+          else if (!carriedWithMore(store, "arrow", id)) {
+            sk.clearSel();
+            sk.selectArrows([id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const a = st.arrows.find((x) => x.id === id);

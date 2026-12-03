@@ -29,7 +29,8 @@ import type { Shape } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { setCursor, type CursorName } from "../../../theme/cursors";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import {
   asBonds,
@@ -318,9 +319,20 @@ const ShapeItem = memo(function ShapeItem({
     if (ev.button !== 0 || drawingHas() || !shapeHit(s, { x: e.point.x, y: e.point.y }, slack(), pointPx, filled, lined)) return;
     e.stopPropagation();
     st.setHoveredShape(s.id);
-    if (addsToSelection(ev)) {
-      st.toggleShapeSel(s.id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
+    //  move kept on one axis with Shift, or of a copy with the copy key: utils/pressKeys, utils/dragCopy)
+    if (waitsToSee(ev)) {
+      pressWithKeys(store, toWorld, ev, { kind: "shape", id: s.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.toggleShapeSel(s.id);
+          else if (!sk.selShapes.has(s.id)) {
+            sk.clearSel();
+            sk.selectShapes([s.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const from = { x: ev.clientX, y: ev.clientY };

@@ -3,7 +3,8 @@ import { longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { addsToSelection, asksForMenu, IS_MAC } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
+import { dragCopy } from "../utils/dragCopy";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import KeyLight3D from "./KeyLight3D";
 import ScreenShade3D from "./ScreenShade3D";
@@ -73,6 +74,8 @@ type Press = {
   bond: number | null;
   /** Ctrl (⌘ on a Mac) held: a click takes the molecule into the selection or out of it. */
   add: boolean;
+  /** The copy key held (Option, Ctrl elsewhere): a drag moves a copy of it, or of the selection it is in - utils/dragCopy. */
+  copy: boolean;
   moved: boolean;
 };
 
@@ -431,6 +434,22 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       if (g.kind === "press") {
         if (g.timer != null) window.clearTimeout(g.timer);
         setHold(null);
+        // (the copy key held at the press: it stays, and a copy of it - or of the selection it is in - follows the pointer)
+        if (g.copy) {
+          const r = dom.getBoundingClientRect();
+          const toPage = (cx: number, cy: number) => {
+            const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
+            return { x: q.x, y: q.y };
+          };
+          gesture.current = null;
+          const copied = dragCopy(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, (u) => {
+            store.getState().endPanHold(u.pointerId);
+            swallowClick();
+            invalidate();
+          }, e);
+          if (copied) return;
+          gesture.current = g;
+        }
         // selected - by the press itself, held, or before - it moves; else it turns
         const next = store.getState().sel3d.has(g.id) ? moveFrom(g, e) : turnFrom(g, e);
         gesture.current = next;
@@ -564,7 +583,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const p = pageOf(e);
       const pose = poseNow(m);
       const { atom, bond } = partAt(m, e);
-      const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), moved: false };
+      const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), copy: copiesOnDrag(e, IS_MAC), moved: false };
       // held still, it selects the molecule - spreading out from the atom pressed on
       const selected = st.sel3d.has(m.id);
       const timer = selected
