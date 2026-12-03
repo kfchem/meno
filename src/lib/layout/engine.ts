@@ -33,15 +33,15 @@ import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
-import { sugarChairs } from "./sugarChairs";
-import { chairsPlaced } from "./chairTurns";
+import { onAglycone, sugarChairs } from "./sugarChairs";
+import { chairFaults, chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
-import { misreadCentres, turnedDoubleBonds } from "./readBack";
+import { misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
@@ -333,10 +333,31 @@ function layoutInOrder(input: LayoutInput): Layout2D {
   // (chairTurns), or that drawing has a fault the flat drawing of the same structure has not, or does not read back as the compound:
   // flat, every unit (one kind per structure)
   const asChairs = layoutKinds(input, false);
-  if (!asChairs.chairs) return asChairs.out;
+  if (!asChairs.chairs) return input.sugarsFlat ? asChairs.out : (glycosideOnChairs(input, asChairs) ?? asChairs.out);
   const flat = layoutKinds(input, true);
   const faults = (k: { out: Layout2D; mol: Molecule }) => faultsIn(measureDrawing(input, k.mol, k.out));
   return faults(asChairs) > faults(flat) ? flat.out : asChairs.out;
+}
+
+/**
+ * A glycoside drawn with its sugars as chairs on its aglycone (sugarChairs `onAglycone`), `flat` its drawing with them flat: the first of
+ * those drawings in which no label lies on a label or on a bond of a chair (chairTurns), nothing lies on anything more than in `flat`,
+ * and the compound reads back as given; none where there is no such drawing, and the structure stays as `flat` draws it.
+ */
+function glycosideOnChairs(input: LayoutInput, flat: { out: Layout2D; mol: Molecule }): Layout2D | null {
+  const { mol } = flat;
+  const tried = onAglycone(mol, flat.out, layout2D);
+  if (!tried.length) return null;
+  const was = faultsIn(measureDrawing(input, mol, flat.out));
+  const units = mol.sugars.units.map((u) => u.atoms);
+  return (
+    tried.find(
+      (out) =>
+        !chairFaults({ x: out.x, y: out.y, el: mol.el, hs: mol.hs, neighbours: mol.neighbours, L: 1, units }).length &&
+        faultsIn(measureDrawing(input, mol, out)) <= was &&
+        !notAsGiven(input, out).length,
+    ) ?? null
+  );
 }
 
 /** `layoutInOrder`'s drawing with the sugars as chairs where they are drawn so, or flat (`sugarsFlat`): whether any unit is a chair. */

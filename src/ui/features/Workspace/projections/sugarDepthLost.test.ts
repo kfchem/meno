@@ -161,6 +161,20 @@ describe("Clean-up of a sugar's chair with a ring atom off its place", () => {
 });
 
 describe("Clean-up of lactose with a ring atom of one unit off its place", () => {
+  it.each([
+    ["lactose", LACTOSE],
+    ["cellobiose", "C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O"],
+  ])("%s laid out, its outer unit turned over: read with every depth lost, every centre as given - a chair's lower edge is its front edge in both pictures", async (_, smiles) => {
+    const m = (await laidOut(smiles)).doc.getState().model;
+    // (the unit further out turned over: its ring O in front of its C-2)
+    const s = factsOf(smilesInput(smiles)).sugars;
+    const outer = s.units[s.chains[0].links[0].from];
+    expect(at(m, outer.o + 1).z!).toBeGreaterThan(at(m, outer.atoms[1] + 1).z!);
+    const lost: Model = { ...m, atoms: m.atoms.map(({ z: _z, ...a }) => a) };
+    expect(sameStereo(m, lost)).toBe(true);
+    expect(drawnWritten(lost).smiles).toBe(drawnWritten(m).smiles);
+  });
+
   it("both units come out as the layout's two chairs", async () => {
     const ref = (await laidOut(LACTOSE)).doc.getState().model;
     const p = await laidOut(LACTOSE);
@@ -169,24 +183,40 @@ describe("Clean-up of lactose with a ring atom of one unit off its place", () =>
     expectSameDrawing(p.doc.getState().model, ref);
   });
 
-  it("one unit flipped by Flip chair, a ring atom of the other moved: refused as with the flipped unit alone, nothing moved", async () => {
+  it("one unit flipped by Flip chair: that chair kept as it lies, the other unit laid out flat with wedges around it, the compound the same; so again with a ring atom of the other moved", async () => {
     // (a chair flipped is a projection the chemist chose and is kept; one kept projection lays the structure's sugars flat, as a ring in
-    // perspective always has, and lactose laid out so onto the flipped chair would put one atom on another - as with no atom moved - so
-    // Clean-up leaves it as drawn and says so. The menu offers *Flip chair* only on a structure holding one chair, so no chain is flipped
-    // from it today: the flip's moves are placed here as the tool makes them, to pin the rule for a chain that holds a chemist's projection)
-    const p = await laidOut(LACTOSE);
-    const [one, other] = unitRings(LACTOSE);
-    const m = p.doc.getState().model;
-    const flip = flipOf(m, new Set(one));
-    if (!flip || !("moves" in flip)) throw new Error("no flip");
-    p.store.getState().placeSolid(flip.moves, "flip chair");
-    const flipped = p.doc.getState().model;
-    await expect(cleanUp(p.store)).rejects.toThrow(/could not be laid out without putting one atom on another/);
-    expect(places(p.doc.getState().model)).toEqual(places(flipped));
-    moved(p, other[2], 0.3);
-    const was = p.doc.getState().model;
-    await expect(cleanUp(p.store)).rejects.toThrow(/could not be laid out without putting one atom on another/);
-    expect(places(p.doc.getState().model)).toEqual(places(was));
+    // perspective always has. The menu offers *Flip chair* only on a structure holding one chair, so no chain is flipped from it today:
+    // the flip's moves are placed here as the tool makes them, to pin the rule for a chain that holds a chemist's projection)
+    for (const k of [0, 1]) {
+      const p = await laidOut(LACTOSE);
+      const units = unitRings(LACTOSE);
+      const [one, other] = [units[k], units[1 - k]];
+      const m = p.doc.getState().model;
+      const flip = flipOf(m, new Set(one));
+      if (!flip || !("moves" in flip)) throw new Error("no flip");
+      p.store.getState().placeSolid(flip.moves, "flip chair");
+      const flipped = p.doc.getState().model;
+      const check = async () => {
+        const before = p.doc.getState().model;
+        await cleanUp(p.store);
+        const now = p.doc.getState().model;
+        expect(sameStereo(before, now)).toBe(true);
+        // (the flipped chair exactly as it lies, depth and all, up to a shift; nothing else in depth)
+        const [dx, dy] = [at(now, one[0]).x - at(flipped, one[0]).x, at(now, one[0]).y - at(flipped, one[0]).y];
+        for (const id of one) {
+          expect(Math.hypot(at(now, id).x - dx - at(flipped, id).x, at(now, id).y - dy - at(flipped, id).y)).toBeLessThan(1e-6 * L);
+          expect(at(now, id).z).toBeCloseTo(at(flipped, id).z!, 9);
+        }
+        expect(inDepth(now)).toBe(one.length);
+        expect(wedged(now)).toBeGreaterThan(0);
+        // (no atom of the rest on another: at least half a bond from every other atom)
+        const rest = now.atoms.filter((a) => a.el !== "H" && !one.includes(a.id));
+        for (const a of rest) for (const b of now.atoms) if (b.id !== a.id && b.el !== "H") expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.5 * L);
+      };
+      await check();
+      moved(p, other[2], 0.3);
+      await check();
+    }
   });
 });
 

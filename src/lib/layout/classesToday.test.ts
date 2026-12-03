@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { chair, nucleoside, ROW, seen, type Statement, steroid } from "./testdata/classStatements";
+import { chair, chairTurnedOver, nucleoside, ROW, seen, type Statement, steroid } from "./testdata/classStatements";
 
 // The classes as ruled today, each statement asserted on main's drawing of the benchmark's molecule (docs/LAYOUT-2D.md: "Sugars and
 // nucleosides", "the way steroids are always drawn"; and, for the sugars on a macrocycle, the lactones, the cages and the chains in the
@@ -15,11 +15,12 @@ const statements: Statement[] = [
   // 1 C-5, 2 C-4, 3 C-3, 4 C-2, 5 C-1, 6 the ring O
   chair("D-Glucose", [5, 4, 3, 2, 1, 6]),
   // Lactose: the galactose as D-glucose to 6, then 7 the link's O, 8 C-4', 9 C-5', 10 the ring O', 11 C-1', 12 C-2', 13 C-3'
-  chair("Lactose", [5, 4, 3, 2, 1, 6]),
+  // (the galactose, further out of the beta(1->4) link, turned over: the link 150 degrees at its O)
+  chairTurnedOver("Lactose", [5, 4, 3, 2, 1, 6]),
   chair("Lactose", [11, 12, 13, 8, 9, 10]),
   { molecule: "Lactose", says: "the glycosidic link runs left to right from C-1 5", holds: (s) => s.right(7, 5) && s.right(8, 7) },
   // Cellobiose: the same places as lactose's
-  chair("Cellobiose", [5, 4, 3, 2, 1, 6]),
+  chairTurnedOver("Cellobiose", [5, 4, 3, 2, 1, 6]),
   chair("Cellobiose", [11, 12, 13, 8, 9, 10]),
   { molecule: "Cellobiose", says: "the glycosidic link runs left to right from C-1 5", holds: (s) => s.right(7, 5) && s.right(8, 7) },
 

@@ -92,6 +92,25 @@ export function chair(molecule: string, ring: number[]): Statement {
   };
 }
 
+/**
+ * A pyranose drawn as a level chair turned over - the same chair seen from its other side, as the unit further out of a beta(1->4) link
+ * is drawn (docs/LAYOUT-2D.md, *Sugars and nucleosides*): every ring atom in depth, C-1 the rightmost, C-4 the leftmost, the ring O in
+ * front of C-2 and C-3 and right of the ring's middle. `ring`: C-1 to C-5, then the ring O.
+ */
+export function chairTurnedOver(molecule: string, ring: number[]): Statement {
+  const [c1, c2, c3, c4, , o] = ring;
+  return {
+    molecule,
+    says: `a level chair turned over: C-1 ${c1} at the right-hand end, C-4 ${c4} at the left, the ring O ${o} at the front right`,
+    holds: (s) => {
+      const z = (a: number) => s.d.depth[a];
+      if (ring.some((a) => z(a) == null)) return false;
+      const xs = ring.map((a) => s.d.x[a]);
+      return s.d.x[c1] >= Math.max(...xs) - 1e-9 && s.d.x[c4] <= Math.min(...xs) + 1e-9 && z(o)! > z(c2)! && z(o)! > z(c3)! && s.right(o, s.mid(ring));
+    },
+  };
+}
+
 /** A flat ring's groups: one above the ring on a solid wedge, one below on a hashed one - each [centre, group, face]. */
 export function faces(molecule: string, groups: [number, number, "front" | "back"][]): Statement {
   return {
