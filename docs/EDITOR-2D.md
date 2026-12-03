@@ -769,6 +769,14 @@ the file - a plugin asked for the structure's SMILES, a program it is
 opened in - lifts it by a rule of its own (lib/chem/molWriter
 `metalBoundValences`). In 3D, where its hydrogens are all atoms, its
 valence is its bonds.
+A dative bond, drawn as an arrow from the atom that lends its pair,
+takes none of the donor's valence, and two of the valence of the atom it
+points into - unless that atom has an empty place for the pair: B, Al,
+Ga, In, or a metal donors coordinate (lib/chem/perception/hydrogens
+`valenceOrder`). So Me3N→O is drawn with an O and no H, an N-oxide's O
+as Me3N⁺–O⁻ has none, and Me3P→S with an S; H3N→BH3 keeps all six
+hydrogens, and a Pt keeps its ammines' three each. A carbon at either end
+- a carbene's, CO's, an ylide's Ph3P→CH2 - takes two, as before.
 The elements that carry hydrogens they are not drawn with: B, C, Si, Ge,
 N, P, As, Sb, O, S, Se, Te and the halogens to I, by their standard
 bonding numbers (IUPAC 2013, P-14.1.2) - "As" alone is AsH3, "Te" H2Te,
@@ -1304,8 +1312,12 @@ V, as everywhere, and the same from the menus.
 
 - **TypeScript** holds the model, the gestures and the drawing - everything
   that has to answer within a frame. No Python in the drawing path.
-- **RDKit** decides chemistry: valence and implicit hydrogens with charges,
-  aromaticity, SMILES, stereo perception and CIP labels. (2D coordinates -
+  Too many bonds is Meno's own rule (lib/chem/perception/overBonded), and
+  the hydrogens an atom carries but is not drawn with are Meno's own count
+  (lib/chem/perception/hydrogens): each label's H are written from it, and
+  the rule judges a bond's share of an atom's valence by the same count.
+- **RDKit** decides chemistry: aromaticity, SMILES, stereo perception and
+  CIP labels. (2D coordinates -
   clean-up - are Meno's own layout engine's, in TypeScript: 4a below.) It
   runs in the Python
   sidecar, in an environment the bundled `uv` builds on first launch;
@@ -2060,11 +2072,22 @@ All hover-based, as above.
     end metals and all they carry, whose own pairs stay as they were. Two
     square-planar metals joined by one bridge, each drawn as an upright
     cross, are refused, saying so.
-- Valence warnings, and R/S shown on request (RDKit). (PR #53: a ring round
+- Valence warnings, and R/S shown on request. (PR #53: a ring round
   an atom with too many bonds, saying what is wrong under the pointer; R/S
   and E/Z from a button on the canvas, later shown on what they are asked
   for on; valence warnings in Settings › Chemistry; neither in an exported
   picture.)
+  - **Too many bonds is one rule, Meno's** (lib/chem/perception/
+    overBonded): an atom is ringed where the valence its bonds and its
+    written hydrogens take is more than its element takes at its charge -
+    N 3, N⁺ 4, O 2, a P's or an S's higher valences as drawn, a halogen's
+    only to O or F (an iodine's to C and the halogens too), a charge of
+    more than four either way. The ring comes with the drawing, at once,
+    with no plugin set up; *Check structures*, *Enumerate*, a MOL file
+    written and a figure read ask the same rule, so a structure is never
+    fine in one of them and wrong in another. A nitro group drawn with an
+    N of five bonds and no charges is ringed (the maintainer, 2026-12-03):
+    it is N⁺ and O⁻; written as the label NO2 it is not.
   - **Said by the element.** What the mark says names the atom's element
     ("a valence of 5, where carbon takes at most 4"). On a label that
     stands for a group - MeCN, OMe, a Pr held as propyl - it names the
@@ -2073,11 +2096,14 @@ All hover-based, as above.
     label's letters, nor praseodymium for propyl (`ValenceProblem.as`,
     lib/chem/molWriter `writtenElements`).
   - **A halogen bridging metals** (μ-X; the maintainer, 2026-10-18) -
-    μ-Cl in [Pd(allyl)Cl]2, drawn with a plain bond to each metal - is
-    not marked: its bonds to metals count as the dative bonds they are, so
-    that it is checked by its bonds to the rest, none or the one it has as
-    usual. One with two bonds to carbons is marked still, metal or not
-    (chem/marks `bridgesMetals`).
+    μ-Cl in [Pd(allyl)Cl]2, Al2Cl6, (MgCl2)2, drawn with a plain bond to
+    each metal - is not marked, nor is the metal: a metal donors
+    coordinate (the transition metals, and those of groups 1, 2 and 13)
+    takes the pair each bond to it lends, and is counted against no
+    valence; so too a pyridine's N on Zn, an ether's O on a Grignard
+    reagent's Mg. Tin, lead and bismuth are not such metals (the
+    maintainer, 2026-11-20): an uncharged N of four bonds, one to Sn, is
+    marked. One with two bonds to carbons is marked still.
   - **A ligand's label** (PPh3, PtBu3: a neutral donor) lends its pair
     only to an atom that takes one - a metal a donor's bond to is a
     coordination, or B, Al, Ga, In - and its bond to one is written as a
@@ -2085,13 +2111,13 @@ All hover-based, as above.
     a single bond and Ph3P=O a double one, as the same atoms drawn out
     are, and drawn out from the label so (lib/chem/perception/elements
     `takesLentPair`).
-  - **An atom a dative bond is drawn into** - BH3 in H3N→BH3, AlCl3
-    taking an ether's O - is not marked for it: the pair is the donor's,
-    so the bond takes none of the acceptor's valence, as Meno counts its
-    hydrogens. It is checked by its bonds to the rest; a coordination bond
-    drawn as a plain line counts alike, from the atom it was drawn from.
-    One with too many bonds besides is marked still (chem/marks
-    `takesArrows`).
+  - **An adduct** - BH3 in H3N→BH3 by an arrow, or Me3N-BH3, Et2O-BF3
+    drawn with a plain line, its charges not written - is not marked: the
+    pair is the donor's, so the bond takes none of the B's valence, nor,
+    drawn plain, of the N's or the O's. An uncharged B of four with no
+    such donor - BF4 or BPh4 with its minus not written - is marked. An
+    atom an arrow points into that has no empty place takes the pair as
+    two of its valence: Me3N→O is right, Me3N→O-CH3 is marked at its O.
   - **An arrangement not given**: a square-planar centre (Pt(II), Pd(II),
     Au(III), Rh(I), Ir(I)) whose donors can lie round it more than one way,
     laid out by Meno from an input that gives none - a SMILES, a label

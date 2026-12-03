@@ -1,6 +1,6 @@
 import { readSDfile } from "./ctfile";
 import { describe, expect, it } from "vitest";
-import { overBonded, writeMolfile, writeMolfile3d, writeRxnfile, writeSdf, MOL_BOND_LENGTH, type Atom3D, type Bond3D, type WriterModel, needsV3000In3d, withRingStars } from "./molWriter";
+import { overBondedDrawn, writeMolfile, writeMolfile3d, writeRxnfile, writeSdf, MOL_BOND_LENGTH, type Atom3D, type Bond3D, type WriterModel, needsV3000In3d, withRingStars } from "./molWriter";
 import { readMolfile, readRxnfile } from "./ctfile";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import {
@@ -609,7 +609,7 @@ describe("past what V2000 holds", () => {
   });
 });
 
-describe("overBonded", () => {
+describe("overBondedDrawn", () => {
   /** A centre atom (id 1) with the given atoms bonded to it, each by its order. */
   const star = (centre: Partial<WriterModel["atoms"][number]> & { el: string }, around: [string, 1 | 2 | 3, number?][]): WriterModel => ({
     atoms: [{ id: 1, x: 0, y: 0, ...centre }, ...around.map(([el, , charge], k) => ({ id: k + 2, x: Math.cos(k), y: Math.sin(k), el, ...(charge ? { charge } : {}) }))],
@@ -617,63 +617,63 @@ describe("overBonded", () => {
   });
 
   it("finds an atom with more bonds than it takes, written out as a file has it: a carbon of five, an oxygen of three, an H double bonded", () => {
-    expect([...overBonded(star({ el: "C" }, [["C", 1], ["C", 1], ["C", 1], ["C", 2]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "O" }, [["C", 1], ["C", 1], ["C", 1]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "H" }, [["C", 2]]))]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "C" }, [["C", 1], ["C", 1], ["C", 1], ["C", 2]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "O" }, [["C", 1], ["C", 1], ["C", 1]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "H" }, [["C", 2]])).keys()]).toEqual([1]);
   });
 
   it("leaves a donor's bond to a Lewis-acidic main-group metal out of its count, as to a transition metal's, and counts the metal's against no valence (found in review)", () => {
     // (a C-F bridging to a magnesium; an ether's O on a Grignard reagent's Mg; a carbonyl's O on a lithium)
-    expect([...overBonded(star({ el: "F" }, [["C", 1], ["Mg", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "O" }, [["C", 1], ["C", 1], ["Mg", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "O" }, [["C", 2], ["Li", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "F" }, [["C", 1], ["Mg", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "O" }, [["C", 1], ["C", 1], ["Mg", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "O" }, [["C", 2], ["Li", 1]])).keys()]).toEqual([]);
     // (a Grignard reagent's Mg with two ethers on it: four bonds; a chloride bridging two magnesiums)
-    expect([...overBonded(star({ el: "Mg" }, [["C", 1], ["Br", 1], ["O", 1], ["O", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "Cl" }, [["Mg", 1], ["Mg", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "Mg" }, [["C", 1], ["Br", 1], ["O", 1], ["O", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "Cl" }, [["Mg", 1], ["Mg", 1]])).keys()]).toEqual([]);
     // (but not tin's: its bonds to a halogen are drawn covalent - a fluorine on carbon and tin is over)
-    expect([...overBonded(star({ el: "F" }, [["C", 1], ["Sn", 1]]))]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "F" }, [["C", 1], ["Sn", 1]])).keys()]).toEqual([1]);
   });
 
   it("finds a halogen bonded to two carbons, but not perchlorate's chlorine nor a diaryliodonium's iodine", () => {
-    expect([...overBonded(star({ el: "Cl" }, [["C", 1], ["C", 1]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "Cl" }, [["O", 2], ["O", 2], ["O", 2], ["O", 1, -1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "I", charge: 1 }, [["C", 1], ["C", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "Cl" }, [["C", 1], ["C", 1]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "Cl" }, [["O", 2], ["O", 2], ["O", 2], ["O", 1, -1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "I", charge: 1 }, [["C", 1], ["C", 1]])).keys()]).toEqual([]);
     // (nor an alkynyl benziodoxolone's: two carbons and an oxygen, neutral)
-    expect([...overBonded(star({ el: "I" }, [["C", 1], ["C", 1], ["O", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "I" }, [["C", 1], ["C", 1], ["O", 1]])).keys()]).toEqual([]);
     // (nor an iodine(III) with halogens, oxygens or carbons - PhICl2, Ph3I - nor hypervalent silicon: SiF6 2-)
-    expect([...overBonded(star({ el: "I" }, [["C", 1], ["Cl", 1], ["Cl", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "I" }, [["C", 1], ["C", 1], ["C", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "Si", charge: -2 }, [["F", 1], ["F", 1], ["F", 1], ["F", 1], ["F", 1], ["F", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "Si", charge: -1 }, [["C", 1], ["O", 1], ["O", 1], ["O", 1], ["O", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "I" }, [["C", 1], ["Cl", 1], ["Cl", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "I" }, [["C", 1], ["C", 1], ["C", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "Si", charge: -2 }, [["F", 1], ["F", 1], ["F", 1], ["F", 1], ["F", 1], ["F", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "Si", charge: -1 }, [["C", 1], ["O", 1], ["O", 1], ["O", 1], ["O", 1]])).keys()]).toEqual([]);
     // (but a neutral silicon with five is - a silyl group's label read with a double bond - and an iodine with three bonds to nitrogens, uncharged)
-    expect([...overBonded(star({ el: "Si" }, [["C", 1], ["C", 1], ["C", 1], ["C", 2]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "I" }, [["N", 1], ["N", 1], ["N", 1]]))]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "Si" }, [["C", 1], ["C", 1], ["C", 1], ["C", 2]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "I" }, [["N", 1], ["N", 1], ["N", 1]])).keys()]).toEqual([1]);
   });
 
   it("finds a halogen with a second bond to a nitrogen or a label, or a dot by it; an H charged and bonded; an O given a third by a bond lent to it", () => {
-    expect([...overBonded(star({ el: "Br" }, [["C", 1], ["N", 1]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "Cl" }, [["X1", 2]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "Cl", radical: "doublet" }, [["C", 1]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "H", charge: 1 }, [["Br", 1]]))]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "Br" }, [["C", 1], ["N", 1]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "Cl" }, [["X1", 2]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "Cl", radical: "doublet" }, [["C", 1]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "H", charge: 1 }, [["Br", 1]])).keys()]).toEqual([1]);
     const lent: WriterModel = { atoms: [{ id: 1, x: 0, y: 0, el: "O" }, { id: 2, x: 1, y: 0, el: "C" }, { id: 3, x: -1, y: 0, el: "C" }, { id: 4, x: 0, y: 1, el: "C" }], bonds: [{ a: 2, b: 1, order: 1, dative: true }, { a: 1, b: 3, order: 1 }, { a: 1, b: 4, order: 1 }] };
-    expect([...overBonded(lent)]).toEqual([1]);
+    expect([...overBondedDrawn(lent).keys()]).toEqual([1]);
     // (but not one lent by an atom no element - a label's - nor a boron lent a pair: H3N->BH3)
     const toLabel: WriterModel = { atoms: [{ id: 1, x: 0, y: 0, el: "O" }, { id: 2, x: 1, y: 0, el: "M1" }, { id: 3, x: -1, y: 0, el: "C" }, { id: 4, x: 0, y: 1, el: "C" }], bonds: [{ a: 2, b: 1, order: 1, dative: true }, { a: 1, b: 3, order: 1 }, { a: 1, b: 4, order: 1 }] };
-    expect([...overBonded(toLabel)]).toEqual([]);
+    expect([...overBondedDrawn(toLabel).keys()]).toEqual([]);
     const borane: WriterModel = { atoms: [{ id: 1, x: 0, y: 0, el: "B" }, { id: 2, x: 1, y: 0, el: "N" }], bonds: [{ a: 2, b: 1, order: 1, dative: true }] };
-    expect([...overBonded(borane)]).toEqual([]);
+    expect([...overBondedDrawn(borane).keys()]).toEqual([]);
   });
 
   it("finds a label whose atoms, written out, have more bonds than they take - OEt bonded twice - by the label's id", () => {
-    expect([...overBonded(star({ el: "OEt" }, [["C", 1], ["C", 1]]))]).toEqual([1]);
-    expect([...overBonded(star({ el: "OEt" }, [["C", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "OEt" }, [["C", 1], ["C", 1]])).keys()]).toEqual([1]);
+    expect([...overBondedDrawn(star({ el: "OEt" }, [["C", 1]])).keys()]).toEqual([]);
   });
 
   it("finds none in what takes its bonds: an ammonium's nitrogen, a sulfone's sulfur, a phosphate's phosphorus, a halide bridging two metals", () => {
-    expect([...overBonded(star({ el: "N", charge: 1 }, [["C", 1], ["C", 1], ["C", 1], ["C", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "S" }, [["C", 1], ["C", 1], ["O", 2], ["O", 2]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "P" }, [["O", 2], ["O", 1], ["O", 1], ["O", 1]]))]).toEqual([]);
-    expect([...overBonded(star({ el: "Cl" }, [["Pd", 1], ["Pd", 1]]))]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "N", charge: 1 }, [["C", 1], ["C", 1], ["C", 1], ["C", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "S" }, [["C", 1], ["C", 1], ["O", 2], ["O", 2]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "P" }, [["O", 2], ["O", 1], ["O", 1], ["O", 1]])).keys()]).toEqual([]);
+    expect([...overBondedDrawn(star({ el: "Cl" }, [["Pd", 1], ["Pd", 1]])).keys()]).toEqual([]);
   });
 });
 

@@ -555,19 +555,24 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   or 6; F, Cl, Br, I 1), is unsure and says so. Too few - an acetate's O
   whose minus was not traced, a Cl read alone with no bond - would
   otherwise be filled with H; too many - an N or a B with four bonds, an
-  O with three - has a plus or a minus not shown or not read. Too many is
-  judged on B, N, O, S and P alone: a halogen's higher valences (an
-  iodane's I, a perchlorate's Cl) are as drawn. It is never said on an
-  atom bonded to a metal, whose donor bond is often drawn as a plain
-  line (a pyridine's N on Pd, a phosphine's P, an ether's O on Mg), nor
-  on a donor with one bond too many bonded to a B or an Al of four bonds
-  (an amine-borane, an etherate drawn with a plain line). A B of four
-  bonds with no such donor - a tetrafluoroborate whose minus is not
-  shown - is said. An element the table does not hold, such as Se, is
-  not judged. A bond counts as its
-  order, one of a ring drawn with a circle as one and a half (an atom of
-  such a ring is not judged to have too many: its ring's order is open),
-  a dative bond none. A chemist writes a hetero atom's H's, so a ring's
+  O with three, a nitro's N drawn with two double bonds - has a plus or a
+  minus not shown or not read. Too many is Meno's one rule, the one the
+  canvas rings atoms by (EDITOR-2D.md, *Too many bonds is one rule*), and
+  an S or a P whose bonds are none of its valences (an S of three, a P of
+  four: a sulfonium's or a phosphonium's charge) is said with it; a
+  halogen's higher valences (an iodane's I, a perchlorate's Cl) are as
+  drawn. So it is never said on an atom bonded to a metal donors
+  coordinate, whose donor bond is often drawn as a plain line (a
+  pyridine's N on Pd, a phosphine's P, an ether's O on Mg), nor on an
+  adduct drawn with a plain line (an amine-borane, an etherate); but an
+  N of four bonds, one to tin, is said. A B of four bonds with no such
+  donor - a tetrafluoroborate whose minus is not shown - is said. An
+  element the table does not hold, such as Se, is not judged. A bond
+  counts as its order, one of a ring drawn with a circle as one and a
+  half (an atom of such a ring is not judged to have too many: its ring's
+  order is open), a dative bond as Meno counts its hydrogens: none of its
+  donor's valence, two of an O's or an S's it points into (Me3N→O's O is
+  whole). A chemist writes a hetero atom's H's, so a ring's
   or an ether's O, a carbonyl's O, an amine's, an imine's or a nitrile's
   N are never said; a sulfoxide's or a sulfone's S and a phosphate's P
   are as drawn. This is said wherever the atom stands and however large
@@ -2005,18 +2010,18 @@ it where it lies out of view.
     it;
   - hashes as wide at both ends, where both ends could be a stereocentre or
     neither could (where only one could, it is that one);
-  - more bonds meeting at an atom than it takes - an element's valence, a
-    heavier one's highest (P(V), S(VI), I(VII)), as its charge leaves it;
-    a group's label (OMe) what its atom has left past the group's own
-    bonds; a metal never - however its label is drawn ("More bonds meet
-    here than oxygen has."), and a charge more than its atom carries. And
-    the structure is checked again as a file has it, each label written
-    out as the atoms it stands for: any atom of it with more bonds than it
-    takes - an H with two, or one charged; a halogen bonded to more than
-    one atom that is not O nor F (an iodine to more than two that are not
-    a halogen, O nor C - PhICl2 and Ph3I take theirs; one more for each
-    positive charge: a diaryliodonium's iodine); a charge past four
-    either way - marks the atom or
+  - more bonds meeting at an atom than it takes, by Meno's one rule (the
+    one the canvas rings atoms by: EDITOR-2D.md, *Too many bonds is one
+    rule*) - an element's valence, a heavier one's highest (P(V), S(VI),
+    I(VII)), as its charge leaves it; a group's label (OMe) what its atom
+    has left past the group's own bonds; an H with two, or one charged; a
+    halogen bonded to more than one atom that is not O nor F (an iodine to
+    more than two that are not a halogen, O nor C - PhICl2 and Ph3I take
+    theirs; one more for each positive charge: a diaryliodonium's iodine);
+    a metal never - however its label is drawn ("More bonds meet here than
+    oxygen has."), and a charge more than its atom carries. And the
+    structure is checked again by the same rule as a file has it, each
+    label written out as the atoms it stands for, which marks the atom or
     label drawn. Where an atom has more bonds than it takes, written out as
     a file has it - not a charge alone - that structure is not taken
     (2026-11-13: not put down, even marked unsure): a structure picked from a

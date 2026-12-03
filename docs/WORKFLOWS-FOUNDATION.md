@@ -1244,14 +1244,11 @@ says it did not finish, never a "not found" it did not show.
 **The rule cannot break a valence.** No template atom's bonds change, and
 each group is attached by the one bond its definition marks. A product is
 over-valent only where its template or one of its options is.
-- **Before running**, the step asks the checks that mark valence on the
-  canvas about the template and each option. Those checks are a plugin's
-  role (the checks, PLUGINS.md *Roles*): the one definition the canvas
-  uses. An option or a template they flag stops the step, with their
-  words.
-- **Where no plugin does the checks**, the step runs, and the set says
-  *Valence not checked: no plugin does the checks*. It never claims a
-  check that was not made.
+- **Before running**, the step asks Meno's rule on too many bonds - the
+  one the canvas rings atoms by (EDITOR-2D.md, *Too many bonds is one
+  rule*) - about the template and each option, with no plugin. An option
+  or a template it flags stops the step, with its words; else the set
+  says *Valence checked*.
 
 **A stereocentre left open.** A group can make a stereocentre that its
 definition gives no configuration (a sec-butyl group, as written). Where
