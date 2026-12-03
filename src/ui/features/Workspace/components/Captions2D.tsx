@@ -6,7 +6,8 @@ import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../.
 import { labelSetOf, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
 import { TAU, easeOut, follow } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
@@ -311,13 +312,43 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
     // (one press, one thing: not the arrow under the words as well)
     e.stopPropagation();
     const st = store.getState();
-    // (Ctrl, or ⌘: added to the selection, or taken out of it)
-    if (addsToSelection(ev)) {
-      const now = new Set(st.selCaptions);
-      if (now.has(c.id)) now.delete(c.id);
-      else now.add(c.id);
-      st.selectCaptions(now);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl, or ⌘: added to the selection, or taken out of it - as the button comes up; Shift or the copy key held, a click as with
+    //  no key. Moved first: the words moved, kept on one axis with Shift - or a copy of them, with the copy key: utils/pressKeys,
+    //  utils/dragCopy)
+    if (waitsToSee(ev)) {
+      const pressed = { x: ev.clientX, y: ev.clientY };
+      const at = toWorld(pressed.x, pressed.y);
+      const t = performance.now();
+      pressWithKeys(store, toWorld, ev, { kind: "caption", id: c.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+          if (kind === "toggle") {
+            const now = new Set(sk.selCaptions);
+            if (now.has(c.id)) now.delete(c.id);
+            else now.add(c.id);
+            sk.selectCaptions(now);
+            return;
+          }
+          sk.clearSel();
+          sk.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, press: { at, client: pressed, t, drag: false } });
+        },
+        // (as a long press's drag moves them: with the selection they are in, or alone)
+        move: () => {
+          const sk = store.getState();
+          if (sk.selCaptions.has(c.id) && (sk.selCaptions.size > 1 || selectedOf({ ...sk, selCaptions: new Set() }).any)) {
+            dragSelection(store, toWorld, pressed, (u) => {
+              const s2 = store.getState();
+              s2.endPanHold(u.pointerId);
+              s2.suppressDoubleClick(DOUBLE_CLICK_MS);
+            });
+            return;
+          }
+          sk.clearSel();
+          sk.selectCaptions([c.id]);
+          moveFrom(pressed.x, pressed.y);
+        },
+      });
       return;
     }
     const from = { x: ev.clientX, y: ev.clientY };

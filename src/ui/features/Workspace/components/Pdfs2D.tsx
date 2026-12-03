@@ -71,7 +71,9 @@ import { figureStructuresHad } from "../utils/pdfStructures";
 import { structureAt } from "../utils/pageStructures";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { HeldLight } from "./HeldLight";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection, selectionMoving } from "../utils/dragSelection";
 import { heldShows } from "./held";
 import { pdfHold } from "./pdfHold";
@@ -123,7 +125,7 @@ const RIM_PX = 16;
 /** How far a press moves before it moves the view (PanZoom2D's), in pixels: a hold begun is let go. */
 const PAN_PX = 3;
 
-type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number };
+type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
 
 export default function Pdfs2D() {
@@ -547,10 +549,20 @@ export default function Pdfs2D() {
     if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || st.hoveredArrow != null || st.hoveredPlus != null || st.hoveredCaption != null) return;
     e.stopPropagation();
     keeper.keep(p.id);
-    // (Ctrl/Cmd and a click: into the selection, or out of it, as a picture is)
-    if (addsToSelection(ev as { ctrlKey?: boolean; metaKey?: boolean })) {
-      st.togglePdfSel(p.id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl/Cmd and a click: into the selection, or out of it, as a picture is - as the button comes up; with the copy key, a click
+    //  selects it. Moved first: a move, or of a copy with the copy key - utils/pressKeys, utils/dragCopy)
+    if (waitsToSee(ev, IS_MAC, false)) {
+      pressWithKeys(store, toWorld, ev, { kind: "pdf", id: p.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.togglePdfSel(p.id);
+          else if (!sk.selPdfs.has(p.id)) {
+            sk.clearSel();
+            sk.selectPdfs([p.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const q = toWorld(ev.clientX, ev.clientY);
