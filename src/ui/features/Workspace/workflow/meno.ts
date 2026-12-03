@@ -554,16 +554,36 @@ export const hasEnergy = (e: SetEntry): boolean => e.energy != null && Number.is
  * `freeEnergyOf`) and each compound's were all worked out alike - the same
  * temperature, pressure, solvent, program, method, basis and treatment
  * (lib/nodes `workedOutAs`) - at `kelvin`, where shares are asked at one;
- * else the electronic energy, and, where any had a G, why not it. Said
- * either way: which it was.
+ * else the energy each carries (`energiesWords`), and, where any had a G,
+ * why not it. Said either way: which it was.
  */
 export type Basis = { energy: (e: SetEntry) => number | undefined; free: boolean; words: string };
+
+/**
+ * What an entry's energy is, in the words Meno says it in elsewhere: where
+ * what made it names what its energies are from - a force field's, as a
+ * conformer search made it, as its chip says "Energies from" it - energies
+ * from that; else, read from a calculation that names its program or method,
+ * its electronic energy; else energies alone, of no kind Meno can name.
+ */
+export function energyWords(e: SetEntry): string {
+  const from = e.keep?.made?.energies;
+  if (from) return `energies from ${from}`;
+  return e.calc?.program || e.calc?.method ? "electronic energies" : "energies";
+}
+
+/** What entries' energies are (`energyWords`): their one kind, where all are of it - else energies alone, never one kind for all. */
+export const energiesWords = (entries: readonly SetEntry[]): string => {
+  const kinds = new Set(entries.filter(hasEnergy).map(energyWords));
+  return kinds.size === 1 ? [...kinds][0] : "energies";
+};
+
 export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: readonly { said: string; entries: readonly SetEntry[] }[] = byCompound(entries).map((c) => ({ said: `compound ${compoundLetter(c[0].compound)}'s`, entries: c }))): Basis {
   const name = (e: SetEntry) => `${compoundLetter(e.compound)} #${e.number}`;
   const electronic = (why?: string): Basis => ({
     energy: (e) => (hasEnergy(e) ? e.energy : undefined),
     free: false,
-    words: `electronic energies${why ? ` (not free energies: ${why})` : ""}`,
+    words: `${energiesWords(entries)}${why ? ` (not free energies: ${why})` : ""}`,
   });
   const g = new Map(entries.map((e) => [e, freeEnergyOf(e)]));
   if (![...g.values()].some(Boolean)) return electronic();
@@ -589,6 +609,21 @@ export function basisOf(entries: readonly SetEntry[], kelvin?: number, groups: r
   const words = `free energies (G${kelvin == null && same && at != null ? `, ${at} K` : ""})${unsaid ? ", conditions not stated" : ""}`;
   return { energy: (e) => g.get(e)!.value as number, free: true, words };
 }
+
+/**
+ * Each compound's zero (docs/WORKFLOWS.md, *One zero*): the lowest energy of
+ * its conformers among `given`, those a step was given - of the energy each
+ * carries, which its chip counts above. None of a compound none of whose
+ * has one.
+ */
+export function zerosOf(given: readonly SetEntry[]): Map<number, number> {
+  const zeros = new Map<number, number>();
+  for (const e of given) if (hasEnergy(e) && !e.failed) zeros.set(e.compound, Math.min(zeros.get(e.compound) ?? Infinity, e.energy!));
+  return zeros;
+}
+
+/** An entry a step puts out with its compound's zero (`zerosOf`), where it has one - of a conformer set's alone: a molecule of its own is its own compound. */
+const withZero = (zeros: ReadonlyMap<number, number>, holds: Holds3D) => (e: SetEntry): SetEntry => (holds === "conformers" && zeros.has(e.compound) ? { ...e, zero: zeros.get(e.compound)! } : e);
 
 /** Entries as a part of their compound's conformers (`SetEntry.partOf`). */
 const asPart = (g: readonly SetEntry[]): SetEntry[] => g.map((e) => (e.partOf ? e : { ...e, partOf: true as const }));
@@ -620,7 +655,9 @@ function energyWindow(entries: readonly SetEntry[], kcal: number, holds: Holds3D
     kept.push(...(out.length ? asPart(within) : within));
     aside.push(...asPart(out));
   }
-  return { ok: true, holds: "conformers", kept, aside, said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
+  // (each with its compound's zero, kept and outside alike: a conformer reads one energy above in both)
+  const zero = withZero(zerosOf(entries), "conformers");
+  return { ok: true, holds: "conformers", kept: kept.map(zero), aside: aside.map(zero), said: `${kept.length} of ${entries.length} kept, on ${basis.words}${onesSaid(entries)}` };
 }
 
 const NO_WINDOW: Outcome3D = { ok: false, said: "The window must be 0 kcal/mol or more" };
@@ -691,8 +728,10 @@ function energyWindowByValue(entries: readonly SetEntry[], holds: Holds3D, kcal:
   const outOf = new Set(entries.filter((e) => why.has(e)).map((e) => e.compound));
   const inOf = new Set(kept.map((e) => e.compound));
   const part = (e: SetEntry): SetEntry => (holds === "conformers" && outOf.has(e.compound) && inOf.has(e.compound) ? { ...e, partOf: true as const } : e);
-  const keptOut = entries.filter((e) => !why.has(e)).map(part);
-  const aside = entries.filter((e) => why.has(e)).map((e) => withSaid(part(e), SET_ASIDE, why.get(e)!));
+  // (each with its compound's zero, kept and outside alike, as over compounds)
+  const zero = withZero(zerosOf(entries), holds);
+  const keptOut = entries.filter((e) => !why.has(e)).map((e) => zero(part(e)));
+  const aside = entries.filter((e) => why.has(e)).map((e) => withSaid(zero(part(e)), SET_ASIDE, why.get(e)!));
   const counts = new Map<string, number>();
   for (const w of why.values()) {
     const k = /kcal\/mol above/.test(w) ? "outside the window" : w;

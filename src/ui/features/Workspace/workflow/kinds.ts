@@ -1533,10 +1533,14 @@ export function filterHow(text: string, match: "all" | "any"): string {
   return read.conditions.map(conditionText).join(match === "any" ? " or " : " and ");
 }
 
-/** What a Rank step still needs of its options: a property to rank by, and - within each value of one - which property. */
+/** What a Rank step's run says where how many it keeps is none it can keep (lib/nodes/rank): said on its card first, never a number that is none. */
+export const RANK_KEEP_NEEDED = "How many to keep must be a whole number, 1 or more";
+
+/** What a Rank step still needs of its options: a property to rank by, and - within each value of one - which property; how many it keeps, a whole number from 1, where it holds one. */
 export function rankNeeds(v: Record<string, string | number | boolean>): string | undefined {
   if (!String(v.property ?? "").trim()) return "Name the property to rank by";
   if (v.within === "each value" && !String(v.groupBy ?? "").trim()) return "Name the property whose values are the groups";
+  if (v.keep !== undefined && !(Number.isInteger(Number(v.keep)) && Number(v.keep) >= 1)) return RANK_KEEP_NEEDED;
   return undefined;
 }
 
@@ -1740,12 +1744,22 @@ export const cardHighOf = (kind: StepKind): number => cardHigh(Math.max(inputsOf
 /** Where `exit` is among its kind's exits, from 0 - its port's place down the card's right side (look `stepGives`): the first's, where the kind has no such exit, as `exitOf` takes it. */
 export const exitPlace = (kind: StepKind, exit: string): number => Math.max(0, exitsOf(kind).findIndex((e) => e.id === exit));
 
-/** What *Compare bonding* still needs of its options before it can run: a property to pair on, or to write the match as; atoms that read. */
+/** What *Compare bonding*'s run says where its reach, or what it adds to the sum, is none it takes (workflow/structureSteps `comparedSet`): said on its card first, never a number that is none. */
+export const REACH_REFUSED = "Bonded within must be from 1 to 2 times the sum of the covalent radii";
+export const FLOOR_REFUSED = "At least over the sum must be from 0 to 1 \u00c5";
+
+/** *Compare bonding*'s reach and what it adds to the sum, as its options hold them - each its default where it holds none. */
+const reachOf = (v: OptionValues) => ({ reach: v.reach != null ? Number(v.reach) : BOND_REACH, floor: v.floor != null ? Number(v.floor) : REACH_FLOOR });
+
+/** What *Compare bonding* still needs of its options before it can run: a property to pair on, or to write the match as; atoms that read; a reach and what it adds to the sum it takes. */
 export function compareNeeds(v: OptionValues): string | undefined {
   if (v.reference === "property" && !String(v.property ?? "").trim()) return "Name the property to pair them on";
   if (v.reference !== "property" && !String(v.writes ?? "matches").trim()) return "Name the property the match is written as";
   const atoms = atomsFromOne(String(v.atoms ?? ""));
-  return "why" in atoms ? atoms.why : undefined;
+  if ("why" in atoms) return atoms.why;
+  const { reach, floor } = reachOf(v);
+  if (!(reach >= 1 && reach <= 2)) return REACH_REFUSED;
+  return floor >= 0 && floor <= 1 ? undefined : FLOOR_REFUSED;
 }
 
 /**
@@ -1758,8 +1772,7 @@ export function compareHow(v: OptionValues): string {
   const needs = compareNeeds(v);
   if (needs) return needs;
   const writes = String(v.writes ?? "matches").trim();
-  const reach = v.reach != null ? Number(v.reach) : BOND_REACH;
-  const floor = v.floor != null ? Number(v.floor) : REACH_FLOOR;
+  const { reach, floor } = reachOf(v);
   const atoms = String(v.atoms ?? "").trim();
   const elements = String(v.elements ?? "").trim();
   const said = [

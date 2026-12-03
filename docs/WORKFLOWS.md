@@ -170,7 +170,12 @@ in 3D, arrows, text - and is made of three things:
   line ending in an ellipsis, on the card shut and opened alike: a
   setting of long numbers (five digits in each of *Compare bonding*'s)
   or a long text typed into an option can take more. Opened, the card's
-  options show each value whole. And what it is doing (*Ready*, *Running
+  options show each value whole. A number it says is one the run will
+  use: one not given yet - a window the chemist has still to give - is
+  left out of the line, its unit with it, and the card's state asks for
+  it; one the run would refuse (a Rank keeping no whole number, a reach
+  out of its range) is said as the run would say it, never as a number
+  that is none. And what it is doing (*Ready*, *Running
   0:42*), with its state's icon under the first. It takes on its left
   edge and gives on its right.
 - **Wires.** Curves from port to port, leaving and arriving level; while
@@ -1165,6 +1170,19 @@ Conformers go through a workflow as any set does (decided):
   its chip saying the entry, its energy and population; entries set aside
   are not among its frames - they are in the second exit's set. A compound set's entries are separate
   molecules, each its own.
+- **One zero**: a conformer's energy on its chip, above the lowest, is
+  counted from one zero in every frame an *Energy window* puts out: the
+  lowest of its compound's conformers the step was given, the same in
+  *Within* and *Outside it*. So a conformer reads one energy in both, and
+  the first outside a window of 5 kcal/mol reads more than 5, never 0.00.
+  The step writes that zero with each conformer it puts out, of the same
+  energy the chip shows, in hartrees; a frame no step put out, or one a
+  step gave no zero, counts from its own lowest, as before. It changes
+  only what the chip says: a later step that reads the lowest of a set -
+  a sort, a second window, *Choose one* - works on the energies alone, as
+  before. Shares are as before: none is shown of only a part of a
+  compound's conformers, so a compound the window splits shows none in
+  either frame, and one kept whole shows its shares over all of them.
 - **A set's count says what it holds**: a compound set of molecules in
   3D, its compounds (*2 compounds*); a conformer set, its compounds and
   its conformers (*81 conformers of 2 compounds*); structures drawn, or a
@@ -1350,9 +1368,16 @@ beside its edge - being drawn over all of it.
   the free energy G where every entry has one and each compound's were
   worked out alike - the same temperature, pressure, solvent, program,
   method, basis and thermal treatment - and, for *Populations*, at the
-  temperature it is asked; else the electronic energy. The line says
-  which: "3 of 5 kept, on free energies (G, 298.15 K)", "1 compound at
-  298.15 K, from free energies (G)"; where any entry had a G but it was
+  temperature it is asked; else the energy each entry carries. The line
+  says which: "3 of 5 kept, on free energies (G, 298.15 K)", "1 compound at
+  298.15 K, from free energies (G)"; the energies each carries named as
+  their chips name them - "on energies from" the force field's name,
+  where what made them names what their energies are from (a conformer
+  search by a force field); "on electronic energies", read from a
+  calculation that names its program or method; "on energies" alone,
+  where nothing says what they are, or where the entries carry energies
+  of more than one kind - never one kind said of energies of another.
+  Where any entry had a G but it was
   not taken, why not: "from electronic energies (not free energies: a #2
   has none)", "(... a #1's G is at 298.15 K, not 350 K)", "(... compound
   a's differ in method: GFN2-xTB (a #1) and GFN1-xTB (a #3))". A G given

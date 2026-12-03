@@ -190,6 +190,7 @@ function framesJoined(ms: readonly Molecule3D[]): Molecule3D {
   const {
     frames: _frames,
     energies: _energies,
+    zero: _zero,
     frameNames: _names,
     failed: _failed,
     numbers: _numbers,
