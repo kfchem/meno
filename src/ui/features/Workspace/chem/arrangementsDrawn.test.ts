@@ -3,7 +3,7 @@ import type { Model } from "../store/types";
 import { arrangementsDrawn, identityInputOf, identityOfDrawn } from "./identityOf";
 import { identity } from "../../../../lib/chem/identity";
 import { drawingOf } from "./drawing";
-import { drawnStereo } from "../workflow/structuresTable";
+import { drawnStereo } from "./drawnSmiles";
 import { ARRANGEMENT_SAID, arrangementAs } from "../utils/arrangement";
 import { laidOut } from "./cleanUp";
 import { MENO } from "../../../../lib/chem/style";
