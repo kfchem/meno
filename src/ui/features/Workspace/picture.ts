@@ -26,7 +26,7 @@ import { clipboardTakes, type ClipItem, type Flavor } from "../../../lib/clipboa
 import { cfbStreams } from "../../../lib/binary/cfb";
 import { textOf, withDpi, withText } from "../../../lib/binary/png";
 import { emfComments, layoutEmf, type SolidsPicture } from "../../../lib/chem/emf";
-import { createSVG, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
+import { createSVG, SolidsNotDrawn, solidsHeld, type Layout, type LayoutOptions } from "../../../lib/chem/layout2d";
 import { style3dOf } from "./style3dOf";
 import { inPoints, type DrawingStyle } from "../../../lib/chem/style";
 import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
@@ -36,6 +36,9 @@ import { readRecord, recordText } from "./utils/copyPaste";
 import { solidsDrawn, solidsDrawnInSteps, solidsImageOn, type SolidsDrawn } from "./render3d";
 import { breath } from "./utils/breath";
 import { useAppSettings } from "../../../lib/settings/appSettings";
+
+/** What a copy says where its molecules in 3D cannot be drawn: no picture of it made, its record and text forms copied. */
+export const PICTURE_NOT_MADE = "No picture was made, as the molecules in 3D could not be drawn: what was copied can still be pasted into Meno.";
 
 /** What marks Meno's record in an EMF's comment, and names it in a PNG. */
 const EMF_MARK = "MENO";
@@ -91,8 +94,9 @@ function tried<T>(drawn: () => T | null): T | null {
  * Meno's record of `part` and the EMF of it that carries the record - what a
  * copy puts in Office's clip format, and what a document holding the
  * structure as an object keeps and shows. A reaction's arrows and "+" signs
- * are in both; molecules in 3D are a bitmap in the EMF, where there is a page
- * to draw one in.
+ * are in both; molecules in 3D are a bitmap in the EMF, as the canvas draws
+ * them. Where they cannot be drawn, refused (`SolidsNotDrawn`): no picture
+ * is made in place of them, and the document keeps the one it has.
  */
 export async function structurePicture(part: Drawn, aromatic: PictureState, style: DrawingStyle, dpi = pictureDpi()) {
   const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
@@ -118,6 +122,10 @@ function withEmf(record: string, layout: Layout, opts: LayoutOptions, drawn: Sol
  * is made only where the platform takes one. A picture with anything drawn
  * flat in it carries its EMF in the clip format, its letters and lines drawn
  * as they are, sharp at any size.
+ *
+ * Where its molecules in 3D cannot be drawn, refused (`SolidsNotDrawn`): no
+ * picture at all - not one of the rest alone, which would not be what was
+ * copied.
  */
 export async function pictureItems(
   part: Drawn,
@@ -140,6 +148,7 @@ export async function pictureItems(
   const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(aromatic), dpi, reach, stale).catch(() => null);
   await breath();
   if (stale()) return [];
+  if (!drawn && solidsHeld(layout)) throw new SolidsNotDrawn();
   // (a bitmap, where the platform takes one, is made from the PNG by the app: clipboard.rs `bitmap`)
   const pictured = wanted("gvml") || wanted("png") || wanted("dib");
   const own = drawn && onlySolids(layout) && pictured ? await solidsPng(layout, opts, drawn, dpi).catch(() => null) : null;

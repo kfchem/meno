@@ -8,62 +8,71 @@
  * hydrogen the highest numbered; the centre seen with the bond to atom 4 behind the plane of 1, 2 and 3; 1, 2, 3 clockwise is 1 (odd),
  * counterclockwise 2 (even); a centre with an either bond 3.
  */
-import { implicitHydrogens } from "./perception/hydrogens";
+import { valenceCounts } from "./perception/hydrogens";
+import { hydrogensFolded, plainHydrogenAtoms } from "./perception/fold";
+import { ofTheStructure } from "./perception/graph";
+import { candidates } from "./perception/stereo/candidates";
+import { parity } from "./perception/stereo/geometry";
 import { readStereo, type DrawnAtom, type DrawnBond } from "./perception/stereo/from2d";
 import { ELEMENTS } from "./elements";
 import type { WriterModel } from "./molWriter";
 
 const SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 
-/** Each atom's parity, by id: 1 or 2 for a centre the bond markings state, 3 for one at a wavy bond; none for any other atom (0). */
+/**
+ * Each atom's parity, by id: 1 or 2 for a centre the bond markings state, 3 for a centre at a wavy bond; none for any other atom (0).
+ * The centres and their hydrogens are the core's: each atom's hydrogens as the core counts them (perception/hydrogens
+ * `valenceCounts`; a valence the file sets leaves what its bonds do not take), the configuration the wedges state as the drawing's
+ * reader reads it (perception/stereo/from2d), and a wavy bond's centre one wherever the core takes a place for one (perception/stereo
+ * `candidates`): a sulfoxide's S and a phosphine's P, by their lone pairs, as a carbon of four groups.
+ */
 export function atomParities(model: WriterModel): Map<number, 1 | 2 | 3> {
   const out = new Map<number, 1 | 2 | 3>();
   if (!model.bonds.some((b) => b.stereo === "up" || b.stereo === "down" || b.stereo === "wavy")) return out;
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const degree = new Map<number, number>();
-  const orders = new Map<number, number>();
-  for (const b of model.bonds) {
-    for (const id of [b.a, b.b]) {
-      degree.set(id, (degree.get(id) ?? 0) + 1);
-      orders.set(id, (orders.get(id) ?? 0) + (b.dative ? 0 : b.order));
-    }
-  }
+  for (const b of model.bonds) for (const id of [b.a, b.b]) degree.set(id, (degree.get(id) ?? 0) + 1);
   // (the end a wedge is narrow at, as the writer writes it: the one said, else the end with more bonds)
   const narrowOf = (b: WriterModel["bonds"][number]) =>
     b.narrow === b.a || b.narrow === b.b ? b.narrow : (degree.get(b.a) ?? 0) >= (degree.get(b.b) ?? 0) ? b.a : b.b;
-  const atoms: DrawnAtom[] = model.atoms.map((a) => {
-    const element = SYMBOLS.has(a.el);
-    const sum = orders.get(a.id) ?? 0;
-    const hs = !element ? 0 : a.valence != null ? Math.max(0, a.valence - sum) : implicitHydrogens(a.el, sum, a.charge ?? 0, a.radical);
-    return { x: a.x, y: a.y, el: a.el, hs, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}) };
-  });
-  const bonds: DrawnBond[] = model.bonds.flatMap((b) => {
+  const ends = model.bonds.flatMap((b) => {
     const [p, q] = [index.get(b.a), index.get(b.b)];
-    if (p == null || q == null) return [];
+    return p == null || q == null ? [] : [{ b, p, q }];
+  });
+  const counts = valenceCounts(
+    model.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    ends.map(({ b, p, q }) => ({ a: p, b: q, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) })),
+  );
+  const hs = model.atoms.map((a, i) => (a.valence != null ? Math.max(0, a.valence - Math.round(counts.sum[i])) : counts.hs[i]));
+  const atoms: DrawnAtom[] = model.atoms.map((a, i) => ({ x: a.x, y: a.y, el: a.el, hs: hs[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}) }));
+  const bonds: DrawnBond[] = ends.map(({ b, p, q }) => {
     const wedge = b.stereo === "up" || b.stereo === "down" ? { narrow: index.get(narrowOf(b))!, stereo: b.stereo } : undefined;
-    return [{ a: p, b: q, order: b.order, ...(wedge ? { wedge } : {}), ...(b.stereo === "wavy" ? { either: true } : {}) }];
+    return { a: p, b: q, order: b.order, ...(wedge ? { wedge } : {}), ...(b.stereo === "wavy" ? { either: true } : {}) };
   });
   const isH = (n: number) => n === -1 || atoms[n].el === "H";
   for (const [c, t] of readStereo(atoms, bonds).tetra) {
     // (four groups, a hydrogen among them counted: a centre by its lone pair has no parity in the text)
     if (t.neighbours.length !== 4 || !SYMBOLS.has(atoms[c].el ?? "C")) continue;
     // (in increasing atom number, a hydrogen the highest: the permutation's sign carries the volume over)
-    const rank = (n: number) => (isH(n) ? Number.MAX_SAFE_INTEGER : n);
-    const sorted = [...t.neighbours].sort((m, n) => rank(m) - rank(n));
-    const from = t.neighbours.map((n) => sorted.indexOf(n));
-    let swaps = 0;
-    for (let i = 0; i < from.length; i++) for (let j = i + 1; j < from.length; j++) if (from[i] > from[j]) swaps++;
-    const volume = swaps % 2 === 0 ? t.volume : -t.volume;
+    const volume = parity(t.neighbours.map((n) => (isH(n) ? Infinity : n))) === 1 ? t.volume : -t.volume;
     // (the first three's volume, seen from the centre, positive where 1, 2, 3 turn counterclockwise with 4 behind them)
     out.set(model.atoms[c].id, volume > 0 ? 2 : 1);
   }
-  // (a centre at a wavy bond: either)
+  // (a centre at a wavy bond: either - a place the core takes for a centre, its plain hydrogens counted among its atom's)
+  if (!model.bonds.some((b) => b.stereo === "wavy")) return out;
+  const graph = {
+    atoms: model.atoms.map((a, i) => ({ el: a.el, hs: hs[i], ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(a.map ? { mapped: true as const } : {}) })),
+    bonds: ends.filter(({ b }) => ofTheStructure(b)).map(({ b, p, q }) => ({ a: p, b: q, order: b.order })),
+  };
+  const folded = plainHydrogenAtoms(graph);
+  const kept: number[] = [];
+  folded.forEach((f, i) => f || kept.push(i));
+  const centres = new Set(candidates(hydrogensFolded(graph)).flatMap((x) => (x.kind === "centre" ? [kept[x.at]] : [])));
   for (const b of model.bonds) {
     if (b.stereo !== "wavy") continue;
     const c = narrowOf(b);
     const i = index.get(c);
-    if (i == null || out.has(c) || !SYMBOLS.has(atoms[i].el ?? "C")) continue;
-    if ((degree.get(c) ?? 0) + atoms[i].hs === 4 && atoms[i].hs <= 1) out.set(c, 3);
+    if (i != null && !out.has(c) && centres.has(i)) out.set(c, 3);
   }
   return out;
 }

@@ -1400,6 +1400,25 @@ export function shadowedIn(e: SetEntry): string[] {
 const ALWAYS_MENO: readonly string[] = ["converged"];
 
 /**
+ * A step's entry's structure in its numbering and its species by Meno's one rule, as its entry record holds them
+ * (`entryOfSet`): what its constitution and its charge and spin are read from, with none of what was found of it.
+ */
+export function recordOfSet(e: SetEntry): Pick<Entry, "structure" | "species"> {
+  const atoms: EntryAtom[] = e.atoms.map((a) => ({
+    el: a.el,
+    ...(a.isotope ? { isotope: a.isotope } : {}),
+    ...(a.charge ? { charge: a.charge } : {}),
+    ...(a.radical ? { radical: a.radical } : {}),
+  }));
+  const written = { atoms: atoms.map((a, i) => ({ ...a, x: e.xyz[3 * i], y: e.xyz[3 * i + 1], z: e.xyz[3 * i + 2] })), bonds: [], ...(e.skeleton ? { skeleton: true } : {}) };
+  return {
+    // (a coordination bond - the CTfile's type, as a molecule in 3D holds it - as the record marks one: single, so marked)
+    structure: { atoms, bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1 as const, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })) },
+    species: speciesOf(written, e),
+  };
+}
+
+/**
  * A step's entry read as Meno's entry record (lib/entry, PR 1 of
  * docs/WORKFLOWS-FOUNDATION.md), by `id`: its structure in its numbering,
  * its geometry, its species by Meno's one rule, and what has been found of
@@ -1410,22 +1429,15 @@ const ALWAYS_MENO: readonly string[] = ["converged"];
  * it was a frame of.
  */
 export function entryOfSet(e: SetEntry, id: string): Entry {
-  const atoms: EntryAtom[] = e.atoms.map((a) => ({
-    el: a.el,
-    ...(a.isotope ? { isotope: a.isotope } : {}),
-    ...(a.charge ? { charge: a.charge } : {}),
-    ...(a.radical ? { radical: a.radical } : {}),
-  }));
+  const { structure, species } = recordOfSet(e);
   // (its own properties - a model's, a descriptor's - as they came; Meno's names after them, its own: `shadowedIn` names those it gave under them)
   const properties: Record<string, Property> = { ...Object.fromEntries(Object.entries(e.properties ?? {}).filter(([k]) => !ALWAYS_MENO.includes(k))), ...menoProperties(e) };
-  const written = { atoms: atoms.map((a, i) => ({ ...a, x: e.xyz[3 * i], y: e.xyz[3 * i + 1], z: e.xyz[3 * i + 2] })), bonds: [], ...(e.skeleton ? { skeleton: true } : {}) };
   return {
     id,
     from: e.madeOf?.length ? [...e.madeOf] : e.from != null ? [`molecule:${e.from}${e.frame != null ? `#${e.frame}` : ""}`] : [],
-    // (a coordination bond - the CTfile's type, as a molecule in 3D holds it - as the record marks one: single, so marked)
-    structure: { atoms, bonds: e.bonds.map((b) => (b.order === COORDINATION_BOND ? { a1: b.a1, a2: b.a2, order: 1 as const, coordination: true as const } : { a1: b.a1, a2: b.a2, order: b.order as 1 | 2 | 3 })) },
+    structure,
     geometry: { kind: "3d", xyz: [...e.xyz] },
-    species: speciesOf(written, e),
+    species,
     properties,
     ...(e.stereo ? { stereo: e.stereo } : {}),
     // (its file's marks of which frames failed did not read: not done, as far as is known)

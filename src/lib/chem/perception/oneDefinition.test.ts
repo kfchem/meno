@@ -46,6 +46,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   // a configuration read from atoms' places in space (perception/stereo/from3d.ts, part 14 D); the copies under names of no pattern -
   // compareBonding's `cis`, referenceNumbering's `across`, settle's inner `handedness` - are a reviewer's to see, as the header says
   "from places": /^(?:export )?(?:function|const) (configuredFrom|runsFrom3d|runsIn3d)\b/,
+  // the elements an atom that is a centre of four groups may be (perception/stereo/candidates.ts `CENTRE_ELEMENTS`)
+  "centre elements": /^(?:export )?(?:function|const) (CENTRE_ELEMENTS|CENTRES)\b/,
 };
 
 /**
@@ -54,7 +56,6 @@ export const CONCEPTS: Record<string, RegExp> = {
  */
 export const STILL_APART: Copy[] = [
   // rings: one perception, and the "smallest ring through" searches, the bridge test and the ring-system groupers onto it
-  { concept: "rings", file: "lib/layout/rings.ts", name: "ringsAlike", part: 2, why: "the cycles beyond a smallest set: the layout's own question, not the set the core defines" },
   { concept: "rings", file: "lib/chem/ordersFromGeometry.ts", name: "smallRings", part: 2, why: "every simple cycle of three to six atoms, not a smallest set: its flatness test is asked of each (not moved in part 2)" },
   { concept: "rings", file: "lib/chem/protonation.ts", name: "smallRings", part: 2, why: "returns the smallest ring through each bond, each once, its atoms in order: the core's set holds two of bicyclo[2.2.2]octane's three six-rings, this returns all three, so the lists are not the same sets (not moved in part 2)" },
   { concept: "rings", file: "ui/features/Workspace/utils/expandPlace.ts", name: "ringsThrough", part: 2, why: "the rings through two neighbours of one atom, the shortest way round from one to the other, their atoms in order: another question than a smallest set (not moved in part 2)" },
@@ -72,11 +73,10 @@ export const STILL_APART: Copy[] = [
   { concept: "lone pair", file: "lib/chem/cip/prepare.ts", name: "lonePairs", part: "14 B", why: "the conventions' count, for describing a configuration given (a carbanion's lone pair counted with its charge, its fourth place a phantom): not which atoms keep one - the core's rule would refuse a carbanion's label (cip.test.ts)" },
   // the hydrogen count: each onto the core's one count, in its file's queue (the order's section 4)
   { concept: "hydrogen count", file: "lib/chem/protonation.ts", name: "hydrogensOf", part: "stays", why: "a question of its own: the hydrogens a site can hold with and without its bonds to metals (each form offered), a P and an S at their higher valences where the bonds pass the lower (an H-phosphonate's P-H, which the core's count does not give: for the chemistry check, part 12's fixes)" },
-  { concept: "hydrogen count", file: "ui/features/Workspace/chem/drawing.ts", name: "undrawnHydrogens", part: "stays", why: "the page's count: a valence a file sets on the atom first, else the core's hydrogenCounts (part 12c)" },
+  { concept: "hydrogen count", file: "lib/layout/drawingOf.ts", name: "undrawnHydrogens", part: "stays", why: "a drawing's count, the page's and a figure's structure's: a valence a file sets on the atom first, else the core's hydrogenCounts (part 12c)" },
   // a plain hydrogen: each a variant for its own question, named, or onto the core's test in its file's queue
   { concept: "plain hydrogen", file: "lib/chem/substructure.ts", name: "plainH", part: "stays", why: "a match ignores a map number (a named variant); else the core's test: one single bond to an atom neither an H nor a metal of the d or f block" },
   { concept: "plain hydrogen", file: "ui/features/Workspace/workflow/substituents.ts", name: "isPlainH", part: 12, why: "an option typed as H, not a drawn atom: an H, not D or T, with no charge - a question of its own: part 12c" },
-  { concept: "plain hydrogen", file: "ui/features/Workspace/chem/engineLayout.ts", name: "plainH", part: "stays", why: "an H with no chemistry, its bonds asked by each caller: never folded into a metal of the d or f block, nor said one of its H (backlog 177)" },
   // the types for a centre, a double bond, an axis, a whole configuration
   { concept: "stereo types", file: "lib/chem/stereoOpen.ts", name: "StereoElement", part: 14 },
   { concept: "stereo types", file: "lib/chem/smiles.ts", name: "Configuration", part: 14 },
@@ -178,6 +178,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("const isPlainH = (a) => a.el === 'H';\nconst plainHydrogens = 1;\n", CONCEPTS["plain hydrogen"])).toEqual([{ name: "isPlainH", line: 1 }]);
     expect(declarationsIn("function aromaticRing(ring) {}\nconst isFlatter = 1;\n", CONCEPTS["aromatic tests"])).toEqual([{ name: "aromaticRing", line: 1 }]);
     expect(declarationsIn("export function configuredFrom(bonds, places) {}\nconst configuredFromAbove = 1;\n", CONCEPTS["from places"])).toEqual([{ name: "configuredFrom", line: 1 }]);
+    expect(declarationsIn("const CENTRES = new Set(['C']);\nconst CENTRES_SEEN = 1;\n", CONCEPTS["centre elements"])).toEqual([{ name: "CENTRES", line: 1 }]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {

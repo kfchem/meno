@@ -30,6 +30,7 @@ import type { Point } from "./geometry";
 import { IN_LINE, sameConfiguration, unsureStereo } from "../chem/perception/stereo/from2d";
 
 export { IN_LINE, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesRead } from "../chem/perception/stereo/from2d";
+import { linesOpen as linesOpenFrom2d } from "../chem/perception/stereo/from2d";
 export type { DrawnAtom, DrawnBond, DrawnStereo };
 
 /**
@@ -39,6 +40,15 @@ export type { DrawnAtom, DrawnBond, DrawnStereo };
  */
 export function readStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): DrawnStereo {
   return readFrom2d(withRecognisedDepth(atoms, bonds, cageViews), bonds, cageFits);
+}
+
+/**
+ * Why each centre a hashed or bold line leaves open is left open (lib/chem/perception/stereo/from2d `linesOpen`), a ring drawn in
+ * perspective with no depth given read with the depth recognised first, as `readStereo` reads it: a bold ring bond at a centre of such a
+ * ring is its near edge, and says nothing.
+ */
+export function linesOpen(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): Map<number, string> {
+  return linesOpenFrom2d(withRecognisedDepth(atoms, bonds, cageViews), bonds);
 }
 
 /** The depth of each group drawn out of a ring in perspective, for where its bond passes behind another (from2d `groupDepths`), a bridged system or a cage read against its solid. */

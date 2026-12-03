@@ -7,8 +7,10 @@
  */
 import { speciesOf as speciesBy } from "../../../../lib/io/writers";
 import { stereoIdentity } from "../../../../lib/entry";
+import { constitutionGroupKey, constitutionOf } from "../../../../lib/nodes/group";
+import { identityAsked, identityKnown } from "../chem/identityOff";
 import type { OptionValues } from "../../../../lib/options";
-import { compoundLetter, drawnAsEntry, entryOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, PARTS_ALONE_REFUSED, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
+import { compoundLetter, drawnAsEntry, entryOfSet, recordOfSet, entryState, FINISHED, freeEnergyOf, imaginaryOf, madeFrom, MARKS_UNREAD, PARTS_ALONE_REFUSED, STATE_FINISHED, numberedRecord, recordNumber, shadowedIn, unlikeMade, type DrawnEntry, type SetEntry } from "./entries";
 import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
 import { conditionsIn, filter, type Condition } from "../../../../lib/nodes/filter";
 import { alikeIn, entries as countEntries, workedOutAs, workedOutDiffer } from "../../../../lib/nodes/base";
@@ -299,18 +301,25 @@ function drain<T>(turns: Generator<number, T>): T {
 }
 
 /**
- * Whether two entries are of the same constitution: the same atoms, in the
- * same order, bonded the same way - and of the same charge and spin, as the
- * programs are told them (lib/io/writers `speciesOf`), so that a triplet is
- * never a conformer of its singlet.
+ * An entry's compound as *Group* by constitution keys it (lib/nodes/group `constitutionGroupKey`): the same atoms, bonded the
+ * same way, however numbered - a ring in either of its Kekule structures one (lib/chem/identity `constitutionKey`) - and of the
+ * same charge and spin, as the programs are told them, so that a triplet is never a conformer of its singlet. Its
+ * constitution's key as kept (chem/identityOff), asked first where a caller may wait (`compoundKeysAsked`): one not yet known
+ * is worked out here where it has at most `most` atoms, else asked of the worker - undefined, until its answer lands.
  */
-export function constitutionOf(e: Pick<SetEntry, "atoms" | "bonds" | "charge" | "multiplicity">): string {
-  const atoms = e.atoms.map((a) => `${a.el}${a.charge ? `(${a.charge})` : ""}`).join(" ");
-  const bonds = e.bonds
-    .map((b) => `${Math.min(b.a1, b.a2)}-${Math.max(b.a1, b.a2)}:${b.order}`)
-    .sort()
-    .join(" ");
-  return `${atoms}|${bonds}|${speciesOf(e)}`;
+export function compoundKey(e: SetEntry, most = Infinity): string | undefined {
+  const record = recordOfSet(e);
+  const found = identityKnown(constitutionOf(record), "constitution", most);
+  return found && constitutionGroupKey(record, found.text);
+}
+
+/**
+ * Each entry's constitution's key (`compoundKey`) asked off the drawing thread (chem/identityOff `identityAsked`): a large
+ * structure's takes several frames to work out, which the page does not wait on. What cannot be asked is worked out as it is
+ * read.
+ */
+export function compoundKeysAsked(entries: readonly SetEntry[]): Promise<void> {
+  return Promise.all(entries.map((e) => identityAsked(constitutionOf(recordOfSet(e)), "constitution").catch(() => undefined))).then(() => undefined);
 }
 
 /**
@@ -339,8 +348,9 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, value: V): Map<K, V[]>
 }
 
 /**
- * A compound set as a conformer set: entries of the same constitution and
- * the same stereoisomer (lib/entry `stereoIdentity`, from each one's own
+ * A compound set as a conformer set: entries of the same constitution, as
+ * *Group* by constitution takes it (`compoundKey`, its key asked before it
+ * runs), and the same stereoisomer (lib/entry `stereoIdentity`, from each one's own
  * geometry, asked before it runs: kinds `perceives`) as conformers of one
  * compound, numbered in the order they came - where each compound's
  * entries were made alike (entries `unlikeMade`): one calculation's
@@ -357,7 +367,7 @@ export function asConformers(entries: readonly SetEntry[]): Outcome3D {
     return { ok: false, said: `Which stereoisomer entry ${unknown + 1} is is not known: ${why}` };
   }
   const groups = new Map<string, SetEntry[]>();
-  for (const e of entries) pushTo(groups, `${constitutionOf(e)}|${stereoIdentity(e.stereo)}`, e);
+  for (const e of entries) pushTo(groups, `${compoundKey(e)}|${stereoIdentity(e.stereo)}`, e);
   const unlike = [...groups.values()].map(unlikeMade);
   const first = unlike.findIndex((why) => why != null);
   if (first >= 0) return { ok: false, said: `Compound ${compoundLetter(first)}: ${unlike[first]}` };

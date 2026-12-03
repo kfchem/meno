@@ -12,11 +12,14 @@ import { hydrogenCounts } from "../chem/perception/hydrogens";
 import { coordinatedByDonors } from "../chem/perception/elements";
 import { bondsFromRight } from "../layout/names";
 import { candidates } from "../chem/perception/stereo/candidates";
-import { IN_LINE } from "../chem/perception/stereo/from2d";
+import { IN_LINE, lineOpenSaid } from "../chem/perception/stereo/from2d";
+import { drawingRead, type DrawingModel } from "../layout/drawingOf";
 import { bondLength, type FigureRead } from "./read";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
 export const FISCHER_CROSS = "Drawn as a cross of plain bonds: no configuration is read. Read as Fischer projection, if it is one.";
+/** What a stereocentre whose configuration nothing drawn at it states says: no wedge, no line, no depth read. */
+export const NOT_DRAWN = "A stereocentre whose configuration is not drawn: none is read.";
 
 /** What a label reads as - an element, with its charge, or a label Meno keeps as a group's name - or null, where it reads as nothing. */
 export type LabelReader = (label: string) => { el: string; charge?: number; isotope?: number } | null;
@@ -184,6 +187,51 @@ export function diazoRead(given: FigureRead): { read: FigureRead; parent: Map<nu
 }
 
 /**
+ * A structure read as the drawing a reader of its stereochemistry takes (lib/layout/drawingOf `DrawingModel`), each atom by its index
+ * plus one, as it is put on the page (the page's figures `modelOf`): a wedge narrow at its first atom, a bold bond drawn bold, hashes
+ * drawn even a hashed line, a dative bond's arrow from its donor.
+ */
+export function drawingModelOf(s: { atoms: readonly StructureAtom[]; bonds: readonly StructureBond[] }): DrawingModel & { bonds: StructureBondDrawn[] } {
+  return {
+    atoms: s.atoms.map((a, i) => ({
+      id: i + 1,
+      x: a.x,
+      y: a.y,
+      el: a.el,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.isotope ? { isotope: a.isotope } : {}),
+      ...(a.radical ? { radical: a.radical } : {}),
+    })),
+    bonds: s.bonds.map((b, i) => ({
+      id: s.atoms.length + i + 1,
+      a: b.a + 1,
+      b: b.b + 1,
+      order: b.order,
+      ...(b.stereo ? { stereo: b.stereo } : {}),
+      // (a wedge narrow where the figure has it, at its first atom)
+      ...(b.stereo === "up" || b.stereo === "down" ? { narrow: b.a + 1 } : {}),
+      ...(b.bold ? { display: "bold" as const } : {}),
+      // (hashes drawn even: a hashed line, read by the reader's one rule for lines)
+      ...(b.hashed ? { display: "hashed" as const } : {}),
+      // (a dative bond's arrow: a dative bond, from its donor)
+      ...(b.dative ? { dative: true } : {}),
+    })),
+  };
+}
+
+/** A bond of a structure read as it is put on the page (`drawingModelOf`). */
+export type StructureBondDrawn = {
+  id: number;
+  a: number;
+  b: number;
+  order: 1 | 2 | 3;
+  stereo?: "up" | "down" | "wavy";
+  narrow?: number;
+  display?: "bold" | "hashed";
+  dative?: true;
+};
+
+/**
  * The structure a figure reads as: the page's points made Meno's units,
  * a bond as long as Meno draws one (`drawnBond`), its middle at naught (or `about`); a ring drawn
  * with its circle given its double bonds. An atom whose label writes more
@@ -319,9 +367,10 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   //  of four groups, a P=O's or an S=O's too, or of three and a lone pair it keeps, never a metal's nor an N+ with an H - read
   //  with each H drawn as an atom counted on its atom)
   const centres = centresOf(read, orders, els, charges, (i) => implicitHydrogens(els[i], valence[i], charges[i], radicals[i]));
-  // a hashed bond whose narrow end is not drawn - its hashes even: a hashed line, read by the reader's one rule for it (perception/stereo/
-  // from2d `hashedLinesRead`): "below" at a stereocentre where the line runs to an end group, else nothing, the centre open and said
-  const centre = (i: number) => !double[i] && degree[i] >= 3 && degree[i] + counted[i] === 4;
+  // (a hashed bond whose narrow end is not drawn - its hashes even - is a hashed line, read by the reader's one rule for lines
+  //  (perception/stereo/from2d `linesRead`): "below" at a stereocentre where the line runs to an end group or to no place for a stereocentre, else nothing, the centre
+  //  open and said. A wedge of which only the nearer end is known is narrow at the end that is a candidate centre: `centres`, the core's)
+  const centre = (i: number) => centres.has(i);
   const bonds = read.bonds.map((b, i): StructureBond => {
     const out: StructureBond = {
       a: b.a,
@@ -345,12 +394,13 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     }
     return out;
   });
-  // a stereocentre whose configuration the figure does not show - no wedge or hash narrow at it, as a cage drawn in
-  // perspective has none - is unsure: none is read, none guessed
+  // a stereocentre whose configuration the figure does not show is unsure: none is read, none guessed. Where a configuration can be -
+  // a candidate centre (`centres`), its groups each other than the rest - with no wedge narrow at it and no wavy bond, which says
+  // "either", it is asked of the drawing read as the page reads the same structure (lib/layout/drawingOf, lib/layout/drawn `readStereo`:
+  // its wedges, its hashed and bold lines, a ring's depth recognised, a cage's fit): where that reads a configuration, nothing is said;
+  // else why, where its lines say why (lib/layout/drawn `linesOpen`)
   const shown = new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.a));
   const wavy = new Set(bonds.filter((b) => b.stereo === "wavy").flatMap((b) => [b.a, b.b]));
-  // (an atom with a hashed line at it: the reader reads it by its rule, or says why not)
-  const lined = new Set(bonds.filter((b) => b.hashed).flatMap((b) => [b.a, b.b]));
   const around: number[][] = atoms.map(() => []);
   bonds.forEach((b) => {
     around[b.a].push(b.b);
@@ -386,14 +436,20 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     const near = (t: number, to: number) => Math.abs(Math.atan2(Math.sin(t - to), Math.cos(t - to))) <= IN_LINE;
     return [0, Math.PI / 2, Math.PI, -Math.PI / 2].every((to) => ways.filter((t) => near(t, to)).length === 1);
   };
-  atoms.forEach((a, i) => {
-    // (where a configuration can be, by the candidates, and none is drawn)
-    if (!centres.has(i) || shown.has(i) || wavy.has(i) || lined.has(i)) return;
+  const asked = atoms.flatMap((_, i) => {
+    if (!centres.has(i) || shown.has(i) || wavy.has(i)) return [];
     // (its groups each other than the rest: its hydrogens one group at most)
     const groups = around[i].filter((n) => !lone(n)).map((n) => kinds[n]);
-    if (hs[i] > 1 || new Set(groups).size !== groups.length) return;
-    (a.unsure ??= []).push(crossed(i) ? FISCHER_CROSS : "A stereocentre whose configuration is not drawn: none is read.");
+    return hs[i] > 1 || new Set(groups).size !== groups.length ? [] : [i];
   });
+  if (asked.length) {
+    const { read, why } = drawingRead(drawingModelOf({ atoms, bonds }));
+    for (const i of asked) {
+      if (read.has(i)) continue;
+      const words = why.get(i);
+      (atoms[i].unsure ??= []).push(crossed(i) ? FISCHER_CROSS : words ? lineOpenSaid(words) : NOT_DRAWN);
+    }
+  }
   // a bond's open end - an atom of one bond, with no label - drawn short, as a bond to a label is: a letter there not read (an
   // I, set alone), or a wavy line across it, the point a group is attached at - never a methyl, sure
   read.atoms.forEach((a, i) => {

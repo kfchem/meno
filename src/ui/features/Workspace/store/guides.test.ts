@@ -12,10 +12,10 @@ function editor() {
 
 // (a hundred pixels of the screen to a unit of the page, y up)
 const toWorld = (cx: number, cy: number) => ({ x: cx / 100, y: -cy / 100 });
-const keys = { shiftKey: false, metaKey: false, ctrlKey: false };
+const keys = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
 
 describe("guides as what is selected is moved", () => {
-  it("line it up with what is near - its middle with another's - and show it, Ctrl holding them off and Shift keeping one way", () => {
+  it("line it up with what is near - its middle with another's - and show it, Alt (⌘) holding them off and Shift keeping one way", () => {
     const { store, state } = editor();
     const a = state().addCaption("Alpha", 0, 0);
     state().addCaption("Beta", 6, 5.03);
@@ -25,8 +25,8 @@ describe("guides as what is selected is moved", () => {
     const d = g.step(1, 5, keys);
     expect(d.y).toBeCloseTo(5.03);
     expect(state().guides?.lines.length).toBeGreaterThan(0);
-    // (Ctrl - ⌘ on a Mac, where the tests may run: as moved, nothing shown)
-    expect(g.step(1, 5, { ...keys, ctrlKey: true, metaKey: true })).toEqual({ x: 1, y: 5 });
+    // (Alt - ⌘ on a Mac, where the tests may run: as moved, nothing shown)
+    expect(g.step(1, 5, { ...keys, altKey: true, metaKey: true })).toEqual({ x: 1, y: 5 });
     expect(state().guides).toBeNull();
     // (Shift: the way it went most, alone)
     expect(g.step(4, 0.5, { ...keys, shiftKey: true }).y).toBe(0);
@@ -47,7 +47,7 @@ describe("guides as what is selected is moved", () => {
     // (Shift: across alone)
     expect(g.step(1, 0.03, { ...keys, shiftKey: true })).toEqual({ x: 1, y: 0 });
     // (the guide key: as moved)
-    expect(g.step(1, 0.03, { ...keys, ctrlKey: true, metaKey: true })).toEqual({ x: 1, y: 0.03 });
+    expect(g.step(1, 0.03, { ...keys, altKey: true, metaKey: true })).toEqual({ x: 1, y: 0.03 });
     expect(state().guides).toBeNull();
     g.end();
   });

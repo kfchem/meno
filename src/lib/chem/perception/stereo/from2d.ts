@@ -40,10 +40,16 @@
  *
  * The rules it follows (Brecher 2006, by rule number):
  * - ST-0.3: a wedge is narrow at its stereocentre, and is read there only
- *   (`lift`); a bond's bold look with no wedge states no centre, nor a
- *   hashed one, but where the text grades it acceptable: a hashed line,
- *   or a hashed wedge drawn the wrong way round, from a stereocentre to an
- *   end group, read as the hashed wedge it states (`hashedLinesRead`).
+ *   (`lift`); a bond's hashed look with no wedge states no centre but where
+ *   the text grades it acceptable: a hashed line, or a hashed wedge drawn
+ *   the wrong way round, from a stereocentre to an end group, read as the
+ *   hashed wedge it states (`linesRead`) - and, beside the text, to an atom
+ *   that is no place for a stereocentre at all, which end it belongs to not
+ *   in doubt. A bold bond with no wedge from a stereocentre to such an end
+ *   is read on the same terms as the solid
+ *   wedge it stands for - a departure from ST-0.3, which does not accept
+ *   it, for a notation in very common use (the maintainer, 2026-12-03);
+ *   a bold ring bond is a ring's near edge in perspective (ST-3.3).
  * - ST-0.1, ST-1.2.12: two plain bonds in line with one wedge are a T, not a
  *   tetrahedral centre: "in line" within `IN_LINE`; such a centre is unread
  *   and `unreadWhy` says why.
@@ -132,9 +138,13 @@ export type DrawnBond = {
   wedge?: { narrow: number; stereo: "up" | "down" };
   /** A wavy bond: either configuration, so none is read at its ends. */
   either?: boolean;
-  /** Hashes drawn as a line, not a wedge: read as "below" only as IUPAC grades it acceptable (`hashedLinesRead`); else it states nothing. */
+  /** Hashes drawn as a line, not a wedge: read as "below" only as IUPAC grades it acceptable (`linesRead`); else it states nothing. */
   hashed?: boolean;
-  /** A ring bond drawn bold, or as a near edge: the edge of a ring in perspective that is the nearer. */
+  /**
+   * A bond drawn bold, or as a near edge: in a ring, the edge of a ring in perspective that is the nearer; out of a stereocentre to an
+   * end group, or to an atom that is no place for a stereocentre, with no wedge, read as the solid wedge it stands for (`linesRead`);
+   * else it states nothing.
+   */
   bold?: boolean;
   /** A hydrogen bond: no bond of the structure (perception/graph `ofTheStructure`), so read as if it were not there. */
   hydrogen?: boolean;
@@ -469,7 +479,7 @@ function readCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], f
  */
 export function readStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], fit: CageFitter = () => new Map()): DrawnStereo {
   const kept = structureOf(bonds);
-  const read = readStereoOf(atoms, hashedLinesRead(atoms, kept.bonds).bonds, fit);
+  const read = readStereoOf(atoms, linesRead(atoms, kept.bonds).bonds, fit);
   return { ...read, cisTrans: new Map([...read.cisTrans].map(([i, c]) => [kept.at(i), c])) };
 }
 
@@ -701,7 +711,7 @@ const turned = (p: { x: number; y: number }, c: { x: number; y: number }, t: num
  * say opposite ways.
  */
 export function unreadWhy(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c: number): string {
-  const read = hashedLinesRead(atoms, structureOf(bonds).bonds);
+  const read = linesRead(atoms, structureOf(bonds).bonds);
   return read.why.get(c) ?? unreadWhyOf(atoms, read.bonds, c);
 }
 
@@ -774,13 +784,14 @@ function unreadWhyOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], c
  * double bond with no cis or trans to show - an end of two alike groups -
  * is none, however it is drawn.
  */
-export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[] } {
+export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[]; said: Map<number, string> } {
   const kept = structureOf(bonds);
-  const read = hashedLinesRead(atoms, kept.bonds);
+  const read = linesRead(atoms, kept.bonds);
   const unsure = unsureStereoOf(atoms, read.bonds);
-  // (and a centre a hashed line leaves open, saying why: `hashedLinesRead`)
-  const open = [...read.why.keys()].filter((c) => !unsure.atoms.includes(c));
-  return { atoms: [...unsure.atoms, ...open], bonds: unsure.bonds.map(kept.at) };
+  // (and a centre a line leaves open, saying why in `lineOpenSaid`'s sentence: `linesRead` - but not one a bold ring bond alone leaves
+  //  so, a ring's near edge drawn bold, which is no line out of the centre)
+  const open = [...read.why].filter(([c, words]) => words !== BOLD_RING && !unsure.atoms.includes(c));
+  return { atoms: [...unsure.atoms, ...open.map(([c]) => c)], bonds: unsure.bonds.map(kept.at), said: new Map(open.map(([c, words]) => [c, lineOpenSaid(words)])) };
 }
 
 function unsureStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { atoms: number[]; bonds: number[] } {
@@ -1140,21 +1151,24 @@ function structureOf(bonds: readonly DrawnBond[]): { bonds: readonly DrawnBond[]
   return { bonds: at.map((i) => bonds[i]), at: (i) => at[i] };
 }
 
-/** What a centre a hashed line leaves open says (the look owner's words). */
-/** Why each centre a hashed line leaves open is left open (`hashedLinesRead`), by the centre's index: what a look states says it. */
-export function hashedLinesOpen(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): Map<number, string> {
-  return hashedLinesRead(atoms, structureOf(bonds).bonds).why;
+/**
+ * Why each centre a line leaves open is left open (`linesRead`), by the centre's index, in words that follow "the wedges at C do not say
+ * its configuration (...)" as `unreadWhy`'s do: the `HASHED_` and `BOLD_` words. Whether the centre is read some other way - from a
+ * drawing in perspective, its depth - is the reading's to say (`readStereo`).
+ */
+export function linesOpen(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): Map<number, string> {
+  return linesRead(atoms, structureOf(bonds).bonds).why;
 }
 
 /**
- * The end each bond of a drawing states, and how, as it is read (`hashedLinesRead`): by the bond's index in the caller's list, a wedge or
+ * The end each bond of a drawing states, and how, as it is read (`linesRead`): by the bond's index in the caller's list, a wedge or
  * hashed wedge narrow at the end it is read at - a hashed wedge the wrong way round, or hashes drawn as a line, read at the centre they
  * state. A bond that is no wedge, or a line that states nothing, is left out. (Whether that end is a stereocentre is the reading's to tell.)
  */
 export function wedgesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): Map<number, NonNullable<DrawnBond["wedge"]>> {
   const kept = structureOf(bonds);
   const out = new Map<number, NonNullable<DrawnBond["wedge"]>>();
-  hashedLinesRead(atoms, kept.bonds).bonds.forEach((b, i) => {
+  linesRead(atoms, kept.bonds).bonds.forEach((b, i) => {
     if (b.wedge) out.set(kept.at(i), b.wedge);
   });
   return out;
@@ -1164,22 +1178,41 @@ export const HASHED_BETWEEN = "a hashed line between two stereocentres states ne
 export const HASHED_TO_LARGE = "a hashed line to a group of this size does not say which end it belongs to";
 export const HASHED_TWO = "two hashed lines at one atom";
 export const HASHED_RING = "a hashed line along a ring bond states neither end";
+export const BOLD_BETWEEN = "a bold bond between two stereocentres states neither";
+export const BOLD_TO_LARGE = "a bold bond to a group of this size does not say which end it belongs to";
+export const BOLD_TWO = "two bold bonds at one atom";
+export const BOLD_RING = "a bold bond along a ring bond states neither end";
 
 /**
- * Hashes drawn as a line, and a hashed wedge drawn the wrong way round, read as IUPAC grades them (Brecher 2006, ST-0.3): acceptable, and
- * read as "below" at the centre, only where the line runs from a stereocentre to an end group - an atom with at most one other group not
- * a hydrogen (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the centre with no wedge of its own and no other such
- * line. Each such bond comes back as the hashed wedge it states, narrow at the centre. A centre with a wedge narrow at it is read from the
- * wedge, the line not looked at. In every other case the line states nothing, and a centre with no wedge of its own is open, saying why
- * (`why`, by the centre): between two stereocentres; to a group of two other groups or more, which end it belongs to not said; or two such
- * lines at it; or along a ring bond - a ring's far edge in perspective, no configuration of either end, nor a hashed wedge so. The end
- * of a cumulated double bond (an allene's) is no end group: a wedge out of it states the allene's axis. A solid wedge the wrong way
- * round stays unread, as ever. (A stereocentre here: an atom of four groups, its hydrogens counted; whether its groups differ is for
- * identity to tell.)
+ * What is said at a centre a line leaves open, from `linesRead`'s words for why (the `HASHED_` and `BOLD_` words): one sentence, which a
+ * structure read from a figure notes at the centre and the page's mark on it gives.
  */
-function hashedLinesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { bonds: readonly DrawnBond[]; why: Map<number, string> } {
+export function lineOpenSaid(words: string): string {
+  return `${words[0].toUpperCase()}${words.slice(1)}: none is read here.`;
+}
+
+/**
+ * Lines read as the wedges they stand for: hashes drawn as a line, and a hashed wedge drawn the wrong way round, as IUPAC grades them
+ * (Brecher 2006, ST-0.3): acceptable, and read as "below" at the centre, only where the line runs from a stereocentre to an end group - an
+ * atom with at most one other group not a hydrogen (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the centre with no
+ * wedge of its own and no other such line. Beside the text, the line is read so too where its other end is no place for a stereocentre
+ * whatever its size, by the core's candidates (perception/stereo/candidates): a trigonal carbon (an isopropenyl's, a vinyl's, an aryl
+ * ring's, a carbonyl's), a triply bonded carbon, an amide's or an amine's N - which end the line belongs to is then not in doubt; a
+ * place by its count of groups (an isopropyl's CH, a tert-butyl's C) or by its lone pair (a sulfoxide's S) is not such an end. And a bold single bond with no wedge, on the same terms, read as "above" - the solid wedge it
+ * stands for (the maintainer, 2026-12-03: a notation in very common use, which ST-0.3 does not accept for drawing a configuration; Meno
+ * reads it, and draws a wedge itself). Each such bond comes back as the wedge it states, narrow at the centre: one bold line and one
+ * hashed line at a centre are both read, a quaternary centre with one group up and one down. A centre with a wedge narrow at it is read
+ * from the wedge, the line not looked at. In every other case the line states nothing, and a centre with no wedge of its own is open,
+ * saying why (`why`, by the centre): between two stereocentres (or to a place for one by its lone pair); to a group of two other
+ * groups or more that is a place for a stereocentre, which end it belongs to not said; or two lines of one kind at it; or along a ring bond - a hashed one a ring's far edge in perspective, no configuration of either
+ * end, nor a hashed wedge so. A bold ring bond is the near edge of a ring in perspective (ST-3.3), never a wedge: at a centre with a
+ * depth the reading in perspective reads it, and nothing is said here; at one with none it states neither end. The end of a cumulated
+ * double bond (an allene's) is no end group: a wedge out of it states the allene's axis. A solid wedge the wrong way round stays unread,
+ * as ever. (A stereocentre here: an atom of four groups, its hydrogens counted; whether its groups differ is for identity to tell.)
+ */
+function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { bonds: readonly DrawnBond[]; why: Map<number, string> } {
   const why = new Map<number, string>();
-  if (!bonds.some((b) => b.hashed || b.wedge?.stereo === "down")) return { bonds, why };
+  if (!bonds.some((b) => b.hashed || boldLine(b) || b.wedge?.stereo === "down")) return { bonds, why };
   const around: number[][] = atoms.map(() => []);
   for (const b of bonds) {
     if (b.a === b.b) continue;
@@ -1205,14 +1238,16 @@ function hashedLinesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[
     }
     return false;
   };
-  // (four groups, its hydrogens counted, where the core's candidates put a centre: as the reader takes a stereocentre)
-  const candidate = candidateCentres(atoms, bonds);
-  const centre = (i: number) => around[i].length + atoms[i].hs === 4 && atoms[i].hs <= 1 && candidate(i);
+  // (the core's one answer for where a stereocentre can be - perception/stereo/candidates - which `centre` narrows)
+  const place = candidateCentres(atoms, bonds);
+  const centre = lineCentres(atoms, bonds, place);
   // (its other groups not hydrogens, the bond to `from` aside)
   const others = (i: number, from: number) => around[i].filter((n) => n !== from && !isH(n)).length;
   const endGroup = (i: number, from: number) => others(i, from) <= 1 && !cumulatedEnd(i);
+  // (an end the line is read from: an end group, or an atom that is no place for a stereocentre whatever its size - a trigonal or a
+  //  triply bonded carbon, an amide's or an amine's N - so that which end the line belongs to is not in doubt; an allene's end stays none)
+  const readFrom = (i: number, from: number) => endGroup(i, from) || (!place(i) && !cumulatedEnd(i));
   const wedged = (i: number) => bonds.some((b) => b.wedge && b.wedge.narrow === i && (b.a === i || b.b === i));
-  const linesAt = (i: number) => bonds.filter((b) => b.hashed && (b.a === i || b.b === i));
   // (for the words alone - the centre is open either way: whether the far end looks a stereocentre, its four groups unlike by what each
   // first atom is - an isopropyl's CH, its two methyls alike, does not)
   const stereocentreLike = (i: number) => {
@@ -1222,39 +1257,60 @@ function hashedLinesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[
     return new Set(marks).size === 4;
   };
   const out = [...bonds];
-  // (a centre's words, whatever order its bonds are listed in: a hashed line along a ring bond's first - the centre is open either way)
+  // (a centre's words, whatever order its bonds are listed in: a line along a ring bond's first - the centre is open either way)
   const say = (c: number, words: string) => {
-    if (why.get(c) !== HASHED_RING) why.set(c, words);
+    if (why.get(c) !== HASHED_RING && why.get(c) !== BOLD_RING) why.set(c, words);
   };
+  const KINDS = [
+    { is: (b: DrawnBond) => !!b.hashed, stereo: "down" as const, between: HASHED_BETWEEN, large: HASHED_TO_LARGE, two: HASHED_TWO, ring: HASHED_RING },
+    { is: boldLine, stereo: "up" as const, between: BOLD_BETWEEN, large: BOLD_TO_LARGE, two: BOLD_TWO, ring: BOLD_RING },
+  ];
+  const hashedAt = (i: number) => bonds.filter((b) => b.hashed && (b.a === i || b.b === i));
   bonds.forEach((b, k) => {
-    // (a hashed wedge the wrong way round: narrow at an end group that is no centre, wide at a centre with no wedge nor line of its own)
+    // (a hashed wedge the wrong way round: narrow at an end group that is no centre, wide at a centre with no wedge nor hashed line of its own)
     if (b.wedge?.stereo === "down" && !b.hashed) {
       const narrow = b.wedge.narrow;
       const wide = narrow === b.a ? b.b : b.a;
-      if (!centre(narrow) && endGroup(narrow, wide) && centre(wide) && !wedged(wide) && !linesAt(wide).length && !ringBond(b)) out[k] = { ...b, wedge: { narrow: wide, stereo: "down" } };
+      if (!centre(narrow) && readFrom(narrow, wide) && centre(wide) && !wedged(wide) && !hashedAt(wide).length && !ringBond(b)) out[k] = { ...b, wedge: { narrow: wide, stereo: "down" } };
       return;
     }
-    if (!b.hashed) return;
+    const kind = KINDS.find((x) => x.is(b));
+    if (!kind) return;
+    const linesAt = (i: number) => bonds.filter((x) => kind.is(x) && (x.a === i || x.b === i));
     const ends = [b.a, b.b].filter((c) => centre(c) && !wedged(c));
     const inRing = ends.length > 0 && ringBond(b);
     for (const c of ends) {
       const far = c === b.a ? b.b : b.a;
       if (inRing) {
-        why.set(c, HASHED_RING);
+        // (a bold ring bond at a centre with a depth: the near edge of a ring in perspective, which that reading reads - nothing said)
+        if (kind.stereo === "up" && atoms[c].z != null) continue;
+        why.set(c, kind.ring);
         continue;
       }
       if (linesAt(c).length > 1) {
-        say(c, HASHED_TWO);
+        say(c, kind.two);
         continue;
       }
-      if (endGroup(far, c) && !(centre(far) && !wedged(far) && endGroup(c, far))) {
-        out[k] = { ...b, hashed: undefined, wedge: { narrow: c, stereo: "down" } };
+      if (readFrom(far, c) && !(centre(far) && !wedged(far) && endGroup(c, far))) {
+        out[k] = { ...b, hashed: undefined, bold: undefined, wedge: { narrow: c, stereo: kind.stereo } };
         continue;
       }
-      if (!endGroup(far, c)) say(c, stereocentreLike(far) ? HASHED_BETWEEN : HASHED_TO_LARGE);
+      // (else a place for a stereocentre at the far end: between two, where its groups look unlike or it is one by its lone pair - a
+      //  sulfoxide's S, a phosphine's P; else to a group of this size, whether its groups differ not this reading's to tell)
+      if (!readFrom(far, c)) say(c, stereocentreLike(far) || (place(far) && !centre(far)) ? kind.between : kind.large);
     }
   });
   return { bonds: out, why };
+}
+
+/** A bold single bond with no wedge and no hashes: a bold line, read as the solid wedge it stands for where `linesRead` reads it. */
+const boldLine = (b: DrawnBond): boolean => !!b.bold && b.order === 1 && !b.wedge && !b.hashed && !b.either;
+
+/** Whether atom `i` is a centre as `linesRead` takes one: four groups, its hydrogens counted, at most one of them an H, where the core's candidates put a centre. */
+function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], candidate = candidateCentres(atoms, bonds)): (i: number) => boolean {
+  const degree = atoms.map(() => 0);
+  for (const b of bonds) if (b.a !== b.b) [b.a, b.b].forEach((i) => degree[i]++);
+  return (i) => degree[i] + atoms[i].hs === 4 && atoms[i].hs <= 1 && candidate(i);
 }
 
 /** The smallest ring a drawn axis may be in: seven atoms. */

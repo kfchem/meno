@@ -1519,10 +1519,14 @@ export type EditorState = {
   setIso3d: (id: number, iso: number) => void;
   closeList3d: (id: number) => void;
   /**
-   * The atoms and bonds chosen in one molecule in 3D, by index, each in the
-   * order chosen: what a measurement is of (utils/molecule3d `chosenPath`).
+   * The atoms and bonds selected in one molecule in 3D, by index, each in
+   * the order clicked: what a measurement is of (utils/molecule3d
+   * `chosenPath`). They are the page's one selection: with them selected,
+   * nothing else is (./oneSelection).
    */
   chosen3d: { id: number; atoms: number[]; bonds: number[] } | null;
+  /** The atom or the bond of a molecule in 3D the last press on it was on, by index (none: off them): what its right-click's menu is about. */
+  pressed3d: { id: number; atom: number | null; bond: number | null } | null;
   /** The measurement under the pointer: its molecule and its own id. */
   hoveredMeasure3d: { id: number; measure: number } | null;
   /** The measurement whose value is being typed in its chip: a molecule's, by id, and its own id. */
@@ -1544,8 +1548,10 @@ export type EditorState = {
    * from - until a redo puts it back.
    */
   copied3d: { from: number; copy: number; at: number; undone?: number } | null;
-  /** What is chosen of a molecule measured - as the atoms were chosen - and its value opened to be typed. */
+  /** What is selected of a molecule in 3D measured - in the order clicked - and its value opened to be typed. */
   setChosen3d: () => void;
+  /** The atom or the bond of a molecule in 3D a press is on (`pressed3d`). */
+  setPressed3d: (p: { id: number; atom: number | null; bond: number | null } | null) => void;
   setHoveredMeasure3d: (h: { id: number; measure: number } | null) => void;
   setHovered3d: (h: { id: number } | null) => void;
   /** The atom of molecule `id` under the pointer; null, none of its atoms. */
@@ -1576,11 +1582,11 @@ export type EditorState = {
   /** A molecule in 3D taken into the selection, or out of it. */
   toggleMolecule3dSel: (id: number) => void;
   /**
-   * An atom of a molecule in 3D chosen, or let go if it was: one in another
-   * molecule, or a fifth, starts the choice afresh.
+   * An atom of a molecule in 3D selected, or let go if it was: one in
+   * another molecule, or a fifth, starts the selection afresh.
    */
   chooseAtom3d: (id: number, atom: number) => void;
-  /** A bond of a molecule in 3D chosen, or let go if it was; likewise. */
+  /** A bond of a molecule in 3D selected, or let go if it was; likewise (a fourth). */
   chooseBond3d: (id: number, bond: number) => void;
   /**
    * Molecules in 3D turned together, as one body: where each now stands is
@@ -1633,7 +1639,7 @@ export type EditorState = {
   joinAsConformers: (ids: readonly number[], asker?: Asker) => Promise<string | null>;
   /** A molecule in 3D switched to its other look - the secondary, or back to the primary - and those selected with it to the same. */
   switchLook3d: (id: number) => void;
-  /** A measurement of the atoms and bonds chosen, which are then let go. */
+  /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
   removeMeasure3d: (id: number, measure: number) => void;
   /** The electron-pushing arrows. */
@@ -2305,6 +2311,8 @@ export type EditorState = {
   clearSel: () => void;
   /** The thing right-clicked, selected alone, whatever was selected let go (docs/EDITOR-2D.md, *Selecting*). */
   selectAlone: (kind: import("./slices/selectionSlice").SelectableKind, id: number) => void;
+  /** An atom or a bond of a molecule in 3D right-clicked, by index: it selected alone, or the selection kept where it is among it. */
+  selectAlone3d: (id: number, part: { atom: number } | { bond: number }) => void;
   setBoxSelect: (box: EditorState["boxSelect"]) => void;
   /** Atoms moved together - a selection dragged or turned - the moves of one gesture one undo step. */
   /**
@@ -2327,8 +2335,11 @@ export type EditorState = {
   /** The selection deleted, as one undo step. */
   deleteSelection: () => void;
   /** A structure from the clipboard added where it already stands, selected, as one undo step. */
-  /** What was copied, or read, put down - one step to undo, named `step` where it is not a paste ("Add aspirin (CID 2244)"). */
-  pasteModel: (next: Drawn, step?: string) => void;
+  /**
+   * What was copied, or read, put down - one step to undo, named `step` where it is not a paste ("Add aspirin (CID 2244)"); with
+   * `gesture`, the first edit of a drag's step (moveAtoms), which the drag's frames join and Escape drops whole: a copy dragged.
+   */
+  pasteModel: (next: Drawn, step?: string, gesture?: string) => void;
   /**
    * A chair put down from Quick Add, its ring's middle at `at`, seen from the right (form 1); or, where the chair this put down is still as it
    * was, nothing done since, that chair turned to the view from the other side as one step - and back (docs/EDITOR-2D.md, *Projections*).
@@ -2481,6 +2492,12 @@ export type EditorState = {
   openWorkspace: (ws: Workspace, start?: boolean) => void;
   /** A file dropped onto the canvas, or a SMILES beside what is drawn: added, selected, as one undo step. */
   appendModel: (next: Model, scheme?: ImportedScheme) => void;
+  /**
+   * What `put` adds to the page - several files dropped or pasted, each by
+   * its own action - as ONE undo step, `label`: one undo takes all of it
+   * away, one redo puts all of it back. `put` does its work at once.
+   */
+  asOneStep: (label: string, put: () => void) => void;
   /** Clears hover, selection and gestures after the structure is replaced. */
   forgetInteraction: () => void;
   /** A reaction arrow added, pointing `angle` radians from the x axis (right), as one step; its id. */

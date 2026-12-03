@@ -4,12 +4,11 @@
  * as the menu opens (Workspace `stereoAtMenu`). In the drawing: the atom or
  * the bond right-clicked, or the selection there - an atom or a bond where
  * a configuration can be and sets something (chem/candidatesDrawn) - "Hide"
- * where all of it is shown, else "Show". On a molecule in 3D: the molecule
- * right-clicked, whole - or, right-clicked on an atom or a bond chosen in
- * it, what is chosen there, its count said; or the selection, right-clicked
- * within it - never the atom under the pointer alone; "Hide" where any of
- * it is shown, so one press clears what shows, else "Show". The words name
- * only the kinds the target has: R/S, E/Z, or both.
+ * where all of it is shown, else "Show". On a molecule in 3D: right-clicked
+ * on an atom or a bond, the atoms and bonds selected in it, their count
+ * said; elsewhere on it, the molecule whole, or the selection it is in;
+ * "Hide" where any of it is shown, so one press clears what shows, else
+ * "Show". The words name only the kinds the target has: R/S, E/Z, or both.
  */
 import { candidatesDrawn } from "../chem/candidatesDrawn";
 import { partOf } from "../chem/cleanUp";
@@ -23,7 +22,7 @@ export type StereoOf = { atoms: number[]; bonds: number[]; molecules: { id: numb
 export type StereoItem = { name: string; show: boolean; of: StereoOf };
 
 /** What a menu was opened on, as far as this looks into it. */
-export type StereoMenuAt = { kind: string | null; id: number | null; selection: "none" | "elsewhere" | "here"; atom?: number };
+export type StereoMenuAt = { kind: string | null; id: number | null; selection: "none" | "elsewhere" | "here"; atom?: number; parts3d?: true };
 
 type Held = {
   model: Model;
@@ -54,7 +53,7 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
     return !!b && root.has(b.a) && candidatesAt(b.a).bond(id);
   };
   const of: StereoOf = { atoms: [], bonds: [], molecules: [] };
-  // (what is chosen in a molecule in 3D is the target: its count said)
+  // (the atoms and bonds selected in a molecule in 3D are the target: their count said)
   let chosen = false;
   // (of a molecule in 3D: those given that have labels - all of them, given none)
   const in3d = (m: Molecule3D, atoms?: number[], bonds?: number[]) => {
@@ -66,15 +65,15 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
     if (a.length || b.length) of.molecules.push({ id: m.id, atoms: a, bonds: b });
   };
   const molecule = (id: number | null) => st.molecules3d.find((m) => m.id === id);
-  // (a molecule in 3D right-clicked on an atom chosen in it - or on either atom of a bond chosen - what is chosen there,
-  //  whatever is selected: the right-click keeps the choice in the molecule it selects)
+  // (a molecule in 3D right-clicked on an atom or a bond: the atoms and bonds selected in it - the right-click selected the
+  //  one under the pointer, where it was not among them)
   const m3 = at.kind === "molecule3d" ? molecule(at.id) : undefined;
   const c3 = st.chosen3d;
-  const onChosen =
-    !!m3?.stereo && !!c3 && c3.id === m3.id && at.atom != null && (c3.atoms.includes(at.atom) || c3.bonds.some((i) => m3.bonds[i]?.a1 === at.atom || m3.bonds[i]?.a2 === at.atom));
-  if (onChosen && m3 && c3) {
-    in3d(m3, c3.atoms, c3.bonds);
-    chosen = true;
+  if (at.parts3d) {
+    if (m3 && c3 && c3.id === m3.id && (c3.atoms.length || c3.bonds.length)) {
+      in3d(m3, c3.atoms, c3.bonds);
+      chosen = true;
+    }
   } else if (at.selection === "here") {
     of.atoms = [...st.sel.atoms].filter(centre);
     of.bonds = [...st.sel.bonds].filter(double);
@@ -82,9 +81,6 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
       const m = molecule(id);
       if (m) in3d(m);
     }
-    const c = st.chosen3d;
-    const cm = c && !st.sel3d.has(c.id) ? molecule(c.id) : undefined;
-    if (cm && c && (c.atoms.length || c.bonds.length)) in3d(cm, c.atoms, c.bonds);
   } else if (at.kind === "atom" && at.id != null) {
     if (centre(at.id)) of.atoms = [at.id];
   } else if (at.kind === "bond" && at.id != null) {
@@ -110,7 +106,7 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
   });
   const hide = in3dOnly ? anyShown3d : allShown;
   const what = atoms && bonds ? "R/S and E/Z" : atoms ? "R/S" : "E/Z";
-  // (what is chosen: "of 2 atoms", "of 1 bond", "of 2 atoms and 1 bond" - those of it with a label)
+  // (what is selected in 3D: "of 2 atoms", "of 1 bond", "of 2 atoms and 1 bond" - those of it with a label)
   const count = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? "" : "s"}`] : []);
   const ofChosen = chosen ? ` of ${[...count(of.molecules[0]?.atoms?.length ?? 0, "atom"), ...count(of.molecules[0]?.bonds?.length ?? 0, "bond")].join(" and ")}` : "";
   return { name: `${hide ? "Hide" : "Show"} ${what}${ofChosen}`, show: !hide, of };

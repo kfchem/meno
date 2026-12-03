@@ -14,7 +14,6 @@ import { drawingOf as drawingOfModel } from "./drawing";
 import { identityInputOf } from "./identityOf";
 import { leftOver, stereoGraphOf } from "../../../../lib/chem/stereoOpen";
 import { openStereo } from "./openStereo";
-import { isMetal } from "../../../../lib/layout/perceive";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
 
@@ -36,11 +35,10 @@ export async function structureFromSmiles(smiles: string, style?: DrawingStyle):
   //  of the text, by the same rule that keeps it in the drawing and in its reading back - `lonePairsGivenOf` -
   //  laid over the plugin's reading, or over the drawing's own where the plugin sent none: never in place of the whole)
   const own = lonePairsGivenOf(smiles, molblock, configuration);
-  // (a metal the SMILES gives the arrangement of - its mark, @SP or @OH, at the metal: the pairs the mark states, where Meno reads
-  //  them (`metalPairsIn`), kept only where the drawing has them; where it does not read them, one with no chelate, whose drawing
-  //  the plugin's picture carries)
+  // (a metal the SMILES gives the arrangement of - its mark, @SP or @OH, at the metal: the pairs the mark states, as Meno's one SMILES
+  //  reader reads them (`metalPairsIn`), kept only where the drawing has them; a metal whose mark it does not read is given nothing)
   const marks = metalPairsIn(smiles, molblock);
-  const arranged = [...new Set([...metalsArrangedIn(smiles, molblock), ...marks.map((m) => m.metal)])];
+  const arranged = marks.map((m) => m.metal);
   // (and the double bonds it leaves open drawn as open: straight on, or a wavy bond on a group - Brecher 2006, ST-4.4)
   const opened = openDoublesOf(smiles, molblock);
   const [open, drawn] = await Promise.all([
@@ -190,7 +188,8 @@ function marksKept<M extends Model>(model: M, marks: readonly { metal: number; p
 /**
  * The pairs across each marked metal's mark states (lib/chem/smiles `pairsMarked`: @SP1-3, @OH1-30), by the atoms of the MOL
  * block the plugin read the SMILES to - the same atoms in the same order, joined by the same bonds - or none: where Meno's reader
- * refuses the SMILES or the mark, or the block is not of its atoms, nothing is read and `metalsArrangedIn` stands alone.
+ * refuses the SMILES or the mark, or the block is not of its atoms and bonds, no metal of it is taken as given. The marks read, which
+ * neighbours lie where and which chelates may span the metal (`CHELATE_RING`), are the reader's alone.
  */
 export function metalPairsIn(smiles: string, molblock: string): MarkedArrangement[] {
   let own;
@@ -294,75 +293,6 @@ export function givenRunsOf(smiles: string, molblock: string): { runs: Given; bo
     bonds.push(...(along(i, j, [i]) ?? []));
   }
   return { runs, bonds };
-}
-
-/**
- * The metals a SMILES gives the arrangement of - a square-planar mark (@SP1-3) at a metal of four neighbours, an octahedral one
- * (@OH1-30) at a metal of six - by the atoms of the MOL block the plugin read it to, which keep the SMILES's order. Any other mark at
- * a metal - a bare @ or @@, a tetrahedral one, one on the wrong count - states no pairs. None where the block's atoms are not the
- * SMILES's, element by element: then nothing it gives is taken as given. None with a chelate (`chelatedAt`).
- */
-export function metalsArrangedIn(smiles: string, molblock: string): number[] {
-  // (the SMILES's atoms in order: each bracket atom, with whether it carries a mark of configuration; each one of the organic subset)
-  const atoms: { el: string; marked: "SP" | "OH" | false }[] = [];
-  for (const t of smiles.matchAll(/\[([^\]]*)\]|Cl|Br|[BCNOPSFI]|[bcnops]|\*/g)) {
-    if (t[1] == null) {
-      atoms.push({ el: t[0].length === 1 && t[0] === t[0].toLowerCase() && t[0] !== "*" ? t[0].toUpperCase() : t[0], marked: false });
-      continue;
-    }
-    const head = /^\d*([A-Z][a-z]?|[a-z]{1,2}|\*)(@(?:SP\d+|OH\d+)?)?/.exec(t[1]);
-    const el = head?.[1] ?? "";
-    atoms.push({ el: el.length && el === el.toLowerCase() && el !== "*" ? el[0].toUpperCase() + el.slice(1) : el, marked: arrangementMark(head?.[2] ?? "") });
-  }
-  if (!atoms.some((a) => a.marked && isMetal(a.el))) return [];
-  const graph = stereoGraphOf([molblock]);
-  if (!graph || graph.atoms.length !== atoms.length || graph.atoms.some((a, i) => a.el !== atoms[i].el)) return [];
-  const degree = graph.atoms.map(() => 0);
-  for (const { a, b } of graph.bonds) {
-    degree[a]++;
-    degree[b]++;
-  }
-  // (a square-planar mark on four neighbours, an octahedral one on six: any other mark at a metal - a bare @, a tetrahedral one,
-  //  one on the wrong count - says no pairs, and the metal is not given)
-  return atoms.flatMap((a, i) => (a.marked && isMetal(a.el) && degree[i] === (a.marked === "SP" ? 4 : 6) && !chelatedAt(i, graph.bonds) ? [i] : []));
-}
-
-/** Which kind of arrangement a SMILES's mark at an atom states: square planar (@SP1-3), octahedral (@OH1-30), or none. */
-function arrangementMark(mark: string): "SP" | "OH" | false {
-  const m = /^@(SP|OH)(\d+)$/.exec(mark);
-  if (!m) return false;
-  const n = Number.parseInt(m[2], 10);
-  return m[1] === "SP" ? (n >= 1 && n <= 3 ? "SP" : false) : n >= 1 && n <= 30 ? "OH" : false;
-}
-
-/**
- * Whether two of the metal `m`'s donors are joined other than through it - a chelate's ring, or a bridge. Such a metal is not
- * taken as given by its SMILES's mark: where donors sit in chelate rings the plugin's picture was found not to carry the mark's
- * pairs, and nothing yet reads them from the mark itself (found in the chemistry check). It is laid out and marked as one
- * nobody gave the arrangement of: never an isomer the input did not write.
- */
-function chelatedAt(m: number, bonds: readonly { a: number; b: number }[]): boolean {
-  const around = new Map<number, number[]>();
-  for (const { a, b } of bonds) {
-    around.set(a, [...(around.get(a) ?? []), b]);
-    around.set(b, [...(around.get(b) ?? []), a]);
-  }
-  const donors = around.get(m) ?? [];
-  // (from each donor, through any atom but the metal: reaching another donor is a ring with the metal in it)
-  for (const d of donors) {
-    const seen = new Set([m, d]);
-    const queue = [d];
-    while (queue.length) {
-      const at = queue.shift()!;
-      for (const next of around.get(at) ?? []) {
-        if (seen.has(next)) continue;
-        if (donors.includes(next)) return true;
-        seen.add(next);
-        queue.push(next);
-      }
-    }
-  }
-  return false;
 }
 
 /**

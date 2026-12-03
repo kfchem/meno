@@ -145,6 +145,21 @@ describe("words and places at the rules' edges", () => {
     expect(notCandidate(graph("[N+](C)(CC)(CCC)c1ccccc1"), { kind: "centre", at: 0 })).toBeNull();
     expect(notCandidate(graph("[NH+](C)(CC)CCC"), { kind: "centre", at: 0 })).toBe(NOT_CANDIDATE.ammonium);
   });
+
+  it("an N+ with an H is a centre where its amine's N keeps its configuration, a quinuclidinium's or an N-chloroaziridinium's, as its amine's is", () => {
+    // (its H given up and taken back, it turns over only as its amine does: a bridgehead of a small cage, an N with a Cl in a ring of
+    //  three, keep theirs, and so does the N+ with an H)
+    for (const [amine, protonated] of [
+      ["CC1N(CC2)CC(CC)C2C1", "CC1[NH+](CC2)CC(CC)C2C1"],
+      ["CC1N(Cl)C1", "CC1[NH+](Cl)C1"],
+    ]) {
+      expect(found(protonated), protonated).toEqual(found(amine));
+      expect(candidates(graph(protonated)).find((c) => c.kind === "centre" && c.at === 2)?.why, protonated).toBe(CANDIDATE_WHY.heldAmmonium);
+    }
+    // (an aziridine's N with a methyl turns over: the N+ with an H is none, as its amine)
+    expect(notCandidate(graph("CC1[NH+](C)C1"), { kind: "centre", at: 2 })).toBe(NOT_CANDIDATE.ammonium);
+    expect(found("CC1[NH+](C)C1")).toEqual(found("CC1N(C)C1"));
+  });
 });
 
 describe("a sulfinyl H, R-S(=O)-H, keeps no configuration (the chemistry check's ruling)", () => {

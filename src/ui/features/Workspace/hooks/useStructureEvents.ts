@@ -1,6 +1,5 @@
 import { holdPdfBytes } from "../../../../lib/pdf/reader";
 import { leftOutSaid } from "../utils/readNotes";
-import { isPictureName } from "../../../../lib/picture/image";
 import { pictureToAdd } from "../utils/pictures";
 import * as THREE from "three";
 import { pageAt } from "../utils/page";
@@ -8,31 +7,30 @@ import { useEffect, useRef, useState } from "react";
 import { holdOpening, openingOf, takeOpening, useEditorStore } from "../store";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { endsDrag, movePress, startPress, type Press } from "../utils/press";
-import { editorModelOf, openedPlace, opensAsText, processFileContent, type ProcessedFileResult } from "../utils/io";
+import { editorModelOf, openedPlace, processFileContent, type ProcessedFileResult } from "../utils/io";
 import { isBlankDocument, schemeOf, type ImportedScheme, type WorkspaceDocument } from "../document";
 import { structureInDrop } from "../chem/fromClipboard";
 import { centredAt } from "../utils/copyPaste";
 import { isWorkspaceFile, readKept, readWorkspace } from "../utils/workspace";
 import { openWorkspacesFrom } from "../../../../lib/clipboard";
-import { isMenoFile } from "../../../../lib/doc/menoFile";
-import { askToOpenFiles, opensAsWorkspace } from "../../../layouts/commands";
+import { askToOpenFiles } from "../../../layouts/commands";
 import type { Drawn } from "../store/types";
 import { style3dOf } from "../style3dOf";
 import type { DropZone, Dropped } from "../../../../lib/drop";
 
 import { readRecord } from "../utils/copyPaste";
 import { kindOf, MARK_REACH, MENO_KINDS, type Kind } from "../../../../lib/io/kinds";
-import { headOfFile, textOfFile } from "../../../../lib/io/text";
+import { headOfFile } from "../../../../lib/io/text";
 import { NotRead } from "../../../../lib/calc/read";
 import { kindOfFile } from "../../../../lib/calc/probe";
 import { sayNoneTold } from "../../../views/openFile";
 import { anyKindById } from "../../../../lib/calc/catalog";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { atomLitAt } from "../utils/labelHits";
-import { importedScheme as importedSchemeOf, placeOpened } from "../utils/freePlace";
-import { styleOf } from "../../../../lib/chem/style";
+import { importedScheme as importedSchemeOf } from "../utils/freePlace";
+import { putSeveral, putStructure, readOne, type FileRead } from "../utils/readEach";
+import { framesAskWords, type FramesAnswer } from "../utils/framesOfFiles";
 import { heldEach } from "../utils/heldEach";
-import { isMarkdown } from "../../../../lib/text/markdown";
 
 
 /** What failed to come in, as the canvas says it: and, where no plugin added reads it, the plugins a catalogue suggests, and how to read it again once one is added. */
@@ -390,16 +388,14 @@ export function useStructureEvents(
 
   const readDrop = async (drop: Dropped, files: File[], reading: Promise<Drawn | null> | null) => {
     const { x, y } = drop;
-    const dropped = files[0];
     const at = clientToWorld(x, y) || { x: 0, y: 0 };
-    // What a file dropped is, from its start (lib/io/kinds): nothing need be
+    // What each file dropped is, from its start (lib/io/kinds): nothing need be
     // read of a large picture to know it is none of Meno's kinds
-    const head = dropped ? await headOfFile(dropped, MARK_REACH) : "";
-    const kind = dropped ? await kindOfFile(dropped.name, head) : null;
+    const kinds = await Promise.all(files.map(async (f) => kindOfFile(f.name, await headOfFile(f, MARK_REACH))));
     // None of them: a picture or an object dragged out of Word or
     // PowerPoint, perhaps, whose structure goes where it was dropped,
     // selected - as a paste would
-    if (!kind) {
+    if (!kinds.some(Boolean)) {
       // (read again if nothing was to be had as it came: a program may
       // hand over what it drags only once it is dropped)
       const found =
@@ -410,42 +406,68 @@ export function useStructureEvents(
         return;
       }
     }
-    if (!dropped) return;
-    await openFilesAt(files, at, () => void dropAppend(drop));
+    if (!files.length) return;
+    await openFilesAt(files, at, () => void dropAppend(drop), { asked: { x, y } });
   };
+
+  // The question asked of several files that can be one molecule's frames, while it is asked (utils/framesOfFiles):
+  // where - in the window's pixels: the drop's, or the pointer's for a paste - its words, and its answer, or none
+  const [framesAsked, setFramesAsked] = useState<{ at: { x: number; y: number } | null; words: ReturnType<typeof framesAskWords>; answer: (a: FramesAnswer | null) => void } | null>(null);
+  const framesAnswer = useRef<((a: FramesAnswer | null) => void) | null>(null);
+  /** Asked once for a drop or a paste; another asked meanwhile lets the one before go, nothing of it put down. */
+  const askFrames = (groups: number[][], at: { x: number; y: number } | null) =>
+    new Promise<FramesAnswer | null>((done) => {
+      framesAnswer.current?.(null);
+      const answer = (a: FramesAnswer | null) => {
+        if (framesAnswer.current !== answer) return;
+        framesAnswer.current = null;
+        setFramesAsked(null);
+        done(a);
+      };
+      framesAnswer.current = answer;
+      // (the mark of a drop being read gives way to the question: what was dropped is read)
+      setDropping(null);
+      setFramesAsked({ at, words: framesAskWords(groups), answer });
+    });
 
   /**
    * Files put on the page at `at`, dropped or pasted - copied in the Finder
-   * or Explorer - or opened: PDFs and pictures held and laid there; a
-   * record's drawing, a text's sheet, or a structure read from its file,
-   * there, selected; a workspace file opened as Open opens it, in a tab of
-   * its own. Opened (`free`), a structure's file goes in free space near
-   * `at` rather than over what is drawn there, and its path - where Open
-   * said it is - goes with a calculation's output read from it.
+   * or Explorer - or opened: each read as Open reads it (utils/readEach
+   * `readOne`). PDFs and pictures held and laid there; a record's drawing, a
+   * text's sheet, or a structure read from its file, there, selected; a
+   * workspace file opened as Open opens it, in a tab of its own. Opened
+   * (`free`), a structure's file goes in free space near `at` rather than
+   * over what is drawn there, and its path - where Open said it is - goes
+   * with a calculation's output read from it. Several, each is put down,
+   * one beside the other in free space from `at`; and where two or more
+   * were read as molecules in 3D with the same atoms in the same order,
+   * Meno asks - every time - whether they are each a molecule of its own,
+   * or the frames of one molecule (utils/framesOfFiles), at `asked`, where
+   * they were dropped, or where the pointer is.
    */
-  const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean }): Promise<boolean> => {
-    const f = files[0];
-    if (!f) return false;
-    const head = await headOfFile(f, MARK_REACH);
-    const kind = await kindOfFile(f.name, head);
+  const openFilesAt = async (files: File[], at: { x: number; y: number }, again?: () => void, opened?: { path?: string; free?: boolean; asked?: { x: number; y: number } }): Promise<boolean> => {
+    if (!files.length) return false;
+    if (files.length === 1) return openOneAt(await readOne(files[0], opened?.path), at, again, opened?.free);
+    return openSeveralAt(await Promise.all(files.map((f) => readOne(f, opened?.path))), at, again, opened?.asked ?? pointerRef.current);
+  };
+
+  /** One file, as Open puts it: alone, it is said why it could not be read - and where a plugin added would read it, with those that would. */
+  const openOneAt = async (read: FileRead, at: { x: number; y: number }, again?: () => void, free?: boolean): Promise<boolean> => {
     // PDFs: held, and put on the page where they were dropped (docs/PDF.md)
-    const pdfs = files.filter((g) => /\.pdf$/i.test(g.name) || g.type === "application/pdf");
-    if (pdfs.length) {
-      // (each held where it can be: one refused, named with why, keeps none of the rest off the page)
-      const { held, refused } = await heldEach(pdfs, async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
+    if (read.kind === "pdf") {
+      // (held where it can be: refused, named with why)
+      const { held, refused } = await heldEach([read.file], async (g) => ({ name: g.name, ...(await holdPdfBytes(new Uint8Array(await g.arrayBuffer()))) }));
       if (held.length) store.getState().addPdfs(held, at);
       if (refused) reportImportError("append", new Error(refused));
       else setImportError(null);
       return held.length > 0;
     }
     // pictures: held, and put on the page where they were dropped (docs/PDF.md, *A picture*)
-    const images = files.filter((g) => isPictureName(g.name) || g.type === "image/png" || g.type === "image/jpeg");
-    if (images.length) {
+    if (read.kind === "picture") {
       try {
-        const held = await Promise.all(images.map(async (g) => pictureToAdd(g.name, new Uint8Array(await g.arrayBuffer()))));
-        const pictures = held.filter((p) => p != null);
-        if (!pictures.length) throw new Error(`${images[0].name} is not a PNG or JPEG picture Meno can show.`);
-        store.getState().addPictures(pictures, at);
+        const held = await pictureToAdd(read.file.name, new Uint8Array(await read.file.arrayBuffer()));
+        if (!held) throw new Error(`${read.file.name} is not a PNG or JPEG picture Meno can show.`);
+        store.getState().addPictures([held], at);
         setImportError(null);
       } catch (e) {
         reportImportError("append", e);
@@ -454,53 +476,29 @@ export function useStructureEvents(
       return true;
     }
     // a workspace file: opened as Open opens it - in a tab of its own - not pasted in part (the maintainer, 2026-10-12)
-    if (opensAsWorkspace(isMenoFile(new Uint8Array(await f.slice(0, 128).arrayBuffer())), kind?.id, MENO_KINDS.workspace.id)) {
-      askToOpenFiles(files.filter((g) => g === f || isWorkspaceFile(g.name)));
+    if (read.kind === "workspace") {
+      askToOpenFiles([read.file]);
       setImportError(null);
       return true;
     }
     // a text: held in the workspace, its sheet on the page where it was dropped, shown in its column
-    if (!kind && opensAsText(f.name, head)) {
-      store.getState().addTexts([{ name: f.name, text: await textOfFile(f), ...(isMarkdown(f.name) ? { markdown: true as const } : {}) }], at);
-      setImportError(null);
-      // (nothing told it, and the plugins online not listed: said, with the button that lists them - and read again, where one tells it then)
-      if (again) sayNoneTold([f.name], again, () => kindOfFile(f.name, head));
+    if (read.kind === "text") {
+      putTexts([read], at, again);
       return true;
     }
-    const text = await textOfFile(f);
     // a record dropped: what it holds, beside what is drawn, selected
-    if (kind?.id === MENO_KINDS.record.id) {
-      const drawn = readRecord(text);
-      if (drawn) {
-        store.getState().pasteModel(centredAt(drawn, at));
-        setImportError(null);
-        return true;
-      }
-      reportImportError("append", new Error(`${f.name} could not be read.`));
+    if (read.kind === "record") {
+      store.getState().pasteModel(centredAt(read.drawn, at));
+      setImportError(null);
+      return true;
+    }
+    if (read.kind === "failed") {
+      reportImportError("append", read.error, again);
       return false;
     }
     try {
-      const result = await processFileContent(f.name, text, kind, opened?.path);
       // (opened rather than dropped: in free space near the middle of the view)
-      const st = store.getState();
-      const drawingStyle = styleOf(st.docStyle);
-      const place = opened?.free ? placeOpened(st, result, importedScheme(result, -result.centroid.x, -result.centroid.y), at, drawingStyle) : at;
-      const dx = place.x - result.centroid.x;
-      const dy = place.y - result.centroid.y;
-
-      const shifted = {
-        atoms: result.model.atoms.map((a) => ({
-          ...a,
-          x: a.x + dx,
-          y: a.y + dy,
-        })),
-        bonds: result.model.bonds,
-      };
-
-      store
-        .getState()
-        .appendModel(toModel(shifted), importedScheme(result, dx, dy, place));
-      // (put past the edge of a page wider than the view: the view goes to show it, eased - modelSlice `appendModel`)
+      putStructure(store.getState(), read.result, at, !!free);
       setImportError(null);
       return true;
     } catch (err) {
@@ -508,6 +506,24 @@ export function useStructureEvents(
       return false;
     }
   };
+
+  /** Texts held in the workspace, their sheets on the page about `at`, the last shown in its column - and said where no plugin added tells what they are. */
+  const putTexts = (texts: Extract<FileRead, { kind: "text" }>[], at: { x: number; y: number }, again?: () => void) => {
+    if (!texts.length) return;
+    store.getState().addTexts(texts.map((t) => ({ name: t.file.name, text: t.text, ...(t.markdown ? { markdown: true as const } : {}) })), at);
+    setImportError(null);
+    // (nothing told them, and the plugins online not listed: said, with the button that lists them - and read again, where one tells them then)
+    if (again) sayNoneTold(texts.map((t) => t.file.name), again, (name) => kindOfFile(name, texts.find((t) => t.file.name === name)?.head ?? ""));
+  };
+
+  /** Several files, each put down (utils/readEach `putSeveral`): those that cannot be read named on one card; those that can be one molecule's frames asked about. */
+  const openSeveralAt = (reads: FileRead[], at: { x: number; y: number }, again: (() => void) | undefined, askedAt: { x: number; y: number } | null): Promise<boolean> =>
+    putSeveral(store.getState, reads, at, {
+      // (read again, where a plugin added tells what they are: those texts alone, not the whole drop)
+      texts: (texts) => putTexts(texts, at, again && (() => void openFilesAt(texts.map((t) => t.file), at))),
+      failed: (failed) => (failed.length ? reportImportError("append", new Error(failed.join(" "))) : setImportError(null)),
+      ask: (groups) => askFrames(groups, askedAt),
+    });
 
   const dismissImportError = () => setImportError(null);
 
@@ -558,6 +574,7 @@ export function useStructureEvents(
     draggedOver,
     opened,
     openFilesAt,
+    framesAsked,
     importError,
     dismissImportError,
     handleMouseDownCapture,

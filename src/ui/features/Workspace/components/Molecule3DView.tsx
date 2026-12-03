@@ -1839,12 +1839,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
           </instancedMesh>
         )}
         {bent && bentGeometry && (
-          // (the lines that curve in to a lone atom, apart - with the rings a curve needs - and the line round them)
+          // (the lines that curve in to a lone atom, apart - with the rings a curve needs - and the line round them; their
+          //  geometry given, not made with them: made again rounder for the screen, it is put on the same instances, which
+          //  keep where each line is - instances made afresh would stand at the molecule's middle, a unit thick, till it next moved)
           <>
             <instancedMesh
               key={bent.length}
               ref={bentSticks}
-              args={[bentGeometry, bentMat, bent.length]}
+              args={[undefined, bentMat, bent.length]}
+              geometry={bentGeometry}
               renderOrder={OVER_PAGE}
               frustumCulled={false}
               receiveShadow
@@ -1861,7 +1864,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
             <instancedMesh
               key={`l${bent.length}`}
               ref={bentLines3d}
-              args={[bentGeometry, outlines.bent.material, bent.length]}
+              args={[undefined, outlines.bent.material, bent.length]}
+              geometry={bentGeometry}
               renderOrder={OVER_PAGE}
               frustumCulled={false}
               visible={false}
@@ -1941,7 +1945,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
           <instancedMesh
             key={`h${bent.length}`}
             ref={bentHull}
-            args={[bentHullGeometry, bentHullMat, bent.length]}
+            args={[undefined, bentHullMat, bent.length]}
+            geometry={bentHullGeometry}
             renderOrder={OVER_PAGE - 1}
             frustumCulled={false}
             visible={false}
