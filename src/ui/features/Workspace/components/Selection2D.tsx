@@ -36,6 +36,7 @@ import { drawingUnder } from "./drawingUnder";
 import { usePageBeneath } from "../pageGl/PageHits";
 import { pressMovedUnder } from "./viewGoal";
 import { greatest, least } from "../../../../lib/chem/lists";
+import Make3dButton2D, { type Make3dButtonHit } from "./Make3dButton2D";
 
 /** How far above the selection its turning handle stands, as a share of a bond. */
 const HANDLE_ABOVE = 0.75;
@@ -113,9 +114,12 @@ function selectionExtent(
  *   themselves, freely and never in steps - several as one body about their
  *   common middle, one about its own centre; selected with the drawing,
  *   carried round with it, in its steps. With Shift, each molecule turns
- *   about its own centre instead, freely, and the drawing stays.
+ *   about its own centre instead, freely, and the drawing stays;
+ * - a round 3D button at the top right of the structures selected, which
+ *   makes them in 3D as the menu's *3D structure* does (`make3d`, handed
+ *   down: Make3dButton2D).
  */
-export default function Selection2D() {
+export default function Selection2D({ make3d }: { make3d: (atoms: Iterable<number>) => unknown }) {
   const { model, sel, boxSelect } = useEditor();
   const click = useEditor((s) => s.clickShade);
   const sel3d = useEditor((s) => s.sel3d);
@@ -131,6 +135,8 @@ export default function Selection2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const handle = useRef<THREE.Group>(null!);
+  // (where the 3D button is, as it is shown: a press there is the button's, never one on nothing)
+  const make3dHit = useRef<Make3dButtonHit>(null);
 
   const toWorld = (cx: number, cy: number) => {
     const rect = gl.domElement.getBoundingClientRect();
@@ -240,6 +246,11 @@ export default function Selection2D() {
         st.hoveredShape != null ||
         st.hoveredInk != null;
       if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || onMark || st.labelEdit.active || st.extend.active || st.captionEdit) return;
+      const button = make3dHit.current;
+      if (button) {
+        const p = toWorld(e.clientX, e.clientY);
+        if (Math.hypot(p.x - button.x, p.y - button.y) <= button.reach) return;
+      }
       const add = addsToSelection(e);
       const count = pressOnEmpty(lastEmpty, { t: e.timeStamp, x: e.clientX, y: e.clientY }, DOUBLE_CLICK_MS);
       const sx = e.clientX;
@@ -701,6 +712,7 @@ export default function Selection2D() {
   return (
     <group>
       <SelectionShade2D shown={shownModel} atoms={sel.atoms} bonds={sel.bonds} click={click} />
+      <Make3dButton2D make3d={make3d} hit={make3dHit} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}
       {handlePlace && (handleAt || handleSeen.current.level > 0) && (

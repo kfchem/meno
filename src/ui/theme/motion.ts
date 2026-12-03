@@ -50,6 +50,8 @@ export const EASE_SLIDE: [number, number, number, number] = [0.45, 0, 0.55, 1];
 /** Time constants for following a moving target, in seconds. */
 export const TAU = {
   quick: 0.05,
+  /** Something coming into view or going - a button on the page - as much slower than `quick` as `DURATION.base` is than `DURATION.quick`. */
+  base: 0.05 * (DURATION.base / DURATION.quick),
   move: 0.07,
   /** A molecule in 3D going to its place, and a workflow's set with it. */
   place: 0.08,

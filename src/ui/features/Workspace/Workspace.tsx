@@ -3255,8 +3255,8 @@ function WorkspaceContent({
           {/* Atom hover rings */}
           <AtomsHoverRings2D />
           <StrokeStart2D />
-          {/* what is selected, the box or lasso selecting, the handle turning it */}
-          <Selection2D />
+          {/* what is selected, the box or lasso selecting, the handle turning it, the button making it in 3D */}
+          <Selection2D make3d={make3d} />
           {/* a press held, for a long press: the selection spreading, or a ring */}
           <HoldProgress2D />
           {/* the honeycomb a chain is traced on */}

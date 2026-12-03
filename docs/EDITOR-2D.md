@@ -1110,7 +1110,26 @@ selection; drawn without, it replaces it.
 **What is done to a selection** (2D, PR #66). It is shaded in the hover
 highlight's colour, under the drawing, and a small handle stands above it
 where there is something to turn about its middle: two atoms or more, a
-molecule in 3D or a picture.
+molecule in 3D or a picture. Where it holds a structure that *3D
+structure* would make - a structure whole, a part of one, several; not a
+bare atom alone, nor only molecules in 3D, pictures or other objects - a
+small round button with the letters "3D" stands to the right of the top
+right of those structures' ink, labels and all, whole however little of
+each is selected (`MAKE3D_GAP_PX`, 6 page pixels, right of it; its top
+level with theirs, and as far again lower where one is shown magnified,
+clear of its mark). It grows and shrinks with the page as the handle does
+(its radius `MAKE3D_BUTTON_PX`, 11 page pixels), eases in and out
+(`TAU.base`) - out while the selection is dragged or turned or a box or
+lasso is drawn - and glides as what it stands beside moves.
+
+- A press let go on the 3D button makes the selection in 3D exactly as the
+  right-click menu's *3D structure* or *3D structures* does: the same
+  question where the drawing leaves stereo open, the same progress, one
+  undo step (components/Make3dButton2D, `make3dButtonAt`). The selection
+  stays as it is; the press moves nothing, draws no box and moves no view,
+  and one let go off the button makes nothing. A frame's tab or edge under
+  it gives way to it, as to the handle. It is no part of a picture,
+  export or print: those draw the drawing, never the canvas.
 
 - Dragging any of its atoms moves the whole of it, off the grid, as one undo
   step - an atom selected alone with a picture, a shape, words or a

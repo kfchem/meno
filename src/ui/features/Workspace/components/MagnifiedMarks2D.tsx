@@ -9,7 +9,8 @@ import type { Model } from "../store/types";
 import MagnifiedMark from "./MagnifiedMark";
 import PageHtml from "./PageHtml";
 
-const MARK_TAU = 0.12;
+/** How a mark at a structure's top right follows it as it moves: the time constant, in seconds. */
+export const MARK_TAU = 0.12;
 
 /**
  * The marks of the structures in 2D shown magnified (docs/WORKSPACE.md,

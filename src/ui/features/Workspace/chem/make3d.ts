@@ -223,6 +223,11 @@ export function blocksOf(model: Model, atoms: Iterable<number>, keep: (part: Mod
     .map(blockOf);
 }
 
+/** The structures `blocksOf` makes blocks of for these atoms, each as a part of the drawing, with nothing asked of them: what a 3D structure of them would make. */
+export function structuresMade(model: Model, atoms: Iterable<number>): Model[] {
+  return structuresIn(model, atoms).filter(standsForMolecule);
+}
+
 /** A structure drawn, as the plugin is asked about it (`blocksOf`). */
 export function blockOf(part: Model): Block {
   // (a ring or chain bound to a metal through all its atoms, as one multi-centre bond: etaBound. A bare atom - Na+, a
