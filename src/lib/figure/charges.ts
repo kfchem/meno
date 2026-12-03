@@ -1,11 +1,13 @@
 /**
  * Charges drawn in a ring beside an atom, as Meno draws them and many
  * papers do: a small circle - Meno's, a few dozen short pieces round it -
- * with a "+" (two strokes crossing) or a "-" (one) in it. Read as the charge
- * of the atom it is by, and nothing else: never a bond, a hash's stroke, nor
- * a scheme's "+" sign.
+ * with a "+" (two strokes crossing) or a "-" (one) in it. Or the ring drawn
+ * as filled outlines, as some papers have it: ONE filled ring, its outer and
+ * its inner circle in one path, the sign another filled shape in its hole.
+ * Read as the charge of the atom it is by, and nothing else: never a bond, a
+ * hash's stroke, a scheme's "+" sign, nor a letter O.
  */
-import type { Point, Shapes } from "./drawn";
+import { narrowestBox, type Blob, type Point, type Shapes, type Stroke, type Wedge } from "./drawn";
 
 /** A charge drawn in a ring: its middle, its ring's radius, its sign, and what it is drawn with. */
 export type ChargeMark = { at: Point; r: number; charge: 1 | -1; of: object[] };
@@ -23,6 +25,31 @@ const NEAREST = 3;
 /** How much of a ring may be missing, at most, in radians (a box drawn across one may cut some off). */
 const OPEN = (2 * Math.PI) / 3;
 
+/**
+ * A ring drawn as one filled outline is a charge's only where all of these hold - what no letter has (an O, a Q, a zero, a D, an o: nothing
+ * in its hole, or not round):
+ * - its two outlines are circles: each point of each off its circle by `ROUND` of its radius at most (an O's, a zero's oval, a D's flat side
+ *   are not), the two about one middle, `SAME_MIDDLE` of the outer radius apart at most (a C, a crescent are not);
+ * - it has a hole: the inner circle `HOLE` of the outer across (less is a disc with a speck in it, more a hairline);
+ * - its outer radius is a charge ring's, as Meno's own ring of pieces is (`RING`, in bonds);
+ * - its sign lies wholly in the hole, within `IN_HOLE` of the hole's radius of its middle (a sign by the ring, or over its edge, is not in it),
+ *   its own middle within `SIGN_OFF` of the hole's radius of the ring's, and it reaches across `SIGN_SIZE` of the hole's radius at least (a
+ *   speck is no sign);
+ * - the sign is one filled shape - a cross for a "+" (as long as it is wide, within `SQUARE`, its box filled `CROSS_FILL`: a dot fills more),
+ *   a bar for a "-" (`BAR` times as long as it is wide or more, its box filled `BAR_FILL` or more) - or one line for a "-", two square to
+ *   each other for a "+", as in a ring of pieces; and nothing else lies in the hole.
+ */
+const ROUND = 0.1;
+const SAME_MIDDLE = 0.1;
+const HOLE = [0.5, 0.95] as const;
+const IN_HOLE = 0.95;
+const SIGN_OFF = 0.25;
+const SIGN_SIZE = 0.6;
+const SQUARE = 1.3;
+const CROSS_FILL = [0.3, 0.7] as const;
+const BAR = 2.5;
+const BAR_FILL = 0.7;
+
 /** The circle nearest `points`, by least squares (x² + y² + Dx + Ey + F = 0); none for points all in a line. */
 function circleThrough(points: readonly Point[]): { at: Point; r: number } | null {
   // (about their mean: there x and y sum to nothing, F is minus the mean x² + y², and D, E come of the 2 x 2 rest)
@@ -39,16 +66,79 @@ function circleThrough(points: readonly Point[]): { at: Point; r: number } | nul
   return Number.isFinite(r) ? { at: { x: m.x - d / 2, y: m.y - e / 2 }, r } : null;
 }
 
+/** A polygon's area, unsigned. */
+function areaOf(pts: readonly Point[]): number {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [p, q] = [pts[i], pts[(i + 1) % pts.length]];
+    s += p.x * q.y - q.x * p.y;
+  }
+  return Math.abs(s) / 2;
+}
+
+/** A closed outline as a circle: its middle and radius, where each of its points lies on it within `ROUND` of the radius. */
+function roundOutline(pts: readonly Point[]): { at: Point; r: number } | null {
+  const c = pts.length >= 6 ? circleThrough(pts) : null;
+  return c && pts.every((p) => Math.abs(dist(p, c.at) - c.r) <= ROUND * c.r) ? c : null;
+}
+
+/** The charges `shapes` draw as one filled ring each - its outer and its inner circle - with a sign in its hole (the rule above). */
+function outlineMarks(shapes: Shapes, bond: number): ChargeMark[] {
+  const marks: ChargeMark[] = [];
+  const pointsOf = (o: Blob | Stroke | Wedge): readonly Point[] => ("pts" in o ? o.pts : "tip" in o ? (o.outline ?? [o.tip, o.base]) : (o.outline ?? [o.a, o.b]));
+  for (const ring of shapes.blobs) {
+    if (ring.parts.length !== 2) continue;
+    const [outer, inner] = ring.parts.map(roundOutline).sort((a, b) => (b?.r ?? 0) - (a?.r ?? 0));
+    if (!outer || !inner) continue;
+    const { at, r } = outer;
+    if (r < RING[0] * bond || r > RING[1] * bond || dist(outer.at, inner.at) > SAME_MIDDLE * r || inner.r < HOLE[0] * r || inner.r > HOLE[1] * r) continue;
+    const hole = inner.r;
+    // (what lies in its hole: wholly in it, nothing reaching in from outside counted)
+    const within = (o: Blob | Stroke | Wedge) => o !== ring && pointsOf(o).every((p) => dist(p, at) < IN_HOLE * hole);
+    const blobs = shapes.blobs.filter(within);
+    const strokes = shapes.strokes.filter(within);
+    if (shapes.wedges.some(within)) continue;
+    // (a plus drawn as one filled cross may have been read as its bars too, as a chain's outline is: those are the cross's)
+    const own = (s: Stroke) => blobs.length === 1 && s.chain != null && s.chain === blobs[0].chain;
+    const lines = strokes.filter((s) => !own(s));
+    let charge: 1 | -1 | null = null;
+    let sign: Point[] = [];
+    if (blobs.length === 1 && !lines.length && blobs[0].parts.length === 1) {
+      const n = narrowestBox(blobs[0].pts);
+      const fill = n.long * n.short ? areaOf(blobs[0].pts) / (n.long * n.short) : 0;
+      if (n.long <= SQUARE * n.short && fill >= CROSS_FILL[0] && fill <= CROSS_FILL[1]) charge = 1;
+      else if (n.long >= BAR * n.short && fill >= BAR_FILL) charge = -1;
+      sign = blobs[0].pts;
+    } else if (!blobs.length && (lines.length === 1 || lines.length === 2)) {
+      const [s, t] = lines;
+      const square = !t || Math.abs(((s.b.x - s.a.x) * (t.b.x - t.a.x) + (s.b.y - s.a.y) * (t.b.y - t.a.y)) / (dist(s.a, s.b) * dist(t.a, t.b))) <= 0.3;
+      if (square) charge = t ? 1 : -1;
+      sign = lines.flatMap((l) => [...pointsOf(l)]);
+    }
+    if (!charge) continue;
+    // (the sign's middle at the ring's, and across most of the hole)
+    const xs = sign.map((p) => p.x), ys = sign.map((p) => p.y);
+    const middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    if (dist(middle, at) > SIGN_OFF * hole || Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < SIGN_SIZE * hole) continue;
+    marks.push({ at, r, charge, of: [ring, ...blobs, ...strokes] });
+  }
+  return marks;
+}
+
 /** The charges `shapes` draw in rings, a figure's bonds `bond` long. */
 export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
   if (!bond) return [];
+  // (a ring drawn as one filled outline, its sign in its hole, first: taken before the outline letters are matched, never an O)
+  const outlined = outlineMarks(shapes, bond);
+  const taken = new Set(outlined.flatMap((m) => m.of));
   // the rings' pieces: small filled shapes, however they were read
   const pieces: { p: Point; of: object }[] = [];
   for (const b of shapes.blobs) {
+    if (taken.has(b)) continue;
     if (Math.max(b.box[2] - b.box[0], b.box[3] - b.box[1]) < PIECE * bond) pieces.push({ p: { x: (b.box[0] + b.box[2]) / 2, y: (b.box[1] + b.box[3]) / 2 }, of: b });
   }
   for (const w of shapes.wedges) if (dist(w.tip, w.base) < PIECE * bond) pieces.push({ p: mid(w.tip, w.base), of: w });
-  for (const s of shapes.strokes) if (s.outline && dist(s.a, s.b) < PIECE * bond) pieces.push({ p: mid(s.a, s.b), of: s });
+  for (const s of shapes.strokes) if (s.outline && !taken.has(s) && dist(s.a, s.b) < PIECE * bond) pieces.push({ p: mid(s.a, s.b), of: s });
   // (each with its nearest: a ring of them one group, apart from another ring set close by)
   const group = pieces.map((_, i) => i);
   const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])));
@@ -62,7 +152,7 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
   }
   const groups = new Map<number, typeof pieces>();
   pieces.forEach((p, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), p]));
-  const marks: ChargeMark[] = [];
+  const marks: ChargeMark[] = [...outlined];
   for (const ring of groups.values()) {
     if (ring.length < LEAST_PIECES) continue;
     // a ring: its pieces as far from its middle, round most of it
@@ -74,7 +164,7 @@ export function chargeMarks(shapes: Shapes, bond: number): ChargeMark[] {
     const gaps = angles.map((a, i) => (i ? a - angles[i - 1] : a + 2 * Math.PI - angles[angles.length - 1]));
     if (Math.max(...gaps) > OPEN) continue;
     // its sign: one stroke across its middle, and another square to it for a "+" (however the page is turned)
-    const inside = shapes.strokes.filter((s) => !s.outline && dist(s.a, at) < 0.95 * r && dist(s.b, at) < 0.95 * r && dist(s.a, s.b) > 0.5 * r);
+    const inside = shapes.strokes.filter((s) => !s.outline && !taken.has(s) && dist(s.a, at) < 0.95 * r && dist(s.b, at) < 0.95 * r && dist(s.a, s.b) > 0.5 * r);
     if (inside.length < 1 || inside.length > 2 || inside.some((s) => dist(mid(s.a, s.b), at) > 0.3 * r)) continue;
     if (inside.length === 2) {
       const [s, t] = inside;

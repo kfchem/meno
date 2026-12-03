@@ -358,4 +358,16 @@ describe("a lone ion's word standing apart, read as no atom", () => {
     const lost = { ...ketone("Na"), atoms: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0, label: "O" }, { x: 1, y: -1, label: "O" }] as ReadAtom[] };
     expect(wordsApart(lost, reads, valenceUnread(lost))).toEqual(new Map([[2, "Na"]]));
   });
+
+  it("counts a lone ion read as an atom of its own, charged, as its word: the open O says it, a structure charged as read does not", () => {
+    // (the sodium read with its plus, a piece of one atom far off; no word left)
+    const sodium = { x: 6, y: 0, label: "Na", marked: 1 } as ReadAtom;
+    const lost = { ...ketone(), atoms: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0, label: "O" }, { x: 1, y: -1, label: "O" }, sodium] as ReadAtom[] };
+    expect(wordsApart(lost, reads, valenceUnread(lost))).toEqual(new Map([[2, "Na"]]));
+    const whole = { ...lost, atoms: lost.atoms.map((a, i) => (i === 2 ? { ...a, charge: -1 } : a)) };
+    expect(wordsApart(whole, reads, valenceUnread(whole))).toEqual(new Map());
+    // (an uncharged Na read alone, or one bonded, is no lone ion)
+    const bare = { ...lost, atoms: lost.atoms.map((a, i) => (i === 4 ? { x: 6, y: 0, label: "Na" } : a)) };
+    expect(wordsApart(bare, reads, valenceUnread(bare))).toEqual(new Map());
+  });
 });

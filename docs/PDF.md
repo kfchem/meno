@@ -541,7 +541,11 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   where the structure nearest it is not whole without an ion: charged as
   read, or with an atom left open (below). It is said as that
   structure's counter-ion, and, where an atom is open, in that atom's one
-  sentence. A molecule's formula - a reagent's or a solvent's, NaOH,
+  sentence. A lone ion read as an atom of its own - a sodium with its plus
+  drawn in a ring by it, alone, no bond - counts the same for an open atom:
+  the open atom of the structure nearest it names it in its one sentence.
+  A structure charged as read, its counter-ion read with it, is whole and
+  nothing is said. A molecule's formula - a reagent's or a solvent's, NaOH,
   MeOH, K2CO3, NaBH4 - is no lone ion, and a lone Na by a structure read
   whole and neutral is a reagent's: neither is said.
 - **An atom its bonds do not fit**: read from a picture, an atom written
@@ -1824,7 +1828,19 @@ it where it lies out of view.
   level 7 after it are one run, CH37). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
   as Meno draws one and as many papers do - is the charge of the atom it is
   by, however the page is turned and where a box drawn across it cuts some
-  of its ring off; never a bond, nor a scheme's "+". A charge's sign set
+  of its ring off; never a bond, nor a scheme's "+". Its ring may be drawn
+  as many short pieces, as Meno draws it, or as one filled ring - its outer
+  and its inner circle in one outline, as some papers draw it and as a
+  picture's ring is traced - with its sign one filled shape in its hole: a
+  cross for a "+", a bar for a "-". Such a ring is taken before letters
+  drawn as outlines are matched, and only where both its outlines are
+  round and about one middle, its hole at least half as wide as the ring,
+  and its sign lies wholly in the hole, set at its middle and reaching
+  across most of it, with nothing else there: a letter O, a zero, a D or
+  an o has nothing in its hole, and a "+" set beside a ring or over its
+  edge is not in it. It goes to the nearest atom within 1.2 bonds, as a
+  ring of pieces does; one farther from every atom is no atom's and no
+  letter. A charge's sign set
   alone by a label that reads as an atom or a group, a word of its own, is
   that atom's too (2026-11-20). A minus - a "-", a minus sign or an en
   dash, with its count where it has one (2-) - right over the label's
