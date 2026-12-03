@@ -2018,6 +2018,84 @@ describe("bold, hashed, dashed and dative bonds", () => {
     expect(labels.map((t) => t.text).sort()).toEqual(["BH3", "H3N"]);
   });
 
+  describe("an arrow's end, as the label's hydrogens count it", () => {
+    // Each atom's bonds round it, at 120 degrees apart and one bond long, the last one the arrow's way.
+    const at = (x: number, y: number, el: string, id: number): Atom => ({ id, x, y, el });
+    const round = (c: Atom, first: number, n: number, el: string, from: number): Atom[] =>
+      Array.from({ length: n }, (_, k) => {
+        const t = ((first + 120 * k) * Math.PI) / 180;
+        return at(c.x + L * Math.cos(t), c.y + L * Math.sin(t), el, from + k);
+      });
+    const textAt = (labels: ReturnType<typeof buildTextLabels>, i: number) => labels.find((l) => l.atom === i)?.text;
+    // Me3N -> X: the N at 0, the arrow's head X at 1, the methyls 2-4
+    const amine = (head: string, donor = "N") => {
+      const n = at(0, 0, donor, 1);
+      const atoms = [n, at(L, 0, head, 2), ...round(n, 90, 1, "C", 3), ...round(n, 180, 1, "C", 4), ...round(n, 270, 1, "C", 5)];
+      const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1, dative: true }, ...[2, 3, 4].map((j): Bond => ({ a1: 0, a2: j, order: 1 }))];
+      return { atoms, bonds };
+    };
+
+    it("writes an N-oxide's O and a phosphine sulfide's S with no H: the pair lent fills their valence", () => {
+      // Me3N->O is Me3N(+)-O(-): the O has one bond's worth of valence from the N's pair and one charge, so no H.
+      // Me3P->S likewise: the S takes the P's pair as its two.
+      for (const [donor, head] of [["N", "O"], ["P", "S"]]) {
+        const { atoms, bonds } = amine(head, donor);
+        expect(textAt(buildTextLabels(atoms, opts(), bonds), 1)).toBe(head);
+      }
+    });
+
+    it("writes the O of Me3N->O-CH3 as O: it is the atom with too many bonds, not one with H to add", () => {
+      const { atoms, bonds } = amine("O");
+      atoms.push(at(2 * L, 0, "C", 6));
+      bonds.push({ a1: 1, a2: 5, order: 1 });
+      expect(textAt(buildTextLabels(atoms, opts(), bonds), 1)).toBe("O");
+    });
+
+    it("keeps BH3 on a borane an amine's arrow points into: B has an empty place for the pair", () => {
+      // Me3N->BH3: the B's three H stay, the N writes none (its three methyls fill its valence)
+      const { atoms, bonds } = amine("B");
+      const labels = buildTextLabels(atoms, opts(), bonds);
+      expect(textAt(labels, 1)).toBe("BH3");
+      expect(textAt(labels, 0)).toBe("N");
+    });
+
+    it("keeps an ylide's carbon at two H: Ph3P->CH2's C counts the arrow as its two", () => {
+      // the P with three phenyls (each a hexagon of alternating bonds), the arrow to a lone C
+      const p = at(0, 0, "P", 1);
+      const atoms: Atom[] = [p, at(L, 0, "C", 2)];
+      const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1, dative: true }];
+      for (const way of [90, 180, 270]) {
+        const t = (way * Math.PI) / 180;
+        const centre = { x: 2 * L * Math.cos(t), y: 2 * L * Math.sin(t) };
+        const ring = Array.from({ length: 6 }, (_, k) => {
+          const u = t + Math.PI + (k * Math.PI) / 3;
+          return at(centre.x + L * Math.cos(u), centre.y + L * Math.sin(u), "C", atoms.length + k + 1);
+        });
+        const first = atoms.length;
+        atoms.push(...ring);
+        bonds.push({ a1: 0, a2: first, order: 1 });
+        for (let k = 0; k < 6; k++) bonds.push({ a1: first + k, a2: first + ((k + 1) % 6), order: k % 2 ? 1 : 2 });
+      }
+      // (a carbon is written with its H where carbons are labelled)
+      const labels = buildTextLabels(atoms, opts({ showCarbonLabels: true }), bonds);
+      expect(textAt(labels, 1)).toBe("CH2");
+      expect(textAt(labels, 0)).toBe("P");
+    });
+
+    it("writes a pyridine N on Zn as N and the Zn as Zn: a metal takes the pair, and the N's ring fills it", () => {
+      const atoms: Atom[] = Array.from({ length: 6 }, (_, k) => {
+        const u = Math.PI + (k * Math.PI) / 3;
+        return at(L + L * Math.cos(u), L * Math.sin(u), k ? "C" : "N", k + 1);
+      });
+      atoms.push(at(-L, 0, "Zn", 7));
+      const bonds: Bond[] = Array.from({ length: 6 }, (_, k) => ({ a1: k, a2: (k + 1) % 6, order: k % 2 ? 1 : 2 }));
+      bonds.push({ a1: 0, a2: 6, order: 1, dative: true });
+      const labels = buildTextLabels(atoms, opts(), bonds);
+      expect(textAt(labels, 0)).toBe("N");
+      expect(textAt(labels, 6)).toBe("Zn");
+    });
+  });
+
   it("puts no cap on a bold or hashed bond's atom, nor on a dative arrow's point", () => {
     const o = opts({ joinStyle: "round" });
     for (const extra of [{ display: "bold" as const }, { display: "hashed" as const }, { dative: true }]) {

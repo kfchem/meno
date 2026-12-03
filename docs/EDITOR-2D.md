@@ -1304,8 +1304,12 @@ V, as everywhere, and the same from the menus.
 
 - **TypeScript** holds the model, the gestures and the drawing - everything
   that has to answer within a frame. No Python in the drawing path.
-- **RDKit** decides chemistry: valence and implicit hydrogens with charges,
-  aromaticity, SMILES, stereo perception and CIP labels. (2D coordinates -
+  Too many bonds is Meno's own rule (lib/chem/perception/overBonded), and
+  the hydrogens an atom carries but is not drawn with are Meno's own count
+  (lib/chem/perception/hydrogens): each label's H are written from it, and
+  the rule judges a bond's share of an atom's valence by the same count.
+- **RDKit** decides chemistry: aromaticity, SMILES, stereo perception and
+  CIP labels. (2D coordinates -
   clean-up - are Meno's own layout engine's, in TypeScript: 4a below.) It
   runs in the Python
   sidecar, in an environment the bundled `uv` builds on first launch;
