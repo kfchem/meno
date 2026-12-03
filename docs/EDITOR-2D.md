@@ -1132,7 +1132,45 @@ selection; drawn without, it replaces it.
 **What is done to a selection** (2D, PR #66). It is shaded in the hover
 highlight's colour, under the drawing, and a small handle stands above it
 where there is something to turn about its middle: two atoms or more, a
-molecule in 3D or a picture.
+molecule in 3D or a picture. Where it holds a structure that *3D
+structure* would make - a structure whole, a part of one, several; not a
+bare atom alone, nor only molecules in 3D, pictures or other objects - a
+small round button with the letters "3D" stands where a level line through
+the turn handle meets an upright line through the selection's port (the
+workflow's, on its right edge: WORKFLOWS.md, *An input*): level with the
+handle, over the port, each taken for the selection widened to the whole
+structures it touches, so that it stands so where the handle or the port
+is not shown just then (one atom selected; a part) - and, where a
+structure shown magnified would bring its mark onto the button as the
+page is zoomed out, just clear above the mark (`make3dButtonAt`,
+`make3dButtonHigh`). It is white, with no line round it: a shadow in two
+layers gives it its edge, soft with no hard line - a close one just under
+its rim (0.5 page pixels down, 1.6 blurred, black at 20 %) and a wider one
+below (3 down, 6 blurred, black at 18 %). It shows the menu's own "3D",
+drawn in lines as Meno's own icons are - the same paths
+(`MAKE3D_ICON_PATHS`), its 20-unit square 0.82 page pixels a unit, its
+ink some half the button's width. It grows and shrinks with the page as the
+handle does (its radius `MAKE3D_BUTTON_PX`, 12 page pixels). It comes into
+view fading in (`TAU.base`) and growing on a spring (`SPRING_POP`), a
+little past its size once before it settles - eased there with no swell
+where the system asks for less motion - and goes fading and shrinking
+with no swell: while the selection is dragged or turned, a box or lasso
+is drawn, or the question of which stereoisomer to make is open. It
+glides as the selection moves. Under the pointer its face eases to the
+hover shade of Quick Add's buttons and its wider shadow grows and darkens
+a little; pressed, it eases a little smaller, as a button of the
+interface does under the press, its wider shadow drawn in to half.
+
+- A press let go on the 3D button makes the selection in 3D exactly as the
+  right-click menu's *3D structure* or *3D structures* does: the same
+  question where the drawing leaves stereo open, the same progress, one
+  undo step (components/Make3dButton2D). The selection stays as it is;
+  the press moves nothing, draws no box and moves no view, and one let go
+  off the button makes nothing. Over the whole of it nothing of the
+  drawing beneath is pointed at or pressed - an atom or a bond of another
+  structure there does not light up - and a frame's tab or edge under it
+  gives way to it, as to the handle. It is no part of a picture, export
+  or print: those draw the drawing, never the canvas.
 
 - Dragging any of its atoms moves the whole of it, off the grid, as one undo
   step - an atom selected alone with a picture, a shape, words or a

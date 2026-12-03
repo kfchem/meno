@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAKE3D_ICON_PATHS } from "../make3dIcon";
 import { renderToStaticMarkup } from "react-dom/server";
 import { KINDS } from "./kinds";
 import { StepGlyph } from "./icons";
@@ -16,8 +17,10 @@ describe("icons read without their names (docs/LOOK.md, Icons)", () => {
     expect(renderToStaticMarkup(<StepGlyph icon="twins" />)).toContain("R/S");
   });
 
-  it("draws Clean-up as a broom and 3D as its letters, and no menu icon for Reset orientation", () => {
-    expect(renderToStaticMarkup(MENU_ICONS.make3d)).toContain(">3D<");
+  it("draws Clean-up as a broom and 3D as its letters, drawn in lines, and no menu icon for Reset orientation", () => {
+    const make3d = renderToStaticMarkup(MENU_ICONS.make3d);
+    for (const d of MAKE3D_ICON_PATHS) expect(make3d).toContain(`d="${d}"`);
+    expect(make3d).not.toContain("<text");
     expect(renderToStaticMarkup(MENU_ICONS.cleanUp)).not.toContain("M9 4.5"); // (not Heroicons' sparkles)
     expect("resetTurn" in MENU_ICONS).toBe(false);
   });

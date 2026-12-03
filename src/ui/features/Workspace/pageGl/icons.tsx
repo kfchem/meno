@@ -5,9 +5,10 @@
  * atlas, white on clear, and tinted as it is drawn (`PageIcons`). A part of
  * the page with icons of its own adds them (`addPageIcon`).
  */
-import type { ReactElement } from "react";
+import { cloneElement, type ReactElement } from "react";
 import { ArrowPathIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, ExclamationCircleIcon, ExclamationTriangleIcon, StopCircleIcon } from "@heroicons/react/24/outline";
 import { StepGlyph, STEP_ICONS } from "../workflow/icons";
+import { MENU_ICONS } from "../menuIcons";
 
 /** An icon on the page: where its middle is (the page's units), `sizePx` page pixels square, tinted sRGB `color`, turned `turn` radians clockwise as seen (a chevron opening) - and turning `spin` times a second (a step's running icon). */
 export type PageIcon = { key: string; icon: string; x: number; y: number; sizePx: number; color: string; turn?: number; spin?: number; z?: number; opacity?: number };
@@ -29,6 +30,8 @@ const HERO = { running: ArrowPathIcon, done: CheckCircleIcon, waiting: ClockIcon
 for (const [name, Hero] of Object.entries(HERO)) addPageIcon(name, (size) => <Hero width={size} height={size} strokeWidth={1.5} aria-hidden />);
 // (a group folded under its name - how a chip's molecule was made - its chevron as heavy as its HTML's)
 addPageIcon("chevron-right", (size) => <ChevronRightIcon width={size} height={size} strokeWidth={2.5} aria-hidden />);
+// (the menu's own "3D", for the selection's 3D button: the very icon the menu shows - make3dIcon)
+addPageIcon("make3d", (size) => cloneElement(MENU_ICONS.make3d, { width: size, height: size }));
 
 /** Every icon's name, in the order the atlas lays them. */
 export function pageIconNames(): string[] {

@@ -18,6 +18,7 @@ import {
   SwatchIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
+import { MAKE3D_ICON_PATHS } from "./make3dIcon";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 
 /**
@@ -74,13 +75,13 @@ export const MENU_ICONS = {
       <path d="M6.4 12.6 L4.9 15 M8.4 13.4 L6.8 16" />
     </>,
   ),
-  // (the letters themselves: "3D")
-  make3d: (
-    <svg viewBox="0 0 20 20" width={20} height={20} aria-hidden>
-      <text x="10" y="14.4" textAnchor="middle" fontWeight={700} fontSize={10.5} fill="currentColor" style={{ fontFamily: "inherit" }}>
-        3D
-      </text>
-    </svg>
+  // (the letters themselves, "3D", drawn in lines: make3dIcon)
+  make3d: own(
+    <>
+      {MAKE3D_ICON_PATHS.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </>,
   ),
   read: hero(BookOpenIcon),
   previous: hero(ChevronLeftIcon),
