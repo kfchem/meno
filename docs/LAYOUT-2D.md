@@ -812,7 +812,7 @@ convention's scope, not as a statement that such a ring is a sugar; the layout a
 What a sugar is, is the foundation's (`src/lib/chem/perception/sugars.ts`): a sugar unit is a ring of five or six with one O, every bond
 at its atoms single, standing alone, with an anomeric carbon that can be named and two carbons carrying an O or an N; units joined
 from a C1 through an O, N or S make a chain, whose reducing end is the unit whose C1 is joined to none of it, and which is free where
-that C1 is bound to nothing holding a ring. A free pyranose chain whose chairs are known is drawn as chairs, not flat (the
+that C1 is bound to nothing holding a ring. A pyranose chain whose chairs are known is drawn as chairs, not flat (the
 maintainer, 2026-12-02: sugars are in principle chairs; where it is not known which chair, flat). Each unit is a level chair: C1 at
 the right-hand end, the ring O at the back right, C2 and C3 in front, C4 at the left-hand end, the ring numbered clockwise as seen
 from above; its configuration in the depth, its bonds plain, its groups on the chair's axial and equatorial places, axial bonds
@@ -830,8 +830,20 @@ that clears them by the style's label clearance - both alike where both are free
 D-glucose's C3 and C4 hydroxyls stand a little apart, and an alpha anomer's axial group on C1 and the OH on C2 turn away from each
 other. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen by what stands on the
 chairs - the ring, each group's first atom, the links - so that a chair is turned alike however what hangs further out is drawn.
-One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on an
-aglycone and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
+A chain on an aglycone - a glycoside: phenyl beta-D-glucopyranoside, a steroid's 3-O-glucoside, digitoxin - is drawn as chairs on it
+too. The aglycone is drawn as it is with its sugars flat, by its own rules, and is not moved; the chain is laid out as it would be
+free, the aglycone's atom and the atoms bound to it standing for the aglycone, and set onto that drawing held level, its reducing
+end's C1 at the right-hand end as ever, one bond from the aglycone's atom. That bond, as a link between two chairs, may turn up to
+15 degrees from its place's direction: at a glycosidic O, so that the angle there is as near 120 degrees as it allows and never
+above 150 nor below 90; at a ring atom (a C-glycoside's aryl carbon), as near the middle of the widest gap as it allows and at least
+90 degrees from each other bond. The nearest turn is taken, else the next by five degrees, where nothing then lies on anything - no
+label on a label or a bond, no atom on an atom, no bonds crossing - and the compound reads back as given; where no turn does, or a
+chain cannot be set so at all (the aglycone's bond leaves the glycosidic O toward where the chair would stand), the whole structure is
+drawn flat as before. A sugar on a cyclitol - where the aglycone's atom is, or is bound to, a carbon of a saturated six-ring of
+carbons three of which carry an O or an N, as in kanamycin - stays flat: chairs beside a cyclitol drawn flat would be two kinds of
+one thing.
+One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on a cyclitol
+and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
 on the chairs still meets a label or a bond, where a link cannot be bent within those angles, where the chairs would have a fault
 the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn
 - a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
