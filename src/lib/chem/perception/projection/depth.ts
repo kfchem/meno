@@ -5,12 +5,14 @@
  * it, a bold bond its near edge; no atom of it with a depth already, no wedge at any of its atoms (a wedge reads as it always did);
  * anything else is as drawn. The drawing is not changed: its atoms come back with a depth, and as stereocentres, for the reading.
  *
- * The rings are the core's (../rings). How Meno draws a bridged system or a cage in perspective is the layout engine's, which the core
- * may not import: those views come from whoever asks (`CageViewsOf`, lib/layout/recognised); asked without them, such a system is read
- * as drawn.
+ * The rings are the core's: every ring of each ring system (../facts `everyRing`), so that what is read of a system - a cage's four chairs
+ * where a smallest set holds three - does not go by the order its atoms are listed in. How Meno draws a bridged system or a cage in
+ * perspective is the layout engine's, which the core may not import: those views come from whoever asks (`CageViewsOf`,
+ * lib/layout/recognised); asked without them, such a system is read as drawn.
  */
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Recognised } from "./recognise";
-import { ringSystemsOf, sharesThreeAtoms, smallestRings } from "../rings";
+import { sharesThreeAtoms } from "../rings";
+import { factsOf } from "../facts";
 import { ofTheStructure } from "../graph";
 import { readStereo, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { notCandidate } from "../stereo/candidates";
@@ -76,23 +78,22 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     neighbours[b.a].push(b.b);
     neighbours[b.b].push(b.a);
   }
-  const allRings = smallestRings(
-    atoms.length,
-    bonds.map((b) => [b.a, b.b] as const),
-  );
+  // (the structure as the core's facts take it: its rings, its ring systems and every ring of each system)
+  const facts = factsOf({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds: bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })) });
   let out: DrawnAtom[] | null = null;
   const bondOf = new Map(bonds.map((b) => [key(b.a, b.b), b]));
   let views: ReturnType<CageViewsOf> | null = null;
   // (the chairs read in depth, each ring system's atoms: their groups asked after, below - a Haworth ring's group drawn neither up nor down
   //  is no Haworth ring's, read as drawn)
   const chairsRead: (readonly number[])[] = [];
-  for (const sys of ringSystemsOf(atoms.length, allRings)) {
+  for (const [s, sys] of facts.ringSystems.entries()) {
     if (sys.atoms.some((i) => atoms[i].z != null)) continue;
     // (a wedge at any atom of it: read as it always was)
     if (sys.atoms.some((i) => neighbours[i].some((n) => bondOf.get(key(i, n))?.wedge))) continue;
-    // (each ring's atoms in order round it, as places in the system)
+    // (each ring's atoms in order round it, as places in the system: every ring of it, not a smallest set's - which of a cage's alike rings
+    //  a smallest set holds goes by the order of the atoms; asked only of a system read here, after those passed over)
     const local = new Map(sys.atoms.map((i, k) => [i, k]));
-    const rings = sys.rings.map((r) => allRings[r]);
+    const rings = facts.everyRing(s);
     const places = sys.atoms.map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
     const bold = sys.atoms.flatMap((i) =>
       neighbours[i].filter((n) => n > i && local.has(n) && bondOf.get(key(i, n))?.bold).map((n): [number, number] => [local.get(i)!, local.get(n)!]),

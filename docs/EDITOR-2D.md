@@ -3152,7 +3152,12 @@ lipids each have their own way of being drawn, which it should know.
        form it was fitted to: stood on its side, it is unread. Else
        unread. Rings that share one atom only,
        or more than a bond, and a system with a ring drawn flat, are
-       unread. A bridged system or a cage (norbornane, camphor) drawn with
+       unread. The rings of a system are every ring of it, each as small as
+       one of a smallest set and no sum of smaller ones (`Facts.everyRing`):
+       a cage's four chairs where a smallest set holds three, which three
+       going by the order its atoms are listed in - so what is read of a
+       system goes by the drawing alone, in whatever order its atoms come.
+       A bridged system or a cage (norbornane, camphor) drawn with
        no depth is fitted to the ways Meno itself draws it in perspective -
        its textbook views, each also mirrored in the page - by a turn, a
        scale and a shift; not to a view of its solid, since Meno draws a
