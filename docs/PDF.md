@@ -2421,7 +2421,20 @@ mention a number, and the card.
   heading the line before a comma, a semicolon, a parenthesis, a colon, a
   centred dot or a variable's "X =" ("12 (R = H)", "12, 85%", "12: R = Me",
   "12 R = Me", "12 · HCl"); or in parentheses after a name of at most four
-  words, no display item's name right before it ("alkaloid (12)"). None in
+  words, no display item's name right before it ("alkaloid (12)"). Where
+  no punctuation follows the number at the head, it is taken too before a
+  space and its yield ("12 85%", "12 92 ee", "12 yield 85%"); before a
+  space and a variable - R, X, Y, Z or Ar, up to two digits or primes -
+  then "=", ":", a dash or the line's end, its value cut off or its "="
+  set as a dash ("12 R", "12 R1 -", "12 X: Br"); or before a space and a
+  capitalised word of at least four letters, at most four words in all,
+  no display item's word nor "entry" or "step" ("12 Lactone A", but not
+  "12 Scheme 2"). Two or three tokens of at most two characters, at least
+  one of one character, the first beginning with a digit and none a lone
+  letter, that together are one number, are spaced characters too ("1 2a"
+  for 12a, "1 01" for 101; never "12 h", "1 23 45", "3 80 °C"). A single
+  capital letter, then the number, a comma and its yield or ratio, is a
+  method's letter before it ("B 12, 80%": 12; "B 12" alone is none). None in
   a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4"), after
   a comma followed by a digit that is no yield or ratio ("2, 3", "10, 20
   nm"), before a ratio's colon ("1:1 d.r."), a yield alone ("85%"), two
@@ -2429,9 +2442,11 @@ mention a number, and the card.
   than four words before it, or a comma). Where the loose reading takes
   nothing, a bold run mid-line is read as above (`numbersIn`); a supporting
   information's number only set bold, as above. A number shorter than 0.7
-  of the figure's usual word (its usual line, for a word of several lines)
-  is a script; spaced characters wider than 0.8 of their height each are
-  separate numbers; a formula's subscript is none, as above; and the words
+  of the smaller of the figure's usual word and its usual line is a
+  script - in a figure of words of several lines the usual word is taller
+  than any one line, and a number as tall as those lines is none; spaced
+  characters wider than 0.8 of their height for each character of the
+  number they make (its primes not counted) are separate numbers; a formula's subscript is none, as above; and the words
   set on its line (middles within 0.3 of its height, gaps within one
   height) are read with it as one line, which must give the same number -
   "see (1) then" gives none. Each structure then wishes for the numbers in
@@ -2444,7 +2459,12 @@ mention a number, and the card.
   number is set apart by its weight and passes); else level beside it, its
   middle within the structure's height, within a bond of its box and not
   inside it; else above it, its foot from a bond above the box to 0.3 of a
-  bond into it, its middle within the breadth. A structure read of fewer
+  bond into it, its middle within the breadth; else inside the box, as a
+  caption is set in the room a group hanging below the structure leaves
+  beside it - its middle inside the box and below the box's middle, its
+  whole line at least 0.6 of a bond from the structure's bonds, atoms and
+  labels, and no bond of the structure reaching lower than the number's
+  foot across the line's breadth - costed as below it. A structure read of fewer
   than three bonds - a piece read apart from its structure - wishes for
   none. The wishes are granted over the whole figure, cheapest first: the
   cost is 10 for each place past below (level 10, above 20), plus the

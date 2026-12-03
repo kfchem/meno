@@ -602,4 +602,64 @@ describe("a structure's caption, sought from the structure's side", () => {
     const p = piece("0:0", 100);
     expect(labelled([p], [under("12 (R = H)", p, 6)])).toEqual([]);
   });
+
+  it("reads the number with its yield, a variable or a name after a space, spaced tokens with a letter, or after a method's letter", () => {
+    const taken = ["12 85%", "12 92 ee", "12 yield 85%", "12 R", "12 R1 -", "12 X: Br", "12 Lactone A", "12 Yield 80% (75%)", "1 2a", "1 01", "B 12, 80%"];
+    expect(taken.map((t) => captionOf(t)?.label ?? null)).toEqual(["12", "12", "12", "12", "12", "12", "12", "12", "12a", "101", "12"]);
+    // (the characters it takes: the number at the head, the spaced tokens whole, the number after the letter)
+    expect(["12 85%", "1 2a", "B 12, 80%"].map((t) => [captionOf(t)?.from, captionOf(t)?.to])).toEqual([
+      [0, 2],
+      [0, 4],
+      [2, 4],
+    ]);
+    const refused = ["2 equiv", "3 steps", "12 h", "2 4-dimethyl", "3 80 °C", "1 23 45", "12 Scheme 2", "B 12", "1 2 3 4"];
+    expect(refused.map(captionOf)).toEqual(Array(refused.length).fill(null));
+  });
+
+  it("gives a structure the number under it with its yield, a variable or a name after a space, or after a method's letter", () => {
+    const st = zigzag("0:0", 100);
+    for (const text of ["12 85%", "12 92 ee", "12 yield 85%", "12 R", "12 R1 -", "12 X: Br", "12 Lactone A", "B 12, 80%"]) expect(labelled([st], [under(text, st, 6)]), text).toEqual([["12", "0:0"]]);
+    // (spaced tokens set tight: 16 points for three characters 8 high; at 20, wider than 0.8 of a height each, none)
+    const spaced = (text: string, width: number) => ({ text, box: [mid(st) - width / 2, st.box[3] + 6, mid(st) + width / 2, st.box[3] + 14] as B });
+    expect(labelled([st], [spaced("1 2a", 16)])).toEqual([["12a", "0:0"]]);
+    expect(labelled([st], [spaced("1 01", 16)])).toEqual([["101", "0:0"]]);
+    expect(labelled([st], [spaced("1 2a", 20)])).toEqual([]);
+  });
+
+  it("takes a number as tall as the figure's usual line for no script, though its words of several lines are taller", () => {
+    const st = zigzag("0:0", 100);
+    // (three words of three lines each, 24 high, their lines 8; the number more than a bond below, which only the caption's reading takes)
+    const block = (x: number) => ({ text: "one\ntwo\nthree", box: [x, 0, x + 25, 24] as B, lines: [0, 1, 2].map((k) => [x, 8 * k, x + 25, 8 * k + 8] as B) });
+    const blocks = [0, 40, 80].map(block);
+    expect(labelled([st], [...blocks, under("12", st, 20)])).toEqual([["12", "0:0"]]);
+    expect(labelled([st], [...blocks, under("12", st, 20, undefined, 0.6 * 8)])).toEqual([]);
+    // (lines taller than the words: two words of two lines 12 high, three of one line 8 high - a number 8 high is still taken)
+    const tall = (x: number) => ({ text: "one\ntwo", box: [x, 0, x + 15, 24] as B, lines: [0, 1].map((k) => [x, 12 * k, x + 15, 12 * k + 12] as B) });
+    const others = [word("text", 0, 40), word("text", 40, 40), word("text", 80, 40)];
+    expect(labelled([st], [tall(0), tall(40), ...others, under("12", st, 20)])).toEqual([["12", "0:0"]]);
+  });
+
+  describe("inside the structure's box", () => {
+    // (a zigzag along the top, a group hanging three bonds down from its left end: the box 300 to 343.2 high, its middle at 321.6)
+    const hanging = (extra: [P, P][] = []): PageStructure => {
+      const z = zigzag("0:0", 100);
+      const down: P[] = [1, 2, 3].map((k) => ({ x: 100, y: 300 + k * L }));
+      const bonds: [P, P][] = [...z.bonds, [z.atoms[0], down[0]], [down[0], down[1]], [down[1], down[2]], ...extra];
+      const ys = bonds.flat().map((p) => p.y);
+      return { ...z, atoms: [...z.atoms, ...down], bonds, box: [100, 300, z.box[2], Math.max(...ys)] };
+    };
+    const at = (text: string, x: number, y: number) => ({ text, box: [x, y, x + 5 * text.length, y + 8] as B });
+
+    it("takes a caption in the box's lower part, a bond clear of its ink", () => {
+      expect(labelled([hanging()], [at("12 85%", 118, 330)])).toEqual([["12", "0:0"]]);
+    });
+
+    it("takes none 0.3 of a bond from a bond, in the box's upper half, or above a bond of the structure across its line", () => {
+      expect(labelled([hanging()], [at("12 85%", 100 + 0.3 * L, 330)])).toEqual([]);
+      // (clear of the zigzag by more than 0.6 of a bond, its middle above the box's)
+      expect(labelled([hanging()], [at("12 85%", 118, 307.2 + 0.65 * L)])).toEqual([]);
+      // (a bond along the foot, below the line and clear of it)
+      expect(labelled([hanging([[{ x: 116, y: 350 }, { x: 146, y: 350 }]])], [at("12 85%", 118, 330)])).toEqual([]);
+    });
+  });
 });

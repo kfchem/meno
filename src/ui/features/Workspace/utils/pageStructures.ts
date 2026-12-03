@@ -557,8 +557,10 @@ type CaptionShape = "alone" | "spaced" | "head" | "named" | "bold-run";
  * One line of a figure's words read as a structure's caption: the compound's number it sets, as `labelText` writes it, and the
  * characters it takes - else none. Taken: the number alone, "12", "(12)", "ent-12", "(±)-12", "IV"; spaced single characters, two or
  * three, digits then at most one letter - "1 2", "1 2 a"; the number heading the line before a comma, a semicolon, a parenthesis, a
- * colon, a centred dot or a variable's "X =" - "12 (R = H)", "12, 85%", "12: R = Me", "12 R = Me", "12 · HCl"; the number in
- * parentheses after a name of at most four words - "alkaloid (12)". None in a title's line ("Scheme 3. ...", "Table 1", "entry 4"), a
+ * colon, a centred dot or a variable's "X =" - "12 (R = H)", "12, 85%", "12: R = Me", "12 R = Me", "12 · HCl"; else the number with
+ * its yield, a variable or a name after a space, spaced tokens of up to two characters, or after a method's letter (`captionSpaced`:
+ * "12 85%", "12 R1 -", "12 Lactone A", "1 2a", "B 12, 80%"); the number in parentheses after a name of at most four words -
+ * "alkaloid (12)". None in a title's line ("Scheme 3. ...", "Table 1", "entry 4"), a
  * list or a size after the comma ("2, 3", "10, 20 nm"), a yield alone ("85%"), two numbers ("12 (13)"), or a sentence ending in one in
  * parentheses (more than four words before it, a display item's name right before it, or a comma).
  */
@@ -587,6 +589,8 @@ export function captionOf(raw: string): { label: string; from: number; to: numbe
     const twoNumbers = paren && labelText(paren[1]) && !/=/.test(paren[1]);
     if (!list && !twoNumbers && !/^\s*%/.test(after) && !/^\s*:\s*\d/.test(after)) return { label: head, from: lead, to: lead + m[1].length, shape: "head" };
   }
+  const more = captionSpaced(s, lead);
+  if (more) return more;
   // (a name, then its number in parentheses)
   const p = /\(\s*([^()\s]+?)\s*\)\s*[.,;]?$/.exec(s);
   if (p) {
@@ -594,6 +598,49 @@ export function captionOf(raw: string): { label: string; from: number; to: numbe
     const named = labelText(p[1]);
     if (named && /\p{L}{3,}/u.test(before) && !CAPTION_NUMBER.test(before) && before.trim().split(/\s+/).length <= NAME_WORDS && !/[,;]\s*$/.test(before))
       return { label: named, from: lead + p.index, to: lead + s.length, shape: "named" };
+  }
+  return null;
+}
+
+/** A yield after the number and a space, no comma between: "12 85%", "12 92 ee", "12 yield 85%", "12 Yield 80% (75%)". */
+const YIELD_AFTER_SPACE = /^(yield\s*)?[<>~]?\d{1,3}(\.\d)?\s*(%|ee\b|yield)/i;
+/** A variable after the number and a space, its value cut off or its "=" set as a colon or a dash: "12 R", "12 R1 -", "12 X: Br". */
+const VARIABLE_AFTER_SPACE = /^(R|X|Y|Z|Ar)[\d'′]{0,2}\s*([=:\-–−]|$)/;
+/** A capitalised word of four letters or more after the number and a space: "12 Lactone A". */
+const NAME_AFTER_SPACE = /^[A-Z][a-z]{3,}/;
+/** A display item's or an entry's word after the number: "12 Scheme 2" is no caption. */
+const ITEM_AFTER = new RegExp(`^(${DISPLAY_ITEMS}|entry|entries|steps?)\\b`, "i");
+/** A method's or a condition's single capital letter before the number, then a comma and the yield: "B 12, 80%". */
+const LETTER_BEFORE = /^([A-Z])(\s+)(\S+?),\s*(.*)$/s;
+
+/**
+ * The shapes of a caption `captionOf` reads where the number heads its line with no comma, colon or parenthesis after it, tried after
+ * the head before those: the number, a space, then its yield ("12 85%", "12 92 ee"), a variable whose value is cut off or set with a
+ * colon or a dash ("12 R", "12 R1 -", "12 X: Br"), or a capitalised name of at most `NAME_WORDS` words in all ("12 Lactone A") - no
+ * display item's word nor an entry's ("12 Scheme 2"); two or three tokens of at most two characters, at least one of one character,
+ * the first beginning with a digit and none a lone letter, that together are one number ("1 2a" for 12a, "1 01" for 101 - never
+ * "12 h", "1 23 45"); or a single capital letter, a space, the number, a comma and its yield or ratio ("B 12, 80%": a method's letter),
+ * the number's characters only. Whether spaced characters are set tight enough to be one is the figure's to say.
+ */
+function captionSpaced(s: string, lead: number): { label: string; from: number; to: number; shape: "head" | "spaced" } | null {
+  const h = /^(\S+?)\s+(.*)$/s.exec(s);
+  const head = h ? labelText(h[1]) : null;
+  if (h && head) {
+    const rest = h[2];
+    const taken = { label: head, from: lead, to: lead + h[1].length, shape: "head" as const };
+    if (YIELD_AFTER_SPACE.test(rest) || VARIABLE_AFTER_SPACE.test(rest)) return taken;
+    if (NAME_AFTER_SPACE.test(rest) && !ITEM_AFTER.test(rest) && rest.split(/\s+/).length <= NAME_WORDS) return taken;
+  }
+  const tokens = s.split(/\s+/);
+  if (tokens.length >= 2 && tokens.length <= 3 && tokens.every((t) => t.length <= 2) && tokens.some((t) => t.length === 1) && /^\d/.test(tokens[0]) && !tokens.some((t) => /^[a-z]$/.test(t))) {
+    const spaced = labelText(tokens.join(""));
+    if (spaced) return { label: spaced, from: lead, to: lead + s.length, shape: "spaced" };
+  }
+  const q = LETTER_BEFORE.exec(s);
+  const letter = q ? labelText(q[3]) : null;
+  if (q && letter && YIELD_OR_RATIO.test(q[4])) {
+    const from = lead + q[1].length + q[2].length;
+    return { label: letter, from, to: from + q[3].length, shape: "head" };
   }
   return null;
 }
@@ -608,7 +655,7 @@ const CAPTION_SIDE = 0.5;
 const CAPTION_NEAR = 1;
 /** Which lines of a word under a structure may be its caption: the first two - a name, then its number. */
 const CAPTION_LINES = 2;
-/** Spaced characters are one number only set this tight: no wider than this many heights per character. */
+/** Spaced characters are one number only set this tight: no wider than this many heights per character of the number they make. */
 const SPACED_TIGHT = 0.8;
 /** Words on a caption's line within this many of its heights are read with it, as one line. */
 const SAME_LINE_GAP = 1;
@@ -618,6 +665,23 @@ const BETWEEN_LINE = 0.85;
 const LOCANT_SMALLER = 0.85;
 /** A structure read of fewer bonds than this takes no caption: a piece read apart from its structure. */
 const LEAST_BONDS = 3;
+
+/** How far a caption set inside its structure's box keeps from the structure's ink, in bonds. */
+const INSIDE_CLEAR = 0.6;
+
+/**
+ * Whether a number lies where a caption is set inside its structure's box - beside a group hanging below the structure, in the room it
+ * leaves: its middle inside the box and below the box's middle, its whole line at least `INSIDE_CLEAR` bonds from the structure's ink,
+ * and no bond of the structure reaching lower than the number's foot across the line's breadth. `b` is the structure's bond.
+ */
+function insideCaption(st: PageStructure, o: Occurrence, b: number): boolean {
+  const [x0, y0, x1, y1] = st.box;
+  const mx = (o.box[0] + o.box[2]) / 2;
+  const my = (o.box[1] + o.box[3]) / 2;
+  if (mx < x0 || mx > x1 || my < y0 || my > y1 || my <= (y0 + y1) / 2) return false;
+  if (inkTo(st, o.line.box) < INSIDE_CLEAR * b) return false;
+  return !st.bonds.some(([p, q]) => Math.max(p.y, q.y) > o.box[3] && Math.max(p.x, q.x) >= o.line.box[0] && Math.min(p.x, q.x) <= o.line.box[2]);
+}
 
 /** How far a box lies from a structure's ink - its bonds, its atoms and its labels. */
 function inkTo(st: PageStructure, b: Box): number {
@@ -744,7 +808,8 @@ type Wish = { key: string; read: boolean; occurrence: Occurrence; cost: number }
  * it beside it, which must give the same number. Each structure wishes for the numbers in its places - below it, from a little into its
  * box's foot down to `CAPTION_BELOW` bonds, its middle within the structure's breadth widened `CAPTION_SIDE`, a word's first or second
  * line, no other structure nor a line of words of the usual size between; else level beside it, within a bond; else above it, within a
- * bond - never one an arrow or a "+" lies nearer. The wishes are granted cheapest first over the whole figure, one number to a structure
+ * bond; else inside its box, in the lower half, clear of its ink (`insideCaption`, ranked as below) - never one an arrow or a "+" lies
+ * nearer. The wishes are granted cheapest first over the whole figure, one number to a structure
  * and one structure to a number; a structure not read may win one, and then takes nothing: its caption is nobody's.
  */
 function captionsWon(structures: readonly PageStructure[], lines: readonly WordLine[], marks: PageMarks, usual: number, usualLine: number): Map<string, Wish> {
@@ -768,12 +833,14 @@ function captionsWon(structures: readonly PageStructure[], lines: readonly WordL
     return captionOf(row)?.label === o.label;
   };
   const fit = occurrences.filter((o) => {
-    // (a script by its height: its line's against the usual line where its word has several)
-    if (o.box[3] - o.box[1] < SUPERSCRIPT * (o.line.n > 1 ? usualLine : usual)) return false;
+    // (a script by its height, against the smaller of the usual word and the usual line: in a figure of words of several lines the usual
+    //  word is taller than any one line, and a number of one line as tall as those lines is no script)
+    if (o.box[3] - o.box[1] < SUPERSCRIPT * Math.min(usual, usualLine)) return false;
     // (a formula's subscript against a label's side, as today's reading)
     if (structures.some((st) => subscriptOf(st.labels, o.box))) return false;
+    // (spaced characters: the line's width per character of the number they make, its primes not counted)
     const h = o.line.box[3] - o.line.box[1];
-    if (o.shape === "spaced" && (o.line.box[2] - o.line.box[0]) / h / o.line.text.trim().split(/\s+/).length > SPACED_TIGHT) return false;
+    if (o.shape === "spaced" && (o.line.box[2] - o.line.box[0]) / h / o.label.replace(/'/g, "").length > SPACED_TIGHT) return false;
     return sameNumber(o);
   });
   const wishes: Wish[] = [];
@@ -797,6 +864,8 @@ function captionsWon(structures: readonly PageStructure[], lines: readonly WordL
         rank = 0;
       } else if (oy >= y0 && oy <= y1 && d <= CAPTION_NEAR * b && !centreWithin(o.box, st.box)) rank = 1;
       else if (o.box[3] <= y0 + CAPTION_INTO * b && o.box[3] >= y0 - CAPTION_NEAR * b && ox >= x0 && ox <= x1) rank = 2;
+      // (inside the box, in its lower half beside a hanging group: clear of the structure's ink, no bond of it lower across the line)
+      else if (insideCaption(st, o, b)) rank = 0;
       else continue;
       // (an arrow or a "+" nearer: a scheme's conditions, a step's number)
       if (markTo(marks, o.box) < d) continue;
