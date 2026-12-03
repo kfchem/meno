@@ -2374,8 +2374,8 @@ export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]):
   for (const b of bonds) {
     const kind = { ...b, dative: bondKind(b) === "dative" };
     for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) {
-      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el));
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el));
+      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
       setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder(kind, atoms[i]?.el));
     }
   }

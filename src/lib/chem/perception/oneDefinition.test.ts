@@ -48,6 +48,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   "from places": /^(?:export )?(?:function|const) (configuredFrom|runsFrom3d|runsIn3d)\b/,
   // the elements an atom that is a centre of four groups may be (perception/stereo/candidates.ts `CENTRE_ELEMENTS`)
   "centre elements": /^(?:export )?(?:function|const) (CENTRE_ELEMENTS|CENTRES)\b/,
+  // too many bonds: the one rule (perception/overBonded.ts) - no judge of its own beside it, the page's, a file's or a figure's
+  "too many bonds": /^(?:export )?(?:function|const) (overBonded|tooMany|mostTaken|bridgesMetals|takesArrows|IODINE_TAKES|MANY_JUDGED)\b/,
 };
 
 /**

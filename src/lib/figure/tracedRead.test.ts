@@ -269,6 +269,11 @@ describe("an atom whose bonds its element cannot hold uncharged, no charge read"
     expect(kinds(mol([{ label: "Cl", charge: -1 }], []))).toEqual([]);
   });
 
+  it("is not said of an O an arrow is drawn into: Me3N->O's O takes the N's pair as two of its valence, an N-oxide's O", () => {
+    const nOxide = { atoms: [null, "N", null, null, "O"].map((l, k): ReadAtom => ({ x: k, y: 0, ...(l ? { label: l } : {}) })), bonds: [...[0, 2, 3].map((a): ReadBond => ({ a, b: 1, order: 1 })), { a: 1, b: 4, order: 1, dative: true } as ReadBond] };
+    expect([...valenceUnread(nOxide)]).toEqual([]);
+  });
+
   it("is said with too many: an N or a B with four, an O with three - a sign not read; an S with four or six and a P with five are as drawn", () => {
     // (tetramethylammonium, its plus lost; a pyridine N-oxide's N drawn with its double bonds, its plus lost)
     expect(kinds(mol([null, "N", null, null, null], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1]]))).toEqual([[1, "many"]]);

@@ -101,4 +101,27 @@ describe("overBonded: too many bonds, the one rule", () => {
     // (an ylide's carbon, Ph3P->CH2, takes the pair as two: four, as it should)
     expect(marked(graph(["P", "C", "C", "C", "CH2"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1, "dative"]]))).toEqual([]);
   });
+
+  it("marks an uncharged N whose bonds take five, however the group is meant: a nitro, an N-oxide, a nitrone, a diazo, an azide drawn without charges", () => {
+    // (an N takes three bonds, four as N+: a nitro group drawn N(=O)=O, its N+ and O- not written, is drawn wrong - the maintainer's
+    //  ruling of 2026-12-03; so is each charge-separated group drawn with an N of five)
+    expect(overBonded(...graph(["C", "N", "O", "O"], [[0, 1, 1], [1, 2, 2], [1, 3, 2]]))).toEqual(new Map([[1, { valence: 5, most: 3 }]]));
+    expect(marked(graph(["C", "O", "N", "O", "O"], [[0, 1, 1], [1, 2, 1], [2, 3, 2], [2, 4, 2]]))).toEqual([2]);
+    expect(marked(star("N", [["C", 1], ["C", 1], ["C", 1], ["O", 2]]))).toEqual([0]);
+    expect(marked(graph(["C", "C", "N", "C", "O"], [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 0, 1], [2, 4, 2]]))).toEqual([2]);
+    expect(marked(graph(["C", "N", "N"], [[0, 1, 2], [1, 2, 3]]))).toEqual([1]);
+    expect(marked(graph(["C", "N", "N", "N"], [[0, 1, 1], [1, 2, 2], [2, 3, 3]]))).toEqual([2]);
+    // (charged, each is right: a nitro group's N+ with its O-)
+    expect(marked(graph(["C", "N+", "O", "O-"], [[0, 1, 1], [1, 2, 2], [1, 3, 1]]))).toEqual([]);
+  });
+
+  it("marks none of the adducts the rule's exceptions name: a Grignard's two ether O's on Mg, a pyridine's N on Zn, Et2O-BF3, Me3N-B(NMe2)3", () => {
+    // (each O on the Mg has three bonds, the N on Zn four: a donor's bond to a coordinated metal is counted against no valence)
+    expect(marked(graph(["Mg", "C", "Br", "O", "C", "C", "O", "C", "C"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [3, 4, 1], [3, 5, 1], [0, 6, 1], [6, 7, 1], [6, 8, 1]]))).toEqual([]);
+    expect(marked(graph(["Zn", "Cl", "Cl", "N", "C", "C"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [3, 4, 2], [3, 5, 1]]))).toEqual([]);
+    // (the B of four takes one pair: Et2O's O lends it, past its own most; so does NMe3's N, not one of the amides' N, each of three)
+    expect(marked(graph(["C", "O", "C", "B", "F", "F", "F"], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [3, 4, 1], [3, 5, 1], [3, 6, 1]]))).toEqual([]);
+    const amides = graph(["B", "N", "C", "C", "C", "N", "C", "C", "N", "C", "C", "N", "C", "C"], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1], [0, 5, 1], [5, 6, 1], [5, 7, 1], [0, 8, 1], [8, 9, 1], [8, 10, 1], [0, 11, 1], [11, 12, 1], [11, 13, 1]]);
+    expect(marked(amides)).toEqual([]);
+  });
 });

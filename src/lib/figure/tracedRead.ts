@@ -11,7 +11,7 @@ import type { GlyphShape } from "./glyphs";
 import type { Pixels } from "./inkFit";
 import { labelText, readFigure, wordsOf, type FigureRead } from "./read";
 import { LEFT_NEAR, onPage, tracePicture, unreadInk } from "./trace";
-import { NORMAL_VALENCES } from "../chem/perception/hydrogens";
+import { NORMAL_VALENCES, valenceOrder } from "../chem/perception/hydrogens";
 import { halogens, metal } from "../chem/perception/elements";
 import { overBonded, valenceTaken } from "../chem/perception/overBonded";
 import { AROMATIC_BOND } from "../chem/perception/kekule";
@@ -143,22 +143,27 @@ export const ionApartSaid = (ion: string) => `"${ion}" stands apart, read as no 
  * or - an S, a P, whose higher valences are as drawn - bonds that are none of its valences (an S with three, a P with four). So never
  * on an atom bonded to a metal donors coordinate, nor on an adduct drawn with a plain line (Me3N-BMe3), nor on a halogen's higher valence
  * (an iodane's I, a perchlorate's Cl): the rule's own exceptions. For "few" a bond counts as its order, a bond of a ring drawn with a
- * circle as one and a half, a dative bond none; an atom with a bond of such a ring is not judged "many" (its order is the ring's to work
+ * circle as one and a half, a dative bond as the core counts it (none of its donor's valence, two of an O's it is lent to); an atom with a bond of such a ring is not judged "many" (its order is the ring's to work
  * out). A chemist writes a hetero atom's H's, so a ring's or an ether's O, a carbonyl's O, an amine's, an imine's or a nitrile's N are
  * never "few".
  */
 export function valenceUnread(read: Pick<FigureRead, "atoms" | "bonds">): Map<number, "few" | "many"> {
   const sum = read.atoms.map(() => 0);
   const ringed = new Set<number>();
+  const elOf = (i: number) => read.atoms[i].label ?? read.atoms[i].el ?? "";
   for (const b of read.bonds) {
-    if (b.dative) continue;
+    // (a dative bond as the core counts it: none of its donor's valence, two of an O's or an S's it is lent to - Me3N->O's O is whole)
+    if (b.dative) {
+      sum[b.a] += valenceOrder(b, elOf(b.a));
+      sum[b.b] += valenceOrder(b, elOf(b.b), elOf(b.a));
+      continue;
+    }
     const n = b.aromatic ? 1.5 : b.order;
     sum[b.a] += n;
     sum[b.b] += n;
     if (b.aromatic) ringed.add(b.a).add(b.b);
   }
   const out = new Map<number, "few" | "many">();
-  const elOf = (i: number) => read.atoms[i].label ?? read.atoms[i].el ?? "";
   const takesOf = (i: number) => (elOf(i) === "C" ? undefined : NORMAL_VALENCES[elOf(i)]);
   const uncharged = (i: number) => !read.atoms[i].charge && !read.atoms[i].marked && !read.atoms[i].dots;
   // (too many bonds by the one rule, and each atom's valence as it counts it: a ring's bonds by their Kekule orders, a dative bond as the

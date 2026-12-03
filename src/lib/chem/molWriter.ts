@@ -147,6 +147,9 @@ const RESERVED = new Set(["A", "Q", "X", "M", "R", "*", "LP", "R#", "L"]);
 /** An abbreviation Sgroup to write: its atoms by id (the labelled atom's first) and its label. */
 type Sup = { label: string; atoms: number[] };
 
+/** Whether an atom is written as it is drawn, an element's atom - no label, group or list to write out - as most are. */
+const writtenAsIs = (a: WriterAtom): boolean => ELEMENT_SYMBOLS.has(a.el) && !a.abbrev && !a.list && !NO_BONDS.has(a.el) && !VARIABLES.has(a.el);
+
 /**
  * The structure as a file holds it: each abbreviation written out - the
  * atoms a file gave it, or the dictionary's, placed - its labelled atom
@@ -163,6 +166,8 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
   let nextId = Math.max(0, greatest(model.atoms.map((a) => a.id))) + 1;
   const byId = new Map(atoms.map((a) => [a.id, a]));
   for (const a of model.atoms) {
+    // (an element's atom, as most are, written as it is - without going through the bonds for it)
+    if (writtenAsIs(a)) continue;
     const touching = bonds.filter((b) => b.a === a.id || b.b === a.id);
     // (a group named as an element is - Ac, Pr, Ts - written out as the group it holds; an element that forms no bonds drawn
     // with one - Ar, an aryl group's symbol as well as argon's (IUPAC GR-9.2) - is no element: its label, as any other; nor is a
@@ -252,7 +257,8 @@ export function writtenElements(model: WriterModel): Map<number, string> {
  * bonds.
  */
 export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
-  const { model: out, sups } = prepared(model);
+  // (a drawing of elements' atoms alone, as most are, as it is: nothing to write out)
+  const { model: out, sups } = model.atoms.every(writtenAsIs) ? { model, sups: [] } : prepared(model);
   const drawn = new Map<number, number>();
   for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
   const index = new Map(out.atoms.map((a, i) => [a.id, i]));

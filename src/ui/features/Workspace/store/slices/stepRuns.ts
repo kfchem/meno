@@ -61,7 +61,7 @@ import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, kep
 import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, type EntriesMapped } from "../../workflow/structureSteps";
-import { checked, CHECKS, type Checked } from "../../workflow/checkStructures";
+import { checked, CHECKS, overOf, type Checked } from "../../workflow/checkStructures";
 import { mapOntoOff } from "../../chem/mapProducts";
 import { valenceFlagged } from "../../workflow/enumerateChecks";
 import { perceiveStereo } from "../../workflow/configurations";
@@ -427,7 +427,8 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
   /**
    * *Check structures*, Meno's: what the plugin that does the checks makes
    * of each structure drawn (`structure_facts`, all at once), and Meno's
-   * rules on it (workflow/checkStructures) - each kept as drawn or set
+   * rules on it and on the structure drawn - too many bonds Meno's own
+   * (workflow/checkStructures) - each kept as drawn or set
    * aside, saying why, never one changed. With no such plugin at hand
    * without setting one up, nothing is done, saying so.
    */
@@ -454,7 +455,7 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
           const blocks = asked.map((drawn) => drawnBlocksOf(drawn, drawn.atoms.map((a) => a.id)).map((b) => b.molblock));
           const { structures } = await chem.request("structure_facts", { structures: blocks.map((molblocks) => ({ molblocks })) }, drawnMs(blocks.length));
           if (structures.length !== asked.length) return `${by.name} answered for ${structures.length} of ${asked.length}`;
-          return structures.map((facts, i) => checked(facts, blocks[i].length, keep, program));
+          return structures.map((facts, i) => checked(facts, blocks[i].length, keep, program, overOf(asked[i])));
         },
         { aside: NOT_STATED_CHECK_WHY, kind: LIGANDS_NOT_STATED },
       );
@@ -565,19 +566,10 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     const own = stepValues(step);
     const way = own.way === "substituents" ? "substituents" : "rgroups";
     const lists = String((way === "substituents" ? own.groups : own.lists) ?? "");
-    let checked: string;
-    const by = rolePlugin("checks");
-    if (entries.length === 1 && by && (await chemAtHand("checks"))) {
-      let flagged: string[] | null;
-      try {
-        const chem = await chemWorker("checks");
-        flagged = await valenceFlagged(entries[0].drawn, lists, (molblock) => chem.request("analyse", { molblock }), way);
-      } catch {
-        flagged = null;
-      }
-      if (flagged?.length) return void fail(id, flagged.join(" \u00b7 "), at, key);
-      checked = flagged ? `Valence checked by ${by.name}` : `Valence not checked: ${by.name} could not be asked`;
-    } else checked = "Valence not checked: no plugin does the checks";
+    // (Meno's rule on too many bonds, on the template and each option: no plugin asked)
+    const flagged = entries.length === 1 ? valenceFlagged(entries[0].drawn, lists, way) : null;
+    if (flagged?.length) return void fail(id, flagged.join(" \u00b7 "), at, key);
+    const checked = flagged ? "Valence checked" : "Valence not checked: more than one structure came in";
     const now = doc.getState();
     if (!stepOf(now, id)) return;
     // (made from the lists as they were checked: typed on meanwhile, they are what the card then says has changed)

@@ -1,14 +1,18 @@
 /**
  * *Check structures*, Meno's (docs/WORKFLOWS.md, *Check structures*): each
  * structure drawn kept as drawn - never one changed - or set aside, saying
- * why, by Meno's rules on what the plugin that does the checks makes of it
- * (the `checks` role's `structure_facts`: each atom's element, charge,
- * valence and the most it could be, its unpaired electrons, its part - and
- * what its toolkit could not make sense of). The decisions, and the words,
- * are Meno's; only a failure the toolkit alone reports is said in its words.
+ * why. Too many bonds is Meno's one rule on the structure drawn, as the
+ * page marks it (chem/marks `marksOf`); the rest is by Meno's rules on what
+ * the plugin that does the checks makes of it (the `checks` role's
+ * `structure_facts`: each atom's element, charge, unpaired electrons and
+ * part - and what its toolkit could not make sense of). The decisions, and
+ * the words, are Meno's; only a failure the toolkit alone reports is said in
+ * its words.
  */
 import type { Option } from "../../../../lib/options";
 import type { FactAtom, StructureFacts } from "../../../../lib/roles/client";
+import { marksOf } from "../chem/marks";
+import type { Model } from "../store/types";
 
 /** What *Check structures* looks for, each set aside unless its option keeps it. */
 export const CHECKS = ["parts", "valence", "electrons", "radicals"] as const;
@@ -42,17 +46,17 @@ export function partFormula(atoms: readonly { el: string; charge: number }[]): s
 /**
  * One structure checked: the first finding not kept, in this order - more
  * than one part (as many as its blocks: a salt, a mixture); an atom with
- * more bonds than it can have (its valence past the most its element, or
- * the element it has the electrons of, takes), or else any the toolkit
- * could not make sense of; a part with no electrons (its atoms' atomic
- * numbers no more than their charges: H+); a radical - else kept as
- * drawn. `program`: the toolkit that read it, named where it alone failed.
+ * more bonds than it can have (`over`: those Meno's rule marks in the
+ * structure drawn, by their elements - the plugin's own valences are not
+ * read), or else any the toolkit could not make sense of; a part with no
+ * electrons (its atoms' atomic numbers no more than their charges: H+); a
+ * radical - else kept as drawn. `program`: the toolkit that read it, named
+ * where it alone failed.
  */
-export function checked(facts: StructureFacts, parts: number, keep: ReadonlySet<Check>, program: string): Checked {
+export function checked(facts: StructureFacts, parts: number, keep: ReadonlySet<Check>, program: string, over: readonly { el: string }[]): Checked {
   if (!facts.read) return { aside: `${program} could not read it`, kind: "unreadable" };
   if (!keep.has("parts") && parts > 1) return { aside: `${parts} parts (a salt, or a mixture)`, kind: "parts" };
   if (!keep.has("valence")) {
-    const over = facts.atoms.filter((a) => a.most != null && a.valence > a.most);
     if (over.length) return { aside: `an atom with more bonds than it can have (${described(over)})`, kind: "valence" };
     if (facts.problem) return { aside: `${program} could not read it (${facts.problem})`, kind: "valence" };
   }
@@ -67,4 +71,10 @@ export function checked(facts: StructureFacts, parts: number, keep: ReadonlySet<
     if (unpaired.length) return { aside: `a radical: unpaired electrons on ${described(unpaired)}`, kind: "radical" };
   }
   return { as: "drawn" };
+}
+
+/** The atoms of a structure drawn with more bonds than they can have, by Meno's rule, each by its element - a label's by the atom that carries its bonds. */
+export function overOf(drawn: Model): { el: string }[] {
+  const byId = new Map(drawn.atoms.map((a) => [a.id, a]));
+  return [...marksOf(drawn).valence].map(([id, p]) => ({ el: p.as ?? byId.get(id)?.el ?? "" }));
 }
