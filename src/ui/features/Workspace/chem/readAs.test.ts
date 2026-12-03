@@ -17,8 +17,6 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/engineLayout.ts": 6,
   // (an atom holding a group passed by first: `a.abbrev || isMetal(a.el)`)
   "ui/features/Workspace/chem/etaBound.ts": 1,
-  // (a SMILES's atoms: no drawing's)
-  "ui/features/Workspace/chem/fromSmiles.ts": 2,
   // (the drawing read, `drawingOf`, made through readAs)
   "ui/features/Workspace/chem/identityOf.ts": 2,
   // (the atoms of the MOL blocks the plugin made of a structure, halvesMade: a file's atoms, each an element - a held group went out written through readAs)
@@ -37,8 +35,6 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   // (a callback handed the drawing read's element, `drawingOf`, made through readAs; and the element read out of a label of one element
   //  and its H - OH's O - asked the H its bonds leave: labelsDrawnOut)
   "ui/features/Workspace/chem/identityOf.ts": 2,
-  // (a selection to make an abbreviation of, refused first where an atom holds a group: "expand it first")
-  "ui/features/Workspace/chem/abbreviationFromSelection.ts": 1,
   // (a carbon, by its symbol)
   "ui/features/Workspace/store/slices/uiSlice.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
@@ -69,10 +65,10 @@ function files(dir: string): string[] {
 }
 
 describe("a drawing's atom is read through readAs", () => {
-  it("every isMetal in the app's code outside lib is given readAs, but those listed with what they read", () => {
+  it("every isMetal, or the core's drawnRoundMetal, in the app's code outside lib is given readAs, but those listed with what they read", () => {
     const found: Record<string, number> = {};
     for (const f of [...files(join(SRC, "ui")), ...files(join(SRC, "utils"))]) {
-      const n = (readFileSync(f, "utf8").match(/\bisMetal\((?!readAs\()/g) ?? []).length;
+      const n = (readFileSync(f, "utf8").match(/\b(?:isMetal|drawnRoundMetal\.has)\((?!readAs\()/g) ?? []).length;
       if (n) found[relative(SRC, f).split(sep).join("/")] = n;
     }
     expect(found).toEqual(READ_ALREADY);

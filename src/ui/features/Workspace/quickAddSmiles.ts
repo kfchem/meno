@@ -4,6 +4,7 @@ import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
 import { sameFormula, type Reading } from "./chem/resolve";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
+import type { NameFound, NamedStructure } from "./chem/nameLookup";
 
 /** What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for (./RoleOffer). */
 export type SmilesRead = null | { error: string; needs: RoleId | null };
@@ -119,4 +120,57 @@ export function readingParts(r: Reading): { head: string; headIsFormula: boolean
 export function readingSaid(r: Reading): string {
   const { head, formula } = readingParts(r);
   return formula ? `${head} \u00b7 ${formula}` : head;
+}
+
+/**
+ * One Quick Add, as a look-up sent from it hears of it: Escape pressed while
+ * it was open (`cancelled`) - the look-up let go; or closed some other way
+ * (`closed`) - a press elsewhere, a turn of the wheel, a choice, another
+ * opened - the look-up going on, its answer no longer the field's.
+ */
+export type QuickAddAsk = { cancelled: boolean; closed: boolean };
+
+export const quickAddAsk = (): QuickAddAsk => ({ cancelled: false, closed: false });
+
+/** Quick Add closed: by Escape the look-up it is waiting for let go; by anything else, only closed (./quickAddLeave). */
+export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere"): void {
+  if (by === "escape" && !ask.closed) ask.cancelled = true;
+  ask.closed = true;
+}
+
+/**
+ * A name sent to be looked up from Quick Add's field (docs/EDITOR-2D.md
+ * *Quick Add*). Its answer is dropped where another has been asked since
+ * (`current`), or Escape let it go. With the field still open, it is the
+ * field's (`inField`: one found drawn, several offered, none or an error
+ * said under it). With Quick Add closed by anything else, one compound
+ * found is drawn (`draw`) - put down where Quick Add was opened
+ * (utils/quickAddSmiles `putDownFound`) - and anything else is said on the
+ * page, as the chemistry's line says what was asked and did not come
+ * (`say`; `lookedUpNotAdded`).
+ */
+export async function sendLookUp(
+  name: string,
+  service: string,
+  look: () => Promise<NameFound>,
+  ask: QuickAddAsk,
+  current: () => boolean,
+  to: { inField: (found: NameFound) => void; draw: (found: NamedStructure) => void; say: (words: string) => void },
+): Promise<void> {
+  const found = await look();
+  if (!current() || ask.cancelled) return;
+  if (!ask.closed) return to.inField(found);
+  if ("found" in found && found.found.length === 1) return to.draw(found.found[0]);
+  to.say(lookedUpNotAdded(name, "found" in found ? { several: found.found.length + found.more } : found, service));
+}
+
+/**
+ * What is said on the page where a name looked up from a Quick Add closed
+ * since brought no structure: none by that name, several - to be chosen
+ * among only in the field, so looked up again - or why not, in the words the
+ * field would say it in.
+ */
+export function lookedUpNotAdded(name: string, came: { none: true } | { several: number } | { error: string }, service: string): string {
+  const why = "none" in came ? `${service} has no compound by this name.` : "several" in came ? `${service} has ${came.several} compounds by this name; look it up again to choose one.` : came.error;
+  return `“${name}” was not added: ${why}`;
 }

@@ -911,8 +911,11 @@ whether their groups are alike is identity's question, below:
 - an axis of hindered rotation only where the drawing states one.
 Not candidates: a metal of the d or f block, or Al, Ga, In or Tl (their
 four groups are not surely tetrahedral); an N+ with an H among its four,
-which loses its configuration through the free amine (Meno's rule, no
-text's - a P+ or As+ with an H is a candidate); planar and helical
+which loses its configuration through the free amine - but one whose
+amine's N keeps its configuration by Meno's rule on lone pairs (a small
+cage's bridgehead, an N-chloroaziridine's N) is a candidate as its
+amine's is (Meno's rule, no text's - a P+ or As+ with an H is a
+candidate); planar and helical
 chirality; a metal's own geometry. Each candidate says why it is one, and
 a place asked of that is none says why not, in the words the page shows.
 No reader, step or mark takes them yet: each will, in its own change.

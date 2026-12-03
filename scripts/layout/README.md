@@ -12,6 +12,9 @@ npm run layout-stereo                                  # each drawing as a MOL f
 <chem python> scripts/layout/stereo.py                 # RDKit reads each back: the stereochemistry as given?
 npm run layout-order                                   # each molecule in four other atom orders: drawn the same?
 <chem python> scripts/layout/diastereomers.py          # the bridged molecules' one-centre diastereomers that can exist -> src/lib/layout/testdata
+npm run layout-drawings                                # every drawing to 1e-6 of a bond -> .layout/drawings.json; --against=<file>: which moved
+npm run layout-timing                                  # the engine timed on every molecule -> .layout/timing.json; --rounds=5 --against=<checkout>
+npm run layout-timing-command                          # Clean-up itself timed on a canvas -> .layout/cleanup-timing.json
 
 npm run layout-fetch -- --list=heldout                 # the held-out natural products (heldout.json), likewise
 <chem python> scripts/layout/baselines.py --list=heldout
@@ -38,6 +41,65 @@ How to tune the engine with these, and what has been decided, is in
 
 `<chem python>` is the Python of the RDKit plugin's lock: the app's own
 environment for it, under its data folder at `uv/plugin-rdkit/venv`, will do.
+
+## Measuring a change
+
+Whether a change to the engine moved a drawing, or made it slower, is
+measured against the checkout it was made from - a second worktree of the
+branch it starts at.
+
+`layout-drawings` writes every molecule's drawing - each atom's place and
+depth, each H the engine draws, each wedge, to 1e-6 of a bond - and with
+`--against=` another such file it lists each molecule drawn differently:
+the largest move of an atom, in bond lengths, and whether a depth, a wedge
+or an H changed. It exits 1 if any differ, 0 if none. With
+`--root=<checkout>` it draws with that checkout's engine, so one copy of the
+script measures a checkout that does not have it yet:
+
+```
+npm run layout-drawings -- --root=<the other checkout> --out=/tmp/before.json
+npm run layout-drawings -- --against=/tmp/before.json
+```
+
+`layout-timing` times the engine on each molecule: one call first, not
+timed, then five timed, and the **median of 5** kept; for each list, the
+median over its molecules, the 90th percentile and the sum, in
+milliseconds.
+
+- **Cold** (the default): what the engine keeps of its last drawings is
+  forgotten before every call - it keeps them, so a molecule laid out again
+  is a copy - and each call lays the molecule out afresh, as a first
+  Clean-up does. **Warm** (`--warm`): not forgotten; a repeat is a copy.
+- `--what=read` times reading each molecule's own drawing back (what it
+  does not show as given, and the stereochemistry it shows) instead.
+- **Loud**: the machine's load over one minute is written at the start and
+  the end of each run, and a run with either at 4 or more is marked loud: it
+  was timed beside something else, and says little.
+- **Rounds**: `--rounds=5 --against=<checkout>` times this checkout and the
+  other, each round one process for each, which goes first turning about.
+  For each list and each molecule it writes each checkout's median over its
+  rounds, the **spread** - the median absolute deviation of this checkout's
+  rounds, how far its own times wander - and the difference divided by the
+  spread. A loud round is run once more, both kept, if the load has fallen
+  below the limit by then; if not, it is kept, marked loud, and the summary
+  says how many rounds were loud. The script judges nothing slower or
+  faster: it reports.
+
+A comparison is made in rounds against the same checkout first
+(`--against=` this checkout): the differences that gives are what noise
+looks like on that machine at that time, and a difference between two
+checkouts means something only beside them.
+
+`layout-timing-command` times Clean-up itself, the command on a canvas
+(`src/ui/features/Workspace/chem/cleanUp.timing.ts`, run by its own Vitest
+configuration and never by the whole test run): each molecule alone on a
+canvas, the median of 5 after one untimed; all of them on one canvas in one
+call; and a polyalanine of sixty residues. Cold, as above. Its JSON goes to
+`.layout/cleanup-timing.json`, or where `LAYOUT_TIMING_OUT` says;
+`LAYOUT_TIMING_ONLY=Name,Name` times just those molecules.
+
+Nothing measured is ever committed: the results stay under `.layout/`
+(ignored by git) or go where `--out=` says.
 
 ## What it is for
 

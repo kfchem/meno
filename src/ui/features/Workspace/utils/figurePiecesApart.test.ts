@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn, FigurePath, PathStep } from "../../../../lib/figure/drawn";
-import type { FigureRead } from "../../../../lib/figure/read";
+import { readFigure, type FigureRead } from "../../../../lib/figure/read";
 import { readDrawnLabel } from "../../../../lib/figure/structure";
 import { APART_SAID, openIonSaid, readTracedPicture } from "../../../../lib/figure/tracedRead";
 import { partFormula } from "../chem/cleanUp";
@@ -72,6 +72,24 @@ describe("a picture of structures standing apart, made from Meno's drawings", ()
     const whole: FigureDrawn = { paths: salt.paths.filter((p) => !plus(p)), letters: salt.letters.filter((l) => l.c === "O"), pictures: [] };
     const r = read(together(whole, moved(cation, 150)));
     expect(r.atoms.some((a) => a.unsure?.length)).toBe(true);
+  }, measured(6000));
+
+  it("a salt's sodium with its plus in a ring, read alike from its lines and from its picture traced, however far it stands", () => {
+    const salt = sodiumAcetate as unknown as FigureDrawn;
+    const minus = (p: FigurePath) => within(p, 106.9, 96.8, 3.2);
+    const plus = (p: FigurePath) => within(p, 146.7, 86, 3.2);
+    const anion: FigureDrawn = { paths: salt.paths.filter((p) => !minus(p) && !plus(p)), letters: salt.letters.filter((l) => l.c === "O"), pictures: [] };
+    const cation: FigureDrawn = { paths: salt.paths.filter(plus), letters: salt.letters.filter((l) => l.c !== "O"), pictures: [] };
+    // (each atom with its charge, and the letters left: the plus drawn in a ring of pieces, or traced into one filled ring)
+    const seen = (r: FigureRead) => ({ atoms: r.atoms.map((a) => `${a.label ?? a.el ?? "C"}${(a.marked ?? a.charge ?? 0) > 0 ? "+" : ""}`), left: r.left.letters.map((l) => l.c).join("") });
+    const lines = (f: FigureDrawn) => readFigure(f, (l) => readDrawnLabel(l, figureLabels).read);
+    // (set where Meno sets it, the Na is the acetate's ion, its plus its own; a bond or more further off, a word apart, its plus no atom's)
+    const expected = { 0: { atoms: ["O", "O", "C", "C", "Na+"], left: "" }, 60: { atoms: ["O", "O", "C", "C"], left: "Na" }, 150: { atoms: ["O", "O", "C", "C"], left: "Na" } };
+    for (const off of [0, 60, 150] as const) {
+      const f = together(anion, moved(cation, off));
+      expect(seen(lines(f)), String(off)).toEqual(expected[off]);
+      expect(seen(read(f)), String(off)).toEqual(expected[off]);
+    }
   }, measured(6000));
 
   it("two neutral molecules apart, alanine beside a ring: each read right, nothing said", () => {

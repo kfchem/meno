@@ -6,6 +6,7 @@ import { readRecord, recordText } from "./copyPaste";
 import { readWorkspace, workspaceText } from "./workspace";
 import { numbersItemsFor } from "./atomNumbersShown";
 import { numbersShownOn } from "./atomNumbers";
+import { menuOn3d } from "./menuOn3d";
 
 // (a molecule in 3D of three atoms, the first mapped)
 function editor() {
@@ -26,7 +27,7 @@ function editor() {
     at: { x: 30, y: 0 },
   };
   st().pasteModel({ atoms: [], bonds: [], molecules3d: [m3d] });
-  return { doc, st, id: st().molecules3d[0].id };
+  return { doc, store, st, id: st().molecules3d[0].id };
 }
 const on = (m: Molecule3D) => [...numbersShownOn(m)];
 
@@ -44,21 +45,41 @@ describe("atom numbers on a molecule in 3D", () => {
     expect(st().molecules3d[0].atomNumbers).toBeUndefined();
   });
 
-  it("on the atom right-clicked alone, or on those chosen in it", () => {
-    const { st, id } = editor();
-    const got = numbersItemsFor(st(), { kind: "molecule3d", id, selection: "none", atom: 2 })!;
-    expect(got.items.map((i) => i.name)).toEqual(["Show atom numbers", "Show this atom's number"]);
-    st().setAtomNumbers(got.items[1].of, true);
+  it("right-clicked on an atom, as the page does: on that atom alone, or on the atoms selected in the molecule", () => {
+    const { store, st, id } = editor();
+    /** A right press on atom `atom` of it, and the menu it opens: utils/menuOn3d. */
+    const rightClick = (atom: number) => {
+      st().setPressed3d({ id, atom, bond: null });
+      const menu = menuOn3d(store, id);
+      return numbersItemsFor(st(), menu);
+    };
+    // (pasted, it came in selected: let go)
+    st().clearSel();
+    // (one atom, not selected: it alone selected, the molecule not - and its own number)
+    const one = rightClick(2)!;
+    expect(st().chosen3d).toEqual({ id, atoms: [2], bonds: [] });
+    expect(st().sel3d.size).toBe(0);
+    expect(one.items.map((i) => i.name)).toEqual(["Show this atom's number"]);
+    st().setAtomNumbers(one.items[0].of, true);
     expect(on(st().molecules3d[0])).toEqual([0, 0, 1]);
-    const chosen = numbersItemsFor({ ...st(), chosen3d: { id, atoms: [0, 2], bonds: [] } }, { kind: "molecule3d", id, selection: "none", atom: 2 })!;
-    expect(chosen.items).toEqual([{ name: "Show atom numbers", show: true, of: [{ id, atoms: [0, 2] }] }]);
-    st().setAtomNumbers(chosen.items[0].of, true);
-    expect(on(st().molecules3d[0])).toEqual([1, 0, 1]);
-    // (all shown: kept as all)
-    st().setAtomNumbers([{ id, atoms: [1] }], true);
+    // (three selected, right-clicked on one of them: those three)
+    st().clearSel();
+    for (const atom of [0, 1, 2]) st().chooseAtom3d(id, atom);
+    const three = rightClick(1)!;
+    expect(st().chosen3d).toEqual({ id, atoms: [0, 1, 2], bonds: [] });
+    expect(three.items).toEqual([{ name: "Show these atoms' numbers", show: true, of: [{ id, atoms: [0, 1, 2] }] }]);
+    st().setAtomNumbers(three.items[0].of, true);
     expect(st().molecules3d[0].atomNumbers).toEqual({ kind: "order" });
+    // (some shown, one not: hidden as each is set)
     st().setAtomNumbers([{ id, atoms: [1] }], false);
     expect(st().molecules3d[0].atomNumbers).toEqual({ kind: "order", atoms: [0, 2] });
+    // (the molecule right-clicked off its atoms: it selected, and all of it)
+    st().setPressed3d({ id, atom: null, bond: null });
+    const menu = menuOn3d(store, id);
+    const whole = numbersItemsFor(st(), menu)!;
+    expect([...st().sel3d]).toEqual([id]);
+    expect(st().chosen3d).toBeNull();
+    expect(whole.items.map((i) => i.name)).toEqual(["Show atom numbers"]);
   });
 
   it("offer the atom map where the molecule has one, and keep the kind chosen", () => {

@@ -12,6 +12,7 @@ import { pageStructuresOf, type CompoundLabel, type PageMarks, type PageStructur
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import { PICTURE_DPI, PICTURE_DPI_MOST, pictureDpi, type PictureAt } from "../../../../lib/figure/tracedRead";
 import { pictureRead } from "./tracedPicture";
+import { lettersAsShapes } from "./figures";
 
 /**
  * One figure's structures, what else it has drawn, and the compounds' numbers by its structures - and, a figure that is a picture
@@ -29,6 +30,8 @@ export type FigureJob = {
   drawn: ArrayBuffer | FigureDrawn;
   sha256: string;
   page: number;
+  /** The system's letters, drawn by the window (./glyphShapes): a figure whose labels are outlines is read against them - a worker has nothing to draw them on. */
+  known?: GlyphShape[];
   /** A figure that is a picture: its box drawn (RGBA, row by row), where its pixels lie on the page, and the system's letters. */
   picture?: { width: number; height: number; data: ArrayBuffer; at: PictureAt; known: GlyphShape[] };
 };
@@ -71,7 +74,10 @@ export function figureRead(job: FigureJob): FigureStructures {
   const p = job.picture;
   const traced = p ? pictureRead({ width: p.width, height: p.height, data: p.data, at: p.at, known: p.known, letters: drawn.letters }) : null;
   const tracedRead = traced && !("none" in traced) ? traced : null;
-  const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, undefined, (j) => (j === job.k ? tracedRead : null));
+  // (its labels drawn as outlines: read against the system's letters the window drew, as Read as structure reads them - none where
+  // its letters are written, as there)
+  const known = job.known?.length && lettersAsShapes(drawn) ? job.known : undefined;
+  const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, known, (j) => (j === job.k ? tracedRead : null));
   // (a figure that is a picture, its lines giving nothing: to be drawn and asked for again - once)
   const picture = !p && !read.structures.length && drawn.pictures.length ? { dpi: pictureDpi(drawn, job.figures[job.k], PICTURE_DPI, PICTURE_DPI_MOST) } : undefined;
   return { structures: read.structures, marks: read.marks[0] ?? { segments: [], points: [], boxes: [] }, labels: read.labels, ...(picture ? { picture } : {}) };

@@ -30,7 +30,8 @@ import type { Slide } from "../store/types";
 import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { setCursor } from "../../../theme/cursors";
-import { addsToSelection } from "../../../../lib/doc/shortcuts";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { pageAt } from "../utils/page";
 import { guideScale } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
@@ -304,9 +305,20 @@ function SlideFrame({
     if (ev.button !== 0 || drawingHas()) return;
     e.stopPropagation();
     const st = store.getState();
-    if (addsToSelection(ev)) {
-      st.toggleSlideSel(s.id);
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
+    // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
+    //  move kept on one axis with Shift, or of a copy with the copy key: utils/pressKeys, utils/dragCopy)
+    if (waitsToSee(ev)) {
+      pressWithKeys(store, toWorld, ev, { kind: "slide", id: s.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.toggleSlideSel(s.id);
+          else if (!sk.selSlides.has(s.id)) {
+            sk.clearSel();
+            sk.selectSlides([s.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
       return;
     }
     const from = { x: ev.clientX, y: ev.clientY };

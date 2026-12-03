@@ -19,6 +19,7 @@ import { measured } from "../../../../testing/timeouts";
 import { readMolfile } from "../../../../lib/chem/ctfile";
 import { identityOfDrawn } from "../chem/identityOf";
 import { partFormula } from "../chem/cleanUp";
+import { figureRead } from "./structuresRead";
 
 /** What a figure as drawn reads as: its structure, or why there is none. */
 const structureFrom = (drawn: FigureDrawn, sha: string, page: number): Model | Unread => {
@@ -644,6 +645,15 @@ describe("a figure whose labels are outlines", () => {
     };
     expect(elementsOf(figureFrom(f, SHA, 0, KNOWN))).toEqual(["Boc", "Boc", "C", "C", "C", "C", "C", "C", "N", "N"]);
   }, measured(300));
+
+  it("reads its outlined labels where a PDF's structures are read off the drawing's thread, with the letters the window drew handed over", () => {
+    // (the figure on a page of its own, as the structures picked from a PDF are read: in a worker, which has nothing to draw letters on)
+    const drawn = sulfone();
+    const box: [number, number, number, number] = [60, 70, 140, 130];
+    const job = { objects: [{ kind: "path" as const, box }], text: null, figures: [box], k: 0, drawn, sha256: SHA, page: 0, known: KNOWN };
+    const read = figureRead(job).structures.map((s) => elementsOf(s.read));
+    expect(read).toEqual([["C", "C", "C", "C", "C", "C", "C", "O", "O", "S"]]);
+  });
 
   it("reads one whose page is turned a quarter, no letter written to tell which way, the way its outlines read as letters", () => {
     expect(elementsOf(figureFrom(quarterTurned(sulfone()), SHA, 0, KNOWN))).toEqual(["C", "C", "C", "C", "C", "C", "C", "O", "O", "S"]);

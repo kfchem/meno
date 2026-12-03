@@ -674,20 +674,6 @@
       }
     },
     {
-      "name": "Tetrodotoxin",
-      "category": "other",
-      "pubchem": "Tetrodotoxin",
-      "wikipedia": "Tetrodotoxin",
-      "cid": 11174599,
-      "smiles": "C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O",
-      "reference": {
-        "url": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Tetrodotoxin.svg",
-        "page": "https://commons.wikimedia.org/wiki/File:Tetrodotoxin.svg",
-        "licence": "Public domain",
-        "author": "No machine-readable author provided. Ayacop assumed (based on copyright claims)."
-      }
-    },
-    {
       "name": "Saxitoxin",
       "category": "other",
       "pubchem": "Saxitoxin",

@@ -3,10 +3,11 @@
  * between two atoms, and the connected pieces. Kept per graph object in a WeakMap and made on first use, as `canonical.ts` keeps its classes
  * per input: two equal graphs that are different objects each have their own; the same object asked twice is given the same arrays.
  * The rings: a smallest set of them, each atom's, each bond's, the size of the smallest ring through a bond or an atom, and the ring systems (rings
- * sharing an atom) and fused sets (rings sharing a bond) - worked out on first use, from the graph's distinct bonds (`distinctEdges`).
+ * sharing an atom) and fused sets (rings sharing a bond) - worked out on first use, from the graph's distinct bonds (`distinctEdges`). Every ring
+ * of one ring system (`everyRing`): worked out for that system on its first asking, not with the rest - in a large ring the walk is long.
  */
 import type { ChemGraph } from "./graph";
-import { distinctEdges, ringSystemsOf, fusedSetsOf, SMALL_RING, smallestRings, type Ring } from "./rings";
+import { distinctEdges, ringSystemsOf, fusedSetsOf, ringsAlike, SMALL_RING, smallestRings, type Ring } from "./rings";
 
 export type Facts = {
   /** Each atom's neighbours, in the order of its bonds - a bond to itself, to an atom the graph does not have, or to an atom already bonded to it, counted once, by its first bond. */
@@ -39,6 +40,12 @@ export type Facts = {
   readonly ringSystems: readonly { atoms: number[]; rings: number[] }[];
   /** The fused sets: rings sharing a bond, each as the indices of its rings. */
   readonly fusedSets: readonly (readonly number[])[];
+  /**
+   * Every ring of a ring system, by its index in `ringSystems`: its rings of the smallest set and every other ring as small that no sum of
+   * shorter rings gives (`ringsAlike`) - the same rings whatever the order of the atoms, each from its lowest atom. All four chairs of
+   * adamantane, where a smallest set holds three. Empty for no such system.
+   */
+  everyRing(system: number): readonly Ring[];
 };
 
 /** A pair of atoms as one key, the lower first. */
@@ -74,6 +81,7 @@ export function factsOf(g: ChemGraph): Facts {
   let ringsMade: Rings | undefined;
   const ringed = (): Rings =>
     (ringsMade ??= ringsOfGraph(g, n));
+  const everyMade = new Map<number, Ring[]>();
   const facts: Facts = {
     around,
     bondsAt,
@@ -104,6 +112,14 @@ export function factsOf(g: ChemGraph): Facts {
     },
     get fusedSets() {
       return ringed().fused;
+    },
+    everyRing: (system) => {
+      const had = everyMade.get(system);
+      if (had) return had;
+      const { rings, systems } = ringed();
+      const every = systems[system] ? ringsAlike(systems[system].rings.map((i) => rings[i]), around) : [];
+      everyMade.set(system, every);
+      return every;
     },
   };
   made.set(g, facts);
