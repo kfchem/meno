@@ -2493,6 +2493,29 @@ mention a number, and the card.
   each number of the column too, unless a structure of the figure has
   that number already: one structure then carries several numbers, and
   each of them shows that drawing.
+
+  One drawing with a variable group may also stand for a whole family
+  numbered by the family's number alone: "12" under the drawing, its
+  members 12a, 12b, 12c told in a table, in the text or not at all. The
+  drawing is 12c with its R left open, so it may be shown for each number
+  it stands for (the maintainer's ruling). A structure's number is marked
+  as standing for its family (`generic`) where all of these hold: the
+  number has no member's letter (12, S4, ent-12, 12' - not 12a, nor a
+  Roman numeral); its structure is read and shows a variable group, an
+  atom labelled R, Ar, X, Y or Z alone with at most two digits or primes
+  after it (R, R1, R', Ar2), or a label holding a capital R no lower-case
+  letter follows (OR, NR2, CO2R - never Rh, Br); the number's middle lies
+  outside its structure's box (one inside is too often an atom's locant);
+  and the number stands alone on its line - the line of the word holding
+  it reads as that number and nothing else ("12", "(12)", spaced "1 2"),
+  and no other word's middle lies within 0.3 of the number's height of its
+  middle with a gap under one height to either side. "12 R = Me",
+  "12, 85%", "12 (trace)", "B 12" are not: a line that gives its variable a
+  value, or says more, names one member, not the family. The mark changes
+  nothing of which structure carries which number. A number's family is
+  the number with the one or two letters after its digits taken off, its
+  mark and primes kept (12c to 12, ent-12c to ent-12, 12c' to 12', S4b to
+  S4: `familyOf`).
 - **Each PDF's index** (`utils/compoundIndex`): each number, and every
   structure it is set by - its page, its figure and its key there - in the
   order of the pages, so that a compound drawn again in a later scheme keeps
@@ -2507,7 +2530,14 @@ mention a number, and the card.
   waiting, so it no longer waits for idle moments - on Windows, whose
   webview is seldom idle while the pointer moves, a page could wait half a
   second - but still reads one page at a time, the window's next turn
-  between them, so a long PDF never holds the pointer up.
+  between them, so a long PDF never holds the pointer up. The card asks
+  it for a number's structures (`cardPlaces`): the number's own, wherever
+  any is - a number's own drawing always wins; where it has none, and only
+  once the whole PDF has been gone through, those of its family's number
+  marked as standing for the family, in page order (12's for 12c); else
+  none. While pages are still unread, a number with no place of its own
+  waits as before: its own drawing may be on a page not yet read, and a
+  family's drawing is never shown and then replaced.
 - **A number mentioned** (`utils/compoundMentions`): the word under the
   pointer, of a compound number's shape, set as a compound's number is -
   bold, as most journals set one in their text, or after a word that names
@@ -2531,7 +2561,11 @@ mention a number, and the card.
   only where there is no room above - holds the PDF's own picture of the
   region of its page where the compound is drawn, with the caption that
   gave it its number, and under the picture its page and the pages it is
-  drawn on again ("p. 1 · also on p. 4"). It never shows
+  drawn on again ("p. 1 · also on p. 4"). A number drawn nowhere but in
+  its family's drawing shows that drawing with the family's own caption
+  as the figure prints it - "12" under the drawing the pointer on "12c"
+  brings - so it is seen to be the family's; the member's own line, in a
+  table or the text, is elsewhere and not shown. It never shows
   the structure Meno read from there (the maintainer, 2026-11-13: where the
   reading is wrong, the chemist would be shown a wrong structure): that
   appears only once the compound is on the canvas, where it can be checked

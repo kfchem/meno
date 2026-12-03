@@ -482,9 +482,10 @@ export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonl
 /**
  * A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies;
  * the structure's key; and the region of the caption it was read from (`captionRegion`), which the number's card shows with the
- * structure - every label Meno reads carries one; where none is given, the number's own box stands for it.
+ * structure - every label Meno reads carries one; where none is given, the number's own box stands for it. `generic`: the drawing
+ * may stand for its family's every member too (`standsForFamily`) - "12" alone under a drawing with an R group, for 12a, 12b...
  */
-export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box };
+export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box; generic?: true };
 
 /** How much wider than its structure a caption's line may be and be shown whole: past it, a sentence - only the part about the number. */
 export const CAPTION_WIDE = 3;
@@ -553,6 +554,19 @@ export function labelText(text: string): string | null {
   const rest = mark ? t.slice(mark[0].length) : t;
   if (!NUMBER.test(rest) && !ROMAN.test(rest)) return null;
   return `${mark ? `${mark[1].replace(/[\u2212\u2013]/g, "-")}-` : ""}${rest.replace(/\u2032/g, "'")}`;
+}
+
+/** A family's member as `labelText` writes it: its mark, its number, one or two letters, its primes. */
+const MEMBER = /^((?:ent|rac|\([+\-\u00b1]\))-)?(S?\d{1,3})([a-z]{1,2})('*)$/;
+
+/**
+ * A number's family, as `labelText` writes it: the number with the one or two letters after its digits taken off, its mark and its
+ * primes kept - "12c" -> "12", "3ab" -> "3", "ent-12c" -> "ent-12", "12c'" -> "12'", "S4b" -> "S4". None for a number with no such
+ * letter ("12", "12'") or a Roman numeral ("IVa").
+ */
+export function familyOf(label: string): string | null {
+  const m = MEMBER.exec(label);
+  return m ? `${m[1] ?? ""}${m[2]}${m[4]}` : null;
 }
 
 /**
@@ -824,7 +838,55 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
   const lines = words.flatMap((w, wi) => linesOf(w, wi));
   const captionLines = lines.filter((l) => !atomWord(words[l.word]));
   const won = captionsWon(structures, captionLines, marks, usual, usualLine);
-  return withCaptions(structures, kept, won, lines).map((l) => ({ ...l, caption: captionOfLabel(l, structures, lines, captionLines) }));
+  return withCaptions(structures, kept, won, lines).map((l) => {
+    const c = { ...l, caption: captionOfLabel(l, structures, lines, captionLines) };
+    const st = structures.find((x) => x.key === l.key);
+    return st && standsForFamily(l, st, words) ? { ...c, generic: true as const } : c;
+  });
+}
+
+/** An atom's label that is a variable group: R, Ar, X, Y or Z alone with at most two digits or primes after it (R, R1, R', Ar2); or one holding a capital R no lower-case letter follows (OR, NR2, CO2R - never Rh, Br). */
+const VARIABLE_ALONE = /^(R|Ar|X|Y|Z)[\d'\u2032]{0,2}$/;
+const VARIABLE_IN = /R(?![a-z])/;
+export function isVariableLabel(label: string): boolean {
+  return VARIABLE_ALONE.test(label) || VARIABLE_IN.test(label);
+}
+
+/** How near another word may stand on a number's line, in the number's heights, and still make it no number alone. */
+const ALONE_GAP = 1;
+
+/**
+ * Whether a structure's number may stand for its family (docs/PDF.md, *A compound's number*): the number has no letter of a member
+ * ("12", "S4", "ent-12", "12'"); its structure is read and shows a variable group (an atom whose label is one: `isVariableLabel`); the
+ * number's middle lies outside the structure's box - one inside is too often an atom's locant; and it stands alone on its line - the
+ * line of the word holding it reads as that number and nothing else (spaced characters "1 2" read joined; "(12)" too), and no other
+ * word's middle lies within 0.3 of the number's height of its middle with a gap under `ALONE_GAP` of its heights to either side.
+ * "12" under the drawing: yes; "12 R = Me", "12, 85%", "12 (trace)", "B 12": no - such a line names one member, not the family.
+ */
+function standsForFamily(l: CompoundLabel, st: PageStructure, words: readonly PageWord[]): boolean {
+  if (familyOf(l.label.replace(/('*)$/, "a$1")) !== l.label) return false;
+  if ("none" in st.read || !(st.read.model.atoms ?? []).some((a) => isVariableLabel(a.el))) return false;
+  if (centreWithin(l.box, st.box)) return false;
+  const at = l.box;
+  const h = at[3] - at[1];
+  const my = (at[1] + at[3]) / 2;
+  const holds = (w: PageWord) => w.box[0] <= at[0] + 0.5 && w.box[1] <= at[1] + 0.5 && w.box[2] >= at[2] - 0.5 && w.box[3] >= at[3] - 0.5;
+  for (const w of words) {
+    if (holds(w)) {
+      // (its own word's line holding the number reads as that number alone)
+      for (const line of linesOf(w)) {
+        if (my < line.box[1] - 0.5 || my > line.box[3] + 0.5) continue;
+        const text = /^(\S\s+)+\S$/.test(line.text.trim()) ? line.text.replace(/\s+/g, "") : line.text;
+        if (labelText(text) !== l.label) return false;
+      }
+      continue;
+    }
+    if (Math.abs((w.box[1] + w.box[3]) / 2 - my) > LINE_SAME * h) continue;
+    const right = w.box[0] - at[2];
+    const left = at[0] - w.box[2];
+    if ((right >= 0 && right <= ALONE_GAP * h) || (left >= 0 && left <= ALONE_GAP * h)) return false;
+  }
+  return true;
 }
 
 /**

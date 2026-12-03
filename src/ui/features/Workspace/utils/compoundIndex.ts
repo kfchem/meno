@@ -10,13 +10,14 @@
  */
 import { whenCalm } from "../../../../lib/core/calm";
 import type { Box } from "../../../../lib/pdf/figures";
-import type { CompoundLabel } from "./pageStructures";
+import { familyOf, type CompoundLabel } from "./pageStructures";
 
 /**
  * Where a structure numbered so lies: its page, its figure's box there, its key in that figure, where its number is set, and the
- * region of the caption that gave it the number (./pageStructures `captionRegion`) - its number's own box where none was given.
+ * region of the caption that gave it the number (./pageStructures `captionRegion`) - its number's own box where none was given - and
+ * whether its drawing may stand for its number's family too (`generic`: "12" alone under a drawing with an R group, for 12a, 12b...).
  */
-export type LabelPlace = { page: number; figure: Box; key: string; box: Box; caption: Box };
+export type LabelPlace = { page: number; figure: Box; key: string; box: Box; caption: Box; generic?: true };
 
 type Index = {
   /** Each number's structures, by its text as `labelText` writes it. */
@@ -40,7 +41,7 @@ export function labelsRead(sha256: string, page: number, figure: Box, labels: re
   ix.read.add(id);
   for (const l of labels) {
     const list = ix.places.get(l.label) ?? ix.places.set(l.label, []).get(l.label)!;
-    list.push({ page, figure, key: l.key, box: l.box, caption: l.caption ?? l.box });
+    list.push({ page, figure, key: l.key, box: l.box, caption: l.caption ?? l.box, ...(l.generic ? { generic: true as const } : {}) });
     list.sort((a, b) => a.page - b.page || a.figure[1] - b.figure[1] || a.figure[0] - b.figure[0]);
   }
 }
@@ -48,6 +49,18 @@ export function labelsRead(sha256: string, page: number, figure: Box, labels: re
 /** The structures a number is set by in a PDF, as far as its figures have been read, in the order of its pages: none where none is. */
 export function labelPlaces(sha256: string, label: string): readonly LabelPlace[] {
   return indexes.get(sha256)?.places.get(label) ?? [];
+}
+
+/**
+ * The structures a number's card shows (docs/PDF.md, *A compound's number*): its own (`labelPlaces`) wherever any is; where it has
+ * none and the whole PDF has been gone through (`indexWhole`), its family's (`familyOf`: 12 for 12c) that may stand for the family
+ * (`generic`), in page order; else none. A family's drawing never stands in while pages are unread: the number's own may be on one.
+ */
+export function cardPlaces(sha256: string, label: string): readonly LabelPlace[] {
+  const own = labelPlaces(sha256, label);
+  if (own.length || !indexWhole(sha256)) return own;
+  const family = familyOf(label);
+  return family ? labelPlaces(sha256, family).filter((p) => p.generic) : [];
 }
 
 /** Whether a PDF's every page has been gone through for its numbers. */

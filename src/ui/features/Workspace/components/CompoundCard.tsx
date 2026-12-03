@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { DURATION } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { PdfLens } from "../store/types";
-import { hurryIndex, indexWhole, labelPlaces } from "../utils/compoundIndex";
+import { cardPlaces, hurryIndex, indexWhole } from "../utils/compoundIndex";
 import { pickedStructure } from "../utils/pdfStructures";
 import { lensDpi, lensPictureOf, lensRegion, onPicture } from "../utils/lensPicture";
 import type { PageStructure } from "../utils/pageStructures";
@@ -71,7 +71,7 @@ export default function CompoundCard() {
     return () => window.clearTimeout(t);
   }, [shown]);
 
-  const places = held ? labelPlaces(held.sha256, held.label) : [];
+  const places = held ? cardPlaces(held.sha256, held.label) : [];
   const first = places[0];
   const s: PageStructure | null = held && first ? pickedStructure(held.sha256, { page: first.page, figure: first.figure, key: first.key }) : null;
   // (its PDF's figures still being read, or its figure: looked at again shortly)

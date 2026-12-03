@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
 import { figuresOf, type PageObject } from "../../../../lib/pdf/figures";
-import { captionOf, captionRegion, compoundLabelsOf, labelText, leadingLabel, numbersIn, pageStructuresOf, wordsJoined, type PageMarks, type PageStructure } from "./pageStructures";
+import { captionOf, captionRegion, compoundLabelsOf, familyOf, labelText, leadingLabel, numbersIn, pageStructuresOf, wordsJoined, type PageMarks, type PageStructure } from "./pageStructures";
 
 type P = { x: number; y: number };
 /** cos 30°: a zigzag's step along its length, in bonds. */
@@ -776,5 +776,49 @@ describe("the caption a number was read from, as its card shows it", () => {
     const left = mid(st) - 22;
     const lines = ["12 R = Me", "13 R = Et", "14 R = Ph"].map((text, k) => ({ text, box: [left, st.box[3] + 4 + 10 * k, left + 5 * text.length, st.box[3] + 12 + 10 * k] as B }));
     expect(caption(lines)).toEqual(lines.map((l) => [l.text.slice(0, 2), l.box]));
+  });
+});
+
+describe("a number's family", () => {
+  it("is the number with its one or two letters taken off, its mark and primes kept; none for a number with no letter or a Roman numeral", () => {
+    expect(["12c", "3ab", "ent-12c", "12c'", "S4b"].map(familyOf)).toEqual(["12", "3", "ent-12", "12'", "S4"]);
+    expect(["12", "12'", "IV", "IVa"].map(familyOf)).toEqual([null, null, null, null]);
+  });
+});
+
+describe("a drawing that may stand for its number's family", () => {
+  /** A zigzag read, its atoms labelled `els`. */
+  const drawn = (els: string[]): PageStructure => ({ ...zigzag("0:0", 100), read: { model: { atoms: els.map((el, i) => ({ id: i + 1, x: 0, y: 0, r: 0.9, el })), bonds: [] } as never } });
+  const st = drawn(["C", "C", "R"]);
+  const mid = (s: PageStructure) => (s.box[0] + s.box[2]) / 2;
+  const under = (text: string, s: PageStructure = st, dx = 0) => ({ text, box: [mid(s) - (5 * text.length) / 2 + dx, s.box[3] + 6, mid(s) + (5 * text.length) / 2 + dx, s.box[3] + 14] as B });
+  const marked = (s: PageStructure, words: Parameters<typeof compoundLabelsOf>[1]) => compoundLabelsOf([s], words, NONE).map((l) => [l.label, !!l.generic]);
+
+  it("is one with a variable group and its number alone under it", () => {
+    expect(marked(st, [under("12")])).toEqual([["12", true]]);
+    for (const el of ["Ar", "R1", "OR", "CO2R"]) expect(marked(drawn(["C", el]), [under("12")]), el).toEqual([["12", true]]);
+    // (spaced characters set tight, alone)
+    expect(marked(st, [{ text: "1 2", box: [mid(st) - 5, st.box[3] + 6, mid(st) + 5, st.box[3] + 14] }])).toEqual([["12", true]]);
+  });
+
+  it("is none with no variable group: O, N, Br, Rh", () => {
+    expect(marked(drawn(["O", "N", "Br", "Rh"]), [under("12")])).toEqual([["12", false]]);
+  });
+
+  it("is none where the number's line says more: a value for its variable, a yield, a note, or a word beside it", () => {
+    for (const text of ["12 R = Me", "12, 85%", "12 (trace)"]) expect(marked(st, [under(text)]), text).toEqual([["12", false]]);
+    // (a word "R = Me" on its line, half a height to the right)
+    const twelve = under("12");
+    const beside = { text: "R = Me", box: [twelve.box[2] + 4, twelve.box[1], twelve.box[2] + 34, twelve.box[3]] as B };
+    expect(marked(st, [twelve, beside])).toEqual([["12", false]]);
+  });
+
+  it("is none for a number set inside the structure's box, nor for a member's number", () => {
+    const L = 14.4;
+    const z = drawn(["C", "R"]);
+    const down: P[] = [1, 2, 3].map((k) => ({ x: 100, y: 300 + k * L }));
+    const hanging: PageStructure = { ...z, atoms: [...z.atoms, ...down], bonds: [...z.bonds, [z.atoms[0], down[0]], [down[0], down[1]], [down[1], down[2]]], box: [100, 300, z.box[2], 300 + 3 * L] };
+    expect(marked(hanging, [{ text: "12", box: [118, 330, 128, 338] }])).toEqual([["12", false]]);
+    expect(marked(st, [under("12a")])).toEqual([["12a", false]]);
   });
 });
