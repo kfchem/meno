@@ -2479,6 +2479,20 @@ mention a number, and the card.
   box stays, as one set under a hanging group is. Each structure read with
   no number left takes the caption it won, unless the reading above gives
   that same number there to another structure.
+
+  One drawing with an R group may stand for several compounds, their
+  numbers set in a column under it ("12 R = Me", "13 R = Et", "14 R =
+  Ph"). From the caption a structure read has won, the column is followed
+  down: the next number not granted to any structure, not a bold run
+  mid-line, its top from 0.3 of the last's height above the last's foot
+  to one height below it, its left edge within one height of the last's,
+  its height within a quarter of the last's, and no arrow or "+" nearer
+  it than the lesser of its distance to the last caption plus one height
+  and the mark's own distance to the last caption; each taken goes on to
+  the next. Where the structure holds its won caption's number, it takes
+  each number of the column too, unless a structure of the figure has
+  that number already: one structure then carries several numbers, and
+  each of them shows that drawing.
 - **Each PDF's index** (`utils/compoundIndex`): each number, and every
   structure it is set by - its page, its figure and its key there - in the
   order of the pages, so that a compound drawn again in a later scheme keeps

@@ -799,7 +799,7 @@ const markTo = (marks: PageMarks, b: Box) => Math.min(Infinity, ...marks.segment
 /** A compound's number set on a figure's line - where it lies, the line, and how the line sets it - as a structure's caption may be. */
 type Occurrence = { label: string; box: Box; line: WordLine; shape: CaptionShape };
 /** A structure's wish for an occurrence in one of its places, and what it costs: the lower, the likelier its caption. */
-type Wish = { key: string; read: boolean; occurrence: Occurrence; cost: number };
+type Wish = { key: string; read: boolean; occurrence: Occurrence; cost: number; column?: Occurrence[] };
 
 /**
  * The caption each structure of a figure wins (docs/PDF.md, *A compound's number*). Each line of the figure's words that are no atom's
@@ -883,14 +883,56 @@ function captionsWon(structures: readonly PageStructure[], lines: readonly WordL
     used.add(w.occurrence);
     if (w.read) won.set(w.key, w);
   }
+  // (one drawing with an R group standing for several compounds: the numbers set in a column under its caption, each its own line)
+  for (const w of won.values()) {
+    const column = columnBelow(w.occurrence, fit, used, marks);
+    if (column.length) w.column = column;
+  }
   return won;
+}
+
+/** How far below the last caption of a column the next may begin, and how far its left edge may stand from the last's: in its heights. */
+const COLUMN_GAP = 1;
+const COLUMN_LEFT = 1;
+/** How much a column's captions' heights may differ: a share of the last's. */
+const COLUMN_SIZE = 0.25;
+
+/**
+ * A column of captions under one structure's won caption (one drawing with an R group, its compounds' numbers listed under it, "12 R =
+ * Me", "13 R = Et"): from the won caption down, each next occurrence not granted nor taken (`used`, which it adds to), not a bold run,
+ * its top from 0.3 of the last's height above the last's foot to `COLUMN_GAP` heights below it, its left edge within `COLUMN_LEFT`
+ * heights of the last's, its height within `COLUMN_SIZE` of the last's, and no arrow nor "+" nearer it than the lesser of its distance
+ * to the last caption and a height, and the mark's to the last caption. In order, top down.
+ */
+function columnBelow(won: Occurrence, fit: readonly Occurrence[], used: Set<Occurrence>, marks: PageMarks): Occurrence[] {
+  const column: Occurrence[] = [];
+  let last = won;
+  for (;;) {
+    const h = last.box[3] - last.box[1];
+    const next = fit.find(
+      (o) =>
+        !used.has(o) &&
+        o.shape !== "bold-run" &&
+        o.box[1] >= last.box[3] - 0.3 * h &&
+        o.box[1] <= last.box[3] + COLUMN_GAP * h &&
+        Math.abs(o.box[0] - last.box[0]) <= COLUMN_LEFT * h &&
+        Math.abs(o.box[3] - o.box[1] - h) <= COLUMN_SIZE * h &&
+        markTo(marks, o.box) >= Math.min(markTo(marks, last.box), boxToBox(o.box, last.box) + h),
+    );
+    if (!next) return column;
+    used.add(next);
+    column.push(next);
+    last = next;
+  }
 }
 
 /**
  * A figure's numbers read word by word (`kept`), weighed against the captions its structures won: a number inside its structure's box,
  * set plain, is an atom's locant - none - where the structure won another number below or beside it and the inside one is shorter than
  * `LOCANT_SMALLER` of it, or the won one's line is set (partly) bold; a bold number inside is kept, as one set under a hanging group is.
- * Then each structure with no number left takes the caption it won, unless the words give that same number to another structure.
+ * Then each structure with no number left takes the caption it won, unless the words give that same number to another structure; and
+ * where a structure holds its won caption's number, it takes the numbers of the column under that caption (`columnBelow`) too, each
+ * that no structure of the figure has.
  */
 function withCaptions(structures: readonly PageStructure[], kept: readonly CompoundLabel[], won: ReadonlyMap<string, Wish>, lines: readonly WordLine[]): CompoundLabel[] {
   const middle = (b: Box) => ({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
@@ -912,6 +954,12 @@ function withCaptions(structures: readonly PageStructure[], kept: readonly Compo
     const o = w.occurrence;
     if (out.some((l) => l.key !== key && l.label === o.label && Math.hypot(l.box[0] - o.box[0], l.box[1] - o.box[1]) <= o.box[3] - o.box[1])) continue;
     out.push({ label: o.label, box: o.box, key });
+  }
+  // (a column's numbers, each to the structure whose won caption heads it - where it holds that number - unless a structure of the
+  //  figure has that number already: one drawing then stands for each)
+  for (const [key, w] of won) {
+    if (!w.column || !out.some((l) => l.key === key && l.label === w.occurrence.label)) continue;
+    for (const o of w.column) if (!out.some((l) => l.label === o.label)) out.push({ label: o.label, box: o.box, key });
   }
   return out;
 }

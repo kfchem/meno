@@ -662,4 +662,48 @@ describe("a structure's caption, sought from the structure's side", () => {
       expect(labelled([hanging([[{ x: 116, y: 350 }, { x: 146, y: 350 }]])], [at("12 85%", 118, 330)])).toEqual([]);
     });
   });
+
+  describe("a column of numbers under one drawing with an R group", () => {
+    const st = zigzag("0:0", 100);
+    const left = mid(st) - 22;
+    /** The column's lines, 8 high, left edges aligned, the first 4 below the structure, each `gaps[k]` below the one before (2: set as lines are). */
+    const column = (gaps = [2, 2]) => {
+      const tops = [st.box[3] + 4];
+      for (const g of gaps) tops.push(tops[tops.length - 1] + 8 + g);
+      return ["12 R = Me", "13 R = Et", "14 R = Ph"].map((text, k) => ({ text, box: [left, tops[k], left + 5 * text.length, tops[k] + 8] as B }));
+    };
+
+    it("gives each number of the column that drawing", () => {
+      expect(labelled([st], column())).toEqual([
+        ["12", "0:0"],
+        ["13", "0:0"],
+        ["14", "0:0"],
+      ]);
+    });
+
+    it("ends the column at a line set more than a height below the last, or one an arrow or a \"+\" lies nearer", () => {
+      expect(labelled([st], column([2, 16]))).toEqual([
+        ["12", "0:0"],
+        ["13", "0:0"],
+      ]);
+      // (a "+" left of the second line: nearer its number than the first caption is)
+      const lines = column();
+      const plus: PageMarks = { segments: [], points: [{ x: lines[1].box[0] - 5, y: (lines[1].box[1] + lines[1].box[3]) / 2 }], boxes: [] };
+      expect(labelled([st], lines, plus)).toEqual([["12", "0:0"]]);
+    });
+
+    it("gives no number another structure of the figure has, and none where the structure did not win the first", () => {
+      const other = zigzag("0:1", 300);
+      const thirteen = { text: "13", box: [mid(other) - 5, other.box[3] + 6, mid(other) + 5, other.box[3] + 14] as B };
+      expect(labelled([st, other], [...column(), thirteen])).toEqual([
+        ["13", "0:1"],
+        ["12", "0:0"],
+        ["14", "0:0"],
+      ]);
+      // (a "+" nearer the first caption than the structure: no caption won, so no column)
+      const lines = column();
+      const plus: PageMarks = { segments: [], points: [{ x: lines[0].box[0] - 1, y: (lines[0].box[1] + lines[0].box[3]) / 2 }], boxes: [] };
+      expect(labelled([st], lines, plus)).toEqual([]);
+    });
+  });
 });
