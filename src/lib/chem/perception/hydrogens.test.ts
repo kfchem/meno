@@ -69,6 +69,14 @@ describe("valenceOrder", () => {
   it("is a bond's order; none for a dative, coordination or hydrogen bond, but two at a carbon that lends its pair", () => {
     expect([valenceOrder({ order: 2 }), valenceOrder({ order: 1, dative: true }, "N"), valenceOrder({ order: 1, coordination: true }, "C"), valenceOrder({ order: 1, hydrogen: true })]).toEqual([2, 0, 2, 0]);
   });
+  it("takes two of the valence of the atom a non-metal's pair is lent to, unless it has an empty place for it", () => {
+    // (Me3N->O: the O takes the N's pair as two of its valence - an N-oxide's O, O- beside N+, has no H; H3N->BH3's B has an empty place,
+    //  and keeps its three H; a Pt takes ligands' pairs and is counted against no valence; Ph3P->CH2's carbon takes two, as an ylide's)
+    expect([valenceOrder({ order: 1, dative: true }, "O", "N"), valenceOrder({ order: 1, dative: true }, "S", "P"), valenceOrder({ order: 1, dative: true }, "B", "N")]).toEqual([2, 2, 0]);
+    expect([valenceOrder({ order: 1, dative: true }, "Pt", "N"), valenceOrder({ order: 1, dative: true }, "Al", "O"), valenceOrder({ order: 1, dative: true }, "C", "P")]).toEqual([0, 0, 2]);
+    // (a pair a metal lends, or a coordination bond, takes none of a non-carbon's valence, as before)
+    expect([valenceOrder({ order: 1, dative: true }, "N", "Fe"), valenceOrder({ order: 1, coordination: true }, "O", "N")]).toEqual([0, 0]);
+  });
 });
 
 /** A graph from atoms written "el", "el+", "el-", "el." (a doublet), "el:" (a triplet), "elH2" (its hydrogens given), and bonds [a, b, order, kind?]. */
@@ -113,6 +121,16 @@ describe("hydrogenCounts: the one count on a graph", () => {
     expect(hydrogenCounts(...graph(["C", "O", "Ni"], [[0, 1, 3], [0, 2, 1, "coordination"]]))).toEqual([0, 0, 0]);
     // (an NHC: its carbon's two bonds to N and the pair it lends)
     expect(hydrogenCounts(...graph(["C", "N", "N", "Pd"], [[0, 1, 1], [0, 2, 1], [0, 3, 1, "dative"]]))[0]).toBe(0);
+  });
+
+  it("gives the atom a non-metal's pair is lent to two of its valence: Me3N->O's and Me3P->S's O and S no H", () => {
+    // (an N-oxide's O is O- beside N+, three lone pairs and no H; drawn by an arrow it is the same atom - so too a phosphine sulfide's S)
+    const nOxide = graph(["N", "C", "C", "C", "O"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1, "dative"]]);
+    expect(hydrogenCounts(...nOxide)).toEqual([0, 3, 3, 3, 0]);
+    const sulfide = graph(["P", "C", "C", "C", "S"], [[0, 1, 1], [0, 2, 1], [0, 3, 1], [0, 4, 1, "dative"]]);
+    expect(hydrogenCounts(...sulfide)).toEqual([0, 3, 3, 3, 0]);
+    // (an ylide drawn Ph3P->CH2: its carbon two H, as before; the arrow the other way round, O->N, gives the N none of the O's pair's H)
+    expect(hydrogenCounts(...graph(["P", "C"], [[0, 1, 1, "dative"]]))).toEqual([3, 2]);
   });
 
   it("counts a hydrogen bond, and a bond type past four, as nothing", () => {

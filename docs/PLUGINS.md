@@ -57,7 +57,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | --- | --- | --- |
 | Files | read a kind; write a kind | Meno (MOL, SDF, RXN, XYZ, cube; MOL, SDF, RXN, SVG); each program's own plugin, for its program's outputs; cclib, as a reading of its own; PySCF - see FILE-IO.md |
 | Chemistry (core) | Structures from SMILES, and SMILES from structures | RDKit (its worker's `from_smiles`, `to_smiles`) |
-| Chemistry (core) | the checks: hydrogens, valence, aromatic rings (one role since 2026-10-10: one request gives them all). R/S, E/Z and an axis's Ra/Sa are Meno's own (docs/CIP.md), on the drawing and in 3D: what the plugin sends of them is never read | RDKit (`analyse`) |
+| Chemistry (core) | the checks: what the toolkit makes of a structure, for *Check structures* (one role since 2026-10-10). Too many bonds is Meno's own rule (EDITOR-2D.md, *Too many bonds is one rule*), on the drawing, in *Check structures* and *Enumerate*: the valences the plugin sends are never read; R/S, E/Z and an axis's Ra/Sa are Meno's own too (docs/CIP.md), on the drawing and in 3D | RDKit (`analyse`, which Meno no longer asks; `structure_facts`) |
 | Chemistry (core) | stereoisomers: each of Meno's stereoisomers made in 3D, given whole (and a structure with AND or OR groups, its halves) | RDKit (`stereoisomers`; `stereo_elements`, which Meno no longer asks) |
 | Workflows | new structures from a generative model: the step *Generate* (WORKFLOWS.md) | REINVENT 4 (`run` with no entries; its prior trained on PubChem downloaded besides, `downloads`), sampling on the CPU with the seed set - a whole number from 1 (REINVENT 4 takes 0 as no seed given) - so that the same asking gives the same SMILES; each handed on as sampled, with its NLL and SMILES_state - every one it samples, those it marks a duplicate or could not read among them (its own filter left off, `unique_molecules = false`: which are the same and which are kept are Meno's *Duplicates* and *Filter*), nothing made of it, nothing refused. An option outside what it may be is refused in words, never run as another (2026-11-02) (*Generate*, below) |
 | Chemistry | structures read from pictures (PDF.md, *Stage 5*, part B) | MolScribe, MolNexTR - each standing alone, the chemist choosing which (`read_picture`; a model's trained weights downloaded besides, `downloads`) |
@@ -707,9 +707,9 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   inside RDKit as a single bond, the donor +1 and the acceptor −1
   (`dipolar_adducts`). The total charge and the electrons are the same as
   drawn. Every op reads a drawn adduct so (`read`, `drawing_of_parts`):
-  *Check structures* is given no atom of it with too many bonds and keeps it
-  as drawn, *Descriptors* works it out, and the analysis of a drawing marks
-  no atom of it as having too many bonds. What
+  *Check structures* keeps it as drawn - Meno's own rule marks no atom
+  of it as having too many bonds, an arrow or a plain line alike
+  (EDITOR-2D.md) - and *Descriptors* works it out. What
   the plugin writes of the molecule is of that form, the same molecule
   written as RDKit holds it: its SMILES and the keys made from it
   ([NH3+][BH3-] for H3N→BH3), the SMILES of its stereoisomers, and
@@ -967,8 +967,8 @@ fills.
   role it fills says to add it there (the maintainer, 2026-10-06).
 - **Starting it.** Once set up, the worker starts the first time it is
   asked for, not when Meno starts. In practice that is as soon as a
-  structure is drawn, since the chemical checks run by themselves once
-  it is at hand (`useChemMarks`, `chemAtHand`). Quick Add, opened, starts
+  structure is drawn in 3D or a step asks for it; the drawing's own checks - too many
+  bonds, R and S - are Meno's and start no plugin. Quick Add, opened, starts
   what reads a SMILES the same way, so that the first SMILES typed waits
   for no start (`startAhead`): only a plugin set up and not taken away,
   never set up or offered from there, and never when a wire's
@@ -1000,8 +1000,7 @@ fills.
   keeps the computer awake, as a running job does, for every worker at
   once; once no worker is on such a request, it is let go 3 s later,
   unless a request comes meanwhile (the next round of a step). A quick
-  request, such as the checks made as a structure is drawn, holds
-  nothing. Settings, *Calculations*, "Keep the computer awake while
+  request holds nothing. Settings, *Calculations*, "Keep the computer awake while
   calculations run" holds for this too: off, nothing is held. The page loaded anew -
   reloaded while a worker held it - lets go of what the page before held.
 - **Held on a request.** A worker answers one request at a time, in the
@@ -1153,14 +1152,15 @@ The same for every plugin and for Meno's own parts:
     out again (LAYOUT-2D.md, *A structure from a plugin*). A plugin that
     sends none is read as before, its block's wedges read as a file's;
     `analyse {molblock}`
-    (the checks, R/S and E/Z among them); `structure_facts {structures:
+    (the checks, R/S and E/Z among them: no longer asked - too many bonds
+    is Meno's own rule); `structure_facts {structures:
     [{molblocks}]}` (what the toolkit makes of each structure drawn, its
     parts read as one, as facts for Meno's *Check structures* to decide on
-    - each atom's `el`, atomic number `z`, `charge`, the `valence` it gives
-    it and the `most` it could be, its unpaired electrons `radicals` and
-    its `part`; and `problem`, what it could not make sense of, in its
-    words - or `{"read": false}`, none of it judged; workflow/
-    checkStructures); `stereo_elements {molblocks}` (every element of a
+    - each atom's `el`, atomic number `z`, `charge`, its unpaired electrons
+    `radicals` and its `part`, and the `valence` it gives it and the
+    `most` it could be, which Meno does not read; and `problem`, what it
+    could not make sense of, in its words - or `{"read": false}`, none of
+    it judged; workflow/checkStructures); `stereo_elements {molblocks}` (every element of a
     structure that could be stereogenic, as the toolkit perceives it - its
     `kind`, the atom or bond it is `at` and its `state`: `specified`,
     `unspecified`, or `unknown`, drawn as not known - none left out; what

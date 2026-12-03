@@ -1,8 +1,8 @@
 /**
  * Enumerate as a step, run from the store with a plugin standing in for
- * the checks and the stereoisomers (docs/WORKFLOWS-FOUNDATION.md, *Valence,
- * and stereocentres left open*): what it was checked on is what it makes,
- * and Stop stops it while its products are asked about.
+ * the stereoisomers (docs/WORKFLOWS-FOUNDATION.md, *Valence, and
+ * stereocentres left open*): its valence checked by Meno's own rule, and
+ * Stop stops it while its products are asked about.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,21 +55,23 @@ describe("Enumerate as a step, its checks at hand", () => {
     letGo = [];
   });
 
-  it("makes what it checked: lists typed on while it is checked are not made, and the card says it has changed", async () => {
-    held.analyse = true;
+  it("checks the valence by Meno's own rule, asking no plugin, and says so", async () => {
     const { st, step } = page("R1: Me\nCl");
-    const run = st().runStep(step);
-    await vi.waitFor(() => expect(letGo.length).toBeGreaterThan(0));
-    // (an option added while the checks were asked: one they never saw)
-    st().updateStep(step, { options: { lists: "R1: Me\nCl\nEt" } });
-    held.analyse = false;
-    while (letGo.length) letGo.shift()!();
-    await run;
+    await st().runStep(step);
     const ran = st().steps.find((s) => s.id === step)!.ran!;
     expect(ran.ok).toBe(true);
     expect(ran.said).toMatch(/^2 made · Duplicates judged by Meno's identity/);
-    expect(ran.said).toContain("Valence checked by Stand-in");
+    expect(ran.said).toContain("Valence checked");
+    expect(held.asked).not.toContain("analyse");
     expect(st().sets.find((b) => b.made?.step === step && b.made.exit === "out")!.members).toHaveLength(2);
+  });
+
+  it("stops before it makes anything where an option has too many bonds, naming it", async () => {
+    const { st, step } = page("R1: Me\n*F(C)");
+    await st().runStep(step);
+    const ran = st().steps.find((s) => s.id === step)!.ran!;
+    expect(ran.ok).toBe(false);
+    expect(ran.said).toContain('R1, option 2 ("*F(C)"): Too many bonds: a valence of 2, where fluorine takes at most 1.');
   });
 
   it("is stopped while Meno reads its products for configurations left open: nothing put in, and said to have stopped", async () => {

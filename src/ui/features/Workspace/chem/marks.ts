@@ -1,6 +1,6 @@
 /**
- * Marks on a structure: atoms with more bonds than they can have, as the
- * plugin that does the checks says; R and S at stereocentres, E and Z at
+ * Marks on a structure: atoms with more bonds than they can have, by Meno's
+ * one rule (lib/chem/perception/overBonded); R and S at stereocentres, E and Z at
  * double bonds and odd cumulenes, and Ra and Sa at axes of chirality
  * (BINAP's, an allene's), Meno's own (chem/cipMarks).
  * A ring round an atom with too many bonds is the editor's, never in a
@@ -9,12 +9,9 @@
  * maintainer's ruling of 2026-10-21, reversing that of 2026-10-10, which
  * kept them out of every picture.
  */
-import type { Analysis } from "../../../../lib/roles/client";
-import { isElementSymbol, molIndex } from "../../../../lib/roles/molblock";
-import { writtenElements } from "../../../../lib/chem/molWriter";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { overBondedDrawn, writtenElements } from "../../../../lib/chem/molWriter";
 import { ELEMENTS } from "../../../../lib/chem/elements";
-import { isMetal } from "../../../../lib/layout/perceive";
-import { readAs } from "./drawing";
 import type { Model } from "../store/types";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { labelBox, labelSetOf, runsWidth, type LayoutOptions, type TextItem, type TextRun } from "../../../../lib/chem/layout2d";
@@ -64,27 +61,26 @@ export const NO_MARKS: ChemMarks = {
 };
 
 /**
- * The plugin's answer about `model`, by the ids of its atoms and bonds: its
- * valence warnings - its stereo descriptors never read, Meno's own being
- * the page's (chem/cipMarks).
+ * The atoms of `model` with more bonds than they can have, by id, each with
+ * its valence and the most its element takes - Meno's one rule, as a file
+ * written of the drawing has it (lib/chem/molWriter `overBondedDrawn`:
+ * each label as the atoms it stands for, a halide bridging two metals or a
+ * donor on a metal not marked, a pair lent counted at the atom it is lent
+ * to). No plugin is asked: the ring comes with the drawing.
  */
-export function marksOf(model: Model, analysis: Analysis): ChemMarks {
-  const { atoms } = molIndex(model);
-  const marks: ChemMarks = {
-    valence: new Map(),
-    centres: new Map(),
-    doubleBonds: new Map(),
-  };
+export function marksOf(model: Model): ChemMarks {
+  const marks: ChemMarks = { valence: new Map(), centres: new Map(), doubleBonds: new Map() };
+  const over = overBondedDrawn(model);
+  if (!over.size) return marks;
   // (each label's element as written out - the group's atom in its place: made once, and only where a label has too many bonds)
   let written: Map<number, string> | undefined;
-  for (const a of analysis.atoms) {
-    const atom = atoms[a.index];
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  for (const [id, o] of over) {
+    const atom = byId.get(id);
     if (!atom) continue;
-    if (a.valenceError && !bridgesMetals(model, atom, a.valenceError) && !takesArrows(model, atom, a.valenceError)) {
-      const label = atom.abbrev || !isElementSymbol(atom.el);
-      const as = label ? (written ??= writtenElements(model)).get(atom.id) : undefined;
-      marks.valence.set(atom.id, as ? { ...a.valenceError, as } : a.valenceError);
-    }
+    const label = atom.abbrev || !isElementSymbol(atom.el);
+    const as = label ? (written ??= writtenElements(model)).get(id) : undefined;
+    marks.valence.set(id, { valence: o.valence, ...(o.most != null ? { most: o.most } : {}), ...(as ? { as } : {}) });
   }
   return marks;
 }
@@ -122,46 +118,6 @@ export function shownMarks(
   const only = <T>(of: Map<number, T>, asked: ReadonlySet<number>, then: ReadonlySet<number>) =>
     new Map([...of].filter(([id]) => asked.has(id) && (fresh || then.has(id))));
   return { centres: only(marks.centres, now.atoms, askedThen.atoms), doubleBonds: only(marks.doubleBonds, now.bonds, askedThen.bonds) };
-}
-
-/** The halogens: group 17, by atomic number. */
-const HALOGEN = new Set(ELEMENTS.filter((e) => [9, 17, 35, 53, 85, 117].includes(e.number)).map((e) => e.symbol));
-
-/**
- * A halogen bridging metals - μ-Cl in [Pd(allyl)Cl]2, drawn with a plain
- * bond to each Pd - has no more bonds than it can have (the maintainer,
- * 2026-10-18): its bonds to metals count as the dative bonds they are, so
- * that what it is checked by is its bonds to the rest - none, or the one it
- * has as usual. A halogen bonded past that to non-metals (two carbons) is
- * marked still.
- */
-function bridgesMetals(model: Model, atom: Model["atoms"][number], p: ValenceProblem): boolean {
-  if (!HALOGEN.has(readAs(atom))) return false;
-  const byId = new Map(model.atoms.map((a) => [a.id, a]));
-  let toMetals = 0;
-  for (const b of model.bonds) {
-    const other = b.a === atom.id ? b.b : b.b === atom.id ? b.a : null;
-    if (other == null) continue;
-    const o = byId.get(other);
-    if (o && isMetal(readAs(o))) toMetals += b.order;
-  }
-  return toMetals > 0 && p.valence - toMetals <= (p.most ?? 1);
-}
-
-/**
- * An atom a dative bond is drawn into - BH3 in H3N→BH3, AlCl3 taking an
- * ether's O - has no more bonds than it can have for that: the pair is the
- * donor's, so the bond takes none of its valence (`valenceOrder`), as it
- * takes none of the donor's. The checks plugin counts a dative bond on the
- * atom it points to, and so is checked here by its bonds to the rest; a
- * coordination bond drawn as a plain line is written as one from `a` to
- * `b`, and counted alike. An atom with too many bonds besides is marked
- * still.
- */
-function takesArrows(model: Model, atom: Model["atoms"][number], p: ValenceProblem): boolean {
-  if (p.most == null) return false;
-  const into = model.bonds.filter((b) => b.b === atom.id && b.a !== atom.id && (b.dative || b.coordination) && b.order === 1).length;
-  return into > 0 && p.valence - into <= p.most;
 }
 
 const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));

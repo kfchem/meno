@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chemMolblock } from "../roles/molblock";
-import { overBonded, takesLabelPair, type WriterModel } from "./molWriter";
+import { overBondedDrawn, takesLabelPair, type WriterModel } from "./molWriter";
 import { takesLentPair } from "./perception/elements";
 
 /**
@@ -24,14 +24,14 @@ describe("a ligand label's bond", () => {
     const m = model([[1, "PPh3"], [2, "C"], [3, "C"]], [[1, 2, 1], [2, 3, 1]]);
     expect(bondLines(m)[0]).toBe("1 1 1 2");
     expect(bondLines(m).some((l) => l.includes("DISP=COORD"))).toBe(false);
-    expect([...overBonded(m)]).toEqual([]);
+    expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
   it("to the carbon between two is a single bond each: tBu3P-CH2-PtBu3", () => {
     const m = model([[1, "PtBu3"], [2, "C"], [3, "PtBu3"]], [[1, 2, 1], [2, 3, 1]]);
     expect(bondLines(m).slice(0, 2)).toEqual(["1 1 1 2", "2 1 2 3"]);
     expect(bondLines(m).some((l) => l.includes("DISP=COORD"))).toBe(false);
-    expect([...overBonded(m)]).toEqual([]);
+    expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
   it("is written as the same atoms drawn out are: P bonded to the carbon by a single bond", () => {
@@ -56,7 +56,7 @@ describe("a ligand label's bond", () => {
   it("to boron is a coordination bond still: Ph3P->BH3 drawn without charges", () => {
     const m = model([[1, "B"], [2, "PPh3"]], [[1, 2, 1]]);
     expect(bondLines(m)[0]).toBe("1 9 1 2 DISP=COORD");
-    expect([...overBonded(m)]).toEqual([]);
+    expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
   it("drawn double stays a double bond, lending nothing: Ph3P=CH-CH3 and Ph3P=O", () => {
@@ -69,7 +69,7 @@ describe("a ligand label's bond", () => {
     const block = chemMolblock(m);
     expect(block).toMatch(/V30 1 P [^\n]* CHG=1\n/);
     expect(bondLines(m)[0]).toBe("1 1 1 2");
-    expect([...overBonded(m)]).toEqual([]);
+    expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 });
 

@@ -257,13 +257,16 @@ describe("a plugin's step on structures drawn", () => {
     const { step, rest } = await ran("check-structures");
     expect(step.ran).toMatchObject({ ok: true, said: "3 of 3 kept" });
     expect(rest!.structures).toEqual([]);
-    // (one a radical, one with a carbon of five bonds: set aside, saying why in Meno's words)
+    // (one a radical, set aside in Meno's words; one the plugin gives a carbon of five bonds, though each structure drawn is a C-O with
+    //  nothing over by Meno's rule: the plugin's valences are not read - kept - but what its toolkit could not make sense of is said in its words)
     const radical = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 3, most: 4, radicals: 1, part: 0 }] };
-    const five = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 5, most: 4, radicals: 0, part: 0 }], problem: "SANITIZE_PROPERTIES" };
+    const five = { read: true, atoms: [{ el: "C", z: 6, charge: 0, valence: 5, most: 4, radicals: 0, part: 0 }] };
     facts = () => [FINE, radical, five];
     const found = await ran("check-structures");
-    expect(found.step.ran).toMatchObject({ ok: true, said: "1 of 3 kept \u00b7 2 set aside (1: radical; 1: valence)" });
-    expect(found.rest!.records).toEqual([{ status: { aside: "a radical: unpaired electrons on C" } }, { status: { aside: "an atom with more bonds than it can have (C)" } }]);
+    expect(found.step.ran).toMatchObject({ ok: true, said: "2 of 3 kept \u00b7 1 set aside (1: radical)" });
+    expect(found.rest!.records).toEqual([{ status: { aside: "a radical: unpaired electrons on C" } }]);
+    facts = () => [FINE, FINE, { ...five, problem: "SANITIZE_PROPERTIES" }];
+    expect((await ran("check-structures")).rest!.records).toEqual([{ status: { aside: "Sketchkit could not read it (SANITIZE_PROPERTIES)" } }]);
     // (one the toolkit could not read at all: said in its name)
     facts = () => [FINE, FINE, { read: false }];
     expect((await ran("check-structures")).rest!.records).toEqual([{ status: { aside: "Sketchkit could not read it" } }]);

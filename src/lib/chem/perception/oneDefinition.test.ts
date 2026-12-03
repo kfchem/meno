@@ -52,6 +52,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   "centre elements": /^(?:export )?(?:function|const) (CENTRE_ELEMENTS|CENTRES)\b/,
   // where two groups at a place are alike, the one test every comparison of configurations asks (perception/stereo/alike.ts `alikeIn`)
   "alike groups": /^(?:export )?(?:function|const) (alikeIn|twoAlike|groupsAlike)\b/,
+  // too many bonds: the one rule (perception/overBonded.ts) - no judge of its own beside it, the page's, a file's or a figure's
+  "too many bonds": /^(?:export )?(?:function|const) (overBonded|tooMany|mostTaken|bridgesMetals|takesArrows|IODINE_TAKES|MANY_JUDGED)\b/,
 };
 
 /**
