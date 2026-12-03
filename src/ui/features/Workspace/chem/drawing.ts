@@ -77,6 +77,37 @@ export function wedgesStating(model: Model): Map<number, { at: number; stereo: "
   return out;
 }
 
+/** A single bond drawn as a line with no wedge of its own - hashes drawn as a line, a bold line (or a near edge's look) - as lib/layout/drawingOf takes one. */
+const isLine = (b: Bond) => b.order === 1 && b.stereo !== "up" && b.stereo !== "down" && (b.display === "hashed" || b.display === "bold" || b.display === "wedge");
+
+/** Each line (`isLine`) read as stating a centre (`wedgesStating`), by bond id: that centre, by atom id. None read where no bond is a line. */
+export function linesStating(model: Model): Map<number, number> {
+  if (!model.bonds.some(isLine)) return new Map();
+  const line = new Set(model.bonds.filter(isLine).map((b) => b.id));
+  return new Map([...wedgesStating(model)].flatMap(([id, s]) => (line.has(id) ? [[id, s.at] as const] : [])));
+}
+
+/**
+ * `model` with each bond read as stating a centre written as the wedge it states, narrow at that centre (`wedgesStating`): a line - hashes
+ * or a bold line - and a hashed wedge the wrong way round, narrow at its end group. What a reader that knows only wedges is handed - 3D,
+ * a file, the clipboard, the plugin - so that it takes the configuration the page reads and labels, from the one reading. The model
+ * itself where none is drawn so.
+ */
+function statedAsWedges(model: Model): Model {
+  if (!model.bonds.some((b) => isLine(b) || (b.order === 1 && b.stereo === "down"))) return model;
+  const stating = wedgesStating(model);
+  const degree = degrees(model.bonds);
+  let changed = false;
+  const bonds = model.bonds.map((b) => {
+    const s = stating.get(b.id);
+    if (!s || (!isLine(b) && b.stereo === s.stereo && narrowEnd(b, degree) === s.at)) return b;
+    changed = true;
+    const { display: _look, ...rest } = b;
+    return { ...(isLine(b) ? rest : b), stereo: s.stereo, narrow: s.at };
+  });
+  return changed ? { ...model, bonds } : model;
+}
+
 /** `b` with `c` made: its narrow end and look set, or taken away, where `c` names them. */
 export function withWedgeChange(b: Bond, c: WedgeChange): Bond {
   const out: Bond = { ...b, ...(c.stereo !== undefined ? { stereo: c.stereo } : {}) };
@@ -174,7 +205,8 @@ function endOnPairs(model: Model): { back: number; at: Model["atoms"][number] }[
 }
 
 /**
- * The structure for a reader that knows only wedges: as it is, and for each
+ * The structure for a reader that knows only wedges: as it is, each line
+ * read as a wedge written as that wedge (`statedAsWedges`), and for each
  * centre a perspective drawing shows, a wedge that says it - on a bond out
  * of it, or on an H added for the purpose (after every atom there is, so
  * the atoms there are keep their places in a MOL file). A ring drawn in
@@ -184,7 +216,9 @@ function endOnPairs(model: Model): { back: number; at: Model["atoms"][number] }[
  * asks nothing of stereochemistry (the valence marks): reading every ring
  * of a page is not done on the page's own thread for nothing.
  */
-export function forFlatReaders(given: Model, recognised = true): WriterModel {
+export function forFlatReaders(drawnGiven: Model, recognised = true): WriterModel {
+  // (each line read as stating a centre written as the wedge it states: the reading the page labels, the one reading)
+  const given = statedAsWedges(drawnGiven);
   if (!given.atoms.some((a) => a.z != null) && !(recognised && holdsRing(given))) return given;
   const drawn = drawingOf(given);
   // (each centre a perspective drawing shows written from what the drawing keeps, where it keeps any - 3D and the files take the

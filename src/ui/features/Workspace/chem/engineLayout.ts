@@ -34,7 +34,7 @@ import { allylChain } from "./eta";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { relayout, emptyWorkspaceDocument, type Relayout } from "../document";
 import type { Bond, Model } from "../store/types";
-import { degrees, drawingOf, readAs } from "./drawing";
+import { degrees, drawingOf, linesStating, readAs } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
@@ -619,10 +619,15 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const want = boldOnes.has(key) ? "bold" : dashedOnes.has(key) ? "dashed" : undefined;
     return want === b.display || (!want && b.display !== "bold" && b.display !== "wedge") ? null : { display: want };
   };
+  // (a line - hashes drawn as a line, a bold line - read as the wedge it states at a centre the engine puts its own wedge on: plain, the
+  //  engine's wedge stating that centre, so that no centre is stated twice: chem/drawing `linesStating`)
+  const wedgedHere = new Set(laid.wedges.filter((w) => !kept.projected.has(w.from)).map((w) => ids[w.from]));
+  const stated = linesStating(part);
   const bonds: Relayout["bonds"] = model.bonds.flatMap((b): Relayout["bonds"] => {
     if (!inPart.has(b.a) || !inPart.has(b.b) || gone.has(b.a) || gone.has(b.b)) return [];
     const w = wedgeOn.get(b.id);
-    const d = display(b);
+    const at = stated.get(b.id);
+    const d = at != null && wedgedHere.has(at) ? { display: undefined } : display(b);
     if (w) return [{ id: b.id, stereo: w.stereo, narrow: w.narrow, ...d }];
     // (a wedge on a group of a projection's centre is read as it was drawn: out, behind)
     const onProjection = kept.projected.has(indexOf.get(b.a) ?? -1) || kept.projected.has(indexOf.get(b.b) ?? -1);

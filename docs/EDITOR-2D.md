@@ -1464,7 +1464,12 @@ Both go together, because both touch every layer.
   narrower - are such a line, and its bold bars such a bold bond.
   Turning such a line over (exchanging wedges) makes it the wedge it then
   states, its look let go; Clean-up lays out what it reads, its own
-  wedges placed, and a line it puts no wedge on stays as drawn.
+  wedges placed, and a line that states a centre Clean-up puts its wedge
+  on is made plain, so that the centre is stated once; a line that states
+  nothing stays as drawn. What 3D is made from, and what a file, the
+  clipboard and a plugin are handed, carries each line read as the wedge
+  it states (`forFlatReaders`): the configuration the page reads and
+  labels, so 3D asks nothing of such a centre.
 - **A wedge's narrow end is kept by atom** (`Bond.narrow`). A wedge or
   hashes, and a ring's bond in perspective, are narrow at the atom they
   were drawn, read or laid out narrow at, and stay so while bonds are
