@@ -32,8 +32,10 @@ export type DiagramLevel = {
   value: number;
   lowestOf: number;
   lowest: { row: number; entry?: string; number?: number; imaginary?: number[] | "not computed" };
-  /** Where it holds several compounds - a reactant and a nucleophile apart - each, its energy the sum of theirs: its formula, and its own lowest (the level's `lowest` the first's). */
-  sums?: { formula: string; lowestOf: number; lowest: { row: number; entry?: string; number?: number } }[];
+  /** Where it holds several compounds - a reactant and a nucleophile apart - each, its energy the sum of theirs: its formula, and its own lowest (the level's `lowest` the first's); and in how many bondings its entries are drawn, where several. */
+  sums?: { formula: string; lowestOf: number; lowest: { row: number; entry?: string; number?: number }; bondings?: number }[];
+  /** Where it is one compound whose entries are drawn in several bondings - saddle points found from either end of a path - how many. */
+  bondings?: number;
   /** Its column, where the lines give columns (`Connects` or *Joined by*): its signed distance from the reference along them, the leftmost 0. Absent: as the levels come, one to a column. */
   column?: number;
   /** Its other entries, where *Conformers* is *Every one*: each at its own energy relative to the same reference, in kcal/mol, as the table gives them. */
@@ -182,6 +184,10 @@ const said = (names: readonly string[]) => names.map((n) => `"${n}"`).join(", ")
  * where it cannot be: no such column, or not an energy; a level without it -
  * the other ways it has it said; two levels shown by one name; no such
  * reference; fewer than two levels. Quantities with a symbol are said by it.
+ * With `compounds`, a level's compounds are molecules apart, summed - and
+ * every level must hold the same atoms and charge - save where reading some
+ * of one formula, charge and spin as one compound drawn in several bondings
+ * alone balances them (`oneWhereBalanced`).
  */
 export function diagramOf(
   table: Table,
@@ -220,7 +226,7 @@ export function diagramOf(
 
   // (each level: its compounds - each its rows with a value, its lowest - in the order the levels, and their compounds, first come;
   //  without what each row is, each level one compound, its rows its conformers)
-  type Part = { key: string; elements: readonly string[]; charge: number; multiplicity?: number; values: { v: number; row: number }[]; without: string[] };
+  type Part = { key: string; elements: readonly string[]; charge: number; multiplicity?: number; values: { v: number; row: number }[]; without: string[]; bondings?: number };
   type Gathered = { name: string; parts: Part[]; rows: number[]; named?: string };
   const gathered = new Map<string, Gathered>();
   const named = rowNamer(table);
@@ -239,7 +245,7 @@ export function diagramOf(
   // (in the order Levels lists them, each by the name it gives; the rest after, as they came - a line naming no level, or one listed already, counted)
   const listed = arranged([...gathered.values()], options.levels ?? "");
   if ("why" in listed) return listed;
-  const levels = listed.levels;
+  const levels = compounds ? oneWhereBalanced(listed.levels) : listed.levels;
   const shown = (g: (typeof levels)[number]) => (g.shown ? `"${g.shown}"` : "A level");
   const formula = (p: Part) => formulaWithCharge(p.elements, p.charge);
   // (a part of a level - which, where it holds several - and the level itself)
@@ -285,7 +291,8 @@ export function diagramOf(
     value: (sum(g) - zero) * toKcal,
     lowestOf: g.parts[0].values.length,
     lowest: where(lowest(g.parts[0]).row),
-    ...(g.parts.length > 1 ? { sums: g.parts.map((p) => ({ formula: formula(p), lowestOf: p.values.length, lowest: where(lowest(p).row) })) } : {}),
+    ...(g.parts.length > 1 ? { sums: g.parts.map((p) => ({ formula: formula(p), lowestOf: p.values.length, lowest: where(lowest(p).row), ...(p.bondings ? { bondings: p.bondings } : {}) })) } : {}),
+    ...(g.parts.length === 1 && g.parts[0].bondings ? { bondings: g.parts[0].bondings } : {}),
   }));
   // (a conformer of a level - of one of its compounds - with no value, where others have one: counted)
   const left: ChartLeft[] = [
@@ -368,6 +375,53 @@ export function diagramOf(
 
   const axis: Axis = { name: deltaOf(quantity), unit: "kcal/mol", ...(column.by ? { by: column.by } : {}), ...(column.at ? { at: column.at } : {}) };
   return { kind: "diagram", axis, reference: ref.shown, levels: out, links, left, ...(listed.unlisted.length ? { unlisted: listed.unlisted } : {}) };
+}
+
+/** What a level's compounds hold together: their atoms and charge, as a formula with its charge. */
+const totalOf = (parts: readonly { elements: readonly string[]; charge: number }[]) =>
+  formulaWithCharge(
+    parts.flatMap((p) => p.elements),
+    parts.reduce((n, p) => n + p.charge, 0),
+  );
+
+/** A level's compounds with each class of `classes` taken as one compound - its entries together, in the place of its first - and how many bondings it is drawn in. */
+function mergedParts<P extends { values: unknown[]; without: string[]; bondings?: number }>(parts: readonly P[], classes: readonly (readonly P[])[]): P[] {
+  return parts.flatMap((p) => {
+    const c = classes.find((c) => c.includes(p));
+    if (!c) return [p];
+    return c[0] === p ? [{ ...p, values: c.flatMap((q) => q.values), without: c.flatMap((q) => q.without), bondings: c.length }] : [];
+  });
+}
+
+/**
+ * `levels` as they are - every compound of a level a molecule apart, summed -
+ * where their levels hold the same atoms and charge so, or where no other
+ * reading makes them; else with a level's compounds of one formula, charge
+ * and spin taken as ONE compound drawn in several bondings, where exactly
+ * one such reading makes every level hold the same atoms and charge, and
+ * each level reaches it one way alone. A level's compounds of another
+ * formula, charge or spin are never one. A level of more than four such
+ * classes is read with all apart or all as one.
+ */
+function oneWhereBalanced<P extends { elements: readonly string[]; charge: number; multiplicity?: number; values: unknown[]; without: string[]; bondings?: number }, G extends { parts: P[] }>(
+  levels: readonly G[],
+): G[] {
+  if (new Set(levels.map((g) => totalOf(g.parts))).size < 2) return [...levels];
+  const readings = levels.map((g) => {
+    const byClass = new Map<string, P[]>();
+    for (const p of g.parts) {
+      const k = `${formulaWithCharge(p.elements, p.charge)}|${p.multiplicity ?? ""}`;
+      byClass.set(k, [...(byClass.get(k) ?? []), p]);
+    }
+    const classes = [...byClass.values()].filter((c) => c.length > 1);
+    const choices = classes.length > 4 ? [[], classes] : Array.from({ length: 2 ** classes.length }, (_, m) => classes.filter((_, i) => m & (1 << i)));
+    return choices.map((chosen) => ({ chosen, total: totalOf(mergedParts(g.parts, chosen)) }));
+  });
+  const common = [...new Set(readings[0].map((r) => r.total))].filter((t) => readings.every((rs) => rs.some((r) => r.total === t)));
+  if (common.length !== 1) return [...levels];
+  const taken = readings.map((rs) => rs.filter((r) => r.total === common[0]));
+  if (taken.some((rs) => rs.length !== 1)) return [...levels];
+  return levels.map((g, k) => ({ ...g, parts: mergedParts(g.parts, taken[k][0].chosen) }));
 }
 
 /**
@@ -502,18 +556,25 @@ export function diagramSaid(d: DiagramValue): string {
   const lines = d.left.filter((l) => l.why.includes(NAMING_NONE)).reduce((n, l) => n + l.count, 0);
   const names = left && d.unlisted?.length ? (lines === left ? `: ${d.unlisted.join(", ")}` : `, ${d.unlisted.join(", ")} among them`) : "";
   // (those that sum several compounds, each said)
-  const sums = d.levels.flatMap((l) => (l.sums ? [`${l.name} sums ${l.sums.map((p) => p.formula).join(" + ")}`] : []));
-  return `${d.levels.length} levels \u00b7 relative to ${d.reference}${sums.length ? ` \u00b7 ${sums.join("; ")}` : ""}${left ? ` \u00b7 ${left} left${names}` : ""}`;
+  const sums = d.levels.flatMap((l) => (l.sums ? [`${l.name} sums ${l.sums.map((p) => `${p.formula}${p.bondings ? ` (in ${countWord(p.bondings)} bondings)` : ""}`).join(" + ")}`] : []));
+  // (those that are one compound drawn in several bondings, those alike said together)
+  const bonded = new Map<number, string[]>();
+  for (const l of d.levels) if (l.bondings) bonded.set(l.bondings, [...(bonded.get(l.bondings) ?? []), l.name]);
+  const bondings = [...bonded].map(([n, names]) => `${names.join(", ")}: one compound in ${countWord(n)} bondings`);
+  return `${d.levels.length} levels \u00b7 relative to ${d.reference}${sums.length ? ` \u00b7 ${sums.join("; ")}` : ""}${bondings.length ? ` \u00b7 ${bondings.join("; ")}` : ""}${left ? ` \u00b7 ${left} left${names}` : ""}`;
 }
 
-/** A level's compounds as a workspace's file keeps them, read back: each a formula, a count of one at least and its lowest's row; none where any does not read, or there are fewer than two. */
+/** How many bondings a compound is drawn in, as a workspace's file keeps it: two at least, else none. */
+const bondingsIn = (v: unknown) => (Number.isInteger(v) && (v as number) >= 2 ? { bondings: v as number } : {});
+
+/** A level's compounds as a workspace's file keeps them, read back: each a formula, a count of one at least and its lowest's row, and its bondings where several; none where any does not read, or there are fewer than two. */
 function sumsIn(v: unknown): DiagramLevel["sums"] | undefined {
   if (!Array.isArray(v) || v.length < 2) return undefined;
   const out: NonNullable<DiagramLevel["sums"]> = [];
   for (const p of v as Partial<NonNullable<DiagramLevel["sums"]>[number]>[]) {
     const low = p?.lowest as Partial<DiagramLevel["lowest"]> | undefined;
     if (typeof p?.formula !== "string" || !Number.isInteger(p.lowestOf) || p.lowestOf! < 1 || !low || !Number.isInteger(low.row)) return undefined;
-    out.push({ formula: p.formula, lowestOf: p.lowestOf!, lowest: { row: low.row!, ...(typeof low.entry === "string" ? { entry: low.entry } : {}), ...(Number.isFinite(low.number) ? { number: low.number } : {}) } });
+    out.push({ formula: p.formula, lowestOf: p.lowestOf!, lowest: { row: low.row!, ...(typeof low.entry === "string" ? { entry: low.entry } : {}), ...(Number.isFinite(low.number) ? { number: low.number } : {}) }, ...bondingsIn(p.bondings) });
   }
   return out;
 }
@@ -556,6 +617,7 @@ export function diagramIn(v: unknown): DiagramValue | undefined {
         ...(low.imaginary === "not computed" || (Array.isArray(low.imaginary) && low.imaginary.every(Number.isFinite)) ? { imaginary: low.imaginary } : {}),
       },
       ...(sumsIn(l.sums) ? { sums: sumsIn(l.sums) } : {}),
+      ...bondingsIn(l.bondings),
       ...(Number.isInteger(l.column) && l.column! >= 0 ? { column: l.column } : {}),
       ...(othersIn(l.others) ? { others: othersIn(l.others) } : {}),
       ...(typeof l.named === "string" && l.named ? { named: l.named } : {}),
