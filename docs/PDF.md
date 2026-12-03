@@ -851,7 +851,11 @@ numbers - is background work, and it never stalls a frame:
   bytes (`pdf_figure_raw`) and are unpacked in the worker, so that even
   the parsing of megabytes of them is not done on the drawing's thread.
   What is left there - handing a figure's page over, taking its structures
-  back - is milliseconds.
+  back - is milliseconds. A worker has nothing to draw letters on, so the
+  system's letters that labels drawn as outlines are read against (*Letters
+  drawn as outlines*) are drawn by the window, once, and handed over with
+  each figure: its labels are read as Read as structure reads them, and a
+  figure whose letters are written is read without them.
 - **It waits for the hands to rest** (`lib/core/calm`). Nothing read ahead
   starts while a wheel turns (scroll, a touchpad's pinch), a button is
   down on a drag or a pan, or a touch moves, and for 200 ms after the last
