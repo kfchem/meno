@@ -519,6 +519,8 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   // could be drawn as one whole solid instead)
   const solidToo: number[] = [];
   const wholeToo: number[] = [];
+  // (the systems drawn flat with a bridge across them, in front or behind: bridge.ts)
+  const bridgedFlat = new Set<number>();
   // (a macrocycle bridged across small rings offered drawn from them as
   // well, as one shape more - chosen among the others by the drawing it
   // makes, not by its rings alone: fromSmallRings)
@@ -585,6 +587,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     local.set(i, laid.pos);
     laid.depth?.forEach((d, a) => (depth[a] = d));
     laid.hints?.forEach((m, a) => hints.set(a, m));
+    if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
     if (laid.solid || laid.solidAtoms) {
       upright.add(i);
       for (const a of laid.solidAtoms ?? sys.atoms) solid[a] = true;
@@ -1091,6 +1094,16 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     }
   }
   for (const d of mol.dienes) d.ring.forEach((a, i) => perspective(a, d.ring[(i + 1) % d.ring.length]));
+  // each atom of a system drawn flat with a bridge across it, at its depth
+  // (none with a metal in it or a ring bound face-on to one, whose depth is
+  // set otherwise): a bridgehead's wedge goes on its bond into the bridge
+  // (placeStereo)
+  const bridged = new Map<number, number>();
+  for (const i of bridgedFlat) {
+    const atoms = mol.systems[i].atoms;
+    if (atoms.some((a) => depth[a] == null || solid[a] || faceOn.has(a) || isMetal(mol.el[a]))) continue;
+    for (const a of atoms) bridged.set(a, depth[a]!);
+  }
   // a stereocentre of a solid drawn in perspective shows itself there,
   // with no wedge, wherever the drawing read with its depth, as Meno reads
   // one (drawn.ts), says it as given: the way its bonds go says which way
@@ -1116,7 +1129,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   // (a centre its wedge does not say as Meno reads wedges - left unread, or read only by luck - its
   // H drawn in the widest gap and wedged instead: drawn.ts hydrogensWhereUnread)
   const drawnAtoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
-  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, placeStereo(mol, final, tetra), 1);
+  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged), 1);
   // (none for an allene's axis that sets nothing - an end of two alike groups, 2-methylpenta-2,3-diene's, given by a SMILES or
   //  read from 3D: such a wedge states nothing, and Meno reads none there - chem/perception/symmetry `settingCisTrans`)
   for (const axis of settingAxes(input)) {
@@ -1132,6 +1145,36 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   }
   const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
   return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) }, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults };
+}
+
+/**
+ * The centres' wedges and H's as `placeStereo` puts them, a bridgehead's wedge on its bond into the bridge drawn across its flat
+ * rings (`bridged`) - kept only where no centre then reads otherwise than with the marks put with no bridge known, as Meno reads the
+ * drawing (`misreadCentres`), with its depth and with every depth taken as 0 (a cage's centres, shown by its depth alone, are read
+ * flat as neither); else those marks.
+ */
+function bridgeheadsMarked(
+  input: LayoutInput,
+  mol: Molecule,
+  x: number[],
+  y: number[],
+  depth: (number | null)[],
+  solid: boolean[],
+  pos: Map<number, Point>,
+  tetra: ReadonlyMap<number, Tetrahedral>,
+  bridged: ReadonlyMap<number, number>,
+): Stereo {
+  if (!bridged.size) return placeStereo(mol, pos, tetra);
+  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged);
+  const intoBridge = marked.wedges.some((w) => w.to >= 0 && bridged.has(w.from) && bridged.has(w.to) && bridged.get(w.from) !== bridged.get(w.to));
+  if (!intoBridge) return marked;
+  const plain = placeStereo(mol, pos, tetra);
+  const misread = (z: (number | null)[], stereo: Stereo) => misreadCentres(input, { x, y, depth: z, solid, bold: [], toward: [], dashed: [], ...stereo });
+  const reads = [depth, depth.map((z) => (z == null ? null : 0))].every((z) => {
+    const before = new Set(misread(z, plain));
+    return misread(z, marked).every((m) => before.has(m));
+  });
+  return reads ? marked : plain;
 }
 
 /**

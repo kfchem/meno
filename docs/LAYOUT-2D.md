@@ -995,6 +995,20 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   another centre, the other ring's two then taking them, or failing both,
   one wedge as before. An atom at a spiro and an ordinary fusion at once
   is shown as before.
+- A bridgehead of rings drawn flat with a bridge across them (section 2)
+  that has neither an H to draw nor a bond out of the rings - the
+  quaternary carbon in the middle of morphine - carries its mark on its
+  bond into the bridge, narrow at the bridgehead: a solid wedge where the
+  bridge is drawn in front of the flat rings, hashes where it is drawn
+  behind them; its other ring bonds plain (IUPAC 2006 ST-1.3.3: the
+  bridging bonds marked, never the bridging bonds plain and the mark on
+  another bond). Not where the bridge's first atom is a stereocentre too -
+  a wedge between two centres stays the last choice - nor where Meno's
+  reading of the drawing, with its depth or with every depth taken as
+  none, would then read any centre otherwise than with the mark on
+  another bond: there it is shown as before. Of two such bonds at one
+  bridgehead, the one with more room on its narrower side. A bridgehead
+  with an H or a group out of the rings keeps its mark on that.
 - A stereocentre at a ring fusion with no bond out of the rings gets an
   explicit H, drawn straight up on a wedge or straight down on hashes, as
   a steroid's are - so the page shows the sense as well as the wedge.
