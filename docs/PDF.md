@@ -2583,7 +2583,10 @@ mention a number, and the card.
   structure and its number to the nearest such gap on the right, never an
   edge through a word and the number's own word always whole; a number set
   inside its structure's box, its own word (`utils/pageStructures`
-  `captionRegion`). It is drawn again from the PDF at the scale
+  `captionRegion`). A number taken from a column under a drawing with an
+  R group shows the column's lines from the caption its structure won
+  down to its own, each whole: "28 R = Et" comes with "27 R = Me" above
+  it, the column it was read from. It is drawn again from the PDF at the scale
   the structure alone would be shown at - a point a pixel and a little
   enlarged where small, the structure at most 220 by 150 pixels - so the
   structure is as large as without its caption and the picture reaches

@@ -838,8 +838,17 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
   const lines = words.flatMap((w, wi) => linesOf(w, wi));
   const captionLines = lines.filter((l) => !atomWord(words[l.word]));
   const won = captionsWon(structures, captionLines, marks, usual, usualLine);
+  // (a number taken from a column under its structure's won caption: the column's lines from that caption down to its own, each
+  //  line's region as any caption's - its card shows the column it was read from, no line above it cut)
+  const regionOf = (l: CompoundLabel): Box => {
+    const w = won.get(l.key);
+    const k = w?.column?.findIndex((o) => o.label === l.label && o.box.every((v, i) => v === l.box[i])) ?? -1;
+    if (!w || k < 0) return captionOfLabel(l, structures, lines, captionLines);
+    const regions = [w.occurrence, ...w.column!.slice(0, k + 1)].map((o) => captionOfLabel({ label: o.label, box: o.box, key: l.key }, structures, lines, captionLines));
+    return [Math.min(...regions.map((b) => b[0])), Math.min(...regions.map((b) => b[1])), Math.max(...regions.map((b) => b[2])), Math.max(...regions.map((b) => b[3]))];
+  };
   return withCaptions(structures, kept, won, lines).map((l) => {
-    const c = { ...l, caption: captionOfLabel(l, structures, lines, captionLines) };
+    const c = { ...l, caption: regionOf(l) };
     const st = structures.find((x) => x.key === l.key);
     return st && standsForFamily(l, st, words) ? { ...c, generic: true as const } : c;
   });
