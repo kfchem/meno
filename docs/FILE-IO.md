@@ -766,13 +766,17 @@ How these behave:
     named, and its state, written beside and put in place.
 - **Never over a file another tab holds** (2026-10-21; `writtenWhere`,
   `fileActions.ts`, and `heldElsewhere`, `lib/doc/savers.ts`). A Save As
-  onto the file another tab's workspace is saved to - known by its one
-  true path, however it was written - would write it, and that tab's next
-  save would overwrite it unseen. It is refused, as a save's failure is
-  said, naming the tab as the tab bar does: "Save failed: that file is
-  open in the tab "aspirin.meno"; save there, or close it first." Nothing
-  is written. A tab saving to its own file, or to a file no tab holds, is
-  saved.
+  onto the file another tab's workspace is saved to, was opened from, or
+  is being saved to - known by its one true path, however it was
+  written - would write it, and that tab's next save would overwrite it
+  unseen. It is refused, as a save's failure is said, naming the tab as
+  the tab bar does: "Save failed: that file is open in the tab
+  "aspirin.meno"; save there, or close it first." Nothing is written, and
+  both tabs are as they were. A tab's save holds its file from the moment
+  no other tab is found to hold it until the tab holds it as saved
+  (`writingTo`): so of two saves to one file under way at once, the one
+  that comes to it first is written, and the other refused. A tab saving
+  to its own file, or to a file no tab holds, is saved.
 - **One save at a time** (`lib/doc/saveTurns.ts`). Save or Save As asked for
   while a save of the same workspace is under way waits for it, then runs
   once - however many times it was asked for meanwhile - writing the
@@ -1124,13 +1128,19 @@ work.meno (zip)
   figure.png is not in the file: it could not be read." Job files had
   from nowhere are counted in the same sentence: "Saved, but figure.png
   and 2 files of steps' jobs are not in the file: they could not be
-  read." Where the file saved over is the one
-  it was last saved to, and that still has something of one in it,
-  damaged - or does not read as a workspace at all, so that what it holds
-  is not known - it may be the only copy, and partly to be had: it is first
-  kept beside the new one, as it is, and Save says so: "... The file as it
-  was is kept beside it as aspirin.meno.bak." (`lastHolds`, `workspaceFile`;
-  `write_document` asked with `keep-old`). Never over a copy kept before,
+  read." Save never leaves the chemist with less than they had. Where a
+  save could not carry something into the new file - a file of the
+  workspace's own, or a file of a step's job - and the file saved over is
+  the one it was last saved to, and that still has something of one in
+  it, damaged, or does not read as a whole workspace - cut short, or none
+  at all - so that what it holds is not known, it may be the only copy,
+  and partly to be had: it is first kept beside the new one, as it is, and
+  Save says so: "... The file as it was is kept beside it as
+  aspirin.meno.bak." - with job files alone too: "Saved, but 2 files of
+  steps' jobs are not in the file: they could not be read. The file as it
+  was is kept beside it as aspirin.meno.bak." (`lastHolds`, `workspaceFile`,
+  with the job files' `lost`; `kept_files_where`; `write_document` asked
+  with `keep-old`). Never over a copy kept before,
   which may hold more: `aspirin.meno.bak`, else `aspirin.meno.1.bak`,
   `aspirin.meno.2.bak` and on. The same file under a second name where the
   file system has them (a hard link: everything it had with it), else a
@@ -1292,8 +1302,17 @@ left out, with its size.
   half way left goes as Meno next starts, once it has been untouched for
   some minutes. One the page holds nothing of either is recorded as not
   had, as above, and Save says how many: "Saved, but 2 files of steps'
-  jobs are not in the file: they could not be read." No piece is taken
-  that is larger than a workspace's file may hold.
+  jobs are not in the file: they could not be read." A save that takes
+  every job file from the disk and one that sends some through the page
+  count them by the one rule, and say the same words: a file a job's
+  record names is counted each time no save can put it into the file -
+  in no place Meno looks, and held of nothing by the page - and only
+  then; a file left out under *Don't keep raw outputs* is never counted.
+  One whose only copy was in the file saved over - its job's folder moved
+  to the Trash by an earlier save (WORKFLOWS.md, *A job's folder*) - is counted once
+  that file is written over from outside by one without it, and not
+  before. No piece is taken that is larger than a workspace's file may
+  hold.
 - **Raw outputs can name this computer.** A program's output and its logs
   often hold the user's name, the folders it ran in and the computer's
   name: Gaussian and ORCA print the host they ran on, for one. Meno never

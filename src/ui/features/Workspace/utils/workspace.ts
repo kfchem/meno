@@ -232,10 +232,12 @@ function outputKept<M extends Pick<Molecule3D, "calc">>(m: M, kept: ReadonlySet<
  * those found nowhere else were set down as the page sent them (`staged`:
  * the save's own; none where none was) and about what they all add
  * (`adds`); the files it has that could not be had to keep - each by its
- * name; and whether the file it was last saved to may hold something of
- * those still (`lastHolds`): it has one of them in it, damaged, or it does
- * not read as a workspace at all - so that, saved over, it is kept beside
- * the new one (fileActions).
+ * name; and whether the file it was last saved to may hold something the
+ * save could not carry into the new one - a file of its own, or of a
+ * step's job (`JobsKept`'s `lost`) - still (`lastHolds`): it has one of
+ * them in it, damaged, or it does not read as a whole workspace - cut
+ * short, or none at all - so that, saved over, it is kept beside the new
+ * one (fileActions).
  */
 export type SavedFile = { bytes: Uint8Array; notKept: string[]; lastHolds: boolean; appended: Appended[]; staged: string | null; pending: Piece[]; adds: number };
 
@@ -303,7 +305,9 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   }
   const all = [...wanted.values()];
   const places = savedPath && isWorkspaceFile(savedPath) ? [savedPath] : [];
-  const { found, holds } = all.length && target ? await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, all.map((w) => w.asked), whole) : await NOWHERE("", null, [], all.map((w) => w.asked), whole);
+  // (the steps' job files it has from nowhere: asked of too, so that the file last saved to is looked at where they alone are not carried)
+  const lost = jobs?.lost ?? [];
+  const { found, holds } = (all.length || lost.length) && target ? await where(target, savedPath && isWorkspaceFile(savedPath) ? savedPath : null, places, all.map((w) => w.asked), whole, lost) : await NOWHERE("", null, [], all.map((w) => w.asked), whole);
   const listed: KeptFile[] = [];
   const appended: Appended[] = [];
   const notKept: string[] = [];
@@ -336,7 +340,8 @@ export async function workspaceFile(state: Saved & { savedPath?: string | null }
   const keptShas = new Set(appended.map((a) => a.sha256));
   const keptOutputs = new Set(sources.map((s) => s.sha256).filter((h) => keptShas.has(h)));
   const bytes = await writeMenoFile(workspaceText(state, keptOutputs, texts, jobs?.records), [], [...listed, ...(jobs?.listed ?? [])]);
-  return { bytes, notKept, lastHolds: notKept.length > 0 && holds, appended, staged, pending, adds };
+  // (whatever it could not carry - a file of its own, or of a step's job - the file it replaces kept where it may hold it still)
+  return { bytes, notKept, lastHolds: (notKept.length > 0 || lost.length > 0) && holds, appended, staged, pending, adds };
 }
 
 /** A PDF as Meno holds it (lib/pdf/reader), where it is what its SHA-256 says; one held damaged marked not had. */
@@ -352,11 +357,15 @@ async function pdfHeld(sha256: string): Promise<Uint8Array | null> {
  * named (`workspaceFile`'s `notKept`), and of its steps' job files it could
  * have from nowhere, counted (`jobFiles`), in one sentence - none where it
  * kept them all; and, where the file saved over was kept beside the new
- * one, as what (`kept`, its name).
+ * one, as what (`kept`, its name) - the same words whichever it could not
+ * keep.
  */
 export function notKeptSaid(names: readonly string[], kept?: string | null, jobFiles = 0): string | null {
   const jobs = jobFilesNamed(jobFiles);
-  if (!names.length) return jobFilesNotHadSaid(jobFiles);
+  if (!names.length) {
+    const said = jobFilesNotHadSaid(jobFiles);
+    return said && kept ? `${said} The file as it was is kept beside it as ${kept}.` : said;
+  }
   const all = jobs ? [...names, jobs] : names;
   const listed = all.length === 1 ? all[0] : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
   const said = all.length === 1 ? `Saved, but ${listed} is not in the file: it could not be read.` : `Saved, but ${listed} are not in the file: they could not be read.`;

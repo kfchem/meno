@@ -36,6 +36,8 @@ export type JobsKept = {
   pending: Piece[];
   /** How many job files this save could have from nowhere - not in the file, or anywhere Meno looked, and held of nothing by the page: each recorded as not had, and said (`jobFilesNotHadSaid`). */
   notHad: number;
+  /** Those files, each by its SHA-256: so that the file last saved to, where it may still hold one, is kept beside the new one (utils/workspace `workspaceFile`'s `lastHolds`). */
+  lost: string[];
   /** About how much each step's jobs add to the file, deflated, largest first. */
   steps: { step: number; bytes: number }[];
   /** About how much they all add. */
@@ -286,7 +288,7 @@ export async function jobsToKeep(
   where: (asked: readonly Omit<AskedJobFile, "from">[]) => Promise<(FoundJobFile | null)[]> = async (asked) => asked.map(() => null),
   packedOf: (sha256: string) => number | undefined = heldJobPacked,
 ): Promise<JobsKept> {
-  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], notHad: 0, steps: [], bytes: 0, adds: 0, largest: 0, packed: new Map() };
+  const out: JobsKept = { records: new Map(), listed: [], appended: [], staged: null, pending: [], notHad: 0, lost: [], steps: [], bytes: 0, adds: 0, largest: 0, packed: new Map() };
   const seen = new Set<string>();
   const stepBytes = new Map<number, number>();
   const add = (step: number, n: number) => stepBytes.set(step, (stepBytes.get(step) ?? 0) + n);
@@ -361,6 +363,7 @@ export async function jobsToKeep(
   }
   // (one found nowhere and held nowhere: not had, in every job's record that has it)
   out.notHad = notHad.size;
+  out.lost = [...notHad];
   if (notHad.size)
     for (const [job, r] of out.records) {
       const gone = r.files.filter((f) => notHad.has(f.sha256));

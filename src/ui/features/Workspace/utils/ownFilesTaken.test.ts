@@ -65,7 +65,8 @@ import { zipEntries } from "../../../../lib/binary/zip";
 import { workspaceOfFile } from "../../../views/openFile";
 import type { FoundKeptFile, KeptFilesWhere } from "../../../../lib/jobs";
 import type { Appended } from "../../../../lib/io/writeDocument";
-import { sendPieces } from "../workflow/keptJobs";
+import { jobsToKeep, sendPieces } from "../workflow/keptJobs";
+import { keepsOld } from "../fileActions";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
@@ -93,8 +94,8 @@ const fileAt = (path: string) => {
   }
 };
 
-/** As src-tauri keptjobs.rs `kept_where`: the places named, the target as it is now, a copy beside each; an output's own file; the PDFs Meno holds. */
-const where: KeptWays["where"] = async (target, saved, places, asked) => {
+/** As src-tauri keptjobs.rs `kept_where`: the places named, the target as it is now, a copy beside each; an output's own file; the PDFs Meno holds - and whether the file last saved to may hold one found nowhere, or a job file had from nowhere (`lost`). */
+const where: KeptWays["where"] = async (target, saved, places, asked, _whole, lost = []) => {
   const named = [...new Set([...places, target])];
   const all = [...named, ...named.map((p) => `${p}.bak`)];
   const found = asked.map((a): FoundKeptFile | null => {
@@ -110,7 +111,7 @@ const where: KeptWays["where"] = async (target, saved, places, asked) => {
     return null;
   });
   const last = saved ? fileAt(saved) : null;
-  return { found, holds: last === false || (!!last && asked.some((a, k) => !found[k] && last.holds(a.sha256))) } satisfies KeptFilesWhere;
+  return { found, holds: last === false || (!!last && (asked.some((a, k) => !found[k] && last.holds(a.sha256)) || lost.some((h) => last.holds(h)))) } satisfies KeptFilesWhere;
 };
 
 /** As src-tauri keptjobs.rs `job_file_staged`: checked, set down - its bytes held by the backend, not the page. */
@@ -295,6 +296,29 @@ describe("a workspace's own files, saved", () => {
     // (one that is no workspace at all, there: it may hold something still)
     io.disk.set(SAVED, strToU8("not a workspace"));
     expect((await saved(w.st)).file.lastHolds).toBe(true);
+  });
+
+  it("cut short from outside, with only a step's job file not to be had, is kept beside the new one, and that is said", async () => {
+    const w = await savedWorkspace();
+    // (every file of its own to be had - the PDF where Meno holds it - and one job file had from nowhere)
+    io.pdfs.set(sha(w.pdf), w.pdf);
+    const step = { id: 1, kind: "optimise", x: 0, y: 0, ran: { at: 1, ok: true, said: "done", input: "in", jobs: ["job-1"], kept: [{ job: "job-1", files: [{ name: "work/run.out", size: 500, sha256: "e".repeat(64), role: "read" }] }] } };
+    const jobs = await jobsToKeep([step as never], async () => null, () => null, async (asked) => asked.map(() => null));
+    expect([jobs.notHad, jobs.lost]).toEqual([1, ["e".repeat(64)]]);
+    // (the file saved to whole, without it: nothing of it there - not kept)
+    const whole = await workspaceFile(w.st(), jobs, { target: SAVED, where });
+    expect(whole).toMatchObject({ notKept: [], lastHolds: false });
+    expect(keepsOld(SAVED, SAVED, whole.lastHolds, null)).toBe(false);
+    // (cut short from outside while open: it no longer reads, and may hold it still - kept beside the new one)
+    io.disk.set(SAVED, w.before.slice(0, Math.floor(w.before.length / 2)));
+    const cut = await workspaceFile(w.st(), jobs, { target: SAVED, where });
+    expect(cut).toMatchObject({ notKept: [], lastHolds: true });
+    expect(keepsOld(SAVED, SAVED, cut.lastHolds, null)).toBe(true);
+    // (only the file it was last saved to: Save As elsewhere keeps nothing)
+    expect(keepsOld("/made/up/other.meno", SAVED, cut.lastHolds, null)).toBe(false);
+    expect(notKeptSaid(cut.notKept, "work.meno.bak", jobs.notHad)).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read. The file as it was is kept beside it as work.meno.bak.");
+    // (no job file asked of, and every file of its own had: as before, nothing kept)
+    expect((await workspaceFile(w.st(), undefined, { target: SAVED, where })).lastHolds).toBe(false);
   });
 
   it("says the files it could not keep and the job files it had from nowhere in one sentence", () => {

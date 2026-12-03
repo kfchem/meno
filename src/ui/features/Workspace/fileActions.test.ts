@@ -15,7 +15,7 @@ import {
   keepsOld,
 } from "./fileActions";
 import { optionsFor, WRITERS } from "../../../lib/io/writers";
-import { heldElsewhere } from "../../../lib/doc/savers";
+import { heldElsewhere, setSavedPathOf, writingTo } from "../../../lib/doc/savers";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { HALO_EMS, labelBox, labelSetOf, measureLabelBox, runsWidth, SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import { MARK_HALF_HEIGHT, MARK_SCALE, MARKS_APART, STEREO_GAP, stereoPlaces, stereoTextEms } from "./chem/marks";
@@ -719,6 +719,39 @@ describe("a workspace saved", () => {
     expect((await writtenWhere("/w/free.meno", bytes, { ...d, heldBy })).kept).toBe("/w/free.meno");
     expect([...d.written.keys()].sort()).toEqual(["/w/aspirin.meno", "/w/free.meno", "/w/mine.meno"]);
     expect(d.written.get("/w/mine.meno")).toBe("PK new");
+  });
+
+  it("is never written over a file another tab is saving to: of two saves to one new file at once, the first is written and the second refused, nothing of it written, both tabs as they were", async () => {
+    const d = disk({ "/w/one.meno": "PK one", "/w/two.meno": "PK two" });
+    // (two tabs, each saved to its own file; each saving to the same new file at once)
+    const saved: Record<string, string> = { t1: "/w/one.meno", t2: "/w/two.meno" };
+    const away = [setSavedPathOf("t1", () => saved.t1), setSavedPathOf("t2", () => saved.t2)];
+    const tabs = [
+      { id: "t1", openedFrom: "/w/one.meno", label: "one.meno" },
+      { id: "t2", openedFrom: "/w/two.meno", label: "two.meno" },
+    ];
+    // (the first one's write held part way, as a large file is written)
+    let finish = () => {};
+    const slow = { ...d, write: (path: string, b: Uint8Array, keepOld: boolean) => new Promise<string | null>((done) => (finish = () => void d.write(path, b, keepOld).then(done))) };
+    const unclaimed: (() => void)[] = [];
+    const ways = (id: string) => ({ heldBy: (real: string) => heldElsewhere(real, id, tabs), claim: (real: string) => void unclaimed.push(writingTo(id, real)) });
+    const first = writtenWhere("/w/new.meno", new TextEncoder().encode("PK first"), { ...slow, ...ways("t1") });
+    while (!unclaimed.length) await Promise.resolve();
+    // (the second, while the first is being written: refused, naming the tab saving there)
+    const second = await writtenWhere("/w/new.meno", new TextEncoder().encode("PK second"), { ...d, ...ways("t2") }).catch((e: Error) => `Save failed: ${e.message}`);
+    expect(second).toBe('Save failed: that file is open in the tab "one.meno"; save there, or close it first.');
+    finish();
+    expect((await first).kept).toBe("/w/new.meno");
+    // (the first tab holds it as saved; its mark taken away)
+    saved.t1 = "/w/new.meno";
+    for (const u of unclaimed) u();
+    expect(d.written.get("/w/new.meno")).toBe("PK first");
+    expect(d.done.filter((x) => x.startsWith("write"))).toEqual(["write /w/new.meno"]);
+    // (the second tab as it was: its own file untouched, still where it is saved - and Save As onto the file now saved there refused too)
+    expect(d.written.get("/w/two.meno")).toBe("PK two");
+    expect(heldElsewhere("/w/new.meno", "t2", tabs)).toBe("one.meno");
+    expect(heldElsewhere("/w/two.meno", "t1", tabs)).toBe("two.meno");
+    for (const a of away) a();
   });
 
   it("keeps the file it was saved over beside it only where asked of that file, and says where", async () => {

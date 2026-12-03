@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClearedSaved, KeptJobFile } from "../../../../lib/jobs";
 import type { WorkflowStep } from "../store/types";
-import { clearableJobs, clearSavedJobs, heldJobPacked, heldJobSource, holdJobFilesOf, jobsToKeep, dropNotedSources, noteJobFilesSaved, recordOf, sizeAsk, type JobsKept } from "./keptJobs";
+import { clearableJobs, clearSavedJobs, heldJobFile, heldJobPacked, heldJobSource, holdJobFilesOf, jobFilesNotHadSaid, jobsToKeep, dropNotedSources, noteJobFilesSaved, recordOf, sizeAsk, type JobsKept } from "./keptJobs";
 import { JOB_FILE_MEDIA, menoFileBytes, readMenoFile } from "../../../../lib/doc/menoFile";
 import { sha256Hex } from "../../../../lib/binary/sha256";
 
@@ -188,5 +188,66 @@ describe("a job's folder, once the workspace's file holds all of it", () => {
     expect(await heldJobSource(hash, now)).toBe(path);
     expect(dropNotedSources(said, appended)).toBe(true);
     expect(await heldJobSource(hash, now)).toBeNull();
+  });
+});
+
+// The job files a save could not have, as a save from the disk alone and a save through the page count them: by the
+// one rule, whichever way it goes (docs/FILE-IO.md, *A step's jobs*). Where each is - the file saved to, a job's
+// folder, what the page holds of the file opened - stood in for, as the backend would answer.
+describe("a step's job files no save can have, counted the same whichever way the save goes", () => {
+  const J4 = "0b6f5c1e-0000-4000-8000-000000000061";
+  const J5 = "0b6f5c1e-0000-4000-8000-000000000062";
+  const J6 = "0b6f5c1e-0000-4000-8000-000000000063";
+  const J7 = "0b6f5c1e-0000-4000-8000-000000000064";
+  const PAGE = "/work/opened.meno";
+  // (J4: run here, its folder moved to the Trash once the file saved to held it)
+  const ranHere: KeptJobFile[] = [
+    { name: "work/a.out", size: 300, sha256: sha("9"), deflated: 100, role: "read" },
+    { name: "log.txt", size: 20, sha256: sha("a"), deflated: 10, role: "log" },
+  ];
+  // (J5: kept by the file the workspace was opened from, which the page holds as opened)
+  const opened = new TextEncoder().encode("a made-up output kept by the file opened\n".repeat(40));
+  const openedSha = sha256Hex(opened);
+  // (J6: its record names a file the file opened never held; J7: the same, but a raw output its step does not keep)
+  const neverHeld = { name: "work/c.out", size: 400, sha256: sha("b"), role: "read" as const };
+  const rawNeverHeld = { name: "work/d.tmp", size: 900, sha256: sha("c"), role: "raw" as const };
+  const ran = (jobs: string[], kept: { job: string; files: { name: string; size: number; sha256: string; role: "read" | "raw" | "log" | "input" }[] }[]) => ({ at: 1, ok: true, said: "done", input: "in", jobs, kept });
+
+  it("counts a file only where it is in no place Meno looks and the page holds nothing of it - and never one its step does not keep", async () => {
+    // (the first save: J4's files from its folder - then the folder gone, its record held)
+    const first = await jobsToKeep([step(4, [J4])], async () => ranHere);
+    expect(await clearSavedJobs(SAVED, first, backend().clear)).toEqual({ gone: [J4], said: null });
+    holdJobFilesOf(readMenoFile(menoFileBytes("{}", [{ sha256: openedSha, name: "work/b.out", media: JOB_FILE_MEDIA, data: opened }])), { path: PAGE, size: 1, mtime: 1 });
+    const steps = [
+      step(4, [J4]),
+      step(5, [J5], { ran: ran([J5], [{ job: J5, files: [{ name: "work/b.out", size: opened.length, sha256: openedSha, role: "read" }] }]) }),
+      step(6, [J6], { ran: ran([J6], [{ job: J6, files: [neverHeld] }]) }),
+      step(7, [J7], { keepRaw: false, ran: ran([J7], [{ job: J7, files: [rawNeverHeld] }]) }),
+    ];
+    const inSaved = new Set([...ranHere.map((f) => f.sha256), openedSha]);
+    // (from the disk alone: the file saved to holds J4's and J5's files as it was written)
+    const light = await jobsToKeep(steps, async () => null, heldJobFile, where(async (h) => (inSaved.has(h) ? SAVED : null)));
+    expect(light.pending).toEqual([]);
+    // (through the page: that file written over from outside by a copy holding none of them - J5's sent from what the page holds)
+    const page = await jobsToKeep(steps, async () => null, heldJobFile, where(async () => null));
+    expect(page.pending.map((p) => p.name)).toEqual(["work/b.out"]);
+    // (J6's, which no file ever held, on both; J4's - whose one copy was the file written over - only once that copy is gone; J5's and J7's on neither)
+    expect(light.lost).toEqual([neverHeld.sha256]);
+    expect(page.lost.sort()).toEqual([...ranHere.map((f) => f.sha256), neverHeld.sha256].sort());
+    expect([light.notHad, page.notHad]).toEqual([1, 3]);
+    expect(page.records.get(J4)?.left).toEqual(ranHere.map((f) => ({ name: f.name, size: f.size, why: "not had" })));
+    expect(page.records.get(J7)?.left).toEqual([{ name: rawNeverHeld.name, size: rawNeverHeld.size, why: "raw" }]);
+    // (the same words, by the same count)
+    expect(jobFilesNotHadSaid(light.notHad)).toBe("Saved, but 1 file of a step's job is not in the file: it could not be read.");
+    expect(jobFilesNotHadSaid(page.notHad)).toBe("Saved, but 3 files of steps' jobs are not in the file: they could not be read.");
+  });
+
+  it("says the same for the same workspace whether its files come from the disk or through the page", async () => {
+    const steps = [step(5, [J5], { ran: ran([J5], [{ job: J5, files: [{ name: "work/b.out", size: opened.length, sha256: openedSha, role: "read" }] }]) }), step(6, [J6], { ran: ran([J6], [{ job: J6, files: [neverHeld] }]) })];
+    holdJobFilesOf(readMenoFile(menoFileBytes("{}", [{ sha256: openedSha, name: "work/b.out", media: JOB_FILE_MEDIA, data: opened }])), { path: PAGE, size: 1, mtime: 1 });
+    const light = await jobsToKeep(steps, async () => null, heldJobFile, where(async (h) => (h === openedSha ? SAVED : null)));
+    const page = await jobsToKeep(steps, async () => null, heldJobFile, where(async () => null));
+    expect([light.pending.length, page.pending.length]).toEqual([0, 1]);
+    expect([light.notHad, light.lost, jobFilesNotHadSaid(light.notHad)]).toEqual([page.notHad, page.lost, jobFilesNotHadSaid(page.notHad)]);
   });
 });

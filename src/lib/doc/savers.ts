@@ -39,9 +39,27 @@ export function setSavedPathOf(id: string, path: () => string | null): () => voi
 }
 
 /**
+ * Where each tab's save is being written, by the tab's id: the file's one
+ * true path, from the moment no other tab is found to hold it until the
+ * tab holds it as saved - so that, while it is written, that file is held
+ * by that tab as much as one it was saved to.
+ */
+const writing = new Map<string, { path: string }>();
+
+/** Marks tab `id`'s save as being written to `path`, a file's one true path; the function returned unmarks it - never a later mark. */
+export function writingTo(id: string, path: string): () => void {
+  const mark = { path };
+  writing.set(id, mark);
+  return () => {
+    if (writing.get(id) === mark) writing.delete(id);
+  };
+}
+
+/**
  * The tab of `tabs` that holds the workspace saved at `path`, if one does:
  * where its view says it is saved, or - its view not yet there, as a tab
- * just opened - the path it was opened from (`openedFrom`).
+ * just opened - the path it was opened from (`openedFrom`); or where its
+ * save is being written (`writingTo`).
  *
  * Each is a file's one true path (lib/io/truePath), so that one file is
  * one path however it was reached: a workspace's tab is opened with it -
@@ -54,7 +72,7 @@ export function setSavedPathOf(id: string, path: () => string | null): () => voi
  * paths one.
  */
 export function tabHolding(path: string, tabs: readonly { id: string; openedFrom?: string }[]): string | undefined {
-  return tabs.find((t) => (paths.has(t.id) ? paths.get(t.id)!() : t.openedFrom) === path)?.id;
+  return tabs.find((t) => writing.get(t.id)?.path === path || (paths.has(t.id) ? paths.get(t.id)!() : t.openedFrom) === path)?.id;
 }
 
 /** A tab as the window lists it: its id, the path it was opened from, and its label, as the tab bar shows it. */
