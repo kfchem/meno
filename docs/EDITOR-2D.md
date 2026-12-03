@@ -1440,7 +1440,22 @@ Both go together, because both touch every layer.
   of a ring read in perspective it is read as that edge, and nothing is
   said of it; at a centre of a ring drawn flat it states neither end ("a
   bold bond along a ring bond states neither end"), a centre left open for
-  it not marked on the canvas, as it is no line out of the centre. An
+  it not marked on the canvas, as it is no line out of the centre. A ring
+  of three is the one ring read (the maintainer, 2026-12-03): where its
+  two bonds to one atom - its hetero atom (an epoxide's O, an aziridine's
+  N, a thiirane's S), or in a ring of three carbons the carbon the two
+  share (a cyclopropane's CH2 or CMe2, as terpenes are drawn) - are both
+  hashed lines, or both bold, and its third bond is plain, that atom is
+  read as behind (in front of) both other atoms of the ring, each read
+  where it is a stereocentre as from the wedge that states so, narrow at
+  it. This too is a departure in what Meno reads, from ST-0.3 and ST-3.3;
+  what Meno draws itself is unchanged, wedges. A wedge narrow at such an
+  atom, or a line to a group read as one, has the say there, and a second
+  line of the same kind at it leaves it open ("two hashed lines at one
+  atom"); the shared atom itself is read only from a wedge narrow at it.
+  One hashed and one bold, or only one of the two drawn so, states
+  nothing: the atom is open in its bond's words, and marked on the canvas
+  for a bold bond too, as a ring of three has no near edge to be read. An
   allene's end is no end group: a wedge out of it states the allene's
   axis. Exactly one such line is narrower than the text, which allows
   two: the safe side. A solid wedge the wrong way round and a dashed line

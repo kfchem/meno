@@ -12,7 +12,7 @@
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Recognised } from "./recognise";
 import { ringSystemsOf, sharesThreeAtoms, smallestRings } from "../rings";
 import { ofTheStructure } from "../graph";
-import { readStereo, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
+import { readStereo, threeRingPairs, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { notCandidate } from "../stereo/candidates";
 
 /** What is said of a chair's ring atom whose group is drawn half way between axial and equatorial, its configuration not read. */
@@ -95,7 +95,7 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     const rings = sys.rings.map((r) => allRings[r]);
     const places = sys.atoms.map((i) => ({ x: atoms[i].x, y: atoms[i].y }));
     const bold = sys.atoms.flatMap((i) =>
-      neighbours[i].filter((n) => n > i && local.has(n) && bondOf.get(key(i, n))?.bold).map((n): [number, number] => [local.get(i)!, local.get(n)!]),
+      neighbours[i].filter((n) => n > i && local.has(n) && bondOf.get(key(i, n))?.bold && !threeRingPairs(atoms, bonds).some((p) => p.includes(i) && p.includes(n))).map((n): [number, number] => [local.get(i)!, local.get(n)!]),
     );
     // (a bridged system or a cage: the ways Meno draws it in perspective, fitted - read by a mark only; told by rings sharing three atoms
     //  or more, or by the engine's own test for a cage)
