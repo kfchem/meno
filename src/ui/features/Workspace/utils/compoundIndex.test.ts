@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { forgetIndex, hurryIndex, indexPdf, indexWhole, labelPlaces, labelsRead, type PageLabels } from "./compoundIndex";
+import { cardPlaces, forgetIndex, hurryIndex, indexPdf, indexWhole, labelPlaces, labelsRead, type PageLabels } from "./compoundIndex";
 
 type B = [number, number, number, number];
 const fig = (y: number): B => [0, y, 100, y + 50];
@@ -106,5 +106,42 @@ describe("a PDF's compounds by their numbers", () => {
     await second;
     expect(indexWhole("pdf")).toBe(true);
   });
+
+  it("keeps with each place the region of the caption that gave the structure its number - the number's own box where none was given", () => {
+    labelsRead("pdf", 0, fig(0), [{ ...label("12"), caption: [5, 10, 40, 18] }, label("13", "0:1")]);
+    expect(labelPlaces("pdf", "12").map((p) => p.caption)).toEqual([[5, 10, 40, 18]]);
+    expect(labelPlaces("pdf", "13").map((p) => p.caption)).toEqual([[10, 10, 20, 18]]);
+  });
 });
 
+describe("the structures a number's card shows", () => {
+  beforeEach(() => forgetIndex("pdf"));
+  const generic = (l: string, key = "0:0") => ({ ...label(l, key), generic: true as const });
+  /** The PDF's pages, each its figures' labels, gone through whole. */
+  const whole = (pages: ReturnType<typeof label>[][]) => indexPdf("pdf", pages.length, async (p) => [{ figure: fig(0), labels: pages[p] }], now, now);
+
+  it("is, for a number drawn nowhere, its family's drawing that stands for it - once the PDF has been gone through whole, never before", async () => {
+    // ("12" alone under a drawing with an R group; "12c" set by no structure - nor need "12" be mentioned in the text)
+    labelsRead("pdf", 0, fig(0), [generic("12")]);
+    expect(cardPlaces("pdf", "12c")).toEqual([]);
+    await whole([[generic("12")], []]);
+    expect(cardPlaces("pdf", "12c").map((p) => [p.page, p.key, p.generic])).toEqual([[0, "0:0", true]]);
+    expect(cardPlaces("pdf", "12")).toEqual(labelPlaces("pdf", "12"));
+  });
+
+  it("is a number's own drawing wherever it has one, before and after the PDF is whole", async () => {
+    labelsRead("pdf", 0, fig(0), [generic("12")]);
+    labelsRead("pdf", 2, fig(0), [label("12c", "0:3")]);
+    expect(cardPlaces("pdf", "12c").map((p) => [p.page, p.key])).toEqual([[2, "0:3"]]);
+    await whole([[generic("12")], [], [label("12c", "0:3")]]);
+    expect(cardPlaces("pdf", "12c").map((p) => [p.page, p.key])).toEqual([[2, "0:3"]]);
+  });
+
+  it("is none where the family's drawing does not stand for it; the one that does where two figures number the family", async () => {
+    await whole([[label("12")]]);
+    expect(cardPlaces("pdf", "12c")).toEqual([]);
+    forgetIndex("pdf");
+    await indexPdf("pdf", 1, async () => [{ figure: fig(0), labels: [label("12")] }, { figure: fig(200), labels: [generic("12", "0:2")] }], now, now);
+    expect(cardPlaces("pdf", "12c").map((p) => [p.figure[1], p.key])).toEqual([[200, "0:2"]]);
+  });
+});

@@ -2,7 +2,8 @@
  * A compound's place by its number in a PDF's text (docs/PDF.md, *A
  * compound's number*): the pointer resting on a number mentioned as a
  * compound's (utils/compoundMentions), a calm card by its word holds the
- * PDF's own picture of the region where the compound is drawn
+ * PDF's own picture of the region where the compound is drawn, with the
+ * caption that gave it its number as the figure prints it
  * (utils/compoundIndex, utils/lensPicture) - the first, its page said, and
  * the pages it is drawn on again. It never shows the structure Meno read
  * from there: that comes once the compound is on the canvas, where it can be
@@ -19,9 +20,9 @@ import { useEffect, useRef, useState } from "react";
 import { DURATION } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { PdfLens } from "../store/types";
-import { hurryIndex, indexWhole, labelPlaces } from "../utils/compoundIndex";
+import { cardPlaces, hurryIndex, indexWhole } from "../utils/compoundIndex";
 import { pickedStructure } from "../utils/pdfStructures";
-import { lensDpi, lensPictureOf, lensSize } from "../utils/lensPicture";
+import { lensDpi, lensPictureOf, lensRegion, onPicture } from "../utils/lensPicture";
 import type { PageStructure } from "../utils/pageStructures";
 import { dragStructure } from "./structureDrag";
 import { readerOf } from "./pdfColumnReader";
@@ -70,7 +71,7 @@ export default function CompoundCard() {
     return () => window.clearTimeout(t);
   }, [shown]);
 
-  const places = held ? labelPlaces(held.sha256, held.label) : [];
+  const places = held ? cardPlaces(held.sha256, held.label) : [];
   const first = places[0];
   const s: PageStructure | null = held && first ? pickedStructure(held.sha256, { page: first.page, figure: first.figure, key: first.key }) : null;
   // (its PDF's figures still being read, or its figure: looked at again shortly)
@@ -83,14 +84,14 @@ export default function CompoundCard() {
     return () => window.clearInterval(t);
   }, [waiting]);
 
-  // (the region's own picture, drawn again from the PDF at the size shown: its place held until it comes)
-  const shownBox = s && holds === "picture" ? lensSize(s.box) : null;
-  const url = s && first && shownBox ? lensPictureOf(held!.sha256, first.page, s.box, lensDpi(s.box, shownBox, window.devicePixelRatio), () => again((n) => n + 1)) : null;
+  // (the region's own picture - the structure with its caption - drawn again from the PDF at the size shown: its place held until it comes)
+  const shownBox = s && first && holds === "picture" ? lensRegion(s.box, first.caption) : null;
+  const url = s && first && shownBox ? lensPictureOf(held!.sha256, first.page, shownBox.box, lensDpi(shownBox.box, shownBox, window.devicePixelRatio), () => again((n) => n + 1)) : null;
   // (waiting on its PDF's figures, or its figure's structures: said so, until they come)
   useEffect(() => {
     const el = inner.current;
     if (el) setSize({ width: el.offsetWidth, height: el.offsetHeight });
-  }, [url, shownBox?.width, held?.label, holds]);
+  }, [url, shownBox?.width, shownBox?.height, held?.label, holds]);
   // (its drawing come after its words: the drawing and its pages faded in, the words kept a moment to fade out under the
   // card's easing width - never cut mid-letter)
   const before = useRef<typeof holds>(null);
@@ -117,7 +118,7 @@ export default function CompoundCard() {
 
   const at = cardPlace(held.word, size, { width: window.innerWidth, height: window.innerHeight });
   const ease = `${DURATION.base * 1000}ms`;
-  // (over its word, as it mostly is: held by its bottom-left corner, so that it grows upward and its number never moves)
+  // (over its word, as it mostly is: held by its bottom-left corner, so that it grows upward and its line of words never moves)
   const above = at.top + size.height <= held.word.top;
   const fade = (on: boolean) => ({ opacity: on ? 1 : 0, transitionProperty: "opacity", transitionDuration: ease });
   const pdf = store.getState().pdfs.find((p) => p.id === held.id);
@@ -125,7 +126,7 @@ export default function CompoundCard() {
 
   /** A press on the drawing: carried out once the pointer moves, as a structure pressed in its figure is. */
   const onPress = (e: React.PointerEvent<HTMLImageElement>) => {
-    if (e.button !== 0 || !pdf || !s || !first) return;
+    if (e.button !== 0 || !pdf || !s || !first || !shownBox) return;
     e.preventDefault();
     const from = { x: e.clientX, y: e.clientY };
     const img = e.currentTarget.getBoundingClientRect();
@@ -133,11 +134,12 @@ export default function CompoundCard() {
       if (Math.hypot(m.clientX - from.x, m.clientY - from.y) < CARRY_PX) return;
       stop();
       setShown(false);
-      // (lifting off the card's drawing: its page's box laid over the drawing)
-      const [x0, y0, x1, y1] = s.box;
+      // (lifting off the card's picture: the structure alone, from where it is drawn within the picture of it and its caption)
+      const [x0, , x1] = shownBox.box;
+      const on = onPicture(shownBox.box, img);
       dragStructure(store, pdf, first.page, s, from, {
         pxPerPoint: x1 > x0 ? img.width / (x1 - x0) : 1,
-        at: (_p, x, y) => ({ x: img.left + ((x - x0) / Math.max(x1 - x0, 1e-6)) * img.width, y: img.top + ((y - y0) / Math.max(y1 - y0, 1e-6)) * img.height }),
+        at: (_p, x, y) => on(x, y),
       });
     };
     const stop = () => {
@@ -198,8 +200,8 @@ export default function CompoundCard() {
               // (the picture not come: its place held, the card there at once)
               <div aria-hidden style={{ width: shownBox.width, height: shownBox.height }} className="rounded bg-gh-line/20" />
             )}
+            {/* (the number as the PDF prints it is in the picture: under it, its pages) */}
             <div className="mt-1 flex items-baseline gap-1.5 text-gh-gray">
-              <span className="font-semibold text-gh-black">{held.label}</span>
               <span className="relative flex items-baseline gap-1.5">
                 <span className="flex items-baseline gap-1.5 ease-meno" style={fade(!fresh)}>
                   <button type="button" className="hover:text-gh-black transition-colors duration-150 ease-meno" onClick={() => show(first.page, s.box)}>
@@ -208,8 +210,9 @@ export default function CompoundCard() {
                   {others.length > 0 && <span>· also on p. {others.join(", ")}</span>}
                 </span>
                 {leaving && (
-                  <span className="pointer-events-none absolute left-0 whitespace-nowrap ease-meno" style={fade(fresh)} aria-hidden>
-                    Reading this PDF&rsquo;s figures&hellip;
+                  <span className="pointer-events-none absolute left-0 flex items-baseline gap-1.5 whitespace-nowrap ease-meno" style={fade(fresh)} aria-hidden>
+                    <span className="font-semibold text-gh-black">{held.label}</span>
+                    <span>Reading this PDF&rsquo;s figures&hellip;</span>
                   </span>
                 )}
               </span>

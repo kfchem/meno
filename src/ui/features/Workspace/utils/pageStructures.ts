@@ -479,8 +479,43 @@ const MARK = /^(ent|rac|\([+\-\u2212\u2013\u00b1]\))[-\u2010\u2013]/;
 /** A word on a page: what it says, and where it lies, in the page's points from its top left - and, where its font says, whether it is set bold. */
 export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonly { from: number; to: number; bold?: boolean }[]; align?: "left"; lines?: readonly Box[] };
 
-/** A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies; and the structure's key. */
-export type CompoundLabel = { label: string; box: Box; key: string };
+/**
+ * A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies;
+ * the structure's key; and the region of the caption it was read from (`captionRegion`), which the number's card shows with the
+ * structure - every label Meno reads carries one; where none is given, the number's own box stands for it. `generic`: the drawing
+ * may stand for its family's every member too (`standsForFamily`) - "12" alone under a drawing with an R group, for 12a, 12b...
+ */
+export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box; generic?: true };
+
+/** How much wider than its structure a caption's line may be and be shown whole: past it, a sentence - only the part about the number. */
+export const CAPTION_WIDE = 3;
+
+/**
+ * The region of a caption a number was read from, as its card shows it: `words` are the boxes of the words read on the number's line
+ * (every word read with it as one line); `structure` is its structure's box. The whole line, where it is no wider than `CAPTION_WIDE`
+ * times the structure's breadth; past that (a sentence with a bold number in it) only the words from the gap between words nearest
+ * outside the left of the structure's box joined with the number's to the nearest such gap on the right - never an edge through a
+ * word - the number's own word always whole. A number whose middle lies inside its structure's box: its own word alone.
+ */
+export function captionRegion(number: Box, words: readonly Box[], structure: Box): Box {
+  const round = (bs: readonly Box[]): Box => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
+  // (the number's own word: the words it lies across)
+  const own = words.filter((w) => w[0] < number[2] && w[2] > number[0]);
+  if (centreWithin(number, structure)) return round([number, ...own]);
+  const row = round([number, ...words]);
+  if (row[2] - row[0] <= CAPTION_WIDE * Math.max(structure[2] - structure[0], 1)) return row;
+  const from = Math.min(structure[0], number[0]);
+  const to = Math.max(structure[2], number[2]);
+  const sorted = [...words].sort((p, q) => p[0] - q[0]);
+  // (a gap outside the left: the word before it ends at or before `from` - the next word's left edge is the cut; nearest such)
+  let left = row[0];
+  let right = row[2];
+  for (let i = 0; i + 1 < sorted.length; i++) if (sorted[i][2] <= from) left = Math.max(left, sorted[i + 1][0]);
+  for (let i = sorted.length - 1; i > 0; i--) if (sorted[i][0] >= to) right = Math.min(right, sorted[i - 1][2]);
+  left = Math.min(left, number[0], ...own.map((w) => w[0]));
+  right = Math.max(right, number[2], ...own.map((w) => w[2]));
+  return round([number, ...words.filter((w) => w[0] >= left - 1e-6 && w[2] <= right + 1e-6)]);
+}
 
 /** How near a compound's number must lie to a structure to be its: a bond from the box round all of it - a number is set
  *  under a structure as a whole, centred on it, however its lowest bonds lie. */
@@ -521,6 +556,19 @@ export function labelText(text: string): string | null {
   return `${mark ? `${mark[1].replace(/[\u2212\u2013]/g, "-")}-` : ""}${rest.replace(/\u2032/g, "'")}`;
 }
 
+/** A family's member as `labelText` writes it: its mark, its number, one or two letters, its primes. */
+const MEMBER = /^((?:ent|rac|\([+\-\u00b1]\))-)?(S?\d{1,3})([a-z]{1,2})('*)$/;
+
+/**
+ * A number's family, as `labelText` writes it: the number with the one or two letters after its digits taken off, its mark and its
+ * primes kept - "12c" -> "12", "3ab" -> "3", "ent-12c" -> "ent-12", "12c'" -> "12'", "S4b" -> "S4". None for a number with no such
+ * letter ("12", "12'") or a Roman numeral ("IVa").
+ */
+export function familyOf(label: string): string | null {
+  const m = MEMBER.exec(label);
+  return m ? `${m[1] ?? ""}${m[2]}${m[4]}` : null;
+}
+
 /**
  * A compound's number set at the head of a line with its yield, where the line is one word - its number and yield in one weight:
  * "21, 83%, 1:1 d.r." - the number before the line's first comma, as `labelText` writes it; else none. What follows the comma is a
@@ -544,6 +592,144 @@ function leading(text: string): { label: string; chars: number } | null {
 
 /** What may follow a compound's number on its line, where it begins with a digit: a yield (83%, <1%) or a ratio (96:4, 1.3:1). */
 const YIELD_OR_RATIO = /^[<>~≤≥]?\s*\d+(\.\d+)?\s*(%|:\s*\d)/;
+
+/** A title's line: a display item's or an entry's name and its number at its head - "Scheme 3. Synthesis of 12", "Table 1", "entry 4". */
+const TITLE = new RegExp(`^(${DISPLAY_ITEMS}|entry|entries|steps?)\\.?\\s*[S\\d]`, "i");
+/** How many words a name before a number in parentheses may be - "alkaloid (12)", "methyl ester (4b)" - more, and it is a sentence. */
+const NAME_WORDS = 4;
+
+/** How a caption's line sets its number: the line alone, spaced characters, its head, after a name, or a bold run mid-line. */
+type CaptionShape = "alone" | "spaced" | "head" | "named" | "bold-run";
+
+/**
+ * One line of a figure's words read as a structure's caption: the compound's number it sets, as `labelText` writes it, and the
+ * characters it takes - else none. Taken: the number alone, "12", "(12)", "ent-12", "(±)-12", "IV"; spaced single characters, two or
+ * three, digits then at most one letter - "1 2", "1 2 a"; the number heading the line before a comma, a semicolon, a parenthesis, a
+ * colon, a centred dot or a variable's "X =" - "12 (R = H)", "12, 85%", "12: R = Me", "12 R = Me", "12 · HCl"; else the number with
+ * its yield, a variable or a name after a space, spaced tokens of up to two characters, or after a method's letter (`captionSpaced`:
+ * "12 85%", "12 R1 -", "12 Lactone A", "1 2a", "B 12, 80%"); the number in parentheses after a name of at most four words -
+ * "alkaloid (12)". None in a title's line ("Scheme 3. ...", "Table 1", "entry 4"), a
+ * list or a size after the comma ("2, 3", "10, 20 nm"), a yield alone ("85%"), two numbers ("12 (13)"), or a sentence ending in one in
+ * parentheses (more than four words before it, a display item's name right before it, or a comma).
+ */
+export function captionOf(raw: string): { label: string; from: number; to: number; shape: Exclude<CaptionShape, "bold-run"> } | null {
+  const lead = raw.length - raw.trimStart().length;
+  const s = raw.trim();
+  if (!s || TITLE.test(s)) return null;
+  const whole = labelText(s);
+  if (whole) return { label: whole, from: lead, to: lead + s.length, shape: "alone" };
+  // (single characters set apart: "1 2" for 12, "1 2 a" for 12a - whether they are set tight enough to be one is the figure's to say)
+  const tokens = s.split(/\s+/);
+  if (tokens.length >= 2 && tokens.length <= 3 && /^\d( \d)*( [a-z])?$/.test(tokens.join(" "))) {
+    const spaced = labelText(tokens.join(""));
+    if (spaced) return { label: spaced, from: lead, to: lead + s.length, shape: "spaced" };
+  }
+  // (the number heading the line, what follows it a compound's: its R group, its yield, its salt)
+  const m = /^(\S+?)(?=$|,|;|\s*\(|\s*:|\s*·|\s+[A-Z][\w'′]{0,3}\s*=|\s+[a-z]\s*=)/.exec(s);
+  const head = m ? labelText(m[1]) : null;
+  if (m && head) {
+    const after = s.slice(m[1].length);
+    const comma = /^\s*[,;]\s*(.*)$/.exec(after);
+    // (a digit after the comma that is no yield nor ratio: a list, a size, a heat; a number of the shape in parentheses: two numbers;
+    //  a digit after the colon: a ratio, "1:1 d.r.")
+    const list = comma && /^[<>~≤≥]?\s*\d/.test(comma[1]) && !YIELD_OR_RATIO.test(comma[1]);
+    const paren = /^\s*\(\s*(\S+?)\s*\)/.exec(after);
+    const twoNumbers = paren && labelText(paren[1]) && !/=/.test(paren[1]);
+    if (!list && !twoNumbers && !/^\s*%/.test(after) && !/^\s*:\s*\d/.test(after)) return { label: head, from: lead, to: lead + m[1].length, shape: "head" };
+  }
+  const more = captionSpaced(s, lead);
+  if (more) return more;
+  // (a name, then its number in parentheses)
+  const p = /\(\s*([^()\s]+?)\s*\)\s*[.,;]?$/.exec(s);
+  if (p) {
+    const before = s.slice(0, p.index);
+    const named = labelText(p[1]);
+    if (named && /\p{L}{3,}/u.test(before) && !CAPTION_NUMBER.test(before) && before.trim().split(/\s+/).length <= NAME_WORDS && !/[,;]\s*$/.test(before))
+      return { label: named, from: lead + p.index, to: lead + s.length, shape: "named" };
+  }
+  return null;
+}
+
+/** A yield after the number and a space, no comma between: "12 85%", "12 92 ee", "12 yield 85%", "12 Yield 80% (75%)". */
+const YIELD_AFTER_SPACE = /^(yield\s*)?[<>~]?\d{1,3}(\.\d)?\s*(%|ee\b|yield)/i;
+/** A variable after the number and a space, its value cut off or its "=" set as a colon or a dash: "12 R", "12 R1 -", "12 X: Br". */
+const VARIABLE_AFTER_SPACE = /^(R|X|Y|Z|Ar)[\d'′]{0,2}\s*([=:\-–−]|$)/;
+/** A capitalised word of four letters or more after the number and a space: "12 Lactone A". */
+const NAME_AFTER_SPACE = /^[A-Z][a-z]{3,}/;
+/** A display item's or an entry's word after the number: "12 Scheme 2" is no caption. */
+const ITEM_AFTER = new RegExp(`^(${DISPLAY_ITEMS}|entry|entries|steps?)\\b`, "i");
+/** A method's or a condition's single capital letter before the number, then a comma and the yield: "B 12, 80%". */
+const LETTER_BEFORE = /^([A-Z])(\s+)(\S+?),\s*(.*)$/s;
+
+/**
+ * The shapes of a caption `captionOf` reads where the number heads its line with no comma, colon or parenthesis after it, tried after
+ * the head before those: the number, a space, then its yield ("12 85%", "12 92 ee"), a variable whose value is cut off or set with a
+ * colon or a dash ("12 R", "12 R1 -", "12 X: Br"), or a capitalised name of at most `NAME_WORDS` words in all ("12 Lactone A") - no
+ * display item's word nor an entry's ("12 Scheme 2"); two or three tokens of at most two characters, at least one of one character,
+ * the first beginning with a digit and none a lone letter, that together are one number ("1 2a" for 12a, "1 01" for 101 - never
+ * "12 h", "1 23 45"); or a single capital letter, a space, the number, a comma and its yield or ratio ("B 12, 80%": a method's letter),
+ * the number's characters only. Whether spaced characters are set tight enough to be one is the figure's to say.
+ */
+function captionSpaced(s: string, lead: number): { label: string; from: number; to: number; shape: "head" | "spaced" } | null {
+  const h = /^(\S+?)\s+(.*)$/s.exec(s);
+  const head = h ? labelText(h[1]) : null;
+  if (h && head) {
+    const rest = h[2];
+    const taken = { label: head, from: lead, to: lead + h[1].length, shape: "head" as const };
+    if (YIELD_AFTER_SPACE.test(rest) || VARIABLE_AFTER_SPACE.test(rest)) return taken;
+    if (NAME_AFTER_SPACE.test(rest) && !ITEM_AFTER.test(rest) && rest.split(/\s+/).length <= NAME_WORDS) return taken;
+  }
+  const tokens = s.split(/\s+/);
+  if (tokens.length >= 2 && tokens.length <= 3 && tokens.every((t) => t.length <= 2) && tokens.some((t) => t.length === 1) && /^\d/.test(tokens[0]) && !tokens.some((t) => /^[a-z]$/.test(t))) {
+    const spaced = labelText(tokens.join(""));
+    if (spaced) return { label: spaced, from: lead, to: lead + s.length, shape: "spaced" };
+  }
+  const q = LETTER_BEFORE.exec(s);
+  const letter = q ? labelText(q[3]) : null;
+  if (q && letter && YIELD_OR_RATIO.test(q[4])) {
+    const from = lead + q[1].length + q[2].length;
+    return { label: letter, from, to: from + q[3].length, shape: "head" };
+  }
+  return null;
+}
+
+/** How far below its structure's box a caption's line may begin, in the structure's bonds. */
+const CAPTION_BELOW = 2.5;
+/** How far up into the box's foot a caption below may reach - a group hanging below the structure's middle - in bonds. */
+const CAPTION_INTO = 0.3;
+/** How far past either side of its structure's breadth a caption's middle may lie below it, in bonds. */
+const CAPTION_SIDE = 0.5;
+/** How far from its structure's box a caption beside or above it may lie, in bonds. */
+const CAPTION_NEAR = 1;
+/** Which lines of a word under a structure may be its caption: the first two - a name, then its number. */
+const CAPTION_LINES = 2;
+/** Spaced characters are one number only set this tight: no wider than this many heights per character of the number they make. */
+const SPACED_TIGHT = 0.8;
+/** Words on a caption's line within this many of its heights are read with it, as one line. */
+const SAME_LINE_GAP = 1;
+/** A line between a structure and a caption under it blocks it where at least this share of the figure's usual line high. */
+const BETWEEN_LINE = 0.85;
+/** A number inside its structure's box is a locant where shorter than this share of the caption the structure won below it. */
+const LOCANT_SMALLER = 0.85;
+/** A structure read of fewer bonds than this takes no caption: a piece read apart from its structure. */
+const LEAST_BONDS = 3;
+
+/** How far a caption set inside its structure's box keeps from the structure's ink, in bonds. */
+const INSIDE_CLEAR = 0.6;
+
+/**
+ * Whether a number lies where a caption is set inside its structure's box - beside a group hanging below the structure, in the room it
+ * leaves: its middle inside the box and below the box's middle, its whole line at least `INSIDE_CLEAR` bonds from the structure's ink,
+ * and no bond of the structure reaching lower than the number's foot across the line's breadth. `b` is the structure's bond.
+ */
+function insideCaption(st: PageStructure, o: Occurrence, b: number): boolean {
+  const [x0, y0, x1, y1] = st.box;
+  const mx = (o.box[0] + o.box[2]) / 2;
+  const my = (o.box[1] + o.box[3]) / 2;
+  if (mx < x0 || mx > x1 || my < y0 || my > y1 || my <= (y0 + y1) / 2) return false;
+  if (inkTo(st, o.line.box) < INSIDE_CLEAR * b) return false;
+  return !st.bonds.some(([p, q]) => Math.max(p.y, q.y) > o.box[3] && Math.max(p.x, q.x) >= o.line.box[0] && Math.min(p.x, q.x) <= o.line.box[2]);
+}
 
 /** How far a box lies from a structure's ink - its bonds, its atoms and its labels. */
 function inkTo(st: PageStructure, b: Box): number {
@@ -588,6 +774,8 @@ export function wordsJoined(own: readonly PageWord[], drawn: readonly PageWord[]
  * no arrow nor "+" nearer it. A structure not read takes none; a word much shorter than the
  * figure's others (a superscript, a footnote's mark) is none; nor is a second number with its yield on a line under the same
  * structure, after the first's: another compound's. A structure read that reads the word as an atom's label is passed over.
+ * Then, from each structure's side, the caption set under, beside or over it (`captionsWon`): a structure with no number takes the
+ * one it won, and a plain number inside its box that is smaller than that caption - an atom's locant - is none (`withCaptions`).
  */
 export function compoundLabelsOf(structures: readonly PageStructure[], words: readonly PageWord[], marks: PageMarks): CompoundLabel[] {
   const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
@@ -645,7 +833,270 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
   const second = (l: (typeof out)[number]) => l.withYield && out.some((m) => m !== l && m.withYield && m.key === l.key && m.box[0] < l.box[0] && sameLine(m.box, l.box));
   const kept: CompoundLabel[] = [];
   for (const l of out) if (!second(l) && !kept.some((k) => k.key === l.key && k.label === l.label)) kept.push({ label: l.label, box: l.box, key: l.key });
-  return kept;
+  // (then from the structures' side: every line of the figure's words that are no atom's label, and the caption each structure wins)
+  const atomWord = (w: PageWord) => structures.some((st) => st.labels.some((l) => centreWithin(w.box, l)));
+  const lines = words.flatMap((w, wi) => linesOf(w, wi));
+  const captionLines = lines.filter((l) => !atomWord(words[l.word]));
+  const won = captionsWon(structures, captionLines, marks, usual, usualLine);
+  // (a number taken from a column under its structure's won caption: the column's lines from that caption down to its own, each
+  //  line's region as any caption's - its card shows the column it was read from, no line above it cut)
+  const regionOf = (l: CompoundLabel): Box => {
+    const w = won.get(l.key);
+    const k = w?.column?.findIndex((o) => o.label === l.label && o.box.every((v, i) => v === l.box[i])) ?? -1;
+    if (!w || k < 0) return captionOfLabel(l, structures, lines, captionLines);
+    const regions = [w.occurrence, ...w.column!.slice(0, k + 1)].map((o) => captionOfLabel({ label: o.label, box: o.box, key: l.key }, structures, lines, captionLines));
+    return [Math.min(...regions.map((b) => b[0])), Math.min(...regions.map((b) => b[1])), Math.max(...regions.map((b) => b[2])), Math.max(...regions.map((b) => b[3]))];
+  };
+  return withCaptions(structures, kept, won, lines).map((l) => {
+    const c = { ...l, caption: regionOf(l) };
+    const st = structures.find((x) => x.key === l.key);
+    return st && standsForFamily(l, st, words) ? { ...c, generic: true as const } : c;
+  });
+}
+
+/** An atom's label that is a variable group: R, Ar, X, Y or Z alone with at most two digits or primes after it (R, R1, R', Ar2); or one holding a capital R no lower-case letter follows (OR, NR2, CO2R - never Rh, Br). */
+const VARIABLE_ALONE = /^(R|Ar|X|Y|Z)[\d'\u2032]{0,2}$/;
+const VARIABLE_IN = /R(?![a-z])/;
+export function isVariableLabel(label: string): boolean {
+  return VARIABLE_ALONE.test(label) || VARIABLE_IN.test(label);
+}
+
+/** How near another word may stand on a number's line, in the number's heights, and still make it no number alone. */
+const ALONE_GAP = 1;
+
+/**
+ * Whether a structure's number may stand for its family (docs/PDF.md, *A compound's number*): the number has no letter of a member
+ * ("12", "S4", "ent-12", "12'"); its structure is read and shows a variable group (an atom whose label is one: `isVariableLabel`); the
+ * number's middle lies outside the structure's box - one inside is too often an atom's locant; and it stands alone on its line - the
+ * line of the word holding it reads as that number and nothing else (spaced characters "1 2" read joined; "(12)" too), and no other
+ * word's middle lies within 0.3 of the number's height of its middle with a gap under `ALONE_GAP` of its heights to either side.
+ * "12" under the drawing: yes; "12 R = Me", "12, 85%", "12 (trace)", "B 12": no - such a line names one member, not the family.
+ */
+function standsForFamily(l: CompoundLabel, st: PageStructure, words: readonly PageWord[]): boolean {
+  if (familyOf(l.label.replace(/('*)$/, "a$1")) !== l.label) return false;
+  if ("none" in st.read || !(st.read.model.atoms ?? []).some((a) => isVariableLabel(a.el))) return false;
+  if (centreWithin(l.box, st.box)) return false;
+  const at = l.box;
+  const h = at[3] - at[1];
+  const my = (at[1] + at[3]) / 2;
+  const holds = (w: PageWord) => w.box[0] <= at[0] + 0.5 && w.box[1] <= at[1] + 0.5 && w.box[2] >= at[2] - 0.5 && w.box[3] >= at[3] - 0.5;
+  for (const w of words) {
+    if (holds(w)) {
+      // (its own word's line holding the number reads as that number alone)
+      for (const line of linesOf(w)) {
+        if (my < line.box[1] - 0.5 || my > line.box[3] + 0.5) continue;
+        const text = /^(\S\s+)+\S$/.test(line.text.trim()) ? line.text.replace(/\s+/g, "") : line.text;
+        if (labelText(text) !== l.label) return false;
+      }
+      continue;
+    }
+    if (Math.abs((w.box[1] + w.box[3]) / 2 - my) > LINE_SAME * h) continue;
+    const right = w.box[0] - at[2];
+    const left = at[0] - w.box[2];
+    if ((right >= 0 && right <= ALONE_GAP * h) || (left >= 0 && left <= ALONE_GAP * h)) return false;
+  }
+  return true;
+}
+
+/**
+ * The caption region of a label (`captionRegion`): the line of the figure's words it lies in - the narrowest holding its middle - with
+ * the lines of other words set on it, each within `SAME_LINE_GAP` of its height of the last and its middle within 0.3 of it, as a
+ * caption's line is read with them; their words by the spaces between. Where it lies in no line, its own box.
+ */
+function captionOfLabel(l: CompoundLabel, structures: readonly PageStructure[], lines: readonly WordLine[], captionLines: readonly WordLine[]): Box {
+  const st = structures.find((s) => s.key === l.key);
+  const mx = (l.box[0] + l.box[2]) / 2;
+  const my = (l.box[1] + l.box[3]) / 2;
+  const own = lines.filter((w) => mx >= w.box[0] - 0.01 && mx <= w.box[2] + 0.01 && my >= w.box[1] - 0.01 && my <= w.box[3] + 0.01).sort((p, q) => p.box[2] - p.box[0] - (q.box[2] - q.box[0]))[0];
+  if (!st || !own) return l.box;
+  const row = [own];
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of captionLines) {
+      if (row.includes(c) || c.word === own.word) continue;
+      const near = row.some((r) => {
+        const h = r.box[3] - r.box[1];
+        return Math.abs((c.box[1] + c.box[3]) / 2 - (r.box[1] + r.box[3]) / 2) <= LINE_SAME * h && Math.max(c.box[0] - r.box[2], r.box[0] - c.box[2]) <= SAME_LINE_GAP * h;
+      });
+      if (near) {
+        row.push(c);
+        grew = true;
+      }
+    }
+  }
+  const words = row.flatMap((r) => [...r.text.matchAll(/\S+/g)].map((m) => r.place(m.index ?? 0, (m.index ?? 0) + m[0].length)));
+  return captionRegion(l.box, words, st.box);
+}
+
+/** How far a box lies from a figure's arrows and "+" signs. */
+const markTo = (marks: PageMarks, b: Box) => Math.min(Infinity, ...marks.segments.map(([p, q]) => segmentToBox(p, q, b)), ...marks.points.map((q) => toBox(q, b)));
+
+/** A compound's number set on a figure's line - where it lies, the line, and how the line sets it - as a structure's caption may be. */
+type Occurrence = { label: string; box: Box; line: WordLine; shape: CaptionShape };
+/** A structure's wish for an occurrence in one of its places, and what it costs: the lower, the likelier its caption. */
+type Wish = { key: string; read: boolean; occurrence: Occurrence; cost: number; column?: Occurrence[] };
+
+/**
+ * The caption each structure of a figure wins (docs/PDF.md, *A compound's number*). Each line of the figure's words that are no atom's
+ * label is read loosely (`captionOf`; where that takes nothing, a bold run as `numbersIn` reads one); a number shorter than the
+ * figure's usual word, or line, is a script; spaced characters set wide are separate numbers; and a line is read with the words set on
+ * it beside it, which must give the same number. Each structure wishes for the numbers in its places - below it, from a little into its
+ * box's foot down to `CAPTION_BELOW` bonds, its middle within the structure's breadth widened `CAPTION_SIDE`, a word's first or second
+ * line, no other structure nor a line of words of the usual size between; else level beside it, within a bond; else above it, within a
+ * bond; else inside its box, in the lower half, clear of its ink (`insideCaption`, ranked as below) - never one an arrow or a "+" lies
+ * nearer. The wishes are granted cheapest first over the whole figure, one number to a structure
+ * and one structure to a number; a structure not read may win one, and then takes nothing: its caption is nobody's.
+ */
+function captionsWon(structures: readonly PageStructure[], lines: readonly WordLine[], marks: PageMarks, usual: number, usualLine: number): Map<string, Wish> {
+  const occurrences: Occurrence[] = [];
+  for (const l of lines) {
+    const c = captionOf(l.text);
+    if (c) {
+      // (a supporting information's number only set bold: SUPPORTING)
+      if (SUPPORTING.test(c.label) && !l.bold.slice(c.from, c.to).every(Boolean)) continue;
+      occurrences.push({ label: c.label, box: l.place(c.from, c.to), line: l, shape: c.shape });
+    } else for (const n of numbersOnLine(l)) occurrences.push({ label: n.label, box: n.box, line: l, shape: "bold-run" });
+  }
+  // (a line read with the words set on it beside it - middles within 0.3 of its height, gaps within SAME_LINE_GAP heights - as one: it
+  //  must give the same number, "see compound (1); then" none)
+  const sameNumber = (o: Occurrence): boolean => {
+    const h = o.line.box[3] - o.line.box[1];
+    const mid = (o.line.box[1] + o.line.box[3]) / 2;
+    const near = lines.filter((l) => l.word !== o.line.word && Math.abs((l.box[1] + l.box[3]) / 2 - mid) <= LINE_SAME * h && Math.max(l.box[0] - o.line.box[2], o.line.box[0] - l.box[2]) <= SAME_LINE_GAP * h);
+    if (!near.length) return true;
+    const row = [...near, o.line].sort((p, q) => p.box[0] - q.box[0]).map((l) => l.text.trim()).join(" ");
+    return captionOf(row)?.label === o.label;
+  };
+  const fit = occurrences.filter((o) => {
+    // (a script by its height, against the smaller of the usual word and the usual line: in a figure of words of several lines the usual
+    //  word is taller than any one line, and a number of one line as tall as those lines is no script)
+    if (o.box[3] - o.box[1] < SUPERSCRIPT * Math.min(usual, usualLine)) return false;
+    // (a formula's subscript against a label's side, as today's reading)
+    if (structures.some((st) => subscriptOf(st.labels, o.box))) return false;
+    // (spaced characters: the line's width per character of the number they make, its primes not counted)
+    const h = o.line.box[3] - o.line.box[1];
+    if (o.shape === "spaced" && (o.line.box[2] - o.line.box[0]) / h / o.label.replace(/'/g, "").length > SPACED_TIGHT) return false;
+    return sameNumber(o);
+  });
+  const wishes: Wish[] = [];
+  for (const st of structures) {
+    const read = !("none" in st.read);
+    if (read && st.bonds.length < LEAST_BONDS) continue;
+    const b = st.reach / REACH;
+    const [x0, y0, x1, y1] = st.box;
+    const cx = (x0 + x1) / 2;
+    for (const o of fit) {
+      const ox = (o.box[0] + o.box[2]) / 2;
+      const oy = (o.box[1] + o.box[3]) / 2;
+      const d = boxToBox(st.box, o.box);
+      let rank: number;
+      if (o.box[1] >= y1 - CAPTION_INTO * b && o.box[1] <= y1 + CAPTION_BELOW * b && ox >= x0 - CAPTION_SIDE * b && ox <= x1 + CAPTION_SIDE * b) {
+        if (o.line.k >= CAPTION_LINES) continue;
+        // (down to the number: no line of another word of the usual size between - a bold run is set apart by its weight - nor another structure)
+        const between = lines.some((l) => l.word !== o.line.word && l.box[3] <= o.box[1] + 0.1 && l.box[1] >= y1 && l.box[3] - l.box[1] >= BETWEEN_LINE * usualLine && (l.box[0] + l.box[2]) / 2 >= x0 && (l.box[0] + l.box[2]) / 2 <= x1);
+        if (between && o.shape !== "bold-run") continue;
+        if (structures.some((s2) => s2 !== st && s2.box[1] >= y1 - 0.1 && s2.box[3] <= o.box[1] + CAPTION_INTO * b && s2.box[0] < ox && s2.box[2] > ox)) continue;
+        rank = 0;
+      } else if (oy >= y0 && oy <= y1 && d <= CAPTION_NEAR * b && !centreWithin(o.box, st.box)) rank = 1;
+      else if (o.box[3] <= y0 + CAPTION_INTO * b && o.box[3] >= y0 - CAPTION_NEAR * b && ox >= x0 && ox <= x1) rank = 2;
+      // (inside the box, in its lower half beside a hanging group: clear of the structure's ink, no bond of it lower across the line)
+      else if (insideCaption(st, o, b)) rank = 0;
+      else continue;
+      // (an arrow or a "+" nearer: a scheme's conditions, a step's number)
+      if (markTo(marks, o.box) < d) continue;
+      wishes.push({ key: st.key, read, occurrence: o, cost: 10 * rank + d / b + Math.abs(ox - cx) / (x1 - x0 + b) });
+    }
+  }
+  // (cheapest first; at equal cost the structure whose key sorts first - a figure's structures are keyed in their reading order)
+  wishes.sort((p, q) => p.cost - q.cost || (p.key < q.key ? -1 : p.key > q.key ? 1 : 0));
+  const taken = new Set<string>();
+  const used = new Set<Occurrence>();
+  const won = new Map<string, Wish>();
+  for (const w of wishes) {
+    if (taken.has(w.key) || used.has(w.occurrence)) continue;
+    taken.add(w.key);
+    used.add(w.occurrence);
+    if (w.read) won.set(w.key, w);
+  }
+  // (one drawing with an R group standing for several compounds: the numbers set in a column under its caption, each its own line)
+  for (const w of won.values()) {
+    const column = columnBelow(w.occurrence, fit, used, marks);
+    if (column.length) w.column = column;
+  }
+  return won;
+}
+
+/** How far below the last caption of a column the next may begin, and how far its left edge may stand from the last's: in its heights. */
+const COLUMN_GAP = 1;
+const COLUMN_LEFT = 1;
+/** How much a column's captions' heights may differ: a share of the last's. */
+const COLUMN_SIZE = 0.25;
+
+/**
+ * A column of captions under one structure's won caption (one drawing with an R group, its compounds' numbers listed under it, "12 R =
+ * Me", "13 R = Et"): from the won caption down, each next occurrence not granted nor taken (`used`, which it adds to), not a bold run,
+ * its top from 0.3 of the last's height above the last's foot to `COLUMN_GAP` heights below it, its left edge within `COLUMN_LEFT`
+ * heights of the last's, its height within `COLUMN_SIZE` of the last's, and no arrow nor "+" nearer it than the lesser of its distance
+ * to the last caption and a height, and the mark's to the last caption. In order, top down.
+ */
+function columnBelow(won: Occurrence, fit: readonly Occurrence[], used: Set<Occurrence>, marks: PageMarks): Occurrence[] {
+  const column: Occurrence[] = [];
+  let last = won;
+  for (;;) {
+    const h = last.box[3] - last.box[1];
+    const next = fit.find(
+      (o) =>
+        !used.has(o) &&
+        o.shape !== "bold-run" &&
+        o.box[1] >= last.box[3] - 0.3 * h &&
+        o.box[1] <= last.box[3] + COLUMN_GAP * h &&
+        Math.abs(o.box[0] - last.box[0]) <= COLUMN_LEFT * h &&
+        Math.abs(o.box[3] - o.box[1] - h) <= COLUMN_SIZE * h &&
+        markTo(marks, o.box) >= Math.min(markTo(marks, last.box), boxToBox(o.box, last.box) + h),
+    );
+    if (!next) return column;
+    used.add(next);
+    column.push(next);
+    last = next;
+  }
+}
+
+/**
+ * A figure's numbers read word by word (`kept`), weighed against the captions its structures won: a number inside its structure's box,
+ * set plain, is an atom's locant - none - where the structure won another number below or beside it and the inside one is shorter than
+ * `LOCANT_SMALLER` of it, or the won one's line is set (partly) bold; a bold number inside is kept, as one set under a hanging group is.
+ * Then each structure with no number left takes the caption it won, unless the words give that same number to another structure; and
+ * where a structure holds its won caption's number, it takes the numbers of the column under that caption (`columnBelow`) too, each
+ * that no structure of the figure has.
+ */
+function withCaptions(structures: readonly PageStructure[], kept: readonly CompoundLabel[], won: ReadonlyMap<string, Wish>, lines: readonly WordLine[]): CompoundLabel[] {
+  const middle = (b: Box) => ({ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 });
+  const within = (p: { x: number; y: number }, b: Box) => p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3];
+  const onBold = (b: Box) => lines.some((l) => within(middle(b), l.box) && l.bold.some(Boolean));
+  const out: CompoundLabel[] = [];
+  for (const t of kept) {
+    const c = won.get(t.key);
+    const st = structures.find((s) => s.key === t.key);
+    if (c && st && c.occurrence.label !== t.label && within(middle(t.box), st.box) && !onBold(t.box)) {
+      const smaller = t.box[3] - t.box[1] < LOCANT_SMALLER * (c.occurrence.box[3] - c.occurrence.box[1]);
+      if (smaller || c.occurrence.line.bold.some(Boolean)) continue;
+    }
+    out.push(t);
+  }
+  const numbered = new Set(out.map((l) => l.key));
+  for (const [key, w] of won) {
+    if (numbered.has(key)) continue;
+    const o = w.occurrence;
+    if (out.some((l) => l.key !== key && l.label === o.label && Math.hypot(l.box[0] - o.box[0], l.box[1] - o.box[1]) <= o.box[3] - o.box[1])) continue;
+    out.push({ label: o.label, box: o.box, key });
+  }
+  // (a column's numbers, each to the structure whose won caption heads it - where it holds that number - unless a structure of the
+  //  figure has that number already: one drawing then stands for each)
+  for (const [key, w] of won) {
+    if (!w.column || !out.some((l) => l.key === key && l.label === w.occurrence.label)) continue;
+    for (const o of w.column) if (!out.some((l) => l.label === o.label)) out.push({ label: o.label, box: o.box, key });
+  }
+  return out;
 }
 
 /**
@@ -671,47 +1122,59 @@ function subscriptOf(labels: readonly Box[], b: Box): boolean {
 export function numbersIn(w: PageWord): { label: string; box: Box; withYield: boolean }[] {
   const whole = labelText(w.text);
   if (whole) return SUPPORTING.test(whole) && !(w.bold === true || (w.marks ?? []).some((m) => m.bold && m.from <= 0 && m.to >= w.text.length)) ? [] : [{ label: whole, box: w.box, withYield: false }];
+  return linesOf(w).flatMap(numbersOnLine);
+}
+
+/**
+ * A line of a figure's word: what it says, its place among the word's lines (`k` of `n`), where it lies - its own box where the
+ * figure's rows give one, else its share of the word's: as many lines, its characters' share of the longest, set about the word's middle
+ * or flush left where it is - and which of its characters are set bold.
+ */
+type WordLine = { text: string; k: number; n: number; box: Box; bold: boolean[]; word: number; place: (from: number, to: number) => Box };
+
+/** A word's lines (`WordLine`); `word` is the word's place among its figure's. */
+function linesOf(w: PageWord, word = 0): WordLine[] {
   const lines = w.text.split("\n");
   const longest = Math.max(1, ...lines.map((l) => l.length));
   const [x0, y0, x1, y1] = w.box;
   const lineHeight = (y1 - y0) / lines.length;
   const bold = (i: number) => (w.marks ?? []).some((m) => m.bold && m.from <= i && i < m.to) || (w.bold === true && !w.marks);
-  const out: { label: string; box: Box; withYield: boolean }[] = [];
-  let at = 0;
   const own = w.lines && w.lines.length === lines.length ? w.lines : null;
-  lines.forEach((line, k) => {
-    // (its own box where the figure's rows give one; else its share of the word's)
+  let at = 0;
+  return lines.map((line, k) => {
     const width = own ? own[k][2] - own[k][0] : ((x1 - x0) * line.length) / longest;
     const left = own ? own[k][0] : w.align === "left" ? x0 : x0 + (x1 - x0 - width) / 2;
     const [top, foot] = own ? [own[k][1], own[k][3]] : [y0 + k * lineHeight, y0 + (k + 1) * lineHeight];
     const place = (from: number, to: number): Box => [left + (width * from) / (line.length || 1), top, left + (width * to) / (line.length || 1), foot];
-    // (the runs set bold in the line, each that is one number - where the line has any bold and plain both)
-    const runs: [number, number][] = [];
-    for (let i = 0; i < line.length; i++) {
-      if (!bold(at + i)) continue;
-      const start = i;
-      while (i < line.length && bold(at + i)) i++;
-      runs.push([start, i]);
-    }
-    const mixed = runs.length > 0 && !(runs.length === 1 && runs[0][0] === 0 && runs[0][1] === line.length);
-    // (the line's first such run only - a second is another compound, the one it was made from: "1 (41% from 11)", "16 R = Me + 17 R = H"
-    //  - and none after a "from": "(97% from 1a and 2a)")
-    const first = mixed
-      ? runs.find(([a, b]) => labelText(line.slice(a, b)) && !/\bfrom\b/i.test(line.slice(0, a)) && !CAPTION_NUMBER.test(line.slice(0, a)))
-      : undefined;
-    const found = first ? [{ label: labelText(line.slice(first[0], first[1]))!, box: place(first[0], first[1]), withYield: WITH_YIELD.test(line.slice(first[1])) }] : [];
-    if (found.length) out.push(...found);
-    else {
-      // (a line that is a number alone, among others, is taken only set bold: a table's rows - an NMR table's locants by their shifts -
-      //  set numbers alone in lines too)
-      const alone = labelText(line);
-      const head = alone ? (lines.length === 1 || runs.length ? { label: alone, chars: line.length } : null) : leading(line);
-      // (a supporting information's number only set bold: SUPPORTING)
-      if (head && !(SUPPORTING.test(head.label) && !bold(at))) out.push({ label: head.label, box: place(0, head.chars), withYield: WITH_YIELD.test(line.slice(line.indexOf(",", head.chars) >= 0 ? head.chars : line.length)) });
-    }
+    const out: WordLine = { text: line, k, n: lines.length, box: [left, top, left + width, foot], bold: [...line].map((_, i) => bold(at + i)), word, place };
     at += line.length + 1;
+    return out;
   });
-  return out;
+}
+
+/** The compound's number one line of a word sets, as `numbersIn` reads it: a bold run that is one, else the line alone, or its head. */
+function numbersOnLine(l: WordLine): { label: string; box: Box; withYield: boolean }[] {
+  const line = l.text;
+  // (the runs set bold in the line, each that is one number - where the line has any bold and plain both)
+  const runs: [number, number][] = [];
+  for (let i = 0; i < line.length; i++) {
+    if (!l.bold[i]) continue;
+    const start = i;
+    while (i < line.length && l.bold[i]) i++;
+    runs.push([start, i]);
+  }
+  const mixed = runs.length > 0 && !(runs.length === 1 && runs[0][0] === 0 && runs[0][1] === line.length);
+  // (the line's first such run only - a second is another compound, the one it was made from: "1 (41% from 11)", "16 R = Me + 17 R = H"
+  //  - and none after a "from": "(81% from 4b and 5c)")
+  const first = mixed ? runs.find(([a, b]) => labelText(line.slice(a, b)) && !/\bfrom\b/i.test(line.slice(0, a)) && !CAPTION_NUMBER.test(line.slice(0, a))) : undefined;
+  if (first) return [{ label: labelText(line.slice(first[0], first[1]))!, box: l.place(first[0], first[1]), withYield: WITH_YIELD.test(line.slice(first[1])) }];
+  // (a line that is a number alone, among others, is taken only set bold: a table's rows - an NMR table's locants by their shifts -
+  //  set numbers alone in lines too)
+  const alone = labelText(line);
+  const head = alone ? (l.n === 1 || runs.length ? { label: alone, chars: line.length } : null) : leading(line);
+  // (a supporting information's number only set bold: SUPPORTING)
+  if (!head || (SUPPORTING.test(head.label) && !l.bold[0])) return [];
+  return [{ label: head.label, box: l.place(0, head.chars), withYield: WITH_YIELD.test(line.slice(line.indexOf(",", head.chars) >= 0 ? head.chars : line.length)) }];
 }
 /** How near a bond's open end words of its figure may come before they are taken for a label not read: a bond. */
 const AT_END = 1;

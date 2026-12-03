@@ -2411,6 +2411,111 @@ mention a number, and the card.
   its structure would make that line's number seem a superscript, and a structure not
   read takes none. Written as Meno writes it: its parentheses and spaces
   set aside, a prime as ' (`labelText`). "12 h", "Table 2", "1.5" are none.
+
+  Then each structure seeks its caption from its own side (`captionsWon`),
+  so that a number written with more on its line, or on a caption's second
+  line, is found too. Every line of the figure's words that is no atom's
+  label is read loosely (`captionOf`): the number alone ("12", "(12)",
+  "ent-12", "(±)-12", "IV"); two or three single characters set apart,
+  digits then at most one letter ("1 2" for 12, "1 2 a"); the number
+  heading the line before a comma, a semicolon, a parenthesis, a colon, a
+  centred dot or a variable's "X =" ("12 (R = H)", "12, 85%", "12: R = Me",
+  "12 R = Me", "12 · HCl"); or in parentheses after a name of at most four
+  words, no display item's name right before it ("alkaloid (12)"). Where
+  no punctuation follows the number at the head, it is taken too before a
+  space and its yield ("12 85%", "12 92 ee", "12 yield 85%"); before a
+  space and a variable - R, X, Y, Z or Ar, up to two digits or primes -
+  then "=", ":", a dash or the line's end, its value cut off or its "="
+  set as a dash ("12 R", "12 R1 -", "12 X: Br"); or before a space and a
+  capitalised word of at least four letters, at most four words in all,
+  no display item's word nor "entry" or "step" ("12 Lactone A", but not
+  "12 Scheme 2"). Two or three tokens of at most two characters, at least
+  one of one character, the first beginning with a digit and none a lone
+  letter, that together are one number, are spaced characters too ("1 2a"
+  for 12a, "1 01" for 101; never "12 h", "1 23 45", "3 80 °C"). A single
+  capital letter, then the number, a comma and its yield or ratio, is a
+  method's letter before it ("B 12, 80%": 12; "B 12" alone is none). None in
+  a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4"), after
+  a comma followed by a digit that is no yield or ratio ("2, 3", "10, 20
+  nm"), before a ratio's colon ("1:1 d.r."), a yield alone ("85%"), two
+  numbers ("12 (13)"), or a sentence ending in one in parentheses (more
+  than four words before it, or a comma). Where the loose reading takes
+  nothing, a bold run mid-line is read as above (`numbersIn`); a supporting
+  information's number only set bold, as above. A number shorter than 0.7
+  of the smaller of the figure's usual word and its usual line is a
+  script - in a figure of words of several lines the usual word is taller
+  than any one line, and a number as tall as those lines is none; spaced
+  characters wider than 0.8 of their height for each character of the
+  number they make (its primes not counted) are separate numbers; a formula's subscript is none, as above; and the words
+  set on its line (middles within 0.3 of its height, gaps within one
+  height) are read with it as one line, which must give the same number -
+  "see (1) then" gives none. Each structure then wishes for the numbers in
+  its places, never one an arrow or a "+" lies nearer than the structure
+  does: below it - the number's top from 0.3 of a bond inside the box's
+  foot (a group hanging below) to 2.5 bonds below it, its middle within the
+  structure's breadth widened half a bond each side, the first or second
+  line of its word, and between the two no other structure and no line of
+  another word at least 0.85 of the figure's usual line high (a bold
+  number is set apart by its weight and passes); else level beside it, its
+  middle within the structure's height, within a bond of its box and not
+  inside it; else above it, its foot from a bond above the box to 0.3 of a
+  bond into it, its middle within the breadth; else inside the box, as a
+  caption is set in the room a group hanging below the structure leaves
+  beside it - its middle inside the box and below the box's middle, its
+  whole line at least 0.6 of a bond from the structure's bonds, atoms and
+  labels, and no bond of the structure reaching lower than the number's
+  foot across the line's breadth - costed as below it. A structure read of fewer
+  than three bonds - a piece read apart from its structure - wishes for
+  none. The wishes are granted over the whole figure, cheapest first: the
+  cost is 10 for each place past below (level 10, above 20), plus the
+  distance in bonds, plus the offset of the middles over the structure's
+  breadth and a bond; one number to a structure and one structure to a
+  number; at equal cost the structure whose key sorts first. A structure
+  not read may win a caption and then takes nothing: its caption is
+  nobody's. A number from the reading above that lies inside its
+  structure's box, set plain, is an atom's locant - none - where that
+  structure won another number and the inside one is shorter than 0.85 of
+  it, or the won one's line is set (partly) bold; a bold number inside the
+  box stays, as one set under a hanging group is. Each structure read with
+  no number left takes the caption it won, unless the reading above gives
+  that same number there to another structure.
+
+  One drawing with an R group may stand for several compounds, their
+  numbers set in a column under it ("12 R = Me", "13 R = Et", "14 R =
+  Ph"). From the caption a structure read has won, the column is followed
+  down: the next number not granted to any structure, not a bold run
+  mid-line, its top from 0.3 of the last's height above the last's foot
+  to one height below it, its left edge within one height of the last's,
+  its height within a quarter of the last's, and no arrow or "+" nearer
+  it than the lesser of its distance to the last caption plus one height
+  and the mark's own distance to the last caption; each taken goes on to
+  the next. Where the structure holds its won caption's number, it takes
+  each number of the column too, unless a structure of the figure has
+  that number already: one structure then carries several numbers, and
+  each of them shows that drawing.
+
+  One drawing with a variable group may also stand for a whole family
+  numbered by the family's number alone: "12" under the drawing, its
+  members 12a, 12b, 12c told in a table, in the text or not at all. The
+  drawing is 12c with its R left open, so it may be shown for each number
+  it stands for (the maintainer's ruling). A structure's number is marked
+  as standing for its family (`generic`) where all of these hold: the
+  number has no member's letter (12, S4, ent-12, 12' - not 12a, nor a
+  Roman numeral); its structure is read and shows a variable group, an
+  atom labelled R, Ar, X, Y or Z alone with at most two digits or primes
+  after it (R, R1, R', Ar2), or a label holding a capital R no lower-case
+  letter follows (OR, NR2, CO2R - never Rh, Br); the number's middle lies
+  outside its structure's box (one inside is too often an atom's locant);
+  and the number stands alone on its line - the line of the word holding
+  it reads as that number and nothing else ("12", "(12)", spaced "1 2"),
+  and no other word's middle lies within 0.3 of the number's height of its
+  middle with a gap under one height to either side. "12 R = Me",
+  "12, 85%", "12 (trace)", "B 12" are not: a line that gives its variable a
+  value, or says more, names one member, not the family. The mark changes
+  nothing of which structure carries which number. A number's family is
+  the number with the one or two letters after its digits taken off, its
+  mark and primes kept (12c to 12, ent-12c to ent-12, 12c' to 12', S4b to
+  S4: `familyOf`).
 - **Each PDF's index** (`utils/compoundIndex`): each number, and every
   structure it is set by - its page, its figure and its key there - in the
   order of the pages, so that a compound drawn again in a later scheme keeps
@@ -2425,7 +2530,14 @@ mention a number, and the card.
   waiting, so it no longer waits for idle moments - on Windows, whose
   webview is seldom idle while the pointer moves, a page could wait half a
   second - but still reads one page at a time, the window's next turn
-  between them, so a long PDF never holds the pointer up.
+  between them, so a long PDF never holds the pointer up. The card asks
+  it for a number's structures (`cardPlaces`): the number's own, wherever
+  any is - a number's own drawing always wins; where it has none, and only
+  once the whole PDF has been gone through, those of its family's number
+  marked as standing for the family, in page order (12's for 12c); else
+  none. While pages are still unread, a number with no place of its own
+  waits as before: its own drawing may be on a page not yet read, and a
+  family's drawing is never shown and then replaced.
 - **A number mentioned** (`utils/compoundMentions`): the word under the
   pointer, of a compound number's shape, set as a compound's number is -
   bold, as most journals set one in their text, or after a word that names
@@ -2447,15 +2559,39 @@ mention a number, and the card.
   by its word - over its line, covering only what has been read, its left
   edge on the word's and a little gap above the letters; under the line
   only where there is no room above - holds the PDF's own picture of the
-  region of its page where the compound is drawn, its number, its page, and
-  the pages it is drawn on again ("12  p. 1 · also on p. 4"). It never shows
+  region of its page where the compound is drawn, with the caption that
+  gave it its number, and under the picture its page and the pages it is
+  drawn on again ("p. 1 · also on p. 4"). A number drawn nowhere but in
+  its family's drawing shows that drawing with the family's own caption
+  as the figure prints it - "12" under the drawing the pointer on "12c"
+  brings - so it is seen to be the family's; the member's own line, in a
+  table or the text, is elsewhere and not shown. It never shows
   the structure Meno read from there (the maintainer, 2026-11-13: where the
   reading is wrong, the chemist would be shown a wrong structure): that
   appears only once the compound is on the canvas, where it can be checked
   and edited. The picture is the structure's own box in its figure - the
-  tightest the reader knows, not the whole scheme - drawn again from the
-  PDF by PDFium at the size the card shows it, a point a pixel and a little
-  enlarged where small, at the screen's own resolution, so it is crisp
+  tightest the reader knows, not the whole scheme - joined with the region
+  of the caption its number was read from, two points more on each side
+  where the caption reaches past the structure: the number is shown as the
+  PDF prints it, "13 R = Et" under the drawing, so that a number tied to
+  the wrong drawing is seen at once (the maintainer's ruling); Meno writes
+  no number of its own under the picture. The caption's region is the
+  whole line the number was read from - every word read with it as one
+  line, spaced characters all of them; where that line is wider than three
+  times the structure's breadth (a sentence with a bold number in it), only
+  the words from the gap between words nearest outside the left of the
+  structure and its number to the nearest such gap on the right, never an
+  edge through a word and the number's own word always whole; a number set
+  inside its structure's box, its own word (`utils/pageStructures`
+  `captionRegion`). A number taken from a column under a drawing with an
+  R group shows the column's lines from the caption its structure won
+  down to its own, each whole: "28 R = Et" comes with "27 R = Me" above
+  it, the column it was read from. It is drawn again from the PDF at the scale
+  the structure alone would be shown at - a point a pixel and a little
+  enlarged where small, the structure at most 220 by 150 pixels - so the
+  structure is as large as without its caption and the picture reaches
+  further to hold it; only where the whole passes 320 by 240 pixels is all
+  of it reduced to fit. At the screen's own resolution, so it is crisp
   (`utils/lensPicture`); PDFium draws it in its own process, so the window
   is never held up, and the card is there at once with the picture's place
   held, the picture fading in. Pictures are kept, the oldest let go
@@ -2463,10 +2599,13 @@ mention a number, and the card.
   pointer can come onto it. While the PDF is still being gone through for
   numbers, or the number's figure is still being read, it says so ("12
   Reading this PDF's figures…") and grows into the picture once it comes,
-  its size and place eased, never a jump (`cardHolds`); gone through whole
+  its size and place eased, never a jump, the number fading out with the
+  words it stood by (`cardHolds`); gone through whole
   and the number drawn nowhere in it, it says so in words ("No drawing of
   this compound was found in this PDF."), never a guess. The picture
-  dragged onto the canvas puts the structure there as one dragged out of its
+  dragged onto the canvas - pressed on the structure or on its caption -
+  puts the structure alone there, lifted from where it is drawn within the
+  picture, as one dragged out of its
   figure is (*Structures picked from a PDF*: the same reading, its note and
   unsure marks) - where it was read whole; a structure not read whole is
   shown by its picture and not carried. Its page clicked shows the figure in

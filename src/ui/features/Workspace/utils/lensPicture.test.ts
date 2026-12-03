@@ -10,7 +10,7 @@ vi.mock("../../../../lib/pdf/reader", () => ({
 }));
 
 import type { Box } from "../../../../lib/pdf/figures";
-import { forgetPictures, KEPT, LENS_MOST, lensDpi, lensPictureOf, lensSize } from "./lensPicture";
+import { forgetPictures, KEPT, LENS_MOST, LENS_WHOLE, lensDpi, lensPictureOf, lensRegion, lensSize, onPicture } from "./lensPicture";
 
 const made: string[] = [];
 const revoked: string[] = [];
@@ -44,6 +44,47 @@ describe("how large a compound's region is shown", () => {
     expect(lensDpi(box, { width: 101 }, 1)).toBe(lensDpi(box, { width: 100 }, 1));
     expect(lensDpi(box, { width: 10 }, 1)).toBe(72);
     expect(lensDpi([0, 0, 1, 1], { width: 220 }, 3)).toBe(1200);
+  });
+});
+
+describe("the region a compound's card shows: its structure with the caption that gave it its number", () => {
+  const structure: Box = [0, 0, 100, 80];
+
+  it("reaches down to a caption below - taller, the structure drawn as large as alone", () => {
+    const r = lensRegion(structure, [30, 85, 70, 93]);
+    expect(r.box).toEqual([0, 0, 100, 95]);
+    expect(r).toMatchObject({ width: 150, height: 143 });
+    expect(r.width / (r.box[2] - r.box[0])).toBe(lensSize(structure).width / 100);
+  });
+
+  it("reaches across to a caption level beside it - wider", () => {
+    const r = lensRegion(structure, [105, 30, 145, 38]);
+    expect(r.box).toEqual([0, 0, 147, 80]);
+    expect(r).toMatchObject({ width: 221, height: 120 });
+  });
+
+  it("is the structure's box alone where the caption is set inside it, as before", () => {
+    const r = lensRegion(structure, [40, 60, 50, 68]);
+    expect(r.box).toEqual(structure);
+    expect({ width: r.width, height: r.height }).toEqual(lensSize(structure));
+  });
+
+  it("is all reduced to fit where the whole passes the card's most, drawn at the resolution of the scale used", () => {
+    const r = lensRegion(structure, [-100, 85, 200, 93]);
+    expect(r.box).toEqual([-102, 0, 202, 95]);
+    expect(r.width).toBe(LENS_WHOLE.width);
+    expect(r.height).toBe(Math.round((95 * LENS_WHOLE.width) / 304));
+    expect(lensDpi(r.box, r, 1)).toBe(96);
+    expect(lensDpi(lensRegion(structure, [30, 85, 70, 93]).box, lensRegion(structure, [30, 85, 70, 93]), 1)).toBe(144);
+  });
+
+  it("maps a point of the structure to where it is drawn within the larger picture, for lifting it out", () => {
+    const r = lensRegion(structure, [30, 85, 70, 93]);
+    const on = onPicture(r.box, { left: 10, top: 20, width: r.width, height: r.height });
+    expect(on(0, 0)).toEqual({ x: 10, y: 20 });
+    const corner = on(100, 80);
+    expect(corner.x).toBe(160);
+    expect(corner.y).toBeCloseTo(20 + (80 / 95) * 143, 6);
   });
 });
 
