@@ -51,9 +51,11 @@ describe("a cage written for flat readers", () => {
     });
   }
 
-  it("draws the H it wedges instead in the widest gap round the centre, clear of every other atom and bond: epibatidine's C2, aconitine's C8", { timeout: 120000 }, () => {
-    // (the eighth atom written, in each: the centre whose own wedge said nothing)
-    for (const smiles of ["Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2", aconitine]) {
+  it("draws the H it wedges instead in the widest gap round the centre, clear of every other atom and bond: epibatidine's C2", { timeout: 120000 }, () => {
+    // (the eighth atom written: the centre whose own wedge, its pyridyl straight on from a bridgehead, says nothing. Aconitine's C8 was
+    //  such a centre too while its ring system was drawn with rings laid flat onto its cage; drawn with every centre shown by the
+    //  perspective, its wedge for a flat reader says it, and it needs no H)
+    for (const smiles of ["Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2"]) {
       const drawn = drawnFromSmiles(smiles);
       const centre = drawn.atoms[7].id;
       const flat = forFlatReaders(drawn) as unknown as Model;

@@ -14,6 +14,7 @@ import { readSmiles } from "../chem/smiles";
 import { kekuleOrders } from "../chem/kekulize";
 import { implicitHydrogens } from "../chem/molecule";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
 import { measured } from "../../testing/timeouts";
 
 /** Carbons joined by the bonds given, as [a, b, order?]. */
@@ -1399,4 +1400,78 @@ describe("an allene's axis drawn by a wedge only where it sets something", () =>
   it("2-methylpenta-2,3-diene and cyclohexylideneallene given an axis - an end of two alike groups: no wedge, none read", () => {
     for (const smiles of ["CC(C)=[C@]=CC", "CC=[C@]=C1CCCCC1"]) expect(drawn(smiles), smiles).toEqual({ wedges: 0, axes: 0 });
   });
+});
+
+describe("a ring fused to a cage, drawn so that every stereocentre of the ring system shows itself", () => {
+  // A ring system with a cage in it and a ring fused to the cage on a side is drawn in perspective where it will not lie flat without a
+  // fault. A drawing in perspective takes no wedge: each of its stereocentres is shown by the drawing, read with its depth, or the system is
+  // drawn otherwise - as one whole solid, then as its cage with the ring on the face the whole solid gives it, then flat.
+
+  /** The largest ring system of a structure and what its drawing shows of it, in the structure's own order of atoms. */
+  const drawnSystem = (given: LayoutInput, out: ReturnType<typeof layout2D>) => {
+    const mol = perceive(given);
+    const sys = mol.systems.reduce((best, s) => (s.atoms.length > best.atoms.length ? s : best));
+    const inSys = new Set(sys.atoms);
+    return {
+      atoms: sys.atoms,
+      inPerspective: sys.atoms.filter((a) => out.depth[a] != null && out.solid[a]).length,
+      centres: sys.atoms.filter((a) => given.atoms[a].tetra),
+      wedged: out.wedges.filter((w) => inSys.has(w.from)).length + out.hydrogens.filter((h) => inSys.has(h.on)).length,
+    };
+  };
+
+  /** The structure in its own order and in thirty others (the seeds the reader's tests of a drawing in perspective use). */
+  const inThirtyOrders = (g: LayoutInput) => [g, ...Array.from({ length: 30 }, (_, k) => shuffled(g, (k + 1) * 7919))];
+
+  it("draws tetrodotoxin in its own order and in thirty others as one whole solid, every centre read back as given, the same drawing", () => {
+    // (its fourteen-atom ring system - the ten-atom cage of four six-ring faces and the guanidine ring fused to it - shows all nine of its
+    //  centres as one solid: C4a, where the guanidine ring joins the cage, among them; no wedge, no H drawn on it, nothing read otherwise)
+    const g = fromSmiles("C([C@@]1([C@H]2[C@@H]3[C@H](N=C(N[C@@]34[C@@H]([C@@H]1O[C@]([C@H]4O)(O2)O)O)N)O)O)O");
+    let seen: string | null = null;
+    for (const order of inThirtyOrders(g)) {
+      const out = layout2D(order);
+      const sys = drawnSystem(order, out);
+      expect(sys.atoms).toHaveLength(14);
+      expect(sys.inPerspective).toBe(14);
+      expect(sys.centres).toHaveLength(9);
+      expect(sys.wedged).toBe(0);
+      expect(misreadCentres(order, out)).toEqual([]);
+      seen ??= asSeen(order, out);
+      expect(asSeen(order, out)).toBe(seen);
+    }
+  }, measured(3_000));
+
+  it("draws an isoquinuclidine joined to a benzene ring by a seven-membered ring as one whole solid, its ring junction shown by the drawing", () => {
+    // (2-azabicyclo[2.2.2]octane, an ethyl on it, its C6 and N2 joined through two CH2 to a benzene ring whose next carbon is bonded to C6:
+    //  laid flat, the seven-membered ring crosses a bond of the cage; the cage in perspective with that ring laid flat onto it could show the
+    //  junction carbon C6 only by a wedge. As one whole solid the ring stands on the face of the cage the solid gives it, and all four
+    //  centres - C6, the bridgeheads C1 and C4, the ethyl's carbon - are shown by the drawing and read back as given)
+    const g = fromSmiles("CC[C@H]1C[C@@H]2C[C@@H]3[C@H]1N(C2)CCc1ccccc13");
+    let seen: string | null = null;
+    for (const order of [g, ...SHUFFLE_SEEDS.map((seed) => shuffled(g, seed))]) {
+      const out = layout2D(order);
+      const sys = drawnSystem(order, out);
+      expect(sys.atoms).toHaveLength(16);
+      expect(sys.inPerspective).toBe(16);
+      expect(sys.centres).toHaveLength(4);
+      expect(sys.wedged).toBe(0);
+      expect(misreadCentres(order, out)).toEqual([]);
+      const m = measureLaidOut(order, out);
+      expect(m.overlaps + m.crossings + m.clashes).toBe(0);
+      seen ??= asSeen(order, out);
+      expect(asSeen(order, out)).toBe(seen);
+    }
+  }, measured(1_500));
+
+  it("keeps a cage whose fused ring holds no centre it cannot show as it is: the cage in perspective, the benzene ring flat onto it", () => {
+    // (a benzene ring fused to a ten-atom aza cage: every centre is an atom of the cage away from the benzene ring, shown by it, and the
+    //  drawing stays the cage in perspective - its eight atoms not in the benzene ring - with the benzene ring laid flat onto it, no wedge)
+    const g = fromSmiles("CN1[C@H]2C[C@@H]3C[C@@H]1[C@@H](C2)c1ccccc13");
+    const out = layout2D(g);
+    const sys = drawnSystem(g, out);
+    expect(sys.atoms).toHaveLength(14);
+    expect(sys.inPerspective).toBe(8);
+    expect(sys.wedged).toBe(0);
+    expect(misreadCentres(g, out)).toEqual([]);
+  }, measured(400));
 });

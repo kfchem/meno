@@ -32,7 +32,7 @@ import { extendRingSystem, metalHub, misshapen, narrowGap, placeRingSystem, regu
 import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
-import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { affineFit, axialOut, cageCore, exitsFromSolid, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
@@ -337,12 +337,31 @@ function layoutInOrder(input: LayoutInput): Layout2D {
   // can still crowd what hangs from it (ginkgolide B's OHs).
   // And the other way: one drawn flat with a fault, where a solid would do,
   // is drawn as the solid too, and that kept where it reads better.
-  const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set() };
+  //
+  // And a system with a cage in it and rings fused to the cage, drawn in
+  // perspective with a stereocentre it does not show - shown by a wedge,
+  // which a drawing in perspective never takes - is drawn again: as one
+  // whole solid, then as its cage with those rings on the faces the whole
+  // solid gives them, then flat; each, misread from either side, the next.
+  const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set(), show: new Map() };
   for (;;) {
-    const { out, mol, solidToo, wholeToo } = laidOut(input, redo);
+    const laid = laidOut(input, redo);
+    const { out, mol, solidToo, wholeToo, cored } = laid;
     const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i));
-    if (wrong.length) {
-      for (const i of wrong) (redo.alone.has(i) ? redo.flat : redo.alone).add(i);
+    const hides = notShowing(input, laid).filter((i) => !redo.flat.has(i) && !wrong.includes(i));
+    if (wrong.length || hides.length) {
+      const next = (i: number) => {
+        const kind = cored.get(i);
+        const show = kind === "whole" ? 2 : kind === "core" && hides.includes(i) ? 1 : 0;
+        if (!show) return void redo.flat.add(i);
+        redo.alone.delete(i);
+        redo.show.set(i, show);
+      };
+      for (const i of wrong) {
+        if (redo.alone.has(i)) next(i);
+        else redo.alone.add(i);
+      }
+      for (const i of hides) next(i);
       continue;
     }
     let best = out;
@@ -360,7 +379,7 @@ function layoutInOrder(input: LayoutInput): Layout2D {
     if (solids.length && drawingFaults(input, mol, best) > 0) {
       const solid = laidOut(input, { ...redo, solid: new Set(solids) });
       const score = drawingScore(input, mol, solid.out);
-      if (!misread(input, solid.mol, solid.out).size && score < bestScore - 1e-9) [best, bestScore] = [solid.out, score];
+      if (!misread(input, solid.mol, solid.out).size && !notShowing(input, solid).length && score < bestScore - 1e-9) [best, bestScore] = [solid.out, score];
       wholeToo.push(...solid.wholeToo.filter((i) => !wholeToo.includes(i)));
     }
     // And a cage with rings fused to it drawn as one whole solid, where its
@@ -377,10 +396,22 @@ function layoutInOrder(input: LayoutInput): Layout2D {
       const flat = new Set([...redo.flat].filter((i) => !wholes.includes(i)));
       const whole = laidOut(input, { ...redo, flat, solid: new Set([...redo.solid, ...wholes]), whole: new Set(wholes) });
       const score = drawingScore(input, mol, whole.out);
-      if (!misread(input, whole.mol, whole.out).size && score < bestScore - 1e-9) [best, bestScore] = [whole.out, score];
+      if (!misread(input, whole.mol, whole.out).size && !notShowing(input, whole).length && score < bestScore - 1e-9) [best, bestScore] = [whole.out, score];
     }
     return best;
   }
+}
+
+/**
+ * The systems with a cage in them and rings fused to the cage drawn in
+ * perspective, by index, with a stereocentre the perspective does not show:
+ * one drawn as a flat ring's is, by a wedge.
+ */
+function notShowing(input: LayoutInput, { out, mol, cored }: LaidOut): number[] {
+  return [...cored.keys()].filter((i) => {
+    const atoms = mol.systems[i].atoms;
+    return atoms.some((a) => out.solid[a]) && atoms.some((a) => input.atoms[a].tetra && !out.solid[a]);
+  });
 }
 
 /**
@@ -460,9 +491,11 @@ const CAGE_VIEW_MARGIN = 3;
  * flat, as a solid where they would be flat, or as one whole solid where
  * a cage's core would be drawn in perspective with the rest flat onto it.
  */
-type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number> };
+type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; show: Map<number, Shown> };
 
-function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[] } {
+type LaidOut = { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; cored: Map<number, NonNullable<SystemLayout["cored"]>> };
+
+function laidOut(input: LayoutInput, redo: Redo): LaidOut {
   // (each bridged system with its rings the smallest set it lies flat from best)
   const mol = drawnRingSets(perceive(input), layoutFlat);
   const local = new Map<number, Map<number, Point>>();
@@ -488,6 +521,8 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   // could be drawn as one whole solid instead)
   const solidToo: number[] = [];
   const wholeToo: number[] = [];
+  // (and how each system with a cage in it and rings fused to the cage is drawn in perspective)
+  const cored = new Map<number, NonNullable<SystemLayout["cored"]>>();
   // (a macrocycle bridged across small rings offered drawn from them as
   // well, as one shape more - chosen among the others by the drawing it
   // makes, not by its rings alone: fromSmallRings)
@@ -539,9 +574,10 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   };
   mol.systems.forEach((sys, i) => {
     if (etaOf.has(i) || unitOf.has(i)) return setVariant(i, 0);
-    const laid = redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i));
+    const laid = redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i), redo.show.get(i));
     if (laid.solidToo) solidToo.push(i);
     if (laid.wholeToo) wholeToo.push(i);
+    if (laid.cored) cored.set(i, laid.cored);
     local.set(i, laid.pos);
     laid.depth?.forEach((d, a) => (depth[a] = d));
     laid.hints?.forEach((m, a) => hints.set(a, m));
@@ -1074,7 +1110,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const ms = u.cluster.metals;
     for (const a of ms) for (const b of mol.neighbours[a]) if (a < b && ms.includes(b)) dashed.push([a, b]);
   }
-  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo }, mol, solidToo, wholeToo };
+  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo }, mol, solidToo, wholeToo, cored };
 }
 
 /**
@@ -1291,9 +1327,22 @@ type SystemLayout = {
   solidToo?: boolean;
   /** A cage with rings fused to it, not drawn as one whole solid where it could be: to be tried as that. */
   wholeToo?: boolean;
+  /**
+   * A system with a cage in it and rings fused to the cage, drawn in perspective: as one whole solid, as its cage with those rings laid
+   * flat onto it, or (`onto`) as its cage with them laid onto the faces the whole solid gives them.
+   */
+  cored?: "whole" | "core" | "onto";
 };
 
-function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
+/**
+ * How far a system with a cage in it and rings fused to the cage has been
+ * taken towards a drawing that shows every stereocentre in it, none by a
+ * wedge (`layoutSystem`): 1, drawn as one whole solid; 2, as its cage with
+ * those rings on the faces the whole solid gives them.
+ */
+type Shown = 0 | 1 | 2;
+
+function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false, show: Shown = 0): SystemLayout {
   const sys = mol.systems[i];
   // a cage - norbornane, tropane, quinuclidine, adamantane - is drawn in
   // perspective, the way it always is; anything else flat
@@ -1404,14 +1453,39 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
       }
     return { pos, depth, hints, cost: v.cost };
   };
+  // (the cage as seen, every other atom of the system where the whole solid
+  // puts it beside the cage - the same map from the solid to the page
+  // that takes the cage's atoms to their places, its depth too - so that
+  // a ring fused to the cage stands on the face the solid gives it)
+  const inSys = new Set(sys.atoms);
+  const coreAtoms = new Set(core.atoms);
+  const ontoFaces = (v: Omit<CageView, "other">) => {
+    if (!sys.atoms.every((a) => solid3.has(a)) || !core.atoms.every((a) => v.depth.has(a))) return null;
+    const from = core.atoms.map((a) => solid3.get(a)!);
+    const fit = affineFit(from, core.atoms.map((a) => v.pos.get(a)!));
+    const near = affineFit(from, core.atoms.map((a) => ({ x: v.depth.get(a)!, y: 0 }))).x;
+    const by = (row: number[], p: readonly number[]) => row[0] * p[0] + row[1] * p[1] + row[2] * p[2] + row[3];
+    const pos = new Map(v.pos);
+    const depth = new Map(v.depth);
+    for (const a of sys.atoms) {
+      if (pos.has(a)) continue;
+      const p = solid3.get(a)!;
+      pos.set(a, { x: by(fit.x, p), y: by(fit.y, p) });
+      depth.set(a, by(near, p));
+    }
+    // (and the bonds out of the system from those atoms, and from the
+    // cage's atoms they are bonded to, the way the whole solid has them)
+    const laid = sys.atoms.filter((a) => !coreAtoms.has(a) || mol.neighbours[a].some((b) => inSys.has(b) && !coreAtoms.has(b)));
+    const hints = new Map(v.hints);
+    for (const [a, m] of exitsFromSolid(mol, sys, solid3, fit, pos, laid)) hints.set(a, m);
+    return { pos, depth, hints, cost: v.cost };
+  };
   // (and only one that shows every stereocentre in the system as given, as
   // it is drawn: the cage's own, and those of the atoms where a ring fused
   // flat onto it joins it - laid beside the bond it shares with the cage, a
   // ring stands on one face of the cage there or the other, and only one is
   // the molecule: scopolamine's epoxide laid towards its three-carbon
   // bridge, not its N, was another)
-  const inSys = new Set(sys.atoms);
-  const coreAtoms = new Set(core.atoms);
   const solidAtoms = core.atoms.filter((a) => mol.neighbours[a].every((b) => !inSys.has(b) || coreAtoms.has(b)));
   const shows = (v: Omit<CageView, "other">) =>
     sys.atoms.every((a) => v.pos.has(a)) && keepsConfigurations(mol, sys.atoms, v.pos, v.depth);
@@ -1458,18 +1532,19 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   // gelsemine's oxindole, its benzene ring otherwise foreshortened)
   const flatOutside = rings.some((r) => !r.every((a) => coreAtoms.has(a)) && r.some((a, k) => orderOf(mol, a, r[(k + 1) % r.length]) === 2));
   const wholeAllowed = !(flatOutside && perspFaults < Infinity);
-  if (whole && wholeAllowed && (asWhole || ((asSolid || wholeFaults < flatFaults - 1) && wholeFaults < perspFaults - 3))) return { ...whole, solid: true };
+  if (whole && wholeAllowed && show < 2 && (asWhole || ((asSolid || wholeFaults < flatFaults - 1) && wholeFaults < perspFaults - 3)))
+    return { ...whole, solid: true, cored: "whole" };
   // (and not where a ring fused onto the cage is drawn as the chair the
   // solid has it as: that is how the fusion is drawn)
   const wholeToo = !!whole && wholeAllowed && !perspChairs;
   if (perspFaults >= flatFaults - 1 && !(asSolid && perspFaults < Infinity)) {
-    if (asSolid && whole && wholeAllowed) return { ...whole, solid: true };
+    if (asSolid && whole && wholeAllowed && show < 2) return { ...whole, solid: true, cored: "whole" };
     return { ...flat, solidToo: !!whole || perspFaults < Infinity, wholeToo };
   }
-  // (an atom of the cage bonded to a ring fused flat onto it shows its
-  // configuration by a wedge, as a flat ring's atoms do: its bond into that
-  // ring lies where the flat ring puts it, not where the solid would - and
-  // seen from its other side, for a mirrored frame, only so too)
+  // (an atom of the cage bonded to a ring fused flat onto it, and an atom
+  // of that ring, is drawn as the flat ring has it, not where the solid
+  // would put it - and seen from its other side, for a mirrored frame,
+  // only so too: a stereocentre there is not shown by the perspective)
   // (seen from its other side the same way, its fused rings chairs where they were)
   const other = seen.other && ((perspChairs && ontoChairs(seen.other)) || onto(seen.other));
   // (and each other view as good by the system's own measure, to choose
@@ -1484,12 +1559,29 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
     const o = t.v.other && ((t.chairs && ontoChairs(t.v.other)) || onto(t.v.other));
     return o && shows(o) ? { other: o } : {};
   };
+  // A stereocentre of the system the cage in perspective, its fused rings
+  // flat onto it, cannot show - one of those, or one the drawing has
+  // shown by a wedge before (`show`): a drawing in perspective takes no
+  // wedge, which could say otherwise than its depth. Drawn then, in this
+  // order, as the first that shows every stereocentre in it, each read
+  // back as given by Meno's reader (layoutInOrder reads each, and asks
+  // for the next): the whole system as one solid; the cage as seen here,
+  // the rings fused to it laid onto the faces the whole solid gives them,
+  // in perspective too; and last the whole ring system flat, where a
+  // wedge is a flat drawing's own way.
+  if (show || sys.atoms.some((a) => mol.tetra.has(a) && !solidAtoms.includes(a))) {
+    if (projected && show < 2) return { ...projected, solid: true, cored: "whole" };
+    const laid = ontoFaces(seen);
+    if (!laid) return flat;
+    const back = seen.other && ontoFaces(seen.other);
+    return { ...laid, solid: true, cored: "onto", ...(back ? { other: back } : {}) };
+  }
   const ties = tried.filter((t) => t.v !== seen && t.by < rankedBy + CAGE_VIEW_MARGIN);
   const views: CageView[] = [
     { ...persp, ...(other && shows(other) ? { other } : {}) },
     ...ties.map((t) => ({ ...t.p, ...otherOf(t), ...(Math.abs(t.by - rankedBy) < 1e-6 ? { tied: true as const } : {}) })),
   ];
-  return { pos: persp.pos, depth: persp.depth, hints: persp.hints, solidAtoms, ...(other && shows(other) ? { other } : {}), ...(ties.length ? { views } : {}), wholeToo };
+  return { pos: persp.pos, depth: persp.depth, hints: persp.hints, solidAtoms, ...(other && shows(other) ? { other } : {}), ...(ties.length ? { views } : {}), wholeToo, cored: "core" };
 }
 
 /** A ring system laid flat, by its rings - or, a bridge crowding or crossing the ring it spans, the bridge across that ring's face. */

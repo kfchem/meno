@@ -410,9 +410,10 @@ they hang from.
   cage on a side - ibogaine's isoquinuclidine, joined to its indole by a
   seven-membered ring; gelsemine's, its oxindole spiro to it; tetrodotoxin's,
   its guanidine ring fused to it - the cage is drawn so and the rings
-  fused to it flat onto it, the cage's atoms bonded to them showing their
-  configuration by a wedge; the cage seen from each of its best few sides,
-  the one that leaves the rest room taken (ibogaine). Where several of its
+  fused to it flat onto it, where every stereocentre of the system is an
+  atom of the cage that the drawing shows (below, *A ring fused to a
+  cage that the perspective cannot show*); the cage seen from each of its
+  best few sides, the one that leaves the rest room taken (ibogaine). Where several of its
   sides are as good by the system alone - adamantane is alike from all of
   them, seen from either hand - each of those is tried with what hangs from
   it too, none favoured: which came first went by the order of the atoms,
@@ -447,8 +448,9 @@ they hang from.
   order of the atoms never decides it. A ring with a double bond in it
   is drawn flat: where the cage alone can be drawn in perspective with
   such rings flat onto it, the whole is not drawn as a solid (gelsemine's
-  oxindole, its benzene ring otherwise foreshortened). A solid is taken
-  only with every stereocentre in it as given: a ring fusion is cis or
+  oxindole, its benzene ring otherwise foreshortened) - unless a
+  stereocentre would then be one the perspective cannot show, below. A
+  solid is taken only with every stereocentre in it as given: a ring fusion is cis or
   trans with the same bonds between the same atoms, so a solid found from
   how far apart the bonds put its atoms may have one the wrong way. Such a
   centre is turned - put through the plane of three of its neighbours, its
@@ -462,6 +464,29 @@ they hang from.
   wedges right for a reader that reads them flat, the perspective showing
   the epoxide on the other face. The cage seen from its other side, for a
   mirrored frame, is kept only so too.
+- **A ring fused to a cage that the perspective cannot show** (the
+  maintainer, 2026-12-02; ST-3.2: a drawing in perspective states every
+  centre; and 2026-10-17: no wedge where the solid shows the centre).
+  The cage in perspective with a ring laid flat onto it shows the
+  configuration of
+  the cage's own atoms, not of an atom where that ring joins the cage nor
+  of one in the ring: a stereocentre there would need a wedge, and a
+  drawing in perspective takes none, which could say otherwise than its
+  depth. Where a stereocentre of the system is such an atom - or one the
+  drawing could show only by a hair, as below - the system is drawn as
+  the first of these in which every stereocentre in it is shown by the
+  drawing and reads back as given, read as Meno reads a drawing
+  (`drawn.ts`), seen from either side: the whole system as one solid;
+  the cage as seen, the rings fused to it laid onto the faces the whole
+  solid gives them, each atom of them where the same map from the solid
+  to the page that takes the cage's atoms to their places puts it, its
+  bonds out of the system the way the solid has them; and last the whole
+  ring system flat, with its wedges, as any flat ring system. Whether a
+  system so drawn in perspective is kept, or the flat drawing, the whole
+  drawing decides as above. Tetrodotoxin is drawn as one whole solid, its
+  nine centres each shown by the drawing, in whatever order its atoms
+  come; a benzene ring fused to a cage, every centre an atom of the cage
+  away from it, stays laid flat onto the cage.
 - **What a solid shows by its shape.** A stereocentre of a solid drawn in
   perspective shows its configuration by the drawing, and carries no
   wedge, wherever the drawing read with its depth, as Meno reads one
@@ -479,8 +504,10 @@ they hang from.
   the perspective; before, from 2026-10-12, every centre neither in a
   chair or boat nor bridged carried a wedge). Any other centre of a solid
   carries a wedge or hashes on a bond out of it, or an H drawn upright, as
-  a flat ring's centre does. A file holds no depth: a MOL or SD file, or
-  anything else that reads only wedges, is given a wedge for each centre
+  a flat ring's centre does - but in a system with a cage in it and rings
+  fused to the cage, which is drawn otherwise than with such a centre
+  (above, *A ring fused to a cage that the perspective cannot show*). A
+  file holds no depth: a MOL or SD file, or anything else that reads only wedges, is given a wedge for each centre
   the drawing shows by its depth, the drawing left as it is
   (`wedgesForFlat`; tetrodotoxin's C4 written with a wedge on its OH).
 - **When a flat drawing gives way.** A flat drawing whose only faults are

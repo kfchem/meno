@@ -1894,6 +1894,42 @@ function outward(
 }
 
 /**
+ * Where the bonds out of a ring system go from `atoms`, atoms of it set on
+ * the page through `fit`, the map that takes its solid (`solid`, as
+ * `solidOf` gives it) to the page: each bond in the direction the solid
+ * has it - at a stereocentre the corner its configuration asks for, two
+ * bonds out each to its own corner - seen through the same map, its
+ * neighbour a bond's length out from the atom's place in `pos`.
+ */
+export function exitsFromSolid(
+  mol: Molecule,
+  sys: RingSystem,
+  solid: ReadonlyMap<number, Vec3>,
+  fit: { x: number[]; y: number[] },
+  pos: ReadonlyMap<number, Point>,
+  atoms: readonly number[],
+): Map<number, Map<number, Point>> {
+  const index = new Map(sys.atoms.map((a, i) => [a, i]));
+  const X = sys.atoms.map((a) => solid.get(a)!);
+  const hints = new Map<number, Map<number, Point>>();
+  for (const a of atoms) {
+    const out = mol.neighbours[a].filter((b) => !index.has(b));
+    if (!out.length) continue;
+    const dirs = outward(mol, a, index.get(a)!, X, index, out);
+    const here = pos.get(a)!;
+    const m = new Map<number, Point>();
+    out.forEach((b, k) => {
+      const d = dirs[k];
+      const seen = { x: fit.x[0] * d[0] + fit.x[1] * d[1] + fit.x[2] * d[2], y: fit.y[0] * d[0] + fit.y[1] * d[1] + fit.y[2] * d[2] };
+      const l = Math.hypot(seen.x, seen.y);
+      if (l > 1e-6) m.set(b, { x: here.x + seen.x / l, y: here.y + seen.y / l });
+    });
+    hints.set(a, m);
+  }
+  return hints;
+}
+
+/**
  * Whether a ring system is a cage, drawn in perspective as the solid it is:
  * one whose rings are all bridged - each sharing three atoms or more with
  * another, so that none is a ring fused flat on a side - as norbornane's,
