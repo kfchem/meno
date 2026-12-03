@@ -6,7 +6,7 @@
  * every function gives the state that follows.
  */
 import { FREE_BLEND_S, SNAP_SPRING, freedAngle, springAngle, springSettled } from "./angleSpring";
-import { turnSnapped } from "./selection";
+import { turnSnapped, type TurnStops } from "./selection";
 
 export type TurnGesture = {
   /** The angle shown (radians), and how fast it is going. */
@@ -34,17 +34,17 @@ export const turnFreed = (g: TurnGesture): TurnGesture => (g.free ? g : { ...g, 
 /** Escape: the turn is let go, whatever the pointer does after. */
 export const turnCancelled = (g: TurnGesture): TurnGesture => ({ ...g, cancelled: true });
 
-/** The angle the turn is heading to: the step the pointer's turn snaps to (from the direction `reference`), or the pointer's own once let go of them. */
-export const turnWanted = (g: TurnGesture, pointed: number, reference: number) => turnSnapped(pointed, g.free, reference);
+/** The angle the turn is heading to: the stop the pointer's turn snaps to (the drawing's `stops`: its steps, and its bonds upright or level), or the pointer's own once let go of them. */
+export const turnWanted = (g: TurnGesture, pointed: number, stops: TurnStops) => turnSnapped(pointed, g.free, stops.from, stops.upright);
 
 /**
  * One frame at `now` (ms): the state after it, and whether it is still on its
  * way (the next frame is wanted). The time between frames is kept to what a
  * spring takes without going unstable.
  */
-export function turnFrame(g: TurnGesture, pointed: number, reference: number, now: number): { gesture: TurnGesture; onItsWay: boolean } {
+export function turnFrame(g: TurnGesture, pointed: number, stops: TurnStops, now: number): { gesture: TurnGesture; onItsWay: boolean } {
   const dt = Math.min(Math.max((now - g.before) / 1000, 0.001), 0.05);
-  const want = turnWanted(g, pointed, reference);
+  const want = turnWanted(g, pointed, stops);
   if (g.free) {
     const from = g.freedFrom ?? { angle: g.shown, t: 0 };
     const t = Math.min(1, from.t + dt / FREE_BLEND_S);
@@ -61,4 +61,4 @@ export function turnFrame(g: TurnGesture, pointed: number, reference: number, no
  * or the pointer's own once let go of the steps, never an angle the spring is
  * passing through.
  */
-export const turnDropped = (g: TurnGesture, pointed: number, reference: number): number | null => (g.moved && !g.cancelled ? turnWanted(g, pointed, reference) : null);
+export const turnDropped = (g: TurnGesture, pointed: number, stops: TurnStops): number | null => (g.moved && !g.cancelled ? turnWanted(g, pointed, stops) : null);

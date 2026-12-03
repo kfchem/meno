@@ -4,6 +4,26 @@ import { addMolecule3d, createWorkspaceDocument } from "../document";
 import { readRecord } from "../utils/copyPaste";
 import { linkToOffice } from "./useOfficeLink";
 
+// (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: a stand-in canvas where they are, or, `drawn` false, none)
+const drawing = vi.hoisted(() => ({ drawn: true }));
+vi.mock("../render3d", async (real) => {
+  const own = await real<typeof import("../render3d")>();
+  const { solidsBounds } = await import("../../../../lib/chem/layout2d");
+  const drawn = (_ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => {
+    const bounds = drawing.drawn ? solidsBounds(layout.solids ?? []) : null;
+    return bounds && { canvas: {} as HTMLCanvasElement, bounds, pxPerWorld: 1 };
+  };
+  return {
+    ...own,
+    solidsDrawn: drawn,
+    solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
+    solidsImageOn: (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+      layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };
+      return { png: new Uint8Array([137, 80, 78, 71]), rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds };
+    },
+  };
+});
+
 const water = {
   atoms: [
     { el: "O", x: 0, y: 0, z: 0 },
@@ -35,7 +55,10 @@ const settle = () => vi.advanceTimersByTimeAsync(1000);
 
 describe("the link back to a document", () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    drawing.drawn = true;
+  });
 
   it("sends nothing for what the document gave the canvas", async () => {
     const { sent, stop } = opened(true);
@@ -69,6 +92,21 @@ describe("the link back to a document", () => {
     const record = readRecord(sent[0])!;
     expect(record.atoms).toEqual([]);
     expect(record.molecules3d![0].at).toMatchObject({ x: 3, y: 1 });
+    stop();
+  });
+
+  it("leaves the document its picture where the molecules in 3D could not be drawn, and sends the next change's", async () => {
+    const { state, sent, stop } = opened(true);
+    await settle();
+    drawing.drawn = false;
+    state().addAtom(12, 0, "N");
+    await settle();
+    expect(sent).toEqual([]);
+    drawing.drawn = true;
+    state().moveMolecule3d(1, { x: 3, y: 1 });
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(readRecord(sent[0])!.atoms).toHaveLength(2);
     stop();
   });
 

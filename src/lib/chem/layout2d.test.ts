@@ -3267,26 +3267,73 @@ describe("bonds a file can hold besides plain ones", () => {
   });
 
   it("puts no wave on a bond to another stereocentre", () => {
-    // C1 a stereocentre: its wedge to C5
-    const atoms = [...butene, at(-L * 0.866, L / 2)];
-    const bonds: Bond[] = [...zigzag, { a1: 0, a2: 4, order: 1, stereo: "up" }];
+    // C1 a stereocentre - its four groups C2, the methyl C5 (wedged), an OH and an H all unlike: hex-4-en-3-ol's C3
+    const atoms = [...butene, at(-L * 0.866, L / 2), at(0, -L, "O")];
+    const bonds: Bond[] = [...zigzag, { a1: 0, a2: 4, order: 1, stereo: "up" }, { a1: 0, a2: 5, order: 1 }];
     const drawn = unspecifiedDoubles(atoms, bonds);
     expect(drawn[0].stereo).not.toBe("wavy");
     expect(drawn[2].stereo).toBe("wavy");
   });
 
+  it("puts the wave on a wedged atom's side where that atom is no stereocentre: an isopropyl's CH", () => {
+    // 4-methylpent-2-ene, the double bond C3=C2 listed from C3 and C4's bond to the methyl C5 wedged: C4 carries two methyls, alike,
+    // and an H, so it is no stereocentre and the wedge sets nothing - the bond C3-C4 is as free as C1-C2, and C3's end comes first
+    const atoms = [...butene, at(L * 3.464, 0), at(L * 2.598, L * 1.5)];
+    const bonds: Bond[] = [
+      { a1: 0, a2: 1, order: 1 },
+      { a1: 2, a2: 1, order: 2, stereo: "either" },
+      { a1: 2, a2: 3, order: 1 },
+      { a1: 3, a2: 4, order: 1, stereo: "up" },
+      { a1: 3, a2: 5, order: 1 },
+    ];
+    expect(unspecifiedDoubles(atoms, bonds).flatMap((b, k) => (b.stereo === "wavy" ? [k] : []))).toEqual([2]);
+  });
+
+  it("keeps the wave off a real stereocentre and puts it beside an isopropyl's wedged CH", () => {
+    // C1=C2 with two groups at each end: C1 a methyl and a sec-butyl CH (C4), wedged - its methyl, ethyl, C1 and H all unlike, a
+    // stereocentre; C2 a methyl and an isopropyl CH (C9), wedged - two alike methyls, no stereocentre. The end free of a centre is C2's:
+    // both its groups wavy, the bond to the sec-butyl CH plain
+    const atoms = [
+      at(0, 0),
+      at(L, 0),
+      at(-L * 0.5, L * 0.866),
+      at(-L * 0.5, -L * 0.866),
+      at(-L * 1.5, -L * 0.866),
+      at(0, -L * 1.732),
+      at(-L * 0.5, -L * 2.598),
+      at(L * 1.5, L * 0.866),
+      at(L * 1.5, -L * 0.866),
+      at(L * 2.5, -L * 0.866),
+      at(L, -L * 1.732),
+    ];
+    const bonds: Bond[] = [
+      { a1: 0, a2: 1, order: 2, stereo: "either" },
+      { a1: 0, a2: 2, order: 1 },
+      { a1: 0, a2: 3, order: 1 },
+      { a1: 3, a2: 4, order: 1, stereo: "up" },
+      { a1: 3, a2: 5, order: 1 },
+      { a1: 5, a2: 6, order: 1 },
+      { a1: 1, a2: 7, order: 1 },
+      { a1: 1, a2: 8, order: 1 },
+      { a1: 8, a2: 9, order: 1, stereo: "up" },
+      { a1: 8, a2: 10, order: 1 },
+    ];
+    expect(unspecifiedDoubles(atoms, bonds).flatMap((b, k) => (b.stereo === "wavy" ? [k] : []))).toEqual([6, 7]);
+  });
+
   it("waves both substituents of an end that has two, where neither end has one free", () => {
-    // C2=C3, C3 bearing two methyls, C2's single substituent a stereocentre
-    const atoms = [at(0, 0), at(L * 0.866, L / 2), at(L * 1.732, 0), at(L * 2.598, L / 2), at(L * 1.732, -L), at(-L * 0.866, L / 2)];
+    // C2=C3, C3 bearing two methyls, C2's single substituent a stereocentre (C1: C2, the wedged methyl, an OH and an H)
+    const atoms = [at(0, 0), at(L * 0.866, L / 2), at(L * 1.732, 0), at(L * 2.598, L / 2), at(L * 1.732, -L), at(-L * 0.866, L / 2), at(0, -L, "O")];
     const bonds: Bond[] = [
       { a1: 0, a2: 1, order: 1 },
       { a1: 1, a2: 2, order: 2, stereo: "either" },
       { a1: 2, a2: 3, order: 1 },
       { a1: 2, a2: 4, order: 1 },
       { a1: 0, a2: 5, order: 1, stereo: "up" },
+      { a1: 0, a2: 6, order: 1 },
     ];
     const drawn = unspecifiedDoubles(atoms, bonds);
-    expect(drawn.map((b) => b.stereo === "wavy")).toEqual([false, false, true, true, false]);
+    expect(drawn.map((b) => b.stereo === "wavy")).toEqual([false, false, true, true, false, false]);
   });
 
   it("adds nothing where the drawing shows no configuration: straight on", () => {

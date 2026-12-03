@@ -1,0 +1,96 @@
+import type { Carried3D, Drawn, EditorState } from "../store/types";
+import { drawnOf } from "../fileActions";
+import { styleOf } from "../../../../lib/chem/style";
+import { carriedByCycle, cycleThings } from "./cycles";
+import { partToCopy } from "./copyPaste";
+import { bondsAmong } from "./selection";
+import { tieRenumbered } from "./tiedCaptions";
+import { carriedOf } from "./workspace";
+import { setMembers } from "../workflow/entries";
+import { partsOf } from "../workflow/parts";
+
+/**
+ * What a copy takes of the page as it is (`state`): the drawing's part, and the molecules in 3D - those
+ * selected, or with nothing selected the one under the pointer - as they are shown; and those molecules' ids,
+ * for a cut. Copy takes it to the clipboard; a drag with the copy key held (`copiesOnDrag`) puts it down at
+ * once, where it was, to be dragged.
+ * (`only`: one molecule in 3D, alone - what its own menu was opened on)
+ */
+export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[] } | null {
+  const { model, hovered, hovered3d, molecules3d, selFlow } = state;
+  // (a set selected takes what it holds along, selected or not - as it does when dragged)
+  const held = only != null ? [] : state.sets.filter((b) => selFlow.sets.has(b.id)).map((b) => setMembers(state, b));
+  // (the pictures selected go with it - and a set's, a Render step's - and the words)
+  const heldPictures = new Set(held.flatMap((h) => h.pictures));
+  const pictures = only != null ? [] : state.pictures.filter((p) => state.selPictures.has(p.id) || heldPictures.has(p.id));
+  const words = only != null ? [] : state.captions.filter((c) => state.selCaptions.has(c.id));
+  // (and the PDFs and texts' sheets selected: carried whole, by what they are)
+  const pdfs = only != null ? [] : state.pdfs.filter((p) => state.selPdfs.has(p.id));
+  const sheets = only != null ? [] : state.texts.filter((t) => t.at && state.selTexts.has(t.id));
+  // (and the slides selected, in the talk's order; and the shapes selected, from the back)
+  const slides = only != null ? [] : state.slides.filter((s) => state.selSlides.has(s.id));
+  const shapes = only != null ? [] : state.shapes.filter((s) => state.selShapes.has(s.id));
+  // (and the arrows and "+" signs selected for themselves - one pointing at something - with the words over those arrows)
+  const lone = only != null ? [] : state.arrows.filter((a) => state.selArrows.has(a.id));
+  const lonePluses = only != null ? [] : state.pluses.filter((p) => state.selPluses.has(p.id));
+  words.push(...state.captions.filter((c) => c.arrow != null && lone.some((a) => a.id === c.arrow) && !words.some((w) => w.id === c.id)));
+  // (and the writing by hand selected, each piece whole)
+  const inks = only != null ? [] : state.inks.filter((k) => state.selInks.has(k.id));
+  // (and the catalytic cycles selected, with what lies on them and the words of their arrows coming in and going out)
+  const cycles = only != null ? [] : state.cycles.filter((c) => state.selCycles.has(c.id));
+  const onCycles = cycles.length ? cycles.map((c) => carriedByCycle(c, cycleThings(model, state.captions, styleOf(state.docStyle), cycles))) : [];
+  words.push(...state.captions.filter((c) => onCycles.some((o) => o.captions.includes(c.id)) && !words.some((w) => w.id === c.id)));
+  const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length > 0;
+  const heldAtoms = new Set([...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
+  const sel = heldAtoms.size
+    ? { atoms: new Set([...state.sel.atoms, ...heldAtoms]), bonds: new Set([...state.sel.bonds, ...bondsAmong(model, heldAtoms)]) }
+    : state.sel;
+  const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
+  const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : partsOf(state, selFlow.sets, selFlow.steps);
+  const around =
+    hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null;
+  const drawn = only != null ? null : partToCopy(drawnOf(state), sel, flow || others ? null : around);
+  const nothingSelected = !sel.atoms.size && !sel.bonds.size && !sel3d.size && !flow && !others;
+  const ids3d =
+    only != null ? [only] : sel3d.size ? [...sel3d] : nothingSelected && hovered3d && !drawn ? [hovered3d.id] : [];
+  const carried = copiedMolecules(state, ids3d);
+  if (!drawn && !carried.length && !flow && !others) return null;
+  // (and words that belong to a molecule in 3D copied: by its place among those copied, as a paste numbers them)
+  const copied3d = state.molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id);
+  words.push(...state.captions.filter((c) => c.of && "molecule" in c.of && copied3d.includes(c.of.molecule) && !words.some((w) => w.id === c.id)));
+  const amongWords = drawn?.captions ?? [];
+  const allWords = [...amongWords, ...words.filter((c) => !amongWords.some((a) => a.id === c.id))].map((c) => tieRenumbered(c, (id) => id, (id) => { const at = copied3d.indexOf(id); return at < 0 ? undefined : at; }));
+  // (each arrow and "+" once: among the atoms, or selected for itself)
+  const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
+  const allPluses = [...(drawn?.pluses ?? []), ...lonePluses.filter((p) => !drawn?.pluses?.some((x) => x.id === p.id))];
+  return {
+    part: {
+      ...(drawn ?? { atoms: [], bonds: [] }),
+      ...(allArrows.length ? { arrows: allArrows } : {}),
+      ...(allPluses.length ? { pluses: allPluses } : {}),
+      ...(allWords.length ? { captions: allWords } : {}),
+      ...(carried.length ? { molecules3d: carried } : {}),
+      ...(flow ? { flow } : {}),
+      ...(pictures.length ? { pictures } : {}),
+      ...(pdfs.length ? { pdfs } : {}),
+      ...(sheets.length ? { sheets } : {}),
+      ...(slides.length ? { slides } : {}),
+      ...(shapes.length ? { shapes } : {}),
+      ...(inks.length ? { inks } : {}),
+      ...(cycles.length ? { cycles } : {}),
+    },
+    ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id),
+  };
+}
+
+/**
+ * The molecules in 3D with these ids as a copy takes them: as they are
+ * shown - turned, at the frame shown, and with the list open under each
+ * and the row chosen in it, its surface or motion given - as a saved
+ * workspace carries them (utils/workspace `carriedOf`), so that the
+ * pictures a copy puts on the clipboard show the surface the canvas
+ * shows, as an export's do.
+ */
+export function copiedMolecules(state: Parameters<typeof carriedOf>[0], ids: readonly number[]): Carried3D[] {
+  return carriedOf(state).filter((_, i) => ids.includes(state.molecules3d[i].id));
+}

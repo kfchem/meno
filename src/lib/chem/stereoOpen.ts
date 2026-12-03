@@ -6,19 +6,15 @@
  * and what is never chosen, are Meno's.
  */
 import { readMolfile } from "./ctfile";
-import { lonePairCentres, lonePairOfThree } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { hydrogenCounts } from "./perception/hydrogens";
 import { runsOf } from "./perception/stereo/runs";
 import { configurationKey, groupsIn, type IsomerConfiguration, type ConfiguredCentre, type ConfiguredGroup, type GroupOnBond } from "./perception/stereo/configuration";
 import { readStereo, type DrawnAtom, type DrawnBond } from "./perception/stereo/from2d";
-import { CENTRE_ELEMENTS, NOT_CANDIDATE, notCandidate } from "./perception/stereo/candidates";
-import { metal } from "./perception/elements";
-import type { SymmetryInput } from "./perception/symmetry";
 
 // (the C=N bonds whose E/Z is none of their own, with why: the core's - perception/stereo/movingCN)
 export { MOVING_CN, movingCN, type MovingWhy } from "./perception/stereo/movingCN";
-import { MOVING_CN, movingCN, type MovingWhy } from "./perception/stereo/movingCN";
+import { MOVING_CN, type MovingWhy } from "./perception/stereo/movingCN";
 
 // (a configuration's types and key: the core's, one definition - perception/stereo/configuration)
 export { configurationKey, NO_CONFIGURATION, type Configuration, type IsomerConfiguration, type ConfiguredCentre, type ConfiguredDouble, type ConfiguredGroup } from "./perception/stereo/configuration";
@@ -28,53 +24,6 @@ export type StereoAtom = { el: string; charge?: number; hs?: number };
 /** A bond as the rules read it: its atoms and order (4 aromatic). */
 export type StereoBond = { a: number; b: number; order: number };
 
-
-/**
- * The centres the toolkit perceives that are no centres under Meno's rule
- * on lone pairs (lib/chem/lonePairCentres): an atom of three neighbours and
- * a lone pair - an amine's N, a plain N-alkyl aziridine's - whose lone pair
- * keeps no configuration.
- */
-function notCentres(atoms: readonly StereoAtom[], bonds: readonly StereoBond[]): (at: number) => boolean {
-  const hs = hydrogenCounts(atoms, bonds);
-  const around = atoms.map(() => 0);
-  const orders = atoms.map(() => 0);
-  for (const b of bonds) {
-    const o = b.order === 4 ? 1.5 : b.order <= 3 ? b.order : 0;
-    if (!o) continue;
-    around[b.a]++;
-    around[b.b]++;
-    orders[b.a] += o;
-    orders[b.b] += o;
-  }
-  const keeps = lonePairCentres(
-    atoms.map((a, i) => ({ ...a, hs: hs[i] })),
-    bonds.filter((b) => b.order === 4 || (b.order >= 1 && b.order <= 3)),
-  );
-  return (at) => lonePairOfThree(atoms[at].el, atoms[at].charge ?? 0, around[at], orders[at], hs[at]) && !keeps(at);
-}
-
-/**
- * The centres the toolkit perceives that the core refuses by the atom's
- * kind (perception/stereo/candidates): a metal, at any count of groups -
- * of the d or f block, or Li, Mg, Al and the like, not Sn, Pb or Bi
- * (`CENTRE_ELEMENTS`) - and an N+ with an H (`notCandidate`), as Meno's reading of a drawing refuses them (perception/stereo/from2d).
- * Whatever the toolkit flags as possible there - Pd(PPh3)4's Pd - no such
- * atom is left open on the page. (Its count of groups and hydrogens is the
- * toolkit's own to read, as it perceives the centre.)
- */
-function notCandidateCentres(atoms: readonly StereoAtom[], bonds: readonly StereoBond[]): (at: number) => boolean {
-  const hs = hydrogenCounts(atoms, bonds);
-  const g: SymmetryInput = {
-    atoms: atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: hs[i] })),
-    bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
-  };
-  // (a metal at any count of groups - one of five or six is asked of its count first - but tin, lead and bismuth, which are centres)
-  // (the core asked only of an N+, where an ammonium can be: each ask reads the whole structure again)
-  return (at) =>
-    (metal.has(atoms[at].el) && !CENTRE_ELEMENTS.has(atoms[at].el)) ||
-    (atoms[at].el === "N" && (atoms[at].charge ?? 0) > 0 && notCandidate(g, { kind: "centre", at }) === NOT_CANDIDATE.ammonium);
-}
 
 /** What a structure's C=N bonds left open whose E/Z is none of their own are, in a line - each reason once - or null. */
 export function movingSaid(whys: readonly MovingWhy[]): string | null {
@@ -201,27 +150,6 @@ export type IsomersMade =
  * or trans, of three).
  */
 export type StereoLeft = { atoms: number[]; bonds: number[]; cumulenes: number[]; cumulated: number[][]; notEnumerated: number[]; said: string | null };
-
-/** What a structure leaves open (`StereoLeft`), from the elements the toolkit perceives in it and its atoms and bonds. */
-export function stereoLeft(elements: readonly StereoElement[], atoms: readonly StereoAtom[], bonds: readonly StereoBond[]): StereoLeft {
-  const open = elements.filter((e) => e.state !== "specified");
-  const moving = movingCN(atoms, bonds);
-  const byIndex = (p: number, q: number) => p - q;
-  const doubles = open.filter((e) => e.kind === "double").map((e) => e.at);
-  const notEnumerated = doubles.filter((i) => moving.has(i)).sort(byIndex);
-  const left = doubles.filter((i) => !moving.has(i)).sort(byIndex);
-  const cumulenes = openCumulenes(bonds, left);
-  const none = notCentres(atoms, bonds);
-  const refused = notCandidateCentres(atoms, bonds);
-  return {
-    atoms: open.filter((e) => e.kind === "centre" && !none(e.at) && !refused(e.at)).map((e) => e.at).sort(byIndex),
-    bonds: left,
-    cumulenes,
-    cumulated: cumulatedRuns(bonds, cumulenes),
-    notEnumerated,
-    said: movingSaid(notEnumerated.map((i) => moving.get(i)!)),
-  };
-}
 
 /** What is still left open once `configured` gives some of it a configuration: the rest, its cumulated ones and their runs again. */
 export function leftOver(left: StereoLeft, configured: IsomerConfiguration, bonds: readonly StereoBond[]): StereoLeft {

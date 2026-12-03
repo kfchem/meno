@@ -549,8 +549,8 @@ they hang from.
   while its donors lie round it as they were laid out (`arrangementAs`):
   moved round by the chemist, the arrangement is theirs and the mark goes;
   a Clean-up that keeps the cross keeps the mark. A chemist's own X or
-  cross carries none. (A SMILES's square-planar marks, @SP1 to @SP3, are
-  not read: Meno's reader refuses them, saying so.) Where they go on - a
+  cross carries none. (A SMILES's square-planar mark at the metal, @SP1 to
+  @SP3, gives its arrangement where Meno's reader reads it: below.) Where they go on - a
   phosphine's phenyls, set on the lattice their own way - the centre is
   left as it grows (PdCl2(PPh3)2 upright, RhCl(PPh3)3 as before), held to
   the X there its angles would bend between the two. Clean-up keeps a
@@ -564,21 +564,28 @@ they hang from.
   happen to have, nor with its donors opposite each other as they happen
   to lie there (`laidOut`'s `asNew`) - but at a metal whose arrangement
   the SMILES gives, a mark at the metal's own atom (@SP1 to @SP3 on four
-  neighbours, @OH1 to @OH30 on six; a bare @ or any other mark states no
-  pairs, and the metal is not given), the
-  plugin's drawing carries it, and its places and its form are kept: the
-  isomer typed, no mark (`metalsArrangedIn`) - save a metal two of whose
-  donors are joined other than through it, a chelate or a bridge: there the
-  plugin's picture was found not to carry the pairs the mark states
-  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). So the pairs
-  are read from the mark itself (`metalPairsIn`: the OpenSMILES shapes and
-  table, by the neighbours' written order), and a marked metal - chelated
-  or not - is taken as given only where the finished drawing has those
-  pairs; where it has others, it is marked as not given (`marksKept`),
-  never an isomer the input did not write. Where Meno cannot read the
-  mark (an H written in the metal's bracket, a mark that would put a
-  small chelate's two ends across), a chelated metal is laid out as new
-  and marked as not given
+  neighbours, @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or
+  @OH2; any other mark states no pairs, and the metal is not given - a
+  bare @ at four, a tetrahedral mark, among them, the rest of the SMILES
+  read all the same), the
+  pairs across are read from the mark itself by Meno's one SMILES reader
+  (`readSmiles` with its metal marks, `metalPairsIn`: the OpenSMILES shapes
+  and table, by the neighbours' written order - ring closures, two-digit
+  ones too, as their digits come; an atom class says nothing of where),
+  and the plugin's places and its form are kept: the isomer typed, no
+  mark. A marked metal - chelated or not - is taken as given only where
+  the finished drawing has those pairs; where it has others, it is marked
+  as not given (`marksKept`), never an isomer the input did not write: the
+  plugin's picture was found not always to carry the pairs the mark states
+  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). Where Meno
+  cannot read the SMILES's marks (an H written in the metal's bracket, a
+  mark that would put across two ends of one chelate whose ring, the metal
+  counted, has seven atoms or fewer - `CHELATE_RING` - or any mark of the
+  SMILES the reader refuses), no metal of it is taken as given: each is
+  laid out as new and marked as not given. A SMILES typed in Quick Add and
+  one pasted as text are read and put down alike, and a metal's mark goes
+  onto the page with it, whatever numbers its atoms take there; a metal
+  not given is marked
   where its donors could lie more ways than one, as above - two metals
   held by bridges among them, as in [Pt2Cl4(NH3)2], whose cis and trans
   dimers differ only together, each marked alike (a bridge's charge
@@ -1367,9 +1374,11 @@ one would be, and set out together (`src/lib/layout/many.ts`).
 
 A part of a structure can be drawn afresh while the rest stays where the
 chemist drew it (`src/lib/layout/around.ts` `layoutAround(input, part,
-fixed)`): the new scaffold of a scaffold swap, its substituents as they
-were. Clean-up draws whole structures; this is for a caller that replaces
-one part of a drawing (the maintainer's rulings, 2026-10-23).
+fixed)`). Its caller is Clean-up of a part: with part of a structure
+selected, Clean-up draws that part afresh and nothing else of the
+structure (the maintainer, 2026-12-02: with a part selected, Clean-up
+cleans the selected part; `chem/cleanUp.ts` `partCleaned`, in the layout
+worker). The rules below are the maintainer's rulings of 2026-10-23.
 
 - **Where the part ends.** Only at single bonds in no ring. A part whose
   edge would cut a ring system takes the whole system in, and the result
@@ -1378,15 +1387,26 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **The part as the engine draws it.** The part is laid out on its own by
   `layout2D`, each bond to the rest a stub (the rest's atom, alone), and
   set down onto the rest without being bent: its rings stay regular, its
-  bonds of one length (the rest's own, the middle of its bonds).
+  bonds of one length - the caller's (`FixedDrawing.unit`: Clean-up gives
+  the style's bond length, so a part is never drawn smaller), else the
+  rest's own, the middle of its bonds.
   - **On one bond**, exactly. The stub lies on the rest's atom and the
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
     at 120 degrees from it. The rest does not move.
-  - **On two bonds or more**, by the turn and shift that put the stubs
-    nearest the rest's atoms, the part's drawing or its mirror image, its
-    stubs alike (a gem-dimethyl's two methyls) paired with the rest's
-    atoms each way its symmetries allow.
+  - **On two bonds or more**, as a chemist redrawing it would: as many
+    of the bonds to the rest as can be are kept at the standard - each as
+    long as a bond and along the way the part's own drawing has it - and
+    the others are let be off, so that a part already drawn clean is put
+    back as it was. The turns and shifts tried: for every two of the
+    bonds, the one that puts both at the standard (or, where they cannot
+    both be, nearest), and the one that puts all the stubs nearest the
+    rest's atoms. Taken: the most bonds at the standard (`AT_STANDARD_LENGTH`,
+    `AT_STANDARD_ANGLE`), then the least misfit of the others, then the
+    least turn from how the part lay. The part's drawing or its mirror
+    image, its stubs alike (a gem-dimethyl's two methyls) paired with the
+    rest's atoms each way its symmetries allow. On one bond, of two ways
+    as good, the one nearer how the part lay.
     Each branch of the rest (what hangs from one bond to the part) is
     then moved as a whole onto its new bond: it keeps its own drawing and
     is turned, about its atom, only as far as the new bond needs to lie in
@@ -1396,8 +1416,11 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
     clears more: its bond, and so its direction, as before, and its kept
     wedges turned to hashes and back, which keeps their centres as they
     were. The rest is never otherwise moved.
-- **Refused, and why said**, so that the caller draws the whole structure
-  afresh instead: a part's stubs ending more than one bond from the
+- **Refused, and why said**, in a chemist's words: what is in the way,
+  never how it is drawn. A part that cannot be drawn alone moves nothing
+  (the maintainer, 2026-12-02; it was: "so that the caller draws the whole
+  structure afresh instead"); Clean-up says "This part cannot be cleaned
+  up alone:" and the reason. Refused: a part's stubs ending more than one bond from the
   rest's atoms (`MISMATCH_LIMIT`: a 1,2-substituted ring swapped for a
   part with its substituents far apart); a metal complex or an axis of
   chirality in the part; a part that holds a cage, drawn in perspective;
@@ -1405,10 +1428,17 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
   rest; a part whose bonds to the rest alike could be paired with the
   rest's atoms more ways than are compared (96), or whose symmetries the
   search cannot all find - a few of the ways would go by the order of the
-  atoms.
+  atoms; one that would not read back as the structure given.
 - **Stereochemistry.** The rest's wedges and drawn H's are kept, except
   at a centre in the part or bonded to it. Those centres are given theirs
-  afresh, as `layout2D` places them. The whole drawing is then read back
+  afresh by the chooser `layout2D` uses (`stereo.ts` `placeStereo`), told
+  what the rest shows (`shown`): each centre of the rest that keeps its
+  own is a centre to the part's centres beside it, as in the whole
+  structure - a bond to it is one between two centres, a wedge narrow at
+  it starts a run - and its wedges and drawn H's are there. A part's
+  centre beside a centre of the rest so shows itself as the whole
+  structure's layout shows it (its H drawn rather than a wedge wide at
+  the other centre). The whole drawing is then read back
   (`readBack.ts` `notAsGiven`), and one that does not read as the
   structure given is not handed over.
 - **Crowding** left is said, not mended by moving the rest: atoms of the part
@@ -1419,13 +1449,31 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **In any order.** The molecule is worked in its own order (`canonical.ts`, over the core's ranks),
   as `layout2D` is, and every choice goes by the drawing or by that order;
   placements are compared to a millionth, and of two that read alike the
-  one taken goes by each element where it lies, not by how the atoms are
-  numbered. The same structure and
+  one taken goes by each element where it lies and each bond between two
+  places (a benzene's double bonds where they are), not by how the atoms
+  are numbered. The same structure and
   the same rest, given with their atoms in any order, come out the same -
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
+- **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
+  outside the part moves). No branch is moved onto a new bond: the part,
+  on two bonds or more, is set down by the turn and shift alone (as many
+  of its bonds to the rest at the standard as can be), its bonds
+  to the rest ending within `MISMATCH_LIMIT` of the standard length. A
+  centre beside the part keeps its own wedges, one on its bond to the
+  part turned to hashes and back where only that keeps its configuration
+  as the read-back finds it; never a new wedge on a bond of the rest.
+  A part that comes back where it was - every atom of it within
+  `AT_STANDARD_LENGTH` of its place - is left exactly as drawn: no atom
+  moved, no bond's look changed, no drawn H added or taken away. Clean-up
+  never makes a clean part worse (`chem/cleanUp.ts` `partCleaned`).
 - **Flat.** The drawing it hands back is flat. A rest drawn in
-  perspective keeps its depth only as the caller keeps it.
+  perspective keeps its depth only as the caller keeps it. Clean-up keeps
+  it: a ring system drawn in perspective in the part (a chair, a cage's
+  solid) is held with the rest, as Clean-up of a whole structure keeps a
+  projection, and the flat rest of the part is laid onto it; a part that
+  is only such a ring system moves nothing ("This part is drawn in
+  perspective and stays as it is"). A branch carried keeps its depth.
 
 ## A drawing made regular, cleared keeping its arrangement
 

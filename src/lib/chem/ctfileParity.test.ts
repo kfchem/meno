@@ -89,3 +89,73 @@ describe("atom stereo parity, as the CTfile text defines it", () => {
     expect(v3000.split("\n").filter((l) => / CFG=/.test(l) && /^M {2}V30 \d+ [A-Z][a-z]? /.test(l) && !/^M {2}V30 \d+ \d+ \d+ \d+/.test(l))).toEqual([expect.stringMatching(new RegExp(`^M  V30 1 C .* CFG=${p}$`))]);
   });
 });
+
+type Drawn = { el: string; on: number; deg: number; order?: 1 | 2; stereo?: "up" | "down" | "wavy"; closes?: number };
+/** A structure drawn atom by atom: each atom after the first placed at `deg` from the atom it is bonded to (`on`, by id), ids from 1 in
+ *  the order given, so that atom numbers follow it; a bond's stereo narrow at `on`; `closes` a ring by a single bond to that atom. */
+function drawn(centre: string, rest: readonly Drawn[]): WriterModel {
+  const atoms: WriterModel["atoms"] = [{ id: 1, el: centre, x: 0, y: 0 }];
+  const bonds: WriterModel["bonds"] = [];
+  for (const r of rest) {
+    const from = atoms[r.on - 1];
+    const id = atoms.length + 1;
+    atoms.push({ id, el: r.el, x: from.x + Math.cos((r.deg * Math.PI) / 180), y: from.y + Math.sin((r.deg * Math.PI) / 180) });
+    bonds.push({ a: r.on, b: id, order: r.order ?? 1, ...(r.stereo ? { stereo: r.stereo, narrow: r.on } : {}) });
+    if (r.closes) bonds.push({ a: id, b: r.closes, order: 1 });
+  }
+  return { atoms, bonds };
+}
+
+/** A phenyl ring on its ipso carbon `ipso` (by id), bonded to it along `deg`; its five other carbons added after, from id `from`. */
+function phenyl(ipso: number, deg: number, from: number): Drawn[] {
+  return [0, 1, 2, 3, 4].map((k) => ({ el: "C", on: k ? from + k - 1 : ipso, deg: deg + 60 - 60 * k, order: (k % 2 ? 1 : 2) as 1 | 2, ...(k === 4 ? { closes: ipso } : {}) }));
+}
+
+describe("atom stereo parity, worked out by hand from the CTfile's definition, at the centres and hydrogens the core reads", () => {
+  // The definition, in our words: number the four atoms round the centre by their place in the atom block, lowest first, a hydrogen
+  // (drawn or not) last; look at the centre from the side where atom 4 is behind the plane of atoms 1, 2 and 3; 1, 2, 3 turning
+  // clockwise is parity 1, counterclockwise 2. A centre at an either (wavy) bond is 3, whatever its atoms.
+
+  it("a carbon centre both ways round: bromochlorofluoromethane, F on a wedge, then on hashes", () => {
+    // C is atom 1; F (2) straight up, Cl (3) lower left, Br (4) lower right; the H is not drawn. Numbered round the centre: F 1, Cl 2,
+    // Br 3, H 4. F on a wedge comes toward the viewer, so the H points away: seen from the front, H is behind, and F (top) to Cl
+    // (lower left) to Br (lower right) turns counterclockwise - parity 2. F on hashes goes away, the H comes toward the viewer: the
+    // centre is seen from behind the paper, where the same turn is clockwise - parity 1.
+    const groups = (stereo: "up" | "down") => drawn("C", [{ el: "F", on: 1, deg: 90, stereo }, { el: "Cl", on: 1, deg: 210 }, { el: "Br", on: 1, deg: 330 }]);
+    expect(atomParities(groups("up")).get(1)).toBe(2);
+    expect(atomParities(groups("down")).get(1)).toBe(1);
+  });
+
+  it("a P(V) centre whose fourth group is its H: methyl phenylphosphinate, H-P(=O)(OMe)Ph, both ways round", () => {
+    // P is atom 1: =O (2) up, the ester O (3) lower left, the phenyl's ipso C (4) lower right, the methyl and the ring after. P has
+    // four bonds to O, O and C (orders summing to 4): as P(V) it carries one H, so it is a centre of four groups - the H the fourth.
+    // Numbered: =O 1, OMe 2, C 3, H 4. The ester O on a wedge comes toward the viewer, the H goes away: from the front, top to lower
+    // left to lower right turns counterclockwise - parity 2; on hashes, seen from behind, clockwise - parity 1.
+    const ester = (stereo: "up" | "down") =>
+      drawn("P", [{ el: "O", on: 1, deg: 90, order: 2 }, { el: "O", on: 1, deg: 210, stereo }, { el: "C", on: 1, deg: 330 }, { el: "C", on: 3, deg: 270 }, ...phenyl(4, 330, 6)]);
+    expect(atomParities(ester("up")).get(1)).toBe(2);
+    expect(atomParities(ester("down")).get(1)).toBe(1);
+  });
+
+  it("is 3 at a sulfoxide's S and a phosphine's P on a wavy bond: each a centre by its lone pair", () => {
+    // Methyl phenyl sulfoxide, the wavy bond from S to the methyl: the S keeps its lone pair, so it is a stereocentre whose
+    // configuration the wavy bond leaves open - an either bond, parity 3.
+    const sulfoxide = drawn("S", [{ el: "C", on: 1, deg: 90, stereo: "wavy" }, { el: "O", on: 1, deg: 330, order: 2 }, { el: "C", on: 1, deg: 210 }, ...phenyl(4, 210, 5)]);
+    expect(atomParities(sulfoxide).get(1)).toBe(3);
+    // Ethyl methyl phenyl phosphine, the wavy bond from P to the methyl: the same - parity 3.
+    const phosphine = drawn("P", [{ el: "C", on: 1, deg: 90, stereo: "wavy" }, { el: "C", on: 1, deg: 330 }, { el: "C", on: 3, deg: 30 }, { el: "C", on: 1, deg: 210 }, ...phenyl(5, 210, 6)]);
+    expect(atomParities(phosphine).get(1)).toBe(3);
+  });
+
+  it("writes none where the text numbers no four atoms or there is no centre", () => {
+    // The phosphine with a wedge: three atoms round the P and a lone pair - the text numbers four atoms, so no parity is written.
+    const phosphine = drawn("P", [{ el: "C", on: 1, deg: 90, stereo: "up" }, { el: "C", on: 1, deg: 330 }, { el: "C", on: 3, deg: 30 }, { el: "C", on: 1, deg: 210 }, ...phenyl(5, 210, 6)]);
+    expect(atomParities(phosphine).size).toBe(0);
+    // Ethyl methyl phenyl amine on a wavy bond: its N turns inside out, no centre.
+    const amine = drawn("N", [{ el: "C", on: 1, deg: 90, stereo: "wavy" }, { el: "C", on: 1, deg: 330 }, { el: "C", on: 3, deg: 30 }, { el: "C", on: 1, deg: 210 }, ...phenyl(5, 210, 6)]);
+    expect(atomParities(amine).size).toBe(0);
+    // Chlorofluoromethane with one of its two H drawn, the Cl on a wavy bond: two H on the carbon, no centre.
+    const ch2 = drawn("C", [{ el: "Cl", on: 1, deg: 90, stereo: "wavy" }, { el: "F", on: 1, deg: 210 }, { el: "H", on: 1, deg: 330 }]);
+    expect(atomParities(ch2).size).toBe(0);
+  });
+});

@@ -1,8 +1,10 @@
 /**
  * Which rings are aromatic: Meno's rule, the one lib/chem/kekulize (which
- * nitrogen of a tetrazole or a purine carries its H) and
+ * nitrogen of a tetrazole or a purine carries its H),
  * lib/chem/conformersSought (which rings a conformer search holds flat)
- * both take - the chemical answer, said once in the core. The aromatic
+ * and lib/chem/ordersFromGeometry (which flat rings bond orders estimated
+ * from 3D take as aromatic) all take - the chemical answer, said once in
+ * the core. The aromatic
  * forms (a structure's bonds made order 4, to tell structures apart and
  * alike) are another thing.
  *

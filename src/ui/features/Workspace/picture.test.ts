@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { writeClipboard } from "../../../lib/clipboard";
@@ -6,11 +6,35 @@ import { withText } from "../../../lib/binary/png";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { ACS_1996, inPoints } from "../../../lib/chem/style";
 import { structureInDrop, structureOnClipboard } from "./chem/fromClipboard";
-import { onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture } from "./picture";
-import type { Layout } from "../../../lib/chem/layout2d";
+import { onlySolids, pictureDpiFor, pictureItems, rasterFrame, structureInPicture, structurePicture } from "./picture";
+import { SolidsNotDrawn, type Layout } from "../../../lib/chem/layout2d";
+import { emfRecords } from "../../../lib/chem/emf";
 import { ballSegmentsFor, PICTURE_CONTEXT, tilesOf } from "./render3d";
 import type { Model } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
+
+// (the molecules in 3D drawn as the canvas draws them - a test has no WebGL: a stand-in canvas where they are, or, `drawn` false, none)
+const drawing = vi.hoisted(() => ({ drawn: true }));
+vi.mock("./render3d", async (real) => {
+  const own = await real<typeof import("./render3d")>();
+  const { solidsBounds } = await import("../../../lib/chem/layout2d");
+  const drawn = (_ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => {
+    const bounds = drawing.drawn ? solidsBounds(layout.solids ?? []) : null;
+    return bounds && { canvas: {} as HTMLCanvasElement, bounds, pxPerWorld: 1 };
+  };
+  return {
+    ...own,
+    solidsDrawn: drawn,
+    solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
+    solidsImageOn: (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
+      layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };
+      return { png: new Uint8Array([137, 80, 78, 71]), rgba: new Uint8Array(4), width: 1, height: 1, bounds: d.bounds };
+    },
+  };
+});
+afterEach(() => {
+  drawing.drawn = true;
+});
 
 const L = NOMINAL_BOND_LENGTH;
 const model: Model = {
@@ -55,6 +79,29 @@ describe("pictures of a structure", () => {
     const items = await pictureItems(part, aromatic, ACS_1996);
     expect(items.map((i) => i.flavor)).toEqual(["gvml", "emf", "embed"]);
     expect((await structureInPicture(items[0]))?.molecules3d).toEqual([solid]);
+    // (the EMF has them as they were drawn: their pixels blended in for GDI, no ellipse)
+    const records = emfRecords(items[1].bytes!)!;
+    expect(records.filter((r) => r.type === 114)).toHaveLength(1);
+    expect(records.filter((r) => r.type === 42)).toHaveLength(0);
+  });
+
+  it("of molecules in 3D that could not be drawn are none - alone or beside a drawing - and the copy is told why (SolidsNotDrawn)", async () => {
+    const solid = {
+      atoms: [
+        { el: "O", x: 0, y: 0, z: 0 },
+        { el: "H", x: 0.76, y: 0.59, z: 0 },
+      ],
+      bonds: [{ a1: 0, a2: 1, order: 1 }],
+      at: { x: 6 * L, y: 0 },
+    };
+    drawing.drawn = false;
+    await expect(pictureItems({ atoms: [], bonds: [], molecules3d: [solid] }, aromatic, ACS_1996)).rejects.toThrow(SolidsNotDrawn);
+    await expect(pictureItems({ ...model, molecules3d: [solid] }, aromatic, ACS_1996)).rejects.toThrow(SolidsNotDrawn);
+    // (nor a picture for a document's object: it keeps the one it has)
+    await expect(structurePicture({ ...model, molecules3d: [solid] }, aromatic, ACS_1996)).rejects.toThrow(SolidsNotDrawn);
+    // a drawing with no molecule in 3D: its pictures as ever
+    expect((await pictureItems(model, aromatic, ACS_1996)).map((i) => i.flavor)).toEqual(["gvml", "emf", "embed"]);
+    expect((await structurePicture(model, aromatic, ACS_1996)).emf.length).toBeGreaterThan(0);
   });
 
   it("are only those the platform's clipboard takes: no Windows bitmap or object on a Mac", async () => {
