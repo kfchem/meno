@@ -9,6 +9,7 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { chair, flipped, type FreePosition, type Solid } from "../../../../lib/chem/perception/projection/solids";
 import { drawn, type Drawn } from "../../../../lib/chem/perception/projection/views";
+import { chairPictureOf } from "../../../../lib/chem/perception/projection/chairDrawn";
 import type { Atom, Bond } from "../store/types";
 
 /** The drawing a tool makes: its atoms and bonds, the ring atoms' ids in the solid's order (atom 0 first), the solid as drawn (`drawn`), and how long a bond is drawn. */
@@ -101,29 +102,19 @@ export function depthRings(model: Pick<{ atoms: Atom[]; bonds: Bond[] }, "atoms"
 }
 
 /**
- * The chair a ring is, where its atoms' places and depths are those of one of the solid's four pictures - either standard view, either flip - to
- * within a part in a million of a bond: none where they are not (a ring drawn by hand, in another view, or a boat).
+ * The chair a ring is, where it is drawn as one (lib/chem/perception/projection/chairDrawn `chairPictureOf`): its places on one of the solid's
+ * four pictures - either standard view, either flip - and its depths in that picture's order of near and far. None where it is not (a ring
+ * drawn flat, by hand in another view, or a boat). A chair the tool put down is found as the tool drew it; so is a ring of a cage that
+ * Clean-up draws on a chair's picture.
  */
 export function chairOf(model: { atoms: Atom[] }, ring: readonly number[]): FoundChair | null {
   const at = new Map(model.atoms.map((a) => [a.id, a]));
   const atoms = ring.map((id) => at.get(id));
-  if (atoms.length !== 6 || atoms.some((a) => !a || a.z == null)) return null;
-  const places = atoms as Atom[];
-  const middle = { x: places.reduce((s, a) => s + a.x, 0) / 6, y: places.reduce((s, a) => s + a.y, 0) / 6 };
-  const length = Math.hypot(places[0].x - places[1].x, places[0].y - places[1].y);
-  for (const form of [0, 1] as const) {
-    for (const flip of [false, true]) {
-      const d = chairDrawing({ at: middle, form, flip, firstId: 1, firstBondId: 1, length });
-      for (let turn = 0; turn < 6; turn++) {
-        for (const way of [1, -1]) {
-          const mine = places.map((_, i) => d.atoms[(turn + way * i + 6) % 6]);
-          const ok = places.every((a, i) => Math.hypot(a.x - mine[i].x, a.y - mine[i].y, (a.z ?? 0) - (mine[i].z ?? 0)) < 1e-6 * NOMINAL_BOND_LENGTH * 100);
-          if (ok) return { form, flip, scale: d.scale, at: middle, index: new Map(ring.map((id, i) => [id, (turn + way * i + 6) % 6])) };
-        }
-      }
-    }
-  }
-  return null;
+  if (atoms.length !== 6 || atoms.some((a) => !a)) return null;
+  const found = chairPictureOf(atoms as Atom[]);
+  if (!found) return null;
+  const { form, flip, turn, way, scale, at: middle } = found;
+  return { form, flip, scale, at: middle, index: new Map(ring.map((id, i) => [id, (turn + way * i + 6) % 6])) };
 }
 
 /** Where each atom goes: its new x, y and, a ring atom, its new depth. */

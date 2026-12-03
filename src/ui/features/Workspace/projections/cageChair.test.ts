@@ -75,12 +75,11 @@ describe("tetrodotoxin as Clean-up draws it: a ring of its cage on the chair too
     expect(onAPicture(ttx, outlined[1])).toBeNull();
   }, measured(1300));
 
-  it("is no chair to the tools: no ring is the tool's chair, the structure holds no projection, and there is no ring flip", () => {
-    // (to change when a cage's chair face is a chair to the tools)
-    for (const r of depthRings(ttx)) expect(chairOf(ttx, r)).toBeNull();
-    // (to change when a cage's chair face is a chair to the tools)
-    expect(chairsIn(ttx, all)).toEqual([]);
-    // (to change when a cage's chair face is a chair to the tools)
+  it("is a chair to the tools on its one chair face: that ring alone is the tools' chair, the structure holds no projection, and there is no ring flip", () => {
+    // (the cage's carbocycle, on the chair's picture with its near and far in the picture's order, is a chair to the tools)
+    expect(depthRings(ttx).filter((r) => chairOf(ttx, r) != null).map(ids)).toEqual([[2, 3, 4, 9, 10, 11]]);
+    expect(chairsIn(ttx, all).map(ids)).toEqual([[2, 3, 4, 9, 10, 11]]);
+    // (and the structure holds no projection to lay out flat: Clean-up draws a cage in perspective either way)
     expect(isProjection(ttx, all)).toBe(false);
     // (and stays so: a ring of a bridged system cannot flip)
     expect(flipOf(ttx, all)).toBeNull();

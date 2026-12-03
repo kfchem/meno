@@ -251,9 +251,8 @@ import { NotRead } from "../../../lib/calc/read";
 import { namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection } from "./projections/projection";
-import { chairFromFlat } from "./projections/fromFlat";
-import { FUSE_WAYS, fusedOn, fusableBonds } from "./projections/fuse";
-import { flipOf } from "./projections/flip";
+import { FUSE_WAYS, fusedOn } from "./projections/fuse";
+import { chairOffered, projectionOffered } from "./projections/ringMenu";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
@@ -1318,12 +1317,7 @@ function WorkspaceContent({
   const chairAtMenu = useMemo(() => {
     if (!menu || (menu.kind !== "atom" && menu.kind !== "bond") || menu.id == null) return null;
     const at = structureAt(menu.kind, menu.id);
-    if (at == null) return null;
-    const ids = fragmentOf(model, at);
-    if (isProjection(model, ids)) return null;
-    const part = { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
-    const atom = menu.kind === "atom" ? menu.id : model.bonds.find((b) => b.id === menu.id)?.a;
-    return atom == null ? null : chairFromFlat(part, atom);
+    return at == null ? null : chairOffered(model, { kind: menu.kind, id: menu.id, at });
   }, [menu, model, structureAt]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
@@ -2888,14 +2882,12 @@ function WorkspaceContent({
           })()}
           projection={(() => {
             // (a chair the Projections tool put down: laid out flat, wedges for its depth - and flipped, where it can be)
-            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
+            if (menu.kind !== "atom" && menu.kind !== "bond") return undefined;
+            const at = structureAt(menu.kind, menu.id);
             if (at == null) return undefined;
-            const st = store.getState();
-            const ids = fragmentOf(st.model, at);
-            if (!isProjection(st.model, ids)) return undefined;
-            const flip = flipOf(st.model, ids);
-            // (a ring bond of the chair right-clicked: a ring fused on it, the three ways)
-            const bondId = menu.kind === "bond" && menu.id != null && fusableBonds(st.model, ids).includes(menu.id) ? menu.id : null;
+            const offered = projectionOffered(store.getState().model, { kind: menu.kind, id: menu.id, at });
+            if (!offered) return undefined;
+            const { flip, fuseOn: bondId } = offered;
             return {
               flat: () => runCleanUp(at, true),
               ...(bondId != null
