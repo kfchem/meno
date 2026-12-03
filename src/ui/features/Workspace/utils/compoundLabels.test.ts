@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
 import { figuresOf, type PageObject } from "../../../../lib/pdf/figures";
-import { compoundLabelsOf, labelText, leadingLabel, numbersIn, pageStructuresOf, wordsJoined, type PageMarks, type PageStructure } from "./pageStructures";
+import { captionOf, compoundLabelsOf, labelText, leadingLabel, numbersIn, pageStructuresOf, wordsJoined, type PageMarks, type PageStructure } from "./pageStructures";
 
 type P = { x: number; y: number };
 /** cos 30°: a zigzag's step along its length, in bonds. */
@@ -55,8 +55,8 @@ describe("the compounds' numbers of a figure", () => {
     ]);
   });
 
-  it("are none further than a bond, off to a corner, much shorter than the figure's words, or of a structure not read", () => {
-    const far = word("1", mid(a) - 2.5, a.box[3] + 16);
+  it("are none further below than a caption may lie, off to a corner, much shorter than the figure's words, or of a structure not read", () => {
+    const far = word("1", mid(a) - 2.5, a.box[3] + 40);
     const corner = word("2", a.box[2] + 6, a.box[3] + 6);
     const sup = word("3", mid(a) - 2.5, a.box[3] + 4, 4);
     expect(compoundLabelsOf([a], [far, corner, sup, word("cat", 0, 0)], NONE)).toEqual([]);
@@ -101,8 +101,8 @@ describe("the compounds' numbers of a figure", () => {
     expect(compoundLabelsOf([b, a], [w], NONE).map((l) => l.key)).toEqual(["0:0"]);
   });
 
-  it("are none off a corner even within a bond: beyond the structure's breadth and its height both", () => {
-    const corner = word("2", a.box[2] + 2, a.box[3] + 2);
+  it("are none off a corner even within a bond: more than half a bond beyond the structure's breadth, and beyond its height", () => {
+    const corner = word("2", a.box[2] + 6, a.box[3] + 2);
     expect(compoundLabelsOf([a], [corner], NONE)).toEqual([]);
   });
 
@@ -189,15 +189,17 @@ describe("the compounds' numbers a figure's drawn words set, line by line", () =
     expect(compoundLabelsOf([st], [block, ...others], NONE).map((l) => l.label)).toEqual(["6"]);
   });
 
-  it("are a structure's two bonds below it where their line sets the yield, and only one bond where the number is bare", () => {
+  it("are a structure's two bonds below it, with their yield or bare, and none past two and a half bonds", () => {
     const st = zigzag("0:0", 100);
     const mid = (st.box[0] + st.box[2]) / 2;
     const at = (text: string, dy: number) => ({ text, box: [mid - 10, st.box[3] + dy, mid + 10, st.box[3] + dy + 8] as B });
     // (a bond is 14.4: 25 below is past one bond, short of two)
     expect(compoundLabelsOf([st], [at("7, 83%", 25)], NONE).map((l) => l.label)).toEqual(["7"]);
-    expect(compoundLabelsOf([st], [at("7", 25)], NONE)).toEqual([]);
-    expect(compoundLabelsOf([st], [at("7, 83%", 30)], NONE)).toEqual([]);
-    // (an NMR figure's locant by its shift: no yield, one bond)
+    expect(compoundLabelsOf([st], [at("7", 25)], NONE).map((l) => l.label)).toEqual(["7"]);
+    expect(compoundLabelsOf([st], [at("7, 83%", 30)], NONE).map((l) => l.label)).toEqual(["7"]);
+    expect(compoundLabelsOf([st], [at("7", 40)], NONE)).toEqual([]);
+    expect(compoundLabelsOf([st], [at("7, 83%", 40)], NONE)).toEqual([]);
+    // (an NMR figure's locant over its shift, each line half the figure's usual line: none)
     expect(compoundLabelsOf([st], [at("5\n148.5, CH", 25)], NONE)).toEqual([]);
   });
 });
@@ -468,5 +470,136 @@ describe("the compounds' numbers on a page drawn as Meno draws one", () => {
     const read = pageStructuresOf({ objects, wordsIn, boldIn: () => true }, figures, drawnOf, "pdf", 0);
     expect(read.structures.map((s) => s.atoms.length)).toEqual([5]);
     expect(read.labels.map((l) => l.label)).toEqual(["5"]);
+  });
+});
+
+describe("a structure's caption, sought from the structure's side", () => {
+  const L = 14.4;
+  const mid = (s: PageStructure) => (s.box[0] + s.box[2]) / 2;
+  /** A word set under a structure, `dy` below its box, its text centred on the structure's middle - or, given `x`, from there. */
+  const under = (text: string, st: PageStructure, dy: number, x?: number, h = 8): { text: string; box: B } => {
+    const left = x ?? mid(st) - (5 * text.length) / 2;
+    return { text, box: [left, st.box[3] + dy, left + 5 * text.length, st.box[3] + dy + h] };
+  };
+  const labelled = (sts: PageStructure[], words: Parameters<typeof compoundLabelsOf>[1], marks = NONE) => compoundLabelsOf(sts, words, marks).map((l) => [l.label, l.key]);
+  /** A structure of two bonds: a piece read apart from its structure. */
+  const piece = (key: string, x: number, y = 300): PageStructure => {
+    const z = zigzag(key, x, y);
+    return { ...z, atoms: z.atoms.slice(0, 3), bonds: z.bonds.slice(0, 2), box: [x, y, z.atoms[2].x, y + L * 0.5] };
+  };
+  /** Two structures side by side, boxes 50 wide and 10 apart. */
+  const pair = (readLeft = true): [PageStructure, PageStructure] => [
+    { ...zigzag("0:0", 100, 300, readLeft), box: [100, 300, 150, 307] },
+    { ...zigzag("0:1", 160), box: [160, 300, 210, 307] },
+  ];
+
+  it("reads a line loosely: the number alone, spaced, heading the line, or after a name", () => {
+    const taken = ["12", "(12)", "ent-12", "(\u00b1)-12", "IV", "1 2", "1 2 a", "12 (R = H)", "12, 85%", "12: R = Me", "12 R = Me", "12 \u00b7 HCl", "alkaloid (12)", "methyl ester (4b)"];
+    expect(taken.map((t) => captionOf(t)?.label ?? null)).toEqual(["12", "12", "ent-12", "(\u00b1)-12", "IV", "12", "12a", "12", "12", "12", "12", "12", "12", "4b"]);
+    // (the characters it takes: the number at the head, the parentheses after a name)
+    expect([captionOf("12 (R = H)"), captionOf("alkaloid (12)")].map((c) => [c?.from, c?.to])).toEqual([
+      [0, 2],
+      [9, 13],
+    ]);
+    const refused = ["Scheme 3. Synthesis of 12", "Table 1", "entry 4", "2, 3", "10, 20 nm", "85%", "12 (13)", "as shown before for this compound (12)", "Scheme (2)", "the ketone, (12)", "1:1 d.r., 75%", "3 h, 80%"];
+    expect(refused.map(captionOf)).toEqual(Array(refused.length).fill(null));
+  });
+
+  it("gives a structure the number under it in each shape a caption sets it", () => {
+    const st = zigzag("0:0", 100);
+    for (const [text, label] of [
+      ["12", "12"],
+      ["(12)", "12"],
+      ["ent-12", "ent-12"],
+      ["(\u00b1)-12", "(\u00b1)-12"],
+      ["12 (R = H)", "12"],
+      ["12, 85%", "12"],
+      ["12: R = Me", "12"],
+      ["12 R = Me", "12"],
+      ["alkaloid (12)", "12"],
+    ])
+      expect(labelled([st], [under(text, st, 6)]), text).toEqual([[label, "0:0"]]);
+    // (spaced characters set tight: two characters' width, a height each)
+    expect(labelled([st], [{ text: "1 2", box: [mid(st) - 5, st.box[3] + 6, mid(st) + 5, st.box[3] + 14] }])).toEqual([["12", "0:0"]]);
+    // (a caption's second line: a name over its number)
+    const top = st.box[3] + 6;
+    const block = { text: "Name\n(12)", box: [mid(st) - 10, top, mid(st) + 10, top + 16] as B, lines: [[mid(st) - 10, top, mid(st) + 10, top + 8] as B, [mid(st) - 10, top + 8, mid(st) + 10, top + 16] as B] };
+    expect(labelled([st], [block])).toEqual([["12", "0:0"]]);
+  });
+
+  it("gives none in a line that is no caption: a title, a list, a size, a yield, two numbers, a sentence", () => {
+    const st = zigzag("0:0", 100);
+    for (const text of ["Scheme 3. Synthesis of 12", "2, 3", "10, 20 nm", "85%", "12 (13)", "as shown before for this compound (12)"]) expect(labelled([st], [under(text, st, 6)]), text).toEqual([]);
+  });
+
+  it("gives none for spaced characters set wide, a number read with the words beside it, or a script", () => {
+    const st = zigzag("0:0", 100);
+    expect(labelled([st], [{ text: "1 2", box: [mid(st) - 10, st.box[3] + 6, mid(st) + 10, st.box[3] + 14] }])).toEqual([]);
+    // (more than a bond below - no number today's reading takes - its line "see (1) then")
+    const one = under("(1)", st, 20);
+    const beside = [{ text: "see", box: [one.box[0] - 17, one.box[1], one.box[0] - 2, one.box[3]] as B }, { text: "then", box: [one.box[2] + 2, one.box[1], one.box[2] + 22, one.box[3]] as B }];
+    expect(labelled([st], [one, ...beside])).toEqual([]);
+    expect(labelled([st], [one])).toEqual([["1", "0:0"]]);
+    // (0.6 of the figure's usual height)
+    const others = [0, 1, 2].map((k) => word("text", 0, 20 * k));
+    expect(labelled([st], [under("12 (R = H)", st, 6, undefined, 0.6 * 8), ...others])).toEqual([]);
+  });
+
+  it("takes a caption up to two and a half bonds below, or level beside within a bond", () => {
+    const st = zigzag("0:0", 100);
+    expect(labelled([st], [under("12 (R = H)", st, 2 * L)])).toEqual([["12", "0:0"]]);
+    expect(labelled([st], [under("12 (R = H)", st, 3 * L)])).toEqual([]);
+    expect(labelled([st], [{ text: "12 (R = H)", box: [st.box[2] + 10, st.box[1], st.box[2] + 60, st.box[1] + 8] }])).toEqual([["12", "0:0"]]);
+  });
+
+  it("takes none past a line of words, another structure, or where an arrow lies nearer", () => {
+    const st = zigzag("0:0", 100);
+    const cap = under("12 (R = H)", st, 18);
+    expect(labelled([st], [under("reagent words here", st, 4), cap])).toEqual([]);
+    // (a two-bond piece between: itself no caption's, yet between)
+    const between = piece("0:1", mid(st) - 30, st.box[3] + 2);
+    expect(labelled([st, between], [cap])).toEqual([]);
+    expect(labelled([st], [cap])).toEqual([["12", "0:0"]]);
+    const arrow: PageMarks = { segments: [[{ x: cap.box[0], y: cap.box[3] + 1 }, { x: cap.box[2], y: cap.box[3] + 1 }]], points: [], boxes: [] };
+    expect(labelled([st], [cap], arrow)).toEqual([]);
+  });
+
+  it("grants each caption once, cheapest first: the structure it is centred under; between two alike, the first by key", () => {
+    const [a, b] = pair();
+    expect(labelled([a, b], [under("12 (R = H)", a, 6)])).toEqual([["12", "0:0"]]);
+    // (its number's two characters exactly between the boxes)
+    const between = under("12 (R = H)", a, 6, 150);
+    expect(labelled([a, b], [between])).toEqual([["12", "0:0"]]);
+    expect(labelled([b, a], [between])).toEqual([["12", "0:0"]]);
+    // (two apart, each caption under its own - set apart more than a height, so neither line is read with the other)
+    const [c, d] = [zigzag("0:0", 100), zigzag("0:1", 200)];
+    expect(labelled([c, d], [under("12 (R = H)", c, 6), under("13 (R = Me)", d, 6)])).toEqual([
+      ["12", "0:0"],
+      ["13", "0:1"],
+    ]);
+  });
+
+  it("gives nobody the caption a structure not read wins, though a read one beside it might have taken it", () => {
+    const cap = under("12 (R = H)", pair()[0], 6, 148);
+    expect(labelled(pair(false), [cap])).toEqual([]);
+    expect(labelled(pair(), [cap])).toEqual([["12", "0:0"]]);
+  });
+
+  it("takes a plain smaller number inside the box for an atom's locant where a caption lies below; a bold one, or one with none below, stays", () => {
+    const st = zigzag("0:0", 100);
+    const locant = { text: "4", box: [120, 301, 124, 307] as B };
+    const caption = { ...under("7", st, 6), bold: true };
+    expect(labelled([st], [locant, caption])).toEqual([["7", "0:0"]]);
+    // (as today's reading: both)
+    expect(labelled([st], [{ ...locant, bold: true }, caption])).toEqual([
+      ["4", "0:0"],
+      ["7", "0:0"],
+    ]);
+    expect(labelled([st], [locant])).toEqual([["4", "0:0"]]);
+  });
+
+  it("gives a piece of two bonds none", () => {
+    const p = piece("0:0", 100);
+    expect(labelled([p], [under("12 (R = H)", p, 6)])).toEqual([]);
   });
 });

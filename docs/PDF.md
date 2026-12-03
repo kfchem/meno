@@ -2411,6 +2411,54 @@ mention a number, and the card.
   its structure would make that line's number seem a superscript, and a structure not
   read takes none. Written as Meno writes it: its parentheses and spaces
   set aside, a prime as ' (`labelText`). "12 h", "Table 2", "1.5" are none.
+
+  Then each structure seeks its caption from its own side (`captionsWon`),
+  so that a number written with more on its line, or on a caption's second
+  line, is found too. Every line of the figure's words that is no atom's
+  label is read loosely (`captionOf`): the number alone ("12", "(12)",
+  "ent-12", "(±)-12", "IV"); two or three single characters set apart,
+  digits then at most one letter ("1 2" for 12, "1 2 a"); the number
+  heading the line before a comma, a semicolon, a parenthesis, a colon, a
+  centred dot or a variable's "X =" ("12 (R = H)", "12, 85%", "12: R = Me",
+  "12 R = Me", "12 · HCl"); or in parentheses after a name of at most four
+  words, no display item's name right before it ("alkaloid (12)"). None in
+  a title's line ("Scheme 3. Synthesis of 12", "Table 1", "entry 4"), after
+  a comma followed by a digit that is no yield or ratio ("2, 3", "10, 20
+  nm"), before a ratio's colon ("1:1 d.r."), a yield alone ("85%"), two
+  numbers ("12 (13)"), or a sentence ending in one in parentheses (more
+  than four words before it, or a comma). Where the loose reading takes
+  nothing, a bold run mid-line is read as above (`numbersIn`); a supporting
+  information's number only set bold, as above. A number shorter than 0.7
+  of the figure's usual word (its usual line, for a word of several lines)
+  is a script; spaced characters wider than 0.8 of their height each are
+  separate numbers; a formula's subscript is none, as above; and the words
+  set on its line (middles within 0.3 of its height, gaps within one
+  height) are read with it as one line, which must give the same number -
+  "see (1) then" gives none. Each structure then wishes for the numbers in
+  its places, never one an arrow or a "+" lies nearer than the structure
+  does: below it - the number's top from 0.3 of a bond inside the box's
+  foot (a group hanging below) to 2.5 bonds below it, its middle within the
+  structure's breadth widened half a bond each side, the first or second
+  line of its word, and between the two no other structure and no line of
+  another word at least 0.85 of the figure's usual line high (a bold
+  number is set apart by its weight and passes); else level beside it, its
+  middle within the structure's height, within a bond of its box and not
+  inside it; else above it, its foot from a bond above the box to 0.3 of a
+  bond into it, its middle within the breadth. A structure read of fewer
+  than three bonds - a piece read apart from its structure - wishes for
+  none. The wishes are granted over the whole figure, cheapest first: the
+  cost is 10 for each place past below (level 10, above 20), plus the
+  distance in bonds, plus the offset of the middles over the structure's
+  breadth and a bond; one number to a structure and one structure to a
+  number; at equal cost the structure whose key sorts first. A structure
+  not read may win a caption and then takes nothing: its caption is
+  nobody's. A number from the reading above that lies inside its
+  structure's box, set plain, is an atom's locant - none - where that
+  structure won another number and the inside one is shorter than 0.85 of
+  it, or the won one's line is set (partly) bold; a bold number inside the
+  box stays, as one set under a hanging group is. Each structure read with
+  no number left takes the caption it won, unless the reading above gives
+  that same number there to another structure.
 - **Each PDF's index** (`utils/compoundIndex`): each number, and every
   structure it is set by - its page, its figure and its key there - in the
   order of the pages, so that a compound drawn again in a later scheme keeps
