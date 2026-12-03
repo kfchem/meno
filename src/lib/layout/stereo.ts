@@ -4,7 +4,8 @@
  * stereocentre - to an end atom first, then to a chain - and never on a
  * ring bond while there is another way. A stereocentre at a ring fusion,
  * with no bond out of the rings, gets its H drawn, straight out, and the
- * wedge on that.
+ * wedge on that. A bridgehead of rings drawn flat with a bridge across them
+ * that has neither, its wedge on the bond into the bridge (ST-1.3.3).
  *
  * A configuration is given as the neighbours in order (-1 for an implicit
  * H) and the sign of the volume the first three span, seen from the
@@ -78,6 +79,11 @@ export function placeStereo(
    * beside it, as the whole structure laid out has it - a bond to it is one between two centres, a wedge narrow at it starts a run.
    */
   shown: { centres: Iterable<number>; stereo: Stereo } = { centres: [], stereo: { wedges: [], hydrogens: [] } },
+  /**
+   * The atoms of ring systems drawn flat with a bridge across them (bridge.ts), each with its depth: 0 in the flat rings, more for a
+   * bridge in front of them, less for one behind.
+   */
+  bridged: ReadonlyMap<number, number> = new Map(),
 ): Stereo {
   const wedges: Wedge[] = [];
   const hydrogens: { on: number; at: Point }[] = [];
@@ -103,6 +109,11 @@ export function placeStereo(
     return here.length !== 4 || !fourBondsSayNothing(at, here.map((i) => drawn[i]!), here.map((i) => lift[i]));
   };
   const ringBond = (a: number, b: number) => mol.ringBonds.has(key(a, b));
+  // (a ring bond of centre `c` into a bridge drawn across its flat rings: +1 for a bridge in front, -1 for one behind, else 0)
+  const bridgeSide = (c: number, n: number) => {
+    const [dc, dn] = [bridged.get(c), bridged.get(n)];
+    return dc == null || dn == null || !ringBond(c, n) || mol.systemOf[c] !== mol.systemOf[n] ? 0 : Math.sign(dn - dc);
+  };
   // where the letters of each name lie - OAc read leftward under a ring as
   // AcO, its Ac reaching a bond's length from its atom - for an H drawn to
   // keep clear of them as of an atom
@@ -198,7 +209,7 @@ export function placeStereo(
     const t = tetra.get(c)!;
     const at = pos.get(c)!;
     const hasH = t.neighbours.includes(-1);
-    type Choice = { to: number; rank: number };
+    type Choice = { to: number; rank: number; side?: number };
     const choices: Choice[] = [];
     // a wedge starting where another ends, or ending where another starts,
     // makes a run of them, which reads as the chain being out of the page
@@ -211,18 +222,30 @@ export function placeStereo(
     // rather than one between two centres - Brecher 2006, ST-0.2, ST-0.5)
     const outs = mol.neighbours[c].filter((n) => !ringBond(c, n));
     const ringFirst = !hasH && outs.length > 0 && outs.every((n) => isCentre(n));
+    // A bridgehead whose mark goes on a ring bond takes it on the bond into
+    // the bridge drawn across its flat rings, narrow at the bridgehead: a
+    // wedge for a bridge in front, hashes for one behind - its other ring
+    // bonds plain (Brecher 2006, ST-1.3.3). Not where the bridge's first atom
+    // is a centre too: a wedge between two centres stays the last choice.
+    // Of two such bonds, the one with the wider room on its narrower side.
+    const around = mol.neighbours[c].flatMap((n) => (pos.has(n) ? [angleOf(sub(pos.get(n)!, at))] : []));
+    const room = (n: number) => {
+      const u = angleOf(sub(pos.get(n)!, at));
+      return Math.min(...around.map((o) => Math.abs(Math.atan2(Math.sin(o - u), Math.cos(o - u)))).filter((d) => d > 1e-9));
+    };
     for (const n of mol.neighbours[c]) {
       if (used.has(key(c, n))) continue;
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
       const centre = isCentre(n);
+      const side = !centre && pos.has(n) ? bridgeSide(c, n) : 0;
       const rank =
-        (inRing ? (ringFirst ? 1 : 100) : 0) +
+        (inRing ? (ringFirst ? 1 : 100) - (side ? 0.5 + (0.5 * room(n)) / Math.PI : 0) : 0) +
         (end ? 0 : 2) +
         (centre ? 4 : 0) +
         (mol.el[n] === "H" ? -1 : 0) +
         touches(c, n);
-      choices.push({ to: n, rank });
+      choices.push({ to: n, rank, ...(side ? { side } : {}) });
     }
     // An implicit H drawn and wedged: at a ring atom with nothing out of
     // the rings to carry the wedge, first of all; elsewhere before a bond
@@ -385,7 +408,8 @@ export function placeStereo(
     for (const strict of pick ? [] : [true, false]) {
       for (const choice of choices) {
         const place = (n: number) => (n === -1 ? hPos : pos.get(n) ?? null);
-        for (const stereo of ["up", "down"] as const) {
+        // (on a bond into a bridge, only the mark that says the side it is drawn on)
+        for (const stereo of choice.side ? ([choice.side > 0 ? "up" : "down"] as const) : (["up", "down"] as const)) {
           const lift = t.neighbours.map((n) => (n === choice.to ? (stereo === "up" ? 1 : -1) : 0));
           const drawn = t.neighbours.map((n) => (n === -1 && choice.to !== -1 ? null : place(n)));
           if (strict ? surely(drawn, lift) : reads(drawn, lift)) {
