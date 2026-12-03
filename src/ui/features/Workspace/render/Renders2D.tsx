@@ -9,7 +9,7 @@ import { pageAt } from "../utils/page";
 import { HTML_DISTANCE, PX } from "../workflow/look";
 import { carryFrame } from "./carry";
 import { frameWords } from "./frameWords";
-import { moveRender, rendersOf, stopRender, withWords, type Rendering } from "./renders";
+import { moveRender, renderWords, rendersOf, stopRender, withWords, type Rendering } from "./renders";
 
 /**
  * Renders under way on the page (docs/RENDER.md): each where what it makes
@@ -64,15 +64,14 @@ export default function Renders2D() {
   );
 }
 
-/** What a render says it is doing, in a line. Its progress is hundredths of the whole (`done` of `total`, a job's own: not frames), so a film says how far it is in hundredths of its length. */
+/** What a render says it is doing, in a line, in Meno's own words (`renderWords`): never a line of its program's. */
 export function said(r: Rendering): string {
   if (r.state === "failed") return r.why ?? "It failed";
   if (r.stopping) return "Stopping…";
   if (r.state === "preparing") return "Getting ready…";
   if (r.state === "waiting") return "Waiting for other jobs to finish…";
   if (r.state === "finishing") return "Putting it on the page…";
-  if (r.total && r.done != null) return r.kind === "film" && r.total > 1 ? `Rendering ${Math.round((100 * Math.min(r.done, r.total)) / r.total)}%…` : "Rendering…";
-  return "Rendering…";
+  return renderWords(r.kind === "film", r.frames, r.total && r.done != null ? { done: r.done, total: r.total } : null);
 }
 
 function Placeholder({ r, onStop, onMove, perPx }: { r: Rendering; onStop: () => void; onMove: (x: number, y: number) => void; perPx: () => number }) {
@@ -128,11 +127,6 @@ function Placeholder({ r, onStop, onMove, perPx }: { r: Rendering; onStop: () =>
           <span className="block h-full rounded-full bg-accel-base transition-[width] duration-300 ease-meno" style={{ width: `${(share ?? 0) * 100}%` }} />
         </span>
       )}
-      {inside && !failed && r.line && (
-        <span className="max-w-full truncate font-mono text-[10px] leading-4 text-gh-gray" title={r.line}>
-          {r.line}
-        </span>
-      )}
       {/* (what is worth saying of what it makes: its ribbons moving only every so many frames) */}
       {inside && !failed && r.note && <span className="max-w-full truncate text-[11px] leading-4 text-gh-gray">{r.note}</span>}
       {inside && stop}
@@ -141,7 +135,7 @@ function Placeholder({ r, onStop, onMove, perPx }: { r: Rendering; onStop: () =>
         <div
           className="absolute left-1/2 top-full mt-1.5 flex -translate-x-1/2 items-center gap-1 rounded-md bg-white/80 pl-2 text-center"
           style={{ width: fw.width }}
-          title={failed ? undefined : [r.note, r.line].filter(Boolean).join("\n") || undefined}
+          title={failed ? undefined : r.note}
         >
           {words}
           {stop}

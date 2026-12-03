@@ -56,8 +56,8 @@ export type Rendering = {
   /** How far it is: frames done of all, as its job says. */
   done?: number;
   total?: number;
-  /** What its job said last. */
-  line?: string;
+  /** How many frames a film has (a picture: none). */
+  frames?: number;
   /** What is worth saying of what it makes, as it was asked (renderScene's `note`). */
   note?: string;
   /** Why it failed. */
@@ -149,6 +149,21 @@ export function progressOf(text: string): { done: number; total: number } | null
 }
 
 /**
+ * What a render running says of how far it is, in Meno's own words and never
+ * a line of its program's: a picture, that it is rendering and, where its
+ * program says how far, the percent; a film of `frames` frames, the frame it
+ * is on of how many, and the percent. `progress` is hundredths of the whole
+ * (a job's own `done` of `total`), not frames.
+ */
+export function renderWords(film: boolean, frames: number | undefined, progress: { done: number; total: number } | null | undefined): string {
+  if (!progress || !(progress.total > 0)) return "Rendering\u2026";
+  const share = Math.min(1, Math.max(0, progress.done / progress.total));
+  const percent = Math.round(100 * share);
+  if (!film || !frames || frames < 2) return `Rendering ${percent}%\u2026`;
+  return `Frame ${Math.min(frames, Math.floor(share * frames) + 1)} of ${frames} \u00b7 ${percent}%\u2026`;
+}
+
+/**
  * The molecules in 3D `ids` as they are shown: carried as a copy carries
  * them - turned, in the frame shown - and the surface and vibration each
  * shows from its calculation's list, where it shows one and it has been
@@ -204,7 +219,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   const closing = closingOf(store).signal;
   const key = next++;
   const update = (patch: Partial<Rendering>) => renders.setState((s) => ({ list: s.list.map((r) => (r.key === key ? { ...r, ...patch } : r)) }));
-  const fail = (why: string) => update({ state: "failed", why, line: undefined });
+  const fail = (why: string) => update({ state: "failed", why });
   const gone = () => !renders.getState().list.some((r) => r.key === key && !r.stopping);
   // (taken away with its workspace, as it closed: `stopRenders`)
   const taken = () => !renders.getState().list.some((r) => r.key === key);
@@ -231,7 +246,7 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
   const place = freePlace(there, reach, { x: page.maxX + NOMINAL_BOND_LENGTH + reach.x1, y: (page.minY + page.maxY) / 2 }, NOMINAL_BOND_LENGTH);
   const at = { x: place.x, y: place.y, w, h };
   const around = { x0: page.minX, x1: page.maxX, y0: page.minY, y1: page.maxY };
-  renders.setState((s) => ({ list: [...s.list, { key, kind: ask.kind, at, around, state: "preparing", started: Date.now(), ...(rendered.note ? { note: rendered.note } : {}) }] }));
+  renders.setState((s) => ({ list: [...s.list, { key, kind: ask.kind, at, around, state: "preparing", started: Date.now(), ...(ask.kind === "film" ? { frames: rendered.frames } : {}), ...(rendered.note ? { note: rendered.note } : {}) }] }));
 
   const settings = useAppSettings.getState();
   const { cores } = runningOf(settings.calculations);
@@ -279,12 +294,10 @@ export async function startRender(store: EditorStore, ids: readonly number[], as
       // (what it said last is all that is wanted of a long log)
       if (log.length > 200_000) log = log.slice(-100_000);
     }
-    const lines = log.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const said = [...lines].reverse().find((l) => !/^progress \d+\/\d+$/.test(l));
     const progress = progressOf(log);
     // (taken away while it was looked at: stopped with its workspace)
     if (taken()) return;
-    update({ state: record.state === "running" ? "running" : record.state === "waiting" ? "waiting" : "finishing", ...(progress ?? {}), ...(said ? { line: said } : {}) });
+    update({ state: record.state === "running" ? "running" : record.state === "waiting" ? "waiting" : "finishing", ...(progress ?? {}) });
     if (finished(record.state)) {
       state = record.state;
       break;

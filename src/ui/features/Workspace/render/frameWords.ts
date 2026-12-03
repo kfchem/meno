@@ -15,9 +15,9 @@ export const WORDS_LEAST_PX = 10;
 export const lineOf = (px: number) => (px * 20) / 13;
 /** Each side's margin inside the frame: the stop button's place (6 px in, 24 wide) and a little more. */
 export const SIDE = 32;
-/** Above and below the words inside, and what stands under them: the bar (3 px) and the job's last line (16 px), each after a gap of 8. */
+/** Above and below the words inside, and what stands under them: the bar (3 px), after a gap of 8. */
 const PAD_Y = 12;
-const UNDER = 3 + 8 + 16 + 8;
+const UNDER = 3 + 8 + 8;
 /** A note under them besides, where a render has one (renderScene's `note`): a line of 16 px after a gap of 8. */
 const NOTE_UNDER = 16 + 8;
 /** Below a frame: the gap to it, the stop button beside the words (24 px and a gap of 4), the box's padding (8 px left), and its widest. */
@@ -26,7 +26,7 @@ const BESIDE = 24 + 4 + 8;
 export const BELOW_MOST = 320;
 
 /** All a render running says (Renders2D `said`), its longest first: what a frame must hold. */
-export const SAYINGS = ["Waiting for other jobs to finish…", "Putting it on the page…", "Rendering 100%…", "Getting ready…", "Stopping…", "Rendering…"];
+export const SAYINGS = ["Waiting for other jobs to finish…", "Putting it on the page…", "Frame 3600 of 3600 · 100%…", "Rendering 100%…", "Getting ready…", "Stopping…", "Rendering…"];
 
 /** How wide `s` is set at `px`: IBM Plex Sans's own advances (the app's typeface); "…" as three full stops, a letter it lacks as a figure. */
 export function textWidth(s: string, px: number): number {

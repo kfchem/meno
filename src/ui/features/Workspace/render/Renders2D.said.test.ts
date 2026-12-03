@@ -12,8 +12,22 @@ describe("what a render says it is doing", () => {
     expect(said(film(100, 100))).toBe("Rendering 100%…");
   });
 
-  it("says a picture is rendering, and the stages before and after", () => {
-    expect(said({ kind: "picture", state: "running", done: 40, total: 100 } as unknown as Rendering)).toBe("Rendering…");
+  it("says a film's frame of how many, and the percent, where it was given its frames", () => {
+    expect(said(film(0, 100, { frames: 90 }))).toBe("Frame 1 of 90 · 0%…");
+    expect(said(film(13, 100, { frames: 90 }))).toBe("Frame 12 of 90 · 13%…");
+    expect(said(film(100, 100, { frames: 90 }))).toBe("Frame 90 of 90 · 100%…");
+  });
+
+  it("says nothing a program printed: a line with a folder's path on the render shows none of it", () => {
+    const printed = { line: "Saved: '/Users/someone/job-1/frame.png'" };
+    for (const r of [film(40, 100, { frames: 90, ...printed } as Partial<Rendering>), { kind: "picture", state: "running", done: 40, total: 100, ...printed } as unknown as Rendering]) {
+      expect(said(r)).not.toMatch(/Saved|\/|frame\.png/);
+    }
+  });
+
+  it("says a picture is rendering, with the percent where its program says how far, and the stages before and after", () => {
+    expect(said({ kind: "picture", state: "running", done: 40, total: 100 } as unknown as Rendering)).toBe("Rendering 40%…");
+    expect(said({ kind: "picture", state: "running" } as unknown as Rendering)).toBe("Rendering…");
     expect(said(film(undefined, undefined))).toBe("Rendering…");
     expect(said(film(0, 100, { state: "preparing" }))).toBe("Getting ready…");
     expect(said(film(5, 100, { state: "finishing" }))).toBe("Putting it on the page…");
