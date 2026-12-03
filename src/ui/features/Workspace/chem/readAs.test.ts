@@ -17,8 +17,6 @@ const READ_ALREADY: Record<string, number> = {
   "ui/features/Workspace/chem/engineLayout.ts": 6,
   // (an atom holding a group passed by first: `a.abbrev || isMetal(a.el)`)
   "ui/features/Workspace/chem/etaBound.ts": 1,
-  // (a SMILES's atoms: no drawing's)
-  "ui/features/Workspace/chem/fromSmiles.ts": 2,
   // (the drawing read, `drawingOf`, made through readAs)
   "ui/features/Workspace/chem/identityOf.ts": 2,
   // (the atoms of the MOL blocks the plugin made of a structure, halvesMade: a file's atoms, each an element - a held group went out written through readAs)

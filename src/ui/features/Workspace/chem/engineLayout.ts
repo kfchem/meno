@@ -45,7 +45,7 @@ export type LayoutJob = {
   input: LayoutInput;
   /** A drawing nobody made - a plugin's (`laidOut`'s `asNew`): which donors of a metal lie opposite each other in it is not kept (`oppositesKept`), as it says nothing - */
   asNew?: true;
-  /** - but at these metals, by id: those its input gave the arrangement of (a SMILES's mark at the metal, `metalsArrangedIn`), which the plugin's drawing carries, its form kept (`laidOut`) and so not marked. */
+  /** - but at these metals, by id: those its input gave the arrangement of (a SMILES's mark at the metal as Meno's reader reads it, `metalPairsIn`), which the plugin's drawing carries, its form kept (`laidOut`) and so not marked. */
   arranged?: ReadonlySet<number>;
   /** The octahedra drawn with wedges (Brecher 2006, ST-2.11's first, third and fourth forms), by input index: each kept as drawn - every donor on its drawn spoke, every wedge on its bond (`octahedraKept`). */
   octahedra?: Octahedron[];

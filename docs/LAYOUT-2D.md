@@ -545,8 +545,8 @@ they hang from.
   while its donors lie round it as they were laid out (`arrangementAs`):
   moved round by the chemist, the arrangement is theirs and the mark goes;
   a Clean-up that keeps the cross keeps the mark. A chemist's own X or
-  cross carries none. (A SMILES's square-planar marks, @SP1 to @SP3, are
-  not read: Meno's reader refuses them, saying so.) Where they go on - a
+  cross carries none. (A SMILES's square-planar mark at the metal, @SP1 to
+  @SP3, gives its arrangement where Meno's reader reads it: below.) Where they go on - a
   phosphine's phenyls, set on the lattice their own way - the centre is
   left as it grows (PdCl2(PPh3)2 upright, RhCl(PPh3)3 as before), held to
   the X there its angles would bend between the two. Clean-up keeps a
@@ -560,21 +560,28 @@ they hang from.
   happen to have, nor with its donors opposite each other as they happen
   to lie there (`laidOut`'s `asNew`) - but at a metal whose arrangement
   the SMILES gives, a mark at the metal's own atom (@SP1 to @SP3 on four
-  neighbours, @OH1 to @OH30 on six; a bare @ or any other mark states no
-  pairs, and the metal is not given), the
-  plugin's drawing carries it, and its places and its form are kept: the
-  isomer typed, no mark (`metalsArrangedIn`) - save a metal two of whose
-  donors are joined other than through it, a chelate or a bridge: there the
-  plugin's picture was found not to carry the pairs the mark states
-  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). So the pairs
-  are read from the mark itself (`metalPairsIn`: the OpenSMILES shapes and
-  table, by the neighbours' written order), and a marked metal - chelated
-  or not - is taken as given only where the finished drawing has those
-  pairs; where it has others, it is marked as not given (`marksKept`),
-  never an isomer the input did not write. Where Meno cannot read the
-  mark (an H written in the metal's bracket, a mark that would put a
-  small chelate's two ends across), a chelated metal is laid out as new
-  and marked as not given
+  neighbours, @OH1 to @OH30 on six, a bare @ or @@ on six read as @OH1 or
+  @OH2; any other mark states no pairs, and the metal is not given - a
+  bare @ at four, a tetrahedral mark, among them, the rest of the SMILES
+  read all the same), the
+  pairs across are read from the mark itself by Meno's one SMILES reader
+  (`readSmiles` with its metal marks, `metalPairsIn`: the OpenSMILES shapes
+  and table, by the neighbours' written order - ring closures, two-digit
+  ones too, as their digits come; an atom class says nothing of where),
+  and the plugin's places and its form are kept: the isomer typed, no
+  mark. A marked metal - chelated or not - is taken as given only where
+  the finished drawing has those pairs; where it has others, it is marked
+  as not given (`marksKept`), never an isomer the input did not write: the
+  plugin's picture was found not always to carry the pairs the mark states
+  (trans-[Co(en)2Cl2]+ drawn cis, mer-Co(gly)3 drawn fac). Where Meno
+  cannot read the SMILES's marks (an H written in the metal's bracket, a
+  mark that would put across two ends of one chelate whose ring, the metal
+  counted, has seven atoms or fewer - `CHELATE_RING` - or any mark of the
+  SMILES the reader refuses), no metal of it is taken as given: each is
+  laid out as new and marked as not given. A SMILES typed in Quick Add and
+  one pasted as text are read and put down alike, and a metal's mark goes
+  onto the page with it, whatever numbers its atoms take there; a metal
+  not given is marked
   where its donors could lie more ways than one, as above - two metals
   held by bridges among them, as in [Pt2Cl4(NH3)2], whose cis and trans
   dimers differ only together, each marked alike (a bridge's charge

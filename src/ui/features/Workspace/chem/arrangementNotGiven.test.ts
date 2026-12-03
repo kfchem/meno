@@ -8,7 +8,7 @@ import { laidOut } from "./cleanUp";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { layoutJob, relayoutFrom } from "./engineLayout";
 import type { Layout2D } from "../../../../lib/layout/engine";
-import { drawingOf, metalPairsIn, metalsArrangedIn } from "./fromSmiles";
+import { drawingOf, metalPairsIn } from "./fromSmiles";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { editorModelOf, processFileContent } from "../utils/io";
 
@@ -80,11 +80,13 @@ describe("a square-planar centre nobody gave the arrangement of", () => {
     const [, br, cl] = kept.bonds.filter((b) => b.a === pt.id || b.b === pt.id).map((b) => kept.atoms.find((a) => a.id === (b.a === pt.id ? b.b : b.a))!);
     const swapped: Model = { ...kept, atoms: kept.atoms.map((a) => (a.id === br.id ? { ...a, x: cl.x, y: cl.y } : a.id === cl.id ? { ...a, x: br.x, y: br.y } : a)) };
     expect(readMarks(swapped).atoms.has(pt.id)).toBe(false);
-    // (the same, from a SMILES that gives its arrangement - its atoms in the block's order: kept as it came, and not marked)
-    const block = molblock("Pt", -2, ["Br", "Br", "Cl", "Cl"], [30, 110, 200, 290], amine);
-    const said = metalsArrangedIn("[Pt@SP1-2](Br)(Br)(Cl)Cl.N(C)(C)CC", block);
-    expect(said).toEqual([0]);
-    const keptGiven = await drawingOf(block, MENO, undefined, undefined, said);
+    // (the same, from a SMILES that gives its arrangement - its atoms in the block's order: kept as it came, and not marked. The Pt is
+    //  written first, so its neighbours are Br1, Br2, Cl3, Cl4 as written; @SP1, a U round the square: Br1 across Cl3, Br2 across Cl4 -
+    //  cis, as drawn: an X, Br at 45 degrees across Cl at 225, Br at 135 across Cl at 315)
+    const block = molblock("Pt", -2, ["Br", "Br", "Cl", "Cl"], [45, 135, 225, 315], amine);
+    const said = metalPairsIn("[Pt@SP1-2](Br)(Br)(Cl)Cl.N(C)(C)CC", block);
+    expect(said).toEqual([{ metal: 0, pairs: [[1, 3], [2, 4]] }]);
+    const keptGiven = await drawingOf(block, MENO, undefined, undefined, said.map((m) => m.metal), said);
     expect(keptGiven.asCame).toBeDefined();
     expect(metalMarked(keptGiven, "Pt")).toBeUndefined();
   });
@@ -106,15 +108,17 @@ describe("a square-planar centre nobody gave the arrangement of", () => {
   it("is drawn as the SMILES gives it where the SMILES marks it at the metal (@SP, @OH) - the plugin's places kept, no mark", { timeout: 120000 }, async () => {
     forgetLaidOut();
     // (trans-[PtCl2Br2]2- written Cl[Pt@SP1-2](Br)(Cl)Br: its block's atoms in the SMILES's order - Cl, Pt, Br, Cl, Br - the X
-    // as the plugin draws it, Cl across Cl)
+    // as the plugin draws it, Cl across Cl. The Pt's neighbours as written: Cl0, Br2, Cl3, Br4; @SP1, a U: Cl0 across Cl3, Br2
+    // across Br4 - trans)
     const f = (v: number) => v.toFixed(4).padStart(10);
     const line = (deg: number | null, el: string) => (deg == null ? `${f(0)}${f(0)}${f(0)} ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0` : `${f(1.5 * Math.cos((deg * Math.PI) / 180))}${f(1.5 * Math.sin((deg * Math.PI) / 180))}${f(0)} ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`);
     const block = ["", "  test", "", "  5  4  0  0  0  0  0  0  0  0999 V2000", line(45, "Cl"), line(null, "Pt"), line(135, "Br"), line(225, "Cl"), line(315, "Br"), "  2  1  1  0", "  2  3  1  0", "  2  4  1  0", "  2  5  1  0", "M  CHG  1   2  -2", "M  END", ""].join("\n");
-    expect(metalsArrangedIn("Cl[Pt@SP1-2](Br)(Cl)Br", block)).toEqual([1]);
-    expect(metalsArrangedIn("Cl[Pt-2](Br)(Cl)Br", block)).toEqual([]);
+    const marks = metalPairsIn("Cl[Pt@SP1-2](Br)(Cl)Br", block);
+    expect(marks).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
+    expect(metalPairsIn("Cl[Pt-2](Br)(Cl)Br", block)).toEqual([]);
     // (a block whose atoms are not the SMILES's, element by element: nothing taken as given)
-    expect(metalsArrangedIn("Br[Pt@SP1-2](Cl)(Cl)Br", block)).toEqual([]);
-    const given = await drawingOf(block, MENO, undefined, undefined, metalsArrangedIn("Cl[Pt@SP1-2](Br)(Cl)Br", block));
+    expect(metalPairsIn("Br[Pt@SP1-2](Cl)(Cl)Br", block)).toEqual([]);
+    const given = await drawingOf(block, MENO, undefined, undefined, marks.map((m) => m.metal), marks);
     expect(round(given, "Pt")).toBe("Br,Cl,Br,Cl");
     expect(metalMarked(given, "Pt")).toBeUndefined();
     // (the X it came as, kept: the bonds on the diagonals)
@@ -125,7 +129,7 @@ describe("a square-planar centre nobody gave the arrangement of", () => {
       expect(Math.abs(((t % 90) + 90) % 90 - 45)).toBeLessThan(1);
     }
     // (the same block from a SMILES with no mark: the engine's own way, marked)
-    const open = await drawingOf(block, MENO, undefined, undefined, metalsArrangedIn("Cl[Pt-2](Br)(Cl)Br", block));
+    const open = await drawingOf(block, MENO, undefined, undefined, metalPairsIn("Cl[Pt-2](Br)(Cl)Br", block).map((m) => m.metal));
     expect(metalMarked(open, "Pt")).toBe(ARRANGEMENT_SAID);
   });
 });
@@ -223,34 +227,47 @@ describe("a metal its SMILES marks, with a chelate", () => {
     return block(els, bonds);
   };
 
-  it("is not taken as given by its mark: trans and cis [Co(en)2Cl2]+, fac and mer Co(gly)3 - the plugin's picture was found not to carry the pairs", () => {
-    const rows: [string, string][] = [
-      ["[Co@OH1+]123456.Cl1.[NH2]2CC[NH2]3.[NH2]4CC[NH2]5.Cl6", enCl([1, 10], [2, 6])],
-      ["[Co@OH1+]123456.Cl1.Cl2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6", enCl([1, 2], [3, 7])],
-      ["[Co@OH1]123456.[NH2]1CC(=O)O2.O3C(=O)C[NH2]4.[NH2]5CC(=O)O6", gly(["NO", "ON", "NO"])],
-      ["[Co@OH1]123456.[NH2]1CC(=O)O2.O3C(=O)C[NH2]6.O4C(=O)C[NH2]5", gly(["NO", "ON", "ON"])],
+  // (OpenSMILES: an octahedral mark's six neighbours, in the order written - here the ring-closure digits as they come at the metal -
+  //  a to f; @OH1 puts a across f, and the four between, b to e, round a U: b across d, c across e)
+
+  it("is read by the pairs its mark states, a chelate's two ends never across: trans and cis [Co(en)2Cl2]+, fac and mer Co(gly)3", () => {
+    const rows: [string, string, [number, number][]][] = [
+      // (Co0 Cl1 N2 C3 C4 N5 N6 C7 C8 N9 Cl10; a-f Cl1 N2 N5 N6 N9 Cl10: Cl1 across Cl10, N2 across N6, N5 across N9 - trans, each en's
+      //  two N side by side)
+      ["[Co@OH1+]123456.Cl1.[NH2]2CC[NH2]3.[NH2]4CC[NH2]5.Cl6", enCl([1, 10], [2, 6]), [[1, 10], [2, 6], [5, 9]]],
+      // (Co0 Cl1 Cl2 N3 C4 C5 N6 N7 C8 C9 N10; a-f Cl1 Cl2 N3 N6 N7 N10: Cl1 across N10, Cl2 across N6, N3 across N7 - cis)
+      ["[Co@OH1+]123456.Cl1.Cl2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6", enCl([1, 2], [3, 7]), [[1, 10], [2, 6], [3, 7]]],
+      // (rings N1-O5, O6-N10, N11-O15; a-f N1 O5 O6 N10 N11 O15: N1 across O15, O5 across N10, O6 across N11 - each N across an O, fac)
+      ["[Co@OH1]123456.[NH2]1CC(=O)O2.O3C(=O)C[NH2]4.[NH2]5CC(=O)O6", gly(["NO", "ON", "NO"]), [[1, 15], [5, 10], [6, 11]]],
+      // (rings N1-O5, O6-N10, O11-N15; digits 1 2 3 6 4 5 at the metal, so a-f N1 O5 O6 O11 N15 N10: N1 across N10, O5 across O11, O6
+      //  across N15 - an N across an N and an O across an O, mer)
+      ["[Co@OH1]123456.[NH2]1CC(=O)O2.O3C(=O)C[NH2]6.O4C(=O)C[NH2]5", gly(["NO", "ON", "ON"]), [[1, 10], [5, 11], [6, 15]]],
     ];
-    for (const [smiles, b] of rows) expect([smiles, metalsArrangedIn(smiles, b)]).toEqual([smiles, []]);
-    // (with single donors only, as before: the mark taken as given)
+    for (const [smiles, b, pairs] of rows) expect([smiles, metalPairsIn(smiles, b)]).toEqual([smiles, [{ metal: 0, pairs }]]);
+    // (single donors: Cl0 Co1 N2 N3 Cl4 N5 N6; a-f Cl0 N2 N3 Cl4 N5 N6: Cl0 across N6, N2 across Cl4, N3 across N5 - cis)
     const single = block(["Cl", "Co", "N", "N", "Cl", "N", "N"], [[1, 0], [1, 2], [1, 3], [1, 4], [1, 5], [1, 6]]);
-    expect(metalsArrangedIn("Cl[Co@OH1+](N)(N)(Cl)(N)N", single)).toEqual([1]);
-    // (a donor's own ring away from the metal is no chelate: [Co(py)2Cl4]-, two pyridines)
+    expect(metalPairsIn("Cl[Co@OH1+](N)(N)(Cl)(N)N", single)).toEqual([{ metal: 1, pairs: [[0, 6], [2, 4], [3, 5]] }]);
+    // (a donor's own ring away from the metal is no chelate: [Co(py)2Cl4]-, two pyridines. a-f Cl1 Cl2 Cl3 Cl4 N5 N11: Cl1 across N11,
+    //  Cl2 across Cl4, Cl3 across N5 - the pyridines cis)
     const py = (at: number): [number, number, number?][] => [[at, at + 1, 2], [at + 1, at + 2], [at + 2, at + 3, 2], [at + 3, at + 4], [at + 4, at + 5, 2], [at + 5, at]];
     const pys = block(["Co", "Cl", "Cl", "Cl", "Cl", "N", "C", "C", "C", "C", "C", "N", "C", "C", "C", "C", "C"], [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 11], ...py(5), ...py(11)]);
-    expect(metalsArrangedIn("[Co@OH1-](Cl)(Cl)(Cl)(Cl)(n1ccccc1)n1ccccc1", pys)).toEqual([0]);
+    expect(metalPairsIn("[Co@OH1-](Cl)(Cl)(Cl)(Cl)(n1ccccc1)n1ccccc1", pys)).toEqual([{ metal: 0, pairs: [[1, 11], [2, 4], [3, 5]] }]);
   });
 
-  it("is given only by a square-planar mark on four neighbours or an octahedral one on six: a bare @, a tetrahedral one, one on the wrong count, none", () => {
-    // ([CoCl2(NH3)4]+ and [Co(NH3)(OH2)FClBrI]3-, six neighbours; cisplatin, four - each block's atoms in its SMILES's order)
+  it("is given by a square-planar mark on four neighbours, an octahedral one - or a bare @, its first - on six: a tetrahedral one, one on the wrong count, none", () => {
+    // ([CoCl2(NH3)4]+ and [Co(NH3)(OH2)FClBrI]3-, six neighbours; transplatin, four - each block's atoms in its SMILES's order)
     const spokes = (els: string[], metal: number) => block(els, els.flatMap((_, k): [number, number][] => (k === metal ? [] : [[metal, k]])));
     const co = spokes(["Cl", "Co", "N", "N", "N", "N", "Cl"], 1);
     const six = spokes(["F", "Co", "Cl", "Br", "I", "N", "O"], 1);
     const pt = spokes(["N", "Pt", "Cl", "N", "Cl"], 1);
-    expect(metalsArrangedIn("Cl[Co@OH1+]([NH3])([NH3])([NH3])([NH3])Cl", co)).toEqual([1]);
-    expect(metalsArrangedIn("[NH3][Pt@SP1](Cl)([NH3])Cl", pt)).toEqual([1]);
+    // (a-f Cl0 N2 N3 N4 N5 Cl6: Cl0 across Cl6, N2 across N4, N3 across N5 - trans; a bare @ on six read as @OH1, the same)
+    expect(metalPairsIn("Cl[Co@OH1+]([NH3])([NH3])([NH3])([NH3])Cl", co)).toEqual([{ metal: 1, pairs: [[0, 6], [2, 4], [3, 5]] }]);
+    expect(metalPairsIn("Cl[Co@+]([NH3])([NH3])([NH3])([NH3])Cl", co)).toEqual([{ metal: 1, pairs: [[0, 6], [2, 4], [3, 5]] }]);
+    // (a-f F0 Cl2 Br3 I4 N5 O6: F across O, Cl across I, Br across N)
+    expect(metalPairsIn("F[Co@-3](Cl)(Br)(I)([NH3])[OH2]", six)).toEqual([{ metal: 1, pairs: [[0, 6], [2, 4], [3, 5]] }]);
+    // (N0, Cl2, N3, Cl4 as written; @SP1, a U: N0 across N3, Cl2 across Cl4 - trans)
+    expect(metalPairsIn("[NH3][Pt@SP1](Cl)([NH3])Cl", pt)).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
     for (const [smiles, b] of [
-      ["Cl[Co@+]([NH3])([NH3])([NH3])([NH3])Cl", co],
-      ["F[Co@-3](Cl)(Br)(I)([NH3])[OH2]", six],
       ["Cl[Co@TB1+]([NH3])([NH3])([NH3])([NH3])Cl", co],
       ["Cl[Co@SP1+]([NH3])([NH3])([NH3])([NH3])Cl", co],
       ["Cl[Co@OH31+]([NH3])([NH3])([NH3])([NH3])Cl", co],
@@ -259,14 +276,16 @@ describe("a metal its SMILES marks, with a chelate", () => {
       ["[NH3][Pt@SP4](Cl)([NH3])Cl", pt],
       ["[NH3][Pt@OH1](Cl)([NH3])Cl", pt],
     ] as const)
-      expect([smiles, metalsArrangedIn(smiles, b)]).toEqual([smiles, []]);
+      expect([smiles, metalPairsIn(smiles, b)]).toEqual([smiles, []]);
   });
 
-  it("is laid out and marked as one nobody gave the arrangement of", { timeout: 120000 }, async () => {
+  it("is laid out and marked as one nobody gave the arrangement of, where the picture has other pairs than its mark's", { timeout: 120000 }, async () => {
     forgetLaidOut();
+    // (trans-[Co(en)2Cl2]+ on a picture of its atoms round a circle, the Co among them: no Cl across the other there)
     const smiles = "[Co@OH1+]123456.Cl1.[NH2]2CC[NH2]3.[NH2]4CC[NH2]5.Cl6";
     const b = enCl([1, 10], [2, 6]);
-    expect(metalMarked(await drawingOf(b, MENO, undefined, undefined, metalsArrangedIn(smiles, b)), "Co")).toBe(ARRANGEMENT_SAID);
+    const marks = metalPairsIn(smiles, b);
+    expect(metalMarked(await drawingOf(b, MENO, undefined, undefined, marks.map((m) => m.metal), marks), "Co")).toBe(ARRANGEMENT_SAID);
   });
 });
 
@@ -411,7 +430,7 @@ describe("a four-bond metal drawn as an upright cross, where the layout would ma
   });
 });
 
-describe("the metals a SMILES gives the arrangement of (`metalsArrangedIn`)", () => {
+describe("the metals a SMILES gives the arrangement of (`metalPairsIn`)", () => {
   /** A MOL block (V2000) of `els` in that order, its atoms on a line, joined by `bonds` (1-based, single). */
   const block = (els: string[], bonds: [number, number][]) =>
     ["", "  test", "", `${String(els.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
@@ -422,23 +441,25 @@ describe("the metals a SMILES gives the arrangement of (`metalsArrangedIn`)", ()
 
   it("are only the metals marked at their own atom: of two metals, the one with @SP1, not the other", () => {
     const b = block(["Cl", "Pt", "Cl", "N", "N", "Cl", "Pd", "Cl", "N", "N"], [...four(1), ...four(6)]);
-    expect(metalsArrangedIn("Cl[Pt@SP1](Cl)(N)N.Cl[Pd](Cl)(N)N", b)).toEqual([1]);
-    expect(metalsArrangedIn("Cl[Pt](Cl)(N)N.Cl[Pd@SP1](Cl)(N)N", b)).toEqual([6]);
+    // (each metal's neighbours as written - the Cl before it, then Cl, N, N; @SP1, a U: the first Cl across the first N - cis)
+    expect(metalPairsIn("Cl[Pt@SP1](Cl)(N)N.Cl[Pd](Cl)(N)N", b)).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
+    expect(metalPairsIn("Cl[Pt](Cl)(N)N.Cl[Pd@SP1](Cl)(N)N", b)).toEqual([{ metal: 6, pairs: [[5, 8], [7, 9]] }]);
   });
 
   it("are none where only an organic centre is marked: a [C@H] beside a metal gives the metal nothing", () => {
     const b = block(["Cl", "Pt", "Cl", "N", "N", "C", "C", "F", "Cl"], [...four(1), [6, 7], [7, 8], [7, 9]]);
-    expect(metalsArrangedIn("Cl[Pt](Cl)(N)N.C[C@H](F)Cl", b)).toEqual([]);
+    expect(metalPairsIn("Cl[Pt](Cl)(N)N.C[C@H](F)Cl", b)).toEqual([]);
   });
 
   it("are the metal alone where both a metal and an organic centre are marked", () => {
     const b = block(["C", "C", "F", "Cl", "Cl", "Pt", "Cl", "N", "N"], [[1, 2], [2, 3], [2, 4], ...four(5)]);
-    expect(metalsArrangedIn("C[C@H](F)Cl.Cl[Pt@SP1](Cl)(N)N", b)).toEqual([5]);
+    // (the Pt's neighbours Cl4, Cl6, N7, N8; @SP1: Cl4 across N7, Cl6 across N8)
+    expect(metalPairsIn("C[C@H](F)Cl.Cl[Pt@SP1](Cl)(N)N", b)).toEqual([{ metal: 5, pairs: [[4, 7], [6, 8]] }]);
   });
 
   it("are none where the block has atoms the SMILES has not, though the SMILES's atoms come first in it", () => {
     const b = block(["Cl", "Pt", "Cl", "N", "N", "Na"], four(1));
-    expect(metalsArrangedIn("Cl[Pt@SP1](Cl)(N)N", b)).toEqual([]);
-    expect(metalsArrangedIn("Cl[Pt@SP1](Cl)(N)N", block(["Cl", "Pt", "Cl", "N", "N"], four(1)))).toEqual([1]);
+    expect(metalPairsIn("Cl[Pt@SP1](Cl)(N)N", b)).toEqual([]);
+    expect(metalPairsIn("Cl[Pt@SP1](Cl)(N)N", block(["Cl", "Pt", "Cl", "N", "N"], four(1)))).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
   });
 });

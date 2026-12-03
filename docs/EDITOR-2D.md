@@ -2027,7 +2027,7 @@ All hover-based, as above.
     or mer); one whose SMILES marks its arrangement at the metal (@SP1 to
     @SP3, @OH1 to @OH30) is drawn as given, unmarked, where the drawing has
     the pairs the mark states - and marked as above where it has others,
-    or where the mark cannot be read and a chelate joins its donors.
+    or where the SMILES's marks cannot be read.
   - **Stereochemistry drawn by luck** (the maintainer, 2026-10-11): a
     stereocentre whose wedge says its configuration only as its bonds
     happen to fall - two of them in a line, or all of them in one half of
