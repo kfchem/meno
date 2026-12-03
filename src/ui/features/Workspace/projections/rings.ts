@@ -45,7 +45,7 @@ export function projectionsIn(model: { atoms: Atom[]; bonds: Bond[] }, only?: Re
     if (seconds.some((r) => same(r, ring))) continue;
     const drawing = pairs.length === 1 ? pairs[0].drawing : chairDrawing({ at: c.at, form: c.form, flip: c.flip, firstId: 1, firstBondId: 1, length: c.scale });
     out.push({ kind: "chair", ring, drawing, index: c.index, ...(bridged ? { bridged: true as const } : {}) });
-    for (const second of pairs) out.push({ kind: "chair", ...second });
+    for (const second of pairs) out.push({ kind: "chair", ring: second.ring, drawing: second.drawing, index: second.index });
   }
   for (const ring of haworthsIn(model, ids)) {
     const h = haworthOf(model, ring)!;

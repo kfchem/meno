@@ -12,6 +12,7 @@ import { newmanTurnGesture, newmanTurnable } from "../utils/newmanTurn";
 import { NEWMAN_CIRCLE, newmansIn } from "../projections/newman";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { dropOutcome } from "../utils/dropOutcome";
+import { sayDropRefused } from "../utils/dropSaid";
 import { tapConnects } from "../utils/tapConnect";
 import { ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { oncePerEvent, pressNumber } from "../utils/clickCount";
@@ -236,6 +237,9 @@ export function Atoms2D() {
         else if ("move" in out) moveAtom(thisAtom.id, out.move.x, out.move.y);
         // (a projection's two groups changing places: one step)
         else if ("swap" in out) store.getState().placeSolid(out.swap, "swap groups");
+        // (a pair of chairs' ring junction changed: one step, eased as any change of places; refused, said and nothing moved)
+        else if ("junction" in out) store.getState().placeSolid(out.junction, "change ring junction");
+        else if ("refused" in out) sayDropRefused(store, out.refused);
       } catch {}
       endMoveDrag();
       endPanHold(ev.pointerId ?? pid);

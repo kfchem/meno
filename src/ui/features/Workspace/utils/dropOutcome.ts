@@ -3,11 +3,22 @@ import { mergeTarget } from "./dropMerge";
 import { computeMoveSnap, onAnotherAtom, snapAngleAbout } from "./moveSnap";
 import { bondLengthFrom } from "./magnified";
 import { projectionDrop } from "../projections/extend";
+import { junctionChanged } from "../projections/junction";
 
 type Point = { x: number; y: number };
 
-/** What dropping a dragged atom does: it becomes another atom, goes to a place, changes places with a projection's other group (`swap`: every atom that moves, and where), or stays where it was. */
-export type DropOutcome = { merge: number } | { move: Point } | { swap: { id: number; x: number; y: number }[] } | { stay: true };
+/**
+ * What dropping a dragged atom does: it becomes another atom, goes to a place, changes places with a projection's other group (`swap`: every
+ * atom that moves, and where), changes the junction of a pair of chairs (`junction`: every atom that moves, and where, depth too), is refused
+ * that in words (`refused`: nothing moves), or stays where it was.
+ */
+export type DropOutcome =
+  | { merge: number }
+  | { move: Point }
+  | { swap: { id: number; x: number; y: number }[] }
+  | { junction: { id: number; x: number; y: number; z?: number }[] }
+  | { refused: string }
+  | { stay: true };
 
 /**
  * What the button's release does to an atom dragged, the pointer at
@@ -26,6 +37,11 @@ export function dropOutcome(model: Model, movingId: number, pointer: Point, grab
   // (a group of a chair, a Haworth ring or a Newman pair: to one of its atom's positions, joined to nothing - projections/extend; held still, it
   //  goes where the pointer is, as any atom, and changes places with nothing - but not onto an atom, where it keeps to its positions)
   const place = free && !onAnotherAtom(model, movingId, pointer, L) ? null : projectionDrop(model, movingId, pointer);
+  // (let go on the place the other ring's bond holds at a pair's ring-fusion atom: the junction changed, or refused in words - projections/junction)
+  if (place?.junction != null) {
+    const change = junctionChanged(model, place.junction, movingId);
+    return change ? ("moves" in change ? { junction: change.moves } : change) : { stay: true };
+  }
   if (place?.swap) return { swap: [...place.swap].map(([id, p]) => ({ id, x: p.x, y: p.y })) };
   if (place) return onAnotherAtom(model, movingId, place.to, L) ? { stay: true } : { move: place.to };
   const onto = mergeTarget(model, movingId, pointer);
