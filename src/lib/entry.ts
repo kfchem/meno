@@ -422,17 +422,36 @@ export function propertyIn(v: unknown): Property | undefined {
     if (typeof of !== "number" || !Number.isInteger(of) || of < 1) return undefined;
     ensemble = { of };
   }
-  return {
-    value,
-    unit: p.unit as Unit | "none",
-    ...(at ? { at } : {}),
-    ...(typeof p.of === "string" ? { of: p.of } : {}),
-    ...(p.label === true ? { label: true as const } : {}),
-    ...(by ? { by } : {}),
-    status,
-    ...(parts ? { parts } : {}),
-    ...(ensemble ? { ensemble } : {}),
-  };
+  // (in the order the file gives its fields: as it was written, so that what keys a step on it - workflow/flow `inputKey` - is
+  //  the key it was run on)
+  return inGivenOrder(
+    {
+      value,
+      unit: p.unit as Unit | "none",
+      ...(at ? { at } : {}),
+      ...(typeof p.of === "string" ? { of: p.of } : {}),
+      ...(p.label === true ? { label: true as const } : {}),
+      ...(by ? { by } : {}),
+      status,
+      ...(parts ? { parts } : {}),
+      ...(ensemble ? { ensemble } : {}),
+    },
+    p,
+  );
+}
+
+/**
+ * `read`, a value read back from `given` - each field of it one of
+ * `given`'s, checked - with its fields in `given`'s order, all the way down:
+ * a value read back is the value written, field for field and in turn.
+ */
+function inGivenOrder<T>(read: T, given: unknown): T {
+  if (Array.isArray(read)) return (Array.isArray(given) && given.length === read.length ? read.map((x, i) => inGivenOrder(x, given[i])) : read) as T;
+  if (!read || typeof read !== "object" || !given || typeof given !== "object" || Array.isArray(given)) return read;
+  const r = read as Record<string, unknown>;
+  const g = given as Record<string, unknown>;
+  const keys = [...Object.keys(g).filter((k) => k in r), ...Object.keys(r).filter((k) => !(k in g))];
+  return Object.fromEntries(keys.map((k) => [k, inGivenOrder(r[k], g[k])])) as T;
 }
 
 /** A sum's or an ensemble's parts as a file gives them, read back: each as it was, with its own parts `deeper` levels down at most; null where any does not read, or there are none. */

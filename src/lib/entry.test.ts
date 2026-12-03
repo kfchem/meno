@@ -125,6 +125,18 @@ describe("a property's value, checked against its entry", () => {
   });
 });
 
+describe("a property read back from a file", () => {
+  it("keeps its fields in the order written, all the way down - what keys a step on it is what it was run on", () => {
+    const written = { status: "computed", label: true, unit: "none", value: "as a #1", by: { method: "TB2", program: "tightbind" }, at: { solvent: "water", geometry: "g1" } };
+    expect(JSON.stringify(propertyIn(written))).toBe(JSON.stringify(written));
+    const restraint = { value: { restraints: [{ strength: 500, value: 3.21, atoms: [0, 1], kind: "distance" }] }, status: "computed", unit: "none" };
+    expect(JSON.stringify(propertyIn(restraint))).toBe(JSON.stringify(restraint));
+    // (what does not read is still left out)
+    expect(propertyIn({ ...written, label: "yes" })).toBeUndefined();
+    expect(Object.keys(propertyIn({ ...written, extra: 1 })!)).toEqual(Object.keys(written));
+  });
+});
+
 describe("restraints read back from a file", () => {
   it("reads each row as it was written, and nothing where any row does not read", () => {
     const value = { restraints: [

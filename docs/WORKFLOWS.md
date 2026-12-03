@@ -1809,6 +1809,15 @@ is not held to one.
   on the page. A job's own folder stays in Meno's data folder, not in the
   file. (Each run keeping its program, version and log with it is a
   requirement for the rebuild.)
+- **Opened again, a workflow is as it was saved**: each step done stays
+  *Done*, never *Changed*, however long its chain - what comes into it
+  is read back as it was written, each value of its molecules field for
+  field and in the order written (lib/entry `propertyIn`), so that what a
+  step is keyed on (*Changed*) is what it ran on. A workspace saved
+  straight after its run opens with its steps done; one opened in a
+  version before this and saved again may hold some values in another
+  order than they ran on - an Atom map's numbering, for one - and the
+  steps that take them show *Changed* until run again.
 - **Shared, a workspace is the procedure with its results**: opened
   elsewhere, everything is there to read, and runs again where the same
   plugins are added.
