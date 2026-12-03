@@ -276,11 +276,16 @@ describe("an atom whose bonds its element cannot hold uncharged, no charge read"
     expect(kinds(mol([null, "N", null, "O"], [[0, 1, 2], [1, 2, 1], [1, 3, 1]]))).toEqual([[1, "many"], [3, "few"]]);
     expect(kinds(mol([null, "B", null, null, null], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1]]))).toEqual([[1, "many"]]);
     expect(kinds(mol([null, "O", null, null], [[0, 1, 1], [1, 2, 1], [1, 3, 1]]))).toEqual([[1, "many"]]);
-    // (a sulfoxide, a sulfone, a phosphine oxide, a phosphate's P, a nitro's N drawn with two double bonds)
+    // (a sulfoxide, a sulfone, a phosphine oxide, a phosphate's P)
     expect(kinds(mol([null, "S", null, "O"], [[0, 1, 1], [1, 2, 1], [1, 3, 2]]))).toEqual([]);
     expect(kinds(mol([null, "S", null, "O", "O"], [[0, 1, 1], [1, 2, 1], [1, 3, 2], [1, 4, 2]]))).toEqual([]);
     expect(kinds(mol([null, "P", null, null, "O"], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 2]]))).toEqual([]);
-    expect(kinds(mol([null, "N", "O", "O"], [[0, 1, 1], [1, 2, 2], [1, 3, 2]]))).toEqual([]);
+    // (a nitro's N drawn with two double bonds and no charges: five bonds, where an N takes three, or four as N+ - its charges, N+ and
+    //  O-, not shown; said as the page and a figure in a PDF say it, by the one rule)
+    expect(kinds(mol([null, "N", "O", "O"], [[0, 1, 1], [1, 2, 2], [1, 3, 2]]))).toEqual([[1, "many"]]);
+    // (an S of three bonds, a P of four, uncharged: no valence of theirs - a sulfonium's or a phosphonium's charge not read)
+    expect(kinds(mol([null, "S", null, null], [[0, 1, 1], [1, 2, 1], [1, 3, 1]]))).toEqual([[1, "many"]]);
+    expect(kinds(mol([null, null, null, "P", null], [[0, 3, 1], [1, 3, 1], [2, 3, 1], [3, 4, 1]]))).toEqual([[3, "many"]]);
     // (its plus read)
     expect(kinds(mol([null, "N+", null, null, null], [[0, 1, 1], [1, 2, 1], [1, 3, 1], [1, 4, 1]]))).toEqual([]);
   });
@@ -300,6 +305,10 @@ describe("too many bonds, where a plain line is a dative bond or the element's v
     expect(kinds(mol([null, null, null, "P", "Pd"], [[0, 3, 1], [1, 3, 1], [2, 3, 1], [3, 4, 1]]))).toEqual([]);
     // (THF's O on Mg)
     expect(kinds(mol([null, "O", null, "Mg"], [[0, 1, 1], [1, 2, 1], [1, 3, 1]]))).toEqual([]);
+  });
+
+  it("is said on an N of four bonds, one of them to tin: tin's bonds to N, O and a halogen are drawn covalent, no donor's", () => {
+    expect(kinds(mol([null, null, null, "N", "Sn"], [[0, 3, 1], [1, 3, 1], [2, 3, 1], [3, 4, 1]]))).toEqual([[3, "many"]]);
   });
 
   it("is not said on a halogen above its valence of one: an iodane's I, a perchlorate's Cl", () => {

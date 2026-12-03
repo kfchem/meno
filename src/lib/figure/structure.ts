@@ -8,8 +8,8 @@ import { abbreviationStructure, bondedAbbreviationStructure, reversedLabel } fro
 import { ELEMENTS } from "../chem/elements";
 import { AROMATIC_BOND, kekuleOrders } from "../chem/kekulize";
 import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } from "../chem/molecule";
-import { hydrogenCounts } from "../chem/perception/hydrogens";
-import { coordinatedByDonors } from "../chem/perception/elements";
+import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
+import { overBonded } from "../chem/perception/overBonded";
 import { bondsFromRight } from "../layout/names";
 import { candidates } from "../chem/perception/stereo/candidates";
 import { IN_LINE, lineOpenSaid } from "../chem/perception/stereo/from2d";
@@ -95,35 +95,24 @@ function drawnHydrogens(label: string): number | null {
 }
 
 const NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
-/** The most charge an atom of a structure carries, either way: a C4- or an Sn4+, no more. */
-const MOST_CHARGE = 4;
-
 /**
- * The most bonds an atom read as `el` takes, their orders summed, with its
- * charge: an element's (lib/chem/molecule `mostBonds`), or a group's - one
- * bonded by one atom, OMe - what its atom has left past the group's own
- * bonds; null where nothing says (a metal, a label that names no group).
+ * An atom read as `el`, with its charge and unpaired electrons, as the core's rule for too many bonds counts it (perception/overBonded):
+ * an element's; or a group's - one bonded by one atom, OMe - its atom, the group's own bonds to it and its hydrogens counted as hydrogens
+ * stated, so that what it has left past them is what it takes; any other (a metal's label, a label that names no group) as no element,
+ * never past what it takes.
  */
-function mostTaken(el: string, charge: number): number | null {
-  // (a Lewis-acidic main-group metal's bonds are counted against no valence, as a transition metal's are not)
-  if (coordinatedByDonors.has(el)) return null;
-  const element = mostBonds(el, charge);
-  if (element != null || NAMES.has(el)) return element;
+function countedAs(el: string, charge: number, radical?: Radical): CountedAtom {
+  const own = { el, ...(charge ? { charge } : {}), ...(radical ? { radical } : {}) };
+  if (NAMES.has(el)) return own;
   // (bonded, as a label taking bonds is: NCS, isothiocyanato)
   const g = bondedAbbreviationStructure(el) ?? abbreviationStructure(el);
-  if (!g || g.attach.length !== 1 || g.haptic?.length || g.lends?.some(Boolean)) return null;
+  if (!g || g.attach.length !== 1 || g.haptic?.length || g.lends?.some(Boolean)) return own;
   const a = g.atoms[g.attach[0]];
-  const most = mostBonds(a.el, (a.charge ?? 0) + charge);
-  if (most == null) return null;
-  const own = g.bonds.filter((b) => b.a1 === g.attach[0] || b.a2 === g.attach[0]).reduce((t, b) => t + b.order, 0);
+  const bonds = g.bonds.filter((b) => b.a1 === g.attach[0] || b.a2 === g.attach[0]).reduce((t, b) => t + b.order, 0);
   // (its hydrogens where its SMILES says them, in brackets; else as many as its valence leaves, however it is bonded - =NOAc)
-  return most - own - (a.hs ?? 0);
+  return { ...own, el: a.el, charge: (a.charge ?? 0) + charge, hs: bonds + (a.hs ?? 0) };
 }
 
-/** Whether an atom's bonds are counted as a metal's in the over-bond check: a transition metal's, or a Lewis-acidic main-group metal's. */
-const metalCounted = (el: string) => coordinatedByDonors.has(el);
-
-/** What an atom read as `el` is called, saying it has too many bonds: a carbon, oxygen, "OMe". */
 const calledAs = (el: string) => (el === "C" ? "a carbon" : (NAMES.get(el) ?? `"${el}"`));
 
 /** How short a bond's open end may be drawn, for the figure's bond, before it is taken to have been drawn to something not read. */
@@ -289,29 +278,29 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
   const double = new Array(read.atoms.length).fill(false);
   read.bonds.forEach((b, i) => {
     for (const end of [b.a, b.b]) {
-      // (a dative bond, as the core counts one (perception/hydrogens `valenceOrder`): none of either end's valence, a lent pair - an
-      //  NH3 by a platinum keeps its three hydrogens, a BH3 by an amine its three - but two of a carbon's, CO's or a carbene's)
-      valence[end] += b.dative ? valenceOrder({ order: orders[i], dative: true }, els[end]) : orders[i];
+      // (a dative bond, as the core counts one (perception/hydrogens `valenceOrder`): none of its donor's valence - an NH3 by a platinum
+      //  keeps its three hydrogens - nor of a B's it is lent to, a BH3 by an amine its three; but two of an O's or an S's it is lent to,
+      //  an N-oxide's, and two of a carbon's, CO's or a carbene's)
+      valence[end] += b.dative ? valenceOrder({ order: orders[i], dative: true }, els[end], end === b.b ? els[b.a] : undefined) : orders[i];
       degree[end]++;
       if (orders[i] > 1) double[end] = true;
     }
   });
-  // (more bonds than an atom takes - its charge counted, a group's atom past the group's own bonds - said, whatever it is drawn
-  // as; and a radical's dots by an atom its bonds leave no unpaired electron, none - a speck, or a letter's round shape - said)
-  // (its bonds to metals left out, as the canvas leaves them: a pyridine's N bound to a nickel has its three)
-  const unbound = valence.slice();
-  read.bonds.forEach((b, i) => {
-    if (metalCounted(els[b.b])) unbound[b.a] -= orders[i];
-    if (metalCounted(els[b.a])) unbound[b.b] -= orders[i];
-  });
+  // (more bonds than an atom takes - its charge counted, a group's atom past the group's own bonds - said, whatever it is drawn as, by
+  // the core's one rule (perception/overBonded), its bonds to metals left out as it leaves them: a pyridine's N bound to a nickel has
+  // its three; and a radical's dots by an atom its bonds leave no unpaired electron, none - a speck, or a letter's round shape - said)
+  const countedBonds = read.bonds.map((b, k): CountedBond => ({ a: b.a, b: b.b, order: orders[k], ...(b.dative ? { dative: true } : {}) }));
+  const over = overBonded(read.atoms.map((_, i) => countedAs(els[i], charges[i])), countedBonds);
+  const overDotted = radicals.some(Boolean) ? overBonded(read.atoms.map((_, i) => countedAs(els[i], charges[i], radicals[i])), countedBonds) : over;
   const tooMany = read.atoms.map((_, i): string | null => {
-    const most = mostTaken(els[i], charges[i]);
-    if (most == null || unbound[i] < valence[i]) return null;
-    if (most < 0 || Math.abs(charges[i]) > MOST_CHARGE) return `${CHARGE_TOO_MUCH} ${chargeText(charges[i])} is more than ${calledAs(els[i])} carries.`;
-    if (valence[i] > most) {
-      return valence[i] > (mostTaken(els[i], 0) ?? most) ? `More bonds meet here than ${calledAs(els[i])} has.` : `Its charge, ${chargeText(charges[i])}, and its bonds are more than ${calledAs(els[i])} takes.`;
+    const o = over.get(i);
+    if (o) {
+      if (o.most == null || o.most < 0) return `${CHARGE_TOO_MUCH} ${chargeText(charges[i])} is more than ${calledAs(els[i])} carries.`;
+      const c = countedAs(els[i], 0);
+      const uncharged = !charges[i] || o.valence > (mostBonds(c.el, c.charge ?? 0) ?? o.most);
+      return uncharged ? `More bonds meet here than ${calledAs(els[i])} has.` : `Its charge, ${chargeText(charges[i])}, and its bonds are more than ${calledAs(els[i])} takes.`;
     }
-    if (!radicals[i] || valence[i] <= most - (radicals[i] === "doublet" ? 1 : 2)) return null;
+    if (!radicals[i] || !overDotted.has(i)) return null;
     radicals[i] = undefined;
     return `${read.atoms[i].dots === 1 ? "A dot" : "Two dots"} by it, but its bonds leave it no unpaired electron: no radical is read.`;
   });

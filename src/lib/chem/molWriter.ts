@@ -3,7 +3,8 @@ import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationOf, abbreviationStructure } from "./abbreviations";
 import { placedAbbreviation } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
-import { ladderElement, mostBonds, valenceCounts, valenceOrder, type Radical } from "./perception/hydrogens";
+import { ladderElement, valenceCounts, type Radical } from "./perception/hydrogens";
+import { overBonded, type OverBond } from "./perception/overBonded";
 import { metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
@@ -11,7 +12,7 @@ import { TABLE_MASS } from "./ctfile";
 import { atTrueSize } from "./magnified2d";
 import { greatest, least } from "./lists";
 import { isMetal } from "../layout/perceive";
-import { coordinatedByDonors, takesLentPair, takesPairGroup13 } from "./perception/elements";
+import { takesLentPair } from "./perception/elements";
 import { boundLigandStructure } from "./boundLigand";
 import { atomParities } from "./ctfileParity";
 
@@ -244,57 +245,33 @@ export function writtenElements(model: WriterModel): Map<number, string> {
 
 /**
  * The atoms drawn that, written out as a file has them - each label as the
- * atoms it stands for - have an atom with more bonds than it takes
- * (./molecule `mostBonds`; a hydrogen one, none charged or with its
- * electron unpaired; a halogen one to what is not oxygen nor fluorine - an
- * iodine two to what is not a halogen, oxygen nor carbon - and one more for
- * each positive charge): by id, a label's for any atom of it.
- * A metal is never one, nor an atom bonded to a metal (a halide bridging
- * two, a hydride). A bond lent between two elements, neither a metal,
- * counts at the end it is lent to, but a boron's; any other counts as
- * `valenceOrder` counts it.
+ * atoms it stands for - have an atom with too many bonds, by the core's one
+ * rule (./perception/overBonded): by id, a label's for any atom of it, each
+ * with the valence and the most it takes of its first such atom. An atom's
+ * hydrogens stated (`hCount`, or what a valence set leaves) count with its
+ * bonds.
  */
-export function overBonded(model: WriterModel): Set<number> {
+export function overBondedDrawn(model: WriterModel): Map<number, OverBond> {
   const { model: out, sups } = prepared(model);
   const drawn = new Map<number, number>();
   for (const s of sups) for (const id of s.atoms) drawn.set(id, s.atoms[0]);
-  const byId = new Map(out.atoms.map((a) => [a.id, a]));
-  const sums = new Map<number, number>();
-  const byMetal = new Set<number>();
-  // (a halogen's bonds to what is not oxygen nor fluorine: its higher valences are those - ClO4-, IF5 - and an iodine's to a
-  // halogen, an oxygen or a carbon too: PhICl2, PhI(OAc)2, Ph3I)
-  const plain = new Map<number, number>();
-  const add = (m: Map<number, number>, id: number, v: number) => m.set(id, (m.get(id) ?? 0) + v);
-  // (a metal's bonds - a transition metal's, or a Lewis-acidic main-group metal's - counted as a metal's: left out of its donor's count, and
-  // against no valence of its own)
-  const metalCounted = (el: string) => coordinatedByDonors.has(el);
-  for (const b of out.bonds) {
-    const metal = [b.a, b.b].some((id) => metalCounted(byId.get(id)?.el ?? ""));
-    for (const [end, other] of [
-      [b.a, b.b],
-      [b.b, b.a],
-    ]) {
-      // (a bond lent between two non-metals counts at the end it is lent to - C->O gives the O a third - but a boron's, an
-      // aluminium's, which take a pair: H3N->BH3)
-      const lent = (b.dative || b.coordination) && !metal && end === b.b && !takesPairGroup13.has(byId.get(end)?.el ?? "") && ELEMENT_SYMBOLS.has(byId.get(other)?.el ?? "");
-      add(sums, end, lent ? b.order : valenceOrder(b, byId.get(end)?.el));
-      if (metalCounted(byId.get(other)?.el ?? "")) byMetal.add(end);
-      const el = byId.get(end)?.el ?? "";
-      if (HALOGENS.has(el) && !(el === "I" ? IODINE_TAKES : ["O", "F"]).includes(byId.get(other)?.el ?? "")) add(plain, end, b.order);
-    }
-  }
-  const unpaired = (a: (typeof out.atoms)[number]) => (a.radical === "doublet" ? 1 : a.radical ? 2 : 0);
-  const over = new Set<number>();
-  for (const a of out.atoms) {
-    if (byMetal.has(a.id)) continue;
-    const sum = sums.get(a.id) ?? 0;
-    // (an H takes one bond - none, charged or with its electron unpaired; a halogen one to what is not O nor F - an iodine two,
-    // as an alkynyl benziodoxolone's - and one more for each positive charge, as a diaryliodonium's)
-    const h = a.el === "H" && sum + Math.abs(a.charge ?? 0) + unpaired(a) > 1;
-    const halogen = HALOGENS.has(a.el) && (plain.get(a.id) ?? 0) + unpaired(a) > (a.el === "I" ? 2 : 1) + Math.max(0, a.charge ?? 0);
-    const most = coordinatedByDonors.has(a.el) ? null : mostBonds(a.el, a.charge ?? 0, a.radical);
-    // (and a charge more than any atom carries: four either way)
-    if (h || halogen || Math.abs(a.charge ?? 0) > 4 || (most != null && sum > most)) over.add(drawn.get(a.id) ?? a.id);
+  const index = new Map(out.atoms.map((a, i) => [a.id, i]));
+  const bonds = out.bonds.flatMap((b) => {
+    const [a, c] = [index.get(b.a), index.get(b.b)];
+    return a == null || c == null ? [] : [{ a, b: c, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) }];
+  });
+  // (its hydrogens stated: a count set, or what a valence set leaves past its bonds - a [BH3]'s three)
+  const orders = out.atoms.map(() => 0);
+  for (const b of bonds) if (!b.hydrogen) [orders[b.a], orders[b.b]] = [orders[b.a] + b.order, orders[b.b] + b.order];
+  const stated = (a: WriterAtom, i: number) => a.hCount ?? (a.valence != null ? Math.max(0, a.valence - orders[i]) : undefined);
+  const atoms = out.atoms.map((a, i) => {
+    const hs = stated(a, i);
+    return { el: a.el, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}), ...(hs != null ? { hs } : {}) };
+  });
+  const over = new Map<number, OverBond>();
+  for (const [i, o] of overBonded(atoms, bonds)) {
+    const id = drawn.get(out.atoms[i].id) ?? out.atoms[i].id;
+    if (!over.has(id)) over.set(id, o);
   }
   return over;
 }
@@ -312,8 +289,6 @@ export function takesLabelPair(atom: { el: string; abbrev?: AbbreviationStructur
   return head == null || takesLentPair(head);
 }
 
-const HALOGENS = new Set(["F", "Cl", "Br", "I"]);
-const IODINE_TAKES = ["O", "F", "Cl", "Br", "I", "C"];
 
 /** An Sgroup to write: its type, its atoms by id, and what the file says of it. */
 type Group = {

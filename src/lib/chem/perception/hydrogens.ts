@@ -42,7 +42,7 @@
  *
  * A formula's outer electrons (`FORMULA_OUTER`) are by group, 1 to 7, for the elements of a formula's table.
  */
-import { metal } from "./elements";
+import { metal, notMetal, takesLentPair } from "./elements";
 import { valenceOrders } from "./kekule";
 
 /**
@@ -55,14 +55,23 @@ export type Radical = "doublet" | "singlet" | "triplet";
 export type ValenceBond = { order: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean };
 
 /**
- * How much of an atom's valence a bond takes: its order - none for a dative
- * bond, which lends a pair, nor for a coordination or a hydrogen bond. But
- * a carbon at either end of a dative or a coordination bond is the one
- * that lends it - a carbene's, an NHC's, CO's - and the pair it lends is
- * two of its valence: it carries no H for it.
+ * How much of an atom's valence a bond takes: its order - none for a
+ * coordination or a hydrogen bond. A dative bond lends its donor's pair: it
+ * takes none of the donor's valence, but two of the valence of the atom it
+ * is lent to (`lentFrom`: the element of the donor, given at the bond's
+ * second atom, where the arrow points), as an N-oxide's O drawn Me3N->O
+ * has none left for an H - unless that atom has an empty place for the
+ * pair (./elements `takesLentPair`: B, Al, Ga, In, a metal donors
+ * coordinate), as H3N->BH3's B keeps its three H, or the pair is a
+ * metal's. A carbon at either end of a dative or a coordination bond is
+ * the one that lends it - a carbene's, an NHC's, CO's - or takes it, an
+ * ylide's Ph3P->CH2: two of its valence, so that it carries no H for it.
  */
-export function valenceOrder(b: ValenceBond, el?: string): number {
-  if (b.dative || b.coordination) return el === "C" ? 2 : 0;
+export function valenceOrder(b: ValenceBond, el?: string, lentFrom?: string): number {
+  if (b.dative || b.coordination) {
+    if (el === "C") return 2;
+    return b.dative && lentFrom != null && notMetal.has(lentFrom) && el != null && !takesLentPair(el) ? 2 : 0;
+  }
   return b.hydrogen ? 0 : b.order;
 }
 
@@ -220,7 +229,7 @@ export function valenceCounts(atoms: readonly CountedAtom[], bonds: readonly Cou
       [b.a, b.b],
       [b.b, b.a],
     ]) {
-      const o = kind ? valenceOrder(b, atoms[end]?.el) : orders[k] <= 3 ? orders[k] : 0;
+      const o = kind ? valenceOrder(b, atoms[end]?.el, end === b.b && end !== b.a ? atoms[other]?.el : undefined) : orders[k] <= 3 ? orders[k] : 0;
       sum[end] += o;
       if (metal.has(atoms[other]?.el ?? "")) toMetals[end] += o;
     }
