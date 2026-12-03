@@ -4701,6 +4701,16 @@ which takes one kind.
   - A level holds a compound once: two of the same - one constitution,
     charge and spin - are taken as its conformers, at the lower, never
     summed (2 A is one A). A dimer is a compound of its own.
+  - A level's molecules of one formula, charge and spin that differ in
+    bonding are first read as molecules apart. Where the levels cannot then
+    hold the same atoms and charge, and reading them as one compound drawn
+    in several bondings makes every level hold the same - by one reading
+    alone, each level reaching it one way - that reading is taken: the
+    lowest of them stands for the compound, and the step's line says so
+    ("TS: one compound in two bondings"; in a level that still sums, "R sums
+    C2H4 + C4H6 (in two bondings)"). Saddle points found from either end of
+    a path are the usual case, since a saddle point's bonds are drawn as one
+    end has them. Where nothing balances, the step fails as before.
 - **In the order the chemist means** (2026-10-24): its card lists the
   levels that come into *Levels*, one to a line, in the order they come -
   the set's own. The lines put in another order are the order drawn; "R =

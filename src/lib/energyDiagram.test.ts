@@ -238,11 +238,19 @@ describe("an energy diagram's level of several compounds, told apart", () => {
     const keto = rows([
       ["R", "keto", C2H4O, 0, 1, -153.1],
       ["R", "enol", C2H4O, 0, 1, -153.08],
-      ["P", "keto", C2H4O, 0, 1, -153.1],
+      ["P", "other", ["C", "C", "C", "H", "H", "H", "H", "H", "H", "O"], 0, 1, -192.4],
     ]);
     expect(diagramOf(keto.table, {}, undefined, keto.compounds)).toEqual({
-      why: "Its levels do not hold the same atoms and charge: R has C4H8O2; P has C2H4O - R sums two compounds: C2H4O, C2H4O",
+      why: "Its levels do not hold the same atoms and charge: R has C4H8O2; P has C3H6O - R sums two compounds: C2H4O, C2H4O",
     });
+    // (against one C2H4O, the two balance as one compound drawn in two bondings, at the lower)
+    const one = rows([
+      ["R", "keto", C2H4O, 0, 1, -153.1],
+      ["R", "enol", C2H4O, 0, 1, -153.08],
+      ["P", "keto", C2H4O, 0, 1, -153.1],
+    ]);
+    const d = diagramOf(one.table, {}, undefined, one.compounds);
+    expect("why" in d ? d.why : [d.levels[0].bondings, d.levels[0].sums, d.levels[1].value]).toEqual([2, undefined, 0]);
     const carbene = rows([
       ["R", "CH2|0|1", ["C", "H", "H"], 0, 1, -39.0],
       ["R", "CH2|0|3", ["C", "H", "H"], 0, 3, -39.02],
@@ -261,6 +269,182 @@ describe("an energy diagram's level of several compounds, told apart", () => {
     ]);
     const d = ok(diagramOf(twice.table, {}, undefined, twice.compounds));
     expect([d.levels[0].lowestOf, d.levels[0].sums, Number(d.levels[1].value.toFixed(2))]).toEqual([2, undefined, Number((0.02 * KCAL).toFixed(2))]);
+  });
+});
+
+describe("an energy diagram's level of one compound drawn in several bondings", () => {
+  /** Levels each a row - its level, its compound's key, elements, charge and multiplicity - and an energy in hartrees. */
+  const rows = (given: [string, string, string[], number, number, number][]) => ({
+    table: levels(given.map(([level, , , , , e], k) => [level, k + 1, e])),
+    compounds: given.map(([, key, elements, charge, multiplicity]) => ({ key, elements, charge, multiplicity })),
+  });
+  /** A formula's atoms, element by element: atoms("C", 9, "H", 14). */
+  const atoms = (...counts: (string | number)[]) => Array.from({ length: counts.length / 2 }, (_, k) => Array<string>(counts[2 * k + 1] as number).fill(counts[2 * k] as string)).flat();
+  const C9H14 = atoms("C", 9, "H", 14);
+  const C2H4 = atoms("C", 2, "H", 4);
+  const C4H6 = atoms("C", 4, "H", 6);
+  const C6H10 = atoms("C", 6, "H", 10);
+  const diagram = (r: ReturnType<typeof rows>, options: Parameters<typeof diagramOf>[1] = {}) => diagramOf(r.table, options, undefined, r.compounds);
+  const at = (v: number) => Number(v.toFixed(4));
+
+  /** A reactant, a saddle point found from either end - drawn with each end's bonds - and a product: one set of atoms throughout. */
+  const PATH = rows([
+    ["R", "k1", C9H14, 0, 1, -350.0],
+    ["TS", "k2", C9H14, 0, 1, -349.95],
+    ["TS", "k3", C9H14, 0, 1, -349.94],
+    ["P", "k4", C9H14, 0, 1, -350.02],
+  ]);
+
+  it("keeps a keto and an enol against their dimer a sum, with nothing said of bondings", () => {
+    const C2H4O = atoms("C", 2, "H", 4, "O", 1);
+    const d = ok(
+      diagram(
+        rows([
+          ["R", "keto", C2H4O, 0, 1, -153.1],
+          ["R", "enol", C2H4O, 0, 1, -153.08],
+          ["P", "dimer", atoms("C", 4, "H", 8, "O", 2), 0, 1, -306.2],
+        ]),
+      ),
+    );
+    expect(d.levels.map((l) => [l.name, at(l.value), l.sums?.map((p) => p.formula), l.bondings])).toEqual([
+      ["R", 0, ["C2H4O", "C2H4O"], undefined],
+      ["P", at((-306.2 + 153.1 + 153.08) * KCAL), undefined, undefined],
+    ]);
+    expect(JSON.stringify(d)).not.toContain("bondings");
+    expect(diagramSaid(d)).toBe("2 levels \u00b7 relative to R \u00b7 R sums C2H4O + C2H4O");
+  });
+
+  it("draws a saddle point found from either end as one compound at the lower, said on the card: TS 0.05 hartree above R", () => {
+    const d = ok(diagram(PATH));
+    expect(d.levels.map((l) => [l.name, at(l.value), l.lowestOf, l.lowest.row, l.sums, l.bondings])).toEqual([
+      ["R", 0, 1, 0, undefined, undefined],
+      // (by hand: (-349.95 + 350.0) x 627.509; the lower of its two, row 2)
+      ["TS", at(0.05 * KCAL), 2, 1, undefined, 2],
+      ["P", at(-0.02 * KCAL), 1, 3, undefined, undefined],
+    ]);
+    expect(at(0.05 * KCAL)).toBe(31.3755);
+    expect(diagramSaid(d)).toBe("3 levels \u00b7 relative to R \u00b7 TS: one compound in two bondings");
+  });
+
+  it("takes the lowest of all its entries, whichever bonding: of 5 and 3 in one and 4 in the other, the 3", () => {
+    const d = ok(
+      diagram(
+        rows([
+          ["R", "k1", C9H14, 0, 1, 0],
+          ["TS", "k2", C9H14, 0, 1, 5],
+          ["TS", "k2", C9H14, 0, 1, 3],
+          ["TS", "k3", C9H14, 0, 1, 4],
+          ["P", "k4", C9H14, 0, 1, 1],
+        ]),
+      ),
+    );
+    expect([at(d.levels[1].value), d.levels[1].lowestOf, d.levels[1].lowest.row, d.levels[1].bondings]).toEqual([at(3 * KCAL), 3, 2, 2]);
+  });
+
+  it("still sums two molecules apart below a saddle point drawn in two bondings: R sums C2H4 + C4H6, TS one C6H10", () => {
+    const d = ok(
+      diagram(
+        rows([
+          ["R", "A", C2H4, 0, 1, -78.5],
+          ["R", "B", C4H6, 0, 1, -155.9],
+          ["TS", "k2", C6H10, 0, 1, -234.35],
+          ["TS", "k3", C6H10, 0, 1, -234.37],
+          ["P", "k4", C6H10, 0, 1, -234.5],
+        ]),
+      ),
+    );
+    expect(d.levels.map((l) => [l.name, at(l.value), l.sums?.map((p) => [p.formula, p.bondings]), l.bondings])).toEqual([
+      ["R", 0, [["C2H4", undefined], ["C4H6", undefined]], undefined],
+      // (by hand: -234.37 against -78.5 - 155.9 = -234.4, 0.03 hartree above; -234.5, 0.1 below)
+      ["TS", at(0.03 * KCAL), undefined, 2],
+      ["P", at(-0.1 * KCAL), undefined, undefined],
+    ]);
+    expect(diagramSaid(d)).toBe("3 levels \u00b7 relative to R \u00b7 R sums C2H4 + C4H6 \u00b7 TS: one compound in two bondings");
+  });
+
+  it("says of a compound among several in which bondings it is drawn: R sums C2H4 + C4H6 (in two bondings)", () => {
+    const d = ok(
+      diagram(
+        rows([
+          ["R", "A", C2H4, 0, 1, -78.5],
+          ["R", "B1", C4H6, 0, 1, -155.9],
+          ["R", "B2", C4H6, 0, 1, -155.8],
+          ["P", "k4", C6H10, 0, 1, -234.5],
+        ]),
+      ),
+    );
+    expect(d.levels[0].sums).toEqual([
+      { formula: "C2H4", lowestOf: 1, lowest: { row: 0, entry: "molecule:1#0", number: 1 } },
+      { formula: "C4H6", lowestOf: 2, lowest: { row: 1, entry: "molecule:2#0", number: 2 }, bondings: 2 },
+    ]);
+    expect(at(d.levels[1].value)).toBe(at(-0.1 * KCAL));
+    expect(diagramSaid(d)).toBe("2 levels \u00b7 relative to R \u00b7 R sums C2H4 + C4H6 (in two bondings)");
+    expect(diagramIn(JSON.parse(JSON.stringify(d)))).toEqual(d);
+  });
+
+  it("never takes a singlet and a triplet as one: refused as it is today", () => {
+    const spin = rows([
+      ["R", "k1", C9H14, 0, 1, -350.0],
+      ["TS", "k2", C9H14, 0, 1, -349.95],
+      ["TS", "k3", C9H14, 0, 3, -349.94],
+      ["P", "k4", C9H14, 0, 1, -350.02],
+    ]);
+    expect(diagram(spin)).toEqual({
+      why: "Its levels do not hold the same atoms and charge: R, P have C9H14; TS has C18H28 - TS sums two compounds: C9H14 (singlet), C9H14 (triplet)",
+    });
+  });
+
+  it("refuses a level that no reading balances, as it is today: two isomers and another compound against one", () => {
+    const off = rows([
+      ["R", "k1", C9H14, 0, 1, -350.0],
+      ["X", "k2", C9H14, 0, 1, -349.95],
+      ["X", "k3", C9H14, 0, 1, -349.94],
+      ["X", "k4", C2H4, 0, 1, -78.5],
+    ]);
+    expect(diagram(off)).toEqual({ why: "Its levels do not hold the same atoms and charge: R has C9H14; X has C20H32 - X sums three compounds: C9H14, C9H14, C2H4" });
+  });
+
+  it("refuses where two readings would balance - either pair taken as one, or two sets of atoms both reachable - as it is today", () => {
+    // (two singlets and two triplets of one formula against three of its atoms in one compound: either pair as one makes three)
+    const either = rows([
+      ["X", "s1", C2H4, 0, 1, -78.5],
+      ["X", "s2", C2H4, 0, 1, -78.4],
+      ["X", "t1", C2H4, 0, 3, -78.3],
+      ["X", "t2", C2H4, 0, 3, -78.2],
+      ["Y", "y", atoms("C", 6, "H", 12), 0, 1, -235.6],
+    ]);
+    expect(diagram(either)).toEqual({
+      why: "Its levels do not hold the same atoms and charge: X has C8H16; Y has C6H12 - X sums four compounds: C2H4 (singlet), C2H4 (singlet), C2H4 (triplet), C2H4 (triplet)",
+    });
+    // (two of one formula and two of another, against two of the first and one of the second: C8H14 and C6H10 both within reach of each)
+    const twoTotals = rows([
+      ["X", "a1", C2H4, 0, 1, -78.5],
+      ["X", "a2", C2H4, 0, 1, -78.4],
+      ["X", "b1", C4H6, 0, 1, -155.9],
+      ["X", "b2", C4H6, 0, 1, -155.8],
+      ["Y", "a3", C2H4, 0, 1, -78.5],
+      ["Y", "a4", C2H4, 0, 1, -78.4],
+      ["Y", "b3", C4H6, 0, 1, -155.9],
+    ]);
+    expect(diagram(twoTotals)).toEqual({
+      why: "Its levels do not hold the same atoms and charge: X has C12H20; Y has C8H14 - X sums four compounds: C2H4, C2H4, C4H6, C4H6; Y sums three compounds: C2H4, C2H4, C4H6",
+    });
+  });
+
+  it("draws the other entries of a saddle point in two bondings as thin lines under Every one, never counted as a level that sums", () => {
+    const d = ok(diagram(PATH, { conformers: "every" }));
+    expect(d.levels[1].others?.map((o) => [at(o.value), o.row])).toEqual([[at(0.06 * KCAL), 2]]);
+    expect(d.left).toEqual([]);
+  });
+
+  it("is read back from a file with the bondings it was made with; one without them reads as before, and a count below two as none", () => {
+    const d = ok(diagram(PATH));
+    expect(diagramIn(JSON.parse(JSON.stringify(d)))).toEqual(d);
+    const old = ok(diagramOf(RTP));
+    expect(diagramIn(JSON.parse(JSON.stringify(old)))?.levels.some((l) => l.bondings !== undefined)).toBe(false);
+    const odd = JSON.parse(JSON.stringify(d));
+    odd.levels[1].bondings = 1;
+    expect(diagramIn(odd)?.levels[1].bondings).toBeUndefined();
   });
 });
 
