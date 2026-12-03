@@ -16,7 +16,7 @@ import { chair, flipped } from "../chem/perception/projection/solids";
 import { drawn } from "../chem/perception/projection/views";
 import { factsOf } from "../chem/perception/facts";
 import type { SugarChain } from "../chem/perception/sugars";
-import { LINK_ANGLE, LINK_TURN } from "./chairTurns";
+import { GROUP_TURN, LINK_ANGLE, LINK_TURN } from "./chairTurns";
 import type { Layout2D } from "./engine";
 import type { Point } from "./geometry";
 import type { LayoutAtom, LayoutInput, Molecule } from "./perceive";
@@ -144,6 +144,13 @@ export function onAglycone(mol: Molecule, flat: Layout2D, layout: (input: Layout
     if ([x, ...mol.neighbours[x].filter((b) => b !== c1)].some(cyclitol)) return [];
     const side = sideOf(mol, c1, x);
     if (side.has(x)) return [];
+    // (first, from the chair's own place for the bond - its group turned at most as far as any - whether it can meet x at all: the
+    //  chain is laid out alone only where it can)
+    const laid = unitOnChair(units[chain.reducing].atoms, knownChair(input, units[chain.reducing])!.way);
+    const place = laid?.hints.get(c1)?.get(x);
+    if (!laid || !place) return [];
+    const from = laid.pos.get(c1)!;
+    if (!turnsAt(mol, c1, x, flat, { x: from.x - place.x, y: from.y - place.y }, AGLYCONE_TURN + GROUP_TURN).length) return [];
     const ways = chainWays(mol, chain, [...side].sort((p, q) => p - q), c1, x, flat, layout);
     if (!ways.length) return [];
     each.push({ side: [...side], ways });
@@ -224,19 +231,7 @@ function chainWays(mol: Molecule, chain: SugarChain, side: readonly number[], c1
   }
   const at = (a: number): Point => ({ x: laid.x[to.get(a)!], y: laid.y[to.get(a)!] });
   const bond = { x: at(c1).x - at(x).x, y: at(c1).y - at(x).y };
-  const others = mol.neighbours[x].filter((b) => b !== c1).map((b) => unit({ x: flat.x[b] - flat.x[x], y: flat.y[b] - flat.y[x] }));
-  const outward = unit(others.reduce((s, w) => ({ x: s.x - w.x, y: s.y - w.y }), { x: 0, y: 0 }));
-  // each turn of the bond that keeps the angle at x within the link's bounds: the one nearest its best, then every fifth degree (a turn
-  // that clears what the nearest does not), the nearer first
-  const ok: { key: number[]; t: number }[] = [];
-  for (let t = -AGLYCONE_TURN; t <= AGLYCONE_TURN + 1e-9; t += AGLYCONE_STEP) {
-    const d = unit(turned(bond, t));
-    const angles = others.map((w) => angleOf(d, w));
-    if (angles.some((v) => v < LINK_ANGLE.least - 1e-9) || (others.length === 1 && angles[0] > LINK_ANGLE.most + 1e-9)) continue;
-    const off = others.length === 1 ? Math.abs(angles[0] - LINK_ANGLE.best) : others.length ? angleOf(d, outward) : 0;
-    ok.push({ key: [Math.round(off * 1e6) / 1e6, Math.abs(t), t], t });
-  }
-  ok.sort((p, q) => before(p.key, q.key));
+  const ok = turnsAt(mol, c1, x, flat, bond, AGLYCONE_TURN);
   const inSide = (k: number) => k < side.length;
   const back = (k: number) => all[k];
   const stub = (k: number) => k > side.length;
@@ -259,6 +254,24 @@ function chainWays(mol: Molecule, chain: SugarChain, side: readonly number[], c1
         wavy: pairs(laid.wavy ?? []),
       };
     });
+}
+
+/**
+ * The turns of the bond from the aglycone's atom `x` to C1, `bond` as the chair gives it, up to `most` degrees either way, that keep
+ * the angles at `x` in `flat` within a link's bounds (`chainWays`), the nearest the link's best first.
+ */
+function turnsAt(mol: Molecule, c1: number, x: number, flat: Layout2D, bond: Point, most: number): { key: number[]; t: number }[] {
+  const others = mol.neighbours[x].filter((b) => b !== c1).map((b) => unit({ x: flat.x[b] - flat.x[x], y: flat.y[b] - flat.y[x] }));
+  const outward = unit(others.reduce((s, w) => ({ x: s.x - w.x, y: s.y - w.y }), { x: 0, y: 0 }));
+  const ok: { key: number[]; t: number }[] = [];
+  for (let t = -most; t <= most + 1e-9; t += AGLYCONE_STEP) {
+    const d = unit(turned(bond, t));
+    const angles = others.map((w) => angleOf(d, w));
+    if (angles.some((v) => v < LINK_ANGLE.least - 1e-9) || (others.length === 1 && angles[0] > LINK_ANGLE.most + 1e-9)) continue;
+    const off = others.length === 1 ? Math.abs(angles[0] - LINK_ANGLE.best) : others.length ? angleOf(d, outward) : 0;
+    ok.push({ key: [Math.round(off * 1e6) / 1e6, Math.abs(t), t], t });
+  }
+  return ok.sort((p, q) => before(p.key, q.key));
 }
 
 /** `flat` with nothing drawn on the chains' atoms `side` that their chairs draw for themselves: wedges from them, H's, wavy and bold bonds. */
