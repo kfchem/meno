@@ -67,10 +67,10 @@ function files(dir: string): string[] {
 }
 
 describe("a drawing's atom is read through readAs", () => {
-  it("every isMetal in the app's code outside lib is given readAs, but those listed with what they read", () => {
+  it("every isMetal, or the core's drawnRoundMetal, in the app's code outside lib is given readAs, but those listed with what they read", () => {
     const found: Record<string, number> = {};
     for (const f of [...files(join(SRC, "ui")), ...files(join(SRC, "utils"))]) {
-      const n = (readFileSync(f, "utf8").match(/\bisMetal\((?!readAs\()/g) ?? []).length;
+      const n = (readFileSync(f, "utf8").match(/\b(?:isMetal|drawnRoundMetal\.has)\((?!readAs\()/g) ?? []).length;
       if (n) found[relative(SRC, f).split(sep).join("/")] = n;
     }
     expect(found).toEqual(READ_ALREADY);

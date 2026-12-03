@@ -1370,9 +1370,11 @@ one would be, and set out together (`src/lib/layout/many.ts`).
 
 A part of a structure can be drawn afresh while the rest stays where the
 chemist drew it (`src/lib/layout/around.ts` `layoutAround(input, part,
-fixed)`): the new scaffold of a scaffold swap, its substituents as they
-were. Clean-up draws whole structures; this is for a caller that replaces
-one part of a drawing (the maintainer's rulings, 2026-10-23).
+fixed)`). Its caller is Clean-up of a part: with part of a structure
+selected, Clean-up draws that part afresh and nothing else of the
+structure (the maintainer, 2026-12-02: with a part selected, Clean-up
+cleans the selected part; `chem/cleanUp.ts` `partCleaned`, in the layout
+worker). The rules below are the maintainer's rulings of 2026-10-23.
 
 - **Where the part ends.** Only at single bonds in no ring. A part whose
   edge would cut a ring system takes the whole system in, and the result
@@ -1381,15 +1383,26 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **The part as the engine draws it.** The part is laid out on its own by
   `layout2D`, each bond to the rest a stub (the rest's atom, alone), and
   set down onto the rest without being bent: its rings stay regular, its
-  bonds of one length (the rest's own, the middle of its bonds).
+  bonds of one length - the caller's (`FixedDrawing.unit`: Clean-up gives
+  the style's bond length, so a part is never drawn smaller), else the
+  rest's own, the middle of its bonds.
   - **On one bond**, exactly. The stub lies on the rest's atom and the
     bond along the room the rest leaves there: the middle of the widest
     gap between its bonds, or, on an atom with one other bond, either way
     at 120 degrees from it. The rest does not move.
-  - **On two bonds or more**, by the turn and shift that put the stubs
-    nearest the rest's atoms, the part's drawing or its mirror image, its
-    stubs alike (a gem-dimethyl's two methyls) paired with the rest's
-    atoms each way its symmetries allow.
+  - **On two bonds or more**, as a chemist redrawing it would: as many
+    of the bonds to the rest as can be are kept at the standard - each as
+    long as a bond and along the way the part's own drawing has it - and
+    the others are let be off, so that a part already drawn clean is put
+    back as it was. The turns and shifts tried: for every two of the
+    bonds, the one that puts both at the standard (or, where they cannot
+    both be, nearest), and the one that puts all the stubs nearest the
+    rest's atoms. Taken: the most bonds at the standard (`AT_STANDARD_LENGTH`,
+    `AT_STANDARD_ANGLE`), then the least misfit of the others, then the
+    least turn from how the part lay. The part's drawing or its mirror
+    image, its stubs alike (a gem-dimethyl's two methyls) paired with the
+    rest's atoms each way its symmetries allow. On one bond, of two ways
+    as good, the one nearer how the part lay.
     Each branch of the rest (what hangs from one bond to the part) is
     then moved as a whole onto its new bond: it keeps its own drawing and
     is turned, about its atom, only as far as the new bond needs to lie in
@@ -1399,8 +1412,11 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
     clears more: its bond, and so its direction, as before, and its kept
     wedges turned to hashes and back, which keeps their centres as they
     were. The rest is never otherwise moved.
-- **Refused, and why said**, so that the caller draws the whole structure
-  afresh instead: a part's stubs ending more than one bond from the
+- **Refused, and why said**, in a chemist's words: what is in the way,
+  never how it is drawn. A part that cannot be drawn alone moves nothing
+  (the maintainer, 2026-12-02; it was: "so that the caller draws the whole
+  structure afresh instead"); Clean-up says "This part cannot be cleaned
+  up alone:" and the reason. Refused: a part's stubs ending more than one bond from the
   rest's atoms (`MISMATCH_LIMIT`: a 1,2-substituted ring swapped for a
   part with its substituents far apart); a metal complex or an axis of
   chirality in the part; a part that holds a cage, drawn in perspective;
@@ -1408,10 +1424,17 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
   rest; a part whose bonds to the rest alike could be paired with the
   rest's atoms more ways than are compared (96), or whose symmetries the
   search cannot all find - a few of the ways would go by the order of the
-  atoms.
+  atoms; one that would not read back as the structure given.
 - **Stereochemistry.** The rest's wedges and drawn H's are kept, except
   at a centre in the part or bonded to it. Those centres are given theirs
-  afresh, as `layout2D` places them. The whole drawing is then read back
+  afresh by the chooser `layout2D` uses (`stereo.ts` `placeStereo`), told
+  what the rest shows (`shown`): each centre of the rest that keeps its
+  own is a centre to the part's centres beside it, as in the whole
+  structure - a bond to it is one between two centres, a wedge narrow at
+  it starts a run - and its wedges and drawn H's are there. A part's
+  centre beside a centre of the rest so shows itself as the whole
+  structure's layout shows it (its H drawn rather than a wedge wide at
+  the other centre). The whole drawing is then read back
   (`readBack.ts` `notAsGiven`), and one that does not read as the
   structure given is not handed over.
 - **Crowding** left is said, not mended by moving the rest: atoms of the part
@@ -1422,13 +1445,31 @@ one part of a drawing (the maintainer's rulings, 2026-10-23).
 - **In any order.** The molecule is worked in its own order (`canonical.ts`, over the core's ranks),
   as `layout2D` is, and every choice goes by the drawing or by that order;
   placements are compared to a millionth, and of two that read alike the
-  one taken goes by each element where it lies, not by how the atoms are
-  numbered. The same structure and
+  one taken goes by each element where it lies and each bond between two
+  places (a benzene's double bonds where they are), not by how the atoms
+  are numbered. The same structure and
   the same rest, given with their atoms in any order, come out the same -
   a symmetric one too, its atoms alike given the rest's places one way or
   another.
+- **The rest held** (`FixedDrawing.held`, Clean-up of a part: nothing
+  outside the part moves). No branch is moved onto a new bond: the part,
+  on two bonds or more, is set down by the turn and shift alone (as many
+  of its bonds to the rest at the standard as can be), its bonds
+  to the rest ending within `MISMATCH_LIMIT` of the standard length. A
+  centre beside the part keeps its own wedges, one on its bond to the
+  part turned to hashes and back where only that keeps its configuration
+  as the read-back finds it; never a new wedge on a bond of the rest.
+  A part that comes back where it was - every atom of it within
+  `AT_STANDARD_LENGTH` of its place - is left exactly as drawn: no atom
+  moved, no bond's look changed, no drawn H added or taken away. Clean-up
+  never makes a clean part worse (`chem/cleanUp.ts` `partCleaned`).
 - **Flat.** The drawing it hands back is flat. A rest drawn in
-  perspective keeps its depth only as the caller keeps it.
+  perspective keeps its depth only as the caller keeps it. Clean-up keeps
+  it: a ring system drawn in perspective in the part (a chair, a cage's
+  solid) is held with the rest, as Clean-up of a whole structure keeps a
+  projection, and the flat rest of the part is laid onto it; a part that
+  is only such a ring system moves nothing ("This part is drawn in
+  perspective and stays as it is"). A branch carried keeps its depth.
 
 ## A drawing made regular, cleared keeping its arrangement
 

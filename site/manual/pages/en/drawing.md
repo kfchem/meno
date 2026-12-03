@@ -125,6 +125,8 @@ Right-click what is chosen to copy it, clean it up, make it in 3D, colour it or 
 
 Right-click a structure and choose *Clean up this structure* - or, for what is chosen, *Clean up these structures*. Meno lays it out again as such structures are drawn in papers, and you can go on from there.
 
+To tidy only part of a structure - a chain or a ring that has come out of shape - choose its atoms and press ⇧⌘K (Ctrl+Shift+K on Windows), or right-click and choose *Clean up this part*. That part is drawn again and the rest of the structure stays exactly where it is. Where the part cannot be tidied on its own, for example when it is joined to the rest by a double bond, nothing moves and Meno says why.
+
 ## Undo {#undo}
 
 ⌘Z (Ctrl+Z on Windows) takes back the last thing done. In the middle of a stroke - a chain, an arrow, a box being drawn - it lets that stroke go and nothing more.
