@@ -2546,8 +2546,15 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   3511). An atom's shape says how many double bonds it can have: a carbon
   with three neighbours in a plane has one; pyramidal, none; with two in
   a line, a triple or two doubles. A flat five- or six-membered ring
-  whose double bonds and lone pairs make 4n+2 electrons is taken as
-  aromatic, which is how such rings almost always are. The orders chosen
+  whose electrons make 4n+2 is taken as aromatic, which is how such rings
+  almost always are - each atom's electrons counted as a drawing's are
+  for the aromatic rings it shows (`lib/chem/perception/aromatic.ts`), so
+  a phosphole's P, an arsole's As and a tellurophene's Te give the ring
+  their lone pair as a pyrrole's N and a thiophene's S do, and an atom's
+  double bond into a ring fused with its own counts for its ring. No atom
+  is charged while the orders are chosen, so a ring aromatic only as an
+  ion (a cyclopentadienide, a tropylium) is not taken as aromatic; and a
+  seven-membered ring is not looked at. The orders chosen
   are those, of all the shapes allow, that fit the lengths best with the
   most aromatic rings: a search over each conjugated part. A sulfonyl
   has two S=O and a phosphate one P=O, to its shortest oxygens, as an

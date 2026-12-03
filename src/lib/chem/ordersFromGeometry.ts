@@ -11,9 +11,11 @@
  *   saturated; with three in a plane, it has one double bond, pyramidal,
  *   none; with two in a line, a triple bond or two doubles. Where the
  *   molecule has its hydrogens, each atom's valence says it exactly.
- * - **Rings.** A flat five- or six-membered ring whose double bonds and
- *   lone pairs make it aromatic - 4n+2 electrons in its ring - is how such
- *   a ring is far more often than not.
+ * - **Rings.** A flat five- or six-membered ring that is aromatic - 4n+2
+ *   electrons in its ring, each atom's counted by Meno's aromatic rule
+ *   (./perception/aromatic `piElectrons`, as a drawing's are) - is how such
+ *   a ring is far more often than not: a phosphole's P and a tellurophene's
+ *   Te give it their lone pair as a pyrrole's N and a thiophene's S do.
  *
  * The orders chosen are those, of all an atom's shape allows, that cost
  * least against the lengths, less what aromatic rings bring - a search
@@ -25,7 +27,10 @@
  * is Meno's own.)
  */
 import { elementOf } from "./elements";
+import { aromaticAtoms, piElectrons } from "./perception/aromatic";
 import { inValenceSums } from "./perception/elements";
+import { pairKey, ringSystems } from "./perception/flatRings";
+import { valencesAt } from "./perception/hydrogens";
 
 export type GeoAtom = { el: string; x: number; y: number; z: number };
 export type GeoBond = { a1: number; a2: number };
@@ -114,17 +119,21 @@ const chargedAbove = (n: number) => (extra: number) => (extra > n ? CHARGED : 0)
 /**
  * An atom's range (see `Range`) by its element, its neighbours (`around`),
  * how many of them are heteroatoms bonded to nothing else (`terminals`),
- * and whether the molecule has its hydrogens.
+ * and whether the molecule has its hydrogens. The valences are the core's
+ * (./perception/hydrogens `valencesAt`): a neutral atom's own, and a
+ * nitrogen's as a cation; what the shapes allow is this estimate's own.
  */
 function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, hydrogens: boolean, smallRing: boolean): Range {
   const deg = around.length;
+  // (with its hydrogens, the bonds beyond single its neutral valence leaves it - and a nitrogen's as a cation, at a cost)
+  const left = (charge = 0) => Math.max(0, (valencesAt(el, charge)[0] ?? 0) - deg);
   const sum3 = deg === 3 ? angle(at, around[0], around[1]) + angle(at, around[0], around[2]) + angle(at, around[1], around[2]) : 0;
   const plane = deg === 3 && sum3 >= PLANE_SUM;
   const pyramid = deg === 3 && sum3 <= PYRAMID_SUM;
   const line = deg === 2 && angle(at, around[0], around[1]) >= LINE;
   switch (el) {
     case "C": {
-      if (hydrogens) return { min: Math.max(0, 4 - deg), max: Math.max(0, 4 - deg), exact: true };
+      if (hydrogens) return { min: left(), max: left(), exact: true };
       if (deg >= 4) return { min: 0, max: 0 };
       if (deg === 3) return plane ? { min: 1, max: 1, strong: true } : pyramid ? { min: 0, max: 0 } : { min: 0, max: 1 };
       if (deg === 2) return line ? { min: 2, max: 2, strong: true } : !smallRing && angle(at, around[0], around[1]) >= TRIGONAL ? { min: 0, max: 1, cost: (extra) => (extra ? 0 : SPREAD) } : { min: 0, max: 1 };
@@ -132,8 +141,8 @@ function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, 
     }
     case "N": {
       // (a nitro group's, or an N-oxide's, nitrogen carries its charge with its oxygen's: no cost)
-      const cost = terminals ? undefined : chargedAbove(hydrogens ? Math.max(0, 3 - deg) : deg >= 3 ? 0 : 1);
-      if (hydrogens) return { min: Math.max(0, 3 - deg), max: Math.max(0, 4 - deg), exact: true, cost };
+      const cost = terminals ? undefined : chargedAbove(hydrogens ? left() : deg >= 3 ? 0 : 1);
+      if (hydrogens) return { min: left(), max: left(1), exact: true, cost };
       if (deg >= 4) return { min: 0, max: 0 };
       if (deg === 3) return pyramid ? { min: 0, max: 0 } : { min: 0, max: 1, cost };
       if (deg === 2) return { min: 0, max: line ? 2 : 1, cost };
@@ -157,12 +166,12 @@ function rangeOf(el: string, around: GeoAtom[], at: GeoAtom, terminals: number, 
     case "Sb": {
       // (a phosphate's or phosphine oxide's one P=O; an arsine oxide's As=O, a stibine oxide's Sb=O)
       if (deg === 4 && terminals) return { min: 1, max: 1, terminalOnly: true };
-      if (hydrogens) return { min: Math.max(0, 3 - deg), max: Math.max(0, 3 - deg), exact: true };
+      if (hydrogens) return { min: left(), max: left(), exact: true };
       return deg <= 2 ? { min: 0, max: 1 } : { min: 0, max: 0 };
     }
     case "Si":
     case "Ge":
-      return hydrogens ? { min: Math.max(0, 4 - deg), max: Math.max(0, 4 - deg), exact: true } : { min: 0, max: deg <= 3 ? 1 : 0 };
+      return hydrogens ? { min: left(), max: left(), exact: true } : { min: 0, max: deg <= 3 ? 1 : 0 };
     default:
       return { min: 0, max: 0 };
   }
@@ -242,6 +251,13 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
   });
 
   const rings = allRings.filter((r) => r.length >= 5 && isFlat(atoms, r));
+  // (a double bond within a ring's system - its flat rings fused at bonds - gives the ring an electron; one out of it, as a drawing's
+  //  is counted: ./perception/aromatic)
+  const { system, ringBonds } = ringSystems(atoms.length, rings);
+  const pi: PiContext = {
+    within: (x, y) => system[x] >= 0 && system[y] === system[x] && ringBonds.has(pairKey(x, y)),
+    degree: near.map((n) => n.length),
+  };
   // (each atom's flat rings, for each conjugated part to find its own: not
   // every ring of the molecule looked through for each part)
   const ringsOf: number[][] = atoms.map(() => []);
@@ -273,7 +289,7 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
         }
       }
     }
-    const best = solve(part.map((k) => candidates[k]), range, rings, ringsOf, atoms, byAtom, candidates);
+    const best = solve(part.map((k) => candidates[k]), range, rings, ringsOf, atoms, byAtom, candidates, pi);
     if (!best || best.unmet) {
       decided = false;
       if (!best) continue;
@@ -321,6 +337,8 @@ export function ordersFromGeometry(atoms: readonly GeoAtom[], bonds: readonly Ge
 }
 
 type Candidate = { bond: number; a: number; b: number; costs: number[] };
+/** How a ring's atoms stand, for their pi electrons: whether two atoms' bond is a ring bond of one ring system; each atom's neighbours. */
+type PiContext = { within: (x: number, y: number) => boolean; degree: number[] };
 
 /**
  * The least costly orders for a conjugated part (`part`, its candidate
@@ -331,7 +349,16 @@ type Candidate = { bond: number; a: number; b: number; costs: number[] };
  * is aromatic - counted as the last bond about it is chosen. Null where
  * the search ran too long, or no choice meets every valence.
  */
-function solve(part: Candidate[], range: Range[], rings: number[][], ringsOf: number[][], atoms: readonly GeoAtom[], byAtom: number[][], all: Candidate[]): { choice: number[]; unmet: boolean } | null {
+function solve(
+  part: Candidate[],
+  range: Range[],
+  rings: number[][],
+  ringsOf: number[][],
+  atoms: readonly GeoAtom[],
+  byAtom: number[][],
+  all: Candidate[],
+  pi: PiContext,
+): { choice: number[]; unmet: boolean } | null {
   const local = new Map(part.map((c, i) => [c, i]));
   const atomsIn = [...new Set(part.flatMap((c) => [c.a, c.b]))];
   const sum = new Map<number, number>(atomsIn.map((x) => [x, 0]));
@@ -360,30 +387,34 @@ function solve(part: Candidate[], range: Range[], rings: number[][], ringsOf: nu
   const ringsAfter = new Int32Array(part.length + 1);
   for (let i = part.length - 1; i >= 0; i--) ringsAfter[i] = ringsAfter[i + 1] + settledAt[i].length;
   const choice: number[] = new Array(part.length).fill(0);
-  /** What a ring brings as chosen: aromatic - each atom's double bond within it, a lone pair where it has none, 4n+2 electrons - `AROMATIC`, half where a double bond of its leaves it; else nothing. */
+  /**
+   * What a ring brings as chosen: aromatic by Meno's rule (./perception/aromatic: each atom's pi electrons as `piElectrons` counts
+   * them, 4n+2 in all) - `AROMATIC`, half where a double bond of its leaves its ring system (a pyridone's C=O); else nothing. No
+   * atom has a charge while the orders are chosen (the charges are read from them after), so a ring that is aromatic only as an
+   * ion - a cyclopentadienide's, a tropylium's - brings nothing.
+   */
+  const electrons = new Map<number, number | null>();
   const aromatic = (r: number[]) => {
-    let electrons = 0;
     let leaves = false;
-    for (let k = 0; k < r.length; k++) {
-      const x = r[k];
-      const prev = r[(k + r.length - 1) % r.length];
-      const next = r[(k + 1) % r.length];
-      let inRing = false;
-      let any = false;
+    electrons.clear();
+    for (const x of r) {
+      let inSystem = false;
+      let outTo: string | null = null;
+      let triple = false;
       for (const j of byAtom[x]) {
         const i = local.get(all[j]);
         if (i == null || !choice[i]) continue;
-        any = true;
         const other = all[j].a === x ? all[j].b : all[j].a;
-        if (other === prev || other === next) inRing = true;
+        if (choice[i] === 2) triple = true;
+        else if (pi.within(x, other)) inSystem = true;
+        else outTo = atoms[other].el;
       }
-      const el = atoms[x].el;
-      if (inRing) electrons += 1;
-      else if (any) leaves = true;
-      else if (el === "N" || el === "O" || el === "S" || el === "Se") electrons += 2;
-      else return 0;
+      const e = piElectrons({ el: atoms[x].el, charge: 0, inSystem, outTo, triple, degree: pi.degree[x] });
+      if (e == null) return 0;
+      if (outTo != null && !inSystem) leaves = true;
+      electrons.set(x, e);
     }
-    return electrons % 4 === 2 ? (leaves ? AROMATIC / 2 : AROMATIC) : 0;
+    return aromaticAtoms([r], (x) => electrons.get(x) ?? null).size ? (leaves ? AROMATIC / 2 : AROMATIC) : 0;
   };
   const tail = new Float64Array(part.length + 1);
   for (let i = part.length - 1; i >= 0; i--) tail[i] = tail[i + 1] + Math.min(...part[i].costs);
