@@ -31,15 +31,14 @@ const CHAIRS = {
   "2-phenylethyl beta-D-glucopyranoside": glucoside("CCc2ccccc2"),
   // (cholest-5-en-3beta-yl beta-D-glucopyranoside: the glucose written from its C1)
   "cholesteryl beta-D-glucopyranoside": "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O[C@@H]5O[C@H](CO)[C@@H](O)[C@H](O)[C@H]5O)C)C",
+  // (phenyl 4-O-beta-D-galactopyranosyl-beta-D-glucopyranoside: a disaccharide chain on an aglycone, the galactose turned over)
+  "phenyl beta-lactoside": "OC[C@H]1O[C@@H](Oc2ccccc2)[C@H](O)[C@@H](O)[C@@H]1O[C@@H]5O[C@H](CO)[C@H](O)[C@H](O)[C@H]5O",
   // (three digitoxoses on a steroid: a chain of beta(1->4) links)
   digitoxin: kin("digitoxin").smiles,
 } as const;
 
 const FLAT = {
-  // (phenyl 4-O-beta-D-galactopyranosyl-beta-D-glucopyranoside: the glucose's C3 hydroxyl meets the link's O, which never turns, unless
-  //  turned past the limit - as lactose free)
-  "phenyl beta-lactoside": "OC[C@H]1O[C@@H](Oc2ccccc2)[C@H](O)[C@@H](O)[C@@H]1O[C@@H]5O[C@H](CO)[C@H](O)[C@H](O)[C@H]5O",
-  // (the axial bond to the aglycone's O, which never turns, and C2's OH meet unless that OH turns past the limit)
+  // (the aglycone's O upright at C1 beside the equatorial C2 OH: the two labels meet, and neither bond may leave its place that far)
   "cyclohexyl alpha-D-glucopyranoside": "OC[C@H]1O[C@H](OC2CCCCC2)[C@H](O)[C@@H](O)[C@@H]1O",
   // (quercetin 3-O-beta-D-glucopyranoside: the chair's C2 hydroxyl meets the 4-oxo O in every way it can be set on the 3-O)
   "quercetin 3-O-beta-D-glucopyranoside": glucoside("c2c(-c3ccc(O)c(O)c3)oc3cc(O)cc(O)c3c2=O"),
@@ -116,6 +115,8 @@ const TURNED: Record<keyof typeof CHAIRS, number[][]> = {
   "benzyl beta-D-glucopyranoside": [[2, 3]],
   "2-phenylethyl beta-D-glucopyranoside": [[2, 3]],
   "cholesteryl beta-D-glucopyranoside": [[2, 3]],
+  // (the glucose's C3 hydroxyl beside the link's O, alone)
+  "phenyl beta-lactoside": [[2], [3, 4]],
   digitoxin: [[], [], []],
 };
 

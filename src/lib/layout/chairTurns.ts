@@ -10,9 +10,10 @@
  * atoms. Which picture each unit is drawn in - as it stands, or turned over where its link would otherwise run straight through its atom or
  * fold back - is chosen where the units are laid out (./sugarChairs); a link whose angle is still out of `LINK_ANGLE` is said here.
  * Then, where a label meets a label, or a bond that is not its own, the free groups concerned turn about their ring atoms, apart, by the
- * least angle that clears them by the page's label clearance: both alike where both are free groups. A free group is turned only where its
- * label could not stand otherwise, by the least angle, and never more than `GROUP_TURN` degrees from its place's direction; a link's bond
- * is never turned, nor a group turned to bend or open a link; a ring atom never moves; no bond changes its length. What is left is said
+ * least angle that clears them by the page's label clearance. A free group is turned only where its label could not stand otherwise, by
+ * the least angle. Two free groups open the angle between their bonds by at most `PAIR_OPENING` degrees, half each; a free group whose
+ * partner is a link's atom or bond, which is never turned, takes the whole opening alone, at most `GROUP_TURN` degrees from its place's
+ * direction. A group is never turned to bend or open a link; a ring atom never moves; no bond changes its length. What is left is said
  * (`ChairFault`): a structure laid out with one is drawn flat.
  *
  * A label is an atom's symbol, or its name, and its H where the page writes them: the page's one rule for where the H goes
@@ -24,10 +25,18 @@ import { hydrogenWritten } from "./metrics";
 import { bondsFromRight, hydrogenSpot, isName, nameBox, segmentMeetsBox, type Box, type LabelSide } from "./names";
 
 /**
- * How far, in degrees, a free group's bond may turn from the exact direction of its place on the chair, where its label could not stand
- * otherwise: the one limit, which every reader of a chair's places takes as still standing on that place (projections/chair `placeHeld`).
+ * How far, in degrees, one bond of a chair may stand off the exact direction of its place: no bond of a chair is drawn, or read, as far off
+ * its place as the next of the page's drawing directions, which stand 30 degrees apart. The same number is how far a bond drawn by hand may
+ * stand off its place and still be read as on it (projections/chair `placeHeld`), so that Meno reads back what it draws when the depth is
+ * lost. The layout turns a group so far only where its partner may not move (`chairsPlaced`).
  */
-export const GROUP_TURN = 20;
+export const GROUP_TURN = 30;
+
+/**
+ * How far, in degrees, the angle between the bonds of two free groups whose labels meet is opened at most, half by each: as each of two
+ * free groups has always turned at most 20 degrees.
+ */
+export const PAIR_OPENING = 40;
 
 /** How fine the turns are tried, in degrees. */
 const STEP = 0.25;
@@ -153,6 +162,7 @@ export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; fault
   // (the turns are chosen by what stands on the chairs - the ring atoms, each group's first atom, the links, and the bonds between
   // them - so that a chair is turned alike however what hangs further out was drawn; what is left is then asked of all of it)
   const onChairs = [...new Set([...units.flat(), ...links.map((l) => l.at), ...groups.map((g) => g.first)])];
+  const isLink = new Set(links.map((l) => l.at));
   const faultsAt = (px: readonly number[], py: readonly number[]) => labelFaults(p, px, py, onChairs, keys, true);
   const name = (f: ChairFault) => f.kind + ":" + f.atoms.join(",");
   const tried = new Set<string>();
@@ -175,6 +185,12 @@ export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; fault
             return inside(q) && inside(r) ? k : undefined;
           })();
     const movers = [...new Set([ownerOf.get(a), otherOwner].filter((k): k is number => k != null))];
+    // (a group alone whose partner is a link's atom or bond, never turned: it takes the whole opening, at most GROUP_TURN; else each of
+    //  two free groups half of PAIR_OPENING, and a group whose partner is no group's - a ring atom's label, a ring bond - as much)
+    const partnerFixed =
+      movers.length === 1 &&
+      (ownerOf.get(a) === movers[0] ? (f.kind === "labels" ? isLink.has(rest[0]) : rest.some((v) => isLink.has(v))) : isLink.has(a));
+    const most = partnerFixed ? GROUP_TURN : PAIR_OPENING / 2;
     if (!movers.length) {
       tried.add(name(f));
       continue;
@@ -197,10 +213,10 @@ export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; fault
     });
     const had = new Set(found.map(name));
     let done = false;
-    for (let by = STEP; by <= GROUP_TURN + 1e-9 && !done; by += STEP) {
+    for (let by = STEP; by <= most + 1e-9 && !done; by += STEP) {
       const t = [...turns];
       movers.forEach((k, i) => (t[k] += signs[i] * by));
-      if (movers.some((k) => Math.abs(t[k]) > GROUP_TURN + 1e-9)) break;
+      if (movers.some((k) => Math.abs(t[k]) > most + 1e-9)) break;
       const tryAt = placeAll(t);
       const after = faultsAt(tryAt.px, tryAt.py).map(name);
       if (after.includes(name(f)) || after.some((n) => !had.has(n))) continue;

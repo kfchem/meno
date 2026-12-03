@@ -910,8 +910,8 @@ on a page), and the **Newman projection** (`newman`).
   goes from axial to equatorial or back **on the same face**, what hangs from it carried with it and turned as its bond to the ring turns (a turn,
   never a mirror: a centre off the ring - the CH of a 1-cyclohexylethanol - reads from its wedges as it did, its configuration kept); the compound is the same, and Meno's own guard
   (`sameStereo`) is asserted before anything moves - a failure is a fault of Meno's, said, nothing moved. Offered where the structure holds one chair
-  and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at; one whose bond lies within 20 degrees of a
-  position's direction, at its length, stands at it - a sugar's group turned clear of a label - and every tool that reads a chair's positions,
+  and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at; one whose bond lies within 30 degrees of a
+  position's direction - short of the next of the page's drawing directions, so that Meno reads back what it draws when the depth is lost - at its length, stands at it - a sugar's group turned clear of a label - and every tool that reads a chair's positions,
   *Fuse ring*, a bond drawn out and a group dragged among them, reads them so: `placeHeld`), and where the chair stands alone (`ringAlone`:
   a ring fused, bridged or spiro on it makes it no one chair of the tool's, and it is not flipped).
   *Draw flat* lays the structure out flat by Meno's engine, wedges for the depth, the configuration kept - refused in words as any Clean-up is where it
@@ -973,8 +973,8 @@ on a page), and the **Newman projection** (`newman`).
   Chart III): so a pyranose in its 1C4 chair is drawn with its up end at the right, not as form 1, as the chart draws it. Where both carbons
   beside the ring O carry one (a 2,6-dialkoxyoxane), the ring lies as any other. A sugar's ring (docs/LAYOUT-2D.md, *Sugars and nucleosides*)
   has its groups placed as Clean-up places them, by the same rule: where a label meets another or a bond not its own, the groups concerned
-  turn apart about their ring atoms by the least angle that clears them, never more than 20 degrees from their place's direction, a free
-  group only where its label could not stand otherwise; a bond to another sugar unit, or to an aglycone, stands exactly on its place and is
+  turn apart about their ring atoms by the least angle that clears them, a free group only where its label could not stand otherwise:
+  two free groups by at most 20 degrees each, one whose partner is a bond that never moves by at most 30 alone; a bond to another sugar unit, or to an aglycone, stands exactly on its place and is
   never turned, what lies beyond it carried with it - so a sugar drawn with this tool and the same sugar cleaned up stand alike. A ring centre the drawing leaves open keeps it open: its group
   equatorial, on a wavy bond. Where the ring has centres and the drawing gives the configuration of none, it is not drawn as a chair (IUPAC
   2006 ST-3.2: a perspective drawing states every centre's configuration): the item is greyed with the reason, "Its configuration is not

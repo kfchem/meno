@@ -831,11 +831,13 @@ now at the front right. Each unit is decided so in order outward from the reduci
 180 degrees with both units alike, is drawn with the unit further out turned over, 150 degrees at its O, and a chain of beta(1->4)
 units alternates; an alpha(1->4) link is 75 degrees with both alike. A link through an atom off a ring (1->6, through C6) is no such
 link. Where a label on a chair meets another label, or a bond not its own, the free groups concerned turn about their ring atoms,
-apart, by the least angle that clears them by the style's label clearance - both alike where both are free groups - and never more
-than 20 degrees from their place's direction: a free group is turned only where its label could not stand otherwise, by the least
-angle, and never to bend or open a link; ring atoms never move and no bond changes its length (Rule 1 above: nothing hidden). So
-D-glucose's C3 and C4 hydroxyls stand a little apart, and an alpha anomer's axial group on C1 and the OH on C2 turn away from each
-other. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen by what stands on the
+apart, by the least angle that clears them by the style's label clearance: a free group is turned only where its label could not
+stand otherwise, by the least angle, and never to bend or open a link. Two free groups open the angle between their bonds by at most
+40 degrees, half each; a free group whose partner is a link's bond, which never moves, takes the whole opening alone, at most 30
+degrees - no bond of a chair is drawn as far off its place as the next of the page's drawing directions, 30 degrees on. Ring atoms
+never move and no bond changes its length (Rule 1 above: nothing hidden). So D-glucose's C3 and C4 hydroxyls stand a little apart, an
+alpha anomer's axial group on C1 and the OH on C2 turn away from each other, and in lactose and cellobiose the reducing unit's C3
+hydroxyl turns alone from the link's O. A group so turned still stands on its place for every tool that reads a chair. The turns are chosen by what stands on the
 chairs - the ring, each group's first atom, the links - so that a chair is turned alike however what hangs further out is drawn.
 A chain on an aglycone - a glycoside: phenyl beta-D-glucopyranoside, a steroid's 3-O-glucoside, digitoxin - is drawn as chairs on it
 too. The aglycone is drawn as it is with its sugars flat, by its own rules; the chain is laid out as it would be free, the aglycone's
@@ -853,8 +855,9 @@ carbons three of which carry an O or an N, as in kanamycin - stays flat: chairs 
 one thing.
 One kind per structure: the flat drawing above stays the drawing of a furanose, a nucleoside, a mixed chain, a sugar on a cyclitol
 and every unit whose chair is not known, and where one unit of a structure is drawn flat, all are; so too where a label
-on the chairs still meets a label or a bond (lactose and cellobiose: the reducing unit's C3 hydroxyl beside the link's O),
-where a link's angle is out of those bounds either way round, where the chairs would have a fault
+on the chairs still meets a label or a bond (a link or a glycoside whose O stands upright at C1 beside an equatorial C2 hydroxyl -
+alpha-gluco, alpha-galacto, as in maltose: the two labels would meet, and neither bond may leave its place that far), where a link's
+angle is out of those bounds either way round, where the chairs would have a fault
 the flat drawing has not, or where they do not read back as the compound. A ring the chemist has drawn in perspective is kept as it is drawn
 - a chair flipped, a Haworth ring - while it still reads as that projection (`projections/rings` `projectionsIn`). A sugar unit's ring
 in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no
