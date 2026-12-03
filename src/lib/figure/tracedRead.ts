@@ -11,8 +11,10 @@ import type { GlyphShape } from "./glyphs";
 import type { Pixels } from "./inkFit";
 import { labelText, readFigure, wordsOf, type FigureRead } from "./read";
 import { LEFT_NEAR, onPage, tracePicture, unreadInk } from "./trace";
-import { NORMAL_VALENCES } from "../chem/perception/hydrogens";
-import { metal } from "../chem/perception/elements";
+import { NORMAL_VALENCES, valenceOrder } from "../chem/perception/hydrogens";
+import { halogens, metal } from "../chem/perception/elements";
+import { overBonded, valenceTaken } from "../chem/perception/overBonded";
+import { AROMATIC_BOND } from "../chem/perception/kekule";
 
 /** Where the picture's pixels lie: a pixel is `scale` of the place's units, its top left at `x`, `y` there. */
 export type PictureAt = { scale: number; x: number; y: number };
@@ -70,13 +72,10 @@ export function readTracedPicture(
   return read;
 }
 
-/** The halides: an ion of one atom, as a metal's is. */
-const HALIDE = new Set(["F", "Cl", "Br", "I"]);
-
 /** A word that reads as one lone ion - a metal or a halide, alone, with or without its count and sign (Na, K+, 2 Na+, Cl-, Ca2+) - its symbol; else null. */
 function loneIon(text: string): string | null {
   const m = /^(?:\d+\s*)?([A-Z][a-z]?)(?:\d*[+\u2212-])?$/.exec(text.replace(/\s+/g, " ").trim());
-  return m && (metal.has(m[1]) || HALIDE.has(m[1])) ? m[1] : null;
+  return m && (metal.has(m[1]) || halogens.has(m[1])) ? m[1] : null;
 }
 
 /** A read atom's charge: as read on it, drawn by it, or written at its label's end - there, its signs counted (a digit before them is the H's). */
@@ -139,63 +138,48 @@ export const ionApartSaid = (ion: string) => `"${ion}" stands apart, read as no 
 /**
  * The atoms of a read written as their element alone - the label that one symbol, or read as that element - of the elements whose
  * uncharged valences Meno knows (lib/chem `NORMAL_VALENCES`), carbon aside, with no charge read, none drawn by it and no radical's dots,
- * whose bonds the element cannot hold uncharged: "few", fewer than its least valence (an O with one, a Cl with none); "many", more than
- * that and none of its valences (an N or a B with four, an O with three; an S with four or six, a P with five, are as drawn), judged on
- * B, N, O, S and P alone (`MANY_JUDGED`), never on an atom bonded to a metal, nor on a donor and the B or Al of four it is bonded to. A bond counts
- * as its order, a bond of a ring drawn with a circle as one and a half, a dative bond none; an atom with a bond of such a ring is not
- * judged "many" (its order is the ring's to work out). A chemist writes a hetero atom's H's, so a ring's or an ether's O, a carbonyl's O,
- * an amine's, an imine's or a nitrile's N are never "few".
+ * whose bonds the element cannot hold uncharged: "few", fewer than its least valence (an O with one, a Cl with none); "many", too many
+ * bonds by the core's one rule (perception/overBonded: an N or a B with four, an O with three, a nitro's N drawn with two double bonds),
+ * or - an S, a P, whose higher valences are as drawn - bonds that are none of its valences (an S with three, a P with four). So never
+ * on an atom bonded to a metal donors coordinate, nor on an adduct drawn with a plain line (Me3N-BMe3), nor on a halogen's higher valence
+ * (an iodane's I, a perchlorate's Cl): the rule's own exceptions. For "few" a bond counts as its order, a bond of a ring drawn with a
+ * circle as one and a half, a dative bond as the core counts it (none of its donor's valence, two of an O's it is lent to); an atom with a bond of such a ring is not judged "many" (its order is the ring's to work
+ * out). A chemist writes a hetero atom's H's, so a ring's or an ether's O, a carbonyl's O, an amine's, an imine's or a nitrile's N are
+ * never "few".
  */
 export function valenceUnread(read: Pick<FigureRead, "atoms" | "bonds">): Map<number, "few" | "many"> {
   const sum = read.atoms.map(() => 0);
   const ringed = new Set<number>();
+  const elOf = (i: number) => read.atoms[i].label ?? read.atoms[i].el ?? "";
   for (const b of read.bonds) {
-    if (b.dative) continue;
+    // (a dative bond as the core counts it: none of its donor's valence, two of an O's or an S's it is lent to - Me3N->O's O is whole)
+    if (b.dative) {
+      sum[b.a] += valenceOrder(b, elOf(b.a));
+      sum[b.b] += valenceOrder(b, elOf(b.b), elOf(b.a));
+      continue;
+    }
     const n = b.aromatic ? 1.5 : b.order;
     sum[b.a] += n;
     sum[b.b] += n;
     if (b.aromatic) ringed.add(b.a).add(b.b);
   }
   const out = new Map<number, "few" | "many">();
-  const elOf = (i: number) => read.atoms[i].label ?? read.atoms[i].el ?? "";
-  const near = read.atoms.map((): number[] => []);
-  for (const b of read.bonds) {
-    near[b.a].push(b.b);
-    near[b.b].push(b.a);
-  }
   const takesOf = (i: number) => (elOf(i) === "C" ? undefined : NORMAL_VALENCES[elOf(i)]);
   const uncharged = (i: number) => !read.atoms[i].charge && !read.atoms[i].marked && !read.atoms[i].dots;
-  // (a donor with one bond more than its element takes, bonded to a B or an Al of four: an adduct drawn with a plain line - an amine-borane,
-  //  an etherate - neither atom of it said)
-  const donorOne = (i: number) => DONOR.has(elOf(i)) && uncharged(i) && !ringed.has(i) && sum[i] === takesOf(i)![0] + 1;
-  const acceptorFour = (i: number) => ACCEPTOR.has(elOf(i)) && uncharged(i) && sum[i] === 4;
-  const adduct = (i: number) => (donorOne(i) && near[i].some(acceptorFour)) || (acceptorFour(i) && near[i].some(donorOne));
+  // (too many bonds by the one rule, and each atom's valence as it counts it: a ring's bonds by their Kekule orders, a dative bond as the
+  //  core counts it, none for an atom on a metal donors coordinate)
+  const atoms = read.atoms.map((a, i) => ({ el: elOf(i), charge: (a.charge ?? 0) + (a.marked ?? 0), ...(a.dots ? { radical: a.dots === 1 ? ("doublet" as const) : ("singlet" as const) } : {}) }));
+  const bonds = read.bonds.map((b) => ({ a: b.a, b: b.b, order: b.aromatic ? AROMATIC_BOND : b.order, ...(b.dative ? { dative: true } : {}) }));
+  const over = overBonded(atoms, bonds);
+  const taken = valenceTaken(atoms, bonds);
   read.atoms.forEach((_, i) => {
     const takes = takesOf(i);
     if (!takes || !uncharged(i)) return;
     if (sum[i] < takes[0]) out.set(i, "few");
-    else if (
-      MANY_JUDGED.has(elOf(i)) &&
-      !ringed.has(i) &&
-      sum[i] > takes[0] &&
-      !takes.includes(sum[i]) &&
-      // (bonded to a metal: a donor's bond to it drawn as a plain line - a pyridine's to Pd, a phosphine's, an ether's to Mg)
-      !near[i].some((j) => metal.has(elOf(j))) &&
-      !adduct(i)
-    )
-      out.set(i, "many");
+    else if (!ringed.has(i) && (over.has(i) || (takes.length > 1 && taken[i] != null && taken[i]! > takes[0] && !takes.includes(taken[i]!)))) out.set(i, "many");
   });
   return out;
 }
-
-/**
- * The elements judged to have too many bonds (`valenceUnread`): those of the second and third rows whose higher valences, uncharged, are
- * the table's own; a halogen's higher valences - an iodane's I, a perchlorate's Cl - are as drawn.
- */
-const MANY_JUDGED = new Set(["B", "N", "O", "S", "P"]);
-/** The donors and acceptors of an adduct drawn with a plain line (`valenceUnread`). */
-const DONOR = new Set(["N", "O", "S", "P"]);
-const ACCEPTOR = new Set(["B", "Al"]);
 
 /** The atoms `valenceUnread` finds with too few bonds. */
 export const openLabels = (read: Pick<FigureRead, "atoms" | "bonds">): number[] => [...valenceUnread(read)].flatMap(([i, k]) => (k === "few" ? [i] : []));

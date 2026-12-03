@@ -29,7 +29,7 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
 import { ARRANGED, arrangementAs } from "./arrangement";
-import { overBonded } from "../../../../lib/chem/molWriter";
+import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
 import { labelReading, readLabel } from "./labelTyping";
@@ -318,7 +318,7 @@ export function modelOf(read: FigureRead, spot: (x: number, y: number) => Figure
   });
   // (and, written out as a file has it - its labels' atoms and all - an atom with more bonds than it takes, not yet said: said,
   // so that no structure whose valence is broken is ever put down looking sure)
-  for (const id of overBonded({ atoms, bonds })) {
+  for (const id of overBondedDrawn({ atoms, bonds }).keys()) {
     const a = atoms[id - 1];
     if (a.unsure) continue;
     const name = a.el === "C" ? "a carbon" : (ELEMENT_NAMES.get(a.el) ?? null);
@@ -331,7 +331,7 @@ const ELEMENT_NAMES = new Map(ELEMENTS.map((e) => [e.symbol, e.name]));
 
 /** The atoms of a structure read that have more bonds than they take, written out as a file has it - not a charge alone: an atom's charge no atom carries is said by the atom, and is no valence (a page's "S188−" taken for a sulfur). */
 function overBondedAtoms(model: Model): Set<number> {
-  return new Set([...overBonded(model)].filter((id) => !model.atoms.find((x) => x.id === id)?.unsure?.said.some(saysChargeTooMuch)));
+  return new Set([...overBondedDrawn(model).keys()].filter((id) => !model.atoms.find((x) => x.id === id)?.unsure?.said.some(saysChargeTooMuch)));
 }
 
 /**

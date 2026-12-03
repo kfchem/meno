@@ -2426,7 +2426,8 @@ const ELEMENT_SYMBOLS = new Set(ELEMENTS.map((e) => e.symbol));
 
 /**
  * Each atom's bond orders summed as its label's H are counted from them (`labelHydrogens`): toward its own valence (a dative bond
- * lends a pair and takes no H), toward a valence a file sets (molecule `setValenceOrder`), and its bonds to metals.
+ * as perception/hydrogens `valenceOrder` counts it, at either end), toward a valence a file sets (molecule `setValenceOrder`), and
+ * its bonds to metals.
  */
 export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]): { orderSum: Map<number, number>; setSum: Map<number, number>; toMetals: Map<number, number> } {
   const orderSum = new Map<number, number>();
@@ -2435,8 +2436,8 @@ export function bondValenceSums(atoms: readonly Atom[], bonds: readonly Bond[]):
   for (const b of bonds) {
     const kind = { ...b, dative: bondKind(b) === "dative" };
     for (const [i, j] of [[b.a1, b.a2], [b.a2, b.a1]] as const) {
-      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el));
-      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el));
+      orderSum.set(i, (orderSum.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
+      if (metal.has(atoms[j]?.el ?? "")) toMetals.set(i, (toMetals.get(i) ?? 0) + valenceOrder(kind, atoms[i]?.el, i === b.a2 ? atoms[j]?.el : undefined));
       setSum.set(i, (setSum.get(i) ?? 0) + setValenceOrder(kind, atoms[i]?.el));
     }
   }
@@ -2742,10 +2743,8 @@ export function buildTextLabels(
   // the bands that decide where the hydrogens and the symbol go
   const band = Math.sin(((opts.hydrogenBandDeg ?? 10) * Math.PI) / 180);
   const sideways = Math.cos(((opts.symbolCentringDeg ?? 25) * Math.PI) / 180);
-  const toMetals = new Map<number, number>();
-  const orderSum = new Map<number, number>();
-  // (toward a valence a file sets: a metal's coordination bonds counted, as the file counts them - molecule `setValenceOrder`)
-  const setSum = new Map<number, number>();
+  // (the bond orders each atom's H are counted from: `bondValenceSums`)
+  const sums = bondValenceSums(atoms, bonds);
   const away = new Map<number, Vec2>();
   const bonded = new Set<number>();
   // which sides of each atom its bonds leave from, outside the vertical band
@@ -2756,9 +2755,8 @@ export function buildTextLabels(
   const straightRight = new Set<number>();
   // each bond out of each atom, as a direction and a length
   const ways = new Map<number, { dir: Vec2; len: number; order: number }[]>();
-  const note = (i: number, j: number, order: number, valence = order) => {
+  const note = (i: number, j: number, order: number) => {
     bonded.add(i);
-    orderSum.set(i, (orderSum.get(i) ?? 0) + valence);
     const from = atoms[i];
     const to = atoms[j];
     if (!from || !to) return;
@@ -2775,18 +2773,9 @@ export function buildTextLabels(
     if (d.x > sideways) straightRight.add(i);
   };
   for (const b of bonds) {
-    // a dative bond lends a pair rather than sharing one: it takes no
-    // hydrogen from either end, so H3N->BH3 keeps all six
-    const kind = { ...b, dative: bondKind(b) === "dative" };
-    const order = valenceOrder(kind);
-    note(b.a1, b.a2, order, valenceOrder(kind, atoms[b.a1]?.el));
-    note(b.a2, b.a1, order, valenceOrder(kind, atoms[b.a2]?.el));
-    // (and of it, each end's bonds to metals: a P's or an S's valence is chosen by its other bonds, as the page counts it - a phosphine
-    //  on Pd writes no H, a P(V) of four bonds to non-metals its one)
-    if (metal.has(atoms[b.a2]?.el ?? "")) toMetals.set(b.a1, (toMetals.get(b.a1) ?? 0) + valenceOrder(kind, atoms[b.a1]?.el));
-    if (metal.has(atoms[b.a1]?.el ?? "")) toMetals.set(b.a2, (toMetals.get(b.a2) ?? 0) + valenceOrder(kind, atoms[b.a2]?.el));
-    setSum.set(b.a1, (setSum.get(b.a1) ?? 0) + setValenceOrder(kind, atoms[b.a1]?.el));
-    setSum.set(b.a2, (setSum.get(b.a2) ?? 0) + setValenceOrder(kind, atoms[b.a2]?.el));
+    const order = valenceOrder({ ...b, dative: bondKind(b) === "dative" });
+    note(b.a1, b.a2, order);
+    note(b.a2, b.a1, order);
   }
 
   const hapticCentres = new Set<number>();
@@ -2803,7 +2792,7 @@ export function buildTextLabels(
     .filter((d) => d > 1e-9)
     .sort((p, q) => p - q);
   // (each atom's H as its label writes it: `labelHydrogens`)
-  const hydrogensAt = (a: Atom, i: number) => labelHydrogens(a, i, { orderSum, setSum, toMetals }, opts);
+  const hydrogensAt = (a: Atom, i: number) => labelHydrogens(a, i, sums, opts);
   // (the side each label set to one runs to, where it is free: `labelSidesFree` - else as its bonds give it)
   const setSides = atoms.flatMap((a, i) => (a.labelSide ? [i] : []));
   const free = setSides.length ? labelSidesFree(atoms, bonds, opts, setSides) : null;

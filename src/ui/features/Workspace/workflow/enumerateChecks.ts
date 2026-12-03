@@ -3,13 +3,10 @@
  * *Valence, and stereocentres left open*): its rule cannot break a valence -
  * no template atom's bonds change, and each group is attached by the one
  * bond its definition marks - so a product is over-valent only where its
- * template or one of its options is. Those are asked of the checks that
- * mark valence on the canvas (a plugin's role, the one definition the
- * canvas uses), and any they flag stops the step, in their words.
+ * template or one of its options is. Those are asked of Meno's one rule,
+ * the one that marks too many bonds on the canvas (chem/marks `marksOf`),
+ * and any it flags stops the step, in its words.
  */
-import type { Analysis } from "../../../../lib/roles/client";
-import { chemMolblock } from "../../../../lib/roles/molblock";
-import { forFlatReaders } from "../chem/drawing";
 import { marksOf, valenceMessage } from "../chem/marks";
 import type { Model } from "../store/types";
 import { joined, readLists, templateRs, type OptionRead } from "./enumerate";
@@ -27,30 +24,30 @@ function onAnR(option: OptionRead): Model {
   return joined(stub, [[2, [2], option]]);
 }
 
-/** What the checks flag in `model`, its R atoms aside, each as "N: Too many bonds…". */
-async function flagged(model: Model, analyse: (molblock: string) => Promise<Analysis>): Promise<string[]> {
-  const marks = marksOf(model, await analyse(chemMolblock(forFlatReaders(model))));
+/** What the rule flags in `model`, its R atoms aside, each as "Too many bonds…". */
+function flagged(model: Model): string[] {
+  const marks = marksOf(model);
   const byId = new Map(model.atoms.map((a) => [a.id, a]));
   // (an R drawn, or typed as an R or a star: no atom of its own to check)
   return [...marks.valence].filter(([id]) => !["R#", "R", "*"].includes(byId.get(id)!.el)).map(([id, p]) => valenceMessage(byId.get(id)!.el, p));
 }
 
 /**
- * What the checks flag in Enumerate's template and in each of its options
- * (`analyse`, the role's question of a molblock): each said, naming the
+ * What the rule flags in Enumerate's template and in each of its options:
+ * each said, naming the
  * template or the option - an R number's, or a substituent's group, by
  * `way`. None where nothing is flagged. Lists that do not read are not
  * asked about: the step says why they do not, before this.
  */
-export async function valenceFlagged(template: Model, text: string, analyse: (molblock: string) => Promise<Analysis>, way: "rgroups" | "substituents" = "rgroups"): Promise<string[]> {
+export function valenceFlagged(template: Model, text: string, way: "rgroups" | "substituents" = "rgroups"): string[] {
   const out: string[] = [];
   if (way === "rgroups" && templateRs(template).problems.length) return out;
-  for (const said of await flagged(template, analyse)) out.push(`The template: ${said}`);
+  for (const said of flagged(template)) out.push(`The template: ${said}`);
   if (way === "substituents") {
     const { groups, problems } = readGroups(text);
     if (problems.length) return out;
     for (const [k, o] of (groups as OptionRead[]).entries()) {
-      for (const said of await flagged(onAnR(o), analyse)) out.push(`Group ${k + 1} ("${o.typed.trim()}"): ${said}`);
+      for (const said of flagged(onAnR(o))) out.push(`Group ${k + 1} ("${o.typed.trim()}"): ${said}`);
     }
     return out;
   }
@@ -58,7 +55,7 @@ export async function valenceFlagged(template: Model, text: string, analyse: (mo
   if (problems.length) return out;
   for (const [n, options] of [...lists].sort(([p], [q]) => p - q)) {
     for (const [k, o] of (options as OptionRead[]).entries()) {
-      for (const said of await flagged(onAnR(o), analyse)) out.push(`R${n}, option ${k + 1} ("${o.typed.trim()}"): ${said}`);
+      for (const said of flagged(onAnR(o))) out.push(`R${n}, option ${k + 1} ("${o.typed.trim()}"): ${said}`);
     }
   }
   return out;
