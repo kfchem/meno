@@ -15,25 +15,24 @@ import type { Shadow, Shape } from "../pageGl/shapes";
 import type { PageIcon } from "../pageGl/icons";
 import type { Frame } from "../workflow/entries";
 import { useStyle3D } from "../style3d";
-import { MAKE3D_LETTERS, make3dLettersLow } from "../make3dLetters";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
 import { pageMotion } from "../pageGl/runningTick";
 
 /**
- * Its shadow, in two layers, in page pixels: one close and dark under its
+ * Its shadow, in two layers, in page pixels: one close and soft under its
  * rim - what gives the white disc its edge on a white page - and one wider
  * and softer below it, which under the pointer grows and darkens a little
  * and pressed draws in to half. The close one stays as it is.
  */
-const CONTACT_SHADOW: Shadow = { offsetYPx: 0.5, blurPx: 0.8, alpha: 0.3 };
+const CONTACT_SHADOW: Shadow = { offsetYPx: 0.5, blurPx: 1.6, alpha: 0.2 };
 const AMBIENT_SHADOW: Record<"rest" | "pointed" | "pressed", Shadow> = {
-  rest: { offsetYPx: 3, blurPx: 5, alpha: 0.16 },
-  pointed: { offsetYPx: 3 * 1.2, blurPx: 5 * 1.2, alpha: 0.2 },
-  pressed: { offsetYPx: 3 * 0.5, blurPx: 5 * 0.5, alpha: 0.16 },
+  rest: { offsetYPx: 3, blurPx: 6, alpha: 0.18 },
+  pointed: { offsetYPx: 3.6, blurPx: 7.2, alpha: 0.22 },
+  pressed: { offsetYPx: 1.5, blurPx: 3, alpha: 0.18 },
 };
-/** The letters' size on it, as a share of the menu's: the two letters some 55 % of its width across. */
-const LETTERS_SHARE = 0.9;
+/** How large the menu's "3D" is drawn on it: its 20-unit square 0.82 page pixels a unit, its ink some half the button's width. */
+const ICON_PX = 20 * 0.82;
 /** How much smaller it is pressed: as `meno-press` makes an HTML button (App.css, scale 0.96). */
 const PRESSED_SCALE = 0.96;
 
@@ -192,9 +191,8 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
     { ...disc, key: "make3d:ambient", shadow: shadowMix(shadowMix(AMBIENT_SHADOW.rest, AMBIENT_SHADOW.pointed, s.pointed), AMBIENT_SHADOW.pressed, s.pressed), z: 0 },
     { ...disc, key: "make3d:contact", shadow: CONTACT_SHADOW, z: 1 },
   ];
-  // (the menu's own "3D", a little smaller than it shows it, its capitals' middle on the button's middle)
-  const lettersPx = MAKE3D_LETTERS.box * LETTERS_SHARE;
-  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: make3dLettersLow() * pageLength(lettersPx), sizePx: lettersPx, color: COLORS.ink, opacity: s.level };
+  // (the menu's own "3D", its ink centred on its square, on the button's middle)
+  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: 0, sizePx: ICON_PX, color: COLORS.ink, opacity: s.level };
   const at: [number, number, number] = [s.at.x, s.at.y, 0.006];
   return (
     <>

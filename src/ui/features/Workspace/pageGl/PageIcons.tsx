@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRunningMotion } from "./useRunningMotion";
 import * as THREE from "three";
 import { colourHex } from "../../../theme/colors";
-import { atlasVersion, CELL, cellOf, lettersAt, pageIconDrawing, pageIconNames, pageLetters, type PageIcon } from "./icons";
-import { FAMILY } from "./texts";
+import { atlasVersion, CELL, cellOf, pageIconDrawing, pageIconNames, type PageIcon } from "./icons";
 import { PAGE_GL_ORDER } from "./PageShapes";
 import { pagePx } from "./units";
 
@@ -28,25 +27,8 @@ function atlas(): Promise<Atlas> {
     // (each icon's SVG as React would draw it, written out rather than drawn: nothing of the page's React touched -
     //  the writer fetched only now, a part of the app of its own)
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const here = new Map<string, { u0: number; v0: number; u1: number; v1: number }>();
+    const at = new Map<string, { u0: number; v0: number; u1: number; v1: number }>();
     for (const [i, name] of names.entries()) {
-      // (letters: drawn by the canvas in the app's own face, once it is loaded)
-      const letters = pageLetters(name);
-      if (letters) {
-        const c = cellOf(i, names.length);
-        const at = lettersAt(letters, CELL, FAMILY);
-        await document.fonts?.load(at.font, letters.text).catch(() => undefined);
-        ctx.save();
-        ctx.font = at.font;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillStyle = MASK;
-        if ("letterSpacing" in ctx) (ctx as { letterSpacing: string }).letterSpacing = `${at.spacingPx}px`;
-        ctx.fillText(letters.text, Math.round(c.u0 * canvas.width) + at.x, Math.round((1 - c.v1) * canvas.height) + at.y);
-        ctx.restore();
-        here.set(name, c);
-        continue;
-      }
       const draw = pageIconDrawing(name);
       if (!draw) continue;
       const svg = renderToStaticMarkup(draw(CELL)).replace(/currentColor/g, MASK);
@@ -65,7 +47,7 @@ function atlas(): Promise<Atlas> {
       }
       const c = cellOf(i, names.length);
       ctx.drawImage(img, Math.round(c.u0 * canvas.width), Math.round((1 - c.v1) * canvas.height), CELL, CELL);
-      here.set(name, c);
+      at.set(name, c);
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.generateMipmaps = true;
@@ -73,7 +55,7 @@ function atlas(): Promise<Atlas> {
     texture.magFilter = THREE.LinearFilter;
     texture.colorSpace = THREE.NoColorSpace;
     texture.needsUpdate = true;
-    return { texture, at: here };
+    return { texture, at };
   })();
   made = { version, atlas: promise };
   return promise;

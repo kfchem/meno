@@ -226,7 +226,10 @@ Each is reachable by keyboard and shows focus with an `accel-base` border.
 - **Read without their names** (the maintainer, 2026-10-28). Every icon
   says what it does without a word under it. Where none would, a menu item
   is words alone ("Reset orientation"), or the icon is the letters
-  themselves, as a chemist writes them ("3D", "R/S").
+  themselves, as a chemist writes them ("3D", "R/S"). "3D" is drawn in
+  lines, as Meno's own icons are (*Drawn as Quick Add's are*, below), not
+  set in type: the menu and the selection's 3D button draw the same paths
+  (`make3dIcon`).
 - **Each its own.** No two actions share an icon: Energy window and Check
   structures, Populations and Descriptors, As conformers and Enumerate each
   have their own; sparkles are Generate's alone, a funnel is Filter's.

@@ -7,10 +7,9 @@ import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { drawnBox } from "../../../../utils/importers";
 import { blocksOf } from "../chem/make3d";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
-import { MAKE3D_LETTERS } from "../make3dLetters";
+import { MAKE3D_ICON_PATHS } from "../make3dIcon";
 import { MENU_ICONS } from "../menuIcons";
-import { lettersAt, pageLetters } from "../pageGl/icons";
-import { FAMILY } from "../pageGl/texts";
+import { pageIconDrawing } from "../pageGl/icons";
 import type { Model } from "../store/types";
 import { pageLength } from "../utils/pageScale";
 import { SET_PAD } from "../workflow/look";
@@ -120,24 +119,20 @@ describe("the 3D button of a selection: where it stands", () => {
   });
 });
 
-describe("the 3D button's letters", () => {
-  it("are the menu's icon's: its face, weight, spacing, size and place on its box, read from the same numbers", () => {
-    const icon = renderToStaticMarkup(MENU_ICONS.make3d);
-    expect(icon).toContain(`viewBox="0 0 ${MAKE3D_LETTERS.box} ${MAKE3D_LETTERS.box}"`);
-    expect(icon).toContain(`x="${MAKE3D_LETTERS.x}"`);
-    expect(icon).toContain(`y="${MAKE3D_LETTERS.baseline}"`);
-    expect(icon).toContain(`font-weight="${MAKE3D_LETTERS.weight}"`);
-    expect(icon).toContain(`font-size="${MAKE3D_LETTERS.size}"`);
-    expect(icon).toContain(`letter-spacing="${MAKE3D_LETTERS.letterSpacing}"`);
-    expect(icon).toContain(`>${MAKE3D_LETTERS.text}</text>`);
-    // (the page's: the very same numbers, drawn in the app's own face at the atlas's size)
-    expect(pageLetters("make3d")).toBe(MAKE3D_LETTERS);
-    const at = lettersAt(MAKE3D_LETTERS, 96, FAMILY);
-    expect(at.font).toBe(`${MAKE3D_LETTERS.weight} ${MAKE3D_LETTERS.size * 4.8}px ${FAMILY}`);
-    expect(at.x).toBeCloseTo(MAKE3D_LETTERS.x * 4.8, 9);
-    expect(at.y).toBeCloseTo(MAKE3D_LETTERS.baseline * 4.8, 9);
-    expect(at.spacingPx).toBe(0);
-    expect(FAMILY.startsWith('"IBM Plex Sans"')).toBe(true);
+describe("the 3D button's icon", () => {
+  it("is the menu's icon: the same paths, drawn in lines on the 20-unit square as Meno's own icons are, from one home", () => {
+    const menu = renderToStaticMarkup(MENU_ICONS.make3d);
+    for (const d of MAKE3D_ICON_PATHS) expect(menu).toContain(`d="${d}"`);
+    expect(menu).toContain('viewBox="0 0 20 20"');
+    expect(menu).toContain('fill="none"');
+    expect(menu).toContain('stroke-width="1.8"');
+    expect(menu).toContain('stroke-linecap="round"');
+    expect(menu).toContain('stroke-linejoin="round"');
+    expect(menu).not.toContain("<text");
+    // (the page's: the very same drawing, at the size it is asked for)
+    const page = renderToStaticMarkup(pageIconDrawing("make3d")!(20));
+    expect(page).toBe(menu);
+    expect(renderToStaticMarkup(pageIconDrawing("make3d")!(96))).toContain('width="96"');
   });
 });
 

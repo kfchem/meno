@@ -1122,11 +1122,12 @@ is not shown just then (one atom selected; a part) - and, where a
 structure shown magnified would bring its mark onto the button as the
 page is zoomed out, just clear above the mark (`make3dButtonAt`,
 `make3dButtonHigh`). It is white, with no line round it: a shadow in two
-layers gives it its edge - a close, dark one just under its rim (0.5 page
-pixels down, 0.8 blurred, black at 30 %) and a wider, softer one below
-(3 down, 5 blurred, black at 16 %). It shows the menu's own "3D" - the
-same face, weight and spacing, from the same numbers (`MAKE3D_LETTERS`),
-at 0.9 of the menu's size. It grows and shrinks with the page as the
+layers gives it its edge, soft with no hard line - a close one just under
+its rim (0.5 page pixels down, 1.6 blurred, black at 20 %) and a wider one
+below (3 down, 6 blurred, black at 18 %). It shows the menu's own "3D",
+drawn in lines as Meno's own icons are - the same paths
+(`MAKE3D_ICON_PATHS`), its 20-unit square 0.82 page pixels a unit, its
+ink some half the button's width. It grows and shrinks with the page as the
 handle does (its radius `MAKE3D_BUTTON_PX`, 12 page pixels). It comes into
 view fading in (`TAU.base`) and growing on a spring (`SPRING_POP`), a
 little past its size once before it settles - eased there with no swell
