@@ -633,10 +633,15 @@ with the bond to atom 4 behind the plane of atoms 1, 2 and 3, 1 where they
 turn clockwise, 2 where counterclockwise; 3 for a centre at a wavy bond
 (`lib/chem/ctfileParity`). It is worked out from the wedges the file
 carries, so the two never disagree: a reader that takes the parity finds
-what one that reads the wedges finds. Not written: a parity for a centre
-by its lone pair (the text defines it for four atoms only), and the 3 the
-text gives an unmarked stereocentre - such an atom is written 0, as a
-centre the drawing does not mark (telling a stereocentre from a centre of
+what one that reads the wedges finds. The centres and their hydrogens are
+those Meno reads everywhere else: each atom's hydrogens as the core counts
+them (an H-phosphinate's P(V) carries one, its fourth group), and a centre
+at a wavy bond wherever the core finds a place for a stereocentre - a
+carbon of four groups, and a sulfoxide's S or a phosphine's P by its lone
+pair, each written 3. Not written: a 1 or 2 for a centre by its lone pair
+(the text numbers four atoms round a centre), and the 3 the text gives an
+unmarked stereocentre - such an atom is written 0, as a centre the drawing
+does not mark (telling a stereocentre from a centre of
 two alike groups is the identity's search, not the writer's). A wedge
 that sets nothing (an isopropyl's CH) has its parity as any wedge, the
 file stating what the drawing states (2026-11-20; before, every atom's
