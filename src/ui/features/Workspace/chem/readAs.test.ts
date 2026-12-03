@@ -39,8 +39,6 @@ const READ_ALREADY_VALENCE: Record<string, number> = {
   "ui/features/Workspace/store/slices/uiSlice.ts": 1,
   // (a figure's label read as an element, `read.kind === "element"`)
   "ui/features/Workspace/utils/figures.ts": 1,
-  // (a SMILES's atoms: no drawing's)
-  "ui/features/Workspace/utils/smilesDrawn.ts": 1,
   // (a carbon, by its symbol, in a structure whose labels are drawn out first: a ring's group's kind for Draw as chair)
   "ui/features/Workspace/projections/fromFlat.ts": 1,
 };

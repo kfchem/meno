@@ -431,7 +431,11 @@ Given only where the person has let the conversation propose changes
   lies wholly inside the frame; else clear of what is there (`clearSpot`);
   else - the frame full - nothing: it is refused, saying the frame has no
   room left (`NO_ROOM`). Nothing is ever put over what lies there (a piece
-  over another reads as a mistake), nor outside the frame;
+  over another reads as a mistake), nor outside the frame. The H's the
+  SMILES writes on an atom in brackets are checked against those the page
+  counts there, as it counts them on any drawing: where they are the same
+  ([PH](=O)(O)O's one H on its P(V)) the atom is drawn as any other; where
+  they are not ([NH3] on a metal) the atom keeps them as its valence;
 - `put_arrow`, `put_plus` and `put_text` likewise;
 - `add_step` adds a step, with Settings' defaults, of a kind its doer fills,
   in the frame's room, or is refused likewise;
