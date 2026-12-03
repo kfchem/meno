@@ -3,8 +3,9 @@
  * *The configuration kept*): each centre's neighbours and sense, each double bond's two refs and whether they are on one side, each axis's
  * sense - or "open", where the drawing says it is not known (a wavy bond, an "either" double bond), or unread, with why, where its marks
  * say nothing readable. Kept after every change (configuration/watch), saved with the drawing and carried with it when copied; what an
- * edit changed is said against what is kept. No reader of configuration takes it yet: identity, Clean-up, R and S, 3D and the files
- * still read the marks (phase 3). Pure: no DOM, no store.
+ * edit changed is said against what is kept. Where a drawing keeps any, its readers take what is kept where they took what its marks
+ * say (`keptAsDrawn`): identity and R and S (chem/identityOf), Clean-up's layout (chem/engineLayout `layoutJob`), and 3D and the
+ * files (chem/drawing `forFlatReaders`). Pure: no DOM, no store.
  */
 import { lowestOthers, saidOf, type Said } from "../../../../lib/chem/perception/stereo/compare";
 import type { DrawnStereo } from "../../../../lib/chem/perception/stereo/from2d";

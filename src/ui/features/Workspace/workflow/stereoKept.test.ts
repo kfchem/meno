@@ -110,7 +110,7 @@ describe("the one comparison of two drawings' configurations, unit by unit", () 
     expect(alikePlain(t, made(2), new Map())).toBe(made(2));
   });
 
-  it("leaves a ring's centres alike in both drawings as they were: cis-1,4-dimethylcyclohexane's wedges are kept", () => {
+  it("leaves a ring's centres told apart only by each other as they were: cis-1,4-dimethylcyclohexane's wedges are kept", () => {
     const m = drawnFromSmiles("C[C@H]1CC[C@@H](C)CC1");
     expect(changesFrom(m, m, new Map())).toEqual([]);
     expect(alikePlain(m, m, new Map())).toBe(m);

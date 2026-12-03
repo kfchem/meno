@@ -32,6 +32,7 @@ import { hydrogensFolded, metalHydrogensDrawn, plainHydrogenAtoms } from "./perc
 import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
+import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
 import { notStatedAt, notStatedText } from "./ligandsNotStated";
 
 // (identity's fill of what sets nothing: the core's, perception/stereo/units)
@@ -181,39 +182,112 @@ function written(g: LayoutInput): { text: string; complete: boolean } {
 export type GivenPlace = { kind: "centre" | "bond" | "axis" | "cumulated"; at: number };
 
 /**
- * Which configurations given in `input` set something - its units (foundation part 13): turned over, the structure writes
- * another identity. One that sets nothing (a wedge at an isopropyl's CH, a cis or trans drawn on a CH=C(CH3)2) writes the
- * same. The structure as drawn is written once,
- * on the first ask; each ask writes it turned. Where a search was not complete two texts may be one structure, so a place is
- * then taken to set something: never the other way.
+ * A place of identity's input a configuration is or can be given at: as `GivenPlace`, or an axis (an allene's, a biaryl's) or an odd
+ * cumulene's run by its two ends, given or not.
  */
-export function unitsOf(input: IdentityInput): (place: GivenPlace) => boolean {
+export type Place = GivenPlace | { kind: "axis" | "cumulated"; ends: readonly [number, number] };
+
+/**
+ * Which configurations given in `input` set something - its units (foundation part 13): turned over (`waysAt`), the structure writes
+ * another identity. One that sets nothing (a wedge at an isopropyl's CH, a cis or trans drawn on a CH=C(CH3)2) writes the same; where
+ * none is given, nothing is set. The structure as drawn is written once, on the first ask; each ask writes it turned. Where a search
+ * was not complete two texts may be one structure, so a place is then taken to set something: never the other way. A place not given
+ * is asked of `waysAt` - each sense of it written - as the page's menu asks it (chem/candidatesDrawn), off the drawing's thread.
+ */
+export function unitsOf(input: IdentityInput): (place: Place) => boolean {
   let drawn: string | null = null;
   return (place) => {
-    const turned = turnedAt(input, place);
-    if (!turned) return false;
+    const ways = waysAt(input, place);
+    if (ways.length !== 2 || ways[0] !== input) return false;
     drawn ??= identity(input).text;
-    return identity(turned).text !== drawn;
+    return identity(ways[1]).text !== drawn;
   };
 }
 
-/** `input` with the configuration at `place` turned over, or null where none is given there. */
-function turnedAt(input: IdentityInput, place: GivenPlace): IdentityInput | null {
-  const at = place.at;
+/**
+ * `input` with the configuration at `place` each way: as given (`input` itself) and turned over, or, none given, each sense of one -
+ * a centre's neighbours in their order, its H not drawn last; a double bond's, an axis's or a run's first group on each end besides
+ * the other end and the run's own double bonds. None where no configuration can be given there (an end with no group).
+ */
+export function waysAt(input: IdentityInput, place: Place): IdentityInput[] {
+  const around: { to: number; order: number }[][] = input.atoms.map(() => []);
+  for (const b of input.bonds) {
+    around[b.a].push({ to: b.b, order: b.order });
+    around[b.b].push({ to: b.a, order: b.order });
+  }
+  // (a group on an end, besides `not` and the run's own double bonds)
+  const groupOf = (end: number, not: number) => around[end].find((e) => e.to !== not && e.order !== 2)?.to;
   if (place.kind === "centre") {
+    const at = place.at;
     const t = input.atoms[at]?.tetra;
-    return t ? { ...input, atoms: input.atoms.map((a, i) => (i === at ? { ...a, tetra: { ...t, volume: t.volume > 0 ? -1 : 1 } } : a)) } : null;
+    if (!input.atoms[at]) return [];
+    const given = t ?? { neighbours: [...around[at].map((e) => e.to), ...((input.atoms[at].hs ?? 0) ? [-1] : [])], volume: 1 as const };
+    const turned = (v: 1 | -1) => ({ ...input, atoms: input.atoms.map((a, i) => (i === at ? { ...a, tetra: { ...given, volume: v } } : a)) });
+    return t ? [input, turned(t.volume > 0 ? -1 : 1)] : [turned(1), turned(-1)];
   }
   if (place.kind === "bond") {
-    const st = input.bonds[at]?.stereo;
-    return st ? { ...input, bonds: input.bonds.map((b, i) => (i === at ? { ...b, stereo: { ...st, cis: !st.cis } } : b)) } : null;
+    const b = input.bonds[place.at];
+    if (!b) return [];
+    const st = b.stereo;
+    // (a group on each end: its first neighbour but the other end)
+    const p = around[b.a].find((e) => e.to !== b.b)?.to;
+    const q = around[b.b].find((e) => e.to !== b.a)?.to;
+    if (!st && (p == null || q == null)) return [];
+    const sides = (refs: readonly [number, number], cis: boolean) => ({ ...input, bonds: input.bonds.map((x, k) => (k === place.at ? { ...x, stereo: { refs, cis } } : x)) });
+    return st ? [input, sides(st.refs, !st.cis)] : [sides([p!, q!], true), sides([p!, q!], false)];
   }
+  const key = (xs: readonly number[]) => [...xs].sort((u, v) => u - v).join(",");
   if (place.kind === "axis") {
-    const x = input.axes?.[at];
-    return x ? { ...input, axes: input.axes!.map((y, i) => (i === at ? { ...y, sense: x.sense > 0 ? -1 : 1 } : y)) } : null;
+    const axes = input.axes ?? [];
+    const k = "at" in place ? place.at : axes.findIndex((x) => key(x.atoms) === key(place.ends));
+    const x = axes[k];
+    if (x) return [input, { ...input, axes: axes.map((y, i) => (i === k ? { ...y, sense: x.sense > 0 ? -1 : 1 } : y)) }];
+    if ("at" in place) return [];
+    const [e, f] = place.ends;
+    const p = groupOf(e, f);
+    const q = groupOf(f, e);
+    if (p == null || q == null) return [];
+    return ([1, -1] as const).map((sense) => ({ ...input, axes: [...axes, { atoms: [e, f] as const, refs: [p, q] as const, sense }] }));
   }
-  const c = input.cumulated?.[at];
-  return c ? { ...input, cumulated: input.cumulated!.map((y, i) => (i === at ? { ...y, cis: !c.cis } : y)) } : null;
+  const runs = input.cumulated ?? [];
+  const k = "at" in place ? place.at : runs.findIndex((x) => key(x.atoms) === key(place.ends));
+  const x = runs[k];
+  if (x) return [input, { ...input, cumulated: runs.map((y, i) => (i === k ? { ...y, cis: !x.cis } : y)) }];
+  if ("at" in place) return [];
+  const [e, f] = place.ends;
+  const p = groupOf(e, -1);
+  const q = groupOf(f, -1);
+  if (p == null || q == null) return [];
+  return [true, false].map((cis) => ({ ...input, cumulated: [...runs, { atoms: [e, f] as const, refs: [p, q] as const, cis }] }));
+}
+
+/**
+ * Where two groups at a place of `input` are alike, by `input`'s atoms (perception/stereo/alike `alikeIn`, the one test), asked of the
+ * structure as identity compares it (`compared`: its plain hydrogens folded in - a plain H drawn is one of its atom's hydrogens, a pair
+ * of them -1 -, its aromatic rings as one form, its end chalcogens as one form) with every configuration it gives: so that what it says
+ * alike, identity writes alike. An atom that is a plain hydrogen has no groups.
+ */
+export function groupsAlike(input: IdentityInput): AlikeTest {
+  const { groups: _groups, ...drawn } = input;
+  const plain = plainHydrogenAtoms(drawn);
+  // (each atom's place in identity's form, and back: its plain hydrogens are none of its atoms; a metal's hydrogens drawn come last)
+  const place: number[] = [];
+  const back: number[] = [];
+  plain.forEach((h, i) => {
+    place.push(h ? -1 : back.length);
+    if (!h) back.push(i);
+  });
+  let test: AlikeTest | null = null;
+  const asked = () => (test ??= alikeIn(compared(drawn)));
+  const pairs = (at: number, besides?: number): (readonly [number, number])[] => {
+    const a = place[at] ?? -1;
+    const b = besides == null ? undefined : (place[besides] ?? -1);
+    if (a < 0 || b === -1) return [];
+    return asked()
+      .pairs(a, b)
+      .map(([x, y]) => [x < 0 ? -1 : (back[x] ?? -1), y < 0 ? -1 : (back[y] ?? -1)] as const);
+  };
+  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs });
 }
 
 /**

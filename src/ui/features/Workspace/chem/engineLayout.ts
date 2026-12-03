@@ -18,7 +18,7 @@ import { buildTextLabels, labelHulls, labelSetOf, labelTrims, layoutMolecule, sh
 import { chemistry } from "../../../../lib/chem/molecule";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { readStereo, straightEnds, unreadWhy } from "../../../../lib/layout/drawn";
-import { againstLowest, compared, saidOf, type Difference, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
+import { againstLowest, compared, saidOf, type Alike, type Difference, type Question, type Said, type SaidCentre } from "../../../../lib/chem/perception/stereo/compare";
 import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { arrangedCentre, pairingDrawn } from "../../../../lib/chem/arrangement";
 import { lonePairCentres } from "../../../../lib/chem/lonePairCentres";
@@ -991,11 +991,15 @@ function drawnAs(m: Model, style: DrawingStyle) {
 function stereoDiffers(part: Model, change: Relayout, job: LayoutJob): "changed" | "gained" | null {
   const doc = { ...emptyWorkspaceDocument(), model: part, nextId: nextFree(part) };
   // (what was given is what must be shown: each unit as given, and none more - not what the drawing given with it read)
-  if (job.stated) return stereoAgainst(statedOf(job, part), stereoOf(relayout(doc, change).model));
+  if (job.stated) {
+    const after = relayout(doc, change).model;
+    return stereoAgainst(statedOf(job, part), stereoOf(after), { was: alikeIn(part), now: alikeIn(after) });
+  }
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const cumulated = new Set((job.input.cumulated ?? []).map((x) => pair(job.ids[x.atoms[0]], job.ids[x.atoms[1]])));
   const axes = new Set((job.input.axes ?? []).map((ax) => pair(job.ids[ax.atoms[0]], job.ids[ax.atoms[1]])));
   return stereoChange(
+    "configuration changed",
     part,
     relayout(doc, change).model,
     {
@@ -1028,10 +1032,12 @@ function boundRingDoubles(part: Model, job: Pick<LayoutJob, "bound">): string[] 
 /**
  * Whether a drawing `after` shows the stereochemistry `was` shows - its
  * centres, double bonds and axes, by atom id - and none `was` does not
- * state (`stereoChange`).
+ * state (`stereoChange`): the drawing's question, every group still on the
+ * face it was drawn on, a wedge that states nothing too (as Draw as chair,
+ * a chair's flip and a Newman projection's turn must keep it).
  */
 export function sameStereo(was: Model, after: Model): boolean {
-  return stereoChange(was, after) === null;
+  return stereoChange("faces kept", was, after) === null;
 }
 
 /**
@@ -1043,14 +1049,16 @@ export function sameStereo(was: Model, after: Model): boolean {
  * which would be the layout's choice, not the structure's; null where it
  * shows the same. Only where `was` is drawn: atoms not yet placed - all on
  * one point, a SMILES's before it is laid out - state nothing to keep.
+ * `question`: lib/chem/perception/stereo/compare `Question` - Clean-up's
+ * check asks whether a configuration changed.
  */
-function stereoChange(was: Model, after: Model, asked?: { centres: Set<number>; doubles: Set<string>; axes: Set<string> }, given?: { doubles: Set<string>; axes: Set<string> }): "changed" | "gained" | null {
+function stereoChange(question: Question, was: Model, after: Model, asked?: { centres: Set<number>; doubles: Set<string>; axes: Set<string> }, given?: { doubles: Set<string>; axes: Set<string> }): "changed" | "gained" | null {
   const place = new Map(was.atoms.map((a) => [a.id, a]));
   const drawnApart = (...ids: number[]) => ids.some((id) => ids.some((other) => Math.hypot(place.get(id)!.x - place.get(other)!.x, place.get(id)!.y - place.get(other)!.y) > 1e-6));
   const now = stereoOf(after);
   const before = stereoOf(was);
   // (as the one comparison is meant: a unit at an atom two of whose groups are alike, either side, is none there)
-  const differences = compared(before, now, new Map(), { was: alikeIn(was, before), now: alikeIn(after, now) });
+  const differences = compared(before, now, new Map(), { was: alikeIn(was), now: alikeIn(after) }, question);
   const key = (d: Difference) => (d.kind === "centre" ? "" : `${Math.min(...d.at)},${Math.max(...d.at)}`);
   // (an odd cumulene's cis or trans, an axis, the structure's own text gives: what its drawing said of it is not kept)
   const givenHere = (d: Difference) => (d.kind === "double" ? given?.doubles.has(key(d)) : d.kind === "axis" ? given?.axes.has(key(d)) : false);
@@ -1095,9 +1103,14 @@ export function statedOf(job: LayoutJob, part: Model): StereoShown {
   return { centres, doubles, axes, hydrogens: drawn.hydrogens, plain: new Set() };
 }
 
-/** How the stereochemistry `now` shows differs from `stated` (lib/chem/perception/stereo/compare `compared`): "changed" where a unit is lost, turned or no longer one, "gained" where `now` shows one not stated. */
-export function stereoAgainst(stated: StereoShown, now: StereoShown): "changed" | "gained" | null {
-  const differences = compared(stated, now);
+/**
+ * How the stereochemistry `now` shows differs from `stated` (lib/chem/perception/stereo/compare `compared`): "changed" where a unit is
+ * lost, turned or no longer one, "gained" where `now` shows one not stated. Asked whether a configuration changed: a unit at an atom two
+ * of whose groups are alike (`alike`, chem/alikeGroups, of each drawing) is none either side, and one stated where two were alike
+ * said nothing.
+ */
+export function stereoAgainst(stated: StereoShown, now: StereoShown, alike?: { was: Alike; now: Alike }): "changed" | "gained" | null {
+  const differences = compared(stated, now, new Map(), alike, "configuration changed");
   return differences.some((d) => d.how !== "closed") ? "changed" : differences.length ? "gained" : null;
 }
 

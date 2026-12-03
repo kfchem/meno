@@ -10,10 +10,11 @@
  */
 import type { Bond, Model } from "../store/types";
 import { IN_LINE } from "../../../../lib/chem/perception/stereo/from2d";
-import { symmetryClasses } from "../../../../lib/chem/perception/symmetry";
+import { groupsAlike } from "../../../../lib/chem/identity";
+import { drawnRoundMetal } from "../../../../lib/chem/perception/elements";
+import { factsOf } from "../../../../lib/chem/perception/facts";
 import { identityInputOf } from "../chem/identityOf";
 import { fragmentOf } from "../chem/cleanUp";
-import { isMetal } from "../../../../lib/layout/perceive";
 import { readAs } from "../chem/drawing";
 
 /** How far, across, a centre of one Fischer projection may lie from the line through its topmost and lowest, in a bond's length. */
@@ -24,9 +25,10 @@ const plain = (b: Bond) => b.order === 1 && (!b.stereo || b.stereo === "none") &
 
 /**
  * The centres of the structure holding `at` drawn as a Fischer projection: each an atom of four plain bonds, in no ring, that lie as a
- * plus on the page's axes (each within the reader's `IN_LINE` of level or upright, one each way), its four groups unlike (by the
- * structure's own classes, as a stereocentre's are), or only its two upright ones alike, each holding such a cross (a centre told by
- * the configurations about it); a cross that is neither is left as it is - and all of them in one upright line.
+ * plus on the page's axes (each within the reader's `IN_LINE` of level or upright, one each way), the atom no metal ligands are drawn
+ * round (the core's `drawnRoundMetal`, of what the atom is read as: a typed "Pr" is a propyl, not praseodymium), no two of its groups alike (lib/chem/identity `groupsAlike`, the one test), or only its two upright
+ * ones, each holding such a cross (a centre told by the configurations about it); a cross that is neither is left as it is - and all of
+ * them in one upright line.
  * None, where there are none, or where such centres do not lie one above another. Each with its two level bonds, by id.
  */
 export function fischerCentres(model: Model, at: number): { atom: number; level: [number, number] }[] {
@@ -36,29 +38,17 @@ export function fischerCentres(model: Model, at: number): { atom: number; level:
   const atomOf = new Map(part.atoms.map((a) => [a.id, a]));
   const bondsAt = new Map<number, Bond[]>();
   for (const b of part.bonds) for (const e of [b.a, b.b]) (bondsAt.get(e) ?? bondsAt.set(e, []).get(e)!).push(b);
-  const inRing = (b: Bond) => {
-    // (another way from one end to the other, not by this bond)
-    const seen = new Set([b.a]);
-    const todo = [b.a];
-    while (todo.length) {
-      const n = todo.pop()!;
-      for (const o of bondsAt.get(n) ?? []) {
-        if (o === b) continue;
-        const m = o.a === n ? o.b : o.a;
-        if (m === b.b) return true;
-        if (!seen.has(m)) {
-          seen.add(m);
-          todo.push(m);
-        }
-      }
-    }
-    return false;
-  };
+  // (the structure as identity reads it - its rings, where its groups are alike - read where a cross is met)
+  let read: ReturnType<typeof identityInputOf> | null = null;
+  const readOf = () => (read ??= identityInputOf(part));
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const bondIndex = new Map(part.bonds.map((b, k) => [b.id, k]));
+  const inRing = (b: Bond) => factsOf(readOf().input).inRing[readOf().bondAt[bondIndex.get(b.id)!] ?? -1] ?? false;
   const crosses: { atom: number; x: number; y: number; level: [number, number]; upright: [number, number]; sides: [number, number] }[] = [];
   for (const a of part.atoms) {
     const bs = bondsAt.get(a.id) ?? [];
     // (a metal drawn as a plus is no Fischer projection's centre: it is read as it is drawn, square planar where it surely is)
-    if (bs.length !== 4 || isMetal(readAs(a)) || !bs.every(plain)) continue;
+    if (bs.length !== 4 || drawnRoundMetal.has(readAs(a)) || !bs.every(plain)) continue;
     // (each bond's way from the centre: level, one each side; upright, one each side)
     const ways = bs.map((b) => {
       const o = atomOf.get(b.a === a.id ? b.b : b.a)!;
@@ -75,13 +65,11 @@ export function fischerCentres(model: Model, at: number): { atom: number; level:
     crosses.push({ atom: a.id, x: a.x, y: a.y, level: [right[0].b.id, left[0].b.id], upright: [up[0].other, down[0].other], sides: [right[0].other, left[0].other] });
   }
   if (!crosses.length) return [];
-  // (its four groups unlike, as a stereocentre's are: by the structure's classes, each group the class of the atom it begins at; a
-  // cross that is no stereocentre - two of its groups alike - is left as it is)
-  const { input } = identityInputOf(part);
-  const classes = symmetryClasses(input);
-  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
-  const classOf = (id: number) => classes[index.get(id)!];
-  const taken = new Set(crosses.filter((c) => new Set([...c.upright, ...c.sides].map(classOf)).size === 4).map((c) => c.atom));
+  // (no two of its four groups alike, as a stereocentre's are not: the one test, of the structure as drawn - no cross states anything
+  // yet; a cross that is no stereocentre - two of its groups alike - is left as it is)
+  const alike = groupsAlike(readOf().input);
+  const pairsAt = (c: (typeof crosses)[number]) => alike.pairs(index.get(c.atom)!);
+  const taken = new Set(crosses.filter((c) => !pairsAt(c).length).map((c) => c.atom));
   // (and a cross whose only alike pair is its two upright groups, each holding a cross taken - the middle of ribitol, of xylitol: alike
   // by constitution, told apart by the configurations about it - taken too, for the CIP to judge: it reads such a centre r or s, or
   // none where it is no centre, as in D-arabinitol; found in review)
@@ -106,9 +94,10 @@ export function fischerCentres(model: Model, at: number): { atom: number; level:
     grew = false;
     for (const c of crosses) {
       if (taken.has(c.atom)) continue;
-      const [u, d] = c.upright.map(classOf);
-      const [r, l] = c.sides.map(classOf);
-      const onlyUpright = u === d && new Set([u, r, l]).size === 3;
+      // (its one pair of alike groups its two upright ones)
+      const pairs = pairsAt(c);
+      const upright = c.upright.map((id) => index.get(id)!);
+      const onlyUpright = pairs.length === 1 && pairs[0].every((x) => upright.includes(x));
       if (onlyUpright && c.upright.every((n) => holds(c.atom, n))) {
         taken.add(c.atom);
         grew = true;

@@ -31,7 +31,7 @@ export function changesFrom(template: Model, product: Model, took: ReadonlyMap<n
   const ours = (d: Difference) => (d.kind === "centre" ? t.atoms.has(d.at) : t.atoms.has(d.at[0]) && t.atoms.has(d.at[1]));
   // (a unit closed at the template's atoms only: one a group brings, drawn as the group was given, is the group's)
   const now = saidOf(product);
-  return compared(t.said, now, took, { was: t.alike, now: alikeIn(product, now) }).filter((d) => d.how !== "closed" || ours(d));
+  return compared(t.said, now, took, { was: t.alike, now: alikeIn(product) }, "configuration changed").filter((d) => d.how !== "closed" || ours(d));
 }
 
 /**
@@ -45,7 +45,7 @@ function templateRead(template: Model): { atoms: ReadonlySet<number>; said: Said
   let found = read.get(template);
   if (!found) {
     const said = saidOf(template);
-    found = { atoms: new Set(template.atoms.map((a) => a.id)), said, alike: alikeIn(template, said) };
+    found = { atoms: new Set(template.atoms.map((a) => a.id)), said, alike: alikeIn(template) };
     read.set(template, found);
   }
   return found;

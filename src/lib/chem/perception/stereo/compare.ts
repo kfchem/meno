@@ -17,7 +17,7 @@
  *
  * It compares what the reader reads, not two identities: no canonical
  * order, nothing of the structure's symmetry but what the caller passes as
- * `alike`.
+ * `alike` - the one test (./alike `alikeIn`).
  */
 import { parity } from "./geometry";
 import type { DrawnAtom, DrawnBond, DrawnStereo } from "./from2d";
@@ -125,6 +125,15 @@ export function againstLowest(drawn: readonly DrawnBond[], ids: readonly number[
 }
 
 /**
+ * What a comparison of two readings asks (`compared`). "configuration changed", the chemical question: was a configuration changed? A
+ * unit at an atom two of whose groups were alike in the earlier reading stated nothing - a wedge at an isopropyl's CH, or at a ring
+ * carbon with two methyls - so losing or turning it changes nothing. "faces kept", the drawing's question: is every group still on the
+ * face it was drawn on? Every unit drawn is compared, alike or not: a drawing redrawn as a chair puts the methyl drawn on a wedge up
+ * even where the wedge states nothing.
+ */
+export type Question = "configuration changed" | "faces kept";
+
+/**
  * How `now` differs from `was`, unit by unit (see the file's header):
  * each unit of `was` inverted, opened or no longer one, each of `now` not
  * in `was` closed - in that order, centres, then double bonds, then axes.
@@ -132,18 +141,23 @@ export function againstLowest(drawn: readonly DrawnBond[], ids: readonly number[
  * group's atom. A unit is `alike` where two of an atom's groups are alike
  * in `now` and were not in `was` - two H, or as `alike` says for each
  * drawing (`besides`, the partner across a double bond or an axis, left
- * out): a ring's two branches alike in both (cis-1,4-dimethylcyclohexane's)
- * leave a unit as it was. Empty where both say the same.
+ * out). `question` says what is asked (`Question`): whether every group
+ * is still on the face it was drawn on, the default, or whether a
+ * configuration changed. Empty where both say the same.
  */
-export function compared(was: Said, now: Said, took: ReadonlyMap<number, number> = new Map(), alike?: { was: Alike; now: Alike }): Difference[] {
+export function compared(was: Said, now: Said, took: ReadonlyMap<number, number> = new Map(), alike?: { was: Alike; now: Alike }, question: Question = "faces kept"): Difference[] {
   const out: Difference[] = [];
   const twoH = (s: Said, at: number) => (s.hydrogens.get(at) ?? 0) >= 2;
   const alikeIn = (s: Said, test: Alike | undefined, at: number, besides?: number) => twoH(s, at) || !!test?.(at, besides);
   // (no unit now: alike now - and, for a unit `was` had, not alike there)
   const noUnit = (at: number, besides?: number) => alikeIn(now, alike?.now, at, besides);
   const noLonger = (at: number, besides?: number) => noUnit(at, besides) && !alikeIn(was, alike?.was, at, besides);
+  // (asked whether a configuration changed: a unit at an atom two of whose groups were alike in `was` said nothing, and nothing of it
+  //  is compared. Asked whether each group is on its face, it is compared as drawn)
+  const saidNothing = (at: number, besides?: number) => question === "configuration changed" && alikeIn(was, alike?.was, at, besides);
   for (const [c, t] of was.centres) {
     const u = now.centres.get(c);
+    if (saidNothing(c)) continue;
     if (noLonger(c)) {
       out.push({ kind: "centre", at: c, how: "alike" });
       continue;
@@ -164,6 +178,7 @@ export function compared(was: Said, now: Said, took: ReadonlyMap<number, number>
   const pairs = (kind: "double" | "axis", before: ReadonlyMap<string, unknown>, after: ReadonlyMap<string, unknown>, same: (key: string) => boolean) => {
     for (const key of before.keys()) {
       const at = endsOf(key);
+      if (saidNothing(at[0], at[1]) || saidNothing(at[1], at[0])) continue;
       if (noLonger(at[0], at[1]) || noLonger(at[1], at[0])) out.push({ kind, at, how: "alike" });
       else if (!after.has(key)) out.push({ kind, at, how: "opened" });
       else if (!same(key)) out.push({ kind, at, how: "inverted" });

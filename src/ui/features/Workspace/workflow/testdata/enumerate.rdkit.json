@@ -631,7 +631,7 @@
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #4",
-   "molfile": "68752f6a2c4bbf3478cbbdb9a58c6956c12813ced6838d44addfeebc5771919b",
+   "molfile": "27b6dd0bab4dac5520ccab3a7836ee7793cea5a90bb887b3f8ded6215fd8e98e",
    "smiles": "CC1CCC(C)(C)CC1",
    "expected": "CC1CCC(C)(C)CC1"
   },
@@ -685,7 +685,7 @@
   },
   {
    "name": "differential: C[C@H]1CC[C@@H](C)CC1 #13",
-   "molfile": "403b1551376b2aaac6d5e05eec5224ef67526f62a9dabee67fd98100d0d54d6f",
+   "molfile": "7ae08879fdd4e41a3a4912d1da29ceca59cac9996e3abd6f19e7dceeb85d1c7d",
    "smiles": "CC1CCC(C)(C)CC1",
    "expected": "CC1CCC(C)(C)CC1"
   },
