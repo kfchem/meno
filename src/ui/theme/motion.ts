@@ -60,6 +60,26 @@ export const TAU = {
 /** The spring of things that swell and settle: the 3D viewer's. */
 export const SPRING = { stiffness: 150, damping: 15 } as const;
 
+/** The spring of a button on the page coming into view: quicker than `SPRING`, one small swell past its size before it settles. */
+export const SPRING_POP = { stiffness: 380, damping: 18 } as const;
+
+/**
+ * A value on a spring (unit mass) towards `target`, and its speed, `dt`
+ * seconds on - in steps of at most a 240th of a second, so that a slow frame
+ * takes it no differently from several quick ones.
+ */
+export function sprung(value: number, velocity: number, target: number, dt: number, spring: { stiffness: number; damping: number }): { value: number; velocity: number } {
+  const steps = Math.max(1, Math.ceil(dt * 240));
+  const h = dt / steps;
+  let x = value;
+  let v = velocity;
+  for (let i = 0; i < steps; i++) {
+    v += (-spring.stiffness * (x - target) - spring.damping * v) * h;
+    x += v * h;
+  }
+  return { value: x, velocity: v };
+}
+
 /** `current` one step `dt` (seconds) nearer `target`, following with time constant `tau`. */
 export function follow(current: number, target: number, dt: number, tau: number): number {
   return target + (current - target) * Math.exp(-dt / tau);

@@ -15,7 +15,8 @@ import type { Model } from "../store/types";
 import { pageLength } from "../utils/pageScale";
 import { SET_PAD } from "../workflow/look";
 import { labelReach, selectionFrame } from "../workflow/selectionSet";
-import { MAKE3D_BUTTON_PX, MARK_HIGH_PX, make3dButtonAt, make3dButtonHigh, onMake3dButton, setMake3dButtonHit } from "./make3dButton";
+import { GROWN_FROM, MAKE3D_BUTTON_PX, MARK_HIGH_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
+import { SPRING_POP } from "../../../theme/motion";
 import { HANDLE_ABOVE, handleOf, selectionExtent } from "./selectionExtent";
 
 const R = pageLength(MAKE3D_BUTTON_PX);
@@ -137,5 +138,65 @@ describe("the 3D button's letters", () => {
     expect(at.y).toBeCloseTo(MAKE3D_LETTERS.baseline * 4.8, 9);
     expect(at.spacingPx).toBe(0);
     expect(FAMILY.startsWith('"IBM Plex Sans"')).toBe(true);
+  });
+});
+
+/** How large the button grows, frame by frame at `hz`, for `seconds`: each frame's time and scale. */
+function grows(hz: number, seconds: number, coming: boolean, from: Grown = { scale: GROWN_FROM, velocity: 0 }, still = false) {
+  const out: { t: number; scale: number }[] = [];
+  let g = from;
+  for (let i = 1; i <= Math.round(seconds * hz); i++) {
+    g = make3dGrown(g, coming, 1 / hz, still);
+    out.push({ t: i / hz, scale: g.scale });
+  }
+  return out;
+}
+
+describe("the 3D button's size as it comes and goes", () => {
+  it("comes into view on its spring, a stiffness of 380 and a damping of 18", () => {
+    expect(SPRING_POP).toEqual({ stiffness: 380, damping: 18 });
+  });
+
+  for (const hz of [60, 30]) {
+    it(`at ${hz} frames a second, swells once a little past its size and settles: never under where it began, within 0.005 of its size by 0.6 s and staying`, () => {
+      const frames = grows(hz, 2, true);
+      const peak = frames.reduce((a, b) => (b.scale > a.scale ? b : a));
+      expect(peak.scale).toBeGreaterThan(1.06);
+      expect(peak.scale).toBeLessThan(1.09);
+      expect(peak.t).toBeGreaterThan(0.1);
+      expect(peak.t).toBeLessThan(0.25);
+      for (const f of frames) expect(f.scale).toBeGreaterThanOrEqual(GROWN_FROM);
+      // (one dip under its size after the swell, and a small one)
+      const after = frames.filter((f) => f.t > peak.t);
+      expect(Math.min(...after.map((f) => f.scale))).toBeGreaterThan(0.98);
+      for (const f of frames) if (f.t >= 0.6) expect(Math.abs(f.scale - 1)).toBeLessThan(0.005);
+    });
+  }
+
+  it("goes with no swell: smaller at every frame, never larger than where it began going, its speed forgotten", () => {
+    for (const hz of [60, 30]) {
+      const from = { scale: 1.05, velocity: 2 };
+      const frames = grows(hz, 1, false, from);
+      let last = from.scale;
+      for (const f of frames) {
+        expect(f.scale).toBeLessThanOrEqual(last);
+        expect(f.scale).toBeGreaterThanOrEqual(GROWN_FROM);
+        last = f.scale;
+      }
+      expect(make3dGrown(from, false, 1 / hz, false).velocity).toBe(0);
+    }
+  });
+
+  it("shown again while going, starts from the size it has, at rest: no jump", () => {
+    const going = grows(60, 0.1, false, { scale: 1, velocity: 0 });
+    const at = going[going.length - 1].scale;
+    const back = make3dGrown({ scale: at, velocity: 0 }, true, 1 / 60, false);
+    expect(Math.abs(back.scale - at)).toBeLessThan(0.02);
+  });
+
+  it("where the system asks for less motion, comes in eased, with no swell past its size", () => {
+    const frames = grows(60, 2, true, undefined, true);
+    for (const f of frames) expect(f.scale).toBeLessThanOrEqual(1);
+    expect(frames[frames.length - 1].scale).toBe(1);
   });
 });

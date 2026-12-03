@@ -16,7 +16,7 @@ import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { make3dButtonAt } from "./make3dButton";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
-// (what is seen of it - its face, ring, shadow and letters - is not drawn here: only what takes the press)
+// (what is seen of it - its face, its shadow and its letters - is not drawn here: only what takes the press)
 vi.mock("../pageGl/PageIcons", () => ({ default: () => null }));
 vi.mock("../pageGl/PageShapes", () => ({ default: () => null }));
 

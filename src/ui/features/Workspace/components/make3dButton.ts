@@ -18,6 +18,7 @@ import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
 import { structuresOf, type Frame } from "../workflow/entries";
 import { selectionFrame } from "../workflow/selectionSet";
 import { handleOf, selectionExtent } from "./selectionExtent";
+import { SPRING_POP, TAU, follow, sprung } from "../../../theme/motion";
 
 /** The button's radius, in page pixels: it grows and shrinks with the page. */
 export const MAKE3D_BUTTON_PX = 12;
@@ -96,4 +97,30 @@ export function setMake3dButtonHit(store: object, hit: Make3dButtonHit): void {
 export function onMake3dButton(store: object, p: { x: number; y: number }): boolean {
   const h = hits.get(store);
   return !!h && Math.hypot(p.x - h.x, p.y - h.y) <= h.reach;
+}
+
+/** How large the button has grown, as a share of its size, and how fast it is growing. */
+export type Grown = { scale: number; velocity: number };
+/** How large it is as it begins to come into view, and when it has gone. */
+export const GROWN_FROM = 0.6;
+
+/**
+ * How large the button has grown `dt` seconds on (`grown` as it was), as it
+ * comes into view (`coming`) or goes: coming, on a spring towards its size
+ * (`SPRING_POP`) - a small swell past it that settles - or, where the system
+ * asks for less motion (`still`), eased there with no swell; going, eased
+ * back towards `GROWN_FROM` with no swell, its speed forgotten, so that
+ * coming again it starts from where it is, at rest. The same object where
+ * it has settled.
+ */
+export function make3dGrown(grown: Grown, coming: boolean, dt: number, still: boolean): Grown {
+  const to = coming ? 1 : GROWN_FROM;
+  if (grown.scale === to && grown.velocity === 0) return grown;
+  if (!coming || still) {
+    const scale = follow(grown.scale, to, dt, TAU.base);
+    return { scale: Math.abs(scale - to) < 1e-3 ? to : scale, velocity: 0 };
+  }
+  const next = sprung(grown.scale, grown.velocity, 1, dt, SPRING_POP);
+  if (Math.abs(next.value - 1) < 1e-4 && Math.abs(next.velocity) < 1e-3) return { scale: 1, velocity: 0 };
+  return { scale: next.value, velocity: next.velocity };
 }

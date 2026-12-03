@@ -17,21 +17,23 @@ import type { Frame } from "../workflow/entries";
 import { useStyle3D } from "../style3d";
 import { MAKE3D_LETTERS, make3dLettersLow } from "../make3dLetters";
 import { MARK_TAU } from "./MagnifiedMarks2D";
-import { MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, onMake3dButton, setMake3dButtonHit } from "./make3dButton";
+import { GROWN_FROM, MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
+import { pageMotion } from "../pageGl/runningTick";
 
 /**
- * Its shadow, as Quick Add's card has it (`shadow-lg`: 10 px down, 15 px
- * blurred, black at 10 %) made as much smaller as the button is than that
- * card at one row - its 32 px button, its room and its hairlines, 42 px -
- * and under the pointer a little deeper, pressed a little tighter.
+ * Its shadow, in two layers, in page pixels: one close and dark under its
+ * rim - what gives the white disc its edge on a white page - and one wider
+ * and softer below it, which under the pointer grows and darkens a little
+ * and pressed draws in to half. The close one stays as it is.
  */
-const QUICK_ADD_ROW_PX = 32 + 2 * 4 + 2 * 1;
-const SHADOW_K = (2 * MAKE3D_BUTTON_PX) / QUICK_ADD_ROW_PX;
-const MAKE3D_SHADOW: Record<"rest" | "pointed" | "pressed", Shadow> = {
-  rest: { blurPx: 15 * SHADOW_K, offsetYPx: 10 * SHADOW_K, alpha: 0.1 },
-  pointed: { blurPx: 15 * SHADOW_K * 1.2, offsetYPx: 10 * SHADOW_K * 1.2, alpha: 0.12 },
-  pressed: { blurPx: 15 * SHADOW_K * 0.5, offsetYPx: 10 * SHADOW_K * 0.5, alpha: 0.1 },
+const CONTACT_SHADOW: Shadow = { offsetYPx: 0.5, blurPx: 0.8, alpha: 0.3 };
+const AMBIENT_SHADOW: Record<"rest" | "pointed" | "pressed", Shadow> = {
+  rest: { offsetYPx: 3, blurPx: 5, alpha: 0.16 },
+  pointed: { offsetYPx: 3 * 1.2, blurPx: 5 * 1.2, alpha: 0.2 },
+  pressed: { offsetYPx: 3 * 0.5, blurPx: 5 * 0.5, alpha: 0.16 },
 };
+/** The letters' size on it, as a share of the menu's: the two letters some 55 % of its width across. */
+const LETTERS_SHARE = 0.9;
 /** How much smaller it is pressed: as `meno-press` makes an HTML button (App.css, scale 0.96). */
 const PRESSED_SCALE = 0.96;
 
@@ -85,7 +87,7 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
   useEffect(() => invalidate(), [target, shown, invalidate]);
   useEffect(() => () => setMake3dButtonHit(store, null), [store]);
 
-  const seen = useRef<{ level: number; at: { x: number; y: number } | null; pointed: number; pressed: number }>({ level: 0, at: null, pointed: 0, pressed: 0 });
+  const seen = useRef<{ level: number; grown: Grown; at: { x: number; y: number } | null; pointed: number; pressed: number }>({ level: 0, grown: { scale: GROWN_FROM, velocity: 0 }, at: null, pointed: 0, pressed: 0 });
   const over = useRef(false);
   const down = useRef(false);
   const press = useRef<THREE.Group>(null);
@@ -130,7 +132,14 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
       moving = true;
     }
     setMake3dButtonHit(store, to && s.at ? { x: s.at.x, y: s.at.y, reach: reach(zoomOf()) } : null);
-    const k = (0.6 + 0.4 * s.level) * mix(1, PRESSED_SCALE, s.pressed);
+    // (how large it has grown: coming into view, a small swell past its size that settles; going, back down without one)
+    if (s.level > 0 || to) {
+      const was = s.grown;
+      s.grown = make3dGrown(was, to === 1, d, pageMotion.still());
+      if (s.grown !== was) moving = true;
+    }
+    if (s.level === 0 && !to) s.grown = { scale: GROWN_FROM, velocity: 0 };
+    const k = s.grown.scale * mix(1, PRESSED_SCALE, s.pressed);
     for (const part of [press.current, look.current]) {
       if (!part || !s.at) continue;
       part.position.set(s.at.x, s.at.y, 0.006);
@@ -175,27 +184,23 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
 
   const s = seen.current;
   if (!s.at || (!shown && s.level === 0)) return null;
-  const face: Shape = {
-    kind: "box",
-    key: "make3d",
-    x0: -r,
-    y0: -r,
-    x1: r,
-    y1: r,
-    radiusPx: MAKE3D_BUTTON_PX,
-    fill: colourMix(colourMix(COLORS.background, COLORS.ground, s.pointed), COLORS.hairline, s.pressed),
-    line: { widthPx: 1, color: COLORS.hairline },
-    shadow: shadowMix(shadowMix(MAKE3D_SHADOW.rest, MAKE3D_SHADOW.pointed, s.pointed), MAKE3D_SHADOW.pressed, s.pressed),
-    opacity: s.level,
-  };
-  // (the menu's own "3D", as large as it shows it, its capitals' middle on the button's middle)
-  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: make3dLettersLow() * pageLength(MAKE3D_LETTERS.box), sizePx: MAKE3D_LETTERS.box, color: COLORS.ink, opacity: s.level };
+  // (the face twice over, each with one layer of its shadow - a shape has one - the wider one under: each shadow drawn outside the
+  //  disc, never through it, so the two lie one over the other round it as a CSS box-shadow's layers do; no line round it)
+  const fill = colourMix(colourMix(COLORS.background, COLORS.ground, s.pointed), COLORS.hairline, s.pressed);
+  const disc = { kind: "box", x0: -r, y0: -r, x1: r, y1: r, radiusPx: MAKE3D_BUTTON_PX, fill, opacity: s.level } as const;
+  const faces: Shape[] = [
+    { ...disc, key: "make3d:ambient", shadow: shadowMix(shadowMix(AMBIENT_SHADOW.rest, AMBIENT_SHADOW.pointed, s.pointed), AMBIENT_SHADOW.pressed, s.pressed), z: 0 },
+    { ...disc, key: "make3d:contact", shadow: CONTACT_SHADOW, z: 1 },
+  ];
+  // (the menu's own "3D", a little smaller than it shows it, its capitals' middle on the button's middle)
+  const lettersPx = MAKE3D_LETTERS.box * LETTERS_SHARE;
+  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: make3dLettersLow() * pageLength(lettersPx), sizePx: lettersPx, color: COLORS.ink, opacity: s.level };
   const at: [number, number, number] = [s.at.x, s.at.y, 0.006];
   return (
     <>
       {/* (what is seen, apart from what takes the press: the page's shapes and icons take none) */}
       <group ref={look} position={at}>
-        <PageShapes items={[face]} order={41} />
+        <PageShapes items={faces} order={41} />
         <PageIcons items={[letters]} order={42} />
       </group>
       <group
