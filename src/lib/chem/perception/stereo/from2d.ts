@@ -49,7 +49,12 @@
  *   is read on the same terms as the solid
  *   wedge it stands for - a departure from ST-0.3, which does not accept
  *   it, for a notation in very common use (the maintainer, 2026-12-03);
- *   a bold ring bond is a ring's near edge in perspective (ST-3.3).
+ *   a bold ring bond is a ring's near edge in perspective (ST-3.3). And a
+ *   ring of three whose two bonds to one atom - its hetero atom, or a
+ *   cyclopropane's carbon - are both hashed lines, or both bold: that atom
+ *   read as behind both other atoms, or in front of both (`threeRings`), a
+ *   departure from ST-0.3 and ST-3.3 of the same kind (the maintainer,
+ *   2026-12-03).
  * - ST-0.1, ST-1.2.12: two plain bonds in line with one wedge are a T, not a
  *   tetrahedral centre: "in line" within `IN_LINE`; such a centre is unread
  *   and `unreadWhy` says why.
@@ -73,6 +78,7 @@ import { factsOf, OPEN_RING } from "../facts";
 import { settingCisTrans, type SymmetryInput } from "../symmetry";
 import { ofTheStructure } from "../graph";
 import { candidates, notCandidate } from "./candidates";
+import { metal } from "../elements";
 
 /**
  * The drawing as the core's candidates read a structure (./candidates): each H drawn as an atom of one bond, plain - no charge,
@@ -138,12 +144,15 @@ export type DrawnBond = {
   wedge?: { narrow: number; stereo: "up" | "down" };
   /** A wavy bond: either configuration, so none is read at its ends. */
   either?: boolean;
-  /** Hashes drawn as a line, not a wedge: read as "below" only as IUPAC grades it acceptable (`linesRead`); else it states nothing. */
+  /**
+   * Hashes drawn as a line, not a wedge: read as "below" only as IUPAC grades it acceptable, and with another so from one atom of a ring of
+   * three (`linesRead`); else it states nothing.
+   */
   hashed?: boolean;
   /**
    * A bond drawn bold, or as a near edge: in a ring, the edge of a ring in perspective that is the nearer; out of a stereocentre to an
-   * end group, or to an atom that is no place for a stereocentre, with no wedge, read as the solid wedge it stands for (`linesRead`);
-   * else it states nothing.
+   * end group, or to an atom that is no place for a stereocentre, with no wedge, read as the solid wedge it stands for, and with another so
+   * from one atom of a ring of three (`linesRead`); else it states nothing.
    */
   bold?: boolean;
   /** A hydrogen bond: no bond of the structure (perception/graph `ofTheStructure`), so read as if it were not there. */
@@ -789,8 +798,9 @@ export function unsureStereo(atoms: readonly DrawnAtom[], bonds: readonly DrawnB
   const read = linesRead(atoms, kept.bonds);
   const unsure = unsureStereoOf(atoms, read.bonds);
   // (and a centre a line leaves open, saying why in `lineOpenSaid`'s sentence: `linesRead` - but not one a bold ring bond alone leaves
-  //  so, a ring's near edge drawn bold, which is no line out of the centre)
-  const open = [...read.why].filter(([c, words]) => words !== BOLD_RING && !unsure.atoms.includes(c));
+  //  so, a ring's near edge drawn bold, which is no line out of the centre; a bold bond of a ring of three - to its hetero atom, or any
+  //  of a cyclopropane's - is marked, a ring of three having no near edge to be read)
+  const open = [...read.why].filter(([c, words]) => (words !== BOLD_RING || read.boldMarked.has(c)) && !unsure.atoms.includes(c));
   return { atoms: [...unsure.atoms, ...open.map(([c]) => c)], bonds: unsure.bonds.map(kept.at), said: new Map(open.map(([c, words]) => [c, lineOpenSaid(words)])) };
 }
 
@@ -1208,11 +1218,18 @@ export function lineOpenSaid(words: string): string {
  * end, nor a hashed wedge so. A bold ring bond is the near edge of a ring in perspective (ST-3.3), never a wedge: at a centre with a
  * depth the reading in perspective reads it, and nothing is said here; at one with none it states neither end. The end of a cumulated
  * double bond (an allene's) is no end group: a wedge out of it states the allene's axis. A solid wedge the wrong way round stays unread,
- * as ever. (A stereocentre here: an atom of four groups, its hydrogens counted; whether its groups differ is for identity to tell.)
+ * as ever. A ring of three is the one ring read (`threeRings`; the maintainer, 2026-12-03): its two bonds to its apex - its hetero atom, or
+ * a cyclopropane's carbon - both hashed lines or both bold, each comes back as the wedge it states at the ring's other atom, narrow there
+ * (the apex behind it, or in front), after every line to a group: a wedge narrow at that atom, or a line to a group read as one, has the
+ * say there; a second line of the kind at it leaves it open in those words; one with a depth is as any ring bond's end; the apex is read
+ * only from a wedge narrow at it. A bold bond of a ring of three that states nothing is marked, as a hashed one is (`boldMarked`): there
+ * is no near edge there to be read. (A stereocentre here: an atom of four groups, its hydrogens counted; whether its groups differ is
+ * for identity to tell.)
  */
-function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { bonds: readonly DrawnBond[]; why: Map<number, string> } {
+function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { bonds: readonly DrawnBond[]; why: Map<number, string>; boldMarked: Set<number> } {
   const why = new Map<number, string>();
-  if (!bonds.some((b) => b.hashed || boldLine(b) || b.wedge?.stereo === "down")) return { bonds, why };
+  const boldMarked = new Set<number>();
+  if (!bonds.some((b) => b.hashed || boldLine(b) || b.wedge?.stereo === "down")) return { bonds, why, boldMarked };
   const around: number[][] = atoms.map(() => []);
   for (const b of bonds) {
     if (b.a === b.b) continue;
@@ -1266,6 +1283,12 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
     { is: boldLine, stereo: "up" as const, between: BOLD_BETWEEN, large: BOLD_TO_LARGE, two: BOLD_TWO, ring: BOLD_RING },
   ];
   const hashedAt = (i: number) => bonds.filter((b) => b.hashed && (b.a === i || b.b === i));
+  // (a three-membered ring's bonds from its apex to its carbons, by bond, the apex; those of a pair - both hashed lines, or both bold -
+  //  read below, after every line to a group, and at the apex stating nothing)
+  const rings3 = threeRings(atoms, bonds);
+  const toApex = new Map(rings3.flatMap((r) => r.carbons.map(([, k]) => [k, r.x] as const)));
+  const pairBond = new Set(rings3.flatMap((r) => (r.pair ? r.carbons.map(([, k]) => k) : [])));
+  const marking = new Set(rings3.flatMap((r) => r.marks.map(([k, c]) => `${k}:${c}`)));
   bonds.forEach((b, k) => {
     // (a hashed wedge the wrong way round: narrow at an end group that is no centre, wide at a centre with no wedge nor hashed line of its own)
     if (b.wedge?.stereo === "down" && !b.hashed) {
@@ -1275,8 +1298,9 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
       return;
     }
     const kind = KINDS.find((x) => x.is(b));
-    if (!kind) return;
-    const linesAt = (i: number) => bonds.filter((x) => kind.is(x) && (x.a === i || x.b === i));
+    if (!kind || pairBond.has(k)) return;
+    // (at a three-membered ring's apex, its pair's lines are no lines of its own)
+    const linesAt = (i: number) => bonds.filter((x, j) => kind.is(x) && (x.a === i || x.b === i) && !(pairBond.has(j) && toApex.get(j) === i));
     const ends = [b.a, b.b].filter((c) => centre(c) && !wedged(c));
     const inRing = ends.length > 0 && ringBond(b);
     for (const c of ends) {
@@ -1285,6 +1309,9 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
         // (a bold ring bond at a centre with a depth: the near edge of a ring in perspective, which that reading reads - nothing said)
         if (kind.stereo === "up" && atoms[c].z != null) continue;
         why.set(c, kind.ring);
+        // (a bold bond of a ring of three at a carbon - to the hetero atom, or any of a cyclopropane's: no near edge there to be read,
+        //  so marked as a hashed one is)
+        if (kind.stereo === "up" && marking.has(`${k}:${c}`)) boldMarked.add(c);
         continue;
       }
       if (linesAt(c).length > 1) {
@@ -1300,11 +1327,113 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
       if (!readFrom(far, c)) say(c, stereocentreLike(far) || (place(far) && !centre(far)) ? kind.between : kind.large);
     }
   });
-  return { bonds: out, why };
+  // (a three-membered ring's pair, after every line to a group: each carbon a centre read from its bond to the apex - the apex behind
+  //  it on a hashed line, in front of it on a bold one - unless a wedge, or a line read as one, has the say there, or it is
+  //  open already, a second line of the kind at it; a carbon with a depth as any line along a ring bond is, a hashed one's words said)
+  for (const r of rings3) {
+    if (!r.pair) continue;
+    const kind = KINDS[r.pair === "hashed" ? 0 : 1];
+    for (const [c, k] of r.carbons) {
+      if (!centre(c) || wedged(c)) continue;
+      if (atoms[c].z != null) {
+        if (kind.stereo === "down") why.set(c, kind.ring);
+        continue;
+      }
+      if (out.some((x) => x.wedge?.narrow === c && (x.a === c || x.b === c)) || why.has(c)) continue;
+      out[k] = { ...bonds[k], hashed: undefined, bold: undefined, wedge: { narrow: c, stereo: kind.stereo } };
+    }
+  }
+  return { bonds: out, why, boldMarked };
 }
 
 /** A bold single bond with no wedge and no hashes: a bold line, read as the solid wedge it stands for where `linesRead` reads it. */
 const boldLine = (b: DrawnBond): boolean => !!b.bold && b.order === 1 && !b.wedge && !b.hashed && !b.either;
+
+/**
+ * The hetero atom a three-membered ring's two lines may run from (`threeRings`): one that is no carbon, no H and no metal - an epoxide's O,
+ * an aziridine's N, a thiirane's S, a halonium's Br.
+ */
+const threeRingHetero = (el: string): boolean => el !== "C" && el !== "H" && !metal.has(el);
+
+/** The look a bond of a three-membered ring's pair has (`threeRings`): a plain hashed line, or a bold line - a wedge, either way, makes none. */
+const pairLook = (b: DrawnBond): "hashed" | "bold" | null => (b.order !== 1 || b.wedge || b.either ? null : b.hashed ? "hashed" : boldLine(b) ? "bold" : null);
+
+/** A ring of three, as `threeRings` gives it. */
+type ThreeRing = {
+  /** Its apex, where it has a pair: the atom the pair's two bonds share. */
+  x: number | null;
+  /** The other two atoms, each with its bond to the apex (by index in the bonds), where it has a pair. */
+  carbons: [number, number][];
+  /** The look its pair's two bonds share: the apex behind both carbons (hashed), or in front of both (bold). */
+  pair: "hashed" | "bold" | null;
+  /** Each bond of it, with the end at which a bold bond there that states nothing is marked (a ring of three has no near edge to be read). */
+  marks: [number, number][];
+};
+
+/**
+ * The drawing's three-membered rings whose two bonds to one atom - the apex - may be read as the wedges they state at the ring's two other
+ * atoms, its carbons (`linesRead`), the apex in no other ring of three:
+ * - a ring of one hetero atom (`threeRingHetero`) and two carbons: the apex is the hetero atom, and its two bonds a pair where both are
+ *   single and drawn alike, both a plain hashed line or both a bold line, and the bond between the carbons single and neither;
+ * - a ring of three carbons: the apex is the carbon whose two ring bonds are drawn so, the third ring bond single and neither (the
+ *   maintainer, 2026-12-03: a cyclopropane's drawing, common in terpenes, read the same way).
+ * Any other ring of three is none.
+ */
+function threeRings(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): ThreeRing[] {
+  const bondAt = new Map<string, number>();
+  const around: number[][] = atoms.map(() => []);
+  bonds.forEach((b, k) => {
+    if (b.a === b.b || bondAt.has(key(b.a, b.b))) return;
+    bondAt.set(key(b.a, b.b), k);
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  });
+  const triangles: number[][] = [];
+  // (each ring of three once: its third atom the highest-numbered)
+  for (const k of bondAt.values()) {
+    const { a, b } = bonds[k];
+    for (const c of around[a]) if (c > Math.max(a, b) && bondAt.has(key(b, c))) triangles.push([a, b, c]);
+  }
+  const el = (i: number) => atoms[i].el ?? "C";
+  const plain = (b: DrawnBond) => b.order === 1 && !b.hashed && !b.bold;
+  // (the ring with `x` its apex: a pair where its two bonds share a look and the third bond is plain, `x` in no other ring of three)
+  const withApex = (t: number[], x: number): Omit<ThreeRing, "marks"> | null => {
+    const [ca, cb] = t.filter((i) => i !== x);
+    const toA = bondAt.get(key(x, ca))!;
+    const toB = bondAt.get(key(x, cb))!;
+    const look = pairLook(bonds[toA]);
+    if (!look || pairLook(bonds[toB]) !== look || !plain(bonds[bondAt.get(key(ca, cb))!])) return null;
+    if (triangles.filter((u) => u.includes(x)).length > 1) return null;
+    return { x, carbons: [[ca, toA], [cb, toB]], pair: look };
+  };
+  const out: ThreeRing[] = [];
+  for (const t of triangles) {
+    const hetero = t.filter((i) => el(i) !== "C");
+    if (hetero.length === 1 && threeRingHetero(el(hetero[0]))) {
+      const x = hetero[0];
+      const [ca, cb] = t.filter((i) => i !== x);
+      const marks: [number, number][] = [[bondAt.get(key(x, ca))!, ca], [bondAt.get(key(x, cb))!, cb]];
+      out.push({ ...(withApex(t, x) ?? { x: null, carbons: [], pair: null }), marks });
+    } else if (hetero.length === 0) {
+      const marks = t.flatMap((a, i): [number, number][] => {
+        const b = t[(i + 1) % 3];
+        const k = bondAt.get(key(a, b))!;
+        return [[k, a], [k, b]];
+      });
+      const found = t.map((x) => withApex(t, x)).find((r) => r);
+      out.push({ ...(found ?? { x: null, carbons: [], pair: null }), marks });
+    }
+  }
+  return out;
+}
+
+/**
+ * The bonds of a drawing that are a three-membered ring's pair (`threeRings`), each as its carbon and the ring's apex: read as the wedge it
+ * states at its carbon, never a ring's near edge in perspective (projection/depth).
+ */
+export function threeRingPairs(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): [number, number][] {
+  return threeRings(atoms, structureOf(bonds).bonds).flatMap((r) => (r.pair && r.x != null ? r.carbons.map(([c]): [number, number] => [c, r.x!]) : []));
+}
 
 /** Whether atom `i` is a centre as `linesRead` takes one: four groups, its hydrogens counted, at most one of them an H, where the core's candidates put a centre. */
 function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], candidate = candidateCentres(atoms, bonds)): (i: number) => boolean {
