@@ -1561,6 +1561,19 @@ Both go together, because both touch every layer.
   Haworth ring's front corner, a substituent drawn by hand): a thin bond
   starts at the atom, inside the corner. At a labelled atom the bonds stop
   short of the label, as ever.
+- **A bond's end at a label.** A bond ending at a labelled atom stops
+  short of the letter it ends at by the label's clearance, measured along
+  the bond past the furthest that letter reaches (a bond meeting an N's
+  flat side at a slant stops as far out as its corner). Every other letter,
+  index and charge of the label is kept as clear of the bond's ink, at
+  every angle and letter by letter, as near as it comes - square to the
+  line or slantwise past its end - never nearer and never further: a bond
+  rising past a Cl's l stops where the l is that clearance from it, and
+  the space between two letters' tops stops nothing (IUPAC GR-2.1.5: a
+  bond comes close to its label without touching its letters). Where the
+  labels at a bond's two ends would leave less than a third of it seen,
+  that rule stands over the clearance (`BOND_SEEN_LEAST`, docs/LAYOUT-2D.md).
+  The page, a copied picture and a saved picture draw the same ends.
 - **Units.** Every length can be given in points or as a fraction of the bond
   length, whichever the user prefers.
 - **Scope.** An application default; a document's own style over it; and

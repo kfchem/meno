@@ -312,7 +312,11 @@ they hang from.
   least twice a single bond's width). Every line, hash and shape of the
   bond behind is cut by the same band, the pieces left have nothing
   between them in the page, the SVG and the EMF alike, and a piece left
-  shorter than the clear space is not drawn. A piece between two breaks -
+  shorter than the clear space is not drawn - nor anything of it: of a
+  piece not drawn nothing is drawn, its round end, the meet of its line
+  with another, a join at its atom that only it reached, none of them; the
+  round ends belong to the pieces kept (norbornene's second line, past the
+  breaks the CH2's bonds make in it, leaves no dot). A piece between two breaks -
   a short bond passing behind two others - is drawn only where it is at
   least as long as a break (twice the clear space and a line width):
   shorter, it would float between the gaps as a dot or a dash, and the two
