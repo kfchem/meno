@@ -1,16 +1,24 @@
-import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { writeSmiles, type SmilesAtomOut } from "../../../../lib/chem/smiles";
+import { smilesGroup } from "../../../../lib/chem/abbreviations";
+import { bondChem } from "../../../../lib/chem/molecule";
 import type { Model } from "../store/types";
+import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import { readStereo } from "../../../../lib/layout/drawn";
-import { drawingOf } from "./drawing";
+import { drawingOf, undrawnHydrogens } from "./drawing";
 
 /**
  * The selected atoms as an abbreviation's structure: SMILES from a "*" where
  * the one bond out of them leaves - the atom on its other end - with each
- * atom's hydrogens as the drawing has them. Or why they cannot be one: they
- * must be held together by their bonds, have exactly one bond to the rest
- * of the drawing, and be elements, none an abbreviation or other label.
+ * atom's hydrogens as the page counts them in the whole drawing
+ * (chem/drawing `undrawnHydrogens`: a dative, coordination or hydrogen bond
+ * as a drawing counts it, a valence a file sets kept), so that the group put
+ * down again is the one selected. Or why they cannot be one: they must be
+ * held together by their bonds, have exactly one bond to the rest of the
+ * drawing, and be elements, none an abbreviation or other label; and put
+ * down again from its SMILES, as a label is expanded, the group must be the
+ * one selected (`comesBack`) - a dative bond inside it, which its SMILES
+ * cannot hold, puts down another compound.
  * Wedges are not kept: an abbreviation's structure has no stereo - and
  * where its bonds, or its bond out, show any - marked, or a double bond's
  * cis or trans by how it is drawn - or it is drawn in perspective (an atom
@@ -56,23 +64,106 @@ export function abbreviationFromSelection(
     { a1: 0, a2: index.get(attach)!, order: out.order },
     ...inner.map((b) => ({ a1: index.get(b.a)!, a2: index.get(b.b)!, order: b.order })),
   ];
-  const sums = new Map<number, number>();
-  for (const b of bonds) {
-    sums.set(b.a1, (sums.get(b.a1) ?? 0) + b.order);
-    sums.set(b.a2, (sums.get(b.a2) ?? 0) + b.order);
-  }
+  // (each atom's H as the page counts them, the drawing whole: the bond out counted as the page counts it)
+  const hs = undrawnHydrogens(model);
   const atoms: SmilesAtomOut[] = [
     { el: "*", hs: 0 },
-    ...inside.map((a, i) => ({
+    ...inside.map((a) => ({
       el: a.el,
-      hs: a.hCount ?? implicitHydrogens(a.el, sums.get(i + 1) ?? 0, a.charge ?? 0, a.radical),
+      hs: hs.get(a.id) ?? 0,
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
     })),
   ];
   const smiles = writeSmiles(atoms, bonds, 0);
+  if (!comesBack(model, ids, attach, smiles)) {
+    return {
+      problem: [...inner, out].some((b) => b.dative)
+        ? "It holds a dative bond, which an abbreviation cannot hold yet."
+        : "It would not come back as the same structure.",
+    };
+  }
   const notKept = stereoNotKept([...inner, out], cisTransDrawn(model, ids, [...inner, out]), inside.some((a) => a.z != null || a.stereoCentre));
   return notKept ? { smiles, notKept } : { smiles };
+}
+
+/**
+ * Whether the group, written as `smiles`, put down again where it is - the selection taken under one label and that label expanded
+ * from `smiles`, as a saved abbreviation is put down (document `contractToAbbreviation`, `expandAbbreviation`) - is the group
+ * selected: the same atoms, each with its charge, isotope, unpaired electrons and hydrogens as the page counts them there (an H drawn
+ * as an atom counted on the atom it is bonded to), and the same bonds between them, each of its order and kind. Its stereo and
+ * where its atoms stand are not compared: an abbreviation keeps neither.
+ */
+function comesBack(model: Model, ids: ReadonlySet<number>, attach: number, smiles: string): boolean {
+  const nextId = Math.max(0, ...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id)) + 1;
+  const doc = { ...emptyWorkspaceDocument(), model, nextId };
+  const back = expandAbbreviation(contractToAbbreviation(doc, ids, "*"), attach, smilesGroup(smiles)).model;
+  const placed = new Set([attach, ...back.atoms.filter((a) => a.id >= nextId).map((a) => a.id)]);
+  const a = asCompared(model, ids, attach);
+  const b = asCompared(back, placed, attach);
+  if (a.labels.size !== b.labels.size) return false;
+  // (matched outward from the atom it is attached by, each atom to one of the same label bonded as its match is)
+  const order: number[] = [attach];
+  for (let k = 0; k < order.length; k++) for (const n of a.near.get(order[k])!.keys()) if (!order.includes(n)) order.push(n);
+  const to = new Map<number, number>([[attach, attach]]);
+  const used = new Set([attach]);
+  const fits = (v: number, w: number) =>
+    a.labels.get(v) === b.labels.get(w) &&
+    a.near.get(v)!.size === b.near.get(w)!.size &&
+    [...a.near.get(v)!].every(([n, kind]) => !to.has(n) || b.near.get(w)!.get(to.get(n)!) === kind);
+  const match = (k: number): boolean => {
+    if (k === order.length) return true;
+    const v = order[k];
+    const from = [...a.near.get(v)!.keys()].find((n) => to.has(n))!;
+    for (const w of b.near.get(to.get(from)!)!.keys()) {
+      if (used.has(w) || !fits(v, w)) continue;
+      to.set(v, w);
+      used.add(w);
+      if (match(k + 1)) return true;
+      to.delete(v);
+      used.delete(w);
+    }
+    return false;
+  };
+  return fits(attach, attach) && match(1);
+}
+
+const PLAIN = JSON.stringify({ order: 1, dative: false });
+
+/** A group's atoms (`ids`) as `comesBack` compares them: each but a drawn H by what it is, H counted; its bonds among them by order and kind. */
+function asCompared(model: Model, ids: ReadonlySet<number>, attach: number): { labels: Map<number, string>; near: Map<number, Map<number, string>> } {
+  const hs = undrawnHydrogens(model);
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  const inner = model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b));
+  const kind = (b: Model["bonds"][number]) => {
+    // (a mark of stereo, of a reaction or of a haptic bond's ends is no kind: an abbreviation keeps none)
+    const { stereoGroup: _g, reactingCentre: _r, endpoints: _e, attach: _t, ...chem } = bondChem(b);
+    return JSON.stringify({ order: b.order, dative: !!b.dative, ...chem });
+  };
+  const drawnH = (id: number) => {
+    const h = byId.get(id)!;
+    const on = inner.filter((b) => b.a === id || b.b === id);
+    return id !== attach && h.el === "H" && !h.charge && !h.isotope && on.length === 1 && kind(on[0]) === PLAIN;
+  };
+  const labels = new Map<number, string>();
+  const near = new Map<number, Map<number, string>>();
+  const extra = new Map<number, number>();
+  for (const b of inner) {
+    if (drawnH(b.a)) extra.set(b.b, (extra.get(b.b) ?? 0) + 1);
+    else if (drawnH(b.b)) extra.set(b.a, (extra.get(b.a) ?? 0) + 1);
+  }
+  for (const id of ids) {
+    if (drawnH(id)) continue;
+    const x = byId.get(id)!;
+    labels.set(id, JSON.stringify([x.el, x.charge ?? 0, x.isotope ?? 0, x.radical ?? "", (hs.get(id) ?? 0) + (extra.get(id) ?? 0)]));
+    near.set(id, new Map());
+  }
+  for (const b of inner) {
+    if (!near.has(b.a) || !near.has(b.b)) continue;
+    near.get(b.a)!.set(b.b, kind(b));
+    near.get(b.b)!.set(b.a, kind(b));
+  }
+  return { labels, near };
 }
 
 /**

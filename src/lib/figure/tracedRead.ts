@@ -88,32 +88,43 @@ function chargeOf(a: FigureRead["atoms"][number]): number {
 }
 
 /**
- * The lone ions' words of a picture's letters that no atom took (`loneIon`), each by the atom nearest it, where the structure that atom is
- * part of is not whole without an ion: charged as read, or holding an atom `open` (too few bonds). A molecule's formula - a reagent's,
- * NaOH, K2CO3 - is no lone ion; a lone ion by a structure read whole and neutral is a reagent's, not the structure's. Nearer than
- * `LEFT_NEAR`, the letter is said by `unreadInk` already. By atom, the ion's word: for an open atom, that atom; else the atom nearest.
+ * The lone ions of a picture by the structures they answer, each by the atom nearest it, where the structure that atom is part of is not
+ * whole without an ion: charged as read, or holding an atom `open` (too few bonds). A lone ion is a word of the letters no atom took
+ * (`loneIon`), or an atom read of its own - a piece of one atom, no bond, its label a lone ion's, carrying a charge (a sodium with its plus
+ * drawn in a ring by it). A molecule's formula - a reagent's, NaOH, K2CO3 - is no lone ion; a lone ion by a structure read whole and neutral
+ * is a reagent's, not the structure's. A word nearer than `LEFT_NEAR` is said by `unreadInk` already. An ion read as an atom answers only an
+ * open atom: a charged structure with its counter-ion read is whole. By atom, the ion's symbol as written: for an open atom, that atom; else
+ * the atom nearest.
  */
 export function wordsApart(read: Pick<FigureRead, "atoms" | "bonds" | "bond" | "left">, reads: (label: string) => boolean, open: ReadonlyMap<number, "few" | "many"> = new Map()): Map<number, string> {
   const out = new Map<number, string>();
-  if (!read.atoms.length || !read.left?.letters.length) return out;
+  if (!read.atoms.length) return out;
   const pieces = piecesOf(read);
   const pieceOf = new Map(pieces.flatMap((p, k) => p.map((i) => [i, k] as const)));
-  for (const w of wordsOf(read.left.letters)) {
+  // (the lone ions: the words left, and the atoms read of their own)
+  const ions: { text: string; at: { x: number; y: number }; atom?: number }[] = [];
+  for (const w of read.left?.letters.length ? wordsOf(read.left.letters) : []) {
     const text = labelText(w, reads);
-    if (!loneIon(text)) continue;
-    const m = { x: (w.box[0] + w.box[2]) / 2, y: (w.box[1] + w.box[3]) / 2 };
+    if (loneIon(text)) ions.push({ text, at: { x: (w.box[0] + w.box[2]) / 2, y: (w.box[1] + w.box[3]) / 2 } });
+  }
+  for (const piece of pieces) {
+    const a = read.atoms[piece[0]];
+    const symbol = piece.length === 1 && chargeOf(a) ? loneIon(a.label ?? a.el ?? "") : null;
+    if (symbol) ions.push({ text: symbol, at: a, atom: piece[0] });
+  }
+  for (const ion of ions) {
     let [best, at] = [Infinity, -1];
     read.atoms.forEach((a, i) => {
-      const d = Math.hypot(a.x - m.x, a.y - m.y);
-      if (d < best) [best, at] = [d, i];
+      const d = Math.hypot(a.x - ion.at.x, a.y - ion.at.y);
+      if (i !== ion.atom && d < best) [best, at] = [d, i];
     });
-    if (at < 0 || best <= LEFT_NEAR * read.bond) continue;
+    if (at < 0 || (ion.atom == null && best <= LEFT_NEAR * read.bond)) continue;
     const piece = pieces[pieceOf.get(at)!];
     const opened = piece.find((i) => open.get(i) === "few");
     const charge = piece.reduce((sum, i) => sum + chargeOf(read.atoms[i]), 0);
-    if (opened === undefined && !charge) continue;
+    if (opened === undefined && (ion.atom != null || !charge)) continue;
     const to = opened ?? at;
-    if (!out.has(to)) out.set(to, text);
+    if (!out.has(to)) out.set(to, ion.text);
   }
   return out;
 }

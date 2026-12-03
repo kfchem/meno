@@ -9,6 +9,7 @@ import { colourHex, COLORS, rgbOf } from "../../../theme/colors";
 import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
 import SetFrame from "../workflow/SetFrame";
+import FramePointer from "../pageGl/FramePointer";
 import FrameTabs, { FRAMES_ORDER, type FrameTab, type FrameTabsOn } from "../pageGl/FrameTabs";
 import { dashAdvance } from "../pageGl/runningTick";
 import { useRunningMotion } from "../pageGl/useRunningMotion";
@@ -32,7 +33,7 @@ import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
 import { usePresence } from "../../../theme/presence";
-import { DURATION, EASE, eased } from "../../../theme/motion";
+import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sourcesInto, stateOf, stepsRun, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
@@ -50,7 +51,7 @@ import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { dragSelection } from "../utils/dragSelection";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
-import { FRAME_CURSOR, FRAME_PX, tabStart } from "../pageGl/frameParts";
+import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
 import { dropOn, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
@@ -424,7 +425,34 @@ function WireLine({ target, color, zoom, onHover, leaving = false }: { target: P
     widened(m, hitHalf, hitInk);
     return m;
   }, [hitHalf, hitInk]);
-  useEffect(() => void drawn.color.set(color), [drawn, color]);
+  // (its colour eased to where it goes - a quick time, coming with EASE and going with EASE_LEAVE, as a frame's look is - from where it is: a wire
+  //  pointed at, and one the pointer has left, never switches; a change begun while one runs turns round from the colour it has reached)
+  const tint = useRef<{ from: THREE.Color; to: THREE.Color; at: number; lit: boolean; first: boolean }>({ from: new THREE.Color(color), to: new THREE.Color(color), at: 0, lit: false, first: true });
+  const { invalidate: wake } = useThree();
+  useEffect(() => {
+    const t = tint.current;
+    const to = new THREE.Color(color);
+    if (t.first) {
+      t.first = false;
+      drawn.color.copy(to);
+      t.from.copy(to);
+      t.to.copy(to);
+      return;
+    }
+    if (to.equals(t.to)) return;
+    t.from.copy(drawn.color);
+    t.to.copy(to);
+    t.at = performance.now();
+    t.lit = color === COLORS.highlight;
+    wake();
+  }, [drawn, color, wake]);
+  useFrame(() => {
+    const t = tint.current;
+    if (drawn.color.equals(t.to)) return;
+    const u = Math.min(1, (performance.now() - t.at) / (DURATION.quick * 1000));
+    drawn.color.copy(t.from).lerp(t.to, eased(t.lit ? EASE : EASE_LEAVE, u));
+    wake();
+  });
   useEffect(
     () => () => {
       drawn.dispose();
@@ -586,6 +614,8 @@ export default function Workflow2D() {
   const arrows = useEditor((s) => s.arrows);
   const pluses = useEditor((s) => s.pluses);
   const hoveredSet = useEditor((s) => s.hoveredSet);
+  // (the frame the pointer is in, wherever in its outline - told once as it comes in and once as it goes out: pageGl/framePointed)
+  const [pointedFrame, setPointedFrame] = useState<string | null>(null);
   const chosenSet = useEditor((s) => s.chosenSet);
   const hoveredWire = useEditor((s) => s.hoveredWire);
   const openStep = useEditor((s) => s.openStep);
@@ -1169,6 +1199,10 @@ export default function Workflow2D() {
   };
 
   const hover = (patch: Partial<Pick<EditorState, "hoveredSet" | "hoveredStep" | "hoveredWire">>) => store.getState().setWorkflowView(patch);
+  // (a wire is lit only while the pointer is on it: not on after it has gone on to a tab, a card or a port, which take the pointer from it)
+  const noWire = () => {
+    if (store.getState().hoveredWire != null) hover({ hoveredWire: null });
+  };
   const unhover = (key: "hoveredSet" | "hoveredStep" | "hoveredWire", id: number) => {
     if (store.getState()[key] === id) hover({ [key]: null });
   };
@@ -1359,7 +1393,7 @@ export default function Workflow2D() {
   }
   const onMarks: HitHandlers = { hover: (key, _part, on) => setRecordPointed((was) => (on ? key : was === key ? null : was)) };
   // the sets' frames and tabs, by WebGL (pageGl/FrameTabs): a set's name and count along its top; its line darker while its tab is
-  // pointed at, Meno's colour chosen
+  // pointed at, Meno's colour chosen - eased from one to the next (`levelOf`)
   const setTabs: FrameTab[] = onPage.map((b) => {
     const info = setInfo.get(b.id)!;
     const maker = b.made ? stepById.get(b.made.step) : undefined;
@@ -1392,6 +1426,20 @@ export default function Workflow2D() {
       },
     ];
   });
+  // (each tab's look eased - pointed at, and chosen, each on its own, a quick time: it comes with EASE and goes with EASE_LEAVE, as a highlight
+  //  does (docs/LOOK.md), so its line never jumps, goes straight from where it is to where it is going, and arrives softly either way)
+  // (what the pointer is told against: each shown outline, and as far past it as its ports reach)
+  const pointFrames = [...setTabs, ...repeatTabs].map((t) => ({ key: t.key, box: t.box, pad: (PORT_PAGE_PX * PX) / 2 }));
+  const lookTargets = new Map<string, number>();
+  for (const t of [...setTabs, ...repeatTabs]) {
+    lookTargets.set(`pointed:${t.key}`, pointedFrame === t.key ? 1 : 0);
+    lookTargets.set(`chosen:${t.key}`, t.tone === "chosen" ? 1 : 0);
+  }
+  const lookLevels = useEasedValues(lookTargets, DURATION.quick * 1000);
+  const shaped = (key: string) => {
+    return lookShaped(lookLevels.get(key) ?? 0, lookTargets.get(key) === 1 ? 1 : 0);
+  };
+  const levelOf = <T extends FrameTab>(t: T): T => ({ ...t, look: { pointed: shaped(`pointed:${t.key}`), chosen: shaped(`chosen:${t.key}`) } });
   const onRepeatTabs: FrameTabsOn = {
     tabDown: (key, e) => {
       const s = stepById.get(Number(key.slice("repeat:".length)));
@@ -1399,15 +1447,17 @@ export default function Workflow2D() {
     },
     hover: (key, on) => {
       const id = Number(key.slice("repeat:".length));
-      if (on) hover({ hoveredStep: id });
-      else unhover("hoveredStep", id);
+      if (on) {
+        noWire();
+        hover({ hoveredStep: id });
+      } else unhover("hoveredStep", id);
     },
     menu: (key, e) => store.getState().setWorkflowView({ workflowMenu: { kind: "step", id: Number(key.slice("repeat:".length)), clientX: e.screen.x, clientY: e.screen.y } }),
   };
   // (a step's result set folding into its exit's port as it comes to be drawn nowhere - held, or an exit's for what its step sets
   //  aside, given nothing - and growing out of it as it is shown again - about that port, as its HTML did: its frame drawn that far
   //  from the port, as present as it is)
-  const tabsShown = useFaded(setTabs, (t) => t.key).map(({ item, opacity, leaving }) => {
+  const tabsShown = useFaded(setTabs.map(levelOf), (t) => t.key).map(({ item, opacity, leaving }) => {
     const b = setById.get(stepOfKey(item.key));
     const p = b?.made && (leaving ? unseen.has(b.id) : growing(b.id)) ? exitGives(b) : null;
     return { ...item, ...(p ? { box: towards(item.box, p, opacity) } : {}), opacity, ...(leaving ? { noHits: true as const } : {}) };
@@ -1439,7 +1489,10 @@ export default function Workflow2D() {
     },
     hover: (key, on) => {
       const id = stepOfKey(key);
-      if (on) hover({ hoveredSet: id });
+      if (on) {
+        noWire();
+        hover({ hoveredSet: id });
+      }
       else unhover("hoveredSet", id);
     },
     menu: (key, e) => store.getState().setWorkflowView({ workflowMenu: { kind: "set", id: stepOfKey(key), clientX: e.screen.x, clientY: e.screen.y } }),
@@ -1480,8 +1533,10 @@ export default function Workflow2D() {
     hover: (key, part, on) => {
       const id = stepOfKey(key);
       if (part === "state") setStatePointed((was) => (on ? id : was === id ? null : was));
-      if (on) hover({ hoveredStep: id });
-      else unhover("hoveredStep", id);
+      if (on) {
+        noWire();
+        hover({ hoveredStep: id });
+      } else unhover("hoveredStep", id);
     },
     menu: (key, _part, e) => {
       const s = stepById.get(stepOfKey(key));
@@ -1542,7 +1597,15 @@ export default function Workflow2D() {
     const lit = of && "take" in of ? portLook("take", of.take) === "lit" : of && "give" in of ? portLook("give", of.give) === "lit" : exit ? portLook("give", { set: exit.id }) === "lit" : false;
     return lit ? 2 : portPointed === p.key ? 1 : 0;
   };
-  const portTones = useEasedValues(new Map(portList.map((p) => [p.key, toneOf(p)])));
+  const portGoes = new Map(portList.map((p) => [p.key, toneOf(p)]));
+  const portEased = useEasedValues(portGoes, DURATION.quick * 1000);
+  // (as a frame's look is shaped: coming with EASE, going with EASE_LEAVE, a unit at a time)
+  const portTones = new Map(
+    [...portEased].map(([k, x]) => {
+      const to = portGoes.get(k) ?? 0;
+      return [k, x <= 1 ? lookShaped(x, to >= 1 ? 1 : 0) : 1 + lookShaped(x - 1, to >= 2 ? 1 : 0)] as [string, number];
+    }),
+  );
   const portsShown = useFaded(portList, (p) => p.key);
   const portRings: Shape[] = [];
   const portRegions: Region[] = [];
@@ -1573,6 +1636,7 @@ export default function Workflow2D() {
     },
     hover: (key, _part, on) => {
       setPortPointed((was) => (on ? key : was === key ? null : was));
+      if (on) noWire();
       // (an exit's port says what its set holds while the pointer is on it, where it is held: workflow/exitNames `exitChip`)
       const of = portOfKey(key);
       const b = of && "exit" in of ? exitSet(of.exit) : undefined;
@@ -1656,8 +1720,9 @@ export default function Workflow2D() {
       {/* the marks of what joined a set or left it, positions numbered, structures numbered: by WebGL, under the frames (MARKS_ORDER) */}
       <PageLayer shapes={marks.shapes} texts={marks.texts} regions={marks.regions} on={onMarks} tip={marks.tip} order={MARKS_ORDER} />
       {/* the sets' frames and tabs, by WebGL: under the cards (FrameTabs `FRAMES_ORDER`) */}
+      <FramePointer frames={pointFrames} onPointed={setPointedFrame} />
       <FrameTabs items={tabsShown} on={onSetTabs} />
-      {repeatTabs.length > 0 && <FrameTabs items={repeatTabs} on={onRepeatTabs} />}
+      {repeatTabs.length > 0 && <FrameTabs items={repeatTabs.map(levelOf)} on={onRepeatTabs} />}
       {/* the steps' cards, shut, by WebGL: over the wires and the drawing, under the molecules' chips (CARDS_ORDER) */}
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
       {/* Sets and steps drawn in HTML on one layer laid on the page at its

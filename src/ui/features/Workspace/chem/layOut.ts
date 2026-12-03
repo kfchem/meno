@@ -5,12 +5,13 @@
  */
 import { layout2D, type Layout2D, type LayoutInput } from "../../../../lib/layout/engine";
 import { laidOutChecked, type LaidOut } from "../../../../lib/layout/many";
+import { layoutAround, type Around, type FixedDrawing } from "../../../../lib/layout/around";
 
-type Answer = { id: number; ok: true; layout: Layout2D } | { id: number; ok: false; error: string };
+type Answer = { id: number; ok: true; layout: Layout2D } | { id: number; ok: true; around: Around } | { id: number; ok: false; error: string };
 
 let worker: Worker | null = null;
 let asked = 0;
-const waiting = new Map<number, { done: (l: Layout2D) => void; fail: (e: Error) => void }>();
+const waiting = new Map<number, { done: (l: never) => void; fail: (e: Error) => void }>();
 
 function started(): Worker {
   if (worker) return worker;
@@ -20,7 +21,7 @@ function started(): Worker {
     const w8 = waiting.get(a.id);
     if (!w8) return;
     waiting.delete(a.id);
-    if (a.ok) w8.done(a.layout);
+    if (a.ok) w8.done(("around" in a ? a.around : a.layout) as never);
     else w8.fail(new Error(a.error));
   };
   w.onerror = (e) => {
@@ -39,6 +40,19 @@ export function layOut(input: LayoutInput): Promise<Layout2D> {
     const id = ++asked;
     waiting.set(id, { done, fail });
     started().postMessage({ id, input });
+  });
+}
+
+/**
+ * A part of a structure drawn between the rest's atoms (lib/layout/around `layoutAround`), off the drawing's thread as `layOut` lays out
+ * a whole one: drawing never waits for it.
+ */
+export function layOutAround(input: LayoutInput, part: readonly number[], fixed: FixedDrawing): Promise<Around> {
+  if (typeof Worker === "undefined") return Promise.resolve().then(() => layoutAround(input, part, fixed));
+  return new Promise((done, fail) => {
+    const id = ++asked;
+    waiting.set(id, { done, fail });
+    started().postMessage({ id, around: { input, part: [...part], fixed } });
   });
 }
 

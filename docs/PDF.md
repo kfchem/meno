@@ -541,7 +541,11 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   where the structure nearest it is not whole without an ion: charged as
   read, or with an atom left open (below). It is said as that
   structure's counter-ion, and, where an atom is open, in that atom's one
-  sentence. A molecule's formula - a reagent's or a solvent's, NaOH,
+  sentence. A lone ion read as an atom of its own - a sodium with its plus
+  drawn in a ring by it, alone, no bond - counts the same for an open atom:
+  the open atom of the structure nearest it names it in its one sentence.
+  A structure charged as read, its counter-ion read with it, is whole and
+  nothing is said. A molecule's formula - a reagent's or a solvent's, NaOH,
   MeOH, K2CO3, NaBH4 - is no lone ion, and a lone Na by a structure read
   whole and neutral is a reagent's: neither is said.
 - **An atom its bonds do not fit**: read from a picture, an atom written
@@ -851,7 +855,11 @@ numbers - is background work, and it never stalls a frame:
   bytes (`pdf_figure_raw`) and are unpacked in the worker, so that even
   the parsing of megabytes of them is not done on the drawing's thread.
   What is left there - handing a figure's page over, taking its structures
-  back - is milliseconds.
+  back - is milliseconds. A worker has nothing to draw letters on, so the
+  system's letters that labels drawn as outlines are read against (*Letters
+  drawn as outlines*) are drawn by the window, once, and handed over with
+  each figure: its labels are read as Read as structure reads them, and a
+  figure whose letters are written is read without them.
 - **It waits for the hands to rest** (`lib/core/calm`). Nothing read ahead
   starts while a wheel turns (scroll, a touchpad's pinch), a button is
   down on a drag or a pan, or a touch moves, and for 200 ms after the last
@@ -1558,7 +1566,10 @@ it where it lies out of view.
     near edge is a little over twice - a bold one - but not one more than two
     and a half bonds long that meets others only square, or none: a frame's
     side, a graph's axis, a page's rule. A bold line is a bond drawn thick,
-    toward the viewer (2026-11-13): single, or double where a thin line,
+    toward the viewer (2026-11-13) - from a stereocentre to an end group, or
+    to an atom that is no place for a stereocentre, a
+    single one read as the solid wedge it stands for (*A hashed or bold
+    line read*, EDITOR-2D.md; since 2026-12-03): single, or double where a thin line,
     shorter than it (under 0.85 of its length), runs inside it within the
     usual double-bond spacing - the double bond kept bold; never one line of
     three, and never joined by a thin line as long as it, whatever its spacing,
@@ -1622,7 +1633,7 @@ it where it lies out of view.
     widths where a long bond's many lines are set close - are a bond
     behind, narrow where its lines are shortest - lines all of one length
     a hashed line, no end narrow, read by the reader's one rule for a
-    hashed line (*A hashed line read*, EDITOR-2D.md; since 2026-11-19) (its lines, not the joints
+    hashed line (*A hashed or bold line read*, EDITOR-2D.md; since 2026-11-19) (its lines, not the joints
     of the bonds at its ends, drawn as dots or thinner pieces; the first
     of its own lines may be a dot: a small filled shape, or a line next to
     nothing long whose round ends make it one, as Meno's own style draws
@@ -1820,7 +1831,19 @@ it where it lies out of view.
   level 7 after it are one run, CH37). An N2 or N2+ is read by its bonds, never by its letters (IUPAC, glossary of class names, 1995): N2 at the end of ONE double bond to a carbon is a diazo group, =N+=N-, and N2+ at the end of ONE single bond to a carbon a diazonium group, N+ triply bonded to an N - each written out as its atoms (`diazoRead`, lib/figure/structure), so that files and 3D have them; any other N2 - on two bonds or more, on one single bond uncharged - stays unread and marked, as a label is that is not read: a word N2 may land on the atom beneath it, and that atom is a carbon, left as drawn. O2 at a bond's end has no one meaning (a peroxyl radical, dioxygen on a metal, two oxo groups written short) and stays unread and marked; SO2, CO2 and NO2 are as they were, and an N2 with no bond is a word of the conditions, no atom. A label that is a variable's name and an element's symbol too is read by Meno's own rule (docs/CTFILE.md): an Ar with a bond is an aryl group's, the atom unmarked and written to a MOL file as a star atom with its alias, never as argon; a Y with one bond is a variable's, as X and Z are, and the atom says it was taken so and not as yttrium (a label cannot tell them); a Y with two bonds or more, or a charge, is yttrium. A charge drawn in a small circle - a "+" or a "-" in a ring,
   as Meno draws one and as many papers do - is the charge of the atom it is
   by, however the page is turned and where a box drawn across it cuts some
-  of its ring off; never a bond, nor a scheme's "+". A charge's sign set
+  of its ring off; never a bond, nor a scheme's "+". Its ring may be drawn
+  as many short pieces, as Meno draws it, or as one filled ring - its outer
+  and its inner circle in one outline, as some papers draw it and as a
+  picture's ring is traced - with its sign one filled shape in its hole: a
+  cross for a "+", a bar for a "-". Such a ring is taken before letters
+  drawn as outlines are matched, and only where both its outlines are
+  round and about one middle, its hole at least half as wide as the ring,
+  and its sign lies wholly in the hole, set at its middle and reaching
+  across most of it, with nothing else there: a letter O, a zero, a D or
+  an o has nothing in its hole, and a "+" set beside a ring or over its
+  edge is not in it. It goes to the nearest atom within 1.2 bonds, as a
+  ring of pieces does; one farther from every atom is no atom's and no
+  letter. A charge's sign set
   alone by a label that reads as an atom or a group, a word of its own, is
   that atom's too (2026-11-20). A minus - a "-", a minus sign or an en
   dash, with its count where it has one (2-) - right over the label's
@@ -2023,13 +2046,23 @@ it where it lies out of view.
     ("Its bond is drawn short, as one to a label is, but no label is read
     at its end.");
   - a stereocentre whose configuration the figure does not show - no
-    wedge or hash narrow at it, as a cage drawn in perspective has none -
-    where Meno's candidates put a centre (four groups, a P=O's or an
-    S=O's too, or three and a lone pair it keeps, a sulfoxide's S; never
-    a metal's, nor an N+ with an H: docs/WORKFLOWS-FOUNDATION.md), its
-    groups each other than the rest, its hydrogens one at most: none is
-    read, and none guessed ("A stereocentre whose
-    configuration is not drawn: none is read.");
+    wedge narrow at it, and none read from it by the reading the page
+    makes of the same structure (lib/layout/drawn `readStereo`: its hashed
+    and bold lines, a ring drawn in perspective, its depth recognised, a
+    cage's fit) - where Meno's candidates put a centre (four groups, a
+    P=O's or an S=O's too, or three and a lone pair it keeps, a
+    sulfoxide's S; never a metal's, nor an N+ with an H:
+    docs/WORKFLOWS-FOUNDATION.md), its groups each other than the rest,
+    its hydrogens one at most, no wavy bond at it: none is read, and none
+    guessed. Where a hashed or bold line at it says why, in the reader's
+    words ("A bold bond to a group of this size does not say which end it
+    belongs to: none is read here.", "A hashed line between two
+    stereocentres states neither: none is read here." - the one sentence
+    the page's mark on such a centre gives too, `lineOpenSaid`); four plain bonds
+    as a cross, the Fischer cross's words; else "A stereocentre whose
+    configuration is not drawn: none is read.". A wedge of which the
+    figure shows only the nearer end is narrow at the end that is a
+    candidate centre - a sulfoxide's S, a phosphine's P among them;
   - an O alone, or a label with its hydrogens written, with more bonds
     coming to it than it takes, where one let go was all but as near as
     those kept ("More bonds come to it than it takes: those nearest its

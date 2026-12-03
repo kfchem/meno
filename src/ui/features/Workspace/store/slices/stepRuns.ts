@@ -58,7 +58,7 @@ import { cubeGrid } from "../../../../../lib/calc/cube";
 import { resultKey, resultsOn } from "../../../../../lib/calc/results";
 import { firstFrame } from "../../utils/firstTurn";
 import { emptyIn, energiesBy, energyLevels, fillExit, inputEntries, keepRun, keptOf, keptRun, laidOver, LAID_OVER, seenAs, viewKeptOrFirst, ranAs, ranEmpty, resultsOf, runStep as runMenoStep, showRun, whyNot, withResults, type RunResults, type RunWith, type Worked } from "../../workflow/run";
-import { DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
+import { compoundKeysAsked, DRAWN_AND_3D, runDuplicatesDrawnInTurns, runMenoInTurns } from "../../workflow/meno";
 import { ENUMERATE_STOPPED, enumerateStopped, runMenoDrawnOff } from "../../workflow/enumerateOff";
 import { atomMapPlan, atomMapSet, moleculeOfEntry, rebondKeysAsked, rebondKeysKnown, REBOND_WORKING_AFTER_MS, type EntriesMapped } from "../../workflow/structureSteps";
 import { checked, CHECKS, type Checked } from "../../workflow/checkStructures";
@@ -387,6 +387,11 @@ export function createStepRuns(doc: DocumentStore<WorkspaceDocument>, set: SetSt
     if (by === "meno" && kind.perceives === "configurations" && (kind.perceivesWith?.(stepValues(step)) ?? true)) {
       const input = inputOf(d, id);
       if (input && input.holds !== "structures") await perceiveStereo(setEntries(input.molecules, input.holds), askerFor());
+    }
+    // (each entry's constitution's key - a large structure's takes several frames - asked off the drawing thread first: workflow/meno `compoundKey`)
+    if (by === "meno" && step.kind === "as-conformers") {
+      const input = inputOf(d, id);
+      if (input && input.holds !== "structures") await compoundKeysAsked(setEntries(input.molecules, input.holds));
     }
     if (by === "meno" && step.kind === "repeat") return runRepeat(id, at);
     if (by === "meno" && step.kind === "duplicates") return menoInTurns(id, at);

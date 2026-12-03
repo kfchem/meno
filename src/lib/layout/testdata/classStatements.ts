@@ -1,0 +1,155 @@
+/**
+ * The classes as ruled today, as statements to assert on main's drawing of a benchmark molecule (../classesToday*.test.ts): each a
+ * molecule, the statement in words, and the test of it on the drawing. Atoms by their index in the molecule's SMILES; the page's y runs up.
+ */
+import benchmark from "../../../../scripts/layout/molecules.json";
+import { layout2D, type Layout2D } from "../engine";
+import { smallestRings } from "../rings";
+import { fromSmiles } from "./fromSmiles";
+
+const smilesOf = (name: string) => (benchmark.molecules as { name: string; smiles: string }[]).find((m) => m.name === name)!.smiles;
+
+const drawings = new Map<string, Seen>();
+
+/** A drawing as the statements see it: its places, its bond length (the median), and what its wedges say. */
+export type Seen = ReturnType<typeof seenOf>;
+
+/** Main's drawing of the benchmark molecule `name`, drawn once. */
+export function seen(name: string): Seen {
+  let s = drawings.get(name);
+  if (!s) drawings.set(name, (s = seenOf(name)));
+  return s;
+}
+
+function seenOf(name: string) {
+  const g = fromSmiles(smilesOf(name));
+  const d: Layout2D = layout2D(g);
+  const lengths = g.bonds.map((b) => Math.hypot(d.x[b.a] - d.x[b.b], d.y[b.a] - d.y[b.b])).sort((p, q) => p - q);
+  const L = lengths[lengths.length >> 1];
+  const rings = smallestRings(
+    g.atoms.length,
+    g.bonds.map((b) => [b.a, b.b] as const),
+  );
+  type At = number | { x: number; y: number };
+  const xOf = (a: At) => (typeof a === "number" ? d.x[a] : a.x);
+  const yOf = (a: At) => (typeof a === "number" ? d.y[a] : a.y);
+  return {
+    d,
+    L,
+    rings,
+    /** The middle of some atoms. */
+    mid: (atoms: readonly number[]) => ({ x: atoms.reduce((s, a) => s + d.x[a], 0) / atoms.length, y: atoms.reduce((s, a) => s + d.y[a], 0) / atoms.length }),
+    /** `a` above `b`, by a quarter of a bond. */
+    above: (a: At, b: At) => yOf(a) > yOf(b) + 0.25 * L,
+    /** `a` right of `b`, by a quarter of a bond. */
+    right: (a: At, b: At) => xOf(a) > xOf(b) + 0.25 * L,
+    /** The face the group `to` of the centre `from` is on, as the wedges draw it: a wedge to it, or the other face where its H is wedged. */
+    face: (from: number, to: number): "front" | "back" | null => {
+      const w = d.wedges.find((x) => x.from === from && x.to === to);
+      if (w) return w.stereo === "up" ? "front" : "back";
+      const h = d.wedges.find((x) => x.from === from && x.to < 0);
+      if (h) return h.stereo === "up" ? "back" : "front";
+      return null;
+    },
+    /** The direction from `a` to `b`, in degrees anticlockwise from the page's right. */
+    direction: (a: number, b: number) => (Math.atan2(d.y[b] - d.y[a], d.x[b] - d.x[a]) * 180) / Math.PI,
+  };
+}
+
+/** How far a direction is from level, in degrees. */
+export const offLevel = (degrees: number) => Math.min(Math.abs(degrees), 180 - Math.abs(degrees));
+
+/** A statement: the molecule, the words, its test on the drawing - and, where it does not hold on main, what will change it. */
+export type Statement = { molecule: string; says: string; holds: (s: Seen) => boolean; notYet?: string };
+
+/** What will change a statement that does not hold on main. */
+export const ROW = "to change when Clean-up draws this class as its recorded ruling says";
+
+/** A flat pyranose: its ring O at the ring's top, C-1 at its right, C-5 at its left with C-6 up and left of it. */
+export function pyranose(molecule: string, ring: number[], o: number, c1: number, c5: number, c6: number): Statement[] {
+  return [
+    { molecule, says: `ring O ${o} at the ring's top`, holds: (s) => ring.every((a) => a === o || s.above(o, a)) },
+    { molecule, says: `C-1 ${c1} at its right`, holds: (s) => s.right(c1, s.mid(ring)) && ring.every((a) => !s.right(a, c1)) },
+    { molecule, says: `C-5 ${c5} at its left, C-6 ${c6} up and left of it`, holds: (s) => s.right(s.mid(ring), c5) && s.above(c6, c5) && s.right(c5, c6) },
+  ];
+}
+
+/** A flat ring's groups: one above the ring on a solid wedge, one below on a hashed one - each [centre, group, face]. */
+export function faces(molecule: string, groups: [number, number, "front" | "back"][]): Statement {
+  return {
+    molecule,
+    says: `a group above the ring on a solid wedge, below on a hashed one: ${groups.map(([c, g, f]) => `${c}-${g} ${f}`).join(", ")}`,
+    holds: (s) => groups.every(([c, g, f]) => s.face(c, g) === f),
+  };
+}
+
+/** A furanose of a nucleoside: its ring O at the top, C-1' at the right with the base to its right, C-5' up and left of C-4'. */
+export function nucleoside(molecule: string, ring: number[], o: number, c1: number, base: number, c4: number, c5: number, which = ""): Statement[] {
+  const w = which ? `${which}: ` : "";
+  return [
+    { molecule, says: `${w}ring O ${o} at the top`, holds: (s) => ring.every((a) => a === o || s.above(o, a)) },
+    { molecule, says: `${w}C-1' ${c1} at the right, the base ${base} to its right`, holds: (s) => s.right(c1, s.mid(ring)) && s.right(base, c1) },
+    { molecule, says: `${w}C-5' ${c5} up and left of C-4' ${c4}`, holds: (s) => s.above(c5, c4) && s.right(c4, c5) },
+  ];
+}
+
+/**
+ * A steroid: rings A and B a level row, C and D above and to the right, C-3 the leftmost ring atom (C-2 beside it as far left) and low,
+ * C-17 at the upper right of ring D, the methyls C-18 and C-19 - each [the ring atom it is on, the methyl] - straight up on solid wedges.
+ */
+export function steroid(molecule: string, a: number[], b: number[], c: number[], d: number[], c3: number, c17: number, methyls: [number, number][]): Statement[] {
+  const all = [...new Set([...a, ...b, ...c, ...d])];
+  return [
+    { molecule, says: "rings A and B a level row, B to the right", holds: (s) => Math.abs(s.mid(a).y - s.mid(b).y) < 0.25 * s.L && s.right(s.mid(b), s.mid(a)) },
+    { molecule, says: "rings C and D above and to the right", holds: (s) => s.above(s.mid(c), s.mid(b)) && s.right(s.mid(c), s.mid(b)) && s.right(s.mid(d), s.mid(c)) },
+    { molecule, says: `C-3 ${c3} the leftmost ring atom, and low`, holds: (s) => all.every((x) => !s.right(c3, x)) && s.above(s.mid(a), c3) },
+    { molecule, says: `C-17 ${c17} at the upper right of ring D`, holds: (s) => s.d.x[c17] > s.mid(d).x && s.above(c17, s.mid(d)) },
+    {
+      molecule,
+      says: `the methyls ${methyls.map(([, m]) => m).join(" and ")} straight up on solid wedges`,
+      holds: (s) => methyls.every(([on, m]) => Math.abs(s.direction(on, m) - 90) < 10 && s.d.wedges.some((w) => w.from === on && w.to === m && w.stereo === "up")),
+    },
+  ];
+}
+
+/** The big ring of a drawing: its largest ring of the smallest set (through `through`, where given). */
+export function bigRing(s: Seen, through?: number): number[] {
+  return s.rings.filter((r) => through == null || r.includes(through)).reduce((p, q) => (q.length > p.length ? q : p));
+}
+
+/** The six-ring through the ring O `o`. */
+export function sixRing(s: Seen, o: number): number[] {
+  return s.rings.find((r) => r.length === 6 && r.includes(o))!;
+}
+
+/** A fatty acid: C-1 at the right of its chain with its C=O up, and the chain a level zigzag that steps at each cis double bond. */
+export function fattyAcid(molecule: string, c1: number, o: number, end: number, doubles: [number, number][]): Statement[] {
+  // (the runs between the double bonds: from the end to the first, ..., from the last to C-1)
+  const cuts = [end, ...doubles.flat(), c1];
+  const runs = Array.from({ length: doubles.length + 1 }, (_, k) => [cuts[2 * k], cuts[2 * k + 1]] as const);
+  const chain = Array.from({ length: Math.abs(c1 - end) + 1 }, (_, k) => Math.min(c1, end) + k);
+  return [
+    { molecule, says: `C-1 ${c1} at the right with its C=O up`, holds: (s) => chain.every((x) => !s.right(x, c1)) && s.right(c1, end) && s.above(o, c1) },
+    {
+      molecule,
+      says: "the chain a level zigzag, stepping at each cis double bond",
+      // (each run between double bonds within 15 degrees of level; each double bond a step: its ends a quarter of a bond apart in height)
+      holds: (s) => runs.every(([p, q]) => Math.abs(p - q) < 2 || offLevel(s.direction(p, q)) < 15) && doubles.every(([p, q]) => Math.abs(s.d.y[p] - s.d.y[q]) > 0.25 * s.L),
+    },
+  ];
+}
+
+/** A lipid: each acyl chain - [its carbonyl carbon, its =O, its last carbon] - with its carbonyl at the right and its C=O up, the chains parallel. */
+export function lipid(molecule: string, chains: [number, number, number][]): Statement[] {
+  return [
+    { molecule, says: "each chain's carbonyl at its right, its tail to the left, its C=O up", holds: (s) => chains.every(([c1, o, end]) => s.right(c1, end) && s.above(o, c1)) },
+    {
+      molecule,
+      says: "the chains parallel",
+      holds: (s) => {
+        const ways = chains.map(([c1, , end]) => s.direction(c1, end));
+        return ways.every((w) => Math.abs(((w - ways[0] + 540) % 360) - 180) < 15);
+      },
+    },
+  ];
+}

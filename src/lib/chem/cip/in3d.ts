@@ -1,27 +1,22 @@
 /**
  * R and S, E and Z of a molecule in 3D, by Meno's own reading of the CIP
- * rules (docs/CIP.md), its configurations read from where its atoms are:
- * every atom of four bonds and every double bond its places give a
- * configuration (lib/chem/perception/stereo/from3d `configuredFrom`), and every atom of
- * three bonds whose lone pair keeps one by Meno's rule (lib/chem
- * `lonePairsIn3d`) - never the toolkit's list of which atoms are centres.
- * The CIP's own ranking decides which of them have a descriptor at all: a
- * CH2's two H are alike. A protonated amine's N keeps none, but where its
- * amine's would (lib/chem/lonePairCentres `protonatedAmineHeld`); a double
- * bond in a ring of seven atoms or fewer has no cis or trans of its own.
+ * rules (docs/CIP.md), its configurations read from where its atoms are.
+ * Its units are the drawing's: Meno's candidates (lib/chem/perception/stereo/candidates
+ * `candidates`) of the molecule with its plain hydrogens counted on the atoms
+ * they are on (lib/chem/perception/fold `hydrogensFolded`) - never the toolkit's
+ * list of which atoms are centres. Each centre of four groups and each double
+ * bond is given a configuration by its places (lib/chem/perception/stereo/from3d
+ * `configuredFrom`), each centre of three and a lone pair by its pyramid
+ * (lib/chem `lonePairsIn3d`). The CIP's own ranking decides which of them have
+ * a descriptor at all: a CH(CH3)2's two methyls are alike.
  */
-import { isMetal } from "../../layout/perceive";
 import type { IdentityInput } from "../identity";
-import { protonatedAmineHeld } from "../lonePairCentres";
 import { lonePairsIn3d } from "../lonePairsIn3d";
+import { hydrogensFolded, plainHydrogenAtoms } from "../perception/fold";
+import { candidates, CANDIDATE_WHY, NOT_CANDIDATE, notCandidate } from "../perception/stereo/candidates";
 import { configuredFrom, runsFrom3d, type Place } from "../perception/stereo/from3d";
-import { trigonalEnd } from "../perception/stereo/lonePairs";
 import type { Axial, Cumulated } from "../perception/stereo/types";
 import { cipLabels } from "./index";
-import { factsOf, OPEN_RING } from "../perception/facts";
-
-/** The elements of the third period on whose double bonds convention (b) takes as single (prepare.ts). */
-const D_ORBITAL: ReadonlySet<string> = new Set(["P", "As", "Sb", "Bi", "S", "Se", "Te"]);
 
 /** A molecule in 3D as this reads it: its atoms, its bonds by their atoms' numbers from 0, and its places (x, y, z for each atom, in its order). */
 export type In3d = { atoms: readonly { el: string; charge?: number; isotope?: number }[]; bonds: readonly { a1: number; a2: number; order: number }[]; xyz: readonly number[] };
@@ -50,36 +45,20 @@ export function cipIn3d(m: In3d): In3dLabels {
   const places: Record<number, Place> = {};
   for (let i = 0; i < n; i++) places[i] = [m.xyz[3 * i], m.xyz[3 * i + 1], m.xyz[3 * i + 2]];
   const bonds = m.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order }));
-  // (four single bonds - or a P's or an S's, its double bonds to O or S dipolar by CIP 1966 convention (b): a phosphine oxide's P, a sulfone's S)
-  const single = (a: number) => D_ORBITAL.has(m.atoms[a].el) || m.bonds.every((b) => (b.a1 !== a && b.a2 !== a) || b.order === 1);
-  const metal = (a: number) => isMetal(m.atoms[a].el);
-  const held = protonatedAmineHeld(
-    m.atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0, hs: 0 })),
-    bonds,
-  );
-  // the candidates: four single bonds to no metal (a protonated amine's N where its amine's is held), three and a lone pair, a double bond
-  const fourAll = m.atoms.flatMap((_, i) => (around[i].length === 4 && single(i) && !metal(i) && !around[i].some(metal) ? [i] : []));
-  const four = fourAll.filter((i) => held(i) !== false);
-  const three = m.atoms.flatMap((_, i) => (around[i].length === 3 ? [i] : []));
-  // (a cumulated double bond, an allene's or a butatriene's, is no unit of its own: its run's, perception/stereo/from3d `runsFrom3d`. The other tests already keep one
-  //  from getting a label, so this guard has no case where it shows - it says what a unit here is)
-  const doublesAt = m.atoms.map((_, i) => m.bonds.filter((b) => b.order === 2 && (b.a1 === i || b.a2 === i)).length);
-  const ringed = factsOf({ atoms: m.atoms, bonds });
-  // (each end trigonal-planar - no ylide's S or P, no sulfoximine's S: perception/stereo/lonePairs `trigonalEnd`, as identity asks)
-  const ordersAt = m.atoms.map((_, i) => m.bonds.reduce((t, b) => t + (b.a1 === i || b.a2 === i ? b.order : 0), 0));
-  const trigonal = (i: number) => trigonalEnd(m.atoms[i].el, m.atoms[i].charge ?? 0, around[i].length, ordersAt[i], 0);
-  const doubles = m.bonds.flatMap((b, i) =>
-    b.order === 2 &&
-    around[b.a1].length > 1 &&
-    around[b.a2].length > 1 &&
-    doublesAt[b.a1] === 1 &&
-    doublesAt[b.a2] === 1 &&
-    trigonal(b.a1) &&
-    trigonal(b.a2) &&
-    !ringed.inRingSmallerThan(i, OPEN_RING)
-      ? [i]
-      : [],
-  );
+  // (the units, as the drawing's: the candidates of the molecule with its plain hydrogens folded, by this molecule's atom and bond numbers)
+  const graph = { atoms: m.atoms.map((a) => ({ el: a.el, hs: 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}) })), bonds };
+  const plain = plainHydrogenAtoms(graph);
+  const keptAtoms = graph.atoms.flatMap((_, i) => (plain[i] ? [] : [i]));
+  const keptBonds = bonds.flatMap((b, k) => (plain[b.a] || plain[b.b] ? [] : [k]));
+  const folded = hydrogensFolded(graph);
+  const found = candidates(folded);
+  // (a centre of four groups - a protonated amine's N held as its amine's among them - or of three and a lone pair)
+  const centres = (lonePair: boolean) => found.flatMap((c) => (c.kind === "centre" && (c.why === CANDIDATE_WHY.lonePair) === lonePair ? [keptAtoms[c.at]] : []));
+  const [four, three] = [centres(false), centres(true)];
+  const doubles = found.flatMap((c) => (c.kind === "bond" ? [keptBonds[c.at]] : []));
+  // (a protonated amine's N whose amine's N turns over is none: it gives its H up and takes one back - but where, given either sense,
+  //  the CIP names it, its card says why it has none)
+  const exchanging = keptAtoms.filter((i, k) => notCandidate(folded, { kind: "centre", at: k }) === NOT_CANDIDATE.ammonium && around[i].length === 4);
   const read = configuredFrom(bonds, places, four, doubles);
   const pyramids = lonePairsIn3d(m.atoms, m.bonds, m.xyz, three).read;
   const tetra = new Map<number, { neighbours: number[]; volume: 1 | -1 }>();
@@ -106,7 +85,7 @@ export function cipIn3d(m: In3d): In3dLabels {
   for (const [k, v] of r.bonds) if (why(v)) said.bonds[String(k)] = why(v)!;
   // (and a candidate its places gave no sense - nearly flat - or an N that exchanges its H: a unit where, given either sense, the CIP names
   //  it - asked so apart, its sense one taken for the asking, never shown)
-  const flat = fourAll.filter((i) => !tetra.has(i));
+  const flat = [...four.filter((i) => !tetra.has(i)), ...exchanging];
   const flatDoubles = doubles.filter((i) => !stereo.has(i));
   if (flat.length || flatDoubles.length || flatAxes.length) {
     // (an allene whose two ends' planes are one plane - from3d `FLAT_ALLENE` - asked with either hand, as a flat centre is: said on the
@@ -128,7 +107,7 @@ export function cipIn3d(m: In3d): In3dLabels {
     flatAxes.forEach((x, k) => {
       if (named(t.axes.get(axes.length + k))) said.bonds[String(x.shownOn)] = "flat";
     });
-    for (const i of flat) if (named(t.centres.get(i))) said.atoms[String(i)] = held(i) === false ? "exchanges" : "flat";
+    for (const i of flat) if (named(t.centres.get(i))) said.atoms[String(i)] = exchanging.includes(i) ? "exchanges" : "flat";
     for (const i of flatDoubles) if (named(t.bonds.get(i))) said.bonds[String(i)] = "flat";
   }
   const anySaid = Object.keys(said.atoms).length + Object.keys(said.bonds).length > 0;

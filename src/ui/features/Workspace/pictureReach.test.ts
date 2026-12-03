@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelSetOf, measureLabelBox, solidsBounds } from "../../../lib/chem/layout2d";
+import { labelSetOf, measureLabelBox, SolidsNotDrawn, solidsBounds } from "../../../lib/chem/layout2d";
 import { ACS_1996 } from "../../../lib/chem/style";
 import { bondsByDistance } from "../../../utils/structureParsers";
 import { drawingLayout } from "./fileActions";
@@ -105,7 +105,8 @@ describe("a picture of molecules in 3D", () => {
   it("are none, made a step at a time, once a copy begun since no longer wants them", async () => {
     const solid = { atoms: [], bonds: [], molecules3d: [water] };
     expect(await pictureItems(solid, aromatic, ACS_1996, null, 300, () => true)).toEqual([]);
-    expect((await pictureItems(solid, aromatic, ACS_1996, null, 300, () => false)).length).toBeGreaterThan(0);
+    // (wanted, with no WebGL here to draw them: refused, not none)
+    await expect(pictureItems(solid, aromatic, ACS_1996, null, 300, () => false)).rejects.toThrow(SolidsNotDrawn);
   });
 });
 
