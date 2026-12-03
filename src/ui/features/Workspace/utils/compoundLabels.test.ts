@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
 import { figuresOf, type PageObject } from "../../../../lib/pdf/figures";
-import { captionOf, compoundLabelsOf, labelText, leadingLabel, numbersIn, pageStructuresOf, wordsJoined, type PageMarks, type PageStructure } from "./pageStructures";
+import { captionOf, captionRegion, compoundLabelsOf, labelText, leadingLabel, numbersIn, pageStructuresOf, wordsJoined, type PageMarks, type PageStructure } from "./pageStructures";
 
 type P = { x: number; y: number };
 /** cos 30°: a zigzag's step along its length, in bonds. */
@@ -705,5 +705,76 @@ describe("a structure's caption, sought from the structure's side", () => {
       const plus: PageMarks = { segments: [], points: [{ x: lines[0].box[0] - 1, y: (lines[0].box[1] + lines[0].box[3]) / 2 }], boxes: [] };
       expect(labelled([st], lines, plus)).toEqual([]);
     });
+  });
+});
+
+describe("the caption a number was read from, as its card shows it", () => {
+  const st = zigzag("0:0", 100);
+  const mid = (s: PageStructure) => (s.box[0] + s.box[2]) / 2;
+  const caption = (words: Parameters<typeof compoundLabelsOf>[1], sts: PageStructure[] = [st]) => compoundLabelsOf(sts, words, NONE).map((l) => [l.label, l.caption]);
+
+  it("is the whole line the number was read from, where it is short", () => {
+    const line: B[] = [
+      [100, 320, 110, 328],
+      [112, 320, 117, 328],
+      [119, 320, 124, 328],
+      [126, 320, 141, 328],
+    ];
+    expect(captionRegion([100, 320, 110, 328], line, [100, 300, 160, 310])).toEqual([100, 320, 141, 328]);
+    // (read from a figure: "12 R = Me" under its structure, one word)
+    const w = { text: "12 R = Me", box: [mid(st) - 22.5, st.box[3] + 6, mid(st) + 22.5, st.box[3] + 14] as B };
+    expect(caption([w])).toEqual([["12", w.box]]);
+    // (its words set apart, read with it as one line)
+    const y = st.box[3] + 6;
+    const apart = [
+      { text: "12", box: [110, y, 120, y + 8] as B },
+      { text: "(R", box: [123, y, 133, y + 8] as B },
+      { text: "=", box: [136, y, 141, y + 8] as B },
+      { text: "Me)", box: [144, y, 159, y + 8] as B },
+    ];
+    expect(caption(apart)).toEqual([["12", [110, y, 159, y + 8]]]);
+  });
+
+  it("is all of spaced characters", () => {
+    const w = { text: "1 2 a", box: [mid(st) - 7, st.box[3] + 6, mid(st) + 7, st.box[3] + 14] as B };
+    expect(caption([w])).toEqual([["12a", w.box]]);
+  });
+
+  it("is, in a long sentence with a bold number, the words from the gap nearest outside the structure's left to the nearest outside its right - never through a word", () => {
+    // (the structure 100 to 149.9 across: "and" reaches into it on the left, "after" out of it on the right)
+    const y = st.box[3] + 6;
+    const tokens: [string, number][] = [
+      ["the", 40],
+      ["ketone", 58],
+      ["and", 91],
+      ["12", 109],
+      ["gave", 122],
+      ["after", 145],
+      ["three", 173],
+      ["hours", 201],
+      ["at", 229],
+      ["room", 242],
+      ["temperature", 265],
+    ];
+    const words = tokens.map(([text, x]) => ({ text, box: [x, y, x + 5 * text.length, y + 8] as B, ...(text === "12" ? { bold: true } : {}) }));
+    expect(caption(words)).toEqual([["12", [91, y, 170, y + 8]]]);
+    // (the pure rule: the number's own word kept whole, though the cut would fall within it)
+    expect(captionRegion([105, 0, 110, 8], [[0, 0, 20, 8], [100, 0, 120, 8], [130, 0, 400, 8]], [104, -50, 111, -10])).toEqual([100, 0, 120, 8]);
+  });
+
+  it("is a number's own word where it is set inside its structure's box", () => {
+    expect(captionRegion([120, 302, 130, 308], [[120, 302, 130, 308], [133, 302, 150, 308]], [100, 300, 160, 320])).toEqual([120, 302, 130, 308]);
+    // (a caption set beside a hanging group, inside the box: "12" of "12 85%")
+    const L = 14.4;
+    const z = zigzag("0:0", 100);
+    const down: P[] = [1, 2, 3].map((k) => ({ x: 100, y: 300 + k * L }));
+    const hanging: PageStructure = { ...z, atoms: [...z.atoms, ...down], bonds: [...z.bonds, [z.atoms[0], down[0]], [down[0], down[1]], [down[1], down[2]]], box: [100, 300, z.box[2], 300 + 3 * L] };
+    expect(caption([{ text: "12 85%", box: [118, 330, 148, 338] }], [hanging])).toEqual([["12", [118, 330, 128, 338]]]);
+  });
+
+  it("is each line of a column under one drawing with an R group its own", () => {
+    const left = mid(st) - 22;
+    const lines = ["12 R = Me", "13 R = Et", "14 R = Ph"].map((text, k) => ({ text, box: [left, st.box[3] + 4 + 10 * k, left + 5 * text.length, st.box[3] + 12 + 10 * k] as B }));
+    expect(caption(lines)).toEqual(lines.map((l) => [l.text.slice(0, 2), l.box]));
   });
 });

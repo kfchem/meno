@@ -2529,15 +2529,32 @@ mention a number, and the card.
   by its word - over its line, covering only what has been read, its left
   edge on the word's and a little gap above the letters; under the line
   only where there is no room above - holds the PDF's own picture of the
-  region of its page where the compound is drawn, its number, its page, and
-  the pages it is drawn on again ("12  p. 1 · also on p. 4"). It never shows
+  region of its page where the compound is drawn, with the caption that
+  gave it its number, and under the picture its page and the pages it is
+  drawn on again ("p. 1 · also on p. 4"). It never shows
   the structure Meno read from there (the maintainer, 2026-11-13: where the
   reading is wrong, the chemist would be shown a wrong structure): that
   appears only once the compound is on the canvas, where it can be checked
   and edited. The picture is the structure's own box in its figure - the
-  tightest the reader knows, not the whole scheme - drawn again from the
-  PDF by PDFium at the size the card shows it, a point a pixel and a little
-  enlarged where small, at the screen's own resolution, so it is crisp
+  tightest the reader knows, not the whole scheme - joined with the region
+  of the caption its number was read from, two points more on each side
+  where the caption reaches past the structure: the number is shown as the
+  PDF prints it, "13 R = Et" under the drawing, so that a number tied to
+  the wrong drawing is seen at once (the maintainer's ruling); Meno writes
+  no number of its own under the picture. The caption's region is the
+  whole line the number was read from - every word read with it as one
+  line, spaced characters all of them; where that line is wider than three
+  times the structure's breadth (a sentence with a bold number in it), only
+  the words from the gap between words nearest outside the left of the
+  structure and its number to the nearest such gap on the right, never an
+  edge through a word and the number's own word always whole; a number set
+  inside its structure's box, its own word (`utils/pageStructures`
+  `captionRegion`). It is drawn again from the PDF at the scale
+  the structure alone would be shown at - a point a pixel and a little
+  enlarged where small, the structure at most 220 by 150 pixels - so the
+  structure is as large as without its caption and the picture reaches
+  further to hold it; only where the whole passes 320 by 240 pixels is all
+  of it reduced to fit. At the screen's own resolution, so it is crisp
   (`utils/lensPicture`); PDFium draws it in its own process, so the window
   is never held up, and the card is there at once with the picture's place
   held, the picture fading in. Pictures are kept, the oldest let go
@@ -2545,10 +2562,13 @@ mention a number, and the card.
   pointer can come onto it. While the PDF is still being gone through for
   numbers, or the number's figure is still being read, it says so ("12
   Reading this PDF's figures…") and grows into the picture once it comes,
-  its size and place eased, never a jump (`cardHolds`); gone through whole
+  its size and place eased, never a jump, the number fading out with the
+  words it stood by (`cardHolds`); gone through whole
   and the number drawn nowhere in it, it says so in words ("No drawing of
   this compound was found in this PDF."), never a guess. The picture
-  dragged onto the canvas puts the structure there as one dragged out of its
+  dragged onto the canvas - pressed on the structure or on its caption -
+  puts the structure alone there, lifted from where it is drawn within the
+  picture, as one dragged out of its
   figure is (*Structures picked from a PDF*: the same reading, its note and
   unsure marks) - where it was read whole; a structure not read whole is
   shown by its picture and not carried. Its page clicked shows the figure in

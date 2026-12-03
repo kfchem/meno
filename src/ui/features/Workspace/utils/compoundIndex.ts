@@ -12,8 +12,11 @@ import { whenCalm } from "../../../../lib/core/calm";
 import type { Box } from "../../../../lib/pdf/figures";
 import type { CompoundLabel } from "./pageStructures";
 
-/** Where a structure numbered so lies: its page, its figure's box there, its key in that figure, and where its number is set. */
-export type LabelPlace = { page: number; figure: Box; key: string; box: Box };
+/**
+ * Where a structure numbered so lies: its page, its figure's box there, its key in that figure, where its number is set, and the
+ * region of the caption that gave it the number (./pageStructures `captionRegion`) - its number's own box where none was given.
+ */
+export type LabelPlace = { page: number; figure: Box; key: string; box: Box; caption: Box };
 
 type Index = {
   /** Each number's structures, by its text as `labelText` writes it. */
@@ -37,7 +40,7 @@ export function labelsRead(sha256: string, page: number, figure: Box, labels: re
   ix.read.add(id);
   for (const l of labels) {
     const list = ix.places.get(l.label) ?? ix.places.set(l.label, []).get(l.label)!;
-    list.push({ page, figure, key: l.key, box: l.box });
+    list.push({ page, figure, key: l.key, box: l.box, caption: l.caption ?? l.box });
     list.sort((a, b) => a.page - b.page || a.figure[1] - b.figure[1] || a.figure[0] - b.figure[0]);
   }
 }

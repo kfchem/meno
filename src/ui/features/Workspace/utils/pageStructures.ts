@@ -479,8 +479,42 @@ const MARK = /^(ent|rac|\([+\-\u2212\u2013\u00b1]\))[-\u2010\u2013]/;
 /** A word on a page: what it says, and where it lies, in the page's points from its top left - and, where its font says, whether it is set bold. */
 export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonly { from: number; to: number; bold?: boolean }[]; align?: "left"; lines?: readonly Box[] };
 
-/** A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies; and the structure's key. */
-export type CompoundLabel = { label: string; box: Box; key: string };
+/**
+ * A compound's number set by a structure (docs/PDF.md, *A compound's number*): what it says, as `labelText` writes it; where it lies;
+ * the structure's key; and the region of the caption it was read from (`captionRegion`), which the number's card shows with the
+ * structure - every label Meno reads carries one; where none is given, the number's own box stands for it.
+ */
+export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box };
+
+/** How much wider than its structure a caption's line may be and be shown whole: past it, a sentence - only the part about the number. */
+export const CAPTION_WIDE = 3;
+
+/**
+ * The region of a caption a number was read from, as its card shows it: `words` are the boxes of the words read on the number's line
+ * (every word read with it as one line); `structure` is its structure's box. The whole line, where it is no wider than `CAPTION_WIDE`
+ * times the structure's breadth; past that (a sentence with a bold number in it) only the words from the gap between words nearest
+ * outside the left of the structure's box joined with the number's to the nearest such gap on the right - never an edge through a
+ * word - the number's own word always whole. A number whose middle lies inside its structure's box: its own word alone.
+ */
+export function captionRegion(number: Box, words: readonly Box[], structure: Box): Box {
+  const round = (bs: readonly Box[]): Box => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
+  // (the number's own word: the words it lies across)
+  const own = words.filter((w) => w[0] < number[2] && w[2] > number[0]);
+  if (centreWithin(number, structure)) return round([number, ...own]);
+  const row = round([number, ...words]);
+  if (row[2] - row[0] <= CAPTION_WIDE * Math.max(structure[2] - structure[0], 1)) return row;
+  const from = Math.min(structure[0], number[0]);
+  const to = Math.max(structure[2], number[2]);
+  const sorted = [...words].sort((p, q) => p[0] - q[0]);
+  // (a gap outside the left: the word before it ends at or before `from` - the next word's left edge is the cut; nearest such)
+  let left = row[0];
+  let right = row[2];
+  for (let i = 0; i + 1 < sorted.length; i++) if (sorted[i][2] <= from) left = Math.max(left, sorted[i + 1][0]);
+  for (let i = sorted.length - 1; i > 0; i--) if (sorted[i][0] >= to) right = Math.min(right, sorted[i - 1][2]);
+  left = Math.min(left, number[0], ...own.map((w) => w[0]));
+  right = Math.max(right, number[2], ...own.map((w) => w[2]));
+  return round([number, ...words.filter((w) => w[0] >= left - 1e-6 && w[2] <= right + 1e-6)]);
+}
 
 /** How near a compound's number must lie to a structure to be its: a bond from the box round all of it - a number is set
  *  under a structure as a whole, centred on it, however its lowest bonds lie. */
@@ -790,7 +824,37 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
   const lines = words.flatMap((w, wi) => linesOf(w, wi));
   const captionLines = lines.filter((l) => !atomWord(words[l.word]));
   const won = captionsWon(structures, captionLines, marks, usual, usualLine);
-  return withCaptions(structures, kept, won, lines);
+  return withCaptions(structures, kept, won, lines).map((l) => ({ ...l, caption: captionOfLabel(l, structures, lines, captionLines) }));
+}
+
+/**
+ * The caption region of a label (`captionRegion`): the line of the figure's words it lies in - the narrowest holding its middle - with
+ * the lines of other words set on it, each within `SAME_LINE_GAP` of its height of the last and its middle within 0.3 of it, as a
+ * caption's line is read with them; their words by the spaces between. Where it lies in no line, its own box.
+ */
+function captionOfLabel(l: CompoundLabel, structures: readonly PageStructure[], lines: readonly WordLine[], captionLines: readonly WordLine[]): Box {
+  const st = structures.find((s) => s.key === l.key);
+  const mx = (l.box[0] + l.box[2]) / 2;
+  const my = (l.box[1] + l.box[3]) / 2;
+  const own = lines.filter((w) => mx >= w.box[0] - 0.01 && mx <= w.box[2] + 0.01 && my >= w.box[1] - 0.01 && my <= w.box[3] + 0.01).sort((p, q) => p.box[2] - p.box[0] - (q.box[2] - q.box[0]))[0];
+  if (!st || !own) return l.box;
+  const row = [own];
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of captionLines) {
+      if (row.includes(c) || c.word === own.word) continue;
+      const near = row.some((r) => {
+        const h = r.box[3] - r.box[1];
+        return Math.abs((c.box[1] + c.box[3]) / 2 - (r.box[1] + r.box[3]) / 2) <= LINE_SAME * h && Math.max(c.box[0] - r.box[2], r.box[0] - c.box[2]) <= SAME_LINE_GAP * h;
+      });
+      if (near) {
+        row.push(c);
+        grew = true;
+      }
+    }
+  }
+  const words = row.flatMap((r) => [...r.text.matchAll(/\S+/g)].map((m) => r.place(m.index ?? 0, (m.index ?? 0) + m[0].length)));
+  return captionRegion(l.box, words, st.box);
 }
 
 /** How far a box lies from a figure's arrows and "+" signs. */

@@ -106,5 +106,10 @@ describe("a PDF's compounds by their numbers", () => {
     await second;
     expect(indexWhole("pdf")).toBe(true);
   });
-});
 
+  it("keeps with each place the region of the caption that gave the structure its number - the number's own box where none was given", () => {
+    labelsRead("pdf", 0, fig(0), [{ ...label("12"), caption: [5, 10, 40, 18] }, label("13", "0:1")]);
+    expect(labelPlaces("pdf", "12").map((p) => p.caption)).toEqual([[5, 10, 40, 18]]);
+    expect(labelPlaces("pdf", "13").map((p) => p.caption)).toEqual([[10, 10, 20, 18]]);
+  });
+});
