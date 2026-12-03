@@ -46,6 +46,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   // a configuration read from atoms' places in space (perception/stereo/from3d.ts, part 14 D); the copies under names of no pattern -
   // compareBonding's `cis`, referenceNumbering's `across`, settle's inner `handedness` - are a reviewer's to see, as the header says
   "from places": /^(?:export )?(?:function|const) (configuredFrom|runsFrom3d|runsIn3d)\b/,
+  // the elements an atom that is a centre of four groups may be (perception/stereo/candidates.ts `CENTRE_ELEMENTS`)
+  "centre elements": /^(?:export )?(?:function|const) (CENTRE_ELEMENTS|CENTRES)\b/,
 };
 
 /**
@@ -177,6 +179,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("const isPlainH = (a) => a.el === 'H';\nconst plainHydrogens = 1;\n", CONCEPTS["plain hydrogen"])).toEqual([{ name: "isPlainH", line: 1 }]);
     expect(declarationsIn("function aromaticRing(ring) {}\nconst isFlatter = 1;\n", CONCEPTS["aromatic tests"])).toEqual([{ name: "aromaticRing", line: 1 }]);
     expect(declarationsIn("export function configuredFrom(bonds, places) {}\nconst configuredFromAbove = 1;\n", CONCEPTS["from places"])).toEqual([{ name: "configuredFrom", line: 1 }]);
+    expect(declarationsIn("const CENTRES = new Set(['C']);\nconst CENTRES_SEEN = 1;\n", CONCEPTS["centre elements"])).toEqual([{ name: "CENTRES", line: 1 }]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {
