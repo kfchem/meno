@@ -5,6 +5,8 @@ import { chairFaults, GROUP_TURN } from "../../../../lib/layout/chairTurns";
 import { notAsGiven } from "../../../../lib/layout/readBack";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { asSeen, shuffled } from "../../../../lib/layout/testdata/shuffled";
+import { perceive } from "../../../../lib/layout/perceive";
+import { linkAngle, sugarChairs, turnedOver } from "../../../../lib/layout/sugarChairs";
 import type { Atom } from "../store/types";
 import { chairDrawing, chairOf, placeHeld } from "./chair";
 
@@ -20,8 +22,13 @@ const CHAIRS = {
   "beta-D-galactopyranose": "OC[C@H]1O[C@@H](O)[C@H](O)[C@@H](O)[C@H]1O",
   "N-acetyl-beta-D-glucosamine": "OC[C@H]1O[C@@H](O)[C@H](NC(C)=O)[C@@H](O)[C@@H]1O",
   "D-glucopyranose, C1 not given": "C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O",
+} as const;
+
+/** Chains of two units whose links run between ring atoms; the pictures each unit is laid out in (`sugarChairs`). */
+const CHAINS = {
   lactose: "C([C@@H]1[C@@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](O[C@H]([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
   cellobiose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
+  maltose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
 } as const;
 
 const FLAT = {
@@ -29,7 +36,10 @@ const FLAT = {
   "beta-D-mannopyranose": "OC[C@H]1O[C@@H](O)[C@@H](O)[C@@H](O)[C@@H]1O",
   // (a unit joined 1->6: where it is put is not yet a chair's)
   gentiobiose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@@H](O1)OC[C@@H]2[C@H]([C@@H]([C@H](C(O2)O)O)O)O)O)O)O)O",
-  // (the link's axial bond and C2's OH of its unit meet however far each may turn)
+  // (the reducing unit's C3 hydroxyl meets the link's O, which never turns, unless turned past the limit)
+  lactose: CHAINS.lactose,
+  cellobiose: CHAINS.cellobiose,
+  // (the link's axial bond and C2's OH of its unit meet however far that OH may turn)
   maltose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@H](O1)O[C@@H]2[C@H](OC([C@@H]([C@H]2O)O)O)CO)O)O)O)O",
   sucrose: "C([C@@H]1[C@H]([C@@H]([C@H]([C@H](O1)O[C@]2([C@H]([C@@H]([C@H](O2)CO)O)O)CO)O)O)O)O",
   "alpha-D-idopyranose": "OC[C@H]1O[C@H](O)[C@@H](O)[C@H](O)[C@H]1O",
@@ -109,6 +119,25 @@ describe("a free sugar whose chairs are known, laid out", { timeout: 60_000 }, (
     expect(chairFaults({ x: out.x, y: out.y, el: g.atoms.map((a) => a.el), hs: g.atoms.map((a) => a.hs ?? 0), neighbours: f.around, L: 1, units })).toEqual([]);
   });
 
+  // (the groups turned clear of a label, by their ring atoms' places in the ring - C1 first, the ring O last: every other group's bond
+  //  exactly on its place)
+  const TURNED: Record<keyof typeof CHAIRS, number[]> = {
+    "beta-D-glucopyranose": [2, 3],
+    "alpha-D-glucopyranose": [0, 1, 2, 3],
+    "methyl beta-D-glucopyranoside": [2, 3],
+    "methyl alpha-D-glucopyranoside": [0, 1, 2, 3],
+    "beta-D-galactopyranose": [3, 4],
+    "N-acetyl-beta-D-glucosamine": [2, 3],
+    "D-glucopyranose, C1 not given": [2, 3],
+  };
+
+  it.each(Object.entries(CHAIRS))("%s: each group exactly on its place but where its label could not stand there", (name, smiles) => {
+    const g = fromSmiles(smiles);
+    const ring = ringOf(g);
+    const off = placesOf(g, layout2D(g), 0).filter((p) => Math.abs(p.turn) > 1e-6).map((p) => ring.indexOf(p.at));
+    expect([...new Set(off)].sort()).toEqual(TURNED[name as keyof typeof CHAIRS]);
+  });
+
   it("beta-D-glucose: only the C3 and C4 hydroxyls turned, apart and alike; alpha-D-glucose: C1's axial OH and C2's OH too", () => {
     const turned = (smiles: string) => {
       const g = fromSmiles(smiles);
@@ -126,31 +155,52 @@ describe("a free sugar whose chairs are known, laid out", { timeout: 60_000 }, (
     expect(alpha.get(0)!.turn).toBeGreaterThan(0);
   });
 
-  it.each(["lactose", "cellobiose"] as const)("%s: the link bent, 150 degrees at its O, C1-O rising 30 degrees, O-C4' level", (name) => {
-    const g = fromSmiles(CHAIRS[name]);
-    const out = layout2D(g);
+  /** Each unit of a chain as `sugarChairs` lays it out, the reducing end first: whether turned over (its ring O in front), and the link's angle. */
+  const chainPictures = (smiles: string) => {
+    const g = fromSmiles(smiles);
+    const mol = perceive(g);
+    const laid = sugarChairs(mol)!;
     const s = factsOf(g).sugars;
     const [chain] = s.chains;
-    const other = s.units[chain.units.find((k) => k !== chain.reducing)!];
-    const c4 = s.units[chain.reducing].atoms[3];
-    const o = factsOf(g).around[other.c1].find((x) => factsOf(g).around[c4].includes(x))!;
-    const deg = (a: number, b: number) => (Math.atan2(out.y[b] - out.y[a], out.x[b] - out.x[a]) * 180) / Math.PI;
-    expect(deg(other.c1, o)).toBeCloseTo(30, 6);
-    expect(deg(o, c4)).toBeCloseTo(0, 6);
+    const [link] = chain.links;
+    const of = (k: number) => laid.get(mol.systemOf[s.units[k].c1])!;
+    const over = (k: number) => of(k).depth.get(s.units[k].o)! > of(k).depth.get(s.units[k].atoms[1])!;
+    return {
+      reducing: over(chain.reducing),
+      other: over(link.from),
+      angle: linkAngle(of(link.to), link.at, of(link.from), s.units[link.from].c1, link.via)!,
+      laid: of(link.from),
+      unit: s.units[link.from],
+      g,
+    };
+  };
+
+  it.each(["lactose", "cellobiose"] as const)("%s: the beta(1->4) link 180 degrees with both units alike, so the further unit turned over, 150 degrees at its O", (name) => {
+    const p = chainPictures(CHAINS[name]);
+    expect(p.reducing).toBe(false);
+    expect(p.other).toBe(true);
+    expect(p.angle).toBeCloseTo(150, 6);
   });
 
-  it("lactose: the galactose's O4 on its axial place pointing up, the reducing glucose to the right", () => {
-    const g = fromSmiles(CHAIRS.lactose);
-    const out = layout2D(g);
-    const s = factsOf(g).sugars;
-    const [chain] = s.chains;
-    const other = chain.units.find((k) => k !== chain.reducing)!;
-    const c4 = s.units[other].atoms[3];
-    const o4 = placesOf(g, out, other).filter((p) => p.at === c4);
-    expect(o4.map((p) => p.kind)).toEqual(["axial"]);
-    expect(out.y[o4[0].group]).toBeGreaterThan(out.y[c4]);
-    const mean = (k: number) => s.units[k].atoms.reduce((sum, a) => sum + out.x[a], 0) / 6;
-    expect(mean(chain.reducing)).toBeGreaterThan(mean(other));
+  it("maltose: the alpha(1->4) link 75 degrees with both units alike, neither turned over", () => {
+    const p = chainPictures(CHAINS.maltose);
+    expect(p.reducing).toBe(false);
+    expect(p.other).toBe(false);
+    expect(p.angle).toBeCloseTo(75, 6);
+  });
+
+  it("lactose: the galactose turned over, its O4 on its axial place pointing down; its picture the standard one mirrored top to bottom", () => {
+    const p = chainPictures(CHAINS.lactose);
+    const c4 = p.unit.atoms[3];
+    const o4 = factsOf(p.g).around[c4].find((x) => !p.unit.atoms.includes(x) && p.laid.hints.get(c4)?.has(x))!;
+    const v = { x: p.laid.hints.get(c4)!.get(o4)!.x - p.laid.pos.get(c4)!.x, y: p.laid.hints.get(c4)!.get(o4)!.y - p.laid.pos.get(c4)!.y };
+    expect(v.x).toBeCloseTo(0, 9);
+    expect(v.y).toBeLessThan(0);
+    const back = turnedOver(p.laid);
+    for (const a of p.unit.atoms) {
+      expect(back.depth.get(a)!).toBeCloseTo(-p.laid.depth.get(a)!, 12);
+      expect(back.pos.get(a)!.y).toBeCloseTo(-p.laid.pos.get(a)!.y, 12);
+    }
   });
 
   it("D-glucose with C1 not given: C1's O equatorial, on a wavy bond", () => {

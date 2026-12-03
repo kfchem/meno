@@ -10,17 +10,22 @@ import { chair, nucleoside, ROW, seen, type Statement, steroid } from "./testdat
 // GR-4.1.1), a class's own orientation is preferred (GR-3.4.2, GR-3.6), a large ring is drawn as its own shape (GR-3.3.2). A statement
 // that does not hold on main is recorded as it is, with what will change it. Atoms by their index in the SMILES; the page's y runs up.
 
+/** Why a beta(1->4) disaccharide's chairs are not drawn yet. */
+const FLAT_CHAIN = "to change when a group beside a link's O may clear its label within the turn a group is read on its place by";
+
 const statements: Statement[] = [
   // Sugars drawn as chairs: a free pyranose chain whose chairs are known. D-Glucose, C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O: 0 C-6,
   // 1 C-5, 2 C-4, 3 C-3, 4 C-2, 5 C-1, 6 the ring O
   chair("D-Glucose", [5, 4, 3, 2, 1, 6]),
   // Lactose: the galactose as D-glucose to 6, then 7 the link's O, 8 C-4', 9 C-5', 10 the ring O', 11 C-1', 12 C-2', 13 C-3'
-  chair("Lactose", [5, 4, 3, 2, 1, 6]),
-  chair("Lactose", [11, 12, 13, 8, 9, 10]),
+  // (lactose and cellobiose drawn flat: the reducing unit's C-3 hydroxyl beside the link's O, which never turns, would have to turn past
+  //  the 20 degrees a group may; where they are chairs, the unit further out is drawn turned over, its ring O in front)
+  { ...chair("Lactose", [5, 4, 3, 2, 1, 6]), notYet: FLAT_CHAIN },
+  { ...chair("Lactose", [11, 12, 13, 8, 9, 10]), notYet: FLAT_CHAIN },
   { molecule: "Lactose", says: "the glycosidic link runs left to right from C-1 5", holds: (s) => s.right(7, 5) && s.right(8, 7) },
   // Cellobiose: the same places as lactose's
-  chair("Cellobiose", [5, 4, 3, 2, 1, 6]),
-  chair("Cellobiose", [11, 12, 13, 8, 9, 10]),
+  { ...chair("Cellobiose", [5, 4, 3, 2, 1, 6]), notYet: FLAT_CHAIN },
+  { ...chair("Cellobiose", [11, 12, 13, 8, 9, 10]), notYet: FLAT_CHAIN },
   { molecule: "Cellobiose", says: "the glycosidic link runs left to right from C-1 5", holds: (s) => s.right(7, 5) && s.right(8, 7) },
 
   // Furanoses and nucleosides. Adenosine, C1=NC(=C2C(=N1)N(C=N2)[C@H]3[C@@H]([C@@H]([C@H](O3)CO)O)O)N: 6 N-9, 9 C-1', 10 C-2', 11 C-3',

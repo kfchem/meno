@@ -973,8 +973,9 @@ on a page), and the **Newman projection** (`newman`).
   Chart III): so a pyranose in its 1C4 chair is drawn with its up end at the right, not as form 1, as the chart draws it. Where both carbons
   beside the ring O carry one (a 2,6-dialkoxyoxane), the ring lies as any other. A sugar's ring (docs/LAYOUT-2D.md, *Sugars and nucleosides*)
   has its groups placed as Clean-up places them, by the same rule: where a label meets another or a bond not its own, the groups concerned
-  turn apart about their ring atoms by the least angle that clears them, never more than 20 degrees from their place's direction - so a
-  sugar drawn with this tool and the same sugar cleaned up stand alike. A ring centre the drawing leaves open keeps it open: its group
+  turn apart about their ring atoms by the least angle that clears them, never more than 20 degrees from their place's direction, a free
+  group only where its label could not stand otherwise; a bond to another sugar unit, or to an aglycone, stands exactly on its place and is
+  never turned, what lies beyond it carried with it - so a sugar drawn with this tool and the same sugar cleaned up stand alike. A ring centre the drawing leaves open keeps it open: its group
   equatorial, on a wavy bond. Where the ring has centres and the drawing gives the configuration of none, it is not drawn as a chair (IUPAC
   2006 ST-3.2: a perspective drawing states every centre's configuration): the item is greyed with the reason, "Its configuration is not
   drawn: a chair would state one." The centres counted are those of the whole ring together, so two ring atoms that are centres only to each

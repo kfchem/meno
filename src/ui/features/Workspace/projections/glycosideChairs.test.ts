@@ -31,14 +31,16 @@ const CHAIRS = {
   "2-phenylethyl beta-D-glucopyranoside": glucoside("CCc2ccccc2"),
   // (cholest-5-en-3beta-yl beta-D-glucopyranoside: the glucose written from its C1)
   "cholesteryl beta-D-glucopyranoside": "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O[C@@H]5O[C@H](CO)[C@@H](O)[C@H](O)[C@H]5O)C)C",
-  // (phenyl 4-O-beta-D-galactopyranosyl-beta-D-glucopyranoside: a disaccharide chain on an aglycone)
-  "phenyl beta-lactoside": "OC[C@H]1O[C@@H](Oc2ccccc2)[C@H](O)[C@@H](O)[C@@H]1O[C@@H]5O[C@H](CO)[C@H](O)[C@H](O)[C@H]5O",
-  "cyclohexyl alpha-D-glucopyranoside": "OC[C@H]1O[C@H](OC2CCCCC2)[C@H](O)[C@@H](O)[C@@H]1O",
-  // (three digitoxoses on a steroid)
+  // (three digitoxoses on a steroid: a chain of beta(1->4) links)
   digitoxin: kin("digitoxin").smiles,
 } as const;
 
 const FLAT = {
+  // (phenyl 4-O-beta-D-galactopyranosyl-beta-D-glucopyranoside: the glucose's C3 hydroxyl meets the link's O, which never turns, unless
+  //  turned past the limit - as lactose free)
+  "phenyl beta-lactoside": "OC[C@H]1O[C@@H](Oc2ccccc2)[C@H](O)[C@@H](O)[C@@H]1O[C@@H]5O[C@H](CO)[C@H](O)[C@H](O)[C@H]5O",
+  // (the axial bond to the aglycone's O, which never turns, and C2's OH meet unless that OH turns past the limit)
+  "cyclohexyl alpha-D-glucopyranoside": "OC[C@H]1O[C@H](OC2CCCCC2)[C@H](O)[C@@H](O)[C@@H]1O",
   // (quercetin 3-O-beta-D-glucopyranoside: the chair's C2 hydroxyl meets the 4-oxo O in every way it can be set on the 3-O)
   "quercetin 3-O-beta-D-glucopyranoside": glucoside("c2c(-c3ccc(O)c(O)c3)oc3cc(O)cc(O)c3c2=O"),
   // (1,2,3,4-tetrahydronaphthalen-1-yl 3-amino-2,3,6-trideoxy-alpha-L-lyxo-hexopyranoside: its chair, as a free methyl glycoside's,
@@ -78,9 +80,12 @@ function chainAtoms(g: LayoutInput): Set<number> {
 }
 
 /** Each unit's chair as the tools read it: found, Meno's own chair of the unit (its side the core's), each group on its place. */
-function readAsChairs(g: LayoutInput, out: Layout2D) {
+function readAsChairs(g: LayoutInput, out: Layout2D): Map<number, number[]> {
   const f = factsOf(g);
   const atoms = pageAtoms(g, out);
+  // (a link's atom and the aglycone's atom: their bonds from a chair never turned)
+  const never = new Set([...f.sugars.chains.flatMap((c) => [...c.aglycone, ...c.links.map((l) => l.via)])]);
+  const turned = new Map<number, number[]>();
   for (const u of f.sugars.units) {
     const found = chairOf({ atoms }, u.atoms);
     expect(found).not.toBeNull();
@@ -93,17 +98,34 @@ function readAsChairs(g: LayoutInput, out: Layout2D) {
         expect(place, `group ${x} on ${r}`).toBeDefined();
         const w = Math.atan2(place!.place.y - d.atoms[k].y, place!.place.x - d.atoms[k].x);
         const v = Math.atan2(out.y[x] - out.y[r], out.x[x] - out.x[r]);
-        expect((Math.abs(Math.atan2(Math.sin(v - w), Math.cos(v - w))) * 180) / Math.PI).toBeLessThanOrEqual(GROUP_TURN + 1e-6);
+        const off = (Math.abs(Math.atan2(Math.sin(v - w), Math.cos(v - w))) * 180) / Math.PI;
+        expect(off).toBeLessThanOrEqual(never.has(x) ? 1e-6 : GROUP_TURN + 1e-6);
+        // (no bond from a chair shorter than a bond)
+        expect(Math.hypot(out.x[x] - out.x[r], out.y[x] - out.y[r])).toBeGreaterThan(1 - 1e-9);
+        if (off > 1e-6) turned.set(f.sugars.unitAt.get(r)!, [...(turned.get(f.sugars.unitAt.get(r)!) ?? []), u.atoms.indexOf(r)]);
       }
     }
   }
+  return turned;
 }
 
+/** The groups turned clear of a label in each structure, by unit and ring atom's place in the ring (C1 first, the ring O last). */
+const TURNED: Record<keyof typeof CHAIRS, number[][]> = {
+  "phenyl beta-D-glucopyranoside": [[2, 3]],
+  "4-nitrophenyl beta-D-galactopyranoside": [[3, 4]],
+  "benzyl beta-D-glucopyranoside": [[2, 3]],
+  "2-phenylethyl beta-D-glucopyranoside": [[2, 3]],
+  "cholesteryl beta-D-glucopyranoside": [[2, 3]],
+  digitoxin: [[], [], []],
+};
+
 describe("a glycoside whose sugars' chairs are known, laid out", { timeout: 120_000 }, () => {
-  it.each(Object.entries(CHAIRS))("%s: each unit Meno's chair, as the tools read it; the compound as given", (_, smiles) => {
+  it.each(Object.entries(CHAIRS))("%s: each unit Meno's chair, as the tools read it, the bonds to links and the aglycone exactly on their places, a group turned only where its label meets; the compound as given", (name, smiles) => {
     const g = fromSmiles(smiles);
     const out = layout2D(g);
-    readAsChairs(g, out);
+    const turned = readAsChairs(g, out);
+    const units = factsOf(g).sugars.units;
+    expect(units.map((_, k) => [...new Set(turned.get(k) ?? [])].sort())).toEqual(TURNED[name as keyof typeof CHAIRS]);
     expect(notAsGiven(g, out)).toEqual([]);
   });
 
@@ -117,13 +139,24 @@ describe("a glycoside whose sugars' chairs are known, laid out", { timeout: 120_
     expect(chairFaults({ x: out.x, y: out.y, el: g.atoms.map((a) => a.el), hs: g.atoms.map((a) => a.hs ?? 0), neighbours: f.around, L: 1, units })).toEqual([]);
   });
 
-  it.each(Object.entries(CHAIRS))("%s: the aglycone drawn as with the sugars flat, in the plane", (_, smiles) => {
+  it.each(Object.entries(CHAIRS))("%s: the aglycone drawn as with the sugars flat, in the plane, but for its atom bound to C1", (_, smiles) => {
     const g = fromSmiles(smiles);
     const out = layout2D(g);
     const flat = layout2D({ ...g, sugarsFlat: true });
     const chain = chainAtoms(g);
+    const f = factsOf(g);
     g.atoms.forEach((_, a) => {
       if (chain.has(a)) return;
+      expect(out.depth[a]).toBeNull();
+      // (the aglycone's atom, turned about the one other atom it is bound to: one bond from it still)
+      const chainOn = f.sugars.chains.find((c) => c.aglycone[0] === a);
+      if (chainOn) {
+        const ys = f.around[a].filter((b) => b !== f.sugars.units[chainOn.reducing].c1);
+        if (ys.length === 1) {
+          expect(Math.hypot(out.x[a] - out.x[ys[0]], out.y[a] - out.y[ys[0]])).toBeCloseTo(Math.hypot(flat.x[a] - flat.x[ys[0]], flat.y[a] - flat.y[ys[0]]), 9);
+          return;
+        }
+      }
       expect(out.x[a]).toBeCloseTo(flat.x[a], 9);
       expect(out.y[a]).toBeCloseTo(flat.y[a], 9);
       expect(out.depth[a]).toBeNull();
@@ -142,6 +175,50 @@ describe("a glycoside whose sugars' chairs are known, laid out", { timeout: 120_
     }
   });
 
+  /** The direction, in degrees, from atom `a` to atom `b` of a drawing. */
+  const deg = (out: Layout2D, a: number, b: number) => (Math.atan2(out.y[b] - out.y[a], out.x[b] - out.x[a]) * 180) / Math.PI;
+  /** The angle, in degrees, at atom `at` between its bonds to `a` and `b`. */
+  const angleAt = (out: Layout2D, at: number, a: number, b: number) => {
+    const d = Math.abs(deg(out, at, a) - deg(out, at, b));
+    return d > 180 ? 360 - d : d;
+  };
+
+  it("phenyl beta-D-glucopyranoside: C1-O on its equatorial place, 15 degrees above the level; the O where the flat drawing has it", () => {
+    const g = fromSmiles(CHAIRS["phenyl beta-D-glucopyranoside"]);
+    const out = layout2D(g);
+    const flat = layout2D({ ...g, sugarsFlat: true });
+    expect(deg(out, 4, 5)).toBeCloseTo(15, 6);
+    expect(out.x[5]).toBeCloseTo(flat.x[5], 9);
+    expect(out.y[5]).toBeCloseTo(flat.y[5], 9);
+  });
+
+  it("cholesteryl glucoside: the glycosidic O turned 15 degrees about C3, from 210 to 225 degrees; 150 degrees at the O; C1-O on its place", () => {
+    const g = fromSmiles(CHAIRS["cholesteryl beta-D-glucopyranoside"]);
+    const out = layout2D(g);
+    const flat = layout2D({ ...g, sugarsFlat: true });
+    const f = factsOf(g);
+    const u = f.sugars.units[0];
+    const o = f.sugars.chains[0].aglycone[0];
+    const c3 = f.around[o].find((b) => b !== u.c1)!;
+    expect(deg(flat, c3, o)).toBeCloseTo(-150, 6);
+    expect(deg(out, c3, o)).toBeCloseTo(-135, 6);
+    expect(angleAt(out, o, c3, u.c1)).toBeCloseTo(150, 6);
+    expect(deg(out, u.c1, o)).toBeCloseTo(15, 6);
+  });
+
+  it("digitoxin: its three digitoxoses alternate, the middle one turned over; 150 degrees at each link's O", () => {
+    const g = fromSmiles(CHAIRS.digitoxin);
+    const out = layout2D(g);
+    const s = factsOf(g).sugars;
+    const [chain] = s.chains;
+    const over = (k: number) => out.depth[s.units[k].o]! > out.depth[s.units[k].atoms[1]]!;
+    // (the units from the reducing end outward)
+    const order = [chain.reducing];
+    while (order.length < 3) order.push(chain.links.find((l) => l.to === order[order.length - 1])!.from);
+    expect(order.map(over)).toEqual([false, true, false]);
+    for (const l of chain.links) expect(angleAt(out, l.via, s.units[l.from].c1, l.at)).toBeCloseTo(150, 6);
+  });
+
   it("cholesteryl glucoside: the chair at the 3-O, clear of the steroid's rings, to the left of C3", () => {
     const g = fromSmiles(CHAIRS["cholesteryl beta-D-glucopyranoside"]);
     const out = layout2D(g);
@@ -150,7 +227,7 @@ describe("a glycoside whose sugars' chairs are known, laid out", { timeout: 120_
     expect(Math.max(...u.atoms.map((a) => out.x[a]))).toBeLessThan(out.x[c3]);
   });
 
-  it.each(["phenyl beta-D-glucopyranoside", "phenyl beta-lactoside", "cholesteryl beta-D-glucopyranoside"] as const)("%s: the same drawing in four other orders", (name) => {
+  it.each(["phenyl beta-D-glucopyranoside", "benzyl beta-D-glucopyranoside", "cholesteryl beta-D-glucopyranoside"] as const)("%s: the same drawing in four other orders", (name) => {
     const g = fromSmiles(CHAIRS[name]);
     const seen = asSeen(g, layout2D(g));
     for (let k = 1; k <= 4; k++) {

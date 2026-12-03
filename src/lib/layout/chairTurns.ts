@@ -3,15 +3,16 @@
  * *Projections*): the one place that sets them, for Clean-up, for a SMILES drawn and for *Draw as chair*, so that none of them draws one
  * compound otherwise than another.
  *
- * Each chair's ring and each group's first atom stand where the chair puts them, on the exact direction of their place, and the link
- * between two chairs runs along the two places it holds. Then, first, each link is drawn bent: each of its two bonds turned about its ring
- * atom, at most `LINK_TURN` degrees from its place's direction, so that the angle at the linking atom is as near `LINK_ANGLE.best` as the
- * turns allow and never past `LINK_ANGLE.most` or short of `LINK_ANGLE.least`; of turns as good, the smaller total turn, then the anomeric
- * carbon's bond turned the less, then the linking atom the higher on the page. The right-hand unit - a chain's reducing end - stays;
- * each unit further from it is moved, held level, with all beyond it, to where its bond then puts it.
- * Then, where a label meets a label, or a bond that is not its own, the groups concerned turn about their ring atoms, apart, by the least
- * angle that clears them by the page's label clearance: both alike where both are free groups, a link's bond never. No group turns more
- * than `GROUP_TURN` degrees from its place's direction; a ring atom never moves; no bond changes its length. What is left is said
+ * Every bond from a ring atom of a chair stands exactly on its place's direction, axial or equatorial, so that the place can be told from
+ * the drawing alone: a link's bond always, a free group's wherever its label can stand there. Each chair's ring and each group's first atom
+ * stand where the chair puts them, and the link between two chairs runs along the two places it holds: the right-hand unit - a chain's reducing end -
+ * stays; each unit further from it is moved, held level, with all beyond it, so that the link's atom sits one bond from each of its two ring
+ * atoms. Which picture each unit is drawn in - as it stands, or turned over where its link would otherwise run straight through its atom or
+ * fold back - is chosen where the units are laid out (./sugarChairs); a link whose angle is still out of `LINK_ANGLE` is said here.
+ * Then, where a label meets a label, or a bond that is not its own, the free groups concerned turn about their ring atoms, apart, by the
+ * least angle that clears them by the page's label clearance: both alike where both are free groups. A free group is turned only where its
+ * label could not stand otherwise, by the least angle, and never more than `GROUP_TURN` degrees from its place's direction; a link's bond
+ * is never turned, nor a group turned to bend or open a link; a ring atom never moves; no bond changes its length. What is left is said
  * (`ChairFault`): a structure laid out with one is drawn flat.
  *
  * A label is an atom's symbol, or its name, and its H where the page writes them: the page's one rule for where the H goes
@@ -23,25 +24,25 @@ import { hydrogenWritten } from "./metrics";
 import { bondsFromRight, hydrogenSpot, isName, nameBox, segmentMeetsBox, type Box, type LabelSide } from "./names";
 
 /**
- * How far, in degrees, a group's bond may turn from the exact direction of its place on the chair to clear a label: the one limit, which
- * every reader of a chair's places takes as still standing on that place (projections/chair `placeHeld`).
+ * How far, in degrees, a free group's bond may turn from the exact direction of its place on the chair, where its label could not stand
+ * otherwise: the one limit, which every reader of a chair's places takes as still standing on that place (projections/chair `placeHeld`).
  */
 export const GROUP_TURN = 20;
 
-/** How far, in degrees, each bond of a link between two chairs may turn from the exact direction of its place to bend the link. */
-export const LINK_TURN = 15;
+/** How fine the turns are tried, in degrees. */
+const STEP = 0.25;
 
-/** The angle at a link's atom between two chairs, in degrees: as near `best` as the turns allow, never above `most` nor below `least`. */
-export const LINK_ANGLE = { best: 120, most: 150, least: 90 } as const;
+/** The angle at a link's atom between two chairs, in degrees, as the two places give it: never above `most` nor below `least`. */
+export const LINK_ANGLE = { most: 150, least: 75 } as const;
+
+/** Whether an angle at a link's atom, in degrees, is within `LINK_ANGLE`. */
+export const linkAngleHeld = (deg: number) => deg >= LINK_ANGLE.least - 1e-6 && deg <= LINK_ANGLE.most + 1e-6;
 
 /** The page's label clearance, as a share of a bond: the workspace's first style's. */
 export const LABEL_CLEARANCE = (() => {
   const style = styleOf(DEFAULT_STYLE_CHOICE);
   return bondFraction(style.labelClearance, style);
 })();
-
-/** How fine the turns are tried, in degrees. */
-const STEP = 0.25;
 
 /** A drawing that holds chairs: every atom's place (y up), label, H and neighbours, a bond's length, and each chair's ring, C1 first and its ring O last. */
 export type ChairPicture = {
@@ -77,7 +78,7 @@ const before = (p: readonly number[], q: readonly number[]) => {
 type Group = { at: number; first: number; atoms: number[] };
 
 /**
- * The chairs of `p` with their links bent and their groups turned clear, as said in the module: every atom's new place, and what is left
+ * The chairs of `p` with their links joined and their groups turned clear, as said in the module: every atom's new place, and what is left
  * wrong (none, where the chairs are clear).
  */
 export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; faults: ChairFault[] } {
@@ -85,7 +86,7 @@ export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; fault
   const y = [...p.y];
   if (!p.units.length) return { x, y, faults: [] };
   const { units, unitOf, ringIndex, links, groups, scope, hanging } = chairsOf(p);
-  // 1. Each link bent, from the right-hand unit outward: its far unit, and all beyond it, moved
+  // 1. Each link joined along its two places, from the right-hand unit outward: its far unit, and all beyond it, moved
   const linkFaults: ChairFault[] = [];
   const reached = new Set([0]);
   const pending = [...links];
@@ -113,23 +114,14 @@ export function chairsPlaced(p: ChairPicture): { x: number[]; y: number[]; fault
       linkFaults.push({ kind: "link", atoms: [near, l.at, far] });
       continue;
     }
-    const vNear = { x: x[l.at] - x[near], y: y[l.at] - y[near] };
-    const vFar = { x: x[l.at] - x[far], y: y[l.at] - y[far] };
-    const anomericNear = ringIndex.get(near) === 0;
-    let best: { key: number[]; tn: number; tf: number; inside: boolean } | null = null;
-    for (let tn = -LINK_TURN; tn <= LINK_TURN + 1e-9; tn += 0.5) {
-      for (let tf = -LINK_TURN; tf <= LINK_TURN + 1e-9; tf += 0.5) {
-        const un = turned(vNear, tn);
-        const uf = turned(vFar, tf);
-        const angle = angleAt({ x: -un.x, y: -un.y }, { x: -uf.x, y: -uf.y });
-        const inside = angle >= LINK_ANGLE.least - 1e-9 && angle <= LINK_ANGLE.most + 1e-9;
-        const key = [inside ? 0 : 1, Math.round(Math.abs(angle - LINK_ANGLE.best) * 1e6), Math.abs(tn) + Math.abs(tf), Math.abs(anomericNear ? tn : tf), -(un.y)];
-        if (!best || before(key, best.key) < 0) best = { key, tn, tf, inside };
-      }
-    }
-    if (!best!.inside) linkFaults.push({ kind: "link", atoms: [near, l.at, far] });
-    const un = turned(vNear, best!.tn);
-    const uf = turned(vFar, best!.tf);
+    // (each of the link's bonds along its place, one bond long)
+    const along = (v: Pt) => {
+      const len = Math.hypot(v.x, v.y) || 1;
+      return { x: (v.x / len) * p.L, y: (v.y / len) * p.L };
+    };
+    const un = along({ x: x[l.at] - x[near], y: y[l.at] - y[near] });
+    const uf = along({ x: x[l.at] - x[far], y: y[l.at] - y[far] });
+    if (!linkAngleHeld(angleAt({ x: -un.x, y: -un.y }, { x: -uf.x, y: -uf.y }))) linkFaults.push({ kind: "link", atoms: [near, l.at, far] });
     const o = { x: x[near] + un.x, y: y[near] + un.y };
     const shift = { x: o.x - uf.x - x[far], y: o.y - uf.y - y[far] };
     x[l.at] = o.x;
