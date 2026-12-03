@@ -50,6 +50,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   sugars: /^(?:export )?(?:function|const) (sugarsOf|ringsDrawnAsSugars)\b/,
   // the elements an atom that is a centre of four groups may be (perception/stereo/candidates.ts `CENTRE_ELEMENTS`)
   "centre elements": /^(?:export )?(?:function|const) (CENTRE_ELEMENTS|CENTRES)\b/,
+  // where two groups at a place are alike, the one test every comparison of configurations asks (perception/stereo/alike.ts `alikeIn`)
+  "alike groups": /^(?:export )?(?:function|const) (alikeIn|twoAlike|groupsAlike)\b/,
   // too many bonds: the one rule (perception/overBonded.ts) - no judge of its own beside it, the page's, a file's or a figure's
   "too many bonds": /^(?:export )?(?:function|const) (overBonded|tooMany|mostTaken|bridgesMetals|takesArrows|IODINE_TAKES|MANY_JUDGED)\b/,
 };
@@ -106,6 +108,10 @@ export const STILL_APART: Copy[] = [
   { concept: "aromatic tests", file: "lib/chem/reactionMap.ts", name: "aromaticBonds", part: "stays", why: "a use of the core's aromaticForm, not a rule: its bonds of order 4 as a set of atom pairs" },
   { concept: "aromatic tests", file: "lib/chem/ordersFromGeometry.ts", name: "isFlat", part: "stays", why: "from geometry, by design: a ring flat in space, where orders are read from 3D coordinates" },
   { concept: "aromatic tests", file: "lib/chem/protonation.ts", name: "isFlat", part: "stays", why: "by its bonds, by design: a five- or six-ring each of whose atoms has a multiple bond or is N, O or S - flat, for where an H goes; no count of electrons" },
+  // where two groups are alike: identity's form of the one test and the page's by atom id are askers of it; a name of another question
+  { concept: "alike groups", file: "lib/chem/identity.ts", name: "groupsAlike", part: "by design", why: "the one test asked of the structure as identity compares it, by the input's atoms: a use of the core's alikeIn, not a rule" },
+  { concept: "alike groups", file: "ui/features/Workspace/chem/alikeGroups.ts", name: "alikeIn", part: "by design", why: "the one test asked of a drawing by atom id, through identity's groupsAlike: a use, not a rule" },
+  { concept: "alike groups", file: "lib/nodes/base.ts", name: "alikeIn", part: "stays", why: "another question under the name: whether two values of a step's setting (a method, a basis) are written alike" },
 ];
 
 /** The top-level declarations in a file's text that a concept's pattern names: name and line. */

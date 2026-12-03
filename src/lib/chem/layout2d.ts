@@ -21,7 +21,7 @@ import { metal, notMetal } from "./perception/elements";
 import { readUnits } from "./abbreviations";
 import { factsOf } from "./perception/facts";
 import { runsOf } from "./perception/stereo/runs";
-import { symmetryClasses } from "./perception/symmetry";
+import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, namesLaid, rowClearer, type LabelSide } from "../layout/names";
@@ -5031,11 +5031,12 @@ const groupText = (g: StereoGroup) => (g.kind === "abs" ? "abs" : `${g.kind}${g.
  * structure (a connected part of the drawing) whose centres are not all of
  * one group - a centre drawn with a wedge and in no group among them, as
  * drawn (an ether's (S) side chain beside a racemic ring: its two forms
- * diastereomers, no enantiomers). One that is says so once, beneath it
+ * diastereomers, no enantiomers), unless the group's forms are each other's
+ * mirror image all the same (`groupTurnedIsMirror`). One that is says so once, beneath it
  * (`structureNotes`), as IUPAC's ST-6.3 would have it - and an absolute
  * one needs nothing said.
  */
-function centresLabelled(atoms: Atom[], bonds: Bond[], centres: () => ReadonlySet<number>): { atoms: Set<number>; bonds: Set<number>; notes: { atoms: number[]; text: string }[] } {
+function centresLabelled(atoms: Atom[], bonds: Bond[], centres: () => ReadonlySet<number>, mirrors: (group: readonly number[], part: readonly number[]) => boolean): { atoms: Set<number>; bonds: Set<number>; notes: { atoms: number[]; text: string }[] } {
   const parts = components(atoms.length, bonds);
   const out = { atoms: new Set<number>(), bonds: new Set<number>(), notes: [] as { atoms: number[]; text: string }[] };
   // (each part's bonds in a group, by the part their first atom is in)
@@ -5064,7 +5065,9 @@ function centresLabelled(atoms: Atom[], bonds: Bond[], centres: () => ReadonlySe
     if (!groups.size) continue;
     const [only] = groups;
     if (groups.size === 1 && only === "abs") continue;
-    if (groups.size === 1 && !bds.length && !part.some((i) => ungrouped.has(i))) {
+    // (beside a centre in no group, said once beneath only where the group's centres turned give the structure's mirror image - the
+    //  centres outside it, turned with them, the same compound - as a 1,4-disubstituted cyclohexane's wedged ring carbons are)
+    if (groups.size === 1 && !bds.length && (!part.some((i) => ungrouped.has(i)) || mirrors(ats, part))) {
       out.notes.push({ atoms: part, text: only.startsWith("and") ? "and enantiomer" : "or enantiomer" });
       continue;
     }
@@ -5074,8 +5077,8 @@ function centresLabelled(atoms: Atom[], bonds: Bond[], centres: () => ReadonlySe
   return out;
 }
 
-/** The last drawing `wedgedCentres` read for its wedges, and the centres it found among them. */
-let wedgedRead: { key: string; shape: string; centres: number[] } | null = null;
+/** The last drawing `wedgedCentres` read for its wedges: the centres it found among them, and the structure as identity reads it. */
+let wedgedRead: { key: string; shape: string; centres: number[]; input: IdentityInput } | null = null;
 
 /**
  * Of the atoms at the narrow ends of the drawing's wedges and hashed wedges, those the page reads as stereocentres (`centresInNoGroup`):
@@ -5096,72 +5099,86 @@ function wedgedCentres(atoms: Atom[], bonds: Bond[], held = false): ReadonlySet<
     const d = drawnOf(atoms, drawn);
     const either = drawn.flatMap((b, k) => (b.order === 2 && b.stereo === "either" ? [k] : []));
     const key = JSON.stringify([d.atoms, d.bonds, narrows, either]);
-    if (wedgedRead?.key !== key) wedgedRead = { key, shape, centres: centresInNoGroup(d, narrows, new Set(either)) };
+    if (wedgedRead?.key !== key) {
+      const input = structureRead(d, new Set(either));
+      wedgedRead = { key, shape, centres: centresInNoGroup(input, narrows), input };
+    }
   }
   return new Set(wedgedRead.centres);
 }
 
 /**
- * Of the atoms at the narrow ends of wedges (`narrows`), those that are centres of the drawing `d`: each the reader reads as a centre whose
- * groups are not two alike - an isopropyl's two methyls are, its CH is no centre - or an axis's end. Groups are compared by the atoms'
- * symmetry classes, within the structure the centre is in: of the constitution first, and where two are alike there, again with every
- * other centre's and double bond's configuration kept, as read - a pseudoasymmetric centre's two arms, pentane-2,3,4-triol's C3 between
- * an R and an S, are not alike, though a cis-1,4-dimethylcyclohexane's ring carbon's two ring branches are.
+ * Of the atoms at the narrow ends of wedges (`narrows`), those that are centres of the drawing read as `input` (`structureRead`): each the reader reads as a centre no
+ * two of whose groups are alike - an isopropyl's two methyls are, its CH is no centre - or an axis's end. Alike by the one test
+ * (./identity `groupsAlike`): the structure, with every other centre's and double bond's configuration as read, maps one group onto the
+ * other and keeps the centre - a pseudoasymmetric centre's two arms, pentane-2,3,4-triol's C3 between an R and an S, are not alike, nor
+ * are a ring carbon's two ring branches where the ring's far carbon is read too (a cis- or trans-1,4-dimethylcyclohexane's: turning one
+ * carbon makes the other isomer).
  */
-function centresInNoGroup(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, narrows: readonly number[], either: ReadonlySet<number> = new Set()): number[] {
-  const read = readStereo(d.atoms, d.bonds);
-  const ends = new Set(read.axes.flatMap((ax) => [...ax.atoms]));
-  // (the structure each atom is in, by its first atom: its classes worked out once for it)
-  const around: number[][] = d.atoms.map(() => []);
-  d.bonds.forEach((x, k) => {
-    around[x.a].push(k);
-    around[x.b].push(k);
-  });
-  const pieceOf = new Map<number, number[]>();
-  const piece = (c: number): number[] => {
-    const known = pieceOf.get(c);
-    if (known) return known;
-    const out = [c];
-    const seen = new Set(out);
-    for (let i = 0; i < out.length; i++)
-      for (const k of around[out[i]]) {
-        const o = d.bonds[k].a === out[i] ? d.bonds[k].b : d.bonds[k].a;
-        if (!seen.has(o)) {
-          seen.add(o);
-          out.push(o);
-        }
-      }
-    out.sort((p, q) => p - q);
-    for (const x of out) pieceOf.set(x, out);
-    return out;
-  };
-  const classesIn = (atoms: number[], configured: number | null): Map<number, number> => {
-    const at = new Map(atoms.map((x, i) => [x, i]));
-    const bonds = d.bonds.flatMap((x, k) => (at.has(x.a) && at.has(x.b) ? [{ k, a: at.get(x.a)!, b: at.get(x.b)!, order: x.order }] : []));
-    const classes = symmetryClasses({
-      atoms: atoms.map((x) => ({
-        el: d.atoms[x].el ?? "C",
-        hs: d.atoms[x].hs,
-        ...(d.atoms[x].charge ? { charge: d.atoms[x].charge } : {}),
-        ...(configured != null && x !== configured && read.tetra.has(x) ? { tetra: { ...read.tetra.get(x)!, neighbours: read.tetra.get(x)!.neighbours.map((n) => (n < 0 ? n : at.get(n)!)) } } : {}),
-      })),
-      bonds: bonds.map(({ k, a, b, order }) => ({ a, b, order, ...(configured != null && read.cisTrans.has(k) && !either.has(k) ? { stereo: { ...read.cisTrans.get(k)!, refs: read.cisTrans.get(k)!.refs.map((n) => at.get(n)!) as [number, number] } } : {}) })),
-    });
-    return new Map(atoms.map((x, i) => [x, classes[i]]));
-  };
-  const constitution = new Map<number[], Map<number, number>>();
-  const twoAlike = (classes: ReadonlyMap<number, number>, c: number) => {
-    const groups = around[c].map((k) => classes.get(d.bonds[k].a === c ? d.bonds[k].b : d.bonds[k].a)!);
-    for (let h = 0; h < d.atoms[c].hs; h++) groups.push(-1);
-    return new Set(groups).size < groups.length;
-  };
-  const alike = (c: number) => {
-    const atoms = piece(c);
-    if (!constitution.has(atoms)) constitution.set(atoms, classesIn(atoms, null));
-    return twoAlike(constitution.get(atoms)!, c) && twoAlike(classesIn(atoms, c), c);
-  };
-  return narrows.filter((c) => (read.tetra.has(c) && !alike(c)) || ends.has(c));
+function centresInNoGroup(input: IdentityInput, narrows: readonly number[]): number[] {
+  const ends = new Set((input.axes ?? []).flatMap((ax) => [...ax.atoms]));
+  const alike = groupsAlike(input);
+  return narrows.filter((c) => (input.atoms[c]?.tetra && !alike(c)) || ends.has(c));
 }
+
+/** The drawing `d` as identity reads it (./identity `IdentityInput`), every configuration read with it - a double bond of either configuration (`either`) with none. */
+function structureRead(d: { atoms: DrawnAtom[]; bonds: DrawnBond[] }, either: ReadonlySet<number>): IdentityInput {
+  const read = readStereo(d.atoms, d.bonds);
+  return {
+    atoms: d.atoms.map((a, i) => ({
+      el: a.el ?? "C",
+      hs: a.hs,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.isotope ? { isotope: a.isotope } : {}),
+      ...(read.tetra.has(i) ? { tetra: read.tetra.get(i)! } : {}),
+    })),
+    bonds: d.bonds.map((x, k) => ({ a: x.a, b: x.b, order: x.order, ...(read.cisTrans.has(k) && !either.has(k) ? { stereo: read.cisTrans.get(k)! } : {}) })),
+    ...(read.axes.length ? { axes: read.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
+    ...(read.cumulated.length ? { cumulated: read.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
+  };
+}
+
+/**
+ * Whether an AND or OR group's other form is the structure's mirror image (the note "and enantiomer", `centresLabelled`): the structure
+ * `part` (atom indices) with the group's centres (`group`) turned over is the same compound, by identity, as it with every centre and
+ * axis turned - the centres outside the group, turned with them, then make nothing else. So beside a 1,4-disubstituted cyclohexane wedged
+ * at both ring carbons, cis or trans, the group's other form is the enantiomer; beside a centre of its own, an (S) side chain, it is a
+ * diastereomer. Asked of the drawing `wedgedCentres` last read - the one this layout reads. Two writes of the structure's identity: so
+ * kept with the structure - its atoms, bonds and configurations, not where they lie - and asked once for each change of it, never as
+ * it is drawn again, moved or dragged.
+ */
+function groupTurnedIsMirror(group: readonly number[], part: readonly number[]): boolean {
+  if (!wedgedRead) return false;
+  // (the part alone, by its own atoms: identity is written of that structure, not of the whole drawing)
+  const at = new Map(part.map((i, k) => [i, k]));
+  const all = wedgedRead.input;
+  const to = (i: number) => (i < 0 ? i : at.get(i)!);
+  const input: IdentityInput = {
+    atoms: part.map((i) => {
+      const a = all.atoms[i];
+      return a.tetra ? { ...a, tetra: { ...a.tetra, neighbours: a.tetra.neighbours.map(to) } } : a;
+    }),
+    bonds: all.bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) ? [{ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: b.stereo.refs.map(to) as [number, number] } } : {}) }] : [])),
+    axes: (all.axes ?? []).flatMap((x) => (at.has(x.atoms[0]) ? [{ ...x, atoms: x.atoms.map(to) as [number, number], refs: x.refs.map(to) as [number, number] }] : [])),
+    cumulated: (all.cumulated ?? []).flatMap((x) => (at.has(x.atoms[0]) ? [{ ...x, atoms: x.atoms.map(to) as [number, number], refs: x.refs.map(to) as [number, number] }] : [])),
+  };
+  const key = `${group.map(to).join(",")}|${JSON.stringify(input)}`;
+  const known = mirrorsKnown.get(key);
+  if (known != null) return known;
+  const turned = (which: ReadonlySet<number>): IdentityInput => ({
+    ...input,
+    atoms: input.atoms.map((a, i) => (a.tetra && which.has(i) ? { ...a, tetra: { ...a.tetra, volume: a.tetra.volume > 0 ? -1 : 1 } } : a)),
+    ...(input.axes ? { axes: input.axes.map((x) => (which.has(x.atoms[0]) || which.has(x.atoms[1]) ? { ...x, sense: x.sense > 0 ? -1 : 1 } : x)) } : {}),
+  });
+  const mirror = identity(turned(new Set(group.map(to)))).text === identity(turned(new Set(input.atoms.keys()))).text;
+  if (mirrorsKnown.size >= MIRRORS_KEPT) mirrorsKnown.clear();
+  mirrorsKnown.set(key, mirror);
+  return mirror;
+}
+/** What `groupTurnedIsMirror` answered, by group and structure. */
+const mirrorsKnown = new Map<string, boolean>();
+/** How many answers `mirrorsKnown` keeps before it starts again. */
+const MIRRORS_KEPT = 256;
 
 /** The drawing's connected parts, as atom indices. */
 function components(n: number, bonds: Bond[]): number[][] {
@@ -5669,7 +5686,10 @@ export function layoutMolecule(
   });
   const prim = buildAllPrimitives(atoms, bonds, opts, zoom, labels);
   // what is said about bonds, atoms and whole structures (IUPAC GR-11)
-  const groups = centresLabelled(atoms, bonds, centres);
+  const groups = centresLabelled(atoms, bonds, centres, (group, part) => {
+    centres();
+    return groupTurnedIsMirror(group, part);
+  });
   // (each list put on as it is, not spread into one call: one may be as long as the drawing's atoms - lib/chem/lists)
   pushAll(prim.lines, centreStrokes(atoms, bonds, opts, zoom));
   const sgroups = sgroupDrawing(atoms, bonds, opts, zoom);

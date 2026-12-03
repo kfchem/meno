@@ -201,8 +201,10 @@ describe("enhanced stereo", () => {
     expect(texts(atoms, bonds)).toContain("and enantiomer");
   });
 
-  it("beside a 1,4-disubstituted cyclohexane wedged, cis or trans, is still said once beneath: its ring carbons' two branches are alike", () => {
-    // (the and1 pair's chain bonded at its start to a ring carbon R1, wedged; a methyl on R4 wedged the same way or the other)
+  it("beside a 1,4-disubstituted cyclohexane wedged, cis or trans, is still said once beneath: the group's other form is the enantiomer", () => {
+    // (the and1 pair's chain bonded at its start to a ring carbon R1, wedged; a methyl on R4 wedged the same way or the other. R1 and R4
+    //  are centres - one turned alone makes cis trans - but turned together they give the same ring, cis or trans: so the and1 pair
+    //  turned is the whole structure's mirror image, and the mixture is the compound and its enantiomer)
     const p = (deg: number, cx: number, cy: number) => ({ x: cx + L * Math.cos((deg * Math.PI) / 180), y: cy + L * Math.sin((deg * Math.PI) / 180) });
     const cx = -L * 0.866 - L;
     const cy = 0;

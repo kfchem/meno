@@ -208,7 +208,10 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     return (was.said.doubles.get(key)?.refs ?? []).every(there);
   };
   const out: ConfigurationChange[] = [];
-  for (const d of compared(was.said, now.said)) {
+  // (the chemical question: was a configuration changed. A unit at an atom two of whose groups are alike, either side, is left out
+  //  below as one that sets nothing: candidatesDrawn asks the one test of where groups are alike - lib/chem/identity `groupsAlike` - so
+  //  the comparison is not asked it again, which would read both drawings at every edit to leave out the same units)
+  for (const d of compared(was.said, now.said, new Map(), undefined, "configuration changed")) {
     const { how: _how, ...unit } = d;
     if (answered?.(unit)) continue;
     // (a place that sets nothing before the edit or after it - a Newman's atom with two like groups, a ring's C with two methyls -

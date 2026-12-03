@@ -597,7 +597,9 @@ export function notShownOf(model: Model, given: Given): { centres: [number, numb
   const stated = statedOf(withGiven(read, model, given), model);
   // (each unit given and not shown as given: lost, turned or no longer one - lib/chem/perception/stereo/compare `compared`)
   const shown = stereoOf(model);
-  const lost = compared(stated, shown, new Map(), { was: alikeIn(model, stated), now: alikeIn(model, shown) }).filter((d) => d.how !== "closed");
+  // (one drawing, so one test of where its groups are alike, either side)
+  const alike = alikeIn(model);
+  const lost = compared(stated, shown, new Map(), { was: alike, now: alike }, "configuration changed").filter((d) => d.how !== "closed");
   const [centres, doubles, axes] = (["centre", "double", "axis"] as const).map((kind) => lost.filter((d) => d.kind === kind).length);
   return { centres: [centres, stated.centres.size], doubles: [doubles, stated.doubles.size], axes: [axes, stated.axes.size] };
 }

@@ -1351,7 +1351,13 @@ space: the group goes where the hydrogen was.
 - **A centre that is no longer one** - its R group or its new group is an H,
   or two of its groups are now alike (F[C@H](R1)Cl with R1 = H or Cl) - stops
   nothing: there is no configuration left to change. Its bond is drawn
-  plain, since a wedge there would state nothing.
+  plain, since a wedge there would state nothing. Two groups are alike where
+  the structure, with its other configurations, takes one onto the other
+  and keeps the centre - the one test every comparison of configurations
+  asks, as identity reads alike: a ring carbon of a 1,4-disubstituted
+  cyclohexane whose far carbon is wedged too stays a centre, and a wedge
+  the template has where two groups are already alike (an isopropyl's CH)
+  states nothing to keep.
 - **A double bond the group makes no stereo unit** - the group now alike
   with the other on its end, (E)-1-fluoropropene's C2 given a methyl -
   has no cis or trans in the product, so none is lost: the product is

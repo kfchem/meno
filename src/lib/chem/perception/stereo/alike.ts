@@ -1,0 +1,152 @@
+/**
+ * Where two groups at a place are alike - the one test every comparison of configurations asks (./compare `compared`, its `alike`), and
+ * every reader that asks whether a wedge at an atom can say anything.
+ *
+ * Two groups at a place are alike where the structure, with every other configuration as read, maps one onto the other and keeps the
+ * place: an automorphism (perception/symmetry `symmetryOrbits`: one that keeps every centre's sense and every double bond's side) that
+ * holds the place's own atom, its partner across a double bond or an axis and that partner's groups, and the place's other groups, and
+ * takes the one group onto the other. Such a swap turns the place over and changes nothing else, so a configuration there says nothing:
+ * an isopropyl's CH, a ring carbon with two methyls, a CH=C(CH3)2's end, the middle carbon of a pentane-2,3,4-triol between two centres
+ * of one sense. Two groups that only look alike are not: the middle carbon between an R and an S (a pseudoasymmetric centre, whose two
+ * arms are mirror images, not one onto the other), and a ring carbon of a 1,4-disubstituted cyclohexane whose far carbon is given
+ * (turning the near one makes the cis form trans). It is the same question identity's units answer by writing (lib/chem/identity
+ * `unitsOf`), asked of the symmetry, with no writing.
+ *
+ * Asked of a structure's atoms by index, its hydrogens not drawn (`hs`) being groups of their own: two of them are always alike. The
+ * classes of the constitution (`symmetryClasses`, which never part two atoms an automorphism joins) answer first where no two of the
+ * groups share one. Two groups that each hang from the place alone - cut from it, no way back but through it - are alike where they
+ * are one group: written out with the place's atom marked on each, their configurations with them, one text (`canonicalWritten`) - a
+ * map of the one onto the other, the rest kept, is then the swap; none, and no map keeps the place and takes one onto the other. Two
+ * groups joined round it (a ring's two branches), or a text not wholly searched, are asked of one search of the whole structure.
+ */
+import { canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "../symmetry";
+import { runsThrough } from "./runs";
+import type { Alike } from "./compare";
+
+/**
+ * The one test (`alikeIn`): whether two of the groups at `at` are alike, `besides` (its partner across a double bond, a cumulated run or
+ * an axis) left out; and which pairs of them are, by atom (-1 a hydrogen not drawn), each pair once.
+ */
+export type AlikeTest = Alike & { pairs: (at: number, besides?: number) => (readonly [number, number])[] };
+
+/** The structure with no configuration at all: its constitution. */
+const unconfigured = (g: SymmetryInput): SymmetryInput => ({
+  atoms: g.atoms.map(({ tetra: _tetra, ...a }) => a),
+  bonds: g.bonds.map(({ stereo: _stereo, ...b }) => b),
+});
+
+/**
+ * Where two groups at a place of `g` are alike (see the file's header), the configurations `g` gives read with it. The place's own
+ * configuration is not: a centre's own sense, a double bond's own side, a run's or an axis's own - its two senses are what is asked.
+ */
+export function alikeIn(g: SymmetryInput): AlikeTest {
+  const near: { to: number; order: number }[][] = g.atoms.map(() => []);
+  for (const b of g.bonds) {
+    if (b.a === b.b) continue;
+    near[b.a].push({ to: b.b, order: b.order });
+    near[b.b].push({ to: b.a, order: b.order });
+  }
+  let classes: number[] | null = null;
+  const constitution = () => (classes ??= symmetryClasses(unconfigured(g)));
+  const known = new Map<string, (readonly [number, number])[]>();
+  // (the atoms reached from `root` not through `at`: the group `root` begins, where it holds no more than `GROUP_MOST`)
+  const hanging = (at: number, root: number): Set<number> | null => {
+    const seen = new Set([root]);
+    const todo = [root];
+    while (todo.length) {
+      for (const e of near[todo.pop()!]) {
+        if (e.to === at || seen.has(e.to)) continue;
+        if (seen.size >= GROUP_MOST) return null;
+        seen.add(e.to);
+        todo.push(e.to);
+      }
+    }
+    return seen;
+  };
+  // (a group written out with `at` marked on it, its configurations with it; null where one of them reaches past it, or where the
+  //  search was not complete)
+  const textOf = (at: number, root: number, group: ReadonlySet<number>): string | null => {
+    const atoms = [at, ...group];
+    const index = new Map(atoms.map((a, i) => [a, i]));
+    const out: SymmetryInput = {
+      atoms: atoms.map((a, i) => {
+        if (i === 0) return { el: "^\u0001at", hs: 0 };
+        const { tetra, ...rest } = g.atoms[a];
+        return tetra ? { ...rest, tetra: { ...tetra, neighbours: tetra.neighbours.map((m) => (m < 0 ? m : (index.get(m) ?? -2))) } } : rest;
+      }),
+      bonds: g.bonds.flatMap(({ stereo, ...b }) => {
+        if (!index.has(b.a) || !index.has(b.b) || (b.a === at && b.b !== root) || (b.b === at && b.a !== root)) return [];
+        const bond = { ...b, a: index.get(b.a)!, b: index.get(b.b)! };
+        return stereo ? [{ ...bond, stereo: { ...stereo, refs: stereo.refs.map((m) => index.get(m) ?? -2) as unknown as readonly [number, number] } }] : [bond];
+      }),
+    };
+    const reaching = (xs: readonly number[]) => xs.some((m) => m === -2);
+    if (out.atoms.some((a) => a.tetra && reaching(a.tetra.neighbours)) || out.bonds.some((b) => b.stereo && reaching(b.stereo.refs))) return null;
+    for (const x of [...(g.axes ?? []), ...(g.cumulated ?? [])]) if (x.atoms.some((m) => group.has(m)) || x.refs.some((m) => group.has(m))) return null;
+    const written = canonicalWritten(out);
+    return written.complete ? written.text : null;
+  };
+  const pairs = (at: number, besides?: number): (readonly [number, number])[] => {
+    if (at < 0 || at >= g.atoms.length) return [];
+    const key = `${at},${besides ?? ""}`;
+    const had = known.get(key);
+    if (had) return had;
+    // (the place's partner, and the atom its end runs on through toward it: an allene's middle carbon - neither is a group of `at`)
+    const through = besides == null ? undefined : runsThrough(near[at], besides);
+    const groups = near[at].map((e) => e.to).filter((x) => x !== besides && x !== through);
+    const out: (readonly [number, number])[] = [];
+    const hs = g.atoms[at].hs ?? 0;
+    if (hs >= 2) out.push([-1, -1]);
+    const c = groups.some((x, i) => groups.slice(i + 1).some((y) => constitution()[x] === constitution()[y])) ? constitution() : null;
+    if (c) {
+      // (the place's own configuration left out: its two senses are what is asked)
+      const own = (p: number, q: number) => (p === at && q === besides) || (p === besides && q === at);
+      const left: SymmetryInput = {
+        ...g,
+        atoms: besides == null ? g.atoms.map(({ tetra, ...a }, i) => (i === at || !tetra ? a : { ...a, tetra })) : g.atoms,
+        bonds: besides == null ? g.bonds : g.bonds.map(({ stereo, ...b }) => (own(b.a, b.b) || !stereo ? b : { ...b, stereo })),
+        ...(g.cumulated ? { cumulated: g.cumulated.filter((x) => besides == null || !own(x.atoms[0], x.atoms[1])) } : {}),
+        ...(g.axes ? { axes: g.axes.filter((x) => besides == null || !own(x.atoms[0], x.atoms[1])) } : {}),
+      };
+      // (the partner's own groups held where they are: the swap is to turn this end over, not the whole unit)
+      const far = besides == null ? [] : near[besides].map((e) => e.to).filter((x) => x !== runsThrough(near[besides], at));
+      // (an atom that stays where it is: the partner, its groups, the run between them, the place's other groups - asked per pair)
+      const kept = new Set([...(besides == null ? [] : [besides]), ...(through == null ? [] : [through]), ...far]);
+      let pair: readonly number[] = [];
+      const held = (a: number) => kept.has(a) || (groups.includes(a) && !pair.includes(a));
+      for (let i = 0; i < groups.length; i++)
+        for (let j = i + 1; j < groups.length; j++) {
+          const [x, y] = [groups[i], groups[j]];
+          if (c[x] !== c[y]) continue;
+          pair = [x, y];
+          // (each group alone where it hangs from `at`: alike where they write one text, not where they write two)
+          const [gx, gy] = [hanging(at, x), hanging(at, y)];
+          if (gx && gy && (gx.has(y) || [...gx].some((a) => held(a)) || [...gy].some((a) => held(a)))) {
+            // (one part with the other, or holding an atom that stays where it is - the partner, another group: no map takes one
+            //  onto the other but by a search; two parts, one holding an atom held, are never alike)
+            if (!gx.has(y)) continue;
+          } else if (gx && gy) {
+            const [tx, ty] = [textOf(at, x, gx), textOf(at, y, gy)];
+            if (tx && ty) {
+              if (tx === ty) out.push([x, y]);
+              continue;
+            }
+          }
+          // (each atom held by a mark of its own, for this search only - after a "^", which every reader of an element takes off)
+          const marks = new Map<number, string>([[at, "at"]]);
+          if (besides != null) marks.set(besides, "far");
+          far.forEach((f, k) => marks.set(f, `far${k}`));
+          groups.forEach((o, k) => o !== x && o !== y && marks.set(o, `near${k}`));
+          const marked = { ...left, atoms: left.atoms.map((a, k) => (marks.has(k) ? { ...a, el: `${a.el}^\u0001${marks.get(k)}` } : a)) };
+          const { orbit } = symmetryOrbits(marked);
+          if (orbit[x] === orbit[y]) out.push([x, y]);
+        }
+    }
+    known.set(key, out);
+    return out;
+  };
+  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs });
+}
+
+/** The most atoms a group may hold to be written out on its own: a larger one is asked of the whole structure's search. */
+const GROUP_MOST = 64;
