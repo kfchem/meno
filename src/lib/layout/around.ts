@@ -158,7 +158,8 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
   const subBonds: LayoutBond[] = input.bonds
     .filter((b) => part.has(b.a) || part.has(b.b))
     .map((b) => ({ ...b, a: sub2.get(b.a)!, b: sub2.get(b.b)!, ...(b.stereo ? { stereo: { ...b.stereo, refs: [sub2.get(b.stereo.refs[0])!, sub2.get(b.stereo.refs[1])!] as [number, number] } } : {}) }));
-  const subInput: LayoutInput = { atoms: subAtoms, bonds: subBonds };
+  // (its sugars flat: a part is drawn flat between the rest's atoms, and a sugar unit cut from its aglycone is no free chain to lay as chairs)
+  const subInput: LayoutInput = { atoms: subAtoms, bonds: subBonds, sugarsFlat: true };
   // (every way of pairing stubs alike with the rest's atoms is compared, or none: a few of them would go by the order of the atoms)
   const pairings = pairingsOf(subInput, inPart.length);
   if ("why" in pairings) return { refused: pairings.why };

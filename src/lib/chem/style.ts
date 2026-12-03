@@ -168,6 +168,13 @@ export type DrawingStyle = {
    */
   chargedCarbonLabel: "hidden" | "shown";
 
+  // --- Rings ------------------------------------------------------------------
+  /**
+   * A sugar's ring as Meno lays a structure out (Clean-up, Quick Add, a file with no places): as a chair, where it is known which
+   * chair, or flat with wedges, seen from above. Read when a structure is laid out; a drawing on the page does not change with it.
+   */
+  sugars: "chairs" | "flat";
+
   // --- Stereodescriptors ----------------------------------------------------
   /**
    * R, S, E and Z as the canvas writes them beside stereocentres and double
@@ -242,6 +249,8 @@ const RULES = {
   labelShareMax: 0.9,
   chargeCircles: "single",
   chargedCarbonLabel: "hidden",
+  // (sugars as chairs, where it is known which: the maintainer, 2026-12-02)
+  sugars: "chairs",
   // (bare, as IUPAC's recommendations for structure diagrams draw them,
   // and about half a capital's height off their atom, GR-11.1; the
   // journals below say nothing of them in drawings)

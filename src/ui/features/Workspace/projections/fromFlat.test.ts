@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
 import type { Model } from "../store/types";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
-import { chairsIn } from "./chair";
+import { chairDrawing, chairOf, chairsIn, placeHeld } from "./chair";
 import { sameStereo } from "../chem/engineLayout";
 import { CHAIR_CHANGED, chairFromFlat, flatRingOf, type FromFlat, groupKind, NOT_DRAWN } from "./fromFlat";
 import { measured } from "../../../../testing/timeouts";
@@ -30,7 +30,10 @@ function axialOf(m: Model): { axial: number; equatorial: number } {
   for (const b of m.bonds) {
     const [r, g] = inRing.has(b.a) && !inRing.has(b.b) ? [b.a, b.b] : inRing.has(b.b) && !inRing.has(b.a) ? [b.b, b.a] : [null, null];
     if (r == null || g == null || at.get(g)!.el === "H") continue;
-    if (Math.abs(at.get(g)!.x - at.get(r)!.x) < 1e-6) axial++;
+    // (which place the group stands on, as the tools read it: a group turned clear of a label still on its place)
+    const found = chairOf(m, ring)!;
+    const d = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
+    if (placeHeld(d, found.index.get(r)!, at.get(r)!, at.get(g)!)?.free.kind === "axial") axial++;
     else equatorial++;
   }
   return { axial, equatorial };
