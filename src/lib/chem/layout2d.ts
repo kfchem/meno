@@ -1200,17 +1200,28 @@ function vperp(a: Vec2): Vec2 {
 
 /**
  * How far out from an atom, along `d`, a bond stops for the atom's label: the
- * label margin beyond the furthest the label's letters reach in that
- * direction. That is how ACS 1996 keeps a bond clear of a label - measured
- * along the bond, not to the nearest letter - so a bond meeting the flat side
- * of an N at a slant stops as far out as the N's corner reaches, while one
- * meeting an O's round side comes in closer.
+ * label margin beyond the furthest the letter it ends at reaches in that
+ * direction. That is how ACS 1996 keeps a bond clear of the letter it ends
+ * at - measured along the bond, not to the nearest point of the letter - so a
+ * bond meeting the flat side of an N at a slant stops as far out as the N's
+ * corner reaches, while one meeting an O's round side comes in closer.
  *
  * The letter on the atom is measured whole: the bond leaves from within it.
- * Of the letters beside it only what lies in the bond's path counts - within
- * `band`, how far the bond's ink reaches either side of its line along `n`,
- * and the margin: one the bond passes clear of (the H set below an N whose
- * two bonds leave it downward at a slant) does not stop it.
+ * Every other letter, index and charge of the label is kept the margin clear
+ * of the bond's ink at every angle, letter by letter: the bond stops where the
+ * nearest of them is the margin from it - square to it or slantwise past its
+ * end, as near as it comes - so that a letter beside the bond's path, an H
+ * set below an N or a Cl's l the bond rises past, is kept as far from it as
+ * the letter it ends at, never nearer and never further. One the bond passes
+ * clear of (the H set below an N whose two bonds leave it downward at a
+ * slant) does not stop it, nor does the space between two letters' tops.
+ * `band` is how far the bond's ink reaches either side of its line along `n`;
+ * `cap` how far a round end reaches back past where the line stops (half the
+ * line's width; none for a flat end): the margin is the clearance the letter
+ * it ends at is kept, measured to the line's end, the end's round taken from
+ * it as it is head on (IUPAC GR-2.1.5: close to the label, never touching its letters).
+ * Without the margin (`whole` false) only what lies where the line runs counts,
+ * as far as it reaches along the bond.
  */
 function labelClearance(
   hulls: Vec2[][],
@@ -1219,16 +1230,23 @@ function labelClearance(
   band: { n: Vec2; lo: number; hi: number },
   /** The letter on the atom measured whole (the bond leaves from within it); false: only where the line runs, as of the others. */
   whole = true,
+  cap = 0,
 ): number {
   const lo = band.lo - margin;
   const hi = band.hi + margin;
   let reach = -Infinity;
+  // (the line's middles, where the ink is a round end's reach in from the band's edges)
+  const inner = [Math.min(band.lo + cap, (band.lo + band.hi) / 2), Math.max(band.hi - cap, (band.lo + band.hi) / 2)] as const;
   // (each hull is convex and in order round: its part in the band is cut by
   // the band's edges, and reaches furthest at a corner of it or where an edge
   // crosses the band's)
   for (const hull of hulls) {
     if (whole && aroundOrigin(hull)) {
       for (const p of hull) reach = Math.max(reach, vdot(p, d));
+      continue;
+    }
+    if (whole && margin > 0) {
+      reach = Math.max(reach, clearPast(hull, d, band.n, inner, margin) - margin);
       continue;
     }
     hull.forEach((p, i) => {
@@ -1244,6 +1262,49 @@ function labelClearance(
     });
   }
   return reach === -Infinity ? 0 : Math.max(0, reach + margin);
+}
+
+/**
+ * How far along `d` a bond must stop for the convex outline `hull` to be `margin` clear of it: of every point of the outline, how far along
+ * it lies and, where it lies within `margin` across of the bond's middles (`inner`, along `n`), the rest of the margin past it - as near
+ * as a point beside the line's end can come, square or slantwise. -Infinity where no point of it is that near the line. The furthest is
+ * at a corner, where an edge crosses the middles' or the margin's edges, or where an edge slants past the end as far as the margin round
+ * it reaches.
+ */
+function clearPast(hull: readonly Vec2[], d: Vec2, n: Vec2, inner: readonly [number, number], margin: number): number {
+  const [lo, hi] = inner;
+  let most = -Infinity;
+  // (how far across a point lies off the middles: 0 between them)
+  const off = (s: number) => (s < lo ? lo - s : s > hi ? s - hi : 0);
+  const past = (a: number, s: number) => {
+    const o = off(s);
+    if (o <= margin) most = Math.max(most, a + Math.sqrt(Math.max(0, margin * margin - o * o)));
+  };
+  hull.forEach((p, i) => {
+    const q = hull[(i + 1) % hull.length];
+    const [ap, aq, sp, sq] = [vdot(p, d), vdot(q, d), vdot(p, n), vdot(q, n)];
+    // (the edge in stretches over which it is off the middles to one side, or between them)
+    const ts = [0, 1];
+    for (const edge of [lo - margin, lo, hi, hi + margin]) if ((sp - edge) * (sq - edge) < 0) ts.push((edge - sp) / (sq - sp));
+    ts.sort((x, y) => x - y);
+    for (const t of ts) past(ap + t * (aq - ap), sp + t * (sq - sp));
+    // (within a stretch off them to one side, as far as it slants past the end: where the margin's round turns to the edge's way)
+    for (let k = 0; k + 1 < ts.length; k++) {
+      const mid = sp + ((ts[k] + ts[k + 1]) / 2) * (sq - sp);
+      const side = mid > hi ? 1 : mid < lo ? -1 : 0;
+      if (!side) continue;
+      const off1 = side * (sq - sp);
+      const a1 = aq - ap;
+      if (Math.abs(off1) < 1e-15 || a1 / off1 <= 0) continue;
+      const slope = a1 / off1;
+      const o = (margin * slope) / Math.sqrt(1 + slope * slope);
+      // (the offset on this side as a line through the stretch: o0 at the edge's start)
+      const o0 = side > 0 ? sp - hi : lo - sp;
+      const t = (o - o0) / off1;
+      if (t > ts[k] && t < ts[k + 1]) past(ap + t * a1, sp + t * (sq - sp));
+    }
+  });
+  return most;
 }
 /** Whether a convex outline, in order round, has the origin within it. */
 function aroundOrigin(hull: readonly Vec2[]): boolean {
@@ -3011,6 +3072,8 @@ export function labelTrims(
   const dir = L0 > 1e-9 ? { x: (q.x - p.x) / L0, y: (q.y - p.y) / L0 } : { x: 1, y: 0 };
   const n = vperp(dir);
   const across = bondReach(bond, opts, zoom, deg, doubleSides);
+  // (how far a round end reaches back past where the line stops: none for a flat one)
+  const cap = (opts.joinStyle ?? "round") === "round" ? lineHalfOf(opts, zoom) : 0;
   /** Where a bond stops, leaving the atom along `towards`, its ink from `lo` to `hi` along `n`. */
   const reach = (idx: number, at: Atom, towards: Vec2, lo: number, hi: number, margined = margin) => {
     // (a label being written: on its way from what its bonds stopped short of before, `k` of the way)
@@ -3019,7 +3082,7 @@ export function labelTrims(
       const set = labelSetOf(opts);
       const clear = (w: Writing): number => {
         const k = Math.min(1, Math.max(0, w.k));
-        const now = w.items ? labelClearance(itemsHulls(w.items, fontWorld, set), towards, margined, band, margined > 0) : drawn(idx, at, towards, band, margined);
+        const now = w.items ? labelClearance(itemsHulls(w.items, fontWorld, set), towards, margined, band, margined > 0, cap) : drawn(idx, at, towards, band, margined);
         return k >= 1 ? now : (w.was ? clear(w.was) : 0) * (1 - k) + now * k;
       };
       return clear(at.writing);
@@ -3034,7 +3097,7 @@ export function labelTrims(
     const hulls =
       (idx >= 0 ? labelShapes?.get(idx) : undefined) ??
       labelHulls({ x: 0, y: 0, text: at.el, fontPx: opts.fontPx, runs: [{ text: at.el }] }, fontWorld, labelSetOf(opts));
-    return labelClearance(hulls, towards, margined, band, margined > 0);
+    return labelClearance(hulls, towards, margined, band, margined > 0, cap);
   };
   // (and how far each label's letters reach where the line itself runs, with no margin - the letter on the atom measured there too, not
   // whole: what the line's end would run into, `seenTrims`)
@@ -3086,9 +3149,9 @@ function blendPrimitives(a: BondPrimitives, b: BondPrimitives, t: number): BondP
   return { ...near, lines, polys, ends: t > 0 ? b.ends : a.ends };
 }
 
-/** The ink of letters set about an atom (each `TextItem` where it is set, the atom at the origin), its tail aside: labelHulls of each. */
+/** The ink of letters set about an atom (each `TextItem` where it is set, the atom at the origin), its charge with it: labelHulls of each. */
 function itemsHulls(items: readonly TextItem[], fontSize: number, set: LabelSet): Vec2[][] {
-  return items.flatMap((t) => labelHulls(t, fontSize, set, false).map((h) => h.map((p) => ({ x: p.x + t.x, y: p.y + t.y }))));
+  return items.flatMap((t) => labelHulls(t, fontSize, set).map((h) => h.map((p) => ({ x: p.x + t.x, y: p.y + t.y }))));
 }
 
 /** The least share of a bond seen between the labels at its ends, however much of it they would take. */
@@ -4216,7 +4279,7 @@ function primitivesOf(
   const labelShapes = new Map<number, Vec2[][]>();
   for (const tx of labels) {
     if (tx.atom != null) {
-      labelShapes.set(tx.atom, labelHulls(tx, fontWorld, labelSetOf(opts), false));
+      labelShapes.set(tx.atom, labelHulls(tx, fontWorld, labelSetOf(opts)));
     }
   }
   // bonds at each atom
@@ -4255,10 +4318,6 @@ function primitivesOf(
   const joins = joinsAtAtoms(atoms, bonds, opts, deg, doubleSides);
   // (a join in the colour its bonds share, where they share one)
   const joinColor = (i: number) => sameColor(adjBonds.get(i) ?? []);
-  for (const i of roundJoins ? joins.caps : []) {
-    const color = joinColor(i);
-    fills.push({ c: { x: atoms[i].x, y: atoms[i].y }, r: rWorld, ...(color ? { color } : {}) });
-  }
   if (!roundJoins) {
     for (const [i, dirs] of joins.mitres) {
       const color = joinColor(i);
@@ -4328,15 +4387,29 @@ function primitivesOf(
   // (every bond is built before any is broken: a bond behind is cut by the width of what is drawn in front of it)
   // (a drawing whose lines thin out with the zoom, the page's, keeps no least clear space either: its gap scales with it - leastLinePx)
   const breakWith = { zoom, round: roundJoins, raster: !opts.thinDrawn && (opts.minLinePx ?? 1) > 0 };
+  // (of a bond broken behind another, the pieces kept: what its ends, meets and bends - and a join at its atom - are kept by)
+  const brokenInk = new Map<Bond, { lines: LineSeg[]; polys: Poly[] }>();
   for (const b of bonds) {
     const r = drawn.get(b)!;
     const behind = brokenBehind(atoms, bonds, b, r, drawn, rWorld, breakWith, depthOf);
     const tint = <T extends object>(x: T): T & { color?: string } => (b.color ? { ...x, color: b.color } : x);
     lines.push(...behind.lines.map(tint));
     polys.push(...behind.polys.map(tint));
-    meets.push(...(r.meets ?? []).map(tint));
-    freeEnds.push(...[...(r.ends ?? []), ...behind.ends].map(tint));
-    bends.push(...(r.bends ?? []).map(tint));
+    // (of a piece of the bond not drawn, nothing is drawn: a round end, a meet or a bend is the piece's it lies on, kept with it)
+    const broken = behind.lines !== r.lines || behind.polys !== r.polys;
+    if (broken) brokenInk.set(b, behind);
+    const kept = <T,>(at: (x: T) => Vec2) => (x: T) => !broken || inkHolds(behind, at(x), zoom);
+    meets.push(...(r.meets ?? []).filter(kept((m: Meet) => m.at)).map(tint));
+    freeEnds.push(...[...(r.ends ?? []).filter(kept((e: Vec2) => e)), ...behind.ends].map(tint));
+    bends.push(...(r.bends ?? []).filter(kept((e: Bend) => e.at)).map(tint));
+  }
+  // a join at an atom, round: kept where a bond there is drawn to it - not where every bond reaching it is broken and its piece there not drawn
+  for (const i of roundJoins ? joins.caps : []) {
+    const at = { x: atoms[i].x, y: atoms[i].y };
+    const here = adjBonds.get(i) ?? [];
+    if (here.some((b) => brokenInk.has(b)) && !here.some((b) => inkHolds(brokenInk.get(b) ?? drawn.get(b)!, at, zoom))) continue;
+    const color = joinColor(i);
+    fills.push({ c: at, r: rWorld, ...(color ? { color } : {}) });
   }
   // a ring in perspective: where its bold edges and wedges meet, the outer
   // corner filled to a point
@@ -4602,6 +4675,35 @@ function lineShape(l: LineSeg, half: number): Vec2[] {
     { x: l.x2 - n.x, y: l.y2 - n.y },
     { x: l.x1 - n.x, y: l.y1 - n.y },
   ];
+}
+
+/**
+ * Whether the ink of a bond - its lines, each as wide as it is drawn, and its shapes - holds `at`, within or on its edge: where a round
+ * end, a meet or a bend of the bond lies on a piece of it that is drawn.
+ */
+function inkHolds(ink: { lines: readonly LineSeg[]; polys: readonly Poly[] }, at: Vec2, zoom: number): boolean {
+  const near = 1e-7;
+  for (const l of ink.lines) {
+    const d = { x: l.x2 - l.x1, y: l.y2 - l.y1 };
+    const len2 = vdot(d, d);
+    const t = len2 > 0 ? Math.min(1, Math.max(0, vdot(vsub(at, { x: l.x1, y: l.y1 }), d) / len2)) : 0;
+    if (vlen(vsub(at, { x: l.x1 + d.x * t, y: l.y1 + d.y * t })) <= pxToWorld(l.widthPx, zoom) / 2 + near) return true;
+  }
+  for (const poly of ink.polys) {
+    const pts = poly.points;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [p, q] = [pts[i], pts[j]];
+      if (p.y > at.y !== q.y > at.y && at.x < ((q.x - p.x) * (at.y - p.y)) / (q.y - p.y) + p.x) inside = !inside;
+      // (on an edge: a cut piece's uncut end has the line's end at the middle of its edge)
+      const e = vsub(q, p);
+      const len2 = vdot(e, e);
+      const t = len2 > 0 ? Math.min(1, Math.max(0, vdot(vsub(at, p), e) / len2)) : 0;
+      if (vlen(vsub(at, { x: p.x + e.x * t, y: p.y + e.y * t })) <= near) return true;
+    }
+    if (inside) return true;
+  }
+  return false;
 }
 
 /**

@@ -160,14 +160,15 @@ describe("what counts as a sugar: the chair tool, the measure and the engine, as
     // (D-glucal: not a sugar - its C=C; all three agree)
     ["D-glucal", 3, { tool: "nothing", measure: { sugar: false, anomeric: [] }, engine: { oTop: false, right: [2] } }],
     // (vitexin's glucose: a sugar, a C-glycoside, C-1 atom 4 - neither carbon beside the ring O carries O, and atom 4's aryl carbon carries
-    //  more carbon than atom 2's CH2OH; the measure counts the ring a sugar but finds no anomeric carbon, the tool draws its chair with no
-    //  C-1 at its end, and the engine draws it not as a flat sugar - each to change when the foundation has one sugar definition)
-    ["vitexin", 3, { tool: { end: 25, oBehind: false }, measure: { sugar: true, anomeric: [] }, engine: { oTop: false, right: [] } }],
-    // (vitexin's chromone ring: not a sugar - its double bonds; all three agree)
-    ["vitexin", 23, { tool: "nothing", measure: { sugar: false, anomeric: [] }, engine: { oTop: true, right: [15] } }],
-    // (levoglucosan's pyranose: not a sugar - the anhydro bridge across it; the tool agrees, drawing no ring that does not stand alone; the
-    //  measure counts it as one, C-1 atom 4 - to change when the foundation has one sugar definition; the engine draws the cage in
-    //  perspective)
+    //  more carbon than atom 2's CH2OH: the tool draws its chair with C-1 at its end, and the engine draws it as a flat sugar. The measure
+    //  is asked here of the ring and its first neighbours alone, where the aryl carbon carries no carbon and no C-1 can be named: it
+    //  takes the ring as one drawn as a sugar's (three of its carbons carry an O) with no acetal carbon, neither carbon beside the ring O
+    //  carrying an O or an N; of the whole structure it is a sugar unit)
+    ["vitexin", 3, { tool: { end: 4, oBehind: true }, measure: { sugar: true, anomeric: [] }, engine: { oTop: true, right: [4] } }],
+    // (vitexin's chromone ring: not a sugar - its double bonds; all three agree. Its ring O falls where the flat sugar on it puts it)
+    ["vitexin", 23, { tool: "nothing", measure: { sugar: false, anomeric: [] }, engine: { oTop: false, right: [15] } }],
+    // (levoglucosan's pyranose: not a sugar - the anhydro bridge across it; the tool agrees; the measure, asked of the ring and its first
+    //  neighbours alone, takes it as a ring drawn as a sugar's, its acetal carbon atom 4; the engine draws the cage in perspective)
     ["levoglucosan", 3, { tool: "nothing", measure: { sugar: true, anomeric: [4] }, engine: { oTop: true, right: [4] } }],
   ] as [string, number, Omit<Said, "engine"> & { engine?: Said["engine"] }][])("%s, the ring through O%i", (name, ringO, today) => {
     // ((R)-2-methoxyoxane: 2-methoxyoxane with its centre given - one hand, written here by hand)

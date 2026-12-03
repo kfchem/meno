@@ -8,6 +8,7 @@ import type { LabelSide } from "./names";
 import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
+import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
 import { smallestRings } from "../chem/perception/rings";
 
 export type { CisTrans } from "../chem/perception/stereo/types";
@@ -45,6 +46,8 @@ export type LayoutInput = Omit<ChemGraph, "atoms"> & {
   cumulated?: readonly Cumulated[];
   /** Which of a metal's donors are across from each other, where that is given (`Arranged`): identity's, not the layout's. */
   arrangements?: readonly Arranged[];
+  /** Its sugars drawn flat, never as chairs (the workspace's style says so, or *Draw flat* asks it): an instruction to the layout. */
+  sugarsFlat?: true;
 };
 
 /**
@@ -124,6 +127,10 @@ export type Molecule = {
    * through a metal to its rings and on.
    */
   linked: number[][];
+  /** The sugar units and chains, as the core has them (`Facts.sugars`): asked once, here, and carried. */
+  sugars: Sugars;
+  /** The rings drawn as a sugar's ring, as the core has them (`ringsDrawnAsSugars`): asked once, here, and carried. */
+  sugarRings: readonly RingDrawnAsSugar[];
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -219,7 +226,8 @@ export function perceive(input: LayoutInput): Molecule {
     }
   });
   // (the rings, and the systems they make, are the core's: lib/chem/perception - this graph being the drawing's own bonds and the star bonds just added)
-  const facts = factsOf({ atoms: input.atoms, bonds });
+  const graph = { atoms: input.atoms, bonds };
+  const facts = factsOf(graph);
   const rings = facts.rings.map((r) => [...r]);
   const ringsOf = facts.ringsAt.map((r) => [...r]);
   const ringBonds = new Set<string>();
@@ -367,6 +375,8 @@ export function perceive(input: LayoutInput): Molecule {
     systemOf,
     ringBonds,
     pieces,
+    sugars: facts.sugars,
+    sugarRings: ringsDrawnAsSugars(graph, facts),
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),

@@ -29,6 +29,7 @@ export type StyleGroup =
   | "Wavy and dative bonds"
   | "Labels"
   | "Aromatic rings"
+  | "Rings"
   | "Reaction arrows"
   | "Electron-pushing arrows";
 
@@ -41,6 +42,7 @@ export const STYLE_GROUPS: StyleGroup[] = [
   "Wavy and dative bonds",
   "Labels",
   "Aromatic rings",
+  "Rings",
   "Reaction arrows",
   "Electron-pushing arrows",
 ];
@@ -486,6 +488,21 @@ export const STYLE_FIELDS: StyleField[] = [
     description:
       "The circle drawn inside an aromatic ring, as a share of the ring's radius.",
     kind: share("ring radius", 0.2, 0.9, 0.01),
+  },
+
+  // --- Rings -------------------------------------------------------------------
+  {
+    key: "sugars",
+    group: "Rings",
+    label: "Sugars",
+    description: "A sugar's ring as Meno lays a structure out: as a chair, where it is known which, or flat. Drawings already on the page stay as they are.",
+    kind: {
+      type: "choice",
+      options: [
+        { value: "chairs", label: "As chairs" },
+        { value: "flat", label: "Flat" },
+      ],
+    },
   },
 
   // --- Reaction arrows -------------------------------------------------------

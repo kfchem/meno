@@ -65,6 +65,14 @@ export type LayoutJob = {
    * index - so that Clean-up keeps it as drawn, as it keeps one drawn with depth, and stores no depth for it.
    */
   recognised?: Map<number, number>;
+  /**
+   * The atoms, by id, whose stored depth keeps no ring in perspective (chem/cleanUp, from projections/projection `sugarDepthLost`): a sugar's
+   * ring in depth with an atom off its place, and Meno's own chair of the units where it is laid aside. Its depth states the configuration as
+   * before.
+   */
+  depthLost?: ReadonlySet<number>;
+  /** The atoms, by id, of Meno's own chair of the sugar units (projections/projection `sugarDepthLost`): not taken as in depth when the layout chooses chairs. */
+  depthOwn?: ReadonlySet<number>;
   /** The axes and cumulenes of `input` are the structure's own text's, given in place of what its drawing says (`laidOut`): the drawing's reading of them is not to be kept. */
   given?: true;
   /**
@@ -408,6 +416,21 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
 /**
+ * `job` with its sugars laid out flat, where they are to be: the style says so, *Draw flat* asks it (`flat`), or a sugar's ring of the part
+ * is drawn in perspective already - kept as it lies (chem/projectionKept), and not drawn again as Meno's chair. A depth that holds no
+ * projection the chemist chose (`LayoutJob.depthLost`, `depthOwn`: a ring off its places, Meno's own chair of every unit) keeps nothing. Else as it
+ * is: each sugar a chair where it is known which (lib/layout/sugarChairs).
+ */
+export function withSugarsAsStyled(job: LayoutJob, part: Model, style: Pick<DrawingStyle, "sugars"> | undefined, flat = false): LayoutJob {
+  // (in depth: a depth stored that still holds a projection, or a ring read as drawn in perspective with none - `LayoutJob.recognised`)
+  const stored = (id: number) => part.atoms.find((a) => a.id === id)?.z != null && !job.depthLost?.has(id) && !job.depthOwn?.has(id);
+  const inDepth = job.ids.flatMap((id, i) => (stored(id) || job.recognised?.has(i) ? [i] : []));
+  const units = inDepth.length ? factsOf(job.input).sugars.unitAt : new Map<number, number>();
+  const kept = inDepth.some((i) => units.has(i));
+  return flat || kept || style?.sugars === "flat" ? { ...job, input: { ...job.input, sugarsFlat: true } } : job;
+}
+
+/**
  * The engine's layout of `job` as edits to `model`: the part where it was
  * - its middle kept - but laid out afresh, at the style's bond length;
  * its wedges, and only those, the ones the engine draws; each H the engine
@@ -539,7 +562,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     was.map((a, i) => {
       // (laid out flat: no ring kept in perspective - none is given a depth to keep it by)
       if (i >= n || flat) return undefined;
-      const z = a.z ?? recognised.get(i);
+      // (a depth that no longer holds a projection keeps no ring: `LayoutJob.depthLost`)
+      const z = (job.depthLost?.has(a.id) ? undefined : a.z) ?? recognised.get(i);
       return { x: a.x, y: a.y, ...(z != null ? { z } : {}), ...(a.stereoCentre ? { stereoCentre: true } : {}) };
     }),
     (i) => laid.depth[i] == null,
@@ -619,6 +643,8 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const want = boldOnes.has(key) ? "bold" : dashedOnes.has(key) ? "dashed" : undefined;
     return want === b.display || (!want && b.display !== "bold" && b.display !== "wedge") ? null : { display: want };
   };
+  // (a sugar's chair's centre left open: its group's bond wavy, as the chair tool draws one)
+  const wavyOnes = new Set((laid.wavy ?? []).map(([u, v]) => pairKey(ids[u], ids[v])));
   // (a line - hashes drawn as a line, a bold line - read as the wedge it states at a centre the engine puts its own wedge on: plain, the
   //  engine's wedge stating that centre, so that no centre is stated twice: chem/drawing `linesStating`)
   const wedgedHere = new Set(laid.wedges.filter((w) => !kept.projected.has(w.from)).map((w) => ids[w.from]));
@@ -629,6 +655,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const at = stated.get(b.id);
     const d = at != null && wedgedHere.has(at) ? { display: undefined } : display(b);
     if (w) return [{ id: b.id, stereo: w.stereo, narrow: w.narrow, ...d }];
+    if (wavyOnes.has(pairKey(b.a, b.b))) return b.stereo === "wavy" && !d ? [] : [{ id: b.id, stereo: "wavy", ...d }];
     // (a wedge on a group of a projection's centre is read as it was drawn: out, behind)
     const onProjection = kept.projected.has(indexOf.get(b.a) ?? -1) || kept.projected.has(indexOf.get(b.b) ?? -1);
     if ((b.stereo === "up" || b.stereo === "down") && !onProjection) return [{ id: b.id, stereo: "none", ...d }];

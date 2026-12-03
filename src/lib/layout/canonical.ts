@@ -103,7 +103,7 @@ export function reordered(input: LayoutInput, to: readonly number[]): LayoutInpu
   const axes = input.axes?.map((x) => ({ ...x, atoms: [to[x.atoms[0]], to[x.atoms[1]]] as const, refs: [to[x.refs[0]], to[x.refs[1]]] as const }));
   const cumulated = input.cumulated?.map((x) => ({ ...x, atoms: [to[x.atoms[0]], to[x.atoms[1]]] as const, refs: [to[x.refs[0]], to[x.refs[1]]] as const }));
   const arrangements = input.arrangements?.map((x) => ({ metal: to[x.metal], pairs: x.pairs.map(([p, q]) => [to[p], to[q]] as const) }));
-  return { atoms, bonds, ...(axes ? { axes } : {}), ...(cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}) };
+  return { atoms, bonds, ...(axes ? { axes } : {}), ...(cumulated ? { cumulated } : {}), ...(arrangements ? { arrangements } : {}), ...(input.sugarsFlat ? { sugarsFlat: true as const } : {}) };
 }
 
 /** A drawing of the reordered input handed back in the order of the input itself (`to`: old index to new). */
@@ -121,6 +121,7 @@ export function restored(out: Layout2D, to: readonly number[]): Layout2D {
     bold: out.bold.map(pair),
     toward: out.toward.map(pair),
     dashed: out.dashed.map(pair),
+    ...(out.wavy ? { wavy: out.wavy.map(pair) } : {}),
     wedges: out.wedges.map((w) => ({ ...w, from: atom(w.from), to: atom(w.to) })),
     // (each place its own: a drawing kept by layout2D is handed out again)
     hydrogens: out.hydrogens.map((h) => ({ ...h, at: { ...h.at }, on: atom(h.on) })),

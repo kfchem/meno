@@ -46,6 +46,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   // a configuration read from atoms' places in space (perception/stereo/from3d.ts, part 14 D); the copies under names of no pattern -
   // compareBonding's `cis`, referenceNumbering's `across`, settle's inner `handedness` - are a reviewer's to see, as the header says
   "from places": /^(?:export )?(?:function|const) (configuredFrom|runsFrom3d|runsIn3d)\b/,
+  // a sugar unit and chain, and the rings drawn as a sugar's ring (perception/sugars.ts)
+  sugars: /^(?:export )?(?:function|const) (sugarsOf|ringsDrawnAsSugars)\b/,
   // the elements an atom that is a centre of four groups may be (perception/stereo/candidates.ts `CENTRE_ELEMENTS`)
   "centre elements": /^(?:export )?(?:function|const) (CENTRE_ELEMENTS|CENTRES)\b/,
 };

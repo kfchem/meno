@@ -13,7 +13,7 @@ import { emptyWorkspaceDocument, endpointsHeld, relayout, writtenAsLabels, type 
 import type { EditorStore } from "../store";
 import type { Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
-import { layoutJob, nextFree, relayoutFrom, statedOf, stereoOf, type LayoutJob } from "./engineLayout";
+import { layoutJob, nextFree, relayoutFrom, statedOf, stereoOf, withSugarsAsStyled, type LayoutJob } from "./engineLayout";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { layOut, layOutAround } from "./layOut";
@@ -28,6 +28,7 @@ import type { Cumulated } from "../../../../lib/layout/stereo";
 import { atTrueSize } from "../../../../lib/chem/magnified2d";
 import { formulaOf } from "../../../../lib/io/coordinates";
 import { newmansIn } from "../projections/newman";
+import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
 
@@ -323,7 +324,7 @@ class PartRefused extends Error {}
  * name written so: those the rules choose, and more, where the drawing
  * would hide something, as long as each more hides less (contractionTrials).
  */
-async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>): Promise<Cleaned> {
+async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>, style?: DrawingStyle, flat = false): Promise<Cleaned> {
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const graph = contractGraph(
     part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -344,7 +345,15 @@ async function laidOutWithLabels(part: Model, expanded: ReadonlySet<number>): Pr
       label: c.label,
     }));
     const written = labels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model: part }, labels).model : part;
-    const job = layoutJob(written);
+    const all = new Set(written.atoms.map((a) => a.id));
+    // (a sugar's ring in depth that holds no projection the chemist chose - off its places, or Meno's own chair of every unit: drawn as the
+    //  layout draws the compound - projections/projection `sugarDepthLost`)
+    const { lost, own } = flat ? { lost: new Set<number>(), own: new Set<number>() } : sugarDepthLost(written, all);
+    // (Meno's own chairs laid aside where the style draws sugars flat or a unit is drawn afresh - one kind of drawing; else kept where the
+    //  layout draws the structure flat for a reason of its own: only the chemist's Draw as chair puts such a chair there)
+    const aside = style?.sugars === "flat" || lost.size ? new Set([...lost, ...own]) : lost;
+    const read = layoutJob(written);
+    const job = withSugarsAsStyled({ ...read, ...(aside.size ? { depthLost: aside } : {}), ...(own.size ? { depthOwn: own } : {}) }, written, style, flat);
     const laid = await layOut(job.input);
     const hidden = hiddenIn(job.input, laid);
     if (!best || hidden < best.hidden) best = { labels, part: written, job, laid, hidden };
@@ -393,7 +402,7 @@ export async function cleanUp(
   const parts = all.filter((part) => !isKept(part));
   const pairs = all.filter(isKept).map((part) => ({ part, formula: partFormula(part), why: "it is a Newman projection, drawn as it is - Draw flat, in its right-click menu, lays it out flat" }));
   if (!parts.length) throw new CleanUpRefused(pairs, all.length);
-  // (in the style it is drawn in: a bond to a terminal label drawn long enough for its labels)
+  // (in the style it is drawn in: its sugars as chairs or flat, and a bond to a terminal label drawn long enough for its labels)
   const style = styleOf(store.getState().docStyle);
   // (a structure only partly selected, by its part; one wholly selected, or by one atom or bond of it, whole)
   const chosen = new Map<Model, number[]>();
@@ -408,7 +417,7 @@ export async function cleanUp(
   const partly = [...chosen];
   // (each on its own: one whose wedges cannot be kept, refused before it is laid out, named with the rest below)
   const [settled, partSettled] = await Promise.all([
-    Promise.allSettled(wholes.map((part) => laidOutWithLabels(part, expanded))),
+    Promise.allSettled(wholes.map((part) => laidOutWithLabels(part, expanded, style, flat))),
     Promise.allSettled(partly.map(([part, ids]) => partCleaned(model, part, ids, style))),
   ]);
   // (each with the part it was laid out from: what is left as drawn is named by its atoms as they are on the page)
@@ -699,6 +708,7 @@ export async function laidOut(
       },
     };
   }
+  job = withSugarsAsStyled(job, m, style);
   const change = relayoutFrom(m, m, job, await layOut(job.input), style);
   return relayout({ ...emptyWorkspaceDocument(), model: m, nextId: nextFree(m) }, change).model;
 }

@@ -250,7 +250,7 @@ import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
 import { namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
-import { isProjection } from "./projections/projection";
+import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
 import { chairOffered, projectionOffered } from "./projections/ringMenu";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
@@ -762,7 +762,8 @@ function WorkspaceContent({
       setChemError(null);
       if (bare.length) useNotices.getState().show({ id: "bare-3d", title: "3D structure", text: bareWords(bare, true) });
       // (a projection drawn as a conformation: its configuration is taken, the conformation is not - the maintainer's ruling)
-      if (blocks.some((b) => isProjection(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
+      // (not Meno's own chair of a sugar, in the chair it draws: a standard drawing, no conformation chosen)
+      if (blocks.some((b) => isProjection(model, new Set(b.atoms)) && !onlyStandardSugarChairs(model, new Set(b.atoms)))) useNotices.getState().show({ id: "projection-3d", title: "3D structure", text: "Made from the drawing's configuration. The conformation is not taken from the drawing." });
       try {
         const chem = await chemWorker("stereoisomers");
         const open = await Promise.all(

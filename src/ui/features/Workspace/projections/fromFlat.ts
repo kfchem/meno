@@ -28,67 +28,45 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { aromaticIn } from "../../../../lib/chem/aromaticity";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { smallestRings } from "../../../../lib/layout/rings";
+import { chairsPlaced } from "../../../../lib/layout/chairTurns";
+import { isName } from "../../../../lib/layout/names";
+import { readAs } from "../chem/drawing";
 import { identityText } from "../../../../lib/chem/identity";
 import { canonicalRanks } from "../../../../lib/layout/canonical";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { sameStereo, stereoOf } from "../chem/engineLayout";
 import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
 import type { Atom, Bond, Model } from "../store/types";
-import { chairDrawing, FIRST_FORM, ringAlone, seenPlaces, turnedWith, type ChairDrawing } from "./chair";
+import { factsOf } from "../../../../lib/chem/perception/facts";
+import { chairWays, groupKind as coreGroupKind } from "../../../../lib/chem/perception/chairChoice";
+import type { ChemGraph } from "../../../../lib/chem/perception/graph";
+import { chairDrawing, chairSide, FIRST_FORM, ringAlone, seenPlaces, turnedWith, type ChairDrawing } from "./chair";
 
-/**
- * A group's kind on a ring, by the atom X bound to the ring (`x`, its ring atom `ring`): 5, a carbon of four single bonds and no H
- * (tert-butyl, CF3); 4, a carbon of four single bonds and one H, an aromatic carbon, Si, an S carrying two S=O; 3, a carbon of four
- * single bonds and two or three H; 2, a carbon with a double bond, an N with single bonds only or a nitro N, an S with one S=O - and any
- * atom not named here (P, B, Se, an azide's N, an aromatic N: that default has no measured basis); 1, an O, an S with no S=O; 0, a
- * halogen, a carbon with a triple bond, an N whose one other neighbour is a carbon bound to it by a double or a triple bond (NC, NCO,
- * NCS), Hg. A charged atom takes its element's kind. Ordered after published conformational energies (A-values): only the order here.
- */
+/** A group's kind on a ring (the core's `groupKind`), asked of a drawing by atom id: `aromatic` the aromatic atoms' ids. */
 export function groupKind(part: Model, x: number, ring: number, aromatic: ReadonlySet<number>): number {
-  const at = new Map(part.atoms.map((a) => [a.id, a]));
-  const a = at.get(x);
-  if (!a) return 2;
-  const links = part.bonds.filter((b) => b.a === x || b.b === x).map((b) => ({ to: b.a === x ? b.b : b.a, order: b.order }));
-  const other = links.filter((l) => l.to !== ring);
-  const toO = (order: number) => other.filter((l) => l.order === order && at.get(l.to)?.el === "O").length;
-  switch (a.el) {
-    case "F":
-    case "Cl":
-    case "Br":
-    case "I":
-    case "Hg":
-      return 0;
-    case "O":
-      return 1;
-    case "Si":
-      return 4;
-    case "S": {
-      const so = toO(2);
-      return so >= 2 ? 4 : so === 1 ? 2 : 1;
-    }
-    case "N": {
-      // (one other neighbour, a carbon, bound by a double or a triple bond: an isocyanide, an isocyanate, an isothiocyanate)
-      if (other.length === 1 && other[0].order >= 2 && at.get(other[0].to)?.el === "C") return 0;
-      return 2;
-    }
-    case "C": {
-      if (links.some((l) => l.order === 3)) return 0;
-      if (aromatic.has(x)) return 4;
-      if (links.some((l) => l.order !== 1)) return 2;
-      const sum = links.length;
-      const hs = implicitHydrogens("C", sum, a.charge ?? 0, a.radical) + links.filter((l) => at.get(l.to)?.el === "H").length;
-      return hs === 0 ? 5 : hs === 1 ? 4 : 3;
-    }
-    default:
-      return 2;
-  }
+  const { graph, index } = graphOf(part);
+  return coreGroupKind(graph, index.get(x) ?? -1, index.get(ring) ?? -1, new Set([...aromatic].flatMap((id) => (index.has(id) ? [index.get(id)!] : []))));
 }
 
-/** Whether an axial group counts first, before the count of axial groups: a tertiary alkyl - kind 5, its three other neighbours carbons. */
-export function tertiaryAlkyl(part: Model, x: number, ring: number, aromatic: ReadonlySet<number>): boolean {
-  if (groupKind(part, x, ring, aromatic) !== 5) return false;
-  const others = part.bonds.filter((b) => (b.a === x || b.b === x) && b.a !== ring && b.b !== ring).map((b) => (b.a === x ? b.b : b.a));
-  return others.length === 3 && others.every((o) => part.atoms.find((a) => a.id === o)?.el === "C");
+/** A drawing's structure as the core reads it, by atom index, and each atom id's index: its elements and bonds, the drawing's order kept. */
+function graphOf(part: Model): { graph: ChemGraph; index: Map<number, number> } {
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const bonds = part.bonds.flatMap((b) => (index.has(b.a) && index.has(b.b) ? [{ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order }] : []));
+  // (an atom with an unpaired electron given its H as its bonds and that leave: the core counts none for it)
+  const count = (id: number) => part.bonds.filter((b) => b.a === id || b.b === id).length;
+  const atoms = part.atoms.map((a) => ({ el: readAs(a), ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { hs: implicitHydrogens(a.el, count(a.id), a.charge ?? 0, a.radical) } : {}) }));
+  return { graph: { atoms, bonds }, index };
+}
+
+/** The sugar unit (the core's `Facts.sugars`) a ring of a drawing is, by atom id: none where it is none. */
+function sugarUnitOf(part: Model, ring: readonly number[]): { o: number; c1: number } | null {
+  const { graph, index } = graphOf(part);
+  const sugars = factsOf(graph).sugars;
+  const k = sugars.unitAt.get(index.get(ring[0])!);
+  if (k == null) return null;
+  const unit = sugars.units[k];
+  if (!ring.every((id) => unit.atoms.includes(index.get(id)!))) return null;
+  return { o: part.atoms[unit.o].id, c1: part.atoms[unit.c1].id };
 }
 
 /** What *Draw as chair* changes: the atoms moved (with their depth and flags) and the bonds whose look changes, whole. */
@@ -184,10 +162,6 @@ function centresOf(part: Model, ring: readonly number[]): { given: Map<number, T
   return { given, open, ranks: new Map(part.atoms.map((a, i) => [a.id, rank[i]])) };
 }
 
-/** The sign of the volume three directions in space span: the drawing's own sense, x right, y up, z toward the viewer. */
-const sense = (u: number[], v: number[], w: number[]) =>
-  Math.sign(u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0]) + u[2] * (v[0] * w[1] - v[1] * w[0]));
-
 /** A way of drawing the ring as a chair: which chair, which form, which ring atom stands at which of the solid's atoms, and how good it is. */
 type Way = { d: ChairDrawing; at: Map<number, number>; places: Map<number, { x: number; y: number; z: number }>; wavy: number[]; key: number[] };
 
@@ -227,46 +201,35 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
   // (a group typed as a label - tBu, iPr, Ph, OMe - read as the atoms it holds: its size and kind are its structure's, its first atom keeping
   //  its id; what moves is the drawing's)
   const read = labelsDrawnOut(part);
-  const readAt = new Map(read.atoms.map((a) => [a.id, a]));
-  const readNear = (x: number) => read.bonds.flatMap((b) => (b.a === x ? [b.b] : b.b === x ? [b.a] : []));
-  const readHanging = (from: number, first: number): number[] => {
-    const out = [first];
-    const seen = new Set([from, first]);
-    for (let h = 0; h < out.length; h++) {
-      for (const n of readNear(out[h])) {
-        if (seen.has(n) || inRing.has(n)) continue;
-        seen.add(n);
-        out.push(n);
-      }
-    }
-    return out;
-  };
-  const size = (r: number, g: number) => readHanging(r, g).length;
   const middle = { x: ring.reduce((s, r) => s + at.get(r)!.x, 0) / 6, y: ring.reduce((s, r) => s + at.get(r)!.y, 0) / 6 };
   const ringBonds = ring.map((r, i) => Math.hypot(at.get(r)!.x - at.get(ring[(i + 1) % 6])!.x, at.get(r)!.y - at.get(ring[(i + 1) % 6])!.y));
   const length = ringBonds.reduce((s, l) => s + l, 0) / 6 || NOMINAL_BOND_LENGTH;
-  // (a pyranose's ring: the ring O, and the ring carbon beside it that carries an O off the ring, on a single bond, as every bond at the
-  //  ring's atoms is here - C-1; none where both carbons beside the ring O carry one, a 2,6-dialkoxyoxane: laid as any other ring)
-  const ringO = ring.filter((r) => at.get(r)!.el === "O");
-  const carrying = ringO.length === 1 ? near(ringO[0]).filter((n) => inRing.has(n) && at.get(n)!.el === "C" && groups.get(n)!.some((g) => at.get(g)!.el === "O")) : [];
-  const c1 = carrying.length === 1 ? carrying[0] : undefined;
-  // (a group's non-hydrogen atoms, what hangs from it counted: of chairs with as many groups axial, the one whose axial groups are the
-  //  smaller; still tied, the group whose first atom ranks lowest in the canonical order equatorial)
-  const heavy = (r: number, g: number) => readHanging(r, g).filter((h) => readAt.get(h)!.el !== "H").length;
+  // (a pyranose's ring - a sugar unit, as the core has it (lib/chem/perception/sugars): its ring O, and C-1 - the structure's own, its
+  //  labels drawn out; none where the ring is no unit, a 2,6-dialkoxyoxane: laid as any other ring)
+  const unit = sugarUnitOf(read, ring);
+  const ringO = unit ? [unit.o] : [];
+  const c1 = unit?.c1;
   // (each group's kind, by the atom bound to the ring: the core's aromatic rule asked of the structure's rings)
   const index = new Map(read.atoms.map((a, i) => [a.id, i]));
-  const aromatic = (() => {
-    const edges = read.bonds.map((b) => [index.get(b.a)!, index.get(b.b)!] as const);
-    const rings = smallestRings(read.atoms.length, edges);
-    const inner = aromaticIn(
-      read.atoms.map((a) => ({ el: a.el, charge: a.charge })),
-      read.bonds.map((b) => ({ a: index.get(b.a)!, b: index.get(b.b)!, order: b.order })),
-      rings,
-    );
-    return new Set([...inner].map((i) => read.atoms[i].id));
-  })();
+  const readGraph = graphOf(read).graph;
+  const aromatic = aromaticIn(readGraph.atoms, readGraph.bonds, smallestRings(read.atoms.length, readGraph.bonds.map((b) => [b.a, b.b] as const)));
+  // (still tied, the group whose first atom ranks lowest in the canonical order equatorial)
   const allGroups = [...groups.values()].flat();
   const lowest = allGroups.length ? allGroups.reduce((m, g) => (ranks.get(g)! < ranks.get(m)! ? g : m)) : undefined;
+  // (which group of each ring atom goes axial in each of the two chairs, and how good each chair is: the core's one rule, asked of the
+  //  structure - its labels drawn out - and the configuration the flat drawing states; by atom index there)
+  const toIndex = (id: number) => (id < 0 ? id : index.get(id)!);
+  const centres = new Map<number, Tetrahedral>();
+  for (const r of ring) {
+    const t = given.get(r) ?? (open.has(r) ? undefined : said.get(r));
+    if (t) centres.set(toIndex(r), { ...t, neighbours: t.neighbours.map(toIndex) });
+  }
+  const chairs = chairWays(readGraph, ring.map(toIndex), { centres, open: new Set([...open].map(toIndex)) }, {
+    aromatic,
+    ...(lowest != null ? { lowest: toIndex(lowest) } : {}),
+  });
+  if (!chairs) return null;
+  const idOf = (i: number) => read.atoms[i].id;
   const ways: Way[] = [];
   for (const flip of [false, true]) {
     for (const form of [0, 1] as const) {
@@ -274,65 +237,18 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
       for (let turn = 0; turn < 6; turn++) {
         for (const dir of [1, -1]) {
           const k = new Map(ring.map((r, i) => [r, (turn + dir * i + 6) % 6]));
-          const atom3 = (r: number) => {
-            const p = d.atoms[k.get(r)!];
-            return [p.x, p.y, p.z!];
-          };
+          // (the chair this way round is: whether its axial bond at the ring's first atom points to the face the ring runs clockwise from)
+          const side = chairSide(d, ring.map((r) => k.get(r)!));
+          const way = chairs[side];
           const places = new Map<number, { x: number; y: number; z: number }>();
-          const wavy: number[] = [];
-          let axial = 0;
-          const onAxial = new Set<number>();
-          const axialSizes: number[] = [];
-          const axialKinds: number[] = [];
-          let tertiary = 0;
-          let fits = true;
           for (const r of ring) {
             const free = seenPlaces(d, k.get(r)!);
-            const ax = free.find((f) => f.free.kind === "axial")!;
-            const eq = free.find((f) => f.free.kind === "equatorial")!;
-            const c = atom3(r);
-            const spot = (f: typeof ax) => ({ x: f.place.x, y: f.place.y, z: c[2] + f.direction.z * d.scale });
-            const gs = groups.get(r)!;
-            let onEq: number | undefined;
-            let onAx: number | undefined;
-            const t = given.get(r) ?? (open.has(r) ? undefined : said.get(r));
-            if (t && gs.length >= 1) {
-              // (the groups on the two places the way round that states the configuration read: the solid's own sense against the reader's)
-              const tryWay = (e: number | undefined, x: number | undefined) => {
-                const where = (n: number) => (n === e ? spot(eq) : n === x ? spot(ax) : n === -1 ? spot(e === undefined ? eq : ax) : (() => {
-                  const p = d.atoms[k.get(n)!];
-                  return { x: p.x, y: p.y, z: p.z! };
-                })());
-                const v = t.neighbours.slice(0, 3).map((n) => {
-                  const p = where(n);
-                  return [p.x - c[0], p.y - c[1], p.z - c[2]];
-                });
-                return sense(v[0], v[1], v[2]) === t.volume;
-              };
-              const [g1, g2] = gs;
-              if (tryWay(g1, g2)) [onEq, onAx] = [g1, g2];
-              else if (tryWay(g2, g1)) [onEq, onAx] = [g2, g1];
-              else fits = false;
-            } else if (open.has(r)) {
-              // (a centre left open: its group equatorial, on a wavy bond; the other place its H)
-              onEq = gs[0];
-              onAx = gs[1];
-              if (gs[0] != null) wavy.push(gs[0]);
-            } else if (gs.length === 1) onEq = gs[0];
-            else if (gs.length === 2) [onEq, onAx] = size(r, gs[0]) >= size(r, gs[1]) ? [gs[0], gs[1]] : [gs[1], gs[0]];
-            if (onEq != null) places.set(onEq, spot(eq));
-            if (onAx != null) {
-              places.set(onAx, spot(ax));
-              onAxial.add(onAx);
-              if (at.get(onAx)!.el !== "H") {
-                axial++;
-                axialSizes.push(heavy(r, onAx));
-                axialKinds.push(groupKind(read, onAx, r, aromatic));
-                if (tertiaryAlkyl(read, onAx, r, aromatic)) tertiary++;
-              }
-            }
+            const c = d.atoms[k.get(r)!].z!;
+            const spot = (f: (typeof free)[number]) => ({ x: f.place.x, y: f.place.y, z: c + f.direction.z * d.scale });
+            const on = way.places.get(toIndex(r))!;
+            if (on.eq != null && on.eq >= 0) places.set(idOf(on.eq), spot(free.find((f) => f.free.kind === "equatorial")!));
+            if (on.ax != null && on.ax >= 0) places.set(idOf(on.ax), spot(free.find((f) => f.free.kind === "axial")!));
           }
-          if (!fits) continue;
           // (lying as near the flat drawing as it can: how far the ring atoms move)
           const moved = ring.reduce((s, r) => s + Math.hypot(d.atoms[k.get(r)!].x - at.get(r)!.x, d.atoms[k.get(r)!].y - at.get(r)!.y) ** 2, 0);
           // (a pyranose's: C-1 at the right-hand end and its ring O behind it, the far one of C-1's two ring neighbours)
@@ -344,11 +260,7 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
             const behind = d.atoms[k.get(ringO[0])!].z! < d.atoms[k.get(other)!].z!;
             pyranose = right && behind ? 0 : 1;
           }
-          // (the axial groups' sizes, largest first, padded to six: compared place by place, the smaller wins)
-          // (the axial groups' kinds and sizes, largest first, padded to six: compared place by place, the smaller wins)
-          const padded = (xs: number[]) => [...xs.sort((p, q) => q - p), -1, -1, -1, -1, -1, -1].slice(0, 6);
-          const tie = lowest != null && onAxial.has(lowest) ? 1 : 0;
-          ways.push({ d, at: k, places, wavy, key: [tertiary, axial, ...padded(axialKinds), ...padded(axialSizes), tie, pyranose, Math.round(moved * 1e6) / 1e6, form === FIRST_FORM ? 0 : 1] });
+          ways.push({ d, at: k, places, wavy: way.wavy.map(idOf), key: [...way.key, way.tie, pyranose, Math.round(moved * 1e6) / 1e6, form === FIRST_FORM ? 0 : 1] });
         }
       }
     }
@@ -378,6 +290,39 @@ export function chairFromFlat(part: Model, id: number): FromFlat | { refused: st
         atoms.set(h, { ...(atoms.get(h) ?? b), ...turned(b) });
       }
     }
+  }
+  // (a sugar unit's groups turned clear of the labels they meet, as every chair of a sugar is: the one place - lib/layout/chairTurns)
+  if (unit) {
+    const now = withChair(part, { atoms: [...atoms.values()], bonds: [] });
+    const at2 = new Map(now.atoms.map((a, i) => [a.id, i]));
+    const neighbours = now.atoms.map((): number[] => []);
+    const orders = now.atoms.map(() => 0);
+    for (const b of now.bonds) {
+      const [i, j] = [at2.get(b.a), at2.get(b.b)];
+      if (i == null || j == null) continue;
+      neighbours[i].push(j);
+      neighbours[j].push(i);
+      orders[i] += b.order;
+      orders[j] += b.order;
+    }
+    const hs = now.atoms.map((a, i) => (isName(readAs(a)) ? 0 : implicitHydrogens(readAs(a), orders[i], a.charge ?? 0, a.radical)));
+    // (the ring from C-1 round to the ring O, last)
+    const from = ring.indexOf(unit.c1);
+    const way = ring[(from + 1) % 6] === unit.o ? -1 : 1;
+    const ordered = ring.map((_, i) => ring[(from + way * i + 6) % 6]);
+    const placed = chairsPlaced({
+      x: now.atoms.map((a) => a.x),
+      y: now.atoms.map((a) => a.y),
+      el: now.atoms.map((a) => readAs(a)),
+      hs,
+      neighbours,
+      sides: now.atoms.map((a) => a.labelSide),
+      L: length,
+      units: [ordered.map((id) => at2.get(id)!)],
+    });
+    now.atoms.forEach((a, i) => {
+      if (Math.hypot(placed.x[i] - a.x, placed.y[i] - a.y) > 1e-12) atoms.set(a.id, { ...(atoms.get(a.id) ?? a), x: placed.x[i], y: placed.y[i] });
+    });
   }
   // (the ring's wedges gone - the configuration is in the depth now - and an open centre's group on a wavy bond; a wedge narrow at an
   //  atom off the ring is that atom's, a centre the chair does not draw, and stays: its group turned with its bond, it reads as it did)

@@ -70,10 +70,11 @@ describe("a group of a chair dragged round its ring atom", () => {
   });
 
   it("takes a group drawn off both positions to the nearer free one, and leaves it to the general rule where both are held", () => {
-    const m = withGroups(chair, [{ on: 1, deg: 180 }]);
+    // (off both by more than a group turned clear of a label stands off its place: 145, the places -165 and 90)
+    const m = withGroups(chair, [{ on: 1, deg: 145 }]);
     expect(same(angle(c0, movedTo(drop(m, 50, toward(c0, -150)))), -165)).toBe(true);
     expect(same(angle(c0, movedTo(drop(m, 50, toward(c0, 100)))), 90)).toBe(true);
-    const full = withGroups(chair, [{ on: 1, deg: 180 }, { on: 1, deg: 90 }, { on: 1, deg: -165 }]);
+    const full = withGroups(chair, [{ on: 1, deg: 145 }, { on: 1, deg: 90 }, { on: 1, deg: -165 }]);
     // (the 30-degree rule: 150, a place neither position is)
     expect(same(angle(c0, movedTo(drop(full, 50, toward(c0, 150)))), 150)).toBe(true);
   });
