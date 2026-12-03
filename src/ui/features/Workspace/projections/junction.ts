@@ -9,8 +9,9 @@ import { fragmentOf, partOf } from "../chem/cleanUp";
 import { identityInputOf } from "../chem/identityOf";
 import { blockOf } from "../chem/make3d";
 import { blocksRead } from "../chem/menoIsomers";
+import { marksOnly } from "../configuration/kept";
 import type { Atom, Bond, Model } from "../store/types";
-import { chairOf, chairsIn, depthRings, flipFound, groupsByFace, seenPlaces, type FoundChair, type Moves } from "./chair";
+import { chairOf, chairsIn, depthRings, flipFound, groupsByFace, placeHeld, type FoundChair, type Moves } from "./chair";
 import { fusedRingsOn, pairDrawing, type FusedRing, type FuseHow } from "./fuse";
 import { bridgedRing } from "./rings";
 
@@ -46,8 +47,6 @@ export function junctionAfter(how: FuseHow, place: { kind: string; face: 1 | -1 
   return { how: "trans", flip: place.kind === "axial" };
 }
 
-const NEAR = 1e-6 * NOMINAL_BOND_LENGTH * 100;
-
 /**
  * The pair drawn again after group `group` (its first atom) at ring-fusion atom `at` of a pair of chairs the tool fused changes places with
  * the other ring's bond at `at` (`junctionAfter`): the second ring - and, where the first is flipped, the first - at the places of the new
@@ -67,7 +66,8 @@ export function junctionChanged(model: Model, at: number, group: number): Juncti
   const here = byId.get(at)!;
   const g = byId.get(group);
   if (!g || !model.bonds.some((b) => (b.a === at && b.b === group) || (b.b === at && b.a === group))) return null;
-  const place = seenPlaces(was, k).find((p) => Math.hypot(g.x - here.x - (p.place.x - was.atoms[k].x), g.y - here.y - (p.place.y - was.atoms[k].y)) < NEAR);
+  // (the place the group stands on as the drawing holds it - a group turned clear of a label on its place still - as the drag offers it)
+  const place = placeHeld(was, k, here, g);
   if (!place) return null;
   const after = junctionAfter(second.how, place.free);
   const now = pairDrawing(after.flip ? flipFound(found) : found, second.bond, after.how);
@@ -108,11 +108,14 @@ function pairedAs(after: Model, at: number, how: FuseHow): boolean {
 /**
  * Whether the structure of `at` reads, after, with the configuration at `at` turned and every other centre's as before, and nothing unread
  * that was read: as the page reads it (chem/identityOf) and as the step to 3D does (chem/make3d `blockOf`, read back by chem/menoIsomers).
+ * Both drawings read by their marks and depth alone, what they keep set aside (configuration/kept `marksOnly`): the change is one of
+ * places, and what is kept is written again from the drawing after it, in the change's own step (configuration/watch). Read with what the
+ * drawing before keeps, the drawing after would read as before at every centre - `at` too - and nothing could ever pass.
  */
 function turnedAtOnly(before: Model, after: Model, at: number): boolean {
   const ids = fragmentOf(before, at);
   const senses = (m: Model) => {
-    const part = partOf(m, ids);
+    const part = partOf(marksOnly(m), ids);
     const page = identityInputOf(part);
     const made = blocksRead([blockOf(part).molblock]);
     if (!made) return null;

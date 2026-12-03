@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { identityInputOf, identityOfDrawn } from "../chem/identityOf";
 import { blockOf } from "../chem/make3d";
 import { blocksRead } from "../chem/menoIsomers";
+import { marksOnly as marksOnlyOf } from "../configuration/kept";
 import type { Atom, Bond, Model } from "../store/types";
 import { dropOutcome } from "../utils/dropOutcome";
 import { chairDrawing, FIRST_FORM, flipFound, seenPlaces, type FoundChair } from "./chair";
@@ -353,4 +354,145 @@ describe("a junction changed on a page", () => {
     doc.undo();
     expect(doc.getState().model).toEqual(was);
   });
+});
+
+describe("the chemist's own route: a chair drawn from a flat cyclohexane, a chair fused on it trans, a methyl and two OH added on the page", () => {
+  /**
+   * The page as the chemist makes it, each step by the function the page calls, with the step after each change running as on the page
+   * (configuration/watch): what the drawing states kept on its atoms after every change, as every reader of the page takes it.
+   */
+  async function made() {
+    const { connectStoreToDocument, createEditorStore } = await import("../store");
+    const { createWorkspaceDocument } = await import("../document");
+    const { watchConfiguration } = await import("../configuration/watch");
+    const { drawnFromSmiles } = await import("../utils/smilesDrawn");
+    const { centredAt } = await import("../utils/copyPaste");
+    const { chairFromFlat } = await import("./fromFlat");
+    const { projectionOffered } = await import("./ringMenu");
+    const { fragmentOf } = await import("../chem/cleanUp");
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const stop = watchConfiguration(store, doc, async () => ({ centres: new Map(), doubleBonds: new Map() }) as never);
+    const st = () => store.getState();
+    const settle = () => vi.runAllTimersAsync();
+    // (cyclohexane from its SMILES, put on the page; Draw as chair on it)
+    st().pasteModel(centredAt(drawnFromSmiles("C1CCCCC1"), { x: 4.2, y: -1.3 }));
+    await settle();
+    const chair = chairFromFlat(st().model, st().model.atoms[0].id);
+    if (!chair || "refused" in chair) throw new Error("Draw as chair not offered");
+    expect(st().drawAsChair(chair)).toBeNull();
+    await settle();
+    // (Fuse a chair, trans, on a ring bond the menu offers it on)
+    const m0 = st().model;
+    const bond = m0.bonds.find((b) => projectionOffered(m0, { kind: "bond", id: b.id, at: b.a })?.fuseOn === b.id)!;
+    const fused = fusedOn(m0, fragmentOf(m0, bond.a), bond.id, "trans");
+    if (!fused || "refused" in fused) throw new Error("not fused");
+    st().addSolid(fused.atoms, fused.bonds, "fuse chair");
+    await settle();
+    // (a double-click on a ring-fusion atom: a methyl at its one place)
+    const at = bond.a;
+    const here = st().model.atoms.find((a) => a.id === at)!;
+    const methyl = st().bondOut(at, { x: here.x, y: here.y })!;
+    await settle();
+    // (on the carbon of each ring next to it: a double-click, then O typed over the new atom and Enter)
+    const pair = pairAt(st().model, at)!;
+    const shared = (id: number) => pair.first.includes(id) && pair.second.ring.includes(id);
+    for (const ring of [pair.first, pair.second.ring]) {
+      const c = st().model.bonds.map((b) => (b.a === at ? b.b : b.b === at ? b.a : null)).find((v) => v != null && ring.includes(v) && !shared(v))!;
+      const atC = st().model.atoms.find((a) => a.id === c)!;
+      const o = st().bondOut(c, { x: atC.x, y: atC.y })!;
+      st().beginLabelEdit(o, "O");
+      st().commitLabelEdit("O", true);
+      await settle();
+    }
+    const m = st().model;
+    const across = m.bonds.map((b) => (b.a === at ? b.b : b.b === at ? b.a : null)).find((v) => v != null && pair.second.ring.includes(v) && !shared(v))!;
+    return { doc, st, settle, stop, at, methyl, across };
+  }
+
+  /** The offered place on the bond from `at` into the other ring, as `projectionDrop` gives it for a pointer on that bond's atom. */
+  const onBond = (m: Model, at: number, across: number, along: number) => {
+    const [p, q] = [m.atoms.find((a) => a.id === at)!, m.atoms.find((a) => a.id === across)!];
+    return { x: p.x + (q.x - p.x) * along, y: p.y + (q.y - p.y) * along };
+  };
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("let go on the bond into the other ring: trans becomes cis, again trans; each one undo step", async () => {
+    const { doc, st, settle, stop, at, methyl, across } = await made();
+    const first = doc.getState().model;
+    // (what the page keeps of the configuration is on its atoms, as in the app: every reader of the page takes it)
+    expect(first.atoms.some((a) => a.config != null)).toBe(true);
+    expect(pairAt(first, at)!.second.how).toBe("trans");
+    const was = identityOfDrawn(first).text;
+    for (const pointer of [onBond(first, at, across, 1), onBond(first, at, across, 0.6)]) {
+      const out = dropOutcome(first, methyl, pointer, { x: 0, y: 0 }, false);
+      expect("junction" in out, JSON.stringify(out)).toBe(true);
+    }
+    const out = dropOutcome(first, methyl, onBond(first, at, across, 0.6), { x: 0, y: 0 }, false);
+    if (!("junction" in out)) throw new Error(JSON.stringify(out));
+    const depth = doc.history().undoDepth;
+    st().placeSolid(out.junction, "change ring junction");
+    await settle();
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    const cis = doc.getState().model;
+    expect(pairAt(cis, at)!.second.how).not.toBe("trans");
+    expect(identityOfDrawn(cis).text).not.toBe(was);
+    expect(wrongAfter(marksOnlyOf(first), marksOnlyOf(cis), at)).toEqual([]);
+    // (again, on the bond into the other ring as it now stands: back to trans, the first compound)
+    const pair = pairAt(cis, at)!;
+    const nowAcross = cis.bonds.map((b) => (b.a === at ? b.b : b.b === at ? b.a : null)).find((v) => v != null && pair.second.ring.includes(v) && !pair.first.includes(v))!;
+    const back = dropOutcome(cis, methyl, onBond(cis, at, nowAcross, 1), { x: 0, y: 0 }, false);
+    if (!("junction" in back)) throw new Error(JSON.stringify(back));
+    st().placeSolid(back.junction, "change ring junction");
+    await settle();
+    expect(pairAt(doc.getState().model, at)!.second.how).toBe("trans");
+    expect(identityOfDrawn(doc.getState().model).text).toBe(was);
+    doc.undo();
+    expect(doc.getState().model).toEqual(cis);
+    doc.undo();
+    expect(doc.getState().model).toEqual(first);
+    stop();
+  }, 60_000);
+
+  it("let go anywhere but on that bond: as before the change, never a junction changed and never a refusal", async () => {
+    const { doc, stop, at, methyl, across } = await made();
+    const m = doc.getState().model;
+    const p = m.atoms.find((a) => a.id === at)!;
+    const q = m.atoms.find((a) => a.id === across)!;
+    const toward = Math.atan2(q.y - p.y, q.x - p.x);
+    let tried = 0;
+    // (round the ring-fusion atom, near and far, every way but along that bond)
+    for (let turn = 0; turn < 24; turn++) {
+      const angle = toward + ((turn + 0.5) * 2 * Math.PI) / 24;
+      if (Math.abs(Math.atan2(Math.sin(angle - toward), Math.cos(angle - toward))) < 0.5) continue;
+      for (const r of [0.8, 1.5, 3, 6]) {
+        const pointer = { x: p.x + r * L * Math.cos(angle), y: p.y + r * L * Math.sin(angle) };
+        for (const free of [false, true]) {
+          const out = dropOutcome(m, methyl, pointer, { x: 0, y: 0 }, free);
+          expect("junction" in out || "refused" in out, `${turn} ${r} ${free}: ${JSON.stringify(out)}`).toBe(false);
+          tried++;
+        }
+      }
+    }
+    expect(tried).toBeGreaterThan(100);
+    stop();
+  }, 60_000);
+
+  it("the methyl turned a little off its place, as a group turned clear of a label stands on it still: let go on the bond, the junction changes", async () => {
+    const { doc, stop, at, methyl, across } = await made();
+    const m = doc.getState().model;
+    const p = m.atoms.find((a) => a.id === at)!;
+    const g = m.atoms.find((a) => a.id === methyl)!;
+    for (const turn of [-12, 12]) {
+      const t = (turn * Math.PI) / 180;
+      const [dx, dy] = [g.x - p.x, g.y - p.y];
+      const turned: Model = { ...m, atoms: m.atoms.map((a) => (a.id === methyl ? { ...a, x: p.x + dx * Math.cos(t) - dy * Math.sin(t), y: p.y + dx * Math.sin(t) + dy * Math.cos(t) } : a)) };
+      const out = dropOutcome(turned, methyl, turned.atoms.find((a) => a.id === across)!, { x: 0, y: 0 }, false);
+      expect("junction" in out, `${turn}: ${JSON.stringify(out)}`).toBe(true);
+    }
+    stop();
+  }, 60_000);
 });

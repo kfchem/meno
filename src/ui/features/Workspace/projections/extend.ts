@@ -139,6 +139,14 @@ function nearestTo<P extends { end: { x: number; y: number } }>(places: readonly
   return [...places].sort((p, q) => off(p) - off(q))[0] ?? null;
 }
 
+/**
+ * Where a ring-fusion atom's group let go changes the junction (`projectionDrop`): on the bond into the other ring, from this part of its
+ * length from the ring-fusion atom to this part (a little past the atom it leads to), no further from it than this part of its length.
+ */
+const JUNCTION_FROM = 0.3;
+const JUNCTION_TO = 1.25;
+const JUNCTION_BY = 0.35;
+
 /** The order a double-click fills an atom's free positions in: a chair's equatorial before its axial, a Haworth ring's up before its down. */
 const FILL_ORDER: readonly SeenPlace["free"]["kind"][] = ["equatorial", "axial", "up", "down"];
 
@@ -181,9 +189,9 @@ export function projectionBond(model: { atoms: readonly Atom[]; bonds: readonly 
  *   holds it comes back to the ring, as a ring drawn on the chair by hand does - it is no group to change places with: the dragged one rests
  *   at its own position, and nothing else moves.
  * - The lone group at a ring-fusion atom of a pair of chairs the tool fused, which has one position: the position, or the place the other
- *   ring's bond holds there, as drawn now, at the group's own length - whichever's seen direction is nearer the pointer's. Let go on the
- *   bond's, the ring junction changes (`junction`: that atom, the change projections/junction's); the bond of a ring drawn by hand there
- *   has no drawing of the tool's, and the group rests at its own position.
+ *   ring's bond holds there, as drawn now, at the group's own length - the latter only with the pointer on that bond (`JUNCTION_FROM`...),
+ *   and its seen direction nearer the pointer's. Let go on the bond's, the ring junction changes (`junction`: that atom, the change
+ *   projections/junction's); the bond of a ring drawn by hand there has no drawing of the tool's, and the group rests at its own position.
  * - Such a group standing at neither (drawn by hand): the nearest FREE position; both held, none (the drag goes as any).
  * - A Newman pair's group off every spoke of its atom's set (the set its other groups stand on, or the tool's default): the nearest free spoke of
  *   it, a bond length from the centre; one on a spoke is turned with its set instead (utils/newmanTurn), and none is free, none.
@@ -241,7 +249,12 @@ export function projectionDrop(
       const n = byId.get(across)!;
       const scale = Math.hypot(mine.at.x - root.x, mine.at.y - root.y) / Math.hypot(n.x - root.x, n.y - root.y);
       const held = { kind: mine.kind, at: { x: root.x + (n.x - root.x) * scale, y: root.y + (n.y - root.y) * scale } };
-      if (off(held) < off(mine)) return { to: held.at, junction: stem };
+      // (only let go on that bond - by it, past its first part, out to a little beyond the atom it leads to: the junction changes by no drop
+      //  that merely points that way, on the page around)
+      const length = Math.hypot(n.x - root.x, n.y - root.y);
+      const along = ((pointer.x - root.x) * (n.x - root.x) + (pointer.y - root.y) * (n.y - root.y)) / (length * length);
+      const aside = Math.abs((pointer.x - root.x) * (n.y - root.y) - (pointer.y - root.y) * (n.x - root.x)) / length;
+      if (along >= JUNCTION_FROM && along <= JUNCTION_TO && aside <= JUNCTION_BY * length && off(held) < off(mine)) return { to: held.at, junction: stem };
     }
     const target = nearest(open) ?? mine;
     const other = holders.get(target.kind);
