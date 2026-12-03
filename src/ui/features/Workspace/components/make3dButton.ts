@@ -1,42 +1,99 @@
 /**
  * The round 3D button of a selection (Make3dButton2D, docs/EDITOR-2D.md,
- * *What is done to a selection*): whether it is shown, and where. It is shown
- * exactly when the menu's *3D structure* would make something of the
- * selection - a structure, a part of one, several - and stands to the right
- * of the top-right corner of what that would make, its ink and labels and
- * all: clear of the structures, of the turn handle above their middle, and of
- * the magnification mark above their top edge. Pure.
+ * *What is done to a selection*): whether it is shown, and where. It is
+ * shown exactly when the menu's *3D structure* would make something of the
+ * selection - a structure, a part of one, several - and stands where a level
+ * line through the selection's turn handle meets an upright line through the
+ * selection's port (the workflow's, on its right edge): worked out by the
+ * very functions those two are placed by, for the selection widened to the
+ * whole structures it touches, so that where the handle and the port are
+ * shown it is level with the one and over the other. Pure, but for where
+ * each canvas's button is now (`setMake3dButtonHit`).
  */
-import { boxOf, structuresMade } from "../chem/make3d";
+import type { Style3D } from "../../../../lib/chem/style3d";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
-import type { Model } from "../store/types";
-import { pageLength } from "../utils/pageScale";
+import { drawnBox } from "../../../../utils/importers";
+import { structuresMade } from "../chem/make3d";
+import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
+import { structuresOf, type Frame } from "../workflow/entries";
+import { selectionFrame } from "../workflow/selectionSet";
+import { handleOf, selectionExtent } from "./selectionExtent";
 
 /** The button's radius, in page pixels: it grows and shrinks with the page. */
-export const MAKE3D_BUTTON_PX = 11;
-/** How far it stands to the right of what it would make, in page pixels. */
-export const MAKE3D_GAP_PX = 6;
+export const MAKE3D_BUTTON_PX = 12;
+
+/** What else is selected, and how it is shown, that the handle's and the port's places take in. */
+export type Make3dAround = {
+  molecules: readonly Molecule3D[];
+  sel3d: ReadonlySet<number>;
+  style: Style3D;
+  turns: Record<number, Turn3D>;
+  frames: Record<number, number>;
+  pictures?: readonly PictureItem[];
+  /** Where each labelled atom's label reaches as the page draws it (workflow/selectionSet `labelReach`). */
+  labels?: ReadonlyMap<number, Frame>;
+  /** A camera in perspective's height over the page, as the handle takes it. */
+  eyeHeight?: number;
+};
 
 /**
- * Where the button's middle stands on the page for these selected atoms -
- * null where a 3D structure of them would make nothing (a bare atom alone,
- * no atom of the drawing). Beside the top right of the ink of every
- * structure that would be made, whole, however little of it is selected;
- * its top level with their top - or, where one of them is shown magnified,
- * as far again below it, clear of its mark above that edge.
+ * Where the button's middle stands, and the top edge of the highest
+ * structure shown magnified among what it would make (whose mark stands on
+ * that edge: `markTop`, null with none) - or null where a 3D structure of
+ * these atoms would make nothing (a bare atom alone, no atom of the
+ * drawing). Across: the selection's port (`selectionFrame`'s right edge,
+ * as Workflow2D puts it); up: its turn handle (`selectionExtent`,
+ * `handleOf`, as Selection2D puts it) - each of the selection widened to
+ * every structure it touches, whole.
  */
-export function make3dButtonAt(model: Model, atoms: Iterable<number>): { x: number; y: number } | null {
-  const parts = structuresMade(model, atoms);
-  if (!parts.length) return null;
-  let right = -Infinity;
-  let top = -Infinity;
-  for (const part of parts) {
-    const b = boxOf(part);
-    right = Math.max(right, b.x1);
-    top = Math.max(top, b.y1);
+export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; markTop: number | null } | null {
+  const selected = new Set(atoms);
+  const made = structuresMade(model, selected);
+  if (!made.length) return null;
+  const whole = new Set(selected);
+  for (const part of structuresOf(model)) if (part.some((id) => selected.has(id))) for (const id of part) whole.add(id);
+  const frame = selectionFrame(model, whole, around.molecules, around.sel3d, around.style, around.turns, around.frames, around.labels);
+  const extent = selectionExtent(model, whole, around.molecules, around.sel3d, around.turns, around.frames, around.style, around.eyeHeight, around.pictures);
+  if (!frame || !extent) return null;
+  const handle = handleOf(extent);
+  let markTop: number | null = null;
+  for (const part of made) {
+    if (!part.atoms.some((a) => magnifiedOfAtom(a) !== 1)) continue;
+    const top = drawnBox(part).maxY;
+    markTop = markTop == null ? top : Math.max(markTop, top);
   }
-  if (!Number.isFinite(right) || !Number.isFinite(top)) return null;
-  const r = pageLength(MAKE3D_BUTTON_PX);
-  const marked = parts.some((p) => p.atoms.some((a) => magnifiedOfAtom(a) !== 1));
-  return { x: right + pageLength(MAKE3D_GAP_PX) + r, y: top - r - (marked ? pageLength(MAKE3D_GAP_PX) : 0) };
+  return { x: frame.x1, y: handle.y, markTop };
+}
+
+/** How tall a magnification mark stands over its structure's top edge, in screen pixels: its line, 18, and its hairline above and below (MagnifiedMark). */
+export const MARK_HIGH_PX = 20;
+
+/**
+ * Where the button's middle stands up, at `zoom` (screen pixels a page unit):
+ * level with the handle, or - where that would bring it onto a magnification
+ * mark - just clear above the mark, its foot a screen pixel over the mark's
+ * top. `radius`: the button's, in page units, as it is drawn now.
+ */
+export function make3dButtonHigh(at: { y: number; markTop: number | null }, radius: number, zoom: number): number {
+  if (at.markTop == null) return at.y;
+  const markFoot = at.markTop;
+  const markHead = at.markTop + MARK_HIGH_PX / Math.max(zoom, 1e-9);
+  // (clear of it already: wholly above its head, or wholly below its foot)
+  if (at.y - radius > markHead || at.y + radius < markFoot) return at.y;
+  return markHead + 1 / Math.max(zoom, 1e-9) + radius;
+}
+
+/** Where a canvas's 3D button is, and how far round it a press takes it, in page units - none where it is not shown. */
+export type Make3dButtonHit = { x: number; y: number; reach: number } | null;
+const hits = new WeakMap<object, Make3dButtonHit>();
+
+/** Where `store`'s canvas's 3D button is now (Make3dButton2D). */
+export function setMake3dButtonHit(store: object, hit: Make3dButtonHit): void {
+  hits.set(store, hit);
+}
+
+/** Whether `p` (on the page) lies on `store`'s canvas's 3D button: a press there is the button's, and nothing of the drawing under it is pointed at. */
+export function onMake3dButton(store: object, p: { x: number; y: number }): boolean {
+  const h = hits.get(store);
+  return !!h && Math.hypot(p.x - h.x, p.y - h.y) <= h.reach;
 }

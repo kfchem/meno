@@ -6,17 +6,19 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { act, useRef } from "react";
+import { act } from "react";
 import { createRoot, events, extend, useThree, type RootState } from "@react-three/fiber";
 import { EditorProvider, storeOf, connectStoreToDocument } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import Make3dButton2D, { type Make3dButtonHit } from "./Make3dButton2D";
+import Make3dButton2D from "./Make3dButton2D";
+import { STYLE_3D } from "../../../../lib/chem/style3d";
 import { make3dButtonAt } from "./make3dButton";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
-// (its letters are the page's words, drawn from the app's font files: not drawn here)
-vi.mock("../pageGl/PageTexts", () => ({ default: () => null }));
+// (what is seen of it - its face, ring, shadow and letters - is not drawn here: only what takes the press)
+vi.mock("../pageGl/PageIcons", () => ({ default: () => null }));
+vi.mock("../pageGl/PageShapes", () => ({ default: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
@@ -75,7 +77,7 @@ async function benzeneSelected() {
   st().selectAll();
   const selected = new Set(st().sel.atoms);
   expect(selected.size).toBe(6);
-  const at = make3dButtonAt(st().model, selected)!;
+  const at = make3dButtonAt(st().model, selected, { molecules: [], sel3d: new Set(), style: STYLE_3D, turns: {}, frames: {} })!;
   expect(at).not.toBeNull();
   const make3d = vi.fn();
   const listeners = new Map<string, Listener[]>();
@@ -88,8 +90,7 @@ async function benzeneSelected() {
     return null;
   }
   function Button() {
-    const hit = useRef<Make3dButtonHit>(null);
-    return <Make3dButton2D make3d={make3d} hit={hit} />;
+    return <Make3dButton2D make3d={make3d} />;
   }
   await act(async () => {
     await root.configure({ gl: nothingDrawn(listeners) as never, size: { width: 800, height: 600, top: 0, left: 0 }, frameloop: "never", orthographic: true, events });

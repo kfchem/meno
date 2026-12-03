@@ -1113,23 +1113,37 @@ where there is something to turn about its middle: two atoms or more, a
 molecule in 3D or a picture. Where it holds a structure that *3D
 structure* would make - a structure whole, a part of one, several; not a
 bare atom alone, nor only molecules in 3D, pictures or other objects - a
-small round button with the letters "3D" stands to the right of the top
-right of those structures' ink, labels and all, whole however little of
-each is selected (`MAKE3D_GAP_PX`, 6 page pixels, right of it; its top
-level with theirs, and as far again lower where one is shown magnified,
-clear of its mark). It grows and shrinks with the page as the handle does
-(its radius `MAKE3D_BUTTON_PX`, 11 page pixels), eases in and out
-(`TAU.base`) - out while the selection is dragged or turned or a box or
-lasso is drawn - and glides as what it stands beside moves.
+small round button with the letters "3D" stands where a level line through
+the turn handle meets an upright line through the selection's port (the
+workflow's, on its right edge: WORKFLOWS.md, *An input*): level with the
+handle, over the port, each taken for the selection widened to the whole
+structures it touches, so that it stands so where the handle or the port
+is not shown just then (one atom selected; a part) - and, where a
+structure shown magnified would bring its mark onto the button as the
+page is zoomed out, just clear above the mark (`make3dButtonAt`,
+`make3dButtonHigh`). It is white, with a hairline round it and a soft
+shadow under it, as Quick Add's card is (the card's shadow made as much
+smaller as the button is than the card at one row), and shows the menu's
+own "3D" - the same face, weight and spacing, from the same numbers
+(`MAKE3D_LETTERS`). It grows and shrinks with the page as the handle does
+(its radius `MAKE3D_BUTTON_PX`, 12 page pixels), eases in and out
+(`TAU.base`) - out while the selection is dragged or turned, a box or lasso
+is drawn, or the question of which stereoisomer to make is open - and
+glides as the selection moves. Under the pointer its face eases to the
+hover shade of Quick Add's buttons and its shadow deepens a little;
+pressed, it eases a little smaller, as a button of the interface does
+under the press, its shadow tighter.
 
 - A press let go on the 3D button makes the selection in 3D exactly as the
   right-click menu's *3D structure* or *3D structures* does: the same
   question where the drawing leaves stereo open, the same progress, one
-  undo step (components/Make3dButton2D, `make3dButtonAt`). The selection
-  stays as it is; the press moves nothing, draws no box and moves no view,
-  and one let go off the button makes nothing. A frame's tab or edge under
-  it gives way to it, as to the handle. It is no part of a picture,
-  export or print: those draw the drawing, never the canvas.
+  undo step (components/Make3dButton2D). The selection stays as it is;
+  the press moves nothing, draws no box and moves no view, and one let go
+  off the button makes nothing. Over the whole of it nothing of the
+  drawing beneath is pointed at or pressed - an atom or a bond of another
+  structure there does not light up - and a frame's tab or edge under it
+  gives way to it, as to the handle. It is no part of a picture, export
+  or print: those draw the drawing, never the canvas.
 
 - Dragging any of its atoms moves the whole of it, off the grid, as one undo
   step - an atom selected alone with a picture, a shape, words or a

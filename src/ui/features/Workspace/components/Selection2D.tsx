@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
-import { arrowsIn, cornersOf, inBox, inLasso, marksAtOf, middleOf, molecules3dIn, turnStops, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
+import { arrowsIn, inBox, inLasso, marksAtOf, molecules3dIn, turnStops, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -23,9 +23,9 @@ import { strokesBounds, strokeTurned } from "../../../../lib/chem/ink";
 import type { Style3D } from "../../../../lib/chem/style3d";
 import { useStyle3D } from "../style3d";
 import { style3dOf } from "../style3dOf";
-import { lookOf, poseOf, seenBounds, solidOf, standingHeight, turnedInPlane, type Turning3D } from "../utils/molecule3d";
+import { lookOf, solidOf, standingHeight, turnedInPlane, type Turning3D } from "../utils/molecule3d";
 import { eyeOf } from "../utils/page";
-import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
+import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { selectionMoving } from "../utils/dragSelection";
 import { selectionScheme } from "../utils/selectionScheme";
@@ -35,11 +35,10 @@ import SelectionShade2D from "./SelectionShade2D";
 import { drawingUnder } from "./drawingUnder";
 import { usePageBeneath } from "../pageGl/PageHits";
 import { pressMovedUnder } from "./viewGoal";
-import { greatest, least } from "../../../../lib/chem/lists";
-import Make3dButton2D, { type Make3dButtonHit } from "./Make3dButton2D";
-
-/** How far above the selection its turning handle stands, as a share of a bond. */
-const HANDLE_ABOVE = 0.75;
+import Make3dButton2D from "./Make3dButton2D";
+import { onMake3dButton } from "./make3dButton";
+import { labelReach } from "../workflow/selectionSet";
+import { handleOf, selectionExtent } from "./selectionExtent";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -57,50 +56,6 @@ const turningOf =
   };
 
 /**
- * How far the selection reaches on the page, the drawing's atoms, the
- * molecules in 3D - each as it is turned and shown now, seen straight from
- * above (orthographic), or from `eyeHeight` above it by a camera in
- * perspective - and the pictures, and its middle; null with nothing
- * selected.
- */
-function selectionExtent(
-  model: Model,
-  atoms: ReadonlySet<number>,
-  molecules: readonly Molecule3D[],
-  sel3d: ReadonlySet<number>,
-  turns: Record<number, Turn3D>,
-  frames: Record<number, number>,
-  style: Style3D,
-  eyeHeight?: number,
-  pictures: readonly PictureItem[] = [],
-): { mid: { x: number; y: number }; top: number } | null {
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const a of model.atoms) {
-    if (!atoms.has(a.id)) continue;
-    xs.push(a.x);
-    ys.push(a.y);
-  }
-  for (const m of molecules) {
-    if (!sel3d.has(m.id)) continue;
-    const pose = poseOf(m, solidOf(m, style), lookOf(m), turns[m.id], frames[m.id]);
-    const b = seenBounds(pose, eyeHeight == null ? undefined : { x: m.at.x, y: m.at.y, z: eyeHeight });
-    xs.push(b.minX, b.maxX);
-    ys.push(b.minY, b.maxY);
-  }
-  for (const p of pictures) {
-    for (const q of cornersOf(p)) {
-      xs.push(q.x);
-      ys.push(q.y);
-    }
-  }
-  if (!xs.length) return null;
-  // (the drawing alone: its atoms' middle, as ever)
-  const mid = sel3d.size || pictures.length ? { x: (least(xs) + greatest(xs)) / 2, y: (least(ys) + greatest(ys)) / 2 } : middleOf(model, atoms);
-  return mid ? { mid, top: greatest(ys) } : null;
-}
-
-/**
  * The selection, drawn and worked:
  *
  * - what is selected, shaded under the drawing;
@@ -115,11 +70,12 @@ function selectionExtent(
  *   common middle, one about its own centre; selected with the drawing,
  *   carried round with it, in its steps. With Shift, each molecule turns
  *   about its own centre instead, freely, and the drawing stays;
- * - a round 3D button at the top right of the structures selected, which
- *   makes them in 3D as the menu's *3D structure* does (`make3d`, handed
- *   down: Make3dButton2D).
+ * - a round 3D button level with the handle, over the selection's port,
+ *   which makes it in 3D as the menu's *3D structure* does (`make3d`,
+ *   handed down: Make3dButton2D) - gone while the menu's question of which
+ *   stereoisomer to make is open (`asking`).
  */
-export default function Selection2D({ make3d }: { make3d: (atoms: Iterable<number>) => unknown }) {
+export default function Selection2D({ make3d, asking = false }: { make3d: (atoms: Iterable<number>) => unknown; asking?: boolean }) {
   const { model, sel, boxSelect } = useEditor();
   const click = useEditor((s) => s.clickShade);
   const sel3d = useEditor((s) => s.sel3d);
@@ -135,8 +91,6 @@ export default function Selection2D({ make3d }: { make3d: (atoms: Iterable<numbe
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const handle = useRef<THREE.Group>(null!);
-  // (where the 3D button is, as it is shown: a press there is the button's, never one on nothing)
-  const make3dHit = useRef<Make3dButtonHit>(null);
 
   const toWorld = (cx: number, cy: number) => {
     const rect = gl.domElement.getBoundingClientRect();
@@ -246,11 +200,8 @@ export default function Selection2D({ make3d }: { make3d: (atoms: Iterable<numbe
         st.hoveredShape != null ||
         st.hoveredInk != null;
       if (st.hovered.atomId != null || st.hovered.bondId != null || st.hovered3d || onMark || st.labelEdit.active || st.extend.active || st.captionEdit) return;
-      const button = make3dHit.current;
-      if (button) {
-        const p = toWorld(e.clientX, e.clientY);
-        if (Math.hypot(p.x - button.x, p.y - button.y) <= button.reach) return;
-      }
+      // (nor on the 3D button: its press)
+      if (onMake3dButton(store, toWorld(e.clientX, e.clientY))) return;
       const add = addsToSelection(e);
       const count = pressOnEmpty(lastEmpty, { t: e.timeStamp, x: e.clientX, y: e.clientY }, DOUBLE_CLICK_MS);
       const sx = e.clientX;
@@ -345,9 +296,11 @@ export default function Selection2D({ make3d }: { make3d: (atoms: Iterable<numbe
     [held, shownModel, sel.atoms, molecules3d, sel3d, turns3d, frames3d, style3d, camera, picked],
   );
   const turnable = extent != null && (sel.atoms.size > 1 || sel3d.size > 0 || picked.length > 0);
-  const handleAt = turnable ? { x: extent!.mid.x, y: extent!.top + NOMINAL_BOND_LENGTH * HANDLE_ABOVE } : null;
+  const handleAt = turnable ? handleOf(extent!) : null;
   // (the handle, the atoms and the bonds take a press before a frame's tab or edge under them: what lies on a member is the member's -
   //  asked only where a frame's would take it)
+  // (where the labels reach as they are drawn: the selection's port stands past them, and the 3D button over the port - workflow/selectionSet)
+  const labels = useMemo(() => labelReach(drawn.layout, drawn.atoms, drawn.opts), [drawn.layout, drawn.atoms, drawn.opts]);
   usePageBeneath((x, y, zoom) => drawingUnder(drawn.atoms, model.bonds, handleAt && { ...handleAt, reach: reachAt(HANDLE_HIT * HANDLE_PX, zoom, pageLength(HANDLE_PX)) }, { x, y }));
 
   const startTurn = (e: PointerEvent) => {
@@ -712,7 +665,7 @@ export default function Selection2D({ make3d }: { make3d: (atoms: Iterable<numbe
   return (
     <group>
       <SelectionShade2D shown={shownModel} atoms={sel.atoms} bonds={sel.bonds} click={click} />
-      <Make3dButton2D make3d={make3d} hit={make3dHit} />
+      <Make3dButton2D make3d={make3d} labels={labels} asking={asking} />
       {lastBox && <primitive object={lastBox.fill} />}
       {lastBox && <primitive object={lastBox.line} />}
       {handlePlace && (handleAt || handleSeen.current.level > 0) && (

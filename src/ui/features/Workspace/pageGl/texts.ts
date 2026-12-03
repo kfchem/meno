@@ -36,7 +36,7 @@ export type PageText = {
 };
 
 /** The family the app's HTML is set in (App.css `--font-sans`), its Japanese after it. */
-const FAMILY = '"IBM Plex Sans", "IBM Plex Sans JP", sans-serif';
+export const FAMILY = '"IBM Plex Sans", "IBM Plex Sans JP", sans-serif';
 /** The app's monospaced family (App.css `--font-mono`), its Japanese after it. */
 const MONO = '"IBM Plex Mono", "IBM Plex Sans JP", monospace';
 /** Plex Mono's advance, every letter's, as a share of its size. */

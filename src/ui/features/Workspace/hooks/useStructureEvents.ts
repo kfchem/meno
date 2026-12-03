@@ -1,4 +1,5 @@
 import { holdPdfBytes } from "../../../../lib/pdf/reader";
+import { onMake3dButton } from "../components/make3dButton";
 import { leftOutSaid } from "../utils/readNotes";
 import { pictureToAdd } from "../utils/pictures";
 import * as THREE from "three";
@@ -290,6 +291,12 @@ export function useStructureEvents(
     }
     const p = clientToWorld(e.clientX, e.clientY);
     if (!p) return;
+    // (nor under the selection's 3D button, which takes the pointer over all of itself: components/make3dButton)
+    if (onMake3dButton(store, p)) {
+      st.clearAtomHover();
+      st.clearBondHover();
+      return;
+    }
     // (or on a label's other letters: the H of HO is the O - utils/labelHits)
     const id = atomLitAt(store, p);
     if (id != null) st.setHoveredFromId(id);

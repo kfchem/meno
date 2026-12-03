@@ -18,6 +18,7 @@ import {
   SwatchIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
+import { MAKE3D_LETTERS } from "./make3dLetters";
 import type { ComponentType, ReactNode, SVGProps } from "react";
 
 /**
@@ -76,9 +77,18 @@ export const MENU_ICONS = {
   ),
   // (the letters themselves: "3D")
   make3d: (
-    <svg viewBox="0 0 20 20" width={20} height={20} aria-hidden>
-      <text x="10" y="14.4" textAnchor="middle" fontWeight={700} fontSize={10.5} fill="currentColor" style={{ fontFamily: "inherit" }}>
-        3D
+    <svg viewBox={`0 0 ${MAKE3D_LETTERS.box} ${MAKE3D_LETTERS.box}`} width={20} height={20} aria-hidden>
+      <text
+        x={MAKE3D_LETTERS.x}
+        y={MAKE3D_LETTERS.baseline}
+        textAnchor="middle"
+        fontWeight={MAKE3D_LETTERS.weight}
+        fontSize={MAKE3D_LETTERS.size}
+        letterSpacing={MAKE3D_LETTERS.letterSpacing}
+        fill="currentColor"
+        style={{ fontFamily: "inherit" }}
+      >
+        {MAKE3D_LETTERS.text}
       </text>
     </svg>
   ),

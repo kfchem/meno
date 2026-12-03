@@ -1,72 +1,105 @@
 import * as THREE from "three";
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS, colourMix } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS } from "../constants";
-import { pageAt } from "../utils/page";
+import { eyeOf, pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { selectionMoving } from "../utils/dragSelection";
 import { usePageBeneath } from "../pageGl/PageHits";
-import PageTexts from "../pageGl/PageTexts";
-import type { PageText } from "../pageGl/texts";
+import PageShapes from "../pageGl/PageShapes";
+import PageIcons from "../pageGl/PageIcons";
+import type { Shadow, Shape } from "../pageGl/shapes";
+import type { PageIcon } from "../pageGl/icons";
+import type { Frame } from "../workflow/entries";
+import { useStyle3D } from "../style3d";
+import { MAKE3D_LETTERS, make3dLettersLow } from "../make3dLetters";
 import { MARK_TAU } from "./MagnifiedMarks2D";
-import { MAKE3D_BUTTON_PX, make3dButtonAt } from "./make3dButton";
+import { MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, onMake3dButton, setMake3dButtonHit } from "./make3dButton";
 
-/** Where the button is and how far round it a press takes it, in page units: told to the selection's own press on nothing, which then starts nothing. */
-export type Make3dButtonHit = { x: number; y: number; reach: number } | null;
+/**
+ * Its shadow, as Quick Add's card has it (`shadow-lg`: 10 px down, 15 px
+ * blurred, black at 10 %) made as much smaller as the button is than that
+ * card at one row - its 32 px button, its room and its hairlines, 42 px -
+ * and under the pointer a little deeper, pressed a little tighter.
+ */
+const QUICK_ADD_ROW_PX = 32 + 2 * 4 + 2 * 1;
+const SHADOW_K = (2 * MAKE3D_BUTTON_PX) / QUICK_ADD_ROW_PX;
+const MAKE3D_SHADOW: Record<"rest" | "pointed" | "pressed", Shadow> = {
+  rest: { blurPx: 15 * SHADOW_K, offsetYPx: 10 * SHADOW_K, alpha: 0.1 },
+  pointed: { blurPx: 15 * SHADOW_K * 1.2, offsetYPx: 10 * SHADOW_K * 1.2, alpha: 0.12 },
+  pressed: { blurPx: 15 * SHADOW_K * 0.5, offsetYPx: 10 * SHADOW_K * 0.5, alpha: 0.1 },
+};
+/** How much smaller it is pressed: as `meno-press` makes an HTML button (App.css, scale 0.96). */
+const PRESSED_SCALE = 0.96;
 
-/** The letters on it, in page pixels: as large against the button as the menu's "3D" is against its icon. */
-const LETTERS_PX = 10;
-
-/** The button's ring, as a share of its radius: a page pixel wide, a chip's hairline. */
-const RING_INNER = 1 - 1 / MAKE3D_BUTTON_PX;
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const shadowMix = (a: Shadow, b: Shadow, t: number): Shadow => ({ blurPx: mix(a.blurPx, b.blurPx, t), offsetYPx: mix(a.offsetYPx, b.offsetYPx, t), alpha: mix(a.alpha, b.alpha, t) });
 
 /**
  * The round 3D button of a selection (docs/EDITOR-2D.md, *What is done to
- * a selection*): while the selection holds a structure that the menu's *3D
- * structure* would make (`make3dButtonAt`), a small round button with the
- * letters "3D" eases in to the right of its top-right corner, and eases out
- * as the selection goes - or while it is dragged, turned, or a box or lasso
- * is being drawn. Its place follows what it stands beside, gliding. A press
- * let go on it makes the selection in 3D as the menu does (`make3d`, handed
- * down from the workspace, with the selection's atoms); the selection stays
- * as it is, and the press moves nothing.
+ * a selection*): while the selection holds a structure that the menu's
+ * *3D structure* would make, a round button - white, a hairline round it,
+ * a soft shadow under it, the menu's own "3D" on it - eases in where a
+ * level line through the selection's turn handle meets an upright line
+ * through its port (`make3dButtonAt`), and eases out as the selection goes,
+ * or while it is dragged, turned, or a box or lasso is being drawn, or the
+ * question of which stereoisomer to make is open (`asking`). Its
+ * place follows the selection, gliding. A press let go on it makes the
+ * selection in 3D as the menu does (`make3d`, handed down from the
+ * workspace, with the selection's atoms); the selection stays as it is, the
+ * press moves nothing, and nothing of the drawing under it is pointed at or
+ * pressed. Drawn by WebGL as the page's chips are (`PageShapes`,
+ * `PageIcons`), in page units, so that it grows and shrinks with the page.
  */
-export default function Make3dButton2D({ make3d, hit }: { make3d: (atoms: Iterable<number>) => unknown; hit: MutableRefObject<Make3dButtonHit> }) {
+export default function Make3dButton2D({ make3d, labels, asking = false }: { make3d: (atoms: Iterable<number>) => unknown; labels?: ReadonlyMap<number, Frame>; asking?: boolean }) {
   const model = useEditor((s) => s.model);
   const selAtoms = useEditor((s) => s.sel.atoms);
   const boxSelect = useEditor((s) => s.boxSelect.active);
+  const molecules = useEditor((s) => s.molecules3d);
+  const sel3d = useEditor((s) => s.sel3d);
+  const turns = useEditor((s) => s.turns3d);
+  const frames = useEditor((s) => s.frames3d);
+  const pictures = useEditor((s) => s.pictures);
+  const selPictures = useEditor((s) => s.selPictures);
+  const style = useStyle3D();
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
 
-  // (a drag or a turn of the selection, or a box being drawn: hidden, and its place - the structures' box, laid out - not
-  //  worked out again at every frame of it; the drawing as it stood before is what it was last worked out from)
+  // (a drag or a turn of the selection, or a box being drawn: hidden, and its place not worked out again at every frame of it; the
+  //  drawing as it stood before is what it was last worked out from)
   const [gesture, setGesture] = useState(false);
-  const steady = useRef(model);
-  if (!gesture) steady.current = model;
-  const measured = gesture ? steady.current : model;
-  const target = useMemo(() => make3dButtonAt(measured, selAtoms), [measured, selAtoms]);
-  const shown = target != null && !gesture && !boxSelect;
+  const steady = useRef({ model, labels });
+  if (!gesture) steady.current = { model, labels };
+  const measuredModel = gesture ? steady.current.model : model;
+  const measuredLabels = gesture ? steady.current.labels : labels;
+  const picked = useMemo(() => pictures.filter((p) => selPictures.has(p.id)), [pictures, selPictures]);
+  const eyeHeight = eyeOf(camera)?.z;
+  const target = useMemo(
+    () => make3dButtonAt(measuredModel, selAtoms, { molecules, sel3d, style, turns, frames, pictures: picked, labels: measuredLabels, eyeHeight }),
+    [measuredModel, measuredLabels, selAtoms, molecules, sel3d, style, turns, frames, picked, eyeHeight],
+  );
+  const shown = target != null && !gesture && !boxSelect && !asking;
   useEffect(() => invalidate(), [target, shown, invalidate]);
+  useEffect(() => () => setMake3dButtonHit(store, null), [store]);
 
   const seen = useRef<{ level: number; at: { x: number; y: number } | null; pointed: number; pressed: number }>({ level: 0, at: null, pointed: 0, pressed: 0 });
   const over = useRef(false);
   const down = useRef(false);
-  const group = useRef<THREE.Group>(null);
-  const face = useRef<THREE.MeshBasicMaterial>(null);
-  const ring = useRef<THREE.MeshBasicMaterial>(null);
-  const hitMesh = useRef<THREE.Mesh>(null);
+  const press = useRef<THREE.Group>(null);
+  const look = useRef<THREE.Group>(null);
   const [, setFrame] = useState(0);
-  // (where it first comes into view, there at once: it does not fly in from elsewhere)
-  if (target && (!seen.current.at || seen.current.level < 0.01)) seen.current.at = target;
-
   const r = pageLength(MAKE3D_BUTTON_PX);
-  const reach = (zoom: number) => reachAt(MAKE3D_BUTTON_PX, zoom, r);
   const zoomOf = () => (camera as THREE.OrthographicCamera).zoom || 1;
+  const reach = (zoom: number) => reachAt(MAKE3D_BUTTON_PX, zoom, r);
+  const placeOf = (zoom: number) => (target ? { x: target.x, y: make3dButtonHigh(target, r, zoom) } : null);
+  // (where it first comes into view, there at once: it does not fly in from elsewhere)
+  if (target && (!seen.current.at || seen.current.level < 0.01)) seen.current.at = placeOf(zoomOf());
+
   // (it takes a press before a frame's tab or edge under it, as the turn handle does)
-  usePageBeneath((x, y, zoom) => shown && !!seen.current.at && Math.hypot(x - seen.current.at.x, y - seen.current.at.y) <= reach(zoom));
+  usePageBeneath((x, y) => shown && onMake3dButton(store, { x, y }));
 
   useFrame((_, dt) => {
     const d = Math.min(dt, 1 / 20);
@@ -80,32 +113,30 @@ export default function Make3dButton2D({ make3d, hit }: { make3d: (atoms: Iterab
       s.level = Math.abs(n - to) < 0.01 ? to : n;
       moving = true;
     }
-    if (target && s.at && (s.at.x !== target.x || s.at.y !== target.y)) {
-      const x = follow(s.at.x, target.x, d, MARK_TAU);
-      const y = follow(s.at.y, target.y, d, MARK_TAU);
-      const near = Math.abs(x - target.x) < 1e-3 && Math.abs(y - target.y) < 1e-3;
-      s.at = near ? { ...target } : { x, y };
+    const want = placeOf(zoomOf());
+    if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y)) {
+      const x = follow(s.at.x, want.x, d, MARK_TAU);
+      const y = follow(s.at.y, want.y, d, MARK_TAU);
+      const near = Math.abs(x - want.x) < 1e-3 && Math.abs(y - want.y) < 1e-3;
+      s.at = near ? want : { x, y };
       moving = true;
     }
     const pointedTo = over.current && to ? 1 : 0;
     const pressedTo = down.current && over.current && to ? 1 : 0;
-    for (const [key, want] of [["pointed", pointedTo], ["pressed", pressedTo]] as const) {
-      if (s[key] === want) continue;
-      const n = follow(s[key], want, d, TAU.quick);
-      s[key] = Math.abs(n - want) < 0.01 ? want : n;
+    for (const [key, aim] of [["pointed", pointedTo], ["pressed", pressedTo]] as const) {
+      if (s[key] === aim) continue;
+      const n = follow(s[key], aim, d, TAU.quick);
+      s[key] = Math.abs(n - aim) < 0.01 ? aim : n;
       moving = true;
     }
-    hit.current = to && s.at ? { x: s.at.x, y: s.at.y, reach: reach(zoomOf()) } : null;
-    if (group.current && s.at) {
-      group.current.position.set(s.at.x, s.at.y, 0.006);
-      group.current.scale.setScalar(0.6 + 0.4 * s.level);
+    setMake3dButtonHit(store, to && s.at ? { x: s.at.x, y: s.at.y, reach: reach(zoomOf()) } : null);
+    const k = (0.6 + 0.4 * s.level) * mix(1, PRESSED_SCALE, s.pressed);
+    for (const part of [press.current, look.current]) {
+      if (!part || !s.at) continue;
+      part.position.set(s.at.x, s.at.y, 0.006);
+      part.scale.setScalar(k);
     }
-    if (hitMesh.current) hitMesh.current.scale.setScalar(reach(zoomOf()) / r);
-    if (face.current) {
-      face.current.opacity = s.level;
-      face.current.color.set(colourMix(colourMix(COLORS.background, COLORS.ground, s.pointed), COLORS.hairline, s.pressed));
-    }
-    if (ring.current) ring.current.opacity = s.level;
+    press.current?.children[0]?.scale.setScalar(reach(zoomOf()) / r);
     if (moving) {
       setFrame((f) => f + 1);
       invalidate();
@@ -119,7 +150,7 @@ export default function Make3dButton2D({ make3d, hit }: { make3d: (atoms: Iterab
   };
 
   /** A press of the main button on it: nothing else hears it - no drag, no box, no pan - and let go on it, the selection made in 3D. */
-  const press = (e: PointerEvent) => {
+  const pressOn = (e: PointerEvent) => {
     const st = store.getState();
     st.beginPanHold(e.pointerId);
     st.suppressDoubleClick(DOUBLE_CLICK_MS);
@@ -134,7 +165,7 @@ export default function Make3dButton2D({ make3d, hit }: { make3d: (atoms: Iterab
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       invalidate();
       const at = seen.current.at;
-      if (!at || !s.sel.atoms.size || !make3dButtonAt(s.model, s.sel.atoms)) return;
+      if (!at || !s.sel.atoms.size) return;
       const p = toWorld(ev.clientX, ev.clientY);
       if (Math.hypot(p.x - at.x, p.y - at.y) > reach(zoomOf())) return;
       make3d(s.sel.atoms);
@@ -143,43 +174,60 @@ export default function Make3dButton2D({ make3d, hit }: { make3d: (atoms: Iterab
   };
 
   const s = seen.current;
-  const letters: PageText[] = [{ key: "make3d", x: 0, y: 0, anchor: "middle", baseline: "middle", text: "3D", sizePx: LETTERS_PX, color: COLORS.ink, weight: 500, opacity: s.level }];
   if (!s.at || (!shown && s.level === 0)) return null;
+  const face: Shape = {
+    kind: "box",
+    key: "make3d",
+    x0: -r,
+    y0: -r,
+    x1: r,
+    y1: r,
+    radiusPx: MAKE3D_BUTTON_PX,
+    fill: colourMix(colourMix(COLORS.background, COLORS.ground, s.pointed), COLORS.hairline, s.pressed),
+    line: { widthPx: 1, color: COLORS.hairline },
+    shadow: shadowMix(shadowMix(MAKE3D_SHADOW.rest, MAKE3D_SHADOW.pointed, s.pointed), MAKE3D_SHADOW.pressed, s.pressed),
+    opacity: s.level,
+  };
+  // (the menu's own "3D", as large as it shows it, its capitals' middle on the button's middle)
+  const letters: PageIcon = { key: "make3d", icon: "make3d", x: 0, y: make3dLettersLow() * pageLength(MAKE3D_LETTERS.box), sizePx: MAKE3D_LETTERS.box, color: COLORS.ink, opacity: s.level };
+  const at: [number, number, number] = [s.at.x, s.at.y, 0.006];
   return (
-    <group
-      ref={group}
-      position={[s.at.x, s.at.y, 0.006]}
-      scale={0.6 + 0.4 * s.level}
-      onPointerOver={() => {
-        over.current = true;
-        invalidate();
-      }}
-      onPointerOut={() => {
-        over.current = false;
-        invalidate();
-      }}
-      onPointerDown={(e) => {
-        // (the secondary button: as over the turn handle, nothing of its own)
-        if ((e.nativeEvent?.button ?? 0) !== 0) return;
-        if (!shown) return;
-        e.stopPropagation();
-        press(e.nativeEvent);
-      }}
-    >
-      {/* (what a press takes: the button, and never less than the hand's reach on the screen) */}
-      <mesh ref={hitMesh} userData={{ hit: true }} scale={reach(zoomOf()) / r}>
-        <circleGeometry args={[r, 32]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      <mesh renderOrder={41}>
-        <circleGeometry args={[r, 32]} />
-        <meshBasicMaterial ref={face} color={COLORS.background} depthTest={false} toneMapped={false} transparent opacity={s.level} />
-      </mesh>
-      <mesh renderOrder={42}>
-        <ringGeometry args={[r * RING_INNER, r, 32]} />
-        <meshBasicMaterial ref={ring} color={COLORS.hairline} depthTest={false} toneMapped={false} transparent opacity={s.level} />
-      </mesh>
-      <PageTexts items={letters} order={43} />
-    </group>
+    <>
+      {/* (what is seen, apart from what takes the press: the page's shapes and icons take none) */}
+      <group ref={look} position={at}>
+        <PageShapes items={[face]} order={41} />
+        <PageIcons items={[letters]} order={42} />
+      </group>
+      <group
+        ref={press}
+        position={at}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          over.current = true;
+          invalidate();
+        }}
+        onPointerMove={(e) => {
+          // (nothing of the drawing under it is pointed at: no atom or bond lights up there)
+          e.stopPropagation();
+        }}
+        onPointerOut={() => {
+          over.current = false;
+          invalidate();
+        }}
+        onPointerDown={(e) => {
+          // (the secondary button: as over the turn handle, nothing of its own)
+          if ((e.nativeEvent?.button ?? 0) !== 0) return;
+          if (!shown) return;
+          e.stopPropagation();
+          pressOn(e.nativeEvent);
+        }}
+      >
+        {/* (what a press takes: the button, and never less than the hand's reach on the screen) */}
+        <mesh scale={reach(zoomOf()) / r}>
+          <circleGeometry args={[r, 32]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
+    </>
   );
 }

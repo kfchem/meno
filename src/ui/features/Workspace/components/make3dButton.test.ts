@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { blocksOf, boxOf } from "../chem/make3d";
+import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
+import { STYLE_3D } from "../../../../lib/chem/style3d";
+import { drawnBox } from "../../../../utils/importers";
+import { blocksOf } from "../chem/make3d";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
+import { MAKE3D_LETTERS } from "../make3dLetters";
+import { MENU_ICONS } from "../menuIcons";
+import { lettersAt, pageLetters } from "../pageGl/icons";
+import { FAMILY } from "../pageGl/texts";
 import type { Model } from "../store/types";
 import { pageLength } from "../utils/pageScale";
-import { MAKE3D_BUTTON_PX, MAKE3D_GAP_PX, make3dButtonAt } from "./make3dButton";
+import { SET_PAD } from "../workflow/look";
+import { labelReach, selectionFrame } from "../workflow/selectionSet";
+import { MAKE3D_BUTTON_PX, MARK_HIGH_PX, make3dButtonAt, make3dButtonHigh, onMake3dButton, setMake3dButtonHit } from "./make3dButton";
+import { HANDLE_ABOVE, handleOf, selectionExtent } from "./selectionExtent";
 
 const R = pageLength(MAKE3D_BUTTON_PX);
-const GAP = pageLength(MAKE3D_GAP_PX);
+const NOTHING_ELSE = { molecules: [], sel3d: new Set<number>(), style: STYLE_3D, turns: {}, frames: {} };
 
 /** A benzene ring of ids `from`..`from + 5`, its bonds `from + 10`.., about `(cx, cy)`, a vertex at its top. */
 function benzene(from: number, cx = 0, cy = 0): Model {
@@ -17,75 +30,112 @@ function benzene(from: number, cx = 0, cy = 0): Model {
 
 const joined = (...ms: Model[]): Model => ({ atoms: ms.flatMap((m) => m.atoms), bonds: ms.flatMap((m) => m.bonds) });
 
-/** Where the button stands beside `part`'s ink, worked out by hand: its middle a gap and a radius right of the ink, a radius below its top. */
-const beside = (part: Model) => {
-  const b = boxOf(part);
-  return { x: b.x1 + GAP + R, y: b.y1 - R };
-};
+/** Phenol shown `k` times as large, its OH at the right, as the page lays it out - and where its labels reach, as the page measures them. */
+function phenol(k: number) {
+  const shown = k !== 1 ? { magnified: k } : {};
+  const atoms = [
+    ...Array.from({ length: 6 }, (_, i) => ({ id: i + 1, el: "C", x: L * Math.cos((i * Math.PI) / 3) * k, y: L * Math.sin((i * Math.PI) / 3) * k, r: 0, ...shown })),
+    { id: 7, el: "O", x: 2 * L * k, y: 0, r: 0, ...shown },
+  ];
+  const bonds = [...atoms.slice(0, 6).map((_, i) => ({ id: 10 + i, a: i + 1, b: ((i + 1) % 6) + 1, order: i % 2 ? 1 : 2 })), { id: 20, a: 1, b: 7, order: 1 }];
+  const model = { atoms, bonds } as unknown as Model;
+  const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
+  const laid = model.atoms.map((a) => layoutAtomOf(a));
+  const layout = layoutByStructure(laid, layoutBonds(model.bonds, new Map(model.atoms.map((a, i) => [a.id, i]))), opts, 100, structureLayouts());
+  return { model, layout, labels: labelReach(layout, laid, opts) };
+}
 
-describe("the 3D button of a selection", () => {
-  it("stands to the right of a benzene selected whole, its top level with the ring's, by the gap", () => {
+describe("the 3D button of a selection: where it stands", () => {
+  it("level with the turn handle and over the port, for a benzene selected whole: worked out by hand", () => {
     const ring = benzene(1);
-    const at = make3dButtonAt(ring, [1, 2, 3, 4, 5, 6])!;
-    const box = boxOf(ring);
-    expect(at.x - R - box.x1).toBeCloseTo(GAP, 9);
-    expect(at.y + R).toBeCloseTo(box.y1, 9);
-    // (clear of the ring's ink, right of it - and beside its top, not its middle)
-    expect(at.x - R).toBeGreaterThan(box.x1);
-    expect(at.y).toBeGreaterThan((box.y0 + box.y1) / 2);
+    const at = make3dButtonAt(ring, [1, 2, 3, 4, 5, 6], NOTHING_ELSE)!;
+    // (the port: the rightmost atom, half a bond more; the handle: three quarters of a bond over the top atom)
+    expect(at.x).toBeCloseTo(L * Math.sin(Math.PI / 3) + L / 2, 9);
+    expect(at.y).toBeCloseTo(L + 0.75 * L, 9);
+    expect(at.markTop).toBeNull();
+    // (and by the very functions the handle and the port are placed by)
+    const all = new Set([1, 2, 3, 4, 5, 6]);
+    expect(at.x).toBe(selectionFrame(ring, all, [], new Set(), STYLE_3D, {}, {})!.x1);
+    expect(at.y).toBe(handleOf(selectionExtent(ring, all, [], new Set(), {}, {}, STYLE_3D)!).y);
+    expect(SET_PAD).toBe(L / 2);
+    expect(HANDLE_ABOVE).toBe(0.75);
   });
 
   it("is not shown for a bare atom alone, nor for a selection that holds no atom of the drawing - a molecule in 3D, a picture", () => {
     const na = { atoms: [{ id: 1, el: "Na", x: 0, y: 0, r: 0, charge: 1 }], bonds: [] } as unknown as Model;
-    expect(make3dButtonAt(na, [1])).toBeNull();
-    // (what the menu's item makes of it is nothing too)
+    expect(make3dButtonAt(na, [1], NOTHING_ELSE)).toBeNull();
     expect(blocksOf(na, [1])).toEqual([]);
-    expect(make3dButtonAt(benzene(1), [])).toBeNull();
+    expect(make3dButtonAt(benzene(1), [], NOTHING_ELSE)).toBeNull();
   });
 
-  it("stands beside the whole structure when a part of it is selected", () => {
+  it("stands where it would for the whole structure when a part of it is selected - a handle and a port not shown then", () => {
     const ring = benzene(1);
-    expect(make3dButtonAt(ring, [4])).toEqual(make3dButtonAt(ring, [1, 2, 3, 4, 5, 6]));
-    expect(make3dButtonAt(ring, [4])).toEqual(beside(ring));
+    expect(make3dButtonAt(ring, [4], NOTHING_ELSE)).toEqual(make3dButtonAt(ring, [1, 2, 3, 4, 5, 6], NOTHING_ELSE));
+    expect(make3dButtonAt(ring, [2, 3], NOTHING_ELSE)).toEqual(make3dButtonAt(ring, [1, 2, 3, 4, 5, 6], NOTHING_ELSE));
   });
 
-  it("stands beside the two structures' ink together when two are selected: right of the right one, level with the higher top", () => {
+  it("for two structures: over the port right of the right one, level with the handle over the higher", () => {
     const low = benzene(1, 0, 0);
     const high = benzene(21, -4 * L, 2 * L);
-    const both = joined(low, high);
-    const at = make3dButtonAt(both, [1, 21])!;
-    expect(at.x).toBeCloseTo(boxOf(low).x1 + GAP + R, 9);
-    expect(at.y).toBeCloseTo(boxOf(high).y1 - R, 9);
-    // (beside what the menu's item would make of the same atoms)
-    const made = blocksOf(both, [1, 21]).map((b) => b.part);
-    expect(made.length).toBe(2);
-    expect(at.x).toBeCloseTo(Math.max(...made.map((p) => boxOf(p).x1)) + GAP + R, 9);
+    const at = make3dButtonAt(joined(low, high), [1, 21], NOTHING_ELSE)!;
+    expect(at.x).toBeCloseTo(L * Math.sin(Math.PI / 3) + L / 2, 9);
+    expect(at.y).toBeCloseTo(3 * L + 0.75 * L, 9);
   });
 
-  it("stands clear of a label at the structure's right: an OH there", () => {
-    // (ethanol, its O the rightmost atom: its label "OH" reaches right of the O)
-    const ethanol = {
-      atoms: [
-        { id: 1, el: "C", x: 0, y: 0, r: 0 },
-        { id: 2, el: "C", x: L * Math.cos(Math.PI / 6), y: L / 2, r: 0 },
-        { id: 3, el: "O", x: 2 * L * Math.cos(Math.PI / 6), y: 0, r: 0 },
-      ],
-      bonds: [
-        { id: 4, a: 1, b: 2, order: 1 },
-        { id: 5, a: 2, b: 3, order: 1 },
-      ],
-    } as unknown as Model;
-    const at = make3dButtonAt(ethanol, [1])!;
-    const o = ethanol.atoms[2];
-    // (the ink reaches past the O's middle by its label, and the button stands past the ink by the gap)
-    expect(boxOf(ethanol).x1).toBeGreaterThan(o.x + pageLength(10));
-    expect(at.x - R).toBeCloseTo(boxOf(ethanol).x1 + GAP, 9);
+  it("over the port past a label at the structure's right: an OH there", () => {
+    const { model, labels } = phenol(1);
+    const at = make3dButtonAt(model, [1], { ...NOTHING_ELSE, labels })!;
+    const oh = labels.get(7)!;
+    expect(oh.x1).toBeGreaterThan(2 * L);
+    expect(at.x).toBeCloseTo(oh.x1 + SET_PAD, 9);
   });
 
-  it("stands as far again lower where a structure selected is shown magnified: clear of its mark above the top edge", () => {
-    const ring = benzene(1);
-    const shown = { ...ring, atoms: ring.atoms.map((a) => ({ ...a, magnified: 1.5 })) } as Model;
-    const at = make3dButtonAt(shown, [1])!;
-    expect(at.y + R).toBeCloseTo(boxOf(shown).y1 - GAP, 9);
+  it("at 150 %: level with the handle over the atoms as drawn, over the port, clear of the drawn ink - and moved up just clear of the magnification mark where that would reach it", () => {
+    const { model, layout, labels } = phenol(1.5);
+    const at = make3dButtonAt(model, [3], { ...NOTHING_ELSE, labels })!;
+    // (the atoms as drawn: the ring's top atoms 1.5 times as far out)
+    expect(at.y).toBeCloseTo(1.5 * L * Math.sin(Math.PI / 3) + 0.75 * L, 9);
+    expect(at.x).toBe(selectionFrame(model, new Set([1, 2, 3, 4, 5, 6, 7]), [], new Set(), STYLE_3D, {}, {}, labels)!.x1);
+    // (its foot over the ink's top as the page draws it)
+    expect(at.y - R).toBeGreaterThan(layout.bounds.max.y);
+    // (the mark stands on the top edge the mark is put by)
+    expect(at.markTop).toBeCloseTo(drawnBox(model).maxY, 9);
+    // (close in, the mark is short on the page: the button stays level with the handle; far out, the mark is tall: just clear above it)
+    expect(make3dButtonHigh(at, R, 100)).toBe(at.y);
+    const far = 10;
+    const up = make3dButtonHigh(at, R, far);
+    expect(up).toBeGreaterThan(at.y);
+    expect(up - R).toBeCloseTo(at.markTop! + (MARK_HIGH_PX + 1) / far, 9);
+  });
+
+  it("takes the pointer over the whole of itself, where it is shown, and nowhere else", () => {
+    const store = {};
+    expect(onMake3dButton(store, { x: 0, y: 0 })).toBe(false);
+    setMake3dButtonHit(store, { x: 1, y: 1, reach: R });
+    expect(onMake3dButton(store, { x: 1 + 0.99 * R, y: 1 })).toBe(true);
+    expect(onMake3dButton(store, { x: 1 + 1.01 * R, y: 1 })).toBe(false);
+    setMake3dButtonHit(store, null);
+    expect(onMake3dButton(store, { x: 1, y: 1 })).toBe(false);
+  });
+});
+
+describe("the 3D button's letters", () => {
+  it("are the menu's icon's: its face, weight, spacing, size and place on its box, read from the same numbers", () => {
+    const icon = renderToStaticMarkup(MENU_ICONS.make3d);
+    expect(icon).toContain(`viewBox="0 0 ${MAKE3D_LETTERS.box} ${MAKE3D_LETTERS.box}"`);
+    expect(icon).toContain(`x="${MAKE3D_LETTERS.x}"`);
+    expect(icon).toContain(`y="${MAKE3D_LETTERS.baseline}"`);
+    expect(icon).toContain(`font-weight="${MAKE3D_LETTERS.weight}"`);
+    expect(icon).toContain(`font-size="${MAKE3D_LETTERS.size}"`);
+    expect(icon).toContain(`letter-spacing="${MAKE3D_LETTERS.letterSpacing}"`);
+    expect(icon).toContain(`>${MAKE3D_LETTERS.text}</text>`);
+    // (the page's: the very same numbers, drawn in the app's own face at the atlas's size)
+    expect(pageLetters("make3d")).toBe(MAKE3D_LETTERS);
+    const at = lettersAt(MAKE3D_LETTERS, 96, FAMILY);
+    expect(at.font).toBe(`${MAKE3D_LETTERS.weight} ${MAKE3D_LETTERS.size * 4.8}px ${FAMILY}`);
+    expect(at.x).toBeCloseTo(MAKE3D_LETTERS.x * 4.8, 9);
+    expect(at.y).toBeCloseTo(MAKE3D_LETTERS.baseline * 4.8, 9);
+    expect(at.spacingPx).toBe(0);
+    expect(FAMILY.startsWith('"IBM Plex Sans"')).toBe(true);
   });
 });
