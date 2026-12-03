@@ -1392,8 +1392,10 @@ Both go together, because both touch every layer.
   configuration only where Meno's candidates put a centre (four groups, or
   three and a lone pair it keeps: docs/WORKFLOWS-FOUNDATION.md;
   `perception/stereo/candidates`). A wedge at a metal of the d or f block,
-  or at an N+ with an H (which loses its configuration through the free
-  amine), states none, and the atom's tip says why: "it is a metal, whose
+  or at an N+ with an H whose amine's N turns over (it loses its
+  configuration through the free amine; one whose amine's N keeps its
+  configuration is a centre as its amine's is, docs/CIP.md), states none,
+  and the atom's tip says why: "it is a metal, whose
   groups are not surely tetrahedral, so a wedge at it states none".
 - **A hashed or bold line read** (2026-11-19, the bold line 2026-12-03;
   IUPAC 2006 ST-0.3). Hashes drawn as a line (the bold dashed bond), and a

@@ -5,9 +5,10 @@
  * say what it is (the reader's at an unread centre, the notes, the figure reader's line take them).
  * - A centre of four groups: B, C, Si, Ge, Sn, Pb, N, P, As, Sb, Bi, S, Se or Te, whatever the orders of its bonds, at most one of
  *   its groups a plain hydrogen (IUPAC 2013 P-93.2.0 to P-93.2.3, P-93.2.6). Never a metal of the d or f block, nor Al, Ga, In or Tl:
- *   their four groups are not surely tetrahedral (P-93.3 takes them by their polyhedra). Not an N+ with an H among its four: it
- *   loses its configuration through the free amine - Meno's rule, no text's (P+ and As+ with an H are candidates: their free forms
- *   keep theirs).
+ *   their four groups are not surely tetrahedral (P-93.3 takes them by their polyhedra). An N+ with an H among its four - a
+ *   protonated amine's N - gives its H up and takes one back, turning over as its amine does, so it is one only where its amine's N
+ *   keeps its configuration by the rule on lone pairs (./lonePairs `protonatedAmineHeld`: a small cage's bridgehead, an N-chloro
+ *   aziridine's N), and keeps it too - Meno's rule, no text's (P+ and As+ with an H are candidates: their free forms keep theirs).
  * - A centre of three groups and a lone pair it keeps (./lonePairs, Meno's rule; P-93.3.3.2 takes them with a phantom atom): with an H
  *   among the three, a P, As, Sb or Bi as without one (a secondary phosphine's P, the maintainer's ruling of 2026-11-06).
  * - A double bond with a group besides the other end on each end, each end a trigonal-planar centre (./lonePairs `trigonalEnd`: not
@@ -24,7 +25,7 @@ import { factsOf, OPEN_RING } from "../facts";
 import type { ChemGraph } from "../graph";
 import { SMALL_RING } from "../rings";
 import type { SymmetryInput } from "../symmetry";
-import { lonePairCentres, trigonalEnd } from "./lonePairs";
+import { lonePairCentres, protonatedAmineHeld, trigonalEnd } from "./lonePairs";
 import { MOVING_CN, movingCN } from "./movingCN";
 import { runsOf as runsThroughLinear } from "./runs";
 
@@ -45,6 +46,7 @@ export type Asked = { kind: "centre"; at: number } | { kind: "bond"; at: number 
 export const CANDIDATE_WHY = {
   four: "it has four groups round it",
   lonePair: "it has three groups and a lone pair that keeps its configuration",
+  heldAmmonium: "it is a protonated amine's N whose amine's N keeps its configuration",
   double: "a double bond with a group besides the other end on each end",
   axis: "an allene's axis: a run of an even number of double bonds between two carbons, each with a group",
   cumulated: "a run of an odd number of double bonds between two carbons, each with a group",
@@ -111,7 +113,10 @@ function readOf(g: SymmetryInput) {
     orders[b.b] += b.order;
   }
   const trigonal = (i: number) => trigonalEnd(element(i), g.atoms[i].charge ?? 0, around[i].length, orders[i], hs(i));
-  return { n, around, doubles, element, hs, pyramid, moving, others, trigonal };
+  // (a protonated amine's N held as its amine's is: asked of the rule on lone pairs only for an N+ with an H among its four)
+  let heldOf: ((at: number) => boolean | null) | undefined;
+  const held = (i: number) => (heldOf ??= protonatedAmineHeld(atoms, g.bonds))(i) === true;
+  return { n, around, doubles, element, hs, pyramid, moving, others, trigonal, held };
 }
 type Read = ReturnType<typeof readOf>;
 
@@ -126,9 +131,12 @@ function centreWhyNot(g: SymmetryInput, r: Read, i: number): string | null {
   // (with an H among its three, a P, As, Sb or Bi as without one - a secondary phosphine's P; never an N, S, Se or Te: ./lonePairs)
   if (groups === 3) return r.hs(i) <= 1 && r.pyramid(i) ? null : NOT_CANDIDATE.three;
   if (r.hs(i) > 1) return NOT_CANDIDATE.hydrogens;
-  if (el === "N" && (g.atoms[i].charge ?? 0) > 0 && r.hs(i) > 0) return NOT_CANDIDATE.ammonium;
+  if (protonatedAmine(g, r, i) && !r.held(i)) return NOT_CANDIDATE.ammonium;
   return null;
 }
+
+/** Whether atom `i` is an N+ with an H among its four groups: a protonated amine's N. */
+const protonatedAmine = (g: SymmetryInput, r: Read, i: number): boolean => r.element(i) === "N" && (g.atoms[i].charge ?? 0) > 0 && r.hs(i) > 0;
 
 /** Why double bond `k` is none of a candidate double bond, or null where it is one (a run's bonds are the run's: `NOT_CANDIDATE.run`). */
 function bondWhyNot(g: SymmetryInput, r: Read, k: number): string | null {
@@ -175,7 +183,8 @@ export function candidates(g: SymmetryInput): Candidate[] {
   const out: Candidate[] = [];
   for (let i = 0; i < r.n; i++) {
     if (centreWhyNot(g, r, i) != null) continue;
-    out.push({ kind: "centre", at: i, why: r.around[i].length + r.hs(i) === 4 ? CANDIDATE_WHY.four : CANDIDATE_WHY.lonePair });
+    const why = protonatedAmine(g, r, i) ? CANDIDATE_WHY.heldAmmonium : r.around[i].length + r.hs(i) === 4 ? CANDIDATE_WHY.four : CANDIDATE_WHY.lonePair;
+    out.push({ kind: "centre", at: i, why });
   }
   g.bonds.forEach((_, k) => {
     if (bondWhyNot(g, r, k) == null) out.push({ kind: "bond", at: k, why: CANDIDATE_WHY.double });
