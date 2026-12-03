@@ -305,7 +305,8 @@ export function pageStructuresOf(
     // little; a label set between two figures, reaching into both, is neither's - its words named, where they are known)
     // (a "+" written between a scheme's compounds is none of that: no line of a structure cut in two)
     const beside = made.objects.filter((o) => o.kind !== "plus" && !centreWithin(o.box, box)).map((o): Beside => ({ box: o.box, kind: o.kind, ...(o.kind === "text" && made.wordsIn ? { text: made.wordsIn(o.box) } : {}) }));
-    const read = figureOn(drawn, k, sha256, page, beside, known, tracedOf(k));
+    const traced = tracedOf(k);
+    const read = figureOn(drawn, k, sha256, page, beside, known, traced);
     // (and the words of the page within this figure that are none of a structure's labels, at one of its open ends: a label
     // its figure's drawing did not hold, the structure refused - a compound's number aside)
     const own = made.objects.filter((o) => o.kind === "text" && centreWithin(o.box, box));
@@ -314,9 +315,23 @@ export function pageStructuresOf(
     marks.push(read.marks);
     // (the compounds' numbers by them: of the words the figure's drawing holds, and the page's own words within it)
     const ownWords = made.wordsIn ? wordsJoined(own.map((o) => ({ text: made.wordsIn!(o.box), box: o.box, ...(made.boldIn ? { bold: made.boldIn(o.box) } : {}) })), read.words) : [];
-    labels.push(...compoundLabelsOf(checked, [...read.words, ...ownWords], read.marks));
+    const found = compoundLabelsOf(checked, [...read.words, ...ownWords], read.marks);
+    labels.push(...(traced ? pictureLabels(checked, found) : found));
   });
   return { structures, marks, labels };
+}
+
+/**
+ * The compounds' numbers of a figure that is a picture: only one whose middle lies outside its structure's box, of a structure of
+ * `LEAST_BONDS` bonds or more. A picture's letters left inside a drawing are its atoms' numbers, or a formula's subscript - its letters
+ * carry no bold and no script set apart - and a small piece is one read apart from its structure: none of them a compound's number. A
+ * number so refused is nobody's, never handed on to another structure.
+ */
+function pictureLabels(structures: readonly PageStructure[], labels: readonly CompoundLabel[]): CompoundLabel[] {
+  return labels.filter((l) => {
+    const st = structures.find((s) => s.key === l.key);
+    return !!st && st.bonds.length >= LEAST_BONDS && !centreWithin(l.box, st.box);
+  });
 }
 
 /** A box turned back to where it lies on the page. */

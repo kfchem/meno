@@ -722,4 +722,23 @@ describe("a figure that is a picture, traced and read", () => {
     expect(read.structures.map((s) => [s.key, "model" in s.read])).toEqual([["0:0", true]]);
     expect(read.labels).toEqual([]);
   });
+
+  // (a picture's letters left inside a drawing are its atoms' numbers or a formula's script: only a number outside its structure's box,
+  //  of a structure of three bonds or more, is the compound's)
+  const labelsOf = (left: FigureLetter[], f: (left: FigureLetter[]) => FigureRead = traced) =>
+    pageStructuresOf({ objects: [] }, [box], () => nothingDrawn, "pdf", 0, undefined, () => f(left)).labels.map((l) => [l.label, l.key]);
+
+  // (a drawn figure, not a picture, keeps such a number where no caption lies under it: compoundLabels.test.ts, the locant's test)
+  it("gives its structure no number whose middle lies inside the structure's box", () => {
+    expect(labelsOf(letters("4", middleX - 2.5, 300))).toEqual([]);
+  });
+
+  it("gives a piece of two bonds no number, though it lies under the piece", () => {
+    const piece = (left: FigureLetter[]): FigureRead => ({ atoms: atoms.slice(0, 3), bonds: bonds.slice(0, 2), bond: L, left: { letters: left } });
+    expect(labelsOf(letters("15", atoms[1].x - 5, 313), piece)).toEqual([]);
+  });
+
+  it("gives its structure the number under it, not the one inside its box", () => {
+    expect(labelsOf([...letters("4", atoms[1].x - 2.5, 300), ...letters("15", middleX - 5, 313)])).toEqual([["15", "0:0"]]);
+  });
 });

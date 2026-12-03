@@ -2462,7 +2462,12 @@ mention a number, and the card.
   (*A picture traced*) has words too: the letters its reading matched that
   no atom took, set into words as a drawing's letters are
   (`lib/figure/scheme` `wordsOf`), so that a number drawn under a structure
-  within the picture is read by the same rules.
+  within the picture is read by the same rules. There a number is a
+  structure's only where its middle lies outside the structure's box and
+  the structure has three bonds or more: a picture's letters left inside a
+  drawing are its atoms' numbers or a formula's script (they carry no bold
+  and no script set apart), and a small piece is one read apart from its
+  structure; such a number is nobody's, not handed on to another structure.
 - **Each PDF's index** (`utils/compoundIndex`): each number, and every
   structure it is set by - its page, its figure and its key there - in the
   order of the pages, so that a compound drawn again in a later scheme keeps
