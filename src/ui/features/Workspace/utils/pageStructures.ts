@@ -921,7 +921,7 @@ function numbersOnLine(l: WordLine): { label: string; box: Box; withYield: boole
   }
   const mixed = runs.length > 0 && !(runs.length === 1 && runs[0][0] === 0 && runs[0][1] === line.length);
   // (the line's first such run only - a second is another compound, the one it was made from: "1 (41% from 11)", "16 R = Me + 17 R = H"
-  //  - and none after a "from": "(97% from 1a and 2a)")
+  //  - and none after a "from": "(81% from 4b and 5c)")
   const first = mixed ? runs.find(([a, b]) => labelText(line.slice(a, b)) && !/\bfrom\b/i.test(line.slice(0, a)) && !CAPTION_NUMBER.test(line.slice(0, a))) : undefined;
   if (first) return [{ label: labelText(line.slice(first[0], first[1]))!, box: l.place(first[0], first[1]), withYield: WITH_YIELD.test(line.slice(first[1])) }];
   // (a line that is a number alone, among others, is taken only set bold: a table's rows - an NMR table's locants by their shifts -
