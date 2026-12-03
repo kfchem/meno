@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FigureDrawn } from "../../../../lib/figure/drawn";
+import type { FigureDrawn, FigureLetter } from "../../../../lib/figure/drawn";
+import type { FigureRead } from "../../../../lib/figure/read";
 import aldol from "../../../../lib/figure/fixtures/aldol-rdkitrxn.json";
 import camphor from "../../../../lib/figure/fixtures/camphor-rdkitacs.json";
 import acetate from "../../../../lib/figure/fixtures/sodium-acetate-rdkit.json";
@@ -691,5 +692,34 @@ describe("a structure read that breaks valence is not taken (a bold front bond r
     const five = structuresOf({ paths: [...four, stroke(c, step(c, 45))], letters: [], pictures: [] }, 0, "pdf", 0, []);
     expect(five).toHaveLength(1);
     expect(five[0].read).toEqual({ none: "As read, more bonds meet at a carbon than it takes: none of it is taken." });
+  });
+});
+
+describe("a figure that is a picture, traced and read", () => {
+  // (as a traced picture gives one, where it lies on the page: a zigzag of four bonds 14.4 points long, its carbons plain)
+  const L = 14.4;
+  const atoms = [0, 1, 2, 3, 4].map((i) => ({ x: 100 + i * L * Math.cos(Math.PI / 6), y: 300 + (i % 2) * L * 0.5 }));
+  const bonds = atoms.slice(1).map((_, i) => ({ a: i, b: i + 1, order: 1 as const }));
+  const middleX = (atoms[0].x + atoms[4].x) / 2;
+  /** Letters the picture's reading matched, set side by side from `x` on a line whose top is `y`, each 5 wide and 7 high. */
+  const letters = (text: string, x: number, y: number): FigureLetter[] => [...text].map((c, i) => ({ c, box: [x + 5.5 * i, y, x + 5.5 * i + 5, y + 7], at: [x + 5.5 * i, y + 7], size: 10 }));
+  const traced = (left: FigureLetter[]): FigureRead => ({ atoms, bonds, bond: L, left: { letters: left } });
+  const nothingDrawn: FigureDrawn = { paths: [], letters: [], pictures: [] };
+  const box: [number, number, number, number] = [90, 290, 170, 340];
+
+  it("gives its structure the number drawn under it in the picture: the letters no atom took, read as words", () => {
+    const under = letters("15", middleX - 5, 313);
+    const { words } = figureOn(nothingDrawn, 0, "pdf", 0, [], undefined, traced(under));
+    expect(words.map((w) => w.text)).toEqual(["15"]);
+    const read = pageStructuresOf({ objects: [] }, [box], () => nothingDrawn, "pdf", 0, undefined, () => traced(under));
+    expect(read.structures.map((s) => s.key)).toEqual(["0:0"]);
+    expect(read.labels.map((l) => [l.label, l.key])).toEqual([["15", "0:0"]]);
+  });
+
+  it("has no words, and its structure no number, where its reading left no letters", () => {
+    expect(figureOn(nothingDrawn, 0, "pdf", 0, [], undefined, traced([])).words).toEqual([]);
+    const read = pageStructuresOf({ objects: [] }, [box], () => nothingDrawn, "pdf", 0, undefined, () => traced([]));
+    expect(read.structures.map((s) => [s.key, "model" in s.read])).toEqual([["0:0", true]]);
+    expect(read.labels).toEqual([]);
   });
 });

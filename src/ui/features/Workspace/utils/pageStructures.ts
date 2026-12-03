@@ -13,6 +13,7 @@ import type { PageObject } from "../../../../lib/pdf/figures";
 import type { FigureRead } from "../../../../lib/figure/read";
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import type { Model } from "../store/types";
+import { wordsOf, type SchemeWords } from "../../../../lib/figure/scheme";
 import { readDrawnLabel } from "../../../../lib/figure/structure";
 import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
@@ -334,13 +335,15 @@ export function figureOn(
   known?: readonly GlyphShape[],
   traced?: FigureRead | null,
 ): { structures: PageStructure[]; marks: PageMarks; words: PageWord[] } {
-  // (a figure that is a picture, traced and read (lib/figure/tracedRead): its structures as a drawing's are, checked alike; no arrows read)
+  // (a figure that is a picture, traced and read (lib/figure/tracedRead): its structures as a drawing's are, checked alike; no arrows read;
+  //  the letters it matched that no atom took - a compound's number drawn under a structure in the picture - its words, where the
+  //  picture lies on the page)
   if (traced) {
     const same = (p: Point) => p;
     return {
       structures: structuresHere(traced, same, figure, sha256, page, []).map((st) => besideChecked(atEndChecked(st, traced, [], same), beside, traced.bond)),
       marks: { segments: [], points: [], boxes: [] },
-      words: [],
+      words: pageWords(wordsOf(traced.left.letters, []).words, same),
     };
   }
   const { back, read } = schemeDrawn(given, known);
@@ -365,14 +368,19 @@ export function figureOn(
   return {
     structures: structuresHere(read.figure, back, figure, sha256, page, words, apart).map((st) => besideChecked(atEndChecked(st, read.figure, read.words, back), beside, read.figure.bond)),
     marks,
-    words: read.words.map((w) => ({
-      text: w.text,
-      box: boxBack(w.box, back),
-      ...(w.marks.length ? { marks: w.marks } : {}),
-      ...(w.align ? { align: w.align } : {}),
-      ...(w.lines ? { lines: w.lines.map((b) => boxBack(b, back)) } : {}),
-    })),
+    words: pageWords(read.words, back),
   };
+}
+
+/** A figure's words read, as words on its page: each box turned back to where it lies there. */
+function pageWords(words: readonly SchemeWords[], back: (p: Point) => Point): PageWord[] {
+  return words.map((w) => ({
+    text: w.text,
+    box: boxBack(w.box, back),
+    ...(w.marks.length ? { marks: w.marks } : {}),
+    ...(w.align ? { align: w.align } : {}),
+    ...(w.lines ? { lines: w.lines.map((b) => boxBack(b, back)) } : {}),
+  }));
 }
 
 /** The structures of a figure read - each refused where letters of the figure no atom took, or words it read, lie within it. */
