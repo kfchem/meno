@@ -70,8 +70,8 @@ const turningOf =
  *   common middle, one about its own centre; selected with the drawing,
  *   carried round with it, in its steps. With Shift, each molecule turns
  *   about its own centre instead, freely, and the drawing stays;
- * - a round 3D button level with the handle, over the selection's port,
- *   which makes it in 3D as the menu's *3D structure* does (`make3d`,
+ * - while it is structures selected whole, a round 3D button level with
+ *   the handle, over the selection's port, which makes it in 3D as the menu's *3D structure* does (`make3d`,
  *   handed down: Make3dButton2D) - gone while the menu's question of which
  *   stereoisomer to make is open (`asking`).
  */

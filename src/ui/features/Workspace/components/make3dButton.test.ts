@@ -68,23 +68,38 @@ describe("the 3D button of a selection: where it stands", () => {
     expect(make3dButtonAt(benzene(1), [], NOTHING_ELSE)).toBeNull();
   });
 
-  it("stands where it would for the whole structure when a part of it is selected - a handle and a port not shown then", () => {
+  it("is shown only for structures selected whole: not for one atom of a larger structure, the two atoms of one of its bonds, all but one of its atoms, nor a whole structure with one atom of another", () => {
     const ring = benzene(1);
-    expect(make3dButtonAt(ring, [4], NOTHING_ELSE)).toEqual(make3dButtonAt(ring, [1, 2, 3, 4, 5, 6], NOTHING_ELSE));
-    expect(make3dButtonAt(ring, [2, 3], NOTHING_ELSE)).toEqual(make3dButtonAt(ring, [1, 2, 3, 4, 5, 6], NOTHING_ELSE));
+    expect(make3dButtonAt(ring, [4], NOTHING_ELSE)).toBeNull();
+    expect(make3dButtonAt(ring, [2, 3], NOTHING_ELSE)).toBeNull();
+    expect(make3dButtonAt(ring, [1, 2, 3, 4, 5], NOTHING_ELSE)).toBeNull();
+    const two = joined(benzene(1, 0, 0), benzene(21, -4 * L, 2 * L));
+    expect(make3dButtonAt(two, [1, 2, 3, 4, 5, 6, 21], NOTHING_ELSE)).toBeNull();
+    // (nor where a molecule in 3D is selected with the part: the part decides)
+    expect(make3dButtonAt(ring, [4], { ...NOTHING_ELSE, sel3d: new Set([1]) })).toBeNull();
+    // (and the port, whose own test it is, takes no frame round any of these)
+    expect(selectionFrame(ring, new Set([1, 2, 3, 4, 5]), [], new Set(), STYLE_3D, {}, {})).toBeNull();
   });
 
-  it("for two structures: over the port right of the right one, level with the handle over the higher", () => {
+  it("stands where it stood before only whole structures showed it: one benzene, and two, each selected whole", () => {
+    // (the numbers the function gave for these selections when any part showed the button too)
+    expect(L).toBe(1.8);
+    expect(make3dButtonAt(benzene(1), [1, 2, 3, 4, 5, 6], NOTHING_ELSE)).toEqual({ x: 2.45884572681199, y: 3.1500000000000004, markTop: null });
+    const two = joined(benzene(1, 0, 0), benzene(21, -4 * L, 2 * L));
+    expect(make3dButtonAt(two, [1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26], NOTHING_ELSE)).toEqual({ x: 2.45884572681199, y: 6.75, markTop: null });
+  });
+
+  it("for two structures selected whole: over the port right of the right one, level with the handle over the higher", () => {
     const low = benzene(1, 0, 0);
     const high = benzene(21, -4 * L, 2 * L);
-    const at = make3dButtonAt(joined(low, high), [1, 21], NOTHING_ELSE)!;
+    const at = make3dButtonAt(joined(low, high), [1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26], NOTHING_ELSE)!;
     expect(at.x).toBeCloseTo(L * Math.sin(Math.PI / 3) + L / 2, 9);
     expect(at.y).toBeCloseTo(3 * L + 0.75 * L, 9);
   });
 
   it("over the port past a label at the structure's right: an OH there", () => {
     const { model, labels } = phenol(1);
-    const at = make3dButtonAt(model, [1], { ...NOTHING_ELSE, labels })!;
+    const at = make3dButtonAt(model, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
     const oh = labels.get(7)!;
     expect(oh.x1).toBeGreaterThan(2 * L);
     expect(at.x).toBeCloseTo(oh.x1 + SET_PAD, 9);
@@ -92,7 +107,7 @@ describe("the 3D button of a selection: where it stands", () => {
 
   it("at 150 %: level with the handle over the atoms as drawn, over the port, clear of the drawn ink - and moved up just clear of the magnification mark where that would reach it", () => {
     const { model, layout, labels } = phenol(1.5);
-    const at = make3dButtonAt(model, [3], { ...NOTHING_ELSE, labels })!;
+    const at = make3dButtonAt(model, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
     // (the atoms as drawn: the ring's top atoms 1.5 times as far out)
     expect(at.y).toBeCloseTo(1.5 * L * Math.sin(Math.PI / 3) + 0.75 * L, 9);
     expect(at.x).toBe(selectionFrame(model, new Set([1, 2, 3, 4, 5, 6, 7]), [], new Set(), STYLE_3D, {}, {}, labels)!.x1);
