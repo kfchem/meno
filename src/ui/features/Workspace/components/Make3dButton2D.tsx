@@ -41,12 +41,13 @@ const shadowMix = (a: Shadow, b: Shadow, t: number): Shadow => ({ blurPx: mix(a.
 
 /**
  * The round 3D button of a selection (docs/EDITOR-2D.md, *What is done to
- * a selection*): while the selection holds a structure that the menu's
- * *3D structure* would make, a round button - white, a hairline round it,
+ * a selection*): while the selection is structures selected whole - every
+ * structure it touches, all of its atoms, as its port takes them - that the
+ * menu's *3D structure* would make, a round button - white, a hairline round it,
  * a soft shadow under it, the menu's own "3D" on it - eases in where a
  * level line through the selection's turn handle meets an upright line
- * through its port (`make3dButtonAt`), and eases out as the selection goes,
- * or while it is dragged, turned, or a box or lasso is being drawn, or the
+ * through its port (`make3dButtonAt`), and eases out as the selection goes
+ * or comes to hold a part of a structure, or while it is dragged, turned, or a box or lasso is being drawn, or the
  * question of which stereoisomer to make is open (`asking`). Its
  * place follows the selection, gliding. A press let go on it makes the
  * selection in 3D as the menu does (`make3d`, handed down from the

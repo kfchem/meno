@@ -55,8 +55,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-/** A benzene drawn and selected whole, the canvas's middle on its 3D button; `make3d` what the button is handed. */
-async function benzeneSelected() {
+/**
+ * A benzene drawn and selected whole, the canvas's middle on its 3D button; `make3d` what the button is handed. `part`: all but
+ * one of its atoms selected instead, the canvas's middle where the button stands for it whole.
+ */
+async function benzeneSelected(part = false) {
   // (the window's own listeners kept, as the button's press listens for its release there)
   const onWindow = new Map<string, Listener[]>();
   const frame = { requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined };
@@ -75,10 +78,12 @@ async function benzeneSelected() {
   const ids = Array.from({ length: 6 }, (_, i) => st().addAtom(L * Math.sin((i * Math.PI) / 3), L * Math.cos((i * Math.PI) / 3), "C"));
   ids.forEach((a, i) => st().addBond(a, ids[(i + 1) % 6], i % 2 ? 1 : 2));
   st().selectAll();
-  const selected = new Set(st().sel.atoms);
-  expect(selected.size).toBe(6);
-  const at = make3dButtonAt(st().model, selected, { molecules: [], sel3d: new Set(), style: STYLE_3D, turns: {}, frames: {} })!;
+  expect(st().sel.atoms.size).toBe(6);
+  const at = make3dButtonAt(st().model, st().sel.atoms, { molecules: [], sel3d: new Set(), style: STYLE_3D, turns: {}, frames: {} })!;
   expect(at).not.toBeNull();
+  if (part) st().toggleAtomSel(ids[0]);
+  const selected = new Set(st().sel.atoms);
+  expect(selected.size).toBe(part ? 5 : 6);
   const make3d = vi.fn();
   const listeners = new Map<string, Listener[]>();
   // (the page's pointer events heard on the canvas, as R3F connects them)
@@ -138,5 +143,11 @@ describe("a press on the 3D button of a selection", () => {
     press(700);
     expect(make3d).not.toHaveBeenCalled();
     expect(new Set(st().sel.atoms)).toEqual(selected);
+  });
+
+  it("with a part of the structure selected, a press where the button stands for it whole is no press on the button", async () => {
+    const { make3d, press } = await benzeneSelected(true);
+    press();
+    expect(make3d).not.toHaveBeenCalled();
   });
 });

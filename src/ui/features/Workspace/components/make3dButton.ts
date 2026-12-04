@@ -1,21 +1,22 @@
 /**
  * The round 3D button of a selection (Make3dButton2D, docs/EDITOR-2D.md,
  * *What is done to a selection*): whether it is shown, and where. It is
- * shown exactly when the menu's *3D structure* would make something of the
- * selection - a structure, a part of one, several - and stands where a level
- * line through the selection's turn handle meets an upright line through the
- * selection's port (the workflow's, on its right edge): worked out by the
- * very functions those two are placed by, for the selection widened to the
- * whole structures it touches, so that where the handle and the port are
- * shown it is level with the one and over the other. Pure, but for where
- * each canvas's button is now (`setMake3dButtonHit`).
+ * shown while the selection is structures selected whole - every structure
+ * it touches has all of its atoms selected, one structure or several - and
+ * the menu's *3D structure* would make something of them; a selection that
+ * holds a part of a structure has none, as it has no port. It stands where
+ * a level line through the selection's turn handle meets an upright line
+ * through the selection's port (the workflow's, on its right edge): worked
+ * out by the very functions those two are placed by, so that it is level
+ * with the one and over the other. Pure, but for where each canvas's
+ * button is now (`setMake3dButtonHit`).
  */
 import type { Style3D } from "../../../../lib/chem/style3d";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
 import { structuresMade } from "../chem/make3d";
 import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
-import { structuresOf, type Frame } from "../workflow/entries";
+import type { Frame } from "../workflow/entries";
 import { selectionFrame } from "../workflow/selectionSet";
 import { handleOf, selectionExtent } from "./selectionExtent";
 import { SPRING_POP, TAU, follow, sprung } from "../../../theme/motion";
@@ -40,22 +41,24 @@ export type Make3dAround = {
 /**
  * Where the button's middle stands, and the top edge of the highest
  * structure shown magnified among what it would make (whose mark stands on
- * that edge: `markTop`, null with none) - or null where a 3D structure of
- * these atoms would make nothing (a bare atom alone, no atom of the
- * drawing). Across: the selection's port (`selectionFrame`'s right edge,
- * as Workflow2D puts it); up: its turn handle (`selectionExtent`,
- * `handleOf`, as Selection2D puts it) - each of the selection widened to
- * every structure it touches, whole.
+ * that edge: `markTop`, null with none) - or null where the atoms are not
+ * structures selected whole (a part of any structure among them), or where
+ * a 3D structure of them would make nothing (a bare atom alone, no atom of
+ * the drawing). Whole or not is the port's own test (`selectionFrame`
+ * takes no frame round a part of a structure), so that the button and the
+ * port never disagree on it. Across: the selection's port
+ * (`selectionFrame`'s right edge, as Workflow2D puts it); up: its turn
+ * handle (`selectionExtent`, `handleOf`, as Selection2D puts it).
  */
 export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; markTop: number | null } | null {
   const selected = new Set(atoms);
   const made = structuresMade(model, selected);
   if (!made.length) return null;
-  const whole = new Set(selected);
-  for (const part of structuresOf(model)) if (part.some((id) => selected.has(id))) for (const id of part) whole.add(id);
-  const frame = selectionFrame(model, whole, around.molecules, around.sel3d, around.style, around.turns, around.frames, around.labels);
-  const extent = selectionExtent(model, whole, around.molecules, around.sel3d, around.turns, around.frames, around.style, around.eyeHeight, around.pictures);
-  if (!frame || !extent) return null;
+  // (a part of a structure among them: no frame, no port - and no button)
+  const frame = selectionFrame(model, selected, around.molecules, around.sel3d, around.style, around.turns, around.frames, around.labels);
+  if (!frame) return null;
+  const extent = selectionExtent(model, selected, around.molecules, around.sel3d, around.turns, around.frames, around.style, around.eyeHeight, around.pictures);
+  if (!extent) return null;
   const handle = handleOf(extent);
   let markTop: number | null = null;
   for (const part of made) {
