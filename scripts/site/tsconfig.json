@@ -1,0 +1,6 @@
+{
+  "//": "The hero's structures script runs the app's own code (structures.stage.ts), so it is typechecked with it, against the app's settings.",
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "tsBuildInfoFile": "../../.cache/tsc/scripts-site.tsbuildinfo" },
+  "include": ["*.ts", "../../src"]
+}

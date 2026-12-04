@@ -27,6 +27,7 @@
     "layout-timing-command": "vitest run --config scripts/layout/vitest.timing.config.ts",
     "roundtrip": "vitest run --config scripts/figure/roundtrip/vitest.config.ts",
     "draw-figures": "vitest run --config scripts/figure/draw/vitest.config.ts",
+    "site-structures": "vitest run --config scripts/site/structures.config.ts",
     "templates": "vitest run --config scripts/templates/vitest.config.ts",
     "build-document": "vitest run --config scripts/document/vitest.config.ts",
     "tauri": "tauri"
