@@ -135,7 +135,9 @@ src-tauri/
 site/                     the website, kfchem.github.io/meno: plain HTML, CSS and JS, no build. The
                           Pages workflow (.github/workflows/pages.yml) writes the latest release
                           into it (scripts/site/release.mjs); scripts/site/wordmark.mjs draws the
-                          wordmark; frames/ holds the app's pictures its story steps through
+                          wordmark, and scripts/site/structures.stage.ts the structures behind the
+                          home page's heading (Meno's own Clean-up and SVG, npm run site-structures);
+                          frames/ holds the app's pictures its story steps through
   manual/                 the manual, in English and Japanese, built from its Markdown into the
                           website by scripts/site/manual.mjs (docs/MANUAL.md)
 ```

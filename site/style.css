@@ -116,7 +116,17 @@ h1 b { font-weight: 600; }
 .float-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .mol { position: absolute; color: var(--ink); opacity: 0.16; transform: translate3d(0, calc(var(--scroll, 0) * var(--depth) * 1px), 0) rotate(var(--rot, 0deg)); }
 .mol svg { display: block; width: 100%; height: auto; font-family: var(--font-sans); }
+/* (where each lies: clear of the heading's words; on a phone, the two lower ones would lie under the words, and are left out) */
+.mol-benzene { left: 4%; top: 96px; }
+.mol-butan-1-ol { right: 5%; top: 72px; }
+.mol-cyclohexanone { left: 9%; top: 420px; }
+.mol-methyl-acetate { right: 10%; top: 470px; }
 @media (max-width: 700px) { .mol { opacity: 0.1; } }
+@media (max-width: 600px) {
+  .mol-benzene { left: 3%; top: 0; }
+  .mol-butan-1-ol { right: 3%; top: 0; }
+  .mol-cyclohexanone, .mol-methyl-acetate { display: none; }
+}
 
 /* The window: the app's own, as captured, its corners and title bar its own */
 .window { filter: drop-shadow(0 24px 40px rgba(26, 31, 43, 0.22)) drop-shadow(0 6px 12px rgba(26, 31, 43, 0.12)); }
