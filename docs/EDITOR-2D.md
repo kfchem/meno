@@ -1132,18 +1132,22 @@ selection; drawn without, it replaces it.
 **What is done to a selection** (2D, PR #66). It is shaded in the hover
 highlight's colour, under the drawing, and a small handle stands above it
 where there is something to turn about its middle: two atoms or more, a
-molecule in 3D or a picture. Where it holds a structure that *3D
-structure* would make - a structure whole, a part of one, several; not a
-bare atom alone, nor only molecules in 3D, pictures or other objects - a
-small round button with the letters "3D" stands where a level line through
-the turn handle meets an upright line through the selection's port (the
-workflow's, on its right edge: WORKFLOWS.md, *An input*): level with the
-handle, over the port, each taken for the selection widened to the whole
-structures it touches, so that it stands so where the handle or the port
-is not shown just then (one atom selected; a part) - and, where a
-structure shown magnified would bring its mark onto the button as the
-page is zoomed out, just clear above the mark (`make3dButtonAt`,
-`make3dButtonHigh`). It is white, with no line round it: a shadow in two
+molecule in 3D or a picture. Where it is structures selected whole -
+every structure it touches, all of its atoms; one structure or several -
+that *3D structure* would make (not a bare atom alone, nor only molecules
+in 3D, pictures or other objects), a small round button with the letters
+"3D" stands where a level line through the turn handle meets an upright
+line through the selection's port (the workflow's, on its right edge:
+WORKFLOWS.md, *An input*): level with the handle, over the port - and,
+where a structure shown magnified would bring its mark onto the button as
+the page is zoomed out, just clear above the mark (`make3dButtonAt`,
+`make3dButtonHigh`). Whole or not is the port's own test, so that the two
+are shown together; a selection that holds a part of any structure - one
+atom, a bond, a ring of a larger molecule - has neither, and the menu's
+*3D structure* still makes a part in 3D. Words, arrows, shapes, pictures
+or molecules in 3D selected beside whole structures leave the button as
+it is; a selection lying in a set already shows the button, though its
+port is then the set's. It is white, with no line round it: a shadow in two
 layers gives it its edge, soft with no hard line - a close one just under
 its rim (0.5 page pixels down, 1.6 blurred, black at 20 %) and a wider one
 below (3 down, 6 blurred, black at 18 %). It shows the menu's own "3D",
