@@ -20,6 +20,8 @@ import {
   sidesOf,
   stretchSide,
   turnSide,
+  heldExits,
+  exitLengths,
   type Frame,
   type Grown,
   squareXAt,
@@ -36,12 +38,13 @@ import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { onAglycone, sugarChairs } from "./sugarChairs";
 import { chairFaults, chairsPlaced } from "./chairTurns";
 import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
 import { ringShape } from "./conformation";
-import { hydrogensWhereUnread, readStereo, sameConfiguration, type DrawnAtom, type DrawnBond } from "./drawn";
+import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
 import { etaSpins, PAIR_DEPTH, placeEta, placeUnit, unitVariants } from "./hapto";
 import type { Point } from "./geometry";
-import { misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
+import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBack";
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
@@ -104,6 +107,17 @@ export function layout2D(input: LayoutInput): Layout2D {
     laidOutBefore.set(key, laid);
   } else {
     laid = laidOutKeepingToday(own);
+    // (a ring system drawn ring by ring in its forms (cageForms) is kept only where the finished drawing has no fault (`ruleFaults`):
+    // otherwise the molecule is laid out again without that rule - the drawing it has always had)
+    const ruled = drawnByForms.get(laid);
+    if (ruled && ruleFaults(own, laid, ruled).length) {
+      byForms.on = false;
+      try {
+        laid = laidOutKeepingToday(own);
+      } finally {
+        byForms.on = true;
+      }
+    }
     laidOutBefore.set(key, laid);
     if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
   }
@@ -112,6 +126,12 @@ export function layout2D(input: LayoutInput): Layout2D {
   if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
   return out;
 }
+
+/** Whether a bridged ring system may be drawn ring by ring in its forms (cageForms): off while a molecule is laid out again without. */
+const byForms = { on: true };
+
+/** The drawings with a ring system drawn by its forms in them: each such system's atoms, and what its drawing says. */
+const drawnByForms = new WeakMap<Layout2D, readonly { atoms: readonly number[]; rule: FormsInfo }[]>();
 
 /** The molecules laid out last, by the input as given: each drawing, handed out as a copy. */
 const laidOutAsGiven = new Map<string, Layout2D>();
@@ -263,6 +283,24 @@ function chelatesOpened(input: LayoutInput, out: Layout2D): Layout2D {
   return out;
 }
 
+/**
+ * `input` laid out as `layout2D` lays it out with no ring system drawn by its forms (cageForms) - the drawing it has without that rule -
+ * nothing kept from earlier layouts and nothing kept for later: for tests that compare the two.
+ */
+export function layout2DWithoutForms(input: LayoutInput): Layout2D {
+  const kept = [new Map(laidOutAsGiven), new Map(laidOutBefore)] as const;
+  byForms.on = false;
+  forgetLaidOut();
+  try {
+    return layout2D(input);
+  } finally {
+    byForms.on = true;
+    forgetLaidOut();
+    kept[0].forEach((v, k) => laidOutAsGiven.set(k, v));
+    kept[1].forEach((v, k) => laidOutBefore.set(k, v));
+  }
+}
+
 /** Forget the molecules `layout2D` keeps laid out (for tests that lay the same molecule out in several orders). */
 export function forgetLaidOut(): void {
   laidOutAsGiven.clear();
@@ -333,7 +371,14 @@ function layoutInOrder(input: LayoutInput): Layout2D {
   // (chairTurns), or that drawing has a fault the flat drawing of the same structure has not, or does not read back as the compound:
   // flat, every unit (one kind per structure)
   const asChairs = layoutKinds(input, false);
-  if (!asChairs.chairs) return input.sugarsFlat ? asChairs.out : (glycosideOnChairs(input, asChairs) ?? asChairs.out);
+  if (!asChairs.chairs) {
+    if (input.sugarsFlat) return asChairs.out;
+    const onChairs = glycosideOnChairs(input, asChairs);
+    // (the aglycone kept as drawn: a system on it drawn by its forms is still that drawing's)
+    const ruled = drawnByForms.get(asChairs.out);
+    if (onChairs && ruled) drawnByForms.set(onChairs, ruled);
+    return onChairs ?? asChairs.out;
+  }
   const flat = layoutKinds(input, true);
   const faults = (k: { out: Layout2D; mol: Molecule }) => faultsIn(measureDrawing(input, k.mol, k.out));
   return faults(asChairs) > faults(flat) ? flat.out : asChairs.out;
@@ -377,13 +422,14 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   // is drawn as the solid too, and that kept where it reads better.
   const redo: Redo = { alone: new Set(), flat: new Set(), solid: new Set(), whole: new Set(), sugarsFlat };
   for (;;) {
-    const { out, mol, solidToo, wholeToo, chairs, chairFaults } = laidOut(input, redo);
+    const { out, mol, solidToo, wholeToo, chairs, chairFaults, ruled } = laidOut(input, redo);
     // (a unit's chair with a label on a label or on a bond (chairTurns) that its turns cannot clear: every unit flat)
     if (chairFaults > 0) {
       redo.sugarsFlat = true;
       continue;
     }
-    const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i));
+    // (a system drawn by its forms is never drawn again another way here: its drawing is kept or not as a whole, layout2D)
+    const wrong = [...misread(input, mol, out)].filter((i) => !redo.flat.has(i) && !ruled.has(i));
     // (a unit's chair that does not read as given: every unit flat)
     if (wrong.some((i) => chairs.includes(i))) {
       redo.sugarsFlat = true;
@@ -395,7 +441,7 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
     }
     let best = out;
     let bestScore = drawingScore(input, mol, out);
-    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !isCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
+    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !ruled.has(i) && !isCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
     if (chosen.length) {
       const flat = laidOut(input, { ...redo, flat: new Set([...redo.flat, ...chosen]) });
       const score = drawingScore(input, mol, flat.out);
@@ -512,7 +558,18 @@ const CAGE_VIEW_MARGIN = 3;
 /** What is laid out again another way: systems drawn alone, flat, as a solid, as one whole solid; and the sugars flat (`sugarChairs`). */
 type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; sugarsFlat?: boolean };
 
-function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; chairs: number[]; chairFaults: number } {
+type LaidOut = { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; chairs: number[]; chairFaults: number; ruled: Set<number> };
+
+function laidOut(input: LayoutInput, redo: Redo): LaidOut {
+  try {
+    return laidOutOnce(input, redo);
+  } finally {
+    heldExits.clear();
+    exitLengths.clear();
+  }
+}
+
+function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
   // (each bridged system with its rings the smallest set it lies flat from best)
   const mol = drawnRingSets(perceive(input), layoutFlat);
   // (the sugars as chairs, where they are drawn so: each unit's system laid out as its chair, held level)
@@ -542,6 +599,18 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   const wholeToo: number[] = [];
   // (the systems drawn flat with a bridge across them, in front or behind: bridge.ts)
   const bridgedFlat = new Set<number>();
+  // (the systems drawn ring by ring in their forms (cageForms), each with what its drawing as it stands says; their groups' first bonds
+  // held as that drawing set them while what hangs from them grows - assemble `heldExits`)
+  const ruled = new Set<number>();
+  const formsOf = new Map<number, FormsInfo>();
+  const holdExits = (i: number, rule: FormsInfo) => {
+    formsOf.set(i, rule);
+    for (const x of rule.exits) {
+      heldExits.set(x.to, x.from);
+      if (x.len != null && Math.abs(x.len - 1) > 1e-6) exitLengths.set(x.to, x.len);
+      else exitLengths.delete(x.to);
+    }
+  };
   // (a macrocycle bridged across small rings offered drawn from them as
   // well, as one shape more - chosen among the others by the drawing it
   // makes, not by its rings alone: fromSmallRings)
@@ -565,6 +634,7 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const views = cageViews.get(i);
     if (views) {
       const view = views[v];
+      if (view.rule) holdExits(i, view.rule);
       local.set(i, view.pos);
       view.depth.forEach((d, a) => (depth[a] = d));
       view.hints.forEach((m, a) => (hints.set(a, m), hintsM.set(a, m)));
@@ -605,6 +675,10 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const laid = redo.flat.has(i) ? layoutFlat(mol, sys) : layoutSystem(mol, i, redo.solid.has(i), redo.whole.has(i));
     if (laid.solidToo) solidToo.push(i);
     if (laid.wholeToo) wholeToo.push(i);
+    if (laid.rule) {
+      ruled.add(i);
+      holdExits(i, laid.rule);
+    }
     local.set(i, laid.pos);
     laid.depth?.forEach((d, a) => (depth[a] = d));
     laid.hints?.forEach((m, a) => hints.set(a, m));
@@ -661,6 +735,95 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const out = mol.neighbours[a].filter((b) => mol.systemOf[b] !== s);
     if (out.length === 2) swaps.push([a, out[0], out[1]]);
   }
+  // The rest of each group off a system drawn by its forms - past its first atom - set clear: of the mirrorings of a group's side across
+  // one of its single bonds, and of a marked group's slides along its own first bond (0.85 to 1.5 long, its direction and so its reading
+  // the same), the one that lowers what the drawing misreads, then its faults (cageForms `formFaults`), then its crossings - again until
+  // none does; of slides alike on those, the length nearest one. A mirroring moves neither the system nor a group's first atom, so the
+  // centres read alike in every one: read once.
+  const restOfGroups = (i: number, piece: number[], start: Grown, flipsHere: [number, number][], rule: FormsInfo): Grown => {
+    const sysAtoms = mol.systems[i].atoms;
+    const sysSet = new Set(sysAtoms);
+    const wrong = formsMisread(input, mol, start, depth, sysAtoms, rule.wedges).length;
+    const measureOf = (pos: Grown) => {
+      const k = formFaults(mol, piece, pos, sysAtoms, { wedges: rule.wedges, depth });
+      return { key: wrong * 1e6 + k.faults.length * 1000 + k.crossings, faults: k.faults };
+    };
+    let cur = start;
+    let now = measureOf(cur);
+    const moves = flipsHere.filter(([a, b]) => {
+      const beyondB = sides.get(`${a}>${b}`) ?? 0;
+      const beyondA = sides.get(`${b}>${a}`) ?? 0;
+      const [from, to] = beyondB <= beyondA ? [a, b] : [b, a];
+      return !sideAtoms(mol, from, to).some((x) => sysSet.has(x));
+    });
+    const slides = rule.wedges
+      .filter((w) => w.to >= 0 && !sysSet.has(w.to))
+      .map((w) => ({ from: w.from, to: w.to, beyond: [w.to, ...sideAtoms(mol, w.from, w.to).filter((x) => x !== w.to)] }));
+    // (and a group's atom beyond its first, turned with what lies beyond it about the atom before it - 30, 60 or 90 degrees either way:
+    //  the first bond of every group keeps its direction)
+    const turns = piece.flatMap((p) =>
+      sysSet.has(p)
+        ? []
+        : mol.neighbours[p]
+            .filter((x) => !sysSet.has(x) && cur.has(x))
+            .map((x) => ({ about: p, beyond: sideAtoms(mol, p, x) }))
+            .filter((t) => t.beyond.length && !t.beyond.some((y) => sysSet.has(y) || y === t.about)),
+    );
+    const lengthOf = (pos: Grown, f: number, t: number) => Math.hypot(pos.get(t)!.x - pos.get(f)!.x, pos.get(t)!.y - pos.get(f)!.y);
+    const ringBonds = sysAtoms.flatMap((a) => mol.neighbours[a].filter((b) => a < b && sysSet.has(b) && cur.has(a) && cur.has(b)).map((b) => lengthOf(cur, a, b))).sort((p, q) => p - q);
+    const bond = ringBonds.length ? ringBonds[ringBonds.length >> 1] : 1;
+    const slack = (pos: Grown) => slides.reduce((t, sl) => t + Math.abs(lengthOf(pos, sl.from, sl.to) / bond - 1), 0);
+    for (let pass = 0; pass < 12; pass++) {
+      let bestPos: Grown | null = null;
+      let bestKey = now.key;
+      let bestSlack = slack(cur);
+      for (const [a, b] of moves) {
+        const trial = new Map(cur);
+        flip(mol, trial, a, b, sides);
+        const k = measureOf(trial).key;
+        if (k < bestKey) [bestPos, bestKey, bestSlack] = [trial, k, slack(trial)];
+      }
+      // (a group slides only where the drawing as it stands has a fault one of its atoms is in)
+      const named = new Set(now.faults.flatMap((f) => f.atoms));
+      for (const sl of slides) {
+        if (!sl.beyond.some((x) => named.has(x))) continue;
+        const F = cur.get(sl.from)!;
+        const T = cur.get(sl.to)!;
+        const l0 = Math.hypot(T.x - F.x, T.y - F.y);
+        if (l0 < 1e-9) continue;
+        for (let l = 0.85; l <= 1.5 + 1e-9; l += 0.05) {
+          const k = (l * bond) / l0 - 1;
+          if (Math.abs(k) < 1e-6) continue;
+          const trial = new Map(cur);
+          for (const x of sl.beyond) {
+            const P = cur.get(x);
+            if (P) trial.set(x, { x: P.x + (T.x - F.x) * k, y: P.y + (T.y - F.y) * k });
+          }
+          const key = measureOf(trial).key;
+          const sk = slack(trial);
+          if (key < bestKey || (key === bestKey && sk < bestSlack - 1e-9)) [bestPos, bestKey, bestSlack] = [trial, key, sk];
+        }
+      }
+      for (const t of turns) {
+        if (!t.beyond.some((x) => named.has(x))) continue;
+        const O = cur.get(t.about)!;
+        for (const deg of [30, -30, 60, -60, 90, -90]) {
+          const r = (deg * Math.PI) / 180;
+          const trial = new Map(cur);
+          for (const x of t.beyond) {
+            const P = cur.get(x);
+            if (P) trial.set(x, { x: O.x + (P.x - O.x) * Math.cos(r) - (P.y - O.y) * Math.sin(r), y: O.y + (P.x - O.x) * Math.sin(r) + (P.y - O.y) * Math.cos(r) });
+          }
+          const key = measureOf(trial).key;
+          if (key < bestKey) [bestPos, bestKey, bestSlack] = [trial, key, slack(trial)];
+        }
+      }
+      if (!bestPos) break;
+      cur = bestPos;
+      now = measureOf(cur);
+    }
+    return cur;
+  };
   // a macrocycle's shape chosen for what hangs from it: each shape offered
   // tried, grown in every frame, and the best kept
   mol.systems.forEach((sys, i) => {
@@ -682,6 +845,9 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const here = new Set(piece);
     const flipsHere = flips.filter(([a]) => here.has(a));
     const swapsHere = swaps.filter(([a]) => here.has(a));
+    // (a system drawn by its forms: its drawings ranked by the whole drawing with what hangs from it - what it misreads, its faults
+    // (cageForms `formFaults`), its crossings - then by how near it lies to the solid)
+    const ranked: { v: number; misread: number; faults: number; crossings: number; cost: number; restUp: boolean }[] = [];
     for (let v = 0; v < count; v++) {
       setVariant(i, v);
       // (measured as this one is drawn: a cage's depth is its view's)
@@ -726,6 +892,17 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
         // (views as good by the system's own measure go to what hangs from them)
         const views = cageViews.get(i);
         const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair);
+        const rule = views?.[v].rule;
+        if (rule) {
+          const pos = restOfGroups(i, piece, done.pos, flipsHere, rule);
+          const k = formFaults(mol, piece, pos, mol.systems[i].atoms, { wedges: rule.wedges, depth });
+          const entry = { v, misread: formsMisread(input, mol, pos, depth, mol.systems[i].atoms, rule.wedges).length, faults: k.faults.length, crossings: k.crossings, cost: rule.cost, restUp: rule.restUp };
+          const was = ranked.find((r) => r.v === v);
+          const keyOf = (r: typeof entry) => r.misread * 1e6 + r.faults * 1000 + r.crossings;
+          if (!was) ranked.push(entry);
+          else if (keyOf(entry) < keyOf(was)) Object.assign(was, entry);
+          continue;
+        }
         const s = done.score + (views && v && !views[v].tied ? CAGE_VIEW_MARGIN : 0);
         // (what it misstates first - a double bond turned, never chosen for
         // fewer faults - then the fewest faults, whatever else they cost: a
@@ -753,7 +930,11 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
         }
       }
     }
-    if (best !== today) rules.engaged = true;
+    if (ranked.length) {
+      // (of drawings alike on all that - one drawing turned half round - the one with the rest of the system above its chair)
+      ranked.sort((p, q) => p.misread - q.misread || p.faults - q.faults || p.crossings - q.crossings || (Math.abs(p.cost - q.cost) > 1e-6 ? p.cost - q.cost : Number(q.restUp) - Number(p.restUp)));
+      best = ranked[0].v;
+    } else if (best !== today) rules.engaged = true;
     if (shapes < 2 && best !== shapes && initial) local.set(i, initial);
     else setVariant(i, best);
   });
@@ -901,7 +1082,9 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
       // on the corner of a ring - but not counted in turning a sugar to its face)
       const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, fixed, (c) => solid[c] && mol.tetra.has(c), shows).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
-      const settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, fixed).pos;
+      let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, fixed).pos;
+      // (and the rest of each group off a system drawn by its forms set clear last)
+      for (const [si, rule] of formsOf) if (mol.systems[si].atoms.some((a) => here.has(a))) settled = restOfGroups(si, piece, settled, flipsHere, rule);
       return { pos: settled, score: scoreH(settled), m: faced.m, mirrored: faced.mirrored, drafted };
     };
     // (where they differ in what they misstate or in faults, each finished
@@ -1089,6 +1272,26 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   // comes first.
   const groupDepth = groupDepths(mol, depth, solid);
   groupDepth.forEach((z, d) => (depth[d] = z));
+  // (and every further atom of a group off a system drawn by its forms at the depth of the system's atom the group hangs from: a bond of
+  // the group that crosses one of the system's is drawn broken, or over it, by that depth)
+  for (const si of formsOf.keys()) {
+    const inSys = new Set(mol.systems[si].atoms);
+    for (const s0 of inSys)
+      for (const first of mol.neighbours[s0]) {
+        if (inSys.has(first) || mol.systemOf[first] >= 0) continue;
+        const todo = [first];
+        const seen = new Set([s0, first]);
+        while (todo.length) {
+          const u = todo.pop()!;
+          for (const w of mol.neighbours[u]) {
+            if (seen.has(w) || inSys.has(w) || mol.systemOf[w] >= 0) continue;
+            seen.add(w);
+            if (depth[w] == null) depth[w] = depth[s0];
+            todo.push(w);
+          }
+        }
+      }
+  }
   // a ring in perspective - bound face-on, or turned on its bond - drawn as
   // Haworth drew rings: a bond with both its atoms near, bold; one running
   // from the far half to the near one, a wedge toward the viewer, narrow at
@@ -1139,6 +1342,8 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
   mol.systems.forEach((sys, i) => {
     const own = sys.atoms.filter((a) => solid[a]);
     if (!own.some((a) => input.atoms[a].tetra)) return;
+    // (a system drawn by its forms shows its centres its own way: cageForms)
+    if (formsOf.has(i)) return;
     // (a sugar's chair: its groups on the chair's own places, which the reader takes as they are - read as given there, it shows them)
     const centres = own.filter((a) => input.atoms[a].tetra);
     const unsure = byAHair(input, mol, x, y, depth, centres, groupDepth, centres, chairs?.has(i) ? [] : [-15, 15]);
@@ -1157,6 +1362,13 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     const w = axisWedge(mol, final, axis);
     if (w) stereo.wedges.push(w);
   }
+  // (in a system drawn by its forms no wedge and no H but its own: a wedge or hashes on each centre to be marked)
+  if (formsOf.size) {
+    const inForms = new Set([...formsOf.keys()].flatMap((si) => mol.systems[si].atoms));
+    stereo.wedges = stereo.wedges.filter((w) => !inForms.has(w.from));
+    stereo.hydrogens = stereo.hydrogens.filter((h) => !inForms.has(h.on));
+    for (const rule of formsOf.values()) for (const w of rule.wedges) stereo.wedges.push({ from: w.from, to: w.to, stereo: w.stereo });
+  }
   // a cluster's metals in contact, dashed
   const dashed: [number, number][] = [];
   for (const u of mol.units) {
@@ -1165,7 +1377,9 @@ function laidOut(input: LayoutInput, redo: Redo): { out: Layout2D; mol: Molecule
     for (const a of ms) for (const b of mol.neighbours[a]) if (a < b && ms.includes(b)) dashed.push([a, b]);
   }
   const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
-  return { out: { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) }, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults };
+  const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) };
+  if (formsOf.size) drawnByForms.set(out, [...formsOf].map(([si, rule]) => ({ atoms: mol.systems[si].atoms, rule })));
+  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled };
 }
 
 /**
@@ -1414,6 +1628,8 @@ type SystemLayout = {
   solidToo?: boolean;
   /** A cage with rings fused to it, not drawn as one whole solid where it could be: to be tried as that. */
   wholeToo?: boolean;
+  /** Drawn ring by ring in its forms (cageForms): what that drawing says. */
+  rule?: FormsInfo;
 };
 
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
@@ -1449,6 +1665,13 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   // where that is clearly fewer than flat.
   const rings = sys.rings.map((r) => mol.rings[r]);
   const wholeFits = sys.atoms.length <= 20 && rings.every((r) => r.length <= 8) && !sys.atoms.some((a) => mol.el[a] === "*" || isMetal(mol.el[a]));
+  // Such a system, with a chair in it and no planar ring, is drawn ring by ring in its forms where every ring of five and six takes one
+  // (cageForms) - a chair lying, the rings on it each a chair lying or upright, a flat six-ring or an envelope - and kept so only where
+  // the finished drawing has no fault (layout2D). Not a lone cage with three-rings fused on single bonds of it: drawn as the cage is.
+  if (byForms.on && wholeFits && !planarRingIn(mol, sys) && !loneCageWithThrees(mol, sys)) {
+    const ruled = formsView(mol, sys);
+    if (ruled) return { ...ruled, solid: true };
+  }
   // (and only a solid with every stereocentre in it as given)
   const projected = wholeFits ? projectCage(mol, sys) : null;
   const whole = projected && keepsConfigurations(mol, sys.atoms, projected.pos, projected.depth) ? projected : null;
@@ -3013,3 +3236,106 @@ const flawsIn = (m: LayoutMetrics) => MISSTATES * m.wrongDoubles + faultsIn(m);
 
 /** What one misstatement counts for in `flawsIn`: more than any drawing's faults. */
 const MISSTATES = 1_000_000;
+
+/** Whether a system is a lone cage with three-rings fused on single bonds of it, each sharing exactly two atoms with the rest. */
+function loneCageWithThrees(mol: Molecule, sys: RingSystem): boolean {
+  const threes = sys.rings.filter((r) => mol.rings[r].length === 3);
+  if (!threes.length) return false;
+  const rest = sys.rings.filter((r) => mol.rings[r].length !== 3);
+  const restAtoms = [...new Set(rest.flatMap((r) => mol.rings[r]))];
+  if (!threes.every((r) => mol.rings[r].filter((a) => restAtoms.includes(a)).length === 2)) return false;
+  return rest.length >= 2 && isCage(mol, { atoms: restAtoms, rings: rest });
+}
+
+/**
+ * The centres of a system drawn by its forms that Meno's reader (drawn.ts) reads otherwise, or not at all, in a drawing at `pos` with its
+ * groups set: the system's atoms at their depth, a group's first atom at the depth of the system's atom it leaves, the drawing's own wedges
+ * and hashes - each centre read with its depth, as Meno reads a drawing in perspective.
+ */
+function formsMisread(
+  input: LayoutInput,
+  mol: Molecule,
+  pos: ReadonlyMap<number, Point>,
+  depth: readonly (number | null)[],
+  sysAtoms: readonly number[],
+  wedges: FormsInfo["wedges"],
+): number[] {
+  const inSys = new Set(sysAtoms);
+  const z = (a: number): number | null => {
+    if (depth[a] != null) return depth[a];
+    const from = mol.neighbours[a].filter((c) => inSys.has(c) && depth[c] != null);
+    return from.length ? from.reduce((t, c) => t + depth[c]!, 0) / from.length : null;
+  };
+  const atoms: DrawnAtom[] = input.atoms.map((a, i) => {
+    const p = pos.get(i) ?? { x: 1e4 + i, y: 1e4 };
+    const d = z(i);
+    return { x: p.x, y: p.y, el: a.el, hs: a.hs ?? 0, ...(d != null ? { z: d } : {}), ...(inSys.has(i) && a.tetra ? { centre: true } : {}) };
+  });
+  const bonds: DrawnBond[] = input.bonds.map(({ a, b, order }) => ({ a, b, order }));
+  for (const w of wedges) {
+    const bond = bonds.find((b) => (b.a === w.from && b.b === w.to) || (b.b === w.from && b.a === w.to));
+    if (bond) bond.wedge = { narrow: w.from, stereo: w.stereo };
+  }
+  const read = readStereo(atoms, bonds);
+  return sysAtoms.filter((c) => {
+    const t = input.atoms[c].tetra;
+    const u = t && read.tetra.get(c);
+    return !!t && (!u || !sameConfiguration(t, u));
+  });
+}
+
+/**
+ * Why a finished drawing with systems drawn by their forms (`ruled`) is not taken, if it is not: a ring of five or six of such a system
+ * with no form a reader knows; a stereocentre of it shown by none of the forms' means; a stereocentre Meno reads back otherwise or not at
+ * all (readBack `misreadCentres`), or otherwise read flat as the drawing is written for a reader of wedges alone (`misreadFlat`); and in the drawing at bond length 1 (cageForms `formFaults`) a label on a bond, a label or an atom, two
+ * labels too near to read apart, an atom on an atom or a bond, a group's bond over another
+ * group's bond or wedge, or a group's bond across a ring bond where no break could be seen. Empty: the drawing is taken.
+ */
+function ruleFaults(input: LayoutInput, out: Layout2D, ruled: readonly { atoms: readonly number[]; rule: FormsInfo }[]): string[] {
+  const mol = perceive(input);
+  const lengths = input.bonds.map(({ a, b }) => Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).filter((l) => l > 1e-6).sort((p, q) => p - q);
+  const L = lengths.length ? lengths[lengths.length >> 1] : 1;
+  const pos = new Map(out.x.map((x, i) => [i, { x: x / L, y: out.y[i] / L }]));
+  const all = [...pos.keys()];
+  const why: string[] = [];
+  const said = (f: FormFault) => `${f.kind}: ${f.atoms.join(", ")}`;
+  for (const { atoms, rule } of ruled) {
+    for (const f of rule.forms) if (/other/.test(f.kind)) why.push(`no form: ${f.ring.join("-")}`);
+    // (a stereocentre of the system shown by none of the forms' means - a chair's position, a chair fused on, a mark of its own)
+    for (const r of rule.read) if (r.how === "none") why.push(`centre shown by no means: ${r.atom}`);
+    why.push(...formFaults(mol, all, pos, atoms, { wedges: rule.wedges, depth: out.depth }).faults.map(said));
+  }
+  why.push(...misreadCentres(input, out));
+  why.push(...misreadFlat(input, out));
+  return why;
+}
+
+/**
+ * The stereocentres a drawing does not show as given to a reader of the page flat, its depth dropped: the drawing as written for such a
+ * reader (drawn `wedgesForFlat`: a wedge, or an H wedged, at each centre shown by its depth), read with no depth - each mark read
+ * flat, as a reader of wedges alone reads it.
+ */
+function misreadFlat(input: LayoutInput, out: Layout2D): string[] {
+  const { atoms, bonds, drawnH } = drawnOf(input, out);
+  const given = new Map(input.atoms.flatMap((a, i) => (a.tetra ? [[i, a.tetra] as const] : [])));
+  const added = wedgesForFlat(atoms, bonds, given);
+  const flat: DrawnAtom[] = atoms.map(({ z: _z, centre: _centre, ...a }) => a);
+  const flatBonds: DrawnBond[] = bonds.map((b) => ({ ...b }));
+  const hOf = new Map(drawnH);
+  for (const h of added.hydrogens) {
+    flat.push({ ...h.at, el: "H", hs: 0 });
+    flat[h.on] = { ...flat[h.on], hs: flat[h.on].hs - 1 };
+    flatBonds.push({ a: h.on, b: flat.length - 1, order: 1 });
+    hOf.set(h.on, flat.length - 1);
+  }
+  for (const w of added.wedges) {
+    const to = w.to === -1 ? hOf.get(w.from) : w.to;
+    const bond = flatBonds.find((b) => (b.a === w.from && b.b === to) || (b.b === w.from && b.a === to));
+    if (bond) bond.wedge = { narrow: w.from, stereo: w.stereo };
+  }
+  const read = readStereo(flat, flatBonds).tetra;
+  return [...given].flatMap(([c, t]) => {
+    const u = read.get(c);
+    return u && sameConfiguration(t, u, (n) => (n === hOf.get(c) ? -1 : n)) ? [] : [`${input.atoms[c].el}${c}: read flat, ${u ? "the other configuration" : "no configuration shown"}`];
+  });
+}

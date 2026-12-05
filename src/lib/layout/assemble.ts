@@ -1050,8 +1050,11 @@ function placeChild(
   // (a metal's bond to a ligand drawn longer, as it is: room for the
   // ligands; a pi system across a metal's bond, its centre at the star)
   const pi = openPi(mol, a);
+  // (a group's first bond off a ring system drawn by its forms, as long as that drawing set it)
   const length =
-    pi && pi[0] === child
+    heldExits.get(child) === a && exitLengths.has(child)
+      ? exitLengths.get(child)!
+      : pi && pi[0] === child
       ? pi.length === 2
         ? 0.5
         : 1 / 3
@@ -1238,8 +1241,24 @@ export function sideAtoms(mol: Molecule, from: number, to: number): number[] {
 
 /** Turns the atoms `side` about the atom at `pivot` by `angle`. */
 export function turnSide(pos: Grown, side: readonly number[], pivot: Point, angle: number): void {
+  // (a group's first bond off a ring system drawn by its forms keeps the direction that drawing gave it: never turned about the system's
+  // atom)
+  for (const v of side) {
+    const from = heldExits.get(v);
+    if (from == null || side.includes(from)) continue;
+    const at = pos.get(from);
+    if (at && Math.hypot(at.x - pivot.x, at.y - pivot.y) < 1e-9) return;
+  }
   for (const v of side) pos.set(v, add(pivot, rotate(sub(pos.get(v)!, pivot), angle)));
 }
+
+/**
+ * While a molecule is laid out (engine `laidOut`), each group's first atom off a ring system drawn by its forms (cageForms), with the
+ * system's atom it hangs from - its bond held in the direction the drawing gave it - and, where that drawing set the bond longer or
+ * shorter than one, its length. Empty between layouts.
+ */
+export const heldExits = new Map<number, number>();
+export const exitLengths = new Map<number, number>();
 
 /** Moves the atoms `side` along the bond from `from` to `to` by `by`: stretching it. */
 export function stretchSide(pos: Grown, side: readonly number[], from: Point, to: Point, by: number): void {

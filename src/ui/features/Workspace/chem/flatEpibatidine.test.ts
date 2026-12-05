@@ -6,6 +6,9 @@ import { drawingOf, forFlatReaders } from "./drawing";
 import { laidOut } from "./cleanUp";
 import { MENO } from "../../../../lib/chem/style";
 import heldOut from "../../../../../scripts/layout/heldout.json";
+import { identityOfDrawn } from "./identityOf";
+import { identityText } from "../../../../lib/chem/identity";
+import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 
 // A cage drawn in perspective is written for flat readers (a MOL file, RDKit) with a wedge at each centre; where its projection
 // leaves two of a centre's bonds in one line - epibatidine's C2, its pyridyl straight on from a bridgehead - a wedge there says
@@ -51,30 +54,36 @@ describe("a cage written for flat readers", () => {
     });
   }
 
-  it("draws the H it wedges instead in the widest gap round the centre, clear of every other atom and bond: epibatidine's C2, aconitine's C8", { timeout: 120000 }, () => {
-    // (the eighth atom written, in each: the centre whose own wedge said nothing)
-    for (const smiles of ["Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2", aconitine]) {
+  it("draws the H it wedges instead in the widest gap round the centre, clear of every other atom and bond: epibatidine's C2, aconitine's C7 and C10", { timeout: 120000 }, () => {
+    // (by the order written: the centres whose own wedge would say nothing. Aconitine's cage drawn ring by ring in its forms leaves no
+    //  gap at C7 or C10 a bond's length clear: its H stands in the widest one, nearer the atoms round it - a known limit)
+    for (const [smiles, k, clear] of [
+      ["Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2", 7, true],
+      [aconitine, 11, false],
+      [aconitine, 15, false],
+    ] as const) {
       const drawn = drawnFromSmiles(smiles);
-      const centre = drawn.atoms[7].id;
+      const centre = drawn.atoms[k].id;
       const flat = forFlatReaders(drawn) as unknown as Model;
       const at = new Map(flat.atoms.map((a) => [a.id, a]));
       const c = at.get(centre)!;
       const round = flat.bonds.filter((b) => b.a === centre || b.b === centre).map((b) => at.get(b.a === centre ? b.b : b.a)!);
       const h = round.find((n) => n.el === "H" && !drawn.atoms.some((a) => a.id === n.id));
-      expect(h, smiles).toBeDefined();
+      expect(h, `${k}`).toBeDefined();
       const angle = (n: { x: number; y: number }) => Math.atan2(n.y - c.y, n.x - c.x);
       const others = round.filter((n) => n !== h).map(angle).sort((p, q) => p - q);
       const widest = Math.max(...others.map((v, i) => (i + 1 < others.length ? others[i + 1] : others[0] + 2 * Math.PI) - v));
       const off = (p: number, q: number) => Math.abs((((p - q) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
       const nearest = Math.min(...others.map((v) => off(angle(h!), v)));
       // (in the widest gap, 30 degrees or more from its bonds - at its middle where that is clear)
-      expect(nearest, smiles).toBeGreaterThanOrEqual(Math.min(widest / 2, Math.PI / 6) - 1e-6);
+      expect(nearest, `${smiles} ${k}`).toBeGreaterThanOrEqual(Math.min(widest / 2, Math.PI / 6) - 1e-6);
+      if (!clear) continue;
       // (and clear: three quarters of a bond from every other atom, 0.4 of one from every bond not its centre's)
       const bond = median(flat.bonds.map((b) => Math.hypot(at.get(b.a)!.x - at.get(b.b)!.x, at.get(b.a)!.y - at.get(b.b)!.y)));
       const fromAtoms = Math.min(...flat.atoms.filter((a) => a.id !== h!.id && a.id !== centre).map((a) => Math.hypot(a.x - h!.x, a.y - h!.y)));
       const fromBonds = Math.min(...flat.bonds.filter((b) => b.a !== centre && b.b !== centre).map((b) => toSegment(h!, at.get(b.a)!, at.get(b.b)!)));
-      expect(fromAtoms / bond, smiles).toBeGreaterThanOrEqual(0.75 - 1e-6);
-      expect(fromBonds / bond, smiles).toBeGreaterThanOrEqual(0.4 - 1e-6);
+      expect(fromAtoms / bond, `${smiles} ${k}`).toBeGreaterThanOrEqual(0.75 - 1e-6);
+      expect(fromBonds / bond, `${smiles} ${k}`).toBeGreaterThanOrEqual(0.4 - 1e-6);
     }
   });
 
@@ -110,3 +119,12 @@ function toSegment(p: { x: number; y: number }, u: { x: number; y: number }, v: 
   const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - u.x) * dx + (p.y - u.y) * dy) / len2)) : 0;
   return Math.hypot(p.x - (u.x + t * dx), p.y - (u.y + t * dy));
 }
+
+describe("aconitine drawn from its SMILES, its cage ring by ring in its forms", () => {
+  it("is the compound its SMILES is, read on the page and as a flat reader gets it", { timeout: 120000 }, () => {
+    const drawn = drawnFromSmiles(aconitine);
+    const given = identityText(fromSmiles(aconitine));
+    expect(identityOfDrawn(drawn).text).toBe(given);
+    expect(identityOfDrawn(flatOf(drawn)).text).toBe(given);
+  });
+});

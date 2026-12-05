@@ -200,7 +200,8 @@ describe("a six-membered ring fused on a bond to a cage", () => {
     const mol = perceive(g);
     const sys = mol.systems[0];
     const ring = mol.rings.find((r) => r.length === 6 && r.includes(1))!;
-    const axial = axialOut(mol, sys, ring, solidOf(mol, sys));
+    // (axial in the solid the drawing is made from: a system drawn by its forms, its solid found from the system alone - cageForms)
+    const axial = axialOut(mol, sys, ring, solidOf(mol, sys, true));
     expect(axial.length).toBeGreaterThan(0);
     const angle = (ax: number, ay: number, bx: number, by: number) =>
       (Math.acos(Math.abs(ax * bx + ay * by) / Math.hypot(ax, ay) / Math.hypot(bx, by)) * 180) / Math.PI;
