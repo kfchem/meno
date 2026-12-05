@@ -736,9 +736,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     if (out.length === 2) swaps.push([a, out[0], out[1]]);
   }
   // The rest of each group off a system drawn by its forms - past its first atom - set clear: of the mirrorings of a group's side across
-  // one of its single bonds, and of a marked group's slides along its own first bond (0.85 to 1.5 long, its direction and so its reading
-  // the same), the one that lowers what the drawing misreads, then its faults (cageForms `formFaults`), then its crossings - again until
-  // none does; of slides alike on those, the length nearest one. A mirroring moves neither the system nor a group's first atom, so the
+  // one of its single bonds, and of the slides of a group on a wedge, on hashes, or plain on an envelope seen from the side along its own
+  // first bond (0.85 to 1.5 long, its direction and so its reading the same), the one that lowers what the drawing misreads, then its
+  // faults (cageForms `formFaults`), then its crossings - again until none does; of slides alike on those, the length nearest one. A mirroring moves neither the system nor a group's first atom, so the
   // centres read alike in every one: read once.
   const restOfGroups = (i: number, piece: number[], start: Grown, flipsHere: [number, number][], rule: FormsInfo): Grown => {
     const sysAtoms = mol.systems[i].atoms;
@@ -756,7 +756,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const [from, to] = beyondB <= beyondA ? [a, b] : [b, a];
       return !sideAtoms(mol, from, to).some((x) => sysSet.has(x));
     });
-    const slides = rule.wedges
+    const slides = [...rule.wedges, ...rule.exits.filter((x) => x.how === "plain")]
       .filter((w) => w.to >= 0 && !sysSet.has(w.to))
       .map((w) => ({ from: w.from, to: w.to, beyond: [w.to, ...sideAtoms(mol, w.from, w.to).filter((x) => x !== w.to)] }));
     // (and a group's atom beyond its first, turned with what lies beyond it about the atom before it - 30, 60 or 90 degrees either way:

@@ -503,17 +503,24 @@ they hang from.
   ring from the root, each next ring's form and place are those that keep
   the drawing open: no atom on another or on a bond. Its depth is the forms' own, a
   bond passing behind another drawn broken where it passes. Each
-  stereocentre of the system is shown one of three ways:
+  stereocentre of the system is shown one of four ways:
   - on a chair, its groups plain, axial and equatorial, read by the
     chair's depth - where the two free places at it stand at least 24
     degrees apart, so that a reader sees which is which;
+  - on an envelope seen from the side, every ring of its own drawn so, its
+    group's first bond plain, read by the drawing's depth as a chair's
+    groups are - leaving the centre the clearest way, where a mark would
+    otherwise go, and the centre at its own depth in the solid, where that
+    depth reads as given (aconitine's C6, its OMe plain toward the lower
+    left: a chemist reads that ring in perspective, as the chair);
   - where a chair is fused on at it, by the depth of the two rings;
-  - anywhere else, by a wedge or hashes on its group's first bond, chosen
+  - anywhere else - on a ring laid flat or an envelope seen from the
+    front - by a wedge or hashes on its group's first bond, chosen
     so that the centre reads as given both ways it is read: flat, its
     depth dropped, as a reader of a page or of a file reads a wedge; and
-    with the depth the drawing keeps, as Meno reads the page (C6 of
-    aconitine hashed toward the lower left, C14's ester O straight down
-    below ring C, C15's OH up on a wedge). Where the centre's own depth in
+    with the depth the drawing keeps, as Meno reads the page (aconitine's
+    C14 ester O hashed straight down below ring C, C13's OH and C16's OMe
+    hashed to the right, C15's OH up on a wedge). Where the centre's own depth in
     the solid would read otherwise with its mark, a centre with two ring
     bonds is set at the middle of its two ring neighbours' depths, the two
     bonds then rising and falling alike and saying no more than the mark
@@ -521,8 +528,9 @@ they hang from.
 
   The system's bonds are all plain; no H is drawn at its centres. The rest
   of each group - its atoms after the first - is laid out as on any
-  drawing, then eased: a group turned over, a marked group's first bond
-  made longer or shorter (from 0.85 to 1.5 bonds, its direction kept, the
+  drawing, then eased: a group turned over, the first bond of a group on
+  a wedge, on hashes or plain on an envelope seen from the side made
+  longer or shorter (from 0.85 to 1.5 bonds, its direction kept, the
   length nearest 1 that reads), and an atom beyond a group's first turned
   about the atom before it, 30, 60 or 90 degrees either way; it keeps the
   depth of the group's first atom.
@@ -534,7 +542,7 @@ they hang from.
   its depth shows; each mark read flat). A centre read otherwise either
   way is a fault, and the system is drawn as it was before, a solid or
   flat. A fault is: a ring of five or six with no
-  form; a stereocentre of the system shown by none of the three ways; a
+  form; a stereocentre of the system shown by none of the four ways; a
   label on a bond or another label, or two labels whose letters stand
   nearer than a quarter of a bond (two OH side by side read as one word;
   aconitine's nearest two stand about a third of a bond apart); a bond
@@ -564,14 +572,18 @@ they hang from.
   - a cage with no ring that can be a chair is not drawn by forms, nor a
     lone cage (a tropane, camphor), nor a system with a ring that must lie
     flat - an aromatic ring or a double bond in it (gelsemine's oxindole);
-  - a marked centre's three bonds may all lie on one side of a line
-    through it, its H unshown, where its rings leave no room on the other
-    side: aconitine's C6, its two ring bonds and its hashed OMe within half
-    a turn. It reads as given, but such a centre is less clear than one
+  - a centre's three bonds may all lie on one side of a line through it,
+    its H unshown, where its rings leave no room on the other side:
+    aconitine's C6, its two ring bonds and its plain OMe within half a
+    turn. It reads as given, but such a centre is less clear than one
     with a bond on each side;
-  - written to a file for a reader of wedges only, a centre shown by a
-    chair's depth gets a wedge as any perspective drawing does, and where a
-    wedge on its bonds would say nothing, an H drawn and wedged: in
+  - aconitine's C6 OMe is a short bond, 0.85 of a bond, and its methyl,
+    behind the bond C4-C19, is drawn in two pieces either side of the
+    break;
+  - written to a file for a reader of wedges only, a centre shown by the
+    depth of a chair or of an envelope seen from the side gets a wedge as
+    any perspective drawing does (aconitine's C6: hashes on its OMe), and
+    where a wedge on its bonds would say nothing, an H drawn and wedged: in
     aconitine those H's, at C7 and C10, stand nearer the atoms round them
     than a bond's length, there being no wider gap.
 - **When a flat drawing gives way.** A flat drawing whose only faults are

@@ -12,9 +12,11 @@
  *
  * Each centre is then read one way: (A) an atom of a chair form whose two free positions stand at least 24 degrees apart - its groups
  * plain in their axial and equatorial positions; (C) an atom where a chair form is fused on, one position free - read from the forms;
- * (B) every other centre with a group - its group leaves the cage the clearest way, on a wedge or hashes chosen so that the mark, read
- * flat as any wedge is read, says the centre as it is. The layout (engine `layoutSystem`) chooses among the drawings offered by what
- * hangs from them, and takes the result only where it has no fault (engine `ruleFaults`); anything else is drawn as before.
+ * (D) an atom of an envelope seen from the side alone, its group's first bond leaving it the clearest way - that bond plain, read by the
+ * drawing's depth as a chair's groups are, where that reading says the centre as it is; (B) every other centre with a group - its group
+ * leaves the cage the clearest way, on a wedge or hashes chosen so that the mark, read flat as any wedge is read, says the centre as it
+ * is. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
+ * has no fault (engine `ruleFaults`); anything else is drawn as before.
  */
 import { segmentsCross, type Point } from "./geometry";
 import { markFaults } from "./marksRead";
@@ -41,8 +43,8 @@ import {
   type Vec3,
 } from "./cage";
 
-/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, or none. */
-export type CentreMeans = "A" | "B" | "C" | "none";
+/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, or none. */
+export type CentreMeans = "A" | "B" | "C" | "D" | "none";
 
 /** How far apart, in degrees, a chair form's atom's two free positions must stand for its groups to be read by their positions. */
 const POSITIONS_APART_DEG = 24;
@@ -224,7 +226,7 @@ export type FormsInfo = {
   forms: { ring: number[]; form: string; kind: string }[];
   wedges: { from: number; to: number; stereo: "up" | "down" }[];
   read: { atom: number; how: CentreMeans; angle?: number; forms: string[]; mark?: "wedge" | "hashes"; deg?: number; len?: number }[];
-  exits: { from: number; to: number; deg: number; how: "axial" | "equatorial" | "snapped" | "free" | "marked"; len?: number }[];
+  exits: { from: number; to: number; deg: number; how: "axial" | "equatorial" | "snapped" | "free" | "marked" | "plain"; len?: number }[];
 };
 
 /** Weighted least squares by the normal equations (small systems). */
@@ -1185,7 +1187,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         return readsAs(d, placedHere, mark, mid) ? mid : null;
       };
       /** Whether the centre reads as given: flat (`zc` null), or with the drawing's depth and the centre at depth `zc`. */
-      const readsAs = (d: Marked, placedHere: Map<number, Point>, mark: { to: number; stereo: "up" | "down" }, zc: number | null) => {
+      const readsAs = (d: Marked, placedHere: Map<number, Point>, mark: { to: number; stereo: "up" | "down" } | null, zc: number | null) => {
         const ids = [...atoms, ...placedHere.keys()];
         const local = new Map(ids.map((a, k) => [a, k]));
         const at = (a: number) => (index.has(a) ? pts[index.get(a)!] : placedHere.get(a)!);
@@ -1193,7 +1195,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         for (const a of ids) for (const b of mol.neighbours[a]) if (a < b && local.has(b)) {
           const bi = mol.bondIndex.get(`${a},${b}`)!;
           const bond: DrawnBond = { a: local.get(a)!, b: local.get(b)!, order: mol.bonds[bi].order };
-          if ((a === d.a && b === mark.to) || (b === d.a && a === mark.to)) bond.wedge = { narrow: local.get(d.a)!, stereo: mark.stereo };
+          if (mark && ((a === d.a && b === mark.to) || (b === d.a && a === mark.to))) bond.wedge = { narrow: local.get(d.a)!, stereo: mark.stereo };
           bondsD.push(bond);
         }
         const drawnA: DrawnAtom[] = ids.map((a) => {
@@ -1206,6 +1208,9 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         const back = { neighbours: u.neighbours.map((k) => (k < 0 ? k : ids[k])), volume: u.volume };
         return sameConfiguration(mol.tetra.get(d.a)! as Configuration, back as Configuration);
       };
+      // (a centre's own depth in the solid, as the solid gives it before any mark asks it moved)
+      const solidDepth = new Map(deferred.map((d) => [d.a, depth.get(d.a)!]));
+      const own = (d: Marked) => solidDepth.get(d.a)!;
       const todo = [...deferred];
       while (todo.length) {
         // (the centre with the fewest clean ways first)
@@ -1221,7 +1226,7 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         const markTo = ks[0];
         const placedHere = new Map<number, Point>();
         const m = hints.get(d.a) ?? new Map<number, Point>();
-        const put = (b: number, cd: Way, how: "free" | "marked") => {
+        const put = (b: number, cd: Way, how: "free" | "marked" | "plain") => {
           placedHere.set(b, cd.Q);
           m.set(b, cd.Q);
           firstAtoms.push({ i: d.i, b, p: cd.Q });
@@ -1250,6 +1255,16 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         if (!chosen) {
           placedHere.set(markTo, cands[0].Q);
           chosen = { cd: cands[0], stereo: solidMark };
+        }
+        // (D: a centre of an envelope seen from the side alone - every ring of its own drawn so - shown in perspective as a chair's centre
+        // is: its group's bond where the mark would go, plain, the centre at its own depth in the solid and read by the drawing's depth)
+        const onSideEnvelope = d.forms.length > 0 && d.forms.every((f) => f === "envelope from the side");
+        if (onSideEnvelope && readsAs(d, placedHere, null, own(d))) {
+          depth.set(d.a, own(d));
+          put(markTo, chosen.cd, "plain");
+          hints.set(d.a, m);
+          read.push({ atom: d.a, how: "D", forms: d.forms, deg: Math.round(degOf(chosen.cd.c)), len: chosen.cd.L });
+          continue;
         }
         put(markTo, chosen.cd, "marked");
         hints.set(d.a, m);

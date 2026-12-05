@@ -93,20 +93,32 @@ for (const [name, smiles, a, g] of [
       expect(Object.values(RINGS(a)).map((r) => formOf(without, r))).not.toEqual(Object.values(RINGS(a)).map((r) => formOf(out, r)));
     });
 
-    it("marks the five centres no chair shows - C6, C13, C14, C16 hashes, C15 a wedge - and nothing else", () => {
+    it("marks the four centres on rings laid flat or on the envelope seen from the front - C13, C14, C16 hashes, C15 a wedge - and nothing else", () => {
       const marks = out.wedges.map((w) => `${w.from}>${w.to}:${w.stereo}`).sort();
-      expect(marks).toEqual(
-        [`${a.C6}>${g.C6}:down`, `${a.C13}>${g.C13}:down`, `${a.C14}>${g.C14}:down`, `${a.C16}>${g.C16}:down`, `${a.C15}>${g.C15}:up`].sort(),
-      );
+      expect(marks).toEqual([`${a.C13}>${g.C13}:down`, `${a.C14}>${g.C14}:down`, `${a.C16}>${g.C16}:down`, `${a.C15}>${g.C15}:up`].sort());
       expect(out.hydrogens).toEqual([]);
-      // (C6's OMe on hashes toward the lower left; C14's ester O straight down, below ring C; C13's OH, C16's OMe hashed to the right; C15's
-      //  OH up on a wedge)
-      expect(deg(out, a.C6, g.C6)).toBeCloseTo(195, 3);
+      // (C14's ester O straight down, below ring C; C13's OH, C16's OMe hashed to the right; C15's OH up on a wedge)
       expect(deg(out, a.C14, g.C14)).toBeCloseTo(270, 3);
       expect(out.y[g.C14]).toBeLessThan(Math.min(...RINGS(a)["ring C"].map((i) => out.y[i])));
       expect(deg(out, a.C13, g.C13)).toBeCloseTo(345, 3);
       expect(deg(out, a.C15, g.C15)).toBeCloseTo(90, 3);
       expect(deg(out, a.C16, g.C16)).toBeCloseTo(15, 3);
+    });
+
+    it("shows C6, on the envelope seen from the side, as a chair's centre is: its OMe plain toward the lower left, read by the drawing's depth", () => {
+      // (no wedge, no hashes and no H at C6; its O at C6's depth, the methyl too)
+      expect(out.wedges.filter((w) => w.from === a.C6 || w.to === a.C6)).toEqual([]);
+      expect(out.bold.concat(out.toward).filter(([p, q]) => p === g.C6 || q === g.C6)).toEqual([]);
+      expect(deg(out, a.C6, g.C6)).toBeCloseTo(195, 3);
+      expect(out.depth[g.C6]).toBeCloseTo(out.depth[a.C6]!, 9);
+      // (and in the drawing as written for a reader of wedges alone, the writer's own mark at C6: hashes on its OMe, the OMe lying behind)
+      const atoms: DrawnAtom[] = input.atoms.map((at, i) => ({ x: out.x[i], y: out.y[i], el: at.el, hs: at.hs ?? 0, ...(out.depth[i] != null ? { z: out.depth[i]! } : {}), ...(out.solid[i] && at.tetra ? { centre: true } : {}) }));
+      const bonds: DrawnBond[] = input.bonds.map(({ a: p, b: q, order }) => {
+        const w = out.wedges.find((x) => (x.from === p && x.to === q) || (x.from === q && x.to === p));
+        return { a: p, b: q, order, ...(w ? { wedge: { narrow: w.from, stereo: w.stereo } } : {}) };
+      });
+      const given = new Map(input.atoms.flatMap((at, i) => (at.tetra ? [[i, at.tetra] as const] : [])));
+      expect(wedgesForFlat(atoms, bonds, given).wedges.filter((w) => w.from === a.C6)).toEqual([{ from: a.C6, to: g.C6, stereo: "down" }]);
     });
 
     it("draws the skeleton plain - no wedge, bold or hashed bond on it - and the groups on ring A's chair plain, axial or equatorial", () => {
@@ -165,8 +177,8 @@ for (const [name, smiles, a, g] of [
     it("draws each mark so that it reads: three hash marks or more by the label, the bond lengthened where it passes behind a ring bond", () => {
       const len = (p: number, q: number) => Math.hypot(out.x[q] - out.x[p], out.y[q] - out.y[p]);
       const L = len(a.C1, a.C2);
-      // (C14's ester O 1.45 bonds down, ring C's bond crossing its upper part; C6's OMe, a short hashed bond, 0.85, given three hashes;
-      //  C13's and C16's 1.1 - at 1, a hashed bond to a label shows two marks)
+      // (C14's ester O 1.45 bonds down, ring C's bond crossing its upper part; C6's OMe plain, 0.85, its methyl behind C4-C19 in two pieces
+      //  long enough to see; C13's and C16's 1.1 - at 1, a hashed bond to a label shows two marks)
       expect(len(a.C14, g.C14) / L).toBeCloseTo(1.45, 2);
       expect(len(a.C6, g.C6) / L).toBeCloseTo(0.85, 2);
       expect(len(a.C13, g.C13) / L).toBeCloseTo(1.1, 2);
@@ -233,7 +245,7 @@ describe("aconitine's kin", () => {
       const input = fromSmiles(smiles);
       const out = layout2D(input);
       expect(out).not.toEqual(layout2DWithoutForms(input));
-      expect(out.wedges.map((w) => w.stereo).sort()).toEqual(["down", "down", "down", "down", "up"]);
+      expect(out.wedges.map((w) => w.stereo).sort()).toEqual(["down", "down", "down", "up"]);
       expect(misreadCentres(input, out)).toEqual([]);
     });
   }
