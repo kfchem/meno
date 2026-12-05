@@ -27,6 +27,7 @@ import { freeCorners } from "../chem/perception/stereo/senses";
 import { SHARED_WITH_A_DOUBLE_BOND } from "../chem/perception/stereo/lonePairs";
 import { ringsAlike } from "./rings";
 import { parity, volumeSign } from "../chem/perception/stereo/geometry";
+import type { FormsInfo } from "./cageForms";
 
 export type Vec3 = [number, number, number];
 
@@ -288,6 +289,8 @@ export type CageView = {
   other?: Omit<CageView, "other">;
   /** As good as the best view by the system's own measure: chosen among with no margin, by what hangs from it. */
   tied?: true;
+  /** Drawn ring by ring in clean forms (cageForms): what that drawing says beyond its places. */
+  rule?: FormsInfo;
 };
 
 /**
@@ -347,7 +350,7 @@ function look(
  * beside one with a lone pair to share - an amide's or a guanidine's N,
  * an ester's O; tetrahedral otherwise.
  */
-function bondAngle(mol: Molecule, a: number): number {
+export function bondAngle(mol: Molecule, a: number): number {
   const orders = mol.neighbours[a].map((b) => orderOf(mol, a, b));
   if (orders.includes(3) || orders.filter((o) => o === 2).length >= 2 || mol.straight.has(a)) return Math.PI;
   if (orders.includes(2)) return (2 * Math.PI) / 3;
@@ -475,19 +478,21 @@ function targetsOf(mol: Molecule, atoms: readonly number[], index: Map<number, n
  * all with its atoms in the order the structure gives, so the same solid
  * comes out in any order of the atoms.
  */
-function embed(mol: Molecule, atoms: number[]): Vec3[] {
+export function embed(mol: Molecule, atoms: number[], own = false): Vec3[] {
   // (found once for a ring system: it is asked for again and again - and
   // by what it is found from, not by the molecule object, since a drawing
   // read back is perceived anew, its cage the same: tetrodotoxin's solid
   // found anew for each of its read-backs was half its Clean-up)
-  const key = `${contentOf(mol)}|${[...atoms].sort((p, q) => p - q).join(",")}`;
+  const key = `${own ? "own|" : ""}${contentOf(mol)}|${[...atoms].sort((p, q) => p - q).join(",")}`;
   let solid = solids.get(key);
   if (!solid) {
     // (found with the atoms in the order the structure gives - its scatter
     // starts and its easing go atom by atom - and handed back in the
-    // caller's: the same solid whatever order the atoms come in)
-    const canon = [...atoms].sort(byStructure(mol));
-    const found = embedAnew(mol, canon, new Map(canon.map((a, i) => [a, i])));
+    // caller's: the same solid whatever order the atoms come in. `own`: in
+    // the order the system's own structure gives (`bySystem`), so that what
+    // hangs from it - a group written out or as its label - finds the same solid)
+    const canon = [...atoms].sort(own ? bySystem(mol, atoms) : byStructure(mol));
+    const found = embedAnew(mol, canon, new Map(canon.map((a, i) => [a, i])), own ? OWN_STARTS : STARTS);
     solid = new Map(canon.map((a, i) => [a, found[i]]));
     solids.set(key, solid);
     if (solids.size > KEPT_SOLIDS) solids.delete(solids.keys().next().value!);
@@ -495,14 +500,39 @@ function embed(mol: Molecule, atoms: number[]): Vec3[] {
   return atoms.map((a) => solid.get(a)!);
 }
 
+/**
+ * Two atoms of a ring system compared by the system's own structure: each atom's element, its bonds within the system and its bonds in
+ * all, refined round the system's bonds until the classes no longer split; then by the whole structure (`byStructure`) only where the
+ * system leaves two atoms alike. What hangs from the system - a group written out or as its label - does not change this order.
+ */
+export function bySystem(mol: Molecule, atoms: readonly number[]): (p: number, q: number) => number {
+  const inside = new Set(atoms);
+  const within = (a: number) => mol.neighbours[a].filter((b) => inside.has(b));
+  const classesOf = (keys: Map<number, string>) => {
+    const sorted = [...new Set(keys.values())].sort();
+    return new Map([...keys].map(([a, k]) => [a, sorted.indexOf(k)]));
+  };
+  let cls = classesOf(new Map(atoms.map((a) => [a, `${mol.el[a]}|${within(a).length}|${mol.neighbours[a].length}`])));
+  for (let count = new Set(cls.values()).size; ; ) {
+    const c = cls;
+    const next = classesOf(new Map(atoms.map((a) => [a, `${c.get(a)}|${within(a).map((b) => c.get(b)!).sort((x, y) => x - y).join(",")}`])));
+    const now = new Set(next.values()).size;
+    cls = next;
+    if (now === count) break;
+    count = now;
+  }
+  const whole = byStructure(mol);
+  return (p, q) => cls.get(p)! - cls.get(q)! || whole(p, q);
+}
+
 /** The solids found so far, by what each is found from (`contentOf`) and its system's atoms; the oldest let go first. */
 const solids = new Map<string, Map<number, Vec3>>();
 
 /** How many solids are kept (`solids`). */
-const KEPT_SOLIDS = 64;
+export const KEPT_SOLIDS = 64;
 
 /** Everything a solid is found from, as a key: each atom's element, each bond and its order, each centre's configuration, the atoms asked to be straight. */
-function contentOf(mol: Molecule): string {
+export function contentOf(mol: Molecule): string {
   let content = contents.get(mol);
   if (content == null) {
     const bond = (b: Molecule["bonds"][number]) => `${b.a}-${b.b}:${b.order}${b.stereo ? `:${b.stereo.refs.join(".")}${b.stereo.cis ? "c" : "t"}` : ""}`;
@@ -515,7 +545,7 @@ function contentOf(mol: Molecule): string {
 
 const contents = new WeakMap<Molecule, string>();
 
-function embedAnew(mol: Molecule, atoms: number[], index: Map<number, number>): Vec3[] {
+function embedAnew(mol: Molecule, atoms: number[], index: Map<number, number>, starts = STARTS): Vec3[] {
   const hop = hops(mol, atoms);
   const T = targetsOf(mol, atoms, index, hop);
   const D = hop.map((row, i) => row.map((h, j) => T.d[i][j] ?? span(h)));
@@ -528,7 +558,7 @@ function embedAnew(mol: Molecule, atoms: number[], index: Map<number, number>): 
   let best: Vec3[] = rough;
   let bestMiss = Infinity;
   const size = Math.cbrt(atoms.length);
-  for (let k = 0; k < STARTS; k++) {
+  for (let k = 0; k < starts; k++) {
     const scatter = (i: number, c: number) => size * Math.sin(12.9898 * (i + 1) + 78.233 * (c + 1) + 37.719 * k) * Math.cos(4.1414 * (i + 1) * (k + 1) + c);
     let X = k ? rough.map((_, i) => [0, 1, 2].map((c) => scatter(i, c)) as Vec3) : rough;
     // the solid is found from distances, which cannot tell a shape from
@@ -547,6 +577,13 @@ function embedAnew(mol: Molecule, atoms: number[], index: Map<number, number>): 
 /** How many placements a solid is eased from (`embed`). */
 const STARTS = 7;
 
+/**
+ * How many placements a solid found in its system's own order (`embed`'s `own`) is eased from: enough that the one that keeps its
+ * distances best is found from them, not a nearly as good one a start happens to fall into - the solid a system is drawn by in its
+ * forms (cageForms) is then the same whatever hangs from it.
+ */
+const OWN_STARTS = 21;
+
 /** How far a solid misses its distances: each fixed one's miss squared, as hard as it is held, and each pair nearer than it may come. */
 function miss(X: Vec3[], T: Targets): number {
   let sum = 0;
@@ -559,9 +596,9 @@ function miss(X: Vec3[], T: Targets): number {
   return sum;
 }
 
-/** The solid a cage system is taken to be: its atoms' places in three dimensions. */
-export function solidOf(mol: Molecule, sys: RingSystem): Map<number, Vec3> {
-  const X = embed(mol, sys.atoms);
+/** The solid a cage system is taken to be: its atoms' places in three dimensions - `own`, as found for a system drawn by its forms (`embed`). */
+export function solidOf(mol: Molecule, sys: RingSystem, own = false): Map<number, Vec3> {
+  const X = embed(mol, sys.atoms, own);
   return new Map(sys.atoms.map((a, i) => [a, X[i]]));
 }
 
@@ -576,7 +613,7 @@ function inStructureOrder(mol: Molecule, sys: RingSystem): RingSystem {
 }
 
 /** The bonds between atoms of `index`, by their places in it, in the order of those places. */
-function bondsWithin(mol: Molecule, index: Map<number, number>): [number, number][] {
+export function bondsWithin(mol: Molecule, index: Map<number, number>): [number, number][] {
   const bonds: [number, number][] = [];
   for (const [k] of mol.bondIndex) {
     const [a, b] = k.split(",").map(Number);
@@ -816,7 +853,7 @@ const STEEP = (60 * Math.PI) / 180;
  * and `bottom` say which way each zigzag's middle points (1 a V, -1 a
  * peak), `hand` which way the front zigzag is set off from the back one.
  */
-function ringTemplate(top: number, bottom: number, hand: number): Point[] {
+export function ringTemplate(top: number, bottom: number, hand: number): Point[] {
   const c = Math.cos(LEVEL);
   const s = Math.sin(LEVEL);
   const o = { x: -hand * Math.cos(STEEP), y: -Math.sin(STEEP) };
@@ -1833,7 +1870,7 @@ export function axialOut(mol: Molecule, sys: RingSystem, ring: readonly number[]
  * tetrahedron's free corners (or, beside a double bond, the plane's), the
  * one a stereocentre's configuration asks for where there is a choice.
  */
-function outward(
+export function outward(
   mol: Molecule,
   a: number,
   i: number,
@@ -2001,14 +2038,14 @@ export function smallestSets(mol: Molecule, sys: RingSystem): number[][][] {
   return sets;
 }
 
-const dotV = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const crossV = (a: Vec3, b: Vec3): Vec3 => [
+export const dotV = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const crossV = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-const subV = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const normalise = (a: Vec3): Vec3 => {
+export const subV = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const normalise = (a: Vec3): Vec3 => {
   const l = Math.hypot(...a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
