@@ -487,6 +487,93 @@ they hang from.
   anything else that reads only wedges, is given a wedge for each centre
   the drawing shows by its depth, the drawing left as it is
   (`wedgesForFlat`; tetrodotoxin's C4 written with a wedge on its OH).
+- **A bridged system drawn ring by ring in its forms** (`cageForms.ts`).
+  A bridged system that would be drawn as a solid, with a six-membered
+  ring in it that can be a chair, is first drawn as a chemist draws
+  aconitine: one chair lying as the root, and every other ring set on it
+  in a form a reader knows - a chair lying or upright, a six-membered ring
+  laid flat, a five-membered envelope seen from the side or from the
+  front - each bond on one of the chair's own directions (15, 60, 90, 120
+  or 165 degrees, or level for a side of a five-membered ring). The forms
+  are taken from the system's solid found from the system alone: its atoms
+  ordered by the system's own structure, and eased from 21 placements, the
+  one that keeps its distances best taken - so that the same system finds
+  the same solid whatever hangs from it, a group written out or as its
+  label (Clean-up writes aconitine's esters as OAc and OBz). Ring by
+  ring from the root, each next ring's form and place are those that keep
+  the drawing open: no atom on another or on a bond. Its depth is the forms' own, a
+  bond passing behind another drawn broken where it passes. Each
+  stereocentre of the system is shown one of three ways:
+  - on a chair, its groups plain, axial and equatorial, read by the
+    chair's depth - where the two free places at it stand at least 24
+    degrees apart, so that a reader sees which is which;
+  - where a chair is fused on at it, by the depth of the two rings;
+  - anywhere else, by a wedge or hashes on its group's first bond, chosen
+    so that the centre reads as given both ways it is read: flat, its
+    depth dropped, as a reader of a page or of a file reads a wedge; and
+    with the depth the drawing keeps, as Meno reads the page (C6 of
+    aconitine hashed toward the lower left, C14's ester O straight down
+    below ring C, C15's OH up on a wedge). Where the centre's own depth in
+    the solid would read otherwise with its mark, a centre with two ring
+    bonds is set at the middle of its two ring neighbours' depths, the two
+    bonds then rising and falling alike and saying no more than the mark
+    (aconitine's C14, its ring C seen from the front).
+
+  The system's bonds are all plain; no H is drawn at its centres. The rest
+  of each group - its atoms after the first - is laid out as on any
+  drawing, then eased: a group turned over, a marked group's first bond
+  made longer or shorter (from 0.85 to 1.5 bonds, its direction kept, the
+  length nearest 1 that reads), and an atom beyond a group's first turned
+  about the atom before it, 30, 60 or 90 degrees either way; it keeps the
+  depth of the group's first atom.
+  This drawing is taken only where every ring got a form and the whole
+  drawing, its groups and labels with it, has no fault, and every centre
+  reads back as given both ways: as Meno reads the drawing, its depth
+  with it; and flat, as the drawing written for a reader of wedges alone
+  reads with its depth dropped (a wedge, or an H wedged, at each centre
+  its depth shows; each mark read flat). A centre read otherwise either
+  way is a fault, and the system is drawn as it was before, a solid or
+  flat. A fault is: a ring of five or six with no
+  form; a stereocentre of the system shown by none of the three ways; a
+  label on a bond or another label, or two labels whose letters stand
+  nearer than a quarter of a bond (two OH side by side read as one word;
+  aconitine's nearest two stand about a third of a bond apart); a bond
+  crossing one it does not pass behind; and a group bond that does not
+  read as drawn on the page in the default style: a hashed bond with fewer
+  than three marks next to its label, or a stretch of it between breaks
+  with marks in it but fewer than two (a mark is a stroke at least as long
+  as the line is wide); a wedge showing less than 0.4 of a bond whole; a
+  piece of a plain group bond either side of a break shorter than 0.2 of
+  a bond. Where no view of the system gives every ring a form and every
+  centre a way to be shown, the system is drawn as before at once.
+
+  How far it reaches: the bridged systems of aconitine's skeleton -
+  aconitine, mesaconitine, hypaconitine and jesaconitine are drawn so, the
+  same whatever the order of their atoms. A smaller bridged system with a
+  chair in it is drawn so too where its drawing has no fault (a
+  cyclohexane fused to adamantane); a molecule the rule does not take is
+  drawn exactly as before. What keeps other cages out, in a chemist's words: no
+  view of the system lets every ring take one of the forms (ginkgolide B,
+  picrotoxinin); a five-membered ring drawn in no envelope (paeoniflorin);
+  or a label or group that would lie on something, or a mark that would
+  not read (tetrodotoxin). Aconitine with an acetate for its benzoate is
+  drawn by its forms, as aconitine is.
+  Its limits:
+  - a system whose drawing by forms has a fault keeps its old drawing
+    (tetrodotoxin: a label falls on a bond);
+  - a cage with no ring that can be a chair is not drawn by forms, nor a
+    lone cage (a tropane, camphor), nor a system with a ring that must lie
+    flat - an aromatic ring or a double bond in it (gelsemine's oxindole);
+  - a marked centre's three bonds may all lie on one side of a line
+    through it, its H unshown, where its rings leave no room on the other
+    side: aconitine's C6, its two ring bonds and its hashed OMe within half
+    a turn. It reads as given, but such a centre is less clear than one
+    with a bond on each side;
+  - written to a file for a reader of wedges only, a centre shown by a
+    chair's depth gets a wedge as any perspective drawing does, and where a
+    wedge on its bonds would say nothing, an H drawn and wedged: in
+    aconitine those H's, at C7 and C10, stand nearer the atoms round them
+    than a bond's length, there being no wider gap.
 - **When a flat drawing gives way.** A flat drawing whose only faults are
   bonds a little uneven and a bond or two passing behind another where a
   bridge crosses a ring is no drawing with a fault: morphine and
