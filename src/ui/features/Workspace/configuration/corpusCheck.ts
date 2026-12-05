@@ -81,7 +81,7 @@ function labels(m: Model): string[] {
 
 export function page(model: Model) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model, nextId: 1000 });
+  doc.reset({ ...doc.getState(), model, nextId: Math.max(1000, ...model.atoms.map((a) => a.id + 1), ...model.bonds.map((b) => b.id + 1)) });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const stop = watchConfiguration(store, doc);
