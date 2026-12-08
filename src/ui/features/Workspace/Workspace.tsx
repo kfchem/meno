@@ -3304,7 +3304,7 @@ function WorkspaceContent({
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
           {/* stereo drawn without a configuration, while Meno asks about it */}
-          <OpenStereo2D atoms={noticePointed && chemAbout.length ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
+          <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
           <LabelTyping2D />
           {/* Words being written, in place */}
