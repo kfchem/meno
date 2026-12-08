@@ -60,10 +60,19 @@ fn set_bold(c: &PdfPageTextChar) -> bool {
 }
 
 /// Whether a font's name says it is bold: Bold, Semibold, Demibold, Black, Heavy - in any case, after its subset's tag; a
-/// Blackletter face (an Old English one, its name a style, not a weight) none.
+/// Blackletter face (an Old English one, its name a style, not a weight) none. Or its style, after the family's hyphen or comma,
+/// says so as type foundries shorten it in a font's name: Bd, Smbd, Blk, Hv, each a part of the style begun by a capital or a
+/// hyphen ("SerifPro-Smbd", "SerifPro-SmbdItalic", "SansStd-BdCn", "SerifPro-Smbd-Identity-H") - a Md (medium) none.
 fn bold_named(name: &str) -> bool {
-    let face = name.rsplit('+').next().unwrap_or(name).to_lowercase().replace("blackletter", "");
-    ["bold", "black", "heavy"].iter().any(|w| face.contains(w))
+    let face = name.rsplit('+').next().unwrap_or(name);
+    if ["bold", "black", "heavy"].iter().any(|w| face.to_lowercase().replace("blackletter", "").contains(w)) {
+        return true;
+    }
+    let Some((_, style)) = face.split_once(['-', ',']) else { return false };
+    style.split(|c: char| !c.is_ascii_alphanumeric()).any(|piece| {
+        let starts: Vec<usize> = piece.char_indices().filter(|&(i, c)| i == 0 || c.is_ascii_uppercase()).map(|(i, _)| i).chain([piece.len()]).collect();
+        starts.windows(2).any(|w| matches!(piece[w[0]..w[1]].to_ascii_lowercase().as_str(), "bd" | "smbd" | "blk" | "hv"))
+    })
 }
 
 /// Meno started as the PDF reader: that, and nothing else.
@@ -1148,6 +1157,13 @@ mod tests {
         for name in ["Helvetica", "ABCDEF+Arial-ItalicMT", "BOLDXY+Times-Roman", "Symbol", "", "UnifrakturBlackletter-Regular"] {
             assert!(!bold_named(name), "{name}");
         }
+        // (its style shortened, as a font's name often has it: semibold, bold, black and heavy - and medium, light, a subhead's none)
+        for name in ["ABCDEF+SerifPro-Smbd", "SerifPro-SmbdItalic", "SerifPro-SmbdSubhead", "SansStd-Bd", "QWERTY+SansStd-BdCn", "SansStd-BdIt", "SansStd-Blk", "SansStd-HvCn", "Sans,Bd", "ABCDEF+SerifPro-Smbd-Identity-H"] {
+            assert!(bold_named(name), "{name}");
+        }
+        for name in ["SerifPro-Subhead", "SansStd-Md", "SansStd-Lt", "SansStd-Rg", "SansStd-It", "Hvar-Regular", "Bdx-Roman", "SerifPro", "SMBDXY+SerifPro-Regular", "SerifPro-Regular-Identity-H"] {
+            assert!(!bold_named(name), "{name}");
+        }
     }
 
     #[test]
@@ -1179,6 +1195,57 @@ mod tests {
         let text: String = (0..n).map(code).collect();
         let bold_text: String = (0..n).filter(|&i| bold(i)).map(code).collect();
         assert_eq!(text.trim(), "see 12 here");
+        assert_eq!(bold_text, "12");
+        drop(docs);
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn a_letter_set_in_a_semibold_named_short_is_said_bold() {
+        let Ok(bindings) = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path(&library_dir())) else {
+            eprintln!("PDFium is not here: node scripts/fetch-pdfium.mjs");
+            return;
+        };
+        let pdfium: &'static Pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
+        let cache = std::env::temp_dir().join(format!("meno-pdf-smbd-{}", std::process::id()));
+        std::fs::create_dir_all(&cache).unwrap();
+        // "see 12 and 3 here": "12" in a semibold whose name shortens its style and whose descriptor gives no stem width, so that
+        // PDFium gives it no weight; "3" in a medium, which is no bold; the rest in a regular
+        let c = "BT /F1 12 Tf 72 700 Td (see ) Tj /F2 12 Tf (12) Tj /F1 12 Tf ( and ) Tj /F3 12 Tf (3) Tj /F1 12 Tf ( here) Tj ET";
+        let font = |base: &str, descriptor: u32| format!("<< /Type /Font /Subtype /Type1 /BaseFont /{base} /FirstChar 32 /LastChar 126 /Widths [{}] /FontDescriptor {descriptor} 0 R >>", "500 ".repeat(95));
+        let descriptor = |base: &str| format!("<< /Type /FontDescriptor /FontName /{base} /Flags 32 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 0 >>");
+        let pdf = pdf_of(vec![
+            (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
+            (2, "<< /Type /Pages /Kids [10 0 R] /Count 1 >>".into()),
+            (3, font("ABCDEF+SerifPro-Regular", 6)),
+            (4, font("ABCDEG+SerifPro-Smbd", 7)),
+            (5, font("ABCDEH+SerifPro-Md", 8)),
+            (6, descriptor("ABCDEF+SerifPro-Regular")),
+            (7, descriptor("ABCDEG+SerifPro-Smbd")),
+            (8, descriptor("ABCDEH+SerifPro-Md")),
+            (10, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 20 0 R >>".into()),
+            (20, format!("<< /Length {} >>\nstream\n{c}\nendstream", c.len())),
+        ]);
+        // (PDFium gives the semibold no weight of its own: its name alone says it is bold)
+        {
+            let doc = pdfium.load_pdf_from_byte_slice(&pdf, None).unwrap();
+            let page = doc.pages().get(0).unwrap();
+            let text = page.text().unwrap();
+            let chars = text.chars();
+            let one = chars.iter().find(|c| c.unicode_char() == Some('1')).unwrap();
+            assert!(!matches!(one.font_weight(), Some(PdfFontWeight::Weight600 | PdfFontWeight::Weight700Bold | PdfFontWeight::Weight800 | PdfFontWeight::Weight900)), "{:?}", one.font_weight());
+            assert!(!matches!(one.font_weight(), Some(PdfFontWeight::Custom(w)) if w >= 600), "{:?}", one.font_weight());
+        }
+        let sha = "e".repeat(64);
+        std::fs::write(cache.join(format!("{sha}.pdf")), pdf).unwrap();
+        let mut docs = HashMap::new();
+        let (head, bytes) = answer(&mut docs, pdfium, &cache, &json!({"op": "text", "sha": sha, "page": 0})).unwrap();
+        let n = head["n"].as_u64().unwrap() as usize;
+        let code = |i: usize| char::from_u32(u32::from_le_bytes(bytes[i * 24..i * 24 + 4].try_into().unwrap())).unwrap();
+        let bold = |i: usize| u32::from_le_bytes(bytes[i * 24 + 20..i * 24 + 24].try_into().unwrap()) & 1 == 1;
+        let text: String = (0..n).map(code).collect();
+        let bold_text: String = (0..n).filter(|&i| bold(i)).map(code).collect();
+        assert_eq!(text.trim(), "see 12 and 3 here");
         assert_eq!(bold_text, "12");
         drop(docs);
         let _ = std::fs::remove_dir_all(&cache);
