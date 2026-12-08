@@ -13,7 +13,8 @@ import { createWorkspaceDocument } from "../document";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import Make3dButton2D from "./Make3dButton2D";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
-import { make3dButtonAt } from "./make3dButton";
+import { make3dButtonAt, onMake3dButton } from "./make3dButton";
+import { seenBox } from "./keepInView";
 
 vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 // (what is seen of it - its face, its shadow and its letters - is not drawn here: only what takes the press)
@@ -41,6 +42,8 @@ function nothingDrawn(listeners: Map<string, Listener[]>): object {
     dataset: {},
     addEventListener: (type: string, f: Listener) => listeners.set(type, [...(listeners.get(type) ?? []), f]),
     removeEventListener: none,
+    clientWidth: 800,
+    clientHeight: 600,
     setPointerCapture: none,
     releasePointerCapture: none,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
@@ -59,7 +62,7 @@ afterEach(async () => {
  * A benzene drawn and selected whole, the canvas's middle on its 3D button; `make3d` what the button is handed. `part`: all but
  * one of its atoms selected instead, the canvas's middle where the button stands for it whole.
  */
-async function benzeneSelected(part = false) {
+async function benzeneSelected(part = false, kept = false) {
   // (the window's own listeners kept, as the button's press listens for its release there)
   const onWindow = new Map<string, Listener[]>();
   const frame = { requestAnimationFrame: () => 0, cancelAnimationFrame: () => undefined };
@@ -112,7 +115,27 @@ async function benzeneSelected(part = false) {
   camera.position.set(at.x, at.y, camera.position.z);
   camera.updateMatrixWorld();
   scene.updateMatrixWorld(true);
-  const event = (type: string, x: number) => ({ type, button: 0, buttons: type === "pointerup" ? 0 : 1, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, clientX: x, clientY: 300, offsetX: x, offsetY: 300, pointerId: 1, pointerType: "mouse", timeStamp: 1, stopPropagation: () => undefined, preventDefault: () => undefined });
+  // (the view cut off over the button's own place, as under a tab bar: zoomed so that the benzene fills it, the button above its top)
+  let py = 300;
+  if (kept) {
+    const cam = camera as THREE.OrthographicCamera;
+    cam.zoom = 100;
+    cam.position.set(at.x, 0, cam.position.z);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    for (let i = 1; i <= 200; i++) await act(async () => three!.advance(i * 50));
+    scene.updateMatrixWorld(true);
+    const view = seenBox(cam, 800, 600, 0)!;
+    expect(at.y).toBeGreaterThan(view.y1);
+    // (where it is drawn, as the page takes a press there: the rows of the screen on it, at the middle of its column)
+    const rows: number[] = [];
+    for (let y = 0; y < 600; y++) if (onMake3dButton(store, { x: at.x, y: cam.position.y + (300 - y) / cam.zoom })) rows.push(y);
+    expect(rows.length).toBeGreaterThan(0);
+    py = (rows[0] + rows[rows.length - 1]) / 2;
+    // (drawn inside the view, not over its top edge where its natural place is)
+    expect(cam.position.y + (300 - py) / cam.zoom).toBeLessThan(view.y1);
+  }
+  const event = (type: string, x: number) => ({ type, button: 0, buttons: type === "pointerup" ? 0 : 1, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, clientX: x, clientY: py, offsetX: x, offsetY: py, pointerId: 1, pointerType: "mouse", timeStamp: 1, stopPropagation: () => undefined, preventDefault: () => undefined });
   const fire = (type: string, x: number) =>
     act(() => {
       for (const f of listeners.get(type) ?? []) f(event(type, x));
@@ -124,7 +147,7 @@ async function benzeneSelected(part = false) {
     if (x !== 400) fire("pointermove", x);
     fire("pointerup", x);
   };
-  return { st, selected, make3d, press };
+  return { st, selected, make3d, press, seen: () => py };
 }
 
 describe("a press on the 3D button of a selection", () => {
@@ -149,5 +172,11 @@ describe("a press on the 3D button of a selection", () => {
     const { make3d, press } = await benzeneSelected(true);
     press();
     expect(make3d).not.toHaveBeenCalled();
+  });
+
+  it("where the view has brought it in from over its top edge, a press on it where it is drawn is its press", async () => {
+    const { make3d, press } = await benzeneSelected(false, true);
+    press();
+    expect(make3d).toHaveBeenCalledTimes(1);
   });
 });
