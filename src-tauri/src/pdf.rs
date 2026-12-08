@@ -59,12 +59,14 @@ fn set_bold(c: &PdfPageTextChar) -> bool {
     heavy || bold_named(&c.font_name())
 }
 
-/// Whether a font's name says it is bold: Bold, Semibold, Demibold, Black, Heavy - in any case, after its subset's tag; a
-/// Blackletter face (an Old English one, its name a style, not a weight) none. Or its style, after the family's hyphen or comma,
-/// says so as type foundries shorten it in a font's name: Bd, Smbd, Blk, Hv, each a part of the style begun by a capital or a
-/// hyphen ("SerifPro-Smbd", "SerifPro-SmbdItalic", "SansStd-BdCn", "SerifPro-Smbd-Identity-H") - a Md (medium) none.
+/// Whether a font's name says it is bold: Bold, Semibold, Demibold, Black, Heavy - in any case, after its subset's tag and before
+/// a suffix a PDF's maker may add after a "+" ("ABCDEF+Arial-Bold+22"); a Blackletter face (an Old English one, its name a style,
+/// not a weight) none. Or its style, after the family's hyphen or comma, says so as type foundries shorten it in a font's name:
+/// Bd, Smbd, Blk, Hv, each a part of the style begun by a capital or a hyphen ("SerifPro-Smbd", "SerifPro-SmbdItalic",
+/// "SansStd-BdCn", "SerifPro-Smbd-Identity-H") - a Md (medium) none.
 fn bold_named(name: &str) -> bool {
-    let face = name.rsplit('+').next().unwrap_or(name);
+    // (the face: the first part between "+" signs that is no subset's tag, six capitals)
+    let face = name.split('+').find(|s| !(s.len() == 6 && s.bytes().all(|b| b.is_ascii_uppercase()))).unwrap_or("");
     if ["bold", "black", "heavy"].iter().any(|w| face.to_lowercase().replace("blackletter", "").contains(w)) {
         return true;
     }
@@ -1164,6 +1166,13 @@ mod tests {
         for name in ["SerifPro-Subhead", "SansStd-Md", "SansStd-Lt", "SansStd-Rg", "SansStd-It", "Hvar-Regular", "Bdx-Roman", "SerifPro", "SMBDXY+SerifPro-Regular", "SerifPro-Regular-Identity-H"] {
             assert!(!bold_named(name), "{name}");
         }
+        // (a suffix a PDF's maker added after a "+": the style before it is read)
+        for name in ["ABCDEF+SansStd-Bold+22", "ABCDEF+SerifPro-Smbd+20", "SansStd-Bd+01", "QWERTY+Sans-Black+fb"] {
+            assert!(bold_named(name), "{name}");
+        }
+        for name in ["ABCDEF+SerifPro-Regular+fb", "ABCDEF+SerifPro-Md+20", "BOLDXY+Times-Roman+22", "SansStd-Regular+BOLDXY"] {
+            assert!(!bold_named(name), "{name}");
+        }
     }
 
     #[test]
@@ -1209,9 +1218,10 @@ mod tests {
         let pdfium: &'static Pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
         let cache = std::env::temp_dir().join(format!("meno-pdf-smbd-{}", std::process::id()));
         std::fs::create_dir_all(&cache).unwrap();
-        // "see 12 and 3 here": "12" in a semibold whose name shortens its style and whose descriptor gives no stem width, so that
-        // PDFium gives it no weight; "3" in a medium, which is no bold; the rest in a regular
-        let c = "BT /F1 12 Tf 72 700 Td (see ) Tj /F2 12 Tf (12) Tj /F1 12 Tf ( and ) Tj /F3 12 Tf (3) Tj /F1 12 Tf ( here) Tj ET";
+        // "see 12 and 3 or 45 here": "12" in a semibold whose name shortens its style and whose descriptor gives no stem width, so
+        // that PDFium gives it no weight; "3" in a medium, which is no bold; "45" in a bold whose name ends in a suffix after a "+";
+        // the rest in a regular
+        let c = "BT /F1 12 Tf 72 700 Td (see ) Tj /F2 12 Tf (12) Tj /F1 12 Tf ( and ) Tj /F3 12 Tf (3) Tj /F1 12 Tf ( or ) Tj /F4 12 Tf (45) Tj /F1 12 Tf ( here) Tj ET";
         let font = |base: &str, descriptor: u32| format!("<< /Type /Font /Subtype /Type1 /BaseFont /{base} /FirstChar 32 /LastChar 126 /Widths [{}] /FontDescriptor {descriptor} 0 R >>", "500 ".repeat(95));
         let descriptor = |base: &str| format!("<< /Type /FontDescriptor /FontName /{base} /Flags 32 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 0 >>");
         let pdf = pdf_of(vec![
@@ -1223,7 +1233,9 @@ mod tests {
             (6, descriptor("ABCDEF+SerifPro-Regular")),
             (7, descriptor("ABCDEG+SerifPro-Smbd")),
             (8, descriptor("ABCDEH+SerifPro-Md")),
-            (10, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 20 0 R >>".into()),
+            (9, font("ABCDEI+SansStd-Bold+22", 11)),
+            (11, descriptor("ABCDEI+SansStd-Bold+22")),
+            (10, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 9 0 R >> >> /Contents 20 0 R >>".into()),
             (20, format!("<< /Length {} >>\nstream\n{c}\nendstream", c.len())),
         ]);
         // (PDFium gives the semibold no weight of its own: its name alone says it is bold)
@@ -1245,8 +1257,8 @@ mod tests {
         let bold = |i: usize| u32::from_le_bytes(bytes[i * 24 + 20..i * 24 + 24].try_into().unwrap()) & 1 == 1;
         let text: String = (0..n).map(code).collect();
         let bold_text: String = (0..n).filter(|&i| bold(i)).map(code).collect();
-        assert_eq!(text.trim(), "see 12 and 3 here");
-        assert_eq!(bold_text, "12");
+        assert_eq!(text.trim(), "see 12 and 3 or 45 here");
+        assert_eq!(bold_text, "1245");
         drop(docs);
         let _ = std::fs::remove_dir_all(&cache);
     }
