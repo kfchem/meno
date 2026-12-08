@@ -2,10 +2,9 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import StyleEditor from "../StyleEditor";
 import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
-import { useInFront } from "../../layouts/inFront";
+import { useMemo, useState } from "react";
 import { useAppSettings } from "../../../lib/settings/appSettings";
-import { shutPanelOnceHeard } from "./columnEscape";
+import { usePanelEscape } from "./usePanelEscape";
 import { useEditor, useEditorStore } from "./store";
 import Styles3DPart from "./Styles3DPart";
 import { settingsDiffer, settingsStylesOf } from "./styleOffer";
@@ -29,14 +28,7 @@ export default function DocumentStylePanel({
   const easeDocumentStyle = useEditor((s) => s.easeDocumentStyle);
   // (which of its styles is shown: a workspace of molecules in 3D alone opens on theirs)
   const store = useEditorStore();
-  // (Escape shuts the panel as its close button does, once nothing smaller has taken it; in a tab not in front it is that tab's)
-  const inFront = useInFront();
-  useEffect(() => {
-    if (!inFront) return;
-    const onKey = (e: KeyboardEvent) => shutPanelOnceHeard(e, store, onClose);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [inFront, store, onClose]);
+  usePanelEscape(onClose);
   const [part, setPart] = useState<"drawing" | "3d">(() => {
     const { model, molecules3d } = store.getState();
     return !model.atoms.length && molecules3d.length ? "3d" : "drawing";

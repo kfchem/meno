@@ -10,6 +10,7 @@ import {
 import { SettingRow } from "../StyleEditor";
 import { useEditor } from "./store";
 import { useDrawingStyle } from "./useDrawingStyle";
+import { usePanelEscape } from "./usePanelEscape";
 
 /**
  * One reaction arrow's own line and head, beside the canvas: each setting
@@ -23,6 +24,7 @@ export default function ArrowStylePanel({
   arrowId: number;
   onClose: () => void;
 }) {
+  usePanelEscape(onClose);
   const arrow = useEditor((s) => s.arrows.find((a) => a.id === arrowId));
   const setArrowLook = useEditor((s) => s.setArrowLook);
   const style = useDrawingStyle();

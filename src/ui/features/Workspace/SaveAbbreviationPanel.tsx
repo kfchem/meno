@@ -4,6 +4,7 @@ import { useAppSettings } from "../../../lib/settings/appSettings";
 import AbbreviationForm from "../../abbreviations/AbbreviationForm";
 import { useEditor } from "./store";
 import { groupShape } from "./utils/groupShape";
+import { usePanelEscape } from "./usePanelEscape";
 import Checkbox from "../../controls/Checkbox";
 
 /**
@@ -24,6 +25,7 @@ export default function SaveAbbreviationPanel({
   notKept?: string;
   onClose: () => void;
 }) {
+  usePanelEscape(onClose);
   const mine = useAppSettings((s) => s.abbreviations);
   const setAbbreviations = useAppSettings((s) => s.setAbbreviations);
   const contract = useEditor((s) => s.contractToAbbreviation);

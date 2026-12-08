@@ -919,7 +919,8 @@ numbers - is background work, and it never stalls a frame:
   shuts the column (`columnEscape.ts`).
 
   With the column shut, the same Escape, after all of the above, shuts the
-  Styles panel beside the canvas, eased as its close button does.
+  panels beside the canvas (Styles, an arrow's style, saving an
+  abbreviation), eased as their close buttons do.
 - **A picture is a texture on a sheet**. A figure at 600 dpi - a whole
   A4 page is about 5000 × 7000 pixels - fits within what the graphics
   card takes.
