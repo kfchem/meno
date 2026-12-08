@@ -441,10 +441,10 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   comes over it, and a press says why, as any structure refused does.
 - **How finely**: a figure of a PDF is drawn as finely as the picture
   covering most of it is stored - the PDF says how many pixels each
-  picture holds - at most 600 dpi, and never finer, which would only
-  enlarge its pixels and hide that it is drawn too small to read; where
-  the PDF does not say, at 300 dpi. A picture on the page is read as it is
-  stored.
+  picture holds - at most 600 dpi, and never finer: a finer drawing only
+  enlarges its pixels, and the tracer does that itself where a picture is
+  drawn small (*Not read*, below); where the PDF does not say, at 300 dpi.
+  A picture on the page is read as it is stored.
 - **What is kept**: as a figure's, a structure with an atom with more bonds
   than it takes is left out and said; a lone atom left is no structure
   (the ring of a charge read as an O, once its structure is left out).
@@ -525,10 +525,18 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   label do (2026-11-19): read as lines, its strokes joined those ends
   as carbons, and the label's element was lost with nothing said. Every
   tolerance is in the drawing's own line width or bond.
-- **Not read** (2026-11-18): a picture whose bond is under 25 of its
+- **Not read** (2026-11-18): a picture whose bond is under 20 of its
   pixels is drawn too small to read, and is said to be: the round trip
   read such pictures wrong, with no mark, more often than it said them
-  (as at 100 dpi and under, and for small structures at 150). Its bond
+  (as at 100 dpi and under, and for small structures at 150). One whose
+  bond is under 36 of its pixels, not too small, is read again from its
+  pixels drawn twice as finely - each new pixel between the four nearest
+  old ones, by how near it lies to each, as a reader draws a picture
+  larger than it is stored - and what that reads is taken: on Meno's own
+  pictures, drawn with bonds of 20 to 32 pixels, read so they were read
+  right more often than as stored, and wrong with no mark never more
+  often, at each size; read as stored, bonds of 20 to 25 pixels were too
+  small to read. Its bond
   here is the bond as read - the median of its bonds from atom to atom,
   once read - not the length most of its traced lines share: a bond to
   a label is as long as any other however short its line stops of the

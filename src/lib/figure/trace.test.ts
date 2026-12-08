@@ -5,7 +5,7 @@ import type { Blob, Point, Shapes } from "./drawn";
 import { closedJoints, widening, inkOf, onPage, patchesOf, shadedOf, thinned, tracePicture, unreadInk, type Piece, type Traced, type Vertex } from "./trace";
 import type { FigureRead } from "./read";
 import type { FigureLetter } from "./drawn";
-import { bondAsRead, LOST_LABEL_SAID, readTracedPicture } from "./tracedRead";
+import { bondAsRead, finer, LOST_LABEL_SAID, readTracedPicture } from "./tracedRead";
 import { glyphShape, type GlyphShape } from "./glyphs";
 import { measured } from "../../testing/timeouts";
 
@@ -464,15 +464,16 @@ describe("a picture's letters", () => {
 });
 
 describe("a picture not read", () => {
-  it("is drawn too small to read where its bond as read is under 25 of its pixels, and says where its lines lie", () => {
+  it("is drawn too small to read where its bond as read is under 20 of its pixels, and says where its lines lie", () => {
     const at = (bond: number) => {
       const c: Pt = [bond * 1.6, bond * 1.6];
       const h = hexagon(c, bond);
       return readTracedPicture(picture(Math.round(bond * 3.2), Math.round(bond * 3.2), h.map((p, k) => line(p, h[(k + 1) % 6], 2))), { scale: 1, x: 0, y: 0 }, [], () => true);
     };
-    const small = at(22);
+    const small = at(18);
     expect(small).toMatchObject({ none: "The picture is drawn too small to read." });
     expect("lines" in small && small.lines!.length).toBe(6);
+    expect("none" in at(22)).toBe(false);
     expect("none" in at(28)).toBe(false);
   });
 
@@ -512,9 +513,22 @@ describe("a picture not read", () => {
     expect(ring.bonds).toHaveLength(9);
     expect(bondAsRead(ring)).toBeCloseTo(30, -0.5);
     expect(bondAsRead(read(plain(30)))).toBeCloseTo(30, -0.5);
-    // (drawn with a bond of 22: both too small to read)
-    expect(chlorines(22)).toMatchObject({ none: "The picture is drawn too small to read." });
-    expect(plain(22)).toMatchObject({ none: "The picture is drawn too small to read." });
+    // (drawn with a bond of 22 - small, read from its pixels drawn twice as finely: both read, the chlorines' ring whole; with one of
+    //  18, the plain ring too small to read)
+    const small = read(chlorines(22));
+    expect(small.atoms.filter((a) => a.label === "Cl")).toHaveLength(6);
+    expect(small.bonds).toHaveLength(9);
+    expect(bondAsRead(small)).toBeCloseTo(22, -0.5);
+    expect(plain(18)).toMatchObject({ none: "The picture is drawn too small to read." });
+  });
+
+  it("drawn twice as finely is the same picture: each old pixel's middle keeps its ink, a new pixel between two takes from both", () => {
+    const p = { width: 2, height: 1, data: new Uint8ClampedArray([0, 0, 0, 255, 200, 200, 200, 255]) };
+    const f = finer(p, 2);
+    expect([f.width, f.height]).toEqual([4, 2]);
+    // (the four new pixels of a row: the first and last as their old ones, the two between a quarter and three quarters of the way)
+    expect([0, 1, 2, 3].map((x) => f.data[4 * x])).toEqual([0, 50, 150, 200]);
+    expect([0, 1, 2, 3].map((x) => f.data[4 * (4 + x)])).toEqual([0, 50, 150, 200]);
   });
 
   it("is shaded, as a photograph or a rendering is, where a tenth of its ink lies in grey fields; a drawing's grey is at its lines' edges", () => {

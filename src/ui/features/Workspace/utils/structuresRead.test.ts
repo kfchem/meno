@@ -53,7 +53,7 @@ function readRing(bond: number) {
 
 describe("a figure that is a picture, read in the column", () => {
   it("drawn too small to read, is one structure refused: lit along its lines where the pointer comes, a press saying why", () => {
-    const { got, box, onPage, corners } = readRing(20);
+    const { got, box, onPage, corners } = readRing(17);
     expect(got.structures).toHaveLength(1);
     const [st] = got.structures;
     expect(st.read).toEqual({ none: "The picture is drawn too small to read." });
@@ -72,12 +72,15 @@ describe("a figure that is a picture, read in the column", () => {
     expect(structureAt(got.structures, centre.x, centre.y)).toBeNull();
   });
 
-  it("drawn large enough, is read: a ring of six", () => {
-    const { got } = readRing(40);
-    expect(got.structures).toHaveLength(1);
-    const read = got.structures[0].read;
-    if ("none" in read) throw new Error(read.none);
-    expect(read.model.atoms).toHaveLength(6);
-    expect(read.model.bonds).toHaveLength(6);
+  it("drawn large enough, is read: a ring of six, its atoms at the ring's corners on the page - drawn small, read from it twice as fine", () => {
+    for (const bond of [22, 40]) {
+      const { got, onPage, corners } = readRing(bond);
+      expect(got.structures).toHaveLength(1);
+      const st = got.structures[0];
+      if ("none" in st.read) throw new Error(st.read.none);
+      expect(st.read.model.atoms).toHaveLength(6);
+      expect(st.read.model.bonds).toHaveLength(6);
+      for (const c of corners) expect(Math.min(...st.atoms.map((a) => Math.hypot(a.x - onPage(c).x, a.y - onPage(c).y)))).toBeLessThan(0.1 * bond * 0.24);
+    }
   });
 });
