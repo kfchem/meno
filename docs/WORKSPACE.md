@@ -712,6 +712,8 @@ Taken on 2026-10-13:
     structure made again, or an edit of it meanwhile - an atom moved, a
     conformer taken away - ends it,
     nothing written: the edit is kept, never written over.
+    The *Searching for more conformers* line goes with it at once, not
+    when the round in hand ends; a redo does not start the search again.
   - The document holds its first round as soon as it is shown, its
     *Rounds* line saying it was cut short - what it is, should the search
     end with nothing more written - and the page shows it searching on.
