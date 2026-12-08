@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import { createWorkspaceDocument } from "./document";
-import { escapeLeftForColumn, sendEscape, shutColumnOnceHeard } from "./columnEscape";
+import { escapeLeftForColumn, escapeLeftForPanel, sendEscape, shutColumnOnceHeard, shutPanelOnceHeard } from "./columnEscape";
 
 const A4: [number, number] = [595, 842];
 const nobodyAsks = () => false;
@@ -96,5 +96,60 @@ describe("Escape and the column", () => {
     const store = reading();
     store.getState().closeTexts();
     expect(escapeLeftForColumn(escape(), store.getState(), nobodyAsks)).toBe(false);
+  });
+});
+
+describe("Escape and the Styles panel beside the canvas", () => {
+  const plain = () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    return store;
+  };
+
+  it("shuts the panel, as its close button does, once the key has gone round the window", () => {
+    const store = plain();
+    let shut = 0;
+    let later: (() => void) | null = null;
+    shutPanelOnceHeard(escape(), store, () => shut++, (go) => (later = go), nobodyAsks);
+    expect(shut).toBe(0);
+    later!();
+    expect(shut).toBe(1);
+  });
+
+  it("leaves it open for what is smaller: a text field's Escape, a card that took the key, a question, a gesture, words being typed", () => {
+    const store = plain();
+    const s = () => store.getState();
+    expect(escapeLeftForPanel(escape({ target: { tagName: "INPUT", type: "text" } }), s(), false, nobodyAsks)).toBe(false);
+    expect(escapeLeftForPanel(escape({ defaultPrevented: true }), s(), false, nobodyAsks)).toBe(false);
+    expect(escapeLeftForPanel(escape({ key: "Enter" }), s(), false, nobodyAsks)).toBe(false);
+    expect(escapeLeftForPanel(escape(), s(), false, () => true)).toBe(false);
+    store.setState({ moveDrag: { ...s().moveDrag, active: true } });
+    expect(escapeLeftForPanel(escape(), s(), false, nobodyAsks)).toBe(false);
+    store.setState({ moveDrag: { ...s().moveDrag, active: false } });
+    expect(escapeLeftForPanel(escape(), s(), false, nobodyAsks)).toBe(true);
+  });
+
+  it("lets a selection go first, and leaves the column its turn where both are open", () => {
+    const store = plain();
+    let shut = 0;
+    store.getState().selectAll();
+    store.setState({ chosen3d: { id: 1, atoms: [], bonds: [] } });
+    shutPanelOnceHeard(escape(), store, () => shut++, now, nobodyAsks);
+    expect(shut).toBe(0);
+    store.setState({ chosen3d: null });
+    store.setState({ textsOpen: true });
+    expect(escapeLeftForPanel(escape(), store.getState(), false, nobodyAsks)).toBe(false);
+  });
+
+  it("never shuts on an Escape Meno sent itself", () => {
+    const store = plain();
+    let shut = 0;
+    const page = new EventTarget();
+    const heard: Event[] = [];
+    page.addEventListener("keydown", (e) => heard.push(e));
+    sendEscape(page, () => Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" }));
+    shutPanelOnceHeard(heard[0] as unknown as Parameters<typeof shutPanelOnceHeard>[0], store, () => shut++, now, nobodyAsks);
+    expect(shut).toBe(0);
   });
 });
