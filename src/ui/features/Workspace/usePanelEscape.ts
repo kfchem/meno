@@ -13,7 +13,8 @@ export function usePanelEscape(onClose: () => void): void {
   useEffect(() => {
     if (!inFront) return;
     const onKey = (e: KeyboardEvent) => shutPanelOnceHeard(e, store, onClose);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // (heard in the capture phase, before the workspace's own Escape has let a selection go: what is selected is read as the key is pressed)
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [inFront, store, onClose]);
 }
