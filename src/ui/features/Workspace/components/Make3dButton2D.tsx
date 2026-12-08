@@ -15,6 +15,7 @@ import type { Shadow, Shape } from "../pageGl/shapes";
 import type { PageIcon } from "../pageGl/icons";
 import type { Frame } from "../workflow/entries";
 import { useStyle3D } from "../style3d";
+import { keepInView, seenBox } from "./keepInView";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
 import { pageMotion } from "../pageGl/runningTick";
@@ -96,7 +97,12 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
   const r = pageLength(MAKE3D_BUTTON_PX);
   const zoomOf = () => (camera as THREE.OrthographicCamera).zoom || 1;
   const reach = (zoom: number) => reachAt(MAKE3D_BUTTON_PX, zoom, r);
-  const placeOf = (zoom: number) => (target ? { x: target.x, y: make3dButtonHigh(target, r, zoom) } : null);
+  // (kept inside what is seen of the page: never under the tab bar or the column)
+  const placeOf = (zoom: number) => {
+    if (!target) return null;
+    const view = seenBox(camera as THREE.OrthographicCamera, gl.domElement.clientWidth, gl.domElement.clientHeight, store.getState().cover);
+    return keepInView({ x: target.x, y: make3dButtonHigh(target, r, zoom) }, view, r + 4 / (zoom || 1));
+  };
   // (where it first comes into view, there at once: it does not fly in from elsewhere)
   if (target && (!seen.current.at || seen.current.level < 0.01)) seen.current.at = placeOf(zoomOf());
 
