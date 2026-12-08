@@ -33,6 +33,11 @@ and in particular:
     and takes in a double bond's second line, the same margin past the
     drawing all along (the drawing reports how far each bond reaches,
     `Layout.reach`).
+  - What is lit is what a press takes, by one test: an atom where its ring
+    lights it (`atomLitAt`, the hover's own), and a bond everywhere else on
+    it, up to its ends' rings - a click, a double-click, a drag and a long
+    press alike, with no place along a bond that lights it and takes no
+    press (utils/press `bondTakesPress`).
   - The view moving under a pointer held still - a wheel's zoom, a glide,
     a fit - lights what comes under it, found as a move of no distance
     would find it (`lib/input/stillPointer`). Where the pointer is over
