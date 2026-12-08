@@ -1427,7 +1427,8 @@ pub fn run() {
             // keeping Meno up to date
             update::update_state,
             update::update_check,
-            update::update_restart_after_quit,
+            update::update_restart_check,
+            update::update_restart,
             // whether the main window can be seen (the page's running marks rest while it cannot)
             windowseen::window_seen,
             // python sidecar

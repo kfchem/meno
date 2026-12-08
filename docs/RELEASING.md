@@ -258,7 +258,8 @@ a release's):
 - **Where Meno cannot write** to the folder it is in - a user who is not
   an administrator, with Meno in Applications - macOS asks for an
   administrator's name and password as Meno quits with an update; cancelled,
-  Meno stays as it was. Meno opened straight from the disk image cannot
+  Meno stays as it was (started again as it was, where it was quitting to
+  restart into the update). Meno opened straight from the disk image cannot
   replace itself; nor, perhaps, one opened from Downloads without being
   moved first, which macOS may run from a read-only copy.
 - An ad hoc signature changes with every build, so a permission macOS
@@ -292,8 +293,10 @@ updates. The `uv` inside is already signed and notarized by its makers.
 - A newer version is downloaded in the background and checked against the
   public key; it is installed as Meno quits (on Windows, the NSIS
   installer, quietly; on a Mac, the app replaced where it is), or at once
-  through a restart the user asks for. On Windows not while jobs wait or
-  run: the installer ends every process of Meno.exe, the jobs' runners
+  through a restart the user asks for - after any unsaved work is asked
+  about: thrown away or saved, Meno restarts into the update; cancelled,
+  Meno stays as it was and the restart is forgotten. On Windows not while
+  jobs wait or run: the installer ends every process of Meno.exe, the jobs' runners
   among them, so the update waits - the notice and Settings say for how
   many - and goes in at a quit with none, downloaded again after the next
   start.

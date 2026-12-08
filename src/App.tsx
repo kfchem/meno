@@ -70,7 +70,7 @@ import FirstSetUpCard from "./ui/network/FirstSetUpCard";
 import NetworkToasts from "./ui/network/NetworkToasts";
 import UpdateNotice from "./ui/network/UpdateNotice";
 import TextMenuHost from "./ui/features/TextEditor/TextMenuHost";
-import { startUpdates } from "./lib/update";
+import { startUpdates, windowLeft } from "./lib/update";
 import { showSettingsSection, useSettingsAsked } from "./ui/features/SettingsPanel/section";
 import { letOfficeGo, officeInUse, startedForOffice, takeOfficeStructures, watchOffice } from "./lib/ole";
 import { watchOpenedFiles } from "./lib/openedFiles";
@@ -605,15 +605,19 @@ export default function App() {
     });
   const jobsSaid = (n: number, they: string) => (n ? `, and stops the ${n === 1 ? "job" : `${n} jobs`} ${they} running - saved first, ${n === 1 ? "it goes" : "they go"} on` : "");
   // Each saved in turn - its tab brought forward, so that it is seen which
-  // is being saved - and then closed; kept open if one is not saved.
+  // is being saved - and then closed; kept open if one is not saved. (The
+  // window, either way, as every closing of it ends: lib/update `windowLeft`.)
   const saveThenClose = async (p: { kind: "tab"; id: string } | { kind: "window" }) => {
     setPendingClose(null);
     for (const id of unsavedOf(p)) {
       dispatch({ type: "SELECT_TAB", id });
-      if (!(await saverOf(id)?.())) return;
+      if (!(await saverOf(id)?.())) {
+        if (p.kind === "window") void windowLeft("unsaved");
+        return;
+      }
     }
     if (p.kind === "tab") closeTab(p.id);
-    else void getCurrentWindow().destroy();
+    else void windowLeft("saved");
   };
   const openFiles = async (files: File[]) => {
     const arrived = onItsWay(null);
@@ -688,10 +692,12 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Closing the window - its own button, Alt+F4 - asks first when a tab
-  // holds unsaved changes (a structure from a document has none: its
-  // document has them already). The listener reads the tabs through a
-  // ref, so it is registered once and still sees the latest ones.
+  // Closing the window - its own button, Alt+F4, a restart into an update -
+  // asks first when a tab holds unsaved changes (a structure from a document
+  // has none: its document has them already); with nothing to ask, it ends
+  // at once, as every closing of it ends (lib/update `windowLeft`). The
+  // listener reads the tabs through a ref, so it is registered once and
+  // still sees the latest ones.
   const tabsRef = useRef(state.tabsById);
   tabsRef.current = state.tabsById;
   useEffect(() => {
@@ -701,10 +707,9 @@ export default function App() {
     let gone = false;
     getCurrentWindow()
       .onCloseRequested((e) => {
-        if (Object.values(tabsRef.current).some((t) => t.meta.dirty && officeIdOf(t) == null)) {
-          e.preventDefault();
-          setPendingClose({ kind: "window" });
-        }
+        e.preventDefault();
+        if (Object.values(tabsRef.current).some((t) => t.meta.dirty && officeIdOf(t) == null)) setPendingClose({ kind: "window" });
+        else void windowLeft("none");
       })
       .then((u) => (gone ? u() : (unlisten = u)))
       .catch(() => {});
@@ -1015,14 +1020,18 @@ export default function App() {
               : `Some tabs have changes that have not been saved. Closing the window throws them away${jobsSaid(jobsIn(unsavedOf(pendingClose)).length, "they are")}.`
           }
           discardLabel="Close without saving"
-          onCancel={() => setPendingClose(null)}
+          onCancel={() => {
+            const p = pendingClose;
+            setPendingClose(null);
+            if (p.kind === "window") void windowLeft("cancelled");
+          }}
           onDiscard={async () => {
             const p = pendingClose;
             setPendingClose(null);
             await Promise.all(jobsIn(unsavedOf(p)).map((j) => stopJob(j).catch(() => {})));
             if (p.kind === "tab") closeTab(p.id);
-            // destroy, not close: close would only ask again.
-            else void getCurrentWindow().destroy();
+            // (destroyed, not closed - close would only ask again - or restarted into the update)
+            else void windowLeft("discarded");
           }}
           onSave={savable(pendingClose) ? () => void saveThenClose(pendingClose) : undefined}
         />
