@@ -15,7 +15,7 @@ import type { MenuAnchor } from "./useMenuAt";
 import { menuHolds } from "./menuRoom";
 import { holdingCardOpen } from "./menuCards";
 import { documentOf, useEditor, useEditorStore, EditorProvider } from "./store";
-import { useDropSaid } from "./utils/dropSaid";
+import { letDropSaidGo, useDropSaid } from "./utils/dropSaid";
 import { selectedOf } from "./store/slices/selectionSlice";
 import { useStructureEvents } from "./hooks/useStructureEvents";
 import { useCanvasSetup } from "./hooks/useCanvasSetup";
@@ -503,7 +503,11 @@ function WorkspaceContent({
   useEffect(() => {
     if (dropSaid.asked <= dropSeen.current) return;
     dropSeen.current = dropSaid.asked;
-    if (dropSaid.on === store) setChemError(dropSaid.said);
+    if (dropSaid.on !== store) return;
+    const said = dropSaid.said;
+    setChemError(said);
+    // (gone in a moment, or at the next gesture - unless another line has taken its place by then)
+    return letDropSaidGo(store, () => setChemError((now) => (now === said ? null : now)));
   }, [dropSaid, store]);
   // (what the chemistry's line offers to do, where it offers something: a plugin chosen to read pictures, by name, where Meno read none -
   //  with the words it was offered beside, shown only while the line says them: another error put there lets it go)
