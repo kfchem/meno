@@ -13,17 +13,14 @@ export function sayDropRefused(on: unknown, said: string): void {
   useDropSaid.setState((s) => ({ said, asked: s.asked + 1, on }));
 }
 
-/** How long a drop's refusal stays in the line for the chemistry, in milliseconds: as long as Meno's other short notes stay, and a moment more. */
-export const DROP_SAID_STAYS_MS = 3000;
-
 /**
- * Lets a drop's refusal go - `goes` called once - when `DROP_SAID_STAYS_MS` have passed, or at the next gesture on the page of `store`
+ * Lets a drop's refusal go - `goes` called once - when `stays` milliseconds have passed, or at the next gesture on the page of `store`
  * (one that begins after the refusal, as the drag that was refused is already under way when it is said). Gives what stops the waiting.
  */
 export function letDropSaidGo(
   store: { getState: () => EditorState; subscribe: (listener: (s: EditorState) => void) => () => void },
   goes: () => void,
-  stays = DROP_SAID_STAYS_MS,
+  stays: number,
 ): () => void {
   let done = false;
   const go = () => {

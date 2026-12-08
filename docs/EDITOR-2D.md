@@ -899,7 +899,7 @@ on a page), and the **Newman projection** (`newman`).
   moves them. Every other group keeps its face of its ring, axial or equatorial as the new drawing has it, one longer than an atom turned with
   its place. While dragged, the group springs toward that place as drawn; the rings move at the drop, by the glide of any change of places.
   The configuration it turns is the chemist's own doing: the page says nothing of it (no note *When an edit changes a configuration*), and
-  the step keeps its name.
+  the step keeps its name; so it is where a projection's two groups change places by a drop.
   Refused, in words, nothing moved: a group of a ring that would move standing off its places (drawn by hand); more than lone groups joined
   to one (a ring drawn on it by hand, a bridge, a chain closed back); another atom where the redrawn ring would go; and - a fault of Meno's,
   said as one - a drawing after that would read otherwise than with that one centre turned, as the page reads it and as the step to 3D does

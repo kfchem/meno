@@ -285,7 +285,7 @@ import Guides2D from "./components/Guides2D";
 import MagnifiedMarks2D from "./components/MagnifiedMarks2D";
 import FigureNotes2D from "./components/FigureNotes2D";
 import { watchConfiguration } from "./configuration/watch";
-import ConfigurationNotes2D from "./components/ConfigurationNotes2D";
+import ConfigurationNotes2D, { NOTE_STAYS_MS } from "./components/ConfigurationNotes2D";
 import { figureNoteSource, figureNotesOf, readMarksShown } from "./utils/figureNotes";
 import StackChips2D from "./components/StackChips2D";
 import StackSwap2D from "./components/StackSwap2D";
@@ -507,7 +507,7 @@ function WorkspaceContent({
     const said = dropSaid.said;
     setChemError(said);
     // (gone in a moment, or at the next gesture - unless another line has taken its place by then)
-    return letDropSaidGo(store, () => setChemError((now) => (now === said ? null : now)));
+    return letDropSaidGo(store, () => setChemError((now) => (now === said ? null : now)), NOTE_STAYS_MS);
   }, [dropSaid, store]);
   // (what the chemistry's line offers to do, where it offers something: a plugin chosen to read pictures, by name, where Meno read none -
   //  with the words it was offered beside, shown only while the line says them: another error put there lets it go)

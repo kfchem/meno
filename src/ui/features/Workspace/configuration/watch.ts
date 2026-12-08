@@ -11,7 +11,7 @@
  * - Dropped where the drawing has changed again by the time the descriptors come.
  * - Nothing said of a unit the chemist changed by turning a stereo bond of its own, and nothing else there (./changes `turnedByHand`):
  *   its label shows it; the step keeps the action's own name where nothing else is said.
- * - Nothing said of a change the chemist's own gesture makes on purpose (`OWN_TURNS`: a chair pair's junction changed by a drop).
+ * - Nothing said of a change the chemist's own gesture makes on purpose (`OWN_TURNS`: a chair pair's junction changed by a drop, a projection's two groups changed places).
  * - A change made by one of Meno's own moves (Clean-up, Turn over, Rotate...) is no change the move should make: it is said as that
  *   move's, and logged for a bug report.
  */
@@ -41,9 +41,9 @@ export const MENO_MOVES: Readonly<Record<string, string>> = {
 
 /**
  * The chemist's own gestures that turn a configuration on purpose, by the name of the step each makes: nothing is said of what they
- * changed (the drop of a chair pair's junction group onto the other ring's bond, which turns that ring-fusion atom: the drawing shows it).
+ * changed (the drop of a chair pair's junction group onto the other ring's bond, which turns that ring-fusion atom; a projection's two groups changing places: the drawing shows it).
  */
-export const OWN_TURNS: ReadonlySet<string> = new Set(["change ring junction"]);
+export const OWN_TURNS: ReadonlySet<string> = new Set(["change ring junction", "swap groups"]);
 
 /** The descriptor of each unit, by "centre-<id>" or "bond-<id>", in `marks` (chem/cipMarks): R, S, E, Z, Ra... */
 function descriptor(marks: CipMarks, model: Model, change: ConfigurationChange): string | undefined {
