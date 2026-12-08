@@ -11,6 +11,7 @@
  * - Dropped where the drawing has changed again by the time the descriptors come.
  * - Nothing said of a unit the chemist changed by turning a stereo bond of its own, and nothing else there (./changes `turnedByHand`):
  *   its label shows it; the step keeps the action's own name where nothing else is said.
+ * - Nothing said of a change the chemist's own gesture makes on purpose (`OWN_TURNS`: a chair pair's junction changed by a drop).
  * - A change made by one of Meno's own moves (Clean-up, Turn over, Rotate...) is no change the move should make: it is said as that
  *   move's, and logged for a bug report.
  */
@@ -37,6 +38,12 @@ export const MENO_MOVES: Readonly<Record<string, string>> = {
   "show as abbreviation": "Contract",
   "gather into a stack": "Stack",
 };
+
+/**
+ * The chemist's own gestures that turn a configuration on purpose, by the name of the step each makes: nothing is said of what they
+ * changed (the drop of a chair pair's junction group onto the other ring's bond, which turns that ring-fusion atom: the drawing shows it).
+ */
+export const OWN_TURNS: ReadonlySet<string> = new Set(["change ring junction"]);
 
 /** The descriptor of each unit, by "centre-<id>" or "bond-<id>", in `marks` (chem/cipMarks): R, S, E, Z, Ra... */
 function descriptor(marks: CipMarks, model: Model, change: ConfigurationChange): string | undefined {
@@ -185,7 +192,7 @@ export function watchConfiguration(store: EditorStore, doc: DocumentStore<Worksp
     // (each step on its own, against what is kept: what it did said as its own - a chemist's turn never taken for the Clean-up after it)
     // (the chemist's own turn of a stereo bond at a unit says nothing of it - its label shows it; a move of Meno's says all it changed)
     const found = taken.map((step) =>
-      step.before === step.after ? null : changesAgainstKept(step.before, step.after, { byHand: !(step.label && MENO_MOVES[step.label]) }),
+      step.before === step.after || (step.label != null && OWN_TURNS.has(step.label)) ? null : changesAgainstKept(step.before, step.after, { byHand: !(step.label && MENO_MOVES[step.label]) }),
     );
     const last = taken[taken.length - 1];
     stable = last.after;
