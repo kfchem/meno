@@ -155,13 +155,16 @@ h1 b { font-weight: 600; }
 }
 .chapters { position: relative; min-height: 320px; }
 .chapter { transition: opacity 260ms var(--ease), transform 260ms var(--ease); }
-.js .chapter { position: absolute; inset: 0 0 auto 0; opacity: 0; transform: translateY(18px); pointer-events: none; }
+.js .chapters { display: grid; }
+/* every chapter lies in one cell, so the box is as tall as the tallest and nothing below it is overlapped */
+.js .chapter { grid-area: 1 / 1; min-width: 0; opacity: 0; transform: translateY(18px); pointer-events: none; }
 .js .chapter.on { opacity: 1; transform: none; pointer-events: auto; }
 .chapter .n { font: 500 13px/1 var(--font-mono); color: var(--teal); letter-spacing: 0.08em; text-transform: uppercase; }
 .chapter h2 { margin: 14px 0 12px; font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance; }
-.chapter p { margin: 0; color: var(--muted); max-width: 40ch; }
+.chapter { --pt: 17; --dt: 15; }
+.chapter p { margin: 0; color: var(--muted); font-size: calc(var(--pt) * 1px); max-width: 40ch; }
 /* What the feature is, in a line, and where the manual shows how */
-.chapter .datum { margin-top: 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; line-height: 1.45; color: var(--ink); background: var(--sheet); }
+.chapter .datum { margin-top: 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: calc(var(--dt) * 1px); max-width: calc(40ch * var(--pt) / var(--dt)); line-height: 1.45; color: var(--ink); background: var(--sheet); }
 .chapter .datum a { display: block; margin-top: 4px; font: 500 13px/1.4 var(--font-mono); }
 
 .rail { position: absolute; left: 0; right: 0; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; gap: 4px; flex-wrap: wrap; }
@@ -181,9 +184,20 @@ html:not(.js) .track, html:not(.js) .rail { display: none; }
 @media (max-width: 860px) {
   .stage { grid-template-columns: 1fr; align-content: center; gap: 24px; }
   .stage .window { order: -1; }
-  .chapters { min-height: 240px; }
-  .rail { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .chapters { min-height: 0; }
+  /* the chapter names follow the words in the stage's own flow: they cannot lie over them */
+  .rail { position: static; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .stage .window { width: min(100%, max(160px, calc((100vh - 400px) * 1.6))); width: min(100%, max(160px, calc((100svh - 400px) * 1.6))); margin-inline: auto; }
   .track { height: calc(var(--chapters, 5) * 160vh); }
+}
+
+@media (max-width: 600px) {
+  .chapter { --pt: 16; --dt: 14; }
+  .chapter h2 { font-size: 26px; margin-block: 10px 10px; }
+  .stage { gap: 16px; }
+}
+@media (max-width: 360px) {
+  .chapter { --pt: 15; --dt: 13; }
 }
 
 /* Plain sections after the story */
