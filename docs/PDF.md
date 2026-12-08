@@ -439,6 +439,9 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   drawn too small to read, nothing else read in its figure, is one
   structure refused: lit along its lines as traced where the pointer
   comes over it, and a press says why, as any structure refused does.
+  Its lines are too small to aim at, so it is taken anywhere over them,
+  and reached and lit as a structure drawn with the least bond a picture
+  is read at.
 - **How finely**: a figure of a PDF is drawn as finely as the picture
   covering most of it is stored - the PDF says how many pixels each
   picture holds - at most 600 dpi, and never finer: a finer drawing only

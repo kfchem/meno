@@ -6,7 +6,10 @@
 import { describe, expect, it } from "vitest";
 import type { Box } from "../../../../lib/figure/drawn";
 import { figureRead } from "./structuresRead";
-import { structureAt } from "./pageStructures";
+import { PRESS_WIDENED, structureAt } from "./pageStructures";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import { createWorkspaceDocument } from "../document";
+import { dragStructure, setStructureSay } from "../components/structureDrag";
 
 type Pt = [number, number];
 
@@ -65,11 +68,40 @@ describe("a figure that is a picture, read in the column", () => {
       expect(p.y).toBeGreaterThanOrEqual(box[1]);
       expect(p.y).toBeLessThanOrEqual(box[3]);
     }
-    // (the pointer on a line's middle finds it; one in the ring's empty middle, far from any line, does not)
+    // (the pointer on a line's middle finds it, and in the ring's empty middle too: its lines are too small to aim at - taken anywhere
+    //  over them, and reached as a structure drawn with the least bond read, 20 pixels; well outside them, not)
     const mid = onPage([(corners[0][0] + corners[1][0]) / 2, (corners[0][1] + corners[1][1]) / 2]);
     expect(structureAt(got.structures, mid.x, mid.y)).toBe(st);
     const centre = onPage([(corners[0][0] + corners[3][0]) / 2, (corners[0][1] + corners[3][1]) / 2]);
-    expect(structureAt(got.structures, centre.x, centre.y)).toBeNull();
+    expect(structureAt(got.structures, centre.x, centre.y)).toBe(st);
+    expect(st.reach).toBeCloseTo((20 * 0.24) / 3, 6);
+    expect(structureAt(got.structures, box[0] - 3, centre.y)).toBeNull();
+  });
+
+  it("drawn far too small - its bond a few pixels - is still found anywhere over it, lit, and a press says why, nothing carried", () => {
+    const { got, onPage, corners } = readRing(9);
+    expect(got.structures).toHaveLength(1);
+    const [st] = got.structures;
+    expect(st.read).toEqual({ none: "The picture is drawn too small to read." });
+    // (every point over its lines, a tenth of a bond apart, is found by the pointer - and by a press)
+    const [x0, y0, x1, y1] = st.labels[0];
+    for (let y = y0; y <= y1; y += (y1 - y0) / 10)
+      for (let x = x0; x <= x1; x += (x1 - x0) / 10) {
+        expect(structureAt(got.structures, x, y)).toBe(st);
+        expect(structureAt(got.structures, x, y, undefined, PRESS_WIDENED)).toBe(st);
+      }
+    // (lit along its lines as a structure of the least bond read is: wide enough to be seen)
+    expect(st.reach * 3).toBeCloseTo(20 * 0.24, 6);
+    // (pressed and dragged: not carried, why said where the chemistry's notices are)
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const said: string[] = [];
+    setStructureSay(store, (w) => void (w && said.push(w)));
+    const at = onPage(corners[0]);
+    dragStructure(store, { id: 1, sha256: "a".repeat(64) }, 1, st, at, { pxPerPoint: 1, at: (_: number, x: number, y: number) => ({ x, y }) });
+    expect(said).toEqual(["The picture is drawn too small to read."]);
+    expect(store.getState().pdfStructureFlight).toBeNull();
   });
 
   it("drawn large enough, is read: a ring of six, its atoms at the ring's corners on the page - drawn small, read from it twice as fine", () => {

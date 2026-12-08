@@ -62,19 +62,22 @@ const boxToBox = (p: Box, q: Box) => Math.hypot(Math.max(q[0] - p[2], 0, p[0] - 
 
 /**
  * A figure that is a picture drawn too small to read (lib/figure/tracedRead): one structure refused, lit along the picture's lines
- * as traced (`lines`, in the page's points) and saying why where it is pressed, as any structure refused does.
+ * as traced (`lines`, in the page's points) and saying why where it is pressed, as any structure refused does. Its lines are too
+ * small to aim at, a third of their own bond: it is taken anywhere over them (their box, as a label's is), and reached and lit as a
+ * structure drawn with a bond of `least` at the least - the least a picture is read at, in the page's points.
  */
-export function pictureUnread(lines: readonly [Point, Point][], figure: number, why: string): PageStructure {
+export function pictureUnread(lines: readonly [Point, Point][], figure: number, why: string, least = 0): PageStructure {
   const ends = lines.flat();
   const lengths = lines.map(([a, b]) => dist(a, b)).sort((p, q) => p - q);
+  const box: Box = [Math.min(...ends.map((p) => p.x)), Math.min(...ends.map((p) => p.y)), Math.max(...ends.map((p) => p.x)), Math.max(...ends.map((p) => p.y))];
   return {
     key: `${figure}:0`,
     bonds: lines.map(([a, b]): [Point, Point] => [a, b]),
     atoms: [],
-    labels: [],
-    box: [Math.min(...ends.map((p) => p.x)), Math.min(...ends.map((p) => p.y)), Math.max(...ends.map((p) => p.x)), Math.max(...ends.map((p) => p.y))],
+    labels: [box],
+    box,
     ends: [],
-    reach: REACH * (lengths[Math.floor(lengths.length / 2)] ?? 0),
+    reach: REACH * Math.max(lengths[Math.floor(lengths.length / 2)] ?? 0, least),
     read: { none: why },
   };
 }
