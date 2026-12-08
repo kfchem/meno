@@ -263,7 +263,7 @@ import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
-import { afterPaint, undoEndsMaking } from "./utils/making3d";
+import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
 import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, unpairedSaid } from "./chem/atomMap";
@@ -776,25 +776,21 @@ function WorkspaceContent({
       //  the page is let paint the sign first. An undo, or Stop, meanwhile ends it - `cancelled` - and nothing is added)
       const since = Date.now();
       const mine = ++builds3d.current;
-      let cancelled = false;
-      const done = () => {
+      const sign = beforeLanding(() => {
         if (builds3d.current !== mine) return;
         stop3d.current = null;
         landing3d.current = null;
         setMaking3d(null);
         setWorking3d(null);
-      };
-      stop3d.current = () => {
-        cancelled = true;
-      };
-      landing3d.current = () => {
-        cancelled = true;
-        done();
-      };
+      });
+      const done = sign.clear;
+      // (Stop and an undo end it alike: the sign gone at once, nothing added)
+      stop3d.current = sign.end;
+      landing3d.current = sign.end;
       setWorking3d("Making the 3D structure…");
       setMaking3d(since);
       await afterPaint();
-      if (cancelled) return;
+      if (sign.cancelled()) return;
       // (made again: what the drawing leaves open, as the one before has it)
       const model = store.getState().model;
       const blocks = blocksOf(model, around).map((b) =>
@@ -819,7 +815,7 @@ function WorkspaceContent({
             openIn(b, await isomersToMake(chem, b.molblock, b.like, "all")),
           ),
         );
-        if (cancelled) return;
+        if (sign.cancelled()) return;
         // (stereo drawn without a configuration: asked what to make first)
         // (or drawn in a group with more than one half: asked the same - chem/make3d `asksFirst`)
         if (open.some(asksFirst)) {
@@ -827,7 +823,7 @@ function WorkspaceContent({
           done();
         } else await build3d(blocks, "one", replacing, since);
       } catch (e: unknown) {
-        if (cancelled) return;
+        if (sign.cancelled()) return;
         done();
         setChemError(`No 3D structure could be made: ${e instanceof Error ? e.message : String(e)}`);
       }

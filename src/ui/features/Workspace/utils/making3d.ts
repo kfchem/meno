@@ -34,3 +34,27 @@ export function undoEndsMaking(n: number, ending: (() => void) | null): boolean 
   ending();
   return true;
 }
+
+/**
+ * The sign of a 3D structure being made before any of it is on the page, with
+ * `clear` how it is taken down. `end` - Stop or an undo - ends the making: the
+ * sign is cleared at once and `cancelled` says so, for the work still going
+ * to set its result aside. `clear` runs once, whichever comes first.
+ */
+export function beforeLanding(clear: () => void): { end: () => void; clear: () => void; cancelled: () => boolean } {
+  let cancelled = false;
+  let cleared = false;
+  const once = () => {
+    if (cleared) return;
+    cleared = true;
+    clear();
+  };
+  return {
+    end: () => {
+      cancelled = true;
+      once();
+    },
+    clear: once,
+    cancelled: () => cancelled,
+  };
+}

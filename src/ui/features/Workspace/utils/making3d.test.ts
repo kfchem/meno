@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { afterPaint, undoEndsMaking } from "./making3d";
+import { afterPaint, beforeLanding, undoEndsMaking } from "./making3d";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -43,5 +43,31 @@ describe("undoEndsMaking", () => {
   });
   it("leaves a step back to the document where nothing is being made", () => {
     expect(undoEndsMaking(-1, null)).toBe(false);
+  });
+});
+
+describe("beforeLanding", () => {
+  it("clears the sign at once when ended, and says it was ended", () => {
+    const clear = vi.fn();
+    const m = beforeLanding(clear);
+    expect(m.cancelled()).toBe(false);
+    m.end();
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(m.cancelled()).toBe(true);
+  });
+  it("clears once only, however it is asked", () => {
+    const clear = vi.fn();
+    const m = beforeLanding(clear);
+    m.end();
+    m.clear();
+    m.end();
+    expect(clear).toHaveBeenCalledTimes(1);
+  });
+  it("clears without ending where the making finishes its own way", () => {
+    const clear = vi.fn();
+    const m = beforeLanding(clear);
+    m.clear();
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(m.cancelled()).toBe(false);
   });
 });
