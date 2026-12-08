@@ -528,7 +528,12 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
 - **Not read** (2026-11-18): a picture whose bond is under 25 of its
   pixels is drawn too small to read, and is said to be: the round trip
   read such pictures wrong, with no mark, more often than it said them
-  (as at 100 dpi and under, and for small structures at 150). A picture a
+  (as at 100 dpi and under, and for small structures at 150). Its bond
+  here is the bond as read - the median of its bonds from atom to atom,
+  once read - not the length most of its traced lines share: a bond to
+  a label is as long as any other however short its line stops of the
+  label, and a structure of many labels, most of its lines short, was
+  measured short and turned away beside one of the same bond let in. A picture a
   tenth of whose ink lies in grey fields - pixels between a fifth and four
   fifths inked with all eight round them so too - is shaded, as a
   photograph or a rendering of a model is, and is no drawing to read; a

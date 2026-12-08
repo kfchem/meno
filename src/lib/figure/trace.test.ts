@@ -4,7 +4,8 @@ import { readFigure } from "./read";
 import type { Blob, Point, Shapes } from "./drawn";
 import { closedJoints, widening, inkOf, onPage, patchesOf, shadedOf, thinned, tracePicture, unreadInk, type Piece, type Traced, type Vertex } from "./trace";
 import type { FigureRead } from "./read";
-import { LOST_LABEL_SAID, readTracedPicture } from "./tracedRead";
+import type { FigureLetter } from "./drawn";
+import { bondAsRead, LOST_LABEL_SAID, readTracedPicture } from "./tracedRead";
 import { glyphShape, type GlyphShape } from "./glyphs";
 import { measured } from "../../testing/timeouts";
 
@@ -463,17 +464,57 @@ describe("a picture's letters", () => {
 });
 
 describe("a picture not read", () => {
-  it("is drawn too small to read where its bond is under 25 of its pixels", () => {
+  it("is drawn too small to read where its bond as read is under 25 of its pixels, and says where its lines lie", () => {
     const at = (bond: number) => {
       const c: Pt = [bond * 1.6, bond * 1.6];
       const h = hexagon(c, bond);
-      return tracePicture(picture(Math.round(bond * 3.2), Math.round(bond * 3.2), h.map((p, k) => line(p, h[(k + 1) % 6], 2))));
+      return readTracedPicture(picture(Math.round(bond * 3.2), Math.round(bond * 3.2), h.map((p, k) => line(p, h[(k + 1) % 6], 2))), { scale: 1, x: 0, y: 0 }, [], () => true);
     };
-    // (and where it lies: its lines as traced, the ring's sides)
     const small = at(22);
     expect(small).toMatchObject({ none: "The picture is drawn too small to read." });
-    expect("lines" in small && small.lines!.length).toBeGreaterThanOrEqual(6);
+    expect("lines" in small && small.lines!.length).toBe(6);
     expect("none" in at(28)).toBe(false);
+  });
+
+  it("measures the same drawn bond the same, however many of its lines stop short of labels", () => {
+    // (a ring of three, two chlorines on each of its atoms: six of its nine lines stop short of their labels, a fifth of a bond off -
+    //  the labels written over the picture, as a PDF's letters are; and a plain ring of six, drawn with the same bond)
+    const chlorines = (bond: number) => {
+      const c: Pt = [bond * 2, bond * 2];
+      const r = bond / Math.sqrt(3);
+      const ring = [0, 1, 2].map((k): Pt => [c[0] + r * Math.sin((k * 2 * Math.PI) / 3), c[1] - r * Math.cos((k * 2 * Math.PI) / 3)]);
+      const shapes: Shape[] = ring.map((p, k) => line(p, ring[(k + 1) % 3], 2));
+      const letters: FigureLetter[] = [];
+      ring.forEach((p, k) => {
+        const out = (k * 2 * Math.PI) / 3;
+        for (const turn of [-Math.PI / 5, Math.PI / 5]) {
+          const u: Pt = [Math.sin(out + turn), -Math.cos(out + turn)];
+          const cl: Pt = [p[0] + bond * u[0], p[1] + bond * u[1]];
+          shapes.push(line(p, [p[0] + 0.6 * bond * u[0], p[1] + 0.6 * bond * u[1]], 2));
+          const h = bond / 4;
+          letters.push({ c: "C", box: [cl[0] - 0.7 * h, cl[1] - h, cl[0] + 0.7 * h, cl[1] + h], at: [cl[0] - 0.7 * h, cl[1] + h], size: 2.8 * h, font: "Helvetica", dir: 0 });
+          letters.push({ c: "l", box: [cl[0] + 0.9 * h, cl[1] - 1.05 * h, cl[0] + 1.2 * h, cl[1] + h], at: [cl[0] + 0.9 * h, cl[1] + h], size: 2.8 * h, font: "Helvetica", dir: 0 });
+        }
+      });
+      return readTracedPicture(picture(bond * 4, bond * 4, shapes), { scale: 1, x: 0, y: 0 }, [], () => true, letters);
+    };
+    const plain = (bond: number) => {
+      const h = hexagon([bond * 1.6, bond * 1.6], bond);
+      return readTracedPicture(picture(Math.round(bond * 3.2), Math.round(bond * 3.2), h.map((p, k) => line(p, h[(k + 1) % 6], 2))), { scale: 1, x: 0, y: 0 }, [], () => true);
+    };
+    const read = (r: FigureRead | { none: string }): FigureRead => {
+      if ("none" in r) throw new Error(r.none);
+      return r;
+    };
+    // (drawn with a bond of 30 pixels: both read, the chlorines' ring whole - its bond measured 30, as the plain ring's is)
+    const ring = read(chlorines(30));
+    expect(ring.atoms.filter((a) => a.label === "Cl")).toHaveLength(6);
+    expect(ring.bonds).toHaveLength(9);
+    expect(bondAsRead(ring)).toBeCloseTo(30, -0.5);
+    expect(bondAsRead(read(plain(30)))).toBeCloseTo(30, -0.5);
+    // (drawn with a bond of 22: both too small to read)
+    expect(chlorines(22)).toMatchObject({ none: "The picture is drawn too small to read." });
+    expect(plain(22)).toMatchObject({ none: "The picture is drawn too small to read." });
   });
 
   it("is shaded, as a photograph or a rendering is, where a tenth of its ink lies in grey fields; a drawing's grey is at its lines' edges", () => {

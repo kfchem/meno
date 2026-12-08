@@ -23,6 +23,22 @@ export type PictureAt = { scale: number; x: number; y: number };
 export type PictureUnread = { none: string; lines?: [Point, Point][] };
 
 /**
+ * A picture whose bond is shorter than this many of its pixels is drawn too small to read: read, it is more often wrong than said. Its
+ * bond as read (`bondAsRead`).
+ */
+export const LEAST_BOND = 25;
+export const TOO_SMALL_SAID = "The picture is drawn too small to read.";
+
+/**
+ * How long a read's bonds are drawn: the median of its bonds from atom to atom. A bond to a label is as long as any other, however
+ * short its line stops of the label - the length most lines share is not: a structure of many labels has most of its lines short.
+ */
+export function bondAsRead(read: Pick<FigureRead, "atoms" | "bonds">): number {
+  const ls = read.bonds.map((b) => Math.hypot(read.atoms[b.a].x - read.atoms[b.b].x, read.atoms[b.a].y - read.atoms[b.b].y)).sort((p, q) => p - q);
+  return ls[Math.floor(ls.length / 2)] ?? 0;
+}
+
+/**
  * A picture read as a figure, its atoms where it has them in `at`'s units; or why none. `letters`: a PDF's letters over it, in those
  * units - read as written, their ink left out of the tracing; `known`: the system's letters, which its own are matched against;
  * `reads`: whether a label is one the reader reads; `measured`, told how the picture draws it in its pixels (its line, its bond, how
@@ -39,12 +55,14 @@ export function readTracedPicture(
   // (where the given letters lie, in the picture's pixels)
   const drop = letters.map((l) => [(l.box[0] - at.x) / at.scale, (l.box[1] - at.y) / at.scale, (l.box[2] - at.x) / at.scale, (l.box[3] - at.y) / at.scale] as Box);
   const t = tracePicture(pixels, drop, known);
-  const onAt = (q: Point): Point => ({ x: q.x * at.scale + at.x, y: q.y * at.scale + at.y });
-  if ("none" in t) return t.lines ? { none: t.none, lines: t.lines.map(([a, b]): [Point, Point] => [onAt(a), onAt(b)]) } : t;
+  if ("none" in t) return t;
   measured?.({ line: t.line, bond: t.bond, shaded: t.shaded });
   const shapes = onPage(t.shapes, at.scale, at.x, at.y);
   const read = readFigure({ paths: [], letters: [...letters], pictures: [] }, reads, known, shapes, true);
   if (!read.atoms.length || !read.bonds.length) return { none: "No structure was found in the picture." };
+  // (drawn too small to read: its bond as read, in its pixels - the same drawn bond measured the same, however many of its lines stop
+  // short of labels - and where it lies, its bonds)
+  if (bondAsRead(read) / at.scale < LEAST_BOND) return { none: TOO_SMALL_SAID, lines: read.bonds.map((b): [Point, Point] => [{ x: read.atoms[b.a].x, y: read.atoms[b.a].y }, { x: read.atoms[b.b].x, y: read.atoms[b.b].y }]) };
   // (ink beside the structure read as nothing: the atom nearest it said)
   for (const [i, said] of unreadInk(read, shapes, known)) read.atoms[i].unsure = [...(read.atoms[i].unsure ?? []), said];
   // (a small piece of carbons alone, no label in it: said - a number or a letter traced may read so - never left out)
