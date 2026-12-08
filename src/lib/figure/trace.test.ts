@@ -469,7 +469,10 @@ describe("a picture not read", () => {
       const h = hexagon(c, bond);
       return tracePicture(picture(Math.round(bond * 3.2), Math.round(bond * 3.2), h.map((p, k) => line(p, h[(k + 1) % 6], 2))));
     };
-    expect(at(22)).toEqual({ none: "The picture is drawn too small to read." });
+    // (and where it lies: its lines as traced, the ring's sides)
+    const small = at(22);
+    expect(small).toMatchObject({ none: "The picture is drawn too small to read." });
+    expect("lines" in small && small.lines!.length).toBeGreaterThanOrEqual(6);
     expect("none" in at(28)).toBe(false);
   });
 

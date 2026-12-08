@@ -435,7 +435,10 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   plugin chosen to read pictures, if any, is offered by name, never run
   unasked. The lens reads a PDF's figures that are pictures so too, in its
   worker, as it reads ahead (*In the column, as built*): the pointer on a
-  compound's number in such a PDF finds its structure.
+  compound's number in such a PDF finds its structure. A picture there
+  drawn too small to read, nothing else read in its figure, is one
+  structure refused: lit along its lines as traced where the pointer
+  comes over it, and a press says why, as any structure refused does.
 - **How finely**: a figure of a PDF is drawn as finely as the picture
   covering most of it is stored - the PDF says how many pixels each
   picture holds - at most 600 dpi, and never finer, which would only
@@ -2305,7 +2308,7 @@ words are: by itself, not by a box drawn round it.
 - a press within half a bond of a structure takes it, before any words about it (a scheme's conditions set close by);
 - dragged, Meno's drawing of it lifts off where it lay on the page, as large as it was there, and grows to the canvas's size over the canvas, held where it was pressed; let go there, it is put down with its middle under the pointer, one step, selected; let go anywhere else, it eases back and fades;
 - clicked, it is picked; ⌘-click (Ctrl-click on Windows) adds it to those picked or takes it out, as everywhere in Meno, and Shift-click does the same, structures having no range between them (in words, Shift-click still draws the selection on, onto another page too); a link under a structure is not followed, the structure taken first; a right-click on one picks it, and the menu has *Put on the page* (beside the PDF, all picked in a row, one step) and *Copy*;
-- one refused - a line of words - is never carried: a press says why, where the chemistry's notices are said; one taken with parts not read is carried, those marked.
+- one refused - a line of words, or a picture drawn too small to read, lit along its lines as traced - is never carried: a press says why, where the chemistry's notices are said; one taken with parts not read is carried, those marked.
 
 **A structure, and where it lies** (`utils/pageStructures`):
 - each figure of the page is read as *Read as structure* reads one (the

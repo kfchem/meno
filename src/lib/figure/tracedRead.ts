@@ -6,7 +6,7 @@
  * them over the picture; ink read as nothing beside the structure said. Pure:
  * the app reads pictures so in a worker, and the round trip in Node.
  */
-import type { Box, FigureDrawn, FigureLetter } from "./drawn";
+import type { Box, FigureDrawn, FigureLetter, Point } from "./drawn";
 import type { GlyphShape } from "./glyphs";
 import type { Pixels } from "./inkFit";
 import { labelText, readFigure, wordsOf, type FigureRead } from "./read";
@@ -19,8 +19,8 @@ import { AROMATIC_BOND } from "../chem/perception/kekule";
 /** Where the picture's pixels lie: a pixel is `scale` of the place's units, its top left at `x`, `y` there. */
 export type PictureAt = { scale: number; x: number; y: number };
 
-/** Why a picture gave no structure: what to say. */
-export type PictureUnread = { none: string };
+/** Why a picture gave no structure: what to say - and, where it is drawn too small to read, its lines in `at`'s units: where it lies. */
+export type PictureUnread = { none: string; lines?: [Point, Point][] };
 
 /**
  * A picture read as a figure, its atoms where it has them in `at`'s units; or why none. `letters`: a PDF's letters over it, in those
@@ -39,7 +39,8 @@ export function readTracedPicture(
   // (where the given letters lie, in the picture's pixels)
   const drop = letters.map((l) => [(l.box[0] - at.x) / at.scale, (l.box[1] - at.y) / at.scale, (l.box[2] - at.x) / at.scale, (l.box[3] - at.y) / at.scale] as Box);
   const t = tracePicture(pixels, drop, known);
-  if ("none" in t) return t;
+  const onAt = (q: Point): Point => ({ x: q.x * at.scale + at.x, y: q.y * at.scale + at.y });
+  if ("none" in t) return t.lines ? { none: t.none, lines: t.lines.map(([a, b]): [Point, Point] => [onAt(a), onAt(b)]) } : t;
   measured?.({ line: t.line, bond: t.bond, shaded: t.shaded });
   const shapes = onPage(t.shapes, at.scale, at.x, at.y);
   const read = readFigure({ paths: [], letters: [...letters], pictures: [] }, reads, known, shapes, true);

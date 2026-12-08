@@ -8,7 +8,7 @@
 import type { Box, FigureDrawn } from "../../../../lib/figure/drawn";
 import type { PageObject } from "../../../../lib/pdf/figures";
 import type { PageText } from "../../../../lib/pdf/text";
-import { pageStructuresOf, type CompoundLabel, type PageMarks, type PageStructure } from "./pageStructures";
+import { pageStructuresOf, pictureUnread, type CompoundLabel, type PageMarks, type PageStructure } from "./pageStructures";
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import { PICTURE_DPI, PICTURE_DPI_MOST, pictureDpi, type PictureAt } from "../../../../lib/figure/tracedRead";
 import { pictureRead } from "./tracedPicture";
@@ -80,5 +80,8 @@ export function figureRead(job: FigureJob): FigureStructures {
   const read = pageStructuresOf({ objects: job.objects, wordsIn: (b) => wordsInBox(job.text, b), boldIn: (b) => boldInBox(job.text, b) }, job.figures, (j) => (j === job.k ? drawn : null), job.sha256, job.page, known, (j) => (j === job.k ? tracedRead : null));
   // (a figure that is a picture, its lines giving nothing: to be drawn and asked for again - once)
   const picture = !p && !read.structures.length && drawn.pictures.length ? { dpi: pictureDpi(drawn, job.figures[job.k], PICTURE_DPI, PICTURE_DPI_MOST) } : undefined;
-  return { structures: read.structures, marks: read.marks[0] ?? { segments: [], points: [], boxes: [] }, labels: read.labels, ...(picture ? { picture } : {}) };
+  // (a picture drawn too small to read, nothing else read in its figure: lit along its lines where the pointer comes, a press saying
+  // why - as a structure refused is, never nothing on the pointer's path)
+  const small = traced && "none" in traced && traced.lines?.length && !read.structures.length ? [pictureUnread(traced.lines, job.k, traced.none)] : [];
+  return { structures: [...read.structures, ...small], marks: read.marks[0] ?? { segments: [], points: [], boxes: [] }, labels: read.labels, ...(picture ? { picture } : {}) };
 }

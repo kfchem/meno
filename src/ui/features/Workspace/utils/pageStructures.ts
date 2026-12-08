@@ -60,6 +60,25 @@ function segmentToBox(a: Point, b: Point, box: Box): number {
 /** How far a box lies from another: naught where they meet. */
 const boxToBox = (p: Box, q: Box) => Math.hypot(Math.max(q[0] - p[2], 0, p[0] - q[2]), Math.max(q[1] - p[3], 0, p[1] - q[3]));
 
+/**
+ * A figure that is a picture drawn too small to read (lib/figure/tracedRead): one structure refused, lit along the picture's lines
+ * as traced (`lines`, in the page's points) and saying why where it is pressed, as any structure refused does.
+ */
+export function pictureUnread(lines: readonly [Point, Point][], figure: number, why: string): PageStructure {
+  const ends = lines.flat();
+  const lengths = lines.map(([a, b]) => dist(a, b)).sort((p, q) => p - q);
+  return {
+    key: `${figure}:0`,
+    bonds: lines.map(([a, b]): [Point, Point] => [a, b]),
+    atoms: [],
+    labels: [],
+    box: [Math.min(...ends.map((p) => p.x)), Math.min(...ends.map((p) => p.y)), Math.max(...ends.map((p) => p.x)), Math.max(...ends.map((p) => p.y))],
+    ends: [],
+    reach: REACH * (lengths[Math.floor(lengths.length / 2)] ?? 0),
+    read: { none: why },
+  };
+}
+
 /** How much further than its reach a press takes a structure: within half a bond of its bonds, atoms and labels, before words beside it - a scheme's conditions, a line of text - are pressed. */
 export const PRESS_WIDENED = 1.5;
 

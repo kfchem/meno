@@ -43,8 +43,8 @@ import { figureBond, type FigureRead } from "./read";
 /** A picture traced: its shapes, how wide its lines are drawn and how long its bonds, in its pixels. */
 export type Traced = { shapes: Shapes; line: number; bond: number; shaded: number };
 
-/** Why a picture gave nothing to read. */
-export type Untraced = { none: string };
+/** Why a picture gave nothing to read - and, where it is drawn too small to read, its lines as traced, in its pixels: where it lies. */
+export type Untraced = { none: string; lines?: [Point, Point][] };
 
 /** Ink lighter than this - its farthest channel from the paper's, of 255 - is no ink, whatever the histogram says: a picture's noise. */
 const FAINTEST = 40;
@@ -945,7 +945,7 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const sized = Math.max(0, ...lines.filter((l) => !isLine(l.piece.patch)).map((l) => extent(l.piece.patch))) || largest;
   const structural = (k: number) => extent(k) >= BOND_PATCH * sized;
   const bond = figureBond({ strokes: asStrokes(lines.filter((l) => structural(l.piece.patch))), ...empty }, []) || figureBond({ strokes: asStrokes(lines), ...empty }, []) || largest;
-  if (bond < LEAST_BOND) return { none: "The picture is drawn too small to read." };
+  if (bond < LEAST_BOND) return { none: "The picture is drawn too small to read.", lines: lines.filter((l) => structural(l.piece.patch)).map((l): [Point, Point] => [l.a, l.b]) };
   const gone = closedJoints(laid, bond);
   // (a circle's ring: lines of other patches whose middles lie within half a bond of its line)
   const ringed = (k: number) => {
