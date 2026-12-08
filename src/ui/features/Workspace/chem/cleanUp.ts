@@ -429,9 +429,7 @@ export async function cleanUp(
   ];
   const partChanges = partSettled.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
   if (store.getState().model !== held) {
-    throw new Error(
-      "The structure changed while it was being cleaned up, so nothing was moved.",
-    );
+    throw new CleanUpSuperseded();
   }
   const allLabels = cleaned.flatMap((c) => c.labels);
   const written = allLabels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model }, allLabels).model : model;
@@ -470,6 +468,23 @@ export async function cleanUp(
  * rest of what it was asked about laid out all the same (`of`, how many in
  * all). Its message says so whole.
  */
+export class CleanUpSuperseded extends Error {
+  constructor() {
+    super("The structure changed while it was being cleaned up, so nothing was moved.");
+    this.name = "CleanUpSuperseded";
+  }
+}
+
+/**
+ * The words a Clean-up that ended in `e` says, or null where it says nothing. A structure that changed while it
+ * was worked on - an undo, a redo, any edit of the chemist's own - ends it quietly: nothing of it is applied, and
+ * that is not a failure. Anything else is one.
+ */
+export function failureSaid(e: unknown): string | null {
+  if (e instanceof CleanUpSuperseded) return null;
+  return `Clean-up failed: ${e instanceof Error ? e.message : String(e)}`;
+}
+
 export class CleanUpRefused extends Error {
   /** What it left as drawn, each by its formula, and why. */
   readonly refused: readonly { formula: string; why: string }[];

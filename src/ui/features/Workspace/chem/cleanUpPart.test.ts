@@ -6,7 +6,7 @@ import { factsOf } from "../../../../lib/chem/perception/facts";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
-import { cleanUp, partSelected, PART_NOT_ALONE } from "./cleanUp";
+import { cleanUp, CleanUpSuperseded, partSelected, PART_NOT_ALONE } from "./cleanUp";
 import { sameStereo, stereoOf } from "./engineLayout";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import benchmark from "../../../../../scripts/layout/molecules.json";
@@ -144,7 +144,7 @@ describe("Clean-up of a selected part", () => {
     const asked = cleanUp(store, [1, 2, 3, 4], false, { part: { atoms: [1, 2, 3, 4], bonds: [] } });
     store.getState().addAtom(50 * k, 50 * k);
     const edited = store.getState().model;
-    await expect(asked).rejects.toThrow(/changed while it was being cleaned up, so nothing was moved/);
+    await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
     expect(store.getState().model).toBe(edited);
   });
 
