@@ -187,14 +187,18 @@ html:not(.js) .track, html:not(.js) .rail { display: none; }
   .chapters { min-height: 0; }
   /* the chapter names follow the words in the stage's own flow: they cannot lie over them */
   .rail { position: static; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
-  .stage .window { width: min(100%, max(160px, calc((100vh - 400px) * 1.6))); width: min(100%, max(160px, calc((100svh - 400px) * 1.6))); margin-inline: auto; }
+  .stage .window { width: min(100%, max(140px, calc((100vh - 450px) * 1.6))); width: min(100%, max(140px, calc((100svh - 450px) * 1.6))); margin-inline: auto; }
   .track { height: calc(var(--chapters, 5) * 160vh); }
 }
 
+@media (min-width: 861px) and (max-width: 1100px) {
+  /* the two-column stage is short here: leave room below the words for the chapter names */
+  .stage { padding-bottom: 64px; }
+}
 @media (max-width: 600px) {
   .chapter { --pt: 16; --dt: 14; }
   .chapter h2 { font-size: 26px; margin-block: 10px 10px; }
-  .stage { gap: 16px; }
+  .stage { gap: 20px; }
 }
 @media (max-width: 360px) {
   .chapter { --pt: 15; --dt: 13; }
