@@ -588,7 +588,12 @@ bonds, reaching the whole structure as it is selected; on empty space a
 ring opens where the box will begin (`HoldProgress2D`). Let go early, it
 goes again. Let go where it was held, the long press has selected and
 that is all: the click its release makes selects nothing more, being
-held off as it comes (`suppressDoubleClick`).
+held off as it comes (`suppressDoubleClick`). On a bond it is the same
+as on an atom (BondsPick2D, Atoms2D): the structure is selected and not
+yet dragged - its turn handle and 3D button come at once, and a hand
+held all but still, the pointer going less than `MOV_PX`, moves nothing
+and leaves no undo step; a drag from there moves the structure, as one
+step.
 Another button pressed with it, on an atom or a bond, makes it no press
 at all - nothing selected, on release or held, no drag - as the
 menu opens none for such a chord (`onChord`, utils/press; the command

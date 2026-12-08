@@ -329,7 +329,11 @@ export default function BondsPick2D() {
         // Held still, the press selects the whole structure, the selection
         // spreading out from the bond as it is held (HoldProgress2D); a drag
         // from there moves it. A click or a drag before then is the bond's.
-        // (Not the second press of a double-click, as on an atom.)
+        // (Not the second press of a double-click, as on an atom.) Held, it
+        // is a long press as on an atom (Atoms2D): the structure selected
+        // and nothing else - not dragged until the pointer goes as far as a
+        // drag begins (MOV_PX), so that a hand held all but still moves
+        // nothing, and the selection's handle and 3D button come at once.
         const tPress = performance.now();
         const count = pressOnBond(lastBondPress.current, { id: b.id, t: tPress }, DOUBLE_CLICK_MS);
         lastBondPress.current = { id: b.id, t: tPress, count };
@@ -337,40 +341,58 @@ export default function BondsPick2D() {
           const ev0 = (e as any).nativeEvent ?? e;
           const sx = ev0.clientX;
           const sy = ev0.clientY;
-          store.getState().setPressHold({ atomId: b.a, start: performance.now() });
-          const letGo = () => {
+          store.getState().setPressHold({ atomId: b.a, start: tPress });
+          let held = false;
+          let chorded = false;
+          const stopHold = () => {
             window.clearTimeout(hold);
             offChord();
             store.getState().setPressHold(null);
+          };
+          const letGo = () => {
+            stopHold();
             window.removeEventListener("pointermove", onEarlyMove);
-            window.removeEventListener("pointerup", letGo, true);
+            window.removeEventListener("pointerup", onEarlyUp, true);
           };
           const onEarlyMove = (ev: PointerEvent) => {
-            if (Math.hypot(ev.clientX - sx, ev.clientY - sy) >= MOV_PX) letGo();
+            if (chorded || Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
+            letGo();
+            // (held: a drag from there moves the structure, as from an atom held)
+            if (held)
+              dragSelection(store, toWorld, { x: sx, y: sy }, (up) => {
+                store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+                endPanHold(up.pointerId ?? pid);
+              });
+          };
+          const onEarlyUp = (ev: PointerEvent) => {
+            letGo();
+            // (a long press let go where it was held: the structure is selected, and that is all - the click its release makes held off)
+            if (!held) return;
+            store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+            endPanHold(ev.pointerId ?? pid);
           };
           const hold = window.setTimeout(() => {
-            letGo();
             // (nor where the view has moved under the press: viewGoal)
-            if (!clickState.current.armed || clickState.current.downBondId !== b.id || pressMovedUnder(camera)) return;
+            if (!clickState.current.armed || clickState.current.downBondId !== b.id || pressMovedUnder(camera)) return letGo();
+            held = true;
             // (no click of the bond's, now)
             clickState.current.armed = false;
             clickState.current.downBondId = null;
             // (the structure alone: what else was selected let go, as a hold on words or a shape does)
             store.getState().clearSel();
             store.getState().selectStructure(b.a);
-            dragSelection(store, toWorld, { x: sx, y: sy }, (ev) => {
-              store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
-              endPanHold(ev.pointerId ?? pid);
-            });
+            store.getState().setPressHold(null);
           }, longPressMs());
-          // (another button pressed with it: no press at all, nor a click of the bond's - utils/press#onChord)
+          // (another button pressed with it: no press at all, nor a click of the bond's - utils/press#onChord; held already, no drag)
           const offChord = onChord(1, () => {
-            letGo();
+            chorded = true;
+            if (held) stopHold();
+            else letGo();
             clickState.current.armed = false;
             clickState.current.downBondId = null;
           });
           window.addEventListener("pointermove", onEarlyMove);
-          window.addEventListener("pointerup", letGo, true);
+          window.addEventListener("pointerup", onEarlyUp, true);
         }
         try {
           const ev = (e as any).nativeEvent ?? e;
