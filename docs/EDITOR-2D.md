@@ -1147,8 +1147,10 @@ atom, a bond, a ring of a larger molecule - has neither, and the menu's
 *3D structure* still makes a part in 3D. Where the place the handle or the
 button would take lies outside what is seen of the canvas - over its top
 edge under the tab bar, or under the column - it stands at the nearest
-place inside, still beside the selection, following the view as it moves
-(`keepInView`); the view itself is not moved to make room. Words, arrows, shapes, pictures
+place inside, still beside the selection, following the view as it moves;
+as the last of the selection leaves the view they go back to their own
+places with it, and the button keeps clear of the handle (`keptBeside`,
+`apartFrom`); the view itself is not moved to make room. Words, arrows, shapes, pictures
 or molecules in 3D selected beside whole structures leave the button as
 it is; a selection lying in a set already shows the button, though its
 port is then the set's. It is white, with no line round it: a shadow in two

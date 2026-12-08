@@ -15,7 +15,8 @@ import type { Shadow, Shape } from "../pageGl/shapes";
 import type { PageIcon } from "../pageGl/icons";
 import type { Frame } from "../workflow/entries";
 import { useStyle3D } from "../style3d";
-import { keepInView, seenBox } from "./keepInView";
+import { apartFrom, keptBeside, seenBox } from "./keepInView";
+import { HANDLE_PX } from "./selectionExtent";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
 import { pageMotion } from "../pageGl/runningTick";
@@ -100,9 +101,18 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
   // (kept inside what is seen of the page: never under the tab bar or the column)
   const placeOf = (zoom: number) => {
     if (!target) return null;
+    const z = zoom || 1;
     const view = seenBox(camera as THREE.OrthographicCamera, gl.domElement.clientWidth, gl.domElement.clientHeight, store.getState().cover);
-    return keepInView({ x: target.x, y: make3dButtonHigh(target, r, zoom) }, view, r + 4 / (zoom || 1));
+    const nat = { x: target.x, y: make3dButtonHigh(target, r, zoom) };
+    const kept = keptBeside(nat, target.box ?? null, view, r + 4 / z, 24 / z);
+    // (the handle's place as Selection2D keeps it: the button stands clear of that, not of where the handle would be)
+    const hr = pageLength(HANDLE_PX);
+    const handle = keptBeside(target.handle, target.box ?? null, view, hr + 4 / z, 24 / z);
+    const gap = r + hr + 4 / z;
+    const moved = Math.hypot(kept.x - nat.x, kept.y - nat.y) + Math.hypot(handle.x - target.handle.x, handle.y - target.handle.y);
+    return apartFrom(kept, handle, gap, Math.min(1, moved / gap));
   };
+
   // (where it first comes into view, there at once: it does not fly in from elsewhere)
   if (target && (!seen.current.at || seen.current.level < 0.01)) seen.current.at = placeOf(zoomOf());
 

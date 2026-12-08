@@ -38,14 +38,13 @@ import { pressMovedUnder } from "./viewGoal";
 import Make3dButton2D from "./Make3dButton2D";
 import { onMake3dButton } from "./make3dButton";
 import { labelReach } from "../workflow/selectionSet";
-import { handleOf, selectionExtent } from "./selectionExtent";
-import { keepInView, seenBox } from "./keepInView";
+import { HANDLE_PX, handleOf, selectionExtent, type Extent } from "./selectionExtent";
+import { keptBeside, seenBox } from "./keepInView";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
 
 /** The handle's radius on the page, in page px; and how far off it a press still takes it, as a share of that radius on the screen at the page's own scale. */
-const HANDLE_PX = 6;
 const HANDLE_HIT = 2;
 
 /** A molecule in 3D as a turn takes it, turned as it is now. */
@@ -88,7 +87,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const frames3d = useEditor((s) => s.frames3d);
   const style3d = useStyle3D();
   // where the handle stood when a turn in 3D took it: it stays there till let go
-  const [held, setHeld] = useState<{ mid: { x: number; y: number }; top: number } | null>(null);
+  const [held, setHeld] = useState<Extent | null>(null);
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const handle = useRef<THREE.Group>(null!);
@@ -303,7 +302,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const cam = camera as THREE.OrthographicCamera;
     const z = zoom ?? cam.zoom;
     const view = seenBox(cam, gl.domElement.clientWidth, gl.domElement.clientHeight, store.getState().cover);
-    return keepInView(at, view, pageLength(HANDLE_PX) + 4 / (z || 1));
+    return keptBeside(at, extent?.box ?? null, view, pageLength(HANDLE_PX) + 4 / (z || 1), 24 / (z || 1));
   };
   // (the handle, the atoms and the bonds take a press before a frame's tab or edge under them: what lies on a member is the member's -
   //  asked only where a frame's would take it)

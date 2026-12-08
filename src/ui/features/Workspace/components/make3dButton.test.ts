@@ -84,9 +84,9 @@ describe("the 3D button of a selection: where it stands", () => {
   it("stands where it stood before only whole structures showed it: one benzene, and two, each selected whole", () => {
     // (the numbers the function gave for these selections when any part showed the button too)
     expect(L).toBe(1.8);
-    expect(make3dButtonAt(benzene(1), [1, 2, 3, 4, 5, 6], NOTHING_ELSE)).toEqual({ x: 2.45884572681199, y: 3.1500000000000004, markTop: null });
+    expect(make3dButtonAt(benzene(1), [1, 2, 3, 4, 5, 6], NOTHING_ELSE)).toMatchObject({ x: 2.45884572681199, y: 3.1500000000000004, markTop: null });
     const two = joined(benzene(1, 0, 0), benzene(21, -4 * L, 2 * L));
-    expect(make3dButtonAt(two, [1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26], NOTHING_ELSE)).toEqual({ x: 2.45884572681199, y: 6.75, markTop: null });
+    expect(make3dButtonAt(two, [1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26], NOTHING_ELSE)).toMatchObject({ x: 2.45884572681199, y: 6.75, markTop: null });
   });
 
   it("for two structures selected whole: over the port right of the right one, level with the handle over the higher", () => {
