@@ -698,11 +698,14 @@ describe("an atom between two double bonds", () => {
     return layoutMetrics({ x: [-1, 0, -Math.cos(t)], y: [0, 0, Math.sin(t)], edges: [[0, 1], [1, 2]], orders: [2, 2], elements: ["O", middle, "O"], charges: [0, charge, 0] });
   };
 
-  it("measures a carbon's or an N+'s against a straight line, and a sulfur's or a selenium's against 120 degrees", () => {
-    // (CO2 and nitronium, O=N+=O, are linear; SO2 and SeO2 are bent by the lone pair their S and Se keep)
+  it("measures one left with no lone pair against a straight line - C, N+, Si, B- - and a sulfur's or a selenium's against 120 degrees", () => {
+    // (CO2, nitronium O=N+=O, O=Si=O and metaborate O=B-=O are linear, no electron left over at the middle; SO2 and SeO2 are bent by
+    //  the lone pair their S and Se keep)
     expect(three(180, "C").angleError).toBeCloseTo(0, 6);
     expect(three(120, "C").angleError).toBeCloseTo(60, 6);
     expect(three(180, "N", 1).angleError).toBeCloseTo(0, 6);
+    expect(three(180, "Si").angleError).toBeCloseTo(0, 6);
+    expect(three(180, "B", -1).angleError).toBeCloseTo(0, 6);
     expect(three(120, "S").angleError).toBeCloseTo(0, 6);
     expect(three(180, "S").angleError).toBeCloseTo(60, 6);
     expect(three(120, "Se").angleError).toBeCloseTo(0, 6);

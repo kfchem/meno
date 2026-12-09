@@ -598,13 +598,19 @@ they hang from.
   the straight chain it would be without it, taking up again, two bonds
   past it, the line it ran along before (a fatty acid, a lipid's acyl
   chains, lying level and side by side). A triple bond runs straight, and so
-  do two double bonds on a carbon or an N+ bonded to nothing else - an
-  allene's middle, a ketene's, CO2's, an azide's or diazomethane's N+ - the
-  atom a run of cumulated double bonds goes on through, as the core has it
-  (`linearMiddle`, `perception/stereo/runs.ts`). Any other atom between two
-  double bonds keeps a lone pair and is bent at 120 degrees, as a chain is:
-  SO2's sulfur, SeO2's selenium, the S of a sulfur diimide R-N=S=N-R, whose
-  E or Z the bent drawing shows, and a sulfine's C=S=O.
+  do two double bonds on an atom bonded to nothing else that they leave with
+  no lone pair - its valence electrons, less its charge, less the four the
+  two double bonds take, none: two places about it and no lone pair, linear
+  (VSEPR, AX2E0). That is a neutral atom of group 14 (an allene's middle, a
+  ketene's, CO2's, O=Si=O's Si), one of group 15 with a charge of +1 (an
+  azide's or diazomethane's N+, nitronium's, PO2+'s P+) and one of group 13
+  with a charge of -1 (metaborate's B-, O=B-=O): the atom a run of
+  cumulated double bonds goes on through, as the core has it
+  (`linearMiddle`, `perception/stereo/runs.ts`). An atom the two double
+  bonds leave with a lone pair is bent at 120 degrees, as a chain is: SO2's
+  sulfur, SeO2's selenium, the S of a sulfur diimide R-N=S=N-R, whose E or
+  Z the bent drawing shows, and a sulfine's C=S=O; so is an N with no
+  charge between two double bonds (an azide drawn without its charges).
 - **At an atom in no ring**: its bonds evenly spread - three at 120 degrees,
   four at 90. A tert-butyl is drawn as it always is: its three methyls
   fanned 60 degrees apart about the line of the bond into it, 120 from

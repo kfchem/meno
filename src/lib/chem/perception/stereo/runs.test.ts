@@ -51,7 +51,7 @@ describe("a run of cumulated double bonds, end to end", () => {
 });
 
 describe("what a run goes on through", () => {
-  it("the readers': a carbon or an N+ - a sulfur's C=S=C is bent, no run; a neutral N between two double bonds, none", () => {
+  it("the readers': an atom its two double bonds leave with no lone pair, an N+ as a carbon - a sulfur's C=S=C is bent, no run; a neutral N between two double bonds, none", () => {
     const sulfur = chain(["C", "C", "S", "C", "C"], [1, 2, 2, 1]);
     expect(shown(sulfur)).toEqual([]);
     const nPlus = chain(["C", "C", "N", "C", "C"], [1, 2, 2, 1], [], { 2: 1 });
@@ -105,29 +105,47 @@ describe("what a run goes on through", () => {
   });
 
   it("the readers' middle, asked of one atom by its bonds' orders: what the layout draws straight through as well", () => {
-    // (a carbon between two double bonds and bonded to nothing else - an allene's, a ketene's, CO2's middle - is sp, linear; so is an N+, the
-    //  middle of an azide or of diazomethane, CH2=N+=N-, four bonds and no lone pair)
+    // (two double bonds take four of the middle's valence electrons; where its charge leaves it none over - two places, no lone pair,
+    //  AX2E0 - it is linear. A carbon: an allene's, a ketene's, CO2's middle, 4 - 0 - 4 = 0)
     expect(linearMiddle({ el: "C" }, [2, 2])).toBe(true);
     expect(linearMiddle({}, [2, 2])).toBe(true);
+    // (an N+, the middle of an azide, of diazomethane CH2=N+=N- or of nitronium O=N+=O: 5 - 1 - 4 = 0; a P+, PO2+'s: the same)
     expect(linearMiddle({ el: "N", charge: 1 }, [2, 2])).toBe(true);
-    // (a sulfur or a selenium between two double bonds keeps a lone pair: SO2, SeO2 and a sulfur diimide are bent, near 120 degrees)
+    expect(linearMiddle({ el: "P", charge: 1 }, [2, 2])).toBe(true);
+    // (a silicon, O=Si=O as a molecule, as CO2: 4 - 0 - 4 = 0; a B-, metaborate O=B-=O, isoelectronic with CO2: 3 + 1 - 4 = 0)
+    expect(linearMiddle({ el: "Si" }, [2, 2])).toBe(true);
+    expect(linearMiddle({ el: "B", charge: -1 }, [2, 2])).toBe(true);
+    // (a sulfur or a selenium between two double bonds keeps a lone pair, 6 - 0 - 4 = 2: SO2, SeO2, a sulfur diimide and a sulfine are
+    //  bent, near 120 degrees)
     expect(linearMiddle({ el: "S" }, [2, 2])).toBe(false);
     expect(linearMiddle({ el: "Se" }, [2, 2])).toBe(false);
-    // (an N with no charge and two double bonds would have four bonds and a lone pair besides: a closed-shell N has that only as an N+)
+    // (an N with no charge and two double bonds has an electron over, 5 - 0 - 4 = 1, which a closed-shell N has not: bent, no run; a B
+    //  with no charge would be an electron short, 3 - 0 - 4 = -1)
     expect(linearMiddle({ el: "N" }, [2, 2])).toBe(false);
+    expect(linearMiddle({ el: "B" }, [2, 2])).toBe(false);
+    // (an O+ keeps one over, 6 - 1 - 4 = 1; a metal is none of these)
+    expect(linearMiddle({ el: "O", charge: 1 }, [2, 2])).toBe(false);
+    expect(linearMiddle({ el: "Fe" }, [2, 2])).toBe(false);
     // (a third bond, or only one double bond, is no middle of a run; nor is a triple bond's end)
     expect(linearMiddle({ el: "C" }, [2, 2, 1])).toBe(false);
     expect(linearMiddle({ el: "C" }, [2, 1])).toBe(false);
     expect(linearMiddle({ el: "C" }, [3, 1])).toBe(false);
-    // (and it is the rule the runs are found by, atom for atom: O=S=O, an allene C=C=C, diazomethane's CH2=N+=N-)
+    // (and it is the rule the runs are found by, atom for atom: O=S=O, an allene C=C=C, diazomethane's CH2=N+=N-, O=Si=O)
     const g: RunGraph = {
-      atoms: [{ el: "O" }, { el: "S" }, { el: "O" }, { el: "C" }, { el: "C" }, { el: "C" }, { el: "C" }, { el: "N", charge: 1 }, { el: "N", charge: -1 }],
-      bonds: [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8]].map(([a, b]) => ({ a, b, order: 2 })),
+      atoms: [{ el: "O" }, { el: "S" }, { el: "O" }, { el: "C" }, { el: "C" }, { el: "C" }, { el: "C" }, { el: "N", charge: 1 }, { el: "N", charge: -1 }, { el: "O" }, { el: "Si" }, { el: "O" }],
+      bonds: [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [9, 10], [10, 11]].map(([a, b]) => ({ a, b, order: 2 })),
     };
     const runs = runsOf(g);
     const orders = (x: number) => g.bonds.filter((b) => b.a === x || b.b === x).map((b) => b.order);
-    expect(g.atoms.map((a, x) => linearMiddle(a, orders(x)))).toEqual([false, false, false, false, true, false, false, true, false]);
+    expect(g.atoms.map((a, x) => linearMiddle(a, orders(x)))).toEqual([false, false, false, false, true, false, false, true, false, false, true, false]);
     expect(g.atoms.map((_, x) => runs.middle(x))).toEqual(g.atoms.map((a, x) => linearMiddle(a, orders(x))));
+  });
+
+  it("goes on through a silicon as through a carbon: a 2-silaallene's C=Si=C is a run of two, an axis", () => {
+    // (R2C=Si=CR2: the Si, with no lone pair, is the run's middle as an allene's C is; its ends carry the axis's groups)
+    const g = chain(["C", "C", "Si", "C", "C"], [1, 2, 2, 1], [{ a: 1, b: 5, order: 1 }, { a: 3, b: 6, order: 1 }]);
+    (g.atoms as { el: string }[]).push({ el: "C" }, { el: "C" });
+    expect(shown(g)).toEqual([{ atoms: [1, 2, 3], doubles: 2, odd: false }]);
   });
 
   it("from an end on: the atoms through the run to its far end", () => {

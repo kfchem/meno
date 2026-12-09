@@ -581,11 +581,11 @@ function cycleOf(atoms: readonly number[], neighbours: number[][]): number[] | n
 
 /**
  * Whether an atom is drawn straight through, its two bonds in one line: by a
- * triple bond; as the middle of a run of double bonds - a carbon or an N+
- * between two (an allene's middle, a ketene's, CO2's, an azide's), the core's
- * rule (`linearMiddle`), so that SO2's S, SeO2's Se or a sulfur diimide's S,
- * which keep a lone pair, are bent as a chain is; or as asked
- * (`LayoutAtom.linear`).
+ * triple bond; as the middle of a run of double bonds - an atom between two
+ * that they leave with no lone pair (an allene's middle, a ketene's, CO2's,
+ * an azide's N+, O=Si=O's Si), the core's rule (`linearMiddle`), so that
+ * SO2's S, SeO2's Se or a sulfur diimide's S, which keep a lone pair, are
+ * bent as a chain is; or as asked (`LayoutAtom.linear`).
  */
 export function straightThrough(mol: Molecule, a: number): boolean {
   if (mol.neighbours[a].length !== 2) return false;

@@ -11,6 +11,8 @@
  * **What a run goes on through** differs between the readers, and each keeps its own (`Middle`): a move, no answer changes.
  */
 
+import { VALENCE_ELECTRONS } from "../hydrogens";
+
 /** A run of cumulated double bonds: its atoms end to end, the lower-numbered end first; how many double bonds; whether that is odd. */
 export type Run = {
   /** The run's atoms, end to end: `atoms[0]` and the last are its ends, `atoms[0]` the lower-numbered. */
@@ -23,10 +25,10 @@ export type Run = {
 
 /**
  * Which atoms a run goes on through - an atom between two of its double bonds:
- * - `linear`, the readers' - the drawing's, the SMILES's and 3D's, and the one the layout draws straight through (`linearMiddle`): a carbon,
- *   or an N+, bonded by its two double bonds and nothing else (a sulfur's C=S=C is bent, and no run - the rule the restraints'
- *   linear-by-bonds has; an N with no charge and two double bonds has four bonds, which a closed-shell N has only as an N+: a file that
- *   lost its charge, read as no run);
+ * - `linear`, the readers' - the drawing's, the SMILES's and 3D's, and the one the layout draws straight through (`linearMiddle`): an atom
+ *   bonded by its two double bonds and nothing else that they leave with no lone pair - a carbon, a silicon, an N+, a B- (a sulfur's C=S=C
+ *   is bent, its S keeping a lone pair, and no run; an N with no charge and two double bonds has an electron left over, which a
+ *   closed-shell N has not: a file that lost its charge, read as no run);
  * - `twoDoubles`, the CIP marks': any atom with two double bonds, whatever else it is bonded to.
  */
 export type Middle = "linear" | "twoDoubles";
@@ -55,14 +57,20 @@ export type Runs = {
 };
 
 /**
- * Whether an atom is a middle by the readers' rule (`Middle` "linear"), from its element, its charge and the orders of all its bonds: a
- * carbon, or an N+, bonded by two double bonds and nothing else - sp, its two bonds in one line (an allene's middle, a ketene's, CO2's, an
- * azide's N+). Any other atom between two double bonds keeps a lone pair and is bent (SO2, SeO2, a sulfur diimide's S). An atom with no
- * element given is a carbon.
+ * Whether an atom is a middle by the readers' rule (`Middle` "linear"), from its element, its charge and the orders of all its bonds: an
+ * atom bonded by two double bonds and nothing else, which they leave with no electron of its own - its valence electrons
+ * (`VALENCE_ELECTRONS`), less its charge, less the four its two double bonds take, none. Two places about it and no lone pair (VSEPR
+ * AX2E0): linear, its two bonds in one line. So a neutral atom of group 14 (an allene's middle C, a ketene's, CO2's, O=Si=O's Si), an
+ * atom of group 15 with a charge of +1 (an azide's N+, diazomethane's, nitronium's, PO2+'s P+) and one of group 13 with a charge of -1
+ * (metaborate's B-, O=B-=O). An atom left with a lone pair or with one electron over is bent: SO2's S, SeO2's Se, a sulfur diimide's
+ * S, a sulfine's (group 16, neutral), an N with no charge. An atom with no element given is a carbon; an element of no main group is
+ * no middle.
  */
 export function linearMiddle(atom: { el?: string; charge?: number }, orders: readonly number[]): boolean {
   const { el = "C", charge = 0 } = atom;
-  return orders.length === 2 && orders[0] === 2 && orders[1] === 2 && (el === "C" || (el === "N" && charge === 1));
+  if (orders.length !== 2 || orders[0] !== 2 || orders[1] !== 2) return false;
+  const electrons: unknown = VALENCE_ELECTRONS[el];
+  return typeof electrons === "number" && electrons - charge - 4 === 0;
 }
 
 const runOf = (atoms: readonly number[]): Run => {

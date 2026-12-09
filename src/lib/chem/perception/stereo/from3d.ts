@@ -113,8 +113,9 @@ export const FLAT_ALLENE = 0.5;
  * its run, to be shown on. An allene left with no hand for being flat is
  * listed apart (`flat`), with the bond it would be shown on: it is an axis
  * whose places give it no sense, as a centre whose groups lie flat. A run
- * goes on through a C or an N+ bonded by its two double bonds alone, as the
- * drawing's and the SMILES's runs do (./runs, `linear`): an N with no charge
+ * goes on through an atom bonded by its two double bonds alone that they
+ * leave with no lone pair, as the drawing's and the SMILES's runs do
+ * (./runs, `linearMiddle`): an N with no charge
  * between two double bonds, or an S, is no allene's middle, whatever its
  * places. A biaryl's axis is not read: every biaryl is twisted in 3D,
  * whether or not its turn is held.
@@ -133,7 +134,7 @@ export function runsFrom3d(
   const orderOf = new Map(bonds.map((b, i) => [b.a1 < b.a2 ? `${b.a1},${b.a2}` : `${b.a2},${b.a1}`, i]));
   const bondOf = (a: number, b: number) => orderOf.get(a < b ? `${a},${b}` : `${b},${a}`);
   const order = (a: number, b: number) => bonds[bondOf(a, b) ?? -1]?.order ?? 0;
-  // (its runs of cumulated double bonds: ./runs - through a C or an N+ bonded by its two double bonds alone, the reader's rule)
+  // (its runs of cumulated double bonds: ./runs - through an atom its two double bonds alone leave with no lone pair, the reader's rule)
   const runs = runsOf({ atoms, bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }, "linear");
   const { middle } = runs;
   const out = {

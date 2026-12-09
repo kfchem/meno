@@ -192,9 +192,9 @@ export function grow(
     // (a main-group centre of four single bonds and two lone pairs, square planar - XeF4: the X, its bonds 45 degrees off the axes)
     const squareX = deg === 4 && squareXAt(mol, middle);
     const between = deg === 2 && along.length === 2 && along.every((v) => isCross(mol, v));
-    // (an atom straight through - a carbon or an N+ between two double bonds,
-    // or by a triple one: an allene's, a ketene's, CO2's middle - as it is in
-    // a chain; SO2's S, with its lone pair, bent)
+    // (an atom straight through - between two double bonds that leave it no
+    // lone pair, or by a triple one: an allene's, a ketene's, CO2's middle -
+    // as it is in a chain; SO2's S, with its lone pair, bent)
     const linear = along.length === 2 && straightThrough(mol, middle);
     // (a trident fanned, the bond into it level to the right)
     const fanEnds = tridentEnds(mol, middle);

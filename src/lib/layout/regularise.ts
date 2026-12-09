@@ -269,7 +269,7 @@ export function regularised(atoms: readonly DrawnAtom[], bonds: readonly DrawnBo
   const free = (u: number) => isMetal(atoms[u].el) || atoms[u].el === "*" || mol.neighbours[u].length > 4 || mol.neighbours[u].some((v) => isMetal(atoms[v].el) || atoms[v].el === "*");
   const out: (Point | null)[] = atoms.map(() => null);
   const order = (u: number, v: number) => bonds.find((b) => (b.a === u && b.b === v) || (b.a === v && b.b === u))?.order ?? 1;
-  // (an atom drawn straight through as the layout draws one: by a triple bond, or a carbon or an N+ between two double bonds - SO2's S bent)
+  // (an atom drawn straight through as the layout draws one: by a triple bond, or between two double bonds that leave it no lone pair - SO2's S bent)
   const linearAt = (u: number) => straightThrough(mol, u);
   for (const piece of mol.pieces) {
     // (from its largest ring system, as fitted; with none, from the atom with most bonds, where it is drawn)
