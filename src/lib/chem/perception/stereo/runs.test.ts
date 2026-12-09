@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cumulatedRuns, runsOf, runsThrough, type RunGraph } from "./runs";
+import { cumulatedRuns, linearMiddle, runsOf, runsThrough, type RunGraph } from "./runs";
 
 /** A chain of `els` joined by `orders` (one fewer), with `extra` bonds (a group, a ring's closing bond) after it. */
 const chain = (els: string[], orders: number[], extra: { a: number; b: number; order: number }[] = [], charges: Record<number, number> = {}): RunGraph => ({
@@ -102,6 +102,32 @@ describe("what a run goes on through", () => {
     const lone = runsOf(chain(["C", "C", "C", "C"], [1, 2, 1]));
     expect(lone.cumulatedAt(1, 2)).toBe(false);
     expect(lone.cumulatedAt(2, 1)).toBe(false);
+  });
+
+  it("the readers' middle, asked of one atom by its bonds' orders: what the layout draws straight through as well", () => {
+    // (a carbon between two double bonds and bonded to nothing else - an allene's, a ketene's, CO2's middle - is sp, linear; so is an N+, the
+    //  middle of an azide or of diazomethane, CH2=N+=N-, four bonds and no lone pair)
+    expect(linearMiddle({ el: "C" }, [2, 2])).toBe(true);
+    expect(linearMiddle({}, [2, 2])).toBe(true);
+    expect(linearMiddle({ el: "N", charge: 1 }, [2, 2])).toBe(true);
+    // (a sulfur or a selenium between two double bonds keeps a lone pair: SO2, SeO2 and a sulfur diimide are bent, near 120 degrees)
+    expect(linearMiddle({ el: "S" }, [2, 2])).toBe(false);
+    expect(linearMiddle({ el: "Se" }, [2, 2])).toBe(false);
+    // (an N with no charge and two double bonds would have four bonds and a lone pair besides: a closed-shell N has that only as an N+)
+    expect(linearMiddle({ el: "N" }, [2, 2])).toBe(false);
+    // (a third bond, or only one double bond, is no middle of a run; nor is a triple bond's end)
+    expect(linearMiddle({ el: "C" }, [2, 2, 1])).toBe(false);
+    expect(linearMiddle({ el: "C" }, [2, 1])).toBe(false);
+    expect(linearMiddle({ el: "C" }, [3, 1])).toBe(false);
+    // (and it is the rule the runs are found by, atom for atom: O=S=O, an allene C=C=C, diazomethane's CH2=N+=N-)
+    const g: RunGraph = {
+      atoms: [{ el: "O" }, { el: "S" }, { el: "O" }, { el: "C" }, { el: "C" }, { el: "C" }, { el: "C" }, { el: "N", charge: 1 }, { el: "N", charge: -1 }],
+      bonds: [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8]].map(([a, b]) => ({ a, b, order: 2 })),
+    };
+    const runs = runsOf(g);
+    const orders = (x: number) => g.bonds.filter((b) => b.a === x || b.b === x).map((b) => b.order);
+    expect(g.atoms.map((a, x) => linearMiddle(a, orders(x)))).toEqual([false, false, false, false, true, false, false, true, false]);
+    expect(g.atoms.map((_, x) => runs.middle(x))).toEqual(g.atoms.map((a, x) => linearMiddle(a, orders(x))));
   });
 
   it("from an end on: the atoms through the run to its far end", () => {

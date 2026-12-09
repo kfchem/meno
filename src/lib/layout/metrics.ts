@@ -17,6 +17,7 @@ import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { factsOf } from "../chem/perception/facts";
+import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
 
 /** The rings drawn as a sugar's ring of a geometry measured with none given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
@@ -41,7 +42,7 @@ export type Geometry = {
   x: readonly number[];
   y: readonly number[];
   edges: readonly Edge[];
-  /** Bond orders, where known: a triple bond, or two double bonds, sit in a line. */
+  /** Bond orders, where known: a triple bond, or two double bonds on a carbon or an N+ (`linearMiddle`), sit in a line. */
   orders?: readonly number[];
   /** Atoms asked to sit in a line too, by index (`LayoutAtom.linear`: a double bond's end, its configuration not given). */
   straight?: readonly boolean[];
@@ -1086,8 +1087,9 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
   };
 
   // angles: at an atom in no ring, its bonds evenly spread (a pair at 120°,
-  // or 180° across a triple bond or between two double bonds, or between
-  // two crosses - the O of a P-O-P - so that a run of them is one line; the
+  // or 180° across a triple bond or at a carbon or an N+ between two double
+  // bonds - the core's `linearMiddle`; SO2's S at 120° - or between two
+  // crosses - the O of a P-O-P - so that a run of them is one line; the
   // bond joining a cross to a zigzag gives way, to 150°); a trident's fanned
   let angleSum = 0;
   let angleCount = 0;
@@ -1103,7 +1105,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
     let ideal = TAU / nb.length;
     if (nb.length === 2) {
       const o = nb.map((b) => orderOf.get(pair(a, b)) ?? 1);
-      const linear = o.includes(3) || (o[0] === 2 && o[1] === 2) || nb.every(cross) || !!g.straight?.[a];
+      const linear = o.includes(3) || linearMiddle({ el: g.elements?.[a], charge: g.charges?.[a] }, o) || nb.every(cross) || !!g.straight?.[a];
       ideal = linear ? Math.PI : (2 * Math.PI) / 3;
       // either way round: the smaller gap against the ideal
       const off = Math.abs(deg(Math.min(...gaps) - (linear ? Math.PI : ideal)));

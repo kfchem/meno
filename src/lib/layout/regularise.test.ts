@@ -200,4 +200,16 @@ describe("a structure as drawn, made regular with its arrangement kept", () => {
     expect(angleAt(p, 0, 1, 2)).toBeCloseTo(180, 4);
     expect(angleAt(p, 1, 2, 3)).toBeCloseTo(180, 4);
   });
+
+  it("an atom between two double bonds is straight where it is a carbon or an N+, and bent at 120 degrees where it keeps a lone pair", () => {
+    // (X=M=X drawn bent at 120 degrees: CO2's carbon and nitronium's N+ are linear, sp; SO2's sulfur and SeO2's selenium keep a lone
+    //  pair, and stay bent)
+    const drawn = (el: string, charge = 0): DrawnAtom[] => [{ x: -L * Math.cos(Math.PI / 6), y: L / 2, el: "O" }, { x: 0, y: 0, el, ...(charge ? { charge } : {}) }, { x: L * Math.cos(Math.PI / 6), y: L / 2, el: "O" }];
+    const bonds = [{ a: 0, b: 1, order: 2 }, { a: 1, b: 2, order: 2 }];
+    const at = (el: string, charge = 0) => angleAt(regularised(drawn(el, charge), bonds, L)!, 0, 1, 2);
+    expect(at("C")).toBeCloseTo(180, 4);
+    expect(at("N", 1)).toBeCloseTo(180, 4);
+    expect(at("S")).toBeCloseTo(120, 4);
+    expect(at("Se")).toBeCloseTo(120, 4);
+  });
 });

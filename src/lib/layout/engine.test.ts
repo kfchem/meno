@@ -1187,14 +1187,23 @@ describe("a biaryl with something beside its bond on each ring", () => {
 });
 
 describe("an atom its bonds run straight through", () => {
+  const angleAt = (input: LayoutInput, c: number) => {
+    const { x, y } = layout2D(input);
+    const [p, q] = input.bonds.filter((b) => b.a === c || b.b === c).map((b) => (b.a === c ? b.b : b.a));
+    const u = { x: x[p] - x[c], y: y[p] - y[c] };
+    const v = { x: x[q] - x[c], y: y[q] - y[c] };
+    return (Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / Math.hypot(u.x, u.y) / Math.hypot(v.x, v.y)))) * 180) / Math.PI;
+  };
+  /** The angle at the one atom of `smiles` with two bonds both double: `el` names it. */
+  const middleAngle = (smiles: string, el: string) => {
+    const input = fromSmiles(smiles);
+    const mol = perceive(input);
+    const at = mol.el.findIndex((e, a) => e === el && mol.neighbours[a].length === 2 && mol.neighbours[a].every((b) => orderOf(mol, a, b) === 2));
+    expect(at).toBeGreaterThanOrEqual(0);
+    return angleAt(input, at);
+  };
+
   it("is drawn straight, between two double bonds or by a triple one - as the middle a piece is grown from, too", () => {
-    const angleAt = (input: LayoutInput, c: number) => {
-      const { x, y } = layout2D(input);
-      const [p, q] = input.bonds.filter((b) => b.a === c || b.b === c).map((b) => (b.a === c ? b.b : b.a));
-      const u = { x: x[p] - x[c], y: y[p] - y[c] };
-      const v = { x: x[q] - x[c], y: y[q] - y[c] };
-      return (Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / Math.hypot(u.x, u.y) / Math.hypot(v.x, v.y)))) * 180) / Math.PI;
-    };
     // allene, ketene, CO2: three atoms, the middle one the root
     expect(angleAt(carbons(3, [[0, 1, 2], [1, 2, 2]]), 1)).toBeCloseTo(180, 6);
     const ketene: LayoutInput = { atoms: [{ el: "C" }, { el: "C" }, { el: "O" }], bonds: [{ a: 0, b: 1, order: 2 }, { a: 1, b: 2, order: 2 }] };
@@ -1202,6 +1211,26 @@ describe("an atom its bonds run straight through", () => {
     // and in a chain: a carbodiimide's C
     const chain = carbons(7, [[0, 1], [1, 2], [2, 3, 2], [3, 4, 2], [4, 5], [5, 6]]);
     expect(angleAt(chain, 3)).toBeCloseTo(180, 6);
+  });
+
+  it("is a carbon or an N+ between two double bonds: an N+ with no lone pair is straight, as a carbon is", () => {
+    // (the middle N+ of diazomethane, CH2=N+=N-, of an azide and of nitronium, O=N+=O: four bonds, no lone pair, sp - linear)
+    expect(middleAngle("C=[N+]=[N-]", "N")).toBeCloseTo(180, 6);
+    expect(middleAngle("CCN=[N+]=[N-]", "N")).toBeCloseTo(180, 6);
+    expect(middleAngle("O=[N+]=O", "N")).toBeCloseTo(180, 6);
+    // (CS2's carbon, and an isothiocyanate's, as CO2's)
+    expect(middleAngle("S=C=S", "C")).toBeCloseTo(180, 6);
+    expect(middleAngle("CCN=C=S", "C")).toBeCloseTo(180, 6);
+  });
+
+  it("is bent, as a chain is, where the atom between two double bonds keeps a lone pair: SO2, SeO2, a sulfur diimide, a sulfine", () => {
+    // (sulfur and selenium have six valence electrons: two double bonds leave them a lone pair, and the three places about them lie in
+    //  a plane - SO2 is bent, near 120 degrees; so is SeO2, the S of MeN=S=NMe, whose E or Z the bent drawing can show, and a sulfine's
+    //  C=S=O)
+    expect(middleAngle("O=S=O", "S")).toBeCloseTo(120, 6);
+    expect(middleAngle("O=[Se]=O", "Se")).toBeCloseTo(120, 6);
+    expect(middleAngle("CN=S=NC", "S")).toBeCloseTo(120, 6);
+    expect(middleAngle("CC(C)=S=O", "S")).toBeCloseTo(120, 6);
   });
 });
 

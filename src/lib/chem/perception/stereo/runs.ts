@@ -23,9 +23,10 @@ export type Run = {
 
 /**
  * Which atoms a run goes on through - an atom between two of its double bonds:
- * - `linear`, the readers' - the drawing's, the SMILES's and 3D's: a carbon, or an N+, bonded by its two double bonds and nothing else (a
- *   sulfur's C=S=C is bent, and no run - the rule the restraints' linear-by-bonds has; an N with no charge and two double bonds has
- *   four bonds, which a closed-shell N has only as an N+: a file that lost its charge, read as no run);
+ * - `linear`, the readers' - the drawing's, the SMILES's and 3D's, and the one the layout draws straight through (`linearMiddle`): a carbon,
+ *   or an N+, bonded by its two double bonds and nothing else (a sulfur's C=S=C is bent, and no run - the rule the restraints'
+ *   linear-by-bonds has; an N with no charge and two double bonds has four bonds, which a closed-shell N has only as an N+: a file that
+ *   lost its charge, read as no run);
  * - `twoDoubles`, the CIP marks': any atom with two double bonds, whatever else it is bonded to.
  */
 export type Middle = "linear" | "twoDoubles";
@@ -53,6 +54,17 @@ export type Runs = {
   all: readonly Run[];
 };
 
+/**
+ * Whether an atom is a middle by the readers' rule (`Middle` "linear"), from its element, its charge and the orders of all its bonds: a
+ * carbon, or an N+, bonded by two double bonds and nothing else - sp, its two bonds in one line (an allene's middle, a ketene's, CO2's, an
+ * azide's N+). Any other atom between two double bonds keeps a lone pair and is bent (SO2, SeO2, a sulfur diimide's S). An atom with no
+ * element given is a carbon.
+ */
+export function linearMiddle(atom: { el?: string; charge?: number }, orders: readonly number[]): boolean {
+  const { el = "C", charge = 0 } = atom;
+  return orders.length === 2 && orders[0] === 2 && orders[1] === 2 && (el === "C" || (el === "N" && charge === 1));
+}
+
 const runOf = (atoms: readonly number[]): Run => {
   const ordered = atoms[0] <= atoms[atoms.length - 1] ? atoms : [...atoms].reverse();
   return { atoms: ordered, doubles: atoms.length - 1, odd: (atoms.length - 1) % 2 === 1 };
@@ -72,14 +84,10 @@ export function runsOf(g: RunGraph, middle: Middle = "linear"): Runs {
   }
   const orderOf = (a: number, b: number) => order.get(key(a, b)) ?? 0;
   const doubles = (x: number) => near[x].filter((m) => orderOf(x, m) === 2);
-  const linear = (x: number) => {
-    const { el = "C", charge = 0 } = g.atoms[x];
-    return el === "C" || (el === "N" && charge === 1);
-  };
   const isMiddle =
     middle === "twoDoubles"
       ? (x: number) => doubles(x).length === 2
-      : (x: number) => near[x].length === 2 && near[x].every((m) => orderOf(x, m) === 2) && linear(x);
+      : (x: number) => near[x].length === 2 && linearMiddle(g.atoms[x], near[x].map((m) => orderOf(x, m)));
   const from = (end: number, next: number): number[] => {
     const run = [end, next];
     while (isMiddle(run[run.length - 1]) && run.length <= n) {
