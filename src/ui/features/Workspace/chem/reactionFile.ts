@@ -4,6 +4,7 @@ import { arrowEnds, reactionMeant, reactionRoles } from "../../../../lib/chem/re
 import type { Drawn } from "../store/types";
 import { mapMarks, mapStanding } from "./atomMap";
 import { forFlatReaders } from "./drawing";
+import { drawnSmiles } from "./drawnSmiles";
 
 /** How near an arrow's tail or point a structure is drawn, at most, for the arrow to show its reaction: in bonds. */
 const NEAR_BONDS = 5;
@@ -90,20 +91,33 @@ function withMapMarks(drawn: Drawn, arrow: Pick<NonNullable<Drawn["arrows"]>[num
 }
 
 /**
- * What a reaction SMILES is made from, of the drawing (Copy as SMILES): its
- * reaction as an RXN file holds it (`reactionFileText`) - the worker writes
- * it "reactants>agents>products" - or why it holds none to write: more than
- * one arrow, or nothing on one side of it. None where the drawing shows no
- * reaction, which is written as a SMILES of its molecules. Never a mixture
- * of a reaction's molecules, as if they were one (2026-10-22).
+ * The drawing's reaction as a reaction SMILES (Copy as SMILES),
+ * "reactants>agents>products": its molecules in the roles an RXN file gives
+ * them (lib/chem/reactionScheme `reactionRoles`), each written as Meno writes
+ * a structure drawn (chem/drawnSmiles `drawnWritten`), those of one role
+ * after a dot, with the numbers of the arrow's atom map where it has one of
+ * the drawing as drawn - or why it holds none to write: more than one arrow,
+ * an arrow that means no reaction, or nothing on one side of it. None where
+ * the drawing shows no reaction, which is written as a SMILES of its
+ * molecules. Never a mixture of a reaction's molecules, as if they were one
+ * (2026-10-22).
  */
-export function reactionForSmiles(drawn: Drawn): { rxn: string } | { why: string } | null {
+export function reactionForSmiles(drawn: Drawn): { smiles: string } | { why: string } | null {
   const arrows = reactionArrows(drawn);
   if (!arrows.length) return null;
   if (arrows.length > 1) return { why: `a reaction SMILES holds one reaction, and the selection has ${arrows.length} arrows: copy its steps one at a time` };
-  const flat = forFlatReaders(drawn);
-  const roles = reactionRoles(flat, arrows[0], drawn.pluses ?? [], NOMINAL_BOND_LENGTH);
+  const meant = reactionMeant(arrows[0], "export");
+  if (meant !== true) return { why: meant.why };
+  const roles = reactionRoles(forFlatReaders(drawn), arrows[0], drawn.pluses ?? [], NOMINAL_BOND_LENGTH);
   if (!roles.reactants.length || !roles.products.length)
     return { why: `the arrow has nothing ${roles.reactants.length ? "after it - no product" : "before it - no reactant"} to write as a reaction` };
-  return { rxn: reactionFileText(drawn) };
+  const marked = withMapMarks(drawn, arrows[0]);
+  const written = (molecules: number[][]) =>
+    molecules
+      .map((ids) => {
+        const inside = new Set(ids);
+        return drawnSmiles({ atoms: marked.atoms.filter((a) => inside.has(a.id)), bonds: marked.bonds.filter((b) => inside.has(b.a) && inside.has(b.b)) });
+      })
+      .join(".");
+  return { smiles: `${written(roles.reactants)}>${written(roles.reagents)}>${written(roles.products)}` };
 }

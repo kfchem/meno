@@ -7,7 +7,7 @@ npm run layout-bench                                   # writes .layout/index.ht
 npm run layout-bench -- --open                         # and opens it
 npm run layout-bench -- --only=Paclitaxel,D-Glucose    # just those (names as they start)
 npm run layout-labels                                  # a label's H running into anything, as drawn
-npm run layout-compare -- before.json                  # Meno's scores against an earlier .layout/scores.json
+npm run layout-compare -- before.json                  # Meno's scores against an earlier .layout/scores.json; exits 1 where an angle read grew
 npm run layout-stereo                                  # each drawing as a MOL file -> .layout/stereo.json
 <chem python> scripts/layout/stereo.py                 # RDKit reads each back: the stereochemistry as given?
 npm run layout-order                                   # each molecule in four other atom orders: drawn the same?
@@ -129,9 +129,10 @@ no haptic bond, and has no column there.
 
 The molecules are chosen for what makes layout hard: fused and bridged ring
 systems (steroids, alkaloids, taxol), cages, spiro centres, macrocycles
-(macrolides, cyclic peptides, cyclodextrins), long chains with stereo double
-bonds, and the kinds of molecule drawn by their own conventions - sugars,
-amino acids and peptides, nucleosides, lipids.
+(macrolides, cyclic and bicyclic peptides, depsipeptides, cyclodextrins),
+polyethers, tetrapyrroles (porphine, chlorophyll, heme, a corrin), long
+chains with stereo double bonds, and the kinds of molecule drawn by their own
+conventions - sugars, amino acids and peptides, nucleosides, lipids.
 
 ## The numbers
 
@@ -177,6 +178,19 @@ before, not a record of how particular molecules are drawn.
 | reading order | an acid at the end of a chain on the right; an amino acid's NH2 below its alpha carbon; a chain folded back on itself (a prostaglandin's two chains) with its carboxyl end above its tail; a double-bonded O on a phosphate above the chain; a macrolide's lactone at the lower left of its ring, the ring numbered from it counterclockwise; a ring system to the left of the chains out of it; the rings hung on a macrocycle to its right and below it |
 | ring order | fused rings as IUPAC orients them for numbering - as many in a horizontal row as can be, the rest above and to the right; and a ring system's benzene rings at its left, the heteroatoms of a ring fused to one below it, which outweighs how the rest lie |
 | face | the face of a ring system the drawing shows: its angular groups - the one bond out of the rings at an atom with three ring bonds, a steroid's methyls - in front of the page, on wedges, as a steroid's beta face is; how many more are behind it than in front |
+
+**Read, not scored** - two angles, each the largest in the drawing, in
+degrees. They weigh nothing in the score; `layout-compare` lists a
+molecule on which either grew by more than half a degree, and exits 1:
+
+| | |
+|---|---|
+| bend at a trigonal atom | at an atom with three bonds, a double bond among them, in no ring of eight or fewer: how far one of its three angles is from 120° (an ester's C=O turned 30° reads 30) |
+| off a ring's bisector | at a ring atom with two ring bonds and one or two bonds out - a ring C=O's among them, a drawn H's not: how far that bond, or the pair's mean direction, is from the bisector of the larger angle between its ring bonds |
+
+Neither reads a ring drawn in perspective. They judge nothing: where a
+rule lets an angle give - a large side chain joined to a core - it reads
+as given all the same.
 
 A cage Meno draws in perspective (adamantane, norbornane, quinuclidine) is
 measured as the drawing of a solid: among its own atoms, its foreshortened

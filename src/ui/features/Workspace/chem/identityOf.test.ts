@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { identityInputOf, identityOfDrawn } from "./identityOf";
+import type { Atom, Bond, Model } from "../store/types";
 import { drawnFromSmiles, IDENTITY_CASES } from "./testdata/identityCases";
 
 const ROOT = resolve(__dirname, "../../../../..");
@@ -188,5 +189,40 @@ describe("a structure's identity, against RDKit's canonical SMILES (the fixture)
     // (every other: the same groups)
     const others = (n: string) => (APART_IN_RDKIT_BY_DESIGN.has(n) ? `by design: ${n}` : "");
     expect(groups((n) => others(n) || `m:${meno.get(n)}`)).toEqual(groups((n) => others(n) || `r:${rdkit.get(n)}`));
+  });
+});
+
+describe("a lent bond, as identity reads it", () => {
+  const at = (id: number, el: string, x: number, y: number, charge = 0): Atom => ({ id, el, x, y, r: 0.9, ...(charge ? { charge } : {}) }) as Atom;
+  const bond = (id: number, a: number, b: number, order: 1 | 2 | 3 = 1, dative = false): Bond => ({ id, a, b, order, ...(dative ? { dative: true } : {}) });
+  const same = (p: Model, q: Model) => expect(identityOfDrawn(p).text).toBe(identityOfDrawn(q).text);
+
+  it("reads an arrow between two main-group atoms as the drawing with its charges: one compound", () => {
+    // (trimethylamine oxide: Me3N->O and Me3N(+)-O(-))
+    const oxide = (arrow: boolean): Model => ({
+      atoms: [at(1, "C", 0, 1.5), at(2, "N", 0, 0, arrow ? 0 : 1), at(3, "C", -1.3, -0.75), at(4, "C", 1.3, -0.75), at(5, "O", 1.5, 0, arrow ? 0 : -1)],
+      bonds: [bond(10, 2, 1), bond(11, 2, 3), bond(12, 2, 4), bond(13, 2, 5, 1, arrow)],
+    });
+    same(oxide(true), oxide(false));
+    // (nitromethane: CH3-N(=O)->O and CH3-N(+)(=O)-O(-))
+    const nitro = (arrow: boolean): Model => ({
+      atoms: [at(1, "C", 0, 0), at(2, "N", 1.3, 0.75, arrow ? 0 : 1), at(3, "O", 2.6, 0), at(4, "O", 1.3, 2.25, arrow ? 0 : -1)],
+      bonds: [bond(10, 1, 2), bond(11, 2, 3, 2), bond(12, 2, 4, 1, arrow)],
+    });
+    same(nitro(true), nitro(false));
+    // (ammonia-borane: H3N->BH3 and H3N(+)-BH3(-))
+    const borane = (arrow: boolean): Model => ({ atoms: [at(1, "N", 0, 0, arrow ? 0 : 1), at(2, "B", 1.5, 0, arrow ? 0 : -1)], bonds: [bond(10, 1, 2, 1, arrow)] });
+    same(borane(true), borane(false));
+    // (dimethyl sulfoxide: Me2S->O and Me2S=O, which identity takes as one with Me2S(+)-O(-))
+    const sulfoxide = (arrow: boolean): Model => ({
+      atoms: [at(1, "C", 0, 0), at(2, "S", 1.3, 0.75), at(3, "C", 2.6, 0), at(4, "O", 1.3, 2.25)],
+      bonds: [bond(10, 1, 2), bond(11, 2, 3), arrow ? bond(12, 2, 4, 1, true) : bond(12, 2, 4, 2)],
+    });
+    same(sulfoxide(true), sulfoxide(false));
+  });
+
+  it("reads an arrow to a metal as the metal's bond, its charges as drawn: Ni<-C#O is not the drawing with C- and O+", () => {
+    const carbonyl = (c: number, o: number): Model => ({ atoms: [at(1, "Ni", 0, 0), at(2, "C", 1.5, 0, c), at(3, "O", 3, 0, o)], bonds: [bond(10, 2, 1, 1, true), bond(11, 2, 3, 3)] });
+    expect(identityOfDrawn(carbonyl(0, 0)).text).not.toBe(identityOfDrawn(carbonyl(-1, 1)).text);
   });
 });

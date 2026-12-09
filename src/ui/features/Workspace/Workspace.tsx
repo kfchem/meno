@@ -1,6 +1,6 @@
 import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
-import { conformersOffered, joinOffered } from "./utils/asConformers";
+import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConformers";
 import IconTips from "./components/IconTips";
 import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
@@ -266,7 +266,7 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, unpairedSaid } from "./chem/atomMap";
+import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
@@ -968,6 +968,9 @@ function WorkspaceContent({
   // (R/S and E/Z: what the menu's item acts on and its words, worked out once as the menu opens - so the words read are what is done, whatever
   //  changes while it is open: utils/stereoShown)
   const stereoAtMenu = useMemo(() => (menu ? stereoItemFor(store.getState(), menu) : null), [menu, store]);
+  // (*Join as conformers*: the molecules selected it is offered for - one compound, or not yet known not to be - worked out once as the
+  //  menu opens, so that its item keeps its place while the menu is open, whatever is answered meanwhile: utils/asConformers)
+  const joinIds = useMemo(() => (menu ? joinOffered(store.getState().molecules3d, store.getState().sel3d, menu) : []), [menu, store]);
   // (what the author of the PDF its menu is of allows of printing: found as the menu opens)
   usePrinting(menu?.kind === "pdf" ? store.getState().pdfs.find((x) => x.id === menu.id)?.sha256 : undefined);
   // a colour card opened from a menu, where the menu was (ColourCard)
@@ -1445,8 +1448,7 @@ function WorkspaceContent({
   const magnifyAtoms = (menu?.kind === "atom" || menu?.kind === "bond") && menuAtom != null && menu.selection !== "here" ? [menuAtom] : menu?.selection === "here" ? [...menuSel.atoms] : [];
   const magnifyFirst = molecules3d.find((m) => m.id === magnifyIds[0]) ?? model.atoms.find((a) => a.id === magnifyAtoms[0]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
-  // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them - utils/asConformers)
-  const joinIds = joinOffered(molecules3d, menuSel3d, menu);
+  // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
     ? () => {
         setChemError(null);
@@ -1454,6 +1456,8 @@ function WorkspaceContent({
         void store.getState().joinAsConformers(joinIds).then((why) => why && setChemError(why));
       }
     : undefined;
+  // (known since not to be one compound - a large one's constitution answered while the menu is open: asked by the menu as each answer lands)
+  const joinNotNow = joinIds.length ? () => joinKnownNot(store.getState().molecules3d, joinIds) : undefined;
   const menu3d: MenuMolecule3D | undefined = menuMolecule
     ? {
         otherLook: (() => {
@@ -1982,7 +1986,7 @@ function WorkspaceContent({
       onPointerUpCapture={onRightUp}
     >
       {/* Import error */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-w-[90%] flex flex-col items-center gap-2 pointer-events-none">
+      <div data-fit-top="" className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-w-[90%] flex flex-col items-center gap-2 pointer-events-none">
       <AnimatePresence>
       {alerts.map((a) => (
         <motion.div
@@ -2619,6 +2623,7 @@ function WorkspaceContent({
             return set?.made ? { kept: set.keep !== false, set: (keep: boolean) => store.getState().keepSet(set.id, keep) } : undefined;
           })()}
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
+          joinKnownNot={joinNotNow}
           onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
@@ -3206,8 +3211,21 @@ function WorkspaceContent({
             const standing = first ? (mapStanding({ atomMap: first.map }, st.model) as Exclude<ReturnType<typeof mapStanding>, "refused">) : "none";
             if (!makes && (!first || standing === "none")) return undefined;
             const ids = maps.map((m) => m.id);
+            // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
+            //  together onto the products together - chem/atomMap `reactionSelected`)
+            const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked) : null;
             return {
-              ...(makes ? { onMake: () => void atomMaps.makeStructureMaps([...before], afters, (atoms, signal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal)) } : {}),
+              ...(makes
+                ? {
+                    onMake:
+                      reaction != null
+                        ? () => void atomMaps.makeAtomMap(reaction)
+                        : () =>
+                            void atomMaps.makeStructureMaps([...before], afters, (atoms, signal) =>
+                              build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal),
+                            ),
+                  }
+                : {}),
               ...(first && standing !== "none"
                 ? {
                     held: {

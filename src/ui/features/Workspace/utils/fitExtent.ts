@@ -110,3 +110,21 @@ export function madeRoom(notes: number): { below: number; right: number } {
   const right = notes > 0 ? (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PAGE_PX : 0;
   return { below, right };
 }
+
+/** How far clear of a notice laid over the top of the canvas a fit keeps what it shows (screen pixels). */
+export const NOTICE_GAP_PX = 12;
+
+/**
+ * The room a fit has on the screen: `w` by `h` with `pad` kept all round, and
+ * more at the top where a notice stands over the canvas down to `noticeBottom`
+ * (as `getBoundingClientRect` gives it, from the window's top) - the canvas's
+ * top at `canvasTop`. `across` and `down` are what the drawing may take; `lift`
+ * is how far, in screen pixels, the middle of that room lies below the canvas's
+ * middle. With no notice (`null`, or none reaching past the padding) it is the
+ * padded canvas and `lift` is none.
+ */
+export function fitSpace(w: number, h: number, pad: number, noticeBottom: number | null, canvasTop: number): { across: number; down: number; lift: number } {
+  const room = noticeBottom == null ? 0 : noticeBottom - canvasTop + NOTICE_GAP_PX;
+  const top = Math.min(Math.max(pad, room), Math.max(pad, h * 0.45));
+  return { across: w - 2 * pad, down: h - pad - top, lift: (top - pad) / 2 };
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Property } from "../../../../lib/entry";
 import { addMolecule3d, addPicture, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { DrawnModel, DrawnRecord } from "../store/types";
-import { inputKey, resultOf } from "./flow";
+import { emptyNow, findSet, givesOf, inputKey, resultOf } from "./flow";
 import { addSet, addStep, connect, holdMembers, removeWire, setRan } from "./model";
 import { emptyIn, placeResults, ranEmpty, runStep, type RunWith } from "./run";
 
@@ -108,5 +108,104 @@ describe("A step on an empty set a step before it gave, having run ok", () => {
     doc = removeWire(doc, doc.wires!.find((w) => w.to.step === merge.id && w.to.port === "first")!.id);
     doc = connect(doc, { set: resultOf(doc, 2, "out")!.id }, merge.id, "first");
     expect(emptyIn(doc, doc.steps![1], "meno")).toBe("Nothing came into First and Second");
+  });
+});
+
+describe("A branch that gave nothing this time, coming into Merge and Pass the side with fewer", () => {
+  /**
+   * Water's conformer set (two conformers, numbered 1 and 2) in a set drawn round it (1); a Filter on it keeping none (2) - run ok,
+   * its kept exit empty and its rest the two; and a Filter on that empty exit for each of `after`, each ended at once on it ("Nothing
+   * came in"): their exits never given a kind, as on a page whose branch has never given anything.
+   */
+  function branches(after: number): { doc: WorkspaceDocument; full: number; empty: number[] } {
+    let doc = addMolecule3d(emptyWorkspaceDocument(), {
+      at: { x: 0, y: 0 },
+      atoms: [
+        { el: "O", x: 0, y: 0, z: 0 },
+        { el: "H", x: 0.96, y: 0, z: 0 },
+        { el: "H", x: -0.24, y: 0.93, z: 0 },
+      ],
+      bonds: [
+        { a1: 0, a2: 1, order: 1 },
+        { a1: 0, a2: 2, order: 1 },
+      ],
+      frames: [[0, 0, 0, 0.97, 0, 0, -0.24, 0.94, 0]],
+      conformerSet: true,
+      energies: [-76.4, -76.399],
+    });
+    doc = addSet(doc, { x0: -3, y0: -3, x1: 3, y1: 3 });
+    doc = addStep(doc, "filter", 10, 0, { conditions: "number ≥ 5", match: "all" });
+    doc = runStep(connect(doc, { set: 1 }, 2), 2, W);
+    const empty: number[] = [];
+    for (let k = 0; k < after; k++) {
+      const id = doc.nextWorkflowId!;
+      doc = addStep(doc, "filter", 30, 20 * k, { conditions: "number ≥ 1", match: "all" });
+      doc = runStep(connect(doc, { set: resultOf(doc, 2, "out")!.id }, id), id, W);
+      expect(doc.steps!.find((s) => s.id === id)!.ran).toMatchObject({ ok: true, said: "Nothing came in" });
+      empty.push(resultOf(doc, id, "out")!.id);
+    }
+    return { doc, full: resultOf(doc, 2, "rest")!.id, empty };
+  }
+  /** `doc` with a step of `kind` put down, `first` and `second` wired into its two inputs, and run: the step as it ran, and the page. */
+  function two(doc: WorkspaceDocument, kind: "merge" | "fewer-side", first: number, second: number, options?: Record<string, string>) {
+    const id = doc.nextWorkflowId!;
+    doc = addStep(doc, kind, 60, 0, options);
+    doc = connect(connect(doc, { set: first }, id, "first"), { set: second }, id, "second");
+    doc = runStep(doc, id, W);
+    return { doc, id, ran: doc.steps!.find((s) => s.id === id)!.ran };
+  }
+
+  it("holds nothing, of no kind, where its step ended at once on it - and a set not run yet is not taken for empty", () => {
+    const { doc, empty } = branches(1);
+    expect(emptyNow(doc, findSet(doc, empty[0])!)).toBe(true);
+    const fresh = addStep(doc, "filter", 90, 0, { conditions: "number ≥ 1", match: "all" });
+    expect(emptyNow(fresh, resultOf(fresh, fresh.steps![fresh.steps!.length - 1].id, "out")!)).toBe(false);
+  });
+
+  it("ends a Merge of two such at once, saying nothing came into either - never as two sets of two kinds", () => {
+    const { doc, empty } = branches(2);
+    // (what each will give, read along its wires: conformer sets; what is in the first now: nothing - once read as molecules in 3D)
+    expect(givesOf(doc, { set: empty[1] })).toBe("conformers");
+    const out = two(doc, "merge", empty[0], empty[1]);
+    expect(out.ran).toMatchObject({ ok: true, said: "Nothing came into First and Second" });
+    expect(resultOf(out.doc, out.id, "out")!.members).toEqual([]);
+  });
+
+  it("merges what the other gave, whichever input the empty one comes into", () => {
+    const { doc, full, empty } = branches(1);
+    for (const [first, second, from] of [
+      [empty[0], full, "First"],
+      [full, empty[0], "Second"],
+    ] as const) {
+      const out = two(doc, "merge", first, second);
+      expect(out.ran?.ok).toBe(true);
+      expect(out.ran?.said).toContain(`nothing came from ${from}`);
+      const set = resultOf(out.doc, out.id, "out")!;
+      expect([set.made?.holds, set.members?.length]).toEqual(["conformers", 1]);
+    }
+  });
+
+  it("is not ended at once by Pass the side with fewer: the side something came into passes, its line saying which came in empty", () => {
+    const { doc, full, empty } = branches(1);
+    const out = two(doc, "fewer-side", full, empty[0]);
+    expect(out.ran).toMatchObject({ ok: true, said: "Nothing came into Second: only First passed" });
+    expect([resultOf(out.doc, out.id, "out")!.members?.length, resultOf(out.doc, out.id, "rest")!.members?.length]).toEqual([1, 0]);
+    const back = two(doc, "fewer-side", empty[0], full);
+    expect(back.ran).toMatchObject({ ok: true, said: "Nothing came into First: only Second passed" });
+    expect([resultOf(back.doc, back.id, "out")!.members?.length, resultOf(back.doc, back.id, "rest")!.members?.length]).toEqual([0, 1]);
+  });
+
+  it("fails Pass the side with fewer where nothing passes - both sides empty, or the side it is set to pass - and the step after it says so", () => {
+    const { doc, full, empty } = branches(2);
+    const none = two(doc, "fewer-side", empty[0], empty[1]);
+    expect(none.ran).toMatchObject({ ok: false, said: "Nothing came into First or Second: nothing passed" });
+    const asked = two(doc, "fewer-side", full, empty[0], { pass: "second" });
+    expect(asked.ran).toMatchObject({ ok: false, said: "Nothing came into Second, the side it is set to pass: nothing passed" });
+    // (a step after it does not run as if nothing had come in: the step before it failed)
+    let after = none.doc;
+    const id = after.nextWorkflowId!;
+    after = addStep(after, "filter", 90, 0, { conditions: "number ≥ 1", match: "all" });
+    after = runStep(connect(after, { set: resultOf(after, none.id, "out")!.id }, id), id, W);
+    expect(after.steps!.find((s) => s.id === id)!.ran).toMatchObject({ ok: false, said: "The step before it failed" });
   });
 });
