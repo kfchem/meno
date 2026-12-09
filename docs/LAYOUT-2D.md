@@ -757,7 +757,10 @@ they hang from.
 - **At a ring atom**: one bond out goes straight out, along the bisector;
   two (a gem-dimethyl) go close together, 60 degrees apart about it; more
   split the room evenly. A substituent never takes the 120-degree side of
-  a zigzag's corner; only a small ring's own angles excuse it. Beside a
+  a zigzag's corner; only a small ring's own angles excuse it. How far a
+  drawing misses the bisector, and how far it bends a trigonal atom in no
+  small ring from 120 degrees, is read of it too, and not scored
+  (`bisectorMisses`, `trigonalBends` in `metrics.ts`). Beside a
   narrow gap between rings - three five-membered rings round one atom
   leave 36 degrees between two of its neighbours - each of the two leans
   its bonds out of the gap, up to 40 degrees and keeping 35 from its own
@@ -872,7 +875,12 @@ one C=O onto the lattice at the other's cost.
     sequences are written, the backbone carrying straight on through each
     alpha carbon and the side chains branching off; an amino acid then
     comes out with its side chain on the left, the COOH on the right (C=O
-    up) and the NH2 below;
+    up) and the NH2 below. The carbonyl carbon of a residue is an acid's or
+    what an acid makes with an O or an N - an amide's, a lactam's, an
+    ester's, a lactone's - in a ring or not; which carbon is one, and which
+    neighbour of an alpha carbon carries the backbone on, is said once, in
+    the foundation (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and
+    the layout asks it;
   - sugars (below).
 - **Rings hung on a macrocycle** - the sugars of a macrolide - to its right
   and below it: the aglycone at the upper left, read first.

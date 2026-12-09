@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HYDROGEN_COUNT, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, ringIrregularity, scoreParts } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -688,5 +688,147 @@ describe("an atom asked to sit in a line (`straight`)", () => {
     expect(chain(180, asked).angleError).toBeLessThan(chain(120, asked).angleError);
     expect(chain(180, asked).score).toBeLessThan(chain(120, asked).score);
     expect(chain(120).angleError).toBeLessThan(chain(180).angleError);
+  });
+});
+
+describe("the two angles read and not scored", () => {
+  /** A point a bond (or `len`) from `o`, at `deg` degrees. */
+  const at = (deg: number, o = { x: 0, y: 0 }, len = 1) => ({
+    x: o.x + len * Math.cos((deg * Math.PI) / 180),
+    y: o.y + len * Math.sin((deg * Math.PI) / 180),
+  });
+  /** A drawing of the atoms at `points`, bonded by `edges` with `orders`. */
+  const drawing = (points: { x: number; y: number }[], edges: [number, number][], orders: number[], more: object = {}) => ({
+    x: points.map((p) => p.x),
+    y: points.map((p) => p.y),
+    edges,
+    orders,
+    ...more,
+  });
+  /** Acetic acid, its carbonyl carbon 1 at the middle: the methyl 0, the double-bonded O 2 and the OH 3 at these directions. */
+  const acid = (methyl: number, oxo: number, hydroxy: number) =>
+    drawing([at(methyl), { x: 0, y: 0 }, at(oxo), at(hydroxy)], [[0, 1], [1, 2], [1, 3]], [1, 2, 1]);
+  /** A regular ring of `k`, bond length 1, its atom 0 at (r, 0), and the atoms `out` bonded to atom 0, by `orders` (Kekulé ones for the ring first). */
+  const ringWith = (k: number, out: { x: number; y: number }[], ringOrders: number[] = [], outOrders: number[] = [], more: object = {}) => {
+    const r = polygon(k);
+    const points = r.x.map((x, i) => ({ x, y: r.y[i] }));
+    const edges: [number, number][] = [...r.edges, ...out.map((_, i) => [0, k + i] as [number, number])];
+    const orders = [...r.edges.map((_, i) => ringOrders[i] ?? 1), ...out.map((_, i) => outOrders[i] ?? 1)];
+    return { atom0: points[0], geometry: drawing([...points, ...out], edges, orders, more) };
+  };
+  const toluene = (turn: number) => {
+    const ipso = { x: 1, y: 0 };
+    return ringWith(6, [at(turn, ipso)], [2, 1, 2, 1, 2, 1]).geometry;
+  };
+
+  it("reads a trigonal atom's three angles against 120 degrees: acetic acid", () => {
+    // 120 / 120 / 120
+    expect(trigonalBends(acid(210, 90, 330)).largest).toBeCloseTo(0, 9);
+    // the double-bonded O turned 30 towards the OH: 150 / 120 / 90
+    expect(trigonalBends(acid(210, 60, 330)).largest).toBeCloseTo(30, 9);
+    // a T: 90 / 90 / 180
+    expect(trigonalBends(acid(180, 90, 0)).largest).toBeCloseTo(60, 9);
+    // only the carbonyl carbon is read, and nothing of a ring's bisector
+    expect(trigonalBends(acid(210, 60, 330)).atoms.map((t) => t.atom)).toEqual([1]);
+    expect(bisectorMisses(acid(210, 60, 330)).atoms).toEqual([]);
+  });
+
+  it("reads a ring atom's one bond out against the bisector of the larger angle: toluene", () => {
+    expect(bisectorMisses(toluene(0)).largest).toBeCloseTo(0, 9);
+    expect(bisectorMisses(toluene(30)).largest).toBeCloseTo(30, 9);
+    expect(bisectorMisses(toluene(-30)).largest).toBeCloseTo(30, 9);
+    // the ipso carbon alone: the other ring atoms have no bond out drawn
+    expect(bisectorMisses(toluene(30)).atoms.map((t) => t.atom)).toEqual([0]);
+    // no trigonal atom outside a small ring
+    expect(trigonalBends(toluene(30)).atoms).toEqual([]);
+  });
+
+  it("reads the bisector, not 120 degrees, on a five-membered ring: methylcyclopentane", () => {
+    // the ring's angle 108, the two outside it 126 and 126
+    const { atom0, geometry } = ringWith(5, []);
+    const methyl = at(0, atom0);
+    const g = ringWith(5, [methyl]).geometry;
+    expect(bisectorMisses(g).largest).toBeCloseTo(0, 9);
+    expect(bisectorMisses(ringWith(5, [at(10, atom0)]).geometry).largest).toBeCloseTo(10, 9);
+    expect(bisectorMisses(geometry).atoms).toEqual([]);
+  });
+
+  it("reads a pair of bonds out by their mean direction: 1,1-dimethylcyclohexane", () => {
+    const ipso = { x: 1, y: 0 };
+    // 60 degrees apart, symmetric about the bisector
+    expect(bisectorMisses(ringWith(6, [at(30, ipso), at(-30, ipso)]).geometry).largest).toBeCloseTo(0, 9);
+    // both turned 20 the same way: their mean 20 off
+    expect(bisectorMisses(ringWith(6, [at(50, ipso), at(-10, ipso)]).geometry).largest).toBeCloseTo(20, 9);
+  });
+
+  it("leaves an H drawn on a ring atom out, and reads the bond beside it alone", () => {
+    // a methyl turned 30 off the bisector, and the H of the stereocentre drawn 60 off it the other way: read as the methyl alone, 30
+    // (the pair's mean would be 15)
+    const ipso = { x: 1, y: 0 };
+    const elements = ["C", "C", "C", "C", "C", "C", "C", "H"];
+    const g = ringWith(6, [at(30, ipso), at(-60, ipso)], [], [], { elements }).geometry;
+    expect(bisectorMisses(g).largest).toBeCloseTo(30, 9);
+    // (an H not known as one, its element not given, is a bond out as any other)
+    expect(bisectorMisses(ringWith(6, [at(30, ipso), at(-60, ipso)]).geometry).largest).toBeCloseTo(15, 9);
+  });
+
+  it("reads a ring C=O as a bond out: cyclohexanone", () => {
+    const ipso = { x: 1, y: 0 };
+    const ketone = (turn: number) => ringWith(6, [at(turn, ipso)], [], [2]).geometry;
+    expect(bisectorMisses(ketone(0)).largest).toBeCloseTo(0, 9);
+    expect(bisectorMisses(ketone(10)).largest).toBeCloseTo(10, 9);
+    // its carbon is in a six-membered ring: no trigonal atom read
+    expect(trigonalBends(ketone(10)).atoms).toEqual([]);
+  });
+
+  it("reads a C=O in a ring of nine or more as a trigonal atom too", () => {
+    // a regular nonagon, its C=O on the bisector: the ring's angle 140, the two outside 110 and 110
+    const r = 1 / (2 * Math.sin(Math.PI / 9));
+    const g = ringWith(9, [at(0, { x: r, y: 0 })], [], [2]).geometry;
+    expect(bisectorMisses(g).largest).toBeCloseTo(0, 9);
+    expect(trigonalBends(g).largest).toBeCloseTo(20, 9);
+  });
+
+  it("reads a ring atom whose ring bonds lie in one line against the line square to them, on the side of its bond out", () => {
+    // a four-membered ring drawn with a straight angle at atom 1, its bond out down from it
+    const points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 1, y: 1.5 }];
+    const ring: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    const out = (deg: number) => drawing([...points, at(deg, points[1])], [...ring, [1, 4]], [1, 1, 1, 1, 1]);
+    expect(bisectorMisses(out(-90)).largest).toBeCloseTo(0, 9);
+    expect(bisectorMisses(out(-70)).largest).toBeCloseTo(20, 9);
+  });
+
+  it("does not read a ring drawn in perspective: a chair", () => {
+    // a six-membered ring drawn as a solid, a C=O and an OH on it turned well off its bisector, and an acetyl on the OH's O
+    const ipso = { x: 1, y: 0 };
+    const o = at(40, ipso);
+    const hydroxy = at(200, { x: -1, y: 0 });
+    const ring = polygon(6);
+    const points = [...ring.x.map((x, i) => ({ x, y: ring.y[i] })), o, hydroxy, at(120, hydroxy), at(180, at(120, hydroxy)), at(60, at(120, hydroxy))];
+    const edges: [number, number][] = [...ring.edges, [0, 6], [3, 7], [7, 8], [8, 9], [8, 10]];
+    const orders = [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2];
+    const flat = drawing(points, edges, orders);
+    expect(bisectorMisses(flat).atoms.map((t) => t.atom).sort()).toEqual([0, 3]);
+    const solid = drawing(points, edges, orders, { perspective: points.map((_, i) => i < 6) });
+    expect(bisectorMisses(solid).atoms).toEqual([]);
+    // (nor one drawn with depth, as a bridge across a ring makes it)
+    const deep = drawing(points, edges, orders, { depth: points.map((_, i) => (i === 1 ? 1 : 0)) });
+    expect(bisectorMisses(deep).atoms).toEqual([]);
+    // the acetyl's carbonyl carbon, in no ring, is read: 120 / 120 / 120 here
+    expect(trigonalBends(solid).atoms.map((t) => t.atom)).toEqual([8]);
+    expect(trigonalBends(solid).largest).toBeCloseTo(0, 9);
+  });
+
+  it("reports them with the measures, weighing nothing, and not where they are not read", () => {
+    const bent = toluene(30);
+    const m = layoutMetrics(bent);
+    expect(m.bisectorMiss).toBeCloseTo(30, 9);
+    expect(m.trigonalBend).toBe(0);
+    expect(layoutMetrics(acid(210, 60, 330)).trigonalBend).toBeCloseTo(30, 9);
+    const unread = layoutMetrics({ ...bent, bends: false });
+    expect(unread.bisectorMiss).toBe(0);
+    expect(unread.score).toBe(m.score);
+    expect(scoreParts(m).bisectorMiss).toBe(0);
+    expect(scoreParts(m).trigonalBend).toBe(0);
   });
 });
