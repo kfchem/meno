@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Meno on a Mac signed with a Developer ID, with the hardened runtime and no
+  exceptions. Chosen by scripts/release-config.mjs when the certificate is
+  given; the ad hoc build uses Entitlements.plist.
+
+  - PDFium's library inside the app is signed with the app's own identity, so
+    library validation takes it: no disable-library-validation.
+  - The web view's scripts run in macOS's own web content process, which
+    holds its own permissions: no allow-jit, no allow-unsigned-executable-memory.
+  - The programs Meno starts (its helper environments, downloaded tools) are
+    separate processes, not loaded into the app: no entitlement for them.
+  - The app is not sandboxed, so no network or file entitlements.
+-->
+<plist version="1.0">
+<dict>
+</dict>
+</plist>
