@@ -26,6 +26,17 @@ describe("a line of the page's for Meno's log (lib/log)", () => {
     );
   });
 
+  it("names the browser's layout-observer notice, and still leaves out any other text of an uncaught error", () => {
+    expect(logText(["not caught:", "ResizeObserver loop completed with undelivered notifications."])).toBe(
+      "not caught: ResizeObserver loop completed with undelivered notifications.",
+    );
+    expect(logText(["not caught:", "ResizeObserver loop limit exceeded"])).toBe("not caught: ResizeObserver loop limit exceeded");
+    // (the same words with something added or before them are not the notice)
+    expect(logText(["not caught:", `ResizeObserver loop limit exceeded ${SMILES}`])).toBe("not caught: [text]");
+    expect(logText(["not caught:", `${FILE}: ResizeObserver loop limit exceeded`])).toBe("not caught: [text]");
+    expect(logText(["not caught:", SMILES])).toBe("not caught: [text]");
+  });
+
   it("never what a document holds, nor a file's name - a SMILES and a file's name in a message are left out", () => {
     const parse = new SyntaxError(`JSON Parse error: Unexpected identifier "${SMILES}"`);
     // (a stack that repeats the message, over two lines, before its frames)
