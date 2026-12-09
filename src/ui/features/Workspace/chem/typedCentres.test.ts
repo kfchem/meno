@@ -30,7 +30,7 @@ describe("a structure from a typed SMILES", () => {
     ["bilobalide", named("Bilobalide"), 6],
     ["doxorubicin", named("Doxorubicin"), 6],
     ["ouabain", named("Ouabain"), 15],
-    ["aconitine", named("Aconitine"), 14],
+    ["aconitine", named("Aconitine"), 15],
     ["epibatidine", "Clc1ccc(cn1)[C@H]1C[C@@H]2CC[C@H]1N2", 3],
   ] as const) {
     it(`shows every centre, and cleans up: ${name}`, { timeout: 180000 }, async () => {
