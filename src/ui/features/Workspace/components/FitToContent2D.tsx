@@ -27,6 +27,7 @@ import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
 import { fitSpace, joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
+import { valueChipsOn } from "../pageGl/valueChips";
 import { usePageHtmlLayer } from "./coverLayer";
 import { labelReach } from "../workflow/selectionSet";
 import { selectionHandlesBox } from "./selectionHandles";
@@ -181,7 +182,10 @@ export default function FitToContent2D({
     const doc = htmlLayer?.current ?? gl.domElement.parentElement ?? gl.domElement;
     const now = { x: cam.position.x, y: cam.position.y, zoom: cam.zoom || 1 };
     const canvasBox = gl.domElement.getBoundingClientRect();
-    const chips = straight ? screenToPage([...doc.querySelectorAll(".meno-page-chip, [data-fit-page]")].map((el) => el.getBoundingClientRect()), now, canvasBox) : null;
+    // (and the measurements' values on the molecules in 3D, drawn by WebGL: where it drew them last - ValueChips3D)
+    const chips = straight
+      ? valueChipsOn(gl.domElement).reduce<PageBox | null>((box, b) => joined(box, b), screenToPage([...doc.querySelectorAll(".meno-page-chip, [data-fit-page]")].map((el) => el.getBoundingClientRect()), now, canvasBox))
+      : null;
     // (and the molecules' notes over them, drawn as large as the page only between two scales: how much they take, at the zoom a fit comes to)
     const notes = straight
       ? [...doc.querySelectorAll<HTMLElement>("[data-fit-notes]")].map((el) => ({ box: el.getBoundingClientRect(), gap: Number(el.dataset.fitNotes) || 0 }))

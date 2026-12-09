@@ -52,13 +52,16 @@ src/
   lib/roles/              the roles' workers (RDKit's, for now): client, sidecar, the MOL blocks they are asked about
   lib/calc/               readers of calculation output: the catalog, reading, promises, Meno's own reading
   lib/plugins/            plugins' manifests (data), read and checked; the plugins Meno knows of, found in their folders;
-                          the roles and kinds of step Meno defines; each plugin's one worker (process.ts)
+                          the roles and kinds of step Meno defines; each plugin's one worker (process.ts), its queue (queue.ts)
   lib/guide/              Meno's first steps (steps.ts) and the one shown (guide.ts)
   ui/guide/               the first steps, shown in Meno's own card beside the part each points at (GuideCard)
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
+  lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
+                          its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
+                          through edits and copies (docs/REFERENCES.md)
   lib/chem/cip/           R/S and E/Z by Meno's own reading of the CIP rules: prepare.ts (the 1966 conventions), digraph.ts,
                           rank.ts (rules 1a to 5), in3d.ts (a molecule in 3D's) - docs/CIP.md; on the drawing by Workspace/chem/cipMarks (cipWorker.ts)
   lib/chem/perception/    the core of what the chemistry reads of a structure (one definition per concept): graph.ts (the graph the core
@@ -1030,7 +1033,13 @@ worker ──ensurePyEnv(profile)──▶ py_env_python_path_uv / py_env_setup_
 Each plugin has one worker, its one process (`lib/plugins/process.ts`),
 asked for its roles (`lib/roles/worker.ts`) and for the files it reads and
 writes and the steps it does (`lib/calc/workers.ts`), each through a client
-of its own sharing the process's question ids.
+of its own sharing the process's question ids. Its requests wait on Meno's
+side, in its queue (`lib/plugins/queue.ts`), and are handed to it one at a
+time, each one's time running from its hand-over; a request past its time,
+or let go of while the worker is on it, stops only that worker, and what
+waits goes to the one started in its place. What can take long
+(`lib/plugins/long.ts`) is asked of a second process, where the plugin
+asks for both kinds.
 
 The roles (`lib/plugins/roles.ts`: SMILES; the checks - hydrogens, valence,
 aromatic rings, R and S, E and Z, one role since R and S were folded into

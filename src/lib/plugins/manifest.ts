@@ -439,6 +439,8 @@ export type Manifest = {
   interfaces?: InterfaceDecl[];
   /** What it brings another plugin through that one's interface, where it brings any (`PresetsDecl`). */
   presets?: PresetsDecl;
+  /** The requests of its worker that can take long, by name, where it says (./long): asked of a second worker of its own. Unsaid, Meno's table holds (`LONG_REQUESTS`); empty, none does. */
+  long?: string[];
 };
 
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -1174,6 +1176,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
   // (the interfaces it declares, and what it brings through another's: as they must be, or the plugin is none)
   const interfaces = interfacesOf(m.interfaces);
   const presets = presetsOf(m.presets, depends as DependDecl[]);
+  const longs = environment ? longsOf(m.long) : null;
   if (!interfaces || presets === null) return null;
   // (a plugin that does nothing is none)
   if (!readable.length && !writes.length && !roles.length && !steps.length && !colours && !presets) return null;
@@ -1214,7 +1217,19 @@ export function acceptManifest(raw: unknown): Manifest | null {
     ...(depends.length ? { depends: depends as DependDecl[] } : {}),
     ...(interfaces.length ? { interfaces } : {}),
     ...(presets ? { presets } : {}),
+    ...(longs ? { long: longs } : {}),
   };
+}
+
+/** A request's name, as the contract names one (`from_smiles`, `conformers`). */
+const REQUEST = /^[a-z][a-z0-9_]{0,39}$/;
+/** The most requests a manifest may say take long. */
+const LONG_MOST = 40;
+
+/** The requests a manifest says take long: each a request's name, once; none of it where any is not, or where it is not a list. */
+function longsOf(v: unknown): string[] | null {
+  if (!Array.isArray(v) || v.length > LONG_MOST || !v.every((x) => typeof x === "string" && REQUEST.test(x))) return null;
+  return [...new Set(v as string[])];
 }
 
 /** Text with each run of spaces and tabs one space: how marks, and what a file's start holds, are compared. */

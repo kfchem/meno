@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { atomColour, ballCircles, bondRadiusOf, KEY_LIGHT_FROM, linedBall, LINE_LEAST_PX, lineWidth, type Style3D } from "../../../lib/chem/style3d";
-import { solidsBounds, type SolidMark } from "../../../lib/chem/layout2d";
+import { solidsBounds, type MeasureMark, type SolidMark } from "../../../lib/chem/layout2d";
 import { EYE_HEIGHT } from "./utils/page";
 import { withCentres, bondLines, bondsAt, frameOf, heightOf, linesOf, lookOf, magnifiedOf, pictureMarks, solidOf, WORLD_PER_ANGSTROM } from "./utils/molecule3d";
 import { outlineMaterial } from "./utils/outlineMaterial";
@@ -20,6 +20,8 @@ import { watchShaderErrors } from "./utils/menoShader";
 import { bentStickGeometry, stickBends } from "./utils/stickBend";
 import { fitShadow, lightBoxOf } from "./utils/shadows3d";
 import { ScreenShade, shadeMarginPx, shadeWith } from "./utils/screenShade";
+import { ValueChipsGl } from "./pageGl/valueChips";
+import { valueChipReach } from "./pageGl/valueChip";
 
 /** How smooth a ball and a stick are in a picture: finer than on the canvas, a picture being looked at closely - a ball finer still where it is large in it (`ballSegmentsFor`). */
 const BALL_SEGMENTS = 48;
@@ -137,8 +139,14 @@ export function rendered3d(
 /** Molecules in 3D drawn for a picture (`rendered3d`): the canvas, where on the page it goes, and the atom numbers it left out. */
 type Rendered3D = { canvas: HTMLCanvasElement; bounds: Bounds; numbersLeftOut: number };
 
-/** `steps` run through at once, with no pause between them. */
-function ranThrough<T>(steps: Generator<void, T, void>): T {
+/**
+ * A step of drawing a picture: nothing - a moment for the page - or what is
+ * to be waited for before the next (its values' letters set).
+ */
+type Step = void | Promise<unknown>;
+
+/** `steps` run through at once, with no pause between them - nothing waited for. */
+function ranThrough<T>(steps: Generator<Step, T, void>): T {
   let step = steps.next();
   while (!step.done) step = steps.next();
   return step.value;
@@ -149,11 +157,11 @@ function ranThrough<T>(steps: Generator<void, T, void>): T {
  * drawing, a key pressed; none (null), what it made let go, once `stale`
  * says the picture is no longer wanted.
  */
-export async function steppedThrough<T>(steps: Generator<void, T, void>, stale?: () => boolean): Promise<T | null> {
+export async function steppedThrough<T>(steps: Generator<Step, T, void>, stale?: () => boolean): Promise<T | null> {
   try {
     let step = steps.next();
     while (!step.done) {
-      await breath();
+      await (step.value ?? breath());
       if (stale?.()) {
         steps.return(null as T);
         return null;
@@ -177,7 +185,9 @@ function* renderSteps(
   cssPx: number,
   using: THREE.WebGLRenderer | undefined,
   reach: readonly (Bounds | null)[] | undefined,
-): Generator<void, Rendered3D | null, void> {
+  // (the measurements' values over them, chips - lib/chem/layout2d `MeasureMark`)
+  values: readonly MeasureMark[] = [],
+): Generator<Step, Rendered3D | null, void> {
   if (typeof document === "undefined" || !ms.length) return null;
   const eyeOver = (m: Carried3D) => (eyeHeight == null ? undefined : { x: m.at.x, y: m.at.y, z: eyeHeight });
   // (each as far as it reaches: its atoms, and the surface it shows - as the layout found it, where it is given)
@@ -189,9 +199,16 @@ function* renderSteps(
     })
     .filter((e): e is typeof e & { bounds: Bounds } => !!e.bounds);
   if (!each.length) return null;
+  // (and the values over them, with their shadows)
+  const reachOfChip = valueChipReach();
+  const chipBounds = values.map((v) => ({
+    min: { x: v.label.x - v.chip!.w / 2 - reachOfChip, y: v.label.y - v.chip!.h / 2 - reachOfChip },
+    max: { x: v.label.x + v.chip!.w / 2 + reachOfChip, y: v.label.y + v.chip!.h / 2 + reachOfChip },
+  }));
+  const all = [...each.map((e) => e.bounds), ...chipBounds];
   const bounds: Bounds = {
-    min: { x: Math.min(...each.map((e) => e.bounds.min.x)), y: Math.min(...each.map((e) => e.bounds.min.y)) },
-    max: { x: Math.max(...each.map((e) => e.bounds.max.x)), y: Math.max(...each.map((e) => e.bounds.max.y)) },
+    min: { x: Math.min(...all.map((b) => b.min.x)), y: Math.min(...all.map((b) => b.min.y)) },
+    max: { x: Math.max(...all.map((b) => b.max.x)), y: Math.max(...all.map((b) => b.max.y)) },
   };
   const out = document.createElement("canvas");
   out.width = Math.max(1, Math.ceil((bounds.max.x - bounds.min.x) * pxPerWorld));
@@ -549,6 +566,38 @@ function* renderSteps(
         yield;
       }
     }
+    // the measurements' values over them all, as the canvas draws them -
+    // by the same WebGL (pageGl/valueChips) - each as large as on the page,
+    // its lines as fine as this picture's pixels; once their letters are
+    // set (none, where they cannot be: no picture of them without their values)
+    if (values.length) {
+      const chips = new ValueChipsGl(0);
+      made.push(chips);
+      chips.set(values.map((v, i) => ({ key: `value${i}`, x: v.label.x, y: v.label.y, text: v.text })));
+      yield chips.settled();
+      if (chips.setting()) return null;
+      chips.view(pxPerWorld, 1);
+      const scene = new THREE.Scene();
+      scene.add(chips.root);
+      const camera = new THREE.OrthographicCamera();
+      camera.position.set(0, 0, EYE_HEIGHT);
+      camera.updateMatrixWorld();
+      for (const t of tilesOf(out.width, out.height, most)) {
+        Object.assign(camera, {
+          left: bounds.min.x + t.x / pxPerWorld,
+          right: bounds.min.x + (t.x + t.w) / pxPerWorld,
+          top: bounds.max.y - t.y / pxPerWorld,
+          bottom: bounds.max.y - (t.y + t.h) / pxPerWorld,
+          near: 0.1,
+          far: 2 * EYE_HEIGHT,
+        });
+        camera.updateProjectionMatrix();
+        renderer.setSize(t.w, t.h, false);
+        renderer.render(scene, camera);
+        ctx.drawImage(renderer.domElement, 0, 0, t.w, t.h, t.x, t.y, t.w, t.h);
+        yield;
+      }
+    }
   } finally {
     for (const d of made) d.dispose();
     stickOfMeasures.dispose();
@@ -575,46 +624,37 @@ function* renderSteps(
  */
 const PICTURE_MOST_PIXELS = 48_000_000;
 
-/** A picture's molecules in 3D drawn (`solidsDrawn`): the canvas, where on the page it goes, and its pixels to the page's unit. */
+/** A picture's molecules in 3D drawn (`solidsDrawnInSteps`): the canvas, where on the page it goes, and its pixels to the page's unit. */
 export type SolidsDrawn = { canvas: HTMLCanvasElement; bounds: Bounds; pxPerWorld: number };
+
+/** A picture's layout, as far as its molecules in 3D are drawn from it: its zoom, their marks, and their measurements. */
+type SolidsLayout = { zoom: number; solids?: Parameters<typeof solidsBounds>[0]; measures?: readonly MeasureMark[] };
 
 /**
  * A picture's molecules in 3D (`ms`, laid out in `layout`) drawn as the
- * canvas draws them, at `dpi` (a copied picture's, as Settings says) -
- * lower only where that would come to more than `PICTURE_MOST_PIXELS` - and
- * where on the page the drawing goes. Null where there are none or no WebGL.
+ * canvas draws them, their measurements' values over them, at `dpi` (a
+ * copied picture's, as Settings says) - lower only where that would come to
+ * more than `PICTURE_MOST_PIXELS` - and where on the page the drawing goes;
+ * a step at a time, the page drawn between steps. Null where there are none
+ * or no WebGL, or - what was made let go - once `stale` says the picture is
+ * no longer wanted: a copy begun since.
  */
-export function solidsDrawn(
+export async function solidsDrawnInSteps(
   ms: readonly Carried3D[],
-  layout: { zoom: number; solids?: Parameters<typeof solidsBounds>[0] },
+  layout: SolidsLayout,
   style: Style3D,
   dpi = 300,
   // (how far each reaches, as the layout found it: `solidReach`)
   reach?: readonly (Bounds | null)[],
-): SolidsDrawn | null {
-  const at = solidsScale(ms, layout, dpi);
-  return at && solidsGiven(rendered3d(ms, style, at.pxPerWorld, undefined, TILE, at.scale, undefined, reach), at.pxPerWorld);
-}
-
-/**
- * `solidsDrawn` a step at a time, the page drawn between steps: none, what
- * was made let go, once `stale` says the picture is no longer wanted - a
- * copy begun since.
- */
-export async function solidsDrawnInSteps(
-  ms: readonly Carried3D[],
-  layout: { zoom: number; solids?: Parameters<typeof solidsBounds>[0] },
-  style: Style3D,
-  dpi = 300,
-  reach?: readonly (Bounds | null)[],
   stale?: () => boolean,
 ): Promise<SolidsDrawn | null> {
   const at = solidsScale(ms, layout, dpi);
-  return at && solidsGiven(await steppedThrough(renderSteps(ms, style, at.pxPerWorld, undefined, TILE, at.scale, undefined, reach), stale), at.pxPerWorld);
+  const values = (layout.measures ?? []).filter((v) => v.chip);
+  return at && solidsGiven(await steppedThrough(renderSteps(ms, style, at.pxPerWorld, undefined, TILE, at.scale, undefined, reach, values), stale), at.pxPerWorld);
 }
 
-/** The pixels to the page's unit a picture's molecules in 3D are drawn at (`solidsDrawn`), and that to the screen's; none where there are none. */
-function solidsScale(ms: readonly Carried3D[], layout: { zoom: number; solids?: Parameters<typeof solidsBounds>[0] }, dpi: number) {
+/** The pixels to the page's unit a picture's molecules in 3D are drawn at (`solidsDrawnInSteps`), and that to the screen's; none where there are none. */
+function solidsScale(ms: readonly Carried3D[], layout: SolidsLayout, dpi: number) {
   const marks = solidsBounds(layout.solids ?? []);
   if (!marks || !ms.length) return null;
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
@@ -623,7 +663,7 @@ function solidsScale(ms: readonly Carried3D[], layout: { zoom: number; solids?: 
   return { pxPerWorld: zoom * scale, scale };
 }
 
-/** What `solidsDrawn` gives of `drawn`, what is said of the numbers it left out said. */
+/** What `solidsDrawnInSteps` gives of `drawn`, what is said of the numbers it left out said. */
 function solidsGiven(drawn: Rendered3D | null, pxPerWorld: number): SolidsDrawn | null {
   if (!drawn) return null;
   // (atom numbers too small in the picture to read, or with no room on their balls, are left out of it: how many, said in Meno's log)
@@ -632,7 +672,7 @@ function solidsGiven(drawn: Rendered3D | null, pxPerWorld: number): SolidsDrawn 
 }
 
 /**
- * The molecules of `drawn` (`solidsDrawn`) set on `layout` as an image, for
+ * The molecules of `drawn` (`solidsDrawnInSteps`) set on `layout` as an image, for
  * its SVG and anything drawn from that, and given as a bitmap, for an EMF.
  */
 export function solidsImageOn(
@@ -647,19 +687,4 @@ export function solidsImageOn(
   const rgba = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
   layout.solidsImage = { href, bounds };
   return { png, rgba, width: canvas.width, height: canvas.height, bounds };
-}
-
-/**
- * `solidsDrawn` and `solidsImageOn` together: the molecules drawn, set on the
- * layout and given as a bitmap. Null, the layout as it was, where there are
- * none or no WebGL.
- */
-export function withSolidsImage(
-  ms: readonly Carried3D[],
-  layout: { zoom: number; solids?: Parameters<typeof solidsBounds>[0]; solidsImage?: { href: string; bounds: Bounds } },
-  style: Style3D,
-  dpi = 300,
-) {
-  const drawn = solidsDrawn(ms, layout, style, dpi);
-  return drawn ? solidsImageOn(drawn, layout) : null;
 }

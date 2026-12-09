@@ -87,17 +87,13 @@ describe("a reader's worker, asked", () => {
     await expect(client.read("quanta", "big.out", "text")).rejects.toThrow("manyread did not finish reading big.out in time");
   });
 
-  it("gives what is run at once the time it was given - asked again of the worker started in its place, too", async () => {
-    // (a run given longer than a request has - Generate's - keeps it where its worker had stopped unused)
-    const old = fakeWorker();
-    const fresh = fakeWorker();
-    const client = new ReaderClient("reinvent", old.transport, 10);
-    const next = new ReaderClient("reinvent", fresh.transport, 10);
-    client.handOver(async () => next);
-    client.close("stopped unused");
+  it("gives what is run at once the time it was given, not a request's", async () => {
+    // (a run given longer than a request has - Generate's)
+    const w = fakeWorker();
+    const client = new ReaderClient("reinvent", w.transport, 10);
     const answered = client.run("generate", [], { count: 1 }, "molecules", 5_000);
     await new Promise((go) => setTimeout(go, 60));
-    fresh.say({ id: fresh.sent[0].id, ok: true, result: { outputs: [] } });
+    w.say({ id: w.sent[0].id, ok: true, result: { outputs: [] } });
     await expect(answered).resolves.toEqual({ outputs: [] });
   });
 

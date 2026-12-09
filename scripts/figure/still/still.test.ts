@@ -403,11 +403,12 @@ describe("the check's report", () => {
 
 describe("Meno's own picture, drawn in a browser", () => {
   // (where none is found in the usual places - CI has none - skipped, and why said; a browser named that is not there fails)
-  it.skipIf(!browser && !wrong)(browser || wrong ? "two oxygens 2 angstroms apart, measured: drawn at 300 and 600 dpi" : `skipped: ${NO_BROWSER}`, async () => {
+  it.skipIf(!browser && !wrong)(browser || wrong ? "two oxygens 4 angstroms apart, measured: drawn at 300 and 600 dpi, the value on its chip over the dashed line" : `skipped: ${NO_BROWSER}`, async () => {
     if (wrong) throw wrong;
-    // O (0,0,0), O (2,0,0), seen as read: the two balls side by side on one row, the dashed line between them.
+    // O (0,0,0), O (4,0,0), seen as read: the two balls side by side on one row, the dashed line between them and
+    // the value's chip on its middle, as the canvas draws it - far enough apart for the line to show either side of it
     const f = { name: "o2", xyz: "", distances: [[1, 2]] as [number, number][] };
-    const [low, high] = await drawnFigures([stillInput({ ...f, dpi: 300 }, xyz(["O 0 0 0", "O 2 0 0"])), stillInput({ ...f, name: "o2b", dpi: 600 }, xyz(["O 0 0 0", "O 2 0 0"]))], browser!);
+    const [low, high] = await drawnFigures([stillInput({ ...f, dpi: 300 }, xyz(["O 0 0 0", "O 4 0 0"])), stillInput({ ...f, name: "o2b", dpi: 600 }, xyz(["O 0 0 0", "O 4 0 0"]))], browser!);
     const a = pngPixels(low.png), b = pngPixels(high.png);
     expect([a.dpi, b.dpi]).toEqual([300, 600]);
     // (twice the resolution, twice the pixels either way, to a pixel)
@@ -415,15 +416,19 @@ describe("Meno's own picture, drawn in a browser", () => {
     expect(Math.abs(b.height - 2 * a.height)).toBeLessThanOrEqual(2);
     // (the corners clear, as a copied picture's are round the molecule)
     expect(b.px[3]).toBe(0);
-    // (oxygen's red, shaded: lit balls are drawn in more than one shade of it; and the measurement's blue)
+    // (oxygen's red, shaded: lit balls are drawn in more than one shade of it; the measurement's blue; and the
+    // value's letters on its chip, in the page's ink - a near-black grey, #1f2328)
     const reds = new Set<number>();
     let blue = 0;
+    let ink = 0;
     for (let i = 0; i < b.px.length; i += 4) {
       const [r, g, bl, al] = [b.px[i], b.px[i + 1], b.px[i + 2], b.px[i + 3]];
       if (al === 255 && r > 120 && g < 80 && bl < 80) reds.add((r << 16) | (g << 8) | bl);
       if (al === 255 && bl > 200 && r < 80) blue++;
+      if (al === 255 && Math.abs(r - 0x1f) < 16 && Math.abs(g - 0x23) < 16 && Math.abs(bl - 0x28) < 16) ink++;
     }
     expect(reds.size).toBeGreaterThan(50);
     expect(blue).toBeGreaterThan(100);
+    expect(ink).toBeGreaterThan(100);
   });
 });
