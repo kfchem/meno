@@ -704,6 +704,21 @@ the file leaves it as drawn. A molecule in 3D states the same, each H an
 atom. Opened in Meno again, a carbon so stated shows its symbol, as a
 carbon of any set valence but four does.
 
+Meno counts an atom's unpaired electrons as drawn: none unless a radical
+is drawn on it. A program reading the file may count some where none are
+drawn, and the file has no field to tell it otherwise: an atom whose
+bonds and hydrogens come to no valence the program knows for its element
+may have the rest counted as unpaired electrons, its valence stated or
+not (a radical is not read beside a stated valence). These are a tin,
+lead, aluminium, gallium or bismuth atom short of its usual valence
+(Me3Sn-R, SnCl2, Me2Al-R), an iodine of two or four bonds, the carbon of
+a carbene (an NHC's, a Fischer carbene's), a P, S or Se bonded by a
+plain bond to a metal (a phosphine on Pd, its P of four bonds), a metal
+drawn short of every bond it makes (an ether's Mg alone), an atom whose
+valence or hydrogens the drawing sets at an odd or short count (C[Se](C)C,
+a carbon of valence three), and an atom drawn alone (a carbon, an H, an
+Na). Their hydrogens are read as Meno counts them.
+
 A drawing with one arrow showing a reaction - a structure drawn near its
 tail or its point - is saved as an RXN file (*Save* to a name ending
 `.rxn`, offered first for a drawing with such an arrow), whatever the
