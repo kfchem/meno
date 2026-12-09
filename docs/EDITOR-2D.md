@@ -2386,6 +2386,10 @@ All hover-based, as above.
     such a centre that says its configuration cannot be read (an R or S
     asked for shows nothing there, and pointing at it says only that no
     configuration is drawn);
+  - nothing where a group is added at a centre in the place of its undrawn
+    hydrogen and the centre is still stated (a methyl led out of a
+    ring-fusion atom of a chair pair): the group takes the hydrogen's
+    place, and what is kept holds;
   - "C2: now R" where its marks, unclear before, state it again ("C2:
     stated again" without a descriptor);
   - "Every stereocentre inverted: the mirror image" where every unit of a

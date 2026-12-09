@@ -207,11 +207,20 @@ function changesBetween(was: Reading, now: Reading, parts: { was: Model; now: Mo
     const key = unit.at[0] < unit.at[1] ? `${unit.at[0]},${unit.at[1]}` : `${unit.at[1]},${unit.at[0]}`;
     return (was.said.doubles.get(key)?.refs ?? []).every(there);
   };
+  // (a centre whose carried H a group has taken: its neighbours now are its neighbours then but for the H, and one more atom - the group,
+  //  standing where the H was. Its configuration is then the one it had, if the group is drawn on the H's side: compared as that)
+  const took = new Map<number, number>();
+  for (const [c, t] of was.said.centres) {
+    const u = now.said.centres.get(c);
+    if (!u || !t.neighbours.includes(-1) || u.neighbours.includes(-1)) continue;
+    const added = u.neighbours.filter((n) => !t.neighbours.includes(n));
+    if (added.length === 1 && t.neighbours.every((n) => n === -1 || u.neighbours.includes(n))) took.set(c, added[0]);
+  }
   const out: ConfigurationChange[] = [];
   // (the chemical question: was a configuration changed. A unit at an atom two of whose groups are alike, either side, is left out
   //  below as one that sets nothing: candidatesDrawn asks the one test of where groups are alike - lib/chem/identity `groupsAlike` - so
   //  the comparison is not asked it again, which would read both drawings at every edit to leave out the same units)
-  for (const d of compared(was.said, now.said, new Map(), undefined, "configuration changed")) {
+  for (const d of compared(was.said, now.said, took, undefined, "configuration changed")) {
     const { how: _how, ...unit } = d;
     if (answered?.(unit)) continue;
     // (a place that sets nothing before the edit or after it - a Newman's atom with two like groups, a ring's C with two methyls -

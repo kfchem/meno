@@ -10,7 +10,10 @@ import { cipMarksAsked } from "../chem/cipRun";
 import { cipMarksOf } from "../chem/cipMarks";
 import { newmanDrawing, spokeAngles } from "../projections/newman";
 import { haworthDrawing } from "../projections/haworth";
-import { seenPlaces } from "../projections/chair";
+import { chairDrawing, FIRST_FORM, seenPlaces } from "../projections/chair";
+import { fusedOn } from "../projections/fuse";
+import { projectionsIn } from "../projections/rings";
+import type { Atom, Bond } from "../store/types";
 
 // Foundation part 15, phase 2: a change of what the drawing states, said at its unit once the edit is done (the brief's known answers).
 
@@ -521,5 +524,58 @@ describe("no note where the drawing stated no configuration: a projection's atom
     ]);
     const flat = { ...model, atoms: model.atoms.map((a) => (a.id === 1 ? { ...a, z: undefined } : a)) };
     expect(await notesThrough([model, flat])).toEqual([["C2: R, now unspecified"]]);
+  });
+});
+
+describe("no note where a group takes the carried H of a stated centre and the centre is still stated", () => {
+  /** A chair pair as *Fuse a chair* draws it (trans, on the first ring's second bond): ring-fusion atoms 2 and 3, the second ring's atoms 500 on. */
+  function transPair(): Model {
+    const d = chairDrawing({ at: { x: 0, y: 0 }, form: FIRST_FORM, flip: false, firstId: 1, firstBondId: 100 });
+    const m: Model = { atoms: d.atoms, bonds: d.bonds };
+    const f = fusedOn(m, new Set(m.atoms.map((a) => a.id)), 101, "trans");
+    if (!f || "refused" in f) throw new Error("not fused");
+    const ids = f.atoms.map((_, n) => 500 + n);
+    const end = (e: { id: number } | { new: number }) => ("id" in e ? e.id : ids[e.new]);
+    return {
+      atoms: [...m.atoms, ...f.atoms.map((a, n) => ({ ...a, id: ids[n] }))],
+      bonds: [...m.bonds, ...f.bonds.map((b, n) => ({ id: 600 + n, a: end(b.a), b: end(b.b), order: 1 as const }))],
+    };
+  }
+
+  /** `m` with a methyl (atom `id`) on ring atom `on`, at the chair's free place there. */
+  function withMethyl(m: Model, on: number, id: number): Model {
+    const found = projectionsIn(m).find((p) => p.ring.includes(on))!;
+    const k = found.index.get(on)!;
+    const here = m.atoms.find((a) => a.id === on)!;
+    const place = seenPlaces(found.drawing, k)[0];
+    const at = { x: here.x + place.place.x - found.drawing.atoms[k].x, y: here.y + place.place.y - found.drawing.atoms[k].y };
+    return { atoms: [...m.atoms, { id, el: "C", r: 0.9, ...at } as Atom], bonds: [...m.bonds, { id: id + 1000, a: on, b: id, order: 1 } as Bond] };
+  }
+
+  it("says nothing as a methyl is added at either ring-fusion atom of a trans chair pair", async () => {
+    // (each fusion atom has one free place, axial, where its H is; a methyl there takes the H and the atom stays stated. It said
+    //  "C4a: now unspecified" while what the atom keeps still held)
+    const pair = transPair();
+    for (const on of [2, 3]) {
+      const { doc, notes, stop } = page({ atoms: [], bonds: [] });
+      doc.edit("add", (s) => ({ ...s, model: pair }));
+      await vi.runAllTimersAsync();
+      const kept = doc.getState().model.atoms.find((a) => a.id === on)!.config;
+      doc.edit("add bond", (s) => ({ ...s, model: withMethyl(s.model, on, 900) }));
+      await vi.runAllTimersAsync();
+      expect(notes()).toEqual([]);
+      // (and what the atom keeps still holds, now with the methyl among its neighbours)
+      const now = doc.getState().model.atoms.find((a) => a.id === on)!.config as { set: { neighbours: number[]; sense: number } };
+      expect(now.set.neighbours).toContain(900);
+      expect(now.set.sense).toBe((kept as { set: { sense: number } }).set.sense);
+      stop();
+    }
+  });
+
+  it("still says a stated centre that is really lost: its wedge gone from the drawing by an edit that is no turn of the bond", async () => {
+    // ((R)-butan-2-ol with its wedge made plain and its OH moved in one edit - more than a turn of the bond: "C2: R, now unspecified")
+    const plain = butanol(null);
+    const moved = { ...plain, atoms: plain.atoms.map((a) => (a.id === 4 ? { ...a, x: 0.3 * L, y: 0.95 * L } : a)) };
+    expect(await notesThrough([butanol(), moved])).toEqual([["C2: R, now unspecified"]]);
   });
 });
