@@ -5,11 +5,11 @@
  * residue's as one reached from its N.
  *
  * An **alpha carbon** is a carbon, itself no acyl carbon, with a single bond to an N and a single bond to an acid's carbonyl carbon
- * (`isAcidCarbonyl`, ./acyls: an amide's, an ester's, an acid's, its anion's), and no bond of a ring but single ones: an amino acid's
- * and every residue of a peptide, cyclic or not - proline's, whose N is in its ring, an N-methyl residue's, a dehydro residue's, whose
- * double bond goes out to its side chain. Its **N** has single bonds only: an amine's, an ammonium's, an amide's - not an imine's
- * or a nitro group's. Not a residue: a hydroxy acid's carbon (its O is no N - a depsipeptide's ester unit), an aromatic ring's carbon
- * between a ring N and a carbonyl (caffeine's), an imine's carbon.
+ * (`isAcidCarbonyl`, ./acyls: an amide's, an ester's, an acid's, its anion's), and on no aromatic ring (./flatRings): an amino
+ * acid's and every residue of a peptide, cyclic or not - proline's, whose N is in its ring, an N-methyl residue's, a dehydro residue's,
+ * whose double bond goes out to its side chain or round a ring of its own (a cephalosporin's C-4). Its **N** has single bonds only: an
+ * amine's, an ammonium's, an amide's - not an imine's or a nitro group's. Not a residue: a hydroxy acid's carbon (its O is no N - a
+ * depsipeptide's ester unit), an aromatic ring's carbon between a ring N and a carbonyl (caffeine's), an imine's carbon.
  *
  * Its **side chain**'s roots are its other atoms but H: none for glycine, one for most, two for an alpha-methyl residue. Where an alpha
  * carbon has two such N or two such carbonyl carbons (aminomalonic acid), the first in the order of its bonds is the residue's, the other
@@ -22,6 +22,7 @@
 import type { ChemGraph } from "./graph";
 import type { Facts } from "./facts";
 import { isAcidCarbonyl } from "./acyls";
+import { aromaticIn } from "./flatRings";
 
 /** A residue as read: its alpha carbon, its N, its carbonyl carbon, its side chain's roots; the residues joined to it, by their alpha carbons, -1 for none. */
 export type Residue = {
@@ -44,15 +45,17 @@ export function residuesOf(g: ChemGraph, f: Facts): Residues {
   const el = (a: number) => g.atoms[a]?.el;
   const order = (a: number, b: number) => g.bonds[f.bondBetween(a, b)]?.order ?? 0;
   const singleOnly = (a: number) => f.bondsAt[a].every((bond) => g.bonds[bond]?.order === 1);
-  // (no bond of a ring but single ones: an aromatic ring's carbon is none, a dehydro residue's is)
-  const ringSingle = (a: number) => f.bondsAt[a].every((bond) => g.bonds[bond]?.order === 1 || !f.inRing[bond]);
+  // (on no aromatic ring - read only where a carbon has a ring bond other than a single one: a dehydro residue's in its ring is one)
+  let aromatic: Set<number> | undefined;
+  const offAromatic = (a: number) =>
+    f.bondsAt[a].every((bond) => g.bonds[bond]?.order === 1 || !f.inRing[bond]) || !(aromatic ??= aromaticIn(g.atoms, g.bonds, f.rings)).has(a);
   const read: Omit<Residue, "next" | "previous">[] = [];
   for (let c = 0; c < g.atoms.length; c++) {
     if (el(c) !== "C" || f.acyls.has(c)) continue;
     const n = f.around[c].find((v) => el(v) === "N" && order(c, v) === 1 && singleOnly(v));
     if (n == null) continue;
     const carbonyl = f.around[c].find((v) => order(c, v) === 1 && isAcidCarbonyl(f.acyls.get(v)));
-    if (carbonyl == null || !ringSingle(c)) continue;
+    if (carbonyl == null || !offAromatic(c)) continue;
     const side = f.around[c].filter((v) => v !== n && v !== carbonyl && el(v) !== "H");
     read.push({ alpha: c, n, carbonyl, side });
   }

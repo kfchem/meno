@@ -114,8 +114,18 @@ describe("the residues of a peptide", () => {
     expect(read("O=[N+]([O-])CC(=O)OC")).toEqual([]);
     // an imine's N on the carbon: N=C
     expect(read("CC(N=C)C(=O)O")).toEqual([]);
-    // caffeine, Kekule: its C5 between N7 and the C6 carbonyl, but bonded twice in its ring
+    // caffeine, Kekule: its C5 between N7 and the C6 carbonyl, but on its aromatic imidazole
     expect(read("CN1C=NC2=C1C(=O)N(C(=O)N2C)C")).toEqual([]);
+  });
+
+  it("reads a dehydro residue whose double bond goes round a ring of its own, not aromatic: a cephalosporin's C-4", () => {
+    // 7-amino-3-methyl-3-cephem-4-carboxylic acid: C0 C1(ring)=C2 C3(=O4)O5 N6(ring) C7(ring) S8 C9 C10(N11) C12(=O13), the
+    // beta-lactam N6-C7-C10-C12: C2 between the ring N6 and the acid's C3, its double bond to C1 in its ring; C10 between its NH2 and
+    // the lactam's carbonyl C12, which is bonded to N6 as a peptide bond is
+    expect(read("CC1=C(C(=O)O)N2[C@@H](SC1)[C@@H](N)C2=O")).toEqual([
+      [2, 6, 3, [1], -1, 10],
+      [10, 11, 12, [7], 2, -1],
+    ]);
   });
 
   it("reads a dehydro residue, its double bond out to its side chain; a glycine, with no side chain", () => {
