@@ -27,7 +27,7 @@ import {
   squareXAt,
 } from "./assemble";
 import { angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, segmentsCross, sub } from "./geometry";
-import { hydrogenRunsInto, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, type LayoutMetrics } from "./metrics";
+import { hydrogenRunsInto, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
@@ -80,6 +80,11 @@ export type Layout2D = {
   dashed: [number, number][];
   /** The bonds drawn wavy: a sugar's chair's centre left open, and its group on it - [the centre, its group]. */
   wavy?: [number, number][];
+  /**
+   * Which way each label on an upright bond reads best (`readingsChosen`): "left" where its H written leftward, HO or H2N, runs
+   * into fewer atoms, bonds and names than rightward - the page to draw it so (`Atom.reads`). Absent where none does.
+   */
+  reads?: ("left" | "right" | undefined)[];
 } & Stereo;
 
 export function layout2D(input: LayoutInput): Layout2D {
@@ -121,7 +126,10 @@ export function layout2D(input: LayoutInput): Layout2D {
     laidOutBefore.set(key, laid);
     if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
   }
-  const out = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
+  const placed = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
+  // (each label on an upright bond read the way it runs into less, as the drawing finally stands)
+  const reads = readingsOf(input, perceive(input), placed);
+  const out = reads ? { ...placed, reads } : placed;
   laidOutAsGiven.set(given, structuredClone(out));
   if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
   return out;
@@ -477,12 +485,8 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   }
 }
 
-/**
- * How a whole drawing measures (`layoutMetrics`), as it will be drawn: the
- * H's its wedges stand on drawn as atoms, its wedges, its labels and their
- * H's counted.
- */
-function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): LayoutMetrics {
+/** A whole drawing as it is measured (`measureDrawing`): the H's its wedges stand on drawn as atoms. */
+function drawingGeometry(input: LayoutInput, mol: Molecule, out: Layout2D): Geometry {
   const x = [...out.x];
   const y = [...out.y];
   const edges: [number, number][] = input.bonds.map(({ a, b }) => [a, b]);
@@ -507,7 +511,7 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     const e = edges.findIndex(([a, b]) => (a === w.from && b === to) || (b === w.from && a === to));
     return e >= 0 ? [e] : [];
   });
-  return layoutMetrics({
+  return {
     x,
     y,
     edges,
@@ -521,6 +525,8 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     fourForm: input.atoms.map((_, i) => mol.fourForm.get(i)),
     onward: input.atoms.map((_, i) => mol.onward.has(i)),
     sides: input.atoms.map((a) => a.labelSide),
+    // (each label on an upright bond read as the drawing puts it to: `Layout2D.reads`)
+    ...(out.reads ? { reads: out.reads } : {}),
     cisTrans: input.bonds.flatMap((b, i) => (b.stereo ? [{ bond: i, refs: b.stereo.refs, cis: b.stereo.cis }] : [])),
     perspective: [...out.solid, ...out.hydrogens.map(() => false)],
     depth: [...out.depth, ...out.hydrogens.map(() => null)],
@@ -528,7 +534,26 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     sugars: mol.sugarRings,
     labelRoom: 0,
     inkRoom: 0,
-  });
+  };
+}
+
+/**
+ * How a whole drawing measures (`layoutMetrics`), as it will be drawn: the
+ * H's its wedges stand on drawn as atoms, its wedges, its labels and their
+ * H's counted.
+ */
+function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): LayoutMetrics {
+  return layoutMetrics(drawingGeometry(input, mol, out));
+}
+
+/**
+ * Which way each label on an upright bond reads best in a whole drawing (`readingsChosen`): leftward, HO or H2N, where that
+ * runs into less, by the input's atoms - none where every label reads as the page draws it unset.
+ */
+function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" | "right" | undefined)[] | undefined {
+  const { reads: _, ...unread } = out;
+  const reads = readingsChosen(drawingGeometry(input, mol, unread)).slice(0, input.atoms.length);
+  return reads.some((r) => r) ? reads : undefined;
 }
 
 /** How a whole drawing measures, as it will be drawn (`measureDrawing`): for a drawing made by other means than `layout2D` (around.ts). */
@@ -975,6 +1000,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         scoreH: kept(scorer(mol, piece, d, q, 1)),
         scoreFan: kept(scorer(mol, piece, d, q, 1, undefined, true)),
         scoreRoom: kept(scorer(mol, piece, d, q, 1, undefined, undefined, 1, LABEL_ROOM)),
+        readings: draft.readings,
         lift,
       };
     };
@@ -1080,7 +1106,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       };
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, fixed, (c) => solid[c] && mol.tetra.has(c), shows).pos;
+      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, fixed, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, fixed).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -2654,7 +2680,8 @@ function stereoScore(
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
   const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
-  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
+  const reads = readingsChosen({ x, y, edges, elements, hydrogens, sides, labelled, perspective, depth: depths });
+  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, reads, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
 }
 
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
@@ -2666,6 +2693,8 @@ type Measures = {
   scoreFan: (pos: Grown) => number;
   /** As scoreH, with a label on a bare vertex counted too (`roomForHydrogens`). */
   scoreRoom: (pos: Grown) => number;
+  /** Which way each label on an upright bond reads best, by the piece's order (`readingsChosen`). */
+  readings: (pos: Grown) => ("left" | "right" | undefined)[];
   lift: Map<number, number> | null;
 };
 
@@ -2840,6 +2869,8 @@ export function roomForHydrogens(
   fixed: (atoms: readonly number[]) => boolean = () => false,
   centre: (a: number) => boolean = () => false,
   shows: (pos: Grown, centre: number) => boolean = () => true,
+  /** Which way each label on an upright bond reads, by the piece's order (`readingsChosen`): its H measured there. */
+  readings?: (pos: Grown) => readonly ("left" | "right" | undefined)[],
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
@@ -2850,7 +2881,8 @@ export function roomForHydrogens(
   // what each label's H runs into, where the drawing sets it
   const blocked = (p: Grown): Map<number, number[]> => {
     const out = new Map<number, number[]>();
-    for (const a of piece) {
+    const read = readings?.(p);
+    for (const [i, a] of piece.entries()) {
       if (mol.el[a] === "C" || !(mol.hs[a] > 0) || !mol.neighbours[a].length) continue;
       const at = p.get(a)!;
       const off = hydrogenSpot(
@@ -2859,7 +2891,8 @@ export function roomForHydrogens(
           const d = Math.hypot(v.x, v.y) || 1;
           return { x: v.x / d, y: v.y / d };
         }),
-        mol.input.atoms[a]?.labelSide,
+        // (the side the chemist set; else, its one bond upright, the way it reads best)
+        mol.input.atoms[a]?.labelSide ?? read?.[i],
       );
       const w = hydrogenWritten(off, mol.hs[a]);
       const h = { x: at.x + w.x, y: at.y + w.y };
@@ -2897,7 +2930,7 @@ export function roomForHydrogens(
       piece.map((a) => mol.el[a] !== "C" && mol.el[a] !== "*"),
       piece.map((a) => mol.neighbours[a].flatMap((b) => (at.has(b) ? [at.get(b)!] : []))),
       (i, j) => mol.neighbours[piece[i]].includes(piece[j]),
-      piece.map((a) => mol.input.atoms[a]?.labelSide),
+      piece.map((a, i) => mol.input.atoms[a]?.labelSide ?? read?.[i]),
     );
     for (const { a: i, b: j } of near) {
       out.set(piece[i], [...new Set([...(out.get(piece[i]) ?? []), piece[j]])]);
@@ -3177,10 +3210,25 @@ export function scorer(
     const t = mol.tetra.get(a);
     return t && { neighbours: t.neighbours.map((b) => (b < 0 ? -1 : index.get(b)!)), volume: t.volume };
   });
+  const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
+  // (each label on an upright bond read the way it runs into less - HO, or OH - as the drawing will be: `readingsChosen`)
+  const readings = (pos: Grown) =>
+    readingsChosen({
+      x: piece.map((a) => pos.get(a)!.x),
+      y: piece.map((a) => pos.get(a)!.y),
+      edges,
+      elements,
+      hydrogens,
+      sides,
+      labelled,
+      perspective,
+      depth: depths,
+    });
   const metrics = (pos: Grown) =>
     layoutMetrics({
       x: piece.map((a) => pos.get(a)!.x),
       y: piece.map((a) => pos.get(a)!.y),
+      reads: readings(pos),
       edges,
       orders,
       straight: piece.map((a) => mol.straight.has(a)),
@@ -3189,7 +3237,7 @@ export function scorer(
       charges,
       fourForm,
       onward,
-      sides: piece.map((a) => mol.input.atoms[a]?.labelSide),
+      sides,
       labelled,
       rings,
       cisTrans,
@@ -3210,11 +3258,11 @@ export function scorer(
       // (the angle instruments weigh nothing: not read among the search's candidates)
       bends: false,
     });
-  return Object.assign((pos: Grown) => metrics(pos).score, { metrics });
+  return Object.assign((pos: Grown) => metrics(pos).score, { metrics, readings });
 }
 
-/** A piece's measure, as one number, and as each of its measures. */
-type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetrics };
+/** A piece's measure, as one number, and as each of its measures; and which way its labels read (`readingsChosen`, by the piece's order). */
+type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
 
 /**
  * A drawing's faults: atoms on each other, bonds crossing, an atom on a

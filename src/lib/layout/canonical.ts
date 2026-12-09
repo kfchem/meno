@@ -122,6 +122,7 @@ export function restored(out: Layout2D, to: readonly number[]): Layout2D {
     toward: out.toward.map(pair),
     dashed: out.dashed.map(pair),
     ...(out.wavy ? { wavy: out.wavy.map(pair) } : {}),
+    ...(out.reads ? { reads: to.map((t) => out.reads![t]) } : {}),
     wedges: out.wedges.map((w) => ({ ...w, from: atom(w.from), to: atom(w.to) })),
     // (each place its own: a drawing kept by layout2D is handed out again)
     hydrogens: out.hydrogens.map((h) => ({ ...h, at: { ...h.at }, on: atom(h.on) })),
