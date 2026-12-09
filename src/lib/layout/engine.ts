@@ -2654,7 +2654,7 @@ function stereoScore(
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
   const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
-  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index) }).score;
+  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
 }
 
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
@@ -3207,6 +3207,8 @@ export function scorer(
       inkRoom: inkRoom ?? 0,
       sugarFaces,
       sugars,
+      // (the angle instruments weigh nothing: not read among the search's candidates)
+      bends: false,
     });
   return Object.assign((pos: Grown) => metrics(pos).score, { metrics });
 }
