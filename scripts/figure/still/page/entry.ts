@@ -36,7 +36,7 @@ async function stillPicture(input: StillInput): Promise<StillOutput> {
   if (!gl) return { why: "the browser gives this page no WebGL 2, which Meno draws molecules in 3D with" };
   // (a new workspace's styles: its drawing style, its aromatic circles, its styles in 3D)
   const doc = emptyWorkspaceDocument();
-  const picture: PictureState = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings, docStyle3d: input.docStyle3d ?? doc.style3d };
+  const picture: PictureState = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings, docStyle3d: input.docStyle3d ?? doc.style3d, notes: input.notes };
   const style = styleOf(doc.style);
   const { molecules3d, layout, opts, reach } = laidOut({ atoms: [], bonds: [], molecules3d: [input.molecule] }, picture, style);
   const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(picture), input.dpi, reach);

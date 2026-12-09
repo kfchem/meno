@@ -375,6 +375,10 @@ describe("drawingSvg", () => {
     const given = drawingSvg({ ...model, molecules3d: [{ ...bare, bonds: [{ a1: 0, a2: 1, order: 2 }], bondOrders: undefined }] }, aromatic, ACS_1996, true);
     expect(given).toContain(">No H in file</text>");
     expect(given).not.toContain("Bond orders");
+    // (asked to leave the notes out: none of them, the molecule itself drawn as before)
+    const quiet = drawingSvg({ ...model, molecules3d: [bare] }, { ...aromatic, notes: false }, ACS_1996, true);
+    expect(quiet).not.toContain("No H in file");
+    expect(quiet).not.toContain("Bond orders");
   });
 
   it("has a molecule in 3D only as the image it was drawn as - and is refused, nothing to write, where it could not be drawn", () => {

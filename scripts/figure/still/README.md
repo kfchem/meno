@@ -68,6 +68,8 @@ that one machine's picture equals another's.
 One JSON file. `out` is the folder the pictures are written to, and each
 `xyz` is a path - both relative to the manifest. A figure is written as
 `<out>/<name>.png`. A key the manifest does not know is refused by name.
+`notes` may also stand at the manifest's top, beside `out` and `figures`, to
+say it of every figure; a figure's own `notes` wins.
 
 ```json
 {
@@ -81,6 +83,7 @@ One JSON file. `out` is the folder the pictures are written to, and each
       "noStick": [[3, 9]],
       "hydrogens": true,
       "view": [3, 5, 9],
+      "notes": false,
       "dpi": 600
     }
   ]
@@ -102,6 +105,9 @@ One JSON file. `out` is the folder the pictures are written to, and each
   right, and the rest of the molecule is spread as wide as it can be up and
   down; or none - as Meno first shows the file when it is opened, along the
   principal axes of its atoms as the file first has them.
+- `notes`: `true` (the default) writes what Meno says over a molecule in a
+  picture made of it (see below); `false` leaves those notes out of the
+  picture, the molecule and its measured values drawn as before.
 - `dpi`: the picture's resolution, one of those Settings offers for a copied
   picture: 300, 600 or 1200; Settings' own, 600, where left out. The
   picture's size is the molecule's at the drawing style's own scale, as a
@@ -120,8 +126,8 @@ be read, stops the run with an error that names the figure and the number.
 
 The style is a new workspace's own (its drawing style and its styles in
 3D). What Meno says over a molecule in a picture made of it is said here
-too - that its bond orders are not known (an XYZ file has none), that its
-hydrogens on carbon are hidden. Sticks from an XYZ file show which atoms are
+too, unless `notes` is `false` - that its bond orders are not known (an XYZ
+file has none), that its hydrogens on carbon are hidden. Sticks from an XYZ file show which atoms are
 joined, not bond orders. Unlike a picture Meno copies, the PNG carries no record of
 the structure to be pasted back: it is a still for a report, and a record
 made outside a workspace from an XYZ file could pass for one Meno kept.
