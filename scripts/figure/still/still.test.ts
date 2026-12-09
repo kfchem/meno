@@ -109,6 +109,12 @@ describe("a figure made ready for Meno's picture", () => {
     expect(hidden.dpi).toBe(1200);
   });
 
+  it("notes: false leaves out what Meno says over the picture; the notes written where it is not said", () => {
+    expect(stillInput({ name: "n", xyz: "" }, two).notes).toBeUndefined();
+    expect(stillInput({ name: "n", xyz: "", notes: true }, two).notes).toBeUndefined();
+    expect(stillInput({ name: "n", xyz: "", notes: false }, two).notes).toBe(false);
+  });
+
   it("an atom number out of range names the figure and the number", () => {
     expect(() => stillInput({ name: "ts1", xyz: "", distances: [[1, 7]] }, two)).toThrow(/figure "ts1".*atom number 7/);
     expect(() => stillInput({ name: "ts2", xyz: "", view: [0, 1] }, two)).toThrow(/figure "ts2".*atom number 0/);
@@ -135,6 +141,15 @@ describe("the manifest", () => {
     const read = readManifest(path);
     expect(read.out).toBe(join(path, "..", "pics"));
     expect(read.figures[0].molecule.measures).toEqual([{ id: 1, atoms: [0, 1] }]);
+  });
+
+  it("notes is a figure's key or the manifest's, true or false only; a figure's own wins", () => {
+    expect(readManifest(manifest([{ name: "a", xyz: "in/a.xyz" }])).figures[0].notes).toBeUndefined();
+    expect(readManifest(manifest([{ name: "a", xyz: "in/a.xyz", notes: false }])).figures[0].notes).toBe(false);
+    const all = readManifest(manifest([{ name: "a", xyz: "in/a.xyz" }, { name: "b", xyz: "in/a.xyz", notes: true }], { notes: false }));
+    expect(all.figures.map((f) => f.notes)).toEqual([false, undefined]);
+    expect(() => readManifest(manifest([{ name: "a", xyz: "in/a.xyz", notes: "no" }]))).toThrow(/figure "a": notes: give true or false/);
+    expect(() => readManifest(manifest([], { notes: 0 }))).toThrow(/the manifest: notes: give true or false/);
   });
 
   it("a missing file names the figure", () => {
@@ -168,6 +183,8 @@ describe("the page draws nothing of its own", () => {
     for (const call of ["laidOut(", "solidsDrawnInSteps(", "onlySolids(", "solidsPng("]) expect(entry).toContain(call);
     expect(entry).toMatch(/from "\.\.\/\.\.\/\.\.\/\.\.\/src\/ui\/features\/Workspace\/picture"/);
     expect(entry).toMatch(/from "\.\.\/\.\.\/\.\.\/\.\.\/src\/ui\/features\/Workspace\/render3d"/);
+    // (the notes left out through the picture path's own switch, not by another drawing)
+    expect(entry).toContain("notes: input.notes");
   });
 
   it("no scene, renderer, SVG or flat canvas of its own", () => {

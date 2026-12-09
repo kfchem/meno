@@ -35,6 +35,8 @@ export type Figure = {
   hydrogens?: boolean;
   /** The view: three atoms (their plane faces the eye, the first two lying left to right), or two (that pair lies left to right, the rest spread as far as it goes up and down); none, as Meno first shows the file opened (its principal axes). */
   view?: number[];
+  /** False leaves out what Meno says of a molecule over its picture (its bond orders not known, as an XYZ file's are; its hydrogens on carbon hidden); true, the default, writes it. */
+  notes?: boolean;
   /** Pixels to the inch, as Settings offers them for a copied picture (300, 600 or 1200); Settings' own where not given. */
   dpi?: number;
 };
@@ -105,15 +107,15 @@ export function turnByAtoms(places: ArrayLike<number>, atoms: readonly number[])
 }
 
 /** The keys a figure may have; any other is refused by name. */
-const FIGURE_KEYS = new Set(["name", "xyz", "frame", "distances", "noStick", "hydrogens", "view", "dpi"]);
+const FIGURE_KEYS = new Set(["name", "xyz", "frame", "distances", "noStick", "hydrogens", "view", "notes", "dpi"]);
 /** Keys the picture Meno draws cannot honour, and why. */
 const REFUSED: Record<string, string> = {
   margin: "the picture is framed as Meno frames a copied picture, with its own small margin; it has no margin of a chosen size",
   box: "the picture is framed as Meno frames a copied picture, round what it draws; it has no frame of a chosen size",
 };
 
-/** One figure as the page is given it (page/entry.ts): the molecule as Meno carries it, its styles in 3D where they are not a new workspace's, and the resolution. */
-export type StillInput = { name: string; molecule: Carried3D; docStyle3d?: Workspace3D; dpi: number };
+/** One figure as the page is given it (page/entry.ts): the molecule as Meno carries it, its styles in 3D where they are not a new workspace's, the resolution, and whether its notes are left out. */
+export type StillInput = { name: string; molecule: Carried3D; docStyle3d?: Workspace3D; dpi: number; notes?: false };
 
 const isPairs = (v: unknown) => Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2);
 
@@ -133,6 +135,7 @@ export function checkedFigure(raw: unknown, at: number): Figure {
   if (f.distances !== undefined && !isPairs(f.distances)) fail(said, "distances: give pairs of atom numbers");
   if (f.noStick !== undefined && !isPairs(f.noStick)) fail(said, "noStick: give pairs of atom numbers");
   if (f.hydrogens !== undefined && typeof f.hydrogens !== "boolean") fail(said, "hydrogens: give true or false");
+  if (f.notes !== undefined && typeof f.notes !== "boolean") fail(said, "notes: give true or false");
   if (f.view !== undefined && (!Array.isArray(f.view) || (f.view.length !== 2 && f.view.length !== 3))) fail(said, "view: give two atoms or three");
   if (f.dpi !== undefined && !(PICTURE_DPIS as readonly unknown[]).includes(f.dpi)) fail(said, `dpi: give ${PICTURE_DPIS.join(", ")} - the resolutions Meno makes a picture at`);
   return f as Figure;
@@ -187,6 +190,7 @@ export function stillInput(f: Figure, text: string): StillInput {
     // (a new workspace's styles in 3D, but for its hydrogens on carbon where they are left out)
     ...(f.hydrogens === false ? { docStyle3d: workspace3dOf({ ...DEFAULT_STYLE_3D_CHOICE, looks: { balls: { hydrogens: "carbonHidden" } } }) } : {}),
     dpi: f.dpi ?? DEFAULT_APP_SETTINGS.pictures.dpi,
+    ...(f.notes === false ? { notes: false as const } : {}),
   };
 }
 
@@ -194,12 +198,15 @@ export function stillInput(f: Figure, text: string): StillInput {
 export function readManifest(path: string): { out: string; figures: StillInput[] } {
   const file = resolve(process.cwd(), path);
   const manifest = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  for (const k of Object.keys(manifest)) if (k !== "out" && k !== "figures") throw new Error(`the manifest: unknown key "${k}"`);
+  for (const k of Object.keys(manifest)) if (k !== "out" && k !== "figures" && k !== "notes") throw new Error(`the manifest: unknown key "${k}"`);
   if (typeof manifest.out !== "string" || !manifest.out) throw new Error("the manifest: out: give the folder the pictures are written to");
   if (!Array.isArray(manifest.figures)) throw new Error("the manifest: figures: give a list of figures");
+  if (manifest.notes !== undefined && typeof manifest.notes !== "boolean") throw new Error("the manifest: notes: give true or false");
   const base = dirname(file);
   const figures = manifest.figures.map((raw, i) => {
-    const f = checkedFigure(raw, i);
+    // (the manifest's `notes` is every figure's, unless the figure says its own)
+    const checked = checkedFigure(raw, i);
+    const f = manifest.notes === undefined || checked.notes !== undefined ? checked : { ...checked, notes: manifest.notes as boolean };
     let text: string;
     try {
       text = readFileSync(resolve(base, f.xyz), "utf8");

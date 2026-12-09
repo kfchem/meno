@@ -641,9 +641,12 @@ export function exportPxPerWorld(style: DrawingStyle): number {
 /**
  * What a picture of a drawing takes from its page: its aromatic circles, its
  * styles in 3D (none, a page no workspace's: Meno's own), and the R, S, E and
- * Z its canvas shows (none, a picture without them).
+ * Z its canvas shows (none, a picture without them). `notes` false leaves out
+ * what a molecule in 3D says of itself over its picture (its hydrogens
+ * hidden, its bond orders not known: `notePictureMarks`); true, the default,
+ * writes it.
  */
-export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks">>;
+export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks">> & { notes?: boolean };
 
 /**
  * The drawing exactly as the canvas lays it out, at the style's own size,
@@ -840,7 +843,8 @@ export function drawingLayout(
   for (const m of model.molecules3d ?? []) measures.push(...measurePictureMarks(m, style3dOf(aromatic), markSize, undefined, family, solids, measures.map(boxOf)));
   // and over each, what it says of itself - its hydrogens hidden or not in its file, its bond orders not known -
   // round the values, and round what those before it say
-  (model.molecules3d ?? []).forEach((m, i) => measures.push(...notePictureMarks(m, style3dOf(aromatic), markSize, undefined, marksOf[i], measures.map(boxOf), family)));
+  if (aromatic.notes !== false)
+    (model.molecules3d ?? []).forEach((m, i) => measures.push(...notePictureMarks(m, style3dOf(aromatic), markSize, undefined, marksOf[i], measures.map(boxOf), family)));
   if (measures.length) {
     layout.measures = measures;
     const xs: number[] = [];
