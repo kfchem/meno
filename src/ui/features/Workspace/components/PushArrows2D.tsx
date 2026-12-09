@@ -6,7 +6,9 @@ import { bendThrough, endBase, pointAt, pushMeasures, pushOutlines, type PushSha
 import { COLORS } from "../../../theme/colors";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS } from "../constants";
-import { useEditor, useEditorStore, type PushArrow } from "../store";
+import { useEditor, useEditorStore, type Relation } from "../store";
+import { electronArrows } from "../../../../lib/chem/relation";
+import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
 import { carriedShapes, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
@@ -67,7 +69,8 @@ function settledShape(a: PushShape, b: PushShape, u: number): PushShape {
 }
 
 export default function PushArrows2D() {
-  const pushes = useEditor((s) => s.pushes);
+  // (the page's electron-pushing arrows, of its relations: the same list while they are the same)
+  const pushes = useEditor((s) => electronArrows(s.relations));
   const hoveredPush = useEditor((s) => s.hoveredPush);
   const bonds = useEditor((s) => s.model.bonds);
   const store = useEditorStore();
@@ -84,7 +87,7 @@ export default function PushArrows2D() {
   const laidOn = useKept(layout, pushes.length ? laidKey(layout) : "");
   // (let go: from the curves carried to those laid now - `settle`)
   const settle = useRef<{ t0: number; from: Map<number, PushShape> } | null>(null);
-  const shownLast = useRef<readonly { push: PushArrow; shape: PushShape }[]>([]);
+  const shownLast = useRef<readonly { push: Relation; shape: PushShape }[]>([]);
   const wasHeld = useRef(held);
   const shapes = useMemo(() => {
     const last = laidAt.current;
@@ -110,7 +113,7 @@ export default function PushArrows2D() {
   const shown = useMemo(() => {
     const st = settle.current;
     const u = st ? eased(EASE, Math.min(1, (performance.now() - st.t0) / (DURATION.move * 1000))) : 1;
-    const going: { push: PushArrow; shape: PushShape }[] = [];
+    const going: { push: Relation; shape: PushShape }[] = [];
     const coming = new Set<number>();
     const now = shapes.map((x) => {
       const was = st?.from.get(x.push.id);
@@ -130,7 +133,7 @@ export default function PushArrows2D() {
   // those fading out and one for those coming in, each as opaque as it has come)
   const ink = opts.bondColor ?? "black";
   const drawn = useMemo(() => {
-    const meshes = (these: readonly { push: PushArrow; shape: PushShape }[], opacity: number, kind: string) => {
+    const meshes = (these: readonly { push: Relation; shape: PushShape }[], opacity: number, kind: string) => {
       const byColour = new Map<string, (typeof these)[number][]>();
       for (const one of these) byColour.set(one.push.color ?? ink, [...(byColour.get(one.push.color ?? ink) ?? []), one]);
       return [...byColour].map(([color, them]) => ({
@@ -138,7 +141,7 @@ export default function PushArrows2D() {
         color,
         opacity,
         geometry: shapesGeometry(
-          them.flatMap(({ push, shape }) => pushOutlines(shape, !!push.half, m)),
+          them.flatMap(({ push, shape }) => pushOutlines(shape, !!push.shape?.half, m)),
           them.flatMap(({ shape }) => shape.dots),
         ),
       }));
@@ -278,7 +281,7 @@ export default function PushArrows2D() {
   // (where an arrow's middle or an end lies near an atom, the two share the place: the nearer centre takes the pointer -
   // utils/pushHandle - and an end leaves the atom it is on the whole of its disc while the arrow is not lit)
   const reach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
-  const atomOf = (e: PushArrow["from"]) => ("atom" in e ? atoms.filter((a) => a.id === e.atom) : []);
+  const atomOf = (e: Ref) => ("atom" in e ? atoms.filter((a) => a.id === e.atom) : []);
   return (
     <group>
       {drawn.map(({ key, color, opacity, geometry }) => (
@@ -302,7 +305,7 @@ export default function PushArrows2D() {
           takes={(p, at, key) => {
             const s = store.getState();
             const litNow = s.hoveredPush === push.id || moving?.of === push.id;
-            return handleTakes(p, at, atoms, reach, key === "middle" || litNow ? [] : atomOf(push[key]));
+            return handleTakes(p, at, atoms, reach, key === "middle" || litNow ? [] : atomOf(push.ends[key === "from" ? 0 : 1]));
           }}
           onTake={() => {
             const s = store.getState();

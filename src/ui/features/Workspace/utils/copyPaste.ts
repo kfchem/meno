@@ -9,7 +9,10 @@ import { ATOM_NUMBER_KINDS, type AtomNumberKind } from "./atomNumbers";
 import { readBiopolymer } from "../../../../lib/chem/biopolymer";
 import { propertiesIn } from "../../../../lib/entry";
 import type { ClipItem } from "../../../../lib/clipboard";
-import { MARK_REACH, pushAtoms } from "../document";
+import { MARK_REACH } from "../document";
+import { refPageOf, relationsWithin } from "./relations";
+import { relationAtoms, relationRead } from "../../../../lib/chem/relation";
+import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
 import { fillsAmong } from "./rings";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
@@ -25,7 +28,7 @@ import { marksOf, stylesOf, WORDS_SIZE_RANGE, WORDS_SPACING_RANGE, type WordsMar
 import { isBox, moved as shapeMoved, roundedBeforePt, SHAPE_KINDS, type ShapeKind } from "../../../../lib/chem/shapes";
 import { strokeMoved, strokesBounds } from "../../../../lib/chem/ink";
 import { readInkPiece } from "./inkRecord";
-import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Measure3D, Molecule3D, PictureItem, Plus, PushArrow, PushEnd, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom } from "../store/types";
+import type { Arrow, Atom, AtomStack, Bond, Caption, CaptionBranch, CaptionOf, Carried3D, CarriedList, Drawn, FigureSpot, Measure3D, Molecule3D, PictureItem, Plus, Sel, Shape, Ink, Slide, Turn3D, Unsure, WordsFrom } from "../store/types";
 import { sameBranch, type Cycle, type CycleBranch } from "../../../../lib/chem/cycle";
 import { restyled } from "../restyle";
 import { asSeen, bondsAt } from "./molecule3d";
@@ -64,10 +67,9 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
       : new Set<number>();
   if (!atoms.size) return null;
   // (the electron-pushing arrows wholly on it, and the fills of the rings it holds whole, with it)
-  const drawnBonds = drawn.pushes?.length ? new Set(model.bonds.map((b) => b.id)) : null;
-  const pushes = (drawn.pushes ?? []).filter((p) => pushAtoms({ model }, p).every((id) => atoms.has(id)) && [p.from, p.to].every((e) => !("bond" in e) || !!drawnBonds?.has(e.bond)));
+  const relations = relationsWithin(drawn.relations, model, atoms);
   const fills = fillsAmong(drawn.ringFills, atoms);
-  const part = { ...partOf(model, atoms), ...(pushes.length ? { pushes } : {}), ...(Object.keys(fills).length ? { ringFills: fills } : {}) };
+  const part = { ...partOf(model, atoms), ...(relations.length ? { relations } : {}), ...(Object.keys(fills).length ? { ringFills: fills } : {}) };
   // (words that belong to it go with it, however far from it: utils/tiedCaptions)
   if (!sel.atoms.size) {
     const tied = tiedAmong({ model: drawn, captions: drawn.captions }, atoms);
@@ -149,13 +151,16 @@ export function schemeAmong(drawn: Drawn, ids: Set<number>): { arrows: Arrow[]; 
  * that it pastes into slides software and word processors). Slides, PDFs,
  * texts' sheets and pictures on the page are not drawn in one.
  */
-export function drawsPicture(p: Pick<Drawn, "atoms" | "molecules3d" | "captions" | "shapes" | "inks" | "arrows" | "pluses" | "pushes" | "cycles">): boolean {
-  return !!(p.atoms.length || p.molecules3d?.length || p.captions?.length || p.shapes?.length || p.inks?.length || p.arrows?.length || p.pluses?.length || p.pushes?.length || p.cycles?.length);
+export function drawsPicture(p: Pick<Drawn, "atoms" | "molecules3d" | "captions" | "shapes" | "inks" | "arrows" | "pluses" | "relations" | "cycles">): boolean {
+  return !!(p.atoms.length || p.molecules3d?.length || p.captions?.length || p.shapes?.length || p.inks?.length || p.arrows?.length || p.pluses?.length || p.relations?.length || p.cycles?.length);
 }
 
-/** Meno's own record of a structure on the clipboard, and its version. */
-const RECORD = "meno-structure";
-const VERSION = 1;
+/**
+ * The form Meno's own record of a copy is written in (docs/FILE-IO.md, *Meno's own record*): 2 since its electron-pushing arrows are
+ * relations. One written in an earlier form - by an earlier build, in a picture or an Office document - is brought to it as it is
+ * read (lib/fileForms).
+ */
+const VERSION = currentForm(RECORD);
 
 /**
  * What a copy puts on the clipboard: Meno's own record, which loses
@@ -209,7 +214,7 @@ export function recordText(part: Drawn): string {
     ...(part.labelPt ? { labelPt: part.labelPt } : {}),
     atoms: part.atoms,
     bonds: part.bonds,
-    ...(part.pushes?.length ? { pushes: part.pushes } : {}),
+    ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills && Object.keys(part.ringFills).length ? { ringFills: part.ringFills } : {}),
     ...(part.arrows?.length ? { arrows: part.arrows } : {}),
     ...(part.pluses?.length ? { pluses: part.pluses } : {}),
@@ -284,14 +289,17 @@ export function readRecord(text: string): Drawn | null {
 }
 
 function readRecordNoting(text: string): Drawn | null {
-  let data: unknown;
+  let parsed: unknown;
   try {
-    data = JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch {
     return null;
   }
-  const r = data as { format?: unknown; version?: unknown; pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown };
-  if (r?.format !== RECORD || r.version !== VERSION) return null;
+  // (one written in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
+  const current = inCurrentForm(parsed, RECORD);
+  if ("problem" in current) return null;
+  const { data } = current;
+  const r = data as { pdfs?: unknown; sheets?: unknown; bondPt?: unknown; labelPt?: unknown };
   // (the bond's printed length in the style it was copied in, where it says: a record without one pastes as it is)
   const bondPt = isNum(r.bondPt) && r.bondPt > 0 ? r.bondPt : undefined;
   const drawn = readDrawn(data, bondPt ? pointFor(bondPt) : POINT);
@@ -329,11 +337,9 @@ export function placesRead(data: unknown): { molecules3d: number[]; pictures: nu
  */
 export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   const r = data as {
-    format?: unknown;
-    version?: unknown;
     atoms?: unknown;
     bonds?: unknown;
-    pushes?: unknown;
+    relations?: unknown;
     ringFills?: unknown;
     arrows?: unknown;
     pluses?: unknown;
@@ -439,24 +445,12 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     if (x.stereoShown !== true) delete out.stereoShown;
     return out;
   };
-  // (electron-pushing arrows whose ends read, on atoms and bonds it has)
   const bondIds = new Set(bonds.map((b) => b.id));
-  const endOf = (e: unknown): PushEnd | null => {
-    const x = e as { atom?: unknown; bond?: unknown; gap?: unknown } | null;
-    if (!x) return null;
-    if (isNum(x.atom) && ids.has(x.atom)) return { atom: x.atom };
-    if (isNum(x.bond) && bondIds.has(x.bond)) return { bond: x.bond };
-    if (Array.isArray(x.gap) && x.gap.length === 2 && x.gap.every((g) => isNum(g) && ids.has(g)) && x.gap[0] !== x.gap[1]) return { gap: [x.gap[0], x.gap[1]] };
-    return null;
-  };
-  const pushes = readEach(r.pushes, (v): PushArrow | null => {
-    const p = v as Partial<PushArrow>;
-    if (!isEntry(p)) return null;
-    const from = endOf(p.from);
-    const to = endOf(p.to);
-    if (!isNum(p.id) || !from || !to) return null;
-    const bend = p.bend && isNum(p.bend.along) && isNum(p.bend.out) && Math.abs(p.bend.along) < 10 && Math.abs(p.bend.out) < 10 ? { along: p.bend.along, out: p.bend.out } : undefined;
-    return { id: p.id, from, to, ...(p.half ? { half: true as const } : {}), ...(bend ? { bend } : {}), ...(p.noPair ? { noPair: true as const } : {}), ...(p.fromPair ? { fromPair: true as const } : {}), ...(isColour(p.color) ? { color: p.color } : {}) };
+  // (relations - electron-pushing arrows - that read, their ends on atoms and bonds it has: lib/chem/relation)
+  const page = refPageOf({ atoms: atoms as Atom[], bonds: bonds as Bond[] });
+  const relations = readEach(r.relations, (v) => {
+    const read = relationRead(v);
+    return read && relationAtoms(read, page) ? read : null;
   }, "push");
   // (colours only as colours: what is not one is left out - it would go into a picture's markup)
   const withColours = <T extends { color?: unknown; highlight?: unknown }>(x: T): T => {
@@ -534,7 +528,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   return {
     atoms: atoms.map((a) => withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"]))))))) as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => withBondKept(withBehindRead(withRead(withColours(withMarks(b, ["stereoAt"])))))) as Bond[] }).bonds,
-    ...(pushes.length ? { pushes } : {}),
+    ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),
     ...(arrows.length ? { arrows } : {}),
     ...(pluses.length ? { pluses } : {}),

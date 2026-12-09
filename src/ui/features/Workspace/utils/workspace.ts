@@ -41,12 +41,14 @@ import type { CalcSource } from "../../../../lib/calc/output";
 import { JOB, readWorkflow, type SavedWorkflow } from "../workflow/saved";
 import { jobFilesNamed, jobFilesNotHadSaid, withKeptJobs, type JobsKept, type Piece } from "../workflow/keptJobs";
 import { withEnding } from "../../../../lib/io/beside";
+import { currentForm, inCurrentForm, WORKSPACE } from "../../../../lib/fileForms";
 
-export const WORKSPACE = "meno-workspace";
-/** The version a workspace's JSON is written at: 2 since sets keep their members (docs/FILE-IO.md, *The workspace file*). */
-export const WORKSPACE_VERSION = 2;
-/** The versions read: 1, its sets' members read from their frames once, as it opens. */
-const READS = [1, 2];
+export { WORKSPACE };
+/**
+ * The form a workspace's JSON is written in (docs/FILE-IO.md, *The workspace file*): 3 since its electron-pushing arrows are relations
+ * and it keeps the page's counter of ids. One saved in an earlier form is brought to it as it is read (lib/fileForms).
+ */
+export const WORKSPACE_VERSION = currentForm(WORKSPACE);
 
 /** What a workspace file holds, read. */
 export type Workspace = {
@@ -71,6 +73,8 @@ export type Workspace = {
   structureMaps?: StructureMap[];
   /** Its conversations, each as saved, numbered again as it opens (conversation/saved). */
   conversations?: Omit<Conversation, "id">[];
+  /** The page's counter of ids as its file kept it, where it kept one: the next id the page gives is no lower (docs/REFERENCES.md, *Ids*). */
+  nextId?: number;
   /** What its file held that could not be read, and was left out (utils/readNotes); none where it read whole. */
   leftOut?: LeftOut;
 };
@@ -84,7 +88,7 @@ type Saved = Pick<
 > &
   // (a procedure's file holds no style: opened, it is in Settings')
   Partial<Pick<EditorState, "docStyle" | "docStyle3d">> &
-  Partial<Pick<EditorState, "pushes">> &
+  Partial<Pick<EditorState, "relations" | "nextId">> &
   Partial<Pick<EditorState, "ringFills">> &
   Partial<Pick<EditorState, "sets" | "steps" | "wires" | "texts" | "textsLost" | "textShown" | "textsOpen" | "pdfs" | "pdfShown" | "pictures" | "slides" | "shapes" | "inks" | "cycles" | "structureMaps" | "conversations" | "stacksShown" | "heldShown" | "fullModel" | "recordsShown" | "growing3d">>;
 
@@ -177,9 +181,11 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
     JSON.stringify({
       format: WORKSPACE,
       version: WORKSPACE_VERSION,
+      // (the page's counter of ids: an id it has given - to what was taken away since, too - is not given again once it is opened)
+      ...(state.nextId ? { nextId: state.nextId } : {}),
       atoms: drawing.atoms,
       bonds: drawing.bonds,
-      ...(state.pushes?.length ? { pushes: state.pushes } : {}),
+      ...(state.relations?.length ? { relations: state.relations } : {}),
       // (the fills of rings still drawn)
       ...(Object.keys(fills).length ? { ringFills: fills } : {}),
       arrows: state.arrows,
@@ -443,15 +449,18 @@ export function readWorkspace(text: string): Workspace | null {
 }
 
 function readWorkspaceNoting(text: string): Workspace | null {
-  let data: unknown;
+  let parsed: unknown;
   try {
-    data = JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch {
     return null;
   }
+  // (one saved in an earlier form brought to the form this Meno writes, before anything of it is read: lib/fileForms)
+  const current = inCurrentForm(parsed, WORKSPACE);
+  if ("problem" in current) return null;
+  const { data } = current;
   const r = data as {
-    format?: unknown;
-    version?: unknown;
+    nextId?: unknown;
     style?: unknown;
     style3d?: unknown;
     aromaticEnabled?: unknown;
@@ -463,7 +472,6 @@ function readWorkspaceNoting(text: string): Workspace | null {
     structureMaps?: unknown;
     conversations?: unknown;
   };
-  if (r?.format !== WORKSPACE || !READS.includes(r.version as number)) return null;
   // (what is drawn read at the point of the style it was drawn in)
   const style = r.style != null ? acceptStyleChoice(r.style) : undefined;
   const drawn = readDrawn(data, style ? pointFor(styleOf(style).bondLengthPt) : POINT);
@@ -485,7 +493,8 @@ function readWorkspaceNoting(text: string): Workspace | null {
     const k = places.pictures.indexOf(m.picture);
     return k < 0 ? (leftOut("member"), []) : [{ picture: k + 1 }];
   };
-  const workflow = read && r.version === 2 ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened) } : b)) } : read;
+  // (a set saved with none - in a file of the first form - has them found from its frame as it opens: store/slices/modelSlice `openWorkspace`)
+  const workflow = read ? { ...read, sets: read.sets.map((b) => (b.members ? { ...b, members: b.members.flatMap(asOpened) } : b)) } : read;
   const texts: SavedText[] = [];
   // (each text by its place in the file's list: the one shown is said by it - never another's, where one before it does not read)
   const textAt = new Map<number, number>();
@@ -512,8 +521,10 @@ function readWorkspaceNoting(text: string): Workspace | null {
   const structureMaps = readStructureMaps(r.structureMaps);
   for (let k = 0; k < structureMaps.left; k++) leftOut("structureMap");
   const conversations = readConversations(r.conversations, () => leftOut("conversation"));
+  const nextId = Number.isSafeInteger(r.nextId) && (r.nextId as number) >= 1 ? (r.nextId as number) : undefined;
   return {
     drawn,
+    ...(nextId ? { nextId } : {}),
     ...(workflow ? { workflow } : {}),
     ...(style !== undefined ? { style } : {}),
     ...(acceptWorkspace3d(r.style3d) ? { style3d: acceptWorkspace3d(r.style3d)! } : {}),
@@ -543,9 +554,8 @@ export function workspaceProblem(text: string): string | null {
   } catch {
     return "it is not a workspace Meno reads";
   }
-  const r = data as { format?: unknown; version?: unknown } | null;
-  if (r?.format === WORKSPACE && typeof r.version === "number" && r.version > WORKSPACE_VERSION) return "it was saved by a newer Meno - update Meno to open it";
-  return "it is not a workspace Meno reads";
+  const current = inCurrentForm(data, WORKSPACE);
+  return "problem" in current ? current.problem : "it is not a workspace Meno reads";
 }
 
 /** Whether a file's name says it is a workspace. */

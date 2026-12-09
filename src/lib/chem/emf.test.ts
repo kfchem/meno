@@ -5,7 +5,7 @@ import { ACS_1996 } from "./style";
 import { createSVG, SolidsNotDrawn } from "./layout2d";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { MARK_SCALE } from "../../ui/features/Workspace/chem/marks";
-import type { Model } from "../../ui/features/Workspace/store/types";
+import type { Drawn, Model } from "../../ui/features/Workspace/store/types";
 
 const L = NOMINAL_BOND_LENGTH;
 // an ethanol: two lines, a wedge, and an OH label
@@ -408,7 +408,13 @@ describe("an electron-pushing arrow in a picture", () => {
     ],
     bonds: [{ id: 10, a: 2, b: 3, order: 1 }],
   };
-  const drawn = { ...sn2, pushes: [{ id: 1, from: { atom: 1 }, to: { atom: 2 } }, { id: 2, from: { bond: 10 }, to: { atom: 3 } }] };
+  const drawn: Drawn = {
+    ...sn2,
+    relations: [
+      { id: 1, kind: "electrons", ends: [{ atom: 1 }, { atom: 2 }] },
+      { id: 2, kind: "electrons", ends: [{ bond: 10 }, { atom: 3 }] },
+    ],
+  };
   const { layout, opts } = drawingLayout(drawn, aromatic, ACS_1996);
 
   it("is its line as a curve - the start, then three points for each segment - and its head filled", () => {

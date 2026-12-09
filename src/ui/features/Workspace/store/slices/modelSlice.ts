@@ -2,6 +2,7 @@ import { editorLayoutOptions } from "../../layoutOptions";
 import { leftTogether } from "../../utils/readNotes";
 import { tieRenumbered } from "../../utils/tiedCaptions";
 import { styleOf } from "../../../../../lib/chem/style";
+import type { Ref } from "../../../../../lib/chem/reference";
 import { wordsSet } from "../../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../../lib/chem/layout2d";
 import type { LabelSide } from "../../../../../lib/layout/names";
@@ -29,7 +30,7 @@ import { useReadings } from "../../../../../lib/calc/readings";
 import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
-import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt, type PushEnd } from "../types";
+import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
 import { marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
@@ -682,7 +683,8 @@ export const createModelSlice = (
     const shownSaved = ws.textShown != null ? ws.texts[ws.textShown] : undefined;
     const shown = shownSaved ? (shownSaved.text != null ? texts[read.indexOf(shownSaved)] : textsLost[unread.indexOf(shownSaved)])?.id ?? null : null;
     const opened = (d: WorkspaceDocument) => {
-      const next = ops.withImportedScheme(ops.replaceModel(d, drawn), ops.schemeOf(drawn));
+      // (its counter of ids going on past the one its file kept, where it kept one: an id given before it was saved is not given again)
+      const next = ops.withImportedScheme(ops.replaceModel(d, drawn, ws.nextId), ops.schemeOf(drawn));
       // (a workflow's parts by their own ids, each set's members as the file said them: utils/workspace)
       const workflow = ws.workflow ? { ...ws.workflow, nextWorkflowId: nextIdAfter(ws.workflow) } : {};
       // (sets of a file saved before sets kept their members: what lies inside each frame, read once - and each result set
@@ -1074,8 +1076,8 @@ export const createModelSlice = (
 
   setPushDraw: (draw: EditorState["pushDraw"]) => set({ pushDraw: draw }),
 
-  addPush: (from: PushEnd, to: PushEnd, half: boolean) => {
-    const id = doc.getState().nextPushId ?? 1;
+  addPush: (from: Ref, to: Ref, half: boolean) => {
+    const id = doc.getState().nextRelationId ?? 1;
     doc.edit("add electron arrow", (d) => ops.addPush(d, from, to, half));
     return id;
   },
