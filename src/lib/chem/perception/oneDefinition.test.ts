@@ -54,6 +54,12 @@ export const CONCEPTS: Record<string, RegExp> = {
   "alike groups": /^(?:export )?(?:function|const) (alikeIn|twoAlike|groupsAlike)\b/,
   // too many bonds: the one rule (perception/overBonded.ts) - no judge of its own beside it, the page's, a file's or a figure's
   "too many bonds": /^(?:export )?(?:function|const) (overBonded|tooMany|mostTaken|bridgesMetals|takesArrows|IODINE_TAKES|MANY_JUDGED)\b/,
+  // a lent bond, the one form it is written and compared in, and the atom that lends it (perception/lentBond.ts)
+  "lent bond": /^(?:export )?(?:function|const) (lentForm|lentBond|lender)\b/,
+  // an acyl carbon and its kind - an acid's carbonyl, an ester's, an amide's, a ketone's (perception/acyls.ts): no test of its own beside it
+  acyls: /^(?:export )?(?:function|const) (acylsOf|acylKind|isAcyl|isCarbonyl|isAcidCarbonyl|carbonylOf|OF_AN_ACID)\b/,
+  // a peptide's main chain at an alpha carbon (perception/residues.ts)
+  residues: /^(?:export )?(?:function|const) (backbone|backboneOnward|alphaCarbon|residuesOf)\b/,
 };
 
 /**
@@ -189,6 +195,8 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("function aromaticRing(ring) {}\nconst isFlatter = 1;\n", CONCEPTS["aromatic tests"])).toEqual([{ name: "aromaticRing", line: 1 }]);
     expect(declarationsIn("export function configuredFrom(bonds, places) {}\nconst configuredFromAbove = 1;\n", CONCEPTS["from places"])).toEqual([{ name: "configuredFrom", line: 1 }]);
     expect(declarationsIn("const CENTRES = new Set(['C']);\nconst CENTRES_SEEN = 1;\n", CONCEPTS["centre elements"])).toEqual([{ name: "CENTRES", line: 1 }]);
+    expect(declarationsIn("function isCarbonyl(mol, c) {}\nconst isCarbonylish = 1;\n", CONCEPTS.acyls)).toEqual([{ name: "isCarbonyl", line: 1 }]);
+    expect(declarationsIn("function backbone(mol, a, parent, children) {}\nconst backbones = 1;\n", CONCEPTS.residues)).toEqual([{ name: "backbone", line: 1 }]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {

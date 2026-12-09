@@ -192,19 +192,24 @@ describe("a double bond's ends: trigonal-planar, or no cis or trans", () => {
   });
 });
 
-describe("what a run goes on through: the readers' rule, a C or an N+", () => {
-  it("offers no axis through an S, a P+ or a B- between two double bonds - no reader reads one there - nor asks one filled", () => {
-    for (const s of ["FC=S=CF", "CC(F)=S=C(F)C", "FC=[P+]=CF", "FC=[B-]=CF"]) {
+describe("what a run goes on through: the readers' rule, an atom its two double bonds leave with no lone pair", () => {
+  it("offers no axis through an S between two double bonds - it keeps a lone pair and is bent; no reader reads one there - nor asks one filled", () => {
+    for (const s of ["FC=S=CF", "CC(F)=S=C(F)C"]) {
       expect(found(s), s).toEqual([]);
       expect(blanksOf(graph(s)).filter((b) => b.kind === "axis" || b.kind === "cumulated"), s).toEqual([]);
     }
   });
 
-  it("keeps the axis of an allene, of a run of four double bonds and of an N+ in the middle, as a candidate and as a blank", () => {
+  it("keeps the axis of an allene, of a run of four double bonds and of an N+, a P+, a B- or a Si in the middle, as a candidate and as a blank", () => {
+    // (the middle of each is left with no lone pair by its two double bonds - C and Si 4 - 0 - 4, N+ and P+ 5 - 1 - 4, B- 3 + 1 - 4: linear,
+    //  its ends' two planes square to each other, as an allene's are)
     for (const [s, axis] of [
       ["FC=C=CF", "axis 1-3"],
       ["FC=C=C=C=CF", "axis 1-5"],
       ["FC=[N+]=CF", "axis 1-3"],
+      ["FC=[P+]=CF", "axis 1-3"],
+      ["FC=[B-]=CF", "axis 1-3"],
+      ["FC=[Si]=CF", "axis 1-3"],
     ]) {
       expect(found(s), s).toEqual([axis]);
       expect(blanksOf(graph(s)).filter((b) => b.kind === "axis").map((b) => ("ends" in b ? b.ends.join("-") : "")), s).toEqual([axis.slice(5)]);

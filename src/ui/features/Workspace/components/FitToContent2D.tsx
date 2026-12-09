@@ -26,7 +26,7 @@ import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes"
 import { inkWidth, strokesBounds } from "../../../../lib/chem/ink";
 import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
-import { joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
+import { fitSpace, joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
 import { valueChipsOn } from "../pageGl/valueChips";
 import { usePageHtmlLayer } from "./coverLayer";
 import { labelReach } from "../workflow/selectionSet";
@@ -227,6 +227,11 @@ export default function FitToContent2D({
     const w = size.width - cover;
     const h = size.height;
     const pad = Math.max(0, Math.min(paddingPx, Math.min(w, h) * 0.45));
+    // (and the notice laid over the canvas's top, where one stands now: what is shown, and its handle and button, kept clear below it -
+    //  read where it is laid out; the view is not fitted again as one comes or goes)
+    const noticeEl = gl.domElement.closest("[data-guide='page']")?.querySelector("[data-fit-top]");
+    const noticeBox = noticeEl?.getBoundingClientRect();
+    const space = fitSpace(w, h, pad, noticeBox && noticeBox.height > 0 ? noticeBox.bottom : null, canvasBox.top);
     const fitFrom = (over?: { x: number; y: number }, more?: PageBox | null) => {
       let minX = Math.min(bounds.min.x, more?.x0 ?? Infinity);
       let minY = Math.min(bounds.min.y, more?.y0 ?? Infinity);
@@ -240,8 +245,8 @@ export default function FitToContent2D({
         minY = Math.min(minY, b.minY);
         maxY = Math.max(maxY, b.maxY);
       }
-      const zx = (w - 2 * pad) / Math.max(maxX - minX, 1e-3);
-      const zy = (h - 2 * pad) / Math.max(maxY - minY, 1e-3);
+      const zx = space.across / Math.max(maxX - minX, 1e-3);
+      const zy = space.down / Math.max(maxY - minY, 1e-3);
       return { zoom: Math.max(0.01, Math.min(zx, zy, maxFitZoom(style))), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
     };
     let seen = fitFrom();
@@ -259,7 +264,7 @@ export default function FitToContent2D({
     const z = first ? Math.min(fit, cam.zoom || fit) : fit;
     // (the middle of what can be seen lies half the column to the left of the canvas's)
     const cx = seen.cx + cover / 2 / z;
-    const cy = seen.cy;
+    const cy = seen.cy + space.lift / z;
     if (fitted.current) {
       setViewGoal(cam, { zoom: z, x: cx, y: cy });
     } else {

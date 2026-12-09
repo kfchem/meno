@@ -356,6 +356,14 @@ collection.
 What it compares (`src/lib/chem/identity.ts`, 2026-10-21):
 - each atom's element, charge, mass number and unpaired electrons, and the
   bonds between them;
+- a lent bond - an arrow, or a coordination line - in the one form Meno
+  writes it in (`src/lib/chem/perception/lentBond.ts`, the maintainer's
+  ruling of 2026-12-03): between two main-group atoms as the drawing with
+  its charges, so an amine oxide drawn Me3N->O and drawn Me3N(+)-O(-) is
+  one structure, as are H3N->BH3 and H3N(+)-BH3(-), and a sulfoxide drawn
+  S->O is the one drawn S=O; to a metal as the metal's bond, the charges
+  as drawn, so a carbonyl drawn Ni<-C#O is not the one drawn with C- and
+  O+;
 - each stereocentre's, double bond's and axis's configuration as drawn;
 - aromatic rings as one form: a structure's Kekulé structures, and
   bond-shift isomers, are one structure. A bond made one order there keeps

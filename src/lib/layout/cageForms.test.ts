@@ -139,7 +139,7 @@ for (const [name, smiles, a, g] of [
       }
     });
 
-    it("reads back as given at every one of its fourteen centres, as Meno reads it with its depth and as a reader of the page reads it flat", () => {
+    it("reads back as given at every one of the centres its SMILES states, as Meno reads it with its depth and as a reader of the page reads it flat", () => {
       expect(misreadCentres(input, out)).toEqual([]);
       // (flat: the drawing as written for a reader of wedges alone - a wedge, or an H wedged, at each centre its depth shows - its depth
       //  dropped, every mark read flat)
@@ -156,7 +156,7 @@ for (const [name, smiles, a, g] of [
         return { a: p, b: q, order, ...(w ? { wedge: { narrow: w.from, stereo: w.stereo } } : {}) };
       });
       const given = new Map(input.atoms.flatMap((at, i) => (at.tetra ? [[i, at.tetra] as const] : [])));
-      expect(given.size).toBe(14);
+      expect(given.size).toBe(name === "aconitine" ? 15 : 14);
       const added = wedgesForFlat(atoms, bonds, given);
       const flat: DrawnAtom[] = atoms.map(({ z: _z, centre: _centre, ...at }) => at);
       const hOf = new Map<number, number>();

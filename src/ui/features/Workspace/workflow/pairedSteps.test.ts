@@ -464,9 +464,26 @@ describe("Pass the side with fewer", () => {
     expect(run(side(3, 1).concat(side(1, 7).map((e) => ({ ...e, compound: 9 }))), side(1, 3)).said).toBe("First 2.5, Second 3 per compound: both passed");
   });
 
-  it("says what came in where an input is empty, as any step of two inputs does", () => {
-    const out = runMenoPair("fewer-side", { entries: [], holds: "conformers" }, { entries: side(1, 3), holds: "conformers" });
-    expect(out).toEqual({ ok: false, said: "Nothing came into its first input" });
+  it("passes the other side where nothing came into one - not counted, so neither the fewer nor alike - saying which came in empty", () => {
+    const pair = (first: SetEntry[], second: SetEntry[], pass?: string) =>
+      runMenoPair("fewer-side", { entries: first, holds: "conformers" }, { entries: second, holds: "conformers" }, pass ? { pass } : undefined);
+    // (left to choose: 0 per compound is never the side with fewer)
+    const first = pair([], side(1, 3)) as Extract<ReturnType<typeof runMenoPair>, { ok: true }>;
+    expect([first.ok, first.kept.length, first.aside.length, first.said]).toEqual([true, 0, 3, "Nothing came into First: only Second passed"]);
+    const second = pair(side(2, 5), []) as Extract<ReturnType<typeof runMenoPair>, { ok: true }>;
+    expect([second.kept.length, second.aside.length, second.said]).toEqual([10, 0, "Nothing came into Second: only First passed"]);
+    // (set to pass both, or the side something came into: that side)
+    expect(pair(side(2, 5), [], "both")).toMatchObject({ ok: true, said: "Nothing came into Second: only First passed" });
+    expect(pair([], side(1, 3), "second")).toMatchObject({ ok: true, said: "Nothing came into First: only Second passed" });
     expect(kindInfo("fewer-side").name).toBe("Pass the side with fewer");
+  });
+
+  it("fails, saying so, where nothing passes: both sides empty, or the side it is set to pass alone", () => {
+    const pair = (first: SetEntry[], second: SetEntry[], pass?: string) =>
+      runMenoPair("fewer-side", { entries: first, holds: "conformers" }, { entries: second, holds: "conformers" }, pass ? { pass } : undefined);
+    expect(pair([], [])).toEqual({ ok: false, said: "Nothing came into First or Second: nothing passed" });
+    expect(pair([], [], "both")).toEqual({ ok: false, said: "Nothing came into First or Second: nothing passed" });
+    expect(pair([], side(1, 3), "first")).toEqual({ ok: false, said: "Nothing came into First, the side it is set to pass: nothing passed" });
+    expect(pair(side(1, 3), [], "second")).toEqual({ ok: false, said: "Nothing came into Second, the side it is set to pass: nothing passed" });
   });
 });

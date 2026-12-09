@@ -21,6 +21,7 @@ import { copying, writeClipboard } from "../../../lib/clipboard";
 import type { ChipCopy, CopyLine } from "./store/types";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
+import { useIdentitiesAnswered } from "./chem/identityOff";
 
 /** `text` put on the clipboard as words (a chip's Copy). */
 const copyText = (text: string) => copying(() => writeClipboard([{ flavor: "text", text }])).catch(() => {});
@@ -280,6 +281,7 @@ export default function PartMenu({
   setHoldsOwn,
   onUseAsInput,
   onJoinConformers,
+  joinKnownNot,
   onSaveAbbreviation,
   onExport,
   onPush,
@@ -463,6 +465,12 @@ export default function PartMenu({
   onUseAsInput?: () => void;
   /** *Join as conformers*, on the page beside the molecules selected: they, one compound, made one set (utils/asConformers `joinOffered`). */
   onJoinConformers?: () => void;
+  /**
+   * Whether the molecules *Join as conformers* is offered for - here or on a molecule of them - are known since the menu opened
+   * not to be one compound (utils/asConformers `joinKnownNot`): asked again as each structure's identity is answered while the
+   * menu is open (chem/identityOff), the item then kept in its place, saying so, and not to be chosen.
+   */
+  joinKnownNot?: () => boolean;
   /** The selection saved as an abbreviation of the user's own. */
   onSaveAbbreviation: () => void;
   /** The selection exported - written as a file of another kind - where the menu is the selection's. */
@@ -642,6 +650,9 @@ export default function PartMenu({
   useMenuAt(ref, target, anchor);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
   const { leaving, held } = useLeaving();
+  // (made again as each structure's identity is answered while it is open, where it lists *Join as conformers* - chem/identityOff: a
+  //  large molecule's constitution, still being worked out as it opened, may say since that the molecules are not one compound)
+  useIdentitiesAnswered((s) => (joinKnownNot ? s.answered : 0));
   // (opened: a guide's step waiting for it goes on)
   useEffect(() => guideNotice("menu"), []);
   useEffect(() => {
@@ -753,6 +764,11 @@ export default function PartMenu({
           : []),
       ]
     : [];
+  // (*Join as conformers* as offered when the menu opened; its molecules known since not to be one compound, in the same place - no
+  //  item under it moved - saying so, not to be chosen)
+  const joinNot = !!joinKnownNot?.();
+  const joinItem = (run: () => void): Item =>
+    joinNot ? { name: "Join as conformers (not one compound)", keys: "", run: () => {}, disabled: true } : { name: "Join as conformers", keys: "", run };
   const moleculeOwn: Item[] = molecule3d
     ? [
         ...(molecule3d.overlay
@@ -767,7 +783,7 @@ export default function PartMenu({
         ...(molecule3d.framesConformers
           ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]
           : []),
-        ...(molecule3d.onJoinConformers ? [{ name: "Join as conformers", keys: "", run: molecule3d.onJoinConformers }] : []),
+        ...(molecule3d.onJoinConformers ? [joinItem(molecule3d.onJoinConformers)] : []),
         ...(molecule3d.stack ? [{ name: molecule3d.stack.spread ? "Stack again" : "Lay out as a grid", keys: "", run: molecule3d.stack.run }] : []),
         ...(molecule3d.lists ?? []).map((l) => ({ name: l.name, keys: "", run: l.open })),
         ...(molecule3d.output ? [{ name: `Show ${molecule3d.output.name}`, keys: "", run: molecule3d.output.show }] : []),
@@ -1277,7 +1293,7 @@ export default function PartMenu({
         ...(onSlideAround ? [{ name: "Slide around these", keys: "", run: onSlideAround, divider: true }] : []),
         ...(onBoxAround ? [{ name: "Box around these", keys: "", run: onBoxAround, divider: !onSlideAround }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
-        ...(onJoinConformers && target.kind == null ? [{ name: "Join as conformers", keys: "", run: onJoinConformers, divider: true }] : []),
+        ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
         ...(drawing ? [{ name: "Save as abbreviation…", keys: "", run: onSaveAbbreviation, divider: !onUseAsInput }] : []),
       ].filter((i) => !ownNames.has(i.name))

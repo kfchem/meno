@@ -4,7 +4,9 @@
  * a reaction's atom, and its hydrogens not drawn - every bond of the structure (a hydrogen bond is none), and the
  * configurations the drawing shows, read as Clean-up reads them
  * (lib/layout/drawn `readStereo`). No hydrogen is folded in here: identity
- * does that, by its own rule (`hydrogensFolded`).
+ * does that, by its own rule (`hydrogensFolded`). A lent bond is read in
+ * the one form Meno writes it in (`lentFormDrawn`): an amine oxide drawn
+ * with its arrow is the one drawn with its charges.
  */
 import { identity, identityText, type IdentityGroup, type IdentityInput } from "../../../../lib/chem/identity";
 import { earlierPicture, pairingDrawn, pairsDrawnAcross, pairsOf } from "../../../../lib/chem/arrangement";
@@ -18,13 +20,14 @@ import { keepsAny, keptAsDrawn, keptReading } from "../configuration/kept";
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { cageViews } from "../../../../lib/layout/recognised";
 import type { Model } from "../store/types";
-import { drawingOf, readAs } from "./drawing";
+import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
 import { piSystems, unreadWedges } from "./engineLayout";
 import { placedAbbreviation } from "../../../../lib/chem/abbreviationPlace";
 import { reversedLabel } from "../../../../lib/chem/abbreviations";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { lentForm } from "../../../../lib/chem/perception/lentBond";
 
 /**
  * `part` as identity's input, its atoms in `part`'s order - and the atoms,
@@ -39,6 +42,9 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
  */
 export function identityInputOf(part: Model): { input: IdentityInput; unread: number[]; bondAt: number[]; perspective: ReadonlyMap<number, string> } {
   const drawing = drawingOf(part);
+  // (each atom's charge and hydrogens with its lent bonds in their one form: Me3N->O's N 1+ and O 1-, as Me3N(+)-O(-) is drawn)
+  const form = lentFormDrawn(part);
+  const formHs = form === part ? null : undrawnHydrogens(form);
   // (what the drawing keeps, where it keeps any - part 15, phase 3: the configuration as kept, not read again from its marks - else what
   //  its marks say: configuration/kept)
   const read = readStereo(drawing.atoms, drawing.bonds);
@@ -47,13 +53,14 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
   const input: IdentityInput = {
     atoms: part.atoms.map((a, i) => {
       const t = stereo.tetra.get(i);
+      const charge = form.atoms[i].charge;
       return {
         el: readAs(a),
-        ...(a.charge ? { charge: a.charge } : {}),
+        ...(charge ? { charge } : {}),
         ...(a.isotope ? { isotope: a.isotope } : {}),
         ...(a.radical ? { radical: a.radical } : {}),
         ...(a.map ? { mapped: true as const } : {}),
-        hs: drawing.atoms[i].hs,
+        hs: formHs ? (formHs.get(a.id) ?? 0) : drawing.atoms[i].hs,
         ...(t ? { tetra: t } : {}),
         ...(pi.has(i) ? { pi: pi.get(i)! } : {}),
       };
@@ -88,6 +95,41 @@ export function identityInputOf(part: Model): { input: IdentityInput; unread: nu
       return (perspective ??= recognisedSaid(drawing.atoms, drawing.bonds, cageViews));
     },
   };
+}
+
+/**
+ * `part` with its lent bonds - each arrow, and each coordination line of order 1 between two atoms - in the one form Meno writes them in
+ * (lib/chem/perception/lentBond `lentForm`): one between two main-group atoms a plain single bond, its donor's charge one more and its
+ * taker's one less; one to a metal donors coordinate, or to an atom that is no element (a label, a star), an arrow from its donor (`a`),
+ * whether it was drawn as one or as a line. Only the bonds whose two atoms `within` holds, where it is given. `part` itself where it holds
+ * no lent bond: what a structure's identity, its SMILES and an abbreviation saved from it read, never what the page draws.
+ */
+export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model {
+  const lentHere = (b: Model["bonds"][number]) => (b.dative || b.coordination) && (!within || (within.has(b.a) && within.has(b.b)));
+  if (!part.bonds.some(lentHere)) return part;
+  const index = new Map(part.atoms.map((a, i) => [a.id, i]));
+  const bonds = part.bonds.filter((b) => lentHere(b) && index.has(b.a) && index.has(b.b));
+  const form = lentForm(
+    // (each atom as a reader of elements takes it: a label, or a group held under an element's symbol, is no element)
+    part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
+    bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)! })),
+  );
+  const asWritten = new Map(bonds.map((b, k) => [b.id, form.bonds[k]]));
+  return {
+    atoms: part.atoms.map((a, i) => ((a.charge ?? 0) === form.charges[i] ? a : withCharge(a, form.charges[i]))),
+    bonds: part.bonds.map((b) => {
+      const l = asWritten.get(b.id);
+      if (!l) return b;
+      const { dative: _dative, coordination: _coordination, ...plain } = b;
+      return l.as === "charges" ? plain : { ...plain, a: part.atoms[l.donor].id, b: part.atoms[l.taker].id, dative: true };
+    }),
+  };
+}
+
+/** An atom with its charge `charge`: none kept where it is 0. */
+function withCharge<T extends { charge?: number }>(a: T, charge: number): T {
+  const { charge: _was, ...rest } = a;
+  return (charge ? { ...rest, charge } : rest) as T;
 }
 
 /** A structure drawn's identity (lib/chem `identity`), its AND and OR groups with it (`withGroups`), and the atoms whose wedges it could not read (`identityInputOf`). */

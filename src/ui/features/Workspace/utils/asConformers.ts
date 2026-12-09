@@ -98,6 +98,16 @@ export function joinable(ms: readonly Molecule3D[]): boolean {
   return ms.every((m) => sameAtomsInOrder(ms[0], m)) && oneCompound(ms, IN_PLACE_MOST) !== false;
 }
 
+/**
+ * Whether the molecules *Join as conformers* was offered for as the menu opened (`joinOffered`, by their ids) are known since not
+ * to be one compound (`oneCompound`): a large one's constitution, still being worked out as the menu opened, answered while it is
+ * open. The menu keeps the item where it was and says so, rather than taking it away from under the pointer.
+ */
+export function joinKnownNot(molecules: readonly Molecule3D[], ids: readonly number[]): boolean {
+  const ms = molecules.filter((m) => ids.includes(m.id));
+  return ms.length >= 2 && oneCompound(ms, IN_PLACE_MOST) === false;
+}
+
 /** The words a join refused says: why, of the molecules selected, in one plain sentence (docs/WORKSPACE.md, *Frames taken as conformers*). */
 export const JOIN_REFUSED = {
   compounds: "Not joined as conformers: the selected molecules are not all one compound.",

@@ -80,6 +80,24 @@ export function mapOffered(arrow: Pick<Arrow, "atomMap"> & Partial<Pick<Arrow, "
   return sides.reactants.length > 0 && sides.products.length > 0;
 }
 
+/**
+ * The arrow whose reaction a selection holds whole, the structure right-clicked (`at`, its atoms) one of its reactants or products:
+ * a drawn reaction selected is mapped as its arrow maps it - its reactants together onto its products together - never each of its
+ * structures onto the one right-clicked (*Between structures on the page*). Reagents over or under the arrow, and whatever else is
+ * selected, are not of it. None where no arrow's reaction is selected whole, or where two arrows' are (a scheme of two steps, its
+ * middle structure right-clicked): which one is meant, the drawing does not say.
+ */
+export function reactionSelected(model: Model, arrows: readonly Arrow[], pluses: readonly Plus[], at: ReadonlySet<number>, selected: ReadonlySet<number>): number | null {
+  const whole = arrows.filter((arrow) => {
+    if (reactionMeant(arrow) !== true) return false;
+    const { reactants, products } = reactionOf(model, arrow, pluses);
+    if (!reactants.length || !products.length) return false;
+    const pieces = [...reactants, ...products];
+    return pieces.some((ids) => ids.some((id) => at.has(id))) && pieces.every((ids) => ids.some((id) => selected.has(id)));
+  });
+  return whole.length === 1 ? whole[0].id : null;
+}
+
 /** Why no atom map is made of an arrow, in a sentence - or null where it means a reaction. */
 export function noMapSaid(arrow: Partial<Pick<Arrow, "kind" | "heads">>): string | null {
   const meant = reactionMeant(arrow);
@@ -175,9 +193,15 @@ export function exportOf(state: Pick<EditorState, "arrows" | "structureMaps" | "
 /** Whether a map's standing has it show on the drawing: ready, or partial. */
 export const mapShows = (standing: ReturnType<typeof mapStanding>) => standing === "ready" || standing === "incomplete";
 
+/**
+ * Whether a map pairs product atom `j` with reactant atom `r`: an atom of its own element. A partial map may set an atom against one
+ * of another element - an iodine against a carbon - and that is no pair: the atom is not mapped, and shows no number.
+ */
+const pairs = (map: ArrowAtomMap, r: number, j: number) => r >= 0 && map.reactant.atoms[r]?.el === map.product.atoms[j]?.el;
+
 /** Which reactant atoms a map pairs with a product atom. */
 function pairedOf(map: ArrowAtomMap, mapping: readonly number[]): Set<number> {
-  return new Set(map.complete ? map.reactant.atoms.map((_, i) => i) : mapping.filter((r) => r >= 0));
+  return new Set(map.complete ? map.reactant.atoms.map((_, i) => i) : mapping.filter((r, j) => pairs(map, r, j)));
 }
 
 /**
@@ -198,7 +222,7 @@ export function unpairedSaid(map: ArrowAtomMap, sides: readonly [string, string]
     return [...n].sort(([p], [q]) => (rank(p) < rank(q) ? -1 : 1)).map(([el, k]) => (k > 1 ? `${k} ${el}` : el)).join(", ");
   };
   const before = map.reactant.atoms.flatMap((a, i) => (paired.has(i) ? [] : [a.el]));
-  const after = map.product.atoms.flatMap((a, j) => (mapping[j] >= 0 ? [] : [a.el]));
+  const after = map.product.atoms.flatMap((a, j) => (pairs(map, mapping[j], j) ? [] : [a.el]));
   const said = [before.length ? `${words(before)} of ${sides[0]}` : null, after.length ? `${words(after)} of ${sides[1]}` : null].filter(Boolean);
   return said.length ? `Not mapped: ${said.join("; ")}` : null;
 }
@@ -231,7 +255,7 @@ export function mapMarks(
   });
   mapping.forEach((r, j) => {
     const id = map.product.drawnFrom[j];
-    if (id == null || r < 0 || map.product.atoms[j].el === "H" || !number[r]) return;
+    if (id == null || !pairs(map, r, j) || map.product.atoms[j].el === "H" || !number[r]) return;
     numbers.set(id, number[r]);
     const t = map.complete && map.numbers ? map.texts?.[r] : null;
     if (t) texts.set(id, t);
@@ -264,7 +288,8 @@ export function mapMarks(
  * (`numbers`), on a complete map; else its drawn heavy atoms one after
  * another as it holds them - the numbers the drawing shows - then the rest,
  * its hydrogens, after them in the same order. Of a partial map, only those
- * it pairs.
+ * it pairs, each with the number it has in the whole: an atom's number is
+ * Before's own, the same in every map made of it, and never another atom's.
  */
 export function beforeNumbers(map: ArrowAtomMap): number[] {
   const n = map.reactant.atoms.length;
@@ -272,11 +297,17 @@ export function beforeNumbers(map: ArrowAtomMap): number[] {
   const out = new Array<number>(n).fill(0);
   const mapping = map.maps[map.chosen] ?? map.maps[0];
   if (!mapping) return out;
-  const paired = new Set(map.complete ? map.reactant.atoms.map((_, i) => i) : mapping.filter((r) => r >= 0));
+  const paired = pairedOf(map, mapping);
   const drawnHeavy = (i: number) => map.reactant.atoms[i].el !== "H" && map.reactant.drawnFrom[i] != null;
+  // (every atom counted, paired or not: a partial map's numbers have gaps where its unpaired atoms stand, so that the maps of one
+  //  Before onto several Afters number it alike, as the drawing shows them together)
   let next = 1;
-  for (let i = 0; i < n; i++) if (drawnHeavy(i) && paired.has(i)) out[i] = next++;
-  for (let i = 0; i < n; i++) if (!drawnHeavy(i) && paired.has(i)) out[i] = next++;
+  const count = (i: number) => {
+    const k = next++;
+    if (paired.has(i)) out[i] = k;
+  };
+  for (let i = 0; i < n; i++) if (drawnHeavy(i)) count(i);
+  for (let i = 0; i < n; i++) if (!drawnHeavy(i)) count(i);
   return out;
 }
 

@@ -7,10 +7,8 @@ import { quotedTables } from "../../../lib/io/kinds";
 import { isWorkspaceFile } from "./utils/workspace";
 import { styleOf } from "../../../lib/chem/style";
 import { labelPtOf } from "./restyle";
-import { chemMolblock } from "../../../lib/roles/molblock";
-import { chemWorker } from "../../../lib/roles/worker";
-import { forFlatReaders } from "./chem/drawing";
 import { reactionForSmiles } from "./chem/reactionFile";
+import { drawnSmiles } from "./chem/drawnSmiles";
 import { structureOnClipboard } from "./chem/fromClipboard";
 import { asCameSaid, openCentresAmong, stereoOpenSaid, withoutStereoOpen, type NotShown, type StereoOpen } from "./chem/fromSmiles";
 import { leftOutSaid } from "./utils/readNotes";
@@ -228,7 +226,7 @@ export function useClipboardActions(
       copying(async () => {
         const p = part()?.part;
         if (!p?.atoms.length) return;
-        const mine = ++begun.current;
+        ++begun.current;
         try {
           // (a reaction as a reaction SMILES - never its molecules as one mixture; one it cannot be, said why)
           // (a metal whose ligands are not stated has no composition a SMILES could write: said, nothing written for it - lib/chem/ligandsNotStated)
@@ -237,15 +235,18 @@ export function useClipboardActions(
             onError(`Copy as SMILES: ${[...new Set(unstated.map((a) => a.el))].join(", ")}: ${NOT_STATED_WHY}.`);
             return;
           }
+          // (a bond to a whole ring - a ferrocene's iron to its rings - is no bond between two atoms, which is all a SMILES holds)
+          if (p.bonds.some((b) => b.endpoints?.length)) {
+            onError("Copy as SMILES: a bond to a whole ring has no SMILES.");
+            return;
+          }
           const reaction = reactionForSmiles(p);
           if (reaction && "why" in reaction) {
             onError(`Copy as SMILES: ${reaction.why}.`);
             return;
           }
-          const c = await chemWorker("smiles");
-          const { smiles } = reaction ? await c.request("rxn_to_smiles", { rxnblock: reaction.rxn }) : await c.request("to_smiles", { molblock: chemMolblock(forFlatReaders(p)) });
-          if (mine !== begun.current) return;
-          await writeClipboard([{ flavor: "text", text: smiles }]);
+          // (the text Meno writes of the drawing, the structures table's: chem/drawnSmiles)
+          await writeClipboard([{ flavor: "text", text: reaction ? reaction.smiles : drawnSmiles(p) }]);
         } catch (e) {
           onError(`Copy as SMILES failed: ${e instanceof Error ? e.message : String(e)}`);
         }

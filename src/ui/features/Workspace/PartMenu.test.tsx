@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import PartMenu, { type MenuTarget } from "./PartMenu";
 import { BOND_ICONS, bondIconAsLying } from "./menuIcons";
@@ -6,6 +6,18 @@ import { ICONS_WIDEST, MENU_ICONS_MOST, iconsWidth } from "./menuIconLines";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer
 // draws the menu, and what it lists is read off that.
+
+// (what the menu reads of the identities' answers as it is drawn - chem/identityOff `useIdentitiesAnswered`, the real store - kept:
+//  a menu that reads their count renders again as each lands, one that reads a value that never changes does not)
+const read = vi.hoisted(() => ({ answers: [] as ((s: { answered: number }) => unknown)[] }));
+vi.mock("./chem/identityOff", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./chem/identityOff")>();
+  const followed = (pick: (s: { answered: number }) => unknown) => {
+    read.answers.push(pick);
+    return real.useIdentitiesAnswered(pick as (s: { answered: number }) => number);
+  };
+  return { ...real, useIdentitiesAnswered: Object.assign(followed, real.useIdentitiesAnswered) };
+});
 
 const none = () => {};
 const target = (t: Partial<MenuTarget>): MenuTarget => ({
@@ -610,6 +622,41 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     expect(on.listed).toContain("Frames are conformers");
     // (on a molecule, the page's own item is not listed a second time)
     expect(menu(target({ kind: "molecule3d", id: 1, selection: "here" }), { onJoinConformers: none, molecule3d: base as never }).listed).not.toContain("Join as conformers");
+  });
+
+  // (a molecule with more listed under Join as conformers: laid out as a grid, its output, Reset orientation)
+  const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none, onSelectWhole: none };
+  const joining = { ...base, onJoinConformers: none, framesConformers: { on: false, set: none }, stack: { spread: false, run: none }, output: { name: "made-up.out", show: none } } as never;
+  const onMolecule = target({ kind: "molecule3d", id: 1, selection: "here" });
+
+  it("keeps Join as conformers in its row once its molecules are known since not to be one compound: said so, not to be chosen, nothing moved", () => {
+    const pages = [
+      { at: onMolecule, extra: { molecule3d: joining } },
+      { at: target({ selection: "here", drawing: true }), extra: { onJoinConformers: none, onUseAsInput: none } },
+    ];
+    for (const { at, extra } of pages) {
+      const open = menu(at, { ...extra, joinKnownNot: () => false });
+      const known = menu(at, { ...extra, joinKnownNot: () => true });
+      const k = open.listed.indexOf("Join as conformers");
+      expect(k).toBeGreaterThan(-1);
+      // (one item under it at least, so that a row taken away would have moved it)
+      expect(open.listed.length).toBeGreaterThan(k + 1);
+      expect(known.listed[k]).toBe("Join as conformers (not one compound)");
+      expect(known.listed.filter((_, i) => i !== k)).toEqual(open.listed.filter((_, i) => i !== k));
+      expect(open.html).toMatch(/<button(?![^>]*disabled="")[^>]*><span>Join as conformers<\/span>/);
+      expect(known.html).toMatch(/disabled=""[^>]*><span>Join as conformers \(not one compound\)<\/span>/);
+    }
+  });
+
+  it("is drawn again as each structure's identity is answered while it lists Join as conformers, and not for any other menu", () => {
+    read.answers.length = 0;
+    menu(onMolecule, { molecule3d: joining, joinKnownNot: () => false });
+    expect(read.answers.length).toBeGreaterThan(0);
+    const listing = read.answers[read.answers.length - 1];
+    expect(listing({ answered: 3 })).not.toEqual(listing({ answered: 4 }));
+    read.answers.length = 0;
+    menu(onMolecule, { molecule3d: base as never });
+    expect(read.answers.every((pick) => pick({ answered: 3 }) === pick({ answered: 4 }))).toBe(true);
   });
 
   it("on a cycle, dims the row adding an arrow of a way one near there already goes, and keeps the other way's", () => {

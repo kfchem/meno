@@ -210,7 +210,7 @@ export function notCandidate(g: SymmetryInput, asked: Asked): string | null {
 
 /**
  * The runs of cumulated double bonds, each from an end of one double bond through atoms of two to the other end of one, with why
- * not: through a C or an N+ bonded by its two double bonds alone, the readers' rule (./runs `linear`) - so that no axis is offered,
+ * not: through an atom bonded by its two double bonds alone that they leave with no lone pair, the readers' rule (./runs `linearMiddle`) - so that no axis is offered,
  * nor asked filled, where no reader reads one (an S's C=S=C is bent).
  */
 function runsOf(g: SymmetryInput, r: Read): { ends: [number, number]; atoms: number[]; count: number; whyNot: string | null }[] {

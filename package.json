@@ -26,10 +26,11 @@
     "layout-timing": "tsx scripts/layout/timing.ts",
     "layout-timing-command": "vitest run --config scripts/layout/vitest.timing.config.ts",
     "roundtrip": "vitest run --config scripts/figure/roundtrip/vitest.config.ts",
-    "draw-figures": "vitest run --config scripts/figure/draw/vitest.config.ts",
+    "draw-figures": "node scripts/figure/run.mjs draw",
+    "still": "node scripts/figure/run.mjs still",
     "site-structures": "vitest run --config scripts/site/structures.config.ts",
     "templates": "vitest run --config scripts/templates/vitest.config.ts",
-    "build-document": "vitest run --config scripts/document/vitest.config.ts",
+    "build-document": "node scripts/figure/run.mjs document",
     "tauri": "tauri"
   },
   "dependencies": {

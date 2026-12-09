@@ -50,6 +50,8 @@ const KNOWN: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^Meno: a 3D structure's search ended: a round failed\.$/, (m) => m[0]],
   // (plugins/failureSaid: a plugin's failure said on the screen by its kind - which plugin, where, what kind; nothing of what came with it)
   [/^Meno: [^\n:]{1,80}: (set-up|start|SMILES|compound|look-up) failed: (outside|offline|not-allowed|timed-out|stopped|not-whole|answer|engine|unknown)\.$/, (m) => m[0]],
+  // (the browser's own notice when a resize callback changes layout within the frame, raised as an error event with no error object: a fixed text, in the wording of each engine)
+  [/^ResizeObserver loop (completed with undelivered notifications\.|limit exceeded)$/, (m) => m[0]],
   // (installLog's own)
   [/^not caught(, in a promise)?:$/, (m) => m[0]],
   // (where in React's tree a part stopped: components' names, a line each)
