@@ -2578,7 +2578,9 @@ All hover-based, as above.
   - Under the pointer it is lit from behind, is the one a right-click's
     menu is for, and shows a handle at its middle and at each end: its line
     or its middle dragged bends it through the pointer; an end dragged onto
-    an atom, a bond or a gap takes it there; each one step. Two clicks on
+    an atom, a bond or a gap takes it there; each one step. Escape during
+    either lets it go: the arrow as it was before the press, no step made,
+    the release after it nothing. Two clicks on
     it bend it as Meno does again. Delete or Backspace under the pointer
     deletes it. Where its middle or an end lies near an atom, the two
     share the place, the nearer centre taking the pointer: nearer the

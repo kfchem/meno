@@ -189,9 +189,19 @@ export default function PushArrows2D() {
       went = true;
       store.getState().updatePush(id, { bend: bendThrough(a, b, toWorld(mv.clientX, mv.clientY)) }, gesture);
     };
+    // Escape lets the bend go, the arrow as it was at the press
+    const onKey = (k: KeyboardEvent) => {
+      if (k.key !== "Escape") return;
+      k.preventDefault();
+      k.stopPropagation();
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("keydown", onKey, true);
+      store.getState().dropPushChange(id, gesture);
+    };
     const onUp = (up: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
       const st = store.getState();
       st.endPanHold(up.pointerId);
       // (the button coming up here is no click on empty space)
@@ -199,6 +209,7 @@ export default function PushArrows2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
   };
   const lastPress = useRef<{ id: number; t: number } | null>(null);
 
@@ -211,18 +222,32 @@ export default function PushArrows2D() {
     s.beginPanHold(ev.pointerId);
     setMoving({ of: id, end, at: toWorld(ev.clientX, ev.clientY) });
     const onMove = (mv: PointerEvent) => setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
+    // Escape lets the end go back where it was: nothing is changed, and the release after it does nothing
+    let letGo = false;
+    const onKey = (k: KeyboardEvent) => {
+      if (k.key !== "Escape") return;
+      k.preventDefault();
+      k.stopPropagation();
+      letGo = true;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("keydown", onKey, true);
+      setMoving(null);
+    };
     const onUp = (up: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
       const st = store.getState();
       st.endPanHold(up.pointerId);
       st.suppressDoubleClick(DOUBLE_CLICK_MS);
+      if (letGo) return;
       const target = pushTargetAt(toWorld(up.clientX, up.clientY), st.hovered, atoms, st.model.bonds, NOMINAL_BOND_LENGTH);
       if (target) st.updatePush(id, { [end]: target });
       setMoving(null);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
   };
 
   // how far each arrow's light and handles are in view, going over to it
