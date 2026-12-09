@@ -25,6 +25,7 @@ import { groupsAlike, identity, type IdentityInput } from "./identity";
 import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, namesLaid, rowClearer, type LabelSide } from "../layout/names";
+import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
 
 export { implicitHydrogens };
 
@@ -5967,10 +5968,12 @@ function svgLabel(
   fontSize: number,
   set: LabelSet,
   fill: string,
+  use?: TextUse,
 ): string {
   const fontFamily = xmlAttr(fontStack(set.fontFamily ?? "Arial"));
   let out = "";
   const runs = placeLabel(t, fontSize, set).filter((run) => !run.mark);
+  if (use) for (const run of runs) noteText(use, set.fontFamily ?? "Arial", !!run.bold, !!run.italic, xmlChars(run.text));
   const text = (run: (typeof runs)[number], paint: string) =>
     `<text x="${run.x}" y="${-run.y}" font-family="${fontFamily}"` +
     ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}` +
@@ -6008,7 +6011,7 @@ export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean
  * drawing keeps its proportions at any size it is shown at. The px size the
  * layout was built for is kept as the SVG's own width and height.
  */
-export function createSVG(layout: Layout, opts: LayoutOptions): string {
+export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = false): string {
   if (solidsHeld(layout) && !layout.solidsImage) throw new SolidsNotDrawn();
   const zoom = layout.zoom > 0 ? layout.zoom : 1;
   const toCoord = (px: number) => px / zoom;
@@ -6021,9 +6024,12 @@ export function createSVG(layout: Layout, opts: LayoutOptions): string {
   const set = labelSetOf(opts);
   const strokeWidth = toWorld(opts.lineWidthPx, zoom, opts.units);
   const fontSize = toWorld(opts.fontPx, zoom, opts.units);
+  // (with `embedFonts`: the characters of the text, by typeface, for the letters the picture carries - ./svgFonts)
+  const use: TextUse | undefined = embedFonts ? new Map() : undefined;
   let s = "";
   s += `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"` +
     ` width="${width * zoom}" height="${height * zoom}" fill="none">`;
+  const rootEnd = s.length;
   // under it all: the shapes on the page, each filled, its line over its fill
   const curvePath = (pts: readonly Vec2[]) => {
     let d = `M${pts[0].x} ${-pts[0].y}`;
@@ -6100,7 +6106,7 @@ export function createSVG(layout: Layout, opts: LayoutOptions): string {
       ` stroke-linejoin="miter" stroke-miterlimit="2" />`;
   });
   for (const t of layout.texts) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill));
+    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   const img = layout.solidsImage;
   // (an image with no href: the molecules are drawn under the SVG, not in it - a copy's picture lays what is over them on its own canvas)
@@ -6110,15 +6116,16 @@ export function createSVG(layout: Layout, opts: LayoutOptions): string {
   }
   // (R, S, E and Z on them, over them)
   for (const t of layout.solidsTexts ?? []) {
-    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill));
+    s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
   // depth among the atoms: only the values are written over it)
-  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily);
+  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily, use);
   // a pen's writing, over everything
   for (const k of layout.inks ?? []) if (k.over) s += svgInk(k);
   s += `</svg>`;
-  return s;
+  // (the letters it carries, first, where a reader meets them before the text that is set in them)
+  return use ? s.slice(0, rootEnd) + embeddedFonts(use) + s.slice(rootEnd) : s;
 }
 
 /** A stroke written by hand, as SVG: its outline, filled - see-through where it is a marker's. */
@@ -6132,8 +6139,9 @@ function svgColor(css: string | undefined, otherwise = "black"): string {
 }
 
 /** A measurement's value as an SVG writes it, on its white ground. */
-function svgMeasure(m: MeasureMark, family: string | undefined): string {
+function svgMeasure(m: MeasureMark, family: string | undefined, use?: TextUse): string {
   const box = measureLabelBox(m, family);
+  if (use) noteText(use, family ?? "Arial", false, false, xmlChars(m.text));
   return (
     `<rect x="${box.min.x}" y="${-box.max.y}" width="${box.max.x - box.min.x}" height="${box.max.y - box.min.y}"` +
     ` rx="${(box.max.y - box.min.y) / 2}" fill="white" fill-opacity="0.9" stroke="none" />` +

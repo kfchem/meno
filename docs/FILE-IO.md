@@ -934,6 +934,23 @@ As this part of step 5 was built (#155, from main beside step 3):
     (the controls but tab and the line breaks, a surrogate without its
     pair, U+FFFE and U+FFFF) is drawn as the replacement character, so
     the file is well-formed whatever was pasted.
+    The SVG carries the letters it uses of the typefaces Meno ships:
+    IBM Plex Sans (regular, italic, bold, bold italic; SIL Open Font
+    License) and, for a character it has not, IBM Plex Sans JP. For each
+    face used, one `@font-face` rule in the file's `<defs>` holds a
+    subset of it - only the glyphs of the characters the text uses, and
+    `.notdef` - as a TrueType font in a `data:` URL, limited by
+    `unicode-range` to those characters; the `font-family` of the text
+    is unchanged. The text stays text, and a reader that honours
+    embedded fonts (a browser) draws it in the letters Meno placed it by,
+    whether or not it has the typeface. The subset is Meno's own cut of
+    the font (`lib/chem/fontSubset.ts`): the outlines and advance widths
+    are the font's, its hinting programs are left out, and it is named
+    "Meno subset", with the font's copyright and licence notices kept. It
+    adds a few kilobytes to a picture (about 2 KB for one face and a
+    dozen letters). A typeface picked from the computer's own is not
+    carried - its licence is not Meno's to judge - and is only named, as
+    Arial is (a reader has it).
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where

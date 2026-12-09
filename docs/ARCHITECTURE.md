@@ -665,7 +665,14 @@ What is left before the editor counts as finished, and in what order, is in
   the letters without measuring anything at run time. The canvas draws the
   runs where `placeLabel` puts them, in that typeface's own font file - the
   one the layout measures - and draws nothing until it is in
-  (`Labels2D`, `useLabelFontUrl`); the SVG names the typeface.
+  (`Labels2D`, `useLabelFontUrl`). The SVG names the typeface and, for the
+  typefaces Meno ships, carries the letters it uses (`lib/chem/svgFonts.ts`):
+  an `@font-face` rule with a `data:` subset of each face used, cut by
+  `lib/chem/fontSubset.ts`, so that a reader without the typeface sets the
+  text as it was placed. The faces are handed in - by the app from its own
+  files (`ui/fonts/embeddableFaces.ts`), by the figure scripts from the
+  same files (`scripts/fonts/embeddableFaces.ts`) - and `lib/chem` stays
+  pure. A typeface picked from the computer's own is only named.
 - **Hover, then act**: `hovered.atomId` / `hovered.bondId` is the subject
   of a key (Delete, the clean-up key) and of the menu a right-click opens at
   the pointer (`PartMenu.tsx`), which offers the same actions to the mouse

@@ -3066,8 +3066,8 @@ All hover-based, as above.
       Given once its letters are read, so that they are not drawn in
       another first; the words in the typeface they had fade out as those
       in the new one fade in. One undo step; saved, copied, and written so
-      in pictures (SVG and PNG by its name, EMF with its own font
-      records), laid out by the typeface's own widths. One that cannot be
+      in pictures (SVG by its name - and, for IBM Plex Sans, with the
+      letters it uses; PNG by its name; EMF with its own font records), laid out by the typeface's own widths. One that cannot be
       had on a computer is drawn there in IBM Plex Sans, as a style's is.
     - *Letters marked*: bold, italic, a colour, raised or lowered (kcal
       mol⁻¹, ΔG‡, r²SCAN). While they are written, Ctrl/Cmd+B and +I set
