@@ -9,10 +9,11 @@ import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { principalTurn } from "../../../src/ui/features/Workspace/utils/align3d";
-import { browserOptions, browserPlaces, endedOnSignal, foundBrowser, NO_BROWSER } from "./browser";
+import { browserOptions, browserPlaces, endedOnSignal, foundBrowser, NO_BROWSER, profileRemoved, startFailure } from "./browser";
 import { drawnFigures } from "./draw";
 import { readManifest, stillInput, turnByAtoms } from "./still";
 
@@ -212,6 +213,57 @@ describe("the browser", () => {
     const other = mkdtempSync(join(tmpdir(), "still-profile-"));
     await endedOnSignal("SIGTERM", child, other, (code) => codes.push(code));
     expect(codes).toEqual([130, 143]);
+  });
+
+  it("a profile that gains a file just after the first try is removed on a later one", async () => {
+    // (tried every 50 ms for up to 2 s; the first try fails as a file is added: the second removes it, and no warning is given)
+    const profile = mkdtempSync(join(tmpdir(), "still-profile-"));
+    mkdirSync(join(profile, "Default"));
+    writeFileSync(join(profile, "Default", "one"), "x");
+    const warned: string[] = [];
+    let tries = 0;
+    // (the first try fails as a folder still being written does: a file has just been added)
+    const remove = (p: string) => {
+      tries++;
+      if (tries === 1) {
+        writeFileSync(join(profile, "Default", "late"), "y");
+        throw Object.assign(new Error(`ENOTEMPTY: directory not empty, rmdir '${profile}/Default'`), { code: "ENOTEMPTY" });
+      }
+      rmSync(p, { recursive: true, force: true });
+    };
+    expect(await profileRemoved(profile, { every: 50, upto: 2000 }, (l) => warned.push(l), remove)).toBe(true);
+    expect(tries).toBe(2);
+    expect(existsSync(profile)).toBe(false);
+    expect(warned).toEqual([]);
+  });
+
+  it("a profile that never empties: one warning with its path, no error, and the folder is left", async () => {
+    const profile = mkdtempSync(join(tmpdir(), "still-profile-"));
+    writeFileSync(join(profile, "kept"), "x");
+    const warned: string[] = [];
+    const remove = () => {
+      throw Object.assign(new Error("ENOTEMPTY: directory not empty"), { code: "ENOTEMPTY" });
+    };
+    const gone = await profileRemoved(profile, { every: 20, upto: 100 }, (l) => warned.push(l), remove);
+    expect(gone).toBe(false);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toContain(profile);
+    expect(existsSync(profile)).toBe(true);
+    rmSync(profile, { recursive: true, force: true });
+  });
+
+  it("a browser that cannot make its sandbox is said so plainly, from anywhere in its output; other output keeps its end", () => {
+    const dump = Array.from({ length: 60 }, (_, i) => `rax=0000${i} rbx=00000000 rcx=00000000`).join("\n");
+    const said = `[1:1:FATAL:sandbox_linux.cc(1) No usable sandbox! Update your kernel.\n${dump}\n`;
+    expect(said.length).toBeGreaterThan(500);
+    const text = startFailure(said);
+    expect(text).toMatch(/does not let the browser make its sandbox/);
+    expect(text).toMatch(/system package/);
+    expect(text).toContain("No usable sandbox");
+    expect(text).not.toMatch(/rax=/);
+    expect(text).not.toMatch(/no-sandbox/);
+    const other = `${"x".repeat(600)}\nend of it`;
+    expect(startFailure(other)).toBe(other.slice(-500));
   });
 
   it("none found: none, and what to set is said", () => {

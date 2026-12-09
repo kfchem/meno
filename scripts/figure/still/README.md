@@ -33,7 +33,16 @@ the clipboard - the same calls, in the same order: the drawing laid out,
 the molecule drawn by WebGL as the canvas draws it (large pictures in tiles,
 as the app draws them), and the measured distances' values written over it.
 The browser is then ended by its process id and its profile folder deleted,
-on an interrupt (Ctrl-C, or a signal to end) too.
+on an interrupt (Ctrl-C, or a signal to end) too. The folder's removal is
+tried again for a few seconds, as the browser may write a last file just
+after it has ended; if it still cannot be removed, the run says so as a
+warning with the folder's path and goes on, so the pictures are written all
+the same.
+Where the browser does not start, the whole of its error output is looked
+through: if it could not make its sandbox, the run says that this machine does
+not let it, and that a browser installed from its maker's system package
+works where a copy in a home folder is refused; the sandbox is never turned
+off by the script.
 Where the page has no WebGL, or Meno does not draw the picture, the run
 stops and says why, with the options the browser was started with; it never
 gives another drawing instead.

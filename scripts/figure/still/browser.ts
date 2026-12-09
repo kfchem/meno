@@ -90,7 +90,8 @@ export type Page = { evaluate<T>(expression: string): Promise<T> };
 /**
  * `withPage` given a page of the browser at `path` opened at `url`, once
  * `ready` (an expression) is true in it; the browser ended afterwards, by
- * its process id, and its profile folder deleted, however `withPage` ends
+ * its process id, and its profile folder deleted (`profileRemoved`: tried again for a few
+ * seconds, a warning and no error where it stays), however `withPage` ends
  * - an interrupt too (`endedOnSignal`). Started with `options`.
  */
 export async function withBrowserPage<T>(path: string, url: string, ready: string, withPage: (page: Page) => Promise<T>, options: readonly string[] = browserOptions()): Promise<T> {
@@ -131,7 +132,34 @@ export async function withBrowserPage<T>(path: string, url: string, ready: strin
   } finally {
     for (const [s, h] of signals) process.off(s, h);
     await ended(child);
-    rmSync(profile, { recursive: true, force: true });
+    await profileRemoved(profile);
+  }
+}
+
+/** How long, and how often, the removal of the profile folder is tried: the browser may write a last file just after it has ended. */
+export type RemovalWait = { every: number; upto: number };
+const PROFILE_WAIT: RemovalWait = { every: 250, upto: 5000 };
+
+/**
+ * The folder `profile` removed, tried again every `wait.every` ms for up to
+ * `wait.upto` ms while it is still being written. If it still cannot be
+ * removed, a warning with its path is given to `warn` and nothing is thrown:
+ * the pictures are drawn by then and must not be lost to a clean-up. `remove` is the removal itself (the test's to replace). True
+ * where it is gone.
+ */
+export async function profileRemoved(profile: string, wait: RemovalWait = PROFILE_WAIT, warn: (line: string) => void = (line) => console.warn(line), remove: (path: string) => void = (path) => rmSync(path, { recursive: true, force: true })): Promise<boolean> {
+  const until = Date.now() + wait.upto;
+  for (;;) {
+    try {
+      remove(profile);
+      return true;
+    } catch (e) {
+      if (Date.now() >= until) {
+        warn(`The browser's profile folder could not be removed and was left at ${profile}: ${e instanceof Error ? e.message : String(e)}`);
+        return false;
+      }
+      await new Promise((done) => setTimeout(done, wait.every));
+    }
   }
 }
 
@@ -152,7 +180,7 @@ export async function endedOnSignal(
   try {
     await ended(child);
   } finally {
-    rmSync(profile, { recursive: true, force: true });
+    await profileRemoved(profile);
     exit(SIGNAL_STATUS[signal]);
   }
 }
@@ -166,14 +194,31 @@ async function ended(child: ChildProcess): Promise<void> {
   if (child.exitCode === null && child.signalCode === null) process.kill(child.pid, "SIGKILL");
 }
 
+/** Lines of the browser's error output that say it could not make its sandbox. */
+const SANDBOX_LINE = /No usable sandbox|setuid sandbox|namespace sandbox|Failed to move to new namespace|clone\(\) failed|user namespaces?/i;
+
+/**
+ * Why the browser did not start, from all of its error output `said`: where
+ * it says it could not make its sandbox, that said plainly with what a
+ * person can do (the sandbox is never to be turned off); otherwise the end
+ * of the output, as it is.
+ */
+export function startFailure(said: string): string {
+  const all = said.trim();
+  const line = all.split(/\r?\n/).find((l) => SANDBOX_LINE.test(l));
+  if (line)
+    return `this machine does not let the browser make its sandbox (${line.trim().slice(0, 200)}). A browser installed from its maker's system package works where a copy in a home folder is refused.`;
+  return all.slice(-500);
+}
+
 /** The browser's DevTools socket, on the loopback, from where it says it listens. */
 function devtools(child: ChildProcess): Promise<WebSocket> {
   return new Promise((done, failed) => {
     let said = "";
-    const timer = setTimeout(() => failed(new Error(`the browser did not open its DevTools port: ${said.trim().slice(-500)}`)), 30_000);
+    const timer = setTimeout(() => failed(new Error(`the browser did not open its DevTools port: ${startFailure(said)}`)), 30_000);
     child.once("exit", (code) => {
       clearTimeout(timer);
-      failed(new Error(`the browser ended (${code}) before it opened its DevTools port: ${said.trim().slice(-500)}`));
+      failed(new Error(`the browser ended (${code}) before it opened its DevTools port: ${startFailure(said)}`));
     });
     child.once("error", (e) => {
       clearTimeout(timer);
