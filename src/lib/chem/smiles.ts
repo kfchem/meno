@@ -487,9 +487,10 @@ function bracketAtom(body: string): { atom: SmilesAtom; mark: string } {
 
 /**
  * An atom to write: its element ("*" for an attachment), what a bracket says of it, and its configuration where it is a
- * tetrahedral centre to write with its @ or @@ (`tetra`, as the reader gives it: its neighbours by index, -1 for its H, last).
+ * tetrahedral centre to write with its @ or @@ (`tetra`, as the reader gives it: its neighbours by index, -1 for its H, last); and its
+ * atom class (`cls`), a reaction's atom map number, written in its bracket ([CH3:1]).
  */
-export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs: number; tetra?: Configuration };
+export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs: number; tetra?: Configuration; cls?: number };
 
 /** How `smilesWritten` writes: the centres drawn in AND or OR groups, by atom, and the reader its text is read back by (Meno's own; another only in a test). */
 export type WrittenOptions = { groups?: readonly { atoms: readonly number[] }[]; readBack?: (text: string) => Smiles };
@@ -731,8 +732,16 @@ export function smilesWritten(
     const digits = new Map<number, number>();
     const free: number[] = [];
     let next = 1;
+    // (an atom with a class: in brackets, with its hydrogens, the class after them - [CH3:1], [O-:2])
+    const classed = (u: number, t: string) => {
+      const cls = atoms[u].cls;
+      if (!cls) return t;
+      if (t.startsWith("[")) return `${t.slice(0, -1)}:${cls}]`;
+      const hs = atoms[u].hs;
+      return `[${t}${hs ? `H${hs > 1 ? hs : ""}` : ""}:${cls}]`;
+    };
     const write = (u: number): string => {
-      let out = atomText(u);
+      let out = classed(u, atomText(u));
       for (const e of near[u]) {
         if (tree.has(e.bond)) continue;
         const open = digits.get(e.bond);

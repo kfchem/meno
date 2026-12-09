@@ -120,19 +120,23 @@ describe("a drawn reaction, saved as an RXN file", () => {
 });
 
 describe("a drawn reaction, copied as SMILES (reactionForSmiles)", () => {
-  it("is its reaction as its RXN file holds it - the worker writes it reactants>agents>products - never a mixture", () => {
-    const { drawn } = opened(fischer);
-    const made = reactionForSmiles(drawn);
-    expect(made && "rxn" in made ? made.rxn : made).toBe(reactionFileText(drawn));
+  it("is its molecules in the roles an RXN file gives them, each as Meno writes it, reactants>agents>products - never a mixture", () => {
+    // (ethanol twice, as drawn - each a chain C-C-O, CH3 CH2 OH; the reagents an O-S-O chain, each O with an H and the S of two
+    //  bonds with none, and a chloride; the products a C-C-O-C-C ether and water)
+    expect(reactionForSmiles(opened(fischer).drawn)).toEqual({ smiles: "CCO.CCO>OSO.Cl>CCOCC.O" });
+    // (the sample's esterification: acetic acid and ethanol to ethyl acetate and water, Kekule as Meno writes every text)
+    expect(reactionForSmiles(opened(sample).drawn)).toEqual({ smiles: "CC(=O)O.OCC>>CC(=O)OCC.O" });
   });
 
   it("holds H2 as a reactant of its own: its two hydrogens a molecule, not hydrogens of another", () => {
-    // (ethene and H2 to ethane: the worker writes it C=C.[H][H]>>CC - scripts/chem/test_chem_worker.py)
+    // (ethane drawn as two carbons and H2 to ethane: H2's two H written as atoms, [H][H], one molecule after a dot)
     const hydrogenation = writeRxnfile({ reactants: [chain(["C", "C"]), chain(["H", "H"])], products: [chain(["C", "C"])], reagents: [] });
-    const made = reactionForSmiles(opened(hydrogenation).drawn);
-    const back = readRxnfile(made && "rxn" in made ? made.rxn : "");
-    expect(back.reactants.map((m) => m.atoms.map((a) => a.symbol).join(""))).toEqual(["CC", "HH"]);
-    expect(back.reactants[1].bonds).toHaveLength(1);
+    expect(reactionForSmiles(opened(hydrogenation).drawn)).toEqual({ smiles: "CC.[H][H]>>CC" });
+  });
+
+  it("says why where its arrow means no reaction: crossed out", () => {
+    const { drawn } = opened(fischer);
+    expect(reactionForSmiles({ ...drawn, arrows: [{ ...drawn.arrows![0], kind: "noReaction" }] })).toEqual({ why: expect.stringMatching(/crossed-out arrow/) });
   });
 
   it("is a SMILES of the molecules where the drawing shows no reaction", () => {
