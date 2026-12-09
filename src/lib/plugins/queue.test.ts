@@ -1,29 +1,154 @@
 import { describe, expect, it } from "vitest";
-import { workerQueue } from "./queue";
+import type { Asked } from "../calc/client";
+import { WorkerQueue, type QueueWorker } from "./queue";
 
-describe("a worker's queue", () => {
-  it("has the worker started afresh only when the question it was on is not answered in time", () => {
-    let held = 0;
-    const q = workerQueue(() => held++);
-    q.sent(1);
-    q.sent(2);
-    q.sent(3);
-    // (asked after one still in its time - a model loading for the first picture, say: it waits, and stops nothing)
-    q.overdue(2);
-    expect(held).toBe(0);
-    q.settled(1);
-    // (the one it is on now, after the first was answered: held)
-    q.overdue(3);
-    expect(held).toBe(1);
+/** Workers as the test starts them: what each was handed, whether it was stopped; a start held till the test lets it go. */
+function workers() {
+  const made: { n: number; sent: string[]; stopped: boolean }[] = [];
+  let release: (() => void) | null = null;
+  let failWith: string | null = null;
+  const start = () =>
+    new Promise<QueueWorker>((resolve, reject) => {
+      release = () => {
+        if (failWith) return reject(new Error(failWith));
+        const w = { n: made.length + 1, sent: [] as string[], stopped: false };
+        made.push(w);
+        resolve({ send: (line) => void w.sent.push(line), stop: () => void (w.stopped = true) });
+      };
+    });
+  const ready = async () => {
+    release?.();
+    release = null;
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  return { made, start, ready, failing: (why: string) => void (failWith = why) };
+}
+
+/** A question as a client asks it: what it was told. */
+function asked(id: number, more: Partial<Asked> = {}) {
+  const told: string[] = [];
+  const q: Asked = {
+    id,
+    op: "from_smiles",
+    line: `q${id}`,
+    begun: () => void told.push("begun"),
+    paused: () => void told.push("paused"),
+    fail: (why) => void told.push(`failed: ${why}`),
+    ...more,
+  };
+  return { q, told };
+}
+
+describe("a worker's queue on the host", () => {
+  it("starts its worker at the first question, and hands its questions over one at a time, in the order asked", async () => {
+    const w = workers();
+    const queue = new WorkerQueue(w.start);
+    const a = asked(1);
+    const b = asked(2);
+    queue.ask(a.q);
+    queue.ask(b.q);
+    expect(a.told).toEqual([]);
+    await w.ready();
+    expect(w.made[0].sent).toEqual(["q1"]);
+    expect(a.told).toEqual(["begun"]);
+    expect(b.told).toEqual([]);
+    queue.settled(1);
+    expect(w.made[0].sent).toEqual(["q1", "q2"]);
+    expect(b.told).toEqual(["begun"]);
+    expect(queue.held()).toEqual([2]);
   });
 
-  it("forgets what was answered or let go of", () => {
-    let held = 0;
-    const q = workerQueue(() => held++);
-    q.sent(1);
-    q.settled(1);
-    q.sent(2);
-    q.overdue(2);
-    expect(held).toBe(1);
+  it("stops the worker on a question past its time, and hands what waits to one started in its place", async () => {
+    const w = workers();
+    const downs: number[] = [];
+    const queue = new WorkerQueue(w.start, undefined, () => downs.push(1));
+    const [a, b] = [asked(1), asked(2)];
+    queue.ask(a.q);
+    await w.ready();
+    queue.ask(b.q);
+    queue.overdue(1);
+    expect(w.made[0].stopped).toBe(true);
+    // (nothing said of it as stopped: another is started for what waits)
+    expect(downs).toEqual([]);
+    expect(b.told).toEqual([]);
+    await w.ready();
+    expect(w.made[1].sent).toEqual(["q2"]);
+    expect(b.told).toEqual(["begun"]);
+  });
+
+  it("takes a question let go of while it waits out of the queue, stopping nothing", async () => {
+    const w = workers();
+    const queue = new WorkerQueue(w.start);
+    const [a, b, c] = [asked(1), asked(2), asked(3)];
+    queue.ask(a.q);
+    await w.ready();
+    queue.ask(b.q);
+    queue.ask(c.q);
+    queue.cancel(2);
+    expect(w.made[0].stopped).toBe(false);
+    queue.settled(1);
+    expect(w.made[0].sent).toEqual(["q1", "q3"]);
+    expect(b.told).toEqual([]);
+  });
+
+  it("stops the worker on a question let go of while it is on it - said stopped where nothing waits - and starts one afresh for the next asked", async () => {
+    const w = workers();
+    const downs: number[] = [];
+    const queue = new WorkerQueue(w.start, undefined, () => downs.push(1));
+    queue.ask(asked(1).q);
+    await w.ready();
+    queue.cancel(1);
+    expect(w.made[0].stopped).toBe(true);
+    expect(downs).toEqual([1]);
+    expect(queue.alive()).toBe(false);
+    queue.ask(asked(2).q);
+    await w.ready();
+    expect(w.made[1].sent).toEqual(["q2"]);
+  });
+
+  it("fails what its worker was on, and what waits, where it goes of itself - and what waits, where it cannot start", async () => {
+    const w = workers();
+    const queue = new WorkerQueue(w.start);
+    const [a, b] = [asked(1), asked(2)];
+    queue.ask(a.q);
+    const started = queue.up();
+    await w.ready();
+    const worker = await started;
+    queue.ask(b.q);
+    queue.gone(worker, "Demo stopped");
+    expect(a.told).toEqual(["begun", "failed: Demo stopped"]);
+    expect(b.told).toEqual(["failed: Demo stopped"]);
+    expect(queue.busy()).toBe(false);
+    w.failing("Demo is not added");
+    const c = asked(3);
+    queue.ask(c.q);
+    await w.ready();
+    expect(c.told).toEqual(["failed: Demo is not added"]);
+  });
+
+  it("stops its worker unused only where it holds no question", async () => {
+    const w = workers();
+    const queue = new WorkerQueue(w.start);
+    queue.ask(asked(1).q);
+    await w.ready();
+    expect(queue.idle()).toBe(false);
+    queue.settled(1);
+    expect(queue.idle()).toBe(true);
+    expect(w.made[0].stopped).toBe(true);
+  });
+
+  it("tells its watch each question it holds and lets go of", async () => {
+    const w = workers();
+    const heard: string[] = [];
+    const queue = new WorkerQueue(w.start, { sent: (id) => heard.push(`sent ${id}`), settled: (id) => heard.push(`settled ${id}`), overdue: (id) => heard.push(`overdue ${id}`) });
+    queue.ask(asked(1).q);
+    queue.ask(asked(2).q);
+    queue.ask(asked(3).q);
+    await w.ready();
+    queue.settled(1);
+    queue.cancel(3);
+    queue.overdue(2);
+    expect(heard).toEqual(["sent 1", "sent 2", "sent 3", "settled 1", "settled 3", "overdue 2"]);
   });
 });

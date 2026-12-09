@@ -52,7 +52,7 @@ src/
   lib/roles/              the roles' workers (RDKit's, for now): client, sidecar, the MOL blocks they are asked about
   lib/calc/               readers of calculation output: the catalog, reading, promises, Meno's own reading
   lib/plugins/            plugins' manifests (data), read and checked; the plugins Meno knows of, found in their folders;
-                          the roles and kinds of step Meno defines; each plugin's one worker (process.ts)
+                          the roles and kinds of step Meno defines; each plugin's one worker (process.ts), its queue (queue.ts)
   lib/guide/              Meno's first steps (steps.ts) and the one shown (guide.ts)
   ui/guide/               the first steps, shown in Meno's own card beside the part each points at (GuideCard)
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
@@ -1029,7 +1029,11 @@ worker ──ensurePyEnv(profile)──▶ py_env_python_path_uv / py_env_setup_
 Each plugin has one worker, its one process (`lib/plugins/process.ts`),
 asked for its roles (`lib/roles/worker.ts`) and for the files it reads and
 writes and the steps it does (`lib/calc/workers.ts`), each through a client
-of its own sharing the process's question ids.
+of its own sharing the process's question ids. Its requests wait on Meno's
+side, in its queue (`lib/plugins/queue.ts`), and are handed to it one at a
+time, each one's time running from its hand-over; a request past its time,
+or let go of while the worker is on it, stops only that worker, and what
+waits goes to the one started in its place.
 
 The roles (`lib/plugins/roles.ts`: SMILES; the checks - hydrogens, valence,
 aromatic rings, R and S, E and Z, one role since R and S were folded into

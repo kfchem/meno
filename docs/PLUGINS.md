@@ -1003,22 +1003,29 @@ fills.
   request holds nothing. Settings, *Calculations*, "Keep the computer awake while
   calculations run" holds for this too: off, nothing is held. The page loaded anew -
   reloaded while a worker held it - lets go of what the page before held.
-- **Held on a request.** A worker answers one request at a time, in the
-  order asked. If the request it is on is not answered in that request's
-  time, the worker is stopped, and the next request starts it afresh
-  (`lib/plugins/queue.ts`). A request asked after another that is still
-  within its own time stops nothing: the worker is busy with the one
-  before it, such as a picture plugin loading its model for its first
-  picture, which has five minutes. A picture after that, the model loaded,
+- **Held on a request.** A worker answers one request at a time. Its
+  requests wait on Meno's side, in the order asked, and each is handed to
+  the worker once the one before it is answered (`lib/plugins/queue.ts`);
+  a request's time runs from its hand-over, not from when it was asked. A
+  SMILES typed while the worker makes conformers for a large molecule
+  waits its turn and is not given up on, however long the making takes.
+  If the request the worker is on is not answered in its time, that
+  request fails and the worker is stopped; what waits is handed to a
+  worker started in its place. A picture plugin loading its model for its
+  first picture has five minutes; a picture after that, the model loaded,
   has a minute and a half: one is read in seconds, the slowest in about
-  half a minute. The part
-  that asked says *Reading the picture took too long, so nothing was read
-  from it*, and the next picture starts the worker afresh, with the five
-  minutes again for its model (`readByPlugin` in
-  `ui/features/Workspace/utils/figures.ts`). What else was waiting on the stopped
-  worker fails with *... was started again: it did not finish what it was
-  asked before in time*, which the part that asked shows as its own error
-  (the formula banner, a file's reading, a step's log).
+  half a minute. The part that asked says *Reading the picture took too
+  long, so nothing was read from it*, and the next picture starts the
+  worker afresh, with the five minutes again for its model (`readByPlugin`
+  in `ui/features/Workspace/utils/figures.ts`).
+- **Let go of.** A request can be let go of by what asked it: Stop on a 3D
+  structure being made, or on an atom map's 3D structures, lets go of what
+  that making asked and nothing else. A request let go of while it waits
+  is taken out of the queue; one let go of while the worker is on it stops
+  that worker, and what waits is handed to one started in its place. A
+  worker that stops of itself fails the request it was on and those
+  waiting, each saying the plugin stopped; the next request starts it
+  afresh.
 - **In Settings.** *Plugins* lists it with the others, to add or take
   away. *Chemistry* says whether it is running, set up and to start when
   a structure is drawn, not set up, or taken away; it and *Molecules in
@@ -1037,7 +1044,10 @@ under other names are left where they were.
 whatever asks it first - a role it fills, a file it reads or writes, a
 step it does - starts its one process, and all of them ask that one, each
 through a client of its own that shares the process's question ids, so
-that each hears only its own answers. Before, RDKit could run twice: once
+that each hears only its own answers. The clients are the plugin's, kept
+until it is taken away: a request asked of one waits in the worker's queue
+on Meno's side, so it outlives a worker stopped and started again under
+it. Before, RDKit could run twice: once
 for its roles, once for its steps. Meno's backend lets a plugin's
 `worker.py` run only in that plugin's own environment.
 

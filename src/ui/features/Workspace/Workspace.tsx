@@ -157,7 +157,6 @@ import {
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
 import { chemWorker, rolePlugin, useChem } from "../../../lib/roles/worker";
-import { stopWorker } from "../../../lib/plugins/process";
 import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { roleOptionsRole } from "../../../lib/plugins/roles";
@@ -605,7 +604,7 @@ function WorkspaceContent({
   const [working3d, setWorking3d] = useState<string | null>(null);
   // (a large copy being made: said, as the other work in hand is)
   const copyingShown = useCopyingShown();
-  // (structures being made in 3D: since when, and how to stop it - the plugin's worker stopped, nothing added)
+  // (structures being made in 3D: since when, and how to stop it - what the plugin was asked for it let go of, nothing added)
   const [making3d, setMaking3d] = useState<number | null>(null);
   const stop3d = useRef<(() => void) | null>(null);
   // (while one is being made and none of it is on the page yet: an undo then stops the making, and takes nothing of the drawing)
@@ -651,21 +650,26 @@ function WorkspaceContent({
     [store],
   );
   const build3d = useCallback(
-    async (blocks: Block[], isomers: "one" | "all", replacing?: Molecule3D, since?: number) => {
+    async (blocks: Block[], isomers: "one" | "all", replacing?: Molecule3D, since?: number, outer?: AbortSignal) => {
       // (a search going on from one made before: stopped, what it brought kept, before this one asks the same plugin)
       searching3d.current?.();
       setWorking3d("Making the 3D structure…");
       setChemError(null);
-      // (stopped: the worker making them stopped - started afresh when next asked - and nothing added; or, once they are on
-      //  the page and their search goes on, the search ended there, what it brought kept)
+      // (stopped: what the plugin was asked for them let go of - the worker on it stopped, and started afresh for what else
+      //  waits on it - and nothing added; or, once they are on the page and their search goes on, the search ended there, what
+      //  it brought kept. What else the plugin was asked goes on: lib/plugins/process)
       let stopped = false;
-      const plugin = rolePlugin("conformers");
-      // (this one the latest asked: only it says how it is getting on, and only it is stopped by Stop)
-      const mine = ++builds3d.current;
-      stop3d.current = () => {
+      const stop = new AbortController();
+      const halt = () => {
         stopped = true;
-        if (plugin) void stopWorker(plugin.id, `${plugin.name} was stopped while it made a 3D structure`);
+        stop.abort();
       };
+      const plugin = rolePlugin("conformers");
+      // (this one the latest asked: only it says how it is getting on, and only it is stopped by Stop - or by what asked it, an atom map's)
+      const mine = ++builds3d.current;
+      stop3d.current = halt;
+      if (outer?.aborted) halt();
+      outer?.addEventListener("abort", halt, { once: true });
       landing3d.current = () => {
         stop3d.current?.();
         if (builds3d.current === mine) {
@@ -683,8 +687,8 @@ function WorkspaceContent({
       let unlisten = () => {};
       setMaking3d(since ?? Date.now());
       try {
-        const chem = await chemWorker("conformers");
-        const stereo = await chemWorker("stereoisomers");
+        const chem = (await chemWorker("conformers")).asking({ signal: stop.signal });
+        const stereo = (await chemWorker("stereoisomers")).asking({ signal: stop.signal });
         // (the options the plugin takes for the role, as chosen in Settings, Chemistry, on its 3D card)
         const declared = rolePlugin("conformers")?.roleOptions.conformers ?? [];
         const options = valuesOf(declared, useAppSettings.getState().options[roleOptionsRole("conformers")]);
@@ -768,11 +772,10 @@ function WorkspaceContent({
         // (an undo that took them away ends the search there and then: its sign goes at once, not when the round in hand ends)
         const settled = new Set<number>();
         unlisten = onSearchEnded(store, growths.flatMap(idsOf), () => {
-          // (ended by the search's own finish: nothing more. Ended from outside - an undo, an edit - its round in hand is stopped, the
-          //  plugin's worker with it, so that the next 3D structure asked is not kept waiting on it; that round's late answer is dropped)
+          // (ended by the search's own finish: nothing more. Ended from outside - an undo, an edit - its round in hand is let go of,
+          //  the worker on it with it, so that the next 3D structure asked is not kept waiting on it)
           if (growths.flatMap(idsOf).every((id) => settled.has(id))) return;
-          stopped = true;
-          if (plugin) void stopWorker(plugin.id, `${plugin.name} was stopped as its search for more conformers ended`);
+          halt();
           if (builds3d.current !== mine) return;
           setMaking3d(null);
           setWorking3d(null);
@@ -798,6 +801,7 @@ function WorkspaceContent({
       } finally {
         // (every search let go, its worker with it: ended, or never on the page - stopped, the drawing changed, a failure)
         unlisten();
+        outer?.removeEventListener("abort", halt);
         for (const g of growths) g.growth.drop();
         if (builds3d.current === mine) {
           searching3d.current = null;
@@ -3203,7 +3207,7 @@ function WorkspaceContent({
             if (!makes && (!first || standing === "none")) return undefined;
             const ids = maps.map((m) => m.id);
             return {
-              ...(makes ? { onMake: () => void atomMaps.makeStructureMaps([...before], afters, (atoms) => build3d(blocksOf(store.getState().model, atoms), "one")) } : {}),
+              ...(makes ? { onMake: () => void atomMaps.makeStructureMaps([...before], afters, (atoms, signal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal)) } : {}),
               ...(first && standing !== "none"
                 ? {
                     held: {
@@ -3241,7 +3245,7 @@ function WorkspaceContent({
                           return id == null ? null : [...fragmentOf(now, id)];
                         };
                         const afters = maps.map(otherSide).filter((s): s is number[] => !!s && !s.some((id) => before.has(id)));
-                        void atomMaps.makeStructureMaps([...fragmentOf(now, at)], afters, (atoms) => build3d(blocksOf(store.getState().model, atoms), "one"), ids);
+                        void atomMaps.makeStructureMaps([...fragmentOf(now, at)], afters, (atoms, signal) => build3d(blocksOf(store.getState().model, atoms), "one", undefined, undefined, signal), ids);
                       },
                     },
                   }
