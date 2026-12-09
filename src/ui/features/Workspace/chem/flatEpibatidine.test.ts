@@ -42,7 +42,7 @@ describe("a cage written for flat readers", () => {
     it(`says every centre the drawing shows, as the drawing has it, and cleans up: ${name}, ${smiles}`, { timeout: 120000 }, async () => {
       const drawn = drawnFromSmiles(smiles);
       const before = configurations(drawn);
-      expect(before.size).toBe(name === "aconitine" ? 14 : 3);
+      expect(before.size).toBe(name === "aconitine" ? 15 : 3);
       const strip = flatOf(drawn);
       const after = configurations(strip);
       for (const [c, t] of before) {

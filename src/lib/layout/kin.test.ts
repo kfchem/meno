@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cipOf } from "../chem/cip/testdata/cipFrom";
+import { layout2D } from "./engine";
+import { ROW } from "./testdata/classStatements";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { KIN, kin } from "./testdata/kin";
 
@@ -42,5 +44,19 @@ describe("the kin list, as Meno reads each SMILES", () => {
     // (digitoxin's aglycone: C1 C-10, C4 C-3, C34 C-5, C37 C-8, C38 C-9, C41 C-13, C43 C-14, C47 C-17 - 3S, 5R, 8R, 9S, 10S, 13R, 14S, 17R)
     const said = cipOf(kin("digitoxin").smiles);
     for (const c of ["C1:S", "C4:S", "C34:R", "C37:R", "C38:S", "C41:R", "C43:S", "C47:R"]) expect(said).toContain(c);
+  });
+});
+
+describe("the kin list, as Clean-up draws it today", () => {
+  it("lays the [2]staffane diacid out, its cage atoms in depth, but with two atoms standing within a quarter of a bond of each other", () => {
+    // (recorded as it is today; it is to change when Clean-up draws two cages on one bond in clean forms)
+    const g = fromSmiles(kin("[2]staffane diacid").smiles);
+    const out = layout2D(g);
+    expect(out.x).toHaveLength(g.atoms.length);
+    let nearest = Infinity;
+    for (let i = 0; i < out.x.length; i++) {
+      for (let j = i + 1; j < out.x.length; j++) nearest = Math.min(nearest, Math.hypot(out.x[i] - out.x[j], out.y[i] - out.y[j]));
+    }
+    expect(nearest, ROW).toBeLessThan(0.25);
   });
 });
