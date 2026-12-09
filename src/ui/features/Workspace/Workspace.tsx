@@ -1,3 +1,4 @@
+import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
 import { conformersOffered, joinOffered } from "./utils/asConformers";
 import IconTips from "./components/IconTips";
@@ -672,6 +673,7 @@ function WorkspaceContent({
       let gone = () => false;
       // (on the page: what fails after is its search's, not its making's)
       let on3d = false;
+      let unlisten = () => {};
       setMaking3d(since ?? Date.now());
       try {
         const chem = await chemWorker("conformers");
@@ -756,6 +758,18 @@ function WorkspaceContent({
         for (const g of growths) idsOf(g).forEach((id, k) => store.getState().startGrowing3d(id, grownOf(made[g.from + k].m), key));
         gone = () => growths.every((g) => idsOf(g).every((id) => !store.getState().growing3d[id]));
         setWorking3d("Searching for more conformers…");
+        // (an undo that took them away ends the search there and then: its sign goes at once, not when the round in hand ends)
+        const settled = new Set<number>();
+        unlisten = onSearchEnded(store, growths.flatMap(idsOf), () => {
+          // (ended by the search's own finish: nothing more. Ended from outside - an undo, an edit - its round in hand is stopped, the
+          //  plugin's worker with it, so that the next 3D structure asked is not kept waiting on it; that round's late answer is dropped)
+          if (growths.flatMap(idsOf).every((id) => settled.has(id))) return;
+          stopped = true;
+          if (plugin) void stopWorker(plugin.id, `${plugin.name} was stopped as its search for more conformers ended`);
+          if (builds3d.current !== mine) return;
+          setMaking3d(null);
+          setWorking3d(null);
+        });
         // (stopped by the next asked as it gets to its next round, what it brought kept: the plugin it asks is left to them both)
         searching3d.current = () => {
           stopped = true;
@@ -765,7 +779,10 @@ function WorkspaceContent({
           growths.map((g) => ({ growth: g.growth, ids: idsOf(g), shownAs: (c: Conformers) => grownOf(moleculeOf(withinWindow(c, g.window3d), g.block, g.several)) })),
           {
             grow: (id, grown) => store.getState().grow3d(id, grown),
-            settle: (id) => store.getState().settleGrown3d(id),
+            settle: (id) => {
+              settled.add(id);
+              store.getState().settleGrown3d(id);
+            },
           },
         );
       } catch (e: unknown) {
@@ -773,6 +790,7 @@ function WorkspaceContent({
         if (!stopped) setChemError(on3d ? `The search for more conformers stopped: ${why}` : `No 3D structure could be made: ${why}`);
       } finally {
         // (every search let go, its worker with it: ended, or never on the page - stopped, the drawing changed, a failure)
+        unlisten();
         for (const g of growths) g.growth.drop();
         if (builds3d.current === mine) {
           searching3d.current = null;
