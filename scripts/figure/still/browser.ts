@@ -194,14 +194,31 @@ async function ended(child: ChildProcess): Promise<void> {
   if (child.exitCode === null && child.signalCode === null) process.kill(child.pid, "SIGKILL");
 }
 
+/** Lines of the browser's error output that say it could not make its sandbox. */
+const SANDBOX_LINE = /No usable sandbox|setuid sandbox|namespace sandbox|Failed to move to new namespace|clone\(\) failed|user namespaces?/i;
+
+/**
+ * Why the browser did not start, from all of its error output `said`: where
+ * it says it could not make its sandbox, that said plainly with what a
+ * person can do (the sandbox is never to be turned off); otherwise the end
+ * of the output, as it is.
+ */
+export function startFailure(said: string): string {
+  const all = said.trim();
+  const line = all.split(/\r?\n/).find((l) => SANDBOX_LINE.test(l));
+  if (line)
+    return `this machine does not let the browser make its sandbox (${line.trim().slice(0, 200)}). Use a browser installed from its maker's system package, which is allowed to, in place of a copy in a home folder, or ask for user namespaces to be allowed on this machine.`;
+  return all.slice(-500);
+}
+
 /** The browser's DevTools socket, on the loopback, from where it says it listens. */
 function devtools(child: ChildProcess): Promise<WebSocket> {
   return new Promise((done, failed) => {
     let said = "";
-    const timer = setTimeout(() => failed(new Error(`the browser did not open its DevTools port: ${said.trim().slice(-500)}`)), 30_000);
+    const timer = setTimeout(() => failed(new Error(`the browser did not open its DevTools port: ${startFailure(said)}`)), 30_000);
     child.once("exit", (code) => {
       clearTimeout(timer);
-      failed(new Error(`the browser ended (${code}) before it opened its DevTools port: ${said.trim().slice(-500)}`));
+      failed(new Error(`the browser ended (${code}) before it opened its DevTools port: ${startFailure(said)}`));
     });
     child.once("error", (e) => {
       clearTimeout(timer);

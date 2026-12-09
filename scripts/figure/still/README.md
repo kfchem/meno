@@ -38,6 +38,10 @@ tried again for a few seconds, as the browser may write a last file just
 after it has ended; if it still cannot be removed, the run says so as a
 warning with the folder's path and goes on, so the pictures are written all
 the same.
+Where the browser does not start, the whole of its error output is looked
+through: if it could not make its sandbox, the run says that this machine does
+not let it, and to use a browser installed from its maker's system package or
+to allow user namespaces; the sandbox is never turned off by the script.
 Where the page has no WebGL, or Meno does not draw the picture, the run
 stops and says why, with the options the browser was started with; it never
 gives another drawing instead.
