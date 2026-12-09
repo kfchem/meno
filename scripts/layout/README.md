@@ -129,9 +129,10 @@ no haptic bond, and has no column there.
 
 The molecules are chosen for what makes layout hard: fused and bridged ring
 systems (steroids, alkaloids, taxol), cages, spiro centres, macrocycles
-(macrolides, cyclic peptides, cyclodextrins), long chains with stereo double
-bonds, and the kinds of molecule drawn by their own conventions - sugars,
-amino acids and peptides, nucleosides, lipids.
+(macrolides, cyclic and bicyclic peptides, depsipeptides, cyclodextrins),
+polyethers, tetrapyrroles (porphine, chlorophyll, heme, a corrin), long
+chains with stereo double bonds, and the kinds of molecule drawn by their own
+conventions - sugars, amino acids and peptides, nucleosides, lipids.
 
 ## The numbers
 
