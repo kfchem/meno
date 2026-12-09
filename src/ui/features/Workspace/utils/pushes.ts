@@ -1,5 +1,8 @@
 import { labelBox, labelSetOf, markCircle, markExtent, placeLabel, type Layout, type LayoutOptions, type TextItem } from "../../../../lib/chem/layout2d";
 import { pointAt, pushShape, type PushEndAt, type PushMeasures, type PushScene, type PushShape } from "../../../../lib/chem/pushArrow";
+import { electronsBonded, lonePairsAt, unpairedOf } from "../../../../lib/chem/perception/lonePairs";
+import type { AtomChem } from "../../../../lib/chem/molecule";
+import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
 import type { Bond, PushArrow, PushEnd } from "../store/types";
 
 /**
@@ -14,14 +17,53 @@ const unit = (a: P): P => {
   const l = Math.hypot(a.x, a.y);
   return l > 1e-12 ? { x: a.x / l, y: a.y / l } : { x: 1, y: 0 };
 };
-type AtomAt = { id: number; x: number; y: number; el: string; charge?: number; radical?: unknown };
+/** An atom as an arrow is laid at it: where it is drawn, and what its lone pairs are counted from (`lonePairsOn`). */
+type AtomAt = { id: number; x: number; y: number } & Pick<AtomChem, "el" | "charge" | "radical" | "valence" | "abbrev">;
+/** A bond as the arrows are laid by it: its atoms, and what its atoms' lone pairs are counted from. */
+type BondAt = Pick<Bond, "id" | "a" | "b" | "order" | "dative" | "coordination" | "hydrogen" | "endpoints">;
 
-/** The elements an arrow leaves from a lone pair of: those that have one to give in a neutral structure. */
-const PAIRED = new Set(["N", "O", "S", "P", "Se", "F", "Cl", "Br", "I"]);
+/** Whether two atoms are the same to the count of lone pairs (`bondedOf`): the same atom, element, charge, unpaired electrons, valence a file sets and label. */
+const countedAlike = (p: AtomAt, q: AtomAt): boolean =>
+  p === q || (p.id === q.id && p.el === q.el && (p.charge ?? 0) === (q.charge ?? 0) && p.radical === q.radical && p.valence === q.valence && !p.abbrev === !q.abbrev);
 
-/** Whether an atom has a lone pair an arrow is drawn from: a lone pair's element, or one with a negative charge. */
-export function hasLonePair(a: Pick<AtomAt, "el" | "charge">): boolean {
-  return PAIRED.has(a.el) || (a.charge ?? 0) < 0;
+/** The count of each drawing's bonds (`bondedOf`), with the atoms it was counted of. */
+const bondedKept = new WeakMap<readonly BondAt[], { atoms: readonly AtomAt[]; bonded: ReadonlyMap<number, number> }>();
+
+/**
+ * The valence each atom's bonds and hydrogens take, by id, as its lone pairs are counted (lib/chem/perception/lonePairs
+ * `electronsBonded`; its hydrogens as the page counts them, lib/layout/drawingOf `undrawnHydrogens`): the drawing's one count, made
+ * once for its bonds and kept while its atoms are the same to it - moved, gliding, drawn at each frame of a zoom - so that an
+ * arrow laid out at each redraw asks it, and never walks the drawing for itself.
+ */
+function bondedOf(atoms: readonly AtomAt[], bonds: readonly BondAt[]): ReadonlyMap<number, number> {
+  const kept = bondedKept.get(bonds);
+  if (kept && kept.atoms.length === atoms.length && kept.atoms.every((a, i) => countedAlike(a, atoms[i]))) {
+    kept.atoms = atoms;
+    return kept.bonded;
+  }
+  const hs = undrawnHydrogens({ atoms, bonds });
+  const index = new Map(atoms.map((a, i) => [a.id, i]));
+  const taken = electronsBonded(
+    atoms.map((a) => ({ el: a.el, hs: hs.get(a.id) ?? 0, ...(a.charge ? { charge: a.charge } : {}), ...(a.radical ? { radical: a.radical } : {}) })),
+    bonds.flatMap((b) => {
+      const [p, q] = [index.get(b.a), index.get(b.b)];
+      return p == null || q == null ? [] : [{ ...b, a: p, b: q }];
+    }),
+  );
+  const bonded = new Map(atoms.map((a, i) => [a.id, taken[i]]));
+  bondedKept.set(bonds, { atoms, bonded });
+  return bonded;
+}
+
+/** An atom's lone pairs by the valence the drawing's count (`bondedOf`) gives its bonds and hydrogens. */
+const pairsBy = (a: AtomAt, bonded: ReadonlyMap<number, number>): number => lonePairsAt(a.el, a.charge ?? 0, bonded.get(a.id) ?? 0, unpairedOf(a.radical));
+
+/**
+ * How many lone pairs atom `a` of a drawing has to leave an arrow from (lib/chem/perception/lonePairs `lonePairsAt`): none at NH4+,
+ * BH4- or a metal, one at AsPh3, two at TeMe2 - its bonds and hydrogens by the drawing's one count (`bondedOf`).
+ */
+export function lonePairsOn(a: AtomAt, atoms: readonly AtomAt[], bonds: readonly BondAt[]): number {
+  return pairsBy(a, bondedOf(atoms, bonds));
 }
 
 /**
@@ -72,12 +114,13 @@ export function laidKey(drawn: Pick<Layout, "texts" | "lines">): string {
  * the order the layout's `labels` number them), bent as it says or laid as
  * Meno lays it, clear of the bonds and labels, coming onto an atom from
  * behind any bond another arrow takes from it - its head half or full:
- * those whose ends are drawn.
+ * those whose ends are drawn. One leaves a lone pair where its atom has
+ * one (`lonePairsOn`), by the drawing's one count of its bonds.
  */
 export function pushShapes(
   pushes: readonly PushArrow[],
   atoms: readonly AtomAt[],
-  bonds: readonly Pick<Bond, "id" | "a" | "b">[],
+  bonds: readonly BondAt[],
   /** The drawing they are laid on: its labels, and its lines - the bonds as drawn, a double bond's second line with them. */
   drawn: Pick<Layout, "texts" | "lines">,
   opts: LayoutOptions,
@@ -139,6 +182,8 @@ export function pushShapes(
     }
     return out;
   };
+  // (the valence each atom's bonds take, for its lone pairs: the drawing's one count, asked once a tail leaves from one)
+  let bonded: ReadonlyMap<number, number> | undefined;
   const endAt = (e: PushEnd, tail: boolean, push: Pick<PushArrow, "half" | "fromPair" | "noPair">): PushEndAt | null => {
     if ("atom" in e) {
       const a = atomAt(e.atom);
@@ -164,7 +209,7 @@ export function pushShapes(
       return {
         atom: a,
         clear: clearOf(labelOf.get(index.get(e.atom)!), fontSize, opts, m.bondLength),
-        pair: tail && !mark && !push.noPair && hasLonePair(a),
+        pair: tail && !mark && !push.noPair && pairsBy(a, (bonded ??= bondedOf(atoms, bonds))) > 0,
         ...(mark ? { mark } : {}),
         bonds: [...out.map((w) => w.u), ...written],
         ...(losing.length ? { losing } : {}),

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addPush, appendModel, deleteParts, emptyWorkspaceDocument, relayout, removePush, replaceModel, turnPushesOver, updatePush, type WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
-import { carriedShapes, endPlaces, hasLonePair, partAt, pushShapes, pushTargetAt, tailOf } from "./pushes";
+import { carriedShapes, endPlaces, lonePairsOn, partAt, pushShapes, pushTargetAt, tailOf } from "./pushes";
 import { layoutMolecule } from "../../../../lib/chem/layout2d";
 import { pushMeasures } from "../../../../lib/chem/pushArrow";
 import { styleOf, DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
@@ -100,18 +100,58 @@ describe("where an arrow being drawn goes", () => {
     expect(pushTargetAt({ x: -L, y: 0 }, { atomId: null, bondId: null }, atoms, model.bonds, L)).toEqual({ gap: [1, 2] });
   });
 
-  it("starts at a lone pair where the atom has one to give", () => {
-    expect(hasLonePair({ el: "O" })).toBe(true);
-    expect(hasLonePair({ el: "C", charge: -1 })).toBe(true);
-    expect(hasLonePair({ el: "C" })).toBe(false);
+  // (one drawing of many structures, each its atom of interest first: NH4+ 1, BH4- 2, H3O+ 3, AsPh3 4, TeMe2 25, chloride 28,
+  //  water 29, an ethyl anion's CH2- 31, PdCl2's Pd 32, an amide's N 37 - acetamide - and Me3N->O's N 39 and O 43, its bond an arrow)
+  const at = (id: number, el: string, charge?: number) => ({ id, el, x: id, y: id % 3, ...(charge ? { charge } : {}) });
+  const bond = (id: number, a: number, b: number, order: 1 | 2 | 3 = 1, dative?: true) => ({ id, a, b, order, ...(dative ? { dative } : {}) });
+  /** A phenyl from atom `from`, by its first carbon, its six carbons and bonds numbered from `id`, as Kekulé draws it. */
+  const phenyl = (id: number, from: number) => ({
+    atoms: [0, 1, 2, 3, 4, 5].map((k) => at(id + k, "C")),
+    bonds: [bond(id, from, id), ...[0, 1, 2, 3, 4, 5].map((k) => bond(id + 1 + k, id + k, id + ((k + 1) % 6), k % 2 ? 1 : 2))],
+  });
+  const ph = [phenyl(5, 4), phenyl(12, 4), phenyl(19, 4)];
+  const many = {
+    atoms: [
+      ...[at(1, "N", 1), at(2, "B", -1), at(3, "O", 1), at(4, "As")],
+      ...ph.flatMap((p) => p.atoms),
+      ...[at(25, "Te"), at(26, "C"), at(27, "C"), at(28, "Cl", -1), at(29, "O"), at(30, "C"), at(31, "C", -1), at(32, "Pd"), at(33, "Cl"), at(34, "Cl")],
+      ...[at(35, "C"), at(36, "C"), at(37, "N"), at(38, "O"), at(39, "N"), at(40, "C"), at(41, "C"), at(42, "C"), at(43, "O")],
+    ],
+    bonds: [
+      ...ph.flatMap((p) => p.bonds),
+      ...[bond(50, 25, 26), bond(51, 25, 27), bond(52, 30, 31), bond(53, 32, 33), bond(54, 32, 34)],
+      ...[bond(55, 35, 36), bond(56, 36, 37), bond(57, 36, 38, 2), bond(58, 39, 40), bond(59, 39, 41), bond(60, 39, 42), bond(61, 39, 43, 1, true)],
+    ],
+  };
+
+  it("starts at a lone pair only where the atom has one: none at NH4+, BH4- or a metal, one at AsPh3, two at TeMe2", () => {
+    const pairs = (atoms: typeof many.atoms, id: number) => lonePairsOn(atoms.find((a) => a.id === id)!, atoms, many.bonds);
+    expect([1, 2, 3, 4, 25, 28, 29, 31, 32, 37, 39, 43].map((id) => pairs(many.atoms, id))).toEqual([0, 0, 1, 1, 2, 4, 2, 1, 0, 1, 0, 3]);
+    // (counted once for the drawing's bonds, and kept while its atoms only move; an atom's charge changed, counted again: NH3 one)
+    expect(pairs(many.atoms.map((a) => ({ ...a, x: a.x + 1 })), 1)).toBe(0);
+    expect(pairs([at(1, "N"), ...many.atoms.slice(1)], 1)).toBe(1);
+    expect(pairs(many.atoms, 1)).toBe(0);
+  });
+
+  it("draws a lone pair's dots where the atom has one, and none where it has none", () => {
+    const style = styleOf(DEFAULT_STYLE_CHOICE);
+    const B = NOMINAL_BOND_LENGTH;
+    const atoms = many.atoms.map((a) => ({ ...a, x: a.x * B, y: a.y * B }));
+    const index = new Map(atoms.map((a, i) => [a.id, i]));
+    const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
+    const layout = layoutMolecule(atoms, layoutBonds(many.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
+    const m = pushMeasures(style, B);
+    const dots = (from: number, to: number) => pushShapes([{ id: 1, from: { atom: from }, to: { atom: to } }], atoms, many.bonds, layout, opts, opts.fontPx, m)[0].shape.dots.length;
+    // (NH4+'s N and PdCl2's Pd: none; TeMe2's Te and water's O: a pair's two)
+    expect([dots(1, 2), dots(32, 33), dots(25, 26), dots(29, 30)]).toEqual([0, 0, 2, 2]);
   });
 
   it("leaves an anion from its charge, unless set to leave from a lone pair; a fishhook leaves a radical from its dot", () => {
     expect(tailOf({ el: "O", charge: -1 }, {})).toBe("charge");
     expect(tailOf({ el: "O", charge: -1 }, { fromPair: true })).toBe("pair");
     expect(tailOf({ el: "N" }, {})).toBe("pair");
-    expect(tailOf({ el: "C", charge: -1, radical: 1 }, { half: true })).toBe("radical");
-    expect(tailOf({ el: "C", charge: -1, radical: 1 }, {})).toBe("charge");
+    expect(tailOf({ el: "C", charge: -1, radical: "doublet" }, { half: true })).toBe("radical");
+    expect(tailOf({ el: "C", charge: -1, radical: "doublet" }, {})).toBe("charge");
   });
 
   it("carries arrows with their atoms while a gesture turns them, and lays them out again where only one end moved", () => {
