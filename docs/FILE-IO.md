@@ -417,7 +417,14 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - aromatic atoms, branches, ring closures and bonds;
       - `*`, and atom classes;
       - `@` and `@@` kept for the layout engine. Other stereo marks are
-        read past.
+        read past;
+      - a lent bond, `->` lent by the atom before it and `<-` by the atom
+        after it, at a ring's digit too: to a metal a coordination bond,
+        between two main-group atoms a single bond with its charges
+        (`lib/chem/perception/lentBond.ts`). Meno writes one so too: an
+        amine oxide drawn with its arrow as `C[N+](C)(C)[O-]`, a phosphine
+        on a platinum as `[Pt]<-[PH3]`, both atoms of a `->` in brackets
+        with their hydrogens.
     - The chemist's own abbreviations, typed in Settings, go to Meno's
       parser too.
     - Meno also writes SMILES itself, for an abbreviation made from a
