@@ -1080,7 +1080,9 @@ seen from the face its carbons number clockwise from, an acid's C=O up):
 a sugar is never turned over to set a bond on its bisector. The faults
 are counted on the drawing as it will be finished - each label on an
 upright bond read the way it reads best, and the H's the flat
-stereocentres will be drawn with standing where they will stand. Avoiding
+stereocentres will be drawn with standing where they will stand - and,
+first, without those H's: a move that adds a fault even there is not
+measured further, as placing the H's is what takes the time. Avoiding
 overlaps comes first, as the maintainer ruled, so a bend stays only where
 every move that would restore the angles puts something in the way; the
 instruments count what is left. The largest side of an atom never moves, so the way the piece is

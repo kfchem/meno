@@ -3231,7 +3231,7 @@ export type BendMeter = ((pos: Grown) => number) & { bentAt: (pos: Grown) => Map
  * bond read the way it reads best (`readingsChosen`): an H drawn on a centre counts as the ink it will be. Each Infinity for a
  * drawing that turns a biaryl's groups beside its bond syn (`keepsAnti`).
  */
-export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: readonly (number | null)[], solid: readonly boolean[], keepsAnti: (pos: Grown) => boolean): (pos: Grown) => readonly number[] {
+export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: readonly (number | null)[], solid: readonly boolean[], keepsAnti: (pos: Grown) => boolean): Flaws {
   const index = new Map(piece.map((a, i) => [a, i]));
   const edges: [number, number][] = [];
   const orders: number[] = [];
@@ -3282,7 +3282,14 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
       inkRoom: 0,
     };
   };
-  return (pos) => {
+  const read = (g: Geometry) => {
+    const m = layoutMetrics({ ...g, reads: readingsChosen(g) });
+    return [faultsRead(m), m.crowdedLabels, m.readingOrder];
+  };
+  const bare = structure([]);
+  const at = (pos: Grown) => ({ x: piece.map((a) => pos.get(a)!.x), y: piece.map((a) => pos.get(a)!.y) });
+  const rough = (pos: Grown) => (keepsAnti(pos) ? read({ ...bare, ...at(pos), wedged: [] }) : [Infinity, Infinity, Infinity]);
+  const flaws = (pos: Grown) => {
     if (!keepsAnti(pos)) return [Infinity, Infinity, Infinity];
     const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
     const drawn = stereo.hydrogens.filter((h) => index.has(h.on));
@@ -3296,11 +3303,17 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
       const e = g.edges.findIndex(([p, q]) => (p === from && q === to) || (q === from && p === to));
       return e >= 0 ? [e] : [];
     });
-    const whole: Geometry = { ...g, x: [...piece.map((a) => pos.get(a)!.x), ...drawn.map((h) => h.at.x)], y: [...piece.map((a) => pos.get(a)!.y), ...drawn.map((h) => h.at.y)], wedged };
-    const m = layoutMetrics({ ...whole, reads: readingsChosen(whole) });
-    return [faultsRead(m), m.crowdedLabels, m.readingOrder];
+    const { x, y } = at(pos);
+    return read({ ...g, x: [...x, ...drawn.map((h) => h.at.x)], y: [...y, ...drawn.map((h) => h.at.y)], wedged });
   };
+  return Object.assign(flaws, { rough });
 }
+
+/**
+ * What the last step may not make worse (`drawnFlaws`), and the same measured roughly, without the H's drawn on centres or the
+ * wedges (`rough`): far quicker, as placing them is what takes the time, and a move that makes it worse is not tried further.
+ */
+export type Flaws = ((pos: Grown) => readonly number[]) & { rough: (pos: Grown) => readonly number[] };
 
 /** How many degrees off an atom must be before the last step tries to set it right: the instruments' own threshold. */
 const BENT = 0.5;
@@ -3320,7 +3333,7 @@ const STRAIGHT_TRIES = 16;
  * way the rule sets it, or both smaller sides; its two branches swapped as they are set so; and each side so turned flipped over
  * its own bond. A move is taken only where the drawing is less bent after it and its faults (`flaws`: atoms on atoms, crossings,
  * atoms on bonds, a label's H in the way, and before them what it misstates) are no more - avoiding them comes first, as the
- * maintainer ruled - nor its labels' crowding or how far it reads against the way a drawing is read (a sugar's ring O, its
+ * maintainer ruled - measured with the H's drawn on centres and without (`Flaws.rough`), nor its labels' crowding or how far it reads against the way a drawing is read (a sugar's ring O, its
  * anomeric carbon on the right, an acid's C=O up): so a bend stays only where every move that would set it right adds one. The way the piece is turned is
  * left as it is: the largest side of an atom never moves (`movable` says which sides may).
  */
@@ -3328,7 +3341,7 @@ export function straightened(
   mol: Molecule,
   piece: readonly number[],
   start: Grown,
-  flaws: (pos: Grown) => readonly number[],
+  flaws: Flaws,
   bend: BendMeter,
   movable: (side: readonly number[]) => boolean,
 ): Grown {
@@ -3336,7 +3349,10 @@ export function straightened(
   let pos: Grown = start;
   let bent = bend.bentAt(pos);
   if (![...bent.values()].some((by) => by > BENT)) return pos;
-  let now = flaws(pos);
+  // (measured roughly first, and in full only where a move passes that: placing the H's drawn on centres takes the time)
+  const worse = (f: readonly number[], than: readonly number[]) => f.some((v, i) => v > than[i] + 1e-9);
+  let roughNow = flaws.rough(pos);
+  let now: readonly number[] | null = null;
   let total = bend(pos);
   for (let round = 0; round < STRAIGHT_ROUNDS; round++) {
     let taken = false;
@@ -3350,10 +3366,14 @@ export function straightened(
         .sort((p, q) => p.bend - q.bend)
         .slice(0, STRAIGHT_TRIES);
       for (const t of tries) {
+        const r = flaws.rough(t.trial);
+        if (worse(r, roughNow)) continue;
+        now ??= flaws(pos);
         const f = flaws(t.trial);
-        if (f.some((v, i) => v > now[i] + 1e-9)) continue;
+        if (worse(f, now)) continue;
         pos = t.trial;
         now = f;
+        roughNow = r;
         total = t.bend;
         taken = true;
         break;
