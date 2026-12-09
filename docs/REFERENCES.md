@@ -1,0 +1,136 @@
+# References
+
+How Meno names one thing on a page so that the name lasts: through moves,
+turns, Clean-up, deletes, pastes, undo, saving and opening. Judge it, like
+everything else, against [PURPOSE.md](PURPOSE.md).
+
+A reference is the one way to point at an atom, a bond, a ring or any other
+thing on the page - for an arrow between two hydrogens, a scheme arrow's
+compounds, a compound's number and its sources in a PDF, and a program
+talking to Meno about the drawing the chemist has open. It is defined once,
+in `src/lib/chem/reference.ts`: plain data, a text form, and the rules by
+which it is kept, moved or let go when what it names is edited. That file is
+pure (no DOM, Tauri or network).
+
+Nothing on the page holds a reference yet. Electron-pushing arrows, words
+tied to a structure and the other pointers on the page keep their own data
+until each is moved onto this one definition.
+
+## What a reference names
+
+| Names | Data | Text |
+|---|---|---|
+| an atom (a drawn H is an atom) | `{atom: 12}` | `atom:12` |
+| the H's written in an atom's label (OH, NH2, CH3) | `{atom: 12, h: true}` | `atom:12/h` |
+| a bond | `{bond: 31}` | `bond:31` |
+| the gap where a bond forms | `{gap: [12, 40]}` | `gap:12-40` |
+| a ring | `{ring: [3, 4, 5, 6, 7, 8]}`, ids ascending | `ring:3-4-5-6-7-8` |
+| one face of a ring | `{face: [3, 8, 7, 6, 5, 4]}`, ids in order round the ring from the lowest | `face:3-8-7-6-5-4` |
+| a group of atoms | `{group: [12, 13, 14]}`, ids ascending | `group:12-13-14` |
+| a structure, all its joined parts | `{structure: 12}`, one of its atoms | `structure:12` |
+| any other thing on the page | `{thing: "molecule", id: 3}` | `molecule:3`, `step:12`, `pdf:2` |
+| a region of a PDF's page | `{pdf: <SHA-256>, page: 3, box: [72, 310, 240, 420]}` | `pdf:<SHA-256>/4/72,310,240,420` |
+
+- **A particular H is a drawn H.** An H a reference points at is an atom of
+  its own, with its own id. Which of two H's is never a second kind of
+  reference. The H's written in a label are named as the label's
+  (`atom:12/h`), not one by one.
+- **A ring and its two faces.** A ring is its atoms, ascending - the key a
+  ring's colour fill goes by. A face is the same atoms in order round the
+  ring, from the lowest id: the face from which that order runs
+  anticlockwise. The other face runs the other way round. A face is a kind
+  of its own because a ring's ids often run up round it, and then the ring
+  and one of its faces would be written alike. No word for a side is kept:
+  a drawing turned over is mirrored, and the face that was toward the viewer
+  is then away, with no change to the data (`facesViewer`).
+- **A structure is named by one of its atoms**, as words tied to a structure
+  and the conversation's tools name it. When that atom goes and the
+  structure stays, the name moves (below).
+- **Any other thing** is named by its kind and id, as the conversation's
+  tools name things: `molecule:3`, `step:12`, `pdf:2`. A kind is any word in
+  small letters other than the kinds above; whether the page has such a
+  thing is the page's to say, not the text's.
+- **A region of a PDF's page is a value**, not an id: the file by its
+  SHA-256, the page, and a box in points from the page's top left (left,
+  top, right, bottom), as a picture cut out of a PDF keeps one. It stays true
+  in any workspace. The data counts pages from 0, as Meno holds a PDF's
+  pages; the text counts them from 1, as a reader does, so `/4/` is the
+  fourth page.
+- **There is no reference to a place.** A thing pointing at bare paper is a
+  free thing.
+
+## The text
+
+`refText` writes a reference; `readRef` reads one. There is one text for one
+thing, and other texts are refused with a plain reason and, where there is
+one, the form to write - never read as a guess:
+
+- an id is a whole number from 1, with no sign and no leading zero;
+- a ring's and a group's ids are ascending (`ring:4-3-5-6-7-8` is refused:
+  *a ring's atoms are written in ascending order: ring:3-4-5-6-7-8*);
+- a face is written from its lowest id;
+- a ring and a face have three atoms or more; no atom is named twice;
+- a gap is between two different atoms, in either order: `gap:12-40` and
+  `gap:40-12` name the same gap (`sameRef`), and each is written as it is
+  held;
+- a PDF's SHA-256 is 64 digits and small letters a to f, its page a whole
+  number from 1, and each side of its box a number as Meno writes one - the
+  shortest text that reads back as it (`310.5`, not `310.50`), the left not
+  past the right nor the top below the bottom;
+- there are no spaces.
+
+A reference is plain data, so a snapshot of the page and a saved file keep
+it as it is.
+
+## On a page
+
+A page is read for its references as its atoms (id and element), its bonds
+(id and ends) and its structures, each the ids of one structure's atoms as
+the page reads them, its joined parts one. What a structure is is the page's
+to say; the reference file is given it, and never works it out.
+
+`refAtoms` says which atoms of the drawing a reference stands on - an
+atom's, a bond's two ends, a gap's two atoms, a ring's, a face's, a group's,
+every atom of a structure - or that it names nothing on the page. A ring is
+there while its atoms are, and among the bonds between them a ring runs
+through them all: one of the smallest rings of those atoms alone. So a bond
+put across a ring, or its closing bond broken, ends it, while each of a
+cage's faces stays a ring. A bond to several atoms at once (to a ring's pi
+system) closes no ring. The page's ring fills ask the same question of the
+same code. A face is there while its ring is, in the face's own order.
+
+## Through an edit
+
+`referencesSettled` takes references true of the page before an edit and
+gives each as it stands after it - the same object where nothing about it
+changed - or nothing where what it named is gone. `endsSettled` does the
+same for the ends of one relation, all of them or none. `refsCopied`
+carries references onto a copy.
+
+| Edit | What happens |
+|---|---|
+| Move, turn, Clean-up | The same ids: every reference the same. |
+| Turn over | The same data. A face that was toward the viewer is now away. |
+| An atom or bond deleted | A reference to it goes; a gap goes with either of its atoms. A relation with an end gone goes. A group loses the atom, and goes when it has none left. A ring or face goes when its atoms are no longer a ring. |
+| A structure's naming atom deleted | The name moves to the lowest id of its atoms left. Where the delete cut it in pieces, to the piece with the most atoms other than H; between pieces as heavy, the one with the lowest id. Every atom of it deleted: it goes. |
+| Atoms added, a label changed | Nothing changes. Two structures bonded into one: each name stays, and both now name the one structure. |
+| An atom dropped onto another | What named it names the atom it was dropped on. A gap between the two goes, and a relation whose two ends are now one thing goes. |
+| Copy, paste | References whose every end is in the copy go with it, on the copy's ids; any other is left behind. A face goes the same way round the copy. A region of a PDF is a value and always goes. A structure goes by its naming atom; where only some of it is copied, it is first settled against what is copied, as if the rest were deleted. A thing is carried by its own list, not by the drawing's ids. |
+| Undo, redo | The page's history is snapshots, and references are plain data: each comes back as it was. |
+
+## Ids
+
+A page hands out ids to its atoms and bonds from one counter, and moves,
+turns, Clean-up, undo and saving keep them. An atom or bond deleted leaves
+its id unused: it is not handed out again while the page is open. An undo
+takes the counter back with the rest of the page, so what the undone step
+was given is handed out again.
+
+Across saving and opening, an id freed by a delete is not yet kept unused.
+The workspace file does not keep the page's counter, and opening it starts
+the counter one past the largest id the file holds. So the ids of what was
+made last and deleted before saving are handed out again after opening.
+Within the file nothing is named twice, but a name kept outside it would
+come to mean another atom. `src/ui/features/Workspace/idsNotReused.test.ts`
+states the rule, with that case marked as a known failure until the counter
+is kept.
