@@ -30,6 +30,7 @@ mod pdf;
 mod pdfmake;
 mod net;
 mod editmenu;
+mod quitask;
 mod opened;
 mod pagestop;
 mod pinch;
@@ -1288,6 +1289,9 @@ pub fn run() {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), &hidden)?.build()?
             };
             windowstate::restore(&window, app.path().app_data_dir().ok().as_deref());
+            // (macOS: a quit from the system - Cmd+Q, the Dock, a logout - is asked by the window, as its close button is; quitask.rs)
+            #[cfg(target_os = "macos")]
+            quitask::install(app.handle());
             // (its page stopping under Meno, watched for: pagestop.rs - on macOS through the builder, above)
             #[cfg(windows)]
             pagestop::watch(&window)?;
@@ -1340,6 +1344,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // the menu's Undo and Redo greyed where the page has nothing for them (macOS; editmenu.rs)
             editmenu::edit_menu_state,
+            quitask::unsaved_state,
             // the plugins online: the catalogue, and a plugin's files got from it
             catalogue::catalogue_get,
             catalogue::plugin_stage,

@@ -31,6 +31,7 @@ import { textTakerOf, type OpenedText } from "./ui/views/texts";
 import type { Action, State, TabInstance } from "./lib/core";
 import type { DocumentStore } from "./lib/doc";
 import { IS_MAC, keepClipboard, keepPageUnselected, keepSystemMenuShut, openIntent, undoIntent } from "./lib/doc/shortcuts";
+import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
 import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
@@ -700,6 +701,11 @@ export default function App() {
   // still sees the latest ones.
   const tabsRef = useRef(state.tabsById);
   tabsRef.current = state.tabsById;
+  // The app is told whether any tab has unsaved work, as it changes (macOS: a quit from the system asks only then; lib/doc/unsavedWork)
+  const anyUnsaved = anyUnsavedTab(Object.values(state.tabsById).map((t) => ({ dirty: t.meta.dirty, office: officeIdOf(t) != null })));
+  useEffect(() => {
+    if (isTauri() && IS_MAC) tellUnsavedWork(anyUnsaved);
+  }, [anyUnsaved]);
   useEffect(() => {
     // (outside Tauri - the browser dev server - there is no window to watch)
     if (!isTauri()) return;
