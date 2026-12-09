@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bisectorMisses, HYDROGEN_COUNT, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -830,5 +830,43 @@ describe("the two angles read and not scored", () => {
     expect(unread.score).toBe(m.score);
     expect(scoreParts(m).bisectorMiss).toBe(0);
     expect(scoreParts(m).trigonalBend).toBe(0);
+  });
+});
+
+describe("a label's H in the way, counted", () => {
+  // ethanol's C-O drawn level, the O on the right: its H written beside it, further right (hydrogenSpot)
+  const h = hydrogenWritten(hydrogenSpot([{ x: -1, y: 0 }]), 1);
+  const ethanol = (more: { x: number; y: number }[] = [], moreEdges: [number, number][] = []) => ({
+    x: [-0.87, 0, 1, ...more.map((p) => p.x)],
+    y: [0.5, 0, 0, ...more.map((p) => p.y)],
+    edges: [[0, 1], [1, 2], ...moreEdges] as [number, number][],
+    orders: [1, 1, ...moreEdges.map(() => 1)],
+    elements: ["C", "C", "O", ...more.map(() => "C")],
+    hydrogens: [3, 2, 1, ...more.map(() => 3)],
+    labelled: [false, false, true, ...more.map(() => false)],
+  });
+
+  it("counts none where the H is clear", () => {
+    expect(layoutMetrics(ethanol()).hydrogensInTheWay).toBe(0);
+  });
+
+  it("counts one for an H on another bond, and one for an H on another atom", () => {
+    // a bond across where the H is written, its ends well off it
+    const across = ethanol([{ x: 1 + h.x, y: 0.9 }, { x: 1 + h.x, y: -0.9 }], [[3, 4]]);
+    expect(layoutMetrics(across).hydrogensInTheWay).toBe(1);
+    // a methyl's carbon on the H
+    const onAtom = ethanol([{ x: 1 + h.x, y: 0 }], [[1, 3]]);
+    expect(layoutMetrics(onAtom).hydrogensInTheWay).toBe(1);
+  });
+
+  it("weighs nothing more than the crowding already did, and is not read where the angles are not", () => {
+    const across = ethanol([{ x: 1 + h.x, y: 0.9 }, { x: 1 + h.x, y: -0.9 }], [[3, 4]]);
+    const m = layoutMetrics(across);
+    expect(scoreParts(m).hydrogensInTheWay).toBe(0);
+    const unread = layoutMetrics({ ...across, bends: false });
+    expect(unread.hydrogensInTheWay).toBe(0);
+    expect(unread.score).toBe(m.score);
+    // (and counted where the crowding weighs nothing: the count is of the drawing, not of the weight)
+    expect(layoutMetrics({ ...across, hydrogenRoom: 0 }).hydrogensInTheWay).toBe(1);
   });
 });

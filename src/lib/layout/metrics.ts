@@ -266,6 +266,12 @@ export type LayoutMetrics = {
    * (`bisectorMisses`). Read, not scored: 0 where not read (`Geometry.bends`).
    */
   bisectorMiss: number;
+  /**
+   * How many labels' H's run into another label, an atom or a bond, where the drawing sets them (the crowding `hydrogenRoom` weighs):
+   * a fault, one each, as an atom on a bond is - an H the layout found no room for, its angles kept. Read, not scored: 0 where not
+   * read (`Geometry.bends`).
+   */
+  hydrogensInTheWay: number;
   /** All of it in one number, lower better, for putting layouts in order. */
   score: number;
 };
@@ -302,6 +308,7 @@ export const SCORE_WEIGHTS = {
   // (read and reported, weighing nothing: a weight here would change every drawing)
   trigonalBend: 0,
   bisectorMiss: 0,
+  hydrogensInTheWay: 0,
 } as const;
 
 /**
@@ -1247,7 +1254,9 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
   // a crowding each - the layout moves a bond to clear it where it can
   // (untangle), but never buys that with a bond crossing another.
   const hydrogenRoom = g.hydrogenRoom ?? 0.25;
-  if (g.labelled && g.hydrogens && hydrogenRoom > 0) {
+  // (and each such H counted, where the drawing is read: `hydrogensInTheWay`)
+  let hydrogensInTheWay = 0;
+  if (g.labelled && g.hydrogens && (hydrogenRoom > 0 || g.bends !== false)) {
     // (its count after it where it follows its symbol, or is under or over it)
     const spots: { a: number; x: number; y: number; count: boolean }[] = [];
     for (let a = 0; a < n; a++) {
@@ -1279,7 +1288,10 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           : pointToSegment(h.x, h.y, x[p], y[p], x[q], y[q]) < 0.3 * L;
         if (near) crowded = true;
       }
-      if (crowded) crowdedLabels += hydrogenRoom;
+      if (crowded) {
+        crowdedLabels += hydrogenRoom;
+        hydrogensInTheWay++;
+      }
     }
   }
   // and a bond between two labels that their letters all but cover - Pd and
@@ -2295,6 +2307,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
     // (read once of a whole drawing, not among a search's candidates: they weigh nothing)
     trigonalBend: g.bends === false ? 0 : trigonalBends(g).largest,
     bisectorMiss: g.bends === false ? 0 : bisectorMisses(g).largest,
+    hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay,
   };
   const score = Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
   return { ...measures, score };
