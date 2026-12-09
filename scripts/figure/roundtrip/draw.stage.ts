@@ -40,7 +40,7 @@ it("draws every structure in every style", async () => {
       });
       drawn.push({ name: m.name, mol: structureFileText(model, `${m.name}.mol`), ...(warning ? { warning } : {}) });
       for (const p of STYLE_PRESETS) {
-        const svg = drawingSvg(model, aromatic, styleOf({ preset: p.id, changes: {} }), false, true);
+        const svg = drawingSvg(model, aromatic, styleOf({ preset: p.id, changes: {} }), true);
         writeFileSync(resolve(OUT, "svg", `${fileName(m.name)}.${p.id}.svg`), svg);
       }
     } catch (e) {

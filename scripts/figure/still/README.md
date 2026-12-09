@@ -31,7 +31,9 @@ figure is handed to the page over the DevTools protocol (Node's own
 WebSocket); the page makes the PNG a copy of molecules in 3D alone puts on
 the clipboard - the same calls, in the same order: the drawing laid out,
 the molecule drawn by WebGL as the canvas draws it (large pictures in tiles,
-as the app draws them), and the measured distances' values written over it.
+as the app draws them), and the measured distances' values drawn over it by
+the code the canvas draws them with: the same chip, as large and where the
+canvas puts it.
 The browser is then ended by its process id and its profile folder deleted,
 on an interrupt (Ctrl-C, or a signal to end) too. The folder's removal is
 tried again for a few seconds, as the browser may write a last file just
@@ -93,8 +95,8 @@ say it of every figure; a figure's own `notes` wins.
 - `name`, `xyz`: as above. A name is a file name, without a folder.
 - `frame`: which frame of the file, counting from 1; the first where left out.
 - `distances`: pairs of atoms measured as Meno measures a distance: a
-  dashed line, in depth among the atoms, and the distance written in the
-  unit and decimals Meno writes it in, where Meno places it.
+  dashed line, in depth among the atoms, and the distance in the unit and
+  decimals Meno writes it in, on its chip where the canvas places it.
 - `noStick`: pairs whose own stick is left out, so that only the dashed line
   shows. An XYZ file has no bonds: they are found by distance, so a pair
   that is forming or breaking may come out bonded.

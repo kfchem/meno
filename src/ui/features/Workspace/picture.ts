@@ -33,7 +33,8 @@ import { gvmlImages, gvmlPicture } from "../../../lib/office/gvml";
 import { drawingLayout, type PictureState } from "./fileActions";
 import type { Drawn } from "./store/types";
 import { readRecord, recordText } from "./utils/copyPaste";
-import { solidsDrawn, solidsDrawnInSteps, solidsImageOn, type SolidsDrawn } from "./render3d";
+import { solidsDrawnInSteps, solidsImageOn, type SolidsDrawn } from "./render3d";
+import { plexReady } from "./pageGl/valueChips";
 import { breath } from "./utils/breath";
 import { useAppSettings } from "../../../lib/settings/appSettings";
 
@@ -81,7 +82,7 @@ export function laidOut(part: Drawn, aromatic: PictureState, style: DrawingStyle
   return { record, molecules3d: seen.molecules3d ?? [], ...drawingLayout(seen, aromatic, style) };
 }
 
-/** `drawn` (render3d's `solidsDrawn`), or none where it cannot be drawn. */
+/** `drawn` (render3d's `solidsImageOn`), or none where it cannot be drawn. */
 function tried<T>(drawn: () => T | null): T | null {
   try {
     return drawn();
@@ -99,9 +100,11 @@ function tried<T>(drawn: () => T | null): T | null {
  * is made in place of them, and the document keeps the one it has.
  */
 export async function structurePicture(part: Drawn, aromatic: PictureState, style: DrawingStyle, dpi = pictureDpi()) {
+  // (a measurement's value is as wide as its words in the app's typeface: ready to measure them)
+  await plexReady();
   const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
   // (the layout then draws them so too, for the PNG)
-  const drawn = tried(() => solidsDrawn(molecules3d, layout, style3dOf(aromatic), dpi, reach));
+  const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(aromatic), dpi, reach).catch(() => null);
   return { record, layout, opts, ...withEmf(record, layout, opts, drawn) };
 }
 
@@ -116,8 +119,9 @@ function withEmf(record: string, layout: Layout, opts: LayoutOptions, drawn: Sol
  * platform's clipboard takes (lib/clipboard's clipboardTakes), none made for
  * nothing.
  *
- * A picture of molecules in 3D alone is the canvas they are drawn on, as a
- * PNG, what is written over them (R and S, a measurement's value) laid on it
+ * A picture of molecules in 3D alone is the canvas they are drawn on - their
+ * measurements' values among them, as the canvas draws them - as a PNG,
+ * what is written over them (R and S, what each says of itself) laid on it
  * at the same resolution; and Office's clip format carries that PNG. Its EMF
  * is made only where the platform takes one. A picture with anything drawn
  * flat in it carries its EMF in the clip format, its letters and lines drawn
@@ -139,6 +143,8 @@ export async function pictureItems(
   const takes = platformTakes === undefined ? await clipboardTakes() : platformTakes;
   const wanted = (f: ClipItem["flavor"]) => !takes || takes.has(f);
   // (each step its own task, the page drawn between them: a large picture is made without holding the drawing up)
+  // (a measurement's value is as wide as its words in the app's typeface: ready to measure them)
+  await plexReady();
   await breath();
   if (stale()) return [];
   const { record, molecules3d, layout, opts, reach } = laidOut(part, aromatic, style);
@@ -192,9 +198,10 @@ export function onlySolids(layout: Layout): boolean {
 
 /**
  * A picture of molecules in 3D alone, as a PNG: the canvas they were drawn
- * on (`drawn`), on one the size the picture's SVG gives at `wantedDpi`
- * (`rasterFrame`), and what is written over them - R and S, a measurement's
- * value - drawn from the SVG over it, at the same resolution. No second
+ * on (`drawn`) - their measurements' values among them - on one the size
+ * the picture's SVG gives at `wantedDpi` (`rasterFrame`), and what is
+ * written over them - R and S, what each says of itself - drawn from the
+ * SVG over it, at the same resolution. No second
  * drawing of the molecules: where the two resolutions agree, as they do
  * unless the picture is too large for one, the canvas is copied pixel for
  * pixel. Its size in points, for Office, is its pixels at its resolution.
@@ -220,7 +227,7 @@ export async function solidsPng(
   const k = frame.perUnit / drawn.pxPerWorld;
   if (Math.abs(k - 1) < 1e-6) ctx.drawImage(drawn.canvas, Math.round(x), Math.round(y));
   else ctx.drawImage(drawn.canvas, x, y, drawn.canvas.width * k, drawn.canvas.height * k);
-  if (layout.solidsTexts?.length || layout.measures?.length) {
+  if (layout.solidsTexts?.length || layout.measures?.some((m) => !m.chip)) {
     const url = URL.createObjectURL(new Blob([frame.svg], { type: "image/svg+xml" }));
     try {
       const img = new Image();
