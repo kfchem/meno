@@ -709,7 +709,8 @@ What is left before the editor counts as finished, and in what order, is in
   answer kept by the structure's content: on the drawing thread a structure
   not yet answered is worked out in place only where it is small, and is
   otherwise pending - a record kept as it stands, a table's cell said to be
-  still worked out, re-made as the answer lands - while a step putting its
+  still worked out, re-made as the answer lands, as is an open menu's
+  *Join as conformers* (`PartMenu`, kept in its row) - while a step putting its
   structures down, Re-bond (the constitution keys of the entries it
   bonds onto, `workflow/structureSteps.ts#rebondKeysAsked`), a file
   being written, a 3D make and a conversation's search ask first and
