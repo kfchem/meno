@@ -526,8 +526,8 @@ export function layoutEmf(
   }
 
   // letters: each run at its pen position on its baseline, at the typeface's
-  // own advances - the labels', and measurements' values over the molecules
-  // in 3D - in fonts made as they are first wanted, by size and slant
+  // own advances - the labels', and what is said over the molecules in 3D -
+  // in fonts made as they are first wanted, by size and slant
   const set = labelSetOf(opts);
   const family = set.fontFamily ?? "Arial";
   const fonts = new Map<string, number>();
@@ -719,10 +719,11 @@ export function layoutEmf(
     });
   }
 
-  // measurements over the molecules in 3D: their lines and fans are in the
-  // molecules' bitmap, in depth among the atoms; only the values are
-  // written over it, each on its white ground
-  const measures = layout.measures ?? [];
+  // what is said over the molecules in 3D: their measurements' lines and
+  // fans are in the molecules' bitmap, in depth among the atoms, and their
+  // values' chips over them; only what is said over a molecule is written
+  // over it, each on its white ground
+  const measures = (layout.measures ?? []).filter((m) => !m.chip);
   if (measures.length) {
     select(NULL_PEN);
     const brushes = new Map<number, number>();

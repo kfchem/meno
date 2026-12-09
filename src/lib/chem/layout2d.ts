@@ -616,7 +616,9 @@ export type SolidMark =
  * molecules, in `color`: its lines, each `width` wide (a distance's already
  * cut into dashes); a fan, as triangles, `fanOpacity` strong; and its
  * value, `text`, `size` high, centred on `label` on a white ground
- * (`measureLabelBox`).
+ * (`measureLabelBox`). A value that is a `chip` - a measurement's, `w` by `h`
+ * about `label` - is drawn in the molecules' image, as the canvas draws it,
+ * and not written over it.
  */
 export type MeasureMark = {
   lines: [Vec2, Vec2][];
@@ -627,16 +629,22 @@ export type MeasureMark = {
   text: string;
   size: number;
   color: string;
+  chip?: { w: number; h: number };
 };
 
 /**
  * Where a measurement's value is written, in a typeface: the white ground
- * round it, and the start of its baseline - centred on its point.
+ * round it, and the start of its baseline - centred on its point; a chip,
+ * its box about its point.
  */
 export function measureLabelBox(
-  m: Pick<MeasureMark, "label" | "text" | "size">,
+  m: Pick<MeasureMark, "label" | "text" | "size" | "chip">,
   family: string | undefined,
 ): { min: Vec2; max: Vec2; baseline: Vec2 } {
+  if (m.chip) {
+    const { w, h } = m.chip;
+    return { min: { x: m.label.x - w / 2, y: m.label.y - h / 2 }, max: { x: m.label.x + w / 2, y: m.label.y + h / 2 }, baseline: { x: m.label.x - w / 2, y: m.label.y } };
+  }
   const font = labelFont(family);
   const width = [...m.text].reduce((w, ch) => w + font.advance(ch) * m.size, 0);
   const padX = 0.3 * m.size;
@@ -5999,9 +6007,9 @@ export class SolidsNotDrawn extends Error {
   }
 }
 
-/** Whether `layout` holds molecules in 3D - their balls and sticks, or a measurement's lines on them - which a picture shows only as their image. */
+/** Whether `layout` holds molecules in 3D - their balls and sticks, or a measurement's lines or value's chip on them - which a picture shows only as their image. */
 export function solidsHeld(layout: Pick<Layout, "solids" | "measures">): boolean {
-  return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0);
+  return !!layout.solids?.length || !!layout.measures?.some((m) => m.lines.length > 0 || m.fan.length > 0 || !!m.chip);
 }
 
 /**
@@ -6119,8 +6127,9 @@ export function createSVG(layout: Layout, opts: LayoutOptions, embedFonts = fals
     s += svgLabel(t, t.ownSize ? toWorld(t.fontPx, zoom, opts.units) : fontSize, t.family ? { ...set, fontFamily: t.family } : set, svgColor(t.color, fill), use);
   }
   // (their measurements' lines and fans are in the molecules' image, in
-  // depth among the atoms: only the values are written over it)
-  for (const m of layout.measures ?? []) s += svgMeasure(m, set.fontFamily, use);
+  // depth among the atoms, and their values' chips over them: only what is
+  // said over a molecule is written over it)
+  for (const m of layout.measures ?? []) if (!m.chip) s += svgMeasure(m, set.fontFamily, use);
   // a pen's writing, over everything
   for (const k of layout.inks ?? []) if (k.over) s += svgInk(k);
   s += `</svg>`;

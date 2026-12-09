@@ -364,16 +364,18 @@ Taken while stage 1 was built, on 2026-10-03:
     Delete over it are the measurement's.
   - pictures - SVG, PNG, and the EMF for Office - draw them too: the line
     (a distance's dashed) and a faint fan in the measurement's blue, in
-    depth among the atoms, and the value beside it on a white ground, as
-    large as the drawing's R and S (agreed 2026-10-05), over no atom and
-    no bond the picture draws. The frames chip is not drawn: it is a
-    control.
+    depth among the atoms, and the value on its chip as the canvas draws
+    it - as large on the page, where the canvas puts it. The frames chip
+    is not drawn: it is a control.
   - The lines and fans are drawn into the molecules' image, with Meno's
     own drawing of them, so that they stand in depth among the atoms as on
     the canvas: a line running behind a ball is hidden by it (the
     maintainer, 2026-10-05: drawn over the image, they had come in front of
-    atoms they pass behind). Only the values are written over the image,
-    as text. A molecule in 3D is in a picture only as Meno drew it (the
+    atoms they pass behind). The values are drawn into that image too,
+    over the lines and the atoms, by the code the canvas draws them with
+    (pageGl/valueChips): the canvas, a copy, an export and a still are one
+    drawing of them, not a second one made for pictures. A molecule in 3D
+    is in a picture only as Meno drew it (the
     maintainer, 2026-11-25, and for Export, Copy and the Office object
     2026-12-02): where that image cannot be had, no picture is made in
     its place. Export to SVG writes no file, and the line under the page
@@ -386,28 +388,19 @@ Taken while stage 1 was built, on 2026-10-03:
     picture writers refuse such a drawing outright (`SolidsNotDrawn`,
     lib/chem/layout2d), so that no molecule is left out of a picture
     without a word.
-  - In a picture, a value is written where the canvas writes it, when it
-    stands clear there - a quarter of its letters' size off - of every
-    atom and bond the picture draws, every atom number drawn where the
-    sticks meet (the Sticks look) and every value written before it. When
-    it does not, it moves off: beside its line, on the side away from the
-    molecule's middle - for a line through the middle, as a ring's 1,4
-    distance is, the upper side (for a line up the page, the right), so
-    that turning the molecule a little does not send it across - near its
-    line, at the first clear place found round it, a little further out
-    each time. A hydrogen the look hides is not drawn, so not in the way.
-    At that size, a value on a short distance - an O and an N across two
-    bonds - covered the very atoms it measured (found on Windows,
-    2026-10-05); one across a ring is wider than the ring, and goes out
-    past it - further, space-filling, where the balls are larger. Of the
-    clear places, one plainly nearer its own line than any other
-    measurement's (by half its letters' size) is taken first, so that it reads as that line's; where there is none,
-    as with many lines through one place, it may stand nearer another's,
-    and nothing joins it to its own. In a molecule so crowded that no
-    place near the line is clear, the value goes where it covers least.
+  - In a picture, a value is placed as the canvas places it, by the same
+    function (pageGl/valueChip `valuesPlaced`): on its point while that is
+    clear of the values before it; else off it - square to a distance's
+    line, out from an angle's atoms - clear of them (*Measurements'
+    values keep apart*, below). Values of different molecules that run
+    into one another are then parted as the canvas parts them. The chip is
+    as large on the page as on the canvas, and its words are the app's
+    typeface at the page's size; so at the size a picture is printed, it
+    stands where it stands on the canvas, at rest. A value covers the
+    atoms under it as it does on the canvas.
   - What a molecule says over itself in a picture (*No H in file*, *C–H
-    hidden* and the rest: *Said over it*, below) is written after the
-    values and goes round them: up, or sideways along the molecule's top,
+    hidden* and the rest: *Said over it*, below) is written over the
+    image, as text, after the values are placed, and goes round them: up, or sideways along the molecule's top,
     only as far as it must to stand clear of each by as much as a value
     keeps; the picture grows to hold it.
 - **Frames.**
@@ -937,9 +930,13 @@ Taken on 2026-10-13:
   atoms - and stays where it went until its point is clear again by
   3 px, so that two side by side, the view turning, keep their places
   rather than trading them. It glides where it goes, as the R and S do.
-- **Under what is beside and over the page.** R and S, values, chips and
+  Values of every molecule on the canvas that still run into one another
+  are then parted up and down, half the overlap each way, 2 page pixels
+  between them (pageGl/valueChip `partedValues`) - in a picture too.
+- **Under what is beside and over the page.** R and S, chips and
   cards are drawn in the page's HTML layer: its own stacking context,
-  clipped to the canvas. They are cut at the canvas's edge as the drawing
+  clipped to the canvas (the values, drawn by WebGL with the canvas, are
+  cut at its edge as it is). They are cut at the canvas's edge as the drawing
   is, and never stand over the panel beside it, the window bar, the
   tabs, the column, the cards or the menus (the maintainer, 2026-10-15).
 - **Tied to the drawing.** An atom hovered in either lights in the other.
@@ -1803,6 +1800,19 @@ it, in `features/Workspace/pageGl/`:
   (`workflowMarks`): an Enumerate step's positions, a structure's number
   with how it was made in the tip. Frames under cards
   under chips under ports, all over the molecules, as their HTML lay.
+- **Measurements' values** (`valueChip`, `valueChips`, components/ValueChips3D):
+  each a chip as its HTML was - white at 90 %, the page's hairline round
+  it, its number in Plex at 11 page pixels on an 18 px line, 6 px either
+  side, round at its ends, two soft shadows - drawn by the shapes' shader
+  and the words' batches above; its line goes over to the highlight's blue
+  as it is pointed at or typed in, over 150 ms. Every molecule places its
+  own each frame (utils/molecule3d `valueSpots`); once all have, one
+  drawer parts those that run into one another and draws them all, over
+  the molecules and under the page's other WebGL. The pointer finds a
+  value by the box it was drawn in; a fit takes them in. A value being
+  typed is its chip in HTML at its place, holding the field; what reads
+  the page aloud is given the values as a list, unseen. A picture of molecules in 3D draws them with the same code
+  (render3d), once their letters are set.
 - **The hover tip** (components/PageTip): not placed on the page, it may be
   HTML (LOOK.md, rule 7) - one for all of the page's WebGL: what a mark
   says, why a chip's bar did not finish, under what it is about or over
@@ -2250,7 +2260,8 @@ the rest is for later, through a plugin.
   layer (the one cut off where the column begins) since the column came;
   the molecules looked for them where the canvas's events are, so the
   value under the pointer was never found - no highlight, no menu, no
-  keeping values apart. They now look in that layer.
+  keeping values apart. They now look in that layer. Drawn by WebGL
+  since, a value is found by where the canvas drew it.
 
 ## Atom numbers
 

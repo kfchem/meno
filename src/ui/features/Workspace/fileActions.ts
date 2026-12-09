@@ -41,12 +41,14 @@ import { bondsAt, notePictureMarks, pictureMarks, stereoPictureSpots3d } from ".
 import { isSkeleton } from "./utils/completeness";
 import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
-import { measurePictureMarks } from "./utils/measure3d";
+import { picturedValues } from "./utils/measure3d";
+import { valueChipReach } from "./pageGl/valueChip";
 import { MARK_SCALE, STEREO_GAP, stereoPictureItems, stereoTextItem } from "./chem/marks";
 import { stereoShownOf } from "./document";
 import { COLORS } from "../../theme/colors";
 import { style3dOf } from "./style3dOf";
-import { solidReach, withSolidsImage } from "./render3d";
+import { solidReach, solidsDrawnInSteps, solidsImageOn } from "./render3d";
+import { plexReady } from "./pageGl/valueChips";
 import { pictureSurface } from "./utils/surfaceMesh";
 import { chemistry } from "../../../lib/chem/molecule";
 import { schemePieces } from "../../../lib/chem/reactionScheme";
@@ -655,7 +657,7 @@ export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"
  * Lines keep their true width however thin - the canvas's on-screen minimum
  * is for the screen - and the margin round it is a few pixels. With it, how
  * far each molecule in 3D reaches in it (`reach`, in their order): what a
- * picture draws them in (render3d `solidsDrawn`), not worked out again.
+ * picture draws them in (render3d `solidsDrawnInSteps`), not worked out again.
  */
 export function drawingLayout(
   model: Drawn,
@@ -831,17 +833,17 @@ export function drawingLayout(
     }
     take(xs, ys);
   }
-  // and their measurements, over them: their values as large as the
-  // drawing's R and S, beside what they measure, clear of the balls and
-  // sticks drawn and of each other
+  // and their measurements, over them: each value the canvas's chip, as
+  // large on the page and where the canvas puts it, drawn in the molecules'
+  // image by the canvas's own WebGL (utils/measure3d picturedValues,
+  // ./render3d)
   const markSize = (opts.units === "px" ? opts.fontPx / layout.zoom : opts.fontPx) * MARK_SCALE;
   const family = labelSetOf(opts).fontFamily;
   const boxOf = (m: MeasureMark) => {
     const box = measureLabelBox(m, family);
     return { x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, hx: (box.max.x - box.min.x) / 2, hy: (box.max.y - box.min.y) / 2 };
   };
-  const measures: MeasureMark[] = [];
-  for (const m of model.molecules3d ?? []) measures.push(...measurePictureMarks(m, style3dOf(aromatic), markSize, undefined, family, solids, measures.map(boxOf)));
+  const measures: MeasureMark[] = picturedValues(model.molecules3d ?? [], style3dOf(aromatic));
   // and over each, what it says of itself - its hydrogens hidden or not in its file, its bond orders not known -
   // round the values, and round what those before it say
   if (aromatic.notes !== false)
@@ -856,8 +858,10 @@ export function drawingLayout(
         ys.push(a.y, b.y);
       }
       const box = measureLabelBox(m, family);
-      xs.push(box.min.x, box.max.x);
-      ys.push(box.min.y, box.max.y);
+      // (a chip with its shadow)
+      const reach = m.chip ? valueChipReach() : 0;
+      xs.push(box.min.x - reach, box.max.x + reach);
+      ys.push(box.min.y - reach, box.max.y + reach);
     }
     take(xs, ys);
   }
@@ -895,32 +899,36 @@ export function drawingLayout(
 }
 
 /**
- * The drawing as SVG (drawingLayout); its molecules in 3D, `seen`, as an
- * image drawn as the canvas draws them (./render3d). Where they cannot be
- * drawn - or are not asked to be, `seen` false - refused (lib/chem/layout2d
- * `SolidsNotDrawn`): they are in a picture only as drawn. With `embedFonts`
- * - a file that is written - the picture carries the letters it uses of the
- * typefaces Meno ships (lib/chem/svgFonts), which the faces handed in
- * (ui/fonts/embeddableFaces) make possible.
+ * The drawing as SVG (drawingLayout). Molecules in 3D are in a picture only
+ * as drawn (`seenDrawingSvg`): here, refused (lib/chem/layout2d
+ * `SolidsNotDrawn`). With `embedFonts` - a file that is written - the
+ * picture carries the letters it uses of the typefaces Meno ships
+ * (lib/chem/svgFonts), which the faces handed in (ui/fonts/embeddableFaces)
+ * make possible.
  */
-export function drawingSvg(
-  model: Drawn,
-  aromatic: PictureState,
-  style: DrawingStyle,
-  seen = false,
-  embedFonts = false,
-): string {
-  // (of a stack, the one it shows - of a stack of drawings, the record: utils/stacks)
+export function drawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false): string {
+  const { layout, opts } = seenLayout(model, aromatic, style);
+  return createSVG(layout, opts, embedFonts);
+}
+
+/** The drawing laid out as a picture lays it out (drawingLayout): of a stack, the one it shows - of a stack of drawings, the record (utils/stacks). */
+function seenLayout(model: Drawn, aromatic: PictureState, style: DrawingStyle) {
   const seenModel = seenDrawing(model);
-  const { layout, opts } = drawingLayout(seenModel.molecules3d ? { ...seenModel, molecules3d: seenOnly(seenModel.molecules3d) } : seenModel, aromatic, style);
-  if (seen) {
-    try {
-      // (at the resolution copied pictures are made at)
-      withSolidsImage(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), useAppSettings.getState().pictures.dpi);
-    } catch {
-      // (not drawn: refused, below)
-    }
-  }
+  return drawingLayout(seenModel.molecules3d ? { ...seenModel, molecules3d: seenOnly(seenModel.molecules3d) } : seenModel, aromatic, style);
+}
+
+/**
+ * `drawingSvg`, its molecules in 3D an image drawn as the canvas draws them
+ * - their measurements' values among them (./render3d) - at the resolution
+ * copied pictures are made at, a step at a time, the page drawn between
+ * steps. Where they cannot be drawn, refused (`SolidsNotDrawn`).
+ */
+export async function seenDrawingSvg(model: Drawn, aromatic: PictureState, style: DrawingStyle, embedFonts = false): Promise<string> {
+  // (a value's chip is as wide as its words in the app's typeface: ready to measure them)
+  await plexReady();
+  const { layout, opts, reach } = seenLayout(model, aromatic, style);
+  const drawn = await solidsDrawnInSteps(seenOnly(model.molecules3d ?? []), layout, style3dOf(aromatic), useAppSettings.getState().pictures.dpi, reach).catch(() => null);
+  if (drawn) solidsImageOn(drawn, layout);
   return createSVG(layout, opts, embedFonts);
 }
 
@@ -1138,7 +1146,7 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           // (the faces it carries the letters of, ready to be cut)
           await embeddableFacesReady();
           try {
-            svg = drawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true, true);
+            svg = await seenDrawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }
