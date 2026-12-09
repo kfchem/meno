@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bisectorMisses, HYDROGEN_COUNT, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -857,5 +857,80 @@ describe("the two angles read and not scored", () => {
     expect(unread.score).toBe(m.score);
     expect(scoreParts(m).bisectorMiss).toBe(0);
     expect(scoreParts(m).trigonalBend).toBe(0);
+  });
+});
+
+describe("a label's H in the way, counted", () => {
+  // ethanol's C-O drawn level, the O on the right: its H written beside it, further right (hydrogenSpot)
+  const h = hydrogenWritten(hydrogenSpot([{ x: -1, y: 0 }]), 1);
+  const ethanol = (more: { x: number; y: number }[] = [], moreEdges: [number, number][] = []) => ({
+    x: [-0.87, 0, 1, ...more.map((p) => p.x)],
+    y: [0.5, 0, 0, ...more.map((p) => p.y)],
+    edges: [[0, 1], [1, 2], ...moreEdges] as [number, number][],
+    orders: [1, 1, ...moreEdges.map(() => 1)],
+    elements: ["C", "C", "O", ...more.map(() => "C")],
+    hydrogens: [3, 2, 1, ...more.map(() => 3)],
+    labelled: [false, false, true, ...more.map(() => false)],
+  });
+
+  it("counts none where the H is clear", () => {
+    expect(layoutMetrics(ethanol()).hydrogensInTheWay).toBe(0);
+  });
+
+  it("counts one for an H on another bond, and one for an H on another atom", () => {
+    // a bond across where the H is written, its ends well off it
+    const across = ethanol([{ x: 1 + h.x, y: 0.9 }, { x: 1 + h.x, y: -0.9 }], [[3, 4]]);
+    expect(layoutMetrics(across).hydrogensInTheWay).toBe(1);
+    // a methyl's carbon on the H
+    const onAtom = ethanol([{ x: 1 + h.x, y: 0 }], [[1, 3]]);
+    expect(layoutMetrics(onAtom).hydrogensInTheWay).toBe(1);
+  });
+
+  it("weighs nothing more than the crowding already did, and is not read where the angles are not", () => {
+    const across = ethanol([{ x: 1 + h.x, y: 0.9 }, { x: 1 + h.x, y: -0.9 }], [[3, 4]]);
+    const m = layoutMetrics(across);
+    expect(scoreParts(m).hydrogensInTheWay).toBe(0);
+    const unread = layoutMetrics({ ...across, bends: false });
+    expect(unread.hydrogensInTheWay).toBe(0);
+    expect(unread.score).toBe(m.score);
+    // (and counted where the crowding weighs nothing: the count is of the drawing, not of the weight)
+    expect(layoutMetrics({ ...across, hydrogenRoom: 0 }).hydrogensInTheWay).toBe(1);
+  });
+});
+
+describe("a label on an upright bond, read the way its H runs into less", () => {
+  // ethanol's C-O drawn upright, the O above its carbon: its H written beside it - rightward (OH) as its bonds decide, or leftward (HO)
+  const up = { x: 0, y: 1 };
+  const right = hydrogenWritten(hydrogenSpot([up]), 1);
+  const left = hydrogenWritten(hydrogenSpot([up], "left"), 1);
+  const ethanol = (more: { x: number; y: number }, lean = 0) => ({
+    x: [-0.87, 0, lean, more.x],
+    y: [0.5, 0, -1, more.y],
+    edges: [[0, 1], [1, 2], [1, 3]] as [number, number][],
+    orders: [1, 1, 1],
+    elements: ["C", "C", "O", "C"],
+    hydrogens: [3, 1, 1, 3],
+    labelled: [false, false, true, false],
+  });
+  // (a methyl's carbon where the H would be written rightward, or leftward)
+  const onRight = ethanol({ x: right.x, y: -1 + right.y });
+  const onLeft = ethanol({ x: left.x, y: -1 + left.y });
+
+  it("reads HO where its H written rightward would land on an atom, and OH where leftward would", () => {
+    expect(readingsChosen(onRight)[2]).toBe("left");
+    expect(readingsChosen(onLeft)[2]).toBeUndefined();
+  });
+
+  it("is measured as it reads: the H read leftward is no longer in the way", () => {
+    expect(layoutMetrics(onRight).hydrogensInTheWay).toBe(1);
+    expect(layoutMetrics({ ...onRight, reads: readingsChosen(onRight) }).hydrogensInTheWay).toBe(0);
+  });
+
+  it("never reads one whose side the chemist set, nor one whose bond is not upright or whose neighbour is drawn in depth", () => {
+    const set = { ...onRight, sides: [undefined, undefined, "right" as const, undefined] };
+    expect(readingsChosen(set)[2]).toBeUndefined();
+    expect(layoutMetrics({ ...set, reads: [undefined, undefined, "left", undefined] }).hydrogensInTheWay).toBe(1);
+    expect(readingsChosen(ethanol({ x: right.x, y: -1 + right.y }, 0.5))[2]).toBeUndefined();
+    expect(readingsChosen({ ...onRight, depth: [null, 0.5, null, null] })[2]).toBeUndefined();
   });
 });

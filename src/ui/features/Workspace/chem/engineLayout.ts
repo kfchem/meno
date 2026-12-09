@@ -574,6 +574,16 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     const stored = !recognised.has(i);
     atoms[i] = { id: ids[i], x: spot.x, y: spot.y, ...(stored && spot.z != null ? { z: spot.z } : {}), ...(stored && spot.stereoCentre ? { stereoCentre: true } : {}) };
   }
+  // each label on an upright bond read the way the layout found runs into less - HO for OH, H2N for NH2 - as it was measured (lib/layout
+  // metrics `readingsChosen`): never one whose side the chemist set (that is the engine's input too), nor one on a ring kept in
+  // perspective, whose labels keep their own rule (projections/haworthLabels). Every other reading Clean-up lets go (`relayout`)
+  if (laid.reads) {
+    for (let i = 0; i < n; i++) {
+      if (laid.reads[i] !== "left" || kept.places.has(i) || byId.get(ids[i])?.labelSide) continue;
+      if (nbOf[i].some((j) => kept.places.has(j) || laid.depth[j] != null)) continue;
+      atoms[i] = { ...atoms[i], reads: "left" };
+    }
+  }
   // each star at its pi system's centre, as a written-out label's: cod's
   // C=C, as well as a ring
   input.atoms.forEach((a, i) => {

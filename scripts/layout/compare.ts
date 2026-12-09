@@ -9,7 +9,9 @@
  * And the two angles read but not scored - the largest bend at a trigonal
  * atom, the largest miss of a ring's bisector (metrics.ts): a molecule on
  * which either is larger after than before, by more than half a degree, is
- * listed, and the run exits 1.
+ * listed, and the run exits 1. So is one with more faults after than before:
+ * atoms on atoms, crossings, atoms on bonds, and a label's H in the way
+ * (`hydrogensInTheWay`), each one.
  */
 
 import { readFileSync } from "node:fs";
@@ -80,4 +82,20 @@ console.log(
   `angles not scored: ${larger} larger than before${unread ? ` (${unread} molecules not read on one side)` : ""}; ` +
     angles.map(([k, said]) => `${said} over ${BENT_BY}° on ${bent(before, k)} -> ${bent(after, k)} molecules`).join(", "),
 );
-if (larger) process.exitCode = 1;
+
+// The faults, a label's H in the way among them: never more than before (a sheet written before that was counted, without it)
+const faultsOf = (m: LayoutMetrics, h: boolean) => m.overlaps + m.crossings + m.clashes + (h ? m.hydrogensInTheWay : 0);
+let more = 0;
+let uncounted = 0;
+for (const [name, engines] of Object.entries(after)) {
+  const a = before[name]?.Meno;
+  const b = engines.Meno;
+  if (!a || !b) continue;
+  const h = (a as Partial<LayoutMetrics>).hydrogensInTheWay != null && (b as Partial<LayoutMetrics>).hydrogensInTheWay != null;
+  if (!h) uncounted++;
+  if (faultsOf(b, h) <= faultsOf(a, h)) continue;
+  more++;
+  console.log(`${name.padEnd(24)} faults ${faultsOf(a, h)} -> ${faultsOf(b, h)}`);
+}
+console.log(`faults: ${more} molecules with more than before${uncounted ? ` (${uncounted} without a label's H counted on one side)` : ""}`);
+if (larger || more) process.exitCode = 1;

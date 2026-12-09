@@ -26,8 +26,8 @@ import {
   type Grown,
   squareXAt,
 } from "./assemble";
-import { angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, segmentsCross, sub } from "./geometry";
-import { hydrogenRunsInto, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, type LayoutMetrics } from "./metrics";
+import { angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, segmentsCross, sub, wrap } from "./geometry";
+import { bisectorMisses, hydrogenRunsInto, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
@@ -80,6 +80,11 @@ export type Layout2D = {
   dashed: [number, number][];
   /** The bonds drawn wavy: a sugar's chair's centre left open, and its group on it - [the centre, its group]. */
   wavy?: [number, number][];
+  /**
+   * Which way each label on an upright bond reads best (`readingsChosen`): "left" where its H written leftward, HO or H2N, runs
+   * into fewer atoms, bonds and names than rightward - the page to draw it so (`Atom.reads`). Absent where none does.
+   */
+  reads?: ("left" | "right" | undefined)[];
 } & Stereo;
 
 export function layout2D(input: LayoutInput): Layout2D {
@@ -121,7 +126,10 @@ export function layout2D(input: LayoutInput): Layout2D {
     laidOutBefore.set(key, laid);
     if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
   }
-  const out = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
+  const placed = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
+  // (each label on an upright bond read the way it runs into less, as the drawing finally stands)
+  const reads = readingsOf(input, perceive(input), placed);
+  const out = reads ? { ...placed, reads } : placed;
   laidOutAsGiven.set(given, structuredClone(out));
   if (laidOutAsGiven.size > LAID_OUT_KEPT) laidOutAsGiven.delete(laidOutAsGiven.keys().next().value!);
   return out;
@@ -477,12 +485,8 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
   }
 }
 
-/**
- * How a whole drawing measures (`layoutMetrics`), as it will be drawn: the
- * H's its wedges stand on drawn as atoms, its wedges, its labels and their
- * H's counted.
- */
-function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): LayoutMetrics {
+/** A whole drawing as it is measured (`measureDrawing`): the H's its wedges stand on drawn as atoms. */
+function drawingGeometry(input: LayoutInput, mol: Molecule, out: Layout2D): Geometry {
   const x = [...out.x];
   const y = [...out.y];
   const edges: [number, number][] = input.bonds.map(({ a, b }) => [a, b]);
@@ -507,7 +511,7 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     const e = edges.findIndex(([a, b]) => (a === w.from && b === to) || (b === w.from && a === to));
     return e >= 0 ? [e] : [];
   });
-  return layoutMetrics({
+  return {
     x,
     y,
     edges,
@@ -521,6 +525,8 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     fourForm: input.atoms.map((_, i) => mol.fourForm.get(i)),
     onward: input.atoms.map((_, i) => mol.onward.has(i)),
     sides: input.atoms.map((a) => a.labelSide),
+    // (each label on an upright bond read as the drawing puts it to: `Layout2D.reads`)
+    ...(out.reads ? { reads: out.reads } : {}),
     cisTrans: input.bonds.flatMap((b, i) => (b.stereo ? [{ bond: i, refs: b.stereo.refs, cis: b.stereo.cis }] : [])),
     perspective: [...out.solid, ...out.hydrogens.map(() => false)],
     depth: [...out.depth, ...out.hydrogens.map(() => null)],
@@ -528,7 +534,26 @@ function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): Layou
     sugars: mol.sugarRings,
     labelRoom: 0,
     inkRoom: 0,
-  });
+  };
+}
+
+/**
+ * How a whole drawing measures (`layoutMetrics`), as it will be drawn: the
+ * H's its wedges stand on drawn as atoms, its wedges, its labels and their
+ * H's counted.
+ */
+function measureDrawing(input: LayoutInput, mol: Molecule, out: Layout2D): LayoutMetrics {
+  return layoutMetrics(drawingGeometry(input, mol, out));
+}
+
+/**
+ * Which way each label on an upright bond reads best in a whole drawing (`readingsChosen`): leftward, HO or H2N, where that
+ * runs into less, by the input's atoms - none where every label reads as the page draws it unset.
+ */
+function readingsOf(input: LayoutInput, mol: Molecule, out: Layout2D): ("left" | "right" | undefined)[] | undefined {
+  const { reads: _, ...unread } = out;
+  const reads = readingsChosen(drawingGeometry(input, mol, unread)).slice(0, input.atoms.length);
+  return reads.some((r) => r) ? reads : undefined;
 }
 
 /** How a whole drawing measures, as it will be drawn (`measureDrawing`): for a drawing made by other means than `layout2D` (around.ts). */
@@ -975,6 +1000,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         scoreH: kept(scorer(mol, piece, d, q, 1)),
         scoreFan: kept(scorer(mol, piece, d, q, 1, undefined, true)),
         scoreRoom: kept(scorer(mol, piece, d, q, 1, undefined, undefined, 1, LABEL_ROOM)),
+        readings: draft.readings,
         lift,
       };
     };
@@ -1080,7 +1106,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       };
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, fixed, (c) => solid[c] && mol.tetra.has(c), shows).pos;
+      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, fixed, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, fixed).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -1146,6 +1172,23 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     }
     // rings crowded round an atom (PPh3 on a metal), turned as a propeller
     propellers(mol, piece, best.pos, depth, measured, turned);
+    // and last, before it is set square: each trigonal atom's angles and each ring atom's bonds out set right where the passes
+    // left them bent and setting them right brings nothing into the way (`straightened`) - not at an atom of a ring system drawn
+    // in perspective, in depth or by its forms, nor of a chair, a pi system bound face-on to a metal (its metal too) or a
+    // propeller's blades: their own rule
+    if (!lift) {
+      const blades = new Set(turned.flat());
+      // (and a pi system bound to a metal that makes no ring - an alkene's C=C, an allyl - with its star, and the metal any pi
+      // system is bound to: they stand where that system's rule puts them)
+      const held = new Set([...mol.eta.map((e) => e.metal), ...[...(mol.open ?? [])].flatMap(([star, pi]) => [star, ...pi, ...mol.linked[star]])]);
+      const own = (a: number) => {
+        const s = mol.systemOf[a];
+        return solid[a] || faceOn.has(a) || held.has(a) || depth[a] != null || blades.has(a) || fixed([a]) || (s >= 0 && (formsOf.has(s) || cageViews.has(s)));
+      };
+      const flaws = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+      const straight = straightened(mol, piece, best.pos, flaws, bendMeter(mol, piece, depth, solid, (a) => !own(a)), (side) => !side.some(own));
+      for (const [a, p] of straight) best.pos.set(a, p);
+    }
     if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted);
     else standUp(mol, piece, best.pos);
     // (a sugar's chairs: each link between two bent, each group turned clear of the labels it meets - chairTurns - and what is left said)
@@ -2654,7 +2697,8 @@ function stereoScore(
   const fourForm = piece.map((a) => mol.fourForm.get(a));
   const onward = piece.map((a) => mol.onward.has(a));
   const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
-  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
+  const reads = readingsChosen({ x, y, edges, elements, hydrogens, sides, labelled, perspective, depth: depths });
+  return layoutMetrics({ x, y, edges, orders, straight, wedged, elements, hydrogens, charges, fourForm, onward, sides, reads, labelled, perspective, depth: depths, tetra, hydrogenRoom: 1, sugars: sugarsIn(mol, index), bends: false }).score;
 }
 
 /** The measures a piece is drawn by, as it has its depth: blades turned as a propeller's (`lift`) or none. */
@@ -2666,6 +2710,8 @@ type Measures = {
   scoreFan: (pos: Grown) => number;
   /** As scoreH, with a label on a bare vertex counted too (`roomForHydrogens`). */
   scoreRoom: (pos: Grown) => number;
+  /** Which way each label on an upright bond reads best, by the piece's order (`readingsChosen`). */
+  readings: (pos: Grown) => ("left" | "right" | undefined)[];
   lift: Map<number, number> | null;
 };
 
@@ -2840,6 +2886,8 @@ export function roomForHydrogens(
   fixed: (atoms: readonly number[]) => boolean = () => false,
   centre: (a: number) => boolean = () => false,
   shows: (pos: Grown, centre: number) => boolean = () => true,
+  /** Which way each label on an upright bond reads, by the piece's order (`readingsChosen`): its H measured there. */
+  readings?: (pos: Grown) => readonly ("left" | "right" | undefined)[],
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
@@ -2850,7 +2898,8 @@ export function roomForHydrogens(
   // what each label's H runs into, where the drawing sets it
   const blocked = (p: Grown): Map<number, number[]> => {
     const out = new Map<number, number[]>();
-    for (const a of piece) {
+    const read = readings?.(p);
+    for (const [i, a] of piece.entries()) {
       if (mol.el[a] === "C" || !(mol.hs[a] > 0) || !mol.neighbours[a].length) continue;
       const at = p.get(a)!;
       const off = hydrogenSpot(
@@ -2859,7 +2908,8 @@ export function roomForHydrogens(
           const d = Math.hypot(v.x, v.y) || 1;
           return { x: v.x / d, y: v.y / d };
         }),
-        mol.input.atoms[a]?.labelSide,
+        // (the side the chemist set; else, its one bond upright, the way it reads best)
+        mol.input.atoms[a]?.labelSide ?? read?.[i],
       );
       const w = hydrogenWritten(off, mol.hs[a]);
       const h = { x: at.x + w.x, y: at.y + w.y };
@@ -2897,7 +2947,7 @@ export function roomForHydrogens(
       piece.map((a) => mol.el[a] !== "C" && mol.el[a] !== "*"),
       piece.map((a) => mol.neighbours[a].flatMap((b) => (at.has(b) ? [at.get(b)!] : []))),
       (i, j) => mol.neighbours[piece[i]].includes(piece[j]),
-      piece.map((a) => mol.input.atoms[a]?.labelSide),
+      piece.map((a, i) => mol.input.atoms[a]?.labelSide ?? read?.[i]),
     );
     for (const { a: i, b: j } of near) {
       out.set(piece[i], [...new Set([...(out.get(piece[i]) ?? []), piece[j]])]);
@@ -3134,6 +3184,348 @@ function inSugarRing(mol: Molecule, a: number): boolean {
 }
 
 /** The benchmark's score for a piece as laid out. */
+/**
+ * How bent a drawing of `piece` is, as the angle instruments read it (`trigonalBends`, `bisectorMisses`): the degrees off at each
+ * atom they read, summed over the atoms `counted`; and, by `bentAt`, each such atom with its degrees off (both instruments' where
+ * both read it). A move that adds to this bends the drawing; one that leaves it, or lessens it, does not.
+ */
+export function bendMeter(
+  mol: Molecule,
+  piece: readonly number[],
+  depth: readonly (number | null)[],
+  solid: readonly boolean[],
+  counted: (a: number) => boolean,
+): BendMeter {
+  const index = new Map(piece.map((a, i) => [a, i]));
+  const edges: [number, number][] = [];
+  const orders: number[] = [];
+  for (const [k, i] of mol.bondIndex) {
+    const [a, b] = k.split(",").map(Number);
+    if (!index.has(a) || !index.has(b)) continue;
+    edges.push([index.get(a)!, index.get(b)!]);
+    orders.push(mol.bonds[i].order);
+  }
+  const rings = mol.rings.filter((r) => r.every((a) => index.has(a))).map((r) => r.map((a) => index.get(a)!));
+  const elements = piece.map((a) => mol.el[a]);
+  const perspective = piece.map((a) => solid[a] ?? false);
+  const depths = piece.map((a) => depth[a] ?? null);
+  const bentAt = (pos: Grown) => {
+    // (the same arrays each time: the instruments read the structure once)
+    const g: Geometry = { x: piece.map((a) => pos.get(a)!.x), y: piece.map((a) => pos.get(a)!.y), edges, orders, elements, rings, perspective, depth: depths };
+    const out = new Map<number, number>();
+    for (const t of [...trigonalBends(g).atoms, ...bisectorMisses(g).atoms]) {
+      if (counted(piece[t.atom])) out.set(piece[t.atom], (out.get(piece[t.atom]) ?? 0) + t.by);
+    }
+    return out;
+  };
+  return Object.assign((pos: Grown) => [...bentAt(pos).values()].reduce((sum, by) => sum + by, 0), { bentAt });
+}
+
+/** How bent a drawing is, in degrees summed (`bendMeter`), and each atom bent. */
+export type BendMeter = ((pos: Grown) => number) & { bentAt: (pos: Grown) => Map<number, number> };
+
+/**
+ * What the last step (`straightened`) may not make worse, as a piece's finished drawing will be measured (`measureDrawing`): its
+ * faults (`faultsRead`), its labels' crowding and how far it reads against the way a drawing is read (`readingOrder`) - with the
+ * H's its flat stereocentres will be drawn with (`placeStereo`) as atoms on their bonds, its wedges, and each label on an upright
+ * bond read the way it reads best (`readingsChosen`): an H drawn on a centre counts as the ink it will be. And last, how many of its
+ * flat stereocentres its wedges and drawn H's no longer state as given, read back as Clean-up reads a drawing (./drawn `readStereo`):
+ * a centre with two of its bonds in line or on top of each other states none, and Clean-up would leave the structure as drawn. Each
+ * Infinity for a drawing that turns a biaryl's groups beside its bond syn (`keepsAnti`).
+ */
+export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: readonly (number | null)[], solid: readonly boolean[], keepsAnti: (pos: Grown) => boolean): Flaws {
+  const index = new Map(piece.map((a, i) => [a, i]));
+  const edges: [number, number][] = [];
+  const orders: number[] = [];
+  const cisTrans: { bond: number; refs: [number, number]; cis: boolean }[] = [];
+  for (const [k, i] of mol.bondIndex) {
+    const [a, b] = k.split(",").map(Number);
+    if (!index.has(a) || !index.has(b)) continue;
+    const st = mol.bonds[i].stereo;
+    if (st && mol.bonds[i].order === 2) cisTrans.push({ bond: edges.length, refs: [index.get(st.refs[0])!, index.get(st.refs[1])!], cis: st.cis });
+    edges.push([index.get(a)!, index.get(b)!]);
+    orders.push(mol.bonds[i].order);
+  }
+  const tetra = new Map([...mol.tetra].filter(([a]) => index.has(a) && !solid[a]));
+  const n = piece.length;
+  const structure = (on: readonly number[]) => {
+    const hydrogens = piece.map((a) => mol.hs[a]);
+    const hEdges: [number, number][] = [...edges];
+    on.forEach((a, k) => {
+      hEdges.push([index.get(a)!, n + k]);
+      hydrogens[index.get(a)!] = Math.max(0, hydrogens[index.get(a)!] - 1);
+    });
+    const more = <T,>(list: T[], v: T) => [...list, ...on.map(() => v)];
+    return {
+      edges: hEdges,
+      orders: more(orders, 1),
+      straight: more(piece.map((a) => mol.straight.has(a)), false),
+      labelled: more(piece.map((a) => (mol.el[a] !== "C" && mol.el[a] !== "*") || mol.charge[a] !== 0), true),
+      elements: more(piece.map((a) => mol.el[a]), "H"),
+      hydrogens: more(hydrogens, 0),
+      charges: more(piece.map((a) => mol.charge[a]), 0),
+      fourForm: more(piece.map((a) => mol.fourForm.get(a)), undefined),
+      onward: more(piece.map((a) => mol.onward.has(a)), false),
+      sides: more(piece.map((a) => mol.input.atoms[a]?.labelSide), undefined),
+      cisTrans,
+      perspective: more(piece.map((a) => solid[a] ?? false), false),
+      depth: more(piece.map((a) => depth[a] ?? null), null),
+      tetra: more(
+        piece.map((a) => {
+          const t = mol.tetra.get(a);
+          return t && { neighbours: t.neighbours.map((b) => (b < 0 ? -1 : (index.get(b) ?? -1))), volume: t.volume };
+        }),
+        undefined,
+      ),
+      sugars: sugarsIn(mol, index),
+      labelRoom: 0,
+      inkRoom: 0,
+    };
+  };
+  // (the arrays for one set of centres drawn with an H, kept while it is the same: the measure reads a structure once)
+  let kept: { key: string; g: ReturnType<typeof structure> } | null = null;
+  const read = (g: Geometry) => {
+    const m = layoutMetrics({ ...g, reads: readingsChosen(g) });
+    return [faultsRead(m), m.crowdedLabels, m.readingOrder];
+  };
+  // (how many of the flat centres the drawing does not state as given, by its wedges and its drawn H's: read as Clean-up reads a
+  //  drawing - ./drawn `readStereo`, a centre it leaves unread at a wedge being one Clean-up leaves as drawn - none read, or the other)
+  const unstated = (g: ReturnType<typeof structure>, x: readonly number[], y: readonly number[], marks: readonly Mark[], drawnOn: readonly number[]) => {
+    const atoms: DrawnAtom[] = x.map((_, i) => ({
+      x: x[i],
+      y: y[i],
+      el: g.elements[i],
+      hs: g.hydrogens[i],
+      ...(g.charges[i] ? { charge: g.charges[i] } : {}),
+      ...(g.depth[i] != null ? { z: g.depth[i]! } : {}),
+      ...(g.perspective[i] && g.tetra[i] ? { centre: true } : {}),
+    }));
+    const bonds: DrawnBond[] = g.edges.map(([a, b], e) => ({ a, b, order: g.orders[e] }));
+    for (const m of marks) bonds[m.e].wedge = { narrow: m.narrow, stereo: m.stereo };
+    const read = readStereo(atoms, bonds).tetra;
+    return [...tetra.keys()].filter((c) => {
+      const i = index.get(c)!;
+      const u = read.get(i);
+      const h = drawnOn.indexOf(c);
+      return !u || !sameConfiguration(g.tetra[i]!, u, (m) => (h >= 0 && m === n + h ? -1 : m));
+    }).length;
+  };
+  const bare = structure([]);
+  const at = (pos: Grown) => ({ x: piece.map((a) => pos.get(a)!.x), y: piece.map((a) => pos.get(a)!.y) });
+  const rough = (pos: Grown) => (keepsAnti(pos) ? read({ ...bare, ...at(pos), wedged: [] }) : [Infinity, Infinity, Infinity]);
+  const flaws = (pos: Grown) => {
+    if (!keepsAnti(pos)) return [Infinity, Infinity, Infinity, Infinity];
+    const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
+    const drawn = stereo.hydrogens.filter((h) => index.has(h.on));
+    const drawnOn = drawn.map((h) => h.on);
+    const key = drawnOn.join(",");
+    if (kept?.key !== key) kept = { key, g: structure(drawnOn) };
+    const g = kept.g;
+    const marks: Mark[] = stereo.wedges.flatMap((w) => {
+      const from = index.get(w.from);
+      const to = w.to === -1 ? n + drawnOn.indexOf(w.from) : index.get(w.to);
+      if (from == null || to == null || to < 0) return [];
+      const e = g.edges.findIndex(([p, q]) => (p === from && q === to) || (q === from && p === to));
+      return e >= 0 ? [{ e, narrow: from, stereo: w.stereo }] : [];
+    });
+    const { x, y } = at(pos);
+    const [xs, ys] = [[...x, ...drawn.map((h) => h.at.x)], [...y, ...drawn.map((h) => h.at.y)]];
+    return [...read({ ...g, x: xs, y: ys, wedged: marks.map((m) => m.e) }), tetra.size ? unstated(g, xs, ys, marks, drawnOn) : 0];
+  };
+  return Object.assign(flaws, { rough });
+}
+
+/**
+ * What the last step may not make worse (`drawnFlaws`), and the same measured roughly, without the H's drawn on centres or the
+ * wedges (`rough`, its first three only): far quicker, as placing them is what takes the time, and a move that makes it worse is not
+ * tried further.
+ */
+export type Flaws = ((pos: Grown) => readonly number[]) & { rough: (pos: Grown) => readonly number[] };
+
+/** A wedge as `drawnFlaws` measures it: its bond, by its place among the piece's edges, and its narrow end, by its place in the piece. */
+type Mark = { e: number; narrow: number; stereo: "up" | "down" };
+
+/** How many degrees off an atom must be before the last step tries to set it right: the instruments' own threshold. */
+const BENT = 0.5;
+
+/** How many times the last step goes over a drawing's bent atoms (`straightened`): a move taken can free another. */
+const STRAIGHT_ROUNDS = 3;
+
+/** How many of the moves that restore an atom's angles are tried, the straightest first (`straightened`). */
+const STRAIGHT_TRIES = 16;
+
+/**
+ * The last step of a piece's drawing, after the passes have set it right as they always have (`rejoin`, `untangle`,
+ * `faceSugars`, `roomForHydrogens`, `settleFans`): each atom whose angles the instruments read (`bendMeter`) and find more than
+ * half a degree off, the most bent first, has its angles restored where that brings nothing into the way. A trigonal atom (a
+ * double bond's, outside a ring of eight or fewer) keeps 120 degrees; a ring atom with two ring bonds keeps its one or two bonds
+ * out on the bisector of the larger angle between them. The moves (`restoring`): the smaller side turned about the atom to the
+ * way the rule sets it, or both smaller sides; its two branches swapped as they are set so; and each side so turned flipped over
+ * its own bond. A move is taken only where the drawing is less bent after it and its faults (`flaws`: atoms on atoms, crossings,
+ * atoms on bonds, a label's H in the way, and before them what it misstates) are no more - avoiding them comes first, as the
+ * maintainer ruled - measured with the H's drawn on centres and without (`Flaws.rough`), nor its labels' crowding or how far it reads against the way a drawing is read (a sugar's ring O, its
+ * anomeric carbon on the right, an acid's C=O up), nor the stereocentres its wedges no longer state (one left with two of its bonds
+ * in line, read as Clean-up reads it): so a bend stays only where every move that would set it right adds one. The way the piece is turned is
+ * left as it is: the largest side of an atom never moves (`movable` says which sides may).
+ */
+export function straightened(
+  mol: Molecule,
+  piece: readonly number[],
+  start: Grown,
+  flaws: Flaws,
+  bend: BendMeter,
+  movable: (side: readonly number[]) => boolean,
+): Grown {
+  const here = new Set(piece);
+  let pos: Grown = start;
+  let bent = bend.bentAt(pos);
+  if (![...bent.values()].some((by) => by > BENT)) return pos;
+  // (measured roughly first, and in full only where a move passes that: placing the H's drawn on centres takes the time)
+  const worse = (f: readonly number[], than: readonly number[]) => f.some((v, i) => v > than[i] + 1e-9);
+  let roughNow = flaws.rough(pos);
+  let now: readonly number[] | null = null;
+  let total = bend(pos);
+  for (let round = 0; round < STRAIGHT_ROUNDS; round++) {
+    let taken = false;
+    const atoms = [...bent].filter(([, by]) => by > BENT).sort((p, q) => q[1] - p[1] || p[0] - q[0]);
+    for (const [a] of atoms) {
+      const offered = restoring(mol, here, pos, a, movable);
+      const tries = offered
+        .map((trial) => ({ trial, bend: bend(trial) }))
+        .filter((t) => t.bend < total - 1e-6)
+        // (the straightest first; as straight, as they were offered: the fewest atoms moved, unflipped)
+        .sort((p, q) => p.bend - q.bend)
+        .slice(0, STRAIGHT_TRIES);
+      for (const t of tries) {
+        const r = flaws.rough(t.trial);
+        if (worse(r, roughNow)) continue;
+        now ??= flaws(pos);
+        const f = flaws(t.trial);
+        if (worse(f, now)) continue;
+        pos = t.trial;
+        now = f;
+        roughNow = r;
+        total = t.bend;
+        taken = true;
+        break;
+      }
+    }
+    if (!taken) break;
+    bent = bend.bentAt(pos);
+  }
+  return pos;
+}
+
+/**
+ * The moves that restore atom `a`'s angles in `pos`, as trial drawings (`straightened`): `a`'s neighbours parted into the sides
+ * they hang on (a ring through `a` is one side), the largest kept where it is and each other side that may move (`movable`) turned
+ * about `a` rigidly - one side alone to the bisector of the larger angle the rest leaves it, or two, set 120 degrees off the
+ * largest in their own order or swapped; at a ring atom, its bonds out turned together onto the bisector of its ring bonds, or one
+ * of two set across the bisector from the other. Then each of those with a side so turned flipped over its own bond, too.
+ */
+function restoring(mol: Molecule, here: ReadonlySet<number>, pos: Grown, a: number, movable: (side: readonly number[]) => boolean): Grown[] {
+  const at = pos.get(a)!;
+  const nb = mol.neighbours[a].filter((b) => here.has(b));
+  if (nb.length < 2 || nb.length > 4) return [];
+  const way = (b: number) => Math.atan2(pos.get(b)!.y - at.y, pos.get(b)!.x - at.x);
+  // the sides: each neighbour's, those that meet one
+  const sides: { nb: number[]; atoms: number[] }[] = [];
+  for (const b of nb) {
+    if (sides.some((s) => s.nb.includes(b))) continue;
+    const atoms = sideAtoms(mol, a, b);
+    sides.push({ nb: nb.filter((c) => atoms.includes(c)), atoms });
+  }
+  if (sides.length < 2) return [];
+  const largest = sides.reduce((m, s) => (s.atoms.length > m.atoms.length ? s : m));
+  const sideOf = (b: number) => sides.find((s) => s.nb.includes(b))!;
+  const free = (s: (typeof sides)[number]) => s !== largest && movable(s.atoms);
+  // the bisector of the larger angle between two bonds (on the side of `toward` where they lie in one line)
+  const bisector = (p: number, q: number, toward: number) => {
+    const bx = -(Math.cos(p) + Math.cos(q));
+    const by = -(Math.sin(p) + Math.sin(q));
+    if (Math.hypot(bx, by) > 1e-6) return Math.atan2(by, bx);
+    return Math.sin(toward - p) >= 0 ? p + Math.PI / 2 : p - Math.PI / 2;
+  };
+  // each set of turns: a side's turn, by side
+  const plans: Map<(typeof sides)[number], number>[] = [];
+  const plan = (turns: [(typeof sides)[number], number][]) => {
+    const moved = turns.filter(([, t]) => Math.abs(wrap(t)) > 1e-9);
+    if (!moved.length || moved.some(([s]) => !free(s))) return;
+    plans.push(new Map(moved.map(([s, t]) => [s, wrap(t)])));
+  };
+  const ringBonds = nb.filter((b) => mol.ringBonds.has(a < b ? `${a},${b}` : `${b},${a}`));
+  const outs = nb.filter((b) => !ringBonds.includes(b) && mol.el[b] !== "H");
+  if (ringBonds.length === 2 && outs.length >= 1 && outs.length <= 2) {
+    // a ring atom: its bonds out on the bisector of the larger angle between its ring bonds
+    const [p, q] = ringBonds.map(way);
+    const mean = Math.atan2(outs.reduce((s, b) => s + Math.sin(way(b)), 0), outs.reduce((s, b) => s + Math.cos(way(b)), 0));
+    const bis = bisector(p, q, mean);
+    const ring = sideOf(ringBonds[0]);
+    if (outs.every((b) => sideOf(b) !== ring)) {
+      plan(outs.map((b) => [sideOf(b), bis - mean]));
+      if (outs.length === 2 && sideOf(outs[0]) !== sideOf(outs[1])) {
+        plan([[sideOf(outs[0]), 2 * bis - way(outs[1]) - way(outs[0])]]);
+        plan([[sideOf(outs[1]), 2 * bis - way(outs[0]) - way(outs[1])]]);
+      }
+      // (or the ring turned whole about it, where the ring is the smaller side)
+      plan([[ring, mean - bis]]);
+    }
+  }
+  if (nb.length === 3) {
+    // a trigonal atom: 120 degrees between each two of its bonds
+    const k = sideOf(nb[0]) === largest ? nb[0] : sideOf(nb[1]) === largest ? nb[1] : nb[2];
+    const [o1, o2] = nb.filter((b) => b !== k);
+    // (the other two in their order round the atom from it)
+    const ccw = (b: number) => (((way(b) - way(k)) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const [first, second] = ccw(o1) <= ccw(o2) ? [o1, o2] : [o2, o1];
+    const [s1, s2] = [sideOf(first), sideOf(second)];
+    if (s1 !== s2 && s1 !== largest && s2 !== largest) {
+      const ideal = way(k);
+      plan([
+        [s1, ideal + (2 * Math.PI) / 3 - way(first)],
+        [s2, ideal + (4 * Math.PI) / 3 - way(second)],
+      ]);
+      plan([
+        [s1, ideal + (4 * Math.PI) / 3 - way(first)],
+        [s2, ideal + (2 * Math.PI) / 3 - way(second)],
+      ]);
+    }
+    for (const [o, rest] of [
+      [first, [k, second]],
+      [second, [k, first]],
+    ] as const) {
+      const s = sideOf(o);
+      if (rest.some((b) => sideOf(b) === s)) continue;
+      plan([[s, bisector(way(rest[0]), way(rest[1]), way(o)) - way(o)]]);
+    }
+    // (a side holding two of its bonds - a ring through it - turned whole: the third bond onto the bisector of its two)
+    for (const s of sides) {
+      if (s.nb.length !== 2) continue;
+      const o = nb.find((b) => !s.nb.includes(b))!;
+      plan([[s, way(o) - bisector(way(s.nb[0]), way(s.nb[1]), way(o))]]);
+    }
+  }
+  const out: Grown[] = [];
+  const flipped: Grown[] = [];
+  for (const turns of plans) {
+    const trial = new Map(pos);
+    for (const [s, t] of turns) turnSide(trial, s.atoms, at, t);
+    out.push(trial);
+    // (and each side turned that hangs on one bond, flipped over it: one, or both)
+    const flippable = [...turns.keys()].filter((s) => s.nb.length === 1 && s.atoms.length > 1);
+    for (let mask = 1; mask < 1 << flippable.length; mask++) {
+      const f = new Map(trial);
+      flippable.forEach((s, i) => {
+        if (!(mask & (1 << i))) return;
+        const pb = f.get(s.nb[0])!;
+        for (const v of s.atoms) if (v !== s.nb[0]) f.set(v, mirror(f.get(v)!, at, pb));
+      });
+      flipped.push(f);
+    }
+  }
+  return [...out, ...flipped];
+}
+
 export function scorer(
   mol: Molecule,
   piece: number[],
@@ -3177,10 +3569,25 @@ export function scorer(
     const t = mol.tetra.get(a);
     return t && { neighbours: t.neighbours.map((b) => (b < 0 ? -1 : index.get(b)!)), volume: t.volume };
   });
+  const sides = piece.map((a) => mol.input.atoms[a]?.labelSide);
+  // (each label on an upright bond read the way it runs into less - HO, or OH - as the drawing will be: `readingsChosen`)
+  const readings = (pos: Grown) =>
+    readingsChosen({
+      x: piece.map((a) => pos.get(a)!.x),
+      y: piece.map((a) => pos.get(a)!.y),
+      edges,
+      elements,
+      hydrogens,
+      sides,
+      labelled,
+      perspective,
+      depth: depths,
+    });
   const metrics = (pos: Grown) =>
     layoutMetrics({
       x: piece.map((a) => pos.get(a)!.x),
       y: piece.map((a) => pos.get(a)!.y),
+      reads: readings(pos),
       edges,
       orders,
       straight: piece.map((a) => mol.straight.has(a)),
@@ -3189,7 +3596,7 @@ export function scorer(
       charges,
       fourForm,
       onward,
-      sides: piece.map((a) => mol.input.atoms[a]?.labelSide),
+      sides,
       labelled,
       rings,
       cisTrans,
@@ -3210,11 +3617,11 @@ export function scorer(
       // (the angle instruments weigh nothing: not read among the search's candidates)
       bends: false,
     });
-  return Object.assign((pos: Grown) => metrics(pos).score, { metrics });
+  return Object.assign((pos: Grown) => metrics(pos).score, { metrics, readings });
 }
 
-/** A piece's measure, as one number, and as each of its measures. */
-type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetrics };
+/** A piece's measure, as one number, and as each of its measures; and which way its labels read (`readingsChosen`, by the piece's order). */
+type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetrics; readings: (pos: Grown) => ("left" | "right" | undefined)[] };
 
 /**
  * A drawing's faults: atoms on each other, bonds crossing, an atom on a
@@ -3226,6 +3633,13 @@ type Scorer = ((pos: Grown) => number) & { metrics: (pos: Grown) => LayoutMetric
  * steer it off.
  */
 const faultsIn = (m: LayoutMetrics) => m.overlaps + m.crossings + m.clashes;
+
+/**
+ * A drawing's faults as the instruments count them (scripts/layout/compare.ts): its `faultsIn` and each label's H in the way
+ * (`LayoutMetrics.hydrogensInTheWay`) - and before all of them what it misstates (`flawsIn`). Read only where the drawing is
+ * read so (`drawnFlaws`).
+ */
+const faultsRead = (m: LayoutMetrics) => flawsIn(m) + m.hydrogensInTheWay;
 
 /**
  * What a drawing gets wrong, in order: first what it misstates - a double

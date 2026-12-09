@@ -8,6 +8,8 @@ import { kekuleOrders } from "../../../../lib/chem/kekulize";
 import { readSmiles } from "../../../../lib/chem/smiles";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
+import { seenPlaces } from "../projections/chair";
+import { haworthDrawing } from "../projections/haworth";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { cleanUp, CleanUpRefused, CleanUpSuperseded, failureSaid, fragmentOf, fragmentsHolding, fragmentsOf, laidOut, partFormula, partOf, runsAsCame } from "./cleanUp";
@@ -1191,5 +1193,47 @@ describe("a Clean-up the chemist's own edit overtakes", () => {
   it("still says any other failure", () => {
     expect(failureSaid(new Error("no room"))).toBe("Clean-up failed: no room");
     expect(failureSaid("odd")).toBe("Clean-up failed: odd");
+  });
+});
+
+describe("a label on an upright bond, read by Clean-up", () => {
+  // (phorbol, laid out as Clean-up lays it out: its C-9 OH stands upright, its H written rightward running into the drawing)
+  const phorbol = () => flatDrawing(fromSmiles("C[C@@H]1[C@H]([C@@]2([C@@H](C2(C)C)[C@H]3[C@]1([C@@H]4C=C(C(=O)[C@]4(CC(=C3)CO)O)C)O)O)O"));
+  const readings = (m: Model) => m.atoms.flatMap((a) => (a.reads ? [[a.id, a.el, a.reads]] : []));
+
+  it("reads HO where the H written rightward would run into the drawing, and lets go of a reading where leftward runs into more", async () => {
+    const { store } = canvas(phorbol());
+    await cleanUp(store);
+    expect(readings(store.getState().model)).toEqual([[24, "O", "left"]]);
+    // (every OH put to read leftward beforehand: the one it clears kept, the rest read as their bonds decide)
+    const m = phorbol();
+    const all = canvas({ ...m, atoms: m.atoms.map((a) => (a.el === "O" ? { ...a, reads: "left" as const } : a)) });
+    await cleanUp(all.store);
+    expect(readings(all.store.getState().model)).toEqual([[24, "O", "left"]]);
+  });
+
+  it("never overrides a side the chemist set", async () => {
+    const m = phorbol();
+    const { store } = canvas({ ...m, atoms: m.atoms.map((a) => (a.id === 24 ? { ...a, labelSide: "right" as const } : a)) });
+    await cleanUp(store);
+    const o = store.getState().model.atoms.find((a) => a.id === 24)!;
+    expect([o.labelSide, o.reads]).toEqual(["right", undefined]);
+  });
+
+  it("reads none of a Haworth ring's labels, which keep their own rule", async () => {
+    const d = haworthDrawing({ at: { x: 0, y: 0 }, size: 6, firstId: 1, firstBondId: 1 });
+    const model: Model = { atoms: [...d.atoms], bonds: [...d.bonds] };
+    const p = seenPlaces(d, 2).find((q) => q.free.kind === "up")!;
+    model.atoms.push({ id: 50, x: p.place.x, y: p.place.y, r: 0.9, el: "C" } as Model["atoms"][number]);
+    model.bonds.push({ id: 250, a: d.atoms[2].id, b: 50, order: 1 } as Model["bonds"][number]);
+    const { store } = canvas(model);
+    const st = () => store.getState();
+    st().beginLabelEdit(50, "");
+    st().setLabelEditValue("OH");
+    st().commitLabelEdit("OH");
+    expect(st().model.atoms.find((a) => a.id === 50)!.reads).toBe("left");
+    await cleanUp(store, 50);
+    // (as before: Clean-up's layout lets the ring's reading go, and puts none of its own on the ring's labels)
+    expect(readings(st().model)).toEqual([]);
   });
 });

@@ -73,6 +73,11 @@ export type Geometry = {
   hydrogens?: readonly number[];
   /** The side each atom's label runs to where the chemist set it (`LayoutAtom.labelSide`): its H, or its name, there. */
   sides?: readonly (LabelSide | undefined)[];
+  /**
+   * Which way each label reads where its one bond is upright, where it is put to (lib/chem/layout2d `Atom.reads`): HO or OH, H2N
+   * or NH2. Measured as the page draws it; under a side the chemist set.
+   */
+  reads?: readonly ("left" | "right" | undefined)[];
   /** Each atom's formal charge, where given: a four-coordinate metal's oxidation state is counted with it. */
   charges?: readonly number[];
   /** A four-bond metal's form as the chemist drew it, where it is kept (`LayoutAtom.fourForm`): over the form chosen. */
@@ -267,6 +272,12 @@ export type LayoutMetrics = {
    * (`bisectorMisses`). Read, not scored: 0 where not read (`Geometry.bends`).
    */
   bisectorMiss: number;
+  /**
+   * How many labels' H's run into another label, an atom or a bond, where the drawing sets them (the crowding `hydrogenRoom` weighs):
+   * a fault, one each, as an atom on a bond is - an H the layout found no room for, its angles kept. Read, not scored: 0 where not
+   * read (`Geometry.bends`).
+   */
+  hydrogensInTheWay: number;
   /** All of it in one number, lower better, for putting layouts in order. */
   score: number;
 };
@@ -303,6 +314,7 @@ export const SCORE_WEIGHTS = {
   // (read and reported, weighing nothing: a weight here would change every drawing)
   trigonalBend: 0,
   bisectorMiss: 0,
+  hydrogensInTheWay: 0,
 } as const;
 
 /**
@@ -582,6 +594,83 @@ export function hydrogenWritten(h: { x: number; y: number }, hs: number): { x: n
 
 /** How wide an H's count (the 2 of NH2) is, in bond lengths. */
 export const HYDROGEN_COUNT = 0.3;
+
+/** How far from upright a label's one bond may lean and the label still read either way (lib/chem/layout2d, names `UPRIGHT`). */
+const UPRIGHT_SIN = Math.sin((10 * Math.PI) / 180);
+
+/**
+ * The atoms whose label could read either way: an element's label with H (OH, NH2, SH), its one bond upright, no side set by
+ * the chemist, neither it nor its neighbour drawn in depth or in perspective (a Haworth ring's, a chair's: their own rule).
+ */
+function readsEitherWay(g: Geometry, a: number, neighbours: readonly (readonly number[])[]): boolean {
+  if (!g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.sides?.[a]) return false;
+  const el = g.elements?.[a];
+  if (!el || el === "C" || isName(el) || neighbours[a].length !== 1) return false;
+  const b = neighbours[a][0];
+  if (g.depth?.[a] != null || g.depth?.[b] != null || g.perspective?.[a] || g.perspective?.[b]) return false;
+  const dx = g.x[b] - g.x[a];
+  const dy = g.y[b] - g.y[a];
+  return Math.abs(dx) <= Math.hypot(dx, dy) * UPRIGHT_SIN;
+}
+
+/** Each atom's neighbours by the drawing's bonds. */
+function neighboursOf(g: Geometry): number[][] {
+  const out = g.x.map(() => [] as number[]);
+  for (const [p, q] of g.edges) {
+    out[p].push(q);
+    out[q].push(p);
+  }
+  return out;
+}
+
+/** The sides the labels are measured with: the chemist's, and where none, the way a label on an upright bond is put to read. */
+function sidesRead(g: Geometry): (LabelSide | undefined)[] {
+  const neighbours = neighboursOf(g);
+  return g.x.map((_, a) => g.sides?.[a] ?? (g.reads?.[a] && readsEitherWay(g, a, neighbours) ? g.reads[a] : undefined));
+}
+
+/**
+ * Which way each label that could read either way (`readsEitherWay`) reads best in a drawing: leftward (HO, H2N) where its H
+ * there runs into fewer atoms, bonds, names and other labels' H than rightward (OH, NH2), as the drawing measures them
+ * (`hydrogensInTheWay`); rightward, as the page draws it unset, otherwise - and as given (`Geometry.reads`) where it is. A
+ * crowding cleared so moves no atom: the layout's scorer reads every drawing so, and its last step reads the finished one so
+ * before it straightens a bent angle (engine `straightened`).
+ */
+export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
+  const L = 1;
+  const neighbours = neighboursOf(g);
+  const either = g.x.map((_, a) => !g.reads?.[a] && readsEitherWay(g, a, neighbours));
+  const out: ("left" | "right" | undefined)[] = g.x.map((_, a) => g.reads?.[a]);
+  if (!either.some(Boolean)) return out;
+  const way = (a: number, b: number) => {
+    const d = Math.hypot(g.x[b] - g.x[a], g.y[b] - g.y[a]) || 1;
+    return { x: (g.x[b] - g.x[a]) / d, y: (g.y[b] - g.y[a]) / d };
+  };
+  // (the other labels' H where they stand, and the names' letters)
+  const spots = g.x.flatMap((_, a) => {
+    if (either[a] || !g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.elements?.[a] === "C" || !neighbours[a].length) return [];
+    const side = g.sides?.[a] ?? (g.reads?.[a] && readsEitherWay(g, a, neighbours) ? g.reads[a] : undefined);
+    const w = hydrogenWritten(hydrogenSpot(neighbours[a].map((b) => way(a, b)), side), g.hydrogens![a]);
+    return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L }];
+  });
+  const names = g.elements?.some((e) => isName(e)) ? [...namesLaid({ x: g.x, y: g.y, edges: g.edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}), ...(g.reads ? { reads: g.reads } : {}) }, L).values()].map((v) => v.box) : [];
+  const runsInto = (a: number, side: "left" | "right") => {
+    const w = hydrogenWritten(hydrogenSpot([way(a, neighbours[a][0])], side), g.hydrogens![a]);
+    const h = { x: g.x[a] + w.x * L, y: g.y[a] + w.y * L };
+    let count = 0;
+    for (let b = 0; b < g.x.length; b++) {
+      if (b !== a && hydrogenRunsInto({ x: (g.x[b] - h.x) / L, y: (g.y[b] - h.y) / L }, !!g.labelled?.[b], w.count)) count++;
+    }
+    for (const o of spots) if (Math.abs(h.x - o.x) < 0.6 * L && Math.abs(h.y - o.y) < 0.55 * L) count++;
+    for (const [p, q] of g.edges) {
+      if (p !== a && q !== a && pointToSegment(h.x, h.y, g.x[p], g.y[p], g.x[q], g.y[q]) < 0.3 * L) count++;
+    }
+    for (const box of names) if (atomDepth(box, h, true, L) > 0) count++;
+    return count;
+  };
+  for (let a = 0; a < g.x.length; a++) if (either[a] && runsInto(a, "left") < runsInto(a, "right")) out[a] = "left";
+  return out;
+}
 
 /**
  * Whether an atom `d` off a label's H (in bond lengths, y up) is where the
@@ -1040,7 +1129,9 @@ function sortedBy(from: Int32Array | null, count: number, key: ArrayLike<number>
   return out;
 }
 
-export function layoutMetrics(g: Geometry): LayoutMetrics {
+export function layoutMetrics(given: Geometry): LayoutMetrics {
+  // (a label put to read one way on its upright bond is measured as the page draws it: as if its side were set so)
+  const g = given.reads ? { ...given, sides: sidesRead(given) } : given;
   const { x, y, edges } = g;
   const n = x.length;
   // (a bond, or any pair of atoms, by a number: a string would be built
@@ -1249,7 +1340,9 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
   // a crowding each - the layout moves a bond to clear it where it can
   // (untangle), but never buys that with a bond crossing another.
   const hydrogenRoom = g.hydrogenRoom ?? 0.25;
-  if (g.labelled && g.hydrogens && hydrogenRoom > 0) {
+  // (and each such H counted, where the drawing is read: `hydrogensInTheWay`)
+  let hydrogensInTheWay = 0;
+  if (g.labelled && g.hydrogens && (hydrogenRoom > 0 || g.bends !== false)) {
     // (its count after it where it follows its symbol, or is under or over it)
     const spots: { a: number; x: number; y: number; count: boolean }[] = [];
     for (let a = 0; a < n; a++) {
@@ -1281,7 +1374,10 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
           : pointToSegment(h.x, h.y, x[p], y[p], x[q], y[q]) < 0.3 * L;
         if (near) crowded = true;
       }
-      if (crowded) crowdedLabels += hydrogenRoom;
+      if (crowded) {
+        crowdedLabels += hydrogenRoom;
+        hydrogensInTheWay++;
+      }
     }
   }
   // and a bond between two labels that their letters all but cover - Pd and
@@ -2297,6 +2393,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
     // (read once of a whole drawing, not among a search's candidates: they weigh nothing)
     trigonalBend: g.bends === false ? 0 : trigonalBends(g).largest,
     bisectorMiss: g.bends === false ? 0 : bisectorMisses(g).largest,
+    hydrogensInTheWay: g.bends === false ? 0 : hydrogensInTheWay,
   };
   const score = Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
   return { ...measures, score };

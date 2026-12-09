@@ -667,9 +667,9 @@ export type Relayout = {
   /**
    * Each atom moved: where to; its depth and whether it is a centre in space; whether its metal's arrangement is not given; and, a centre
    * of a projection laid flat whose group its reading could not place (lib/chem/perception/projection/depth), why its configuration is
-   * not given.
+   * not given; and, its label on an upright bond, which way it reads (Atom `reads`; none: as its bonds decide).
    */
-  atoms: { id: number; x: number; y: number; z?: number; stereoCentre?: boolean; arrangementOpen?: boolean; configurationOpen?: string }[];
+  atoms: { id: number; x: number; y: number; z?: number; stereoCentre?: boolean; arrangementOpen?: boolean; configurationOpen?: string; reads?: "left" | "right" }[];
   bonds: (Pick<Bond, "id" | "stereo" | "narrow"> & { display?: Bond["display"] })[];
   /** H atoms to add, each bonded to `on`, the bond wedged as given. */
   added?: {
@@ -705,7 +705,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     if (gone.has(a.id)) return [];
     const p = to.get(a.id);
     if (!p) return [a];
-    if (p.x === a.x && p.y === a.y && p.z === a.z && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && !a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
+    if (p.x === a.x && p.y === a.y && p.z === a.z && !!p.stereoCentre === !!a.stereoCentre && !a.chargeAt && !a.stereoAt && p.reads === a.reads && !p.arrangementOpen && !p.configurationOpen) return [a];
     changed = true;
     const { z: _z, stereoCentre: _c, chargeAt: _q, stereoAt: _s, reads: _r, ...rest } = a;
     return [
@@ -715,6 +715,7 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
         y: p.y,
         ...(p.z != null ? { z: p.z } : {}),
         ...(p.stereoCentre ? { stereoCentre: true } : {}),
+        ...(p.reads ? { reads: p.reads } : {}),
       },
     ];
   });
