@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FRAMES, grow, sidesOf } from "./assemble";
-import { layout2D, measureLaidOut, roomForHydrogens, scorer } from "./engine";
+import { bendMeter, drawnFlaws, layout2D, measureLaidOut, roomForHydrogens, scorer, straightened } from "./engine";
 import { misreadCentres, turnedDoubleBonds } from "./readBack";
 import { macrocycleShape } from "./macrocycle";
 import { hydrogenSpot, LABEL_VERTEX, labelsCrowding, layoutMetrics } from "./metrics";
@@ -1399,4 +1399,82 @@ describe("an allene's axis drawn by a wedge only where it sets something", () =>
   it("2-methylpenta-2,3-diene and cyclohexylideneallene given an axis - an end of two alike groups: no wedge, none read", () => {
     for (const smiles of ["CC(C)=[C@]=CC", "CC=[C@]=C1CCCCC1"]) expect(drawn(smiles), smiles).toEqual({ wedges: 0, axes: 0 });
   });
+});
+
+describe("the last step straightens a trigonal atom and a ring atom's bonds out, where nothing comes into the way for it", () => {
+  /** The angles round atom `a`, in degrees, smallest first. */
+  const anglesAt = (p: ReadonlyMap<number, { x: number; y: number }>, a: number, around: number[]) => {
+    const ways = around.map((b) => Math.atan2(p.get(b)!.y - p.get(a)!.y, p.get(b)!.x - p.get(a)!.x)).sort((u, v) => u - v);
+    return ways.map((w, i) => (((i + 1 < ways.length ? ways[i + 1] : ways[0] + 2 * Math.PI) - w) * 180) / Math.PI).sort((u, v) => u - v);
+  };
+  // butanoic acid's carboxyl carbon 1 drawn bent - its C=O at 90 degrees, its OH at -60, its chain at 180: 90 / 120 / 150 - and,
+  // where asked, a lone atom standing where its C=O's O would go at 60 degrees
+  const acid = (blocked: boolean) => {
+    const input: LayoutInput = {
+      atoms: [{ el: "C" }, { el: "C" }, { el: "O" }, { el: "O", hs: 1 }, { el: "C" }, ...(blocked ? [{ el: "C" }] : [])],
+      bonds: [
+        { a: 0, b: 1, order: 1 },
+        { a: 1, b: 2, order: 2 },
+        { a: 1, b: 3, order: 1 },
+        { a: 0, b: 4, order: 1 },
+      ],
+    };
+    const pos = new Map([
+      [0, { x: -1, y: 0 }],
+      [1, { x: 0, y: 0 }],
+      [2, { x: 0, y: 1 }],
+      [3, { x: 0.5, y: -0.866 }],
+      [4, { x: -1.5, y: 0.866 }],
+      ...(blocked ? [[5, { x: 0.5, y: 0.866 }] as [number, { x: number; y: number }]] : []),
+    ]);
+    const mol = perceive(input);
+    const piece = [...pos.keys()];
+    const flaws = drawnFlaws(mol, piece, [], [], () => true);
+    const bend = bendMeter(mol, piece, [], [], () => true);
+    return { mol, piece, pos, flaws, bend, done: straightened(mol, piece, pos, flaws, bend, () => true) };
+  };
+
+  it("sets a carboxyl carbon bent by 30 degrees back to 120 / 120 / 120, its chain where it was", () => {
+    const { pos, flaws, bend, done } = acid(false);
+    expect(bend(pos)).toBeCloseTo(30, 6);
+    expect(bend(done)).toBeCloseTo(0, 6);
+    for (const t of anglesAt(done, 1, [0, 2, 3])) expect(t).toBeCloseTo(120, 6);
+    expect(flaws(done)[0]).toBe(0);
+    for (const a of [0, 1, 4]) expect(done.get(a)).toEqual(pos.get(a));
+  });
+
+  it("leaves the bend where every move that would set it right puts an atom on an atom", () => {
+    const { pos, flaws, bend, done } = acid(true);
+    expect(flaws(pos)[0]).toBe(0);
+    expect(bend(done)).toBeCloseTo(30, 6);
+    for (const [a, p] of pos) expect(done.get(a)).toEqual(p);
+  });
+
+  it("never moves the largest side of an atom, nor a side that may not move: the bend stays where only those would set it right", () => {
+    const { mol, piece, pos, flaws, bend } = acid(false);
+    // (the C=O's O held where it is, 90 degrees from the chain: the OH alone set on the bisector leaves 135 / 135 / 90, no straighter)
+    const held = straightened(mol, piece, pos, flaws, bend, (side) => !side.includes(2));
+    for (const [a, p] of pos) expect(held.get(a)).toEqual(p);
+    expect(bend(held)).toBeCloseTo(30, 6);
+  });
+});
+
+describe("the passes keep a drawing clear, and the last step leaves it no more bent than it measures", () => {
+  // (avoiding overlaps comes first, as the maintainer ruled: each of these is drawn with nothing in the way - no atom on an atom
+  //  or on a bond, no crossing, no label's H in the way - and bent by no more than it is today, in degrees at a trigonal atom and
+  //  off a ring atom's bisector: aspartame's ester carbon and oxytocin's ring stay bent where every move that would set them
+  //  right adds a fault, erythromycin's sugar on its ring where it would turn the sugar over)
+  const faults = (m: ReturnType<typeof measureLaidOut>) => m.overlaps + m.crossings + m.clashes + m.hydrogensInTheWay;
+  const bent = { Aspartame: [30, 0], POPC: [0, 0], Reserpine: [0, 0], Erythromycin: [0, 60], Oxytocin: [30, 30] } as const;
+  const time = { Aspartame: 100, POPC: 420, Reserpine: 230, Erythromycin: 1_500, Oxytocin: 830 } as const;
+
+  for (const [name, [trigonal, bisector]] of Object.entries(bent) as [keyof typeof bent, readonly [number, number]][]) {
+    it(`draws ${name} with nothing in the way, ${trigonal} degrees off at a trigonal atom and ${bisector} off a ring atom's bisector at most`, () => {
+      const input = fromSmiles(benchmark.molecules.find((m) => m.name === name)!.smiles);
+      const m = measureLaidOut(input, layout2D(input));
+      expect(faults(m)).toBe(0);
+      expect(m.trigonalBend).toBeLessThan(trigonal + 1e-6);
+      expect(m.bisectorMiss).toBeLessThan(bisector + 1e-6);
+    }, time[name] > 250 ? measured(time[name]) : undefined);
+  }
 });

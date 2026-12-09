@@ -1197,23 +1197,23 @@ describe("a Clean-up the chemist's own edit overtakes", () => {
 });
 
 describe("a label on an upright bond, read by Clean-up", () => {
-  // (cortisol, laid out as Clean-up lays it out: its C-21 OH stands upright, its H written rightward on the bond beside it)
-  const cortisol = () => flatDrawing(fromSmiles("C[C@]12CCC(=O)C=C1CC[C@@H]3[C@@H]2[C@H](C[C@]4([C@H]3CC[C@@]4(C(=O)CO)O)C)O"));
+  // (phorbol, laid out as Clean-up lays it out: its C-9 OH stands upright, its H written rightward running into the drawing)
+  const phorbol = () => flatDrawing(fromSmiles("C[C@@H]1[C@H]([C@@]2([C@@H](C2(C)C)[C@H]3[C@]1([C@@H]4C=C(C(=O)[C@]4(CC(=C3)CO)O)C)O)O)O"));
   const readings = (m: Model) => m.atoms.flatMap((a) => (a.reads ? [[a.id, a.el, a.reads]] : []));
 
   it("reads HO where the H written rightward would run into the drawing, and lets go of a reading where leftward runs into more", async () => {
-    const { store } = canvas(cortisol());
+    const { store } = canvas(phorbol());
     await cleanUp(store);
     expect(readings(store.getState().model)).toEqual([[24, "O", "left"]]);
     // (every OH put to read leftward beforehand: the one it clears kept, the rest read as their bonds decide)
-    const m = cortisol();
+    const m = phorbol();
     const all = canvas({ ...m, atoms: m.atoms.map((a) => (a.el === "O" ? { ...a, reads: "left" as const } : a)) });
     await cleanUp(all.store);
     expect(readings(all.store.getState().model)).toEqual([[24, "O", "left"]]);
   });
 
   it("never overrides a side the chemist set", async () => {
-    const m = cortisol();
+    const m = phorbol();
     const { store } = canvas({ ...m, atoms: m.atoms.map((a) => (a.id === 24 ? { ...a, labelSide: "right" as const } : a)) });
     await cleanUp(store);
     const o = store.getState().model.atoms.find((a) => a.id === 24)!;
