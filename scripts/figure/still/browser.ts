@@ -207,7 +207,7 @@ export function startFailure(said: string): string {
   const all = said.trim();
   const line = all.split(/\r?\n/).find((l) => SANDBOX_LINE.test(l));
   if (line)
-    return `this machine does not let the browser make its sandbox (${line.trim().slice(0, 200)}). Use a browser installed from its maker's system package, which is allowed to, in place of a copy in a home folder, or ask for user namespaces to be allowed on this machine.`;
+    return `this machine does not let the browser make its sandbox (${line.trim().slice(0, 200)}). A browser installed from its maker's system package works where a copy in a home folder is refused.`;
   return all.slice(-500);
 }
 
