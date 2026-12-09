@@ -306,7 +306,10 @@ export const PYRAMID_VALENCE: ReadonlyMap<string, number> = new Map([
   ["Te", 6],
 ]);
 
-/** Each element's valence electrons, for those of the main groups the CIP's conventions and the lone pairs ask about (lib/chem/cip/prepare). */
+/**
+ * Each element's valence electrons, for those of the main groups the CIP's conventions and the lone pairs ask about (lib/chem/cip/prepare),
+ * and what a run of cumulated double bonds goes on through (stereo/runs `linearMiddle`).
+ */
 export const VALENCE_ELECTRONS: Record<string, number> = {
   H: 1,
   B: 3,

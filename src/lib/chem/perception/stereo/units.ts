@@ -94,8 +94,8 @@ export function blanksOf(g: SymmetryInput): Blank[] {
     if (!p.length || !q.length || !trigonal(b.a) || !trigonal(b.b) || inSmallRing(g, k)) return;
     out.push({ kind: "bond", at: k, refs: [p[0], q[0]], own: [b.a, b.b], sides: [p, q] });
   });
-  // (a run: from an end of one double bond through atoms of two to the other end of one - through a C or an N+ bonded by its two
-  //  double bonds alone, the readers' rule, ./runs `linear`: no blank of an axis where no reader reads one)
+  // (a run: from an end of one double bond through atoms of two to the other end of one - through an atom bonded by its two
+  //  double bonds alone that they leave with no lone pair, the readers' rule, ./runs `linearMiddle`: no blank of an axis where no reader reads one)
   const given = new Set([...(g.axes ?? []), ...(g.cumulated ?? [])].map((x) => [...x.atoms].sort((u, v) => u - v).join(",")));
   const linearRuns = runsOf({ atoms: g.atoms.map((a, i) => ({ el: element(i), charge: a.charge ?? 0 })), bonds: g.bonds }, "linear").all;
   for (const run of linearRuns) {
