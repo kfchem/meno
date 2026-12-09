@@ -18,16 +18,22 @@
  * are one group: written out with the place's atom marked on each, their configurations with them, one text (`canonicalWritten`) - a
  * map of the one onto the other, the rest kept, is then the swap; none, and no map keeps the place and takes one onto the other. Two
  * groups joined round it (a ring's two branches), or a text not wholly searched, are asked of one search of the whole structure.
+ *
+ * Two end chalcogens of one element on a P, As, Sb, S, Se or Te - each bonded to nothing else, their bonds single or double - are alike
+ * whatever their bonds, charges and hydrogens as drawn: they share them (../chalcogenEnds), so a phosphate diester's P, between its =O
+ * and its O-H or O(-), is no centre, as identity's own units say (lib/chem/identity `unitsOf`).
  */
 import { canonicalWritten, symmetryClasses, symmetryOrbits, type SymmetryInput } from "../symmetry";
+import { endElement, endsCentre, sharingEnd } from "../chalcogenEnds";
 import { runsThrough } from "./runs";
 import type { Alike } from "./compare";
 
 /**
  * The one test (`alikeIn`): whether two of the groups at `at` are alike, `besides` (its partner across a double bond, a cumulated run or
- * an axis) left out; and which pairs of them are, by atom (-1 a hydrogen not drawn), each pair once.
+ * an axis) left out; and which pairs of them are, by atom (-1 a hydrogen not drawn), each pair once. `complete` is false once a search
+ * asked has run out of steps before it found two groups alike: those it said were not may be.
  */
-export type AlikeTest = Alike & { pairs: (at: number, besides?: number) => (readonly [number, number])[] };
+export type AlikeTest = Alike & { pairs: (at: number, besides?: number) => (readonly [number, number])[]; complete: () => boolean };
 
 /** The structure with no configuration at all: its constitution. */
 const unconfigured = (g: SymmetryInput): SymmetryInput => ({
@@ -49,6 +55,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
   let classes: number[] | null = null;
   const constitution = () => (classes ??= symmetryClasses(unconfigured(g)));
   const known = new Map<string, (readonly [number, number])[]>();
+  let whole = true;
   // (the atoms reached from `root` not through `at`: the group `root` begins, where it holds no more than `GROUP_MOST`)
   const hanging = (at: number, root: number): Set<number> | null => {
     const seen = new Set([root]);
@@ -97,6 +104,16 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
     const out: (readonly [number, number])[] = [];
     const hs = g.atoms[at].hs ?? 0;
     if (hs >= 2) out.push([-1, -1]);
+    // (two ends of one element sharing their centre's double bonds, charges and hydrogens: alike as drawn, before any class is asked)
+    const sharing = endsCentre(g.atoms[at].el) ? near[at].filter((e) => groups.includes(e.to) && sharingEnd(g.atoms[e.to], e.order, near[e.to].length)) : [];
+    const ends = new Set<string>();
+    for (let i = 0; i < sharing.length; i++)
+      for (let j = i + 1; j < sharing.length; j++) {
+        const [x, y] = [sharing[i].to, sharing[j].to];
+        if (endElement(g.atoms[x].el) !== endElement(g.atoms[y].el)) continue;
+        out.push([x, y]);
+        ends.add(`${x},${y}`).add(`${y},${x}`);
+      }
     const c = groups.some((x, i) => groups.slice(i + 1).some((y) => constitution()[x] === constitution()[y])) ? constitution() : null;
     if (c) {
       // (the place's own configuration left out: its two senses are what is asked)
@@ -117,7 +134,7 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
       for (let i = 0; i < groups.length; i++)
         for (let j = i + 1; j < groups.length; j++) {
           const [x, y] = [groups[i], groups[j]];
-          if (c[x] !== c[y]) continue;
+          if (c[x] !== c[y] || ends.has(`${x},${y}`)) continue;
           pair = [x, y];
           // (each group alone where it hangs from `at`: alike where they write one text, not where they write two)
           const [gx, gy] = [hanging(at, x), hanging(at, y)];
@@ -138,14 +155,15 @@ export function alikeIn(g: SymmetryInput): AlikeTest {
           far.forEach((f, k) => marks.set(f, `far${k}`));
           groups.forEach((o, k) => o !== x && o !== y && marks.set(o, `near${k}`));
           const marked = { ...left, atoms: left.atoms.map((a, k) => (marks.has(k) ? { ...a, el: `${a.el}^\u0001${marks.get(k)}` } : a)) };
-          const { orbit } = symmetryOrbits(marked);
+          const { orbit, complete } = symmetryOrbits(marked);
           if (orbit[x] === orbit[y]) out.push([x, y]);
+          else if (!complete) whole = false;
         }
     }
     known.set(key, out);
     return out;
   };
-  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs });
+  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs, complete: () => whole });
 }
 
 /** The most atoms a group may hold to be written out on its own: a larger one is asked of the whole structure's search. */

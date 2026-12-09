@@ -287,7 +287,7 @@ export function groupsAlike(input: IdentityInput): AlikeTest {
       .pairs(a, b)
       .map(([x, y]) => [x < 0 ? -1 : (back[x] ?? -1), y < 0 ? -1 : (back[y] ?? -1)] as const);
   };
-  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs });
+  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs, complete: () => test?.complete() ?? true });
 }
 
 /**
