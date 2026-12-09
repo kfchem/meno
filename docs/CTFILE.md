@@ -311,7 +311,10 @@ alkylidenes =CHPh and =CH2, bound by a double bond. A label bonded to a
 metal binds it as the ligand does when it is expanded or written out: a
 neutral donor by a coordination bond from it (drawn, as before, as a plain
 line), an anionic one (acac's O, TsDPEN's sulfonamide N) by a bond, a pi
-system by a haptic bond to the star at its centre. A chiral ligand is
+system by a haptic bond to the star at its centre. Where it binds, it is
+neutral, its charge left to the bond drawn (acac's O, Cp*'s ring, dppf's
+iron and rings); a charge apart from where it binds is the ligand's own
+and kept: sSPhos is written with its sulfonate's O- and its Na+. A chiral ligand is
 given as one enantiomer, and named as one by its descriptor:
 (S,S)-DPEN, (R,R)-DPEN (see *Configurations* below). Each ligand's formula,
 and that each of its ring bonds is in a ring of five or six (cod's of
