@@ -107,11 +107,12 @@ async function mounted() {
   const c1 = st().addAtom(0, 0, "C");
   const c2 = st().addAtom(1.5, 0, "C");
   st().addBond(c1, c2);
-  const out: { shown: string | null; sayAbout?: (text: string, atoms: Iterable<number>) => void } = { shown: null };
+  const out: { shown: string | null; about?: readonly number[]; sayAbout?: (text: string, atoms: Iterable<number>) => void } = { shown: null };
   function Probe() {
     const [said, setSaid] = useState<string | null>(null);
-    const { shown, sayAbout } = useTiedSaying(doc, said, setSaid);
+    const { shown, sayAbout, about } = useTiedSaying(doc, said, setSaid);
     out.shown = shown;
+    out.about = about;
     out.sayAbout = sayAbout;
     return null;
   }
@@ -134,12 +135,15 @@ describe("the chemistry's line with a warning tied to a structure", () => {
     const { doc, st, out, atoms } = await mounted();
     await act(async () => out.sayAbout!("Clean-up left C2H6 as drawn: made-up words.", atoms));
     expect(out.shown).toBe("Clean-up left C2H6 as drawn: made-up words.");
+    // (the atoms it is about, while it is shown)
+    expect(out.about).toEqual(atoms);
     // (an edit elsewhere: still said)
     await act(async () => void st().addAtom(9, 9, "O"));
     expect(out.shown).toBe("Clean-up left C2H6 as drawn: made-up words.");
     await act(async () => void doc.undo());
     await act(async () => void doc.undo());
     expect(out.shown).toBeNull();
+    expect(out.about).toEqual([]);
     await act(async () => void doc.redo());
     expect(out.shown).toBe("Clean-up left C2H6 as drawn: made-up words.");
     // (a bond put on at one of its atoms: the structure is another now)

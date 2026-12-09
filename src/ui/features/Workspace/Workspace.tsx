@@ -64,7 +64,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, stereoOpenSaid, structureFromSmiles, withoutStereoOpen } from "./chem/fromSmiles";
+import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -495,7 +495,22 @@ function WorkspaceContent({
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
-  const { shown: chemShown, sayAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
+  //  where they are not on the page yet)
+  const sayOpen = useCallback(
+    (words: string, open: StereoOpen | undefined, had: ReadonlySet<number>) => {
+      const about = openCentresAmong(open, store.getState().model.atoms.filter((a) => !had.has(a.id)));
+      if (about.length) sayAbout(words, about);
+      else setChemError(words);
+    },
+    [store, sayAbout],
+  );
+  const [noticePointed, setNoticePointed] = useState(false);
+  // (the words gone, or about nothing: no pointer on them any more)
+  useEffect(() => {
+    if (!chemAbout.length) setNoticePointed(false);
+  }, [chemAbout]);
   // (a drag let go on this page and refused - a pair of chairs' junction that cannot be redrawn: said here, as a menu's refusal is)
   //  (only one refused since this page was shown: an older one is not said again)
   const dropSaid = useDropSaid();
@@ -1027,7 +1042,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, setChemError, openFilesAt, (structures, at) =>
+  const clip = useClipboardActions(store, (words, about) => (about?.length ? sayAbout(words, about) : setChemError(words)), openFilesAt, (structures, at) =>
     setCoords({
       structures,
       at,
@@ -1905,6 +1920,8 @@ function WorkspaceContent({
           layout
           {...RISE}
           role="alert"
+          onPointerEnter={a.key === "chem" ? () => setNoticePointed(true) : undefined}
+          onPointerLeave={a.key === "chem" ? () => setNoticePointed(false) : undefined}
           className="pointer-events-auto flex items-start gap-2 rounded-md border border-gh-line bg-white/95 shadow-sm px-3 py-2 text-xs text-gh-black"
         >
           <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
@@ -2237,9 +2254,10 @@ function WorkspaceContent({
               // (the plugin's drawing says what the SMILES does; the engine draws it - there, selected, as a paste is;
               // nothing, should this Quick Add have gone while it was read: utils/quickAddSmiles)
               const read = await structureFromSmiles(smiles, style);
-              // (and the stereo it leaves open, said as a paste of it says it)
+              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down)
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
-              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) setChemError(said);
+              const had = new Set(store.getState().model.atoms.map((a) => a.id));
+              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
             }}
             onNamed={(label) => {
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
@@ -2255,7 +2273,8 @@ function WorkspaceContent({
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
-              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) setChemError(said);
+              const had = new Set(store.getState().model.atoms.map((a) => a.id));
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) sayOpen(said, read.stereoOpen, had);
             }}
             onSaid={(words) => {
               if (here.current) setChemError(words);
@@ -3285,7 +3304,7 @@ function WorkspaceContent({
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
           {/* stereo drawn without a configuration, while Meno asks about it */}
-          <OpenStereo2D atoms={ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
+          <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
           <LabelTyping2D />
           {/* Words being written, in place */}

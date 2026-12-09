@@ -86,11 +86,28 @@ export function stereoOpenOf(open: { atoms?: unknown; bonds?: unknown; cumulated
   const inRuns = runs.reduce((k, r) => k + r.length, 0);
   const axes = runs.filter((r) => r.length % 2 === 0).length;
   const bonds = Math.max(0, all - inRuns) + runs.filter((r) => r.length % 2 === 1).length;
-  return centres || bonds || axes ? { centres, bonds, axes } : undefined;
+  const at = Array.isArray(open?.atoms) ? open.atoms.filter((i): i is number => Number.isInteger(i)) : [];
+  return centres || bonds || axes ? { centres, bonds, axes, at } : undefined;
 }
 
 /** How many stereocentres, double bonds and axes a structure read from text leaves without a configuration. */
-export type StereoOpen = { centres: number; bonds: number; axes?: number };
+export type StereoOpen = {
+  centres: number;
+  bonds: number;
+  axes?: number;
+  /** The stereocentres, by their place in the structure's atoms (the plugin's block lists them in the order of the drawing's own). */
+  at?: readonly number[];
+};
+
+/**
+ * The ids of the stereocentres `open` counts, among the atoms a paste or a put-down added to the page (`added`, in the order of the
+ * structure's own atoms) - none where an atom is not there, as when the structure has not been put down yet.
+ */
+export function openCentresAmong(open: StereoOpen | undefined, added: readonly { id: number }[]): number[] {
+  const at = open?.at ?? [];
+  const ids = at.map((i) => added[i]?.id);
+  return ids.every((id): id is number => id != null) ? ids : [];
+}
 
 /**
  * What a structure read from text is told to be, where it leaves stereo
