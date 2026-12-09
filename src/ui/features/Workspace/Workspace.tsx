@@ -166,7 +166,7 @@ import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
 import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver } from "../../../lib/doc/savers";
@@ -534,10 +534,13 @@ function WorkspaceContent({
       cleaningNow.current = true;
       setChemError(null);
       cleanUp(store, aroundAtom, flat, asked)
-        .catch((e: unknown) =>
-          // (what it left as drawn, named - the rest laid out: its own words, about those structures; anything else, a failure)
-          e instanceof CleanUpRefused ? sayAbout(e.message, e.atoms) : setChemError(`Clean-up failed: ${e instanceof Error ? e.message : String(e)}`),
-        )
+        .catch((e: unknown) => {
+          // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
+          //  by the chemist, nothing said; anything else, a failure)
+          if (e instanceof CleanUpRefused) return sayAbout(e.message, e.atoms);
+          const said = failureSaid(e);
+          if (said) setChemError(said);
+        })
         .finally(() => {
           cleaningNow.current = false;
         });

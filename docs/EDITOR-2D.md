@@ -2085,7 +2085,9 @@ All hover-based, as above.
   as magnified, at the style's length at its true size. The maintainer,
   2026-10-27. A structure Clean-up cannot lay out - its stereochemistry not
   kept, an atom put on another - is left as drawn and named by its formula
-  and why, the others laid out all the same, as one undo step.)
+  and why, the others laid out all the same, as one undo step. An undo, a
+  redo or any other edit made while Clean-up is still working ends it
+  quietly: nothing of it is applied and nothing is said.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
     part selected, Clean-up cleans the selected part). With two or more
     atoms or bonds of a structure selected, but not all of it,

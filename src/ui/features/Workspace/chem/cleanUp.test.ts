@@ -10,7 +10,7 @@ import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
-import { cleanUp, CleanUpRefused, fragmentOf, fragmentsHolding, fragmentsOf, laidOut, partFormula, partOf, runsAsCame } from "./cleanUp";
+import { cleanUp, CleanUpRefused, CleanUpSuperseded, failureSaid, fragmentOf, fragmentsHolding, fragmentsOf, laidOut, partFormula, partOf, runsAsCame } from "./cleanUp";
 import { overlapsMade, sameStereo } from "./engineLayout";
 import { degrees, drawingOf, forFlatReaders } from "./drawing";
 import { labelBox, labelSetOf } from "../../../../lib/chem/layout2d";
@@ -1166,3 +1166,30 @@ describe("a sandwich drawn by hand, a bond from the metal to each ring atom (the
   });
 });
 
+
+describe("a Clean-up the chemist's own edit overtakes", () => {
+  it("ends quietly where the structure changed under it: nothing said, nothing moved", async () => {
+    const { store } = canvas(model);
+    const asked = cleanUp(store);
+    store.getState().addAtom(50, 50);
+    const edited = store.getState().model;
+    await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
+    expect(store.getState().model).toBe(edited);
+    expect(failureSaid(await asked.catch((e) => e))).toBeNull();
+  });
+
+  it("ends quietly where an undo changed it", async () => {
+    const { doc, store } = canvas(model);
+    store.getState().addAtom(50, 50);
+    const asked = cleanUp(store);
+    doc.undo();
+    const undone = store.getState().model;
+    await expect(asked).rejects.toBeInstanceOf(CleanUpSuperseded);
+    expect(store.getState().model).toBe(undone);
+  });
+
+  it("still says any other failure", () => {
+    expect(failureSaid(new Error("no room"))).toBe("Clean-up failed: no room");
+    expect(failureSaid("odd")).toBe("Clean-up failed: odd");
+  });
+});
