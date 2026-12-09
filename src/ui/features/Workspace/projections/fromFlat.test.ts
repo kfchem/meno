@@ -148,6 +148,36 @@ describe("a flat six-ring drawn as a chair (Draw as chair)", () => {
     }
   }, measured(1000));
 
+  it("draws a ring phosphorus or a sulfoxide's sulfur the drawing leaves open as it draws an open carbon: its group equatorial on a wavy bond, read open before and after", () => {
+    // (by hand: a phosphine's P and a sulfoxide's S keep their configuration by their lone pair - they do not turn over as an amine's N
+    //  does - so 1,3-dimethylphosphinane and 3-methylthiane 1-oxide with C-3 alone given have a second centre the drawing leaves open,
+    //  the P or the S: cis and trans are two compounds, and a chair with the P's methyl or the S's O on a plain bond would state one.
+    //  Atom 2 is C-3, atom 6 the P or the S, atom 7 its group off the ring)
+    for (const s of ["C[C@@H]1CCCP(C)C1", "C[C@@H]1CCC[S+]([O-])C1"]) {
+      const { flat, chair } = drawn(s, 2);
+      expect(chair.bonds.filter((b) => b.stereo === "wavy").map((b) => [b.a, b.b].sort()), s).toEqual([[6, 7]]);
+      for (const m of [flat, chair]) {
+        const { input } = identityInputOf(m);
+        const index = new Map(m.atoms.map((a, i) => [a.id, i]));
+        expect([!!input.atoms[index.get(2)!].tetra, !!input.atoms[index.get(6)!].tetra], s).toEqual([true, false]);
+      }
+    }
+    // (the P given too: cis-1,3-dimethylphosphinane - written as cis-1,3-dimethylcyclohexane is, the P's lone pair where the carbon's H
+    //  is - diequatorial, trans one axial, as the carbon's)
+    expect(drawn("C[C@@H]1CCC[P@](C)C1", 2)).toMatchObject({ axial: 0, equatorial: 2 });
+    expect(drawn("C[C@@H]1CCC[P@@](C)C1", 2)).toMatchObject({ axial: 1, equatorial: 1 });
+  }, measured(1000));
+
+  it("draws a protonated amine's N as its free amine's: no centre of its own, its methyl equatorial on a plain bond", () => {
+    // (by hand: an N+ with an H gives its H up and takes one back, turning over as its amine does, so 1,3-dimethylpiperidinium with C-3
+    //  given has one centre, C-3, as 1,3-dimethylpiperidine has: nothing left open at the N, both methyls equatorial)
+    for (const s of ["C[C@@H]1CCC[NH+](C)C1", "C[C@@H]1CCCN(C)C1"]) {
+      const { chair, axial, equatorial } = drawn(s, 2);
+      expect(chair.bonds.filter((b) => b.stereo === "wavy"), s).toEqual([]);
+      expect({ axial, equatorial }, s).toEqual({ axial: 0, equatorial: 2 });
+    }
+  }, measured(1000));
+
   it("draws 4-methylcyclohexanol with a wedge on its OH alone - which sets nothing - with its methyl on a wavy bond, read as nothing given before and after", () => {
     const plain = drawnFromSmiles("CC1CCC(O)CC1");
     const o = plain.atoms.find((a) => a.el === "O")!;
@@ -174,6 +204,15 @@ describe("a flat six-ring drawn as a chair (Draw as chair)", () => {
     expect(chairFromFlat(drawnFromSmiles("CC1CCC(C)CC1"), 2)).toEqual({ refused: NOT_DRAWN });
     expect(chairFromFlat(drawnFromSmiles("CC(C)(C)C1CCC(O)CC1"), 5)).toEqual({ refused: NOT_DRAWN });
     expect(chairFromFlat(drawnFromSmiles("OC1C(O)C(O)C(O)C(O)C1O"), 2)).toEqual({ refused: NOT_DRAWN });
+    // (so too where one of the two is a ring P or a sulfoxide's S, kept by its lone pair: 1,4-dimethylphosphinane and 4-methylthiane
+    //  1-oxide drawn with no wedge are cis or trans as 1,4-dimethylcyclohexane is - a chair with both groups equatorial would say trans)
+    expect(chairFromFlat(drawnFromSmiles("CC1CCP(C)CC1"), 2)).toEqual({ refused: NOT_DRAWN });
+    expect(chairFromFlat(drawnFromSmiles("CC1CC[S+]([O-])CC1"), 2)).toEqual({ refused: NOT_DRAWN });
+    // (a ring P or S with one group, or two alike, is no centre: 1-methylphosphinane, thiane 1-oxide - drawn, nothing open)
+    expect(drawn("CP1CCCCC1", 2).chair.bonds.filter((b) => b.stereo === "wavy")).toEqual([]);
+    expect(drawn("[O-][S+]1CCCCC1", 2).chair.bonds.filter((b) => b.stereo === "wavy")).toEqual([]);
+    // (a thiane oxide drawn with its S=O has a double bond at a ring atom: not in this build, as a cyclohexanone)
+    expect(chairFromFlat(drawnFromSmiles("C[C@@H]1CCCS(=O)C1"), 2)).toBeNull();
     expect(chairFromFlat(drawnFromSmiles("O=C1CCCCC1"), 2)).toBeNull();
     expect(chairFromFlat(drawnFromSmiles("C1=CCCCC1"), 1)).toBeNull();
     expect(chairFromFlat(drawnFromSmiles("C1CCC2CCCC2C1"), 1)).toBeNull();
@@ -740,6 +779,15 @@ describe("Draw as chair as the page draws it: offered only where the page then d
     const { chair } = await chairAndBack(drawnFromSmiles("OC[C@H]1O[C@@](C)(O)[C@H](O)[C@@H](O)[C@@H]1O"), 3);
     expect(axialOf(chair)).toMatchObject({ axial: 1, equatorial: 5 });
   }, measured(6000));
+
+  it("draws a ring P and a sulfoxide's S the drawing leaves open as the page then draws them, the compound and its one descriptor kept through Flip chair and Draw flat", async () => {
+    // (1,3-dimethylphosphinane and 3-methylthiane 1-oxide, C-3 given, the P or the S open: offered before as a chair stating cis or
+    //  trans at it - the P's methyl, the S's O on a plain bond - and drawn by the page all the same, its guard reading no centre there)
+    for (const s of ["C[C@@H]1CCCP(C)C1", "C[C@@H]1CCC[S+]([O-])C1"]) {
+      const { chair, flipped } = await throughFlip(drawnFromSmiles(s), 2);
+      for (const m of [chair, flipped]) expect(m.bonds.filter((b) => b.stereo === "wavy").map((b) => [b.a, b.b].sort()), s).toEqual([[6, 7]]);
+    }
+  }, measured(10000));
 
   it("draws a 1,3,5-ring with a tert-butyl and two OH, one OH open, as the compound drawn: the given OH on the face its wedge says", async () => {
     // (refused before: the given OH sets nothing without the open one, and was put by its size, not by its wedge)
