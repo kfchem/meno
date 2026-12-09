@@ -3,7 +3,7 @@ import type { Molecule } from "../../../../lib/chem/molecule";
 import { valuesOf } from "../../../../lib/options";
 import { roleOptionsRole } from "../../../../lib/plugins/roles";
 import { chemWorker, rolePlugin } from "../../../../lib/roles/worker";
-import { stopWorker } from "../../../../lib/plugins/process";
+import type { ChemClient } from "../../../../lib/roles/client";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { useNotices } from "../../../notices";
 import type { EditorState, Model } from "../store/types";
@@ -32,12 +32,12 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
   const [mapping, setMapping] = useState<Mapping | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
 
-  const sideOf = useCallback(async (model: Model, pieces: number[][]): Promise<Side3D[]> => {
+  const sideOf = useCallback(async (model: Model, pieces: number[][], signal: AbortSignal): Promise<Side3D[]> => {
     const ids = pieces.flat();
     const st = store.getState();
     const out: Side3D[] = [];
     const blocks = blocksOf(model, ids);
-    let chem: Awaited<ReturnType<typeof chemWorker>> | null = null;
+    let chem: ChemClient | null = null;
     for (const block of blocks) {
       // (a molecule in 3D made from the structure, and still its: as it stands, the conformer shown)
       const atoms = new Set(block.atoms);
@@ -56,10 +56,10 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         });
         continue;
       }
-      chem ??= await chemWorker("conformers");
+      chem ??= (await chemWorker("conformers")).asking({ signal });
       const declared = rolePlugin("conformers")?.roleOptions.conformers ?? [];
       const options = valuesOf(declared, useAppSettings.getState().options[roleOptionsRole("conformers")]);
-      const [c] = await conformersOnPage(chem, await chemWorker("stereoisomers"), block, "one", options, useAppSettings.getState());
+      const [c] = await conformersOnPage(chem, (await chemWorker("stereoisomers")).asking({ signal }), block, "one", options, useAppSettings.getState());
       if (!c) throw new Error("A structure of the reaction has no 3D structure.");
       const m = moleculeOf(c, block);
       out.push({ molecule: { atoms: m.atoms, bonds: m.bonds }, drawnFrom: m.drawnFrom ?? [] });
@@ -92,17 +92,17 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
       const ids = [...reactants.flat(), ...products.flat()];
       const drawnAs = signatureOf(model, ids);
       setMapping({ arrowId, phase: "3d", since: Date.now(), searches: 0 });
-      // (stopped while its structures are made in 3D: the worker making them stopped - started afresh when next
-      // asked - and nothing goes on)
+      // (stopped while its structures are made in 3D: what the plugin was asked for them let go of - the worker on
+      // it stopped, started afresh for what else waits on it - and nothing goes on)
       let stopped = false;
-      const plugin = rolePlugin("conformers");
+      const stop = new AbortController();
       stopRef.current = () => {
         stopped = true;
-        if (plugin) void stopWorker(plugin.id, `${plugin.name} was stopped while it made a reaction's 3D structures`);
+        stop.abort();
       };
       try {
-        const rs = await sideOf(model, reactants);
-        const ps = await sideOf(model, products);
+        const rs = await sideOf(model, reactants, stop.signal);
+        const ps = await sideOf(model, products, stop.signal);
         if (stopped) throw new MappingStopped();
         setMapping((m) => (m && m.arrowId === arrowId ? { ...m, phase: "map", since: Date.now() } : m));
         const job = mapAtoms(
@@ -147,16 +147,16 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
    * made again.
    */
   const makeStructureMaps = useCallback(
-    async (before: number[], afters: number[][], place3d: (ids: number[]) => Promise<void>, replacing: readonly number[] = []) => {
+    async (before: number[], afters: number[][], place3d: (ids: number[], signal: AbortSignal) => Promise<void>, replacing: readonly number[] = []) => {
       if (!before.length || !afters.length) return;
       setChemError(null);
       const ids = [before, ...afters].flat();
       setMapping({ arrowId: ON_THE_PAGE, phase: "3d", since: Date.now(), searches: 0 });
       let stopped = false;
-      const plugin = rolePlugin("conformers");
+      const stop = new AbortController();
       stopRef.current = () => {
         stopped = true;
-        if (plugin) void stopWorker(plugin.id, `${plugin.name} was stopped while it made a map's 3D structures`);
+        stop.abort();
       };
       try {
         // (each structure in 3D on the page, where it has none: made as "3D structure" makes it, one conformer)
@@ -164,17 +164,17 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
           const st = store.getState();
           const atoms = new Set(structure);
           const has = st.molecules3d.some((m) => linkOf(m, st.model) === "live" && m.drawnFrom!.some((id) => id != null && atoms.has(id)));
-          if (!has) await place3d(structure);
+          if (!has) await place3d(structure, stop.signal);
           if (stopped) throw new MappingStopped();
         }
         const model = store.getState().model;
         const drawnAs = signatureOf(model, ids);
-        const rs = await sideOf(model, [before]);
+        const rs = await sideOf(model, [before], stop.signal);
         const made: ReturnType<typeof keptMap>[] = [];
         setMapping((m) => (m && m.arrowId === ON_THE_PAGE ? { ...m, phase: "map", since: Date.now() } : m));
         for (const after of afters) {
           if (stopped) throw new MappingStopped();
-          const ps = await sideOf(model, [after]);
+          const ps = await sideOf(model, [after], stop.signal);
           const job = mapAtoms(
             rs.map((s) => s.molecule as Molecule),
             ps.map((s) => s.molecule as Molecule),
