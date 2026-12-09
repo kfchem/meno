@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apartFrom, keepInView, keptBeside, seenBox } from "./keepInView";
+import { apartFrom, clearOfPort, keepInView, keptBeside, seenBox } from "./keepInView";
 
 const view = { x0: 0, x1: 100, y0: 0, y1: 50 };
 
@@ -90,5 +90,33 @@ describe("apartFrom", () => {
     const placed = apartFrom(button, handle, 8);
     expect(placed.x).toBe(97);
     expect(placed.y).toBeCloseTo(47 - Math.sqrt(60));
+  });
+});
+
+describe("clearOfPort", () => {
+  const port = { x: 20, y: 40 };
+  const natural = { x: 20, y: 62 };
+  it("stops a button brought down onto the port at the gap above it (a flat selection cut at the top)", () => {
+    // (brought down to 38, 2 below the port's middle; a gap of 8: it stands at 48)
+    expect(clearOfPort({ x: 20, y: 38 }, natural, port, 8)).toEqual({ x: 20, y: 48 });
+  });
+  it("counts the gap round, not straight down, where the button is a little across", () => {
+    // (a 3-4-5: 6 across, a gap of 10, so 8 up)
+    expect(clearOfPort({ x: 26, y: 40 }, natural, port, 10)).toEqual({ x: 26, y: 48 });
+  });
+  it("leaves a button clear of the port as it is (a tall selection: the port is far below)", () => {
+    const at = { x: 20, y: 47 };
+    expect(clearOfPort(at, natural, { x: 20, y: 10 }, 8)).toBe(at);
+    expect(clearOfPort(at, natural, { x: 40, y: 40 }, 8)).toBe(at);
+    expect(clearOfPort(at, natural, null, 8)).toBe(at);
+  });
+  it("stands the button above the view's edge where no clear place is inside it: out, moving on with the view", () => {
+    // (the view's top is 50, the port at 47 leaves the clear place at 55, above the edge)
+    expect(clearOfPort({ x: 20, y: 47 }, natural, { x: 20, y: 47 }, 8)).toEqual({ x: 20, y: 55 });
+    // (the view moving up by 1 moves it by 1 with the port: continuous)
+    expect(clearOfPort({ x: 20, y: 47 }, natural, { x: 20, y: 48 }, 8).y).toBe(56);
+  });
+  it("never lifts a button above the place it has by itself", () => {
+    expect(clearOfPort({ x: 20, y: 38 }, { x: 20, y: 41 }, port, 8)).toEqual({ x: 20, y: 41 });
   });
 });

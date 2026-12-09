@@ -67,3 +67,23 @@ export function apartFrom(button: { x: number; y: number }, handle: { x: number;
   if (Math.hypot(dx, dy) >= g) return button;
   return { x: button.x, y: handle.y - Math.sqrt(g * g - dx * dx) };
 }
+
+/**
+ * Where a button that has been brought down into the view stands, no lower
+ * than clear of the port's ring: `gap` from the port's middle (a button
+ * across from it, nearer than that, may come down only so far that the two
+ * are `gap` apart). `at` is the place it has been brought to, `natural` the
+ * place it would take with no view to keep it in. Where the clear place lies
+ * above the view's edge, the button stands there all the same - out of the
+ * view, as it goes when the selection leaves it - and moves with the view
+ * continuously. A button already clear of the port, or lower in its own
+ * natural place than that, is as it is. Pure.
+ */
+export function clearOfPort(at: { x: number; y: number }, natural: { x: number; y: number }, port: { x: number; y: number } | null | undefined, gap: number): { x: number; y: number } {
+  if (!port) return at;
+  const dx = at.x - port.x;
+  if (Math.abs(dx) >= gap) return at;
+  const floor = port.y + Math.sqrt(gap * gap - dx * dx);
+  const y = Math.max(at.y, Math.min(natural.y, floor));
+  return y === at.y ? at : { x: at.x, y };
+}

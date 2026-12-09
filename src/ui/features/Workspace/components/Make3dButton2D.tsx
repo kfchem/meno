@@ -7,6 +7,7 @@ import { TAU, follow } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { eyeOf, pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
+import { PORT_PAGE_PX } from "../workflow/look";
 import { selectionMoving } from "../utils/dragSelection";
 import { usePageBeneath } from "../pageGl/PageHits";
 import PageShapes from "../pageGl/PageShapes";
@@ -15,7 +16,7 @@ import type { Shadow, Shape } from "../pageGl/shapes";
 import type { PageIcon } from "../pageGl/icons";
 import type { Frame } from "../workflow/entries";
 import { useStyle3D } from "../style3d";
-import { apartFrom, keptBeside, seenBox } from "./keepInView";
+import { apartFrom, clearOfPort, keptBeside, seenBox } from "./keepInView";
 import { HANDLE_PX } from "./selectionExtent";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
@@ -110,7 +111,9 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
     const handle = keptBeside(target.handle, target.box ?? null, view, hr + 4 / z, 24 / z);
     const gap = r + hr + 4 / z;
     const moved = Math.hypot(kept.x - nat.x, kept.y - nat.y) + Math.hypot(handle.x - target.handle.x, handle.y - target.handle.y);
-    return apartFrom(kept, handle, gap, Math.min(1, moved / gap));
+    // (and never down onto the port's ring: where the view's edge leaves no room above it, the button is out of view, not on the port)
+    const apart = apartFrom(kept, handle, gap, Math.min(1, moved / gap));
+    return clearOfPort(apart, nat, target.port, r + pageLength(PORT_PAGE_PX) / 2 + 4 / z);
   };
 
   // (where it first comes into view, there at once: it does not fly in from elsewhere)
