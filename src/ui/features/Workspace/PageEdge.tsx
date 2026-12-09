@@ -1,30 +1,20 @@
 import { useEffect, useState } from "react";
-import { cornerRight, usePageCorner } from "../../pageCorner";
-import { useEditor } from "./store";
+import { followPageEdge } from "./followPageEdge";
+import { useEditorStore } from "./store";
 
 /**
  * What is seen of the page, as wide as the canvas less the column over its
  * right side: while its tab is in front, how much of the window's right side
  * lies past it - the column, a style panel beside the canvas - is told to
  * what keeps to the page's corner (../../pageCorner). Told again only as that
- * changes size: as a panel slides open or shut, as the column's edge is
- * dragged, as the window is resized.
+ * changes: as the column slides open or shut or its edge is dragged, as a
+ * panel beside the canvas slides open or shut, as the window is resized
+ * (./followPageEdge). The box here is the canvas's own, which the column's
+ * width never sizes.
  */
 export default function PageEdge({ tabId, active }: { tabId: string; active: boolean }) {
-  // (the column's width as it is now - eased, dragged: TextColumn)
-  const cover = useEditor((s) => s.cover);
+  const store = useEditorStore();
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!el || !active) return;
-    const { say, letGo } = usePageCorner.getState();
-    const tell = () => say(tabId, cornerRight(window.innerWidth - el.getBoundingClientRect().right, window.innerWidth));
-    const seen = new ResizeObserver(tell);
-    seen.observe(el);
-    tell();
-    return () => {
-      seen.disconnect();
-      letGo(tabId);
-    };
-  }, [el, active, tabId]);
-  return <div ref={setEl} aria-hidden className="absolute inset-y-0 left-0 pointer-events-none" style={{ right: cover }} />;
+  useEffect(() => (el && active ? followPageEdge(tabId, el, store) : undefined), [el, active, tabId, store]);
+  return <div ref={setEl} aria-hidden className="absolute inset-0 pointer-events-none" />;
 }
