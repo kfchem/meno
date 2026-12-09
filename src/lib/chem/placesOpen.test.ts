@@ -1,9 +1,10 @@
 /**
  * The open places (perception/stereo/open `openIn`, asked by identity's `placesOpen`) are the places the count of stereoisomers finds
  * deciding (./isomers `decidingOf`): every place left open whose two ways write two compounds. The count writes each way's identity;
- * the open places write none. So the count is the oracle here, on every figure the figure reader's tests read, as read and with
- * nothing read, wherever it counts: it does not where a cage's centres are left open untied, or past its 1024 ways - ginkgolide B's
- * and monensin's with nothing read, and picrotoxinin's either way - and there the open places are not asked of it.
+ * the open places write none. So the count is the oracle here, on every figure the figure reader's tests read and on the layout's
+ * diastereomers and cages, as read and with nothing read, wherever it counts: it does not where a cage's centres are left open
+ * untied, or past its 1024 ways - of the figures, ginkgolide B's and monensin's with nothing read, and picrotoxinin's either way -
+ * and there the open places are not asked of it.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -83,9 +84,12 @@ describe("the open places are the deciding ones", () => {
   );
 
   it(
-    "on the layout's diastereomers, as read and with nothing read, wherever the count counts",
+    "on the layout's diastereomers and cages, as read and with nothing read, wherever the count counts",
     () => {
-      const { molecules } = JSON.parse(readFileSync(resolve(__dirname, "../layout/testdata/diastereomers.json"), "utf8")) as { molecules: { name: string; smiles: string }[] };
+      const data = (f: string) => JSON.parse(readFileSync(resolve(__dirname, "../layout/testdata", f), "utf8"));
+      const cages = Object.entries(data("cages.json") as Record<string, { smiles: string }>).map(([name, { smiles }]) => ({ name, smiles }));
+      const molecules = [...(data("diastereomers.json") as { molecules: { name: string; smiles: string }[] }).molecules, ...cages];
+      expect(cages).toHaveLength(4);
       let compared = 0;
       for (const m of molecules) {
         const read = hydrogensFolded(smilesInput(m.smiles) as unknown as IdentityInput);
@@ -99,7 +103,7 @@ describe("the open places are the deciding ones", () => {
           compared++;
         }
       }
-      expect(compared).toBeGreaterThan(90);
+      expect(compared).toBe(103);
     },
     measured(4500),
   );
