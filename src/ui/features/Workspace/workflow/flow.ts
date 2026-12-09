@@ -49,9 +49,14 @@ export function wiresInto(doc: Flow, step: number, port?: string): Wire[] {
 export const newestWire = (doc: Pick<Flow, "wires">, step: number, port: string): Wire | undefined =>
   (doc.wires ?? []).reduce<Wire | undefined>((last, w) => (w.to.step === step && w.to.port === port && !(last && last.id > w.id) ? w : last), undefined);
 
-/** Whether a set holds no entries now - none on the page, none held off it; a table or a number is not empty - and is not a step's exit that has not run, which will hold what its step gives. */
+/**
+ * Whether a set holds no entries now - none on the page, none held off it; a table or a number is not empty - and is not a step's exit
+ * that has not run, which will hold what its step gives. An exit whose step ended at once this time, nothing having come in (run
+ * `ranEmpty`), has run: it holds nothing, of no kind - no kind is written on it, and it is never taken for the kind it would give.
+ */
 export function emptyNow(doc: Flow, set: WorkflowSet): boolean {
-  if (set.table || set.number != null || (set.made && !set.made.holds)) return false;
+  if (set.table || set.number != null) return false;
+  if (set.made && !set.made.holds && stepOf(doc, set.made.step)?.ran?.ok !== true) return false;
   const m = setMembers(doc, set);
   return !m.structures.length && !m.molecules.length && !set.collection?.length && !set.drawnCollection?.length;
 }

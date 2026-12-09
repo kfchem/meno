@@ -112,13 +112,13 @@ export function runMenoPair(kind: StepKind, a: { entries: readonly SetEntry[]; h
     const out = mergedSet(a.entries, b.entries, a.entries.length ? a.holds : b.holds, o.keep === "one" ? "one" : "all", String(o.property ?? ""));
     return out.ok ? { ...out, said: `${out.said} · nothing came from ${a.entries.length ? "Second" : "First"}` } : out;
   }
+  // (Pass the side with fewer, a side empty or both: it says itself what passes - the other side, where it is to pass - and fails where nothing does)
+  if (kind === "fewer-side") return fewerSideSet(a.entries, b.entries, a.entries.length ? a.holds : b.holds, o.pass === "both" || o.pass === "first" || o.pass === "second" ? o.pass : "auto");
   if (!a.entries.length) return { ok: false, said: "Nothing came into its first input" };
   if (!b.entries.length) return { ok: false, said: "Nothing came into its second input" };
   switch (kind) {
     case "merge":
       return mergedSet(a.entries, b.entries, a.holds, o.keep === "one" ? "one" : "all", String(o.property ?? ""));
-    case "fewer-side":
-      return fewerSideSet(a.entries, b.entries, a.holds, o.pass === "both" || o.pass === "first" || o.pass === "second" ? o.pass : "auto");
     case "rebond":
       return rebondedSet(a.entries, b.entries, a.holds, o.pairs === "property" ? "property" : "each", String(o.property ?? ""));
     case "compare-bonding":
