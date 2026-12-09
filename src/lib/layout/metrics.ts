@@ -132,6 +132,11 @@ export type Geometry = {
    * asked once per structure): asked of the core here where not given.
    */
   sugars?: readonly RingDrawnAsSugar[];
+  /**
+   * Whether the two angle instruments are read (`trigonalBends`, `bisectorMisses`): unless this is false. They weigh nothing in
+   * the score, so a layout's search does not read them among its candidates (0 there); they are read of the drawing it makes.
+   */
+  bends?: boolean;
 };
 
 export type LayoutMetrics = {
@@ -233,6 +238,16 @@ export type LayoutMetrics = {
    * beta face is. How many more are behind it than in front.
    */
   face: number;
+  /**
+   * The largest bend at a trigonal atom in no small ring, in degrees (`trigonalBends`): how far one of its three angles is from
+   * 120. Read, not scored: 0 where not read (`Geometry.bends`).
+   */
+  trigonalBend: number;
+  /**
+   * The largest miss of a ring atom's bond out off the bisector of the larger angle between its ring bonds, in degrees
+   * (`bisectorMisses`). Read, not scored: 0 where not read (`Geometry.bends`).
+   */
+  bisectorMiss: number;
   /** All of it in one number, lower better, for putting layouts in order. */
   score: number;
 };
@@ -266,6 +281,9 @@ export const SCORE_WEIGHTS = {
   readingOrder: 3,
   ringOrder: 2,
   face: 3,
+  // (read and reported, weighing nothing: a weight here would change every drawing)
+  trigonalBend: 0,
+  bisectorMiss: 0,
 } as const;
 
 /**
@@ -655,6 +673,11 @@ type Structure = {
  */
 const structures = new WeakMap<readonly Edge[], { from: readonly unknown[]; structure: Structure }>();
 
+/** Whether a ring is drawn in depth - a cage's, or one a bridge makes across a ring - and so seen in perspective, not as a polygon. */
+function seenInDepth(g: Geometry, r: readonly number[]): boolean {
+  return (!!g.perspective && r.every((a) => g.perspective![a])) || r.some((a) => (g.depth?.[a] ?? 0) !== 0);
+}
+
 /** What a measure reads of a drawing's structure alone, worked out once for the same arrays. */
 function structureOf(g: Geometry): Structure {
   const from = [g.x.length, g.orders, g.wedged, g.labelled, g.elements, g.hydrogens, g.charges, g.fourForm, g.onward, g.rings, g.cisTrans, g.perspective, g.depth, g.tetra];
@@ -784,9 +807,7 @@ function readStructure(g: Geometry): Structure {
     return chosen;
   };
 
-  // (a ring drawn in depth - a cage's, or one a bridge makes across a ring
-  // - is seen in perspective, not as a polygon)
-  const inDepth = (r: readonly number[]) => solid(...r) || r.some((a) => (g.depth?.[a] ?? 0) !== 0);
+  const inDepth = (r: readonly number[]) => seenInDepth(g, r);
   const small = rings.filter((r) => r.length <= 8 && !inDepth(r));
   const inSmall = new Set(rings.filter((r) => r.length <= 8).flat());
   // (not one that runs through other rings - a porphyrin's, a
@@ -2261,6 +2282,9 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
     readingOrder,
     ringOrder,
     face,
+    // (read once of a whole drawing, not among a search's candidates: they weigh nothing)
+    trigonalBend: g.bends === false ? 0 : trigonalBends(g).largest,
+    bisectorMiss: g.bends === false ? 0 : bisectorMisses(g).largest,
   };
   const score = Object.values(scoreParts(measures)).reduce((sum, v) => sum + v, 0);
   return { ...measures, score };
@@ -2272,3 +2296,72 @@ const FOUR_CENTRE_AXIS_DEG = 7.5;
 /** What each such bond on an axis costs, in degrees of angle error shared over its four bonds: as much as a bond turned a third of a turn off its place - a branch is not turned onto the axes to make room for a label. */
 const FOUR_CENTRE_AXIS_COST = 120;
 
+/** An atom an angle instrument reads, and how far its angle is off, in degrees. */
+export type AngleOff = { atom: number; by: number };
+
+/** What an angle instrument reads of a drawing: each atom it reads, how far off, and the largest of those (0 where it reads none). */
+export type AnglesOff = { largest: number; atoms: AngleOff[] };
+
+const largestOf = (atoms: readonly AngleOff[]) => atoms.reduce((m, t) => Math.max(m, t.by), 0);
+
+/**
+ * How far a drawing bends its trigonal atoms (Brecher 2008, GR-4.1.2): at each atom with three drawn bonds, a double bond among
+ * them - an acyl carbon, an alkene's or an imine's carbon - the largest of its three angles' departures from 120 degrees. Not an
+ * atom in a ring of eight or fewer, whose angles are its ring's, nor one in a ring drawn in perspective. It reads, and judges
+ * nothing: a bend the rules allow shows here too.
+ */
+export function trigonalBends(g: Geometry): AnglesOff {
+  const { x, y } = g;
+  const n = x.length;
+  const pair = (p: number, q: number) => (p < q ? p * n + q : q * n + p);
+  const { neighbours, orderOf, inSmall, ringsAt } = structureOf(g);
+  const atoms: AngleOff[] = [];
+  for (let a = 0; a < n; a++) {
+    const nb = neighbours[a];
+    if (nb.length !== 3 || inSmall.has(a) || !nb.some((b) => orderOf.get(pair(a, b)) === 2)) continue;
+    if (ringsAt[a].some((r) => seenInDepth(g, r))) continue;
+    const dirs = nb.map((b) => Math.atan2(y[b] - y[a], x[b] - x[a])).sort((p, q) => p - q);
+    const gaps = [dirs[1] - dirs[0], dirs[2] - dirs[1], dirs[0] + TAU - dirs[2]];
+    atoms.push({ atom: a, by: Math.max(...gaps.map((t) => Math.abs(deg(t) - 120))) });
+  }
+  return { largest: largestOf(atoms), atoms };
+}
+
+/**
+ * How far a drawing turns a ring atom's bonds out off their line (Brecher 2008, GR-4.2.1; Brecher 2006, ST-1.3.1): at each atom
+ * with exactly two ring bonds and one or two drawn bonds out of its rings - a ring C=O's double bond, a bond to another ring among
+ * them - the angle between that bond (of two, their mean direction) and the bisector of the larger angle between its two ring
+ * bonds. A bond to an H is left out: an H drawn on a ring atom is drawn for its stereocentre, and where it goes is the marks'
+ * business, not the bond it stands beside. Not an atom in a ring drawn in perspective, whose bonds out are axial and equatorial. A
+ * macrocycle's corner is read so too, its larger angle inside the ring or out; it reads, and judges nothing.
+ */
+export function bisectorMisses(g: Geometry): AnglesOff {
+  const { x, y } = g;
+  const n = x.length;
+  const { ringNeighbours, outsideOf, ringsAt } = structureOf(g);
+  const atoms: AngleOff[] = [];
+  for (let a = 0; a < n; a++) {
+    const inside = ringNeighbours[a];
+    const outside = outsideOf[a].filter((b) => g.elements?.[b] !== "H");
+    if (inside.length !== 2 || outside.length < 1 || outside.length > 2) continue;
+    if (ringsAt[a].some((r) => seenInDepth(g, r))) continue;
+    const unit = (b: number) => {
+      const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
+      return { x: (x[b] - x[a]) / d, y: (y[b] - y[a]) / d };
+    };
+    const [p, q] = inside.map(unit);
+    const out = outside.map(unit);
+    const mx = out.reduce((s, u) => s + u.x, 0);
+    const my = out.reduce((s, u) => s + u.y, 0);
+    // (two bonds out straight across from each other have no mean direction: not read)
+    if (Math.hypot(mx, my) < 1e-6) continue;
+    // the bisector of the larger angle points away from both ring bonds; where they lie in one line, either side is as large,
+    // and the bisector on the side of the bonds out is read
+    let bx = -(p.x + q.x);
+    let by = -(p.y + q.y);
+    if (Math.hypot(bx, by) < 1e-6) [bx, by] = mx * -p.y + my * p.x >= 0 ? [-p.y, p.x] : [p.y, -p.x];
+    const t = Math.atan2(my, mx) - Math.atan2(by, bx);
+    atoms.push({ atom: a, by: Math.abs(deg(Math.atan2(Math.sin(t), Math.cos(t)))) });
+  }
+  return { largest: largestOf(atoms), atoms };
+}
