@@ -185,9 +185,10 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0 || e.target !== gl.domElement) return;
       const st = store.getState();
-      // (on an arrow, a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value or a slide's edge: theirs)
+      // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value or a slide's edge: theirs)
       const onMark =
         st.hoveredArrow != null ||
+        st.hoveredPush != null ||
         st.hoveredPlus != null ||
         st.hoveredCaption != null ||
         st.hoveredWire != null ||
