@@ -2605,8 +2605,11 @@ All hover-based, as above.
     however far a picture is enlarged (a Windows check found the line,
     once written as short straight pieces, showing corners at 17 times in
     PowerPoint); a MOL, SD or RXN file has no
-    place for it (`lib/chem/pushArrow`, `utils/pushes`, `PushArrows2D`,
-    `PushDraw2D`; `PushArrow`, `pushes`).
+    place for it. The page holds it as a relation of the kind `electrons`,
+    its two ends references (docs/REFERENCES.md, *Relations*): only its ends
+    and what the chemist chose of it are kept, the curve laid by Meno's rule
+    each time (`lib/chem/pushArrow`, `lib/chem/relation`, `utils/pushes`,
+    `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`).
 - **Colour** (the maintainer, 2026-10-11: colour on parts of a structure;
   a highlight's edge sharp, never a glow; rings filled too). *Colour…*, in
   the menu of an atom, a bond, the selection or a ring - a right-click
