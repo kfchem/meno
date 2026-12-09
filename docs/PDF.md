@@ -435,13 +435,19 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   plugin chosen to read pictures, if any, is offered by name, never run
   unasked. The lens reads a PDF's figures that are pictures so too, in its
   worker, as it reads ahead (*In the column, as built*): the pointer on a
-  compound's number in such a PDF finds its structure.
+  compound's number in such a PDF finds its structure. A picture there
+  drawn too small to read, nothing else read in its figure, is one
+  structure refused: lit along its lines as traced where the pointer
+  comes over it, and a press says why, as any structure refused does.
+  Its lines are too small to aim at, so it is taken anywhere over them,
+  and reached and lit as a structure drawn with the least bond a picture
+  is read at.
 - **How finely**: a figure of a PDF is drawn as finely as the picture
   covering most of it is stored - the PDF says how many pixels each
-  picture holds - at most 600 dpi, and never finer, which would only
-  enlarge its pixels and hide that it is drawn too small to read; where
-  the PDF does not say, at 300 dpi. A picture on the page is read as it is
-  stored.
+  picture holds - at most 600 dpi, and never finer: a finer drawing only
+  enlarges its pixels, and the tracer does that itself where a picture is
+  drawn small (*Not read*, below); where the PDF does not say, at 300 dpi.
+  A picture on the page is read as it is stored.
 - **What is kept**: as a figure's, a structure with an atom with more bonds
   than it takes is left out and said; a lone atom left is no structure
   (the ring of a charge read as an O, once its structure is left out).
@@ -522,10 +528,23 @@ Meno's own figure reader reads it as it reads a PDF's figure (2026-11-18).
   label do (2026-11-19): read as lines, its strokes joined those ends
   as carbons, and the label's element was lost with nothing said. Every
   tolerance is in the drawing's own line width or bond.
-- **Not read** (2026-11-18): a picture whose bond is under 25 of its
+- **Not read** (2026-11-18): a picture whose bond is under 20 of its
   pixels is drawn too small to read, and is said to be: the round trip
   read such pictures wrong, with no mark, more often than it said them
-  (as at 100 dpi and under, and for small structures at 150). A picture a
+  (as at 100 dpi and under, and for small structures at 150). One whose
+  bond is under 36 of its pixels, not too small, is read again from its
+  pixels drawn twice as finely - each new pixel between the four nearest
+  old ones, by how near it lies to each, as a reader draws a picture
+  larger than it is stored - and what that reads is taken: on Meno's own
+  pictures, drawn with bonds of 20 to 32 pixels, read so they were read
+  right more often than as stored, and wrong with no mark never more
+  often, at each size; read as stored, bonds of 20 to 25 pixels were too
+  small to read. Its bond
+  here is the bond as read - the median of its bonds from atom to atom,
+  once read - not the length most of its traced lines share: a bond to
+  a label is as long as any other however short its line stops of the
+  label, and a structure of many labels, most of its lines short, was
+  measured short and turned away beside one of the same bond let in. A picture a
   tenth of whose ink lies in grey fields - pixels between a fifth and four
   fifths inked with all eight round them so too - is shaded, as a
   photograph or a rendering of a model is, and is no drawing to read; a
@@ -1180,7 +1199,7 @@ Not yet, and where it comes:
 ### Step 3: text and search (2026-10-09)
 
 Built:
-- **Each page's letters, as PDFium reads them** (`pdf_text`). Each comes with its box, in points from the page's top left as it is drawn; the letters PDFium adds itself (a space, a line's end) have none. Each says too whether it is set bold (2026-11-04, for a compound's number, which most journals set bold) - as its font says of itself, nothing measured from the glyphs: its font's weight 600 or more, as the font says it, or its font's name saying Bold, Black or Heavy (Semibold and Demibold among them) after a subset's tag - the name for a font whose weight is not given, or not given right, as pdfium-render warns of built-in fonts (`set_bold`). `lib/pdf/text` keeps them a page at a time and works out:
+- **Each page's letters, as PDFium reads them** (`pdf_text`). Each comes with its box, in points from the page's top left as it is drawn; the letters PDFium adds itself (a space, a line's end) have none. Each says too whether it is set bold (2026-11-04, for a compound's number, which most journals set bold) - as its font says of itself, nothing measured from the glyphs: its font's weight 600 or more, as the font says it, or its font's name saying Bold, Black or Heavy (Semibold and Demibold among them) after a subset's tag, and before a suffix a PDF's maker may add after a "+" ("ABCDEF+Arial-Bold+22") - the name for a font whose weight is not given, or not given right, as pdfium-render warns of built-in fonts (`set_bold`); or its style, after the family's hyphen or comma, shortened as type foundries name a font's styles: Bd, Smbd, Blk or Hv, each a part of the style begun by a capital or a hyphen ("SerifPro-Smbd", "SerifPro-SmbdItalic", "SansStd-BdCn", "SerifPro-Smbd-Identity-H"), never Md, a medium. A journal may set its text's compounds' numbers in such a semibold whose font gives no weight of its own, and every number of its text would read as set plain. `lib/pdf/text` keeps them a page at a time and works out:
   - the place between letters nearest the pointer;
   - a word, and a line;
   - the boxes that mark a selection;
@@ -2305,7 +2324,7 @@ words are: by itself, not by a box drawn round it.
 - a press within half a bond of a structure takes it, before any words about it (a scheme's conditions set close by);
 - dragged, Meno's drawing of it lifts off where it lay on the page, as large as it was there, and grows to the canvas's size over the canvas, held where it was pressed; let go there, it is put down with its middle under the pointer, one step, selected; let go anywhere else, it eases back and fades;
 - clicked, it is picked; ⌘-click (Ctrl-click on Windows) adds it to those picked or takes it out, as everywhere in Meno, and Shift-click does the same, structures having no range between them (in words, Shift-click still draws the selection on, onto another page too); a link under a structure is not followed, the structure taken first; a right-click on one picks it, and the menu has *Put on the page* (beside the PDF, all picked in a row, one step) and *Copy*;
-- one refused - a line of words - is never carried: a press says why, where the chemistry's notices are said; one taken with parts not read is carried, those marked.
+- one refused - a line of words, or a picture drawn too small to read, lit along its lines as traced - is never carried: a press says why, where the chemistry's notices are said; one taken with parts not read is carried, those marked.
 
 **A structure, and where it lies** (`utils/pageStructures`):
 - each figure of the page is read as *Read as structure* reads one (the

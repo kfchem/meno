@@ -1656,7 +1656,7 @@ closing quits Meno once they have been asked to stop.
 | `ccd_components` | `lib/net/components.ts` | Chemical components by id: those kept, and - asked to - the rest fetched from the wwPDB under the purpose `ccd` and kept, else listed as missing (`ccd.rs`). |
 | `present_window` | `ui/presenting.ts` | The window made to cover its screen for a talk, or back; whether that changed it (`present.rs`). |
 | `opened_files` | `lib/openedFiles.ts` | The workspace files opened from outside Meno that the page has not taken yet, taken (`opened.rs`; `opened-files` as one comes). |
-| `update_state`, `update_check`, `update_restart_after_quit` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; a restart into the update downloaded. |
+| `update_state`, `update_check`, `update_restart_check`, `update_restart` | `lib/update.ts` | Where keeping Meno up to date is; a look (and download) through the proxy; whether a restart into the update downloaded may be asked for (not while jobs wait or run that installing would stop); that restart, once the window is left for good - Meno quits, the update installed as it does, and is started again. |
 | `window_seen` | `ui/features/Workspace/pageGl/windowSeen.ts` | Whether the main window can be seen now - not where its own state says it is minimised or hidden (`windowseen.rs`; `window:seen` as it changes): the page's running marks ask no frames while it cannot. |
 | `job_start` | `lib/jobs.ts` | A job's folder made, its input written, its runner started; returns its id. |
 | `program_where` | `lib/plugins/installed.ts` | Where a plugin's program installed separately is, as a job would take it - where the chemist located it (that alone, `exact`, for one just picked), where the system finds programs, or where it is usually installed - with its version and, where it is too old for Meno, why; none, where it is found nowhere. |
@@ -2025,7 +2025,13 @@ to be able to work with nothing going out at all.
   it waits while jobs wait or run (`held`, `INSTALL_STOPS_JOBS`): the
   installer ends every process of Meno's executable, the jobs' runners
   among them, so it is installed neither as Meno quits nor by *Restart
-  now* until none do (docs/WORKFLOWS.md, *When Meno closes*). On Windows
+  now* until none do (docs/WORKFLOWS.md, *When Meno closes*). *Restart
+  now* closes the window, so that unsaved work is asked about first; the
+  restart is kept by the page alone till the window is left for good
+  (`windowLeft`, lib/update.ts: *Cancel*, or a save that does not happen,
+  forgets it), then asked of Meno (`update_restart`), which quits - the
+  update installed as it does (`install_on_exit`) - and is started again by
+  the quit itself, whatever the install came to. On Windows
   the installer is left in a folder of the temporary directory
   (`Meno-<version>-updater-…`), which Meno takes away as it starts once it
   is some minutes old (`tidy_after_updates`). Releases:

@@ -3,7 +3,7 @@ import * as React from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useEditor, useEditorStore } from "../store";
-import { ringUnder } from "./ringUnder";
+import { ringRested, ringUnder } from "./ringUnder";
 import {
   circlePoints,
   ringCircles,
@@ -117,12 +117,22 @@ export default function AromaticCircles2D() {
   const hoverCenterRef = useRef<typeof hoverCenter>(null);
   const hoverStartRef = useRef<number | null>(null);
   const pendingToggleRef = useRef(false);
+  // where the pointer last was on the canvas, and the look for the ring under it again: a change of the drawing under a still pointer
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
+  const restedAgain = useRef<() => void>(() => {});
   useEffect(() => {
     hoverCenterRef.current = hoverCenter;
   }, [hoverCenter]);
   useEffect(() => {
     hoverStartRef.current = hoverStart;
   }, [hoverStart]);
+
+  // The drawing changing under a pointer that has not moved (an undo or
+  // redo, a ring taken away or moved): the ring it rests on is looked for
+  // again, so the preview follows - and with none under it, eases out
+  useEffect(() => {
+    restedAgain.current();
+  }, [atoms, bonds]);
 
   // DOM event listeners on the canvas element; no raycast needed
   React.useEffect(() => {
@@ -145,20 +155,44 @@ export default function AromaticCircles2D() {
       const hs = hoverStartRef.current;
       return hs != null && performance.now() - hs >= 500;
     };
-    const onMove = (e: PointerEvent) => {
-      const found = circleAt(e);
+    const rested = (clientX: number, clientY: number) => {
+      const rect = el.getBoundingClientRect();
+      const cw = el.clientWidth || 1;
+      const ch = el.clientHeight || 1;
+      const onScreen = (c: { x: number; y: number }) => {
+        const v = new THREE.Vector3(c.x, c.y, 0).project(camera as THREE.Camera);
+        return { x: ((v.x + 1) / 2) * cw, y: ((-v.y + 1) / 2) * ch };
+      };
+      const { hovered } = store.getState();
+      // (the hover as it is now, not as it was when these were set up:
+      // a move over the same circle does not start its wait again)
+      const { found, changed } = ringRested(
+        hoverCenterRef.current,
+        previewCenters(),
+        { x: clientX - rect.left, y: clientY - rect.top },
+        onScreen,
+        hovered.atomId != null || hovered.bondId != null,
+      );
       if (found) {
-        // (the hover as it is now, not as it was when these were set up:
-        // a move over the same circle does not start its wait again)
-        const was = hoverCenterRef.current;
-        const changed = !was || Math.hypot(was.x - found.x, was.y - found.y) > 1e-6;
         if (changed) setHoverStart(performance.now());
-        setHoverCenter(found);
+        setHoverCenter({ x: found.x, y: found.y, r: found.r, key: found.key } as typeof hoverCenter);
       } else {
         setHoverCenter(null);
         setHoverStart(null);
       }
     };
+    const onMove = (e: PointerEvent) => {
+      pointerAt.current = { x: e.clientX, y: e.clientY };
+      rested(e.clientX, e.clientY);
+    };
+    restedAgain.current = () => {
+      const at = pointerAt.current;
+      if (at && hoverCenterRef.current) rested(at.x, at.y);
+    };
+    const onLeave = () => {
+      pointerAt.current = null;
+    };
+    el.addEventListener("pointerleave", onLeave);
     const onClick = (e: MouseEvent) => {
       // recompute hit at click time
       const found = circleAt(e);
@@ -184,6 +218,7 @@ export default function AromaticCircles2D() {
       capture: true,
     } as any);
     return () => {
+      el.removeEventListener("pointerleave", onLeave);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("click", onClick);
       el.removeEventListener("pointerdown", onPointerDownCapture, {

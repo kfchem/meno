@@ -56,7 +56,8 @@ export async function readBox(sha256: string, page: number, box: Box, working?: 
  */
 async function ownPicture(png: Uint8Array, at: { scale: number; x: number; y: number }, letters: FigureDrawn["letters"], spot: (x: number, y: number, bond: number) => FigureSpot): Promise<FigureResult | Unread> {
   const read = await pictureReadOff({ png: pngBuffer(png), at, known: systemGlyphs(), letters: [...letters] });
-  if ("none" in read) return read;
+  // (why none: what Read as structure says - where a picture drawn too small lies is the column's to light)
+  if ("none" in read) return { none: read.none };
   return pictureResult(read, (x, y) => spot(x, y, read.bond));
 }
 

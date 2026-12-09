@@ -13,7 +13,8 @@ const TAU = 0.06;
 /**
  * The stereocentres and double bonds a structure is drawn without a
  * configuration of, ringed while Meno asks what to make of them (Ask3D):
- * each centre, and each double bond at its middle. They fade in and out.
+ * each centre, and each double bond at its middle - and the centres a notice
+ * counts, while the pointer rests on it. They fade in and out.
  */
 export default function OpenStereo2D({ atoms, bonds }: { atoms: number[]; bonds: number[] }) {
   const model = useEditor((s) => s.model);
@@ -40,11 +41,15 @@ export default function OpenStereo2D({ atoms, bonds }: { atoms: number[]; bonds:
       .map((b) => b && byId.get(b.a) && byId.get(b.b) && { x: (byId.get(b.a)!.x + byId.get(b.b)!.x) / 2, y: (byId.get(b.a)!.y + byId.get(b.b)!.y) / 2 })
       .filter((p): p is { x: number; y: number } => !!p),
   ];
+  // (where they were, kept while they fade out: the rings go as they come, not at once)
+  const last = useRef(at);
+  if (at.length) last.current = at;
+  const shownAt = at.length ? at : last.current;
   const r = RING * NOMINAL_BOND_LENGTH;
   const w = WIDTH * NOMINAL_BOND_LENGTH;
   return (
     <group ref={group} renderOrder={6}>
-      {at.map((p, i) => (
+      {shownAt.map((p, i) => (
         <mesh key={i} position={[p.x, p.y, 0]} renderOrder={6}>
           <ringGeometry args={[r - w, r, 48]} />
           <meshBasicMaterial color={COLORS.attention} transparent opacity={0} depthTest={false} depthWrite={false} />

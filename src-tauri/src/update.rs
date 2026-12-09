@@ -57,7 +57,8 @@ pub struct Updates {
     ready: Mutex<Option<(Update, Vec<u8>)>>,
     /// Whether a look is under way.
     busy: AtomicBool,
-    /// Whether Meno starts again once the update is installed.
+    /// Whether Meno is quitting to restart into the update (`update_restart`):
+    /// set only as the window is left for good.
     restart: AtomicBool,
 }
 
@@ -205,46 +206,72 @@ async fn look(app: &AppHandle, hosts: Option<Vec<String>>) -> UpdateState {
     }
 }
 
-/// The user asks to restart into the update downloaded: it is installed as
-/// Meno quits, and Meno started again after it. (The page then closes the
-/// window, as a quit - so that unsaved work is asked about first.) Refused
-/// while jobs wait or run that installing would stop.
+/// Whether the user may restart into the update downloaded now: refused
+/// while jobs wait or run that installing would stop. Asked as *Restart now*
+/// is pressed, before the window is closed (lib/update.ts).
 #[tauri::command]
-pub fn update_restart_after_quit(app: AppHandle) -> Result<(), String> {
+pub fn update_restart_check(app: AppHandle) -> Result<(), String> {
     let held = set(&app, |_| {}).held;
     if held > 0 {
         let jobs = if held == 1 { "a job waits or runs".to_string() } else { format!("{held} jobs wait or run") };
         return Err(format!("{jobs}: installing the update would stop {}", if held == 1 { "it" } else { "them" }));
     }
-    app.state::<Updates>().restart.store(true, Ordering::SeqCst);
     Ok(())
 }
 
+/// Meno restarts into the update downloaded: it quits - the update installed
+/// as it does (`install_on_exit`) - and is started again. The page asks for
+/// this once its window is left for good, any unsaved work asked about
+/// first (lib/update.ts, `windowLeft`).
+///
+/// Meno is started again by the quit itself (Tauri's restart, as the quit
+/// ends), not by the install: so it starts again whatever the install comes
+/// to - the new version once it went in; the version it was where it could
+/// not (a job begun since, an install refused). On Windows the installer
+/// starts the new Meno itself, this process having ended for it.
+#[tauri::command]
+pub fn update_restart(app: AppHandle) {
+    app.state::<Updates>().restart.store(true, Ordering::SeqCst);
+    app.request_restart();
+}
+
+/// What becomes of the update downloaded as Meno quits.
+#[derive(Debug, PartialEq)]
+enum AtQuit {
+    /// Nothing: none downloaded, or jobs wait or run that installing would
+    /// stop (it goes in at a later quit, downloaded again after Meno next
+    /// starts).
+    Nothing,
+    /// Installed - quietly - and, on Windows, Meno started again by the
+    /// installer when `started_again`.
+    Install { started_again: bool },
+}
+
+/// What becomes of the update as Meno quits: `ready` whether one is
+/// downloaded, `held` how many jobs it waits for (asked only with one
+/// ready), `restart` whether the user restarts into it.
+fn at_quit(ready: bool, held: impl FnOnce() -> u32, restart: bool) -> AtQuit {
+    if !ready || held() > 0 {
+        AtQuit::Nothing
+    } else {
+        AtQuit::Install { started_again: restart }
+    }
+}
+
 /// As Meno quits: the update downloaded, if there is one, is installed -
-/// quietly - and Meno started again only if the user asked for that. Not
-/// while jobs wait or run that installing would stop: it goes in at a later
-/// quit, downloaded again after Meno next starts.
+/// quietly. Starting Meno again, where the user restarts into it, is the
+/// quit's own (`update_restart`).
 pub fn install_on_exit(app: &AppHandle) {
+    if !updates_itself() {
+        return;
+    }
     let updates = app.state::<Updates>();
-    if !updates_itself() || updates.ready.lock().unwrap().is_none() {
-        return;
-    }
-    if held_now(app) > 0 {
-        // (a job begun since the restart was asked for: Meno started again as it was)
-        if updates.restart.load(Ordering::SeqCst) {
-            app.restart();
-        }
-        return;
-    }
+    let ready = updates.ready.lock().unwrap().is_some();
+    let AtQuit::Install { started_again } = at_quit(ready, || held_now(app), updates.restart.load(Ordering::SeqCst)) else { return };
     let Some((update, bytes)) = updates.ready.lock().unwrap().take() else { return };
-    let restart = updates.restart.load(Ordering::SeqCst);
     // (on Windows the installer is started and this process ends here)
-    if let Err(e) = update.restart_after_install(restart).install(bytes) {
+    if let Err(e) = update.restart_after_install(started_again).install(bytes) {
         crate::logfile::logged!("the update could not be installed: {e}");
-        return;
-    }
-    if restart {
-        app.restart();
     }
 }
 
@@ -342,6 +369,28 @@ mod tests {
         );
         assert!(!counted);
         assert_eq!(INSTALL_STOPS_JOBS, cfg!(windows));
+    }
+
+    #[test]
+    fn as_meno_quits_an_update_ready_is_installed_unless_jobs_wait_and_started_again_only_when_asked() {
+        // (none downloaded: nothing, and the jobs not even counted)
+        let mut counted = false;
+        let none = at_quit(
+            false,
+            || {
+                counted = true;
+                0
+            },
+            true,
+        );
+        assert_eq!(none, AtQuit::Nothing);
+        assert!(!counted);
+        // (one ready, no job: installed - started again only where the user restarts into it)
+        assert_eq!(at_quit(true, || 0, true), AtQuit::Install { started_again: true });
+        assert_eq!(at_quit(true, || 0, false), AtQuit::Install { started_again: false });
+        // (jobs the install would stop: left for a later quit, restart asked or not)
+        assert_eq!(at_quit(true, || 1, true), AtQuit::Nothing);
+        assert_eq!(at_quit(true, || 3, false), AtQuit::Nothing);
     }
 
     #[cfg(windows)]

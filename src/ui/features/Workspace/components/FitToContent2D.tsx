@@ -28,6 +28,8 @@ import { schemeExtent } from "../utils/schemeExtent";
 import { partsBounds } from "../workflow/parts";
 import { joined, notesOnPage, screenToPage, wiresExtent, type PageBox } from "../utils/fitExtent";
 import { usePageHtmlLayer } from "./coverLayer";
+import { labelReach } from "../workflow/selectionSet";
+import { selectionHandlesBox } from "./selectionHandles";
 import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
 
 export default function FitToContent2D({
@@ -102,8 +104,9 @@ export default function FitToContent2D({
     // the zoom: one pass is enough, and there is no bounds-needs-zoom-needs-
     // bounds to untangle.
     const opts = editorLayoutOptions(style);
-    const bounds = atoms.length
-      ? layoutByStructure(la, lb, opts, cam.zoom || 1, structureLayouts()).bounds
+    const laidOut = atoms.length ? layoutByStructure(la, lb, opts, cam.zoom || 1, structureLayouts()) : null;
+    const bounds = laidOut
+      ? laidOut.bounds
       : { min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } };
     // and the arrows and "+" signs - those standing alone too, a reaction's being among its atoms
     const scheme = schemeExtent(arrows, pluses, opts.fontPx);
@@ -198,6 +201,23 @@ export default function FitToContent2D({
     const poses = molecules3d.map((m) =>
       poseOf(m, solidOf(m, style3d), lookOf(m), turns3d[m.id], frames3d[m.id]),
     );
+    // and what is drawn round a selection past what it holds - its turn handle, port and 3D button - each as large on the page at
+    // any zoom, so they take the same box on the page at the zoom a fit comes to (./selectionHandles)
+    const picked = store.getState().selPictures;
+    const handles = selectionHandlesBox(model, store.getState().sel.atoms, picked.size, {
+      molecules: molecules3d,
+      sel3d: store.getState().sel3d,
+      style: style3d,
+      turns: turns3d,
+      frames: frames3d,
+      pictures: pictures.filter((p) => picked.has(p.id)),
+      labels: laidOut ? labelReach(laidOut, la, opts) : undefined,
+      eyeHeight,
+    });
+    if (handles) {
+      bounds.min = { x: Math.min(bounds.min.x, handles.x0), y: Math.min(bounds.min.y, handles.y0) };
+      bounds.max = { x: Math.max(bounds.max.x, handles.x1), y: Math.max(bounds.max.y, handles.y1) };
+    }
     // (what can be seen: the column, over the canvas's right side, left out)
     const cover = Math.min(store.getState().cover, size.width * 0.8);
     const w = size.width - cover;

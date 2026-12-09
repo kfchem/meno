@@ -407,7 +407,7 @@ describe("groups led out of a fused pair", () => {
             // (the bond's hit area: its length, BOND_PICK_THICKNESS_RATIO of a bond wide - components/BondsPick2D)
             if (along < 0 || along > len || off > (BOND_PICK_THICKNESS_RATIO / 2) * L) continue;
             inStrip++;
-            expect(bondTakesPress(q, r, L, g, lit(withGroup, g)), `${said}: a place of ${id} in bond ${b.id}'s hit area`).toBe(false);
+            expect(bondTakesPress(lit(withGroup, g)), `${said}: a place of ${id} in bond ${b.id}'s hit area`).toBe(false);
           }
         }
       }

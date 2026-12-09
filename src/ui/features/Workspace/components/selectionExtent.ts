@@ -10,7 +10,7 @@ import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { cornersOf, middleOf } from "../utils/selection";
 
-/** The handle's radius on the page, in page px. */
+/** The turn handle's radius on the page, in page px. */
 export const HANDLE_PX = 6;
 
 /** Where a selection reaches, and its middle and top. */
