@@ -92,6 +92,14 @@ A fault must outweigh anything it would clear, and a convention must
 outweigh the shape it costs. Where a new term fights an old one, decide
 which comes first and weigh them so.
 
+Two measures weigh nothing: the largest bend at a trigonal atom in no
+small ring (`trigonalBends`) and the largest miss of a ring atom's bond
+out off its bisector (`bisectorMisses`), in degrees. A step that cures a
+crowding by turning a group about such an atom leaves them larger; they
+are read of each finished drawing (not of the search's candidates:
+`bends: false` there), and `layout-compare` fails a change that makes
+either larger on any molecule.
+
 Four options set a draft apart from the final score:
 
 - `hydrogenRoom`: what a label's H running into something counts, in

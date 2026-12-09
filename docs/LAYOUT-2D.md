@@ -757,7 +757,10 @@ they hang from.
 - **At a ring atom**: one bond out goes straight out, along the bisector;
   two (a gem-dimethyl) go close together, 60 degrees apart about it; more
   split the room evenly. A substituent never takes the 120-degree side of
-  a zigzag's corner; only a small ring's own angles excuse it. Beside a
+  a zigzag's corner; only a small ring's own angles excuse it. How far a
+  drawing misses the bisector, and how far it bends a trigonal atom in no
+  small ring from 120 degrees, is read of it too, and not scored
+  (`bisectorMisses`, `trigonalBends` in `metrics.ts`). Beside a
   narrow gap between rings - three five-membered rings round one atom
   leave 36 degrees between two of its neighbours - each of the two leans
   its bonds out of the gap, up to 40 degrees and keeping 35 from its own
