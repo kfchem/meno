@@ -58,7 +58,7 @@ built* below.
 | SDF | the same | Save (drawing as one record, each molecule in 3D as one) each record with no coordinates laid out, the same; of a record in 3D, three data items are read - `Energy (Eh)`, `Charge`, `Multiplicity` (*An SD file*, below) - and its title line, where it is not empty, is its molecule's name, else the file's name |
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
-| SMILES | the plugin that fills the role (RDKit's, `plugin-rdkit`); abbreviations' SMILES by Meno's own `lib/chem/smiles.ts` | Copy as SMILES (the same plugin) | |
+| SMILES | the plugin that fills the role (RDKit's, `plugin-rdkit`); abbreviations' SMILES by Meno's own `lib/chem/smiles.ts` | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
 | `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 2: each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. A file of version 2 does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams |
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
@@ -231,7 +231,7 @@ finds is kept as its own (`combine`); Meno checks every answer (`checked`,
 | **Save, Save As** (`fileActions.ts`) | main thread, then Meno's writer of documents (`writeDocument`, `src-tauri/src/savefile.rs`) | `.meno` only | everything on the page, with the files it keeps |
 | **Export…** (the selection's menu; `fileActions.ts`, `lib/io/writers.ts`) | main thread, or the plugin that writes the kind | MOL, SDF, RXN, PDB, XYZ and SVG by Meno; for molecules in 3D, what the added plugins write | the selection: the drawing; SDF each molecule in 3D at the frame shown, or every frame a record; PDB the molecules in 3D alone; XYZ the molecules in 3D alone, their atoms only, a block a frame; SVG the page as drawn, molecules in 3D as the picture Meno draws of them - where that cannot be drawn, no file, and said (the maintainer, 2026-12-02; docs/WORKSPACE.md, *Measurements*) - no record |
 | **Copy, Cut** (`clipboardActions.ts`) | TS makes each flavour but the DIB, Rust makes the DIB from the PNG (`dib.rs`) and puts them all on the clipboard (`clipboard.rs`) | Mac: the record, MOL, RXN, GVML (with EMF; with the PNG for molecules in 3D alone), PNG. Windows: the record, MDLCT and MOL, RXN, GVML, PNG, EMF, DIB, or an OLE object in place of GVML and PNG | the record carries molecules in 3D and their results; a surface promised stays a promise |
-| **Copy as SMILES** | RDKit, then the clipboard as text | SMILES; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them (`reactionForSmiles`, the worker's `rxn_to_smiles`) - and refused, saying why, where it shows more than one arrow or nothing on one side of it: never its molecules as one mixture (2026-10-22) | the selection's structure |
+| **Copy as SMILES** | Meno's own writer, then the clipboard as text: no plugin is asked | SMILES as Meno writes it from the drawing, the text the structures table shows (`drawnWritten`, docs/WORKFLOWS.md, *A structures set as a table*): Kekule, as drawn, not a canonical text - toluene `CC1=CC=CC=C1` - each label written as its group's atoms, configurations as Meno reads them of the drawing; a reaction SMILES, "reactants>agents>products", where the selection shows one reaction - its molecules in their roles as an RXN file has them, each written so, those of one role after a dot, an atom mapped by the arrow's atom map with its number (`reactionForSmiles`) - and refused, saying why, where it shows more than one arrow, an arrow that means no reaction, or nothing on one side of it: never its molecules as one mixture (2026-10-22); refused too, saying so, where a metal's ligands are not stated or a bond goes to a whole ring ("Copy as SMILES: a bond to a whole ring has no SMILES.") | the selection's structure |
 | **Office live link** (Windows) | TS, then Rust `ole_update` | the record and EMF in the object | as `.meno` does, the surface shown included |
 
 **The label fonts.** A copied picture's EMF names its labels' font -
@@ -417,11 +417,21 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - aromatic atoms, branches, ring closures and bonds;
       - `*`, and atom classes;
       - `@` and `@@` kept for the layout engine. Other stereo marks are
-        read past.
+        read past;
+      - a lent bond, `->` lent by the atom before it and `<-` by the atom
+        after it, at a ring's digit too: to a metal a coordination bond,
+        between two main-group atoms a single bond with its charges
+        (`lib/chem/perception/lentBond.ts`). Meno writes one so too: an
+        amine oxide drawn with its arrow as `C[N+](C)(C)[O-]`, a phosphine
+        on a platinum as `[Pt]<-[PH3]`, both atoms of a `->` in brackets
+        with their hydrogens.
     - The chemist's own abbreviations, typed in Settings, go to Meno's
       parser too.
     - Meno also writes SMILES itself, for an abbreviation made from a
-      selection.
+      selection - a lent bond inside it in the same form, so an
+      amine-borane on a CH2 is saved as `*C[NH2+][BH3-]` and a phosphine
+      on a gold chloride as `*C[PH2]->[Au]Cl`, which comes back with its
+      coordination bond.
 14. **The clipboard has gaps.** XYZ text is not recognised. The EMF and DIB
     flavours are written but never read.
 15. **An RXN cannot be dragged in on Windows** (`drop.rs`'s kinds).
@@ -934,6 +944,23 @@ As this part of step 5 was built (#155, from main beside step 3):
     (the controls but tab and the line breaks, a surrogate without its
     pair, U+FFFE and U+FFFF) is drawn as the replacement character, so
     the file is well-formed whatever was pasted.
+    The SVG carries the letters it uses of the typefaces Meno ships:
+    IBM Plex Sans (regular, italic, bold, bold italic; SIL Open Font
+    License) and, for a character it has not, IBM Plex Sans JP. For each
+    face used, one `@font-face` rule in the file's `<defs>` holds a
+    subset of it - only the glyphs of the characters the text uses, and
+    `.notdef` - as a TrueType font in a `data:` URL, limited by
+    `unicode-range` to those characters; the `font-family` of the text
+    is unchanged. The text stays text, and a reader that honours
+    embedded fonts (a browser) draws it in the letters Meno placed it by,
+    whether or not it has the typeface. The subset is Meno's own cut of
+    the font (`lib/chem/fontSubset.ts`): the outlines and advance widths
+    are the font's, its hinting programs are left out, and it is named
+    "Meno subset", with the font's copyright and licence notices kept. It
+    adds a few kilobytes to a picture (about 2 KB for one face and a
+    dozen letters). A typeface picked from the computer's own is not
+    carried - its licence is not Meno's to judge - and is only named, as
+    Arial is (a reader has it).
 - **What a writer takes** is said by it (step 7): Meno's own take what is
   selected on the page; a plugin's, one molecule - the molecules in 3D
   selected, several as one system. A plugin's writer is offered only where

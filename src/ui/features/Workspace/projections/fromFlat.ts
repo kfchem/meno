@@ -20,7 +20,9 @@
  * Offered on a single saturated six-ring in this build: no ring fused, spiro or bridged on it, no double bond at its atoms, no depth yet.
  * Not offered where the ring has stereocentres and the drawing gives the configuration of none (ST-3.2: a perspective drawing states the
  * configuration of every centre with no wavy bond; one wholly unknown is drawn flat). A ring centre the drawing leaves open keeps it open:
- * its group equatorial, on a wavy bond. A ring carbon whose wedges state no centre of the compound (a wedge and a hash on a
+ * its group equatorial, on a wavy bond. The ring atoms that can be centres are the core's (lib/chem/perception/stereo/candidates): a ring P,
+ * or a sulfoxide's S, keeping its configuration by its lone pair, as a carbon does; a protonated amine's N, turning over as its amine's,
+ * none. A ring carbon whose wedges state no centre of the compound (a wedge and a hash on a
  * gem-dimethyl, on an oxane's C-4) has its groups on the faces they are drawn on, and one drawn plain is read as no centre in the chair: the
  * chair says, atom by atom, what the flat drawing says - as the page's guard reads them, which is asked before the item is offered.
  */
@@ -38,6 +40,8 @@ import { sameStereo, stereoOf } from "../chem/engineLayout";
 import { identityInputOf, identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
 import type { Atom, Bond, Model } from "../store/types";
 import { factsOf } from "../../../../lib/chem/perception/facts";
+import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
+import { hydrogensFolded, plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { chairWays, groupKind as coreGroupKind } from "../../../../lib/chem/perception/chairChoice";
 import type { ChemGraph } from "../../../../lib/chem/perception/graph";
 import { chairDrawing, chairSide, FIRST_FORM, ringAlone, seenPlaces, turnedWith, type ChairDrawing } from "./chair";
@@ -123,15 +127,18 @@ function centresOf(part: Model, ring: readonly number[]): { given: Map<number, T
   const { input } = identityInputOf(part);
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const near = (i: number) => input.bonds.flatMap((b) => (b.a === i ? [b.b] : b.b === i ? [b.a] : []));
-  // (each ring atom with two groups - an H among them, or not - and no configuration read: given one, to ask whether it is a centre)
+  // (each ring atom that can be a centre, as the core has it - lib/chem/perception/stereo/candidates: four groups, or three and a lone
+  //  pair it keeps, a ring P or a sulfoxide's S as a carbon - asked of the structure with its plain hydrogens counted on their atoms, as
+  //  identity reads it; with no configuration read, given one, to ask whether it is a centre: its implicit H last, a lone pair understood)
+  const folded = plainHydrogenAtoms(input);
+  const inputAt: number[] = [];
+  input.atoms.forEach((_, i) => folded[i] || inputAt.push(i));
+  const centres = new Set(candidates(hydrogensFolded(input)).flatMap((c) => (c.kind === "centre" ? [inputAt[c.at]] : [])));
   const trial = new Map<number, Tetrahedral>();
   for (const id of ring) {
     const i = index.get(id)!;
-    if (input.atoms[i].tetra) continue;
-    const n = near(i);
-    const hs = input.atoms[i].hs ?? 0;
-    if (n.length + hs !== 4 || n.length < 3) continue;
-    trial.set(i, { neighbours: [...n, ...(hs ? [-1] : [])], volume: 1 });
+    if (input.atoms[i].tetra || !centres.has(i)) continue;
+    trial.set(i, { neighbours: [...near(i), ...(input.atoms[i].hs ? [-1] : [])], volume: 1 });
   }
   const asked = { ...input, atoms: input.atoms.map((a, i) => (trial.has(i) ? { ...a, tetra: trial.get(i)! } : a)) };
   // (the ring's centres: every configuration, drawn or tried, kept but one that sets nothing - turned over, the rest held, the

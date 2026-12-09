@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { constitutionKey } from "../../../lib/chem/identity";
+import { forgetIdentities, IN_PLACE_MOST, useIdentitiesAnswered } from "./chem/identityOff";
 import { forgetStereo, type Asker } from "./workflow/configurations";
 import { connectStoreToDocument, createEditorStore } from "./store";
 import * as ops from "./document";
 import { createWorkspaceDocument } from "./document";
 import { readStructures } from "../../../lib/io/structures";
-import { conformersOffered, framesAlike, joinable, joined, joinOffered, lowestFrame, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
+import { conformersOffered, framesAlike, joinable, joined, joinKnownNot, joinOffered, lowestFrame, notOneCompound, oneCompound, sameAtomsInOrder } from "./utils/asConformers";
 import { setEntries } from "./workflow/entries";
 import { runMeno } from "./workflow/meno";
 import { sharesOf, sharesWithheld } from "./utils/molecule3d";
@@ -234,6 +238,25 @@ function toluene(id: number, kekule: 0 | 1, order?: number[]): Molecule3D {
     bonds.map((b) => ({ ...b, a1: now.get(b.a1)!, a2: now.get(b.a2)! })),
   );
 }
+
+/**
+ * Naphthalene, invented, flat: its ten carbons - C1 to C4 (0 to 3), C4a (4), C5 to C8 (5 to 8), C8a (9) - then a hydrogen on each
+ * carbon but C4a and C8a; eighteen atoms, more than are worked out on the drawing thread. `kekule` 0 puts its double bonds on
+ * C1-C2, C3-C4, C4a-C8a, C5-C6 and C7-C8; 1 on C2-C3, C4-C4a, C8a-C1, C5-C6 and C7-C8: two of its Kekule structures, one molecule.
+ */
+function naphthalene(id: number, kekule: 0 | 1): Molecule3D {
+  const at: [number, number][] = [[1.24, 1.4], [2.43, 0.7], [2.43, -0.7], [1.24, -1.4], [0, -0.71], [-1.24, -1.4], [-2.43, -0.7], [-2.43, 0.7], [-1.24, 1.4], [0, 0.71]];
+  const atoms = at.map(([x, y]) => ({ el: "C", x, y, z: 0 }));
+  const doubles = kekule === 0 ? ["0-1", "2-3", "4-9", "5-6", "7-8"] : ["1-2", "3-4", "0-9", "5-6", "7-8"];
+  const joins: [number, number][] = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 9], [0, 9], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]];
+  const bonds = joins.map(([a1, a2]) => ({ a1, a2, order: doubles.includes(`${a1}-${a2}`) ? 2 : 1 }));
+  for (const k of [0, 1, 2, 3, 5, 6, 7, 8]) {
+    const [x, y] = at[k];
+    const r = Math.hypot(x, y);
+    bonds.push({ a1: k, a2: atoms.push({ el: "H", x: x + (1.08 * x) / r, y: y + (1.08 * y) / r, z: 0 }) - 1, order: 1 });
+  }
+  return { id, at: { x: 0, y: 0 }, atoms, bonds } as unknown as Molecule3D;
+}
 /** Toluene's atoms listed backwards: the same molecule, numbered another way. */
 const backwards = Array.from({ length: 15 }, (_, k) => 14 - k);
 
@@ -297,6 +320,82 @@ describe("one compound for a join, as Group by constitution takes one", () => {
       ]);
       expect(out.said).toBe("1 compound · 2");
     }
+  });
+});
+
+describe("Join as conformers on a menu open while a large molecule's constitution is worked out", () => {
+  // (the worker that works constitutions out off the drawing thread stood in for by one that answers only when the test says - as a
+  //  real one answers after the menu has opened - each answer the constitution's key, as the worker writes it)
+  const posted: { id: number; input: Parameters<typeof constitutionKey>[0] }[] = [];
+  let answerAll = () => {};
+  const withWorker = () => {
+    posted.length = 0;
+    (globalThis as { Worker?: unknown }).Worker = class {
+      onmessage: ((e: MessageEvent) => void) | null = null;
+      onerror = null;
+      constructor() {
+        answerAll = () => {
+          for (const m of posted.splice(0)) this.onmessage?.({ data: { id: m.id, ok: true, found: { text: constitutionKey(m.input), complete: true } } } as MessageEvent);
+        };
+      }
+      postMessage(m: (typeof posted)[number]) {
+        posted.push(m);
+      }
+      terminate() {}
+    };
+    forgetIdentities();
+  };
+  afterEach(() => {
+    delete (globalThis as { Worker?: unknown }).Worker;
+    forgetIdentities();
+  });
+  /** The menu's answers landed: each structure asked of the worker answered, and kept. */
+  const answered = async () => {
+    const before = useIdentitiesAnswered.getState().answered;
+    const asked = posted.length;
+    answerAll();
+    await vi.waitFor(() => expect(useIdentitiesAnswered.getState().answered).toBe(before + asked));
+  };
+  const here = { kind: null, id: null, selection: "here" as const };
+
+  it("is offered as the menu opens, not yet known; known since to be two compounds - naphthalene and its radical anion - it says so in its place", async () => {
+    withWorker();
+    const neutral = naphthalene(1, 0);
+    expect(neutral.atoms.length).toBeGreaterThan(IN_PLACE_MOST);
+    const { state, add } = editor();
+    const a = add(neutral);
+    const b = add({ ...naphthalene(2, 0), at: { x: 9, y: 0 }, calc: { program: "invented", charge: -1, multiplicity: 2 } as never });
+    state().selectAll();
+    // (as the menu opens: the same atoms in the same order, their constitution asked of the worker - offered, not known to be two)
+    const atOpen = joinOffered(state().molecules3d, state().sel3d, here);
+    expect(atOpen).toEqual([a, b]);
+    expect(posted).toHaveLength(1);
+    expect(joinKnownNot(state().molecules3d, atOpen)).toBe(false);
+    // (the answer lands with the menu open: an anion with one electron unpaired is another species - never a conformer of its neutral)
+    await answered();
+    expect(joinKnownNot(state().molecules3d, atOpen)).toBe(true);
+    // (a menu opened now has no such item at all)
+    expect(joinOffered(state().molecules3d, state().sel3d, here)).toEqual([]);
+  });
+
+  it("stays as it is once known to be one compound: naphthalene from two files, its rings in two of its Kekule structures", async () => {
+    withWorker();
+    const { state, add } = editor();
+    const a = add(naphthalene(1, 0));
+    const b = add({ ...naphthalene(2, 1), at: { x: 9, y: 0 } });
+    state().selectAll();
+    const atOpen = joinOffered(state().molecules3d, state().sel3d, here);
+    expect(atOpen).toEqual([a, b]);
+    expect(posted.length).toBeGreaterThan(0);
+    await answered();
+    expect(joinKnownNot(state().molecules3d, atOpen)).toBe(false);
+    expect(joinOffered(state().molecules3d, state().sel3d, here)).toEqual([a, b]);
+  });
+
+  it("is worked out once as the menu opens, and the menu asks again whether it still applies: a later render never takes its row away", () => {
+    const workspace = readFileSync(join(process.cwd(), "src/ui/features/Workspace/Workspace.tsx"), "utf8");
+    expect(workspace).toContain("const joinIds = useMemo(() => (menu ? joinOffered(store.getState().molecules3d, store.getState().sel3d, menu) : []), [menu, store]);");
+    expect(workspace).toContain("joinKnownNot={joinNotNow}");
   });
 });
 

@@ -93,8 +93,8 @@ table lists every timeout changed; all others are as they were:
 | ui/features/Workspace/chem/expandReagent.test.ts | is drawn as Clean-up draws it: a complex cleaned up after it is wri... | 13.0 s | 60 s | 300 s |
 | lib/layout/hapto.test.ts | turn crowded aryl rings as a propeller where that reads better, the... | 9.8 s | 30 s | 300 s |
 | lib/chem/ligands.test.ts | are set as formulas are, and written out as their structures | 9.4 s | 120 s | 300 s |
-| lib/layout/inAnyOrder.benchmark.test.ts | every molecule (slowest: Tacrolimus) | 8.6 s | 120 s | 300 s |
-| lib/layout/readBack.benchmark.test.ts | every molecule (slowest: Tacrolimus) | 8.4 s | 60 s | 300 s |
+| lib/layout/inAnyOrder.benchmark.test.ts | every molecule (slowest: Daptomycin) | 8.6 s | 120 s | 300 s |
+| lib/layout/readBack.benchmark.test.ts | every molecule (slowest: Daptomycin) | 8.4 s | 60 s | 300 s |
 | lib/layout/hapto.test.ts | tries each way of setting separate chelates round it, nothing of it... | 6.0 s | 60 s | 120 s |
 | lib/layout/engine.test.ts | shows the centres of a ring bridged across another by its shape, wi... | 3.9 s | 30 s | 120 s |
 | ui/features/Workspace/chem/cleanUp.test.ts | writes taxol's esters and amide by name, their letters clear of eve... | 3.4 s | 30 s | 120 s |

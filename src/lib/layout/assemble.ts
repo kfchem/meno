@@ -26,6 +26,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import { MACROCYCLE } from "./ringSystem";
 import { byStructure, ringKey, ringRank } from "./ranks";
+import { backboneOnward } from "../chem/perception/residues";
 
 /** How the frame is set: turned by a multiple of 60 degrees, and mirrored or not. */
 /**
@@ -192,8 +193,9 @@ export function grow(
     // (a main-group centre of four single bonds and two lone pairs, square planar - XeF4: the X, its bonds 45 degrees off the axes)
     const squareX = deg === 4 && squareXAt(mol, middle);
     const between = deg === 2 && along.length === 2 && along.every((v) => isCross(mol, v));
-    // (an atom straight through - between two double bonds, or by a triple
-    // one: an allene's, a ketene's, CO2's middle - as it is in a chain)
+    // (an atom straight through - between two double bonds that leave it no
+    // lone pair, or by a triple one: an allene's, a ketene's, CO2's middle -
+    // as it is in a chain; SO2's S, with its lone pair, bent)
     const linear = along.length === 2 && straightThrough(mol, middle);
     // (a trident fanned, the bond into it level to the right)
     const fanEnds = tridentEnds(mol, middle);
@@ -712,8 +714,10 @@ function assign(
   }
   if (k === 1) return [[children[0], carryOn]];
   // At an alpha carbon the backbone carries on, N to C(=O) or back, and the
-  // side chain branches off - however much heavier the side chain is.
-  const next = backbone(mol, a, parent, children);
+  // side chain branches off - however much heavier the side chain is. Which
+  // carbon is an acid's C=O, and which neighbour carries the backbone on, is
+  // the core's (lib/chem/perception/acyls, residues).
+  const next = backboneOnward(mol.input, mol.acyls, a, parent, children);
   const first = next ?? byWeight[0];
   const second = children.find((c) => c !== first)!;
   return [
@@ -946,27 +950,6 @@ export function tridentEnds(mol: Molecule, a: number): number[] | null {
 /** What a trident's middle atom may be, and its ends. */
 const TRIDENT_MIDDLES = new Set(["C", "Si", "N"]);
 const TRIDENT_ENDS = new Set(["C", "F", "Cl", "Br", "I"]);
-
-/** A carbonyl carbon of an acid, an ester or an amide: C(=O)O or C(=O)N. */
-function isCarbonyl(mol: Molecule, c: number): boolean {
-  if (mol.el[c] !== "C") return false;
-  const nb = mol.neighbours[c];
-  return (
-    nb.some((v) => mol.el[v] === "O" && orderOf(mol, c, v) === 2) &&
-    nb.some((v) => (mol.el[v] === "O" || mol.el[v] === "N") && orderOf(mol, c, v) === 1)
-  );
-}
-
-/**
- * Where `a` is an alpha carbon reached from its N or its carbonyl carbon,
- * the child that carries the backbone on: the other of the two.
- */
-function backbone(mol: Molecule, a: number, parent: number, children: number[]): number | null {
-  if (mol.el[a] !== "C") return null;
-  if (mol.el[parent] === "N") return children.find((c) => isCarbonyl(mol, c)) ?? null;
-  if (isCarbonyl(mol, parent)) return children.find((c) => mol.el[c] === "N") ?? null;
-  return null;
-}
 
 /**
  * The line a chain ran along before a cis double bond two bonds back from

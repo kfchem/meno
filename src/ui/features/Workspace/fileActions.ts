@@ -18,6 +18,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
 import { inkColour, inkWidth, markerColour, MARKER_OPACITY, strokeOutline, strokesBounds } from "../../../lib/chem/ink";
 import { setInUse } from "../../../lib/chem/palette";
+import { embeddableFacesReady } from "../../fonts/embeddableFaces";
 import { createSVG, HALO_EMS, labelBox, labelSetOf, measureLabelBox, SolidsNotDrawn, type Layout, type LayoutOptions, type MeasureMark } from "../../../lib/chem/layout2d";
 import { arrowsWithWords, wordsSet } from "../../../lib/chem/captions";
 import { arrowsOfCycles, cycleThings } from "./utils/cycles";
@@ -897,13 +898,17 @@ export function drawingLayout(
  * The drawing as SVG (drawingLayout); its molecules in 3D, `seen`, as an
  * image drawn as the canvas draws them (./render3d). Where they cannot be
  * drawn - or are not asked to be, `seen` false - refused (lib/chem/layout2d
- * `SolidsNotDrawn`): they are in a picture only as drawn.
+ * `SolidsNotDrawn`): they are in a picture only as drawn. With `embedFonts`
+ * - a file that is written - the picture carries the letters it uses of the
+ * typefaces Meno ships (lib/chem/svgFonts), which the faces handed in
+ * (ui/fonts/embeddableFaces) make possible.
  */
 export function drawingSvg(
   model: Drawn,
   aromatic: PictureState,
   style: DrawingStyle,
   seen = false,
+  embedFonts = false,
 ): string {
   // (of a stack, the one it shows - of a stack of drawings, the record: utils/stacks)
   const seenModel = seenDrawing(model);
@@ -916,7 +921,7 @@ export function drawingSvg(
       // (not drawn: refused, below)
     }
   }
-  return createSVG(layout, opts);
+  return createSVG(layout, opts, embedFonts);
 }
 
 /**
@@ -1130,8 +1135,10 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
           const style = styleOf(state.docStyle);
           // (the picture made before anything is written: where its molecules in 3D cannot be drawn, no file)
           let svg: string;
+          // (the faces it carries the letters of, ready to be cut)
+          await embeddableFacesReady();
           try {
-            svg = drawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true);
+            svg = drawingSvg(part ?? { ...drawnOf(state), molecules3d: carriedOf(state) }, state, style, true, true);
           } catch (e) {
             throw e instanceof SolidsNotDrawn ? new Error(SOLIDS_NOT_EXPORTED) : e;
           }

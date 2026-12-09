@@ -49,6 +49,8 @@ export const KIN: readonly Kin[] = [
   { name: "methyl 4,6-O-benzylidene-alpha-D-glucopyranoside", smiles: "C2(c3ccccc3)OC[C@H]1O[C@H](OC)[C@H](O)[C@@H](O)[C@@H]1O2", formula: "C14H18O6", centres: 5 },
   // (1,5-anhydro-2-deoxy-D-arabino-hex-1-enitol: (2R,3S,4R)-2-(hydroxymethyl)-3,4-dihydro-2H-pyran-3,4-diol)
   { name: "D-glucal", smiles: "OC[C@H]1OC=C[C@@H](O)[C@@H]1O", formula: "C6H10O4", centres: 3 },
+  // ([2]staffane diacid: [3,3'-bi(bicyclo[1.1.1]pentane)]-1,1'-dicarboxylic acid, two cages on one bond)
+  { name: "[2]staffane diacid", smiles: "OC(=O)C12CC(C1)(C2)C12CC(C1)(C2)C(=O)O", formula: "C12H14O4", centres: 0 },
 ];
 
 /** The member of the list named `name`. */

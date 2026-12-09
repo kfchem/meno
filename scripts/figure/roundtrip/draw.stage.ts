@@ -14,6 +14,7 @@ import { laidOut } from "../../../src/ui/features/Workspace/chem/cleanUp";
 import { emptyWorkspaceDocument } from "../../../src/ui/features/Workspace/document";
 import { drawingSvg, structureFileText } from "../../../src/ui/features/Workspace/fileActions";
 import { editorModelOf, processFileContent } from "../../../src/ui/features/Workspace/utils/io";
+import { registerShippedFaces } from "../../fonts/embeddableFaces";
 import { fileName } from "./names";
 
 const OUT = resolve(process.cwd(), ".roundtrip");
@@ -22,6 +23,7 @@ type Listed = { name: string; molblock: string };
 it("draws every structure in every style", async () => {
   const { molecules } = JSON.parse(readFileSync(resolve(OUT, "corpus.json"), "utf8")) as { molecules: Listed[] };
   mkdirSync(resolve(OUT, "svg"), { recursive: true });
+  registerShippedFaces();
   const doc = emptyWorkspaceDocument();
   const aromatic = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings };
   const drawn: { name: string; mol?: string; warning?: string; error?: string }[] = [];
@@ -38,7 +40,7 @@ it("draws every structure in every style", async () => {
       });
       drawn.push({ name: m.name, mol: structureFileText(model, `${m.name}.mol`), ...(warning ? { warning } : {}) });
       for (const p of STYLE_PRESETS) {
-        const svg = drawingSvg(model, aromatic, styleOf({ preset: p.id, changes: {} }));
+        const svg = drawingSvg(model, aromatic, styleOf({ preset: p.id, changes: {} }), false, true);
         writeFileSync(resolve(OUT, "svg", `${fileName(m.name)}.${p.id}.svg`), svg);
       }
     } catch (e) {

@@ -300,7 +300,7 @@ export async function drawFigures(manifest: unknown, read: (path: string) => str
   for (const fig of given.figures) {
     const style = styleOf({ preset: fig.style ?? given.style ?? STYLE_PRESETS[0].id, changes: {} });
     const drawn = await drawnFigure(fig, style, read);
-    out.push({ name: fig.name, svg: drawingSvg(drawn, aromatic, style), drawn });
+    out.push({ name: fig.name, svg: drawingSvg(drawn, aromatic, style, false, true), drawn });
   }
   return out;
 }

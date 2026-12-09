@@ -454,7 +454,7 @@ new kind comes with Meno, as a new role does (PLUGINS.md, *Roles*).
 | Measure | a distance between two marks (drawn) | molecules in 3D, or a conformer set; and, where wanted, *Atoms*: a table | each the same, with each distance, angle or dihedral asked for as a property - its atoms typed counted from 1, as the card and the 3D view show them, or each row's of the table wired into *Atoms*, its columns saying how they count them (STRUCTURE-STEPS.md, *Measure*) |
 | Mode on atoms | two atoms moving, a third still (drawn) | molecules in 3D with vibrations, or a conformer set; and, where wanted, *Atoms*: a table | **the same kind of set**, every entry kept: where its lowest, imaginary vibration ranks the reacting atoms - a table's bonds formed or broken, or atoms typed - written on it (`mode.window`, `mode.ranks`, `mode.outside`) for a Filter to choose on (STRUCTURE-STEPS.md, *Mode on atoms*) |
 | Merge | two lists made one (drawn) | *First* and *Second*: molecules in 3D, or conformer sets - both of one kind: a wire of the other kind is refused as it is drawn | **the same kind of set**: First's entries, then Second's - all, or one of each value of a property - a conformer set's compounds kept apart; those set aside out of *The rest*, each naming the one kept (STRUCTURE-STEPS.md, *Merge*) |
-| Pass the side with fewer | which of two sets go on (drawn) | *First* and *Second*: molecules in 3D, or conformer sets | **the same kind of set**: First's set out of its first exit and Second's out of *Second's*, each as it came or not at all. Left to choose (*Pass: The side with fewer, or both where alike*), it compares their entries per compound: within a quarter of their sum, both go on; else only the side with fewer - the rule ConfoTS's own code takes to choose which way its reaction paths run (`confots_step1.py`, its `path_flag` left `auto`). *Both*, *First only* and *Second only* pass those whatever the counts. Its line reads like *First 20, Second 3 per compound: only Second passed* (a whole count as an integer, any other with one decimal; *only First passed*, *only Second passed* or *both passed*) (`workflow/structureSteps` `fewerSideSet`) |
+| Pass the side with fewer | which of two sets go on (drawn) | *First* and *Second*: molecules in 3D, or conformer sets | **the same kind of set**: First's set out of its first exit and Second's out of *Second's*, each as it came or not at all. Left to choose (*Pass: The side with fewer, or both where alike*), it compares their entries per compound: within a quarter of their sum, both go on; else only the side with fewer - the rule ConfoTS's own code takes to choose which way its reaction paths run (`confots_step1.py`, its `path_flag` left `auto`). *Both*, *First only* and *Second only* pass those whatever the counts. Its line reads like *First 20, Second 3 per compound: only Second passed* (a whole count as an integer, any other with one decimal; *only First passed*, *only Second passed* or *both passed*). A side nothing came into is not counted: the other passes, unless it is set to pass the empty side alone - *Nothing came into Second: only First passed* (ConfoTS's code has no such case: a side of no conformers is nothing it can count per species). Where nothing passes - both sides empty, or the side it is set to pass - it fails, saying so (*An empty set*, below) (`workflow/structureSteps` `fewerSideSet`) |
 | Re-bond | atoms, then the same atoms bonded (drawn) | *Geometry* and *Bonding*: molecules in 3D, or conformer sets | each geometry with a bonding entry's bonds and charges - each with each, or matched on a property - grouped by the two; one of other atoms, or with none to pair with, out of *Not re-bonded*, saying why (STRUCTURE-STEPS.md, *Re-bond*) |
 | Compare bonding | a chain and its reference, equal (drawn) | *Molecules* and *Reference*: molecules in 3D, or conformer sets | those bonded as their reference out of *Same* - against each reference, the match written on it, or matched on a property - the rest out of *Different*, with their differences, or why they were not compared; bonds read within a reach of the covalent radii, 1.2 times unless set (STRUCTURE-STEPS.md, *Compare bonding*) |
 | Join | two tables, a row of each linked (drawn) | *Onto* and *From*: molecules in 3D, or conformer sets | *Onto*'s entries, each with properties of *From*'s put on - matched on a property both carry (an ID a Tag gave), each record as it was, under its own name or one given ("species as first end") - out of *Joined*; those with nothing put on out of *Not joined*, saying why (*Join*, below) |
@@ -1247,6 +1247,19 @@ where the step before it failed. A Merge whose other input is not empty
 is not ended so: it takes that one's entries, as a Merge does, and the
 rounds' rests merged with the last round's empty restraints are the
 rests.
+
+An exit so ended holds nothing, of no kind: it is never taken for the
+kind it would give, nor for molecules in 3D because it is empty. A Merge sets the kinds of its two inputs against each other only
+where both hold something, so a Merge of two branches that gave nothing
+ends at once like the steps before it, and the direction a ConfoTS-type
+template does not take after *Pass the side with fewer* runs to its end,
+each step saying that nothing came in, while the two directions' saddle
+points are merged from the one taken. *Pass the side with fewer* is not
+ended at once either: where nothing came into one side, the other passes
+(unless it is set to pass the empty side alone), its line saying so -
+*Nothing came into Second: only First passed*; where nothing passes at
+all, it fails - *Nothing came into First or Second: nothing passed* - for
+no step after it would have anything to work on.
 
 ### States
 
@@ -3973,7 +3986,15 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   (drawing)`: Kekulé; a label that stands for a group written as the
   group's atoms, as the drawing's identity reads it - `OH` on an ethyl as
   `CCO`, `Ph` as `CCC1=CC=CC=C1` - and one that names no group (an R
-  group, any other text) as `*`; a hydrogen bond left out, the molecules
+  group, any other text) as `*`; a lent bond - an arrow, or a
+  coordination line - in the one form Meno writes it in
+  (lib/chem/perception/lentBond `lentForm`, the maintainer's ruling of
+  2026-12-03): between two main-group atoms a single bond with its
+  charges, the donor's one more and the taker's one less - Me3N->O as
+  `C[N+](C)(C)[O-]`, H3N->BH3 as `[NH3+][BH3-]` - and to a metal `->`
+  from its donor, `<-` where the metal comes first, both its atoms in
+  brackets with their hydrogens and no charge added: a carbonyl drawn
+  Ni<-C#O as `[Ni]<-[C]#O`; a hydrogen bond left out, the molecules
   it joins written apart after a dot; each wedged centre's
   `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
   the drawing - lib/layout `readStereo`, as a structure's identity does -

@@ -719,6 +719,341 @@
       "tautomer": "C1=CC2=CC3=CC=C(N3)C=C4C=CC(=N4)C=C5C=CC(N5)=CC1=N2"
     },
     {
+      "name": "alpha-Amanitin",
+      "category": "macrocycle",
+      "pubchem": "alpha-Amanitin",
+      "wikipedia": "α-Amanitin",
+      "cid": 9543442,
+      "smiles": "CC[C@H](C)[C@H]1C(=O)NCC(=O)N[C@H]2C[S@@](=O)C3=C(C[C@@H](C(=O)NCC(=O)N1)NC(=O)[C@@H](NC(=O)[C@@H]4C[C@H](CN4C(=O)[C@@H](NC2=O)CC(=O)N)O)[C@@H](C)[C@H](CO)O)C5=C(N3)C=C(C=C5)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Alpha-amanitin_structure.png",
+        "page": "https://commons.wikimedia.org/wiki/File:Alpha-amanitin_structure.png",
+        "licence": "Public domain",
+        "author": "Edgar181"
+      }
+    },
+    {
+      "name": "Phalloidin",
+      "category": "macrocycle",
+      "pubchem": "Phalloidin",
+      "wikipedia": "Phalloidin",
+      "cid": 441542,
+      "smiles": "C[C@H]1C(=O)N[C@H]2CC3=C(NC4=CC=CC=C34)SC[C@@H](C(=O)N5C[C@H](C[C@H]5C(=O)N1)O)NC(=O)[C@H](NC(=O)[C@@H](NC(=O)[C@@H](NC2=O)C[C@](C)(CO)O)C)[C@H](C)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Skeletal_formula_of_phalloidin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Skeletal_formula_of_phalloidin.svg",
+        "licence": "Public domain",
+        "author": "ChemSim"
+      }
+    },
+    {
+      "name": "Bacitracin A",
+      "category": "macrocycle",
+      "pubchem": "Bacitracin A",
+      "wikipedia": "Bacitracin",
+      "cid": 10909430,
+      "smiles": "CC[C@H](C)[C@H]1C(=O)N[C@@H](C(=O)N[C@H](C(=O)N[C@@H](C(=O)N[C@H](C(=O)NCCCC[C@@H](C(=O)N[C@@H](C(=O)N1)CCCN)NC(=O)[C@H]([C@@H](C)CC)NC(=O)[C@@H](CCC(=O)O)NC(=O)[C@H](CC(C)C)NC(=O)[C@@H]2CSC(=N2)[C@H]([C@@H](C)CC)N)CC(=O)N)CC(=O)O)CC3=CN=CN3)CC4=CC=CC=C4",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/24/Bacitracin_A.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Bacitracin_A.svg",
+        "licence": "Public domain",
+        "author": "Calvero."
+      }
+    },
+    {
+      "name": "Gramicidin S",
+      "category": "macrocycle",
+      "pubchem": "Gramicidin S",
+      "wikipedia": "Gramicidin S",
+      "cid": 73357,
+      "smiles": "CC(C)C[C@H]1C(=O)N[C@@H](C(=O)N2CCC[C@H]2C(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@@H](C(=O)N3CCC[C@H]3C(=O)N[C@H](C(=O)N[C@H](C(=O)N1)CCCN)C(C)C)CC4=CC=CC=C4)CC(C)C)CCCN)C(C)C)CC5=CC=CC=C5",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Gramicidin_S.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Gramicidin_S.svg",
+        "licence": "Public domain",
+        "author": "Yikrazuul (talk)"
+      }
+    },
+    {
+      "name": "Tyrocidine A",
+      "category": "macrocycle",
+      "pubchem": "Tyrocidine A",
+      "wikipedia": "Tyrocidine",
+      "cid": 16129635,
+      "smiles": "CC(C)C[C@H]1C(=O)N[C@@H](C(=O)N2CCC[C@H]2C(=O)N[C@H](C(=O)N[C@@H](C(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@H](C(=O)N1)CCCN)C(C)C)CC3=CC=C(C=C3)O)CCC(=O)N)CC(=O)N)CC4=CC=CC=C4)CC5=CC=CC=C5)CC6=CC=CC=C6",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/71/Tyrocidine_A.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Tyrocidine_A.svg",
+        "licence": "Public domain",
+        "author": "Yikrazuul (talk)"
+      }
+    },
+    {
+      "name": "Enniatin B",
+      "category": "macrocycle",
+      "pubchem": "Enniatin B",
+      "wikipedia": "Enniatin",
+      "cid": 164754,
+      "smiles": "CC(C)[C@H]1C(=O)O[C@@H](C(=O)N([C@H](C(=O)O[C@@H](C(=O)N([C@H](C(=O)O[C@@H](C(=O)N1C)C(C)C)C(C)C)C)C(C)C)C(C)C)C)C(C)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/97/Enniatin_B.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Enniatin_B.svg",
+        "licence": "Public domain",
+        "author": "Ed (Edgar181)"
+      }
+    },
+    {
+      "name": "Beauvericin",
+      "category": "macrocycle",
+      "pubchem": "Beauvericin",
+      "wikipedia": "Beauvericin",
+      "cid": 3007984,
+      "smiles": "CC(C)[C@@H]1C(=O)N([C@H](C(=O)O[C@@H](C(=O)N([C@H](C(=O)O[C@@H](C(=O)N([C@H](C(=O)O1)CC2=CC=CC=C2)C)C(C)C)CC3=CC=CC=C3)C)C(C)C)CC4=CC=CC=C4)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Beauvericin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Beauvericin.svg",
+        "licence": "Public domain",
+        "author": "Fvasconcellos 22:20, 18 November 2007 (UTC)"
+      }
+    },
+    {
+      "name": "Polymyxin B1",
+      "category": "macrocycle",
+      "pubchem": "Polymyxin B (its own record, CID 49800004; PubChem names no entry for the B1 component alone)",
+      "wikipedia": "Polymyxin B",
+      "cid": 49800004,
+      "smiles": "CCC(C)CCCCC(=O)N[C@@H](CCN)C(=O)N[C@@H]([C@@H](C)O)C(=O)N[C@@H](CCN)C(=O)N[C@H]1CCNC(=O)[C@@H](NC(=O)[C@@H](NC(=O)[C@@H](NC(=O)[C@@H](NC(=O)[C@H](NC(=O)[C@H](NC1=O)CCN)CC2=CC=CC=C2)CC(C)C)CCN)CCN)[C@@H](C)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Polymyxin_B1.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Polymyxin_B1.svg",
+        "licence": "Public domain",
+        "author": "Ed (Edgar181)"
+      }
+    },
+    {
+      "name": "Daptomycin",
+      "category": "macrocycle",
+      "pubchem": "Daptomycin",
+      "wikipedia": "Daptomycin",
+      "cid": 21585658,
+      "smiles": "CCCCCCCCCC(=O)N[C@@H](CC1=CNC2=CC=CC=C21)C(=O)N[C@H](CC(=O)N)C(=O)N[C@@H](CC(=O)O)C(=O)N[C@H]3[C@H](OC(=O)[C@@H](NC(=O)[C@@H](NC(=O)[C@H](NC(=O)CNC(=O)[C@@H](NC(=O)[C@H](NC(=O)[C@@H](NC(=O)[C@@H](NC(=O)CNC3=O)CCCN)CC(=O)O)C)CC(=O)O)CO)[C@H](C)CC(=O)O)CC(=O)C4=CC=CC=C4N)C",
+      "reference": null
+    },
+    {
+      "name": "Teixobactin",
+      "category": "macrocycle",
+      "pubchem": "Teixobactin",
+      "wikipedia": "Teixobactin",
+      "cid": 86341926,
+      "smiles": "CC[C@H](C)[C@H]1C(=O)O[C@H]([C@H](C(=O)N[C@H](C(=O)N[C@H](C(=O)N1)C[C@H]2CN=C(N2)N)C)NC(=O)[C@H](CO)NC(=O)[C@H]([C@@H](C)CC)NC(=O)[C@@H]([C@@H](C)CC)NC(=O)[C@@H](CCC(=O)N)NC(=O)[C@H](CO)NC(=O)[C@H]([C@@H](C)CC)NC(=O)[C@@H](CC3=CC=CC=C3)NC)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/1/18/Teixobactin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Teixobactin.svg",
+        "licence": "Public domain",
+        "author": "Kopiersperre (talk)"
+      }
+    },
+    {
+      "name": "Romidepsin",
+      "category": "macrocycle",
+      "pubchem": "Romidepsin",
+      "wikipedia": "Romidepsin",
+      "cid": 5352062,
+      "smiles": "C/C=C\\1/C(=O)N[C@H](C(=O)O[C@H]\\2CC(=O)N[C@@H](C(=O)N[C@H](CSSCC/C=C2)C(=O)N1)C(C)C)C(C)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/f/ff/Romidepsin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Romidepsin.svg",
+        "licence": "CC BY-SA 4.0",
+        "author": "Vaccinationist"
+      }
+    },
+    {
+      "name": "Nystatin",
+      "category": "macrocycle",
+      "pubchem": "Nystatin",
+      "wikipedia": "Nystatin",
+      "cid": 6433272,
+      "smiles": "C[C@H]1/C=C/C=C/CC/C=C/C=C/C=C/C=C/C(CC2C(C(C[C@](O2)(CC(C(CCC(CC(CC(CC(=O)O[C@H]([C@@H]([C@@H]1O)C)C)O)O)O)O)O)O)O)C(=O)O)O[C@@H]3[C@H]([C@H]([C@@H]([C@H](O3)C)O)N)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/95/Nystatin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Nystatin.svg",
+        "licence": "CC BY-SA 3.0",
+        "author": "Methano"
+      }
+    },
+    {
+      "name": "Natamycin",
+      "category": "macrocycle",
+      "pubchem": "Natamycin",
+      "wikipedia": "Natamycin",
+      "cid": 5284447,
+      "smiles": "C[C@@H]1C/C=C/C=C/C=C/C=C/[C@@H](C[C@H]2[C@@H]([C@H](C[C@](O2)(C[C@H](C[C@@H]3[C@H](O3)/C=C/C(=O)O1)O)O)O)C(=O)O)O[C@H]4[C@H]([C@H]([C@@H]([C@H](O4)C)O)N)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/a3/Natamycin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Natamycin.svg",
+        "licence": "Public domain",
+        "author": "Charlesy"
+      }
+    },
+    {
+      "name": "Tylosin",
+      "category": "macrocycle",
+      "pubchem": "Tylosin",
+      "wikipedia": "Tylosin",
+      "cid": 5280440,
+      "smiles": "CC[C@@H]1[C@H](/C=C(/C=C/C(=O)[C@@H](C[C@@H]([C@@H]([C@H]([C@@H](CC(=O)O1)O)C)O[C@H]2[C@@H]([C@H]([C@@H]([C@H](O2)C)O[C@H]3C[C@@]([C@H]([C@@H](O3)C)O)(C)O)N(C)C)O)CC=O)C)\\C)CO[C@H]4[C@@H]([C@@H]([C@@H]([C@H](O4)C)O)OC)OC",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/2/28/Tylosin_structure.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Tylosin_structure.svg",
+        "licence": "Public domain",
+        "author": "Kopiersperre"
+      }
+    },
+    {
+      "name": "Bryostatin 1",
+      "category": "macrocycle",
+      "pubchem": "Bryostatin 1",
+      "wikipedia": "Bryostatin",
+      "cid": 5280757,
+      "smiles": "CCC/C=C/C=C/C(=O)O[C@H]1/C(=C/C(=O)OC)/C[C@H]2C[C@@H](OC(=O)C[C@@H](C[C@@H]3C[C@@H](C([C@@](O3)(C[C@@H]4C/C(=C/C(=O)OC)/C[C@@H](O4)/C=C/C([C@@]1(O2)O)(C)C)O)(C)C)OC(=O)C)O)[C@@H](C)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Bryostatin_1_ACS.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Bryostatin_1_ACS.svg",
+        "licence": "Public domain",
+        "author": "Charlesy"
+      }
+    },
+    {
+      "name": "Cytochalasin D",
+      "category": "macrocycle",
+      "pubchem": "Cytochalasin D",
+      "wikipedia": "Cytochalasin D",
+      "cid": 5458428,
+      "smiles": "C[C@H]1C/C=C/[C@H]2[C@@H](C(=C)[C@H]([C@@H]3[C@@]2([C@@H](/C=C/[C@@](C1=O)(C)O)OC(=O)C)C(=O)N[C@H]3CC4=CC=CC=C4)C)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Cytochalasin_D.png",
+        "page": "https://commons.wikimedia.org/wiki/File:Cytochalasin_D.png",
+        "licence": "Public domain",
+        "author": "Edgar181 (talk)"
+      }
+    },
+    {
+      "name": "Avermectin B1a",
+      "category": "macrocycle",
+      "pubchem": "Avermectin B1a",
+      "wikipedia": "Avermectin",
+      "cid": 6434889,
+      "smiles": "CC[C@H](C)[C@@H]1[C@H](C=C[C@@]2(O1)C[C@@H]3C[C@H](O2)C/C=C(/[C@H]([C@H](/C=C/C=C/4\\CO[C@H]5[C@@]4([C@@H](C=C([C@H]5O)C)C(=O)O3)O)C)O[C@H]6C[C@@H]([C@H]([C@@H](O6)C)O[C@H]7C[C@@H]([C@H]([C@@H](O7)C)O)OC)OC)\\C)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/3/3f/Avermectins_skeletal.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Avermectins_skeletal.svg",
+        "licence": "CC0",
+        "author": "Artoria2e5"
+      }
+    },
+    {
+      "name": "Salinomycin",
+      "category": "polyether",
+      "pubchem": "Salinomycin",
+      "wikipedia": "Salinomycin",
+      "cid": 3085092,
+      "smiles": "CC[C@H]([C@H]1CC[C@@H]([C@@H](O1)[C@@H](C)[C@@H]([C@H](C)C(=O)[C@H](CC)[C@@H]2[C@H](C[C@H]([C@]3(O2)C=C[C@H]([C@@]4(O3)CC[C@@](O4)(C)[C@H]5CC[C@@]([C@@H](O5)C)(CC)O)O)C)C)O)C)C(=O)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/73/Salinomycin.png",
+        "page": "https://commons.wikimedia.org/wiki/File:Salinomycin.png",
+        "licence": "Public domain",
+        "author": "Edgar181"
+      }
+    },
+    {
+      "name": "Brevetoxin B",
+      "category": "polyether",
+      "pubchem": "Brevetoxin B",
+      "wikipedia": "Brevetoxin",
+      "cid": 10865865,
+      "smiles": "C[C@@H]1C[C@H]2[C@@H](C[C@]3([C@H](O2)C[C@H]4[C@H](O3)C(=CC(=O)O4)C)C)O[C@@H]5[C@@H]1O[C@H]6C[C@@H]7[C@](C[C@@H]8[C@@](O7)(C/C=C\\[C@@H]9[C@@H](O8)C[C@@H]1[C@@H](O9)C[C@@H]2[C@@](O1)([C@H](C[C@H](O2)CC(=C)C=O)O)C)C)(O[C@@]6(CC5)C)C",
+      "reference": null
+    },
+    {
+      "name": "Okadaic acid",
+      "category": "polyether",
+      "pubchem": "Okadaic acid",
+      "wikipedia": "Okadaic acid",
+      "cid": 446512,
+      "smiles": "C[C@@H]1CC[C@]2(CCCCO2)O[C@@H]1[C@@H](C)C[C@@H]([C@@H]3C(=C)[C@H]([C@H]4[C@H](O3)CC[C@]5(O4)CC[C@@H](O5)/C=C/[C@@H](C)[C@@H]6CC(=C[C@@]7(O6)[C@@H](CC[C@H](O7)C[C@](C)(C(=O)O)O)O)C)O)O",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/6/69/Okadaic_acid.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Okadaic_acid.svg",
+        "licence": "Public domain",
+        "author": "Charlesy"
+      }
+    },
+    {
+      "name": "Halichondrin B",
+      "category": "polyether",
+      "pubchem": "Halichondrin B",
+      "wikipedia": "Halichondrin B",
+      "cid": 5488895,
+      "smiles": "C[C@@H]1C[C@@H]2CC[C@H]3C(=C)C[C@@H](O3)CC[C@]45C[C@@H]6[C@H](O4)[C@H]7[C@@H](O6)[C@@H](O5)[C@@H]8[C@@H](O7)CC[C@@H](O8)CC(=O)O[C@@H]9[C@H]([C@H]3[C@H](C[C@@H]4[C@H](O3)C[C@@]3(O4)C[C@H]4[C@@H](O3)[C@H](C[C@]3(O4)C[C@@H]([C@H]4[C@@H](O3)C[C@H](O4)[C@H](C[C@H](CO)O)O)C)C)O[C@H]9C[C@H](C1=C)O2)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Halichondrin_B.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Halichondrin_B.svg",
+        "licence": "Public domain",
+        "author": "charlesy"
+      }
+    },
+    {
+      "name": "Cyanocobalamin",
+      "category": "tetrapyrrole",
+      "pubchem": "Cyanocobalamin",
+      "wikipedia": "Cyanocobalamin",
+      "cid": 5311498,
+      "smiles": "CC1=CC2=C(C=C1C)N(C=N2)[C@@H]3[C@@H]([C@@H]([C@H](O3)CO)OP(=O)([O-])O[C@H](C)CNC(=O)CC[C@@]4([C@H]([C@@H]5[C@]6([C@@]([C@@H](/C(=C(/C7=N/C(=C\\C8=N/C(=C(\\C4=N5)/C)/[C@H](C8(C)C)CCC(=O)N)/[C@H]([C@]7(C)CC(=O)N)CCC(=O)N)\\C)/[N-]6)CCC(=O)N)(C)CC(=O)N)C)CC(=O)N)C)O.[C-]#N.[Co+3]",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/7/79/Cyanocobalamin-b12.png",
+        "page": "https://commons.wikimedia.org/wiki/File:Cyanocobalamin-b12.png",
+        "licence": "CC BY-SA 4.0",
+        "author": "Alsosaid1987"
+      }
+    },
+    {
+      "name": "Chlorophyll a",
+      "category": "tetrapyrrole",
+      "pubchem": "Chlorophyll a",
+      "wikipedia": "Chlorophyll a",
+      "cid": 12085802,
+      "smiles": "CCC1=C(C2=NC1=CC3=C(C4=C([N-]3)C(=C5[C@H]([C@@H](C(=N5)C=C6C(=C(C(=C2)[N-]6)C=C)C)C)CCC(=O)OC/C=C(\\C)/CCC[C@H](C)CCC[C@H](C)CCCC(C)C)[C@H](C4=O)C(=O)OC)C)C.[Mg+2]",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/dc/Chlorophyll_a.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Chlorophyll_a.svg",
+        "licence": "Public domain",
+        "author": "David Richfield"
+      }
+    },
+    {
+      "name": "Heme b",
+      "category": "tetrapyrrole",
+      "pubchem": "Protoheme",
+      "wikipedia": "Heme",
+      "cid": 26945,
+      "smiles": "CC1=C(C2=CC3=C(C(=C([N-]3)C=C4C(=C(C(=N4)C=C5C(=C(C(=N5)C=C1[N-]2)C)C=C)C)C=C)C)CCC(=O)O)CCC(=O)O.[Fe+2]",
+      "reference": null
+    },
+    {
+      "name": "Simvastatin",
+      "category": "polyketide",
+      "pubchem": "Simvastatin",
+      "wikipedia": "Simvastatin",
+      "cid": 54454,
+      "smiles": "CCC(C)(C)C(=O)O[C@H]1C[C@H](C=C2[C@H]1[C@H]([C@H](C=C2)C)CC[C@@H]3C[C@H](CC(=O)O3)O)C",
+      "reference": {
+        "url": "https://upload.wikimedia.org/wikipedia/commons/8/89/Simvastatin.svg",
+        "page": "https://commons.wikimedia.org/wiki/File:Simvastatin.svg",
+        "licence": "CC BY-SA 3.0",
+        "author": "No machine-readable author provided. Siriudie assumed (based on copyright claims)."
+      }
+    },
+    {
       "name": "Oleic acid",
       "category": "chain and double bonds",
       "pubchem": "Oleic acid",

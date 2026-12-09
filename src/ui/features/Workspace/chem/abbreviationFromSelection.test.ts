@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { readSmiles } from "../../../../lib/chem/smiles";
+import { smilesGroup } from "../../../../lib/chem/abbreviations";
 import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
 import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import type { Model } from "../store/types";
@@ -207,22 +208,46 @@ describe("a selection saved as an abbreviation", () => {
     expect(saved(query, [2, 3])).toEqual({ smiles: "*CC" });
   });
 
-  it("is not saved where it would come back as another compound: a group holding a dative bond", () => {
+  it("keeps a dative bond between two main-group atoms as its charges: the same compound, the same hydrogens", () => {
     // C1-C2H2-N3H2->B4H3, an amine-borane on a methyl: the N lends its lone pair to the B, the arrow taking none of the N's
-    // valence nor the B's (N two H, B three). A SMILES has no such bond: put down again, the N-B bond is a plain one, which takes
-    // one of each - an aminoborane, CH2-NH-BH2 - so the group is not saved, and the chemist is told why.
+    // valence nor the B's (N two H, B three). Written with its charges, N+ and B-, a plain bond: N+ of four bonds' valence, two
+    // to C and B and two H; B- of four, one to N and three H - the same atoms, the same hydrogens, the same compound
     const borane: Model = {
       atoms: [atom(1, 0, 0), atom(2, L, 0), atom(3, 2 * L, 0, "N"), atom(4, 3 * L, 0, "B")],
       bonds: [bond(11, 1, 2), bond(12, 2, 3), { ...bond(13, 3, 4), dative: true }],
     };
     expect(pageHs(borane, [2, 3, 4])).toEqual([2, 2, 3]);
-    expect(abbreviationFromSelection(borane, new Set([2, 3, 4]))).toEqual({ problem: "It holds a dative bond, which an abbreviation cannot hold yet." });
-    // C1-C2H2-N3(C5)(C6)->O4, an amine oxide drawn with its arrow: not saved either, for the same reason
+    expect(abbreviationFromSelection(borane, new Set([2, 3, 4]))).toEqual({ smiles: "*C[NH2+][BH3-]" });
+    // C1-C2H2-N3(C5)(C6)->O4, an amine oxide drawn with its arrow: N+ with four bonds and no H, O- with none - as the page counts
+    // them (the N's three C and no H; the O's arrow takes two of its valence)
     const oxide: Model = {
       atoms: [atom(1, 0, 0), atom(2, L, 0), atom(3, 2 * L, 0, "N"), atom(4, 3 * L, 0, "O"), atom(5, 2 * L, L), atom(6, 2 * L, -L)],
       bonds: [bond(11, 1, 2), bond(12, 2, 3), { ...bond(13, 3, 4), dative: true }, bond(14, 3, 5), bond(15, 3, 6)],
     };
-    expect(abbreviationFromSelection(oxide, new Set([2, 3, 4, 5, 6]))).toEqual({ problem: "It holds a dative bond, which an abbreviation cannot hold yet." });
+    expect(pageHs(oxide, [3, 4])).toEqual([0, 0]);
+    expect(abbreviationFromSelection(oxide, new Set([2, 3, 4, 5, 6]))).toEqual({ smiles: "*C[N+]([O-])(C)C" });
+  });
+
+  it("keeps a dative bond to a metal as the metal's bond, and it comes back as one", () => {
+    // C1-C2H2-P3H2->Au4-Cl5, a phosphine on a methyl lending its pair to a gold chloride: the P keeps its two H (the arrow takes
+    // none of its valence), the gold none. A metal's bond written as charges would give the gold a charge it has not: so the
+    // bond stays lent, ->, from the P, both its atoms written with their hydrogens
+    const gold = (lent: { dative: true } | { coordination: true }, a = 3, b = 4): Model => ({
+      atoms: [atom(1, 0, 0), atom(2, L, 0), atom(3, 2 * L, 0, "P"), atom(4, 3 * L, 0, "Au"), atom(5, 4 * L, 0, "Cl")],
+      bonds: [bond(11, 1, 2), bond(12, 2, 3), { ...bond(13, a, b), ...lent }, bond(14, 4, 5)],
+    });
+    expect(pageHs(gold({ dative: true }), [3, 4])).toEqual([2, 0]);
+    expect(abbreviationFromSelection(gold({ dative: true }), new Set([2, 3, 4, 5]))).toEqual({ smiles: "*C[PH2]->[Au]Cl" });
+    // (the same bond drawn as a plain coordination line, from the gold's end: the P, which does not take a pair, is the one that lends it)
+    expect(abbreviationFromSelection(gold({ coordination: true }, 4, 3), new Set([2, 3, 4, 5]))).toEqual({ smiles: "*C[PH2]->[Au]Cl" });
+    // put down again on a carbon, as a saved abbreviation is: the P-Au bond a coordination bond, the P with its two H, the gold with none
+    const doc = { ...emptyWorkspaceDocument(), model: gold({ dative: true }), nextId: 100 };
+    const back = expandAbbreviation(contractToAbbreviation(doc, new Set([2, 3, 4, 5]), "X"), 2, smilesGroup("*C[PH2]->[Au]Cl")).model;
+    const p = back.atoms.find((a) => a.el === "P")!;
+    const au = back.atoms.find((a) => a.el === "Au")!;
+    const lentBack = back.bonds.find((b) => [b.a, b.b].includes(p.id) && [b.a, b.b].includes(au.id))!;
+    expect(lentBack).toMatchObject({ order: 1, coordination: true });
+    expect([undrawnHydrogens(back).get(p.id), undrawnHydrogens(back).get(au.id)]).toEqual([2, 0]);
   });
 
   it("says why where it cannot be one", () => {

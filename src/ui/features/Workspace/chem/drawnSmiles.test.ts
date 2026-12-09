@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Atom, Bond, Model } from "../store/types";
 import { drawnSmiles, drawnStereo, drawnWritten } from "./drawnSmiles";
+import { identityInputOf, lentFormDrawn } from "./identityOf";
+import { undrawnHydrogens } from "./drawing";
+import { readSmiles } from "../../../../lib/chem/smiles";
+import { identity } from "../../../../lib/chem/identity";
+import { implicitHydrogens } from "../../../../lib/chem/molecule";
 
 // Drawings in a structure's own coordinates, y up, bonds about 1.5 long.
 const at = (id: number, el: string, x: number, y: number, extra: Partial<Atom> = {}): Atom => ({ id, el, x, y, r: 0.9, ...extra }) as Atom;
@@ -26,6 +31,12 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
   it("writes a label that names no group - an R group, any other text - as *", () => {
     expect(drawnSmiles(ethylWith("R"))).toBe("CC*");
     expect(drawnSmiles(ethylWith("Xyz"))).toBe("CC*");
+  });
+
+  it("writes an atom mapped to a reaction's atom with its map number in its bracket, with its hydrogens", () => {
+    // (ethanol, its CH3 mapped 1 and its OH 2: [CH3:1] and [OH:2], the CH2 between plain)
+    const ethanol: Model = { atoms: [at(1, "C", 0, 0, { map: 1 }), at(2, "C", 1.3, 0.75), at(3, "O", 2.6, 0, { map: 2 })], bonds: [bond(4, 1, 2), bond(5, 2, 3)] };
+    expect(drawnSmiles(ethanol)).toBe("[CH3:1]C[OH:2]");
   });
 
   it("leaves a hydrogen bond out: two waters drawn with one between them are two molecules", () => {
@@ -78,5 +89,92 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
     expect(drawnSmiles(butane({ stereo: "up", narrow: 2 }))).toBe("C[C@H](C(C)F)Cl");
     expect(drawnSmiles(butane({ display: "hashed" }))).toBe("CC(C(C)F)Cl");
     expect(drawnStereo(butane({ display: "hashed" }))).toBe(false);
+  });
+});
+
+describe("a lent bond as Meno writes it from the drawing (drawnWritten)", () => {
+  const D = { dative: true };
+  // (trimethylamine oxide, N lending to O: drawn with its arrow alone, or with its charges as well)
+  const amineOxide = (n = 0, o = 0): Model => ({
+    atoms: [at(1, "C", 0, 1.5), at(2, "N", 0, 0, n ? { charge: n } : {}), at(3, "C", -1.3, -0.75), at(4, "C", 1.3, -0.75), at(5, "O", 1.5, 0, o ? { charge: o } : {})],
+    bonds: [bond(10, 2, 1), bond(11, 2, 3), bond(12, 2, 4), bond(13, 2, 5, 1, D)],
+  });
+  // (a carbonyl on a nickel, the C lending: Ni<-C#O, drawn with an arrow or a plain coordination line, with or without C- and O+)
+  const carbonyl = (lent: Partial<Bond>, c = 0, o = 0): Model => ({
+    atoms: [at(1, "Ni", 0, 0), at(2, "C", 1.5, 0, c ? { charge: c } : {}), at(3, "O", 3, 0, o ? { charge: o } : {})],
+    bonds: [bond(10, 2, 1, 1, lent), bond(11, 2, 3, 3)],
+  });
+  // (PtCl2 with two donors, each lending to the Pt: two phosphines, or one ethylenediamine closing a ring through the metal)
+  const platinum = (lent: Partial<Bond>): Model => ({
+    atoms: [at(1, "Pt", 0, 0), at(2, "Cl", -1.5, 0), at(3, "Cl", 0, -1.5), at(4, "P", 1.5, 0), at(5, "P", 0, 1.5)],
+    bonds: [bond(10, 1, 2), bond(11, 1, 3), bond(12, 4, 1, 1, lent), bond(13, 5, 1, 1, lent)],
+  });
+  const chelate: Model = {
+    atoms: [at(1, "Pt", 0, 0), at(2, "Cl", -1.5, 0), at(3, "Cl", -1.5, -1.5), at(4, "N", 1.0, 1.0), at(5, "C", 2.3, 0.6), at(6, "C", 2.3, -0.8), at(7, "N", 1.0, -1.1)],
+    bonds: [bond(10, 1, 2), bond(11, 1, 3), bond(12, 4, 1, 1, D), bond(13, 4, 5), bond(14, 5, 6), bond(15, 6, 7), bond(16, 7, 1, 1, D)],
+  };
+  const sulfur = (oxygens: number): Model => ({
+    atoms: [at(1, "C", 0, 0), at(2, "S", 1.3, 0.75), at(3, "C", 2.6, 0), ...Array.from({ length: oxygens }, (_, k) => at(4 + k, "O", 1.3 - k, 2.25 - k * 0.4))],
+    bonds: [bond(10, 1, 2), bond(11, 2, 3), ...Array.from({ length: oxygens }, (_, k) => bond(12 + k, 2, 4 + k, 1, D))],
+  });
+
+  it("writes a lent bond between two main-group atoms with its charges, on a single bond", () => {
+    // (the arrow lends the N's pair to the O: N+ of four bonds and no H, O- of one and no H - the text of the drawing with charges)
+    expect(drawnWritten(amineOxide())).toEqual({ smiles: "C[N+](C)(C)[O-]", left: false });
+    // (the arrow drawn with both charges as well says one thing twice: written once)
+    expect(drawnSmiles(amineOxide(1, -1))).toBe("C[N+](C)(C)[O-]");
+    // (nitromethane, its second O drawn on an arrow; H3N->BH3; Me2S->O; Me2S with two arrows, the sulfone's charges S 2+ and two O-)
+    const nitro: Model = { atoms: [at(1, "C", 0, 0), at(2, "N", 1.3, 0.75), at(3, "O", 2.6, 0), at(4, "O", 1.3, 2.25)], bonds: [bond(10, 1, 2), bond(11, 2, 3, 2), bond(12, 2, 4, 1, D)] };
+    expect(drawnSmiles(nitro)).toBe("C[N+](=O)[O-]");
+    expect(drawnSmiles({ atoms: [at(1, "N", 0, 0), at(2, "B", 1.5, 0)], bonds: [bond(10, 1, 2, 1, D)] })).toBe("[NH3+][BH3-]");
+    expect(drawnSmiles(sulfur(1))).toBe("C[S+](C)[O-]");
+    expect(drawnSmiles(sulfur(2))).toBe("C[S+2](C)([O-])[O-]");
+  });
+
+  it("writes a lent bond to a metal as ->, its arrow at the metal, both atoms in brackets with their hydrogens", () => {
+    // (the carbonyl as drawn: no charge on C or O, none written; C has none of its own H - lending its pair and triply bonded)
+    expect(drawnWritten(carbonyl(D))).toEqual({ smiles: "[Ni]<-[C]#O", left: false });
+    expect(drawnSmiles(carbonyl(D, -1, 1))).toBe("[Ni]<-[C-]#[O+]");
+    // (a plain coordination line between them gives the arrow's text: the C, which takes no pair, is the one that lends)
+    expect(drawnSmiles(carbonyl({ coordination: true }))).toBe("[Ni]<-[C]#O");
+    // (cis-PtCl2(PH3)2, the Pt first: each P lends, three H on each; its two donors across or side by side are not written - said)
+    expect(drawnWritten(platinum(D))).toEqual({ smiles: "[Pt](<-[PH3])(<-[PH3])(Cl)Cl", left: true });
+    // (PtCl2(en): the chelate's ring closes on its own C-N bond, not on a metal's)
+    expect(drawnSmiles(chelate)).toBe("[Pt](<-[NH2]CC1)(<-[NH2]1)(Cl)Cl");
+    // (Me2O->AlCl3, the C first: the O lends; aluminium takes a pair as a metal does, so ->; a platinum lending to a gold and to a BH3)
+    const etherate: Model = {
+      atoms: [at(1, "C", 0, 0), at(2, "O", 1.3, 0.75), at(3, "C", 2.6, 0), at(4, "Al", 1.3, 2.25), at(5, "Cl", 0, 3), at(6, "Cl", 2.6, 3), at(7, "Cl", 1.3, 3.75)],
+      bonds: [bond(10, 1, 2), bond(11, 2, 3), bond(12, 2, 4, 1, D), bond(13, 4, 5), bond(14, 4, 6), bond(15, 4, 7)],
+    };
+    expect(drawnSmiles(etherate)).toBe("C[O](->[Al](Cl)(Cl)Cl)C");
+    expect(drawnSmiles({ atoms: [at(1, "Pt", 0, 0), at(2, "Au", 1.5, 0)], bonds: [bond(10, 1, 2, 1, D)] })).toBe("[Pt]->[Au]");
+    expect(drawnSmiles({ atoms: [at(1, "Pt", 0, 0), at(2, "B", 1.5, 0)], bonds: [bond(10, 1, 2, 1, D)] })).toBe("[Pt]->[BH3]");
+  });
+
+  it("writes a text that, read back, is the drawing's compound - the same identity", () => {
+    // (each text read by Meno's reader, each atom's hydrogens as stated or, written plainly, by its valence, and its identity taken:
+    //  the same as the drawing's own)
+    const identityOfText = (text: string): string => {
+      const read = readSmiles(text);
+      const sum = (i: number) => read.bonds.reduce((s, b) => s + (b.a1 === i || b.a2 === i ? b.order : 0), 0);
+      return identity({
+        atoms: read.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: a.hs ?? implicitHydrogens(a.el, sum(i), a.charge ?? 0) })),
+        bonds: read.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
+      }).text;
+    };
+    for (const drawn of [amineOxide(), amineOxide(1, -1), carbonyl(D), carbonyl(D, -1, 1), platinum(D), chelate, sulfur(1), sulfur(2)]) {
+      const { input } = identityInputOf(drawn);
+      const { arrangements: _across, ...plain } = input;
+      expect(identityOfText(drawnSmiles(drawn))).toBe(identity(plain).text);
+    }
+  });
+
+  it("counts at an atom written with its charges the hydrogens the page counts there", () => {
+    // (the form's count at the N and the O of an amine oxide, the N and B of an amine-borane: the page's own)
+    const borane: Model = { atoms: [at(1, "N", 0, 0), at(2, "B", 1.5, 0)], bonds: [bond(10, 1, 2, 1, D)] };
+    for (const drawn of [amineOxide(), borane, sulfur(1)]) {
+      const form = lentFormDrawn(drawn);
+      expect(drawn.atoms.map((a) => undrawnHydrogens(form).get(a.id))).toEqual(drawn.atoms.map((a) => undrawnHydrogens(drawn).get(a.id)));
+    }
   });
 });

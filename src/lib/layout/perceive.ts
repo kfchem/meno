@@ -9,7 +9,9 @@ import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
+import type { Acyls } from "../chem/perception/acyls";
 import { smallestRings } from "../chem/perception/rings";
+import { linearMiddle } from "../chem/perception/stereo/runs";
 
 export type { CisTrans } from "../chem/perception/stereo/types";
 
@@ -131,6 +133,8 @@ export type Molecule = {
   sugars: Sugars;
   /** The rings drawn as a sugar's ring, as the core has them (`ringsDrawnAsSugars`): asked once, here, and carried. */
   sugarRings: readonly RingDrawnAsSugar[];
+  /** The acyl carbons and their kinds, as the core has them (`Facts.acyls`): asked once, here, and carried. */
+  acyls: Acyls;
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -377,6 +381,7 @@ export function perceive(input: LayoutInput): Molecule {
     pieces,
     sugars: facts.sugars,
     sugarRings: ringsDrawnAsSugars(graph, facts),
+    acyls: facts.acyls,
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),
@@ -580,14 +585,17 @@ function cycleOf(atoms: readonly number[], neighbours: number[][]): number[] | n
 
 /**
  * Whether an atom is drawn straight through, its two bonds in one line: by a
- * triple bond, between two double ones (an allene's middle, a ketene's,
- * CO2's), or as asked (`LayoutAtom.linear`).
+ * triple bond; as the middle of a run of double bonds - an atom between two
+ * that they leave with no lone pair (an allene's middle, a ketene's, CO2's,
+ * an azide's N+, O=Si=O's Si), the core's rule (`linearMiddle`), so that
+ * SO2's S, SeO2's Se or a sulfur diimide's S, which keep a lone pair, are
+ * bent as a chain is; or as asked (`LayoutAtom.linear`).
  */
 export function straightThrough(mol: Molecule, a: number): boolean {
   if (mol.neighbours[a].length !== 2) return false;
   if (mol.straight.has(a)) return true;
   const orders = mol.neighbours[a].map((v) => orderOf(mol, a, v));
-  return orders.includes(3) || orders.every((o) => o === 2);
+  return orders.includes(3) || linearMiddle({ el: mol.el[a], charge: mol.charge[a] }, orders);
 }
 
 /** The order of the bond between two atoms, or 0. */

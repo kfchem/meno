@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Wire } from "../store/types";
 import { setGives, stepTakes } from "../workflow/look";
-import { joined, notesOnPage, screenToPage, wiresExtent } from "./fitExtent";
+import { fitSpace, joined, notesOnPage, screenToPage, wiresExtent } from "./fitExtent";
 import { PAGE_PX } from "./pageScale";
 
 const set = { id: 1, x0: 0, x1: 2, y0: -1, y1: 1 };
@@ -53,3 +53,22 @@ describe("what Fit to content takes in past the frames and cards", () => {
   });
 });
 
+
+describe("the room a fit keeps clear of a notice over the canvas's top", () => {
+  it("is the padded canvas with no notice", () => {
+    expect(fitSpace(1000, 800, 48, null, 40)).toEqual({ across: 904, down: 704, lift: 0 });
+  });
+
+  it("keeps the top clear of the notice's foot by the gap, and the middle of what is left lower by half the extra", () => {
+    // (the notice's foot 60 below the canvas's top; the gap 12: 72 kept at the top where 48 were)
+    expect(fitSpace(1000, 800, 48, 100, 40)).toEqual({ across: 904, down: 680, lift: 12 });
+  });
+
+  it("changes nothing for a notice that does not reach past the padding", () => {
+    expect(fitSpace(1000, 800, 48, 70, 40)).toEqual({ across: 904, down: 704, lift: 0 });
+  });
+
+  it("never gives more than the larger of the padding and 45% of the height to the notice", () => {
+    expect(fitSpace(1000, 400, 48, 2000, 0)).toEqual({ across: 904, down: 400 - 48 - 180, lift: 66 });
+  });
+});

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { menoFileBytes } from "../../src/lib/doc/menoFile";
 import { readWorkspace } from "../../src/ui/features/Workspace/utils/workspace";
 import { lyingIn, type Frame } from "../../src/ui/features/Workspace/workflow/entries";
+import { givesOf, sourcesInto } from "../../src/ui/features/Workspace/workflow/flow";
 import { cardFrameOf } from "../../src/ui/features/Workspace/workflow/place";
 import { inputsOf, kindInfo, needsOf } from "../../src/ui/features/Workspace/workflow/kinds";
 import { diagramNeeds } from "../../src/ui/features/Workspace/workflow/diagramOptions";
@@ -55,6 +56,19 @@ describe.each([
     // (the recipe's own wires are all there, each as many times as it names its source)
     const wanted = recipe.reduce((n, r) => n + Object.values(r.in).reduce((m, v) => m + (Array.isArray(v) ? v.length : 1), 0), 0);
     expect(doc.wires).toHaveLength(wanted);
+  });
+
+  it("wires into each Merge, and into Pass the side with fewer, two sets of one kind, as each will give it before anything has run: conformer sets, but the saddle points, each path's one geometry", () => {
+    const keyOf = new Map([...built.steps].map(([key, id]) => [id, key]));
+    const steps = doc.steps!.filter((s) => s.kind === "merge" || s.kind === "fewer-side");
+    expect(steps.map((s) => keyOf.get(s.id))).toContain("which-way");
+    for (const s of steps) {
+      const key = keyOf.get(s.id)!;
+      const [first, second] = ["first", "second"].map((port) => [...new Set(sourcesInto(doc, s.id, port).map(({ wire }) => givesOf(doc, wire.from)))]);
+      // (the saddle points' Merges: the paths' steps give each saddle point as a molecule in 3D; every other, of the conformer searches' sets)
+      const kind = ["forward/valid", "backward/valid", "saddles", "dft-saddles"].includes(key) ? "molecules" : "conformers";
+      expect([key, first, second]).toEqual([key, [kind], [kind]]);
+    }
   });
 
   it("names, for each plugin's step, only the options on that plugin's list, and its steps' kinds (the list written from the manifests, not the manifests themselves)", () => {

@@ -2578,7 +2578,9 @@ All hover-based, as above.
   - Under the pointer it is lit from behind, is the one a right-click's
     menu is for, and shows a handle at its middle and at each end: its line
     or its middle dragged bends it through the pointer; an end dragged onto
-    an atom, a bond or a gap takes it there; each one step. Two clicks on
+    an atom, a bond or a gap takes it there; each one step. Escape during
+    either lets it go: the arrow as it was before the press, no step made,
+    the release after it nothing. Two clicks on
     it bend it as Meno does again. Delete or Backspace under the pointer
     deletes it. Where its middle or an end lies near an atom, the two
     share the place, the nearer centre taking the pointer: nearer the
@@ -3066,8 +3068,8 @@ All hover-based, as above.
       Given once its letters are read, so that they are not drawn in
       another first; the words in the typeface they had fade out as those
       in the new one fade in. One undo step; saved, copied, and written so
-      in pictures (SVG and PNG by its name, EMF with its own font
-      records), laid out by the typeface's own widths. One that cannot be
+      in pictures (SVG by its name - and, for IBM Plex Sans, with the
+      letters it uses; PNG by its name; EMF with its own font records), laid out by the typeface's own widths. One that cannot be
       had on a computer is drawn there in IBM Plex Sans, as a style's is.
     - *Letters marked*: bold, italic, a colour, raised or lowered (kcal
       mol⁻¹, ΔG‡, r²SCAN). While they are written, Ctrl/Cmd+B and +I set
