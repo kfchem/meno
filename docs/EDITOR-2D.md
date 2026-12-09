@@ -908,6 +908,8 @@ on a page), and the **Newman projection** (`newman`).
   stood axial (kept, it would need the second ring on two axial bonds, which no pair of chairs has), its groups then moving as *Flip chair*
   moves them. Every other group keeps its face of its ring, axial or equatorial as the new drawing has it, one longer than an atom turned with
   its place. While dragged, the group springs toward that place as drawn; the rings move at the drop, by the glide of any change of places.
+  The configuration it turns is the chemist's own doing: the page says nothing of it (no note *When an edit changes a configuration*), and
+  the step keeps its name; so it is where a projection's two groups change places by a drop.
   Refused, in words, nothing moved: a group of a ring that would move standing off its places (drawn by hand); more than lone groups joined
   to one (a ring drawn on it by hand, a bridge, a chain closed back); another atom where the redrawn ring would go; and - a fault of Meno's,
   said as one - a drawing after that would read otherwise than with that one centre turned, as the page reads it and as the step to 3D does
@@ -920,6 +922,7 @@ on a page), and the **Newman projection** (`newman`).
   On the page as a chemist makes it - a cyclohexane drawn as a chair, a chair fused on it trans, a methyl at a ring-fusion atom and an OH on
   each ring, what the page keeps of the configuration on its atoms - the drop on that bond gives cis and again trans, each one undo step, the
   methyl turned a little off its place too; let go anywhere round it but on that bond, near or far, the drop does what it did before.
+  A refusal is said in the line over the canvas and goes by itself after a few seconds, or at the next gesture.
   A position held by a bond of a ring drawn by hand - a ring drawn on the chair, its bond at a ring-fusion atom, or a chain closed back onto
   the ring - holds no group to change places with:
   the group let go toward it rests at its own position and nothing else moves, as carrying that ring across would pull it out of shape and
