@@ -13,7 +13,8 @@ import { rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { principalTurn } from "../../../src/ui/features/Workspace/utils/align3d";
-import { browserOptions, browserPlaces, endedOnSignal, foundBrowser, NO_BROWSER, profileRemoved, startFailure } from "./browser";
+import { browserOptions, browserPlaces, browserSearch, cachedBrowsers, endedOnSignal, foundBrowser, NO_BROWSER, profileRemoved, startFailure } from "./browser";
+import { checkReport } from "./check";
 import { drawnFigures } from "./draw";
 import { readManifest, stillInput, turnByAtoms } from "./still";
 
@@ -283,6 +284,31 @@ describe("the browser", () => {
     expect(startFailure(other)).toBe(other.slice(-500));
   });
 
+  it("on Linux, in this order: the one named alone; /opt/google/chrome/chrome, the names on the PATH, then Playwright's cache, then Puppeteer's", () => {
+    const tree: Record<string, string[]> = {
+      "/home/u/.cache/ms-playwright": ["chromium-1100", "chromium-1200", "ffmpeg-1011"],
+      "/home/u/.cache/ms-playwright/chromium-1100": ["chrome-linux"],
+      "/home/u/.cache/ms-playwright/chromium-1200": ["chrome-linux64", "INSTALLATION_COMPLETE"],
+      "/home/u/.cache/ms-playwright/ffmpeg-1011": ["ffmpeg-linux"],
+      "/home/u/.cache/puppeteer/chrome": ["linux-130.0.1", "linux-140.0.2"],
+    };
+    const list = (d: string) => tree[d] ?? [];
+    expect(browserSearch({ HOME: "/home/u", PATH: "/usr/bin" }, "linux", list).looked).toEqual([
+      "/opt/google/chrome/chrome",
+      ...["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser"].map((n) => `/usr/bin/${n}`),
+      "/home/u/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome",
+      "/home/u/.cache/ms-playwright/chromium-1100/chrome-linux/chrome",
+      "/home/u/.cache/puppeteer/chrome/linux-140.0.2/chrome-linux64/chrome",
+      "/home/u/.cache/puppeteer/chrome/linux-130.0.1/chrome-linux64/chrome",
+    ]);
+    expect(browserSearch({ STILL_BROWSER: "/x/chrome", HOME: "/home/u" }, "linux", list)).toEqual({ named: "/x/chrome", looked: ["/x/chrome"] });
+    // a system browser wins over a cached one; a cached one is found where nothing else is
+    const at = (p: string) => (q: string) => q === p;
+    expect(foundBrowser({ HOME: "/home/u", PATH: "/usr/bin" }, "linux", at("/opt/google/chrome/chrome"), list)).toBe("/opt/google/chrome/chrome");
+    expect(foundBrowser({ HOME: "/home/u" }, "linux", at("/home/u/.cache/puppeteer/chrome/linux-140.0.2/chrome-linux64/chrome"), list)).toBe("/home/u/.cache/puppeteer/chrome/linux-140.0.2/chrome-linux64/chrome");
+    expect(cachedBrowsers("/nowhere", () => [])).toEqual([]);
+  });
+
   it("none found: none, and what to set is said", () => {
     expect(foundBrowser({ PATH: "/usr/bin" }, "linux", nowhere)).toBeNull();
     expect(NO_BROWSER).toMatch(/set STILL_BROWSER/);
@@ -329,6 +355,51 @@ const { browser, wrong } = (() => {
     return { browser: null, wrong: e instanceof Error ? e : new Error(String(e)) };
   }
 })();
+
+describe("the check's report", () => {
+  const looked = ["/opt/google/chrome/chrome", "/usr/bin/chromium"];
+  it("everything well: where it looked, the browser, that it starts, the sandbox, the renderer; ok", () => {
+    const r = checkReport({ named: null, looked, browser: "/usr/bin/chromium", started: { webgl: "ANGLE (Google, Vulkan, SwiftShader)" } });
+    expect(r.ok).toBe(true);
+    expect(r.lines).toEqual([
+      "looked: /opt/google/chrome/chrome, /usr/bin/chromium",
+      "browser: /usr/bin/chromium",
+      "starts: yes",
+      "sandbox: made (it is never turned off)",
+      "WebGL: ANGLE (Google, Vulkan, SwiftShader)",
+    ]);
+  });
+
+  it("none found: not ok, with where it looked and what to set", () => {
+    const r = checkReport({ named: null, looked, browser: null, started: null });
+    expect(r.ok).toBe(false);
+    expect(r.lines).toEqual(["looked: /opt/google/chrome/chrome, /usr/bin/chromium", `browser: none - ${NO_BROWSER}`]);
+  });
+
+  it("a named one that is not there: only it was looked at", () => {
+    const r = checkReport({ named: "/x/none", looked: ["/x/none"], browser: null, started: null });
+    expect(r.ok).toBe(false);
+    expect(r.lines[0]).toMatch(/^looked: \/x\/none \(named by STILL_BROWSER; nowhere else/);
+    expect(r.lines[1]).toBe("browser: none - STILL_BROWSER names /x/none, which is not there.");
+  });
+
+  it("a sandbox refused says so, in the run's own words; another failure leaves the sandbox not known", () => {
+    const refused = startFailure("[1:1:0101/000000.000000:FATAL:zygote_host_impl_linux.cc(1)] No usable sandbox! Update your kernel");
+    const a = checkReport({ named: null, looked, browser: "/home/u/chrome", started: { error: refused } });
+    expect(a.ok).toBe(false);
+    expect(a.lines).toContain("starts: no");
+    expect(a.lines).toContain("sandbox: could not be made (the sandbox is never turned off)");
+    expect(a.lines[a.lines.length - 1]).toBe(`why: ${refused}`);
+    const b = checkReport({ named: null, looked, browser: "/usr/bin/chromium", started: { error: "the browser ended (1) before it opened its DevTools port: something else" } });
+    expect(b.lines).toContain("sandbox: not known, as the browser did not start for another reason");
+  });
+
+  it("started but no WebGL: not ok, and says so", () => {
+    const r = checkReport({ named: null, looked, browser: "/usr/bin/chromium", started: { webgl: null } });
+    expect(r.ok).toBe(false);
+    expect(r.lines[r.lines.length - 1]).toMatch(/^WebGL: none/);
+  });
+});
 
 describe("Meno's own picture, drawn in a browser", () => {
   // (where none is found in the usual places - CI has none - skipped, and why said; a browser named that is not there fails)

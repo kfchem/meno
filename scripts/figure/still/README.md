@@ -9,15 +9,30 @@ report: a transition state with its forming bonds dashed and their lengths
 shown, turned so that the reacting atoms are not hidden.
 
 ```
-STILL_MANIFEST=path/to/manifest.json npx --no-install vitest run --config scripts/figure/still/vitest.config.ts still.stage
+npm run still -- path/to/manifest.json      # draws the figures
+npm run still -- --check                    # reports on the browser; draws nothing
 npx --no-install vitest run --config scripts/figure/still/vitest.config.ts      # its tests
 ```
 
+The manifest's path is taken from where the line is typed (`STILL_MANIFEST`
+still works where no path is given). The run ends with status 0 where every
+figure is written, otherwise not 0, with the reason written.
+
+`--check` says, without drawing: the places it looked for a browser and the
+one it found; whether that browser starts; whether it could make its
+sandbox (the sandbox is never turned off); and the WebGL renderer a page in
+it gets. It ends with status 0 only where a run could draw here.
+
 It needs Node 22 or later and a browser of the Chromium family already on
 the machine (Google Chrome, Chromium, Microsoft Edge, Brave). It looks for
-one where the environment variable `STILL_BROWSER` says, then in the usual
-places: the Applications folders on macOS, the program folders on Windows,
-the PATH on Linux. With none found it stops and says which variable to set.
+one where the environment variable `STILL_BROWSER` says (and nowhere else,
+then), else in the usual places, in this order: the Applications folders on
+macOS; the program folders on Windows; on Linux `/opt/google/chrome/chrome`,
+then the names of the common browsers on the PATH, then the caches of the
+common headless-browser tools in the home folder, newest version first -
+`~/.cache/ms-playwright/*/chrome-linux*/chrome`, then
+`~/.cache/puppeteer/chrome/*/chrome-linux64/chrome`. With none found it stops
+and says which variable to set.
 It never downloads anything. Its test that draws a picture is skipped, and
 says why, where there is no browser.
 
@@ -99,7 +114,10 @@ say it of every figure; a figure's own `notes` wins.
   shows. An XYZ file has no bonds: they are found by distance, so a pair
   that is forming or breaking may come out bonded.
 - `hydrogens`: `true` (the default) draws every atom. `false` leaves out the
-  hydrogens on carbon, as a look of Meno's can.
+  hydrogens on carbon, as a look of Meno's can. Hiding hydrogens can mislead
+  a reader about the molecule - how crowded an atom is, which way a group
+  points, whether a carbon is a methyl or a methylene - so leave them in
+  unless the picture is only for the heavy atoms.
 - `view`: three atoms - their plane faces the eye, the first two lying left to
   right, the third above that line; or two atoms - that pair lies left to
   right, and the rest of the molecule is spread as wide as it can be up and

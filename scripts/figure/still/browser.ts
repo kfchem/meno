@@ -6,7 +6,7 @@
  * process id. Nothing is downloaded or installed.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
@@ -58,27 +58,72 @@ export function browserPlaces(platform: NodeJS.Platform, env: Record<string, str
     const exes = [join("Google", "Chrome", "Application", "chrome.exe"), join("Chromium", "Application", "chrome.exe"), join("Microsoft", "Edge", "Application", "msedge.exe"), join("BraveSoftware", "Brave-Browser", "Application", "brave.exe")];
     return { paths: roots.flatMap((r) => exes.map((e) => join(r, e))), names: [] };
   }
-  return { paths: [], names: ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser"] };
+  return { paths: ["/opt/google/chrome/chrome"], names: ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser"] };
+}
+
+/** The names of what is in the folder `dir`, none where it cannot be read. */
+export function listed(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The browsers that headless-browser tools keep under the home folder on
+ * Linux, newest version first within each tool: Playwright's
+ * `~/.cache/ms-playwright/<any>/chrome-linux*` `/chrome`, then Puppeteer's
+ * `~/.cache/puppeteer/chrome/<any>/chrome-linux64/chrome`. `list` names what
+ * is in a folder (`listed`; the test's to replace).
+ */
+export function cachedBrowsers(home: string, list: (dir: string) => string[] = listed): string[] {
+  const newestFirst = (names: string[]) => [...names].sort().reverse();
+  const playwright = join(home, ".cache", "ms-playwright");
+  const puppeteer = join(home, ".cache", "puppeteer", "chrome");
+  return [
+    ...newestFirst(list(playwright)).flatMap((d) => newestFirst(list(join(playwright, d)).filter((e) => e.startsWith("chrome-linux"))).map((e) => join(playwright, d, e, "chrome"))),
+    ...newestFirst(list(puppeteer)).map((d) => join(puppeteer, d, "chrome-linux64", "chrome")),
+  ];
+}
+
+/**
+ * Where a browser is looked for, in this order: the one `STILL_BROWSER`
+ * names (`named`, the only place then); else the usual places of the
+ * platform (`browserPlaces` paths), the usual names along the PATH, and, on
+ * Linux, the caches of headless-browser tools under the home folder
+ * (`cachedBrowsers`). `list` names what is in a folder.
+ */
+export function browserSearch(
+  env: Record<string, string | undefined> = process.env,
+  platform: NodeJS.Platform = process.platform,
+  list: (dir: string) => string[] = listed,
+): { named: string | null; looked: string[] } {
+  const named = env[BROWSER_VARIABLE] || null;
+  if (named) return { named, looked: [named] };
+  const { paths, names } = browserPlaces(platform, env);
+  const onPath = (env.PATH ?? "").split(delimiter).filter(Boolean);
+  const cached = platform === "linux" && env.HOME ? cachedBrowsers(env.HOME, list) : [];
+  return { named: null, looked: [...paths, ...names.flatMap((n) => onPath.map((d) => join(d, n))), ...cached] };
 }
 
 /**
  * The browser to draw with: the one the environment variable names, or the
- * first of the usual ones found (`browserPlaces`); none, where there is
+ * first of the usual ones found (`browserSearch`); none, where there is
  * none - and a variable naming one that is not there is an error.
  */
 export function foundBrowser(
   env: Record<string, string | undefined> = process.env,
   platform: NodeJS.Platform = process.platform,
   exists: (path: string) => boolean = existsSync,
+  list: (dir: string) => string[] = listed,
 ): string | null {
-  const named = env[BROWSER_VARIABLE];
+  const { named, looked } = browserSearch(env, platform, list);
   if (named) {
     if (!exists(named)) throw new Error(`${BROWSER_VARIABLE} names ${named}, which is not there.`);
     return named;
   }
-  const { paths, names } = browserPlaces(platform, env);
-  const onPath = (env.PATH ?? "").split(delimiter).filter(Boolean);
-  return [...paths, ...names.flatMap((n) => onPath.map((d) => join(d, n)))].find(exists) ?? null;
+  return looked.find(exists) ?? null;
 }
 
 /** What to say where no browser is found. */
@@ -261,4 +306,9 @@ function protocol(socket: WebSocket) {
       return new Promise<T>((done, failed) => waiting.set(id, { done: done as (v: unknown) => void, failed }));
     },
   };
+}
+
+/** True where `message` (a start failure from `startFailure`) says the browser could not make its sandbox. */
+export function sandboxRefused(message: string): boolean {
+  return message.includes("does not let the browser make its sandbox");
 }

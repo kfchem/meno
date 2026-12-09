@@ -10,6 +10,7 @@ export default defineConfig({
   root,
   test: {
     environment: "node",
+    silent: false,
     include: ["scripts/figure/still/*.test.ts", "scripts/figure/still/*.stage.ts"],
     testTimeout: 10 * 60 * 1000,
   },

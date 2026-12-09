@@ -13,10 +13,11 @@ manifest's fields may change** from one version of Meno to the next.
 
 From the repository's root, with the dependencies installed (`npm install`):
 
-    MENO_DOCUMENT_MANIFEST=path/to/report.json npm run build-document
+    npm run build-document -- path/to/manifest.json
 
-(on Windows' command prompt: `set MENO_DOCUMENT_MANIFEST=path\to\report.json`,
-then the `npm` line). It runs under Vitest, as the figures' script does, so that
+The path is taken from where the line is typed; the run ends with status 0
+where it went well, otherwise not 0, with the reason written. The environment
+variable `MENO_DOCUMENT_MANIFEST` still works where no path is given. It runs under Vitest, as the figures' script does, so that
 the app's modules load as they do in its tests. The workspace is written where
 the manifest's `out` says.
 
