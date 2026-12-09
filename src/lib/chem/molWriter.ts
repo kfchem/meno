@@ -3,9 +3,9 @@ import { wedgeNarrowAtom } from "./layout2d";
 import { abbreviationOf, abbreviationStructure } from "./abbreviations";
 import { placedAbbreviation } from "./abbreviationPlace";
 import { COORDINATION_BOND, type AbbreviationStructure, type AtomChem, type BondChem, type SgroupMark } from "./molecule";
-import { ladderElement, valenceCounts, type Radical } from "./perception/hydrogens";
+import { ladderElement, valenceCounts, valencesAt, type CountedAtom, type CountedBond, type Radical } from "./perception/hydrogens";
 import { overBonded, type OverBond } from "./perception/overBonded";
-import { metal } from "./perception/elements";
+import { halogens, metal } from "./perception/elements";
 import { valenceOrders } from "./perception/kekule";
 import { ELEMENTS } from "./elements";
 import { TABLE_MASS } from "./ctfile";
@@ -231,8 +231,16 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
     }
     sups.push({ label: a.el, atoms: [a.id, ...ids.filter((id) => id !== a.id)] });
   }
-  // (and each P, S or Se on a metal - one a label held among them - with the valence the core gives it)
-  return { model: metalBoundValences({ atoms, bonds }), sups, aliases };
+  return { model: { atoms, bonds }, sups, aliases };
+}
+
+/**
+ * The structure as a file holds it (`prepared`), each atom a reader would give other hydrogens than the core does with the valence
+ * that leaves it the core's (`withStatedValences`): what both writers write.
+ */
+function written(model: WriterModel): { model: WriterModel; sups: Sup[]; aliases: Map<number, string> } {
+  const out = prepared(model);
+  return { ...out, model: withStatedValences(out.model, out.aliases) };
 }
 
 /**
@@ -569,7 +577,7 @@ function chiralFlag(model: WriterModel): boolean {
 const PROGRAM_LINE = "  Meno    " + " ".repeat(10) + "2D";
 
 function writeV2000(given: WriterModel, title: string): string {
-  const { model, sups, aliases } = prepared(given);
+  const { model, sups, aliases } = written(given);
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
   const scale = MOL_BOND_LENGTH / NOMINAL_BOND_LENGTH;
   const bonds = rows(model, index);
@@ -619,7 +627,7 @@ function writeV3000(given: WriterModel, title: string): string {
 
 /** The structure as a V3000 CTAB block, BEGIN CTAB to END CTAB: a MOL file's, or one molecule's in an RXN file. */
 function ctabV3000(given: WriterModel): string[] {
-  const { model, sups: found, aliases } = prepared(given);
+  const { model, sups: found, aliases } = written(given);
   // (V3000 has no alias: a label is an abbreviation Sgroup of its one star atom)
   const sups = [...found, ...[...aliases].map(([id, label]) => ({ label, atoms: [id] }))];
   const groups = groupsOf(model, sups);
@@ -732,27 +740,103 @@ export function writeMolfile(
 }
 
 /**
- * `model` with the valence the core gives each P, S or Se bonded to a metal written as its own (`valence`): the core chooses such an
- * atom's valence by its bonds to non-metals alone (perception/hydrogens `LADDER`), and a reader left to its own rule would not - a
- * phosphine on Pd read as P(V) with an H. Its bonds and its hydrogens as the core counts them; one whose valence or hydrogen count is
- * set already keeps it.
+ * An atom as `statedValences` reads it: as the core counts it, whether it is an element's atom, whether its valence or hydrogen count
+ * is set (`set`), and whether it is a skeleton's, its hydrogens not there (`bare`), which states its valence whatever its element.
  */
-function metalBoundValences(model: WriterModel): WriterModel {
+type StatedAtom = CountedAtom & { element: boolean; set?: boolean; bare?: boolean };
+/**
+ * A bond as `statedValences` reads it: as the core counts it (perception/hydrogens `CountedBond`), the CTfile type the file writes it
+ * with (`type`; in 3D, an aromatic one's the order a Kekule structure gives it), and the atom the file writes first (`first`).
+ */
+type StatedBond = CountedBond & { type: number; first: number };
+
+/**
+ * What a reader of a file sums toward an atom's stated valence for a bond of CTfile type `type` there: a single, double or triple bond
+ * its type; a coordination bond (9) one at a metal it is written to - its second atom, the first the one that lends the pair - as a
+ * file's valence counts it at a metal (a cisplatin's Pt VAL=4, two bonds to Cl and two from its NH3: molecule `setValenceOrder`), and
+ * nothing at the atom it is written from, nor at a non-metal, where Meno's own reading of a file counts the pair nothing either (a P on
+ * a metal); a hydrogen or a query bond nothing.
+ */
+function readerOrder(type: number, el: string, first: boolean): number {
+  if (type >= 1 && type <= 3) return type;
+  return type === COORDINATION_BOND && !first && metal.has(el) ? 1 : 0;
+}
+
+/**
+ * The valence a file states for each atom (V3000's VAL, V2000's vvv) whose hydrogens a program reading it would count otherwise than
+ * the core does (perception/hydrogens `hydrogenCounts`), and null for every other atom, which a reader counts as the core does:
+ * - (a) an element the core counts no hydrogens on (`valencesAt` none): Sn, Pb, Al, Ga, In, Tl, Bi and the metals, which a reader fills
+ *   to a valence of its own - Me3Sn read as Me3SnH, Me2Al as Me2AlH, an ether's Mg as MgH2;
+ * - (b) a carbon that lends its pair, by a dative or coordination bond to a metal or by an arrow from it, which the core counts two
+ *   at it (`valenceOrder`) and a reader none or one (`readerOrder`): an NHC's, a Fischer carbene's, CO's, an isocyanide's - read as
+ *   CH2 otherwise;
+ * - (c) a halogen of more than one bond, which the core takes no further than its bonds (I with two or four), and a reader on to a
+ *   higher valence with an H;
+ * - (d) a P, an S or an Se bonded to a metal, whose step the core chooses by its bonds to non-metals alone - a phosphine on Pd read as
+ *   P(V) with an H otherwise.
+ * Each states its bonds' orders as a reader sums them (`readerOrder`) and the hydrogens the core gives it, so that the hydrogens a
+ * reader leaves are the core's. An atom whose valence or hydrogen count is set already keeps it; an H, and an atom that is no
+ * element's (a label, a star, a list), states none. Not stated: an O that an N, S or P lends its pair to by an arrow - the core counts
+ * the arrow two at it, a reader one - which a reader would read, its valence stated, as a radical: the file leaves it as drawn.
+ */
+function statedValences(atoms: readonly StatedAtom[], bonds: readonly StatedBond[]): (number | null)[] {
+  const { hs } = valenceCounts(atoms, bonds);
+  const written = atoms.map(() => 0);
+  const lent = atoms.map(() => false);
+  const onMetal = atoms.map(() => false);
+  for (const b of bonds) {
+    for (const [end, other] of [
+      [b.a, b.b],
+      [b.b, b.a],
+    ]) {
+      written[end] += readerOrder(b.type, atoms[end].el, end === b.first);
+      // (an arrow lends from its first atom, a: perception/hydrogens `valenceOrder`)
+      if ((b.dative || b.coordination) && (metal.has(atoms[other].el) || (b.dative && end === b.a))) lent[end] = true;
+      if (metal.has(atoms[other].el)) onMetal[end] = true;
+    }
+  }
+  return atoms.map((a, i) => {
+    if (a.bare) return written[i];
+    if (!a.element || a.set || a.el === "H") return null;
+    const differs =
+      valencesAt(a.el).length === 0 || (a.el === "C" && lent[i]) || (halogens.has(a.el) && written[i] > 1) || (ladderElement(a.el) && onMetal[i]);
+    return differs ? written[i] + hs[i] : null;
+  });
+}
+
+/** `model` with the valence `statedValences` gives each of its atoms written as its own (`valence`; 0 for none), `aliases` no element's. */
+function withStatedValences(model: WriterModel, aliases: Map<number, string>): WriterModel {
   const index = new Map(model.atoms.map((a, i) => [a.id, i]));
+  // (each bond as the file lists it, `rows`: one for each bond both of whose atoms are written, in the same order)
+  const listed = rows(model, index);
   const bonds = model.bonds.flatMap((b) => {
     const [a, c] = [index.get(b.a), index.get(b.b)];
-    return a == null || c == null ? [] : [{ a, b: c, order: b.order, ...(b.dative ? { dative: true } : {}), ...(b.coordination ? { coordination: true } : {}), ...(b.hydrogen ? { hydrogen: true } : {}) }];
+    if (a == null || c == null) return [];
+    const row = listed.shift()!;
+    return [
+      {
+        a,
+        b: c,
+        order: b.order,
+        ...(b.dative ? { dative: true } : {}),
+        ...(b.coordination ? { coordination: true } : {}),
+        ...(b.hydrogen ? { hydrogen: true } : {}),
+        type: row.type,
+        first: row.first - 1,
+      },
+    ];
   });
-  // (the atoms bonded to a metal, in one pass over the bonds)
-  const onMetal = new Set<number>();
-  for (const b of bonds) {
-    if (metal.has(model.atoms[b.b].el)) onMetal.add(b.a);
-    if (metal.has(model.atoms[b.a].el)) onMetal.add(b.b);
-  }
-  const held = model.atoms.map((a, i) => ladderElement(a.el) && a.valence == null && a.hCount == null && onMetal.has(i));
-  if (!held.some(Boolean)) return model;
-  const counts = valenceCounts(model.atoms.map((a) => ({ el: a.el, charge: a.charge, ...(a.radical ? { radical: a.radical } : {}) })), bonds);
-  return { ...model, atoms: model.atoms.map((a, i) => (held[i] ? { ...a, valence: Math.round(counts.sum[i]) + counts.hs[i] } : a)) };
+  const stated = statedValences(
+    model.atoms.map((a) => ({
+      el: a.el,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.radical ? { radical: a.radical } : {}),
+      element: ELEMENT_SYMBOLS.has(a.el) && !a.list && !aliases.has(a.id),
+      set: a.valence != null || a.hCount != null,
+    })),
+    bonds,
+  );
+  return stated.some((v) => v != null) ? { ...model, atoms: model.atoms.map((a, i) => (stated[i] == null ? a : { ...a, valence: stated[i]! })) } : model;
 }
 
 /** A title as a header's line: one line, of no more than 80 characters - cut between characters, never in one (an emoji's two halves). */
@@ -916,7 +1000,10 @@ export function needsV3000In3d(atoms: readonly Atom3D[], bonds: readonly Bond3D[
  * format codes it: 1 singlet, 2 doublet, 3 triplet. An atom that takes no
  * hydrogens beyond its bonds (`noImplicitH`) has its valence written - the
  * atom block's vvv, 1 to 14 or 15 for none; V3000's VAL, -1 for none
- * ("CTfile Formats") - as the sum of its bonds' orders.
+ * ("CTfile Formats") - as the sum of its bonds' orders; and so has each
+ * atom a reader would give hydrogens the core does not (`statedValences`:
+ * a tin, a metal, a carbene's carbon, an iodine of two bonds, a P on a
+ * metal), every H here an atom.
  */
 export function writeMolfile3d(
   atoms: Atom3D[],
@@ -925,25 +1012,32 @@ export function writeMolfile3d(
 ): string {
   const version = options.version ?? "auto";
   const head = [titleLine(options.title), PROGRAM_LINE_3D, ""];
-  // (each atom's bonds' orders summed, for one whose valence is written: an aromatic bond by the order a Kekule structure gives it, as
-  // the core counts it (perception/kekule `valenceOrders`; perception/hydrogens `hydrogenCounts`), a coordination or hydrogen bond none -
-  // a pyrrole's N with its H, three; without it, two, which its file says, never three as one and a half each would)
-  const valence = new Float64Array(atoms.length);
+  // (the valence stated, as the 2D writer states it (`statedValences`), each H here an atom: an atom of a skeleton (`noImplicitH`) and
+  // any atom a reader would count otherwise than the core, its bonds' orders summed as a reader sums them (`readerOrder`) - an
+  // aromatic bond by the order a Kekule structure gives it, as the core counts it (perception/kekule `valenceOrders`): a pyrrole's N
+  // with its H, three; without it, two, which its file says, never three as one and a half each would)
   const orders = valenceOrders(atoms, bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })));
-  bonds.forEach((b, k) => {
-    const order = orders[k] >= 1 && orders[k] <= 3 ? orders[k] : 0;
-    valence[b.a1] += order;
-    valence[b.a2] += order;
-  });
-  const valenceOf = (i: number) => valence[i];
-  // (and a P, S or Se on a metal: its hydrogens all atoms here, its valence its bonds - a reader left to its own rule would lift it,
-  //  a phosphine on Pd read as P(V) with an H: `metalBoundValences`, as the 2D writer says it)
-  const touchesMetal = new Set<number>();
-  for (const b of bonds) {
-    if (metal.has(atoms[b.a2].el)) touchesMetal.add(b.a1);
-    if (metal.has(atoms[b.a1].el)) touchesMetal.add(b.a2);
-  }
-  const valenceWritten = (i: number) => !!atoms[i].noImplicitH || (ladderElement(atoms[i].el) && touchesMetal.has(i));
+  const stated = statedValences(
+    atoms.map((a) => ({
+      el: a.el,
+      ...(a.charge ? { charge: a.charge } : {}),
+      ...(a.radical ? { radical: a.radical } : {}),
+      hs: 0,
+      element: ELEMENT_SYMBOLS.has(a.el),
+      ...(a.noImplicitH ? { bare: true } : {}),
+    })),
+    bonds.map((b, k) => ({
+      a: b.a1,
+      b: b.a2,
+      order: b.order,
+      ...(b.order === COORDINATION_BOND ? { coordination: true } : {}),
+      ...(b.order === HYDROGEN_BOND ? { hydrogen: true } : {}),
+      type: b.order === 4 ? orders[k] : b.order,
+      first: b.a1,
+    })),
+  );
+  const valenceWritten = (i: number) => stated[i] != null;
+  const valenceOf = (i: number) => stated[i] ?? 0;
   if (version === "V3000" || (version === "auto" && needsV3000In3d(atoms, bonds))) {
     const lines = [
       ...head,

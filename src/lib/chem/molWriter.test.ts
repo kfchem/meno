@@ -465,7 +465,7 @@ describe("past what V2000 holds", () => {
     ];
     expect(writeMolfile3d(...pair(-9999.9))).toContain(" V2000\n");
     expect(writeMolfile3d(...pair(99997))).toContain(" V2000\n");
-    expect(writeMolfile3d(...pair(-10000))).toContain("M  V30 1 Cu -10000.0000 0.0000 0.0000 0\n");
+    expect(writeMolfile3d(...pair(-10000))).toContain("M  V30 1 Cu -10000.0000 0.0000 0.0000 0 VAL=1\n");
     expect(writeMolfile3d(...pair(99998))).toContain("M  V30 2 N 100000.0000 0.0000 0.0000 0\n");
     expect(writeMolfile3d(...pair(0, 9))).toContain("M  V30 1 9 1 2\n");
     expect(writeMolfile3d(...pair(0, 10))).toContain("M  V30 1 10 1 2\n");

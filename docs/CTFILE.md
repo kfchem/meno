@@ -669,6 +669,35 @@ Rgroup, an atom list, a valence and a query hydrogen count go in their
 fields. V3000 lines longer than 80 characters are continued, as the format
 has it.
 
+A valence is stated (V2000's vvv, V3000's VAL) for each atom whose
+hydrogens a program reading the file would count otherwise than Meno does,
+so that it finds the hydrogens Meno counts and no more:
+
+- a tin, lead, aluminium, gallium, indium, thallium or bismuth atom, and
+  any metal: Meno gives these no hydrogens they are not drawn with, where
+  a reader may fill them to a valence of its own - Me3Sn-R read as
+  Me3SnH, Me2Al-R as Me2AlH, an ether's Mg as MgH2, a lone Na as NaH;
+- a carbon that lends its pair, to a metal or by an arrow - an NHC's, a
+  Fischer carbene's, CO's, an isocyanide's: Meno counts the pair two of
+  its valence, a reader none, and would read it as CH2;
+- a halogen of more than one bond, an iodine of two or four: Meno takes
+  it no further than its bonds, a reader on to a higher valence with an H;
+- a P, an S or an Se bonded to a metal: Meno chooses its valence by its
+  bonds to non-metals alone (a phosphine on Pd is P(III), no H), a reader
+  by all of them (P(V), with an H).
+
+The valence stated is the atom's bonds' orders as a reader sums them, and
+the hydrogens Meno counts: a single, double or triple bond its order; a
+coordination bond nothing at the atom that lends the pair, written first,
+and one at a metal it is written to, as a file's valence counts it there
+(cisplatin's Pt is stated 4: two bonds to Cl, two from its NH3). An atom
+whose valence or hydrogen count the drawing sets keeps it. Not stated: an
+O that an N, S or P lends its pair to by an arrow (an amine oxide drawn
+Me3N->O), which a reader would take, its valence stated, for a radical -
+the file leaves it as drawn. A molecule in 3D states the same, each H an
+atom. Opened in Meno again, a carbon so stated shows its symbol, as a
+carbon of any set valence but four does.
+
 A drawing with one arrow showing a reaction - a structure drawn near its
 tail or its point - is saved as an RXN file (*Save* to a name ending
 `.rxn`, offered first for a drawing with such an arrow), whatever the
