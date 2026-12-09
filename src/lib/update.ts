@@ -187,19 +187,68 @@ export function readySaid(u: Pick<UpdateState, "version" | "held">): string {
 }
 
 /**
- * Restarts into the update downloaded: by quitting - so that unsaved work
- * is asked about first - after which it is installed and Meno started again.
- * Not while jobs wait or run that installing would stop: then Meno stays,
- * and what the update waits for is said.
+ * Whether the user asked to restart into the update downloaded, and the
+ * window's closing - any unsaved work asked about first - is not over yet.
+ * Kept by the page alone: Meno is told only once the window is left for
+ * good (`windowLeft`), so that a closing called off forgets it.
+ */
+let restartAsked = false;
+
+/**
+ * Restarts into the update downloaded: by closing the window - so that
+ * unsaved work is asked about first - after which it is installed and Meno
+ * started again (`windowLeft`). Not while jobs wait or run that installing
+ * would stop: then Meno stays, and what the update waits for is said.
  */
 export async function restartIntoUpdate(): Promise<void> {
   try {
-    await invoke("update_restart_after_quit");
+    await invoke("update_restart_check");
   } catch {
     useUpdate.setState(await invoke<UpdateState>("update_state"), true);
     return;
   }
+  restartAsked = true;
   await getCurrentWindow().close();
+}
+
+/**
+ * How a closing of the window came out: nothing to ask (`none`); unsaved
+ * work thrown away (`discarded`) or all of it saved (`saved`); or the
+ * window kept - the question cancelled (`cancelled`), or a save that did
+ * not happen (`unsaved`).
+ */
+export type WindowClosing = "none" | "discarded" | "saved" | "cancelled" | "unsaved";
+
+/**
+ * What follows a closing of the window, `restart` whether the user asked
+ * to restart into the update: the window kept (`stay`); left - Meno quits
+ * (`close`); or left, and Meno restarted into the update (`restart`).
+ */
+export function afterClosing(closing: WindowClosing, restart: boolean): "stay" | "close" | "restart" {
+  if (closing === "cancelled" || closing === "unsaved") return "stay";
+  return restart ? "restart" : "close";
+}
+
+/**
+ * Every way out of closing the window, in one place (App, as its closing is
+ * asked about or needs no asking): kept as it is - and a restart asked for
+ * forgotten; closed; or, where the user asked to restart into the update,
+ * Meno quits to be installed and started again (src-tauri/src/update.rs,
+ * `update_restart`).
+ */
+export async function windowLeft(closing: WindowClosing): Promise<void> {
+  const then = afterClosing(closing, restartAsked);
+  restartAsked = false;
+  if (then === "stay") return;
+  if (then === "restart") {
+    try {
+      await invoke("update_restart");
+      return;
+    } catch {
+      // (Meno could not be told: closed, as a quit - the update still goes in as it does)
+    }
+  }
+  await getCurrentWindow().destroy();
 }
 
 /**
