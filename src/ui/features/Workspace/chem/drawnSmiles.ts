@@ -28,7 +28,8 @@ import { ofTheStructure } from "../../../../lib/chem/perception/graph";
  * which every pairing writes alike), centres drawn in an AND or OR group
  * (a SMILES would state one configuration of them), wedges that do not
  * read, and any centre or double bond the writer cannot state
- * (lib/chem/smiles `smilesWritten`).
+ * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
+ * is written with its map number in its bracket ([CH3:1]).
  */
 export function drawnWritten(given: Model): { smiles: string; left: boolean } {
   if (!given.atoms.length) return { smiles: "", left: false };
@@ -47,6 +48,7 @@ export function drawnWritten(given: Model): { smiles: string; left: boolean } {
           hs: hs.get(a.id) ?? 0,
           ...(a.charge ? { charge: a.charge } : {}),
           ...(a.isotope ? { isotope: a.isotope } : {}),
+          ...(a.map ? { cls: a.map } : {}),
           ...(tetra ? { tetra: { neighbours: [...tetra.neighbours], volume: tetra.volume } } : {}),
         }
       : { el: "*", hs: 0 };

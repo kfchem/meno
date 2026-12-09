@@ -28,6 +28,12 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
     expect(drawnSmiles(ethylWith("Xyz"))).toBe("CC*");
   });
 
+  it("writes an atom mapped to a reaction's atom with its map number in its bracket, with its hydrogens", () => {
+    // (ethanol, its CH3 mapped 1 and its OH 2: [CH3:1] and [OH:2], the CH2 between plain)
+    const ethanol: Model = { atoms: [at(1, "C", 0, 0, { map: 1 }), at(2, "C", 1.3, 0.75), at(3, "O", 2.6, 0, { map: 2 })], bonds: [bond(4, 1, 2), bond(5, 2, 3)] };
+    expect(drawnSmiles(ethanol)).toBe("[CH3:1]C[OH:2]");
+  });
+
   it("leaves a hydrogen bond out: two waters drawn with one between them are two molecules", () => {
     // (H2O, its H drawn, bonded to that H by a hydrogen bond, then H2O: the hydrogen bond is no bond of either molecule - the
     //  first O keeps its two H, one drawn and one not, and the H drawn has one bond, to its own O)
