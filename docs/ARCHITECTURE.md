@@ -1999,7 +1999,10 @@ to be able to work with nothing going out at all.
   right side - a conversation, a text or a PDF in the column, a style
   panel - the cards sit left of it, as far from its edge as from the
   window's with none, and move with it as it slides or is dragged; the
-  workspace in front says where (`PageEdge`).
+  workspace in front says where (`PageEdge`), from the canvas's own box
+  and the column's width as the store has it - never from a box that
+  width sizes, which, resized while the browser tells what changed size,
+  would be told a frame late (`followPageEdge`).
 - **Which question goes where.** A question that answers the user's own
   click comes over the page (`ConsentDialog`), one at a time. A question
   Meno asks of its own accord comes on a card at the edge of the window,
