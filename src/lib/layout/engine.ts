@@ -3228,8 +3228,10 @@ export type BendMeter = ((pos: Grown) => number) & { bentAt: (pos: Grown) => Map
  * What the last step (`straightened`) may not make worse, as a piece's finished drawing will be measured (`measureDrawing`): its
  * faults (`faultsRead`), its labels' crowding and how far it reads against the way a drawing is read (`readingOrder`) - with the
  * H's its flat stereocentres will be drawn with (`placeStereo`) as atoms on their bonds, its wedges, and each label on an upright
- * bond read the way it reads best (`readingsChosen`): an H drawn on a centre counts as the ink it will be. Each Infinity for a
- * drawing that turns a biaryl's groups beside its bond syn (`keepsAnti`).
+ * bond read the way it reads best (`readingsChosen`): an H drawn on a centre counts as the ink it will be. And last, how many of its
+ * flat stereocentres its wedges and drawn H's no longer state as given, read back as Clean-up reads a drawing (./drawn `readStereo`):
+ * a centre with two of its bonds in line or on top of each other states none, and Clean-up would leave the structure as drawn. Each
+ * Infinity for a drawing that turns a biaryl's groups beside its bond syn (`keepsAnti`).
  */
 export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: readonly (number | null)[], solid: readonly boolean[], keepsAnti: (pos: Grown) => boolean): Flaws {
   const index = new Map(piece.map((a, i) => [a, i]));
@@ -3246,8 +3248,6 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
   }
   const tetra = new Map([...mol.tetra].filter(([a]) => index.has(a) && !solid[a]));
   const n = piece.length;
-  // (the arrays for one set of centres drawn with an H, kept while it is the same: the measure reads a structure once)
-  let kept: { key: string; g: Omit<Geometry, "x" | "y" | "wedged"> } | null = null;
   const structure = (on: readonly number[]) => {
     const hydrogens = piece.map((a) => mol.hs[a]);
     const hEdges: [number, number][] = [...edges];
@@ -3282,38 +3282,68 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
       inkRoom: 0,
     };
   };
+  // (the arrays for one set of centres drawn with an H, kept while it is the same: the measure reads a structure once)
+  let kept: { key: string; g: ReturnType<typeof structure> } | null = null;
   const read = (g: Geometry) => {
     const m = layoutMetrics({ ...g, reads: readingsChosen(g) });
     return [faultsRead(m), m.crowdedLabels, m.readingOrder];
+  };
+  // (how many of the flat centres the drawing does not state as given, by its wedges and its drawn H's: read as Clean-up reads a
+  //  drawing - ./drawn `readStereo`, a centre it leaves unread at a wedge being one Clean-up leaves as drawn - none read, or the other)
+  const unstated = (g: ReturnType<typeof structure>, x: readonly number[], y: readonly number[], marks: readonly Mark[], drawnOn: readonly number[]) => {
+    const atoms: DrawnAtom[] = x.map((_, i) => ({
+      x: x[i],
+      y: y[i],
+      el: g.elements[i],
+      hs: g.hydrogens[i],
+      ...(g.charges[i] ? { charge: g.charges[i] } : {}),
+      ...(g.depth[i] != null ? { z: g.depth[i]! } : {}),
+      ...(g.perspective[i] && g.tetra[i] ? { centre: true } : {}),
+    }));
+    const bonds: DrawnBond[] = g.edges.map(([a, b], e) => ({ a, b, order: g.orders[e] }));
+    for (const m of marks) bonds[m.e].wedge = { narrow: m.narrow, stereo: m.stereo };
+    const read = readStereo(atoms, bonds).tetra;
+    return [...tetra.keys()].filter((c) => {
+      const i = index.get(c)!;
+      const u = read.get(i);
+      const h = drawnOn.indexOf(c);
+      return !u || !sameConfiguration(g.tetra[i]!, u, (m) => (h >= 0 && m === n + h ? -1 : m));
+    }).length;
   };
   const bare = structure([]);
   const at = (pos: Grown) => ({ x: piece.map((a) => pos.get(a)!.x), y: piece.map((a) => pos.get(a)!.y) });
   const rough = (pos: Grown) => (keepsAnti(pos) ? read({ ...bare, ...at(pos), wedged: [] }) : [Infinity, Infinity, Infinity]);
   const flaws = (pos: Grown) => {
-    if (!keepsAnti(pos)) return [Infinity, Infinity, Infinity];
+    if (!keepsAnti(pos)) return [Infinity, Infinity, Infinity, Infinity];
     const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
     const drawn = stereo.hydrogens.filter((h) => index.has(h.on));
-    const key = drawn.map((h) => h.on).join(",");
-    if (kept?.key !== key) kept = { key, g: structure(drawn.map((h) => h.on)) };
+    const drawnOn = drawn.map((h) => h.on);
+    const key = drawnOn.join(",");
+    if (kept?.key !== key) kept = { key, g: structure(drawnOn) };
     const g = kept.g;
-    const wedged = stereo.wedges.flatMap((w) => {
+    const marks: Mark[] = stereo.wedges.flatMap((w) => {
       const from = index.get(w.from);
-      const to = w.to === -1 ? n + drawn.findIndex((h) => h.on === w.from) : index.get(w.to);
+      const to = w.to === -1 ? n + drawnOn.indexOf(w.from) : index.get(w.to);
       if (from == null || to == null || to < 0) return [];
       const e = g.edges.findIndex(([p, q]) => (p === from && q === to) || (q === from && p === to));
-      return e >= 0 ? [e] : [];
+      return e >= 0 ? [{ e, narrow: from, stereo: w.stereo }] : [];
     });
     const { x, y } = at(pos);
-    return read({ ...g, x: [...x, ...drawn.map((h) => h.at.x)], y: [...y, ...drawn.map((h) => h.at.y)], wedged });
+    const [xs, ys] = [[...x, ...drawn.map((h) => h.at.x)], [...y, ...drawn.map((h) => h.at.y)]];
+    return [...read({ ...g, x: xs, y: ys, wedged: marks.map((m) => m.e) }), tetra.size ? unstated(g, xs, ys, marks, drawnOn) : 0];
   };
   return Object.assign(flaws, { rough });
 }
 
 /**
  * What the last step may not make worse (`drawnFlaws`), and the same measured roughly, without the H's drawn on centres or the
- * wedges (`rough`): far quicker, as placing them is what takes the time, and a move that makes it worse is not tried further.
+ * wedges (`rough`, its first three only): far quicker, as placing them is what takes the time, and a move that makes it worse is not
+ * tried further.
  */
 export type Flaws = ((pos: Grown) => readonly number[]) & { rough: (pos: Grown) => readonly number[] };
+
+/** A wedge as `drawnFlaws` measures it: its bond, by its place among the piece's edges, and its narrow end, by its place in the piece. */
+type Mark = { e: number; narrow: number; stereo: "up" | "down" };
 
 /** How many degrees off an atom must be before the last step tries to set it right: the instruments' own threshold. */
 const BENT = 0.5;
@@ -3334,7 +3364,8 @@ const STRAIGHT_TRIES = 16;
  * its own bond. A move is taken only where the drawing is less bent after it and its faults (`flaws`: atoms on atoms, crossings,
  * atoms on bonds, a label's H in the way, and before them what it misstates) are no more - avoiding them comes first, as the
  * maintainer ruled - measured with the H's drawn on centres and without (`Flaws.rough`), nor its labels' crowding or how far it reads against the way a drawing is read (a sugar's ring O, its
- * anomeric carbon on the right, an acid's C=O up): so a bend stays only where every move that would set it right adds one. The way the piece is turned is
+ * anomeric carbon on the right, an acid's C=O up), nor the stereocentres its wedges no longer state (one left with two of its bonds
+ * in line, read as Clean-up reads it): so a bend stays only where every move that would set it right adds one. The way the piece is turned is
  * left as it is: the largest side of an atom never moves (`movable` says which sides may).
  */
 export function straightened(

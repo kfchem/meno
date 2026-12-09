@@ -260,8 +260,11 @@ describe("Clean-up of a selected part", () => {
     // (each structure a test of its own: one layout and one part cleaned per test)
     it.each(cases)("%s", async (_what, input, pick) => {
       const part = pick(input);
-      // (one atom of the part moved by half a bond, so that the part is drawn afresh: a clean one is left as drawn)
-      const before = moved(drawn(input), part[0]);
+      // (one atom of the part moved by half a bond, so that the part is drawn afresh: a clean one is left as drawn - the first whose
+      //  move leaves every configuration reading as drawn: a centre moved so that two of its bonds lie in line states none, and
+      //  Clean-up leaves that structure as drawn)
+      const clean = drawn(input);
+      const before = part.map((id) => moved(clean, id)).find((m) => compared(stereoOf(clean), stereoOf(m)).length === 0)!;
       const { after } = await cleanedPart(before, part);
       expect(after).not.toEqual(before);
       expectRestHeld(before, after, part);

@@ -1457,6 +1457,63 @@ describe("the last step straightens a trigonal atom and a ring atom's bonds out,
     for (const [a, p] of pos) expect(held.get(a)).toEqual(p);
     expect(bend(held)).toBeCloseTo(30, 6);
   });
+
+  // 2-ethyl-2-methyloxane's C2 (atom 0) at the top of its ring, its ring bonds at 210 and 330 degrees: its methyl at 176, its ethyl
+  // at 60, their mean 28 degrees off the bisector. The methyl and the ring held, the one move left sets the ethyl across the bisector
+  // from the methyl, at 4 degrees: the two bonds out in line, all four of the centre's bonds in half the page
+  const oxane = (centre: boolean) => {
+    const input: LayoutInput = {
+      atoms: [{ el: "C", ...(centre ? { tetra: { neighbours: [1, 5, 6, 7], volume: 1 as const } } : {}) }, { el: "O" }, ...Array.from({ length: 7 }, () => ({ el: "C" }))],
+      bonds: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [5, 0],
+        [0, 6],
+        [0, 7],
+        [7, 8],
+      ].map(([a, b]) => ({ a, b, order: 1 })),
+    };
+    const way = (deg: number) => ({ x: Math.cos((deg * Math.PI) / 180), y: Math.sin((deg * Math.PI) / 180) });
+    const pos = new Map([
+      [0, { x: 0, y: 0 }],
+      [1, way(210)],
+      [2, { x: -Math.sqrt(3) / 2, y: -1.5 }],
+      [3, { x: 0, y: -2 }],
+      [4, { x: Math.sqrt(3) / 2, y: -1.5 }],
+      [5, way(330)],
+      [6, way(176)],
+      [7, way(60)],
+      [8, { x: 1.5, y: Math.sqrt(3) / 2 }],
+    ]);
+    const mol = perceive(input);
+    const piece = [...pos.keys()];
+    const flaws = drawnFlaws(mol, piece, [], [], () => true);
+    const bend = bendMeter(mol, piece, [], [], () => true);
+    return { pos, flaws, bend, done: straightened(mol, piece, pos, flaws, bend, (side) => side.includes(7)) };
+  };
+  /** The angle between atom `a`'s bonds to `b` and `c`, in degrees. */
+  const between = (p: ReadonlyMap<number, { x: number; y: number }>, a: number, b: number, c: number) => {
+    const t = Math.atan2(p.get(b)!.y - p.get(a)!.y, p.get(b)!.x - p.get(a)!.x) - Math.atan2(p.get(c)!.y - p.get(a)!.y, p.get(c)!.x - p.get(a)!.x);
+    return (Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) * 180) / Math.PI;
+  };
+
+  it("takes no move that would set two bonds of a stereocentre in line, so that its wedges state no configuration", () => {
+    // (no centre: the move is taken, the ethyl across from the methyl, the two in line)
+    const free = oxane(false);
+    expect(free.bend(free.pos)).toBeCloseTo(28, 6);
+    expect(free.bend(free.done)).toBeCloseTo(0, 6);
+    expect(between(free.done, 0, 6, 7)).toBeGreaterThan(170);
+    // (a centre: its wedges state its configuration as drawn, and would state none after the move, read as Clean-up reads it - the
+    //  bend stays, nothing moved)
+    const held = oxane(true);
+    expect(held.flaws(held.pos)[3]).toBe(0);
+    expect(held.flaws(free.done)[3]).toBe(1);
+    for (const [a, p] of held.pos) expect(held.done.get(a)).toEqual(p);
+    expect(held.bend(held.done)).toBeCloseTo(28, 6);
+  });
 });
 
 describe("the passes keep a drawing clear, and the last step leaves it no more bent than it measures", () => {

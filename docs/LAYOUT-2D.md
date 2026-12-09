@@ -1077,7 +1077,12 @@ double bond turned the other way). Nor may a move crowd the labels more,
 or read more against the way a drawing is read (a sugar's ring O at the
 back and its anomeric carbon on the right, a sugar hung on a macrolide
 seen from the face its carbons number clockwise from, an acid's C=O up):
-a sugar is never turned over to set a bond on its bisector. The faults
+a sugar is never turned over to set a bond on its bisector. Nor may a
+move leave more stereocentres whose wedges no longer state their
+configuration, read back as Clean-up reads a drawing (`readStereo`): a
+centre left with two of its bonds in line and its wedge between them (a
+T), with two on top of each other, or with all four in half the page
+states none, and Clean-up would leave the structure as drawn. The faults
 are counted on the drawing as it will be finished - each label on an
 upright bond read the way it reads best, and the H's the flat
 stereocentres will be drawn with standing where they will stand - and,
