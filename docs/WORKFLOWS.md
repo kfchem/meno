@@ -1747,6 +1747,11 @@ is not held to one.
 
 ### When Meno closes
 
+- **Quitting asks as closing does** (Mac). Cmd+Q, the app menu's Quit,
+  the Dock's Quit and the system's own request to quit (a log out or
+  restart) each close the window, so with work not saved they ask the
+  same question as the close button - Cancel keeps Meno open - and with
+  none they quit at once (`src-tauri/src/quitask.rs`).
 - **Jobs go on** (decided). Closing with jobs waiting or running says how
   many will go on, and asks nothing else; those waiting start in turn,
   without Meno.
