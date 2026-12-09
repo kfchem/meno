@@ -50,7 +50,7 @@ export type Make3dAround = {
  * (`selectionFrame`'s right edge, as Workflow2D puts it); up: its turn
  * handle (`selectionExtent`, `handleOf`, as Selection2D puts it).
  */
-export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; markTop: number | null } | null {
+export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; markTop: number | null; handle: { x: number; y: number }; port: { x: number; y: number }; box?: { x0: number; x1: number; y0: number; y1: number } } | null {
   const selected = new Set(atoms);
   const made = structuresMade(model, selected);
   if (!made.length) return null;
@@ -66,7 +66,7 @@ export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Ma
     const top = drawnBox(part).maxY;
     markTop = markTop == null ? top : Math.max(markTop, top);
   }
-  return { x: frame.x1, y: handle.y, markTop };
+  return { x: frame.x1, y: handle.y, markTop, handle, port: { x: frame.x1, y: (frame.y0 + frame.y1) / 2 }, box: extent.box };
 }
 
 /** How tall a magnification mark stands over its structure's top edge, in screen pixels: its line, 18, and its hairline above and below (MagnifiedMark). */

@@ -38,7 +38,8 @@ import { pressMovedUnder } from "./viewGoal";
 import Make3dButton2D from "./Make3dButton2D";
 import { onMake3dButton } from "./make3dButton";
 import { labelReach } from "../workflow/selectionSet";
-import { HANDLE_PX, handleOf, selectionExtent } from "./selectionExtent";
+import { HANDLE_PX, handleOf, selectionExtent, type Extent } from "./selectionExtent";
+import { keptBeside, seenBox } from "./keepInView";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -86,7 +87,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   const frames3d = useEditor((s) => s.frames3d);
   const style3d = useStyle3D();
   // where the handle stood when a turn in 3D took it: it stays there till let go
-  const [held, setHeld] = useState<{ mid: { x: number; y: number }; top: number } | null>(null);
+  const [held, setHeld] = useState<Extent | null>(null);
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const handle = useRef<THREE.Group>(null!);
@@ -296,11 +297,18 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   );
   const turnable = extent != null && (sel.atoms.size > 1 || sel3d.size > 0 || picked.length > 0);
   const handleAt = turnable ? handleOf(extent!) : null;
+  // (where it stands: by the selection, but kept inside what is seen of the page - never under the tab bar or the column)
+  const handleKept = (at: { x: number; y: number }, zoom?: number) => {
+    const cam = camera as THREE.OrthographicCamera;
+    const z = zoom ?? cam.zoom;
+    const view = seenBox(cam, gl.domElement.clientWidth, gl.domElement.clientHeight, store.getState().cover);
+    return keptBeside(at, extent?.box ?? null, view, pageLength(HANDLE_PX) + 4 / (z || 1), 24 / (z || 1));
+  };
   // (the handle, the atoms and the bonds take a press before a frame's tab or edge under them: what lies on a member is the member's -
   //  asked only where a frame's would take it)
   // (where the labels reach as they are drawn: the selection's port stands past them, and the 3D button over the port - workflow/selectionSet)
   const labels = useMemo(() => labelReach(drawn.layout, drawn.atoms, drawn.opts), [drawn.layout, drawn.atoms, drawn.opts]);
-  usePageBeneath((x, y, zoom) => drawingUnder(drawn.atoms, model.bonds, handleAt && { ...handleAt, reach: reachAt(HANDLE_HIT * HANDLE_PX, zoom, pageLength(HANDLE_PX)) }, { x, y }));
+  usePageBeneath((x, y, zoom) => drawingUnder(drawn.atoms, model.bonds, handleAt && { ...handleKept(handleAt, zoom), reach: reachAt(HANDLE_HIT * HANDLE_PX, zoom, pageLength(HANDLE_PX)) }, { x, y }));
 
   const startTurn = (e: PointerEvent) => {
     const st = store.getState();
@@ -567,6 +575,10 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       const grown = 0.6 + 0.4 * h.level;
       const k = pageLength(HANDLE_PX) * grown;
       handle.current.scale.setScalar(k);
+      if (h.at) {
+        const kept = handleKept(h.at);
+        handle.current.position.set(kept.x, kept.y, 0.006);
+      }
       const reach = reachAt(HANDLE_HIT * HANDLE_PX * grown, (camera as THREE.OrthographicCamera).zoom, k) / (HANDLE_HIT * k);
       handle.current.traverse((o) => {
         if (o.userData.hit) o.scale.setScalar(reach);
@@ -660,7 +672,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
   };
 
   const lastBox = box.current.outline;
-  const handlePlace = handleSeen.current.at;
+  const handlePlace = handleSeen.current.at && handleKept(handleSeen.current.at);
   return (
     <group>
       <SelectionShade2D shown={shownModel} atoms={sel.atoms} bonds={sel.bonds} click={click} />

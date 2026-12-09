@@ -13,6 +13,9 @@ import { cornersOf, middleOf } from "../utils/selection";
 /** The turn handle's radius on the page, in page px. */
 export const HANDLE_PX = 6;
 
+/** Where a selection reaches, and its middle and top. */
+export type Extent = { mid: { x: number; y: number }; top: number; box?: { x0: number; x1: number; y0: number; y1: number } };
+
 /** How far above the selection its turning handle stands, as a share of a bond. */
 export const HANDLE_ABOVE = 0.75;
 
@@ -33,7 +36,7 @@ export function selectionExtent(
   style: Style3D,
   eyeHeight?: number,
   pictures: readonly PictureItem[] = [],
-): { mid: { x: number; y: number }; top: number } | null {
+): Extent | null {
   const xs: number[] = [];
   const ys: number[] = [];
   for (const a of model.atoms) {
@@ -57,7 +60,7 @@ export function selectionExtent(
   if (!xs.length) return null;
   // (the drawing alone: its atoms' middle, as ever)
   const mid = sel3d.size || pictures.length ? { x: (least(xs) + greatest(xs)) / 2, y: (least(ys) + greatest(ys)) / 2 } : middleOf(model, atoms);
-  return mid ? { mid, top: greatest(ys) } : null;
+  return mid ? { mid, top: greatest(ys), box: { x0: least(xs), x1: greatest(xs), y0: least(ys), y1: greatest(ys) } } : null;
 }
 
 /** Where the turn handle stands for a selection that reaches as far as `extent`: above its middle, `HANDLE_ABOVE` of a bond over its top. */
