@@ -428,7 +428,10 @@ Each point is resolved by the plan below (see *Every point resolved*).
     - The chemist's own abbreviations, typed in Settings, go to Meno's
       parser too.
     - Meno also writes SMILES itself, for an abbreviation made from a
-      selection.
+      selection - a lent bond inside it in the same form, so an
+      amine-borane on a CH2 is saved as `*C[NH2+][BH3-]` and a phosphine
+      on a gold chloride as `*C[PH2]->[Au]Cl`, which comes back with its
+      coordination bond.
 14. **The clipboard has gaps.** XYZ text is not recognised. The EMF and DIB
     flavours are written but never read.
 15. **An RXN cannot be dragged in on Windows** (`drop.rs`'s kinds).
