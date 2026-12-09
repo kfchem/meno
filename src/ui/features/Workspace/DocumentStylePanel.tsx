@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { useAppSettings } from "../../../lib/settings/appSettings";
+import { usePanelEscape } from "./usePanelEscape";
 import { useEditor, useEditorStore } from "./store";
 import Styles3DPart from "./Styles3DPart";
 import { settingsDiffer, settingsStylesOf } from "./styleOffer";
@@ -27,6 +28,7 @@ export default function DocumentStylePanel({
   const easeDocumentStyle = useEditor((s) => s.easeDocumentStyle);
   // (which of its styles is shown: a workspace of molecules in 3D alone opens on theirs)
   const store = useEditorStore();
+  usePanelEscape(onClose);
   const [part, setPart] = useState<"drawing" | "3d">(() => {
     const { model, molecules3d } = store.getState();
     return !model.atoms.length && molecules3d.length ? "3d" : "drawing";

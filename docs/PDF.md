@@ -936,6 +936,10 @@ numbers - is background work, and it never stalls a frame:
   An Escape Meno sends itself, to end a gesture it lets go of - an undo
   made in the middle of one, the window left, a pinch taking over - never
   shuts the column (`columnEscape.ts`).
+
+  With the column shut, the same Escape, after all of the above, shuts the
+  panels beside the canvas (Styles, an arrow's style, saving an
+  abbreviation), eased as their close buttons do.
 - **A picture is a texture on a sheet**. A figure at 600 dpi - a whole
   A4 page is about 5000 × 7000 pixels - fits within what the graphics
   card takes.

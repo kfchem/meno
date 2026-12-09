@@ -4,6 +4,7 @@ import { questionAsked } from "../../layouts/asking";
 import { gestureUnderWay, wordsUnderWay } from "./store/gesture";
 import type { EditorState } from "./store/types";
 import { viewPanning } from "./components/viewGoal";
+import { selectedOf } from "./store/slices/selectionSlice";
 
 type Escaped = { key: string; target?: unknown; defaultPrevented: boolean; isComposing?: boolean };
 
@@ -73,5 +74,43 @@ export function shutColumnOnceHeard(
   later(() => {
     const s = store.getState();
     if (escapeLeftForColumn(e, s, asked)) s.closeTexts();
+  });
+}
+
+/**
+ * Whether an Escape, once all on the window has heard it, is left for the panel beside the canvas (Styles), and shuts it
+ * as its close button does: after everything smaller has had it, and after the column, which comes first where both are
+ * open. Not one a text field had (its words' own), nor one a card, a menu or an open list took (`defaultPrevented`); not
+ * while a gesture is under way or words are typed on the page, nor while a question is asked over the window, nor in a
+ * talk; and not while something is selected, which Escape lets go first (`selected`, as it was when the key was pressed).
+ */
+export function escapeLeftForPanel(e: Escaped, s: EditorState, selected: boolean, asked: () => boolean = questionAsked): boolean {
+  return (
+    isDeselectKey(e) &&
+    !e.defaultPrevented &&
+    !sentByMeno(e) &&
+    !selected &&
+    !s.textsOpen &&
+    !s.presenting &&
+    !gestureUnderWay(s) &&
+    !wordsUnderWay(s) &&
+    !asked()
+  );
+}
+
+/** Escape shuts the panel beside the canvas (`close`), asked once the key has gone round the window, as the column's is. */
+export function shutPanelOnceHeard(
+  e: Escaped,
+  store: { getState: () => EditorState },
+  close: () => void,
+  later: (go: () => void) => void = (go) => void setTimeout(go, 0),
+  asked?: () => boolean,
+): void {
+  // (what Escape lets go as it is pressed - a gesture, the view panned, a selection - is asked now, before it has been let go)
+  const st = store.getState();
+  if (sentByMeno(e) || gestureUnderWay(st) || viewPanning()) return;
+  const selected = selectedOf(st).any || st.chosen3d != null || st.pdfSel != null || st.pdfBox != null;
+  later(() => {
+    if (escapeLeftForPanel(e, store.getState(), selected, asked)) close();
   });
 }
