@@ -110,7 +110,8 @@ export function lentFormDrawn(part: Model, within?: ReadonlySet<number>): Model 
   const index = new Map(part.atoms.map((a, i) => [a.id, i]));
   const bonds = part.bonds.filter((b) => lentHere(b) && index.has(b.a) && index.has(b.b));
   const form = lentForm(
-    part.atoms.map((a) => ({ el: isElementSymbol(a.el) && !a.abbrev ? a.el : "*", charge: a.charge })),
+    // (each atom as a reader of elements takes it: a label, or a group held under an element's symbol, is no element)
+    part.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
     bonds.map((b) => ({ ...b, a: index.get(b.a)!, b: index.get(b.b)! })),
   );
   const asWritten = new Map(bonds.map((b, k) => [b.id, form.bonds[k]]));
