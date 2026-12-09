@@ -33,6 +33,11 @@ and in particular:
     and takes in a double bond's second line, the same margin past the
     drawing all along (the drawing reports how far each bond reaches,
     `Layout.reach`).
+  - What is lit is what a press takes, by one test: an atom where its ring
+    lights it (`atomLitAt`, the hover's own), and a bond everywhere else on
+    it, up to its ends' rings - a click, a double-click, a drag and a long
+    press alike, with no place along a bond that lights it and takes no
+    press (utils/press `bondTakesPress`).
   - The view moving under a pointer held still - a wheel's zoom, a glide,
     a fit - lights what comes under it, found as a move of no distance
     would find it (`lib/input/stillPointer`). Where the pointer is over
@@ -588,7 +593,12 @@ bonds, reaching the whole structure as it is selected; on empty space a
 ring opens where the box will begin (`HoldProgress2D`). Let go early, it
 goes again. Let go where it was held, the long press has selected and
 that is all: the click its release makes selects nothing more, being
-held off as it comes (`suppressDoubleClick`).
+held off as it comes (`suppressDoubleClick`). On a bond it is the same
+as on an atom (BondsPick2D, Atoms2D): the structure is selected and not
+yet dragged - its turn handle and 3D button come at once, and a hand
+held all but still, the pointer going less than `MOV_PX`, moves nothing
+and leaves no undo step; a drag from there moves the structure, as one
+step.
 Another button pressed with it, on an atom or a bond, makes it no press
 at all - nothing selected, on release or held, no drag - as the
 menu opens none for such a chord (`onChord`, utils/press; the command
@@ -1168,7 +1178,10 @@ interface does under the press, its wider shadow drawn in to half.
 - A press let go on the 3D button makes the selection in 3D exactly as the
   right-click menu's *3D structure* or *3D structures* does: the same
   question where the drawing leaves stereo open, the same progress, one
-  undo step (components/Make3dButton2D). The selection stays as it is;
+  undo step (components/Make3dButton2D). The progress chip shows from the
+  press, before any work for it, however large the structure. An undo
+  while the 3D structure is still being made, none of it on the page yet,
+  stops the making and takes nothing of the drawing. The selection stays as it is;
   the press moves nothing, draws no box and moves no view, and one let go
   off the button makes nothing. Over the whole of it nothing of the
   drawing beneath is pointed at or pressed - an atom or a bond of another

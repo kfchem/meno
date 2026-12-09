@@ -65,7 +65,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, stereoOpenSaid, structureFromSmiles, withoutStereoOpen } from "./chem/fromSmiles";
+import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -264,6 +264,7 @@ import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
 import { useTiedSaying } from "./utils/tiedSaying";
+import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
 import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, unpairedSaid } from "./chem/atomMap";
@@ -496,7 +497,22 @@ function WorkspaceContent({
   const checkingFiles = useCheckingFiles((s) => Object.values(s)[0]);
   const [chemError, setChemError] = useState<string | null>(null);
   // (a warning about a structure, tied to it: out of sight while an undo has it gone, back with a redo - utils/tiedSaying)
-  const { shown: chemShown, sayAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  const { shown: chemShown, sayAbout, about: chemAbout } = useTiedSaying(documentOf(store), chemError, setChemError);
+  // (what a structure read from text leaves open, said about the centres it counts - lit while the pointer rests on the words, or said plainly
+  //  where they are not on the page yet)
+  const sayOpen = useCallback(
+    (words: string, open: StereoOpen | undefined, had: ReadonlySet<number>) => {
+      const about = openCentresAmong(open, store.getState().model.atoms.filter((a) => !had.has(a.id)));
+      if (about.length) sayAbout(words, about);
+      else setChemError(words);
+    },
+    [store, sayAbout],
+  );
+  const [noticePointed, setNoticePointed] = useState(false);
+  // (the words gone, or about nothing: no pointer on them any more)
+  useEffect(() => {
+    if (!chemAbout.length) setNoticePointed(false);
+  }, [chemAbout]);
   // (a drag let go on this page and refused - a pair of chairs' junction that cannot be redrawn: said here, as a menu's refusal is)
   //  (only one refused since this page was shown: an older one is not said again)
   const dropSaid = useDropSaid();
@@ -585,6 +601,8 @@ function WorkspaceContent({
   // (structures being made in 3D: since when, and how to stop it - the plugin's worker stopped, nothing added)
   const [making3d, setMaking3d] = useState<number | null>(null);
   const stop3d = useRef<(() => void) | null>(null);
+  // (while one is being made and none of it is on the page yet: an undo then stops the making, and takes nothing of the drawing)
+  const landing3d = useRef<(() => void) | null>(null);
   // (how many 3D structures were made this session: each one's key - what its search goes on to bring joins its step)
   const madeCount = useRef(0);
   // (how many have been asked: the latest says how it is getting on)
@@ -626,7 +644,7 @@ function WorkspaceContent({
     [store],
   );
   const build3d = useCallback(
-    async (blocks: Block[], isomers: "one" | "all", replacing?: Molecule3D) => {
+    async (blocks: Block[], isomers: "one" | "all", replacing?: Molecule3D, since?: number) => {
       // (a search going on from one made before: stopped, what it brought kept, before this one asks the same plugin)
       searching3d.current?.();
       setWorking3d("Making the 3D structure…");
@@ -641,6 +659,14 @@ function WorkspaceContent({
         stopped = true;
         if (plugin) void stopWorker(plugin.id, `${plugin.name} was stopped while it made a 3D structure`);
       };
+      landing3d.current = () => {
+        stop3d.current?.();
+        if (builds3d.current === mine) {
+          landing3d.current = null;
+          setMaking3d(null);
+          setWorking3d(null);
+        }
+      };
       // (each block's search that goes on after its first round, and where its stereoisomers stand among those made)
       const growths: { growth: Growth; block: Block; several: boolean; from: number; window3d: number }[] = [];
       // (a search goes on while its molecules are on the page: an undo that took them away, or a 3D structure made again, ends it)
@@ -648,7 +674,7 @@ function WorkspaceContent({
       // (on the page: what fails after is its search's, not its making's)
       let on3d = false;
       let unlisten = () => {};
-      setMaking3d(Date.now());
+      setMaking3d(since ?? Date.now());
       try {
         const chem = await chemWorker("conformers");
         const stereo = await chemWorker("stereoisomers");
@@ -719,6 +745,8 @@ function WorkspaceContent({
           replacing ? [replacing.id] : [],
           growths.length ? key : undefined,
         );
+        // (on the page: an undo now takes this step away, as it does any other)
+        if (builds3d.current === mine) landing3d.current = null;
         // (with no room for them in view, the view eases to take them in with the drawing they were made from - along, or
         //  out as little as needed; where they are seen whole, it stays: utils/viewShow)
         if (!allInView && made3d) store.getState().requestShow(shownWith(blocks.map((b) => boxOf(b.part)), made3d));
@@ -767,6 +795,7 @@ function WorkspaceContent({
         if (builds3d.current === mine) {
           searching3d.current = null;
           stop3d.current = null;
+          landing3d.current = null;
           setMaking3d(null);
           setWorking3d(null);
         }
@@ -776,6 +805,25 @@ function WorkspaceContent({
   );
   const make3d = useCallback(
     async (around: Iterable<number>, replacing?: Molecule3D) => {
+      // (said from the press, before any of the work for it: what the plugin is asked about the structure's stereo can take long, and
+      //  the page is let paint the sign first. An undo, or Stop, meanwhile ends it - `cancelled` - and nothing is added)
+      const since = Date.now();
+      const mine = ++builds3d.current;
+      const sign = beforeLanding(() => {
+        if (builds3d.current !== mine) return;
+        stop3d.current = null;
+        landing3d.current = null;
+        setMaking3d(null);
+        setWorking3d(null);
+      });
+      const done = sign.clear;
+      // (Stop and an undo end it alike: the sign gone at once, nothing added)
+      stop3d.current = sign.end;
+      landing3d.current = sign.end;
+      setWorking3d("Making the 3D structure…");
+      setMaking3d(since);
+      await afterPaint();
+      if (sign.cancelled()) return;
       // (made again: what the drawing leaves open, as the one before has it)
       const model = store.getState().model;
       const blocks = blocksOf(model, around).map((b) =>
@@ -785,6 +833,7 @@ function WorkspaceContent({
       const bare = bareAtomsOf(model, around);
       if (!blocks.length) {
         if (bare.length) setChemError(bareWords(bare, false));
+        done();
         return;
       }
       setChemError(null);
@@ -799,11 +848,16 @@ function WorkspaceContent({
             openIn(b, await isomersToMake(chem, b.molblock, b.like, "all")),
           ),
         );
+        if (sign.cancelled()) return;
         // (stereo drawn without a configuration: asked what to make first)
         // (or drawn in a group with more than one half: asked the same - chem/make3d `asksFirst`)
-        if (open.some(asksFirst)) setAsk3d({ blocks, open, replacing });
-        else await build3d(blocks, "one", replacing);
+        if (open.some(asksFirst)) {
+          setAsk3d({ blocks, open, replacing });
+          done();
+        } else await build3d(blocks, "one", replacing, since);
       } catch (e: unknown) {
+        if (sign.cancelled()) return;
+        done();
         setChemError(`No 3D structure could be made: ${e instanceof Error ? e.message : String(e)}`);
       }
     },
@@ -1045,7 +1099,7 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
-  const clip = useClipboardActions(store, setChemError, openFilesAt, (structures, at) =>
+  const clip = useClipboardActions(store, (words, about) => (about?.length ? sayAbout(words, about) : setChemError(words)), openFilesAt, (structures, at) =>
     setCoords({
       structures,
       at,
@@ -1270,6 +1324,8 @@ function WorkspaceContent({
         if (!words) escape();
         return true;
       }
+      // (a 3D structure being made, none of it on the page yet: an undo ends the making - what was drawn is not taken away for it)
+      if (undoEndsMaking(n, landing3d.current)) return true;
       return s.holdUndo(n);
     });
     // (a gesture lost - the window left, the pointer taken: let go, its flags with it)
@@ -1923,6 +1979,8 @@ function WorkspaceContent({
           layout
           {...RISE}
           role="alert"
+          onPointerEnter={a.key === "chem" ? () => setNoticePointed(true) : undefined}
+          onPointerLeave={a.key === "chem" ? () => setNoticePointed(false) : undefined}
           className="pointer-events-auto flex items-start gap-2 rounded-md border border-gh-line bg-white/95 shadow-sm px-3 py-2 text-xs text-gh-black"
         >
           <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />
@@ -2255,9 +2313,10 @@ function WorkspaceContent({
               // (the plugin's drawing says what the SMILES does; the engine draws it - there, selected, as a paste is;
               // nothing, should this Quick Add have gone while it was read: utils/quickAddSmiles)
               const read = await structureFromSmiles(smiles, style);
-              // (and the stereo it leaves open, said as a paste of it says it)
+              // (and the stereo it leaves open, said as a paste of it says it - about the centres, by the atoms it put down)
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
-              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) setChemError(said);
+              const had = new Set(store.getState().model.atoms.map((a) => a.id));
+              if (putDownSmiles(store, quickAdd, withoutStereoOpen(read)) && said) sayOpen(said, read.stereoOpen, had);
             }}
             onNamed={(label) => {
               // (a molecule the dictionary has, drawn from it - no plugin asked - and put down as a SMILES read is: chem/resolve)
@@ -2273,7 +2332,8 @@ function WorkspaceContent({
               // (where Quick Add was opened, though it has closed since by anything but Escape - the view left where it is, a gesture
               //  or an edit under way let end first; nothing, should this workspace's tab have been closed: utils/quickAddSmiles `putDownFound`)
               if (!here.current) return;
-              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) setChemError(said);
+              const had = new Set(store.getState().model.atoms.map((a) => a.id));
+              if (putDownFound(store, quickAdd, withoutStereoOpen(read), addedName(found), () => ask.cancelled || !here.current) && said) sayOpen(said, read.stereoOpen, had);
             }}
             onSaid={(words) => {
               if (here.current) setChemError(words);
@@ -3303,7 +3363,7 @@ function WorkspaceContent({
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
           {/* stereo drawn without a configuration, while Meno asks about it */}
-          <OpenStereo2D atoms={ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
+          <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
           <LabelTyping2D />
           {/* Words being written, in place */}

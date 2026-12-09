@@ -113,17 +113,20 @@ export function tiedAfter(t: Tied, model: Drawn): Tied {
   return { ...t, atomAt: atomAt ?? t.atomAt, seenAtoms: model.atoms, seenBonds: model.bonds, hidden };
 }
 
+/** No atoms: what a warning is about where it is about none, or is out of sight. */
+const NO_ATOMS: readonly number[] = [];
+
 /**
  * The chemistry's line (`said`, `setSaid`) with warnings tied to what they
  * are about (`sayAbout`): `shown`, what the line shows now - nothing while
- * the one said is out of sight. Any other words put in the line, or none
+ * the one said is out of sight; `about`, the atoms the one shown is about. Any other words put in the line, or none
  * (its X), end the tie.
  */
 export function useTiedSaying(
   doc: DocumentStore<WorkspaceDocument> | undefined,
   said: string | null,
   setSaid: (text: string | null) => void,
-): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>) => void } {
+): { shown: string | null; sayAbout: (text: string, atoms: Iterable<number>) => void; about: readonly number[] } {
   const [tied, setTied] = useState<Tied | null>(null);
   const held = useRef(tied);
   held.current = tied;
@@ -145,5 +148,6 @@ export function useTiedSaying(
       if (next.hidden !== t.hidden) setTied(next);
     });
   }, [doc, live]);
-  return { shown: live && tied.hidden ? null : said, sayAbout };
+  const shown = live && !tied.hidden;
+  return { shown: live && tied.hidden ? null : said, sayAbout, about: shown ? tied.ids : NO_ATOMS };
 }

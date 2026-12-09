@@ -86,8 +86,6 @@ const ROUND_WITHIN = 0.1;
 const ROUND_RINGED = 4;
 /** The bond is measured on the patches at least this share as large as the largest: a structure's, not its letters' (an H's or a D's strokes are as many as a small molecule's bonds). */
 const BOND_PATCH = 0.6;
-/** A picture whose bond is shorter than this many of its pixels is drawn too small to read: read, it is more often wrong than said. */
-const LEAST_BOND = 25;
 /** A picture this much of whose ink is shaded (`shadedOf`) is a photograph or a rendering, not a drawing. */
 const SHADED = 0.1;
 /**
@@ -945,7 +943,6 @@ export function tracePicture(pixels: Pixels, drop: readonly Box[] = [], known: r
   const sized = Math.max(0, ...lines.filter((l) => !isLine(l.piece.patch)).map((l) => extent(l.piece.patch))) || largest;
   const structural = (k: number) => extent(k) >= BOND_PATCH * sized;
   const bond = figureBond({ strokes: asStrokes(lines.filter((l) => structural(l.piece.patch))), ...empty }, []) || figureBond({ strokes: asStrokes(lines), ...empty }, []) || largest;
-  if (bond < LEAST_BOND) return { none: "The picture is drawn too small to read." };
   const gone = closedJoints(laid, bond);
   // (a circle's ring: lines of other patches whose middles lie within half a bond of its line)
   const ringed = (k: number) => {

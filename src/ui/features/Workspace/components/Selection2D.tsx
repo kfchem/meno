@@ -38,13 +38,12 @@ import { pressMovedUnder } from "./viewGoal";
 import Make3dButton2D from "./Make3dButton2D";
 import { onMake3dButton } from "./make3dButton";
 import { labelReach } from "../workflow/selectionSet";
-import { handleOf, selectionExtent } from "./selectionExtent";
+import { HANDLE_PX, handleOf, selectionExtent } from "./selectionExtent";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
 
-/** The handle's radius on the page, in page px; and how far off it a press still takes it, as a share of that radius on the screen at the page's own scale. */
-const HANDLE_PX = 6;
+/** How far off the handle a press still takes it, as a share of its radius on the screen at the page's own scale. */
 const HANDLE_HIT = 2;
 
 /** A molecule in 3D as a turn takes it, turned as it is now. */

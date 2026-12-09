@@ -10,6 +10,9 @@ import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
 import { lookOf, poseOf, seenBounds, solidOf } from "../utils/molecule3d";
 import { cornersOf, middleOf } from "../utils/selection";
 
+/** The turn handle's radius on the page, in page px. */
+export const HANDLE_PX = 6;
+
 /** How far above the selection its turning handle stands, as a share of a bond. */
 export const HANDLE_ABOVE = 0.75;
 

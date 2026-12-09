@@ -6,7 +6,7 @@
  * them over the picture; ink read as nothing beside the structure said. Pure:
  * the app reads pictures so in a worker, and the round trip in Node.
  */
-import type { Box, FigureDrawn, FigureLetter } from "./drawn";
+import type { Box, FigureDrawn, FigureLetter, Point } from "./drawn";
 import type { GlyphShape } from "./glyphs";
 import type { Pixels } from "./inkFit";
 import { labelText, readFigure, wordsOf, type FigureRead } from "./read";
@@ -19,8 +19,46 @@ import { AROMATIC_BOND } from "../chem/perception/kekule";
 /** Where the picture's pixels lie: a pixel is `scale` of the place's units, its top left at `x`, `y` there. */
 export type PictureAt = { scale: number; x: number; y: number };
 
-/** Why a picture gave no structure: what to say. */
-export type PictureUnread = { none: string };
+/** Why a picture gave no structure: what to say - and, where it is drawn too small to read, its lines in `at`'s units: where it lies. */
+export type PictureUnread = { none: string; lines?: [Point, Point][] };
+
+/**
+ * A picture whose bond is shorter than this many of its pixels is drawn too small to read: read, it is more often wrong than said. Its
+ * bond as read (`bondAsRead`).
+ */
+export const LEAST_BOND = 20;
+/**
+ * A picture whose bond as read is shorter than this many of its pixels, though not too small, is traced again from its pixels drawn
+ * twice as finely (`finer`), as a reader draws a picture larger than it is stored, and read from that: on the round trip, read so, such
+ * pictures were read right more often, and wrong with no mark never more often, than as stored.
+ */
+export const FINER_UNDER = 36;
+export const TOO_SMALL_SAID = "The picture is drawn too small to read.";
+
+/**
+ * How long a read's bonds are drawn: the median of its bonds from atom to atom. A bond to a label is as long as any other, however
+ * short its line stops of the label - the length most lines share is not: a structure of many labels has most of its lines short.
+ */
+export function bondAsRead(read: Pick<FigureRead, "atoms" | "bonds">): number {
+  const ls = read.bonds.map((b) => Math.hypot(read.atoms[b.a].x - read.atoms[b.b].x, read.atoms[b.a].y - read.atoms[b.b].y)).sort((p, q) => p - q);
+  return ls[Math.floor(ls.length / 2)] ?? 0;
+}
+
+/** A picture drawn `k` times as finely from its own pixels: each new pixel between the four nearest old ones, by how near it lies to each. */
+export function finer(p: Pixels, k: number): Pixels {
+  const [width, height] = [Math.round(p.width * k), Math.round(p.height * k)];
+  const data = new Uint8ClampedArray(width * height * 4);
+  const at = (x: number, y: number, c: number) => p.data[4 * (Math.min(p.height - 1, Math.max(0, y)) * p.width + Math.min(p.width - 1, Math.max(0, x))) + c];
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      // (the new pixel's middle, among the old pixels' middles)
+      const [sx, sy] = [(x + 0.5) / k - 0.5, (y + 0.5) / k - 0.5];
+      const [x0, y0] = [Math.floor(sx), Math.floor(sy)];
+      const [fx, fy] = [sx - x0, sy - y0];
+      for (let c = 0; c < 4; c++) data[4 * (y * width + x) + c] = (1 - fy) * ((1 - fx) * at(x0, y0, c) + fx * at(x0 + 1, y0, c)) + fy * ((1 - fx) * at(x0, y0 + 1, c) + fx * at(x0 + 1, y0 + 1, c));
+    }
+  return { width, height, data };
+}
 
 /**
  * A picture read as a figure, its atoms where it has them in `at`'s units; or why none. `letters`: a PDF's letters over it, in those
@@ -34,6 +72,27 @@ export function readTracedPicture(
   known: readonly GlyphShape[],
   reads: (label: string) => boolean,
   letters: readonly FigureLetter[] = [],
+  measured?: (m: { line: number; bond: number; shaded: number }) => void,
+): FigureRead | PictureUnread {
+  const read = readOnce(pixels, at, known, reads, letters, measured);
+  if ("none" in read) return read;
+  // (drawn too small to read: its bond as read, in its pixels - the same drawn bond measured the same, however many of its lines stop
+  // short of labels - and where it lies, its bonds)
+  const bond = bondAsRead(read) / at.scale;
+  if (bond < LEAST_BOND) return { none: TOO_SMALL_SAID, lines: read.bonds.map((b): [Point, Point] => [{ x: read.atoms[b.a].x, y: read.atoms[b.a].y }, { x: read.atoms[b.b].x, y: read.atoms[b.b].y }]) };
+  if (bond >= FINER_UNDER) return read;
+  // (drawn small: read again from its pixels drawn twice as finely - each of those half a pixel of it - its measures told in its own)
+  const told = measured && ((m: { line: number; bond: number; shaded: number }) => measured({ line: m.line / 2, bond: m.bond / 2, shaded: m.shaded }));
+  return readOnce(finer(pixels, 2), { scale: at.scale / 2, x: at.x, y: at.y }, known, reads, letters, told);
+}
+
+/** A picture read as a figure, as it is drawn (`readTracedPicture`), however small. */
+function readOnce(
+  pixels: Pixels,
+  at: PictureAt,
+  known: readonly GlyphShape[],
+  reads: (label: string) => boolean,
+  letters: readonly FigureLetter[],
   measured?: (m: { line: number; bond: number; shaded: number }) => void,
 ): FigureRead | PictureUnread {
   // (where the given letters lie, in the picture's pixels)
@@ -368,7 +427,7 @@ export const PICTURE_DPI_MOST = 600;
 
 /**
  * How finely a box of a page holding pictures is drawn to be traced, in dots an inch: as finely as the picture covering most of it is
- * stored - never finer, which would only enlarge its pixels, and hide that it is drawn too small to read - and at most `most`; where the
+ * stored - never finer, which would only enlarge its pixels, as `readTracedPicture` does itself where it is drawn small - and at most `most`; where the
  * PDF does not say, `otherwise`. A picture's resolution, however it is turned: the square root of its pixels over its area, in inches.
  */
 export function pictureDpi(drawn: Pick<FigureDrawn, "pictures" | "pixels">, box: Box, otherwise: number, most: number): number {

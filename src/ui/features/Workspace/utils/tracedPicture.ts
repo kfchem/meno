@@ -8,7 +8,7 @@
 import type { FigureLetter } from "../../../../lib/figure/drawn";
 import type { GlyphShape } from "../../../../lib/figure/glyphs";
 import type { FigureRead } from "../../../../lib/figure/read";
-import { readTracedPicture, type PictureAt } from "../../../../lib/figure/tracedRead";
+import { readTracedPicture, type PictureAt, type PictureUnread } from "../../../../lib/figure/tracedRead";
 import { readDrawnLabel } from "../../../../lib/figure/structure";
 import { figureLabels } from "./figures";
 
@@ -17,8 +17,8 @@ export type PictureJob = { width: number; height: number; data: ArrayBuffer; at:
 /** A picture's reading as asked of a worker: its PNG, decoded there (./pngPixels) - never on the thread the drawing runs on. */
 export type PicturePngJob = Omit<PictureJob, "width" | "height" | "data"> & { png: ArrayBuffer };
 
-/** A picture read: its figure, or why none. */
-export function pictureRead(job: PictureJob): FigureRead | { none: string } {
+/** A picture read: its figure, or why none (and, drawn too small to read, where its lines lie). */
+export function pictureRead(job: PictureJob): FigureRead | PictureUnread {
   const pixels = { width: job.width, height: job.height, data: new Uint8ClampedArray(job.data) };
   return readTracedPicture(pixels, job.at, job.known, (l) => readDrawnLabel(l, figureLabels).read, job.letters);
 }

@@ -2821,6 +2821,8 @@ to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens. Quick Add and a paste put what they make
 where the pointer is, in view already (the maintainer, 2026-10-18).
 
+Fit takes in what is drawn round a selection as well as the structures - its turn handle, its port and its 3D button, each as large on the page at any zoom - so that they lie inside the view with a margin (components/selectionHandles).
+
 ## First steps
 
 Meno's first steps (`lib/guide`, `ui/guide/GuideCard.tsx`): steps of plain text shown one at a time, in a card in Meno's own look, beside the part of the window a step points at, with a ring round that part. Nothing else is dimmed or held: the chemist does what a step says on the page itself. They are Meno's own, and name no plugin (PLUGINS.md, *A plugin to suggest for a file*; until 2026-10-31 a plugin, Getting started, brought them).
