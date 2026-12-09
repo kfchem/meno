@@ -47,7 +47,8 @@ export function shownOf(raw: Conformers, w: ShownWith, onto?: readonly number[],
  * places they had there, and each conformer the frame it was first shown
  * as - so that a lower conformer a later round finds, or the same one found
  * again lower, changes nothing of those shown but where they stand in the
- * list.
+ * list. Laid over `onto`, where given: what the page showed before its
+ * first round, a first look's (make3d `conformersGrowing`).
  */
 export class Growing {
   private readonly seen: RoundsSeen;
@@ -55,10 +56,11 @@ export class Growing {
   private readonly hows: (Row[] | undefined)[] = [];
   /** Which round each frame of `raw` came in. */
   private readonly rounds: number[] = [];
-  private onto: number[] | null = null;
+  private onto: number[] | null;
 
-  constructor(atoms: Conformers["atoms"], bonds: Conformers["bonds"], window: number, private readonly w: ShownWith) {
+  constructor(atoms: Conformers["atoms"], bonds: Conformers["bonds"], window: number, private readonly w: ShownWith, onto?: readonly number[]) {
     this.seen = new RoundsSeen(atoms, bonds, window);
+    this.onto = onto ? [...onto] : null;
   }
 
   /** A round's conformers kept, and how many of them are new (`RoundsSeen.add`), judged by `energies`. */
@@ -115,14 +117,17 @@ export type GrowingJudge = RoundsJudge & { shown(more?: readonly Row[]): Promise
 
 type Answer = { kind: "added"; fresh: number } | { kind: "shown"; shown: Conformers | null } | { kind: "failed"; error: string };
 
-/** A growing search's judge, for a molecule of `c`'s atoms within `window` kcal/mol, made the page's as `w` says: in a worker where there are workers, else here (tests). */
-export function growingJudge(c: Pick<Conformers, "atoms" | "bonds">, window: number, w: ShownWith): GrowingJudge {
+/**
+ * A growing search's judge, for a molecule of `c`'s atoms within `window` kcal/mol, made the page's as `w` says - laid over `onto`,
+ * where given (`Growing`): in a worker where there are workers, else here (tests).
+ */
+export function growingJudge(c: Pick<Conformers, "atoms" | "bonds">, window: number, w: ShownWith, onto?: readonly number[]): GrowingJudge {
   if (typeof Worker === "undefined") {
-    const g = new Growing(c.atoms, c.bonds, window, w);
+    const g = new Growing(c.atoms, c.bonds, window, w, onto);
     return { add: async (frames, energies, got) => g.add({ ...(got ?? (c as Conformers)), frames: frames.map((f) => [...f]) }, energies), shown: async (more) => g.shown(more), end: () => {} };
   }
   const worker = new Worker(new URL("./growingWorker.ts", import.meta.url), { type: "module" });
-  worker.postMessage({ kind: "start", atoms: c.atoms, bonds: c.bonds, window, w });
+  worker.postMessage({ kind: "start", atoms: c.atoms, bonds: c.bonds, window, w, ...(onto ? { onto: [...onto] } : {}) });
   // (one asking at a time: each answer is the one asked for)
   let queue: Promise<unknown> = Promise.resolve();
   const ask = <T>(message: unknown, transfer: Transferable[], read: (a: Answer) => T): Promise<T> => {

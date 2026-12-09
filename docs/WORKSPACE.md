@@ -672,6 +672,21 @@ Taken on 2026-10-13:
   they ran, not the time they waited). Everything a round brings is
   judged and made the page's off the page's thread (`chem/growing`):
   the page never waits on it.
+  - A structure that is not small - 20 atoms or more besides its
+    hydrogens - is put on the page before its first round, as a first
+    look: a few conformers of that round's own draw, one for each thread
+    the search may use and eight at most, asked of each stereoisomer
+    before any first round (`firstLookOf` in `chem/make3d.ts`). The first
+    round holds them as its first, so it changes nothing of the search: a
+    look is neither judged nor counted among the rounds or what they
+    tried, and its *Rounds* row says *a first look: searching on*. Each
+    first round then lands as later rounds do, laid over its look: the
+    look's conformers stay where they stood, and the lowest of the round
+    is shown, eased, unless a conformer was picked. A smaller structure has
+    no look, its first round soon there itself; nor does a structure of
+    parts searched alone. Stop while a first round runs ends the search
+    there, the look kept as what it brought; an undo takes the whole
+    making away.
   - Until the chemist picks a conformer, the lowest found so far is
     shown: where a round finds a lower one, the molecule goes to it by
     the same eased step as a press on the chip's bars, and the chip reads

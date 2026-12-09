@@ -16,7 +16,7 @@ import { WITHIN_3D, type ChemistrySettings } from "../../../../lib/settings/appS
 import { covalentLength } from "../../../../lib/chem/metalHolds";
 import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
-import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, growOn, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -662,6 +662,70 @@ describe("conformers made for the page", () => {
     // (run once)
     await growth.rest(() => grown.push(answer));
     expect(grown[grown.length - 1]).toBe(last);
+  });
+
+  it("growing, with a first look: a few of the first round's own draw shown at once, then each round as without it - the look neither judged nor counted", async () => {
+    // (as above: each draw two conformers, then each round one new one, then none new - a first look of k, the first k of the round's own draw)
+    const roundOf = (draw: number): Conformers =>
+      draw < 3 ? { ...answer, frames: [answer.frames[0], answer.frames[0].map((v, i) => (i === 13 ? v + 0.6 * (draw + 1) : v))], energies: [-0.001, 0.0005 + draw * 0.0001] } : answer;
+    const stereo = { request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [] } : Promise.reject(new Error(`no ${op} here`))) } as unknown as ChemClient;
+    const asked: [unknown, unknown][] = [];
+    const chem = {
+      request: async (_op: string, args: Record<string, unknown>) => {
+        asked.push([args.count, args.draw]);
+        const r = roundOf(Number(args.draw));
+        const n = Number(args.count);
+        return { isomers: [n < r.frames.length ? { ...r, frames: r.frames.slice(0, n), energies: r.energies!.slice(0, n) } : r] };
+      },
+    } as unknown as ChemClient;
+    // (what the judges are given: each round's frames)
+    const judged: number[] = [];
+    const counted: typeof growingJudge = (c, w, s, onto) => {
+      const j = growingJudge(c, w, s, onto);
+      return { ...j, add: (frames, energies, got) => (judged.push(frames.length), j.add(frames, energies, got)) };
+    };
+    const [block] = blocksOf(ethanol, [12]);
+    const rounds = { window: 3, first: 10, most: MOST_CONFORMERS };
+    const growth = await conformersGrowing(chem, stereo, block, "one", {}, { calculations: {} }, rounds, () => false, counted, 1);
+    // (at once: the look alone, of the first round's draw - no round yet, nothing judged)
+    expect(asked).toEqual([[1, 0]]);
+    expect(judged).toEqual([]);
+    expect(growth.first[0].frames).toHaveLength(1);
+    expect(growth.first[0].how?.find((r) => r.label === "Rounds")?.text).toBe("a first look: searching on");
+    const grown: Conformers[] = [];
+    await growth.rest((_k, c) => grown.push(c));
+    // (then the first round, its own count on the same draw, laid over the look: the look's conformer where it stood)
+    expect(asked[1]).toEqual([10, 0]);
+    expect(grown[0].how?.find((r) => r.label === "Rounds")?.text).toBe("1 round, 10 tried so far: searching on");
+    grown[0].frames[0].forEach((v, i) => expect(v).toBeCloseTo(growth.first[0].frames[0][i], 6));
+    // (and the rest as the search goes without a look: the same rounds, the same words, the same conformers)
+    const plainJudged = judged.splice(0);
+    const plain = await conformersGrowing(chem, stereo, block, "one", {}, { calculations: {} }, rounds, () => false, counted, 0);
+    const plainGrown: Conformers[] = [plain.first[0]];
+    await plain.rest((_k, c) => plainGrown.push(c));
+    expect(plainJudged).toEqual(judged);
+    const rows = (cs: Conformers[]) => cs.map((c) => c.how?.find((r) => r.label === "Rounds")?.text);
+    expect(rows(grown)).toEqual(rows(plainGrown));
+    expect(grown[grown.length - 1].energies).toEqual(plainGrown[plainGrown.length - 1].energies);
+  });
+
+  it("begins a search with a first look only where the structure is not small: one conformer for each thread, eight at most", () => {
+    // (a chain of n carbons, as a molfile)
+    const chain = (n: number) =>
+      [
+        "",
+        "  Meno",
+        "",
+        `${String(n).padStart(3)}${String(n - 1).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`,
+        ...Array.from({ length: n }, (_, i) => `${(i * 1.5).toFixed(4).padStart(10)}    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0`),
+        ...Array.from({ length: n - 1 }, (_, i) => `${String(i + 1).padStart(3)}${String(i + 2).padStart(3)}  1  0`),
+        "M  END",
+      ].join("\n");
+    expect(firstLookOf(chain(LOOK_FROM), 9, 300)).toBe(LOOK_MOST);
+    expect(firstLookOf(chain(LOOK_FROM), 4, 300)).toBe(4);
+    expect(firstLookOf(chain(LOOK_FROM - 1), 9, 300)).toBe(0);
+    // (a first round no larger than the look: none)
+    expect(firstLookOf(chain(LOOK_FROM), 9, LOOK_MOST)).toBe(0);
   });
 
   it("growing, of several parts: a water drawn as its one O is searched as a water, its hydrogens kept (found in the chemistry check)", async () => {
