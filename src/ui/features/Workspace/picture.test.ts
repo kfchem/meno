@@ -24,7 +24,6 @@ vi.mock("./render3d", async (real) => {
   };
   return {
     ...own,
-    solidsDrawn: drawn,
     solidsDrawnInSteps: async (ms: unknown, layout: { solids?: Parameters<typeof solidsBounds>[0] }) => drawn(ms, layout),
     solidsImageOn: (d: { bounds: { min: { x: number; y: number }; max: { x: number; y: number } } }, layout: { solidsImage?: unknown }) => {
       layout.solidsImage = { href: "data:image/png;base64,AAAA", bounds: d.bounds };

@@ -86,6 +86,8 @@ export type PythonPlugin = ReaderBase &
     worker: string;
     /** What makes its environment: uv from PyPI (unsaid), or pixi - its lock a pixi.lock - where it needs conda-forge. */
     env?: "pixi";
+    /** The requests of its worker that can take long, by name, where its manifest says (lib/plugins/long). */
+    long?: readonly string[];
   };
 /** A plugin that runs nothing: what it brings is data, used by Meno. Nothing to download, nothing to start; added or taken away at once. */
 export type DataPlugin = Described & Brings & { builtin?: undefined; data: true };
@@ -137,6 +139,7 @@ export const pluginOf = (m: Manifest): Plugin => {
     lock: `${PLUGINS_ROOT}/${m.id}/${m.version}/${lockOf(m.environment)}`,
     worker: `${PLUGINS_ROOT}/${m.id}/${m.version}/${WORKER}`,
     ...(m.environment === "pixi" ? { env: "pixi" as const } : {}),
+    ...(m.long ? { long: m.long } : {}),
   };
 };
 

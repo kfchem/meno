@@ -361,7 +361,8 @@ describe("measurements in a picture", () => {
     expect(() => createSVG({ ...layout, solids: [] }, opts)).toThrow(SolidsNotDrawn);
   });
 
-  it("are drawn in an EMF, twice over: the value written in GDI and EMF+, its letters in its colour", () => {
+  it("are each a chip, the canvas's, drawn in the molecules' image - in an EMF, nothing of them written over it, in GDI or EMF+", () => {
+    expect(layout.measures![0].chip).toBeDefined();
     const { emf } = layoutEmf(layout, opts, undefined, solids);
     const records = emfRecords(emf)!;
     const units = [...text].map((c) => c.charCodeAt(0));
@@ -371,30 +372,21 @@ describe("measurements in a picture", () => {
       const at = v.getUint32(40, true) - 8;
       return n === units.length && units.every((u, i) => v.getUint16(at + 2 * i, true) === u);
     });
-    expect(written).toBe(true);
-    // (and its colour set for it: Windows' blue-green-red of #1e90ff)
-    expect(records.filter((r) => r.type === 24).some((r) => new DataView(r.body.buffer, r.body.byteOffset).getUint32(0, true) === colorRef("#1e90ff"))).toBe(true);
-    expect(emfPlusRecords(emf).filter((r) => r.type === 0x4036).length).toBeGreaterThanOrEqual(1);
+    expect(written).toBe(false);
+    // (the same picture with no measurement: as many filled shapes, GDI's and EMF+'s - no ground for a value)
+    const polygons = (emf: Uint8Array) => emfRecords(emf)!.filter((r) => r.type === 3).length;
+    const fills = (emf: Uint8Array) => emfPlusRecords(emf).filter((r) => r.type === 0x400c).length;
+    const none = layoutEmf({ ...layout, measures: [] }, opts, undefined, solids).emf;
+    expect(fills(emf)).toBe(fills(none));
+    expect(polygons(emf)).toBe(polygons(none));
     expect(emf.length % 4).toBe(0);
   });
 
-  it("leave their lines to the molecules' image, in an SVG, and write only the values over it", () => {
+  it("leave their lines and values to the molecules' image, in an SVG: neither drawn nor written over it", () => {
     const svg = createSVG(imaged, opts);
     expect(svg).not.toMatch(/<line [^>]*stroke="#1e90ff"/);
-    expect(svg).toContain(`>${text}</text>`);
-    expect(svg).toContain('fill="white" fill-opacity="0.9"');
-    expect(svg.indexOf(`>${text}</text>`)).toBeGreaterThan(svg.indexOf("<image"));
-  });
-
-  it("leave their lines to the molecules' bitmap, in an EMF - EMF+'s and GDI's both - and write only the values over it", () => {
-    const polygons = (emf: Uint8Array) => emfRecords(emf)!.filter((r) => r.type === 3).length;
-    const fills = (emf: Uint8Array) => emfPlusRecords(emf).filter((r) => r.type === 0x400c).length;
-    const bitmap = layoutEmf(layout, opts, undefined, solids).emf;
-    // (the same picture with no measurement: what the rest of it fills)
-    const none = layoutEmf({ ...layout, measures: [] }, opts, undefined, solids).emf;
-    // the value's white ground is all the measurement adds: one in each
-    expect(fills(bitmap) - fills(none)).toBe(1);
-    expect(polygons(bitmap) - polygons(none)).toBe(1);
+    expect(svg).not.toContain(text);
+    expect(svg).not.toContain('fill="white" fill-opacity="0.9"');
   });
 });
 

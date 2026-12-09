@@ -4,14 +4,16 @@
  * the PNG Meno itself puts on the clipboard for molecules in 3D alone - the
  * same calls, in the same order, as Workspace/picture's `pictureItems`: the
  * drawing laid out (`laidOut`), its molecules drawn by WebGL as the canvas
- * draws them (render3d `solidsDrawnInSteps`), and that canvas with the
- * measurements' values written over it (`solidsPng`). Nothing is drawn here:
+ * draws them, their measurements' values as the canvas draws those, by the
+ * same code (render3d `solidsDrawnInSteps`), and that canvas with what is
+ * written over it (`solidsPng`). Nothing is drawn here:
  * where Meno cannot draw the picture, none is given, and why is said - never
  * another drawing in its place.
  */
 import { emptyWorkspaceDocument } from "../../../../src/ui/features/Workspace/document";
 import { laidOut, onlySolids, solidsPng } from "../../../../src/ui/features/Workspace/picture";
 import { solidsDrawnInSteps } from "../../../../src/ui/features/Workspace/render3d";
+import { plexReady } from "../../../../src/ui/features/Workspace/pageGl/valueChips";
 import { style3dOf } from "../../../../src/ui/features/Workspace/style3dOf";
 import type { PictureState } from "../../../../src/ui/features/Workspace/fileActions";
 import { styleOf } from "../../../../src/lib/chem/style";
@@ -38,6 +40,8 @@ async function stillPicture(input: StillInput): Promise<StillOutput> {
   const doc = emptyWorkspaceDocument();
   const picture: PictureState = { aromaticEnabled: doc.aromaticEnabled, aromaticRings: doc.aromaticRings, docStyle3d: input.docStyle3d ?? doc.style3d, notes: input.notes };
   const style = styleOf(doc.style);
+  // (as pictureItems: the app's typeface ready to measure a value's words in - this page has none of its own)
+  await plexReady();
   const { molecules3d, layout, opts, reach } = laidOut({ atoms: [], bonds: [], molecules3d: [input.molecule] }, picture, style);
   const drawn = await solidsDrawnInSteps(molecules3d, layout, style3dOf(picture), input.dpi, reach);
   if (!drawn) return { why: `Meno did not draw the molecule (WebGL: ${gl})` };
