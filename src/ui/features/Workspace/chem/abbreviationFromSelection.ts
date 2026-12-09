@@ -6,6 +6,8 @@ import type { Model } from "../store/types";
 import { contractToAbbreviation, emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf, undrawnHydrogens } from "./drawing";
+import { lentFormDrawn } from "./identityOf";
+import { lentBond } from "../../../../lib/chem/perception/lentBond";
 
 /**
  * The selected atoms as an abbreviation's structure: SMILES from a "*" where
@@ -13,12 +15,14 @@ import { drawingOf, undrawnHydrogens } from "./drawing";
  * atom's hydrogens as the page counts them in the whole drawing
  * (chem/drawing `undrawnHydrogens`: a dative, coordination or hydrogen bond
  * as a drawing counts it, a valence a file sets kept), so that the group put
- * down again is the one selected. Or why they cannot be one: they must be
+ * down again is the one selected - and each lent bond inside it, an arrow or
+ * a coordination line, in the one form Meno writes it in (identityOf
+ * `lentFormDrawn`): H3N->BH3 on a CH2 saved as *C[NH2+][BH3-], a phosphine
+ * lending to a gold as *C[PH2]->[Au]Cl. Or why they cannot be one: they must be
  * held together by their bonds, have exactly one bond to the rest of the
  * drawing, and be elements, none an abbreviation or other label; and put
  * down again from its SMILES, as a label is expanded, the group must be the
- * one selected (`comesBack`) - a dative bond inside it, which its SMILES
- * cannot hold, puts down another compound.
+ * one selected (`comesBack`).
  * Wedges are not kept: an abbreviation's structure has no stereo - and
  * where its bonds, or its bond out, show any - marked, or a double bond's
  * cis or trans by how it is drawn - or it is drawn in perspective (an atom
@@ -58,31 +62,35 @@ export function abbreviationFromSelection(
 
   const out = crossing[0];
   const attach = ids.has(out.a) ? out.a : out.b;
+  // (the group with its lent bonds in their one form: their charges, and each that stays lent an arrow from its donor)
+  const form = lentFormDrawn(model, ids);
+  const formAtoms = new Map(form.atoms.map((a) => [a.id, a]));
+  const formBonds = new Map(form.bonds.map((b) => [b.id, b]));
   // the "*" first, then the atoms in the order they are drawn
   const index = new Map(inside.map((a, i) => [a.id, i + 1]));
   const bonds = [
     { a1: 0, a2: index.get(attach)!, order: out.order },
-    ...inner.map((b) => ({ a1: index.get(b.a)!, a2: index.get(b.b)!, order: b.order })),
+    ...inner.map((drawn) => {
+      const b = formBonds.get(drawn.id)!;
+      return lentBond(b) ? { a1: index.get(b.a)!, a2: index.get(b.b)!, order: 1, coordination: true as const } : { a1: index.get(b.a)!, a2: index.get(b.b)!, order: b.order };
+    }),
   ];
   // (each atom's H as the page counts them, the drawing whole: the bond out counted as the page counts it)
-  const hs = undrawnHydrogens(model);
+  const hs = undrawnHydrogens(form);
   const atoms: SmilesAtomOut[] = [
     { el: "*", hs: 0 },
-    ...inside.map((a) => ({
-      el: a.el,
-      hs: hs.get(a.id) ?? 0,
-      ...(a.charge ? { charge: a.charge } : {}),
-      ...(a.isotope ? { isotope: a.isotope } : {}),
-    })),
+    ...inside.map(({ id }) => {
+      const a = formAtoms.get(id)!;
+      return {
+        el: a.el,
+        hs: hs.get(a.id) ?? 0,
+        ...(a.charge ? { charge: a.charge } : {}),
+        ...(a.isotope ? { isotope: a.isotope } : {}),
+      };
+    }),
   ];
   const smiles = writeSmiles(atoms, bonds, 0);
-  if (!comesBack(model, ids, attach, smiles)) {
-    return {
-      problem: [...inner, out].some((b) => b.dative)
-        ? "It holds a dative bond, which an abbreviation cannot hold yet."
-        : "It would not come back as the same structure.",
-    };
-  }
+  if (!comesBack(model, ids, attach, smiles)) return { problem: "It would not come back as the same structure." };
   const notKept = stereoNotKept([...inner, out], cisTransDrawn(model, ids, [...inner, out]), inside.some((a) => a.z != null || a.stereoCentre));
   return notKept ? { smiles, notKept } : { smiles };
 }
@@ -91,16 +99,17 @@ export function abbreviationFromSelection(
  * Whether the group, written as `smiles`, put down again where it is - the selection taken under one label and that label expanded
  * from `smiles`, as a saved abbreviation is put down (document `contractToAbbreviation`, `expandAbbreviation`) - is the group
  * selected: the same atoms, each with its charge, isotope, unpaired electrons and hydrogens as the page counts them there (an H drawn
- * as an atom counted on the atom it is bonded to), and the same bonds between them, each of its order and kind. Its stereo and
- * where its atoms stand are not compared: an abbreviation keeps neither.
+ * as an atom counted on the atom it is bonded to), and the same bonds between them, each of its order and kind - both sides with their
+ * lent bonds in their one form (identityOf `lentFormDrawn`), so that an amine-borane's arrow is its charges, and an arrow to a metal
+ * and a coordination line to it are one kind. Its stereo and where its atoms stand are not compared: an abbreviation keeps neither.
  */
 function comesBack(model: Model, ids: ReadonlySet<number>, attach: number, smiles: string): boolean {
   const nextId = Math.max(0, ...model.atoms.map((a) => a.id), ...model.bonds.map((b) => b.id)) + 1;
   const doc = { ...emptyWorkspaceDocument(), model, nextId };
   const back = expandAbbreviation(contractToAbbreviation(doc, ids, "*"), attach, smilesGroup(smiles)).model;
   const placed = new Set([attach, ...back.atoms.filter((a) => a.id >= nextId).map((a) => a.id)]);
-  const a = asCompared(model, ids, attach);
-  const b = asCompared(back, placed, attach);
+  const a = asCompared(lentFormDrawn(model, ids), ids, attach);
+  const b = asCompared(lentFormDrawn(back, placed), placed, attach);
   if (a.labels.size !== b.labels.size) return false;
   // (matched outward from the atom it is attached by, each atom to one of the same label bonded as its match is)
   const order: number[] = [attach];

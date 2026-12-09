@@ -54,6 +54,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   "alike groups": /^(?:export )?(?:function|const) (alikeIn|twoAlike|groupsAlike)\b/,
   // too many bonds: the one rule (perception/overBonded.ts) - no judge of its own beside it, the page's, a file's or a figure's
   "too many bonds": /^(?:export )?(?:function|const) (overBonded|tooMany|mostTaken|bridgesMetals|takesArrows|IODINE_TAKES|MANY_JUDGED)\b/,
+  // a lent bond, the one form it is written and compared in, and the atom that lends it (perception/lentBond.ts)
+  "lent bond": /^(?:export )?(?:function|const) (lentForm|lentBond|lender)\b/,
   // an acyl carbon and its kind - an acid's carbonyl, an ester's, an amide's, a ketone's (perception/acyls.ts): no test of its own beside it
   acyls: /^(?:export )?(?:function|const) (acylsOf|acylKind|isAcyl|isCarbonyl|isAcidCarbonyl|carbonylOf|OF_AN_ACID)\b/,
   // a peptide's main chain at an alpha carbon (perception/residues.ts)

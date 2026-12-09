@@ -12,14 +12,19 @@
  * an @ on an atom it cannot be read of, is refused with the reason: a
  * configuration is never dropped without a word. So is a quadruple bond
  * ("$"): Meno has no bond of that order. An atom class is kept: a
- * ligand's (./ligands) marks the atoms that bind a metal.
+ * ligand's (./ligands) marks the atoms that bind a metal. A lent bond,
+ * `->` from its donor or `<-` to it, is read in the one form Meno writes
+ * one in (./perception/lentBond `lentForm`): to a metal still lent, a
+ * coordination bond (`SmilesBond.coordination`); between two main-group
+ * atoms as a single bond with its charges.
  */
 import { torsionSense, type Axial, type Cumulated } from "../layout/stereo";
 import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { isMetal } from "../layout/perceive";
 import { CHELATE_RING } from "./chelateRing";
-import { NORMAL_VALENCES } from "./perception/hydrogens";
+import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
+import { lentForm } from "./perception/lentBond";
 import { runsOf, type Runs } from "./perception/stereo/runs";
 
 export type SmilesAtom = {
@@ -44,9 +49,10 @@ export type Configuration = { neighbours: number[]; volume: 1 | -1 };
  * A bond by atom index; order 4 is aromatic. A double bond with a
  * directional bond (/ or \) on each end has its cis or trans: an atom
  * bonded to each end (`refs`, the first to `a1`), and whether the two are
- * on the same side.
+ * on the same side. A lent bond (`coordination`, written `->` or `<-`) is
+ * of order 1, its pair lent by `a1` to `a2`.
  */
-export type SmilesBond = { a1: number; a2: number; order: number; cisTrans?: { refs: [number, number]; cis: boolean } };
+export type SmilesBond = { a1: number; a2: number; order: number; coordination?: true; cisTrans?: { refs: [number, number]; cis: boolean } };
 /**
  * The atoms and bonds, and the configurations that are not an atom's or a
  * bond's: an allene's axis, from an @ or @@ on its middle atom (`axes`),
@@ -60,6 +66,8 @@ export type MarkedArrangement = { metal: number; pairs: [number, number][] };
 const ORGANIC = ["Cl", "Br", "B", "C", "N", "O", "P", "S", "F", "I"];
 const AROMATIC = ["b", "c", "n", "o", "p", "s"];
 const BOND_ORDER: Record<string, number> = { "-": 1, "=": 2, "#": 3, ":": 4, "/": 1, "\\": 1 };
+/** A lent bond's two symbols: `->` lent by the atom before it to the atom after, `<-` by the atom after it to the atom before. */
+const LENT: Record<string, "on" | "back"> = { "->": "on", "<-": "back" };
 /** Why a quadruple bond ("$", OpenSMILES's bond symbols) is refused: Meno has no bond of that order, and never reads one as another. */
 export const QUADRUPLE_REFUSED = "a quadruple bond, which Meno does not draw";
 
@@ -116,7 +124,7 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
   const atoms: SmilesAtom[] = [];
   const bonds: SmilesBond[] = [];
   const stack: number[] = [];
-  const rings = new Map<number, { atom: number; order: number | null; slot: number; dir: string | null }>();
+  const rings = new Map<number, { atom: number; order: number | null; slot: number; dir: string | null; lent: "on" | "back" | null }>();
   // each atom's neighbours in the order OpenSMILES reads a centre's by: the
   // atom before it, its own H, its ring closures as their digits come, then
   // the atoms after it; and the centres, @ or @@
@@ -127,6 +135,8 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
   // (a directional bond's mark, / or \, and each such bond as written: from
   // the atom before it to the atom after)
   let pendingDir: string | null = null;
+  // (a lent bond's symbol: `->` lent from the atom before it to the atom after, `<-` the other way)
+  let pendingLent: "on" | "back" | null = null;
   const directed: { from: number; to: number; up: boolean }[] = [];
   let i = 0;
   // (the atoms written first, with no atom before them: their H, or lone pair, is the one looked from; and those
@@ -143,12 +153,14 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
     if (prev >= 0) {
       const both = atoms[prev].aromatic && atoms[a].aromatic;
       if (pending == null && both) unwritten.add(bonds.length);
-      bonds.push({ a1: prev, a2: a, order: pending ?? (both ? 4 : 1) });
+      if (pendingLent) bonds.push(pendingLent === "on" ? { a1: prev, a2: a, order: 1, coordination: true } : { a1: a, a2: prev, order: 1, coordination: true });
+      else bonds.push({ a1: prev, a2: a, order: pending ?? (both ? 4 : 1) });
       around[prev].push(a);
       if (pendingDir) directed.push({ from: prev, to: a, up: pendingDir === "/" });
     }
     pending = null;
     pendingDir = null;
+    pendingLent = null;
     prev = a;
   };
   while (i < text.length) {
@@ -170,6 +182,13 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
       continue;
     }
     if (c === "$") throw new Error(`Cannot read "$" at ${i} in ${text}: ${QUADRUPLE_REFUSED}`);
+    const lent = LENT[text.slice(i, i + 2)];
+    if (lent) {
+      pending = 1;
+      pendingLent = lent;
+      i += 2;
+      continue;
+    }
     if (c in BOND_ORDER) {
       pending = BOND_ORDER[c];
       if (c === "/" || c === "\\") pendingDir = c;
@@ -184,7 +203,13 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
       if (open) {
         const both = atoms[open.atom].aromatic && atoms[prev].aromatic;
         if (pending == null && open.order == null && both) unwritten.add(bonds.length);
-        bonds.push({ a1: open.atom, a2: prev, order: pending ?? open.order ?? (both ? 4 : 1) });
+        // (a lent bond's symbol read from the atom whose digit carries it to the other: at the closing digit from this atom, at the
+        //  opening one from the atom that opened it - as a / or \ is)
+        const lentHere = pendingLent ? { from: prev, to: open.atom, way: pendingLent } : open.lent ? { from: open.atom, to: prev, way: open.lent } : null;
+        if (lentHere) {
+          const [from, to] = lentHere.way === "on" ? [lentHere.from, lentHere.to] : [lentHere.to, lentHere.from];
+          bonds.push({ a1: from, a2: to, order: 1, coordination: true });
+        } else bonds.push({ a1: open.atom, a2: prev, order: pending ?? open.order ?? (both ? 4 : 1) });
         around[open.atom][open.slot] = prev;
         around[prev].push(open.atom);
         // (a ring bond's direction as written where its mark is: at its
@@ -194,10 +219,11 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
         else if (open.dir) directed.push({ from: open.atom, to: prev, up: open.dir === "/" });
         rings.delete(n);
       } else {
-        rings.set(n, { atom: prev, order: pending, slot: around[prev].push(-2) - 1, dir: pendingDir });
+        rings.set(n, { atom: prev, order: pending, slot: around[prev].push(-2) - 1, dir: pendingDir, lent: pendingLent });
       }
       pending = null;
       pendingDir = null;
+      pendingLent = null;
       continue;
     }
     if (c === "*") {
@@ -240,6 +266,7 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
   // its N were read with an H nobody wrote)
   const bridges = unwritten.size ? aromaticBridges(atoms.length, bonds) : new Set<number>();
   for (const k of unwritten) if (bridges.has(k)) bonds[k] = { ...bonds[k], order: 1 };
+  if (bonds.some((b) => b.coordination)) lentRead(atoms, bonds);
   const keepsPyramid = chiral.size
     ? lonePairCentres(
         atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs ?? 0 })),
@@ -327,6 +354,35 @@ export function readSmiles(text: string, { metalMarks = false }: { metalMarks?: 
     if (p && q) cumulated.push({ atoms: [t1, t2], refs: [p.n, q.n], cis: p.above === q.above });
   }
   return { atoms, bonds, ...(axes.length ? { axes } : {}), ...(cumulated.length ? { cumulated } : {}), ...(arrangements.length ? { arrangements } : {}) };
+}
+
+/**
+ * The lent bonds read (`->`, `<-`) put in the one form Meno writes them in (./perception/lentBond `lentForm`): between two main-group
+ * atoms a single bond, the donor's charge one more and the taker's one less; to a metal donors coordinate, or to a "*", kept lent. And
+ * each atom of the organic subset at one, written with no brackets, given its hydrogens as the foundation counts them at a lent bond
+ * (./perception/hydrogens `valenceOrder`: none of the donor's valence taken, two of its taker's unless that takes a pair, two of a
+ * carbon's) - so that no reader of the atoms need know how a lent bond counts. In place.
+ */
+function lentRead(atoms: SmilesAtom[], bonds: SmilesBond[]): void {
+  const lent = bonds.map((b) => !!b.coordination);
+  const form = lentForm(atoms, bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order, dative: b.coordination })));
+  atoms.forEach((a, i) => {
+    if (a.hs != null || a.aromatic || !ORGANIC.includes(a.el)) return;
+    const at = bonds.filter((b, k) => lent[k] && (b.a1 === i || b.a2 === i));
+    if (!at.length) return;
+    const sum = bonds.reduce((s, b, k) => {
+      if (b.a1 !== i && b.a2 !== i) return s;
+      return s + (lent[k] ? valenceOrder({ order: 1, dative: true }, a.el, b.a2 === i ? atoms[b.a1].el : undefined) : b.order);
+    }, 0);
+    a.hs = plainHydrogens(a.el, sum) ?? 0;
+  });
+  form.bonds.forEach((l, k) => {
+    if (l?.as === "charges") delete bonds[k].coordination;
+  });
+  atoms.forEach((a, i) => {
+    if (form.charges[i]) a.charge = form.charges[i];
+    else delete a.charge;
+  });
 }
 
 /**
@@ -531,7 +587,13 @@ function sameConfiguration(p: Configuration, q: Configuration): boolean {
  * hydrogens are its own and in brackets otherwise: with its isotope, its
  * hydrogens and its charge. Rings are closed with digits, then %nn; parts
  * not joined to the rest follow after a dot. A configuration given is
- * written (`smilesWritten`); none given, none is.
+ * written (`smilesWritten`); none given, none is. A lent bond
+ * (`coordination`, lent by `a1`) is written `->` where its donor comes
+ * first, `<-` where its taker does - the arrow always at the taker - and
+ * both its atoms in brackets with their hydrogens, so that no reader need
+ * know how a lent bond counts in a valence; the walk takes an atom's lent
+ * bonds before its others, so that a chelate's ring closes on one of its
+ * own bonds, not on the metal's.
  */
 export function writeSmiles(atoms: readonly SmilesAtomOut[], bonds: readonly SmilesBond[], start = 0): string {
   return smilesWritten(atoms, bonds, start).text;
@@ -563,6 +625,7 @@ export function smilesWritten(
     near[b.a2].push({ to: b.a1, order: b.order, bond: i });
   });
   const sums = atoms.map((_, i) => near[i].reduce((s, e) => s + e.order, 0));
+  const lentAt = atoms.map((_, i) => near[i].some((e) => bonds[e.bond].coordination));
   const doubled = atoms.map((_, i) => near[i].some((e) => e.order === 2));
   // (the centres that can be written at all: their neighbours the atom's own, and four of them with its H, or three and a lone
   //  pair that holds it - as the reader takes them)
@@ -597,6 +660,15 @@ export function smilesWritten(
     const walk = (u: number) => {
       seen[u] = true;
       place[u] = count++;
+      // (its lent bonds first, each atom at their other end its child before any is walked on from: a chelate's ring then closes on
+      //  one of the chelate's own bonds)
+      const lent = near[u].filter((e) => bonds[e.bond].coordination && !seen[e.to]);
+      for (const e of lent) {
+        seen[e.to] = true;
+        tree.add(e.bond);
+        parent[e.to] = u;
+      }
+      for (const e of lent) walk(e.to);
       for (const e of near[u]) {
         if (!seen[e.to]) {
           tree.add(e.bond);
@@ -622,12 +694,14 @@ export function smilesWritten(
   }
   const { tree, parent, place, roots } = walked;
   for (const i of walked.refused) centres.delete(i);
+  // (an atom's bonds to the atoms after it, in the order they are written)
+  const childrenOf = (u: number) => near[u].filter((e) => tree.has(e.bond) && parent[e.to] === u).sort((p, q) => place[p.to] - place[q.to]);
   // (each atom's neighbours in the order the reader takes a centre's: the atom before it, its H, its ring closures, the atoms after it)
   const order = (u: number): number[] => [
     ...(parent[u] >= 0 ? [parent[u]] : []),
     ...(atoms[u].hs === 1 ? [-1] : []),
     ...near[u].filter((e) => !tree.has(e.bond)).map((e) => e.to),
-    ...near[u].filter((e) => tree.has(e.bond) && parent[e.to] === u).map((e) => e.to),
+    ...childrenOf(u).map((e) => e.to),
   ];
   const markOf = (u: number): string => {
     const t = atoms[u].tetra!;
@@ -643,7 +717,8 @@ export function smilesWritten(
     //  the sides they say, kept as parities among the marked bonds; one that cannot agree with those placed, or whose marks
     //  would state a double bond not given, is left unwritten)
     const ends = (k: number) => [bonds[k].a1, bonds[k].a2];
-    const singles = (e: number, k: number) => near[e].filter((x) => x.bond !== k && x.order === 1);
+    // (a lent bond carries its arrow, never a / or \)
+    const singles = (e: number, k: number) => near[e].filter((x) => x.bond !== k && x.order === 1 && !bonds[x.bond].coordination);
     const marked = new Set<number>();
     const placed: number[] = [];
     const solve = (doubles: readonly number[], on: ReadonlySet<number>) => {
@@ -724,11 +799,13 @@ export function smilesWritten(
       const mark = marked.has(i) ? markOf(i) : "";
       if (a.el === "*" && !a.charge && !a.isotope && !a.hs && !mark) return "*";
       const plain = plainHydrogens(a.el, sums[i]);
-      if (!a.charge && !a.isotope && plain === a.hs && !mark) return a.el;
+      if (!a.charge && !a.isotope && plain === a.hs && !mark && !lentAt[i]) return a.el;
       const charge = !a.charge ? "" : `${a.charge > 0 ? "+" : "-"}${Math.abs(a.charge) > 1 ? Math.abs(a.charge) : ""}`;
       return `[${a.isotope ?? ""}${a.el}${mark}${a.hs ? `H${a.hs > 1 ? a.hs : ""}` : ""}${charge}]`;
     };
-    const bondText = (k: number) => (slashes.has(k) ? (slashes.get(k) ? "/" : "\\") : symbol(bonds[k].order));
+    // (a lent bond's arrow pointing at its taker, read from the atom written first - at a ring's opening digit, from the atom that opens it)
+    const bondText = (k: number) =>
+      bonds[k].coordination ? (place[bonds[k].a1] < place[bonds[k].a2] ? "->" : "<-") : slashes.has(k) ? (slashes.get(k) ? "/" : "\\") : symbol(bonds[k].order);
     const digits = new Map<number, number>();
     const free: number[] = [];
     let next = 1;
@@ -756,7 +833,7 @@ export function smilesWritten(
           out += bondText(e.bond) + (n < 10 ? `${n}` : `%${n}`);
         }
       }
-      const children = near[u].filter((e) => tree.has(e.bond) && parent[e.to] === u);
+      const children = childrenOf(u);
       children.forEach((e, k) => {
         const branch = bondText(e.bond) + write(e.to);
         out += k < children.length - 1 ? `(${branch})` : branch;

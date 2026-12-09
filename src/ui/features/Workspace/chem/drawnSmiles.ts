@@ -3,13 +3,14 @@
  * structures set as a table*): the one text the structures table, and what
  * a conversation is told of a structure, take of a drawing.
  */
-import { smilesWritten, type SmilesAtomOut } from "../../../../lib/chem/smiles";
+import { smilesWritten, type SmilesAtomOut, type SmilesBond } from "../../../../lib/chem/smiles";
 import { identityText } from "../../../../lib/chem/identity";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
 import { undrawnHydrogens } from "./drawing";
-import { identityInputOf, labelsDrawnOut, withGroups } from "./identityOf";
+import { identityInputOf, labelsDrawnOut, lentFormDrawn, withGroups } from "./identityOf";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
+import { lentBond } from "../../../../lib/chem/perception/lentBond";
 
 /**
  * A structure drawn as SMILES, as Meno writes it from the drawing, and
@@ -17,7 +18,12 @@ import { ofTheStructure } from "../../../../lib/chem/perception/graph";
  * constitution, bonds in Kekulé form, each atom's hydrogens as Meno counts
  * them, a label that stands for a group - OH, Ph, NO2, Boc - as the
  * group's atoms (`labelsDrawnOut`, as the drawing's identity reads it), one
- * that names none - an R group, any other text - as "*"; a hydrogen bond
+ * that names none - an R group, any other text - as "*"; a lent bond, an
+ * arrow or a coordination line, in its one form (`lentFormDrawn`): between
+ * two main-group atoms a single bond with its charges, Me3N->O as
+ * C[N+](C)(C)[O-], and to a metal `->` from its donor, its two atoms in
+ * brackets with their hydrogens, a carbonyl on a nickel drawn Ni<-C#O as
+ * [Ni]<-[C]#O; a hydrogen bond
  * not, being no bond of the structure (`ofTheStructure`), so that the
  * molecules it joins are written apart, after a dot; and each wedged
  * centre's @ or @@ and each double bond's cis or
@@ -33,7 +39,7 @@ import { ofTheStructure } from "../../../../lib/chem/perception/graph";
  */
 export function drawnWritten(given: Model): { smiles: string; left: boolean } {
   if (!given.atoms.length) return { smiles: "", left: false };
-  const drawn = labelsDrawnOut(given);
+  const drawn = lentFormDrawn(labelsDrawnOut(given));
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const hs = undrawnHydrogens(drawn);
   const { input, unread } = identityInputOf(drawn);
@@ -55,12 +61,14 @@ export function drawnWritten(given: Model): { smiles: string; left: boolean } {
   });
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const stated = new Map(input.bonds.flatMap((b) => (b.stereo ? [[pair(b.a, b.b), b.stereo] as const] : [])));
-  const bonds = drawn.bonds.flatMap((b) => {
+  const bonds = drawn.bonds.flatMap((b): SmilesBond[] => {
     if (!ofTheStructure(b)) return [];
     const a1 = index.get(b.a);
     const a2 = index.get(b.b);
     if (a1 == null || a2 == null) return [];
     const st = stated.get(pair(a1, a2));
+    // (a bond that stays lent: an arrow from its donor, `a`, in the form)
+    if (lentBond(b)) return [{ a1, a2, order: 1, coordination: true }];
     return [{ a1, a2, order: b.order, ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
   });
   const written = smilesWritten(atoms, bonds, 0, { groups });

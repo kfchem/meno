@@ -3986,7 +3986,15 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   (drawing)`: Kekulé; a label that stands for a group written as the
   group's atoms, as the drawing's identity reads it - `OH` on an ethyl as
   `CCO`, `Ph` as `CCC1=CC=CC=C1` - and one that names no group (an R
-  group, any other text) as `*`; a hydrogen bond left out, the molecules
+  group, any other text) as `*`; a lent bond - an arrow, or a
+  coordination line - in the one form Meno writes it in
+  (lib/chem/perception/lentBond `lentForm`, the maintainer's ruling of
+  2026-12-03): between two main-group atoms a single bond with its
+  charges, the donor's one more and the taker's one less - Me3N->O as
+  `C[N+](C)(C)[O-]`, H3N->BH3 as `[NH3+][BH3-]` - and to a metal `->`
+  from its donor, `<-` where the metal comes first, both its atoms in
+  brackets with their hydrogens and no charge added: a carbonyl drawn
+  Ni<-C#O as `[Ni]<-[C]#O`; a hydrogen bond left out, the molecules
   it joins written apart after a dot; each wedged centre's
   `@` or `@@` and each double bond's `/` and `\` as Meno reads them of
   the drawing - lib/layout `readStereo`, as a structure's identity does -
