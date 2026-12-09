@@ -1178,7 +1178,10 @@ interface does under the press, its wider shadow drawn in to half.
 - A press let go on the 3D button makes the selection in 3D exactly as the
   right-click menu's *3D structure* or *3D structures* does: the same
   question where the drawing leaves stereo open, the same progress, one
-  undo step (components/Make3dButton2D). The selection stays as it is;
+  undo step (components/Make3dButton2D). The progress chip shows from the
+  press, before any work for it, however large the structure. An undo
+  while the 3D structure is still being made, none of it on the page yet,
+  stops the making and takes nothing of the drawing. The selection stays as it is;
   the press moves nothing, draws no box and moves no view, and one let go
   off the button makes nothing. Over the whole of it nothing of the
   drawing beneath is pointed at or pressed - an atom or a bond of another
