@@ -204,6 +204,21 @@ describe("a turn of a conversation", () => {
     expect(JSON.stringify(said())).toContain("secret yield");
   });
 
+  it("logs a structure read by any of its atoms under its own name - and, the structure moved out, sends that answer no more", async () => {
+    const { turn, doc, store, said } = page();
+    const { model, done } = turn("What is that?", [{ text: "", calls: [{ tool: "read", args: { id: "structure:2" } }] }, { text: "Methanol." }]);
+    await done;
+    expect(said()[2]).toMatchObject({ by: "tool", ok: true, answer: { ref: "structure:1", smiles: "CO", smilesOrder: ["atom:1", "atom:2"] } });
+    expect(doc.getState().conversations![0].sent.map((s) => s.things.map((t) => t.id))).toEqual([[], ["structure:1"]]);
+    expect(JSON.stringify(model.asked[1].said)).toContain('"smilesOrder":["atom:1","atom:2"]');
+    store.getState().moveAtoms([{ id: 1, x: 500, y: 500 }, { id: 2, x: 501.5, y: 500 }], "drag-1");
+    const again = turn("And now?", [{ text: "Nothing." }]);
+    await again.done;
+    const sent = JSON.stringify(again.model.asked[0].said);
+    expect(sent).not.toContain("smilesOrder");
+    expect(sent).toContain(WITHHELD);
+  });
+
   it("ends a turn that fails part way, saying why - never left talking; its changes kept to keep or discard", async () => {
     const { doc, store, said } = page(true);
     const calls = { ...store.getState(), addPlus: () => { throw new Error("the page refused it"); } };

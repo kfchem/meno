@@ -63,6 +63,11 @@ export function cardPlaces(sha256: string, label: string): readonly LabelPlace[]
   return family ? labelPlaces(sha256, family).filter((p) => p.generic) : [];
 }
 
+/** A PDF's numbers as far as its figures have been read, each with the structures it is set by (`labelPlaces`): to read, never to change. */
+export function numbersRead(sha256: string): ReadonlyMap<string, readonly LabelPlace[]> {
+  return indexes.get(sha256)?.places ?? new Map();
+}
+
 /** Whether a PDF's every page has been gone through for its numbers. */
 export function indexWhole(sha256: string): boolean {
   const ix = indexes.get(sha256);
