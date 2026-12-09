@@ -66,7 +66,7 @@ import type { PythonPlugin } from "../calc/catalog";
 import { IDLE_MS } from "./idle";
 import { onWorkerStopped, stopWorker, workerOf, workerRunning } from "./process";
 
-const plugin = { id: "manyread", name: "manyread", profile: "plugin-manyread", worker: "plugins/manyread/0.2.1/worker.py" } as unknown as PythonPlugin;
+const plugin = { id: "manyread", name: "manyread", profile: "plugin-manyread", worker: "plugins/manyread/0.2.1/worker.py", roles: [], reads: [], writes: [] } as unknown as PythonPlugin;
 
 describe("a model plugin's worker asked to converse", () => {
   beforeEach(() => {

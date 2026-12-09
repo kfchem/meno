@@ -15,6 +15,12 @@
  * past its time, or let go of, ends only the worker that is on it, and what
  * waits goes to the worker started in its place.
  *
+ * Those that can take long (./long) - conformers searched, say - are asked
+ * of a second worker, the same program, started the first time one is
+ * asked and stopped once unused for 5 minutes: so that what is quick, a
+ * SMILES put down, never waits behind them. A plugin whose questions are
+ * all of one kind keeps one worker.
+ *
  * It says it is ready, and its version - that of what it brings, as it
  * runs - in its first line: `{"event": "ready", "version": ...}`. A plugin
  * that downloads files besides its environment is given the folder they
@@ -28,6 +34,7 @@ import type { PythonPlugin } from "../calc/catalog";
 import { counter, ReaderClient, type Queue, type Watch } from "../calc/client";
 import { WorkerQueue, type QueueWorker } from "./queue";
 import { idleWatch, watchAll, type IdleWatch } from "./idle";
+import { longOf, twoKinds } from "./long";
 import { awake, type AwakeWatch } from "./awake";
 import { liveJobsOf } from "../jobs";
 import { ChemClient } from "../roles/client";
@@ -44,11 +51,17 @@ const READY_MS = 90_000;
 /** A worker's process, running and ready: its id and version, and how it is handed a question or stopped. */
 type Running = QueueWorker & { id: string; version: string };
 
-/** A plugin's worker as Meno keeps it: its queue, and the clock and hold of the process running now, which its questions are told to. */
-type Slot = { queue: WorkerQueue; watch: Watch | null };
+/** How long the worker for what takes long is kept unused: shorter than the first's, as it holds more while it lives. */
+export const LONG_IDLE_MS = 5 * 60_000;
 
-/** A plugin's clients, shared by all that ask it, and its worker. */
-type Pool = { p: PythonPlugin; reader: ReaderClient; chem: ChemClient; first: Slot; lines: Set<(line: string) => void> };
+/**
+ * A plugin's worker as Meno keeps it: its queue, and the clock and hold of the process running now, which its questions are
+ * told to; the first, or the one for what takes long (`long`).
+ */
+type Slot = { queue: WorkerQueue; watch: Watch | null; long: boolean };
+
+/** A plugin's clients, shared by all that ask it, and its workers: the first, and the one for what takes long, once asked. */
+type Pool = { p: PythonPlugin; reader: ReaderClient; chem: ChemClient; first: Slot; long?: Slot; lines: Set<(line: string) => void> };
 
 const pools = new Map<string, Pool>();
 const whenStopped = new Set<(plugin: string) => void>();
@@ -77,8 +90,9 @@ export async function stopWorker(plugin: string, reason = `${plugin} was taken a
   whenStopped.forEach((f) => f(plugin));
   pool.reader.close(reason);
   pool.chem.close(reason);
-  await pool.first.queue.close();
+  await Promise.all([pool.first.queue.close(), pool.long?.queue.close()]);
 }
+
 
 /** A plugin's clients and its worker's queue, made the first time it is asked for: none started yet. */
 function poolOf(p: PythonPlugin): Pool {
@@ -89,9 +103,11 @@ function poolOf(p: PythonPlugin): Pool {
   const transport = { send: () => undefined, listen: (f: (line: string) => void) => (lines.add(f), () => void lines.delete(f)) };
   const ids = counter();
   const where = new Map<number, Slot>();
+  // (what takes long asked of the second worker, where the plugin asks for both kinds: ./long)
+  const long = twoKinds(p) ? longOf(p) : null;
   const queue: Queue = {
     ask: (q) => {
-      const slot = pool.first;
+      const slot = long?.has(q.op) ? (pool.long ??= slotOf(() => pool, true)) : pool.first;
       where.set(q.id, slot);
       slot.queue.ask({
         ...q,
@@ -110,15 +126,16 @@ function poolOf(p: PythonPlugin): Pool {
     where.delete(id);
     return slot;
   };
-  const pool: Pool = { p, lines, reader: new ReaderClient(p.name, transport, undefined, ids, queue), chem: new ChemClient(transport, undefined, p.name, ids, queue), first: slotOf(() => pool) };
+  const pool: Pool = { p, lines, reader: new ReaderClient(p.name, transport, undefined, ids, queue), chem: new ChemClient(transport, undefined, p.name, ids, queue), first: slotOf(() => pool, false) };
   pools.set(p.id, pool);
   return pool;
 }
 
-/** A worker of a plugin's, as its queue starts it - none running yet. */
-function slotOf(pool: () => Pool): Slot {
+/** A worker of a plugin's, as its queue starts it - none running yet: the first, or the one for what takes long. */
+function slotOf(pool: () => Pool, long: boolean): Slot {
   const slot: Slot = {
     watch: null,
+    long,
     queue: new WorkerQueue(
       () => start(pool(), slot),
       {
@@ -175,7 +192,7 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
     pool.lines.forEach((f) => f(m.line));
   };
   // (unused long enough: stopped, and started afresh when next asked)
-  const idle: IdleWatch = idleWatch(() => stopIfUnused(pool, slot, () => stopped || exited));
+  const idle: IdleWatch = idleWatch(() => stopIfUnused(pool, slot, () => stopped || exited), slot.long ? LONG_IDLE_MS : undefined);
   // (the computer kept awake while it works on a question long: ./awake)
   const kept: AwakeWatch = awake.watch();
   const own = watchAll(idle, kept);
@@ -263,6 +280,8 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
  */
 async function stopIfUnused(pool: Pool, slot: Slot, ended: () => boolean): Promise<boolean> {
   if (ended() || pools.get(pool.p.id) !== pool) return true;
+  // (the one for what takes long: kept while it is on something, whatever the plugin's jobs - the first stays for them)
+  if (slot.long) return slot.queue.idle();
   // (jobs not known: kept, to be looked at again)
   const live = await liveJobsOf(pool.p.id).catch(() => null);
   if (ended() || pools.get(pool.p.id) !== pool) return true;

@@ -1033,7 +1033,9 @@ of its own sharing the process's question ids. Its requests wait on Meno's
 side, in its queue (`lib/plugins/queue.ts`), and are handed to it one at a
 time, each one's time running from its hand-over; a request past its time,
 or let go of while the worker is on it, stops only that worker, and what
-waits goes to the one started in its place.
+waits goes to the one started in its place. What can take long
+(`lib/plugins/long.ts`) is asked of a second process, where the plugin
+asks for both kinds.
 
 The roles (`lib/plugins/roles.ts`: SMILES; the checks - hydrogens, valence,
 aromatic rings, R and S, E and Z, one role since R and S were folded into

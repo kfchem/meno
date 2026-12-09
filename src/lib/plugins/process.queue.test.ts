@@ -1,5 +1,5 @@
-// A plugin's worker in a stand-in app: its questions kept on the host and handed over one at a time, each one's time from its
-// hand-over, and a question past its time or let go of ending only the worker on it.
+// A plugin's workers in a stand-in app: their questions kept on the host and handed over one at a time, each one's time from its
+// hand-over, and a question past its time or let go of ending only the worker on it; what takes long asked of a second worker.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../calc/catalog";
 import { ChemStopped, ChemTimeout } from "../roles/client";
@@ -47,15 +47,22 @@ vi.mock("../pyEnv", () => ({
   pluginFilesFolder: async () => null,
 }));
 
-const { workerOf, stopWorker } = await import("./process");
+const { workerOf, stopWorker, LONG_IDLE_MS } = await import("./process");
 
-const demo = { id: "demo", name: "Demo", profile: "plugin-demo", worker: "plugins/demo/1.0.0/worker.py" } as unknown as PythonPlugin;
+/** A plugin as its manifest makes it: the roles it fills, the files it reads, which of its requests take long where it says. */
+const pluginOf = (id: string, more: Partial<Record<"roles" | "reads" | "long", string[]>> = {}) =>
+  ({ id, name: "Demo", profile: `plugin-${id}`, worker: `plugins/${id}/1.0.0/worker.py`, roles: [], reads: [], writes: [], ...more }) as unknown as PythonPlugin;
+/** One that says none of its requests take long: one worker for all it is asked. */
+const demo = pluginOf("demo", { roles: ["checks", "conformers"], long: [] });
+/** One that says nothing of it: Meno's table holds - conformers and stereoisomers searched take long. */
+const chemistry = pluginOf("chemistry", { roles: ["checks", "conformers", "stereoisomers"] });
 
 const ticks = async (n = 200) => {
   for (let i = 0; i < n; i++) await Promise.resolve();
 };
 const ready = (id: string) => emit("ext:stdout", { id, line: JSON.stringify({ event: "ready", version: "1.0" }) });
 const killed = (id: string) => calls.some((c) => c.cmd === "ext_kill" && c.args.id === id);
+const spawned = () => calls.filter((c) => c.cmd === "ext_spawn_sidecar").length;
 /** The questions handed to a sidecar, in order. */
 const sentTo = (id: string) => calls.filter((c) => c.cmd === "ext_stdin" && c.args.id === id).map((c) => JSON.parse(String(c.args.data)) as { id: number; op: string });
 /** A sidecar's answer to the question it was last handed. */
@@ -64,8 +71,8 @@ const answer = (id: string, result: unknown = {}) => {
   const q = all[all.length - 1];
   emit("ext:stdout", { id, line: JSON.stringify({ id: q.id, ok: true, result }) });
 };
-async function started() {
-  const asked = workerOf(demo);
+async function started(p = demo) {
+  const asked = workerOf(p);
   await ticks();
   ready(`w${nextSidecar - 1}`);
   return asked;
@@ -90,7 +97,7 @@ describe("a plugin's worker, its questions kept on the host", () => {
     nextSidecar = 1;
   });
   afterEach(async () => {
-    await stopWorker("demo");
+    for (const id of ["demo", "chemistry", "steps", "own"]) await stopWorker(id);
     await ticks();
     vi.useRealTimers();
   });
@@ -112,6 +119,8 @@ describe("a plugin's worker, its questions kept on the host", () => {
     answer("w1", { molblock: "T" });
     await ticks();
     expect(read.value).toEqual({ molblock: "T" });
+    // (one worker: the plugin says none of its requests take long)
+    expect(spawned()).toBe(1);
   });
 
   it("ends only the worker on a question past its time: that question fails, and what waits goes to a worker started in its place", async () => {
@@ -163,5 +172,94 @@ describe("a plugin's worker, its questions kept on the host", () => {
     answer("w2", { molblock: "T" });
     await ticks();
     expect(read.value).toEqual({ molblock: "T" });
+  });
+
+  it("asks what takes long of a second worker, started when first asked: a SMILES put down while conformers are made is answered at once", async () => {
+    const { chem } = await started(chemistry);
+    const made = outcome(chem.request("conformers", making, 15 * 60_000));
+    await ticks();
+    expect(spawned()).toBe(2);
+    ready("w2");
+    await ticks();
+    expect(sentTo("w2").map((q) => q.op)).toEqual(["conformers"]);
+    const read = outcome(chem.request("from_smiles", { smiles: "Cc1ccccc1" }));
+    await ticks();
+    expect(sentTo("w1").map((q) => q.op)).toEqual(["from_smiles"]);
+    answer("w1", { molblock: "T" });
+    await ticks();
+    expect(read.value).toEqual({ molblock: "T" });
+    expect(made).toEqual({});
+    // (a second making waits its turn behind the first, on the same worker)
+    const second = outcome(chem.request("stereoisomers", { molblocks: ["N"], open: { atoms: [], bonds: [] }, notEnumerated: [], most: 8, inThreeD: true }, 15 * 60_000));
+    await ticks();
+    expect(sentTo("w2").map((q) => q.op)).toEqual(["conformers"]);
+    answer("w2", { isomers: [] });
+    await ticks();
+    expect(made.value).toEqual({ isomers: [] });
+    expect(sentTo("w2").map((q) => q.op)).toEqual(["conformers", "stereoisomers"]);
+    expect(second).toEqual({});
+  });
+
+  it("stops the second worker once unused for its own shorter time, the first kept; the next long request starts it afresh", async () => {
+    const { chem } = await started(chemistry);
+    outcome(chem.request("conformers", making, 15 * 60_000));
+    await ticks();
+    ready("w2");
+    await ticks();
+    answer("w2", { isomers: [] });
+    await ticks();
+    await vi.advanceTimersByTimeAsync(LONG_IDLE_MS + 1_000);
+    expect(killed("w2")).toBe(true);
+    expect(killed("w1")).toBe(false);
+    outcome(chem.request("conformers", making, 15 * 60_000));
+    await ticks();
+    expect(spawned()).toBe(3);
+    ready("w3");
+    await ticks();
+    expect(sentTo("w3").map((q) => q.op)).toEqual(["conformers"]);
+  });
+
+  it("ends only the second worker where what takes long is stopped, what is quick going on on the first", async () => {
+    const { chem } = await started(chemistry);
+    const stop = new AbortController();
+    const made = outcome(chem.asking({ signal: stop.signal }).request("conformers", making, 15 * 60_000));
+    await ticks();
+    ready("w2");
+    const read = outcome(chem.request("from_smiles", { smiles: "CCO" }));
+    await ticks();
+    stop.abort();
+    await ticks();
+    expect(made.error).toBeInstanceOf(ChemStopped);
+    expect(killed("w2")).toBe(true);
+    expect(killed("w1")).toBe(false);
+    answer("w1", { molblock: "E" });
+    await ticks();
+    expect(read.value).toEqual({ molblock: "E" });
+  });
+
+  it("routes by what the plugin says takes long, where it says", async () => {
+    const own = pluginOf("own", { roles: ["checks", "conformers", "stereoisomers"], long: ["conformers"] });
+    const { chem } = await started(own);
+    outcome(chem.request("stereoisomers", { molblocks: ["N"], open: { atoms: [], bonds: [] }, notEnumerated: [], most: 8, inThreeD: true }, 60_000));
+    await ticks();
+    expect(spawned()).toBe(1);
+    expect(sentTo("w1").map((q) => q.op)).toEqual(["stereoisomers"]);
+    outcome(chem.request("conformers", making, 15 * 60_000));
+    await ticks();
+    ready("w2");
+    await ticks();
+    expect(sentTo("w2").map((q) => q.op)).toEqual(["conformers"]);
+  });
+
+  it("keeps one worker for a plugin whose requests are all of one kind - a step its worker computes, and nothing quick", async () => {
+    const steps = pluginOf("steps");
+    const { reader } = await started(steps);
+    const ran = outcome(reader.run("generate", [], {}, "structures", 60_000));
+    await ticks();
+    expect(spawned()).toBe(1);
+    expect(sentTo("w1").map((q) => q.op)).toEqual(["run"]);
+    answer("w1", { outputs: [] });
+    await ticks();
+    expect(ran.value).toEqual({ outputs: [] });
   });
 });

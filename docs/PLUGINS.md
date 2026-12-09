@@ -286,6 +286,7 @@ them by the same rules (`src-tauri/src/jobs.rs`, `lib.rs`).
 | `depends` | list of `{plugin, versions, optional?, programs?, interfaces?, kinds?}` | The other plugins it uses (2026-10-31; *Depends*, below): each by its id, with the versions of it it works with (`">=0.1.4 <0.2.0"`, always bounded above), whether only some of its work needs it (`optional: true`), the interfaces of it it uses, each `{id, versions}` (*Interfaces*, below), the kinds of file of it a step of its takes (`kinds`, by their ids - Multiwfn's: the Gaussian interface's `gaussian-fchk`), and the programs of it its jobs may run, each `{program, env}` - a program that plugin's manifest declares, by the name it gives it, and the variable a job is told where it is in. ORCA's: the xTB plugin, `>=0.1.4 <0.2.0`, optional, its `xtb` in `XTBEXE`, for the xTB methods ORCA runs through the xtb program (`XTB2`, `GFN2-XTB`, `GFN-FF` and the rest; ORCA's own `NATIVE-GFN2-XTB` needs none). A job uses a program of one only where its plugin's worker says so of that job (`prepare`, a job's `needs`: the ids). Meno finds the program as that plugin's own jobs would. On macOS and Linux it is linked into the job's work folder under its own name, and the variable names it there (`./xtb`): a path with a space in it, as Meno's data folder has, is never given, as a program may take one as two words. On Windows its path is given, and refused where it has a space; it is never quoted. The link is never listed among the job's files: neither kept as a raw output nor saved in a workspace. That plugin's version is part of each job's key. Never the plugin itself; never one twice, nor a variable twice; never a shell; never a variable that finds or loads programs (`ENV_NEVER`), the network's way out, or the threads Meno sets. All as they must be, or the plugin is none (`src-tauri/src/jobs.rs` `needs_declared`, `lib/plugins/manifest`). |
 | `interfaces` | list of `{id, version}`, at most 8 | The interfaces it declares, for other plugins to use it through (*Interfaces*, below): each by an id, with its version - three numbers. |
 | `presets` | `{interface, looks?, studios?, motions?, files?, options?}` | What it brings another plugin through that one's interface (*Presets*, below): a plugin that brings presets runs nothing, and needs no `environment`. |
+| `long` | list of request names, at most 40 | The requests of its worker that can take long (`"long": ["conformers", "stereoisomers"]`): asked of a second worker of its own, so that what is quick never waits behind them (*A second worker for what takes long*, below). Unsaid, Meno's own table holds: `conformers`, `stereoisomers` and `run` (`lib/plugins/long.ts`). Empty, none does, and the plugin keeps one worker for all it is asked. A list with anything in it that is not a request's name is left out. |
 
 A plugin that does nothing - reads, writes, fills, colours, guides and
 suggests nothing - is none. Options are in the general form (`lib/options`:
@@ -1018,6 +1019,21 @@ fills.
   long, so nothing was read from it*, and the next picture starts the
   worker afresh, with the five minutes again for its model (`readByPlugin`
   in `ui/features/Workspace/utils/figures.ts`).
+- **A second worker for what takes long.** A plugin's requests that can
+  take long - conformers and stereoisomers searched, a step its worker
+  computes itself - are asked of a second worker, the same program, started
+  the first time one is asked; all else is asked of the first. A SMILES put
+  down while conformers are made for a large molecule is answered at once,
+  by the first. Each worker answers its own requests in the order asked: a
+  second 3D structure waits its turn behind the first. The plugin says
+  which of its requests take long in its manifest (`long`); one that does
+  not say is taken to be as Meno's own table has it (`lib/plugins/long.ts`).
+  A plugin whose requests are all of one kind - one that fills no role but
+  those that take long and reads and writes no file, or one whose requests
+  none take long - keeps one worker, so that what it loads is never loaded
+  twice. The second worker is stopped once unused for 5 minutes, sooner
+  than the first, as it holds more while it lives; its plugin's jobs do not
+  keep it. Nothing on the page says which worker is on what.
 - **Let go of.** A request can be let go of by what asked it: Stop on a 3D
   structure being made, or on an atom map's 3D structures, lets go of what
   that making asked and nothing else. A request let go of while it waits
@@ -1044,7 +1060,9 @@ under other names are left where they were.
 whatever asks it first - a role it fills, a file it reads or writes, a
 step it does - starts its one process, and all of them ask that one, each
 through a client of its own that shares the process's question ids, so
-that each hears only its own answers. The clients are the plugin's, kept
+that each hears only its own answers - and a second process for what
+takes long, where the plugin asks for both kinds (*A second worker for
+what takes long*, above). The clients are the plugin's, kept
 until it is taken away: a request asked of one waits in the worker's queue
 on Meno's side, so it outlives a worker stopped and started again under
 it. Before, RDKit could run twice: once
