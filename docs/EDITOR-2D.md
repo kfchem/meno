@@ -486,7 +486,7 @@ which looks like no other part of Meno and was not shown in every view).
 |---|---|---|
 | An atom | charge one up, one down, clean up its structure, its structure in 3D, an electron-pushing arrow from it, a fishhook from it, colour; Delete | label side (a row eased in under it: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those); Delete | clean up, 3D, an electron-pushing arrow from it, a fishhook from it, colour, select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
-| An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from the charge or from a lone pair (from an atom with a negative charge), lone pair (where it leaves an atom that has one), bend as Meno does (where it was bent by hand) |
+| An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from the charge or from a lone pair (from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | The selection - added to the menu of any thing in it, and of empty space (*Selecting*, below) | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, nothing selected | colour | select its structure |
 | Empty space | paste, select all | open, save as, new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
@@ -2545,19 +2545,28 @@ All hover-based, as above.
     SN2"):
     - it leaves a lone pair the way the pair points - two dots beside the
       element's symbol, clear of its bonds and of the side its label's H's
-      are written on, where the atom has one to give (N, O, S, P, Se, the
-      halogens, or a negative charge), which its menu can leave off - or a
-      bond from beside the middle of its line as drawn (shortened where a
-      label stands at an end), clear of its lines by a little, a double
-      bond's second line too;
+      are written on, which its menu can leave off - where the atom has a
+      lone pair; or a bond from beside the middle of its line as drawn
+      (shortened where a label stands at an end), clear of its lines by a
+      little, a double bond's second line too;
+    - an atom has a lone pair where its outer electrons, less its charge,
+      the electrons its bonds and hydrogens take and any unpaired electron
+      of a radical, leave two or more, a pair lent to another atom counted
+      as its lender's no longer: an amine's N, water's O, a halide, a
+      carbanion's C, triphenylarsine's As and dimethyl telluride's Te have
+      one or more, an amide's N one too; an ammonium's N, a borohydride's
+      B, a nitro group's N, an amine oxide's N, a metal and a carbon of
+      four bonds have none, and an arrow from one of them leaves the atom
+      itself, with no dots;
     - from an atom with a negative charge - O-, N-, a carbanion, a halide,
       HO- - it leaves from the charge's mark, out of its circle and away
       from the label, with no lone pair's dots, wherever the charge is
       written or was put by hand (the maintainer, 2026-10-11, as their
-      handwriting does at an oxyanion); its menu sets it to leave from a
-      lone pair instead, *From a lone pair*, its dots then shown or left
-      off. A fishhook from an atom with a radical leaves from the
-      radical's dot. A neutral atom's arrow leaves a lone pair, as before;
+      handwriting does at an oxyanion); where the atom has a lone pair, its
+      menu sets it to leave from that instead, *From a lone pair*, its dots
+      then shown or left off. A fishhook from an atom with a radical leaves
+      from the radical's dot. A neutral atom's arrow leaves a lone pair
+      where it has one, as before;
     - it comes onto an atom from the side its new bond forms, short of its
       label - and straight from behind a bond the atom loses as it gains
       one, another arrow taking that bond's electrons: an SN2's attack

@@ -106,7 +106,7 @@ import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
-import { hasLonePair, tailOf } from "./utils/pushes";
+import { lonePairsOn, tailOf } from "./utils/pushes";
 import { readAs, unsureOf, type Unsure } from "./chem/drawing";
 import { structureValues } from "./utils/byStructure";
 import ColourCard, { type ColourTarget } from "./ColourCard";
@@ -3269,12 +3269,15 @@ function WorkspaceContent({
             const p = st.pushes.find((x) => x.id === menu.id);
             if (!p) return undefined;
             const tail = "atom" in p.from ? st.model.atoms.find((a) => "atom" in p.from && a.id === p.from.atom) : undefined;
+            // (the lone pairs its atom has to leave from: none at NH4+, BH4- or a metal - utils/pushes `lonePairsOn`)
+            const paired = !!tail && lonePairsOn(tail, st.model.atoms, st.model.bonds) > 0;
             return {
               half: !!p.half,
               setHalf: (half: boolean) => st.updatePush(p.id, { half }),
-              // (from an anion: from its charge, or from a lone pair - its dots then shown or not; a fishhook from a radical, from its dot)
-              ...(tail && (tail.charge ?? 0) < 0 && tailOf(tail, p) !== "radical" ? { source: { fromPair: !!p.fromPair, set: (fromPair: boolean) => st.updatePush(p.id, { fromPair }) } } : {}),
-              ...(tail && hasLonePair(tail) && tailOf(tail, p) === "pair" ? { pair: { shown: !p.noPair, set: (shown: boolean) => st.updatePush(p.id, { noPair: !shown }) } } : {}),
+              // (from an anion: from its charge, or from a lone pair where it has one - its dots then shown or not - or set so already, to
+              //  be set back; a fishhook from a radical, from its dot)
+              ...(tail && (tail.charge ?? 0) < 0 && (paired || p.fromPair) && tailOf(tail, p) !== "radical" ? { source: { fromPair: !!p.fromPair, set: (fromPair: boolean) => st.updatePush(p.id, { fromPair }) } } : {}),
+              ...(tail && paired && tailOf(tail, p) === "pair" ? { pair: { shown: !p.noPair, set: (shown: boolean) => st.updatePush(p.id, { noPair: !shown }) } } : {}),
               ...(p.bend ? { onUnbend: () => st.updatePush(p.id, { bend: null }) } : {}),
             };
           })()}

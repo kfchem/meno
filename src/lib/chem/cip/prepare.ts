@@ -40,6 +40,7 @@ import { elementOf } from "../elements";
 import { aromaticForm, type IdentityInput } from "../identity";
 import { isotopeMass, standardWeight } from "../isotopes";
 import { D_ORBITAL_VALENCE, octetValence, SECOND_PERIOD, VALENCE_ELECTRONS } from "../perception/hydrogens";
+import { lonePairsAt } from "../perception/lonePairs";
 
 const pair = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`);
 
@@ -191,13 +192,13 @@ export function prepared(input: IdentityInput, asDrawn: ReadonlySet<number> = ne
   return { input, z, mass, hs, around, charge, order, bondAt, blended, dups, unsure, systems, systemOf };
 }
 
-/** An atom's lone pairs after the conventions, from its valence electrons, charge and bonds: none for an element not listed. */
+/**
+ * An atom's lone pairs after the conventions: the core's count (perception/lonePairs `lonePairsAt`) of the atom as they leave it - its
+ * charge as conventions (b) and (c) set it, each bond once and each of its duplicates for the orders past the first, a blend's one - its
+ * unpaired electrons not counted apart, as the conventions do not count them; none for an element the count does not hold.
+ */
 export function lonePairs(p: Prepared, a: number): number {
-  const ve = VALENCE_ELECTRONS[p.input.atoms[a].el];
-  if (ve == null) return 0;
-  // (each bond once, and each of its duplicates for the orders past the first)
-  const bonded = p.around[a].length + p.hs[a] + p.dups[a].length;
-  return Math.max(0, Math.floor((ve - p.charge[a] - bonded) / 2));
+  return lonePairsAt(p.input.atoms[a].el, p.charge[a], p.around[a].length + p.hs[a] + p.dups[a].length, 0);
 }
 
 /**
