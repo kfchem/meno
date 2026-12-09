@@ -995,7 +995,10 @@ Taken on 2026-10-13:
     one file lists in another order: the menu then has no *Join as
     conformers*. A large molecule's constitution takes a moment to work
     out, off the page's way; until it is known the item is offered, and
-    chosen, waits for it. Chosen, they are judged as *As conformers*
+    chosen, waits for it. Found, while the menu is open, not to be one
+    compound, the item stays where it is - nothing under it moves -
+    reads *Join as conformers (not one compound)* and cannot be chosen;
+    the menu opened again has none. Chosen, they are judged as *As conformers*
     judges them - one compound, then which stereoisomer each is asked,
     as that step asks it, then the same stereoisomer, energies from one
     source - and, one compound, made one set of them, in the page's

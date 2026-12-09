@@ -1,6 +1,6 @@
 import { onSearchEnded } from "./utils/searchEnded";
 import RoleOffer from "./RoleOffer";
-import { conformersOffered, joinOffered } from "./utils/asConformers";
+import { conformersOffered, joinKnownNot, joinOffered } from "./utils/asConformers";
 import IconTips from "./components/IconTips";
 import { noPluginSaid, useRoleOffer } from "../../../lib/roles/worker";
 import { canvasAlerts } from "./utils/alerts";
@@ -964,6 +964,9 @@ function WorkspaceContent({
   // (R/S and E/Z: what the menu's item acts on and its words, worked out once as the menu opens - so the words read are what is done, whatever
   //  changes while it is open: utils/stereoShown)
   const stereoAtMenu = useMemo(() => (menu ? stereoItemFor(store.getState(), menu) : null), [menu, store]);
+  // (*Join as conformers*: the molecules selected it is offered for - one compound, or not yet known not to be - worked out once as the
+  //  menu opens, so that its item keeps its place while the menu is open, whatever is answered meanwhile: utils/asConformers)
+  const joinIds = useMemo(() => (menu ? joinOffered(store.getState().molecules3d, store.getState().sel3d, menu) : []), [menu, store]);
   // (what the author of the PDF its menu is of allows of printing: found as the menu opens)
   usePrinting(menu?.kind === "pdf" ? store.getState().pdfs.find((x) => x.id === menu.id)?.sha256 : undefined);
   // a colour card opened from a menu, where the menu was (ColourCard)
@@ -1441,8 +1444,7 @@ function WorkspaceContent({
   const magnifyAtoms = (menu?.kind === "atom" || menu?.kind === "bond") && menuAtom != null && menu.selection !== "here" ? [menuAtom] : menu?.selection === "here" ? [...menuSel.atoms] : [];
   const magnifyFirst = molecules3d.find((m) => m.id === magnifyIds[0]) ?? model.atoms.find((a) => a.id === magnifyAtoms[0]);
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
-  // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them - utils/asConformers)
-  const joinIds = joinOffered(molecules3d, menuSel3d, menu);
+  // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
     ? () => {
         setChemError(null);
@@ -1450,6 +1452,8 @@ function WorkspaceContent({
         void store.getState().joinAsConformers(joinIds).then((why) => why && setChemError(why));
       }
     : undefined;
+  // (known since not to be one compound - a large one's constitution answered while the menu is open: asked by the menu as each answer lands)
+  const joinNotNow = joinIds.length ? () => joinKnownNot(store.getState().molecules3d, joinIds) : undefined;
   const menu3d: MenuMolecule3D | undefined = menuMolecule
     ? {
         otherLook: (() => {
@@ -2615,6 +2619,7 @@ function WorkspaceContent({
             return set?.made ? { kept: set.keep !== false, set: (keep: boolean) => store.getState().keepSet(set.id, keep) } : undefined;
           })()}
           onJoinConformers={menu.kind == null ? onJoinConformers : undefined}
+          joinKnownNot={joinNotNow}
           onUseAsInput={menu.selection === "here" && selectionAsSet() ? () => {
             const frame = selectionAsSet();
             if (!frame) return;
