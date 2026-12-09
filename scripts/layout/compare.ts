@@ -5,6 +5,11 @@
  *
  *   npm run layout-compare -- before.json                 # against .layout/scores.json
  *   npm run layout-compare -- before.json after.json
+ *
+ * And the two angles read but not scored - the largest bend at a trigonal
+ * atom, the largest miss of a ring's bisector (metrics.ts): a molecule on
+ * which either is larger after than before, by more than half a degree, is
+ * listed, and the run exits 1.
  */
 
 import { readFileSync } from "node:fs";
@@ -46,3 +51,33 @@ const mean = (s: Scores) => {
   return v.reduce((p, q) => p + q, 0) / Math.max(v.length, 1);
 };
 console.log(`${better} better, ${worse} worse; mean ${mean(before).toFixed(2)} -> ${mean(after).toFixed(2)}`);
+
+// The angles read, not scored: never larger than before, by more than BENT_BY
+const BENT_BY = 0.5;
+const angles = [
+  ["trigonalBend", "bend at a trigonal atom"],
+  ["bisectorMiss", "off a ring's bisector"],
+] as const;
+// (a sheet written before they were read has none)
+const read = (m: LayoutMetrics | undefined, k: (typeof angles)[number][0]): number | undefined => (m as Partial<LayoutMetrics> | undefined)?.[k];
+let larger = 0;
+let unread = 0;
+for (const [name, engines] of Object.entries(after)) {
+  if (angles.some(([k]) => read(before[name]?.Meno, k) == null || read(engines.Meno, k) == null)) {
+    unread++;
+    continue;
+  }
+  for (const [k, said] of angles) {
+    const a = read(before[name]?.Meno, k)!;
+    const b = read(engines.Meno, k)!;
+    if (b <= a + BENT_BY) continue;
+    larger++;
+    console.log(`${name.padEnd(24)} ${said} ${a.toFixed(1)} -> ${b.toFixed(1)}`);
+  }
+}
+const bent = (s: Scores, k: (typeof angles)[number][0]) => Object.values(s).filter((e) => (read(e.Meno, k) ?? 0) > BENT_BY).length;
+console.log(
+  `angles not scored: ${larger} larger than before${unread ? ` (${unread} molecules not read on one side)` : ""}; ` +
+    angles.map(([k, said]) => `${said} over ${BENT_BY}° on ${bent(before, k)} -> ${bent(after, k)} molecules`).join(", "),
+);
+if (larger) process.exitCode = 1;
