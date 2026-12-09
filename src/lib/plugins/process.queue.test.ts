@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../calc/catalog";
 import { ChemStopped, ChemTimeout } from "../roles/client";
+import { YIELD_HOLD_MS } from "./queue";
 
 type Handler = (e: { payload: string }) => void;
 /** The app's events, as the test has them: who listens to each. */
@@ -261,5 +262,35 @@ describe("a plugin's worker, its questions kept on the host", () => {
     answer("w1", { outputs: [] });
     await ticks();
     expect(ran.value).toEqual({ outputs: [] });
+  });
+
+  it("stops a later round of a search for another 3D structure's first, and asks it again after - the same request, so the same draw", async () => {
+    const { chem } = await started(chemistry);
+    const round = outcome(chem.request("conformers", { ...making, draw: 2 }, { ms: 15 * 60_000, yields: true }));
+    await ticks();
+    ready("w2");
+    await ticks();
+    const asked = sentTo("w2")[0];
+    // (another structure's first look, asked meanwhile: the round given way, its worker stopped, one started in its place)
+    const look = outcome(chem.request("conformers", { ...making, molblock: "N", count: 8 }, 15 * 60_000));
+    await ticks();
+    expect(killed("w2")).toBe(true);
+    expect(round).toEqual({});
+    ready("w3");
+    await ticks();
+    // (the look first: the round waits)
+    expect(sentTo("w3")).toHaveLength(1);
+    expect(sentTo("w3")[0].id).not.toBe(asked.id);
+    answer("w3", { isomers: ["look"] });
+    await ticks();
+    expect(look.value).toEqual({ isomers: ["look"] });
+    // (then the round, asked again as it was - a moment after, for what that structure asks next to go first)
+    await vi.advanceTimersByTimeAsync(YIELD_HOLD_MS);
+    const again = calls.filter((c) => c.cmd === "ext_stdin" && c.args.id === "w3").map((c) => String(c.args.data));
+    expect(again[1]).toBe(calls.find((c) => c.cmd === "ext_stdin" && c.args.id === "w2")!.args.data);
+    expect(JSON.parse(again[1]).id).toBe(asked.id);
+    answer("w3", { isomers: ["round"] });
+    await ticks();
+    expect(round.value).toEqual({ isomers: ["round"] });
   });
 });

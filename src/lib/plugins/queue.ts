@@ -14,7 +14,11 @@
  *   that does not: such a question goes before every one that yields, and
  *   where one that yields is on the worker as it is asked, that worker is
  *   stopped and the one it was on is asked again after - the same question,
- *   so the same answer (a round's draw gives the same set).
+ *   so the same answer (a round's draw gives the same set). Taken back, it
+ *   waits a moment (`YIELD_HOLD_MS`) after each answer to one that does not
+ *   yield, so that the next of those - a making's first look after its
+ *   stereoisomers, its first round after its look - goes before it without
+ *   the worker stopped again.
  * - **The worker gone of itself**: what it was on and what waits fail,
  *   saying why. **Its start failed**: what waits fails, saying why.
  */
@@ -23,8 +27,18 @@ import type { Asked, Watch } from "../calc/client";
 /** A worker as its queue has it: started and ready - handed a question's line, or stopped (its lines from then on heard by no one). */
 export type QueueWorker = { send(line: string): unknown; stop(): void };
 
+/**
+ * How long a question taken back to give way waits after an answer to one that does not yield, for the next of those to be asked:
+ * longer than the page takes between one such question of a 3D structure's making and its next, which is the page's own work.
+ */
+export const YIELD_HOLD_MS = 2_000;
+
 export class WorkerQueue {
   private waiting: Asked[] = [];
+  /** Those taken back to give way, by id, and when one that does not yield was last let go of; what holds them back meanwhile. */
+  private readonly takenBack = new Set<number>();
+  private firstAt = -Infinity;
+  private hold: ReturnType<typeof setTimeout> | null = null;
   private on: Asked | null = null;
   private worker: QueueWorker | null = null;
   private starting: Promise<QueueWorker> | null = null;
@@ -67,6 +81,7 @@ export class WorkerQueue {
     if (!q.yields && this.on?.yields) {
       const back = this.on;
       this.on = null;
+      this.takenBack.add(back.id);
       back.paused();
       this.waiting.unshift(back);
       this.stopWorker();
@@ -78,8 +93,8 @@ export class WorkerQueue {
   /** Answered: the next handed over. */
   settled(id: number): void {
     this.watch?.settled(id);
-    if (this.on?.id === id) this.on = null;
-    else this.waiting = this.waiting.filter((q) => q.id !== id);
+    if (this.on?.id === id) this.done();
+    else this.drop(id);
     this.next();
   }
 
@@ -118,6 +133,9 @@ export class WorkerQueue {
   close(): Promise<void> {
     this.closed = true;
     this.waiting = [];
+    this.takenBack.clear();
+    if (this.hold) clearTimeout(this.hold);
+    this.hold = null;
     this.on = null;
     this.starting = null;
     return Promise.resolve(this.stopWorker()).then(() => undefined);
@@ -125,10 +143,22 @@ export class WorkerQueue {
 
   private letGo(id: number): void {
     if (this.on?.id === id) {
-      this.on = null;
+      this.done();
       this.stopWorker();
       this.next();
-    } else this.waiting = this.waiting.filter((q) => q.id !== id);
+    } else this.drop(id);
+  }
+
+  /** The one handed over, done with: where it does not yield, those taken back held a moment longer. */
+  private done(): void {
+    if (this.on && !this.on.yields) this.firstAt = Date.now();
+    if (this.on) this.takenBack.delete(this.on.id);
+    this.on = null;
+  }
+
+  private drop(id: number): void {
+    this.waiting = this.waiting.filter((q) => q.id !== id);
+    this.takenBack.delete(id);
   }
 
   private stopWorker(): unknown {
@@ -143,6 +173,7 @@ export class WorkerQueue {
     const all = [...(this.on ? [this.on] : []), ...this.waiting];
     this.on = null;
     this.waiting = [];
+    this.takenBack.clear();
     for (const q of all) {
       this.watch?.settled(q.id);
       q.fail(why);
@@ -157,6 +188,15 @@ export class WorkerQueue {
       return;
     }
     const k = Math.max(0, this.waiting.findIndex((q) => !q.yields));
+    // (one taken back to give way, none that does not yield waiting: held a moment after the last of those, for the next)
+    const left = this.firstAt + YIELD_HOLD_MS - Date.now();
+    if (this.takenBack.has(this.waiting[k].id) && left > 0) {
+      this.hold ??= setTimeout(() => {
+        this.hold = null;
+        this.next();
+      }, left);
+      return;
+    }
     const [q] = this.waiting.splice(k, 1);
     this.on = q;
     q.begun(this.worker.send(q.line));

@@ -1024,8 +1024,16 @@ fills.
   computes itself - are asked of a second worker, the same program, started
   the first time one is asked; all else is asked of the first. A SMILES put
   down while conformers are made for a large molecule is answered at once,
-  by the first. Each worker answers its own requests in the order asked: a
-  second 3D structure waits its turn behind the first. The plugin says
+  by the first. Each worker answers its own requests in the order asked,
+  but for a search's rounds after its first: those give way to what
+  another 3D structure asks before its first picture - its stereoisomers,
+  its first look or first round - which goes before them. Where such a
+  round is on the worker, the worker is stopped and started again, and the
+  round is asked again after, the same request: the same draw, so the same
+  conformers (`lib/plugins/queue.ts`). It is asked again a moment after the
+  last of those is answered, so that the next of them - the first look after
+  the stereoisomers, the first round after the look - goes before it
+  without the worker stopped again. The plugin says
   which of its requests take long in its manifest (`long`); one that does
   not say is taken to be as Meno's own table has it (`lib/plugins/long.ts`).
   A plugin whose requests are all of one kind - one that fills no role but

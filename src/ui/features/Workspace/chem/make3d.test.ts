@@ -664,6 +664,27 @@ describe("conformers made for the page", () => {
     expect(grown[grown.length - 1]).toBe(last);
   });
 
+  it("growing: asks each round after the first as one that gives way to another 3D structure's first - the first round, and a look, never", async () => {
+    const roundOf = (draw: number): Conformers =>
+      draw < 3 ? { ...answer, frames: [answer.frames[0], answer.frames[0].map((v, i) => (i === 13 ? v + 0.6 * (draw + 1) : v))], energies: [-0.001, 0.0005 + draw * 0.0001] } : answer;
+    const stereo = { request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [] } : Promise.reject(new Error(`no ${op} here`))) } as unknown as ChemClient;
+    const asked: [unknown, unknown][] = [];
+    const chem = {
+      request: async (_op: string, args: Record<string, unknown>, ask: { yields?: boolean }) => (asked.push([args.draw, !!ask.yields]), { isomers: [roundOf(Number(args.draw))] }),
+    } as unknown as ChemClient;
+    const [block] = blocksOf(ethanol, [12]);
+    const growth = await conformersGrowing(chem, stereo, block, "one", {}, { calculations: {} }, { window: 3, first: 10, most: MOST_CONFORMERS }, () => false, growingJudge, 2);
+    await growth.rest(() => {});
+    expect(asked).toEqual([
+      [0, false],
+      [0, false],
+      [1, true],
+      [2, true],
+      [3, true],
+      [4, true],
+    ]);
+  });
+
   it("growing, with a first look: a few of the first round's own draw shown at once, then each round as without it - the look neither judged nor counted", async () => {
     // (as above: each draw two conformers, then each round one new one, then none new - a first look of k, the first k of the round's own draw)
     const roundOf = (draw: number): Conformers =>

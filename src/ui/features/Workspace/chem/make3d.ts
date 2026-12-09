@@ -975,7 +975,9 @@ export async function conformersGrowing(
   const start = async (molblock: string, iso: Configuration, reflect: boolean, own?: Live["w"], r: PageRounds = rounds, onto?: readonly number[]): Promise<Live> => {
     const asked = metalHoldsOf(molblock);
     const ask = async (n: number, draw: number) => {
-      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
+      // (a round after the first gives way to what another 3D structure asks before its first picture - its stereoisomers, its first
+      //  look or round - and is asked again after: the same draw, so the same set - lib/plugins/queue)
+      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
       return c as Conformers;
     };

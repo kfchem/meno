@@ -687,6 +687,11 @@ Taken on 2026-10-13:
     parts searched alone. Stop while a first round runs ends the search
     there, the look kept as what it brought; an undo takes the whole
     making away.
+  - Another 3D structure asked while a search goes on ends that search
+    after its round in hand, what it brought kept; but its first picture
+    does not wait for that round: the round gives way, and is begun again
+    after the new one's first round, the same draw, so it brings the same
+    conformers.
   - Until the chemist picks a conformer, the lowest found so far is
     shown: where a round finds a lower one, the molecule goes to it by
     the same eased step as a press on the chip's bars, and the chip reads

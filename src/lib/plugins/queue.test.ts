@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Asked } from "../calc/client";
-import { WorkerQueue, type QueueWorker } from "./queue";
+import { WorkerQueue, YIELD_HOLD_MS, type QueueWorker } from "./queue";
 
 /** Workers as the test starts them: what each was handed, whether it was stopped; a start held till the test lets it go. */
 function workers() {
@@ -136,6 +136,45 @@ describe("a worker's queue on the host", () => {
     queue.settled(1);
     expect(queue.idle()).toBe(true);
     expect(w.made[0].stopped).toBe(true);
+  });
+
+  it("hands a question that does not yield before those that do - stopping the worker on one that does, which is asked again after, the same", async () => {
+    vi.useFakeTimers();
+    try {
+      const w = workers();
+      const queue = new WorkerQueue(w.start);
+      const later = asked(1, { yields: true });
+      const waiting = asked(2, { yields: true });
+      queue.ask(later.q);
+      await w.ready();
+      queue.ask(waiting.q);
+      const first = asked(3);
+      queue.ask(first.q);
+      expect(later.told).toEqual(["begun", "paused"]);
+      expect(w.made[0].stopped).toBe(true);
+      await w.ready();
+      // (the one that does not yield first)
+      expect(w.made[1].sent).toEqual(["q3"]);
+      queue.settled(3);
+      // (the one taken back held a moment, for the next that does not yield - which goes first, nothing stopped)
+      expect(w.made[1].sent).toEqual(["q3"]);
+      await vi.advanceTimersByTimeAsync(YIELD_HOLD_MS / 2);
+      queue.ask(asked(4).q);
+      expect(w.made[1].sent).toEqual(["q3", "q4"]);
+      queue.settled(4);
+      await vi.advanceTimersByTimeAsync(YIELD_HOLD_MS);
+      // (then those that yield, in the order asked, the one taken back asked again as it was)
+      expect(w.made[1].sent).toEqual(["q3", "q4", "q1"]);
+      expect(later.told).toEqual(["begun", "paused", "begun"]);
+      queue.settled(1);
+      expect(w.made[1].sent).toEqual(["q3", "q4", "q1", "q2"]);
+      expect(w.made[1].stopped).toBe(false);
+      // (one that yields asked while another that yields is on the worker: waits its turn, stopping nothing)
+      queue.ask(asked(5, { yields: true }).q);
+      expect(w.made[1].stopped).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("tells its watch each question it holds and lets go of", async () => {
