@@ -714,11 +714,12 @@ function assign(
   }
   if (k === 1) return [[children[0], carryOn]];
   // At an alpha carbon the backbone carries on, N to C(=O) or back, and the
-  // side chain branches off - however much heavier the side chain is. Which
-  // carbon is an acid's C=O, and which neighbour carries the backbone on, is
-  // the core's (lib/chem/perception/acyls, residues).
-  const next = backboneOnward(mol.input, mol.acyls, a, parent, children);
-  const first = next ?? byWeight[0];
+  // side chain branches off - however much heavier the side chain is; reached
+  // from its side chain, on to its C(=O), its N branching. Which carbon is an
+  // alpha carbon, and which neighbour carries the backbone on from whichever
+  // it was reached by, is the core's (lib/chem/perception/residues).
+  const next = backboneOnward(mol.residues, a, parent);
+  const first = next != null && children.includes(next) ? next : byWeight[0];
   const second = children.find((c) => c !== first)!;
   return [
     [first, carryOn],
