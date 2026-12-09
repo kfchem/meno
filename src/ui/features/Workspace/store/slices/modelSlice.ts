@@ -1084,6 +1084,10 @@ export const createModelSlice = (
     doc.edit("change electron arrow", (d) => ops.updatePush(d, id, patch), gesture ? gestureStep(`push:${id}:${gesture}`) : undefined);
   },
 
+  dropPushChange: (id: number, gesture: string) => {
+    doc.drop(`push:${id}:${gesture}`);
+  },
+
   removePush: (id: number) => {
     if (doc.edit("delete electron arrow", (d) => ops.removePush(d, id)))
       set((prev: EditorState) => (prev.hoveredPush === id ? { ...prev, hoveredPush: null } : prev));

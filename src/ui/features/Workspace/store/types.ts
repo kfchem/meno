@@ -1659,6 +1659,8 @@ export type EditorState = {
   /** An electron-pushing arrow added, as one step; its id. */
   addPush: (from: PushEnd, to: PushEnd, half: boolean) => number;
   /** An electron-pushing arrow changed - its head, its bend (null: as Meno bends it), its ends, its lone pair - a run of changes in one gesture one step. */
+  /** A bend let go: the arrow back as it was at the press (Escape). */
+  dropPushChange: (id: number, gesture: string) => void;
   updatePush: (id: number, patch: { half?: boolean; bend?: PushArrow["bend"] | null; from?: PushEnd; to?: PushEnd; noPair?: boolean; fromPair?: boolean }, gesture?: string) => void;
   removePush: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
