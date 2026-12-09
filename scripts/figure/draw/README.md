@@ -18,7 +18,9 @@ From the repository's root, with the dependencies installed (`npm install`):
 (on Windows' command prompt: `set MENO_DRAW_MANIFEST=path\to\manifest.json`, then
 the `npm` line). It runs under Vitest, as the round trip's stages do, so that the
 app's modules load as they do in its tests. Each figure is written as
-`<name>.svg` in the manifest's `out` folder.
+`<name>.svg` in the manifest's `out` folder. As in Export, each SVG carries the
+letters it uses of the typefaces Meno ships (IBM Plex Sans), so it looks the
+same on a computer without them.
 
 ## The manifest
 
