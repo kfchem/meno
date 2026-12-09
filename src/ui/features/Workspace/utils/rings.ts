@@ -1,4 +1,5 @@
 import { smallestRings } from "../../../../lib/layout/rings";
+import { ringStands } from "../../../../lib/chem/reference";
 import type { Model, RingFills } from "../store/types";
 
 /**
@@ -65,14 +66,11 @@ export function ringAt(model: Model, p: P): string | null {
 /**
  * Whether the ring a key names is still in the drawing: its atoms there,
  * and a ring among them - not undone away, its closing bond not broken.
- * Worked out on those atoms alone, so it costs nothing on a large drawing.
+ * Worked out on those atoms alone, so it costs nothing on a large drawing:
+ * the rule a reference to a ring is kept by (lib/chem/reference `ringStands`).
  */
 export function ringThere(model: Model, key: string): boolean {
-  const ids = new Set(key.split("-").map(Number));
-  const atoms = model.atoms.filter((a) => ids.has(a.id));
-  if (atoms.length !== ids.size) return false;
-  const bonds = model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b));
-  return ringsOf({ ...model, atoms, bonds }).some((r) => r.key === key);
+  return ringStands(key.split("-").map(Number), model);
 }
 
 /** The rings all of whose atoms are among `ids`, by key. */
