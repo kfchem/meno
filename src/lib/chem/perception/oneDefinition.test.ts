@@ -37,6 +37,8 @@ export const CONCEPTS: Record<string, RegExp> = {
   symmetry: /^(?:export )?(?:function|const) (symmetryClasses|symmetryOrbits|canonicalRanks|canonicalText|canonicalWritten|canonicalSearched|settleBudget|withStereo|isomorphisms|coreMatches|matchedAtoms)\b/,
   // which atoms of three keep a configuration by their lone pair, and which have one (perception/stereo/lonePairs.ts)
   "lone pair": /^(?:export )?(?:function|const) (lonePairCentres|lonePairOfThree|lonePairs|pyramidal|protonatedAmineHeld)\b/,
+  // how many lone pairs an atom has, from its valence electrons, charge, bonds and unpaired electrons (perception/lonePairs.ts `lonePairsAt`)
+  "lone pair count": /^(?:export )?(?:function|const) (lonePairsAt|electronsBonded|hasLonePair|MAIN_GROUP_ELECTRONS|twoLonePairsOnFour)\b/,
   // an atom's hydrogens that are no atoms of their own, counted over its bonds (perception/hydrogens.ts `hydrogenCounts`)
   "hydrogen count": /^(?:export )?(?:function|const) (implicitOf|hydrogensOf|undrawnHydrogens|hydrogenCounts)\b/,
   // a plain hydrogen, the one test, and the one fold of them into the atoms they are on (perception/fold.ts)
@@ -82,7 +84,10 @@ export const STILL_APART: Copy[] = [
   // valence tables: one count, one table (hydrogens and valence)
   { concept: "valence", file: "lib/figure/read.ts", name: "BONDS_LEFT", part: 12 },
   // the lone pair: the CIP's own count stands apart by design
-  { concept: "lone pair", file: "lib/chem/cip/prepare.ts", name: "lonePairs", part: "14 B", why: "the conventions' count, for describing a configuration given (a carbanion's lone pair counted with its charge, its fourth place a phantom): not which atoms keep one - the core's rule would refuse a carbanion's label (cip.test.ts)" },
+  { concept: "lone pair", file: "lib/chem/cip/prepare.ts", name: "lonePairs", part: "14 B", why: "the conventions' count, for describing a configuration given (a carbanion's lone pair counted with its charge, its fourth place a phantom): not which atoms keep one - the core's rule would refuse a carbanion's label (cip.test.ts); asked of the core's count (lonePairsAt) of the atom as the conventions leave it" },
+  // the count of lone pairs: the layout's table and test, onto the core's count with the layout's own callers
+  { concept: "lone pair count", file: "lib/layout/perceive.ts", name: "MAIN_GROUP_ELECTRONS", part: "to move", why: "the layout's own table of valence electrons, for twoLonePairsOnFour: goes once that asks the core's count (At and Rn, which only this table holds, added to the core's first)" },
+  { concept: "lone pair count", file: "lib/layout/perceive.ts", name: "twoLonePairsOnFour", part: "to move", why: "whether an atom of four bonds keeps two lone pairs, for the layout's angles: to be asked of the core's count (lonePairsAt) with its callers" },
   // the hydrogen count: each onto the core's one count, in its file's queue (the order's section 4)
   { concept: "hydrogen count", file: "lib/chem/protonation.ts", name: "hydrogensOf", part: "stays", why: "a question of its own: the hydrogens a site can hold with and without its bonds to metals (each form offered), a P and an S at their higher valences where the bonds pass the lower (an H-phosphonate's P-H, which the core's count does not give: for the chemistry check, part 12's fixes)" },
   { concept: "hydrogen count", file: "lib/layout/drawingOf.ts", name: "undrawnHydrogens", part: "stays", why: "a drawing's count, the page's and a figure's structure's: a valence a file sets on the atom first, else the core's hydrogenCounts (part 12c)" },
@@ -182,7 +187,7 @@ describe("one definition per concept: the ratchet", () => {
 });
 
 describe("the ratchet's own reading, so that it bites", () => {
-  it("finds a new copy of a concept: a ring search, a metal list, a parity, a type for a centre, the aromatic rule, a hydrogen count, a plain hydrogen, a lone pair's rule, a symmetry search", () => {
+  it("finds a new copy of a concept: a ring search, a metal list, a parity, a type for a centre, the aromatic rule, a hydrogen count, a plain hydrogen, a lone pair's rule and its count, a symmetry search", () => {
     expect(declarationsIn("export function ringThrough(g, a) {}\nconst x = 1;\n", CONCEPTS.rings)).toEqual([{ name: "ringThrough", line: 1 }]);
     expect(declarationsIn("const METALS = new Set([]);\n", CONCEPTS.metals)).toEqual([{ name: "METALS", line: 1 }]);
     expect(declarationsIn("function parity(p: number[]) {}\n", CONCEPTS.parity)).toEqual([{ name: "parity", line: 1 }]);
@@ -190,6 +195,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("export function aromaticAtoms(rings, electrons) {}\nconst MOST_PIXELS = 1;\n", CONCEPTS["aromatic rule"])).toEqual([{ name: "aromaticAtoms", line: 1 }]);
     expect(declarationsIn("export function symmetryOrbits(g) {}\nconst settleBudgets = 1;\n", CONCEPTS.symmetry)).toEqual([{ name: "symmetryOrbits", line: 1 }]);
     expect(declarationsIn("function lonePairs(p, a) {}\nexport function lonePairsIn3d() {}\n", CONCEPTS["lone pair"])).toEqual([{ name: "lonePairs", line: 1 }]);
+    expect(declarationsIn("const PAIRED = new Set([]);\nexport function hasLonePair(a) {}\nexport function lonePairsOn(a) {}\n", CONCEPTS["lone pair count"])).toEqual([{ name: "hasLonePair", line: 2 }]);
     expect(declarationsIn("function implicitOf(atoms, bonds) {}\nconst hydrogensOfThem = 1;\n", CONCEPTS["hydrogen count"])).toEqual([{ name: "implicitOf", line: 1 }]);
     expect(declarationsIn("const isPlainH = (a) => a.el === 'H';\nconst plainHydrogens = 1;\n", CONCEPTS["plain hydrogen"])).toEqual([{ name: "isPlainH", line: 1 }]);
     expect(declarationsIn("function aromaticRing(ring) {}\nconst isFlatter = 1;\n", CONCEPTS["aromatic tests"])).toEqual([{ name: "aromaticRing", line: 1 }]);
