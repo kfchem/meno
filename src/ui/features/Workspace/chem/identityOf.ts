@@ -165,9 +165,11 @@ export function withGroups(input: IdentityInput, part: Model): IdentityInput {
  * is written by its label or drawn out. Not laid out among the drawing, as
  * *Expand abbreviation* lays it out: only what each configuration says is
  * read from where atoms are, and turned whole a group's say the same. A
- * label Meno does not know stays as it is.
+ * label Meno does not know stays as it is. `from`, where given, is told
+ * each atom drawn out of a label, by its id, the label's atom's id: the
+ * atom it is drawn in on the page.
  */
-export function labelsDrawnOut(part: Model): Model {
+export function labelsDrawnOut(part: Model, from?: Map<number, number>): Model {
   if (!part.atoms.some((a) => a.abbrev || !isElementSymbol(a.el))) return part;
   let next = -1;
   const atoms: Model["atoms"] = [];
@@ -204,6 +206,7 @@ export function labelsDrawnOut(part: Model): Model {
     }
     const head = s.attach[0] ?? 0;
     const ids = s.atoms.map((_, k) => (k === head ? a.id : next--));
+    for (const id of ids) if (id !== a.id) from?.set(id, a.id);
     s.atoms.forEach(({ x, y, ...chem }, k) => atoms.push({ ...chem, id: ids[k], x: a.x + x, y: a.y + y, r: a.r }));
     for (const b of s.bonds) {
       const { a1, a2, endpoints, narrow, ...rest } = b;

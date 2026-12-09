@@ -53,7 +53,18 @@ describe("a tetrahedral centre written with its @ or @@ (OpenSMILES)", () => {
     expect(written("NC(C)C(=O)O")).toBe("NC(C)C(=O)O");
     const s = readSmiles("N[C@@H](C)C(=O)O");
     const atoms = out(s).map((a, i) => (i === 1 ? { ...a, tetra: { neighbours: [0, 2, 4, -1], volume: 1 as const } } : a));
-    expect(smilesWritten(atoms, s.bonds, 0)).toEqual({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+    expect(smilesWritten(atoms, s.bonds, 0)).toMatchObject({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+  });
+});
+
+describe("the atoms in the order the text writes them (smilesWritten `order`)", () => {
+  it("gives each atom once, by index, as the text comes to it: a branch's where the branch is written, a ring's last atom before its closing digit", () => {
+    // (L-alanine read N, C2, CH3, C, O, O - written from its methyl: CH3, C2, then the branch N, then the carboxyl)
+    const ala = readSmiles("N[C@@H](C)C(=O)O");
+    expect(smilesWritten(out(ala), ala.bonds, 2)).toMatchObject({ text: "C[C@H](N)C(=O)O", order: [2, 1, 0, 3, 4, 5] });
+    // (2-methyloxane read O1, C, C, C, C, C2, CH3 - written from its methyl, round the ring from C2 to the O that closes it)
+    const oxane = readSmiles("O1CCCC[C@@H]1C");
+    expect(smilesWritten(out(oxane), oxane.bonds, 6)).toMatchObject({ text: "C[C@H]1CCCCO1", order: [6, 5, 4, 3, 2, 1, 0] });
   });
 });
 
@@ -149,12 +160,12 @@ describe("centres drawn in an AND or OR group", () => {
   //  state neither, so it gets no mark and is said; a centre beside it drawn absolute is the same in every member, and keeps its)
   it("writes a grouped centre with no mark, and says so", () => {
     const s = readSmiles("N[C@@H](C)C(=O)O");
-    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1] }] })).toEqual({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1] }] })).toMatchObject({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
   });
   it("keeps an absolute centre's mark beside a grouped one, and leaves a group of two unmarked", () => {
     const s = readSmiles("C[C@@H](O)[C@H](F)CC");
-    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [3] }] })).toEqual({ text: "C[C@@H](O)C(F)CC", unwritten: { centres: [3], bonds: [] } });
-    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1, 3] }] })).toEqual({ text: "CC(O)C(F)CC", unwritten: { centres: [1, 3], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [3] }] })).toMatchObject({ text: "C[C@@H](O)C(F)CC", unwritten: { centres: [3], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { groups: [{ atoms: [1, 3] }] })).toMatchObject({ text: "CC(O)C(F)CC", unwritten: { centres: [1, 3], bonds: [] } });
   });
   it("leaves double bonds as they are: they are not grouped", () => {
     const s = readSmiles("C/C=C/[C@@H](O)CC");
@@ -175,11 +186,11 @@ describe("the read-back takes out a mark that does not read as given", () => {
   };
   it("writes a centre that reads back otherwise with no mark", () => {
     const s = readSmiles("N[C@@H](C)C(=O)O");
-    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toEqual({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toMatchObject({ text: "NC(C)C(=O)O", unwritten: { centres: [1], bonds: [] } });
   });
   it("writes a double bond that reads back otherwise with no mark, and ends", () => {
     const s = readSmiles("F/C=C/[C@@H](O)C");
-    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toEqual({ text: "FC=CC(O)C", unwritten: { centres: [3], bonds: [1] } });
+    expect(smilesWritten(out(s), s.bonds, 0, { readBack: turned })).toMatchObject({ text: "FC=CC(O)C", unwritten: { centres: [3], bonds: [1] } });
   });
 });
 
