@@ -63,8 +63,11 @@ function bondType(b: WriterBond): number {
 
 /**
  * The bonds as a MOL file lists them: 1-based atoms, the first of a wedge its
- * narrow end - the stereocentre, as the drawing has it - and the first of a
- * wavy bond or a dative one where the drawing starts it.
+ * narrow end - the stereocentre, as the drawing has it - the first of a
+ * wavy bond or a dative one where the drawing starts it, and the first of a
+ * coordination bond between a metal and an atom of no metal that atom, the
+ * one that lends the pair (molecule `ParsedBond`), whichever way it was
+ * drawn - a multi-centre one (ENDPTS) as it is made.
  */
 function rows(model: WriterModel, index: Map<number, number>): Row[] {
   const deg = new Map<number, number>();
@@ -89,6 +92,8 @@ function rows(model: WriterModel, index: Map<number, number>): Row[] {
       );
     } else if (stereo === "wavy") {
       first = (deg.get(i) ?? 0) >= (deg.get(j) ?? 0) ? i : j;
+    } else if (b.coordination && !b.dative && !b.endpoints?.length && metal.has(model.atoms[i].el) !== metal.has(model.atoms[j].el)) {
+      first = metal.has(model.atoms[i].el) ? j : i;
     }
     const second = first === i ? j : i;
     // ("either" is a double bond's alone: cis or trans not known)
@@ -216,8 +221,9 @@ function prepared(model: WriterModel): { model: WriterModel; sups: Sup[]; aliase
       if (b.narrow === a.id) b.narrow = to;
       const pi = structure.haptic?.find((h) => h.star === at);
       if (pi) Object.assign(b, { endpoints: pi.atoms.map((e) => ids[e]), attach: "all", coordination: true });
-      // (a donor that lends its pair to an atom that takes one: a coordination bond; to any other, the bond as drawn)
-      else if (structure.lends?.[k] && !b.dative && takesLabelPair(other)) Object.assign(b, { coordination: true });
+      // (a donor that lends its pair to an atom that takes one: a coordination bond, from the donor's atom, as a file's coordination
+      //  bond is written (molecule `ParsedBond`) whichever way it was drawn; to any other, the bond as drawn)
+      else if (structure.lends?.[k] && !b.dative && takesLabelPair(other)) Object.assign(b, { coordination: true, a: to, b: b.a === to ? b.b : b.a });
     });
     // (a ligand bound through more pi systems than it is drawn with bonds - cod, nbd: two C=C - bonded to a metal by one:
     // bound through each of them all the same, to that metal, a star left with no bond being no atom of anything)

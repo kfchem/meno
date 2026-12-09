@@ -49,13 +49,15 @@ describe("a ligand label's bond", () => {
     expect(takesLabelPair({ el: "Et" })).toBe(false);
   });
 
-  it("to a metal is a coordination bond still: Pd-PPh3", () => {
-    expect(bondLines(model([[1, "Pd"], [2, "PPh3"]], [[1, 2, 1]]))[0]).toBe("1 9 1 2 DISP=COORD");
+  it("to a metal is a coordination bond still, written from the P that lends its pair, whichever way it was drawn: Pd-PPh3", () => {
+    expect(bondLines(model([[1, "Pd"], [2, "PPh3"]], [[1, 2, 1]]))[0]).toBe("1 9 2 1 DISP=COORD");
+    expect(bondLines(model([[1, "PPh3"], [2, "Pd"]], [[1, 2, 1]]))[0]).toBe("1 9 1 2 DISP=COORD");
+    expect(bondLines(model([[1, "Pd"], [2, "py"]], [[1, 2, 1]]))[0]).toBe("1 9 2 1 DISP=COORD");
   });
 
-  it("to boron is a coordination bond still: Ph3P->BH3 drawn without charges", () => {
+  it("to boron is a coordination bond still, from the P: Ph3P->BH3 drawn without charges", () => {
     const m = model([[1, "B"], [2, "PPh3"]], [[1, 2, 1]]);
-    expect(bondLines(m)[0]).toBe("1 9 1 2 DISP=COORD");
+    expect(bondLines(m)[0]).toBe("1 9 2 1 DISP=COORD");
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
