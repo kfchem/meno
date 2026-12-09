@@ -13,10 +13,11 @@ manifest's fields may change** from one version of Meno to the next.
 
 From the repository's root, with the dependencies installed (`npm install`):
 
-    MENO_DRAW_MANIFEST=path/to/manifest.json npm run draw-figures
+    npm run draw-figures -- path/to/manifest.json
 
-(on Windows' command prompt: `set MENO_DRAW_MANIFEST=path\to\manifest.json`, then
-the `npm` line). It runs under Vitest, as the round trip's stages do, so that the
+The path is taken from where the line is typed; the run ends with status 0
+where it went well, otherwise not 0, with the reason written. The environment
+variable `MENO_DRAW_MANIFEST` still works where no path is given. It runs under Vitest, as the round trip's stages do, so that the
 app's modules load as they do in its tests. Each figure is written as
 `<name>.svg` in the manifest's `out` folder. As in Export, each SVG carries the
 letters it uses of the typefaces Meno ships (IBM Plex Sans), so it looks the
