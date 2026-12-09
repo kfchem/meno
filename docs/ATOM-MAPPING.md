@@ -481,6 +481,12 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   which bonds change is the whole map's to say. What needs every atom paired
   is not offered for a partial map, and says why: *Export reaction in 3D*,
   the RXN file's numbers, a workflow's *Mapped*.
+  - Each reactant atom paired shows the number it has among all the
+    reactants' atoms, paired or not: the numbers have gaps where the
+    unpaired atoms stand, and no atom ever shows another's number.
+  - A partial map may set an atom against one of another element (an
+    iodine against a carbon). That is no pair: both atoms are left without
+    a number and named as not mapped (`chem/atomMap`, `pairedOf`).
 - **Changed since: it fails closed.** An edit to the drawing of a mapped
   reaction (an atom, a bond, a charge) takes the map's numbers and reacting
   centres off it in the same step: numbers that no longer match the
@@ -501,6 +507,23 @@ offers *Atom map*.
   is one structure of several parts (docs/EDITOR-2D.md, *One structure of
   several parts*): made one first, it is one side, its parts set side by
   side in 3D.
+- **A drawn reaction selected whole is mapped as its reaction.** Where the
+  structure right-clicked is a reactant or a product of an arrow that means
+  a reaction, and every structure of that arrow's two sides is selected,
+  *Atom map* maps that reaction as the arrow's own menu does (*On a drawn
+  scheme*): its reactants together onto its products together, the map kept
+  on the arrow. Its structures are never mapped each onto the one
+  right-clicked: cyclohexanol + iodoethane -> the ethyl ether + HI is one
+  reaction, not three maps onto cyclohexanol. Reagents over or under the
+  arrow, and anything else selected, are not of it. Where the structure
+  right-clicked is of two arrows' reactions, both selected (the middle of
+  A -> B -> C), the drawing does not say which is meant, and the structures
+  are mapped as Before and Afters (`chem/atomMap`, `reactionSelected`).
+- **One numbering of Before.** Before's numbers are its own: each of its
+  atoms has the same number in every map made of it. A map that pairs only
+  some of its atoms numbers those with their numbers in the whole, so the
+  maps of one Before onto several Afters, shown together, never give one
+  atom two numbers or two atoms one.
 - **Each in 3D, on the page.** A structure with no molecule in 3D of its own
   is given one first, beside it, as *3D structure* makes one (one
   conformer). A mapped drawing so keeps its 3D. Then each side is mapped as a

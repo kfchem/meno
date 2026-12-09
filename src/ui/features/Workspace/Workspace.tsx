@@ -267,7 +267,7 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, unpairedSaid } from "./chem/atomMap";
+import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
 import { conformerPairs, conformersSaid } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
@@ -3202,8 +3202,18 @@ function WorkspaceContent({
             const standing = first ? (mapStanding({ atomMap: first.map }, st.model) as Exclude<ReturnType<typeof mapStanding>, "refused">) : "none";
             if (!makes && (!first || standing === "none")) return undefined;
             const ids = maps.map((m) => m.id);
+            // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
+            //  together onto the products together - chem/atomMap `reactionSelected`)
+            const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked) : null;
             return {
-              ...(makes ? { onMake: () => void atomMaps.makeStructureMaps([...before], afters, (atoms) => build3d(blocksOf(store.getState().model, atoms), "one")) } : {}),
+              ...(makes
+                ? {
+                    onMake:
+                      reaction != null
+                        ? () => void atomMaps.makeAtomMap(reaction)
+                        : () => void atomMaps.makeStructureMaps([...before], afters, (atoms) => build3d(blocksOf(store.getState().model, atoms), "one")),
+                  }
+                : {}),
               ...(first && standing !== "none"
                 ? {
                     held: {
