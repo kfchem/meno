@@ -211,8 +211,10 @@ const namesSaid = (names: readonly string[]) => (names.length < 2 ? (names[0] ??
  * "Nothing came in"; of a step of several inputs, into which: "Nothing came
  * into Reference". None - the step runs, or fails, as ever - where no input
  * is so; where an empty one is a set no step gave, or one whose step has
- * not run ok; and for Merge with the other input not empty, which takes
- * that one's entries (`runMenoPair`).
+ * not run ok; for Merge with the other input not empty, which takes
+ * that one's entries (`runMenoPair`); and for *Pass the side with fewer*,
+ * which says itself what passes of a side nothing came into, and fails
+ * where nothing passes at all (structureSteps `fewerSideSet`).
  */
 export function emptyIn(doc: WorkspaceDocument, step: WorkflowStep, by: string): string | null {
   const ports = inputsFor(step.kind, by);
@@ -236,7 +238,7 @@ export function emptyIn(doc: WorkspaceDocument, step: WorkflowStep, by: string):
     if (sources.some(({ set }) => !set.made || stepOf(doc, set.made.step)?.ran?.ok !== true)) return null;
     empty.push(port.name);
   }
-  if (!empty.length || (step.kind === "merge" && full)) return null;
+  if (!empty.length || (step.kind === "merge" && full) || step.kind === "fewer-side") return null;
   return several ? `Nothing came into ${namesSaid(empty)}` : "Nothing came in";
 }
 
@@ -353,13 +355,18 @@ export function whyNot(doc: WorkspaceDocument, step: WorkflowStep, by: string): 
   if (missing) return missing;
   // (a wired one - optional or not - giving what it takes, by what its set gives, run or not yet: a wire that gives nothing it can use
   //  is never passed as if it were not there, nor as if it gave something)
+  // (Merge's two of one kind: an empty set adds nothing, of no kind - a branch that gave nothing this time, as the way not taken after
+  //  *Pass the side with fewer* is, is never set against the other as a kind: docs/WORKFLOWS.md, *An empty set*)
+  const firstEmpty = step.kind === "merge" && sourcesInto(doc, step.id, first?.id).every(({ set }) => emptyNow(doc, set));
   for (const port of ports.slice(1)) {
     for (const wire of wiresInto(doc, step.id, port.id)) {
       const gives = givesOf(doc, wire.from);
       if (!gives) return `Nothing comes into ${port.name}`;
       if (!isValueKind(gives) || !takenBy(port.takes, gives)) return `${port.name} takes ${port.takes.map((s) => SET_NAMES[s]).join(" or ")}`;
       if (port.id === RESTRAINTS_INPUT.id && gives !== "table") return "Restraints takes a table of restraints, not molecules";
-      if (step.kind === "merge" && gives !== holds) return `${ports[0].name} holds ${SET_NAMES[holds]} and ${port.name} ${SET_NAMES[gives]}: Merge makes one set of two of one kind`;
+      const given = findSet(doc, wire.from.set);
+      if (step.kind === "merge" && gives !== holds && !firstEmpty && !(given && emptyNow(doc, given)))
+        return `${ports[0].name} holds ${SET_NAMES[holds]} and ${port.name} ${SET_NAMES[gives]}: Merge makes one set of two of one kind`;
     }
   }
   if (step.kind === "energy-diagram") return diagramNeeds(doc, step) ?? null;

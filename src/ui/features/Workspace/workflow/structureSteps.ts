@@ -944,8 +944,20 @@ export const FEWER_SIDE_SHARE = 0.25;
  * conformers): within `FEWER_SIDE_SHARE` of their sum, both pass; else only the side with fewer - the rule ConfoTS's own code takes to
  * choose which way its reaction paths run (confots_step1.py, its `path_flag` left "auto"), from the side with fewer conformers kept.
  * "both", "first" and "second" pass those whatever the counts. Its line says both sides' entries per compound and what passed.
+ *
+ * A side nothing came into is not counted: the other passes, unless the step is set to pass the empty side alone, and its line says
+ * which came in empty ("Nothing came into Second: only First passed"). ConfoTS's own code has no such case: it counts each side's
+ * conformers per species, and a side of none is nothing it can divide by. Nothing passing at all - both sides empty, or the side
+ * it is set to pass - fails, saying so: every step after it would have nothing to work on, and a run that goes no further never
+ * reads as done.
  */
 export function fewerSideSet(first: readonly SetEntry[], second: readonly SetEntry[], holds: Holds3D, pass: "auto" | "both" | "first" | "second"): Outcome3D {
+  if (!first.length && !second.length) return { ok: false, said: "Nothing came into First or Second: nothing passed" };
+  if (!first.length || !second.length) {
+    const [none, some] = first.length ? (["Second", "First"] as const) : (["First", "Second"] as const);
+    if (pass === none.toLowerCase()) return { ok: false, said: `Nothing came into ${none}, the side it is set to pass: nothing passed` };
+    return { ok: true, holds, kept: [...first], aside: [...second], said: `Nothing came into ${none}: only ${some} passed` };
+  }
   const perCompound = (es: readonly SetEntry[]) => es.length / new Set(es.map((e) => e.compound)).size;
   const [a, b] = [perCompound(first), perCompound(second)];
   const which: "both" | "first" | "second" = pass !== "auto" ? pass : Math.abs(a - b) / (a + b) < FEWER_SIDE_SHARE ? "both" : a < b ? "first" : "second";
