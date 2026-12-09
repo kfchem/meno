@@ -163,12 +163,11 @@ export function flushesClick(pending: number | null, pressed: number | null): bo
 }
 
 /**
- * Whether a press at `p` on a bond whose ends are `a1` and `a2` (`length`, its drawing's bond length) is the bond's: never where an atom is
- * lit under the pointer (`lit`, the atom the pointer's hover lights there - `atomLitAt`), so that what is lit is what a click, a
- * double-click or a drag acts on, whatever bond's hit area lies under it too; nor within 0.3 of a bond of either of its own ends.
+ * Whether a press on a bond's hit area is the bond's: wherever no atom is lit under the pointer (`lit`, the atom the pointer's hover lights
+ * there - `atomLitAt`, the very test the hover makes), so that what is lit is what a click, a double-click, a drag or a long press acts on:
+ * an atom lit - one of the bond's own ends, or another's standing over its hit area - takes it, and the bond takes it everywhere else on
+ * its hit area, up to the rings its ends light, with no place between that is neither's.
  */
-export function bondTakesPress(a1: { x: number; y: number }, a2: { x: number; y: number }, length: number, p: { x: number; y: number }, lit: number | null): boolean {
-  if (lit != null) return false;
-  const near = 0.3 * length;
-  return Math.hypot(p.x - a1.x, p.y - a1.y) > near && Math.hypot(p.x - a2.x, p.y - a2.y) > near;
+export function bondTakesPress(lit: number | null): boolean {
+  return lit == null;
 }
