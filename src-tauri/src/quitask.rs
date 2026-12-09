@@ -4,7 +4,9 @@
 //! the system's `terminate:`, which ends the process at once: Tauri hears of
 //! none of them (no exit request, no close request), so the page never
 //! gets to ask about work not yet saved. Meno answers the system's
-//! `applicationShouldTerminate:` itself: while the main window is open it
+//! `applicationShouldTerminate:` itself: with nothing unsaved (the page says
+//! so whenever it changes; not told, it counts as unsaved) it lets the quit
+//! go, as ever; with work unsaved and the main window open it
 //! says "not now" and closes that window instead - the page then asks, or
 //! lets it go, exactly as for the close button - and the app ends as the
 //! window is gone (Tauri's own exit, the same as after the close button, so
@@ -25,19 +27,28 @@ pub enum Quit {
     Go,
 }
 
-/// A quit request with the main window open is the window's to answer; with no window there is nothing left to ask.
+/// A quit request with the main window open and work not saved is the window's to answer; with nothing unsaved (or no window) it goes at once, as it always has - a log out or restart is not interrupted for nothing.
 #[cfg(any(target_os = "macos", test))]
-pub fn decide(main_window_open: bool) -> Quit {
-    if main_window_open {
+pub fn decide(main_window_open: bool, unsaved: bool) -> Quit {
+    if main_window_open && unsaved {
         Quit::AskViaWindow
     } else {
         Quit::Go
     }
 }
 
+/// Whether any tab has work not saved, as the page last said. Until it says, it is not known, which counts as unsaved.
+static UNSAVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// The page telling whether any tab has unsaved work, whenever that changes.
+#[tauri::command]
+pub fn unsaved_state(unsaved: bool) {
+    UNSAVED.store(unsaved, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::{decide, Quit};
+    use super::{decide, Quit, UNSAVED};
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Sel};
     use objc2::{ffi, msg_send, sel};
@@ -52,7 +63,7 @@ mod mac {
 
     extern "C-unwind" fn should_terminate(_this: *mut AnyObject, _sel: Sel, _sender: *mut AnyObject) -> usize {
         let Some(app) = APP.get() else { return TERMINATE_NOW };
-        match decide(app.get_webview_window("main").is_some()) {
+        match decide(app.get_webview_window("main").is_some(), UNSAVED.load(std::sync::atomic::Ordering::Relaxed)) {
             Quit::Go => TERMINATE_NOW,
             Quit::AskViaWindow => {
                 if let Some(window) = app.get_webview_window("main") {
@@ -94,12 +105,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_quit_with_the_window_open_is_asked_by_the_window() {
-        assert_eq!(decide(true), Quit::AskViaWindow);
+    fn a_quit_with_unsaved_work_and_the_window_open_is_asked_by_the_window() {
+        assert_eq!(decide(true, true), Quit::AskViaWindow);
+    }
+
+    #[test]
+    fn a_quit_with_nothing_unsaved_goes_at_once() {
+        assert_eq!(decide(true, false), Quit::Go);
     }
 
     #[test]
     fn a_quit_with_no_window_goes_at_once() {
-        assert_eq!(decide(false), Quit::Go);
+        assert_eq!(decide(false, true), Quit::Go);
+        assert_eq!(decide(false, false), Quit::Go);
     }
 }

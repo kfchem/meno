@@ -1344,6 +1344,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // the menu's Undo and Redo greyed where the page has nothing for them (macOS; editmenu.rs)
             editmenu::edit_menu_state,
+            quitask::unsaved_state,
             // the plugins online: the catalogue, and a plugin's files got from it
             catalogue::catalogue_get,
             catalogue::plugin_stage,
