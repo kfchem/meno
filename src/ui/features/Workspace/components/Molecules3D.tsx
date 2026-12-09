@@ -1,4 +1,4 @@
-import { addAfterEffect, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,8 @@ import { hiddenInStacks, placeInStack, STACK_SWAP_MS } from "../utils/stacks";
 import { stepTurnsOnce, stopTurnsOnce, turningOnce } from "../utils/turnOnce";
 import { Remake3D } from "./remake3d";
 import { moleculeHandlers, type MoleculeHandlers } from "../utils/moleculeHandlers";
-import { PageHtmlLayer } from "./coverLayer";
+import ValueChips3D from "./ValueChips3D";
+import { valuesBoardOf, type ValueDrawn } from "./valuesBoard";
 import { linkOf } from "../chem/make3d";
 import { useProtonationMark } from "../chem/protonate";
 import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
@@ -205,13 +206,11 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const turnOf = useCallback((id: number) => store.getState().turns3d[id], [store]);
   const { camera, gl, invalidate } = useThree();
   const dom = gl.domElement as HTMLCanvasElement;
-  // where the measurements' values are put: what the canvas's events are
-  // connected to, as drei's Html has it
-  const connected = useThree((s) => s.events.connected) as HTMLElement | undefined;
-  const valuesHost = useRef<Element | null>(null);
-  // (in the layer the page's HTML goes in, where there is one: PageHtml)
-  const layer = useContext(PageHtmlLayer);
-  valuesHost.current = layer ?? connected ?? dom.parentElement?.parentElement ?? null;
+  // the measurements' values of every molecule, told where each is put
+  // as it is drawn, drawn together (ValueChips3D); and where they were
+  // drawn, for the pointer
+  const board = useMemo(() => valuesBoardOf(dom), [dom]);
+  const valuesDrawn = useRef<ValueDrawn[]>([]);
   // molecules turning on by themselves (utils/coast)
   const spins = useRef(new Map<number, Coast>());
   const gesture = useRef<Gesture | null>(null);
@@ -384,16 +383,15 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     };
 
     // the measurement whose value the pointer is over: its box, as drawn
+    // (ValueChips3D) - the one drawn over the rest, where two meet
     const labelAt = (e: PointerEvent): { id: number; measure: number } | null => {
-      const host = valuesHost.current;
-      if (!host) return null;
-      for (const el of host.querySelectorAll<HTMLElement>("[data-measure3d]")) {
-        const r = el.getBoundingClientRect();
-        if (Number(el.style.opacity || 1) < 0.5) continue;
-        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-          const [id, measure] = (el.dataset.measure3d ?? "").split(":").map(Number);
-          return { id, measure };
-        }
+      const r = dom.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const drawn = valuesDrawn.current;
+      for (let k = drawn.length - 1; k >= 0; k--) {
+        const v = drawn[k];
+        if (v.opacity >= 0.5 && x >= v.x0 && x <= v.x1 && y >= v.y0 && y <= v.y1) return { id: v.molecule, measure: v.measure };
       }
       return null;
     };
@@ -709,16 +707,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
     };
   }, [dom, camera, store, style, invalidate]);
 
-  // the measurements' values kept clear of one another, once every frame is
-  // drawn (and the values placed where their marks are)
-  useEffect(
-    () =>
-      addAfterEffect(() => {
-        if (valuesHost.current) separateValues(valuesHost.current);
-      }),
-    [],
-  );
-
   // the pointer says what a drag does: a molecule selected moves, another
   // turns - Meno's own pointers (theme/cursors)
   // (a measurement's value that can be set, pointed at or dragged across: the
@@ -991,6 +979,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           stereoFont={stereoFont}
         />
       ))}
+      <ValueChips3D board={board} drawn={valuesDrawn} />
     </group>
   );
 }
@@ -1053,49 +1042,6 @@ function held<T>(
 }
 /** What a list opened under a molecule is kept clear of the canvas's edges by, and the molecule too, in pixels. */
 const ROOM_PX = 24;
-
-/** How far apart two values are kept, in pixels, and how many passes it takes to part them. */
-const VALUE_GAP = 2;
-const VALUE_PASSES = 8;
-
-/**
- * The measurements' values on the canvas `host`, parted where they overlap:
- * each moved up or down - half the overlap each way, a few passes over - from
- * where its marks put it. Done afresh from where they are put, so a value
- * that no longer overlaps goes back.
- */
-function separateValues(host: Element) {
-  const els = [...host.querySelectorAll<HTMLElement>("[data-measure3d]")].filter((el) => Number(el.style.opacity || 1) > 0.05);
-  if (!els.length) return;
-  const boxes = els.map((el) => {
-    const r = el.getBoundingClientRect();
-    const was = Number(el.dataset.parted ?? 0);
-    return { el, left: r.left, right: r.right, top: r.top - was, bottom: r.bottom - was, dy: 0 };
-  });
-  boxes.sort((a, b) => a.top + a.bottom - (b.top + b.bottom));
-  for (let pass = 0; pass < VALUE_PASSES; pass++) {
-    let moved = false;
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i];
-        const b = boxes[j];
-        if (a.right <= b.left || b.right <= a.left) continue;
-        const over = a.bottom + a.dy + VALUE_GAP - (b.top + b.dy);
-        if (over <= 0 || b.bottom + b.dy + VALUE_GAP <= a.top + a.dy) continue;
-        a.dy -= over / 2;
-        b.dy += over / 2;
-        moved = true;
-      }
-    }
-    if (!moved) break;
-  }
-  for (const b of boxes) {
-    const dy = Math.round(b.dy * 2) / 2;
-    if (Number(b.el.dataset.parted ?? 0) === dy) continue;
-    b.el.dataset.parted = String(dy);
-    b.el.style.translate = dy ? `0 ${dy}px` : "";
-  }
-}
 
 /** How long a copy takes to split off `from` and go to its place (or back): longer the further, never faster than SPLIT_SPEED bond lengths a second, within SPLIT_LEAST and SPLIT_MOST seconds. */
 function splitSeconds(from: Molecule3D, copy: Molecule3D): number {
