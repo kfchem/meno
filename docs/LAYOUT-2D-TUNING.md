@@ -98,7 +98,16 @@ out off its bisector (`bisectorMisses`), in degrees. A step that cures a
 crowding by turning a group about such an atom leaves them larger; they
 are read of each finished drawing (not of the search's candidates:
 `bends: false` there), and `layout-compare` fails a change that makes
-either larger on any molecule.
+either larger on any molecule. They are not weighed into the search
+because the maintainer ruled that avoiding overlaps comes first: the
+passes run as they always have, and only then does the last step
+(`straightened`, `bendMeter` in `engine.ts`) set each bent atom straight
+where that adds no fault, so a change to it never trades a fault for an
+angle. A label's H in the way (`hydrogensInTheWay`) is counted as a
+fault of the finished drawing too: `layout-compare` also fails a change
+that leaves any molecule with more faults than before - atoms on atoms,
+crossings, atoms on bonds and labels' H's in the way, all counted
+together.
 
 Four options set a draft apart from the final score:
 

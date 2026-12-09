@@ -760,7 +760,10 @@ they hang from.
   a zigzag's corner; only a small ring's own angles excuse it. How far a
   drawing misses the bisector, and how far it bends a trigonal atom in no
   small ring from 120 degrees, is read of it too, and not scored
-  (`bisectorMisses`, `trigonalBends` in `metrics.ts`). Beside a
+  (`bisectorMisses`, `trigonalBends` in `metrics.ts`); where the steps
+  that set a drawing right leave either bent, the last step sets it
+  straight again wherever nothing comes into the way for it (section 5,
+  *The angles, last*). Beside a
   narrow gap between rings - three five-membered rings round one atom
   leave 36 degrees between two of its neighbours - each of the two leans
   its bonds out of the gap, up to 40 degrees and keeping 35 from its own
@@ -1043,6 +1046,49 @@ way a group's bond leaves it is what shows it (tetrodotoxin's, none
 wedged). And the turn that sets a piece square (`squareUp`) is read from
 the drawing before these moves: a label's bond turned to clear another
 does not turn the whole.
+
+A label whose one bond is upright may be written either way, as the
+maintainer ruled: OH or HO, NH2 or H2N. Where its H written after the
+symbol would run into more - atoms, bonds, names, other labels' H's -
+than written before it, it is written before it (`readingsChosen` in
+`metrics.ts`). That moves no atom, so it comes before every move: every
+measure of a drawing reads each such label so, and the finished drawing
+carries the reading out (`Layout2D.reads`) for the page to draw it so.
+Clean-up writes it on the atom (`Atom.reads`), and lets go of a reading
+of its own where a new drawing no longer needs it. A side the chemist
+set is never overridden, and a label on a ring drawn in perspective or
+in depth - a Haworth ring's, a chair's - keeps its own rule.
+
+### The angles, last
+
+The steps above turn a group about an atom where that clears a crowding,
+and so can leave a trigonal atom off 120 degrees or a ring atom's bond out
+off its bisector. Once they are done, and before the piece is set square,
+the last step goes over the atoms the angle instruments read
+(`trigonalBends`, `bisectorMisses`): each more than half a degree off, the
+most bent first (`straightened` in `engine.ts`). It tries the few moves
+that restore the angles - the smaller side turned about the atom the way
+the rule sets it, or both smaller sides; the two branches swapped as they
+are set so; and each side so turned flipped over its own bond - and takes
+one only where the drawing is less bent after it and has no more faults:
+atoms on atoms, bonds crossing, atoms on bonds and labels' H's in the way,
+all counted together, and before them anything it would misstate (a
+double bond turned the other way). Nor may a move crowd the labels more,
+or read more against the way a drawing is read (a sugar's ring O at the
+back and its anomeric carbon on the right, a sugar hung on a macrolide
+seen from the face its carbons number clockwise from, an acid's C=O up):
+a sugar is never turned over to set a bond on its bisector. The faults
+are counted on the drawing as it will be finished - each label on an
+upright bond read the way it reads best, and the H's the flat
+stereocentres will be drawn with standing where they will stand. Avoiding
+overlaps comes first, as the maintainer ruled, so a bend stays only where
+every move that would restore the angles puts something in the way; the
+instruments count what is left. The largest side of an atom never moves, so the way the piece is
+turned is as it was. An atom of a ring system drawn in perspective, in
+depth or by its forms (a cage), of a sugar's chair, of a ring bound
+face-on to a metal or of a propeller's blades is left to its own rule.
+The moves go over the drawing three times at most, as a move taken can
+free another.
 
 A name - a label that is not an element's symbol: OTBS, NHBz, PPh3, as
 Clean-up writes groups by name - takes the room its letters take
@@ -1519,6 +1565,10 @@ its SMILES writes, by a mark of its own.
    right to the end and measured with their stereochemistry drawn as it
    will be (section 6): an H drawn on a centre may find a clear place in
    one and none in the other, its wedge going onto a ring bond instead.
+   Of the one kept, each trigonal atom and each ring atom's bonds out the
+   steps left bent is set straight again where nothing comes into the way
+   for it, an H to be drawn on a centre counted as ink (section 5, *The
+   angles, last*), before the piece is set square.
 6. Set the pieces of a salt or a mixture side by side, the largest first,
    with a bond and a half of paper between one's ink and the next's: a
    label's symbol, its H beside it and its charge count as ink (an OH
