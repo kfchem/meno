@@ -1559,10 +1559,10 @@ describe("the last step straightens a trigonal atom and a ring atom's bonds out,
 describe("the passes keep a drawing clear, and the last step leaves it no more bent than it measures", () => {
   // (avoiding overlaps comes first, as the maintainer ruled: each of these is drawn with nothing in the way - no atom on an atom
   //  or on a bond, no crossing, no label's H in the way - and bent by no more than it is today, in degrees at a trigonal atom and
-  //  off a ring atom's bisector: aspartame's ester carbon and oxytocin's ring stay bent where every move that would set them
-  //  right adds a fault, erythromycin's sugar on its ring where it would turn the sugar over)
+  //  off a ring atom's bisector: oxytocin's ring stays bent where every move that would set it right adds a fault, erythromycin's
+  //  sugar on its ring where it would turn the sugar over; aspartame, grown from its main chain, is bent nowhere)
   const faults = (m: ReturnType<typeof measureLaidOut>) => m.overlaps + m.crossings + m.clashes + m.hydrogensInTheWay;
-  const bent = { Aspartame: [30, 0], POPC: [0, 0], Reserpine: [0, 0], Erythromycin: [0, 60], Oxytocin: [30, 30] } as const;
+  const bent = { Aspartame: [0, 0], POPC: [0, 0], Reserpine: [0, 0], Erythromycin: [0, 60], Oxytocin: [30, 30] } as const;
   const time = { Aspartame: 100, POPC: 420, Reserpine: 230, Erythromycin: 1_500, Oxytocin: 830 } as const;
 
   for (const [name, [trigonal, bisector]] of Object.entries(bent) as [keyof typeof bent, readonly [number, number]][]) {

@@ -887,15 +887,24 @@ one C=O onto the lattice at the other's cost.
     before. Only a C=O is
     counted so: a C=N, a C=C or an S=O branch goes where the rest puts it;
   - peptides from N-terminus to C-terminus, left to right, as their
-    sequences are written, the backbone carrying straight on through each
-    alpha carbon and the side chains branching off; an amino acid then
-    comes out with its side chain on the left, the COOH on the right (C=O
-    up) and the NH2 below. The carbonyl carbon of a residue is an acid's or
-    what an acid makes with an O or an N - an amide's, a lactam's, an
-    ester's, a lactone's - in a ring or not; which carbon is one, and which
-    neighbour of an alpha carbon carries the backbone on, is said once, in
-    the foundation (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and
-    the layout asks it;
+    sequences are written - the N end left of the C end, however the ends
+    hang - the backbone carrying straight on through each alpha carbon and
+    the side chains branching off, whichever side the drawing reaches an
+    alpha carbon from: its N, its carbonyl carbon or its side chain; an
+    amino acid then comes out with its side chain on the left, the COOH on
+    the right (C=O up) and the NH2 below. A peptide of two residues or more
+    whose rings are small ones on its side chains is grown from the middle
+    of its main chain, not from a ring, so that the main chain lies level
+    and the ring hangs from it: aspartame, its NH2 below and its acid's
+    C=O up. The carbonyl carbon of a residue is an acid's or what an acid
+    makes with an O or an N - an amide's, a lactam's, an ester's, a
+    lactone's - in a ring or not; a residue is an alpha carbon with its N
+    and its carbonyl carbon, its side chain the rest of its bonds, joined
+    to the next by a peptide bond, an ester's O (a depsipeptide's) no
+    join. Which carbon is one, which neighbour of an alpha carbon carries
+    the backbone on, and which residues make one run, is said once, in the
+    foundation (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and
+    the layout - its growth and its measure - asks it;
   - sugars (below).
 - **Rings hung on a macrocycle** - the sugars of a macrolide - to its right
   and below it: the aglycone at the upper left, read first.
@@ -1563,8 +1572,10 @@ its SMILES writes, by a mark of its own.
    as its chair, level; a ring bound face-on to a metal, with the metal,
    in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
-   from the middle of its longest chain, placing each bond by the rules of
-   section 2 and choosing among free placements by section 5.
+   from the middle of its longest chain - a peptide whose rings are small
+   ones on its side chains from the middle of its main chain - placing
+   each bond by the rules of section 2 and choosing among free placements
+   by section 5.
 4. Try the frame's orientations and keep the one that reads best by
    section 4, its free choices tried the other way and its parts
    untangled (section 5). Where finished drawings are chosen between - a

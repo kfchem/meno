@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
-import { fattyAcid, lipid, ROW, seen, type Statement } from "./testdata/classStatements";
+import { fattyAcid, lipid, offLevel, ROW, seen, type Seen, type Statement } from "./testdata/classStatements";
 
 // The classes as ruled today, the chains: amino acids, peptides, fatty acids and lipids (see ./classesToday.test.ts for the rulings and
 // the rules they rest on), each statement asserted on main's drawing of the benchmark's molecule, one that does not hold recorded as it
@@ -17,6 +17,17 @@ const aminoAcids = [
   ["L-Cysteine", 1, 2, 3, 5, 0],
 ] as const;
 
+/** The axis of a chain's zigzag - the line through the midpoints of its bonds, fitted - in degrees anticlockwise from the page's right. */
+function axisOf(s: Seen, chain: readonly number[]): number {
+  const mids = chain.slice(1).map((b, i) => s.mid([chain[i], b]));
+  const m = { x: mids.reduce((t, p) => t + p.x, 0) / mids.length, y: mids.reduce((t, p) => t + p.y, 0) / mids.length };
+  let xx = 0;
+  let yy = 0;
+  let xy = 0;
+  for (const p of mids) [xx, yy, xy] = [xx + (p.x - m.x) ** 2, yy + (p.y - m.y) ** 2, xy + (p.x - m.x) * (p.y - m.y)];
+  return (0.5 * Math.atan2(2 * xy, xx - yy) * 180) / Math.PI;
+}
+
 const statements: Statement[] = [
   ...aminoAcids.flatMap(([molecule, ca, c, o, n, side]): Statement[] => [
     { molecule, says: "the carboxyl at the right with its C=O up", holds: (s) => s.right(c, ca) && s.above(o, c) },
@@ -27,6 +38,11 @@ const statements: Statement[] = [
   // carboxyl C). Aspartame, COC(=O)[C@H](CC1=CC=CC=C1)NC(=O)[C@H](CC(=O)O)N: 20 the N end (aspartate's N), 2 the C end (the ester's C).
   { molecule: "Glutathione", says: "N end 19 left, C end 12 right", holds: (s) => s.right(12, 19) },
   { molecule: "Aspartame", says: "N end 20 left, C end 2 right", holds: (s) => s.right(2, 20) },
+  // (and, its main chain the aspartate's N 20, C-alpha 15 and C=O carbon 13, then the phenylalanine's N 12, C-alpha 4 and C=O
+  //  carbon 2: that chain level, the aspartate's NH2 below its C-alpha, its side chain's acid, C 17, with its C=O 18 up)
+  { molecule: "Aspartame", says: "its main chain 20-15-13-12-4-2 level, within 10 degrees", holds: (s) => offLevel(axisOf(s, [20, 15, 13, 12, 4, 2])) < 10 },
+  { molecule: "Aspartame", says: "NH2 20 below its C-alpha 15", holds: (s) => s.above(15, 20) },
+  { molecule: "Aspartame", says: "the acid's C=O 18 up from its carbon 17", holds: (s) => s.above(18, 17) },
   // Fatty acids. Oleic acid, CCCCCCCC/C=C\CCCCCCCC(=O)O: 17 C-1, 18 its =O, 0 C-18, the C=C 8=9. Arachidonic acid,
   // CCCCC/C=C\C/C=C\C/C=C\C/C=C\CCCC(=O)O: 19 C-1, 20 its =O, 0 C-20, the C=C's 5=6, 8=9, 11=12, 14=15.
   ...fattyAcid("Oleic acid", 17, 18, 0, [[8, 9]]),
