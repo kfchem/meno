@@ -18,6 +18,7 @@ import type { Tetrahedral } from "./stereo";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { factsOf } from "../chem/perception/facts";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
+import { isAcidCarbonyl, type Acyls } from "../chem/perception/acyls";
 
 /** The rings drawn as a sugar's ring of a geometry measured with none given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
 const sugarRingsAsked = new WeakMap<readonly Edge[], readonly RingDrawnAsSugar[]>();
@@ -35,6 +36,23 @@ function sugarRingsOf(g: Geometry): readonly RingDrawnAsSugar[] {
   const rings = ringsDrawnAsSugars(graph, factsOf(graph));
   sugarRingsAsked.set(g.edges, rings);
   return rings;
+}
+
+/** The acyl carbons of a geometry measured, by its bonds - kept with them, as its sugar rings are. */
+const acylsAsked = new WeakMap<readonly Edge[], Acyls>();
+
+/** A geometry's acyl carbons, as the core reads them (`Facts.acyls`) of its elements and bonds: none without its elements. */
+function acylsOfGeometry(g: Geometry): Acyls {
+  if (!g.elements) return new Map();
+  const had = acylsAsked.get(g.edges);
+  if (had) return had;
+  const graph = {
+    atoms: g.elements.map((el, i) => ({ el, ...(g.hydrogens ? { hs: g.hydrogens[i] } : {}) })),
+    bonds: g.edges.map(([a, b], i) => ({ a, b, order: g.orders?.[i] ?? 1 })),
+  };
+  const acyls = factsOf(graph).acyls;
+  acylsAsked.set(g.edges, acyls);
+  return acyls;
 }
 
 export type Geometry = {
@@ -1726,19 +1744,16 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
     readingOrder += Math.max(0, wrongWay - rightWay);
     // the backbone of an amino acid or a peptide from N to C, left to
     // right, as sequences are written: at each carbon bearing an N and a
-    // carbonyl carbon, the N to the left of it. Round a cyclic peptide half
-    // must run back, so again only the excess counts.
+    // carbonyl carbon (an acid's, an ester's, an amide's: the core's), the
+    // N to the left of it. Round a cyclic peptide half must run back, so
+    // again only the excess counts.
+    const acyls = acylsOfGeometry(g);
     let forward = 0;
     let backward = 0;
     for (let a = 0; a < n; a++) {
       if (el[a] !== "C") continue;
       const nitrogen = neighbours[a].find((b) => el[b] === "N");
-      const carbonyl = neighbours[a].find(
-        (b) =>
-          el[b] === "C" &&
-          neighbours[b].some((c) => el[c] === "O" && orderAt(b, c) === 2) &&
-          neighbours[b].some((c) => (el[c] === "O" || el[c] === "N") && orderAt(b, c) === 1),
-      );
+      const carbonyl = neighbours[a].find((b) => isAcidCarbonyl(acyls.get(b)));
       if (nitrogen == null || carbonyl == null) continue;
       if (x[nitrogen] < x[carbonyl] - 0.25 * L) forward++;
       else if (x[nitrogen] > x[carbonyl] + 0.25 * L) backward++;
@@ -1752,12 +1767,7 @@ export function layoutMetrics(g: Geometry): LayoutMetrics {
       if ((g.hydrogens?.[a] ?? 0) === 0) continue;
       const alpha = neighbours[a][0];
       if (el[alpha] !== "C" || inRing.has(alpha)) continue;
-      const acid = neighbours[alpha].some(
-        (b) =>
-          el[b] === "C" &&
-          neighbours[b].some((c) => el[c] === "O" && orderAt(b, c) === 2) &&
-          neighbours[b].some((c) => (el[c] === "O" || el[c] === "N") && orderAt(b, c) === 1),
-      );
+      const acid = neighbours[alpha].some((b) => isAcidCarbonyl(acyls.get(b)));
       if (acid && y[a] > y[alpha] - 0.25 * L) readingOrder += 0.5;
     }
     // a ring drawn as a sugar's - a sugar unit, or a saturated ring of five

@@ -9,6 +9,7 @@ import { bridgesToMetal, drawnRoundMetal } from "../chem/perception/elements";
 import type { ChemAtom, ChemBond, ChemGraph } from "../chem/perception/graph";
 import { factsOf } from "../chem/perception/facts";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar, type Sugars } from "../chem/perception/sugars";
+import type { Acyls } from "../chem/perception/acyls";
 import { smallestRings } from "../chem/perception/rings";
 
 export type { CisTrans } from "../chem/perception/stereo/types";
@@ -131,6 +132,8 @@ export type Molecule = {
   sugars: Sugars;
   /** The rings drawn as a sugar's ring, as the core has them (`ringsDrawnAsSugars`): asked once, here, and carried. */
   sugarRings: readonly RingDrawnAsSugar[];
+  /** The acyl carbons and their kinds, as the core has them (`Facts.acyls`): asked once, here, and carried. */
+  acyls: Acyls;
 };
 
 /** A ring bound face-on to a metal through all its atoms, as `Molecule.eta` has it. */
@@ -377,6 +380,7 @@ export function perceive(input: LayoutInput): Molecule {
     pieces,
     sugars: facts.sugars,
     sugarRings: ringsDrawnAsSugars(graph, facts),
+    acyls: facts.acyls,
     tetra: new Map(
       input.atoms.flatMap((a, i): [number, Tetrahedral][] => (a.tetra ? [[i, a.tetra]] : [])),
     ),
