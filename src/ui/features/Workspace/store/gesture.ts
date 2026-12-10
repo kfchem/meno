@@ -38,18 +38,231 @@ export function wordsUnderWay(s: EditorState): boolean {
  * A gesture lost - the window left (`blur`), the pointer taken from it
  * (`pointercancel`): let go by its own Escape, `escape`, as undo lets it
  * go, and any flag it leaves cleared - or every undo after would be taken
- * for it. What it gives takes the listening away.
+ * for it. The window left, a press still held is then ended where it was
+ * last seen (`release`: `releaseHeldPresses`), so that no drag goes on
+ * listening for a button that comes up in another window: a box selects
+ * what it held, and nothing follows the pointer when it comes back. What it
+ * gives takes the listening away.
  */
-export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void): () => void {
-  const lose = () => {
-    if (!gestureUnderWay(get())) return;
-    escape();
-    get().endGestures();
+export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void, release: () => void = releaseHeldPresses): () => void {
+  const lose = (e: Event) => {
+    if (gestureUnderWay(get())) {
+      escape();
+      get().endGestures();
+    }
+    if (e.type === "blur") release();
   };
   target.addEventListener("blur", lose);
   target.addEventListener("pointercancel", lose, { capture: true });
   return () => {
     target.removeEventListener("blur", lose);
     target.removeEventListener("pointercancel", lose, { capture: true });
+  };
+}
+
+/** A pointer event, as much of one as a press held needs. */
+type PointerSeen = Event & {
+  pointerId: number;
+  pointerType?: string;
+  isPrimary?: boolean;
+  button: number;
+  buttons: number;
+  clientX: number;
+  clientY: number;
+  screenX?: number;
+  screenY?: number;
+  ctrlKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+};
+
+/** What a `pointerup` sent for a press is made of: the pointer as last seen with it held, the button it was, none held now. */
+export type ReleaseInit = {
+  pointerId: number;
+  pointerType: string;
+  isPrimary: boolean;
+  button: number;
+  buttons: 0;
+  clientX: number;
+  clientY: number;
+  screenX: number;
+  screenY: number;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  bubbles: true;
+  cancelable: true;
+  composed: true;
+};
+
+/**
+ * A press held: what it came down on, what holds its capture, the pointer as
+ * last seen with it held, and - its capture lost - the wait to see whether
+ * that was its button coming up.
+ */
+type Held = { on: EventTarget | null; captured: EventTarget | null; last: ReleaseInit; lost: ReturnType<typeof setTimeout> | null };
+
+/** The pointer events Meno made itself, not the window's (`madeByMeno`). */
+const made = new WeakSet<object>();
+
+/**
+ * Marks `e` as a pointer event Meno made itself - a `pointerup` sent for a
+ * press let go unseen, a move by no distance where the view moved under the
+ * pointer (PanZoom2D) - and gives it back. No press is ended by one, nor is
+ * where it was last seen taken from one.
+ */
+export function madeByMeno<T extends object>(e: T): T {
+  made.add(e);
+  return e;
+}
+
+/** Whether `e` is a pointer event Meno made itself (`madeByMeno`). */
+export function isMadeByMeno(e: object): boolean {
+  return made.has(e);
+}
+
+/** The bit a button has in `buttons`: the main button 1, the other 2, the middle 4, the rest 8 and 16. */
+const bitOf = (button: number) => (button === 1 ? 4 : button === 2 ? 2 : button >= 0 ? 1 << button : 0);
+
+/** The `pointerup` a browser would have sent, made as a browser makes one. */
+const pointerUp = (init: ReleaseInit): Event => new PointerEvent("pointerup", init);
+
+/** The windows watched (`watchReleases`), each by the way to end every press it holds. */
+const watches = new Set<() => void>();
+
+/** Every press still held, on every window watched, ended as if its button had come up where it was last seen: the window left. */
+export function releaseHeldPresses(): void {
+  for (const end of [...watches]) end();
+}
+
+/**
+ * A press whose button came up where the window never heard it - let go
+ * outside the window, which the web view need not tell the page of -
+ * ended as if it had come up where the pointer was last seen with it held.
+ * Its `pointerup` is sent by Meno (`make`) to what holds its capture, or
+ * else to what it came down on, before anything else hears that the button
+ * is up: every drag ends through its own `pointerup` - a box or a lasso
+ * selects what it held then; the view, a handle and what is carried stay
+ * where they were - and nothing follows a pointer with no button down from
+ * a place it left long before.
+ *
+ * The button is found up when the pointer is met with none held - a mouse's
+ * or a pen's `pointermove`, `pointerover` or `pointerenter` with `buttons`
+ * 0, as it comes back into the window; when a press comes down again with no other
+ * button held; and when the press's capture is lost with no `pointerup`, by
+ * what still holds it (not a finger's, which a pinch lets go of on purpose,
+ * nor one lost as what held it left the page) - once the turn it is lost in
+ * is over, no other element taking it and the pointer not seen with the
+ * button still down first. A `pointercancel` ends a press as its own.
+ * Heard on the window in the capture phase, before any
+ * other listener there but the one that says whose a touch is
+ * (releasesFirst): the sign reaches the page only once the press has ended.
+ * What it gives takes the watch away.
+ */
+export function watchReleases(win: EventTarget, make: (init: ReleaseInit) => Event = pointerUp): () => void {
+  const held = new Map<number, Held>();
+  const seen = (e: PointerSeen, button: number): ReleaseInit => ({
+    pointerId: e.pointerId,
+    pointerType: e.pointerType ?? "mouse",
+    isPrimary: e.isPrimary ?? true,
+    button,
+    buttons: 0,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    screenX: e.screenX ?? 0,
+    screenY: e.screenY ?? 0,
+    ctrlKey: !!e.ctrlKey,
+    shiftKey: !!e.shiftKey,
+    altKey: !!e.altKey,
+    metaKey: !!e.metaKey,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+  });
+  const onPage = (t: EventTarget | null) => !!t && (t as { isConnected?: boolean }).isConnected !== false;
+  // (no longer waiting to see whether a lost capture was the button coming up)
+  const stillHeld = (h: Held) => {
+    if (h.lost != null) clearTimeout(h.lost);
+    h.lost = null;
+  };
+  const release = (id: number) => {
+    const h = held.get(id);
+    if (!h) return;
+    stillHeld(h);
+    held.delete(id);
+    // (where it is not on the page any more: to the window itself, which every drag hears)
+    const on = h.captured ?? h.on;
+    (onPage(on) ? on! : win).dispatchEvent(madeByMeno(make(h.last)));
+  };
+  const onDown = (ev: Event) => {
+    const e = ev as PointerSeen;
+    if (made.has(e)) return;
+    // (the same pointer down again, no other button held: the press before it came up unseen)
+    if (held.has(e.pointerId) && (e.buttons & ~bitOf(e.button)) === 0) release(e.pointerId);
+    if (!held.has(e.pointerId)) held.set(e.pointerId, { on: e.target, captured: null, last: seen(e, e.button), lost: null });
+  };
+  const onSeen = (ev: Event) => {
+    const e = ev as PointerSeen;
+    const h = held.get(e.pointerId);
+    if (!h || made.has(e)) return;
+    // (a finger is down as long as it is on the glass: its lift is always heard)
+    if (e.buttons === 0 && e.pointerType !== "touch") release(e.pointerId);
+    else {
+      stillHeld(h);
+      h.last = seen(e, h.last.button);
+    }
+  };
+  const onUp = (ev: Event) => {
+    if (made.has(ev)) return;
+    const h = held.get((ev as PointerSeen).pointerId);
+    if (h) stillHeld(h);
+    held.delete((ev as PointerSeen).pointerId);
+  };
+  const onCaptured = (ev: Event) => {
+    const h = held.get((ev as PointerSeen).pointerId);
+    if (!h) return;
+    // (the capture gone over to another element: the press goes on)
+    stillHeld(h);
+    h.captured = ev.target;
+  };
+  const onCaptureLost = (ev: Event) => {
+    const e = ev as PointerSeen;
+    const h = held.get(e.pointerId);
+    if (!h || made.has(e)) return;
+    const by = h.captured;
+    h.captured = null;
+    if (e.pointerType === "touch" || by == null || e.target !== by || !onPage(by)) return;
+    // (ended once this turn is over, unless another element takes the capture in it - as it is
+    // taken from one element by another - or the pointer is seen with the button still held first)
+    const id = e.pointerId;
+    stillHeld(h);
+    h.lost = setTimeout(() => {
+      if (held.get(id) !== h || h.lost == null) return;
+      h.lost = null;
+      release(id);
+    }, 0);
+  };
+  const endAll = () => {
+    for (const id of [...held.keys()]) release(id);
+  };
+  const on: [string, (e: Event) => void][] = [
+    ["pointerdown", onDown],
+    ["pointermove", onSeen],
+    ["pointerover", onSeen],
+    ["pointerenter", onSeen],
+    ["pointerup", onUp],
+    ["pointercancel", onUp],
+    ["gotpointercapture", onCaptured],
+    ["lostpointercapture", onCaptureLost],
+  ];
+  for (const [type, f] of on) win.addEventListener(type, f, { capture: true });
+  watches.add(endAll);
+  return () => {
+    watches.delete(endAll);
+    for (const h of held.values()) stillHeld(h);
+    held.clear();
+    for (const [type, f] of on) win.removeEventListener(type, f, { capture: true });
   };
 }
