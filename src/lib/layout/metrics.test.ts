@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bisectorMisses, HYDROGEN_COUNT, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
+import { bisectorMisses, HYDROGEN_COUNT, hydrogensMeet, hydrogenSpot, hydrogenWritten, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, ringIrregularity, scoreParts, trigonalBends } from "./metrics";
 
 /** A regular polygon's atoms and bonds, bond length 1. */
 function polygon(k: number, cx = 0, cy = 0, turn = 0) {
@@ -884,6 +884,35 @@ describe("a label's H in the way, counted", () => {
     // a methyl's carbon on the H
     const onAtom = ethanol([{ x: 1 + h.x, y: 0 }], [[1, 3]]);
     expect(layoutMetrics(onAtom).hydrogensInTheWay).toBe(1);
+  });
+
+  it("counts two labels' H's side by side a word's space apart as meeting: NH HN, 0.65 of a bond apart, reads as one word", () => {
+    // (two NH's level with each other, their N's 1.65 apart, each H written on the side facing the other: NH HN)
+    const nh = { x: 0.5, y: 0, count: false };
+    const hn = (gap: number) => ({ x: 0.5 + gap, y: 0, count: false });
+    expect(hydrogensMeet(nh, hn(0.65))).toBe(true);
+    expect(hydrogensMeet(hn(0.65), nh)).toBe(true);
+    // (0.8 of a bond apart, a word's space, as between an H and another label's symbol: clear)
+    expect(hydrogensMeet(nh, hn(0.8))).toBe(false);
+    // (one over the other, a line apart: clear; half a bond: met)
+    expect(hydrogensMeet(nh, { x: 0.5, y: 0.6, count: false })).toBe(false);
+    expect(hydrogensMeet(nh, { x: 0.5, y: 0.5, count: false })).toBe(true);
+    // (an NH2's count after its H reaches 0.3 further: the next H that far on meets it)
+    expect(hydrogensMeet({ ...nh, count: true }, hn(1))).toBe(true);
+    expect(hydrogensMeet(nh, hn(1))).toBe(false);
+    // and so counted where the drawing is read: two N's, each with its H toward the other, 1.65 of a bond apart
+    const two = {
+      x: [-1, 0, 1.65, 2.65],
+      y: [0, 0, 0, 0],
+      edges: [[0, 1], [2, 3]] as [number, number][],
+      orders: [1, 1],
+      elements: ["C", "N", "N", "C"],
+      hydrogens: [3, 1, 1, 3],
+      labelled: [false, true, true, false],
+    };
+    // (the pair counted once, as two H's in each other's way always were)
+    expect(layoutMetrics(two).hydrogensInTheWay).toBe(1);
+    expect(layoutMetrics({ ...two, x: [-1, 0, 1.85, 2.85] }).hydrogensInTheWay).toBe(0);
   });
 
   it("weighs nothing more than the crowding already did, and is not read where the angles are not", () => {

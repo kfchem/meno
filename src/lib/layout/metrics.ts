@@ -651,7 +651,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
     if (either[a] || !g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.elements?.[a] === "C" || !neighbours[a].length) return [];
     const side = g.sides?.[a] ?? (g.reads?.[a] && readsEitherWay(g, a, neighbours) ? g.reads[a] : undefined);
     const w = hydrogenWritten(hydrogenSpot(neighbours[a].map((b) => way(a, b)), side), g.hydrogens![a]);
-    return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L }];
+    return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L, count: w.count }];
   });
   const names = g.elements?.some((e) => isName(e)) ? [...namesLaid({ x: g.x, y: g.y, edges: g.edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}), ...(g.reads ? { reads: g.reads } : {}) }, L).values()].map((v) => v.box) : [];
   const runsInto = (a: number, side: "left" | "right") => {
@@ -661,7 +661,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
     for (let b = 0; b < g.x.length; b++) {
       if (b !== a && hydrogenRunsInto({ x: (g.x[b] - h.x) / L, y: (g.y[b] - h.y) / L }, !!g.labelled?.[b], w.count)) count++;
     }
-    for (const o of spots) if (Math.abs(h.x - o.x) < 0.6 * L && Math.abs(h.y - o.y) < 0.55 * L) count++;
+    for (const o of spots) if (hydrogensMeet({ x: h.x / L, y: h.y / L, count: w.count }, { x: o.x / L, y: o.y / L, count: o.count })) count++;
     for (const [p, q] of g.edges) {
       if (p !== a && q !== a && pointToSegment(h.x, h.y, g.x[p], g.y[p], g.x[q], g.y[q]) < 0.3 * L) count++;
     }
@@ -689,6 +689,16 @@ export function hydrogenRunsInto(d: { x: number; y: number }, labelled: boolean,
   const right = count ? w + 0.3 : w;
   const down = count ? t + 0.1 : t;
   return d.x > -w && d.x < right && d.y > -down && d.y < t;
+}
+
+/**
+ * Whether two labels' H's, where the drawing writes them (`hydrogenWritten`: each from its atom, in bond lengths, and whether its
+ * count follows it), run into each other: as an H runs into another label's symbol (`hydrogenRunsInto`) - side by side a word's
+ * space, 0.8 of a bond, or NH HN reads as one word (bacitracin's peptide NH beside its histidine's imidazole HN), one over the
+ * other a sliver of paper - each with its own count after it.
+ */
+export function hydrogensMeet(h: { x: number; y: number; count: boolean }, o: { x: number; y: number; count: boolean }): boolean {
+  return hydrogenRunsInto({ x: o.x - h.x, y: o.y - h.y }, true, h.count) || hydrogenRunsInto({ x: h.x - o.x, y: h.y - o.y }, true, o.count);
 }
 
 function segmentsCross(
@@ -1364,7 +1374,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
         if (hydrogenRunsInto({ x: (x[b] - h.x) / L, y: (y[b] - h.y) / L }, g.labelled[b], h.count)) crowded = true;
       }
       for (const o of spots.slice(i + 1)) {
-        if (Math.abs(h.x - o.x) < 0.6 * L && Math.abs(h.y - o.y) < 0.55 * L) crowded = true;
+        if (hydrogensMeet({ x: h.x / L, y: h.y / L, count: h.count }, { x: o.x / L, y: o.y / L, count: o.count })) crowded = true;
       }
       for (const [p, q] of edges) {
         if (crowded) break;
@@ -1885,6 +1895,28 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       way(first.n, last.carbonyl);
     }
     readingOrder += Math.max(0, backward - forward);
+    // and at a peptide's C end, where its main chain runs on into the last C(=O) as a zigzag - level, not hung off its alpha carbon
+    // (`levelChainOf`'s, on no ring) - what is bonded on to that carbon (an acid's OH, an ester's OMe, an amide's NH2) carries the
+    // zigzag on, and its C=O stands on the carbon's bisector: up where the carbon is a peak of the zigzag, down where it is a trough.
+    // Not held up as an acid's or a chain's C=O is (below); a lone amino acid's and any other acid's are, as ever
+    const cEnds = new Map<number, number>();
+    for (const run of residueRuns(residues)) {
+      const [first, last] = [residues.get(run[0])!, residues.get(run[run.length - 1])!];
+      if (run.length < 2 || last.next === first.alpha || run.some((alpha) => macrocycled.has(alpha))) continue;
+      const [c, alpha] = [last.carbonyl, last.alpha];
+      if (inRing.has(c) || inRing.has(alpha) || neighbours[c].length !== 3) continue;
+      const rise = Math.abs(y[c] - y[alpha]);
+      if (rise < 0.2 * L || rise > 0.7 * L) continue;
+      cEnds.set(c, alpha);
+    }
+    for (const [c, alpha] of cEnds) {
+      const oxo = neighbours[c].filter((b) => el[b] === "O" && orderAt(c, b) === 2);
+      if (oxo.length !== 1) continue;
+      // (how far the C=O stands out on the side away from the alpha carbon)
+      const out = (y[oxo[0]] - y[c]) * Math.sign(y[c] - y[alpha]);
+      if (out < -0.2 * L) readingOrder++;
+      else if (out < 0.2 * L) readingOrder += 0.5;
+    }
     // and an amino acid's NH2, at the start of its backbone, below the
     // alpha carbon: the backbone comes up from it to the carboxyl, the side
     // chain branching off to the left
@@ -1964,7 +1996,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     // or on an aromatic ring, in its plane (one on a saturated ring's
     // stereocentre goes where its stereo bond puts it: penicillin's down)
     for (let a = 0; a < n; a++) {
-      if (el[a] !== "C") continue;
+      if (el[a] !== "C" || cEnds.has(a)) continue;
       const saturated = (b: number) => inRing.has(b) && neighbours[b].every((c) => orderAt(b, c) === 1);
       if (neighbours[a].some((b) => el[b] !== "O" && saturated(b))) continue;
       const oxo = neighbours[a].filter((b) => el[b] === "O" && orderAt(a, b) === 2);
@@ -2000,7 +2032,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     // (levulinic acid), the acid's is, as the maintainer has it. One on a
     // ring's atom or beside a ring goes where the ring puts it.
     for (let a = 0; a < n; a++) {
-      const oxo = chainCarbonyl(a);
+      const oxo = cEnds.has(a) ? null : chainCarbonyl(a);
       // (up: within 45 degrees of straight up - one laid level, the chain bent to put it there, is not)
       if (oxo != null && y[oxo] < y[a] + 0.7 * L) readingOrder += 0.25;
     }
