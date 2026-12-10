@@ -78,7 +78,8 @@ describe("a null in a list of a workspace's file", () => {
     ["arrows", { arrows: [null] }],
     ["pluses", { pluses: [null] }],
     ["captions", { captions: [null] }],
-    ["pushes", { pushes: [null] }],
+    ["pushes (of a file saved before arrows were relations)", { pushes: [null] }],
+    ["relations", { relations: [null], version: 3 }],
     ["atoms", { atoms: [null] }],
     ["molecules3d[0].atoms", { molecules3d: [{ atoms: [null], bonds: [], at: { x: 0, y: 0 } }] }],
   ] as const) {

@@ -65,6 +65,9 @@ export const CONCEPTS: Record<string, RegExp> = {
   // which places are open - can carry a configuration, carry none, and one would say something (perception/stereo/open.ts `openIn`):
   // no rule of its own beside it, by first atoms or by groups of atoms alike
   "open places": /^(?:export )?(?:function|const) (openIn|placesOpen|atomKinds|lineCentres|stereocentreLike)\b/,
+  // the atoms a file states a valence for, where a reader would count hydrogens otherwise than the core, and the valence it states
+  // (lib/chem/molWriter `statedValences`, the one rule both writers ask): no second list of them beside it
+  "stated valence": /^(?:export )?(?:function|const) (statedValences|valencesStated|metalBoundValences|valenceWritten|VALENCE_STATED)\b/,
 };
 
 /**
@@ -130,6 +133,8 @@ export const STILL_APART: Copy[] = [
   { concept: "open places", file: "lib/chem/identity.ts", name: "placesOpen", part: "by design", why: "the one answer asked of the structure as identity compares it, by the input's atoms: a use of the core's openIn, not a rule" },
   { concept: "open places", file: "ui/features/Workspace/chem/make3d.ts", name: "openIn", part: "stays", why: "another question under the name: what a block made in 3D leaves open of what its count said, by the drawing's ids" },
   { concept: "open places", file: "lib/figure/structure.ts", name: "atomKinds", part: "to move", why: "the figure reader's own classes of atoms alike by element, charge, hydrogens and bonds, which say where a centre read can stand: goes once the figure reader asks the core's open places" },
+  // a file's rule over the core's count, by design: what a file states, not a count
+  { concept: "stated valence", file: "lib/chem/molWriter.ts", name: "statedValences", part: "by design", why: "a file's rule: which atoms a MOL file states a valence for and what it states - its bonds' orders as written and the core's hydrogenCounts - so that a reader leaves the core's hydrogens; no count of its own, and the one rule the 2D and the 3D writer ask" },
 ];
 
 /** The top-level declarations in a file's text that a concept's pattern names: name and line. */
@@ -211,6 +216,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("function isCarbonyl(mol, c) {}\nconst isCarbonylish = 1;\n", CONCEPTS.acyls)).toEqual([{ name: "isCarbonyl", line: 1 }]);
     expect(declarationsIn("function backbone(mol, a, parent, children) {}\nconst backbones = 1;\n", CONCEPTS.residues)).toEqual([{ name: "backbone", line: 1 }]);
     expect(declarationsIn("function lineCentres(atoms, bonds) {}\nconst openInside = 1;\n", CONCEPTS["open places"])).toEqual([{ name: "lineCentres", line: 1 }]);
+    expect(declarationsIn("function metalBoundValences(model) {}\nconst statedValencesSeen = 1;\n", CONCEPTS["stated valence"])).toEqual([{ name: "metalBoundValences", line: 1 }]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {
