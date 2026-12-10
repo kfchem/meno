@@ -186,4 +186,20 @@ describe("a drawing of several pieces", () => {
     for (const c of alphas) expect(marksAt(d, c).map((w) => w.to)).toEqual([-1]);
     readsAsGiven(input, d);
   }, measured(600));
+
+  it("four copies of myo-inositol side by side: each marked as the one alone, its alike bonds parted by its own structure", () => {
+    // (each centre's bonds alike in the drawing are parted by the canonical ranks of its own piece, not of the whole drawing; a copy
+    //  may be drawn the other face up, its wedges then hashes, so the bonds marked are compared, and the drawing read back)
+    const one = "O[C@H]1[C@H](O)[C@@H](O)[C@H](O)[C@@H](O)[C@H]1O";
+    const n = fromSmiles(one).atoms.length;
+    const said = (ws: Stereo["wedges"], off: number) => ws.map((w) => `${w.from - off}>${w.to < 0 ? -1 : w.to - off}`).sort();
+    const alone = said(layout2D(fromSmiles(one)).wedges, 0);
+    expect(alone).toHaveLength(6);
+    const input = fromSmiles(Array.from({ length: 4 }, () => one).join("."));
+    const d = layout2D(input);
+    for (let k = 0; k < 4; k++) {
+      expect(said(d.wedges.filter((w) => w.from >= k * n && w.from < (k + 1) * n), k * n), `copy ${k}`).toEqual(alone);
+    }
+    readsAsGiven(input, d);
+  }, measured(1500));
 });

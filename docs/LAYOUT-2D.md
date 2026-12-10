@@ -1420,10 +1420,9 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   structures side by side - since the core's search for places alike goes
   over the whole graph it is given, and copies of one symmetric structure
   made it far slower than each piece alone): a centre is a place, open or
-  stated - a
-  neighbour with no configuration read that could carry one is a centre
-  to the centres beside it, a configuration read where it says nothing is
-  not. So too whether a centre's H must be drawn: at a ring atom with
+  stated - a neighbour with no configuration read that could carry one is
+  a centre to the centres beside it, a configuration read where it says
+  nothing is not. So too whether a centre's H must be drawn: at a ring atom with
   every bond in a ring, it must.
 - The bonds a centre's mark may go on, most wanted first: a bond to an end
   atom that is not a centre (a methyl, an OH, an NH2); a chain's first
@@ -1437,8 +1436,9 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   of its bonds in rings, is marked on its bond to its CH2, not to its aryl
   or its alkene carbon (ST-1.3.1, ST-0.5). Of two bonds as wanted, the one
   drawn nearest the bisector of the centre's other bonds (ST-1.2.1), and of
-  bonds alike there the structure's own order (`ranks.ts`), never the order
-  the atoms came in.
+  bonds alike there the structure's own order (`ranks.ts`), its canonical
+  ranks those of the centre's own piece, asked alone as above - never the
+  order the atoms came in.
 - A ring atom with an H whose one bond out of its rings that may carry the
   mark goes to an acyl carbon - yohimbine's C16 beside its ester,
   proline's alpha carbon beside its acid - has its H drawn to carry the

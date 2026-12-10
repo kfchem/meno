@@ -16,7 +16,8 @@
 import { angleOf, centroid, drawnVolume, insidePolygon, segmentsCross, splitOutside, splitWidestGap, sub, type Point } from "./geometry";
 import { hydrogenSpot, hydrogenWritten } from "./metrics";
 import { key, type LayoutInput, type Molecule } from "./perceive";
-import { byStructure } from "./ranks";
+import { atomClasses, byStructure } from "./ranks";
+import { canonicalRanks } from "../chem/perception/symmetry";
 import { isMacrocycle, MACROCYCLE } from "./ringSystem";
 import { atomDepth, isName, namesLaid } from "./names";
 import { placesOpen } from "../chem/identity";
@@ -72,6 +73,69 @@ export type Stereo = {
   hydrogens: { on: number; at: Point }[];
 };
 
+/**
+ * A drawing's pieces each as an input of its own (a salt's ions, a page of structures side by side), with the way from the drawing's
+ * atoms to each piece's (`pieceOf`, `place`) and back. The core's searches over a structure's symmetry - which places are open, the
+ * canonical ranks - go over the whole graph they are given, and copies of one symmetric structure side by side (myo-inositol's) make
+ * them far slower than each piece alone; what they say of a molecule never depends on another molecule. null where there is one piece,
+ * or where anything given ties two pieces - a configuration's or an arrangement's atom in another piece: the whole is asked, as before.
+ */
+type Apart = { pieces: readonly (readonly number[])[]; pieceOf: readonly number[]; place: readonly number[]; inputOf: (k: number) => LayoutInput };
+
+const apartFound = new WeakMap<LayoutInput, Apart | null>();
+
+function apart(input: LayoutInput, pieces: readonly (readonly number[])[]): Apart | null {
+  if (apartFound.has(input)) return apartFound.get(input)!;
+  let found: Apart | null = null;
+  if (pieces.length >= 2) {
+    const pieceOf = new Array<number>(input.atoms.length).fill(-1);
+    const place = new Array<number>(input.atoms.length).fill(-1);
+    pieces.forEach((p, k) => p.forEach((a, i) => ((pieceOf[a] = k), (place[a] = i))));
+    // (an implicit H, -1 in a configuration, is no atom: it stays as it is)
+    const one = (atoms: readonly number[]) => {
+      const ks = new Set(atoms.filter((a) => a >= 0).map((a) => pieceOf[a] ?? -1));
+      return ks.size <= 1 && !ks.has(-1);
+    };
+    const tied =
+      pieceOf.includes(-1) ||
+      input.atoms.some((a, i) => !one([i, ...(a.tetra?.neighbours ?? []), ...(a.pi ?? [])])) ||
+      input.bonds.some((b) => !one([b.a, b.b, ...(b.stereo?.refs ?? [])])) ||
+      [...(input.axes ?? []), ...(input.cumulated ?? [])].some((x) => !one([...x.atoms, ...x.refs])) ||
+      (input.arrangements ?? []).some((x) => !one([x.metal, ...x.pairs.flat()]));
+    if (!tied) {
+      const to = (a: number) => (a < 0 ? a : place[a]);
+      const pair = (r: readonly [number, number]) => [to(r[0]), to(r[1])] as const;
+      const inputs: LayoutInput[] = [];
+      const inputOf = (k: number) => {
+        const of = (a: number) => pieceOf[a] === k;
+        return (inputs[k] ??= {
+          atoms: pieces[k].map((a) => {
+            const atom = input.atoms[a];
+            return {
+              ...atom,
+              ...(atom.tetra ? { tetra: { ...atom.tetra, neighbours: atom.tetra.neighbours.map(to) } } : {}),
+              ...(atom.pi ? { pi: atom.pi.map(to) } : {}),
+            };
+          }),
+          bonds: input.bonds
+            .filter((b) => of(b.a))
+            .map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: pair(b.stereo.refs) } } : {}) })),
+          ...(input.axes ? { axes: input.axes.filter((x) => of(x.atoms[0])).map((x) => ({ ...x, atoms: pair(x.atoms), refs: pair(x.refs) })) } : {}),
+          ...(input.cumulated
+            ? { cumulated: input.cumulated.filter((x) => of(x.atoms[0])).map((x) => ({ ...x, atoms: pair(x.atoms), refs: pair(x.refs) })) }
+            : {}),
+          ...(input.arrangements
+            ? { arrangements: input.arrangements.filter((x) => of(x.metal)).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(pair) })) }
+            : {}),
+        });
+      };
+      found = { pieces, pieceOf, place, inputOf };
+    }
+  }
+  apartFound.set(input, found);
+  return found;
+}
+
 /** The places of each input, as the core has them (perception/stereo/open, by identity's `placesOpen`): asked once, as a layout asks. */
 const placesFound = new WeakMap<LayoutInput, Places>();
 
@@ -82,58 +146,13 @@ function placesOf(mol: Molecule): Places {
   return found;
 }
 
-/**
- * `placesOpen` of each piece of `input` alone (a salt's ions, a page of structures side by side), by `input`'s atoms, and of a piece only
- * when one of its atoms is asked. Which places of a molecule are open never depends on another molecule; but the core's search for
- * places alike goes over the whole graph it is given, and copies of one symmetric structure side by side (myo-inositol's) made that
- * search far slower than each piece alone. Where anything given ties two pieces - a configuration's or an arrangement's atom in another
- * piece - the whole is asked at once, as before.
- */
+/** `placesOpen` of each piece of `input` alone (`apart`), by `input`'s atoms, and of a piece only when one of its atoms is asked. */
 export function placesByPiece(input: LayoutInput, pieces: readonly (readonly number[])[]): Places {
-  if (pieces.length < 2) return placesOpen(input);
-  const pieceOf = new Array<number>(input.atoms.length).fill(-1);
-  const place = new Array<number>(input.atoms.length).fill(-1);
-  pieces.forEach((p, k) => p.forEach((a, i) => ((pieceOf[a] = k), (place[a] = i))));
-  // (an implicit H, -1 in a configuration, is no atom: it stays as it is)
-  const one = (atoms: readonly number[]) => {
-    const ks = new Set(atoms.filter((a) => a >= 0).map((a) => pieceOf[a] ?? -1));
-    return ks.size <= 1 && !ks.has(-1);
-  };
-  const tied =
-    pieceOf.includes(-1) ||
-    input.atoms.some((a, i) => !one([i, ...(a.tetra?.neighbours ?? []), ...(a.pi ?? [])])) ||
-    input.bonds.some((b) => !one([b.a, b.b, ...(b.stereo?.refs ?? [])])) ||
-    [...(input.axes ?? []), ...(input.cumulated ?? [])].some((x) => !one([...x.atoms, ...x.refs])) ||
-    (input.arrangements ?? []).some((x) => !one([x.metal, ...x.pairs.flat()]));
-  if (tied) return placesOpen(input);
-  const to = (a: number) => (a < 0 ? a : place[a]);
-  const pair = (r: readonly [number, number]) => [to(r[0]), to(r[1])] as const;
-  const inPiece = (k: number) => {
-    const p = pieces[k];
-    const of = (a: number) => pieceOf[a] === k;
-    return placesOpen({
-      atoms: p.map((a) => {
-        const atom = input.atoms[a];
-        return {
-          ...atom,
-          ...(atom.tetra ? { tetra: { ...atom.tetra, neighbours: atom.tetra.neighbours.map(to) } } : {}),
-          ...(atom.pi ? { pi: atom.pi.map(to) } : {}),
-        };
-      }),
-      bonds: input.bonds
-        .filter((b) => of(b.a))
-        .map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: pair(b.stereo.refs) } } : {}) })),
-      ...(input.axes ? { axes: input.axes.filter((x) => of(x.atoms[0])).map((x) => ({ ...x, atoms: pair(x.atoms), refs: pair(x.refs) })) } : {}),
-      ...(input.cumulated
-        ? { cumulated: input.cumulated.filter((x) => of(x.atoms[0])).map((x) => ({ ...x, atoms: pair(x.atoms), refs: pair(x.refs) })) }
-        : {}),
-      ...(input.arrangements
-        ? { arrangements: input.arrangements.filter((x) => of(x.metal)).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(pair) })) }
-        : {}),
-    });
-  };
+  const split = apart(input, pieces);
+  if (!split) return placesOpen(input);
+  const { pieceOf, place, inputOf } = split;
   const asked: (Places | undefined)[] = [];
-  const of = (k: number) => (asked[k] ??= inPiece(k));
+  const of = (k: number) => (asked[k] ??= placesOpen(inputOf(k)));
   const back = (k: number, a: number) => (a < 0 ? a : pieces[k][a]);
   const k = (a: number) => (Number.isInteger(a) ? (pieceOf[a] ?? -1) : -1);
   return {
@@ -156,6 +175,29 @@ export function placesByPiece(input: LayoutInput, pieces: readonly (readonly num
       return asked.reduce((n, p) => n + (p?.asks ?? 0), 0);
     },
   };
+}
+
+/** Each input's comparison of two atoms by the structure (`byPiece`), kept: a layout places its marks more than once. */
+const byPieceFound = new WeakMap<LayoutInput, (p: number, q: number) => number>();
+
+/**
+ * Two atoms of one piece compared as `ranks.ts` `byStructure` compares them - by their classes, then by their canonical ranks - the
+ * ranks asked of the atoms' piece alone (`apart`), and only when two atoms of it are alike in class.
+ */
+export function byPiece(mol: Molecule): (p: number, q: number) => number {
+  let found = byPieceFound.get(mol.input);
+  if (found) return found;
+  const split = apart(mol.input, mol.pieces);
+  if (!split) found = byStructure(mol);
+  else {
+    const { pieceOf, place, inputOf } = split;
+    const c = atomClasses(mol);
+    const ranks: number[][] = [];
+    const rank = (a: number) => (ranks[pieceOf[a]] ??= canonicalRanks(inputOf(pieceOf[a])))[place[a]];
+    found = (p, q) => c[p] - c[q] || (p === q ? 0 : pieceOf[p] - pieceOf[q] || rank(p) - rank(q));
+  }
+  byPieceFound.set(mol.input, found);
+  return found;
 }
 
 export function placeStereo(
@@ -420,7 +462,7 @@ export function placeStereo(
       if (Math.abs(p.rank - q.rank) > 1e-9) return p.rank - q.rank;
       if (p.to < 0 || q.to < 0) return p.to < 0 ? 1 : -1;
       const off = offBisector(p.to) - offBisector(q.to);
-      return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byStructure(mol))(p.to, q.to);
+      return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byPiece(mol))(p.to, q.to);
     };
     choices.sort(byWant);
 
