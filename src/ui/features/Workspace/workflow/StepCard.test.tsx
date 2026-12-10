@@ -49,3 +49,23 @@ describe("a running step's line", () => {
     expect(stateLine("running", undefined, { ended: 1, total: 4 }, 0).text).toBe("Running \u00b7 1 of 4");
   });
 });
+
+describe("a failed step's line, and one that cannot run", () => {
+  it("says only Failed, short - why it failed is said in the mark beside its card, its words in its tip", () => {
+    expect(stateLine("failed", "ORCA stopped: SCF did not converge", undefined, 0)).toMatchObject({ text: "Failed", why: "ORCA stopped: SCF did not converge" });
+    // (nothing said of why: no mark)
+    expect(stateLine("failed", undefined, undefined, 0).why).toBeUndefined();
+  });
+
+  it("says Cannot run where it would say Ready - a program found nowhere, an option still needed - and why in its mark", () => {
+    expect(stateLine("ready", undefined, undefined, 0, "ORCA not found")).toMatchObject({ text: "Cannot run", why: "ORCA not found" });
+    expect(stateLine("changed", undefined, undefined, 0, "Name the tag")).toMatchObject({ text: "Cannot run", why: "Name the tag" });
+  });
+
+  it("says the other states as they were, with no mark: No input, Ready, Running, Done", () => {
+    for (const [state, text] of [["no-input", "No input"], ["ready", "Ready"], ["done", "Done"]] as const) expect(stateLine(state, undefined, undefined, 0)).toEqual(expect.objectContaining({ text }));
+    for (const state of ["no-input", "ready", "running", "waiting", "done", "stopped"] as const) expect(stateLine(state, undefined, { ended: 0, total: 1, since: 0 }, 0).why).toBeUndefined();
+    // (a step that cannot run, given no input yet: No input, as it was)
+    expect(stateLine("no-input", undefined, undefined, 0, "ORCA not found")).toMatchObject({ text: "No input" });
+  });
+});

@@ -4,7 +4,9 @@
  * running, stopped, done, failed) - turning while it runs, and the tone of
  * its words: Meno's colour for done and running, the attention colour for a
  * failure, grey for the rest. Its HTML (StepCard) and WebGL (pageGl/cardFace)
- * say the same.
+ * say the same. Short: why it failed, or why it cannot run, is said in the
+ * mark beside the card's top right corner (components/NotesMark3D, its
+ * words in its tip), not in the line.
  */
 import { quietSaid } from "../../../../lib/jobs";
 import { clock } from "./programs";
@@ -13,7 +15,17 @@ import type { StepState } from "./flow";
 /** How a step's jobs are getting on: where they wait, their place among those waiting; where they run, since when, how many of how many have ended, and how many minutes the quietest has written nothing, where past what Settings says (lib/jobs `quietFor`). */
 export type RunPlace = { place?: number; since?: number; ended: number; total: number; quiet?: number };
 
-export type CardState = { icon?: "waiting" | "running" | "stopped" | "done" | "failed"; turning?: true; text: string; tone: "quiet" | "base" | "attention" };
+export type CardState = {
+  icon?: "waiting" | "running" | "stopped" | "done" | "failed";
+  turning?: true;
+  text: string;
+  tone: "quiet" | "base" | "attention";
+  /** Why it failed, or why it cannot run: said in the mark beside the card's top right corner, its state's line kept short. */
+  why?: string;
+};
+
+/** What a step's card says where it would say *Ready*, but cannot run: why, in its mark (`CardState` `why`). */
+export const CANNOT_RUN = "Cannot run";
 
 /** A place in the queue, as it is said: 1st, 2nd, 3rd, 4th... */
 export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
@@ -21,10 +33,12 @@ export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "t
 /**
  * What `state` says: what its run said (`said`), how its jobs are getting on
  * (`run`) at `now`; where a program installed separately is found nowhere,
- * or its options still need something (`missing`), that, where Ready would be.
+ * or its options still need something (`missing`), *Cannot run* where
+ * Ready would be, and that, why. Failed, *Failed*, and what its run said,
+ * why.
  */
 export function cardState(state: StepState, said: string | undefined, run: RunPlace | undefined, now: number, missing?: string): CardState {
-  if (missing && (state === "ready" || state === "changed")) return { icon: "failed", text: missing, tone: "quiet" };
+  if (missing && (state === "ready" || state === "changed")) return { icon: "failed", text: CANNOT_RUN, tone: "quiet", why: missing };
   switch (state) {
     case "no-input":
       return { text: "No input", tone: "quiet" };
@@ -44,7 +58,7 @@ export function cardState(state: StepState, said: string | undefined, run: RunPl
     case "done":
       return { icon: "done", text: said ?? "Done", tone: "base" };
     case "failed":
-      return { icon: "failed", text: `Failed${said ? ` · ${said}` : ""}`, tone: "attention" };
+      return { icon: "failed", text: "Failed", tone: "attention", ...(said ? { why: said } : {}) };
     case "changed":
       return { icon: "running", text: "Changed · run again", tone: "quiet" };
   }

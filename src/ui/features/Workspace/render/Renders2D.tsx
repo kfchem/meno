@@ -4,19 +4,23 @@ import { useThree } from "@react-three/fiber";
 import type * as THREE from "three";
 import { useEditorStore } from "../store";
 import PageHtml from "../components/PageHtml";
+import { NoticeAt } from "../components/NotesMark3D";
 import { setViewGoal } from "../components/viewGoal";
 import { pageAt } from "../utils/page";
 import { HTML_DISTANCE, PX } from "../workflow/look";
 import { carryFrame } from "./carry";
 import { frameWords } from "./frameWords";
-import { moveRender, renderWords, rendersOf, stopRender, withWords, type Rendering } from "./renders";
+import { moveRender, renderInfo, renderWords, rendersOf, stopRender, withWords, type Rendering } from "./renders";
 
 /**
  * Renders under way on the page (docs/RENDER.md): each where what it makes
  * will lie, as large - a dashed frame, and in it how far it is, what its
  * job said last and a way to stop it - or, where it failed, why, and a way
  * to put it away. In the page's layer of HTML, so that it zooms with the
- * page as all on it does. Dragged, the frame moves, as anything on the page
+ * page as all on it does. What is worth saying of what it makes (its
+ * `note`: its ribbons moving only every so many frames) is said in the
+ * grey mark beside the frame's top right corner, its words in its tip
+ * (NotesMark3D). Dragged, the frame moves, as anything on the page
  * does, and what the render makes lands where it stands then (the
  * maintainer, 2026-10-28).
  */
@@ -48,21 +52,29 @@ export default function Renders2D() {
   }, [list, camera, size, invalidate, store]);
   if (!list.length) return null;
   return (
-    <PageHtml transform distanceFactor={HTML_DISTANCE} position={[0, 0, 0]} zIndexRange={[17, 17]} pointerEvents="none">
-      <div style={{ position: "relative", width: 0, height: 0 }}>
-        {list.map((r) => (
-          <Placeholder
-            key={r.key}
-            r={r}
-            onStop={() => stopRender(store, r.key)}
-            onMove={(x, y) => moveRender(store, r.key, x, y)}
-            perPx={() => 1 / Math.max((camera as THREE.OrthographicCamera).zoom || 1, 1e-6)}
-          />
-        ))}
-      </div>
-    </PageHtml>
+    <>
+      <PageHtml transform distanceFactor={HTML_DISTANCE} position={[0, 0, 0]} zIndexRange={[17, 17]} pointerEvents="none">
+        <div style={{ position: "relative", width: 0, height: 0 }}>
+          {list.map((r) => (
+            <Placeholder
+              key={r.key}
+              r={r}
+              onStop={() => stopRender(store, r.key)}
+              onMove={(x, y) => moveRender(store, r.key, x, y)}
+              perPx={() => 1 / Math.max((camera as THREE.OrthographicCamera).zoom || 1, 1e-6)}
+            />
+          ))}
+        </div>
+      </PageHtml>
+      {/* (its note, in grey, beside its frame's top right corner: none once it has failed, its frame saying why) */}
+      {list.map((r) => (
+        <NoticeAt key={r.key} at={[r.at.x + r.at.w / 2, r.at.y + r.at.h / 2, 0]} notes={NO_WORDS} info={renderInfo(r)} />
+      ))}
+    </>
   );
 }
+
+const NO_WORDS: readonly string[] = [];
 
 /** What a render says it is doing, in a line, in Meno's own words (`renderWords`): never a line of its program's. */
 export function said(r: Rendering): string {
@@ -86,7 +98,7 @@ function Placeholder({ r, onStop, onMove, perPx }: { r: Rendering; onStop: () =>
   const failed = r.state === "failed";
   const share = r.total ? Math.min(1, (r.done ?? 0) / r.total) : null;
   // (where its words go and how large, set by all it may say as it runs, or by why it failed: frameWords)
-  const fw = failed ? frameWords(w, h, [said(r)], true) : frameWords(w, h, undefined, false, !!r.note);
+  const fw = failed ? frameWords(w, h, [said(r)], true) : frameWords(w, h);
   const inside = fw.place === "inside";
   const words = (
     <span
@@ -127,15 +139,12 @@ function Placeholder({ r, onStop, onMove, perPx }: { r: Rendering; onStop: () =>
           <span className="block h-full rounded-full bg-accel-base transition-[width] duration-300 ease-meno" style={{ width: `${(share ?? 0) * 100}%` }} />
         </span>
       )}
-      {/* (what is worth saying of what it makes: its ribbons moving only every so many frames) */}
-      {inside && !failed && r.note && <span className="max-w-full truncate text-[11px] leading-4 text-gh-gray">{r.note}</span>}
       {inside && stop}
       {/* (a small frame's words, just below it, with its button: as wide as two lines of them need, or as the frame) */}
       {fw.place === "below" && (
         <div
           className="absolute left-1/2 top-full mt-1.5 flex -translate-x-1/2 items-center gap-1 rounded-md bg-white/80 pl-2 text-center"
           style={{ width: fw.width }}
-          title={failed ? undefined : r.note}
         >
           {words}
           {stop}

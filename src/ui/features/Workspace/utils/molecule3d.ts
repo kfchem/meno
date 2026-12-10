@@ -1528,6 +1528,48 @@ export function notesTip(notes: readonly string[]): string | null {
   return notes.length ? notes.join("\n") : null;
 }
 
+/** What a molecule made from a drawing says once the drawing has changed since: made again from its menu (PartMenu, *Make again from the drawing*). */
+export const DRAWING_CHANGED = "Its drawing has changed";
+
+/** What a molecule made by editing a result says of it - an edited result is no longer that result: what it was edited from, said in grey. */
+export const editedFrom = (from: string) => `Edited from ${from}`;
+
+/**
+ * What a molecule in 3D's one mark says (NotesMark3D, `noticeOf`): what is
+ * wrong - its drawing changed since it was made from it (`drawingChanged`),
+ * and its notes about its data (`notesOf`) - and what only says how it is:
+ * its entries' note where it is no problem (`plainNoteOf`; in a set, where
+ * molecules stand close under its name, left to its frames chip, which says
+ * its frames), and what it was edited from.
+ */
+export function moleculeSays(m: Molecule3D, solid: Solid, look: Look, at: { drawingChanged?: boolean; inSet?: boolean } = {}): { warnings: string[]; info: string[] } {
+  const notes = notesOf(m, solid, look);
+  const plain = plainNoteOf(m);
+  return {
+    warnings: [...(at.drawingChanged ? [DRAWING_CHANGED] : []), ...notes.filter((t) => t !== plain)],
+    info: [...(plain && !at.inSet && notes.includes(plain) ? [plain] : []), ...(m.edited ? [editedFrom(m.edited.from)] : [])],
+  };
+}
+
+/**
+ * What a mark that only says how a thing is looks like: the 2D marks' ring
+ * (MarkBoxes2D), drawn in the page's own grey (pageGl/icons) - as wide as
+ * the warning sign's triangle, its line as heavy as the ring's.
+ */
+export const INFO_SIGN = "info-ring";
+
+/**
+ * The one mark of what a thing on the page says (NotesMark3D): the warning
+ * sign where anything of it says what is wrong (`warnings`), else the grey
+ * ring where it only says how it is (`info`: where it was read from, what
+ * it was edited from); its words for the tip, the warnings first, one line
+ * to each. None, and so no mark, where it says nothing.
+ */
+export function noticeOf(warnings: readonly string[], info: readonly string[] = []): { sign: typeof NOTES_SIGN | typeof INFO_SIGN; words: string } | null {
+  const words = notesTip([...warnings, ...info]);
+  return words ? { sign: warnings.length ? NOTES_SIGN : INFO_SIGN, words } : null;
+}
+
 /**
  * Of a molecule's notes (`notesOf`), the one that only says how it is, no
  * problem: an optimisation or scan whose entries are its converged points,

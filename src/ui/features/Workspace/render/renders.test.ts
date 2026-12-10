@@ -59,6 +59,7 @@ vi.mock("../../../../lib/calc/workers", async (actual) => ({
 
 import { PX } from "../workflow/look";
 import { pictureBytes } from "../../../../lib/picture/held";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
 import { boxOf, madeOf, moveRender, progressOf, rendersOf, startRender, stopRender, stopRenders, withWords } from "./renders";
 import { askOf, renderOptions } from "./renderOptions";
 import type { RenderAsk } from "./renderScene";
@@ -251,6 +252,11 @@ describe("a render's frame with its words", () => {
     expect(ww.y0).toBeLessThan(b.y0);
     expect(ww.x0).toBeLessThan(b.x0);
     expect(ww.x1).toBeGreaterThan(b.x1);
+  });
+
+  it("reaches as far right as the grey mark of its note beside its top right corner, where it has one", () => {
+    const large = { x: 0, y: 0, w: 640 * PX, h: 360 * PX };
+    expect(withWords(large, true)).toEqual({ ...boxOf(large), x1: boxOf(large).x1 + (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PX });
   });
 });
 

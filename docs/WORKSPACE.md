@@ -1647,8 +1647,8 @@ object is shown.
   pixels to the right, halving to the left, in whole percents - eased as
   it goes, one step to undo when let go. It stands on the top edge's
   level, 4 screen pixels right of the corner. Where the object also has a
-  notice - a molecule's notes, or a structure read from a figure with
-  parts unsure - the two stand in one row, the notice's warning sign first:
+  notice (*A thing's notice*) - a molecule's, or a structure's read from
+  a figure - the two stand in one row, the notice's mark first:
   the sign rises from beside the corner into the mark's row, its middle
   level with the mark's, and the mark stands past it by the sign's room
   (21 page pixels) and its own 4 screen pixels, neither over the other at
@@ -1780,7 +1780,7 @@ it, in `features/Workspace/pageGl/`:
   its tip opens over the dot as it is pointed at. Its words are copied
   from its menu (Copy, Copy energies), as no
   words on the page are selected; opened, the workflow's ports under it
-  are not drawn. What goes under it - Make again, a list of results - is
+  are not drawn. What goes under it - a list of results - is
   HTML still, a control, as far down as the chip is tall.
 - **A conversation's card** (`conversationCard`, `conversationCardParts`,
   drawn by `conversation/ConversationFrames`): what was said laid in
@@ -2270,7 +2270,7 @@ the rest is for later, through a plugin.
   would fall in) and turned as it is: its own molecule, with no other
   frames, energies, populations, numbers or calculation, its drawing,
   look and measurements kept, saying *Edited from conformer 7* (or *frame
-  12*, or the output's name) under it. A drag that began on the result
+  12*, or the output's name) in its grey mark (*A thing's notice*). A drag that began on the result
   goes on editing the copy, and the copy and the drag are one undo step.
   A molecule of its own is edited in place.
 - **The copy is seen splitting off** (the maintainer, 2026-10-15). It
@@ -2530,6 +2530,55 @@ same way.
   writes every record as a record of its own, titled as its file titled
   it; MOL and RXN exports write the record shown.
 
+## A thing's notice
+
+What a thing on the page has to say of itself - never of what the chemist
+has just done - rests in one small mark beside its top right corner, never
+in a band, a pill or a line of words under or over it (the maintainer,
+2026-12-10; `components/NotesMark3D`).
+
+- **The mark.** Where anything it says is wrong or wants the chemist - its
+  data, a drawing changed since it was made, a step that failed or cannot
+  run, a picture that could not be read - the mark is the warning sign a
+  compound set's table shows before a row to check (a triangle with "!",
+  `NOTES_SIGN`), in the accent colour. Where it only says how the thing is
+  - where it was read from, what it was edited from, a render's note - it
+  is a ring in the page's grey (`INFO_SIGN`). One mark however much it
+  says: where it says both, the warning sign. It is drawn by WebGL with the
+  page and scaled with it, 18 page pixels square (`NOTES_SIGN_PX`; a bond
+  is 48), 6 page pixels right of the corner, its top level with the
+  thing's top, and eases in as it comes, out as it goes, and from the one
+  sign to the other.
+- **Its words** show only while the pointer rests on the mark, in the
+  page's tip (`PageTip`), one line to each, what is wrong first - never as
+  the thing itself is pointed at. A screen reader reads them at rest.
+- **Pointing at it.** The mark takes the pointer in a round a little wider
+  than itself, as one of the page's regions: a set's port beside it is
+  pressed first, never the mark, and an atom under it is the drawing's.
+  Right-clicked, it opens the thing's own menu where it has one - a
+  molecule's, a structure's, a step's card's.
+- **What says what.**
+  - A molecule in 3D: what its data lacks (*Hydrogens and bond orders*,
+    below), and *Its drawing has changed* where the drawing it was made
+    from has changed since - *Make again from the drawing* is in its menu;
+    in grey, *Edited from conformer 7* (*Editing in 3D*) and how many of
+    its frames are entries.
+  - A structure in 2D read from a figure: its parts still unsure; in grey,
+    where it came from, *From <file>, p. <page>* (PDF.md, *Read from a
+    figure*).
+  - A picture or a PDF that could not be had: *Could not be read from the
+    workspace*, its cross kept (FILE-IO.md); a picture had whose image or
+    film could not be opened: *Its image could not be opened*.
+  - A step: why it failed, or why it cannot run - its card's line says
+    only *Failed* or *Cannot run* (WORKFLOWS.md, *States*).
+  - A render: its note, in grey (RENDER.md, *On the page*).
+- **Not a notice**: what marks an atom, a molecule's chips, a table's
+  columns, a conversation's *Keep* and *Discard*, a padlock, a wire
+  refused, a render's frame that failed, a failed wire's colour. They stay
+  where they are.
+- **Out of the page.** A picture of the page - exported, copied or
+  printed - has no mark.
+
 ## Hydrogens and bond orders
 
 Built on 2026-10-11, as the maintainer asked: a file of
@@ -2557,20 +2606,14 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   whose element does not read - a PDB entry's unknown atom (X, UNX) - and
   the molecule leaves them out; and what an optimisation or a scan it was
   opened from says of its entries and its convergence. On the canvas
-  these rest as one small mark beside the molecule's top right corner -
-  clear of a set's name over it and of its atoms - however many there
-  are: the warning sign a compound set's table shows before a row to
-  check (a triangle with "!", `NOTES_SIGN`; PDF.md, *A PDF's compounds as
-  a set*), in the same accent colour, drawn by WebGL with the page
-  (`PageIcons`) and scaled with it - 18 page pixels square
-  (`NOTES_SIGN_PX`), its line growing with it so that its "!" reads, the
-  triangle 15 across, 6 page pixels right of the corner - easing in as
-  they come and out as they go - and their words, one line to each, show
-  only while the pointer rests on the mark, in the page's tip (`PageTip`)
-  over the mark - under it only where there is no room over it in the
-  view - never as the
-  molecule itself is pointed at; a screen reader reads them at rest
-  (`components/NotesMark3D`; the maintainer, 2026-11-25). The mark takes
+  these rest in the molecule's notice (*A thing's notice*, above): one
+  small mark beside its top right corner - clear of a set's name over it
+  and of its atoms - however many there are, the warning sign, its line
+  growing with it so that its "!" reads, the triangle 15 across; their
+  words, one line to each, only while the pointer rests on the mark, in
+  the page's tip over the mark - under it only where there is no room over
+  it in the view (`components/NotesMark3D`; the maintainer, 2026-11-25).
+  The mark takes
   the pointer in a round a little wider than itself, as one of the page's
   regions (`usePageHits`, read where the mark stands as the pointer asks,
   since it rides beside the molecule frame by frame): under a set's port,
@@ -2578,8 +2621,8 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   edges; after the drawing - an atom under it is pointed at first. Where the
   molecule is shown magnified, the sign stands in the magnification mark's
   row, before it, the two side by side (*Magnified display*). A structure
-  in 2D read from a figure with parts unsure has the same mark (PDF.md,
-  *Read from a figure*). None where there is nothing to say. Every
+  in 2D read from a figure has the same mark (PDF.md, *Read from a
+  figure*). None where there is nothing to say. Every
   picture made of it (SVG, PNG, EMF) says them over it in words, centred
   over its highest atom, moved up or sideways only as far as it must to
   stand clear of a measurement's value (*Measurements*, above).
@@ -2875,7 +2918,7 @@ middle of what can be seen - never in. What is seen whole already leaves
 the view as it is. Molecules made in 3D from a drawing that come out of
 view are shown with the drawing they were made from: the view eases to
 take both in, along or out as little as needed. Such a molecule is seen
-whole only with its chip under it and the mark of its notes beside it
+whole only with its chip under it and its notice's mark beside it
 (utils/fitExtent, `madeRoom`): where it is put down, which side it goes
 to, and whether the view moves, all count them. Opened onto an empty page,
 it is fitted, as a canvas opens. Quick Add and a paste put what they make

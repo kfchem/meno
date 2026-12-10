@@ -37,6 +37,7 @@ import { withEnding } from "../../../../lib/io/beside";
 import { pictureToAdd } from "../utils/pictures";
 import { freePlace, pageBoxes } from "../utils/freePlace";
 import { PX } from "../workflow/look";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "../utils/molecule3d";
 import { frameWords, wordsReach } from "./frameWords";
 import { styleOf } from "../../../../lib/chem/style";
 import { surfaceOf } from "../utils/surfaces";
@@ -73,11 +74,21 @@ type Renders = { list: Rendering[] };
 /** A render's place as a box, in the page's units. */
 export const boxOf = (at: Rendering["at"]) => ({ x0: at.x - at.w / 2, x1: at.x + at.w / 2, y0: at.y - at.h / 2, y1: at.y + at.h / 2 });
 
-/** A render's frame with its words where they stand below it (frameWords), in the page's units: what is kept clear for it, and what the view eases to. */
+/**
+ * A render's frame with its words where they stand below it (frameWords), in the page's units - and, `noted`, the mark of its
+ * note beside its top right corner (components/NotesMark3D: `NOTES_MARK_GAP_PX` out, `NOTES_MARK_PX` wide): what is kept clear
+ * for it, and what the view eases to.
+ */
 export function withWords(at: Rendering["at"], noted = false) {
   const b = boxOf(at);
-  const reach = wordsReach(at.w / PX, frameWords(at.w / PX, at.h / PX, undefined, false, noted));
-  return { x0: b.x0 - reach.side * PX, x1: b.x1 + reach.side * PX, y0: b.y0 - reach.below * PX, y1: b.y1 };
+  const reach = wordsReach(at.w / PX, frameWords(at.w / PX, at.h / PX));
+  const mark = noted ? (NOTES_MARK_GAP_PX + NOTES_MARK_PX) * PX : 0;
+  return { x0: b.x0 - reach.side * PX, x1: Math.max(b.x1 + reach.side * PX, b.x1 + mark), y0: b.y0 - reach.below * PX, y1: b.y1 };
+}
+
+/** What a render says only of how what it makes is, in the grey mark beside its frame (Renders2D): its note - none once it has failed, its frame saying why. */
+export function renderInfo(r: Pick<Rendering, "note" | "state">): readonly string[] {
+  return r.note && r.state !== "failed" ? [r.note] : [];
 }
 
 const stores = new WeakMap<EditorStore, UseBoundStore<StoreApi<Renders>>>();
@@ -90,7 +101,7 @@ export function rendersOf(store: EditorStore): UseBoundStore<StoreApi<Renders>> 
     // (their frames kept clear by what is put on the page meanwhile - a file opened, a set placed: utils/freePlace `pageBoxes`)
     r.subscribe((s, was) => {
       if (s.list.length === was.list.length && s.list.every((x, i) => x.at === was.list[i].at)) return;
-      store.setState({ renderFrames: s.list.map((x) => withWords(x.at)) });
+      store.setState({ renderFrames: s.list.map((x) => withWords(x.at, !!x.note)) });
     });
   }
   return r;

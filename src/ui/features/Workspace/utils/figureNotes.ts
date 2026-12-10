@@ -1,13 +1,13 @@
 /**
  * The notes of structures read from a figure (docs/PDF.md, *Read from a
- * figure*): a structure taken from a PDF's figure, or a picture's, with
- * parts still unsure says so - and to check it - by a small mark at its top
- * right, its words in the mark's tip, until those are put right or the
- * chemist says it was checked; where it came from is kept with its atoms
- * and said quietly, the pointer on it, and in its menu.
+ * figure*): a structure taken from a PDF's figure, or a picture's, says
+ * where it came from by a small mark at its top right, its words in the
+ * mark's tip - the grey ring; with parts still unsure, the warning sign,
+ * saying so - and to check it - first, until those are put right or the
+ * chemist says it was checked. Where it came from is kept with its atoms,
+ * and said in its menu too.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
 import type { Model } from "../store/types";
 import { atomAs, bondAs, readMarks } from "./figures";
@@ -63,11 +63,8 @@ export function figureNotesKey(model: Model): string {
   return parts.join(",");
 }
 
-/** How far over a structure's ink where it came from is said, quietly, the pointer on it: half a bond. */
-const NOTE_OVER = NOMINAL_BOND_LENGTH / 2;
-
-/** Where a note stands: its structure's ink's top right corner, its labels and all (y up) - its mark beside it - and where it came from is said, over the ink's middle, half a bond off. */
-export type NotePlace = { x: number; y: number; over: { x: number; y: number } };
+/** Where a note stands: its structure's ink's top right corner, its labels and all (y up) - its mark beside it. */
+export type NotePlace = { x: number; y: number };
 
 /** Where notes stood, each with what its place was worked out from: kept between calls of `figureNotePlaces`. */
 export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: NotePlace }>;
@@ -108,7 +105,7 @@ export function figureNotePlaces(model: Model, notes: readonly FigureNote[], hel
       return void out.set(key, was.at);
     }
     const box = drawnBox({ atoms: atoms[i], bonds: bonds[i] });
-    const at = { x: box.maxX, y: box.maxY, over: { x: (box.minX + box.maxX) / 2, y: box.maxY + NOTE_OVER } };
+    const at = { x: box.maxX, y: box.maxY };
     held.set(key, { atoms: atoms[i], bonds: bonds[i], from, at });
     out.set(key, at);
   });
@@ -138,7 +135,7 @@ export function readMarksShown(model: Model, marks: ReturnType<typeof readMarks>
   };
 }
 
-/** Whether a structure read from a figure has its note's mark at all times: while parts of it not said to be checked are still unsure. Else where it came from is said only with the pointer on it, and in its menu. */
+/** Whether a structure read from a figure's mark is the warning sign: while parts of it not said to be checked are still unsure. Else it is the grey ring, saying only where it came from. */
 export function figureNoteShown(note: FigureNote): boolean {
   return !note.checked && note.unsure > 0;
 }
@@ -148,7 +145,17 @@ export function figureNoteLines(unsure: number): string[] {
   return ["Read from a figure: check it", ...(unsure ? [`${unsure} ${unsure === 1 ? "part" : "parts"} unsure`] : [])];
 }
 
-/** Where a structure read from a figure came from, as said quietly with the pointer on it and in its menu. */
+/** Where a structure read from a figure came from, as said in its mark's tip and in its menu. */
 export function figureNoteSource(from: string, page?: number): string {
   return `From ${from}${page != null ? `, p. ${page + 1}` : ""}`;
+}
+
+/**
+ * What a structure read from a figure's mark says (NotesMark3D, utils/molecule3d
+ * `noticeOf`): what is wrong - read from a figure, to be checked, and how many
+ * parts are unsure - while it is (`figureNoteShown`); and, always, where it
+ * came from (`from`, its PDF's or picture's name), which alone is said in grey.
+ */
+export function figureNoteSays(note: FigureNote, from: string): { warnings: string[]; info: string[] } {
+  return { warnings: figureNoteShown(note) ? figureNoteLines(note.unsure) : [], info: [figureNoteSource(from, note.page)] };
 }

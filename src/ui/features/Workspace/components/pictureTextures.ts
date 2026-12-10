@@ -6,7 +6,17 @@
 import * as THREE from "three";
 
 /** Each picture's texture, decoded once and shared, by its SHA-256 - a film's, its video playing - let go once none draws it. */
-export type Shared = { texture: THREE.Texture | null; users: number; waiting: Set<() => void>; video?: HTMLVideoElement; drawn?: Set<() => void>; /** Its bytes were held nowhere when it was first wanted. */ unhad?: true };
+export type Shared = {
+  texture: THREE.Texture | null;
+  users: number;
+  waiting: Set<() => void>;
+  video?: HTMLVideoElement;
+  drawn?: Set<() => void>;
+  /** Its bytes were held nowhere when it was first wanted. */
+  unhad?: true;
+  /** Its bytes were had, but no image - or film - could be made of them: said in its mark (Pictures2D). */
+  unread?: true;
+};
 export const textures = new Map<string, Shared>();
 
 /** Whether a film on the page is playing; none where it is not one shown. */
@@ -63,6 +73,16 @@ export function filmTexture(made: Shared, bytes: Uint8Array): () => void {
       for (const w of made.waiting) w();
       if (frames) video.requestVideoFrameCallback(each);
       void video.play().catch(() => undefined);
+    },
+    { once: true },
+  );
+  // (none to be made of them: said, as an image not decoded is)
+  video.addEventListener(
+    "error",
+    () => {
+      if (!live || made.texture) return;
+      made.unread = true;
+      for (const w of made.waiting) w();
     },
     { once: true },
   );

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { boxFill, outlineAround, outlineBand } from "./markBox";
-import { NOTES_SIGN } from "../utils/molecule3d";
+import { INFO_SIGN, NOTES_SIGN, noticeOf } from "../utils/molecule3d";
 
 /** Each triangle's points, from x, y pairs. */
 const pointsOf = (xy: number[]) => Array.from({ length: xy.length / 2 }, (_, i) => ({ x: xy[2 * i], y: xy[2 * i + 1] }));
@@ -59,7 +59,10 @@ describe("a mark's box as WebGL draws it", () => {
     const dir = join(process.cwd(), "src/ui/features/Workspace");
     const notes = readFileSync(join(dir, "components/NotesMark3D.tsx"), "utf8");
     expect(notes).toContain("<PageIcons");
-    expect(notes).toContain("icon: NOTES_SIGN");
+    // (its sign the one `noticeOf` gives: the warning sign where anything is wrong, the grey ring where it only says how the thing is)
+    expect(notes).toContain("noticeOf(notes, info)");
+    expect(noticeOf(["No H in file"], ["Edited from conformer 7"])?.sign).toBe(NOTES_SIGN);
+    expect(noticeOf([], ["Edited from conformer 7"])?.sign).toBe(INFO_SIGN);
     expect(notes).not.toContain("MarkBoxes2D");
     expect(NOTES_SIGN).toBe("warning");
     // (the one drawing: the table's sign, and the page's icon of that name)
