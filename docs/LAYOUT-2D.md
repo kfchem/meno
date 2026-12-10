@@ -1396,6 +1396,31 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   no other: at a ring atom with no H to draw whose every bond out of the
   rings goes to another centre, a ring bond rather than the bond between
   the two centres (IUPAC 2006 ST-0.2, ST-0.5), and at a spiro atom (below).
+- Which atoms are centres is the core's answer to which places are open
+  (docs/CIP.md, *Open places*; `stereo.ts` asks it of the structure with
+  every configuration read): a centre is a place, open or stated - a
+  neighbour with no configuration read that could carry one is a centre
+  to the centres beside it, a configuration read where it says nothing is
+  not. So too whether a centre's H must be drawn: at a ring atom with
+  every bond in a ring, it must.
+- The bonds a centre's mark may go on, most wanted first: a bond to an end
+  atom that is not a centre (a methyl, an OH, an NH2); a chain's first
+  bond; a bond to an acyl carbon - a C=O's carbon - only after those, so
+  that a centre beside an ester or an amide carbonyl is marked on its other
+  chain (aspartame's, salinomycin's); a drawn H; a bond to another centre;
+  a bond along a peptide's main chain (below); and last a ring bond - to a
+  saturated atom before one with a double bond or in an aromatic ring, and
+  to another centre last of all: galantamine's quaternary carbon, all four
+  of its bonds in rings, is marked on its bond to its CH2, not to its aryl
+  or its alkene carbon (ST-1.3.1, ST-0.5). Of two bonds as wanted, the one
+  drawn nearest the bisector of the centre's other bonds (ST-1.2.1), and of
+  bonds alike there the structure's own order (`ranks.ts`), never the order
+  the atoms came in.
+- A centre with an H whose one bond out of its rings that may carry the
+  mark goes to an acyl carbon - yohimbine's C16 beside its ester,
+  proline's alpha carbon beside its acid - is marked on that bond, no H
+  drawn (`MARKS.acylBond`; asked for "hydrogen", the H is drawn and marked
+  and that bond stays plain).
 - A peptide's main chain carries no mark (`stereo.ts` `placeStereo`): at
   an alpha carbon the mark goes on the bond that leaves the chain - the
   side chain's first bond, or at an end of the chain a hanging NH2 or
@@ -1458,7 +1483,11 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   way.
 - A ring atom's two groups - erythromycin's OH and methyl on one carbon -
   each show which face they are on: the one in front on a wedge, the other
-  behind on hashes.
+  behind on hashes. Only two simple groups: where one of them is a ring's
+  atom or itself a centre - salinomycin's and monensin's methyls beside the
+  next ring - that one keeps a plain bond and the other alone is marked,
+  never a wedge from one centre to the next (ST-1.3.1, ST-0.5;
+  `MARKS.twoGroups`).
 - Double bonds are drawn as they are: a cis double bond with its
   substituents on one side.
 - A wedge says what a reader reads it as - and RDKit, which is how that is

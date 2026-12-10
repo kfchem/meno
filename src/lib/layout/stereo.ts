@@ -15,11 +15,14 @@
  */
 import { angleOf, centroid, drawnVolume, insidePolygon, segmentsCross, splitOutside, splitWidestGap, sub, type Point } from "./geometry";
 import { hydrogenSpot, hydrogenWritten } from "./metrics";
-import { key, type Molecule } from "./perceive";
+import { key, type LayoutInput, type Molecule } from "./perceive";
+import { byStructure } from "./ranks";
 import { isMacrocycle, MACROCYCLE } from "./ringSystem";
 import { atomDepth, isName, namesLaid } from "./names";
+import { placesOpen } from "../chem/identity";
 import { drawnAxisSense, torsionSense } from "../chem/perception/stereo/senses";
 import { fourBondsSayNothing } from "../chem/perception/stereo/from2d";
+import type { Places } from "../chem/perception/stereo/open";
 import type { Axial, Cumulated, Tetrahedral } from "../chem/perception/stereo/types";
 
 // (the reading of a drawn volume and of an axis, and the types, are the core's: lib/chem/perception/stereo)
@@ -69,6 +72,36 @@ export type Stereo = {
   hydrogens: { on: number; at: Point }[];
 };
 
+/** Two choices in how a centre's marks are drawn (`MARKS`). */
+export type MarkChoices = {
+  /**
+   * A centre with an H whose one bond out of its rings that may carry its mark goes to an acyl carbon - a C=O's carbon: yohimbine's
+   * C16 beside its ester, proline's alpha carbon beside its acid. "acyl": the mark on that bond, no H drawn. "hydrogen": the H drawn
+   * and marked, that bond plain. Either way a bond to an acyl carbon is taken only after every other bond out of the rings that is
+   * not to another centre.
+   */
+  acylBond: "acyl" | "hydrogen";
+  /**
+   * A ring atom with two groups out of its rings. "any": both marked, one in front and one behind, whatever they are. "simple": both
+   * only where neither group is a ring's atom nor itself a centre - erythromycin's OH and methyl on one carbon; where one is, it keeps
+   * a plain bond and the other alone is marked.
+   */
+  twoGroups: "any" | "simple";
+};
+
+/** How Clean-up draws the two choices of `MarkChoices`. */
+export const MARKS: MarkChoices = { acylBond: "acyl", twoGroups: "simple" };
+
+/** The places of each input, as the core has them (perception/stereo/open, by identity's `placesOpen`): asked once, as a layout asks. */
+const placesFound = new WeakMap<LayoutInput, Places>();
+
+/** Which atoms of `mol` are centres - open or stated - and what each centre's bonds are, as the core has them. */
+function placesOf(mol: Molecule): Places {
+  let found = placesFound.get(mol.input);
+  if (!found) placesFound.set(mol.input, (found = placesOpen(mol.input)));
+  return found;
+}
+
 export function placeStereo(
   mol: Molecule,
   pos: Map<number, Point>,
@@ -76,23 +109,28 @@ export function placeStereo(
   /** Bonds that carry a wedge already, by `key`: another centre's, not to be taken. */
   taken: ReadonlySet<string> = new Set(),
   /**
-   * Centres already shown, by wedges and H's drawn before (`shown`): not given theirs here, but each still a centre to the centres
-   * beside it, as the whole structure laid out has it - a bond to it is one between two centres, a wedge narrow at it starts a run.
+   * The wedges and H's drawn before, of centres not given theirs here (`shown`): each such centre is still a centre to the centres
+   * beside it, as the core has every centre of the structure - a bond to it is one between two centres, a wedge narrow at it starts a
+   * run.
    */
-  shown: { centres: Iterable<number>; stereo: Stereo } = { centres: [], stereo: { wedges: [], hydrogens: [] } },
+  shown: { stereo: Stereo } = { stereo: { wedges: [], hydrogens: [] } },
   /**
    * The atoms of ring systems drawn flat with a bridge across them (bridge.ts), each with its depth: 0 in the flat rings, more for a
    * bridge in front of them, less for one behind.
    */
   bridged: ReadonlyMap<number, number> = new Map(),
+  /** The two choices of `MarkChoices`: Clean-up's own, unless asked otherwise. */
+  choose: MarkChoices = MARKS,
 ): Stereo {
   const wedges: Wedge[] = [];
   const hydrogens: { on: number; at: Point }[] = [];
   const used = new Set<string>(taken);
   const wideEnds = new Set<number>();
   const narrowEnds = new Set<number>();
-  const elsewhere = new Set(shown.centres);
-  const isCentre = (n: number) => tetra.has(n) || elsewhere.has(n);
+  // (a centre, as the core has it: a place, open or stated - an unread centre next door is one, a configuration read where it says
+  //  nothing is not - perception/stereo/open)
+  const places = placesOf(mol);
+  const isCentre = (n: number) => places.centre(n) !== null;
   for (const w of shown.stereo.wedges) {
     narrowEnds.add(w.from);
     if (w.to < 0) continue;
@@ -110,6 +148,8 @@ export function placeStereo(
     return here.length !== 4 || !fourBondsSayNothing(at, here.map((i) => drawn[i]!), here.map((i) => lift[i]));
   };
   const ringBond = (a: number, b: number) => mol.ringBonds.has(key(a, b));
+  // (an atom with a double bond, or an aromatic one: sp2)
+  const unsaturated = (n: number) => mol.neighbours[n].some((m) => (mol.bonds[mol.bondIndex.get(key(n, m)) ?? -1]?.order ?? 1) >= 2);
   // (a ring bond of centre `c` into a bridge drawn across its flat rings: +1 for a bridge in front, -1 for one behind, else 0)
   const bridgeSide = (c: number, n: number) => {
     const [dc, dn] = [bridged.get(c), bridged.get(n)];
@@ -265,29 +305,64 @@ export function placeStereo(
       const u = angleOf(sub(pos.get(n)!, at));
       return Math.min(...around.map((o) => Math.abs(Math.atan2(Math.sin(o - u), Math.cos(o - u)))).filter((d) => d > 1e-9));
     };
+    // The bonds that may carry the mark, most wanted first (Brecher 2006, ST-1.1, ST-1.2.1, ST-1.3.1, ST-0.5; the maintainer's main
+    // chain kept plain): a bond to an end atom that is not a centre - a methyl, an OH, an NH2; a chain's first bond; a bond to an acyl
+    // carbon, a C=O's carbon, only after those (and after a drawn H too, where `MarkChoices.acylBond` asks it); a drawn H; a bond to
+    // another centre; a bond along a peptide's main chain; and last a ring bond - to a saturated atom before one with a double bond,
+    // and to another centre last of all. What is a centre, and whether the centre's H must be drawn, are the core's (perception/
+    // stereo/open `marks`); the rest is the drawing's.
+    const marks = places.marks(c);
+    // (a ring atom's two groups out of its rings, where `MarkChoices.twoGroups` asks two simple ones: a group that is a ring's atom
+    //  taken as late as one that is a centre, so that the small group carries the mark - vinblastine's C16' on its ester, the bond to
+    //  the other half plain)
+    const besideComplex = choose.twoGroups === "simple" && mol.systemOf[c] >= 0 && outs.filter((n) => mol.el[n] !== "H").length === 2;
     for (const n of mol.neighbours[c]) {
       if (used.has(key(c, n))) continue;
       const inRing = ringBond(c, n);
       const end = mol.neighbours[n].length === 1;
       const centre = isCentre(n);
       const side = !centre && pos.has(n) ? bridgeSide(c, n) : 0;
+      const ringed = inRing && !sideInMacrocycle(c, n);
+      const acyl = !ringed && mol.acyls.has(n);
       const rank =
-        (inRing && !sideInMacrocycle(c, n) ? (ringFirst ? 1 : 100) - (side ? 0.5 + (0.5 * room(n)) / Math.PI : 0) : 0) +
+        (ringed ? (ringFirst ? 1 : 100) + (side ? -0.5 - (0.5 * room(n)) / Math.PI : !centre && unsaturated(n) ? 1 : 0) : 0) +
         (end ? 0 : 2) +
-        (centre ? 4 : 0) +
+        (centre || (besideComplex && !inRing && mol.systemOf[n] >= 0) ? 4 : 0) +
+        (acyl ? (hasH && choose.acylBond === "hydrogen" ? ACYL_AFTER_AN_H : ACYL_AFTER_A_CHAIN) : 0) +
         (mol.el[n] === "H" ? -1 : 0) +
         (onMainChain(c, n) ? MAIN_CHAIN_LAST : 0) +
         touches(c, n);
       choices.push({ to: n, rank, ...(side ? { side } : {}) });
     }
-    // An implicit H drawn and wedged: at a ring atom with nothing out of
-    // the rings to carry the wedge, first of all; elsewhere before a bond
-    // between two centres - the main chain kept plain, the H showing the
-    // stereo - or one that would make a run of wedges.
-    const outOfRings = mol.neighbours[c].filter((n) => !ringBond(c, n));
-    if (hasH && (mol.systemOf[c] >= 0 && outOfRings.length === 0)) choices.push({ to: -1, rank: -10 });
+    // An implicit H drawn and wedged: where the core says it must be - at a ring atom with nothing out of the rings to carry the
+    // wedge - first of all; elsewhere before a bond between two centres - the main chain kept plain, the H showing the stereo - or
+    // one that would make a run of wedges.
+    if (hasH && marks.hydrogen === "must" && marks.bonds.length > 0 && marks.bonds.every((b) => b.ring)) choices.push({ to: -1, rank: -10 });
     else if (hasH) choices.push({ to: -1, rank: 5 + (wideEnds.has(c) ? 10 : 0) });
-    choices.sort((p, q) => p.rank - q.rank || p.to - q.to);
+    // (of bonds as wanted, the one the drawing puts nearest the bisector of the others - the wedge then between its plain
+    //  neighbours, ST-1.2.1 - and of those alike there, the structure's own order: never the order the atoms came in)
+    const offBisector = (n: number) => {
+      if (!pos.has(n)) return 0;
+      let x = 0;
+      let y = 0;
+      for (const o of mol.neighbours[c]) {
+        if (o === n || !pos.has(o)) continue;
+        const v = sub(pos.get(o)!, at);
+        const d = Math.hypot(v.x, v.y) || 1;
+        x += v.x / d;
+        y += v.y / d;
+      }
+      if (Math.hypot(x, y) < 1e-6) return 0;
+      const u = angleOf(sub(pos.get(n)!, at)) - Math.atan2(-y, -x);
+      return Math.abs(Math.atan2(Math.sin(u), Math.cos(u)));
+    };
+    let byAtoms: ((p: number, q: number) => number) | null = null;
+    choices.sort((p, q) => {
+      if (Math.abs(p.rank - q.rank) > 1e-9) return p.rank - q.rank;
+      if (p.to < 0 || q.to < 0) return p.to < 0 ? 1 : -1;
+      const off = offBisector(p.to) - offBisector(q.to);
+      return Math.abs(off) > TIE_BY_DRAWING ? off : (byAtoms ??= byStructure(mol))(p.to, q.to);
+    });
 
     // Where an H drawn on this centre goes. Its wedge's sense is fixed by
     // the configuration wherever it points, where its other bonds lie in
@@ -479,9 +554,13 @@ export function placeStereo(
           // A ring atom's two groups - erythromycin's OH and methyl on one
           // carbon - each show which face they are on: the one in front on
           // a wedge, the other behind on hashes. (With the ring bonds in the
-          // page, one stands out of it and the other behind.)
+          // page, one stands out of it and the other behind.) Where
+          // `MarkChoices.twoGroups` asks it, only two simple groups: a group
+          // that is a ring's atom or itself a centre - salinomycin's next
+          // ring beside its methyl - keeps a plain bond (ST-1.3.1, ST-0.5).
           const out = mol.neighbours[c].filter((n) => !ringBond(c, n));
           const other = out.find((n) => n !== choice.to);
+          const simple = (n: number) => mol.systemOf[n] < 0 && !isCentre(n);
           // (only where the two wedges read as the one did: a chair's middle atom, its axial bond drawn across the ring, has its two
           // groups on either side of its ring bonds, a wedge and hashes across from each other, its plain bonds
           // not side by side, that say nothing: it keeps the one wedge)
@@ -494,6 +573,7 @@ export function placeStereo(
             out.includes(choice.to) &&
             other != null &&
             !used.has(key(c, other)) &&
+            (choose.twoGroups === "any" || (simple(choice.to) && simple(other))) &&
             readsAs(
               c,
               t.neighbours.map((n) => pos.get(n) ?? null),
@@ -618,6 +698,15 @@ const ZIGZAG_ON = (20 * Math.PI) / 180;
 
 /** What a bond along a peptide's main chain adds to its rank as a place for a mark: more than a drawn H's, so it is taken last. */
 const MAIN_CHAIN_LAST = 50;
+
+/** What a bond to an acyl carbon adds to a chain's rank as a place for a mark: taken after every other chain's, before a drawn H. */
+const ACYL_AFTER_A_CHAIN = 1;
+
+/** The same where `MarkChoices.acylBond` is "hydrogen" and the centre has an H: taken after it, before a bond to another centre. */
+const ACYL_AFTER_AN_H = 3.5;
+
+/** How much nearer the bisector of a centre's other bonds one of two bonds as wanted must be drawn to be taken first. */
+const TIE_BY_DRAWING = (2 * Math.PI) / 180;
 
 /** `p` turned about `c` by `t`. */
 function turnAbout(p: Point, c: Point, t: number): Point {
