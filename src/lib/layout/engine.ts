@@ -34,6 +34,8 @@ import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
+import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
+import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
@@ -1268,6 +1270,21 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       for (const a of piece) best.pos.set(a, { x: placed.x[a], y: placed.y[a] });
       chairFaults += placed.faults.length;
     }
+    // a tetrapyrrole stood upright, its N on the square's diagonals (`tetrapyrroleUpright`), and each long chain off its rings laid
+    // as a regular zigzag (`tetrapyrroleChains`)
+    const tetrapyrrole = lift || fixed(piece) ? null : tetrapyrroleIn(mol, here);
+    if (tetrapyrrole) {
+      const at = (a: number) => best.pos.get(a)!;
+      const middle = nsMiddle(tetrapyrrole.ns, at);
+      turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
+      // (its ring E by the lower right corner whichever way round the frame was set down - frames near alike in score are chosen
+      // between by a hair: else the piece mirrored left to right and stood upright again; not a piece with a solid, seen in depth)
+      if (tetrapyrroleMirrored(mol, tetrapyrrole, at) && !piece.some((a) => solid[a])) {
+        for (const a of piece) best.pos.set(a, { x: 2 * middle.x - best.pos.get(a)!.x, y: best.pos.get(a)!.y });
+        turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
+      }
+      tetrapyrroleChains(mol, piece, best.pos, middle);
+    }
     const xs = piece.map((a) => best.pos.get(a)!.x);
     const ys = piece.map((a) => best.pos.get(a)!.y);
     // a bond and a half of paper between one piece's ink and the next's:
@@ -1284,6 +1301,15 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       y[a] = best.pos.get(a)!.y - midY;
     }
     right = greatest(piece.map((a, i) => x[a] + reach[i].right));
+  }
+  // a metal given as an ion of its own, with a tetrapyrrole whose four N it would sit between (chlorophyll's Mg2+, heme's
+  // Fe2+): at the middle of the four N, each such ion to the next tetrapyrrole, and no bond added
+  const squares = pieces.map((piece) => tetrapyrroleIn(mol, new Set(piece))).filter((t) => t != null);
+  for (const piece of pieces) {
+    if (!squares.length) break;
+    if (piece.length !== 1 || !metalElement.has(mol.el[piece[0]])) continue;
+    const middle = nsMiddle(squares.shift()!.ns, (a) => ({ x: x[a], y: y[a] }));
+    [x[piece[0]], y[piece[0]]] = [middle.x, middle.y];
   }
   // a flat system drawn with depth (a bridge across a ring), seen from its
   // other side (the frame mirrored), is nearer where it was further: the
@@ -2560,6 +2586,78 @@ function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown)
     return out;
   };
   return { lay: laid, turnedBefore };
+}
+
+/** How many atoms a side off a tetrapyrrole's ring has, at least, to be laid as a zigzag (`tetrapyrroleChains`). */
+const TETRAPYRROLE_CHAIN = 6;
+
+/**
+ * A tetrapyrrole's long chains - chlorophyll's phytyl ester on its propionate - each laid as a regular zigzag, as the usual
+ * drawings have them. A chain is the longest path on from a ring atom's bond into a side of `TETRAPYRROLE_CHAIN` atoms or more
+ * with no ring; it is laid on from its first bond as drawn (`zigzagOn`), what hangs off it on its atoms' bisectors. Of the two
+ * ways it can start, a way is kept only where it brings no atom of the side nearer another than 0.8 bond where it was not,
+ * crosses no more bonds, and keeps each double bond along the chain cis or trans as drawn; of those, the one whose chain hangs
+ * furthest down, then the one that runs most away from the square's middle.
+ */
+function tetrapyrroleChains(mol: Molecule, piece: readonly number[], pos: Grown, middle: Point): void {
+  const here = new Set(piece);
+  const inRing = (a: number) => mol.ringsOf[a].length > 0;
+  const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([u, v]) => here.has(u) && here.has(v));
+  for (const a of piece) {
+    if (!inRing(a)) continue;
+    for (const b of mol.linked[a]) {
+      if (inRing(b) || !here.has(b)) continue;
+      const side = sideAtoms(mol, a, b);
+      if (side.length < TETRAPYRROLE_CHAIN || side.some(inRing)) continue;
+      // the longest path on from b (the lower-numbered atom where two are as long)
+      const inSide = new Set(side);
+      const depth = new Map<number, number>();
+      const deep = (u: number, from: number): number => {
+        let d = 0;
+        for (const v of mol.linked[u]) if (v !== from && inSide.has(v)) d = Math.max(d, deep(v, u) + 1);
+        depth.set(u, d);
+        return d;
+      };
+      deep(b, a);
+      const tail = [b];
+      for (let u = b, from = a; ; ) {
+        const next = mol.linked[u].filter((v) => v !== from && inSide.has(v)).sort((p, q) => depth.get(q)! - depth.get(p)! || p - q)[0];
+        if (next == null) break;
+        tail.push(next);
+        [from, u] = [u, next];
+      }
+      if (tail.length < TETRAPYRROLE_CHAIN) continue;
+      const on = zigzagOn(mol, a, tail, pos);
+      if (!on) continue;
+      const others = piece.filter((v) => !inSide.has(v) && v !== a);
+      const near = (p: Grown) => {
+        let k = 0;
+        for (const u of side) for (const v of others) if (dist(p.get(u)!, p.get(v)!) < 0.8) k++;
+        return k;
+      };
+      // (each double bond along the chain: whether the chain atoms on either side of it lie on one side of its line)
+      const doubles = tail.flatMap((u, i) => (i + 3 < tail.length && orderOf(mol, tail[i + 1], tail[i + 2]) === 2 ? [[u, tail[i + 1], tail[i + 2], tail[i + 3]]] : []));
+      const cis = (p: Grown) =>
+        doubles.map(([u, v, w, z]) => {
+          const [pu, pv, pw, pz] = [u, v, w, z].map((q) => p.get(q)!);
+          const s1 = (pw.x - pv.x) * (pu.y - pv.y) - (pw.y - pv.y) * (pu.x - pv.x);
+          const s2 = (pw.x - pv.x) * (pz.y - pv.y) - (pw.y - pv.y) * (pz.x - pv.x);
+          return Math.sign(s1) === Math.sign(s2);
+        });
+      const was = { near: near(pos), crossings: crossingsOf(bonds, pos), cis: cis(pos) };
+      const out = angleOf(sub(pos.get(a)!, middle));
+      const ways = [1, -1]
+        .map((first) => on.lay(first))
+        .filter((t) => near(t) <= was.near && crossingsOf(bonds, t) <= was.crossings && cis(t).every((v, i) => v === was.cis[i]))
+        .map((t) => {
+          const axis = angleOf(sub(t.get(tail[tail.length - 1])!, t.get(tail[0])!));
+          return { t, down: -Math.sin(axis), away: Math.cos(axis - out) };
+        })
+        .sort((p, q) => q.down - p.down || q.away - p.away);
+      if (!ways.length) continue;
+      for (const v of side) pos.set(v, ways[0].t.get(v)!);
+    }
+  }
 }
 
 /** The way of the bisector of the larger angle between two ways out of an atom. */
