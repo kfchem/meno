@@ -1,9 +1,10 @@
 /**
- * The notes over structures read from a figure (docs/PDF.md, *Read from a
+ * The notes of structures read from a figure (docs/PDF.md, *Read from a
  * figure*): a structure taken from a PDF's figure, or a picture's, with
- * parts still unsure says so - and to check it - until those are put right
- * or the chemist says it was checked; where it came from is kept with its
- * atoms and said quietly, the pointer on it, and in its menu.
+ * parts still unsure says so - and to check it - by a small mark at its top
+ * right, its words in the mark's tip, until those are put right or the
+ * chemist says it was checked; where it came from is kept with its atoms
+ * and said quietly, the pointer on it, and in its menu.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -62,21 +63,23 @@ export function figureNotesKey(model: Model): string {
   return parts.join(",");
 }
 
-/** How far over a structure's ink its note stands, in world units: half a bond. */
+/** How far over a structure's ink where it came from is said, quietly, the pointer on it: half a bond. */
 const NOTE_OVER = NOMINAL_BOND_LENGTH / 2;
 
+/** Where a note stands: its structure's ink's top right corner, its labels and all (y up) - its mark beside it - and where it came from is said, over the ink's middle, half a bond off. */
+export type NotePlace = { x: number; y: number; over: { x: number; y: number } };
+
 /** Where notes stood, each with what its place was worked out from: kept between calls of `figureNotePlaces`. */
-export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: { x: number; y: number } }>;
+export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: NotePlace }>;
 
 /**
- * Where each note stands - over the middle of its structure's ink, its labels
- * and all, half a bond off (y up) - by the note's least atom id. Worked out
- * again only for a structure whose atoms have moved or changed since `held`
- * had it: a structure dragged, its note follows it, and only its own; the
- * others stay as they were, not worked out at each frame.
+ * Where each note stands (`NotePlace`), by the note's least atom id. Worked
+ * out again only for a structure whose atoms have moved or changed since
+ * `held` had it: a structure dragged, its note follows it, and only its own;
+ * the others stay as they were, not worked out at each frame.
  */
-export function figureNotePlaces(model: Model, notes: readonly FigureNote[], held: NotePlaces): Map<number, { x: number; y: number }> {
-  const out = new Map<number, { x: number; y: number }>();
+export function figureNotePlaces(model: Model, notes: readonly FigureNote[], held: NotePlaces): Map<number, NotePlace> {
+  const out = new Map<number, NotePlace>();
   if (!notes.length) {
     held.clear();
     return out;
@@ -105,7 +108,7 @@ export function figureNotePlaces(model: Model, notes: readonly FigureNote[], hel
       return void out.set(key, was.at);
     }
     const box = drawnBox({ atoms: atoms[i], bonds: bonds[i] });
-    const at = { x: (box.minX + box.maxX) / 2, y: box.maxY + NOTE_OVER };
+    const at = { x: box.maxX, y: box.maxY, over: { x: (box.minX + box.maxX) / 2, y: box.maxY + NOTE_OVER } };
     held.set(key, { atoms: atoms[i], bonds: bonds[i], from, at });
     out.set(key, at);
   });
@@ -135,22 +138,17 @@ export function readMarksShown(model: Model, marks: ReturnType<typeof readMarks>
   };
 }
 
-/** Whether a structure read from a figure has its note over it at all times: while parts of it not said to be checked are still unsure. Else where it came from is said only with the pointer on it, and in its menu. */
+/** Whether a structure read from a figure has its note's mark at all times: while parts of it not said to be checked are still unsure. Else where it came from is said only with the pointer on it, and in its menu. */
 export function figureNoteShown(note: FigureNote): boolean {
   return !note.checked && note.unsure > 0;
 }
 
-/** What a structure's note says: that it was read from a figure, to be checked - and how many of its parts are still unsure. */
-export function figureNoteText(unsure: number): string {
-  return `Read from a figure: check it${unsure ? ` · ${unsure} ${unsure === 1 ? "part" : "parts"} unsure` : ""}`;
+/** What a structure's note says, in its mark's tip, a line to a note (utils/molecule3d `notesTip`): that it was read from a figure, to be checked - and how many of its parts are still unsure. */
+export function figureNoteLines(unsure: number): string[] {
+  return ["Read from a figure: check it", ...(unsure ? [`${unsure} ${unsure === 1 ? "part" : "parts"} unsure`] : [])];
 }
 
 /** Where a structure read from a figure came from, as said quietly with the pointer on it and in its menu. */
 export function figureNoteSource(from: string, page?: number): string {
   return `From ${from}${page != null ? `, p. ${page + 1}` : ""}`;
-}
-
-/** What a structure's note says where the pointer is on it: where it was read from, and how to say it was checked. */
-export function figureNoteTitle(from: string, page?: number): string {
-  return `${figureNoteSource(from, page)}, read as drawn there. Check it against the figure; right-click it to say it was checked.`;
 }

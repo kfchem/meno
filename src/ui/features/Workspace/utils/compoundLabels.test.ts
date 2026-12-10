@@ -772,17 +772,32 @@ describe("the caption a number was read from, as its card shows it", () => {
     expect(caption([{ text: "12 85%", box: [118, 330, 148, 338] }], [hanging])).toEqual([["12", [118, 330, 128, 338]]]);
   });
 
-  it("is, for each number of a column under one drawing with an R group, the column's lines from the caption won down to its own - each whole", () => {
+  it("is, for each number of a column under one drawing with an R group, its own line alone - no other number's line with it", () => {
     const left = mid(st) - 22;
     // (the first line a little wider than the ones under it)
     const lines = ["12 R = Me", "13 R = Et", "14 R = Ph"].map((text, k) => ({ text, box: [left, st.box[3] + 4 + 10 * k, left + 5 * text.length + (k === 0 ? 6 : 0), st.box[3] + 12 + 10 * k] as B }));
-    const got = caption(lines);
-    expect(got).toEqual(lines.map((l) => [l.text.slice(0, 2), [left, lines[0].box[1], lines[0].box[2], l.box[3]]]));
-    // (every line between lies whole inside each region)
-    got.forEach(([, r], k) => {
-      const region = r as B;
-      for (const l of lines.slice(0, k + 1)) expect(l.box[0] >= region[0] && l.box[1] >= region[1] && l.box[2] <= region[2] && l.box[3] <= region[3]).toBe(true);
-    });
+    expect(caption(lines)).toEqual(lines.map((l) => [l.text.slice(0, 2), l.box]));
+    // (none said to name another number with it: each line names its own alone)
+    expect(compoundLabelsOf([st], lines, NONE).some((l) => l.shared)).toBe(false);
+  });
+
+  it("is the whole line, said to name another number with it, where the number's text cannot be told apart from another's - \"4a,b\"", () => {
+    const y = st.box[3] + 6;
+    const m = mid(st);
+    const shared = (words: Parameters<typeof compoundLabelsOf>[1]) => compoundLabelsOf([st], words, NONE).map((l) => [l.label, l.caption, l.shared ?? false]);
+    // (one word)
+    expect(shared([{ text: "4a,b R = Me", box: [m - 27, y, m + 27, y + 8] }])).toEqual([["4a", [m - 27, y, m + 27, y + 8], true]]);
+    // (its words set apart)
+    const apart = [
+      { text: "4a,b", box: [m - 25, y, m - 5, y + 8] as B },
+      { text: "R", box: [m - 2, y, m + 3, y + 8] as B },
+      { text: "=", box: [m + 6, y, m + 11, y + 8] as B },
+      { text: "Me", box: [m + 14, y, m + 24, y + 8] as B },
+    ];
+    expect(shared(apart)).toEqual([["4a", [m - 25, y, m + 24, y + 8], true]]);
+    // ("4a, R = Me" and "4a,R = Me", a word run on to it: its own alone)
+    expect(shared([{ text: "4a, R = Me", box: [m - 25, y, m + 25, y + 8] }])).toEqual([["4a", [m - 25, y, m + 25, y + 8], false]]);
+    expect(shared([{ text: "4a,R = Me", box: [m - 22.5, y, m + 22.5, y + 8] }]).map((l) => [l[0], l[2]])).toEqual([["4a", false]]);
   });
 });
 

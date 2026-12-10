@@ -24,8 +24,11 @@ export type HitHandlers = {
   menu?: (key: string, part: string, e: PagePointer) => void;
 };
 
-/** A layer of regions, and whether they give way to what of the drawing lies over them (`usePageHits`, `usePageBeneath`). */
-type Layer = { regions: readonly Region[]; on: HitHandlers; yields?: boolean };
+/**
+ * A layer of regions, and whether they give way to what of the drawing lies over them (`usePageHits`, `usePageBeneath`): its regions as
+ * they are, or, of what moves frame by frame unseen by React (a mark riding beside a molecule in 3D), read as the pointer asks.
+ */
+type Layer = { regions: readonly Region[] | (() => readonly Region[]); on: HitHandlers; yields?: boolean };
 
 /** Whether something of the drawing that takes a press lies at a point on the page, at a zoom (`usePageBeneath`). */
 export type Beneath = (x: number, y: number, zoom: number) => boolean;
@@ -58,8 +61,9 @@ export class PageRegions {
    * selection's turn handle), which then has it.
    */
   at(x: number, y: number, zoom: number, accept?: (key: string, part: string) => boolean): (Hit & { on: HitHandlers }) | null {
-    const layers = [...this.layers.values()];
-    const find = (from: readonly Layer[]) => hitAt(
+    // (each layer's regions read once for this question: those read as the pointer asks, where they are now)
+    const layers = [...this.layers.values()].map((l) => ({ ...l, regions: typeof l.regions === "function" ? l.regions() : l.regions }));
+    const find = (from: readonly { regions: readonly Region[] }[]) => hitAt(
       from.map((l) => l.regions),
       x,
       y,
@@ -86,9 +90,10 @@ const Regions = createContext<PageRegions | null>(null);
  * those laid before, and taken up again as they change; gone with the
  * component. `yields`: they give way to what of the drawing lies over them
  * (`usePageBeneath`) - a frame's tab and edges to a member's atoms and bonds
- * and the selection's turn handle.
+ * and the selection's turn handle. `regions` may be read as the pointer asks
+ * instead (`Layer`): where they stand then.
  */
-export function usePageHits(regions: readonly Region[], on: HitHandlers, yields = false): void {
+export function usePageHits(regions: Layer["regions"], on: HitHandlers, yields = false): void {
   const all = useContext(Regions);
   const id = useRef<number | null>(null);
   useEffect(() => {

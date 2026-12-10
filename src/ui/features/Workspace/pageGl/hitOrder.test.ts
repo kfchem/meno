@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawingUnder } from "../components/drawingUnder";
+import { NOTES_HIT_PX } from "../utils/molecule3d";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
 import { frameTabParts, type FrameTab } from "./frameParts";
 import { PageRegions, type Beneath } from "./PageHits";
@@ -53,5 +54,39 @@ describe("which takes a press where a member lies over its set's tab or edge", (
     expect(drawingUnder(atoms, bonds, handle, { x: 9, y: -band / 2 })).toBe(false);
     // (an edge away from the member is the frame's, to size it)
     expect(takes(page, box.x1, -4)).toMatch(/^set:1 edge:/);
+  });
+});
+
+describe("which takes the pointer where a notice's mark lies by its set's port and edge", () => {
+  // (a structure's mark beside its top right corner, near the set's right edge and its port there: the mark's round, 16 page pixels
+  //  about its middle (utils/molecule3d `NOTES_HIT_PX`), laid as it is - read where it stands as the pointer asks, as it rides with a molecule)
+  const mark = { x: box.x1 - 0.3, y: -3 };
+  const port = { x: box.x1, y: -3.2 };
+  const at = { ...mark };
+  function laid(): PageRegions {
+    const all = regions();
+    all.add({ regions: [{ key: "port", part: "give", circle: { x: port.x, y: port.y, diameterPx: 14 }, z: 5 }], on: {} });
+    all.add({ regions: () => [{ key: "notes", part: "notes", circle: { x: at.x, y: at.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 2 * NOTES_HIT_PX } }, z: 2 }], on: {}, yields: true });
+    return all;
+  }
+
+  it("the port first, where the two meet: the set's own port is pressed, never the mark", () => {
+    expect(takes(laid(), port.x, port.y)).toBe("port give");
+    expect(takes(laid(), port.x - 0.2, port.y + 0.1)).toBe("port give");
+  });
+
+  it("the mark before the frame's edge under it, and where nothing else lies", () => {
+    expect(takes(laid(), mark.x, mark.y)).toBe("notes notes");
+    // (on the edge, within the mark's round, away from the port)
+    expect(takes(laid(), box.x1, mark.y + 0.3)).toBe("notes notes");
+    expect(takes(regions(), box.x1, mark.y + 0.3)).toMatch(/^set:1 edge:/);
+  });
+
+  it("where the mark stands as the pointer asks: moved since it was laid, it is taken there, not where it was", () => {
+    const all = laid();
+    at.x = mark.x - 3;
+    expect(takes(all, mark.x - 3, mark.y)).toBe("notes notes");
+    expect(takes(all, mark.x, mark.y)).not.toBe("notes notes");
+    at.x = mark.x;
   });
 });

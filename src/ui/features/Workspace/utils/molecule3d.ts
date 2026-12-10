@@ -1508,8 +1508,20 @@ export function notesOf(m: Molecule3D, solid: Solid, look: Look): string[] {
 const OWN_CHOICE = new Set([HIDDEN_MARK, ADDED_MARK, CCD_HYDROGENS_MARK]);
 
 /** A molecule's mark of its notes, its width across and its gap over the molecule, in page pixels (a bond is 48): scaled with the page (NotesMark3D). */
-export const NOTES_MARK_PX = 10;
+export const NOTES_MARK_PX = 15;
 export const NOTES_MARK_GAP_PX = 6;
+
+/** What the mark of a molecule's notes is: the warning sign a compound set's table shows before a row to check (pageGl/icons, workflow/CompoundSetTableBody). */
+export const NOTES_SIGN = "warning";
+/**
+ * How large the sign's drawing is, in page pixels: its square, the triangle
+ * in it about as wide as the mark (`NOTES_MARK_PX`) - the drawing leaves a
+ * little room round it. Its line is the drawing's own (1.5 of its 24), so it
+ * grows with it, and the "!" in it reads at this size.
+ */
+export const NOTES_SIGN_PX = 18;
+/** The round the sign takes the pointer in, its reach from the sign's middle in page pixels: its drawing's half and 7 more round it, scaled with the page as all of it is (NotesMark3D). */
+export const NOTES_HIT_PX = NOTES_SIGN_PX / 2 + 7;
 
 /** The words of a molecule's mark (`notesOf`), one line to a note; none, and so no mark, where it says nothing. */
 export function notesTip(notes: readonly string[]): string | null {

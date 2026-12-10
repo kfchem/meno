@@ -69,11 +69,11 @@ export function figureStructuresHad(sha256: string, page: number, figures: reado
     invoke<ArrayBuffer>("pdf_figure_raw", { sha: sha256, page, box: figures[k] })
       .then((drawn) => figureReadOff(job(drawn), now))
       // (a figure that is a picture: drawn by the PDF's reader as finely as the worker said, and read again, traced)
-      .then((figure) => (figure.picture ? pictureAgain(job, sha256, page, figures[k], figure.picture.dpi, now) : figure))
+      .then((figure) => (figure.picture ? pictureAgain(job, sha256, page, figures[k], figure.picture.dpi, now).then((t): FigureStructures => ({ ...t, traced: true })) : figure))
       .then((figure) => {
         had.set(key, figure);
         // (its compounds' numbers, for the PDF's index of them: ./compoundIndex)
-        labelsRead(sha256, page, figures[k], figure.labels);
+        labelsRead(sha256, page, figures[k], figure.labels, !!(figure.picture || figure.traced));
         came();
         for (const c of told.get(key) ?? []) c();
         told.delete(key);
@@ -142,11 +142,11 @@ export const pdfPageLabels =
   (sha256: string): PageLabels =>
   async (page) => {
     const figures = await figuresOn(sha256, page, true);
-    const out: { figure: Box; labels: CompoundLabel[] }[] = [];
+    const out: { figure: Box; labels: CompoundLabel[]; picture?: boolean }[] = [];
     for (let k = 0; k < figures.length; k++) {
       const read = await figureStructuresOn(sha256, page, figures, k);
       if (!read) return null;
-      out.push({ figure: figures[k], labels: read.labels });
+      out.push({ figure: figures[k], labels: read.labels, ...(read.picture || read.traced ? { picture: true } : {}) });
     }
     return out;
   };

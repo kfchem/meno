@@ -430,6 +430,8 @@ export default function PartMenu({
     onCopyStructures?: () => void;
     /** The coordinates in the words selected, or in the box drawn, shown as structures to place in 3D (lib/io/coordinates). */
     onStructures?: () => void;
+    /** Its compounds - each structure its figures number - as a set beside it, read as a table (docs/PDF.md, *A PDF's compounds as a set*). */
+    onCompounds?: () => void;
     /** The pen's card opened, to write on its pages by hand (docs/PRESENTING.md, *Handwriting*). */
     onWrite?: () => void;
     /** A new PDF made from it (docs/PDF.md, *A new PDF from pages*): its pages numbered, or put in order, turned, some left out - each from a card. */
@@ -1040,6 +1042,7 @@ export default function PartMenu({
           ...(pdf && !pdf.icon ? [{ name: pdf.spread ? "Gather pages" : "Spread pages", keys: "", run: pdf.onSpread, divider: !!(pdf.onCopy || pdf.onPutBox || pdf.onPutStructures) }] : []),
           ...(pdf?.onRows ? [{ name: "Put pages in rows", keys: "", run: pdf.onRows }] : []),
           ...(pdf?.onWrite && !pdf.icon ? [{ name: "Write on it", keys: "", run: pdf.onWrite, divider: true }] : []),
+          ...(pdf?.onCompounds ? [{ name: "Compounds as a set", keys: "", run: pdf.onCompounds, divider: !(pdf.onWrite && !pdf.icon) }] : []),
           // (a new PDF from it, and it written to a file)
           ...(pdf
             ? [

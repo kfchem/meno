@@ -506,8 +506,9 @@ export type PageWord = { text: string; box: Box; bold?: boolean; marks?: readonl
  * the structure's key; and the region of the caption it was read from (`captionRegion`), which the number's card shows with the
  * structure - every label Meno reads carries one; where none is given, the number's own box stands for it. `generic`: the drawing
  * may stand for its family's every member too (`standsForFamily`) - "12" alone under a drawing with an R group, for 12a, 12b...
+ * `shared`: its caption's region names another number with it, and cannot be cut to show it alone (`namesAnother`) - "4a,b".
  */
-export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box; generic?: true };
+export type CompoundLabel = { label: string; box: Box; key: string; caption?: Box; generic?: true; shared?: true };
 
 /** How much wider than its structure a caption's line may be and be shown whole: past it, a sentence - only the part about the number. */
 export const CAPTION_WIDE = 3;
@@ -860,17 +861,11 @@ export function compoundLabelsOf(structures: readonly PageStructure[], words: re
   const lines = words.flatMap((w, wi) => linesOf(w, wi));
   const captionLines = lines.filter((l) => !atomWord(words[l.word]));
   const won = captionsWon(structures, captionLines, marks, usual, usualLine);
-  // (a number taken from a column under its structure's won caption: the column's lines from that caption down to its own, each
-  //  line's region as any caption's - its card shows the column it was read from, no line above it cut)
-  const regionOf = (l: CompoundLabel): Box => {
-    const w = won.get(l.key);
-    const k = w?.column?.findIndex((o) => o.label === l.label && o.box.every((v, i) => v === l.box[i])) ?? -1;
-    if (!w || k < 0) return captionOfLabel(l, structures, lines, captionLines);
-    const regions = [w.occurrence, ...w.column!.slice(0, k + 1)].map((o) => captionOfLabel({ label: o.label, box: o.box, key: l.key }, structures, lines, captionLines));
-    return [Math.min(...regions.map((b) => b[0])), Math.min(...regions.map((b) => b[1])), Math.max(...regions.map((b) => b[2])), Math.max(...regions.map((b) => b[3]))];
-  };
+  // (each number's caption its own line alone - one taken from a column under its structure's won caption too, "4b, R = Cl" without
+  //  "4a, R = Me" over it: the picture of the caption that gave it the number, and no other number's, the maintainer's ruling)
   return withCaptions(structures, kept, won, lines).map((l) => {
-    const c = { ...l, caption: regionOf(l) };
+    const { region, shared } = captionOfLabel(l, structures, lines, captionLines);
+    const c = { ...l, caption: region, ...(shared ? { shared: true as const } : {}) };
     const st = structures.find((x) => x.key === l.key);
     return st && standsForFamily(l, st, words) ? { ...c, generic: true as const } : c;
   });
@@ -923,14 +918,15 @@ function standsForFamily(l: CompoundLabel, st: PageStructure, words: readonly Pa
 /**
  * The caption region of a label (`captionRegion`): the line of the figure's words it lies in - the narrowest holding its middle - with
  * the lines of other words set on it, each within `SAME_LINE_GAP` of its height of the last and its middle within 0.3 of it, as a
- * caption's line is read with them; their words by the spaces between. Where it lies in no line, its own box.
+ * caption's line is read with them; their words by the spaces between. Where it lies in no line, its own box. And whether that region
+ * names another number with it (`namesAnother`).
  */
-function captionOfLabel(l: CompoundLabel, structures: readonly PageStructure[], lines: readonly WordLine[], captionLines: readonly WordLine[]): Box {
+function captionOfLabel(l: CompoundLabel, structures: readonly PageStructure[], lines: readonly WordLine[], captionLines: readonly WordLine[]): { region: Box; shared: boolean } {
   const st = structures.find((s) => s.key === l.key);
   const mx = (l.box[0] + l.box[2]) / 2;
   const my = (l.box[1] + l.box[3]) / 2;
   const own = lines.filter((w) => mx >= w.box[0] - 0.01 && mx <= w.box[2] + 0.01 && my >= w.box[1] - 0.01 && my <= w.box[3] + 0.01).sort((p, q) => p.box[2] - p.box[0] - (q.box[2] - q.box[0]))[0];
-  if (!st || !own) return l.box;
+  if (!st || !own) return { region: l.box, shared: false };
   const row = [own];
   for (let grew = true; grew; ) {
     grew = false;
@@ -946,8 +942,39 @@ function captionOfLabel(l: CompoundLabel, structures: readonly PageStructure[], 
       }
     }
   }
-  const words = row.flatMap((r) => [...r.text.matchAll(/\S+/g)].map((m) => r.place(m.index ?? 0, (m.index ?? 0) + m[0].length)));
-  return captionRegion(l.box, words, st.box);
+  const words = row.flatMap((r) => [...r.text.matchAll(/\S+/g)].map((m) => ({ text: m[0], box: r.place(m.index ?? 0, (m.index ?? 0) + m[0].length) })));
+  const region = captionRegion(
+    l.box,
+    words.map((w) => w.box),
+    st.box,
+  );
+  return { region, shared: namesAnother(l, words, region) };
+}
+
+/** What a word of a caption says, its brackets and stops round it set aside: "(4b)," says "4b". */
+const bare = (text: string) => text.replace(/^[([]+|[)\],;:.]+$/g, "");
+/** Another number, or a member's letters alone, joined to a number in one word: the "b" of "4a,b", the "4b" of "4a/4b", the "3" of "1-3". */
+const JOINED = /^(?:S?\d{1,3}[a-z]{0,2}|[a-z]{1,2})'*$/;
+
+/**
+ * Whether the region of a number's caption names another number with it, so that it cannot be cut to show that number alone: the
+ * number's own word joins another to it - "4a,b", "4a/b", "4a-c", "4a,4b" (`JOINED`; not "4a,R" nor "12·HCl") - or another word in the
+ * region is a member of its family ("4a, 4b"). A row it numbers is then to be checked, its picture the whole region.
+ */
+function namesAnother(l: CompoundLabel, words: readonly { text: string; box: Box }[], region: Box): boolean {
+  const overlaps = (p: Box, q: Box) => p[0] < q[2] && p[2] > q[0] && p[1] < q[3] && p[3] > q[1];
+  // (its own words: those it lies over by half the narrower's width, not one it touches as the type is set close)
+  const across = (w: Box) => Math.min(w[2], l.box[2]) - Math.max(w[0], l.box[0]) > 0.5 * Math.min(w[2] - w[0], l.box[2] - l.box[0]);
+  const own = words.filter((w) => overlaps(w.box, l.box) && across(w.box));
+  const parts = bare(own.map((w) => w.text).join("")).split(/[,/&+\u2013\u2014-]+/).filter(Boolean);
+  if (parts.length > 1 && parts.some((p) => JOINED.test(p) && labelText(p) !== l.label)) return true;
+  const family = familyOf(l.label);
+  if (!family) return false;
+  return words.some((w) => {
+    if (own.includes(w) || !overlaps(w.box, region)) return false;
+    const other = labelText(bare(w.text));
+    return other != null && other !== l.label && familyOf(other) === family;
+  });
 }
 
 /** How far a box lies from a figure's arrows and "+" signs. */

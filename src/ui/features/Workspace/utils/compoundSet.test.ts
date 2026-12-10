@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import type { Model } from "../store/types";
+import type { LabelPlace } from "./compoundIndex";
+import { compoundRows, pagesSaid, regionOf, regionText, rowNumbers, rowPages, rowsCopied, sameSources, toCheck, type StructureRead } from "./compoundSet";
+
+const sha = "a".repeat(64);
+type B = [number, number, number, number];
+const model = (el: string): Model => ({ atoms: [{ id: 1, el, x: 0, y: 0, r: 0.3 }], bonds: [] });
+
+/** A number set by structure `key` of a figure on `page`: its box, and its caption's. */
+const at = (label: string, page: number, key: string, extra: Partial<LabelPlace> = {}) => ({
+  label,
+  place: { page, figure: [0, 100 * page, 200, 100 * page + 80] as B, key, box: [10, 70, 16, 78] as B, caption: [10, 70, 40, 78] as B, ...extra },
+});
+
+describe("a PDF's compounds as rows", () => {
+  it("leaves out a picture's numbers, says a structure not read, and keeps a drawing whose identity is not whole a row of its own", () => {
+    const places = [at("1", 0, "0:0"), at("2", 0, "0:1", { picture: true }), at("3", 1, "0:0"), at("4", 1, "0:1")];
+    const reads: Record<string, StructureRead | null> = {
+      "0:0:0": { model: model("C"), box: [1, 2, 3, 4], identity: "methane" },
+      "1:0:0": null,
+      "1:0:1": { model: model("C"), box: [5, 6, 7, 8], identity: null },
+    };
+    const { rows, unread } = compoundRows(sha, places, (p) => reads[`${p.page}:${p.key}`] ?? null, true);
+    expect(unread).toEqual([{ label: "3", page: 1 }]);
+    expect(rows.map((r) => rowNumbers(r.sources))).toEqual([["1"], ["4"]]);
+    // (the same structure by its drawing, not by identity: never taken for the methane of page 1)
+    expect(rows[1].key).toBe(`drawn ${regionText(sha, 1, [5, 6, 7, 8])}`);
+    expect(rows[0].sources).toEqual([{ at: regionText(sha, 0, [1, 2, 3, 4]), caption: regionText(sha, 0, [10, 70, 40, 78]), label: "1" }]);
+  });
+
+  it("keeps a row to check whose number shares its caption with another number - \"4a,b\" - its picture the whole line", () => {
+    const places = [at("4a", 0, "0:0", { shared: true }), at("6", 0, "0:1")];
+    const reads: Record<string, StructureRead | null> = {
+      "0:0:0": { model: model("C"), box: [1, 2, 3, 4], identity: "methane" },
+      "0:0:1": { model: model("N"), box: [5, 6, 7, 8], identity: "ammonia" },
+    };
+    const { rows } = compoundRows(sha, places, (p) => reads[`${p.page}:${p.key}`] ?? null, true);
+    expect(rows.map((r) => toCheck(r.sources, false))).toEqual(["4a shares its caption with another number", null]);
+    expect(rows[0].sources[0].caption).toBe(regionText(sha, 0, [10, 70, 40, 78]));
+    // (and set under another structure too: both said)
+    const twice = compoundRows(sha, [...places, at("4a", 1, "0:0")], (p) => (p.page === 1 ? { model: model("O"), box: [1, 2, 3, 4], identity: "water" } : (reads[`${p.page}:${p.key}`] ?? null)), true);
+    expect(toCheck(twice.rows[0].sources, false)).toBe("4a shares its caption with another number; 4a also numbers a different structure (p. 2)");
+  });
+
+  it("writes each source's region as a lasting reference, its page from 1, and reads it back", () => {
+    const text = regionText(sha, 2, [10.123, 20, 30.456, 40]);
+    expect(text).toBe(`pdf:${sha}/3/10.12,20,30.46,40`);
+    expect(regionOf(text)).toEqual({ pdf: sha, page: 2, box: [10.12, 20, 30.46, 40] });
+    expect(regionOf("pdf:x/1/0,0,1,1")).toBeNull();
+    expect(rowPages([{ at: text }, { at: regionText(sha, 0, [0, 0, 1, 1]) }, { at: text }])).toEqual([3, 1]);
+  });
+
+  it("says a row's pages, and why it is to be checked", () => {
+    expect(pagesSaid([3])).toBe("p. 3");
+    expect(pagesSaid([3, 7, 12])).toBe("p. 3 · also p. 7, p. 12");
+    expect(pagesSaid([])).toBe("");
+    const at = regionText(sha, 0, [0, 0, 1, 1]);
+    expect(toCheck([{ at, label: "3" }], false)).toBeNull();
+    expect(toCheck([{ at, label: "3", unsure: "3 also numbers a different structure (p. 5)" }], true)).toBe(
+      "3 also numbers a different structure (p. 5); parts of its drawing were not read with certainty",
+    );
+  });
+
+  it("copies rows as a line each, under a line naming the columns: numbers and pages joined", () => {
+    expect(rowsCopied([{ numbers: ["1", "1'"], smiles: "CCO", pages: [1, 2] }, { numbers: ["2"], smiles: "CN", pages: [4] }])).toBe("Number\tSMILES\tPage\n1, 1'\tCCO\t1, 2\n2\tCN\t4");
+  });
+
+  it("tells two lists of sources alike only where every place, number and mark is", () => {
+    const at = regionText(sha, 0, [0, 0, 1, 1]);
+    expect(sameSources([{ at, label: "1" }], [{ at, label: "1" }])).toBe(true);
+    expect(sameSources([{ at, label: "1" }], [{ at, label: "1", unsure: "x" }])).toBe(false);
+    expect(sameSources(undefined, undefined)).toBe(true);
+    expect(sameSources([], undefined)).toBe(false);
+  });
+});
