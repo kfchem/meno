@@ -86,7 +86,7 @@ export default function ColourCard({
 
   const parts = target.atoms.length + target.bonds.length > 0;
   const arrows = target.pushes ?? [];
-  const pushes = useEditor((s) => s.pushes);
+  const pushes = useEditor((s) => s.relations);
   // (arrows - a reaction's, or any: their colour)
   const lines = target.arrows ?? [];
   const drawnArrows = useEditor((s) => s.arrows);

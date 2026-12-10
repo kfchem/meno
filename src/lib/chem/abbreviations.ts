@@ -857,14 +857,23 @@ export function abbreviationStructure(label: string): GroupStructure | null {
   const a = abbreviationOf(label);
   if (!a) return null;
   if (a.kind === "ligand") {
-    // a label bonded to a metal as drawn: neutral, as the drawing is (only a
-    // complex's formula balances a Cp*- against its metal)
+    // a label bonded to a metal as drawn: neutral where it binds, as the
+    // drawing is - an anionic donor, a pi system's ring, an iron bound
+    // within it (dppf's), each charge left to the bonds drawn (only a
+    // complex's formula balances a Cp*- against its metal); a charge apart
+    // from where it binds is the ligand's own and kept, as sSPhos's
+    // sulfonate O- and its Na+
     const named = namedLigand(label.trim()) ?? namedLigand(a.label)!;
     const { anionic, double, ...s } = ligandStructure(named.ligand, named.descriptor);
+    const binds = new Set([...s.attach, ...(s.haptic ?? []).flatMap((h) => h.atoms), ...s.bonds.flatMap((b) => (b.endpoints?.length ? [b.a1, b.a2] : []))]);
     // (a neutral donor lends its pair: the bond to it, a coordination bond)
     const pi = new Set((s.haptic ?? []).map((h) => h.star));
     const lends = s.attach.map((at, k) => !anionic[k] && !double[k] && !pi.has(at));
-    return { ...s, atoms: s.atoms.map(({ charge: _charge, ...atom }) => atom), ...(lends.some(Boolean) ? { lends } : {}) };
+    return {
+      ...s,
+      atoms: s.atoms.map(({ charge, ...atom }, i) => (charge && !binds.has(i) ? { ...atom, charge } : atom)),
+      ...(lends.some(Boolean) ? { lends } : {}),
+    };
   }
   if (a.kind === "reagent") {
     const made = madeStructure(label.trim());

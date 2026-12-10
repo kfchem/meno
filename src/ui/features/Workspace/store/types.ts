@@ -9,6 +9,9 @@ import type { ShowBox } from "../utils/viewShow";
 import type { ChemMarks } from "../chem/marks";
 import type { AtomNumberKind, AtomNumbersShown, MapText } from "../utils/atomNumbers";
 import type { StructureMap } from "../chem/structureMaps";
+import type { Relation } from "../../../../lib/chem/relation";
+import type { Ref } from "../../../../lib/chem/reference";
+import type { PushPatch } from "../utils/relations";
 import type { CyclePatch, ImportedScheme, MarkOf, MarkPlaces, Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
@@ -269,21 +272,11 @@ export type ArrowFormPatch = {
 /** A "+" between two structures of a reaction scheme: where its middle is. */
 export type Plus = { id: number; x: number; y: number };
 /**
- * Where an electron-pushing arrow starts or ends (docs/EDITOR-2D.md,
- * *Electron-pushing arrows*), by id: an atom - from its lone pair, where
- * one is drawn there - a bond, or two atoms with a gap between them, where
- * a bond forms.
+ * A relation on the page - an electron-pushing arrow, its ends references to the drawing (lib/chem/relation, docs/REFERENCES.md):
+ * where it leaves, an atom - from its lone pair, where one is drawn there - or a bond; where it goes, an atom, a bond or the gap
+ * between two atoms where a bond forms.
  */
-export type PushEnd = { atom: number } | { bond: number } | { gap: [number, number] };
-/**
- * An electron-pushing arrow: from where to where, its head half - a
- * fishhook, one electron - or full, its bend (lib/chem/pushArrow
- * `PushBend`; unset, as Meno bends it), a lone pair's dots left off its
- * tail (`noPair`), from an atom with a negative charge, from a lone pair
- * rather than its charge's mark (`fromPair`), and the colour it is drawn
- * in, where it is given one (#rrggbb; else the bonds' ink).
- */
-export type PushArrow = { id: number; from: PushEnd; to: PushEnd; half?: true; bend?: { along: number; out: number }; noPair?: true; fromPair?: true; color?: string };
+export type { Relation } from "../../../../lib/chem/relation";
 /** A press on words on the page that opens them to be written: where on the page, where on the screen and when - and whether a drag goes on from it. */
 export type CaptionPress = { at: { x: number; y: number }; client: { x: number; y: number }; t: number; drag: boolean };
 
@@ -1210,7 +1203,7 @@ export type Drawn = Model & {
   bondPt?: number;
   /** How large the style it was copied in set its labels, in pt (restyle `labelPtOf`): words given no size are kept that large where pasted. */
   labelPt?: number;
-  pushes?: PushArrow[];
+  relations?: readonly Relation[];
   ringFills?: RingFills;
   arrows?: Arrow[];
   pluses?: Plus[];
@@ -1657,8 +1650,8 @@ export type EditorState = {
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
   removeMeasure3d: (id: number, measure: number) => void;
-  /** The electron-pushing arrows. */
-  pushes: PushArrow[];
+  /** The relations on the page: its electron-pushing arrows (lib/chem/relation). */
+  relations: readonly Relation[];
   /** Atom maps between structures on the page, not on an arrow (chem/structureMaps). */
   structureMaps: StructureMap[];
   /** The electron-pushing arrow under the pointer: its menu is the one a right-click opens. */
@@ -1669,14 +1662,14 @@ export type EditorState = {
    * Quick Add, until an atom or a bond is pressed - with a half head or a
    * full one, to where the pointer is, or the end under it (`to`).
    */
-  pushDraw: { from: PushEnd | null; half: boolean; pointer: { x: number; y: number } | null; to: PushEnd | null } | null;
+  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null } | null;
   setPushDraw: (draw: EditorState["pushDraw"]) => void;
   /** An electron-pushing arrow added, as one step; its id. */
-  addPush: (from: PushEnd, to: PushEnd, half: boolean) => number;
+  addPush: (from: Ref, to: Ref, half: boolean) => number;
   /** An electron-pushing arrow changed - its head, its bend (null: as Meno bends it), its ends, its lone pair - a run of changes in one gesture one step. */
   /** A bend let go: the arrow back as it was at the press (Escape). */
   dropPushChange: (id: number, gesture: string) => void;
-  updatePush: (id: number, patch: { half?: boolean; bend?: PushArrow["bend"] | null; from?: PushEnd; to?: PushEnd; noPair?: boolean; fromPair?: boolean }, gesture?: string) => void;
+  updatePush: (id: number, patch: PushPatch, gesture?: string) => void;
   removePush: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;

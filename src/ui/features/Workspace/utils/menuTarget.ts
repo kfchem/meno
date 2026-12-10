@@ -1,12 +1,13 @@
 import type { ColourTarget } from "../ColourCard";
 import type { MenuTarget } from "../PartMenu";
-import type { EditorState, PushEnd } from "../store/types";
+import type { EditorState } from "../store/types";
+import type { Ref } from "../../../../lib/chem/reference";
 import { ringThere } from "./rings";
 
 /** What a right-click menu's part is looked for in. */
 type Parts = Pick<
   EditorState,
-  "model" | "captions" | "pdfs" | "pictures" | "texts" | "arrows" | "pluses" | "pushes" | "slides" | "shapes" | "inks" | "cycles" | "molecules3d" | "sets" | "steps" | "wires"
+  "model" | "captions" | "pdfs" | "pictures" | "texts" | "arrows" | "pluses" | "relations" | "slides" | "shapes" | "inks" | "cycles" | "molecules3d" | "sets" | "steps" | "wires"
 >;
 
 const has = (items: readonly { id: number }[], id: number | null) => id != null && items.some((x) => x.id === id);
@@ -30,7 +31,7 @@ export function aboutDrawing(target: MenuTarget): boolean {
  * other menu. (With whole structures selected the menu leaves the entries
  * out itself: PartMenu, `scope.whole`.)
  */
-export function pushFromMenu(target: Pick<MenuTarget, "kind" | "id">): PushEnd | null {
+export function pushFromMenu(target: Pick<MenuTarget, "kind" | "id">): Ref | null {
   if (target.id == null) return null;
   if (target.kind === "atom") return { atom: target.id };
   if (target.kind === "bond") return { bond: target.id };
@@ -66,7 +67,7 @@ export function menuTargetGone(target: MenuTarget, s: Parts): boolean {
     case "plus":
       return !has(s.pluses, id);
     case "push":
-      return !has(s.pushes, id);
+      return !has(s.relations, id);
     case "slide":
       return !has(s.slides, id);
     case "shape":
@@ -105,7 +106,7 @@ export function colourTargetGone(target: ColourTarget, s: Parts): boolean {
     all(target.atoms, s.model.atoms) &&
     all(target.bonds, s.model.bonds) &&
     target.rings.every((k) => ringThere(s.model, k)) &&
-    all(target.pushes, s.pushes) &&
+    all(target.pushes, s.relations) &&
     all(target.arrows, s.arrows) &&
     all(target.captions, s.captions) &&
     all(target.shapes, s.shapes) &&

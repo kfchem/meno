@@ -1178,7 +1178,7 @@ function WorkspaceContent({
         // (a conversation's tab under the pointer: it and what was said with it - not while it talks)
         e.preventDefault();
         st.removeConversation(st.hoveredConversation);
-      } else if (isDeleteKey(e) && !busy && st.hoveredPush != null && st.pushes.some((p) => p.id === st.hoveredPush)) {
+      } else if (isDeleteKey(e) && !busy && st.hoveredPush != null && st.relations.some((p) => p.id === st.hoveredPush)) {
         e.preventDefault();
         st.removePush(st.hoveredPush);
       } else if (isDeleteKey(e) && !busy && st.hoveredArrow != null && st.arrows.some((a) => a.id === st.hoveredArrow)) {
@@ -1686,8 +1686,8 @@ function WorkspaceContent({
       return;
     }
     // on an electron-pushing arrow, and nothing else: its menu
-    const { hoveredPush, pushes } = store.getState();
-    if (!kind && hoveredPush != null && pushes.some((p) => p.id === hoveredPush)) {
+    const { hoveredPush, relations } = store.getState();
+    if (!kind && hoveredPush != null && relations.some((p) => p.id === hoveredPush)) {
       open({ kind: "push", id: hoveredPush, selection: "none", ...place });
       return;
     }
@@ -3275,19 +3275,20 @@ function WorkspaceContent({
           push={(() => {
             if (menu.kind !== "push" || menu.id == null) return undefined;
             const st = store.getState();
-            const p = st.pushes.find((x) => x.id === menu.id);
+            const p = st.relations.find((x) => x.id === menu.id && x.kind === "electrons");
             if (!p) return undefined;
-            const tail = "atom" in p.from ? st.model.atoms.find((a) => "atom" in p.from && a.id === p.from.atom) : undefined;
+            const from = p.ends[0];
+            const tail = "atom" in from ? st.model.atoms.find((a) => a.id === from.atom) : undefined;
             // (the lone pairs its atom has to leave from: none at NH4+, BH4- or a metal - utils/pushes `lonePairsOn`)
             const paired = !!tail && lonePairsOn(tail, st.model.atoms, st.model.bonds) > 0;
             return {
-              half: !!p.half,
+              half: !!p.shape?.half,
               setHalf: (half: boolean) => st.updatePush(p.id, { half }),
               // (from an anion: from its charge, or from a lone pair where it has one - its dots then shown or not - or set so already, to
               //  be set back; a fishhook from a radical, from its dot)
-              ...(tail && (tail.charge ?? 0) < 0 && (paired || p.fromPair) && tailOf(tail, p) !== "radical" ? { source: { fromPair: !!p.fromPair, set: (fromPair: boolean) => st.updatePush(p.id, { fromPair }) } } : {}),
-              ...(tail && paired && tailOf(tail, p) === "pair" ? { pair: { shown: !p.noPair, set: (shown: boolean) => st.updatePush(p.id, { noPair: !shown }) } } : {}),
-              ...(p.bend ? { onUnbend: () => st.updatePush(p.id, { bend: null }) } : {}),
+              ...(tail && (tail.charge ?? 0) < 0 && (paired || p.shape?.fromPair) && tailOf(tail, p) !== "radical" ? { source: { fromPair: !!p.shape?.fromPair, set: (fromPair: boolean) => st.updatePush(p.id, { fromPair }) } } : {}),
+              ...(tail && paired && tailOf(tail, p) === "pair" ? { pair: { shown: !p.shape?.noPair, set: (shown: boolean) => st.updatePush(p.id, { noPair: !shown }) } } : {}),
+              ...(p.shape?.bend ? { onUnbend: () => st.updatePush(p.id, { bend: null }) } : {}),
             };
           })()}
           onColour={colourFor(menu)}

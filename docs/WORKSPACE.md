@@ -419,7 +419,7 @@ Taken while stage 1 was built, on 2026-10-03:
 - **Saving.**
   - `.meno` is a zip (since 2026-10-06, #158: docs/FILE-IO.md, *The
     workspace file*). Its `workspace.json` is the JSON `.meno` was at
-    first (`meno-workspace`, version 1); the outputs, texts, PDFs and
+    first (`meno-workspace`, now version 3: docs/FILE-IO.md); the outputs, texts, PDFs and
     pictures it keeps are files beside it (`lib/doc/menoFile.ts`).
   - The drawing's atoms and bonds carry the configuration they state,
     kept (`config`: docs/EDITOR-2D.md, *The configuration kept*), from
@@ -1515,7 +1515,8 @@ what it converts, the style's place and its card, and the molecules in
   Slides and words stay still while the structures change, with no jump on
   release; undo gives the page back exactly as it was.
 - **Pasted from a workspace in another style.** A copy's record
-  (`meno-structure`, still version 1) carries its style's bond in pt.
+  (`meno-structure`, version 2 since electron-pushing arrows became
+  relations) carries its style's bond in pt.
   Pasted where that differs, what it carries converts as above by k = its
   bond pt / this workspace's, about its middle, before it is put down: its
   structures keep their size in units, so they print at this workspace's

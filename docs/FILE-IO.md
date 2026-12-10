@@ -46,7 +46,7 @@ built* below.
 | **Office re-edit** (Windows OLE: Word or PowerPoint opens Meno) | always a record; named `office.meno` to reach it (`App.tsx`) | `readRecord` | a tab linked to the object |
 | **Calculation output**, through Open or a drop | `outputKindOf` (`lib/calc/catalog.ts`) - by content only, and only once `detectFormat` has found no structure format | every reader added that reads the kind (`readOutput`, `lib/calc/read.ts`) | a molecule in 3D with what the calculation found |
 | **A promise asked for** (a list row chosen) | the result's key | the reader that gave the promise, sent the output again (`askFor`, `lib/calc/asks.ts`) | a grid, drawn as a surface |
-| **`.meno`** (Open, drop) | the extension | `readWorkspace` (versions 1 and 2); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
+| **`.meno`** (Open, drop) | the extension | `readWorkspace` (every version up to 3, older ones converted as they are read: *Files saved by earlier builds*); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
 | **`.meno` from the system** (double-clicked, dropped on Meno's icon) | the extension (`src-tauri/src/opened.rs`) | as Open (`openPaths`, `App.tsx`) | a tab of its own, as Open opens a `.meno` |
 | **SMILES** typed or pasted | the panel; text that looks like SMILES | RDKit (chem worker), back as a molfile | added to the page - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; nothing said where it cannot be read or has not answered within 3 s). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
 
@@ -59,8 +59,8 @@ built* below.
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
 | SMILES | the plugin that fills the role (RDKit's, `plugin-rdkit`); abbreviations' SMILES by Meno's own `lib/chem/smiles.ts` | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
-| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 2: each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. A file of version 2 does not open in a Meno before it |
-| Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams |
+| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 3: electron-pushing arrows held as relations (docs/REFERENCES.md) and the page's counter of ids kept (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 and 2 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
+| Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 2, its electron-pushing arrows held as relations - a record of version 1, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
 
@@ -1260,6 +1260,43 @@ work.meno (zip)
   nothing was added for it, and it is saved as a zip.
 - **The clipboard and Office keep the record**, JSON as before: a copy
   carries no file.
+
+### Files saved by earlier builds
+
+Decided by the maintainer, 2026-12-10. A file saved by an earlier build
+opens: it is converted to the form this build saves as it is read, once.
+
+- **Each file says its form.** A workspace (`workspace.json`) and Meno's
+  record of a copy each say which form they are in (`version`). A file
+  that says none is of the first form.
+- **A change to what is saved comes with a converter.** It turns data of
+  the form before the change into the form after it, and the form goes up
+  by one. The converters are kept in one list, in order, each from one
+  form to the next (`src/lib/fileForms`).
+- **Converted as it is read, before anything else reads it.** Every way in
+  converts first: Open, a drop, a file from the system, a workspace's
+  form asked before its tab is made, and a copy on the clipboard, in a
+  picture or in an Office object made by an earlier build. A file of the
+  form saved now passes through as it is. Once saved again, the file is
+  in that form.
+- **The rest of Meno knows only the form saved now.** The converters are
+  kept apart: they work on the data as JSON holds it and use nothing of
+  the rest of Meno. Meno's own code has no branch for an older form.
+- **A file of a newer form does not open.** It says why: "it was saved by
+  a newer Meno - update Meno to open it". A form that is no whole number,
+  or one before the first, is not read: "it is not a workspace Meno reads".
+- **The converters so far.**
+
+  | Kind | From | To | What changes |
+  | --- | --- | --- | --- |
+  | Workspace | 1 | 2 | nothing in the data: a set saved with no members has them found from its frame as it opens |
+  | Workspace | 2 | 3 | each electron-pushing arrow (`pushes`) becomes a relation (`relations`, docs/REFERENCES.md), its two ends in order and what the chemist chose of it kept |
+  | Record | 1 | 2 | the same, for the arrows a copy carries |
+
+  A workspace of form 3 also keeps the page's counter of ids (`nextId`),
+  so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of
+  an earlier form, which kept none, needs no converter for it: its page
+  goes on from its largest id and one.
 
 ### A step's jobs
 

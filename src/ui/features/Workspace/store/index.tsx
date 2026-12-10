@@ -12,7 +12,7 @@ import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } f
 import { extentIn } from "../style3dOf";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { DEFAULT_WORKSPACE_3D, workspace3dOf } from "../../../../lib/chem/workspaceStyle3d";
-import type { Caption, Cycle, EditorState, Growing3D, Model, PushArrow, PdfItem, PictureItem, RingFills, Sel, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
+import type { Caption, Cycle, EditorState, Growing3D, Model, Relation, PdfItem, PictureItem, RingFills, Sel, SelFlow, Shape, Ink, Slide, Wire, WireEnd, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./types";
 import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
@@ -58,7 +58,7 @@ function mirrorOf(doc: WorkspaceDocument, recordsShown: Readonly<Record<number, 
     fullModel: doc.model,
     arrows: doc.arrows,
     pluses: doc.pluses ?? [],
-    pushes: doc.pushes ?? NO_PUSHES,
+    relations: doc.relations ?? NO_RELATIONS,
     structureMaps: doc.structureMaps ?? NO_STRUCTURE_MAPS,
     aromaticEnabled: doc.aromaticEnabled,
     aromaticRings: doc.aromaticRings,
@@ -135,7 +135,7 @@ function picturesHeld(sel: Set<number>, pictures: readonly { id: number }[]): Se
   return [...sel].every((id) => ids.has(id)) ? sel : new Set([...sel].filter((id) => ids.has(id)));
 }
 const NO_CAPTIONS: Caption[] = [];
-const NO_PUSHES: PushArrow[] = [];
+const NO_RELATIONS: readonly Relation[] = [];
 const NO_STRUCTURE_MAPS: StructureMap[] = [];
 const NO_FILLS: RingFills = {};
 const NO_SETS: WorkflowSet[] = [];
@@ -193,7 +193,7 @@ function hoversHeld(prev: EditorState, now: ReturnType<typeof mirrorOf>, travell
   const { hovered3d: m3d, hoveredAtom3d: a3d, hoveredMeasure3d: q3d, hoveredMark: mark } = prev;
   return {
     hovered: atom || bond ? { atomId: atom ? null : prev.hovered.atomId, bondId: bond ? null : prev.hovered.bondId } : prev.hovered,
-    hoveredPush: kept(prev.hoveredPush, now.pushes, prev.pushes),
+    hoveredPush: kept(prev.hoveredPush, now.relations, prev.relations),
     hoveredArrow: kept(prev.hoveredArrow, now.arrows, prev.arrows),
     hoveredPlus: kept(prev.hoveredPlus, now.pluses, prev.pluses),
     hoveredCaption: kept(prev.hoveredCaption, now.captions, prev.captions),

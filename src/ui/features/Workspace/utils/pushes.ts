@@ -3,13 +3,16 @@ import { pointAt, pushShape, type PushEndAt, type PushMeasures, type PushScene, 
 import { electronsBonded, lonePairsAt, unpairedOf } from "../../../../lib/chem/perception/lonePairs";
 import type { AtomChem } from "../../../../lib/chem/molecule";
 import { undrawnHydrogens } from "../../../../lib/layout/drawingOf";
-import type { Bond, PushArrow, PushEnd } from "../store/types";
+import type { Bond } from "../store/types";
+import { electronArrows, type Relation } from "../../../../lib/chem/relation";
+import type { Ref } from "../../../../lib/chem/reference";
 
 /**
- * Electron-pushing arrows as the drawing has them (lib/chem/pushArrow):
- * each end found among the atoms where they are drawn - on the canvas, as
- * they glide; in a picture, as they are - and drawn clear of their labels,
- * so that the canvas and every picture draw the same arrows.
+ * Electron-pushing arrows as the drawing has them (lib/chem/pushArrow), each
+ * a relation of the page (lib/chem/relation): each end found among the atoms
+ * where they are drawn - on the canvas, as they glide; in a picture, as they
+ * are - and drawn clear of their labels, so that the canvas and every
+ * picture draw the same arrows.
  */
 
 type P = { x: number; y: number };
@@ -72,9 +75,9 @@ export function lonePairsOn(a: AtomAt, atoms: readonly AtomAt[], bonds: readonly
  * its charge's mark - unless the arrow is set to leave from a lone pair; else
  * a lone pair.
  */
-export function tailOf(a: Pick<AtomAt, "el" | "charge" | "radical">, push: Pick<PushArrow, "half" | "fromPair">): "radical" | "charge" | "pair" {
-  if (push.half && a.radical) return "radical";
-  if ((a.charge ?? 0) < 0 && !push.fromPair) return "charge";
+export function tailOf(a: Pick<AtomAt, "el" | "charge" | "radical">, push: Pick<Relation, "shape">): "radical" | "charge" | "pair" {
+  if (push.shape?.half && a.radical) return "radical";
+  if ((a.charge ?? 0) < 0 && !push.shape?.fromPair) return "charge";
   return "pair";
 }
 
@@ -110,15 +113,16 @@ export function laidKey(drawn: Pick<Layout, "texts" | "lines">): string {
 }
 
 /**
- * Each arrow's curve, by its id - from and to its ends among `atoms` (in
- * the order the layout's `labels` number them), bent as it says or laid as
- * Meno lays it, clear of the bonds and labels, coming onto an atom from
- * behind any bond another arrow takes from it - its head half or full:
- * those whose ends are drawn. One leaves a lone pair where its atom has
- * one (`lonePairsOn`), by the drawing's one count of its bonds.
+ * Each electron-pushing arrow's curve of the page's relations, by its id -
+ * from and to its ends among `atoms` (in the order the layout's `labels`
+ * number them), bent as it says or laid as Meno lays it, clear of the bonds
+ * and labels, coming onto an atom from behind any bond another arrow takes
+ * from it - its head half or full: those whose ends are drawn. One leaves a
+ * lone pair where its atom has one (`lonePairsOn`), by the drawing's one
+ * count of its bonds.
  */
 export function pushShapes(
-  pushes: readonly PushArrow[],
+  relations: readonly Relation[],
   atoms: readonly AtomAt[],
   bonds: readonly BondAt[],
   /** The drawing they are laid on: its labels, and its lines - the bonds as drawn, a double bond's second line with them. */
@@ -128,7 +132,8 @@ export function pushShapes(
   m: PushMeasures,
   /** An end of one being drawn out, where the pointer is: that end of the arrow `of` there. */
   pointer?: { of: number; end: "from" | "to"; at: P },
-): { push: PushArrow; shape: PushShape; from: PushEndAt; to: PushEndAt }[] {
+): { push: Relation; shape: PushShape; from: PushEndAt; to: PushEndAt }[] {
+  const pushes = electronArrows(relations);
   if (!pushes.length) return [];
   const labels = drawn.texts;
   const index = new Map(atoms.map((a, i) => [a.id, i]));
@@ -164,7 +169,10 @@ export function pushShapes(
     atoms,
   };
   // (the bonds the arrows take electrons from, and so break)
-  const broken = pushes.flatMap((q) => ("bond" in q.from && bondOf.get(q.from.bond) ? [bondOf.get(q.from.bond)!] : []));
+  const broken = pushes.flatMap((q) => {
+    const from = q.ends[0];
+    return "bond" in from && bondOf.get(from.bond) ? [bondOf.get(from.bond)!] : [];
+  });
   // an atom's marks as the drawing has them: its negative charge's and its radical's, each a middle and how far it reaches
   const marksOf = (i: number) => {
     const out: { charge?: { c: P; r: number }; radical?: { c: P; r: number } } = {};
@@ -184,7 +192,7 @@ export function pushShapes(
   };
   // (the valence each atom's bonds take, for its lone pairs: the drawing's one count, asked once a tail leaves from one)
   let bonded: ReadonlyMap<number, number> | undefined;
-  const endAt = (e: PushEnd, tail: boolean, push: Pick<PushArrow, "half" | "fromPair" | "noPair">): PushEndAt | null => {
+  const endAt = (e: Ref, tail: boolean, push: Pick<Relation, "shape">): PushEndAt | null => {
     if ("atom" in e) {
       const a = atomAt(e.atom);
       if (!a) return null;
@@ -209,13 +217,13 @@ export function pushShapes(
       return {
         atom: a,
         clear: clearOf(labelOf.get(index.get(e.atom)!), fontSize, opts, m.bondLength),
-        pair: tail && !mark && !push.noPair && pairsBy(a, (bonded ??= bondedOf(atoms, bonds))) > 0,
+        pair: tail && !mark && !push.shape?.noPair && pairsBy(a, (bonded ??= bondedOf(atoms, bonds))) > 0,
         ...(mark ? { mark } : {}),
         bonds: [...out.map((w) => w.u), ...written],
         ...(losing.length ? { losing } : {}),
       };
     }
-    const ends = "bond" in e ? bondOf.get(e.bond) && [bondOf.get(e.bond)!.a, bondOf.get(e.bond)!.b] : e.gap;
+    const ends = "bond" in e ? bondOf.get(e.bond) && [bondOf.get(e.bond)!.a, bondOf.get(e.bond)!.b] : "gap" in e ? e.gap : null;
     const p = ends && atomAt(ends[0]);
     const q = ends && atomAt(ends[1]);
     if (!p || !q) return null;
@@ -259,10 +267,10 @@ export function pushShapes(
   const laid: (readonly [P, P])[] = [];
   const marks: P[] = [];
   return pushes.flatMap((push) => {
-    const from = pointer?.of === push.id && pointer.end === "from" ? free(pointer.at) : endAt(push.from, true, push);
-    const to = pointer?.of === push.id && pointer.end === "to" ? free(pointer.at) : endAt(push.to, false, { noPair: true });
+    const from = pointer?.of === push.id && pointer.end === "from" ? free(pointer.at) : endAt(push.ends[0], true, push);
+    const to = pointer?.of === push.id && pointer.end === "to" ? free(pointer.at) : endAt(push.ends[1], false, { shape: { noPair: true } });
     if (!from || !to) return [];
-    const shape = pushShape(from, to, push.bend, { ...scene, segments: [...scene.segments, ...laid], arrows: marks }, m);
+    const shape = pushShape(from, to, push.shape?.bend, { ...scene, segments: [...scene.segments, ...laid], arrows: marks }, m);
     if (!shape) return [];
     const pts = Array.from({ length: 13 }, (_, i) => pointAt(shape, i / 12));
     for (let i = 1; i < pts.length; i++) laid.push([pts[i - 1], pts[i]]);
@@ -272,22 +280,22 @@ export function pushShapes(
 }
 
 /** The atoms an arrow's ends are kept by, by id: its atom, its bond's two, or the two of the gap it goes to. */
-function endAtoms(push: PushArrow, bonds: ReadonlyMap<number, Pick<Bond, "a" | "b">>): number[] | null {
-  const of = (e: PushEnd): number[] | null => {
+function endAtoms(push: Pick<Relation, "ends">, bonds: ReadonlyMap<number, Pick<Bond, "a" | "b">>): number[] | null {
+  const of = (e: Ref): number[] | null => {
     if ("atom" in e) return [e.atom];
     if ("gap" in e) return [...e.gap];
-    const b = bonds.get(e.bond);
+    const b = "bond" in e ? bonds.get(e.bond) : undefined;
     return b ? [b.a, b.b] : null;
   };
-  const a = of(push.from);
-  const b = of(push.to);
+  const a = of(push.ends[0]);
+  const b = of(push.ends[1]);
   return a && b ? [...a, ...b] : null;
 }
 
 /** Where those atoms are, by id. */
-export function endPlaces(pushes: readonly PushArrow[], atoms: readonly AtomAt[], bonds: readonly Pick<Bond, "id" | "a" | "b">[]): Map<number, P> {
+export function endPlaces(relations: readonly Relation[], atoms: readonly AtomAt[], bonds: readonly Pick<Bond, "id" | "a" | "b">[]): Map<number, P> {
   const bondOf = new Map(bonds.map((b) => [b.id, b]));
-  const wanted = new Set(pushes.flatMap((q) => endAtoms(q, bondOf) ?? []));
+  const wanted = new Set(electronArrows(relations).flatMap((q) => endAtoms(q, bondOf) ?? []));
   return new Map(atoms.flatMap((a) => (wanted.has(a.id) ? [[a.id, { x: a.x, y: a.y }] as const] : [])));
 }
 
@@ -300,14 +308,14 @@ export function endPlaces(pushes: readonly PushArrow[], atoms: readonly AtomAt[]
  * one end moved, the other not.
  */
 export function carriedShapes(
-  laid: readonly { push: PushArrow; shape: PushShape; from: PushEndAt; to: PushEndAt }[],
+  laid: readonly { push: Relation; shape: PushShape; from: PushEndAt; to: PushEndAt }[],
   was: ReadonlyMap<number, P>,
   atoms: readonly AtomAt[],
   bonds: readonly Pick<Bond, "id" | "a" | "b">[],
 ): typeof laid | null {
   const bondOf = new Map(bonds.map((b) => [b.id, b]));
   const now = new Map(atoms.map((a) => [a.id, a]));
-  const out: { push: PushArrow; shape: PushShape; from: PushEndAt; to: PushEndAt }[] = [];
+  const out: { push: Relation; shape: PushShape; from: PushEndAt; to: PushEndAt }[] = [];
   for (const one of laid) {
     const ids = [...new Set(endAtoms(one.push, bondOf) ?? [])];
     if (!ids.length || ids.some((id) => !was.has(id) || !now.has(id))) return null;
@@ -335,7 +343,7 @@ export function pushTargetAt(
   atoms: readonly AtomAt[],
   bonds: readonly Pick<Bond, "id" | "a" | "b">[],
   bondLength: number,
-): PushEnd | null {
+): Ref | null {
   if (hovered.atomId != null) return { atom: hovered.atomId };
   if (hovered.bondId != null) return { bond: hovered.bondId };
   const L = bondLength;
@@ -359,7 +367,7 @@ export function pushTargetAt(
 }
 
 /** The atom at `p` - within 0.35 of a bond of it - or else the bond, within a quarter of one of its line; none, else. */
-export function partAt(p: P, atoms: readonly AtomAt[], bonds: readonly Pick<Bond, "id" | "a" | "b">[], bondLength: number): PushEnd | null {
+export function partAt(p: P, atoms: readonly AtomAt[], bonds: readonly Pick<Bond, "id" | "a" | "b">[], bondLength: number): Ref | null {
   const L = bondLength;
   let atom: { id: number; d: number } | null = null;
   for (const a of atoms) {

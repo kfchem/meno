@@ -62,6 +62,9 @@ export const CONCEPTS: Record<string, RegExp> = {
   acyls: /^(?:export )?(?:function|const) (acylsOf|acylKind|isAcyl|isCarbonyl|isAcidCarbonyl|carbonylOf|OF_AN_ACID)\b/,
   // a peptide's main chain at an alpha carbon (perception/residues.ts)
   residues: /^(?:export )?(?:function|const) (backbone|backboneOnward|alphaCarbon|residuesOf)\b/,
+  // the atoms a file states a valence for, where a reader would count hydrogens otherwise than the core, and the valence it states
+  // (lib/chem/molWriter `statedValences`, the one rule both writers ask): no second list of them beside it
+  "stated valence": /^(?:export )?(?:function|const) (statedValences|valencesStated|metalBoundValences|valenceWritten|VALENCE_STATED)\b/,
 };
 
 /**
@@ -123,6 +126,8 @@ export const STILL_APART: Copy[] = [
   { concept: "alike groups", file: "lib/chem/identity.ts", name: "groupsAlike", part: "by design", why: "the one test asked of the structure as identity compares it, by the input's atoms: a use of the core's alikeIn, not a rule" },
   { concept: "alike groups", file: "ui/features/Workspace/chem/alikeGroups.ts", name: "alikeIn", part: "by design", why: "the one test asked of a drawing by atom id, through identity's groupsAlike: a use, not a rule" },
   { concept: "alike groups", file: "lib/nodes/base.ts", name: "alikeIn", part: "stays", why: "another question under the name: whether two values of a step's setting (a method, a basis) are written alike" },
+  // a file's rule over the core's count, by design: what a file states, not a count
+  { concept: "stated valence", file: "lib/chem/molWriter.ts", name: "statedValences", part: "by design", why: "a file's rule: which atoms a MOL file states a valence for and what it states - its bonds' orders as written and the core's hydrogenCounts - so that a reader leaves the core's hydrogens; no count of its own, and the one rule the 2D and the 3D writer ask" },
 ];
 
 /** The top-level declarations in a file's text that a concept's pattern names: name and line. */
@@ -203,6 +208,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("const CENTRES = new Set(['C']);\nconst CENTRES_SEEN = 1;\n", CONCEPTS["centre elements"])).toEqual([{ name: "CENTRES", line: 1 }]);
     expect(declarationsIn("function isCarbonyl(mol, c) {}\nconst isCarbonylish = 1;\n", CONCEPTS.acyls)).toEqual([{ name: "isCarbonyl", line: 1 }]);
     expect(declarationsIn("function backbone(mol, a, parent, children) {}\nconst backbones = 1;\n", CONCEPTS.residues)).toEqual([{ name: "backbone", line: 1 }]);
+    expect(declarationsIn("function metalBoundValences(model) {}\nconst statedValencesSeen = 1;\n", CONCEPTS["stated valence"])).toEqual([{ name: "metalBoundValences", line: 1 }]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {

@@ -803,18 +803,18 @@ describe("electron-pushing arrows over a merge (a document fuzzer, 2026-10-13)",
     const ids = new Set(d.model.atoms.map((x) => x.id));
     const bonds = new Set(d.model.bonds.map((x) => x.id));
     expect(ids.has(a)).toBe(false);
-    for (const p of d.pushes ?? [])
-      for (const end of [p.from, p.to]) {
+    for (const p of d.relations ?? [])
+      for (const end of p.ends) {
         if ("atom" in end) expect(ids.has(end.atom)).toBe(true);
         if ("bond" in end) expect(bonds.has(end.bond)).toBe(true);
       }
     // the arrow from a now leaves e, where a was dropped
-    expect((d.pushes ?? []).some((p) => "atom" in p.from && p.from.atom === e && "atom" in p.to && p.to.atom === c)).toBe(true);
+    expect((d.relations ?? []).some(({ ends: [from, to] }) => "atom" in from && from.atom === e && "atom" in to && to.atom === c)).toBe(true);
     // the one on the bond a-b stays, on that bond rewired to e
-    expect((d.pushes ?? []).some((p) => "bond" in p.from && p.from.bond === ab)).toBe(true);
+    expect((d.relations ?? []).some(({ ends: [from] }) => "bond" in from && from.bond === ab)).toBe(true);
     // and the one from a to e, now from e to e, is gone
-    expect((d.pushes ?? []).some((p) => "atom" in p.from && "atom" in p.to && p.from.atom === p.to.atom)).toBe(false);
-    expect(d.pushes).toHaveLength(2);
+    expect((d.relations ?? []).some(({ ends: [from, to] }) => "atom" in from && "atom" in to && from.atom === to.atom)).toBe(false);
+    expect(d.relations).toHaveLength(2);
   });
 });
 

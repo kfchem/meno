@@ -33,7 +33,7 @@ import { wedgesHeld } from "./chem/drawing";
 import { behindRemapped, crossingsHeld, movingNow, orderedCrossing } from "./chem/crossings";
 import { labelSidesKept } from "./utils/labelSide";
 import { editorLayoutOptions } from "./layoutOptions";
-import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, PushArrow, PushEnd, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
+import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionBranch, CarriedList, Drawn, Look3D, MarkAt, Model, Molecule3D, PdfItem, PictureItem, PictureToAdd, Plus, Relation, RingFills, CaptionPatch, Ink, InkLook, Shape, ShapePatch, Slide, TextOf, Wire, WorkflowSet, WorkflowStep, WorkspaceText, LostText } from "./store/types";
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
@@ -56,15 +56,16 @@ import { heldSettled } from "./workflow/held";
 import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { straightenedGroup } from "./projections/extend";
+import { bendsLetGo, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
 
 export type WorkspaceDocument = {
   model: Model;
   arrows: Arrow[];
   /** The "+" signs of a reaction scheme. */
   pluses: Plus[];
-  /** The electron-pushing arrows, each from and to atoms and bonds by id. */
-  pushes?: PushArrow[];
-  nextPushId?: number;
+  /** The relations on the page - its electron-pushing arrows - each end a reference to the drawing (utils/relations). */
+  relations?: readonly Relation[];
+  nextRelationId?: number;
   /** Words on the page: a reaction's reagents and conditions, or anything else. */
   captions?: Caption[];
   nextCaptionId?: number;
@@ -251,6 +252,8 @@ export function createWorkspaceDocument(
       return tiedCaptionsSettled(framesFitted(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before, extentOf), before);
     },
     cost: stepCost,
+    // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
+    onward: { of: (d) => d.nextId, to: (d, nextId) => ({ ...d, nextId }) },
   });
   if (readFilled) opensFilled.add(made);
   return made;
@@ -641,7 +644,7 @@ export function deleteParts(
   }
   const kept = atoms.filter((a) => !atomsGone.has(a.id));
   if (kept.length === atoms.length && left.length === bonds.length) return doc;
-  return withPushesOn({ ...doc, model: { atoms: kept, bonds: left } });
+  return relationsOn({ ...doc, model: { atoms: kept, bonds: left } }, doc);
 }
 
 /**
@@ -654,7 +657,7 @@ export function withoutAtoms(doc: WorkspaceDocument, ids: Iterable<number>): Wor
   const gone = new Set(ids);
   const atoms = doc.model.atoms.filter((a) => !gone.has(a.id));
   if (atoms.length === doc.model.atoms.length) return doc;
-  return withPushesOn({ ...doc, model: { atoms, bonds: doc.model.bonds.filter((b) => !gone.has(b.a) && !gone.has(b.b)) } });
+  return relationsOn({ ...doc, model: { atoms, bonds: doc.model.bonds.filter((b) => !gone.has(b.a) && !gone.has(b.b)) } }, doc);
 }
 
 /**
@@ -765,12 +768,8 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     bonds.push({ id: nextId++, a: e.metal, b: star, order: 1, coordination: true, endpoints: [...e.atoms], attach: "all", stereo: "none" });
   }
   // (electron-pushing arrows on what was laid out bent as Meno bends them again, as marks are put back)
-  const pushes = (doc.pushes ?? []).map((p) => {
-    if (!p.bend || !pushAtoms(doc, p).every((id) => to.has(id))) return p;
-    const { bend: _bend, ...rest } = p;
-    return rest;
-  });
-  return withPushesOn({ ...doc, nextId, model: { atoms, bonds }, ...(doc.pushes ? { pushes } : {}) });
+  const relations = bendsLetGo(doc.relations, doc.model, to);
+  return relationsOn({ ...doc, nextId, model: { atoms, bonds }, ...(relations ? { relations } : {}) }, doc);
 }
 
 /**
@@ -914,7 +913,7 @@ export function writtenAsLabels(doc: WorkspaceDocument, groups: readonly Written
     bonds = bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
   }
   if (atoms === doc.model.atoms) return doc;
-  return withPushesOn({ ...doc, model: { atoms, bonds } });
+  return relationsOn({ ...doc, model: { atoms, bonds } }, doc);
 }
 
 /**
@@ -961,7 +960,7 @@ export function contractToAbbreviation(
     .filter((a) => !ids.has(a.id) || a.id === attachId)
     .map((a) => (a.id === attachId ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label, abbrev } : a));
   const bonds = doc.model.bonds.filter((b) => !(ids.has(b.a) && ids.has(b.b)));
-  return withPushesOn({ ...doc, model: { atoms, bonds } });
+  return relationsOn({ ...doc, model: { atoms, bonds } }, doc);
 }
 
 /**
@@ -1092,26 +1091,23 @@ export function replaceDraggedAtomWith(
   const atoms = doc.model.atoms.filter((a) => a.id !== movingId);
   // (its electron-pushing arrows with it: an end on the atom dragged now on
   // the one it was dropped on, and those on a bond that collapsed, or come
-  // to point at where they leave, gone - as a delete leaves them; they were
-  // left on what was gone, drawn no more and dropped on reopening)
-  const onto = (e: PushEnd): PushEnd =>
-    "atom" in e ? (e.atom === movingId ? { atom: targetId } : e) : "gap" in e ? { gap: [e.gap[0] === movingId ? targetId : e.gap[0], e.gap[1] === movingId ? targetId : e.gap[1]] } : e;
-  const pushes = doc.pushes?.map((p) => ({ ...p, from: onto(p.from), to: onto(p.to) })).filter((p) => JSON.stringify(p.from) !== JSON.stringify(p.to));
-  return withPushesOn({ ...doc, model: { atoms, bonds }, ...(pushes ? { pushes } : {}) });
+  // to point at where they leave, gone - as a delete leaves them)
+  return relationsOn({ ...doc, model: { atoms, bonds } }, doc, new Map([[movingId, targetId]]));
 }
 
 // --- whole-model operations ------------------------------------------------
 
-/** Replaces the content, e.g. opening a file: one undo step for the import. */
+/**
+ * Replaces the content, e.g. opening a file: one undo step for the import. Its counter of ids goes on from past every id the drawing
+ * has - its atoms', their Sgroups' and its bonds' - and past `counted`, the counter a workspace's file kept: an id given before it was
+ * saved and since taken away is not given again (docs/REFERENCES.md, *Ids*).
+ */
 export function replaceModel(
   doc: WorkspaceDocument,
-  next: Model & { pushes?: readonly PushArrow[]; ringFills?: RingFills },
+  next: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  counted = 1,
 ): WorkspaceDocument {
-  const maxId = Math.max(
-    0,
-    ...next.atoms.map((a) => a.id || 0),
-    ...next.bonds.map((b) => b.id || 0),
-  );
+  const maxId = idsOf(next).reduce((most, id) => Math.max(most, id || 0), 0);
   return {
     ...doc,
     // (which record each stack of drawings shows is the view's, not the document's)
@@ -1121,7 +1117,7 @@ export function replaceModel(
     nextArrowId: 1,
     pluses: [],
     nextPlusId: 1,
-    ...pushesOf(next.pushes, next),
+    ...relationsOpened(next.relations, next),
     captions: [],
     nextCaptionId: 1,
     shapes: [],
@@ -1137,7 +1133,7 @@ export function replaceModel(
     aromaticEnabled: false,
     aromaticRings: {},
     ringFills: { ...(next.ringFills ?? {}) },
-    nextId: Math.max(1, maxId + 1),
+    nextId: Math.max(1, maxId + 1, counted),
   };
 }
 
@@ -1162,7 +1158,7 @@ function ownIdsFree(model: Model, next: Model): boolean {
  */
 export function appendModel(
   doc: WorkspaceDocument,
-  next: Model & { pushes?: readonly PushArrow[]; ringFills?: RingFills },
+  next: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
   keep = false,
 ): WorkspaceDocument {
   if (next.atoms.length === 0 && next.bonds.length === 0) return doc;
@@ -1233,18 +1229,6 @@ export function appendModel(
     const { behind, ...rest } = b;
     return { ...rest, ...behindRemapped(behind, (id) => bondMap.get(id)) };
   });
-  // (its electron-pushing arrows with it, on its atoms' and bonds' new ids)
-  const moved = (e: PushEnd): PushEnd | null => {
-    if ("atom" in e) return idMap.has(e.atom) ? { atom: idMap.get(e.atom)! } : null;
-    if ("bond" in e) return bondMap.has(e.bond) ? { bond: bondMap.get(e.bond)! } : null;
-    return idMap.has(e.gap[0]) && idMap.has(e.gap[1]) ? { gap: [idMap.get(e.gap[0])!, idMap.get(e.gap[1])!] } : null;
-  };
-  let pushId = doc.nextPushId ?? 1;
-  const pushes = (next.pushes ?? []).flatMap((p) => {
-    const from = moved(p.from);
-    const to = moved(p.to);
-    return from && to ? [{ ...p, id: pushId++, from, to }] : [];
-  });
   // (its rings' fills with it, by its atoms' new ids)
   const fills = Object.entries(next.ringFills ?? {}).flatMap(([key, color]) => {
     const ids = key.split("-").map((id) => idMap.get(Number(id)));
@@ -1257,7 +1241,8 @@ export function appendModel(
       atoms: [...doc.model.atoms, ...(starless.size ? atoms.filter((a) => !starless.has(a.id)) : atoms)],
       bonds: [...doc.model.bonds, ...bonds],
     },
-    ...(pushes.length ? { pushes: [...(doc.pushes ?? []), ...pushes], nextPushId: pushId } : {}),
+    // (its electron-pushing arrows with it, on its atoms' and bonds' new ids)
+    ...relationsAdded(doc, next.relations, idMap, bondMap),
     ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
   };
 }
@@ -2038,93 +2023,9 @@ export function removeArrow(
   return arrows.length === doc.arrows.length ? doc : withoutArrowsOf({ ...doc, arrows }, new Set([id]));
 }
 
-// --- electron-pushing arrows -----------------------------------------------
+// --- electron-pushing arrows: utils/relations -----------------------------
 
-/** The atoms an end stands on, by id: an atom, a bond's two, a gap's two. */
-export function endAtoms(doc: Pick<WorkspaceDocument, "model">, e: PushEnd): number[] {
-  if ("atom" in e) return [e.atom];
-  if ("gap" in e) return [...e.gap];
-  const b = doc.model.bonds.find((x) => x.id === e.bond);
-  return b ? [b.a, b.b] : [];
-}
-
-/** The atoms an electron-pushing arrow stands on, at either end. */
-export function pushAtoms(doc: Pick<WorkspaceDocument, "model">, p: PushArrow): number[] {
-  return [...endAtoms(doc, p.from), ...endAtoms(doc, p.to)];
-}
-
-/** Whether an end is still drawn: its atom, its bond, its gap's two atoms - not bonded to each other. */
-function endIsThere(doc: Pick<WorkspaceDocument, "model">, e: PushEnd): boolean {
-  const has = (id: number) => doc.model.atoms.some((a) => a.id === id);
-  if ("atom" in e) return has(e.atom);
-  if ("bond" in e) return doc.model.bonds.some((b) => b.id === e.bond);
-  return e.gap[0] !== e.gap[1] && has(e.gap[0]) && has(e.gap[1]);
-}
-
-/** `doc` without the electron-pushing arrows whose ends are gone. */
-function withPushesOn(doc: WorkspaceDocument): WorkspaceDocument {
-  const pushes = doc.pushes ?? [];
-  const kept = pushes.filter((p) => endIsThere(doc, p.from) && endIsThere(doc, p.to));
-  return kept.length === pushes.length ? doc : { ...doc, pushes: kept };
-}
-
-/** The electron-pushing arrows a file or a record brings, those whose ends are in `model`, numbered from one. */
-function pushesOf(pushes: readonly PushArrow[] | undefined, model: Model): Pick<WorkspaceDocument, "pushes" | "nextPushId"> {
-  const kept = (pushes ?? []).filter((p) => endIsThere({ model }, p.from) && endIsThere({ model }, p.to)).map((p, i) => ({ ...p, id: i + 1 }));
-  return { pushes: kept, nextPushId: kept.length + 1 };
-}
-
-/** `doc` with an electron-pushing arrow from `from` to `to`, numbered `nextPushId`. */
-export function addPush(doc: WorkspaceDocument, from: PushEnd, to: PushEnd, half: boolean): WorkspaceDocument {
-  if (!endIsThere(doc, from) || !endIsThere(doc, to) || JSON.stringify(from) === JSON.stringify(to)) return doc;
-  const id = doc.nextPushId ?? 1;
-  return { ...doc, nextPushId: id + 1, pushes: [...(doc.pushes ?? []), { id, from, to, ...(half ? { half: true as const } : {}) }] };
-}
-
-/** `doc` with the electron-pushing arrow `id` changed: its head, its bend (null: as Meno bends it), its ends, its lone pair's dots, whether an anion's arrow leaves from a lone pair. */
-export function updatePush(
-  doc: WorkspaceDocument,
-  id: number,
-  patch: { half?: boolean; bend?: PushArrow["bend"] | null; from?: PushEnd; to?: PushEnd; noPair?: boolean; fromPair?: boolean },
-): WorkspaceDocument {
-  const pushes = doc.pushes ?? [];
-  const i = pushes.findIndex((p) => p.id === id);
-  if (i < 0) return doc;
-  const was = pushes[i];
-  const { half: _h, bend: _b, noPair: _n, fromPair: _f, ...rest } = was;
-  const half = patch.half ?? !!was.half;
-  const bend = patch.bend === undefined ? was.bend : (patch.bend ?? undefined);
-  const noPair = patch.noPair ?? !!was.noPair;
-  const fromPair = patch.fromPair ?? !!was.fromPair;
-  const next: PushArrow = {
-    ...rest,
-    from: patch.from ?? was.from,
-    to: patch.to ?? was.to,
-    ...(half ? { half: true } : {}),
-    ...(bend ? { bend } : {}),
-    ...(noPair ? { noPair: true } : {}),
-    ...(fromPair ? { fromPair: true } : {}),
-  };
-  if (!endIsThere(doc, next.from) || !endIsThere(doc, next.to) || JSON.stringify(next.from) === JSON.stringify(next.to)) return doc;
-  if (JSON.stringify(next) === JSON.stringify(was)) return doc;
-  const out = pushes.slice();
-  out[i] = next;
-  return { ...doc, pushes: out };
-}
-
-export function removePush(doc: WorkspaceDocument, id: number): WorkspaceDocument {
-  const pushes = (doc.pushes ?? []).filter((p) => p.id !== id);
-  return pushes.length === (doc.pushes ?? []).length ? doc : { ...doc, pushes };
-}
-
-/** `doc` with the electron-pushing arrows on the atoms `ids` alone turned over with them: each bent to its other side. */
-export function turnPushesOver(doc: WorkspaceDocument, ids: ReadonlySet<number>): WorkspaceDocument {
-  if (!doc.pushes?.some((p) => p.bend)) return doc;
-  return {
-    ...doc,
-    pushes: doc.pushes.map((p) => (p.bend && pushAtoms(doc, p).every((id) => ids.has(id)) ? { ...p, bend: { along: p.bend.along, out: -p.bend.out } } : p)),
-  };
-}
+export { addPush, removePush, turnPushesOver, updatePush } from "./utils/relations";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];
@@ -2888,8 +2789,8 @@ export function colourParts(
   const atoms = doc.model.atoms.map((a) => paint(a, atomIds));
   const bonds = doc.model.bonds.map((b) => paint(b, bondIds));
   const pushIds = new Set(which === "color" ? (parts.pushes ?? []) : []);
-  const pushes = pushIds.size ? (doc.pushes ?? []).map((p) => paint(p, pushIds)) : doc.pushes;
-  return changed ? { ...doc, model: { atoms, bonds }, ...(pushes ? { pushes } : {}) } : doc;
+  const relations = pushIds.size ? (doc.relations ?? []).map((r) => paint(r, pushIds)) : doc.relations;
+  return changed ? { ...doc, model: { atoms, bonds }, ...(relations ? { relations } : {}) } : doc;
 }
 
 /** `doc` with the rings `keys` filled with `color`, or (null) not. */
