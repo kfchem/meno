@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf } from "./emf";
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
-import { ACS_1996 } from "./style";
+import { ACS_1996, MENO } from "./style";
 import { createSVG, SolidsNotDrawn } from "./layout2d";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { MARK_SCALE } from "../../ui/features/Workspace/chem/marks";
@@ -470,6 +470,75 @@ describe("an electron-pushing arrow in a picture", () => {
       // (the line's last control point on the head's axis, as near as a unit)
       expect(Math.abs(j.sine) * Math.hypot(end[0] - c[2][0], end[1] - c[2][1])).toBeLessThanOrEqual(1);
       expect(j.along).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("a reaction arrow in a picture", () => {
+  // an arrow with a head at either end, and an equilibrium with whole heads, in Meno's style: each head's back drawn in
+  const drawn: Drawn = {
+    atoms: [],
+    bonds: [],
+    arrows: [
+      { id: 1, x: 0, y: 0, angle: 0, length: 3 * L, heads: 2 },
+      { id: 2, x: 0, y: -2 * L, angle: 0, length: 3 * L, kind: "equilibrium", full: true },
+    ],
+  };
+  const { layout, opts } = drawingLayout(drawn, aromatic, MENO);
+  /** Of four corners, whether they are a line's - a stretch with square ends - rather than a head's. */
+  const isLine = (q: number[][]) => Math.abs((q[1][0] - q[0][0]) * (q[3][0] - q[0][0]) + (q[1][1] - q[0][1]) * (q[3][1] - q[0][1])) < 1e-6 * Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]);
+  /**
+   * Each head - its corners: a barb, its point, the other barb, its back's
+   * middle - and the end of a line nearest it: how far that end's middle is
+   * off the head's back's middle, and how far off the head's axis the line
+   * goes there, by sine.
+   */
+  const joints = (quads: number[][][]) => {
+    const lines = quads.filter(isLine);
+    const heads = quads.filter((q) => !isLine(q));
+    return heads.map((head) => {
+      const [tip, back] = [head[1], head[3]];
+      const ends = lines.flatMap((q) => [
+        { at: [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2], way: [q[1][0] - q[0][0], q[1][1] - q[0][1]] },
+        { at: [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], way: [q[0][0] - q[1][0], q[0][1] - q[1][1]] },
+      ]);
+      const end = ends.reduce((a, b) => (Math.hypot(a.at[0] - back[0], a.at[1] - back[1]) <= Math.hypot(b.at[0] - back[0], b.at[1] - back[1]) ? a : b));
+      const axis = [tip[0] - back[0], tip[1] - back[1]];
+      return {
+        off: Math.hypot(end.at[0] - back[0], end.at[1] - back[1]),
+        sine: (end.way[0] * axis[1] - end.way[1] * axis[0]) / (Math.hypot(end.way[0], end.way[1]) * Math.hypot(axis[0], axis[1])),
+      };
+    });
+  };
+
+  it("meets each head in an SVG on the middle of its back, going the way it points", () => {
+    const svg = createSVG(layout, opts);
+    const quads = [...svg.matchAll(/<path d="(M [^"]*Z)" fill="[^"]*" stroke="none"/g)]
+      .map((x) => x[1].match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number))
+      .filter((n) => n.length === 8)
+      .map((n) => [0, 1, 2, 3].map((i) => n.slice(2 * i, 2 * i + 2)));
+    const found = joints(quads);
+    expect(found).toHaveLength(4);
+    for (const j of found) {
+      expect(j.off).toBeLessThan(1e-9);
+      expect(Math.abs(j.sine)).toBeLessThan(1e-9);
+    }
+  });
+
+  it("meets each head in an EMF there too, as near as the EMF's whole units come", () => {
+    const { emf } = layoutEmf(layout, opts);
+    const quads = emfRecords(emf)!
+      .filter((r) => r.type === 3) // EMR_POLYGON
+      .map((r) => {
+        const v = new DataView(r.body.buffer, r.body.byteOffset, r.body.byteLength);
+        return Array.from({ length: v.getUint32(16, true) }, (_, i) => [v.getInt32(20 + 8 * i, true), v.getInt32(24 + 8 * i, true)]);
+      })
+      .filter((p) => p.length === 4);
+    const found = joints(quads);
+    expect(found).toHaveLength(4);
+    for (const j of found) {
+      expect(j.off).toBeLessThanOrEqual(1);
+      expect(Math.abs(j.sine)).toBeLessThan(0.01);
     }
   });
 });
