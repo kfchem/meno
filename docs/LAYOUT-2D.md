@@ -896,7 +896,28 @@ one C=O onto the lattice at the other's cost.
     whose rings are small ones on its side chains is grown from the middle
     of its main chain, not from a ring, so that the main chain lies level
     and the ring hangs from it: aspartame, its NH2 below and its acid's
-    C=O up. The carbonyl carbon of a residue is an acid's or what an acid
+    C=O up. A peptide's main chain - the N, alpha carbon and C(=O) of each
+    residue of a run of two or more, the whole molecule or part of a larger
+    one, a cyclic peptide's tail (`assemble.ts` `levelChainOf`) - is laid
+    as a regular zigzag, level, its N end on the left: every bond along it
+    30 degrees above or below level in turn, 120 degrees at every atom,
+    each C=O straight up or down on its carbon's bisector, each side
+    chain's first bond on its alpha carbon's, the N-H on the N's. It is
+    held so: no later step turns or moves a group that carries one of its
+    atoms or an atom bonded to one, and the piece is not squared up after,
+    the chain setting it square. At either end the branch that carries the
+    zigzag on is free: aspartame's runs on through its aspartate's
+    CH2COOH, its NH2 hanging below. Of the two ways a zigzag can lie level,
+    the one that hangs a free NH2 straight down from its alpha carbon, as
+    a lone amino acid's (glutathione's on its glutamate); with none, the one
+    with the chain's first alpha carbon low and its C=O up. A proline's
+    ring turns the chain by 108 degrees across its N and alpha carbon
+    where a zigzag turns by none or by 120, so no zigzag lies level on both
+    sides of it: the longest stretch of the chain on no ring is laid level
+    and the rest follows at the angle the ring gives. A cyclic peptide's
+    ring is drawn as any macrocycle and turned whole with its tail, its
+    shape kept; the C=O's on the ring are not yet set straight. An amino
+    acid alone is drawn as ruled. The carbonyl carbon of a residue is an acid's or what an acid
     makes with an O or an N - an amide's, a lactam's, an ester's, a
     lactone's - in a ring or not; a residue is an alpha carbon with its N
     and its carbonyl carbon, its side chain the rest of its bonds, joined

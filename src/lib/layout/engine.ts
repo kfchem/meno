@@ -15,6 +15,7 @@ import {
   flippable,
   grow,
   isFourCentre,
+  levelChainOf,
   tridentEnds,
   sideAtoms,
   sidesOf,
@@ -982,8 +983,22 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     // over on its link, and by moving bonds a little - an H on a label
     // counting then as much as a label on a label)
     const here = new Set(piece);
-    const flipsHere = flips.filter(([a]) => here.has(a));
-    const swapsHere = swaps.filter(([a]) => here.has(a));
+    // A peptide's main chain (`levelChainOf`) laid as a regular zigzag, level, its N end on the left, and kept so: grown so, in the
+    // frames that lay it level (below); no side turned over that carries one of its atoms off it, nor any group turned or stretched
+    // that carries one of its atoms or an atom bonded to one - each C=O stays on its carbon's bisector, each side chain's first bond on
+    // its alpha carbon's; nor the piece squared up after - the chain is what sets it square. A side turned over about the chain's first
+    // or last bond, which only changes which branch carries the zigzag on, is tried as ever.
+    const level = levelChainOf(mol, piece);
+    const inner = new Set(level ? level.chain.filter((a) => !level.free.includes(a)) : []);
+    const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
+    const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v));
+    const turnsOver = (a: number, b: number) => {
+      const [from, to] = (sides.get(`${a}>${b}`) ?? 0) <= (sides.get(`${b}>${a}`) ?? 0) ? [a, b] : [b, a];
+      return sideAtoms(mol, from, to).some((v) => v !== to && inner.has(v));
+    };
+    const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
+    const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
+    const heldHere = beside.size ? new Set([...onChair, ...beside]) : onChair;
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -1010,10 +1025,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     // well as flat: grown flat, four PPh3 round a metal lie phenyl on
     // phenyl, and what sets them right then goes by hairs)
     const hubs = bladeHubs(mol, piece);
-    const tried = framesFor(mol, piece)
+    const grownAll = framesFor(mol, piece)
       .flatMap((frame) => {
         const { L, H } = setUp(frame);
         const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
+        if (level) setLevel(mol, level.chain, pos);
         const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored }];
         // (where the blades grown flat are crowded: on a bond, crossing
         // one, on an atom - as at the end, below)
@@ -1030,6 +1046,31 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       })
       .map((c) => ({ ...c, score: c.m.score(c.pos) }))
       .sort(bestFirst(mol, piece));
+    // (a peptide's main chain grown level, its N end left: each of its bonds off a ring at 30 degrees above or below level, rightwards;
+    // only those frames go on - or, where none lays every such bond so, those that lay the most so)
+    const levelBonds = (pos: Grown) => {
+      if (!level) return 0;
+      let k = 0;
+      for (let i = 0; i + 1 < level.chain.length; i++) {
+        const [u, v] = [level.chain[i], level.chain[i + 1]];
+        if (mol.systemOf[u] >= 0 || mol.systemOf[v] >= 0) continue;
+        if (Math.abs(Math.abs(angleOf(sub(pos.get(v)!, pos.get(u)!))) - Math.PI / 6) < LEVEL_WITHIN) k++;
+      }
+      return k;
+    };
+    const most = Math.max(0, ...grownAll.map((c) => levelBonds(c.pos)));
+    const levelled = most ? grownAll.filter((c) => levelBonds(c.pos) === most) : grownAll;
+    // (and of those, the ones that hang the most free amines straight down from their C-alpha off a ring, as a lone amino acid's NH2 -
+    // aspartame's, glutathione's on its glutamate; and of those, the ones that set the chain's first C-alpha off a ring low, its C=O
+    // carbon above it, the phase a lone amino acid is drawn in: what leaves that C-alpha off the chain then points down, that C=O up)
+    const acyl = (v: number) => mol.neighbours[v].some((w) => mol.el[w] === "O" && orderOf(mol, v, w) === 2);
+    const amines = level ? [...mol.residues.values()].filter((r) => here.has(r.alpha) && mol.systemOf[r.alpha] < 0 && r.previous < 0 && !mol.neighbours[r.n].some((v) => v !== r.alpha && acyl(v))) : [];
+    const hanging = (pos: Grown) => amines.filter((r) => Math.abs(angleOf(sub(pos.get(r.n)!, pos.get(r.alpha)!)) + Math.PI / 2) < Math.PI / 6 + LEVEL_WITHIN).length;
+    const mostHanging = Math.max(0, ...levelled.map((c) => hanging(c.pos)));
+    const amined = levelled.filter((c) => hanging(c.pos) === mostHanging);
+    const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
+    const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
+    const tried = amined.some((c) => low(c.pos)) ? amined.filter((c) => low(c.pos)) : amined;
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
@@ -1073,8 +1114,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     });
     const set = finalists
       .map((cand) => {
-        const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, fixed);
-        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, fixed, onChair);
+        const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds);
+        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere);
         return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored };
       })
       .sort(bestFirst(mol, piece));
@@ -1106,9 +1147,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       };
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, fixed, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings).pos;
+      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
-      let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, fixed).pos;
+      let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
       for (const [si, rule] of formsOf) if (mol.systems[si].atoms.some((a) => here.has(a))) settled = restOfGroups(si, piece, settled, flipsHere, rule);
       return { pos: settled, score: scoreH(settled), m: faced.m, mirrored: faced.mirrored, drafted };
@@ -1146,7 +1187,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const drawn = each.map((c) => {
         // (as it will be set on the page: squared up)
         const pos = new Map(c.pos);
-        if (!fixed(piece) && !c.m.lift) squareUp(mol, piece, pos, c.drafted);
+        if (!fixed(piece) && !c.m.lift && !level) squareUp(mol, piece, pos, c.drafted);
         return stereoScore(mol, piece, pos, c.m.lift, depth, measured, centres);
       });
       const k = drawn.reduce((b, v, i) => (v < drawn[b] - 1e-9 ? i : b), 0);
@@ -1186,11 +1227,14 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         return solid[a] || faceOn.has(a) || held.has(a) || depth[a] != null || blades.has(a) || fixed([a]) || (s >= 0 && (formsOf.has(s) || cageViews.has(s)));
       };
       const flaws = drawnFlaws(mol, piece, depth, solid, keepsAnti);
-      const straight = straightened(mol, piece, best.pos, flaws, bendMeter(mol, piece, depth, solid, (a) => !own(a)), (side) => !side.some(own));
+      const straight = straightened(mol, piece, best.pos, flaws, bendMeter(mol, piece, depth, solid, (a) => !own(a)), (side) => !side.some(own) && !holds(side));
       for (const [a, p] of straight) best.pos.set(a, p);
     }
-    if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted);
-    else standUp(mol, piece, best.pos);
+    // (not a peptide's main chain: laid level, it sets the piece square)
+    if (!level) {
+      if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted);
+      else standUp(mol, piece, best.pos);
+    }
     // (a sugar's chairs: each link between two bent, each group turned clear of the labels it meets - chairTurns - and what is left said)
     const onPiece = chairs ? mol.sugars.units.filter((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1)).map((u) => u.atoms) : [];
     if (onPiece.length) {
@@ -2205,6 +2249,36 @@ function crossingsOf(bonds: readonly [number, number][], p: Grown): number {
 
 /** The most atoms a side turned over may have and still be set right within. */
 const SMALL_SIDE = 10;
+
+/**
+ * A piece turned so that its peptide main chain (`levelChainOf`, in order from its N end) runs level, left to right: the longest stretch
+ * of its bonds that touch no ring - the zigzag grown, proline's ring left out - by the line through its first bond's middle and its
+ * last's, a zigzag's axis. A tail grown from a cyclic peptide leaves its ring at whatever angle the ring's own drawing gives; the ring
+ * turns with it, its shape as drawn.
+ */
+function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
+  let best: [number, number] | null = null;
+  for (let i = 0, from = 0; i <= chain.length - 1; i++) {
+    const ok = i + 1 < chain.length && mol.systemOf[chain[i]] < 0 && mol.systemOf[chain[i + 1]] < 0;
+    if (ok) continue;
+    if (i - from >= 2 && (!best || i - from > best[1] - best[0])) best = [from, i];
+    from = i + 1;
+  }
+  if (!best) return;
+  const mid = (k: number) => {
+    const p = pos.get(chain[k])!;
+    const q = pos.get(chain[k + 1])!;
+    return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+  };
+  const turn = -angleOf(sub(mid(best[1] - 1), mid(best[0])));
+  if (Math.abs(turn) < 1e-12) return;
+  const c = Math.cos(turn);
+  const sn = Math.sin(turn);
+  for (const [a, p] of pos) pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
+}
+
+/** How near 30 degrees above or below level a bond of a peptide's main chain lies, grown in a frame, to count as level (`laidOutOnce`). */
+const LEVEL_WITHIN = rad(1);
 
 /**
  * A piece with no ring that can lie square - its rings all five-membered,

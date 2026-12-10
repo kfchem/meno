@@ -402,6 +402,42 @@ function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
 }
 
 /**
+ * A peptide's main chain as the layout lays it level (engine's `laidOutOnce`): of the piece's runs of residues (the core's, lib/chem/
+ * perception/residues), the longest stretch of the N, alpha carbon and C(=O) of each in turn that lies on no ring closing the chain on
+ * itself - a macrocycle, or a ring through a peptide bond (a diketopiperazine's) - with two alpha carbons on it or more: a linear
+ * peptide's whole backbone, the tail of a cyclic one (oxytocin's Pro-Leu-Gly-NH2). Proline's N and alpha carbon, on a small ring of
+ * their own, are on it. `free`: those of its ends that end the run - the run's first N, its last C(=O) - which may change places with
+ * the branch beside them, the chain level either way (aspartame's NH2 with its CH2COOH). Null where there is none: an amino acid alone,
+ * a cyclic peptide with no tail of two residues.
+ */
+export function levelChainOf(mol: Molecule, piece: number[]): { chain: number[]; free: number[] } | null {
+  const here = new Set(piece);
+  let best: { chain: number[]; free: number[]; alphas: number } | null = null;
+  for (const run of residueRuns(mol.residues)) {
+    if (run.length < 2 || !here.has(run[0])) continue;
+    const core = run.flatMap((alpha) => {
+      const r = mol.residues.get(alpha)!;
+      return [r.n, alpha, r.carbonyl];
+    });
+    // (each peptide bond of the run, by its C(=O) and its N)
+    const links = run.slice(1).map((alpha) => [mol.residues.get(mol.residues.get(alpha)!.previous)!.carbonyl, mol.residues.get(alpha)!.n]);
+    const closing = (ring: number[]) => ring.length >= MACROCYCLE || links.some(([c, n]) => ring.includes(c) && ring.includes(n));
+    const off = (v: number) => mol.ringsOf[v].some((r) => closing(mol.rings[r]));
+    let from = 0;
+    for (let i = 0; i <= core.length; i++) {
+      if (i < core.length && !off(core[i])) continue;
+      const chain = core.slice(from, i);
+      from = i + 1;
+      const alphas = run.filter((a) => chain.includes(a)).length;
+      if (alphas < 2 || (best && alphas <= best.alphas)) continue;
+      const free = [core[0], core[core.length - 1]].filter((v) => v === chain[0] || v === chain[chain.length - 1]);
+      best = { chain, free, alphas };
+    }
+  }
+  return best && { chain: best.chain, free: best.free };
+}
+
+/**
  * Whether a piece's root system lies on the lattice no way round - its
  * rings all fives and sevens, proline's pyrrolidine - with no metal to
  * set it (`framesFor`).

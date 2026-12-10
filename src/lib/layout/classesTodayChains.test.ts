@@ -38,9 +38,10 @@ const statements: Statement[] = [
   // carboxyl C). Aspartame, COC(=O)[C@H](CC1=CC=CC=C1)NC(=O)[C@H](CC(=O)O)N: 20 the N end (aspartate's N), 2 the C end (the ester's C).
   { molecule: "Glutathione", says: "N end 19 left, C end 12 right", holds: (s) => s.right(12, 19) },
   { molecule: "Aspartame", says: "N end 20 left, C end 2 right", holds: (s) => s.right(2, 20) },
-  // (and, its main chain the aspartate's N 20, C-alpha 15 and C=O carbon 13, then the phenylalanine's N 12, C-alpha 4 and C=O
-  //  carbon 2: that chain level, the aspartate's NH2 below its C-alpha, its side chain's acid, C 17, with its C=O 18 up)
-  { molecule: "Aspartame", says: "its main chain 20-15-13-12-4-2 level, within 10 degrees", holds: (s) => offLevel(axisOf(s, [20, 15, 13, 12, 4, 2])) < 10 },
+  // (and its chain HOOC-CH2-CH(NH2)-C(=O)-NH-CH(CH2Ph)-C(=O)OMe level: the aspartate's acid C 17, its CH2 16, C-alpha 15 and C=O
+  //  carbon 13, then the phenylalanine's N 12, C-alpha 4 and C=O carbon 2 - the main chain carried on through the aspartate's side
+  //  chain, its NH2 20 hanging below its C-alpha, the acid's C=O 18 up)
+  { molecule: "Aspartame", says: "its chain 17-16-15-13-12-4-2 level, within 10 degrees", holds: (s) => offLevel(axisOf(s, [17, 16, 15, 13, 12, 4, 2])) < 10 },
   { molecule: "Aspartame", says: "NH2 20 below its C-alpha 15", holds: (s) => s.above(15, 20) },
   { molecule: "Aspartame", says: "the acid's C=O 18 up from its carbon 17", holds: (s) => s.above(18, 17) },
   // Fatty acids. Oleic acid, CCCCCCCC/C=C\CCCCCCCC(=O)O: 17 C-1, 18 its =O, 0 C-18, the C=C 8=9. Arachidonic acid,
