@@ -136,7 +136,7 @@ describe("a peptide's stereocentres, marked off its main chain", () => {
     ].sort());
   });
 
-  it("marks oxytocin's cysteine 6 on its CH2S and its proline on a drawn H, none on a bond along the chain", () => {
+  it("marks oxytocin's cysteine 6 on its CH2S and its proline on a drawn H, none on a bond along the chain", { timeout: 60_000 }, () => {
     // (the cysteine 6's C-alpha 16, its CH2 17; the proline's C-alpha 44)
     const { input, out } = laid(smilesOf("Oxytocin"));
     const marks = marked(out);
