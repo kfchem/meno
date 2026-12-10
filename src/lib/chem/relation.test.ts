@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { refOfData, refText, type Ref, type RefPage } from "./reference";
-import { electronArrows, endsTaken, relationAtoms, relationRead, relationsCopied, relationsSettled, type Relation } from "./relation";
+import { electronArrows, endsTaken, linkArrows, linkHeads, relationAtoms, relationRead, relationsCopied, relationsSettled, type Relation } from "./relation";
 
 const SHA = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
@@ -120,5 +120,35 @@ describe("a page's electron-pushing arrows", () => {
   it("are its relations, the same list each time", () => {
     expect(electronArrows(SN2)).toBe(SN2);
     expect(electronArrows([])).toEqual([]);
+  });
+});
+
+describe("an arrow between atoms", () => {
+  it("ties two atoms - or the H written in one's label - never an atom to itself, a bond or a gap", () => {
+    expect(endsTaken("link", [{ atom: 1 }, { atom: 3 }])).toBe(true);
+    expect(endsTaken("link", [{ atom: 1, h: true }, { atom: 2 }])).toBe(true);
+    expect(endsTaken("link", [{ atom: 1, h: true }, { atom: 1 }])).toBe(false);
+    expect(endsTaken("link", [{ atom: 1 }, { bond: 10 }])).toBe(false);
+    expect(endsTaken("link", [{ atom: 1 }, { gap: [2, 3] }])).toBe(false);
+    // (and an electron-pushing arrow never ends on a written H)
+    expect(endsTaken("electrons", [{ atom: 1, h: true }, { atom: 2 }])).toBe(false);
+  });
+
+  it("reads with its heads, their shape, its line, its side and its colour", () => {
+    const held = { id: 2, kind: "link", ends: [{ atom: 1, h: true }, { atom: 3 }], shape: { heads: [false, true], head: "filled", dash: true, side: -1 }, color: "#3355aa" };
+    expect(relationRead(JSON.parse(JSON.stringify(held)))).toEqual(held);
+    // (what does not read as such left out: as Meno draws one)
+    expect(relationRead({ id: 2, kind: "link", ends: [{ atom: 1 }, { atom: 3 }], shape: { heads: "both", head: "round", dash: 1, side: 2 } })).toEqual({ id: 2, kind: "link", ends: [{ atom: 1 }, { atom: 3 }] });
+    expect(relationRead({ id: 2, kind: "link", ends: [{ atom: 1 }, { bond: 10 }] })).toBeNull();
+  });
+
+  it("goes with an end's atom, and is the page's arrows between atoms, heads at both ends unless set", () => {
+    const links: Relation[] = [{ id: 5, kind: "link", ends: [{ atom: 1 }, { atom: 3 }] }, { id: 6, kind: "link", ends: [{ atom: 2 }, { atom: 1 }], shape: { heads: [true, false] } }];
+    const after: RefPage = { ...PAGE, atoms: PAGE.atoms.filter((a) => a.id !== 3), bonds: [], structures: [[2], [1]] };
+    expect(relationsSettled(links, PAGE, after)).toEqual([links[1]]);
+    expect(linkArrows([...SN2, ...links])).toEqual(links);
+    expect(electronArrows([...SN2, ...links])).toEqual(SN2);
+    expect(linkHeads(links[0])).toEqual([true, true]);
+    expect(linkHeads(links[1])).toEqual([true, false]);
   });
 });

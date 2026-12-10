@@ -18,8 +18,12 @@ import { structuresMade } from "../chem/make3d";
 import type { Model, Molecule3D, PictureItem, Turn3D } from "../store/types";
 import type { Frame } from "../workflow/entries";
 import { selectionFrame } from "../workflow/selectionSet";
+import { cornerMarksReach, type CornerMarks } from "../utils/cornerMarks";
+import { figureNoteShown, figureNotesOf } from "../utils/figureNotes";
 import { handleOf, selectionExtent } from "./selectionExtent";
 import { SPRING_POP, TAU, follow, sprung } from "../../../theme/motion";
+
+export { MARK_HIGH_PX } from "../utils/cornerMarks";
 
 /** The button's radius, in page pixels: it grows and shrinks with the page. */
 export const MAKE3D_BUTTON_PX = 12;
@@ -39,18 +43,19 @@ export type Make3dAround = {
 };
 
 /**
- * Where the button's middle stands, and the top edge of the highest
- * structure shown magnified among what it would make (whose mark stands on
- * that edge: `markTop`, null with none) - or null where the atoms are not
- * structures selected whole (a part of any structure among them), or where
- * a 3D structure of them would make nothing (a bare atom alone, no atom of
- * the drawing). Whole or not is the port's own test (`selectionFrame`
- * takes no frame round a part of a structure), so that the button and the
- * port never disagree on it. Across: the selection's port
- * (`selectionFrame`'s right edge, as Workflow2D puts it); up: its turn
- * handle (`selectionExtent`, `handleOf`, as Selection2D puts it).
+ * Where the button's middle stands, and the marks at the top right of each
+ * structure among what it would make that has any (utils/cornerMarks: its
+ * top edge, the marks standing by it - shown magnified, a notice; `marks`,
+ * none with none) - or null where the atoms are not structures selected
+ * whole (a part of any structure among them), or where a 3D structure of
+ * them would make nothing (a bare atom alone, no atom of the drawing).
+ * Whole or not is the port's own test (`selectionFrame` takes no frame round
+ * a part of a structure), so that the button and the port never disagree on
+ * it. Across: the selection's port (`selectionFrame`'s right edge, as
+ * Workflow2D puts it); up: its turn handle (`selectionExtent`, `handleOf`,
+ * as Selection2D puts it).
  */
-export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; markTop: number | null; handle: { x: number; y: number }; port: { x: number; y: number }; box?: { x0: number; x1: number; y0: number; y1: number } } | null {
+export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Make3dAround): { x: number; y: number; marks: CornerMarks[]; handle: { x: number; y: number }; port: { x: number; y: number }; box?: { x0: number; x1: number; y0: number; y1: number } } | null {
   const selected = new Set(atoms);
   const made = structuresMade(model, selected);
   if (!made.length) return null;
@@ -60,31 +65,57 @@ export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Ma
   const extent = selectionExtent(model, selected, around.molecules, around.sel3d, around.turns, around.frames, around.style, around.eyeHeight, around.pictures);
   if (!extent) return null;
   const handle = handleOf(extent);
-  let markTop: number | null = null;
+  // (a structure with a notice: one read from a figure with parts still unsure - its sign at its top right, as FigureNotes2D puts it)
+  //  (worked out only where a structure of the selection was read from a figure and is not said to be checked: not for the whole page)
+  const read = made.some((p) => p.atoms.some((a) => a.seen && !a.seen.checked));
+  const signed = new Set(read ? figureNotesOf(model).filter(figureNoteShown).flatMap((n) => [...n.atoms]) : []);
+  const marks: CornerMarks[] = [];
   for (const part of made) {
-    if (!part.atoms.some((a) => magnifiedOfAtom(a) !== 1)) continue;
-    const top = drawnBox(part).maxY;
-    markTop = markTop == null ? top : Math.max(markTop, top);
+    const magnified = part.atoms.some((a) => magnifiedOfAtom(a) !== 1);
+    const sign = part.atoms.some((a) => signed.has(a.id));
+    if (magnified || sign) marks.push({ top: drawnBox(part).maxY, magnified, signed: sign });
   }
-  return { x: frame.x1, y: handle.y, markTop, handle, port: { x: frame.x1, y: (frame.y0 + frame.y1) / 2 }, box: extent.box };
+  return { x: frame.x1, y: handle.y, marks, handle, port: { x: frame.x1, y: (frame.y0 + frame.y1) / 2 }, box: extent.box };
 }
-
-/** How tall a magnification mark stands over its structure's top edge, in screen pixels: its line, 18, and its hairline above and below (MagnifiedMark). */
-export const MARK_HIGH_PX = 20;
 
 /**
  * Where the button's middle stands up, at `zoom` (screen pixels a page unit):
- * level with the handle, or - where that would bring it onto a magnification
- * mark - just clear above the mark, its foot a screen pixel over the mark's
- * top. `radius`: the button's, in page units, as it is drawn now.
+ * level with the handle, or - where that would bring it onto the marks at a
+ * structure's top right (utils/cornerMarks: a magnification mark, a notice's
+ * sign, or both in one row) - just clear above them, its foot a screen pixel
+ * over their top. `radius`: the button's, in page units, as it is drawn now.
+ * Never lower than `at.y`.
  */
-export function make3dButtonHigh(at: { y: number; markTop: number | null }, radius: number, zoom: number): number {
-  if (at.markTop == null) return at.y;
-  const markFoot = at.markTop;
-  const markHead = at.markTop + MARK_HIGH_PX / Math.max(zoom, 1e-9);
-  // (clear of it already: wholly above its head, or wholly below its foot)
-  if (at.y - radius > markHead || at.y + radius < markFoot) return at.y;
-  return markHead + 1 / Math.max(zoom, 1e-9) + radius;
+export function make3dButtonHigh(at: { y: number; marks: readonly CornerMarks[] }, radius: number, zoom: number): number {
+  const z = Math.max(zoom, 1e-9);
+  const reach = at.marks.flatMap((m) => cornerMarksReach(m, zoom) ?? []);
+  let y = at.y;
+  // (moved up past one, it may meet another higher up: again, until clear of them all - once clear of one, it stays clear of it)
+  for (let moved = true, n = 0; moved && n <= reach.length; n++) {
+    moved = false;
+    for (const r of reach) {
+      // (clear of it already: wholly above its head, or wholly below its foot)
+      if (y - radius > r.head || y + radius < r.foot) continue;
+      y = r.head + 1 / z + radius;
+      moved = true;
+    }
+  }
+  return y;
+}
+
+/**
+ * Where a button brought down into the view (components/keepInView
+ * `keptBeside`) stands, no lower than clear above the marks at a
+ * structure's top right (`make3dButtonHigh`), as at its own place: `at`,
+ * the place it has been brought to; `natural`, its own place, which it is
+ * never moved above. Where that lies over the view's edge, it stands there
+ * all the same, out of the view - as over the port (`clearOfPort`).
+ */
+export function clearOfMarks(at: { x: number; y: number }, natural: { x: number; y: number }, marks: readonly CornerMarks[], radius: number, zoom: number): { x: number; y: number } {
+  const clear = make3dButtonHigh({ y: at.y, marks }, radius, zoom);
+  if (clear === at.y) return at;
+  const y = Math.max(at.y, Math.min(natural.y, clear));
+  return y === at.y ? at : { x: at.x, y };
 }
 
 /** Where a canvas's 3D button is, and how far round it a press takes it, in page units - none where it is not shown. */

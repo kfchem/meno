@@ -1,7 +1,11 @@
 import { carriedDrawing, recordDrawings, seenDrawing, seenOnly } from "./utils/stacks";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
+import { linkOutlines, linkStrokes, pushMeasures, pushOutlines, pushStroke } from "../../../lib/chem/pushArrow";
+import { withLinkGroups } from "../../../lib/chem/linkSgroups";
 import { pushShapes } from "./utils/pushes";
+import { linkShapes } from "./utils/links";
+import { linkMeasures } from "../../../lib/chem/relationArrow";
+import { linkHeads } from "../../../lib/chem/relation";
 import { exists } from "@tauri-apps/plugin-fs";
 import { fileNow, unstageJobFiles } from "../../../lib/jobs";
 import { writeDocument, writeDocumentNow, type Appended, type FileNow } from "../../../lib/io/writeDocument";
@@ -220,8 +224,10 @@ export function suggestedExportPath(
  * shows, or in every frame. A cage drawn in perspective is given the wedges
  * that say its stereochemistry, which the file has no other way to hold.
  */
-export function structureFileText(drawn: Drawn, path: string, options: OptionValues = {}, style3d: Style3D = STYLE_3D): string {
+export function structureFileText(given: Drawn, path: string, options: OptionValues = {}, style3d: Style3D = STYLE_3D): string {
   const title = stem(path);
+  // (its arrows between atoms written as data on their two atoms, in a MOL or SD file: lib/chem/linkSgroups)
+  const drawn = /\.(rxn|pdb|xyz)$/i.test(path) ? given : withLinkGroups(given, given.relations);
   const version = options.version === "V3000" ? "V3000" : "auto";
   // (of a stack of drawings, the record it shows - but in an SD file, every record: utils/stacks)
   if (/\.rxn$/i.test(path)) return reactionFileText(seenDrawing(drawn), title, version);
@@ -728,6 +734,21 @@ export function drawingLayout(
     layout.polys.push({ points: head, ...color });
     layout.fills.push(...shape.dots.map((d) => ({ ...d, ...(push.color ? { color: push.color } : {}) })));
     const pts = [...polys.flat(), ...shape.dots.flatMap((d) => [{ x: d.c.x - d.r, y: d.c.y - d.r }, { x: d.c.x + d.r, y: d.c.y + d.r }])];
+    take(
+      pts.map((p) => p.x),
+      pts.map((p) => p.y),
+    );
+  }
+  // (the arrows between atoms, laid as the canvas lays them: in their own colour, else the style's for them, else the bonds' ink)
+  const lm = linkMeasures(style, NOMINAL_BOND_LENGTH);
+  for (const { push, shape } of linkShapes(model.relations ?? [], atoms, model.bonds, layout, opts, opts.fontPx, lm)) {
+    const own = push.color ?? style.linkArrowColor;
+    const color = own ? { color: own } : {};
+    const look = [linkHeads(push), push.shape?.head === "filled" ? "full" : "open", !!push.shape?.dash, lm] as const;
+    const { curves, heads } = linkStrokes(shape, ...look);
+    for (const points of curves) (layout.curves ??= []).push({ points, width: lm.thickness, round: lm.round, ...color });
+    for (const points of heads) layout.polys.push({ points, ...color });
+    const pts = linkOutlines(shape, ...look).flat();
     take(
       pts.map((p) => p.x),
       pts.map((p) => p.y),

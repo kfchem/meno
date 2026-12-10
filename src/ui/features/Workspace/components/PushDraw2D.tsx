@@ -2,14 +2,16 @@ import * as THREE from "three";
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { pushMeasures, pushOutlines } from "../../../../lib/chem/pushArrow";
+import { linkOutlines, pushMeasures, pushOutlines } from "../../../../lib/chem/pushArrow";
+import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore } from "../store";
 import type { Relation } from "../store/types";
-import { sameRef } from "../../../../lib/chem/reference";
+import { sameRef, type Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { partAt, pushShapes, pushTargetAt } from "../utils/pushes";
+import { linkShapes, linkTargetAt } from "../utils/links";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
@@ -24,7 +26,14 @@ import { writeCursor } from "../../../theme/cursors";
  * there puts it down, one step. A press that ends on one, from a drag that
  * began on the menu's icon, does the same. A click on nothing, Escape or a
  * right press lets it go.
+ *
+ * An arrow between atoms (docs/EDITOR-2D.md, *Arrows between atoms*) is
+ * drawn the same way, from an atom - or the H written in its label - to
+ * another: never a bond or a gap, which are no atoms.
  */
+/** Two ends no arrow can join: the same part - or, for an arrow between atoms, on the same atom (an atom and the H written in its label). */
+const sameEnd = (a: Ref, b: Ref, link?: boolean) => sameRef(a, b) || (!!link && "atom" in a && "atom" in b && a.atom === b.atom);
+
 export default function PushDraw2D() {
   const draw = useEditor((s) => s.pushDraw);
   const bonds = useEditor((s) => s.model.bonds);
@@ -33,6 +42,7 @@ export default function PushDraw2D() {
   const style = useDrawingStyle();
   const { camera, gl, invalidate } = useThree();
   const m = useMemo(() => pushMeasures(style, NOMINAL_BOND_LENGTH), [style]);
+  const lm = useMemo(() => linkMeasures(style, NOMINAL_BOND_LENGTH), [style]);
 
   useEffect(() => {
     if (!draw) return;
@@ -45,14 +55,20 @@ export default function PushDraw2D() {
     const over = (e: { target: EventTarget | null }) => e.target === el;
     const targetAt = (cx: number, cy: number) => {
       const s = store.getState();
+      if (s.pushDraw?.link) return linkTargetAt(toWorld(cx, cy), s.hovered, atoms, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
       return pushTargetAt(toWorld(cx, cy), s.hovered, atoms, s.model.bonds, NOMINAL_BOND_LENGTH);
+    };
+    const put = (d: NonNullable<ReturnType<typeof store.getState>["pushDraw"]>, from: NonNullable<typeof d.from>, to: NonNullable<typeof d.to>) => {
+      const s = store.getState();
+      if (d.link) s.addLink(from, to);
+      else s.addPush(from, to, d.half);
     };
     const onMove = (e: PointerEvent) => {
       const s = store.getState();
       const d = s.pushDraw;
       if (!d) return;
       const to = d.from && over(e) ? targetAt(e.clientX, e.clientY) : null;
-      s.setPushDraw({ ...d, pointer: toWorld(e.clientX, e.clientY), to: to && JSON.stringify(to) !== JSON.stringify(d.from) ? to : null });
+      s.setPushDraw({ ...d, pointer: toWorld(e.clientX, e.clientY), to: to && d.from && !sameEnd(to, d.from, d.link) ? to : null });
     };
     // (the click, and the menu, that end a press are the arrow's too - a
     // right press lets it go, and opens no menu: as a chain's do, ChainGuide2D)
@@ -77,14 +93,21 @@ export default function PushDraw2D() {
       if (e.button !== 0) return s.setPushDraw(null);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       if (!d.from) {
-        // (from Quick Add: the atom or the bond pressed is where it starts)
+        // (from Quick Add: the atom or the bond pressed is where it starts - an arrow between atoms, the atom, or the H
+        // written in its label)
         const h = s.hovered;
-        const from = h.atomId != null ? { atom: h.atomId } : h.bondId != null ? { bond: h.bondId } : partAt(toWorld(e.clientX, e.clientY), atoms, s.model.bonds, NOMINAL_BOND_LENGTH);
+        const from = d.link
+          ? targetAt(e.clientX, e.clientY)
+          : h.atomId != null
+            ? { atom: h.atomId }
+            : h.bondId != null
+              ? { bond: h.bondId }
+              : partAt(toWorld(e.clientX, e.clientY), atoms, s.model.bonds, NOMINAL_BOND_LENGTH);
         s.setPushDraw(from ? { ...d, from, pointer: toWorld(e.clientX, e.clientY) } : null);
         return;
       }
       const to = targetAt(e.clientX, e.clientY) ?? d.to;
-      if (to && !sameRef(to, d.from)) s.addPush(d.from, to, d.half);
+      if (to && !sameEnd(to, d.from, d.link)) put(d, d.from, to);
       s.setPushDraw(null);
     };
     // (a drag from the menu's icon, let go on an end: put down there)
@@ -93,8 +116,8 @@ export default function PushDraw2D() {
       const d = s.pushDraw;
       if (!d?.from || !over(e) || e.button !== 0) return;
       const to = targetAt(e.clientX, e.clientY);
-      if (!to || sameRef(to, d.from)) return;
-      s.addPush(d.from, to, d.half);
+      if (!to || sameEnd(to, d.from, d.link)) return;
+      put(d, d.from, to);
       s.setPushDraw(null);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
     };
@@ -119,11 +142,22 @@ export default function PushDraw2D() {
     };
     // (begun, or let go: the listeners are the drawing's while it lasts)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!draw, store, gl, camera, atoms]);
+  }, [!!draw, store, gl, camera, atoms, layout, opts]);
 
   // the arrow as it would be put down: to the end under the pointer, or to the pointer
   const preview = useMemo(() => {
     if (!draw?.from || !draw.pointer) return null;
+    if (draw.link) {
+      // (to the pointer, the end there a point no arrow keeps clear of; to an atom, as it will be put down)
+      const link: Relation = { id: -1, kind: "link", ends: [draw.from, draw.to ?? draw.from] };
+      const [one] = linkShapes([link], atoms, bonds, layout, opts, opts.fontPx, lm, draw.to ? undefined : { of: -1, end: "to", at: draw.pointer });
+      if (!one) return null;
+      const positions: number[] = [];
+      for (const pts of linkOutlines(one.shape, [true, true], "open", false, lm)) if (pts.length >= 3) for (const i of polyTriangles(pts)) positions.push(pts[i].x, pts[i].y, 0);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      return g;
+    }
     const push: Relation = { id: -1, kind: "electrons", ends: [draw.from, draw.to ?? draw.from], ...(draw.half ? { shape: { half: true } } : {}) };
     const [one] = pushShapes([push], atoms, bonds, layout, opts, opts.fontPx, m, draw.to ? undefined : { of: -1, end: "to", at: draw.pointer });
     if (!one) return null;
@@ -133,7 +167,7 @@ export default function PushDraw2D() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     return g;
-  }, [draw, atoms, bonds, layout, opts, m]);
+  }, [draw, atoms, bonds, layout, opts, m, lm]);
   useEffect(() => {
     invalidate();
     return () => preview?.dispose();
@@ -142,7 +176,7 @@ export default function PushDraw2D() {
   return (
     <mesh geometry={preview} renderOrder={22} frustumCulled={false} raycast={() => {}}>
       {/* (in the highlight's colour until it is put down, its end found or not) */}
-      <meshBasicMaterial color={draw?.to ? (opts.bondColor ?? "black") : COLORS.highlight} toneMapped={false} depthTest={false} depthWrite={false} transparent opacity={draw?.to ? 1 : 0.8} side={THREE.DoubleSide} />
+      <meshBasicMaterial color={draw?.to ? (draw.link ? (style.linkArrowColor ?? opts.bondColor ?? "black") : (opts.bondColor ?? "black")) : COLORS.highlight} toneMapped={false} depthTest={false} depthWrite={false} transparent opacity={draw?.to ? 1 : 0.8} side={THREE.DoubleSide} />
     </mesh>
   );
 }

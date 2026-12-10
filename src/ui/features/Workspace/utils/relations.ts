@@ -1,9 +1,10 @@
 /**
- * The page's relations - its electron-pushing arrows (lib/chem/relation, docs/REFERENCES.md) - as the workspace's document keeps them:
+ * The page's relations - its electron-pushing arrows and its arrows between atoms (lib/chem/relation, docs/REFERENCES.md) - as the workspace's document keeps them:
  * read on its drawing, kept through each edit of it, opened, carried in with what is added to it, and drawn, changed and taken away.
  * Each end is a reference, kept as the reference is kept (lib/chem/reference); what else is kept is what the chemist chose of it.
  */
-import { endsTaken, relationAtoms, relationsCopied, relationsSettled, type Relation, type RelationShape } from "../../../../lib/chem/relation";
+import { linksFromGroups } from "../../../../lib/chem/linkSgroups";
+import { endsTaken, relationAtoms, relationsCopied, relationsSettled, type LinkHead, type Relation, type RelationShape } from "../../../../lib/chem/relation";
 import { refText, type Ref, type RefPage } from "../../../../lib/chem/reference";
 import type { PushBend } from "../../../../lib/chem/pushArrow";
 import type { WorkspaceDocument } from "../document";
@@ -34,6 +35,16 @@ export function relationsOn(doc: WorkspaceDocument, before: Pick<WorkspaceDocume
   if (!relations?.length || (doc.model === before.model && !merged)) return doc;
   const kept = relationsSettled(relations, refPageOf(before.model), refPageOf(doc.model), merged);
   return kept === relations ? doc : { ...doc, relations: kept };
+}
+
+/**
+ * `given` with the arrows between atoms a MOL or SD file wrote as data Sgroups on its atoms (lib/chem/linkSgroups) taken off them and
+ * put with its relations: as it is where it has none.
+ */
+export function linksRead<M extends Pick<Model, "atoms"> & { relations?: readonly Relation[] }>(given: M): M {
+  const first = 1 + (given.relations ?? []).reduce((most, r) => Math.max(most, r.id), 0);
+  const { model, links } = linksFromGroups(given, first);
+  return links.length ? { ...model, relations: [...(given.relations ?? []), ...links] } : model;
 }
 
 /** The relations a file or a record brings: those whose ends are on `model`, numbered from one. */
@@ -82,17 +93,22 @@ export function bendsLetGo(relations: readonly Relation[] | undefined, model: Pi
   });
 }
 
-/** `doc` with the electron-pushing arrows on the atoms `ids` alone turned over with them: each bent to its other side. */
+/**
+ * `doc` with the arrows on the atoms `ids` alone turned over with them: an electron-pushing arrow bent to its other side, an arrow
+ * between atoms set on a side by hand on its other side.
+ */
 export function turnPushesOver(doc: WorkspaceDocument, ids: ReadonlySet<number>): WorkspaceDocument {
   const relations = doc.relations;
-  if (!relations?.some((r) => r.shape?.bend)) return doc;
+  if (!relations?.some((r) => r.shape?.bend || r.shape?.side)) return doc;
   const page = refPageOf(doc.model);
   return {
     ...doc,
     relations: relations.map((r) => {
       const bend = r.shape?.bend;
-      const on = bend && relationAtoms(r, page);
-      return bend && on && on.every((id) => ids.has(id)) ? { ...r, shape: { ...r.shape, bend: { along: bend.along, out: -bend.out } } } : r;
+      const side = r.shape?.side;
+      const on = (bend || side) && relationAtoms(r, page);
+      if (!on || !on.every((id) => ids.has(id))) return r;
+      return { ...r, shape: { ...r.shape, ...(bend ? { bend: { along: bend.along, out: -bend.out } } : {}), ...(side ? { side: side === 1 ? (-1 as const) : (1 as const) } : {}) } };
     }),
   };
 }
@@ -133,7 +149,47 @@ export function updatePush(doc: WorkspaceDocument, id: number, patch: PushPatch)
   return { ...doc, relations: out };
 }
 
-/** `doc` without the electron-pushing arrow `id`. */
+/** Whether `ends` are an arrow between atoms' on the drawing of `doc`: two atoms there - or the H's written in their labels - not one. */
+const linkEndsOn = (doc: WorkspaceDocument, ends: readonly Ref[]): boolean => endsTaken("link", ends) && !!relationAtoms({ ends }, refPageOf(doc.model));
+
+/** `doc` with an arrow between atoms from `from` to `to`, as Meno draws one - a head at each end, open - numbered `nextRelationId`; as it was where its ends are not two atoms. */
+export function addLink(doc: WorkspaceDocument, from: Ref, to: Ref): WorkspaceDocument {
+  if (!linkEndsOn(doc, [from, to])) return doc;
+  const id = doc.nextRelationId ?? 1;
+  const added: Relation = { id, kind: "link", ends: [from, to] };
+  return { ...doc, nextRelationId: id + 1, relations: [...(doc.relations ?? []), added] };
+}
+
+/** What may be changed of an arrow between atoms: which ends have heads, how they are drawn, its line in dashes, its side (null: as Meno lays it), and its ends. */
+export type LinkPatch = { heads?: readonly [boolean, boolean]; head?: LinkHead; dash?: boolean; side?: 1 | -1 | null; from?: Ref; to?: Ref };
+
+/** `doc` with the arrow between atoms `id` changed (`LinkPatch`): as it was where nothing changes, or its ends would not be two atoms. */
+export function updateLink(doc: WorkspaceDocument, id: number, patch: LinkPatch): WorkspaceDocument {
+  const relations = doc.relations ?? [];
+  const i = relations.findIndex((r) => r.id === id && r.kind === "link");
+  if (i < 0) return doc;
+  const was = relations[i];
+  const s = was.shape ?? {};
+  const heads = patch.heads ?? s.heads ?? [true, true];
+  const head = patch.head ?? s.head ?? "open";
+  const dash = patch.dash ?? !!s.dash;
+  const side = patch.side === undefined ? s.side : (patch.side ?? undefined);
+  const ends = [patch.from ?? was.ends[0], patch.to ?? was.ends[1]];
+  if (!linkEndsOn(doc, ends)) return doc;
+  const shape: RelationShape = {
+    ...(heads[0] && heads[1] ? {} : { heads: [heads[0], heads[1]] as const }),
+    ...(head === "filled" ? { head } : {}),
+    ...(dash ? { dash: true } : {}),
+    ...(side ? { side } : {}),
+  };
+  if (JSON.stringify(shape) === JSON.stringify(s) && ends.every((e, k) => refText(e) === refText(was.ends[k]))) return doc;
+  const { shape: _was, ...rest } = was;
+  const out = relations.slice();
+  out[i] = { ...rest, ends, ...(Object.keys(shape).length ? { shape } : {}) };
+  return { ...doc, relations: out };
+}
+
+/** `doc` without the arrow `id` - an electron-pushing arrow, or an arrow between atoms. */
 export function removePush(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   const relations = (doc.relations ?? []).filter((r) => r.id !== id);
   return relations.length === (doc.relations ?? []).length ? doc : { ...doc, relations };

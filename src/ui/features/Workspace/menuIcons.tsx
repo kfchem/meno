@@ -155,6 +155,14 @@ export const MENU_ICONS = {
       <path d="M17.6 8.6 L16.1 13.4" />
     </>,
   ),
+  // (a thin arc between two atoms, an open head at each end)
+  linkArrow: own(
+    <>
+      <path d="M4.5 14 C6 6.5, 14 6.5, 15.5 14" strokeWidth={1.5} />
+      <path d="M16.2 10.8 L15.5 14 L13.6 11.3" strokeWidth={1.5} />
+      <path d="M3.8 10.8 L4.5 14 L6.4 11.3" strokeWidth={1.5} />
+    </>,
+  ),
   // (everything inside a dashed frame)
   selectAll: own(<rect x="3.5" y="3.5" width="13" height="13" rx="1.5" strokeDasharray="2.4 2.2" />),
   // (a paragraph's lines, as they lie)

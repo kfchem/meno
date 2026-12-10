@@ -5,11 +5,12 @@ import { fading, presenceAt, presentAt, type Present } from "./presence";
  * What WebGL draws on the page coming and going as its HTML did
  * (`meno-fade-in`, `meno-fade-out`), over Meno's base time and easing
  * (./presence): each of `items` faded in as it comes - those there as the
- * page is first drawn there at once - and each gone kept as it last was
- * while it fades out, frame by frame while any fades. Each with how
- * present it is now, and whether it is going.
+ * page is first drawn there at once (`comeIn`: faded in as well, for a
+ * part drawn only once what it shows has come) - and each gone kept as it
+ * last was while it fades out, frame by frame while any fades. Each with
+ * how present it is now, and whether it is going.
  */
-export function useFaded<T>(items: readonly T[], keyOf: (item: T) => string): { key: string; item: T; opacity: number; leaving: boolean }[] {
+export function useFaded<T>(items: readonly T[], keyOf: (item: T) => string, comeIn = false): { key: string; item: T; opacity: number; leaving: boolean }[] {
   const was = useRef<Map<string, Present<{ key: string; item: T }>> | null>(null);
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const now = performance.now();
@@ -17,7 +18,7 @@ export function useFaded<T>(items: readonly T[], keyOf: (item: T) => string): { 
     was.current ?? new Map(),
     items.map((item) => ({ key: keyOf(item), item })),
     now,
-    was.current == null,
+    was.current == null && !comeIn,
   );
   was.current = present;
   const still = fading(present, now);

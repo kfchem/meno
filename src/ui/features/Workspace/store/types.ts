@@ -11,7 +11,7 @@ import type { AtomNumberKind, AtomNumbersShown, MapText } from "../utils/atomNum
 import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
-import type { PushPatch } from "../utils/relations";
+import type { LinkPatch, PushPatch } from "../utils/relations";
 import type { CyclePatch, ImportedScheme, MarkOf, MarkPlaces, Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
@@ -992,8 +992,23 @@ export type WorkflowSet = {
  * gave - and kept however it moves, is saved and opened; edited into
  * another structure, it is another's (workflow/entries `memberRecord`,
  * `placedRecord`).
+ *
+ * `sources` are the places a PDF draws the structure (utils/compoundSet,
+ * docs/PDF.md *A PDF's compounds as a set*): values, kept through every
+ * edit of it, united where two structures are joined into one.
  */
-export type DrawnRecord = { id?: string; from?: string[]; properties?: Record<string, Property>; status?: EntryStatus; of?: string; stale?: string };
+export type DrawnRecord = { id?: string; from?: string[]; properties?: Record<string, Property>; status?: EntryStatus; of?: string; stale?: string; sources?: CompoundSource[] };
+/**
+ * A place a PDF draws a structure: the region of the page round its drawing
+ * (`at`) and round the caption that gave it its number (`caption`), each as
+ * a reference's text (lib/chem/reference: `pdf:<SHA-256>/<page>/l,t,r,b`);
+ * the number as the PDF prints it (`label`); where the number is one of a
+ * family whose generic drawing this is, the region of the text that names
+ * this member (`named`); and why Meno is unsure of the tie between the
+ * number and the drawing, where it is (`unsure`: the number sets another
+ * structure too).
+ */
+export type CompoundSource = { at: string; caption?: string; label?: string; named?: string; unsure?: string };
 /** A structure drawn as a step gave it: the drawing, and its record where it has one. */
 export type DrawnModel = Model & { record?: DrawnRecord };
 /** One of a set's members: a structure drawn, by its atoms' ids, with its record, where a step gave it one; a molecule in 3D, or a picture, by id. */
@@ -1635,19 +1650,20 @@ export type EditorState = {
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
   removeMeasure3d: (id: number, measure: number) => void;
-  /** The relations on the page: its electron-pushing arrows (lib/chem/relation). */
+  /** The relations on the page: its electron-pushing arrows and its arrows between atoms (lib/chem/relation). */
   relations: readonly Relation[];
   /** Atom maps between structures on the page, not on an arrow (chem/structureMaps). */
   structureMaps: StructureMap[];
-  /** The electron-pushing arrow under the pointer: its menu is the one a right-click opens. */
+  /** The electron-pushing arrow, or the arrow between atoms, under the pointer: its menu is the one a right-click opens. */
   hoveredPush: number | null;
   setHoveredPush: (id: number | null) => void;
   /**
-   * An electron-pushing arrow being drawn: from where - none yet, begun from
-   * Quick Add, until an atom or a bond is pressed - with a half head or a
+   * An electron-pushing arrow being drawn - or, `link`, an arrow between
+   * atoms: from where - none yet, begun from Quick Add, until an atom (or,
+   * for an electron-pushing arrow, a bond) is pressed - with a half head or a
    * full one, to where the pointer is, or the end under it (`to`).
    */
-  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null } | null;
+  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null; link?: true } | null;
   setPushDraw: (draw: EditorState["pushDraw"]) => void;
   /** An electron-pushing arrow added, as one step; its id. */
   addPush: (from: Ref, to: Ref, half: boolean) => number;
@@ -1655,6 +1671,11 @@ export type EditorState = {
   /** A bend let go: the arrow back as it was at the press (Escape). */
   dropPushChange: (id: number, gesture: string) => void;
   updatePush: (id: number, patch: PushPatch, gesture?: string) => void;
+  /** An arrow between atoms added, as one step; its id. */
+  addLink: (from: Ref, to: Ref) => number;
+  /** An arrow between atoms changed - its heads, its line, its side (null: as Meno lays it), its ends - a run of changes in one gesture one step. */
+  updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
+  /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - as one step. */
   removePush: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;

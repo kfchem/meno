@@ -292,10 +292,10 @@ function endAtoms(push: Pick<Relation, "ends">, bonds: ReadonlyMap<number, Pick<
   return a && b ? [...a, ...b] : null;
 }
 
-/** Where those atoms are, by id. */
-export function endPlaces(relations: readonly Relation[], atoms: readonly AtomAt[], bonds: readonly Pick<Bond, "id" | "a" | "b">[]): Map<number, P> {
+/** Where those atoms are, by id - of every arrow of the page's relations, an electron-pushing arrow or an arrow between atoms. */
+export function endPlaces(relations: readonly Relation[], atoms: readonly Pick<AtomAt, "id" | "x" | "y">[], bonds: readonly Pick<Bond, "id" | "a" | "b">[]): Map<number, P> {
   const bondOf = new Map(bonds.map((b) => [b.id, b]));
-  const wanted = new Set(electronArrows(relations).flatMap((q) => endAtoms(q, bondOf) ?? []));
+  const wanted = new Set(relations.flatMap((q) => endAtoms(q, bondOf) ?? []));
   return new Map(atoms.flatMap((a) => (wanted.has(a.id) ? [[a.id, { x: a.x, y: a.y }] as const] : [])));
 }
 
@@ -307,15 +307,15 @@ export function endPlaces(relations: readonly Relation[], atoms: readonly AtomAt
  * laid out once it ends. None where an arrow's ends were not carried so -
  * one end moved, the other not.
  */
-export function carriedShapes(
-  laid: readonly { push: Relation; shape: PushShape; from: PushEndAt; to: PushEndAt }[],
+export function carriedShapes<T extends { push: Relation; shape: PushShape; from: PushEndAt; to: PushEndAt }>(
+  laid: readonly T[],
   was: ReadonlyMap<number, P>,
-  atoms: readonly AtomAt[],
+  atoms: readonly Pick<AtomAt, "id" | "x" | "y">[],
   bonds: readonly Pick<Bond, "id" | "a" | "b">[],
-): typeof laid | null {
+): T[] | null {
   const bondOf = new Map(bonds.map((b) => [b.id, b]));
   const now = new Map(atoms.map((a) => [a.id, a]));
-  const out: { push: Relation; shape: PushShape; from: PushEndAt; to: PushEndAt }[] = [];
+  const out: T[] = [];
   for (const one of laid) {
     const ids = [...new Set(endAtoms(one.push, bondOf) ?? [])];
     if (!ids.length || ids.some((id) => !was.has(id) || !now.has(id))) return null;

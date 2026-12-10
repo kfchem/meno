@@ -32,7 +32,7 @@ import { lookUpName, notAddedSaid, offlineSaid } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
 
 /** What Quick Add puts down where it was opened. */
-export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "cycle" | "slide" | "pen" | "conversation" | "chair" | "haworth" | "newman";
+export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "pen" | "conversation" | "chair" | "haworth" | "newman";
 
 /** Each icon's size, in px; and the gap between two in a row (gap-0.5). */
 const SIZE = 36;
@@ -146,6 +146,18 @@ const SCHEME: typeof ROW = [
         <path d="M3.5 15 C3.5 6.5, 13 3.5, 15.6 11.4" />
         <path d="M12.6 10.2 L16.3 13.6 L17.6 8.8 Z" fill="currentColor" />
       </>
+    ),
+  },
+  {
+    id: "link",
+    name: "Arrow between atoms",
+    // (a thin arc from one atom to another, an open head at each end, as the menus show one)
+    icon: (
+      <g strokeWidth={1.5}>
+        <path d="M4.5 14 C6 6.5, 14 6.5, 15.5 14" />
+        <path d="M16.2 10.8 L15.5 14 L13.6 11.3" />
+        <path d="M3.8 10.8 L4.5 14 L6.4 11.3" />
+      </g>
     ),
   },
   {

@@ -2310,16 +2310,16 @@ words are: by itself, not by a box drawn round it.
 - In the column first. The PDF on the page, whose presses move the view,
   comes later.
 
-**Read from a figure** (`utils/figureNotes`, `components/FigureNotes2D`; the look as LOOK set it, 2026-10-24; shown only while parts are unsure, the maintainer, 2026-10-24): every structure taken from a figure - picked out of a PDF, or read from a box of it or a picture - keeps where it came from with its atoms (`seen`), saved with the workspace. While parts of it are still marked unsure, and it is not said to be checked, it carries a note over it, calm and small; else where it came from is said quietly - with the pointer on the structure, and in its menu:
-- **What it says**: "Read from a figure: check it · 2 parts unsure" - how many parts are still marked unsure (the dashed rings). Where the pointer is on the note: "From <file>, p. <page>, read as drawn there. Check it against the figure; right-click it to say it was checked." How it was read is never said.
-- **How it looks**: as the 3D molecules' grey notes ("Edited from …"), never the accent, no icon; centred over the structure's ink, its labels and all, half a bond off; scaled with the page within 0.75 to 1.5, and a 6-pixel grey dot in its place where a bond is under 12 pixels on the screen, the same words where the pointer is on it.
-- **When it goes**: when no part of it is marked unsure any longer - each part's dashed ring goes as that part is changed - or when *Checked against the figure*, in the structure's menu (a right-click on the note gives the same menu), says it was checked: one step to undo, kept with its atoms (`seen.checked`) and saved with the workspace; the note fades over `DURATION.base`, as what leaves does, and the dashed rings of its parts with it - drawn only on what is not said to be checked, as they are counted (`readMarksShown`); they stay in the drawing, so undoing the check brings both back.
-- **Where it came from, quietly**: with the pointer on an atom or a bond of a structure read from a figure and showing no note - none of it unsure, or all of it said to be checked - the same grey pill says "From <file>, p. <page>" where the note would stand, fading in and out, never in the pointer's way (and nothing where a bond is under 12 pixels on the screen). Its menu has the same words, greyed, over *Checked against the figure* (that item only while it is not said to be checked).
-- **Joined to another**: a structure stays unchecked while any atom of it read from a figure is not said to be checked - a checked one bonded to an unchecked one leaves the unchecked one's note - and its count of unsure parts, and where it was read from, are of the unchecked atoms.
+**Read from a figure** (`utils/figureNotes`, `components/FigureNotes2D`; the look as LOOK set it, 2026-10-24; shown only while parts are unsure, the maintainer, 2026-10-24): every structure taken from a figure - picked out of a PDF, or read from a box of it or a picture - keeps where it came from with its atoms (`seen`), saved with the workspace. While parts of it are still marked unsure, and it is not said to be checked, it has a note - a small mark at its top right, as a 3D molecule's notes are; else where it came from is said quietly - with the pointer on the structure, and in its menu:
+- **What it says**: in the mark's tip, while the pointer rests on the mark, a line each: "Read from a figure: check it", and "2 parts unsure" - how many parts are still marked unsure (the dashed rings). How it was read is never said; where it came from is said in its menu (below).
+- **How it looks**: the mark of a 3D molecule's notes (WORKSPACE.md, *Notes*; `components/NotesMark3D`): the warning sign a compound set's table shows before a row to check, in the same accent colour, drawn by WebGL with the page and scaled with it - 18 page pixels square (`NOTES_SIGN_PX`; a bond is 48), its line growing with it so that its "!" reads - beside the top right corner of the structure's ink, its labels and all - 6 page pixels out, its top level with the ink's top (`figureNotePlaces`), so clear of a label at that corner, a nitrile's N; its words in the page's tip (`PageTip`), never under the drawing. It follows the structure as it is dragged, eased, as the magnification mark at that corner does; where the structure is shown magnified the two stand in one row, the sign first (WORKSPACE.md, *Magnified display*). It takes the pointer in a round a little wider than itself, as one of the page's regions: a set's port beside it is pressed first, never the mark, and an atom under it is the drawing's.
+- **When it goes**: when no part of it is marked unsure any longer - each part's dashed ring goes as that part is changed - or when *Checked against the figure*, in the structure's menu (a right-click on the mark gives the same menu), says it was checked: one step to undo, kept with its atoms (`seen.checked`) and saved with the workspace; the mark fades over `DURATION.base`, as what leaves does, and the dashed rings of its parts with it - drawn only on what is not said to be checked, as they are counted (`readMarksShown`); they stay in the drawing, so undoing the check brings both back.
+- **Where it came from, quietly**: with the pointer on an atom or a bond of a structure read from a figure and showing no mark - none of it unsure, or all of it said to be checked - a small grey pill over the middle of its ink, half a bond off, as large as the page draws it, says "From <file>, p. <page>", fading in and out, never in the pointer's way. Its menu has the same words, greyed, over *Checked against the figure* (that item only while it is not said to be checked).
+- **Joined to another**: a structure stays unchecked while any atom of it read from a figure is not said to be checked - a checked one bonded to an unchecked one leaves the unchecked one's mark - and its count of unsure parts, and where it was read from, are of the unchecked atoms.
 - **When it comes**: once the structure has landed, not while it is carried out of the PDF, fading in.
-- **Copied**: a noted structure copied and pasted in Meno keeps its note - it is still from the figure - and one said to be checked stays checked (`seen` goes with its atoms in Meno's own record); pasted into another program, it carries neither.
-- **Its cost**: the notes are worked out again only when what they depend on changes - which atoms each bond joins, which atoms were read from a figure and which of those are checked, and whether each marked part is still as it was read (as its dashed ring is) - and where each stands only for a structure that moved or changed: dragging one structure moves only its own note, never at each frame for all.
-- **Never in a picture**: a picture of the drawing - copied as one, exported or printed - has no note, as R and S marks are Meno's.
+- **Copied**: a noted structure copied and pasted in Meno keeps its mark - it is still from the figure - and one said to be checked stays checked (`seen` goes with its atoms in Meno's own record); pasted into another program, it carries neither.
+- **Its cost**: the notes are worked out again only when what they depend on changes - which atoms each bond joins, which atoms were read from a figure and which of those are checked, and whether each marked part is still as it was read (as its dashed ring is) - and where each stands only for a structure that moved or changed: dragging one structure moves only its own mark, never at each frame for all.
+- **Never in a picture**: a picture of the drawing - copied as one, exported or printed - has no mark, as R and S marks are Meno's.
 
 **In the column, as built** (`TextColumn`, `utils/pdfStructures`, `components/structureDrag`, `components/StructureFlight`):
 - a page's letters and figures, for a press on them, are read once it is shown - the column still, its tiles come - once the hands rest, one page at a time, and its figures worked out once its parts have come (`lib/core/calm`; *Never in the way of a frame*): never with its turn, and never while it is scrolled. A figure under the pointer, pressed, or looked for is asked for at once and worked out at once - one read ahead and waiting for idle time is hurried - and a page whose reading failed, or a PDF gone from the column and come back, is read again;
@@ -2606,10 +2606,16 @@ mention a number, and the card.
   structure and its number to the nearest such gap on the right, never an
   edge through a word and the number's own word always whole; a number set
   inside its structure's box, its own word (`utils/pageStructures`
-  `captionRegion`). A number taken from a column under a drawing with an
-  R group shows the column's lines from the caption its structure won
-  down to its own, each whole: "28 R = Et" comes with "27 R = Me" above
-  it, the column it was read from. It is drawn again from the PDF at the scale
+  `captionRegion`). Each number's caption is the line that names it alone
+  (the maintainer's ruling): a number taken from a column under a drawing
+  with an R group shows its own line, "28 R = Et" without "27 R = Me"
+  above it, and a family's members sharing one caption block show each
+  its own line, "4b, R = Cl" without "4a, R = Me". Where a number's text
+  cannot be told apart from another number's - "4a,b" on one line, or
+  another member of its family on its line - the whole line is shown, and
+  in *A PDF's compounds as a set* its row is to check. The picture is one
+  rectangle round the structure and the caption, so for a number low in a
+  column the lines between pass through it. It is drawn again from the PDF at the scale
   the structure alone would be shown at - a point a pixel and a little
   enlarged where small, the structure at most 220 by 150 pixels - so the
   structure is as large as without its caption and the picture reaches
@@ -2645,6 +2651,111 @@ mention a number, and the card.
   too in the column, scrolled or zoomed by a hand (`utils/compoundLens`
   `lensGoesWhenMoved`), the card eased out as when the pointer leaves. ⌥
   pressed or let go over a number reads it again, in both.
+
+### A PDF's compounds as a set
+
+Every compound a PDF numbers, in one set beside it: a row for each
+structure, with all its numbers and every place the PDF draws it - to
+check, to copy out, or to wire into a step (*Conformers*, *Duplicates*) as
+any set of structures is.
+
+**How a chemist uses it.**
+
+- **Finding it.** The PDF's right-click menu on the page: *Compounds as a
+  set*, under *Write on it*.
+- **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
+  beside the PDF, to its right and level with its top where that is clear,
+  and opened as a table in the column. The PDF's pages are then gone
+  through for their numbers at once, not waiting for the hands to rest,
+  and the set fills as each page is read; the table's head says how far
+  it is ("12 compounds · reading p. 4 of 9"). Chosen again, the same set
+  is opened, and filled on from where it was.
+- **Seeing it.** One row for each structure (the maintainer's ruling):
+  - its numbers as the PDF prints them - each its caption's own picture,
+    drawn from the PDF, never a number Meno writes;
+  - its drawing as it is on the page, which can be edited there;
+  - its SMILES as Meno writes it from the drawing (*A structures set as a
+    table*, docs/WORKFLOWS.md);
+  - the pages that draw it: "p. 3 · also p. 7".
+
+  A number, or a page, pressed shows that place in the PDF in the column,
+  marked a moment, as a compound's card does. The table opens in number
+  order, as a reader orders numbers - 2 before 10, 4a before 4b before 5,
+  a row by the first of its numbers in that order - with any row that has
+  no number after the rest (`COMPOUND_ORDER`, the one place that sets
+  it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
+  rows in its order, up, and pressed again, down, with the chevron the
+  structures table shows (`workflow/compoundOrder`, by that table's
+  `sortedRows`); *Source* goes by page, then by place on the page, top
+  down and then left to right; the drawing's column is a picture, not
+  ordered by. A row to check has the warning sign before its numbers,
+  wherever it stands, and why only while the pointer rests on the sign: a
+  number the PDF sets under two different structures, a number whose
+  caption names another number with it ("4a,b": its picture the whole
+  line), or a part of the drawing Meno did not read with certainty (its
+  mark on the page says which). There are no groups and no lines over
+  them; the table's head counts the compounds alone ("8 compounds"), the
+  signs saying which to check. Rows are chosen as in any of the column's
+  tables, and *Copy* puts those chosen - *Copy all* where none is - on the
+  clipboard as text, in the table's order, a line each under a line naming
+  the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
+  between.
+- **Undoing it.** Making the set is one step: *Undo* takes it away,
+  rows and all; *Redo* brings it back filled. What the reading finds is
+  learnt of the PDF, not done by the chemist, and comes in as a step's
+  results do, with no undo step of its own. A row taken out of the set
+  (deleted, or dragged out) is not put back while the workspace is open;
+  an edited row keeps the chemist's drawing and only gains places.
+
+**What makes a row.**
+
+- **One structure, one row**, by Meno's identity - the rule *Duplicates*
+  goes by. A compound drawn on two pages is one row with two sources, its
+  numbers all on it. A drawing whose identity is not worked out in full
+  (a wedge that does not read, a label that names no group) is a row of
+  its own, never taken for another.
+- **One number under two different structures** is two rows, each marked
+  to check, naming the other's page.
+- **A family's generic drawing** - one with an R group or Ar - gives a row
+  for each number set under it ("4a, R = Me", "4b, R = Cl"), the same
+  drawing on each (the maintainer's ruling). A number that stands for its
+  family alone ("5" under it, *A compound's number*) gives a row for each
+  member the PDF's text names that has no drawing of its own ("compounds
+  5a and 5b"), else a row for the number itself - only once every page is
+  read, as a compound's card waits for it.
+- **Not made a row**: a structure numbered in a figure that is a picture
+  (numbers read from pictures are not taken), and a numbered structure
+  that could not be read - counted in the table's head, its pages on
+  hover.
+
+**Where its rows are kept.** Each row is a structure on the page, a member
+of the set; the record it carries (*A structure drawn's record*,
+docs/WORKFLOWS.md) holds its sources, each a lasting reference to a region
+of the PDF (lib/chem/reference: `pdf:<SHA-256>/<page>/l,t,r,b`) - the
+structure's box, its caption's, its number, the place the text names a
+family's member, and why it is to be checked. They are saved with the
+workspace and read back as data, a source whose region does not read left
+out and counted; two rows joined by an edit keep both's sources. The set
+is told as the PDF's by these sources - no field of its own.
+
+**How it is built.** `utils/compoundIndex` (the PDF's index of its
+numbers, which now says when it grows, how far through its pages it is,
+and which figures were pictures), `utils/compoundSet` (the rows, pure),
+`utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
+(the menu's command, and the filling as the index grows),
+`workflow/CompoundSetTableBody` (the table). The known answers are read
+from a PDF made of Meno's own drawings by the figure script
+(scripts/figure), printed with its words kept as words, and read by the
+app's PDF reader (`utils/compoundSetPdf.test.ts`).
+
+**Not yet.** The column's own PDF menu does not offer it - the page's
+does. A family's generic drawing goes into a step as drawn, its R group
+and all, so *Conformers* cannot make it in 3D. Each figure is read as the
+column reads it, when the hands rest: a set asked for while the chemist
+goes on working fills a little later. The set grows downward as rows come,
+and may come to lie over what is under it. The rows a chemist took out are
+remembered while the workspace is open: chosen again after it is opened
+anew, the menu's command puts them back.
 
 ### A picture read (part B, built 2026-10-11)
 

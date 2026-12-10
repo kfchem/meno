@@ -103,19 +103,19 @@ describe("a molecule in 3D as what is put down takes it", () => {
     expect(chip.y1).toBe(seen.y0);
     expect(chip.y0).toBeCloseTo(seen.y0 - CHIP, 9);
     expect(chip.x1 - chip.x0).toBeGreaterThan(2);
-    // (the mark: 6 page pixels right of its right side, 10 across, its top level with the molecule's top)
+    // (the mark: 6 page pixels right of its right side, 15 across, its top level with the molecule's top)
     expect(notes.x0).toBe(seen.x1);
-    expect(notes.x1).toBeCloseTo(seen.x1 + 16 * PX, 9);
+    expect(notes.x1).toBeCloseTo(seen.x1 + 21 * PX, 9);
     expect(notes.y1).toBe(seen.y1);
-    expect(notes.y0).toBeCloseTo(seen.y1 - 10 * PX, 9);
+    expect(notes.y0).toBeCloseTo(seen.y1 - 15 * PX, 9);
   });
 
   it("takes one from a file as it will first be seen - HCN along z, side-on: wider than it is tall, its chip and note with it", () => {
     const m = hcn();
     const result = { model: { atoms: [], bonds: [] }, centroid: { x: 0, y: 0 }, molecules3d: [m] } as unknown as ProcessedFileResult;
     const foot = footOf(result, { molecules3d: [{ ...m, at: { x: 0, y: 0 } }] }, styleOf({} as never), STYLE_3D);
-    // (its atoms across, about 2.2 Å and their balls, and its notes' mark beside them, 16 page pixels; its chip below; nothing over its atoms' top, about 0.42)
-    expect(foot.x1 - foot.x0).toBeGreaterThan(2 + 16 * PX);
+    // (its atoms across, about 2.2 Å and their balls, and its notes' mark beside them, 21 page pixels; its chip below; nothing over its atoms' top, about 0.42)
+    expect(foot.x1 - foot.x0).toBeGreaterThan(2 + 21 * PX);
     expect(foot.y0).toBeLessThan(-CHIP);
     expect(foot.y1).toBeLessThan(0.5);
   });

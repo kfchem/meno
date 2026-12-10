@@ -29,7 +29,7 @@ describe("Quick Add", () => {
     const { first, scheme, marks, projections } = rows();
     expect(first).toEqual(["Bond", "Chain", "SMILES", "Text", "Arrow", "Scheme", "Marks on the page", "Projections", "Conversation"]);
     // (Scheme: the "+", the electron-pushing arrow, the catalytic cycle and the slide; one arrow on the page, the Arrow, in the first row)
-    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Catalytic cycle", "Slide"]);
+    expect(scheme).toEqual(["Plus", "Electron-pushing arrow", "Arrow between atoms", "Catalytic cycle", "Slide"]);
     // (Marks on the page: the shapes - a rectangle, its corners rounded from its menu, an ellipse and a line - and the pen)
     expect(marks).toEqual(["Rectangle", "Ellipse", "Line", "Pen"]);
     // (Projections: the solids put down as a drawing is made of them - the chair first)

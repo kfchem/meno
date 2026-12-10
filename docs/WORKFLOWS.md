@@ -4030,6 +4030,11 @@ molecules in 3D does: *Open as a table* on its menu (workflow
 - **One conversion** (`structuresAsTable`, of the entries a step takes):
   the table Chart is to take structures by too, each row's id and what it
   is (`what`: "structure 3 of 120") kept for its points.
+- **A PDF's compounds** (docs/PDF.md, *A PDF's compounds as a set*): a
+  chemist's set whose structures carry the places a PDF draws them opens
+  as a table of its own - each row's numbers as the PDF prints them, its
+  drawing, its SMILES as Meno writes it from the drawing, and its pages -
+  and is wired into a step as any set of structures is.
 
 ### Enumerate: R groups (as built, 2026-10-22)
 

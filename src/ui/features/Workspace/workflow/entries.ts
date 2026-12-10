@@ -22,7 +22,8 @@ import { speciesOf } from "../../../../lib/io/writers";
 import { isSkeleton } from "../utils/completeness";
 import { groupLetter } from "../../../../lib/nodes/base";
 import { aboveText, numberText, resultsRenumbered } from "../../../../lib/calc/results";
-import type { Arrow, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
+import type { Arrow, CompoundSource, DrawnRecord, Member, Model, Molecule3D, PictureItem, Plus, WorkflowSet } from "../store/types";
+import { readRef } from "../../../../lib/chem/reference";
 import { kindInfo, type SetHolds, type StepKind } from "./kinds";
 import { skeletonWhy } from "../../../../lib/chem/skeleton";
 import { PATH_FRAME, REFINED_SAID, STARTED_SAID } from "../../../../lib/calc/paths";
@@ -311,13 +312,15 @@ export const recordOn = (record: DrawnRecord, model: Model, ids: readonly number
 /**
  * The record of a structure edited since it was given, or of two joined
  * into one, where `a` is the other's: what each came from kept, and the
- * properties and status of neither - said so (`stale`). None where nothing
- * is left.
+ * places a PDF draws each (`sources`), and the properties and status of
+ * neither - said so (`stale`). None where nothing is left.
  */
 function joined(a: DrawnRecord | undefined, b: DrawnRecord): DrawnRecord | undefined {
   const from = [...new Set([...(a?.from ?? []), ...(b.from ?? [])])];
   const stale = a?.properties || a?.status || b.properties || b.status ? BEFORE_THE_EDIT : (a?.stale ?? b.stale);
-  const out: DrawnRecord = { ...(from.length ? { from } : {}), ...(stale ? { stale } : {}) };
+  // (and the places a PDF draws each, united: values, never dropped - docs/PDF.md, *A PDF's compounds as a set*)
+  const sources = [...(a?.sources ?? []), ...(b.sources ?? []).filter((s) => !a?.sources?.some((t) => t.at === s.at && t.label === s.label && t.named === s.named))];
+  const out: DrawnRecord = { ...(from.length ? { from } : {}), ...(stale ? { stale } : {}), ...(sources.length ? { sources } : {}) };
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -515,11 +518,12 @@ function statusIn(v: unknown): EntryStatus | undefined {
  * read as data: the entries it came from, by id, each that is no text left
  * out; its properties, each as lib/entry reads one (`propertyIn`), each
  * that does not read left out - all counted (utils/readNotes); its status;
- * what it is of, and why its properties were taken away. None where
+ * what it is of, and why its properties were taken away; and the places a
+ * PDF draws it, each whose region does not read left out. None where
  * nothing of it reads.
  */
 export function readDrawnRecord(v: unknown): DrawnRecord | undefined {
-  const r = v as { id?: unknown; from?: unknown; properties?: unknown; status?: unknown; of?: unknown; stale?: unknown } | null;
+  const r = v as { id?: unknown; from?: unknown; properties?: unknown; status?: unknown; of?: unknown; stale?: unknown; sources?: unknown } | null;
   if (!r || typeof r !== "object") return undefined;
   const from = readEach(r.from, (id) => (isText(id) ? id : null), "madeFrom");
   const properties: Record<string, Property> = {};
@@ -531,6 +535,7 @@ export function readDrawnRecord(v: unknown): DrawnRecord | undefined {
     }
   }
   const status = statusIn(r.status);
+  const sources = readEach(r.sources, sourceIn, "source");
   const record: DrawnRecord = {
     ...(isText(r.id) && r.id ? { id: r.id } : {}),
     ...(from.length ? { from } : {}),
@@ -538,8 +543,31 @@ export function readDrawnRecord(v: unknown): DrawnRecord | undefined {
     ...(status ? { status } : {}),
     ...(isText(r.of) ? { of: r.of } : {}),
     ...(isText(r.stale) ? { stale: r.stale } : {}),
+    ...(sources.length ? { sources } : {}),
   };
   return Object.keys(record).length ? record : undefined;
+}
+
+/** A region of a PDF's page as a reference's text (lib/chem/reference), read: the same text where it is one, else none. */
+const regionIn = (v: unknown): string | undefined => {
+  const read = isText(v) ? readRef(v) : null;
+  return read && "ref" in read && "pdf" in read.ref ? (v as string) : undefined;
+};
+
+/** A place a PDF draws a structure, as a file keeps it (`CompoundSource`): its region, which it must have, and what else of it reads; or none. */
+function sourceIn(v: unknown): CompoundSource | null {
+  const s = v as { at?: unknown; caption?: unknown; label?: unknown; named?: unknown; unsure?: unknown } | null;
+  const at = s && typeof s === "object" ? regionIn(s.at) : undefined;
+  if (!at) return null;
+  const caption = regionIn(s!.caption);
+  const named = regionIn(s!.named);
+  return {
+    at,
+    ...(caption ? { caption } : {}),
+    ...(isText(s!.label) && s!.label ? { label: s!.label } : {}),
+    ...(named ? { named } : {}),
+    ...(isText(s!.unsure) && s!.unsure ? { unsure: s!.unsure } : {}),
+  };
 }
 
 /** Where each of a page's structures, molecules and pictures is: what a set's gestures read (workflow/model `membersSettled`). */

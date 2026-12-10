@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { boxFill, outlineAround, outlineBand } from "./markBox";
+import { NOTES_SIGN } from "../utils/molecule3d";
 
 /** Each triangle's points, from x, y pairs. */
 const pointsOf = (xy: number[]) => Array.from({ length: xy.length / 2 }, (_, i) => ({ x: xy[2 * i], y: xy[2 * i + 1] }));
@@ -52,6 +53,22 @@ describe("a mark's box as WebGL draws it", () => {
     expect(marks.match(/<PageTip/g)).toHaveLength(1);
     expect(marks).not.toMatch(/&& <PageTip/);
     expect(marks).toMatch(/<PageTip\s+at=\{\s+pointed\s+\?/);
+  });
+
+  it("leaves a molecule's notes, and a structure's read from a figure, to the warning sign a set's table shows - the marks' ring stays the marks' own", () => {
+    const dir = join(process.cwd(), "src/ui/features/Workspace");
+    const notes = readFileSync(join(dir, "components/NotesMark3D.tsx"), "utf8");
+    expect(notes).toContain("<PageIcons");
+    expect(notes).toContain("icon: NOTES_SIGN");
+    expect(notes).not.toContain("MarkBoxes2D");
+    expect(NOTES_SIGN).toBe("warning");
+    // (the one drawing: the table's sign, and the page's icon of that name)
+    expect(readFileSync(join(dir, "workflow/CompoundSetTableBody.tsx"), "utf8")).toContain("<ExclamationTriangleIcon");
+    expect(readFileSync(join(dir, "pageGl/icons.tsx"), "utf8")).toMatch(/warning: ExclamationTriangleIcon/);
+    // (a structure read from a figure: the same mark)
+    expect(readFileSync(join(dir, "components/FigureNotes2D.tsx"), "utf8")).toContain("<NotesMark3D");
+    // (and the ring still where it was: the marks on the drawing - an unsure part, a valence)
+    expect(readFileSync(join(dir, "components/ChemMarks2D.tsx"), "utf8")).toContain("<MarkBoxes2D");
   });
 
   it("draws R, S, E and Z beside a molecule in 3D by WebGL too, placed frame by frame: no HTML for them", () => {

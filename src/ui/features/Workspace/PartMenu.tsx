@@ -286,6 +286,8 @@ export default function PartMenu({
   onExport,
   onPush,
   push,
+  onLink,
+  link,
   arrow,
   pageMap,
   parts,
@@ -430,6 +432,8 @@ export default function PartMenu({
     onCopyStructures?: () => void;
     /** The coordinates in the words selected, or in the box drawn, shown as structures to place in 3D (lib/io/coordinates). */
     onStructures?: () => void;
+    /** Its compounds - each structure its figures number - as a set beside it, read as a table (docs/PDF.md, *A PDF's compounds as a set*). */
+    onCompounds?: () => void;
     /** The pen's card opened, to write on its pages by hand (docs/PRESENTING.md, *Handwriting*). */
     onWrite?: () => void;
     /** A new PDF made from it (docs/PDF.md, *A new PDF from pages*): its pages numbered, or put in order, turned, some left out - each from a card. */
@@ -485,6 +489,21 @@ export default function PartMenu({
     source?: { fromPair: boolean; set: (fromPair: boolean) => void };
     pair?: { shown: boolean; set: (shown: boolean) => void };
     onUnbend?: () => void;
+  };
+  /** An arrow between atoms begun from the atom or bond right-clicked (docs/EDITOR-2D.md, *Arrows between atoms*). */
+  onLink?: (press?: React.PointerEvent) => void;
+  /**
+   * What an arrow between atoms right-clicked can be: a head at both ends, at one or at none; its heads open or filled; its line
+   * dashed or not; laid on its side again as Meno lays it, where it was set on one by hand.
+   */
+  link?: {
+    heads: readonly [boolean, boolean];
+    setHeads: (heads: readonly [boolean, boolean]) => void;
+    filled: boolean;
+    setFilled: (filled: boolean) => void;
+    dash: boolean;
+    setDash: (dash: boolean) => void;
+    onUnside?: () => void;
   };
   /**
    * What an arrow right-clicked can be (docs/EDITOR-2D.md, *Arrows*): its
@@ -713,6 +732,8 @@ export default function PartMenu({
         { name: "Fishhook arrow", keys: "", run: () => onPush(true), press: (e) => onPush(true, e), icon: MENU_ICONS.fishhook },
       ]
     : [];
+  // (an arrow from the atom right-clicked - or a bond's - to another atom)
+  const linkFrom: Item[] = onLink && !wholeSel ? [{ name: "Arrow between atoms", keys: "", run: () => onLink(), press: (e) => onLink(e), icon: MENU_ICONS.linkArrow }] : [];
   // (a colour, a highlight or a ring's fill, for what is drawn)
   const colour: Item[] = onColour ? [{ name: "Colour…", keys: "", run: onColour, icon: MENU_ICONS.colour }] : [];
   // (a record of a stack of drawings: its stack laid out as a grid, or stacked again)
@@ -1040,6 +1061,7 @@ export default function PartMenu({
           ...(pdf && !pdf.icon ? [{ name: pdf.spread ? "Gather pages" : "Spread pages", keys: "", run: pdf.onSpread, divider: !!(pdf.onCopy || pdf.onPutBox || pdf.onPutStructures) }] : []),
           ...(pdf?.onRows ? [{ name: "Put pages in rows", keys: "", run: pdf.onRows }] : []),
           ...(pdf?.onWrite && !pdf.icon ? [{ name: "Write on it", keys: "", run: pdf.onWrite, divider: true }] : []),
+          ...(pdf?.onCompounds ? [{ name: "Compounds as a set", keys: "", run: pdf.onCompounds, divider: !(pdf.onWrite && !pdf.icon) }] : []),
           // (a new PDF from it, and it written to a file)
           ...(pdf
             ? [
@@ -1149,6 +1171,19 @@ export default function PartMenu({
           ...(target.copy ? [{ name: "Copy", keys: "", run: () => void copyText(target.copy!.all) }] : []),
           ...(target.copy?.energies ? [{ name: "Copy energies", keys: "", run: () => void copyText(target.copy!.energies!) }] : []),
         ]
+      : target.kind === "push" && link
+        ? [
+            { name: "Heads at both ends", keys: "", run: () => link.setHeads([true, true]), checked: link.heads[0] && link.heads[1] },
+            { name: "Head at the first end", keys: "", run: () => link.setHeads([true, false]), checked: link.heads[0] && !link.heads[1] },
+            { name: "Head at the second end", keys: "", run: () => link.setHeads([false, true]), checked: !link.heads[0] && link.heads[1] },
+            { name: "No heads", keys: "", run: () => link.setHeads([false, false]), checked: !link.heads[0] && !link.heads[1] },
+            { name: "Open heads", keys: "", run: () => link.setFilled(false), checked: !link.filled, divider: true },
+            { name: "Filled heads", keys: "", run: () => link.setFilled(true), checked: link.filled },
+            { name: "Dashed", keys: "", run: () => link.setDash(!link.dash), checked: link.dash, divider: true },
+            ...colour,
+            del("Delete arrow", keys),
+            ...(link.onUnside ? [{ name: "Lay as Meno does", keys: "", run: link.onUnside, divider: true }] : []),
+          ]
       : target.kind === "push" && push
         ? [
             { name: "Full head", keys: "", run: () => push.setHalf(false), icon: MENU_ICONS.pushArrow, checked: !push.half },
@@ -1201,6 +1236,7 @@ export default function PartMenu({
             ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
             { name: "3D structure", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
             ...pushFrom,
+            ...linkFrom,
             ...colour,
           ].map((i): Item => (target.kind === "bond" && bondKind && !wholeSel ? { ...i, icon: undefined } : i)),
           del(target.kind === "atom" ? "Delete atom" : "Delete bond", keys),
@@ -1362,7 +1398,9 @@ export default function PartMenu({
                     : target.kind === "measure3d"
                       ? "Measurement"
                     : target.kind === "push"
-                      ? "Electron-pushing arrow"
+                      ? link
+                        ? "Arrow between atoms"
+                        : "Electron-pushing arrow"
                     : target.kind === "ring"
                       ? "Ring"
                     : target.kind === "slide"

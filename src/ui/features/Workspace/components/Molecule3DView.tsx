@@ -49,9 +49,11 @@ import { commitInstanceMatrices } from "./instances";
 import { named3d } from "../workflow/selectionSet";
 import { usePlaced } from "../pageGl/PagePlaced";
 import { CHIP_HTML } from "../pageGl/chips";
+import { FADE_MS } from "../pageGl/presence";
 import type { ChipFacts } from "../utils/chipSaid";
 import { refinedFrame } from "../workflow/takeFrames";
 import MagnifiedMark from "./MagnifiedMark";
+import { magnifiedMarkShift } from "../utils/cornerMarks";
 import { valueAt } from "../pageGl/valueChip";
 import { valuesBoardOf, type ValueSeen } from "./valuesBoard";
 
@@ -462,8 +464,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // where molecules stand close under its name, that one left to its frames chip, which says its frames): its mark's words
   const plain = useMemo(() => plainNoteOf(m), [m]);
   const notesNow = useMemo(() => notesOf(m, solid, look).filter((t) => !(props.inSet && t === plain)), [m, solid, look, props.inSet, plain]);
-  // (its mark kept while it eases out)
-  const markShown = usePresence(notesNow.length ? ["notes"] : [], (k) => k).length > 0;
+  // (its mark kept while it eases out - as long as its sign takes to fade: NotesMark3D)
+  const markShown = usePresence(notesNow.length ? ["notes"] : [], (k) => k, FADE_MS).length > 0;
   // (a bond to an atom a look leaves out is let go with it: whether either look leaves any out)
   const leaves = useMemo(() => hidden.primary.includes(1) || hidden.secondary.includes(1), [hidden]);
   const swell = useRef(new Map<number, { v: number; vel: number; to: number }>());
@@ -2170,9 +2172,14 @@ function Molecule3DView(props: Molecule3DViewProps) {
       {magnifiedOf(m) !== 1 && props.onMagnify && !props.rising && (
         <group ref={magAnchor}>
           <PageHtml zIndexRange={[35, 25]}>
+            {/* (after its notes' sign, where it has one: the two in one row, the sign first - utils/cornerMarks) */}
             <div
-              className="transition-opacity duration-150"
-              style={{ transform: "translate(4px, -100%)", opacity: lit || selected || magMarkActive ? 1 : 0, pointerEvents: lit || selected || magMarkActive ? "auto" : "none" }}
+              style={{
+                transform: magnifiedMarkShift(markShown && !props.rising),
+                transition: `opacity 150ms var(--ease-meno), transform ${DURATION.base * 1000}ms var(--ease-meno)`,
+                opacity: lit || selected || magMarkActive ? 1 : 0,
+                pointerEvents: lit || selected || magMarkActive ? "auto" : "none",
+              }}
             >
               <MagnifiedMark k={magnifiedOf(m)} onSet={props.onMagnify} onActive={setMagMarkActive} />
             </div>
@@ -2182,7 +2189,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
       {/* (what it says about its data: one mark over it while it says anything, its words while the mark is pointed at) */}
       {markShown && !props.rising && (
         <group ref={markAnchor}>
-          <NotesMark3D notes={notesNow} />
+          <NotesMark3D notes={notesNow} inRow={magnifiedOf(m) !== 1 && !!props.onMagnify} />
         </group>
       )}
     </group>
