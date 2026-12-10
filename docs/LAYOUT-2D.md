@@ -1212,6 +1212,15 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   no other: at a ring atom with no H to draw whose every bond out of the
   rings goes to another centre, a ring bond rather than the bond between
   the two centres (IUPAC 2006 ST-0.2, ST-0.5), and at a spiro atom (below).
+- A peptide's main chain carries no mark (`stereo.ts` `placeStereo`): at
+  an alpha carbon the mark goes on the bond that leaves the chain - the
+  side chain's first bond, or at an end of the chain a hanging NH2 or
+  COOH, whichever does not carry the zigzag on - and failing that on a
+  drawn H, never on a bond along the chain: glutathione's cysteine on its
+  CH2SH, aspartame's phenylalanine on its CH2Ph, a proline's on its H. So
+  too in a cyclic peptide; a side chain's first bond that lies on the
+  macrocycle and no smaller ring counts there as a side chain's, not as a
+  ring bond (oxytocin's cysteine 6 on its CH2S).
 - A stereocentre with four bonds in no ring, drawn as above: a solid and
   a hashed wedge on the two bonds that lie a sixth of a turn apart, the
   other two plain (ST-1.1.1). Two such centres side by side: the bond

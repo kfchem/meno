@@ -4,7 +4,8 @@ import { forgetLaidOut, layout2D, type Layout2D } from "./engine";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A peptide's main chain laid as a regular zigzag, level, its N end on the left - every bond along it 30 degrees above or below level
-// in turn, 120 degrees at every atom, each C=O and each side chain's first bond straight up or down on its atom's bisector. An amino
+// in turn, 120 degrees at every atom, each C=O and each side chain's first bond straight up or down on its atom's bisector - and its
+// stereocentres marked off it: on the bond that leaves the chain, a side chain's first or a hanging NH2, else on a drawn H. An amino
 // acid alone is drawn as before. Atoms by their index in the SMILES; the page's y runs up.
 
 function laid(smiles: string): { input: ReturnType<typeof fromSmiles>; out: Layout2D } {
@@ -44,6 +45,42 @@ describe("a peptide's main chain", () => {
     chain.slice(1).forEach((b, i) => expect(Math.abs(direction(out, chain[i], b))).toBeCloseTo(30, 6));
     expect(direction(out, 15, 20)).toBeCloseTo(-90, 6);
     expect(out.y[18]).toBeGreaterThan(out.y[17]);
+  });
+});
+
+describe("a peptide's stereocentres, marked off its main chain", () => {
+  it("marks aspartame's phenylalanine on its CH2Ph and its aspartate on the hanging NH2", () => {
+    const { out } = laid(smilesOf("Aspartame"));
+    expect(marked(out).sort()).toEqual([
+      [15, 20],
+      [4, 5],
+    ].sort());
+  });
+
+  it("marks glutathione's cysteine on its CH2SH and its glutamate on its NH2", () => {
+    // (C(CC(=O)N[C@@H](CS)C(=O)NCC(=O)O)[C@@H](C(=O)O)N: the cysteine's C-alpha 5, its CH2 6; the glutamate's C-alpha 15, its NH2 19)
+    const { out } = laid(smilesOf("Glutathione"));
+    expect(marked(out).sort()).toEqual([
+      [15, 19],
+      [5, 6],
+    ].sort());
+  });
+
+  it("marks oxytocin's cysteine 6 on its CH2S and its proline on a drawn H, none on a bond along the chain", () => {
+    // (the cysteine 6's C-alpha 16, its CH2 17; the proline's C-alpha 44)
+    const { input, out } = laid(smilesOf("Oxytocin"));
+    const marks = marked(out);
+    expect(marks).toContainEqual([16, 17]);
+    expect(marks).toContainEqual([44, -1]);
+    // (no mark from a C-alpha to its own N or C=O carbon, the bonds along the chain - but at the N end, a hanging NH2's)
+    const along: Record<number, number[]> = {};
+    for (const b of input.bonds) for (const [p, q] of [[b.a, b.b], [b.b, b.a]]) (along[p] ??= []).push(q);
+    for (const [c, n] of marks) {
+      if (n < 0 || input.atoms[c].el !== "C") continue;
+      const isCarbonylC = input.atoms[n].el === "C" && (along[n] ?? []).some((o) => input.atoms[o].el === "O" && input.bonds.some((b) => b.order === 2 && [b.a, b.b].includes(n) && [b.a, b.b].includes(o)));
+      const isAmideN = input.atoms[n].el === "N" && (along[n] ?? []).filter((v) => input.atoms[v].el !== "H").length > 1;
+      expect(isCarbonylC || isAmideN, `mark ${c}-${n}`).toBe(false);
+    }
   });
 });
 
