@@ -3261,7 +3261,8 @@ export function roomForHydrogens(
    * taken in place of the best for bending less only where it adds no more to it than the best would. */
   finished?: Flaws,
   /** Where the labels land as the page will draw them, the H's on its centres drawn with them (`labelsLanding`): the moves made for
-   * two labels' H's that meet kept only where no glyph of any label lands where it does without them. */
+   * two labels' H's that meet kept only where no glyph of any label lands where it does without them, and a move that bends less
+   * taken in place of the best only where it lands none where the best does not. */
   landing?: (pos: Grown) => ReadonlySet<string>,
   /** Whether two labels' H's that meet are given room: they are, but for the drawing made without those moves to judge them by. */
   meets = true,
@@ -3533,16 +3534,25 @@ export function roomForHydrogens(
     if (!any) break;
     // (and where the best move clears a label - fewer labelled atoms with something in the way, or fewer H's written into
     // something - one that bends taken only where none that bends less leaves as few labels and H's in the way, with no more
-    // faults; a move that only eases the crowding round the labels is taken by its score alone, as it always was)
+    // faults and no label ink, as the page will draw it, where the best leaves none: romidepsin's stacked NH, left on a side
+    // chain's bond by a move that bent only a chain atom's angle where the best, bending an angle drawn by rule, clears it; a move
+    // that only eases the crowding round the labels is taken by its score alone, as it always was)
     let found = any;
     const after = blocked(any.pos);
     if (after.size < now.size || after.hydrogens < now.hydrogens) {
       let most: number | undefined;
+      let landed: ReadonlySet<string> | undefined;
+      const landsNoMore = (p: Grown) => {
+        if (!landing) return true;
+        landed ??= landing(any.pos);
+        for (const k of landing(p)) if (!landed.has(k)) return false;
+        return true;
+      };
       for (const tier of [2, 1, 0]) {
         const less = best[tier].found();
         if (!less || less.pos === found.pos) continue;
         const left = blocked(less.pos);
-        if (left.size <= after.size && left.hydrogens <= after.hydrogens && faults(less.pos) <= (most ??= faults(any.pos))) found = less;
+        if (left.size <= after.size && left.hydrogens <= after.hydrogens && faults(less.pos) <= (most ??= faults(any.pos)) && landsNoMore(less.pos)) found = less;
       }
     }
     met ||= meetMoves.has(found.pos);
@@ -3556,7 +3566,7 @@ export function roomForHydrogens(
   // sends its other NH onto a phenyl the next move clears; gramicidin S's H2N, cleared of its neighbour's H, would leave its 2 on a
   // hashed bond)
   if (!meets || !landing || !met) return { pos, score: current };
-  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, undefined, false);
+  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false);
   const landed = landing(without.pos);
   for (const k of landing(pos)) if (!landed.has(k)) return without;
   return { pos, score: current };

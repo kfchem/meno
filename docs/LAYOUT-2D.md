@@ -1158,6 +1158,12 @@ the ring or trigonal atom does, here as in setting the angles right below.
 The faults are counted as the finished drawing will have them, with the
 H's drawn on its stereocentres (`drawnFlaws`): alpha-amanitin's best move
 that bent less left such an H on a bond, a clash the drawing never had.
+Nor is a move that bends less taken where, read as the page will draw it
+(`labelsLanding`, above), it leaves a glyph of a label on a bond or on
+another label where the best move leaves none: romidepsin's stacked NH,
+which the best move clears by bending an angle drawn by rule, stayed on a
+side chain's bond after a move that bent only a chain atom's angle, ink
+the measure counts as no fault.
 Bacitracin A's NHHN is cleared so, with no angle drawn by rule bent for
 it: the imidazole is turned over about its bond in;
 its NH, then beside the phenylalanine's ring, is cleared by turning that
