@@ -29,7 +29,7 @@ import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
 import { guideMove } from "../utils/guiding";
-import { selectionScheme } from "../utils/selectionScheme";
+import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
 import { setMembers } from "../workflow/entries";
 import CalcList3D from "./CalcList3D";
 import { isAsk, readGrid, resultKey, resultsOn, type Ask, type ListResult } from "../../../../lib/calc/results";
@@ -107,6 +107,8 @@ type Gesture =
         arrows: { id: number; x: number; y: number }[];
         pluses: { id: number; x: number; y: number }[];
         captions: { id: number; x: number; y: number }[];
+        /** The words over those arrows not selected with them, each with its arrow: left where they stand (document `MarkPlaces`). */
+        left: { id: number; arrow: number }[];
         /** A workflow's sets and steps selected with it: where their frames and cards were. */
         sets: { id: number; x0: number; y0: number; x1: number; y1: number }[];
         steps: { id: number; x: number; y: number }[];
@@ -480,6 +482,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             arrows: g.drawn.arrows.map(by),
             pluses: g.drawn.pluses.map(by),
             captions: g.drawn.captions.map(by),
+            wordsLeft: g.drawn.left,
             molecules3d: solids,
             sets: g.drawn.sets.map((b) => ({ id: b.id, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
             steps: g.drawn.steps.map(by),
@@ -521,6 +524,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           arrows: among.arrows.map((a) => ({ id: a.id, x: a.x, y: a.y })),
           pluses: among.pluses.map((x) => ({ id: x.id, x: x.x, y: x.y })),
           captions: among.captions.map((x) => ({ id: x.id, x: x.x, y: x.y })),
+          // (the words over an arrow it carries that are not in it themselves: left where they stand)
+          left: wordsLeft(st.captions, among.arrows, among.captions),
           sets: sets.map((b) => ({ id: b.id, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 })),
           steps: st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y })),
         },

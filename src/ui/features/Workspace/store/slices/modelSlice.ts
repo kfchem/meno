@@ -323,7 +323,9 @@ export const createModelSlice = (
     const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, steps } = get();
     if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size) return;
     // the arrows and pluses among it go with it, as with a cut, and those
-    // selected for themselves; the molecules in 3D selected, and a
+    // selected for themselves - but not the words over an arrow, unless
+    // they are in it themselves: they stay where they stand, over none
+    // (an arrow and its words are two things); the molecules in 3D selected, and a
     // workflow's sets and steps, in the same step - but not a step running,
     // which is asked about on its own
     const among = selectionScheme(get());
