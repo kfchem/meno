@@ -999,8 +999,23 @@ export type WorkflowSet = {
  * gave - and kept however it moves, is saved and opened; edited into
  * another structure, it is another's (workflow/entries `memberRecord`,
  * `placedRecord`).
+ *
+ * `sources` are the places a PDF draws the structure (utils/compoundSet,
+ * docs/PDF.md *A PDF's compounds as a set*): values, kept through every
+ * edit of it, united where two structures are joined into one.
  */
-export type DrawnRecord = { id?: string; from?: string[]; properties?: Record<string, Property>; status?: EntryStatus; of?: string; stale?: string };
+export type DrawnRecord = { id?: string; from?: string[]; properties?: Record<string, Property>; status?: EntryStatus; of?: string; stale?: string; sources?: CompoundSource[] };
+/**
+ * A place a PDF draws a structure: the region of the page round its drawing
+ * (`at`) and round the caption that gave it its number (`caption`), each as
+ * a reference's text (lib/chem/reference: `pdf:<SHA-256>/<page>/l,t,r,b`);
+ * the number as the PDF prints it (`label`); where the number is one of a
+ * family whose generic drawing this is, the region of the text that names
+ * this member (`named`); and why Meno is unsure of the tie between the
+ * number and the drawing, where it is (`unsure`: the number sets another
+ * structure too).
+ */
+export type CompoundSource = { at: string; caption?: string; label?: string; named?: string; unsure?: string };
 /** A structure drawn as a step gave it: the drawing, and its record where it has one. */
 export type DrawnModel = Model & { record?: DrawnRecord };
 /** One of a set's members: a structure drawn, by its atoms' ids, with its record, where a step gave it one; a molecule in 3D, or a picture, by id. */
