@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { regularOn, ringGraph, ringThrough, roomOutsideRings, smallRingCorners } from "./ringsByHand";
+import { regularOn, ringGraph, ringsAt, roomOutsideRings, smallRingCorners } from "./ringsByHand";
 
 type A = { id: number; x: number; y: number };
 type B = { a: number; b: number };
@@ -46,14 +46,18 @@ describe("the regular ring on a bond", () => {
   });
 });
 
-describe("the smallest ring through a bond", () => {
-  it("is the ring itself, the bond's atoms at its ends; and none for a chain", () => {
+describe("the rings through an atom", () => {
+  it("are its rings in order round them, the smallest through each of its bonds; and none for a chain", () => {
     const { atoms, bonds } = ring(8);
-    const g = ringGraph(atoms, bonds);
-    const r = ringThrough(g, 1, 2)!;
-    expect(r).toHaveLength(8);
-    expect(r[0]).toBe(1);
-    expect(r[7]).toBe(2);
+    const apex = apexOut(atoms[0], atoms[1]);
+    const g = ringGraph([...atoms, { id: 99, ...apex }], [...bonds, { a: 1, b: 99 }, { a: 2, b: 99 }]);
+    // (atom 1: the three-ring, and the eight-ring - not the nine-ring round both)
+    const sizes = ringsAt(g, 1).map((r) => r.ids.length).sort((p, q) => p - q);
+    expect(sizes).toEqual([3, 8]);
+    const eight = ringsAt(g, 1).find((r) => r.ids.length === 8)!;
+    // (in order round it: each next atom bonded to the one before)
+    eight.ids.forEach((id, k) => expect(g.bonded(id)).toContain(eight.ids[(k + 1) % 8]));
+    expect(ringsAt(g, 5).map((r) => r.ids.length)).toEqual([8]);
     const chain = ringGraph(
       [
         { id: 1, x: 0, y: 0 },
@@ -65,7 +69,7 @@ describe("the smallest ring through a bond", () => {
         { a: 2, b: 3 },
       ],
     );
-    expect(ringThrough(chain, 1, 2)).toBeNull();
+    expect(ringsAt(chain, 2)).toEqual([]);
   });
 });
 

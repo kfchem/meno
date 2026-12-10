@@ -19,26 +19,27 @@
  * Pure geometry on the drawing's atoms and bonds: no store, no DOM.
  */
 import type { Pt } from "./extendSnap";
+import { smallestRings, type Edge } from "../../../../lib/chem/perception/rings";
 
 type Atoms = readonly { id: number; x: number; y: number }[];
-type Bonds = readonly { a: number; b: number }[];
+type Bonds = readonly { a: number; b: number; endpoints?: readonly number[] }[];
 
-/** The drawing as these rules read it: where each atom is, and what it is bonded to. */
+/** The drawing as these rules read it: where each atom is, what it is bonded to, and the rings through it. */
 export type RingGraph = {
   at: (id: number) => Pt | undefined;
   bonded: (id: number) => readonly number[];
+  /** The rings through atom `id`: those of its structure's smallest set of smallest rings (the core's), each its atoms' ids in order round it. */
+  ringsHolding: (id: number) => readonly (readonly number[])[];
 };
 
-/** The largest ring looked for through a bond: a ring larger than this is no ring to these rules. */
-export const RING_MOST = 30;
-/** How many atoms a search for a ring may visit before it gives up (a drawing of thousands of atoms is never walked whole). */
-const VISIT_MOST = 2000;
+/** The most atoms a structure may have for its rings to be read here (a drawing of thousands of atoms is never walked whole at a press). */
+const STRUCTURE_MOST = 2000;
 /** The small rings fused by hand: three and four members. */
 const SMALL = [3, 4] as const;
 
 const graphs = new WeakMap<object, { bonds: object; graph: RingGraph }>();
 
-/** The graph of a drawing's atoms and bonds, made once for each pair of arrays. */
+/** The graph of a drawing's atoms and bonds, made once for each pair of arrays; each structure's rings read once, when first asked. */
 export function ringGraph(atoms: Atoms, bonds: Bonds): RingGraph {
   const known = graphs.get(atoms);
   if (known && known.bonds === bonds) return known.graph;
@@ -46,43 +47,48 @@ export function ringGraph(atoms: Atoms, bonds: Bonds): RingGraph {
   for (const a of atoms) byId.set(a.id, a);
   const bonded = new Map<number, number[]>();
   for (const b of bonds) {
+    // (a bond to a ring's or a chain's centre, from a metal, is no bond of a ring here; nor is one of an atom to itself)
+    if (b.endpoints?.length || b.a === b.b) continue;
     (bonded.get(b.a) ?? bonded.set(b.a, []).get(b.a)!).push(b.b);
     (bonded.get(b.b) ?? bonded.set(b.b, []).get(b.b)!).push(b.a);
   }
-  const graph: RingGraph = { at: (id) => byId.get(id), bonded: (id) => bonded.get(id) ?? [] };
+  const neighbours = (id: number) => bonded.get(id) ?? [];
+  const holding = new Map<number, (readonly number[])[]>();
+  const ringsHolding = (id: number): readonly (readonly number[])[] => {
+    const had = holding.get(id);
+    if (had) return had;
+    // the structure the atom is in, walked out from it
+    const ids = [id];
+    const index = new Map([[id, 0]]);
+    for (let k = 0; k < ids.length; k++) {
+      for (const n of neighbours(ids[k])) {
+        if (index.has(n)) continue;
+        if (ids.length >= STRUCTURE_MOST) return [];
+        index.set(n, ids.length);
+        ids.push(n);
+      }
+    }
+    const edges: Edge[] = [];
+    const paired = new Set<string>();
+    ids.forEach((a, i) => {
+      for (const n of neighbours(a)) {
+        const j = index.get(n)!;
+        if (i < j && !paired.has(`${i} ${j}`)) {
+          paired.add(`${i} ${j}`);
+          edges.push([i, j]);
+        }
+      }
+    });
+    for (const a of ids) holding.set(a, []);
+    for (const ring of smallestRings(ids.length, edges)) {
+      const round = ring.map((i) => ids[i]);
+      for (const a of round) holding.get(a)!.push(round);
+    }
+    return holding.get(id)!;
+  };
+  const graph: RingGraph = { at: (id) => byId.get(id), bonded: neighbours, ringsHolding };
   graphs.set(atoms, { bonds, graph });
   return graph;
-}
-
-/**
- * The smallest ring through the bond u-v: its atoms in order, u first and v last (the bond v-u closes it), or null where the bond is in no
- * ring of up to `most` atoms.
- */
-export function ringThrough(g: RingGraph, u: number, v: number, most = RING_MOST): number[] | null {
-  // (an atom with one bond ends a chain: no ring runs through it)
-  if (g.bonded(u).length < 2 || g.bonded(v).length < 2) return null;
-  const parent = new Map<number, number>([[u, u]]);
-  let level = [u];
-  for (let depth = 1; depth < most && level.length; depth++) {
-    const next: number[] = [];
-    for (const p of level) {
-      for (const q of g.bonded(p)) {
-        // (not along the bond itself)
-        if ((p === u && q === v) || parent.has(q)) continue;
-        parent.set(q, p);
-        if (q === v) {
-          const path = [v];
-          for (let at = p; at !== u; at = parent.get(at)!) path.push(at);
-          path.push(u);
-          return path.reverse();
-        }
-        next.push(q);
-      }
-      if (parent.size > VISIT_MOST) return null;
-    }
-    level = next;
-  }
-  return null;
 }
 
 /** Twice the signed area of a polygon: positive where its corners run anticlockwise (y up). */
@@ -109,18 +115,15 @@ function inside(p: Pt, poly: readonly Pt[]): boolean {
 
 type Ring = { ids: number[]; poly: Pt[] };
 
-/** The smallest ring through each bond of atom `id` that is in one, each once. */
+/**
+ * The rings through atom `id`, with their corners: for each of its bonds in a ring, a ring as small as the smallest through that bond (a
+ * smallest set of smallest rings holds one; lib/chem/perception/rings).
+ */
 export function ringsAt(g: RingGraph, id: number): Ring[] {
   const rings: Ring[] = [];
-  const seen = new Set<string>();
-  for (const n of g.bonded(id)) {
-    const ids = ringThrough(g, id, n);
-    if (!ids) continue;
-    const key = [...ids].sort((p, q) => p - q).join(" ");
-    if (seen.has(key)) continue;
-    seen.add(key);
+  for (const ids of g.ringsHolding(id)) {
     const poly = ids.map((i) => g.at(i));
-    if (poly.every((p): p is Pt => !!p)) rings.push({ ids, poly });
+    if (poly.every((p): p is Pt => !!p)) rings.push({ ids: [...ids], poly });
   }
   return rings;
 }
