@@ -107,6 +107,20 @@ describe("a sulfoxide's S is a stereocentre by its lone pair: a line from it to 
   });
 });
 
+describe("a drawing of more than one structure: each line read as in its own structure alone", () => {
+  it("3-methylbutan-2-ol drawn three times beside ethyl methyl sulfoxide and 1-methylnorbornane: each line as drawn alone", () => {
+    // (pieces 0-5, 6-11 and 12-17 the alcohol, its line 1-3 at 1; 18-22 the sulfoxide, its line 19-18 at 19; 23-30 the norbornane, its
+    //  line 24-23 from its C1)
+    const d = drawn("CC(O)C(C)C.CC(O)C(C)C.CC(O)C(C)C.CS(=O)CC.CC12CCC(CC1)C2", 1, 3, "hashed");
+    const lines: [number, number][] = [[1, 3], [7, 9], [13, 15], [19, 18], [24, 23]];
+    const ks = lines.map(([c, far]) => d.bonds.findIndex((b) => (b.a === c && b.b === far) || (b.a === far && b.b === c)));
+    const bonds = d.bonds.map((b, j) => (ks.includes(j) ? { ...b, hashed: true } : b));
+    const read = wedgesRead(d.atoms, bonds);
+    expect(ks.map((k) => read.get(k))).toEqual([...[1, 7, 13, 19].map((narrow) => ({ narrow, stereo: "down" })), undefined]);
+    expect([...unsureStereo(d.atoms, bonds).atoms]).toEqual([]);
+  });
+});
+
 describe("groups are told apart as identity writes their atoms", () => {
   it("propan-2-ol with one methyl a 13C: its C2 a stereocentre, the hashed line to its OH read; with none, no centre and nothing read", () => {
     // (CC(O)C: C2 is atom 1, its OH atom 2; atom 0 the 13C)

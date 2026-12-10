@@ -78,7 +78,7 @@ import { factsOf, OPEN_RING } from "../facts";
 import { settingCisTrans, type SymmetryInput } from "../symmetry";
 import { ofTheStructure } from "../graph";
 import { candidates, notCandidate } from "./candidates";
-import { openIn } from "./open";
+import { openIn, type Places } from "./open";
 import { metal } from "../elements";
 
 /**
@@ -114,12 +114,29 @@ function candidateCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond
  * with nothing read (./open `openIn`), whatever the drawing states - a candidate whose configuration would say something. Its groups are
  * asked alike with each atom as identity writes it (`writtenEl`: a CD3 is no CH3), its hydrogens as `candidateGraph` counts them. So an
  * isopropyl's CH, a tert-butyl's C, a cyclohexyl's C1 and norbornane's bridgeheads are none, and a sulfoxide's S, a centre by its lone
- * pair, is one.
+ * pair, is one. Asked of the atom's own piece alone, and only of a piece an atom is asked of: a place is open or not by its own
+ * structure, and a drawing of many structures, some alike, is never searched whole for its symmetry.
  */
 function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (i: number) => boolean {
   const g = candidateGraph(atoms, bonds);
-  const places = openIn(g, { ...g, atoms: g.atoms.map((a, i) => ({ ...a, el: writtenEl(atoms[i]) })) });
-  return (i) => places.centre(i) !== null;
+  const pieces = factsOf(g).pieces;
+  const pieceAt = new Map(pieces.flatMap((p, k) => p.map((i) => [i, k] as const)));
+  const asked = new Map<number, { places: Places; at: Map<number, number> }>();
+  const piece = (k: number) => {
+    const had = asked.get(k);
+    if (had) return had;
+    const at = new Map(pieces[k].map((i, j) => [i, j]));
+    const sub = { atoms: pieces[k].map((i) => g.atoms[i]), bonds: g.bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) ? [{ ...b, a: at.get(b.a)!, b: at.get(b.b)! }] : [])) };
+    const made = { places: openIn(sub, { ...sub, atoms: pieces[k].map((i) => ({ ...g.atoms[i], el: writtenEl(atoms[i]) })) }), at };
+    asked.set(k, made);
+    return made;
+  };
+  return (i) => {
+    const k = pieceAt.get(i);
+    if (k == null) return false;
+    const { places, at } = piece(k);
+    return places.centre(at.get(i)!) !== null;
+  };
 }
 
 /** An atom's element as identity writes it: its mass number and unpaired electrons with it, where it has them. */
