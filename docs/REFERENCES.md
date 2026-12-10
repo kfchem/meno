@@ -12,8 +12,8 @@ in `src/lib/chem/reference.ts`: plain data, a text form, and the rules by
 which it is kept, moved or let go when what it names is edited. That file is
 pure (no DOM, Tauri or network).
 
-Electron-pushing arrows hold references: each is a relation (below), its
-ends references. Words tied to a structure and the other pointers on the
+Electron-pushing arrows and arrows between atoms hold references: each is
+a relation (below), its ends references. Words tied to a structure and the other pointers on the
 page keep their own data until each is moved onto this one definition.
 A conversation's tools give and take every name as a reference's text
 ([CONVERSATIONS.md](CONVERSATIONS.md), *Meno's tools to read*).
@@ -25,13 +25,25 @@ defined once, in `src/lib/chem/relation.ts`, as pure as the reference file.
 A relation is its id among the page's relations, its kind, its ends in order,
 and only what the chemist chose of it.
 
-There is one kind so far: an electron-pushing arrow (`electrons`). It has
-two ends, the first where electrons leave and the second where they go.
-Each end is an atom, a bond, or the gap between two atoms where a bond
-forms, and the two are never the same. What the chemist chose is kept:
-a half head, a curve bent by hand, a lone pair's dots left off, and a tail
-at a lone pair. The curve itself is never kept: Meno lays it by its rule
-each time it is drawn, in pictures and Office objects as on the page.
+There are two kinds. Neither kind's name says what the chemistry is; a
+kind says only how its ends are taken and how it is drawn.
+
+- **An electron-pushing arrow** (`electrons`). It has two ends, the first
+  where electrons leave and the second where they go. Each end is an atom,
+  a bond, or the gap between two atoms where a bond forms, and the two are
+  never the same. What the chemist chose is kept: a half head, a curve bent
+  by hand, a lone pair's dots left off, and a tail at a lone pair.
+- **An arrow between atoms** (`link`). It has two ends, each an atom - a
+  bare vertex, a labelled atom or a drawn H - or the H written in an atom's
+  label (`{atom, h: true}`), on two atoms. What the chemist chose is kept:
+  which ends have heads (both, unless set), the heads open or filled, a
+  dashed line, and the side of the line from its first end to its second
+  the arc stands on, where it was set by hand. A MOL or SD file holds it
+  as a data Sgroup over its two atoms (docs/EDITOR-2D.md, *Arrows between
+  atoms*).
+
+The curve itself is never kept: Meno lays it by its rule each time it is
+drawn, in pictures and Office objects as on the page.
 
 Every edit keeps a relation's ends by the references' own rules (*Through
 an edit*), and the page and a copy read them from the file by the same
@@ -133,7 +145,7 @@ carries references onto a copy.
 | Edit | What happens |
 |---|---|
 | Move, turn, Clean-up | The same ids: every reference the same. |
-| Turn over | The same data. A face that was toward the viewer is now away. |
+| Turn over | The same data. A face that was toward the viewer is now away. A relation whose every atom was turned over is set on its other side: an electron-pushing arrow's bend, an arrow between atoms' side. |
 | An atom or bond deleted | A reference to it goes; a gap goes with either of its atoms. A relation with an end gone goes. A group loses the atom, and goes when it has none left. A ring or face goes when its atoms are no longer a ring. |
 | A structure's naming atom deleted | The name moves to the lowest id of its atoms left. Where the delete cut it in pieces, to the piece with the most atoms other than H; between pieces as heavy, the one with the lowest id. Every atom of it deleted: it goes. |
 | Atoms added, a label changed | Nothing changes. Two structures bonded into one: each name stays, and both now name the one structure. |

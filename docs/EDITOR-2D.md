@@ -662,7 +662,8 @@ SMILES, text and an arrow (*Arrows* below); then three groups, each with a
 small mark at its corner, each opening a row of its own below the first,
 with no heading (the maintainer, 2026-10-29, layout A): *Scheme* - a "+",
 an electron-pushing arrow (from the first atom or bond pressed,
-*Electron-pushing arrows* below), a catalytic cycle and a slide of what
+*Electron-pushing arrows* below), an arrow between atoms (from the first
+atom pressed, *Arrows between atoms* below), a catalytic cycle and a slide of what
 is seen (docs/PRESENTING.md) - *Projections* - the chair (below) - and *Marks on the page* - a rectangle, an
 ellipse and a line, each drawn from where the double-click was by a drag
 from its icon, or traced with the button up until a click
@@ -2615,6 +2616,72 @@ All hover-based, as above.
     and what the chemist chose of it are kept, the curve laid by Meno's rule
     each time (`lib/chem/pushArrow`, `lib/chem/relation`, `utils/pushes`,
     `utils/relations`, `PushArrows2D`, `PushDraw2D`; `relations`).
+- **Arrows between atoms.** A thin curved arrow tying one atom to another,
+  which says nothing by itself: what it shows - two H's near in space, a
+  coupling, a correlation of any kind - is the chemist's, in words beside
+  it if they want any. It is never mistaken for an electron-pushing arrow,
+  in colour or in black and white: its line is thinner (three quarters of
+  a bond's, `LINK_WEIGHT`, its heads as much smaller), and its heads are
+  open by default - two short strokes in a V, the line running into the
+  V's point with no gap and no corner - where an electron-pushing arrow's
+  head is filled and barbed. Its menu can fill them instead; a half head
+  is never offered.
+  - Each end is an atom: a bare vertex, an atom with a label, the H written
+    in a label (OH, NH2, CH3) or an H drawn as an atom. An H that is not
+    drawn cannot be an end: draw it first. Pressing a carbon makes the end
+    that carbon.
+  - Begun from Quick Add (*Arrow between atoms*, under *Scheme*), where
+    the first atom pressed - or the H of a label pressed - is its first
+    end, or from the menu of an atom, a drawn H or a bond (*Arrow between
+    atoms*; from a bond, its drawn H, else its atom nearer the click). It
+    then follows the pointer, the button up, and comes to the atom under
+    it - to the H written in a label where the pointer is nearer the H than
+    its symbol; a click there puts it down, one step. A click on nothing,
+    Escape or a right press lets it go.
+  - Laid by rule each time it is drawn, never kept as a curve
+    (`lib/chem/relationArrow`, R1 to R10): each tip stands clear of the
+    drawing - 0.15 em past a label's ink, the H's own ink for a written H;
+    0.12 of a bond from a bare vertex, as an electron-pushing arrow's -
+    whether it has a head there or not, and never on a bond's middle or at
+    a lone pair; its last stretch comes in from outside the atom, never
+    across it; it crosses no bond where it can help it, round the structure
+    on the side that encloses less of it, and where it must cross - an H
+    inside a macrocycle to one outside it - it crosses as few bonds as it
+    can, near their middles and steeply; it rises off the line between its
+    ends by between a fifth and a half of that line, keeps clear of every
+    other line and label, and never crosses an arrow laid before it, two
+    arrows from one atom leaving it well apart. Of two sides alike, it goes
+    anticlockwise from its first end.
+  - Its middle dragged across the line between its ends sets it on that
+    side, one step; Meno keeps the side through moves, turns and Clean-up,
+    and a turn over of both its ends sets it on the other side, as a
+    mirror shows it. Two clicks on it, or *Lay as Meno does* in its menu,
+    let the side go. As it is laid again otherwise than it was - its ends
+    moved past where the other way round is better, its side changed - it
+    eases there from where it was; a zoom only scales it.
+  - Under the pointer it is lit from behind, its two ends ringed, and a tip
+    says what it ties: *H on C1 - C3*, each atom by its element and its
+    place in its structure, in the order a MOL file of it numbers them, and
+    an H by the atom it is on. Its menu: *Heads at both ends* (as it is
+    drawn), *Head at the first end*, *Head at the second end*, *No heads*;
+    *Open heads* or *Filled heads*; *Dashed*; *Colour…*; *Delete arrow*.
+    Its ends are dragged onto another atom as an electron-pushing arrow's
+    are; an atom deleted takes the arrows on it in the same step, and undo
+    brings both back.
+  - In the bonds' ink, unless the style gives arrows between atoms a colour
+    of their own (Settings, the drawing style, *Arrows between atoms*) or
+    the arrow is given one from its menu. Drawn the same on the canvas, in
+    an SVG, a PDF, a PNG and an Office copy (2D labels there staying text).
+    Saved with the workspace and carried by a copy that holds both its
+    ends. A MOL or SD file holds each as a data Sgroup over its two atoms,
+    its field `MENO_LINK`, its data in words - its place among the page's
+    arrows, which atom is its first end, its heads and their shape, its
+    line, which end is a written H, its side where it was set and its
+    colour - and Meno reads it back into the arrow it was (`lib/chem/linkSgroups`);
+    another program keeps it as data on the two atoms. The page holds it as a
+    relation of the kind `link` (docs/REFERENCES.md, *Relations*;
+    `lib/chem/relationArrow`, `utils/links`, `utils/relations`,
+    `PushArrows2D`, `PushDraw2D`).
 - **Colour** (the maintainer, 2026-10-11: colour on parts of a structure;
   a highlight's edge sharp, never a glow; rings filled too). *Colour…*, in
   the menu of an atom, a bond, the selection or a ring - a right-click

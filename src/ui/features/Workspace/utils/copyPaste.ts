@@ -12,6 +12,7 @@ import type { ClipItem } from "../../../../lib/clipboard";
 import { MARK_REACH } from "../document";
 import { refPageOf, relationsWithin } from "./relations";
 import { relationAtoms, relationRead } from "../../../../lib/chem/relation";
+import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
 import { fillsAmong } from "./rings";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -196,7 +197,8 @@ export function clipItems(part: Drawn): ClipItem[] {
   }
   return [
     { flavor: "meno", text: recordText(part) },
-    { flavor: "mol", text: writeMolfile(forFlatReaders(part)) },
+    // (its arrows between atoms written as data on their two atoms: lib/chem/linkSgroups)
+    { flavor: "mol", text: writeMolfile(forFlatReaders(withLinkGroups(part, part.relations))) },
     ...(notOneReaction(part) ? [] : [{ flavor: "rxn" as const, text: reactionFileText(part) }]),
   ];
 }

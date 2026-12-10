@@ -1090,8 +1090,19 @@ export const createModelSlice = (
     doc.drop(`push:${id}:${gesture}`);
   },
 
+  addLink: (from: Ref, to: Ref) => {
+    const id = doc.getState().nextRelationId ?? 1;
+    doc.edit("add arrow between atoms", (d) => ops.addLink(d, from, to));
+    return id;
+  },
+
+  updateLink: (id: number, patch: Parameters<EditorState["updateLink"]>[1], gesture?: string) => {
+    doc.edit("change arrow between atoms", (d) => ops.updateLink(d, id, patch), gesture ? gestureStep(`push:${id}:${gesture}`) : undefined);
+  },
+
   removePush: (id: number) => {
-    if (doc.edit("delete electron arrow", (d) => ops.removePush(d, id)))
+    const link = doc.getState().relations?.find((r) => r.id === id)?.kind === "link";
+    if (doc.edit(link ? "delete arrow between atoms" : "delete electron arrow", (d) => ops.removePush(d, id)))
       set((prev: EditorState) => (prev.hoveredPush === id ? { ...prev, hoveredPush: null } : prev));
   },
 

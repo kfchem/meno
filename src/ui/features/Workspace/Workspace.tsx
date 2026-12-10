@@ -105,7 +105,7 @@ import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
-import { aboutDrawing, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
+import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
 import { lonePairsOn, tailOf } from "./utils/pushes";
 import { readAs, unsureOf, type Unsure } from "./chem/drawing";
 import { structureValues } from "./utils/byStructure";
@@ -2384,6 +2384,8 @@ function WorkspaceContent({
               }
               // (from the first atom or bond pressed, then on as from a menu)
               else if (what === "push") st.setPushDraw({ from: null, half: false, pointer: null, to: null });
+              // (an arrow between atoms likewise: from the first atom pressed)
+              else if (what === "link") st.setPushDraw({ from: null, half: false, pointer: null, to: null, link: true });
               // (a slide of what is seen: Quick Add only says when, not where)
               // (the pen's card: writing with the mouse or the trackpad, until Done)
               else if (what === "pen") st.setInkMode({ tool: "pen", color: null, width: 0 });
@@ -3137,6 +3139,28 @@ function WorkspaceContent({
             if (!from) return undefined;
             return (half: boolean, press?: React.PointerEvent) =>
               store.getState().setPushDraw({ from, half, pointer: press ? clientToWorld(press.clientX, press.clientY) ?? menu.at : menu.at, to: null });
+          })()}
+          // (an arrow between atoms from the atom right-clicked, or one of the bond's - utils/menuTarget#linkFromMenu)
+          onLink={(() => {
+            const from = linkFromMenu(menu, store.getState().model);
+            if (!from) return undefined;
+            return (press?: React.PointerEvent) =>
+              store.getState().setPushDraw({ from, half: false, pointer: press ? clientToWorld(press.clientX, press.clientY) ?? menu.at : menu.at, to: null, link: true });
+          })()}
+          link={(() => {
+            if (menu.kind !== "push" || menu.id == null) return undefined;
+            const st = store.getState();
+            const l = st.relations.find((x) => x.id === menu.id && x.kind === "link");
+            if (!l) return undefined;
+            return {
+              heads: l.shape?.heads ?? [true, true],
+              setHeads: (heads: readonly [boolean, boolean]) => st.updateLink(l.id, { heads }),
+              filled: l.shape?.head === "filled",
+              setFilled: (filled: boolean) => st.updateLink(l.id, { head: filled ? "filled" : "open" }),
+              dash: !!l.shape?.dash,
+              setDash: (dash: boolean) => st.updateLink(l.id, { dash }),
+              ...(l.shape?.side ? { onUnside: () => st.updateLink(l.id, { side: null }) } : {}),
+            };
           })()}
           arrow={(() => {
             // (an arrow right-clicked: what it is, each choice one step)
