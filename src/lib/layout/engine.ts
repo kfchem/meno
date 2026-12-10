@@ -1033,7 +1033,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       .flatMap((frame) => {
         const { L, H } = setUp(frame);
         const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
-        if (level) setLevel(mol, level.chain, pos);
+        if (level) {
+          prolineLaid(mol, level.chain, pos, fixed);
+          setLevel(mol, level.chain, pos);
+        }
         const out = [{ pos, m: flat, start: 0, mirrored: frame.mirrored }];
         // (where the blades grown flat are crowded: on a bond, crossing
         // one, on an atom - as at the end, below)
@@ -2266,13 +2269,7 @@ const SMALL_SIDE = 10;
  * last's, a zigzag's axis. Not a cyclic peptide's: its ring is never turned for its tail (`tailLaid`).
  */
 function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
-  let best: [number, number] | null = null;
-  for (let i = 0, from = 0; i <= chain.length - 1; i++) {
-    const ok = i + 1 < chain.length && mol.systemOf[chain[i]] < 0 && mol.systemOf[chain[i + 1]] < 0;
-    if (ok) continue;
-    if (i - from >= 2 && (!best || i - from > best[1] - best[0])) best = [from, i];
-    from = i + 1;
-  }
+  const best = levelStretch(mol, chain);
   if (!best) return;
   const mid = (k: number) => {
     const p = pos.get(chain[k])!;
@@ -2286,6 +2283,54 @@ function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
   for (const [a, p] of pos) pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
 }
 
+/** The longest stretch of a peptide's main chain on no ring, two bonds long or more, by the places along the chain of its first and last atoms. */
+function levelStretch(mol: Molecule, chain: readonly number[]): [number, number] | null {
+  let best: [number, number] | null = null;
+  for (let i = 0, from = 0; i <= chain.length - 1; i++) {
+    const ok = i + 1 < chain.length && mol.systemOf[chain[i]] < 0 && mol.systemOf[chain[i + 1]] < 0;
+    if (ok) continue;
+    if (i - from >= 2 && (!best || i - from > best[1] - best[0])) best = [from, i];
+    from = i + 1;
+  }
+  return best;
+}
+
+/**
+ * A peptide's main chain through a proline laid level on both sides of it (`laidOutOnce`, as grown, before `setLevel`): its longest
+ * stretch on no ring (`levelStretch`) kept as grown, and the chain on from it, on either side where a proline is, laid on as a zigzag
+ * in the same phase (`zigzagOn`): the proline's N-to-alpha-carbon bond along the zigzag's axis, 150 degrees at both, its ring on the
+ * side away from the chain's turns there - and so from the C=O's on either side of it. A side with no proline is left as grown, and
+ * so is one with an atom held where it is.
+ */
+function prolineLaid(mol: Molecule, chain: readonly number[], pos: Grown, held: (atoms: readonly number[]) => boolean): void {
+  const stretch = levelStretch(mol, chain);
+  if (!stretch) return;
+  const [from, to] = stretch;
+  const at = (v: number) => pos.get(v)!;
+  const way = (a: number, b: number) => angleOf(sub(at(b), at(a)));
+  const paired = (part: readonly number[]) => part.some((v, i) => i + 1 < part.length && mol.ringsOf[v].some((q) => mol.ringsOf[part[i + 1]].includes(q)));
+  // (the atom before one along the zigzag: the chain's, but where that is the N end's free NH2, hung off the zigzag, the side chain
+  // carrying it on in its place)
+  const zigzagBefore = (k: number, back: number) => {
+    const v = chain[k - back];
+    if (k - back !== 0 || mol.el[v] !== "N" || mol.linked[v].some((u) => u !== chain[1] && mol.el[u] !== "H")) return v;
+    const side = mol.linked[chain[1]].filter((u) => u !== v && u !== chain[2] && mol.el[u] !== "H");
+    return side.length === 1 ? side[0] : v;
+  };
+  const sides: [number, number[], number][] = [
+    [chain[to - 1], chain.slice(to), zigzagBefore(to - 1, 1)],
+    [chain[from + 1], chain.slice(0, from + 1).reverse(), chain[from + 2]],
+  ];
+  for (const [r, tail, before] of sides) {
+    if (tail.length < 2 || !paired(tail) || held(sideAtoms(mol, r, tail[0]))) continue;
+    const on = zigzagOn(mol, r, tail, pos);
+    if (!on) continue;
+    // (the first atom turning the other way from the stretch's last, as a zigzag runs on)
+    const turned = Math.sign(wrap(way(r, tail[0]) - way(before, r))) || 1;
+    for (const [a, p] of on.lay(-turned)) pos.set(a, p);
+  }
+}
+
 /** How near 30 degrees above or below level a bond of a peptide's main chain lies, grown in a frame, to count as level (`laidOutOnce`). */
 const LEVEL_WITHIN = rad(1);
 
@@ -2293,16 +2338,13 @@ const LEVEL_WITHIN = rad(1);
  * A cyclic peptide's tail laid as a regular zigzag (`laidOutOnce`), its ring and all on the ring's side where the drawing set them.
  * The tail is the piece's peptide main chain (`levelChainOf`, `chain`) where it leaves a macrocycle at one end by a bond on no ring,
  * and all on its side of that bond: oxytocin's Pro-Leu-Gly-NH2, a lipopeptide's acylated end. On from that bond, kept as drawn, each
- * atom along the chain turns the chain by 60 degrees, the other way from the atom before - but proline's N and alpha carbon, both on
- * its pentagon, turn it the same way, each by half its pentagon's angle there, so that the bonds on along the chain stand on the
- * pentagon's bisectors. What hangs from each atom of the chain is carried with it, rigidly, as it hung off the chain before (mirrored
- * where the chain now turns the other way there): a lone group's first bond on its atom's bisector; at the chain's far end, its groups
- * at 120 degrees, carrying the zigzag on; proline's pentagon with its N-to-alpha-carbon bond, on the side away from the turn. Of the
- * two ways the zigzag can start - its first atom turning one way or the other - those that add no fault, crowd no label more, leave
- * no centre's marks stating less (`drawnFlaws`), bend no atom more by either angle instrument (`trigonalBends`, `bisectorMisses`)
- * and lay the tail's backbone, residue by residue, no further from level on average than it lay are kept, and of those the one whose
- * tail runs nearest the line it ran along before is taken; where neither is kept, the tail stays as drawn. The tail is not laid level:
- * the ring's own drawing sets the line it leaves by, and a tail that would leave it steeper than it lay stays as it was.
+ * atom along the chain turns the chain by 60 degrees, the other way from the atom before, a proline's N-to-alpha-carbon bond along
+ * the zigzag's axis (`zigzagOn`). Of the two ways the zigzag can start - its first atom turning one way or the other - those that add
+ * no fault, crowd no label more, leave no centre's marks stating less (`drawnFlaws`), bend no atom more by either angle instrument
+ * (`trigonalBends`, `bisectorMisses`, which leaves a proline's N and alpha carbon on the chain unread) and lay the tail's backbone,
+ * residue by residue, no further from level on average than it lay are kept, and of those the one whose tail runs nearest the line it
+ * ran along before is taken; where neither is kept, the tail stays as drawn. The tail is not laid level: the ring's own drawing sets
+ * the line it leaves by, and a tail that would leave it steeper than it lay stays as it was.
  */
 function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Flaws, bend: BendMeter, held: (atoms: readonly number[]) => boolean): void {
   const onChain = new Set(chain);
@@ -2320,6 +2362,61 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
   const r = (anchors[0] ?? anchors[1])!;
   const side = sideAtoms(mol, r, tail[0]);
   if (side.some((v) => !pos.has(v) || macro(v)) || held(side)) return;
+  const on = zigzagOn(mol, r, tail, pos);
+  if (!on) return;
+  const { lay: laid, turnedBefore } = on;
+  const worse = (f: readonly number[], than: readonly number[]) => [0, 1, 3].some((i) => f[i] > than[i] + 1e-9);
+  const bentMore = (now: Map<number, number>, was: Map<number, number>) => [...now].some(([a, by]) => by > (was.get(a) ?? 0) + 1e-6);
+  // how far the tail's backbone runs from level: residue by residue, from each alpha carbon to the next (from the ring's, where it
+  // leaves from one), by the line through the middles of the first and last bonds between - a zigzag's axis, as the measure reads a
+  // strand - on average
+  const path = [r, ...tail];
+  const alphas = path.flatMap((v, i) => (mol.residues.has(v) ? [i] : []));
+  const tilt = (p: Grown) => {
+    let sum = 0;
+    for (let k = 1; k < alphas.length; k++) {
+      const [i, j] = [alphas[k - 1], alphas[k]];
+      const [a, b, c, d] = [p.get(path[i])!, p.get(path[i + 1])!, p.get(path[j - 1])!, p.get(path[j])!];
+      const t = Math.abs(Math.atan2(c.y + d.y - a.y - b.y, c.x + d.x - a.x - b.x));
+      sum += Math.min(t, Math.PI - t);
+    }
+    return alphas.length > 1 ? sum / (alphas.length - 1) : 0;
+  };
+  // (each read as drawn once, and only when a trial comes to it: the quicker first, the marks placed last)
+  const tilted = tilt(pos);
+  let bendsWere: [Map<number, number>, Map<number, number>] | null = null;
+  let roughWas: readonly number[] | null = null;
+  let was: readonly number[] | null = null;
+  const moved = (trial: Grown) => [...side].some((v) => dist(trial.get(v)!, pos.get(v)!) > 1e-6);
+  // (of the two that pass, the one whose tail runs nearest the line it ran along before, from its first atom to its last)
+  const line = (p: Grown) => angleOf(sub(p.get(tail[tail.length - 1])!, p.get(tail[0])!));
+  const passing = [turnedBefore[0], -turnedBefore[0]]
+    .map(laid)
+    .filter((trial) => {
+      if (!moved(trial) || tilt(trial) > tilted + 1e-6) return false;
+      const [bends, misses] = (bendsWere ??= bend.eachAt(pos));
+      const [b, m] = bend.eachAt(trial);
+      if (bentMore(b, bends) || bentMore(m, misses)) return false;
+      return !worse(flaws.rough(trial), (roughWas ??= flaws.rough(pos))) && !worse(flaws(trial), (was ??= flaws(pos)));
+    })
+    .sort((p, q) => Math.abs(wrap(line(p) - line(pos))) - Math.abs(wrap(line(q) - line(pos))));
+  if (passing.length) for (const [a, p] of passing[0]) pos.set(a, p);
+}
+
+/**
+ * A peptide's main chain laid on from a bond as a regular zigzag (`tailLaid`, `prolineLaid`): on from the bond `r`-`tail[0]`, kept as
+ * drawn, each atom of `tail` turns the chain by 60 degrees, the other way from the atom before - but a proline's N and alpha carbon,
+ * two atoms along the chain on one ring, turn it the same way, by 30 degrees each, so that the bond between them lies along the
+ * zigzag's axis and the chain runs on beyond them along the same line, in the same phase (their bonds along the chain 24 degrees off
+ * a regular pentagon's bisectors). What hangs from each atom of the chain is carried with it, rigidly, as it hung off the chain before
+ * (mirrored where the chain now turns the other way there): a lone group's first bond on its atom's bisector; at the chain's far end,
+ * its groups at 120 degrees, carrying the zigzag on - but a free NH2 there, the N end's, hangs on its alpha carbon's bisector, its side
+ * chain carrying the zigzag on, as grown; proline's ring with its N-to-alpha-carbon bond, on the side away from the chain's turns
+ * there. `lay` lays it with the first atom turning anticlockwise (1) or clockwise (-1); `turnedBefore`, the way each atom turned as
+ * drawn. Null where what hangs off the tail reaches back to `r`, or hangs from more than two atoms along it, or from two not next to
+ * each other.
+ */
+function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown): { lay: (first: number) => Grown; turnedBefore: readonly number[] } | null {
   // what hangs off the chain, each by the chain atoms it is bonded to: one, or proline's N and alpha carbon
   const groups: { at: number[]; atoms: number[] }[] = [];
   const taken = new Set<number>([...tail, r]);
@@ -2330,7 +2427,7 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
       taken.add(s);
       for (let h = 0; h < atoms.length; h++) {
         for (const v of mol.linked[atoms[h]]) {
-          if (v === r) return;
+          if (v === r) return null;
           if (taken.has(v)) continue;
           taken.add(v);
           atoms.push(v);
@@ -2341,19 +2438,13 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
   }
   const k = (v: number) => tail.indexOf(v);
   const paired = groups.filter((g) => g.at.length === 2);
-  if (groups.some((g) => g.at.length > 2 || (g.at.length === 2 && Math.abs(k(g.at[0]) - k(g.at[1])) !== 1))) return;
+  if (groups.some((g) => g.at.length > 2 || (g.at.length === 2 && Math.abs(k(g.at[0]) - k(g.at[1])) !== 1))) return null;
   const pairAt = (i: number) => paired.find((g) => g.at.includes(tail[i]) && g.at.includes(tail[i + 1]));
   const onPair = (i: number) => (i + 1 < tail.length && pairAt(i)) || (i > 0 && pairAt(i - 1));
   const at = (v: number) => pos.get(v)!;
   const way = (from: number, to: number) => angleOf(sub(at(to), at(from)));
-  // each atom's turn: by 60 degrees, or by half its pentagon's angle
-  const turn = tail.map((c, i) => {
-    const g = onPair(i);
-    if (!g) return Math.PI / 3;
-    const other = tail[i + 1] != null && g.at.includes(tail[i + 1]) ? tail[i + 1] : tail[i - 1];
-    const s = mol.linked[c].find((v) => g.atoms.includes(v));
-    return s == null ? Math.PI / 3 : Math.abs(wrap(way(c, other) - way(c, s))) / 2;
-  });
+  // each atom's turn: by 60 degrees, or by 30 at a proline's N and alpha carbon
+  const turn = tail.map((_, i) => (onPair(i) ? Math.PI / 6 : Math.PI / 3));
   // the way each atom turned as drawn: the way the chain turns there, or, at its far end, the way the zigzag would carry on
   const before = tail.map((c, i) => (i === 0 ? way(r, c) : way(tail[i - 1], c)));
   const turnedBefore: number[] = [];
@@ -2362,6 +2453,12 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
     else turnedBefore.push(pairAt(i - 1) ? turnedBefore[i - 1] : -turnedBefore[i - 1]);
   }
   const bond = tail.slice(1).reduce((sum, c, i) => sum + dist(at(tail[i]), at(c)), 0) / (tail.length - 1);
+  const end = tail[tail.length - 1];
+  const freeEnd =
+    tail.length > 1 &&
+    mol.el[end] === "N" &&
+    !groups.some((g) => g.at.includes(end)) &&
+    [...mol.residues.values()].some((res) => res.n === end && res.alpha === tail[tail.length - 2] && res.previous < 0);
   const laid = (first: number): Grown => {
     const out = new Map(pos);
     const turns: number[] = [];
@@ -2416,51 +2513,29 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
         swing(own[0].atoms, to, wrap(on - towards(0)));
       } else if (own.length <= 2) {
         // at the far end: the zigzag carried on, and the other group 120 degrees from it
-        const on = ways[i] + turns[i] * (Math.PI / 3);
+        const on = ways[i] + turns[i] * turn[i];
         const off = ways[i] - turns[i] * (Math.PI / 3);
         const order = own.length === 2 && Math.abs(wrap(towards(1) - on)) < Math.abs(wrap(towards(0) - on)) ? [1, 0] : [0, 1];
         swing(own[order[0]].atoms, to, wrap(on - towards(order[0])));
         if (own.length === 2) swing(own[order[1]].atoms, to, wrap(off - towards(order[1])));
       }
     });
+    // (a free NH2 at the far end - the N end's, bonded to its alpha carbon alone - hangs on that carbon's bisector, as grown, and the
+    // side chain carries the zigzag on in its place)
+    const [c, n] = tail.slice(-2);
+    const own = groups.filter((g) => g.at.length === 1 && g.at[0] === c);
+    const root = own.length === 1 ? own[0].atoms.filter((v) => mol.linked[c].includes(v)) : [];
+    if (freeEnd && root.length === 1 && !onPair(tail.length - 2)) {
+      const to = out.get(c)!;
+      const along = angleOf(sub(out.get(n)!, to));
+      const across = angleOf(sub(out.get(root[0])!, to));
+      const length = dist(out.get(n)!, to);
+      swing(own[0].atoms, to, wrap(along - across));
+      out.set(n, { x: to.x + length * Math.cos(across), y: to.y + length * Math.sin(across) });
+    }
     return out;
   };
-  const worse = (f: readonly number[], than: readonly number[]) => [0, 1, 3].some((i) => f[i] > than[i] + 1e-9);
-  const bentMore = (now: Map<number, number>, was: Map<number, number>) => [...now].some(([a, by]) => by > (was.get(a) ?? 0) + 1e-6);
-  // how far the tail's backbone runs from level: residue by residue, from each alpha carbon to the next (from the ring's, where it
-  // leaves from one), by the line through the middles of the first and last bonds between - a zigzag's axis, as the measure reads a
-  // strand - on average
-  const path = [r, ...tail];
-  const alphas = path.flatMap((v, i) => (mol.residues.has(v) ? [i] : []));
-  const tilt = (p: Grown) => {
-    let sum = 0;
-    for (let k = 1; k < alphas.length; k++) {
-      const [i, j] = [alphas[k - 1], alphas[k]];
-      const [a, b, c, d] = [p.get(path[i])!, p.get(path[i + 1])!, p.get(path[j - 1])!, p.get(path[j])!];
-      const t = Math.abs(Math.atan2(c.y + d.y - a.y - b.y, c.x + d.x - a.x - b.x));
-      sum += Math.min(t, Math.PI - t);
-    }
-    return alphas.length > 1 ? sum / (alphas.length - 1) : 0;
-  };
-  // (each read as drawn once, and only when a trial comes to it: the quicker first, the marks placed last)
-  const tilted = tilt(pos);
-  let bendsWere: [Map<number, number>, Map<number, number>] | null = null;
-  let roughWas: readonly number[] | null = null;
-  let was: readonly number[] | null = null;
-  const moved = (trial: Grown) => [...side].some((v) => dist(trial.get(v)!, pos.get(v)!) > 1e-6);
-  // (of the two that pass, the one whose tail runs nearest the line it ran along before, from its first atom to its last)
-  const line = (p: Grown) => angleOf(sub(p.get(tail[tail.length - 1])!, p.get(tail[0])!));
-  const passing = [turnedBefore[0], -turnedBefore[0]]
-    .map(laid)
-    .filter((trial) => {
-      if (!moved(trial) || tilt(trial) > tilted + 1e-6) return false;
-      const [bends, misses] = (bendsWere ??= bend.eachAt(pos));
-      const [b, m] = bend.eachAt(trial);
-      if (bentMore(b, bends) || bentMore(m, misses)) return false;
-      return !worse(flaws.rough(trial), (roughWas ??= flaws.rough(pos))) && !worse(flaws(trial), (was ??= flaws(pos)));
-    })
-    .sort((p, q) => Math.abs(wrap(line(p) - line(pos))) - Math.abs(wrap(line(q) - line(pos))));
-  if (passing.length) for (const [a, p] of passing[0]) pos.set(a, p);
+  return { lay: laid, turnedBefore };
 }
 
 /** The way of the bisector of the larger angle between two ways out of an atom. */

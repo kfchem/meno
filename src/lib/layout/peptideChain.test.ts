@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import benchmark from "../../../scripts/layout/molecules.json";
 import { forgetLaidOut, layout2D, type Layout2D } from "./engine";
+import { bisectorMisses } from "./metrics";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A peptide's main chain laid as a regular zigzag, level, its N end on the left - every bond along it 30 degrees above or below level
@@ -47,17 +48,52 @@ describe("a peptide's main chain", () => {
     expect(out.y[18]).toBeGreaterThan(out.y[17]);
   });
 
-  it("lays oxytocin's tail as a regular zigzag on from its ring, its proline's N and C-alpha turning it the same way", () => {
-    // (the cysteine 6's C=O carbon 38 on the ring's side; the proline's N 40 and C-alpha 44; then C(=O) 45, the leucine's N 47,
-    // C-alpha 48, C(=O) 53, the glycine's N 55, C-alpha 56, C(=O)NH2 57)
-    const { out } = laid(smilesOf("Oxytocin"));
-    const chain = [38, 40, 44, 45, 47, 48, 53, 55, 56, 57];
-    const ways = chain.slice(1).map((b, i) => direction(out, chain[i], b));
-    const turns = ways.slice(1).map((w, i) => ((w - ways[i] + 540) % 360) - 180);
-    // (the proline's pentagon regular: 54 degrees at each, the bonds on along the chain on its bisectors; then 60, the other way each time)
-    expect(Math.abs(turns[0])).toBeCloseTo(54, 1);
-    expect(turns[1]).toBeCloseTo(turns[0], 1);
-    turns.slice(2).forEach((t, i) => expect(t).toBeCloseTo((i % 2 ? 1 : -1) * Math.sign(turns[0]) * 60, 6));
+  it("lays a chain through proline level on both sides, its N-to-alpha-carbon bond along the line, its ring away from the C=O's", () => {
+    // (Ala-Pro-Gly: the alanine's methyl 0, C-alpha 1, NH2 16, C=O carbon 2 and =O 3; the proline's N 4, ring 5-6-7, C-alpha 8, C=O
+    // carbon 9 and =O 10; the glycine's N 11, C-alpha 12, C=O carbon 13)
+    const { out } = laid("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N");
+    const path = [0, 1, 2, 4, 8, 9, 11, 12, 13];
+    const sense = Math.sign(-direction(out, 0, 1));
+    const ways = [-30, 30, -30, 0, 30, -30, 30, -30];
+    path.slice(1).forEach((b, i) => expect(direction(out, path[i], b)).toBeCloseTo(sense * ways[i], 6));
+    // (150 degrees at the proline's N and C-alpha; its pentagon regular)
+    const ring = [4, 5, 6, 7, 8];
+    const side = Math.hypot(out.x[8] - out.x[4], out.y[8] - out.y[4]);
+    ring.forEach((a, i) => {
+      const [p, q] = [ring[(i + 4) % 5], ring[(i + 1) % 5]];
+      expect(Math.hypot(out.x[q] - out.x[a], out.y[q] - out.y[a])).toBeCloseTo(side, 6);
+      expect(Math.abs((((direction(out, a, p) - direction(out, a, q) + 540) % 360) - 180))).toBeCloseTo(108, 6);
+    });
+    // (the ring on one side of its N-to-alpha-carbon bond, both C=O's either side of it on the other)
+    const across = (v: number) => Math.sign((out.x[8] - out.x[4]) * (out.y[v] - out.y[4]) - (out.y[8] - out.y[4]) * (out.x[v] - out.x[4]));
+    const ringSide = across(6);
+    [5, 7].forEach((v) => expect(across(v)).toBe(ringSide));
+    [3, 10].forEach((v) => expect(across(v)).toBe(-ringSide));
+    // (the N end's NH2 hanging down, the proline marked on a drawn H)
+    expect(direction(out, 1, 16)).toBeCloseTo(-90, 6);
+    expect(marked(out)).toContainEqual([8, -1]);
+  });
+
+  it("leaves the proline's N and C-alpha on the chain unread by the bisector instrument, and nothing else", () => {
+    // (their bonds along the chain 24 degrees off the pentagon's bisectors by rule; a lone proline's carboxyl is read as ever)
+    const read = (smiles: string) => {
+      const { input, out } = laid(smiles);
+      const g = { x: out.x, y: out.y, edges: input.bonds.map((b) => [b.a, b.b] as [number, number]), orders: input.bonds.map((b) => b.order), elements: input.atoms.map((a) => a.el) };
+      return bisectorMisses(g).atoms.map((t) => t.atom);
+    };
+    expect(read("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N")).not.toContain(4);
+    expect(read("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N")).not.toContain(8);
+    expect(read(smilesOf("L-Proline"))).toContain(2);
+  });
+
+  it("carries the zigzag on past a proline in the same phase", () => {
+    // (Gly-Ala-Pro-Ala-Gly: C-alphas 1, 5, 13, 17, 22; C=O carbons 2, 7, 14, 19, 23; N's 4, 9 (the proline's), 16, 21; methyls 6, 18)
+    const { out } = laid("NCC(=O)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)N[C@@H](C)C(=O)NCC(=O)O");
+    const path = [1, 2, 4, 5, 7, 9, 13, 14, 16, 17, 19, 21, 22, 23];
+    const sense = Math.sign(direction(out, 1, 2));
+    const ways = [30, -30, 30, -30, 30, 0, -30, 30, -30, 30, -30, 30, -30];
+    path.slice(1).forEach((b, i) => expect(direction(out, path[i], b)).toBeCloseTo(sense * ways[i], 6));
+    [6, 18].forEach((m) => expect(Math.abs(direction(out, m === 6 ? 5 : 17, m))).toBeCloseTo(90, 6));
   });
 });
 

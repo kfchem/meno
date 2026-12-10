@@ -2446,17 +2446,30 @@ export function trigonalBends(g: Geometry): AnglesOff {
  * them - the angle between that bond (of two, their mean direction) and the bisector of the larger angle between its two ring
  * bonds. A bond to an H is left out: an H drawn on a ring atom is drawn for its stereocentre, and where it goes is the marks'
  * business, not the bond it stands beside. Not an atom in a ring drawn in perspective, whose bonds out are axial and equatorial. A
- * macrocycle's corner is read so too, its larger angle inside the ring or out; it reads, and judges nothing.
+ * macrocycle's corner is read so too, its larger angle inside the ring or out; it reads, and judges nothing. Not a proline's N or
+ * alpha carbon on a peptide's main chain, whose one bond out is the chain's: the chain is laid through them along their ring bond,
+ * so those two bonds lie off their bisectors by rule.
  */
 export function bisectorMisses(g: Geometry): AnglesOff {
   const { x, y } = g;
   const n = x.length;
-  const { ringNeighbours, outsideOf, ringsAt } = structureOf(g);
+  const { ringNeighbours, outsideOf, ringsAt, rings } = structureOf(g);
+  // (a proline's N and alpha carbon on a peptide's main chain - a residue's whose N and alpha carbon share a small ring without its
+  // carbonyl carbon, joined to another by a peptide bond - where the chain's bond is the only one out: the chain runs through them
+  // along their ring bond, those bonds 24 degrees off by rule (LAYOUT-2D.md), and are not read; nothing else is left out so)
+  const alongChain = new Set<number>();
+  for (const res of residuesOfGeometry(g).values()) {
+    if (res.previous < 0 && res.next < 0) continue;
+    if (!rings.some((r) => r.length <= 8 && r.includes(res.n) && r.includes(res.alpha) && !r.includes(res.carbonyl))) continue;
+    const out = (v: number) => outsideOf[v].filter((b) => g.elements?.[b] !== "H");
+    if (out(res.n).length === 1) alongChain.add(res.n);
+    if (out(res.alpha).length === 1 && out(res.alpha)[0] === res.carbonyl) alongChain.add(res.alpha);
+  }
   const atoms: AngleOff[] = [];
   for (let a = 0; a < n; a++) {
     const inside = ringNeighbours[a];
     const outside = outsideOf[a].filter((b) => g.elements?.[b] !== "H");
-    if (inside.length !== 2 || outside.length < 1 || outside.length > 2) continue;
+    if (inside.length !== 2 || outside.length < 1 || outside.length > 2 || alongChain.has(a)) continue;
     if (ringsAt[a].some((r) => seenInDepth(g, r))) continue;
     const unit = (b: number) => {
       const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;
