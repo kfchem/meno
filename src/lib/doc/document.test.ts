@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { changeSet, goneOn, createDocument, DEFAULT_COALESCE_MS, DEFAULT_HISTORY_LIMIT, gestureStep } from "./document";
+import { amendedState, changeSet, goneOn, createDocument, DEFAULT_COALESCE_MS, DEFAULT_HISTORY_LIMIT, gestureStep } from "./document";
 
 type Doc = { atoms: string[]; title: string };
 
@@ -744,5 +744,55 @@ describe("a document's steps, and going several at once", () => {
         return undefined;
       }),
     ).toThrow();
+  });
+});
+
+describe("a count undo does not take back", () => {
+  type Page = { items: number[]; next: number };
+  const made = () =>
+    createDocument<Page>({ items: [], next: 1 }, { onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } });
+  const give = (doc: ReturnType<typeof made>) => {
+    const id = doc.getState().next;
+    doc.edit("add", (s) => ({ items: [...s.items, id], next: id + 1 }));
+    return id;
+  };
+
+  it("gives nothing an undone step was given: after an undo, a redo, several at once and a step dropped", () => {
+    const doc = made();
+    const given = [give(doc), give(doc)];
+    doc.undo();
+    expect(doc.getState().items).toEqual([1]);
+    expect(doc.getState().next).toBe(3);
+    given.push(give(doc));
+    doc.travel(-2);
+    expect(doc.getState().items).toEqual([]);
+    given.push(give(doc));
+    doc.edit("add", (s) => ({ items: [...s.items, s.next], next: s.next + 1 }), { coalesceKey: "drag" });
+    given.push(doc.getState().items[doc.getState().items.length - 1]);
+    doc.drop("drag");
+    given.push(give(doc));
+    expect(new Set(given).size).toBe(given.length);
+    expect(given).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("changes nothing else: a redo brings what was undone, the saved state stays saved, and a state's journal finds it", () => {
+    const doc = made();
+    const first = doc.getState();
+    give(doc);
+    doc.undo();
+    // (the state gone back to is the first with the count past what was given: said to have become it)
+    expect(doc.getState()).toEqual({ items: [], next: 2 });
+    expect(amendedState(first)).toBe(doc.getState());
+    expect(doc.history().dirty).toBe(false);
+    doc.redo();
+    expect(doc.getState()).toEqual({ items: [1], next: 2 });
+  });
+
+  it("starts again from the state a reset puts in", () => {
+    const doc = made();
+    give(doc);
+    give(doc);
+    doc.reset({ items: [], next: 1 });
+    expect(give(doc)).toBe(1);
   });
 });

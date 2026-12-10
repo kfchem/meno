@@ -252,6 +252,14 @@ export type DocumentOptions<T = unknown> = {
   cost?: (state: T, before: T | undefined) => number;
   /** How much the history may hold, in what `cost` counts; DEFAULT_HISTORY_BUDGET. */
   budget?: number;
+  /**
+   * A count that undo and redo do not take back - a page's counter of ids: read from a state (`of`) and put into one (`to`). A state
+   * an edit makes, or one gone back or forward to - undo, redo, a step dropped or taken back - is given the most any state has had
+   * since the last reset, where it has less, so that what an undone step was given is never given again. A state gone back or forward
+   * to is said to have become the one given it (`amendedState`) and, where it was the saved one, the saved one is that: only the count
+   * is changed. A reset starts it again from the state put in.
+   */
+  onward?: { of: (state: T) => number; to: (state: T, count: number) => T };
 };
 
 /** Each state an amend replaced, and what it became (`DocumentStore.amend`). */
@@ -289,6 +297,22 @@ export function createDocument<T>(
   // (nothing of the history gone back on while a change set runs)
   const unmoved = () => {
     if (acting) throw new Error("Nothing of the history is gone back on while a change set runs");
+  };
+  // (the count undo does not take back: the most any state has had since the last reset - `DocumentOptions.onward`)
+  const onward = options.onward;
+  let most = onward ? onward.of(initial) : 0;
+  const reached = (state: T) => {
+    if (onward) most = Math.max(most, onward.of(state));
+  };
+  /** A state given the count where it has less. */
+  const lifted = (state: T): T => (onward && onward.of(state) < most ? onward.to(state, most) : state);
+  /** A step gone back or forward to, given the count where it has less. */
+  const carried = (e: Entry<T>): Entry<T> => {
+    const state = lifted(e.state);
+    if (Object.is(state, e.state)) return e;
+    if (typeof e.state === "object" && e.state !== null) amendedTo.set(e.state, state);
+    if (Object.is(savedState, e.state)) savedState = state;
+    return { ...e, state };
   };
 
   // (the history kept within what it may hold, where its steps say what
@@ -332,6 +356,8 @@ export function createDocument<T>(
       let next = updater(present.state);
       if (Object.is(next, present.state)) return false;
       if (options.settle) next = options.settle(next, present.state);
+      next = lifted(next);
+      reached(next);
 
       const at = now();
       const window = meta.coalesceWithinMs ?? DEFAULT_COALESCE_MS;
@@ -397,7 +423,7 @@ export function createDocument<T>(
       const previous = past.pop();
       if (!previous) return false;
       future.unshift(present);
-      present = previous;
+      present = carried(previous);
       travelled = true;
       last = "travel";
       notify();
@@ -407,7 +433,7 @@ export function createDocument<T>(
     drop(coalesceKey) {
       unmoved();
       if (present.coalesceKey !== coalesceKey || !past.length) return false;
-      present = past.pop()!;
+      present = carried(past.pop()!);
       travelled = true;
       last = "travel";
       notify();
@@ -421,7 +447,7 @@ export function createDocument<T>(
       const at = past.length === depth ? present : past[depth];
       if (past.length === depth && Object.is(at.state, state)) return true;
       past = past.slice(0, depth);
-      present = { ...at, state };
+      present = carried({ ...at, state });
       last = "travel";
       notify();
       return true;
@@ -447,11 +473,11 @@ export function createDocument<T>(
       if (n < 0) {
         const moved = past.splice(past.length - k);
         future = [...moved.slice(1), present, ...future];
-        present = moved[0];
+        present = carried(moved[0]);
       } else {
         const moved = future.splice(0, k);
         past.push(present, ...moved.slice(0, -1));
-        present = moved[k - 1];
+        present = carried(moved[k - 1]);
       }
       travelled = true;
       last = "travel";
@@ -464,7 +490,7 @@ export function createDocument<T>(
       const next = future.shift();
       if (!next) return false;
       past.push(present);
-      present = next;
+      present = carried(next);
       travelled = true;
       last = "travel";
       notify();
@@ -477,6 +503,8 @@ export function createDocument<T>(
       future = [];
       present = { state, label, at: now() };
       savedState = state;
+      // (a history begun anew: its count from the state put in)
+      most = onward ? onward.of(state) : 0;
       travelled = false;
       last = "reset";
       notify();
@@ -501,6 +529,7 @@ export function createDocument<T>(
       past = past.map(map);
       future = future.map(map);
       present = map(present);
+      reached(present.state);
       // (the saved state amended too - but not with what is not saved yet)
       if (!meta.unsaved) savedState = next(savedState);
       if (!Object.is(present.state, was)) {

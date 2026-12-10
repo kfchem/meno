@@ -70,7 +70,7 @@ describe("a right-click menu over a part gone (Workspace closes it)", () => {
 });
 
 describe("a colour card over what an undo took away (it closes; a ring is filled only while drawn)", () => {
-  it("knows a ring undone away, fills it with nothing, and a ring drawn again with its ids comes up plain", () => {
+  it("knows a ring undone away, fills it with nothing, and a ring drawn again - on ids of its own - comes up plain", () => {
     const { doc, store, state } = editor();
     // a ring, drawn as one step as Quick Add's is
     const ring = (ox: number) => {
@@ -102,14 +102,16 @@ describe("a colour card over what an undo took away (it closes; a ring is filled
     state().fillRings([key], "#ff0000");
     expect(doc.history().undoDepth).toBe(depth);
     expect(state().ringFills[key]).toBeUndefined();
-    // the next ring takes the same ids, and is drawn plain
-    expect(ringKeyOf(ring(20))).toBe(key);
+    // the next ring is given ids of its own - an undone step's are never given again (docs/REFERENCES.md, *Ids*) - and is drawn plain
+    const again = ring(20);
+    expect(again.some((id) => ids.includes(id))).toBe(false);
+    expect(state().ringFills[ringKeyOf(again)]).toBeUndefined();
     expect(state().ringFills[key]).toBeUndefined();
     // and an atom or a bond of a card's target, likewise
     const bond = state().model.bonds[0].id;
-    expect(colourTargetGone({ atoms: [ids[0]], bonds: [bond], rings: [] }, store.getState())).toBe(false);
+    expect(colourTargetGone({ atoms: [again[0]], bonds: [bond], rings: [] }, store.getState())).toBe(false);
     doc.undo();
-    expect(colourTargetGone({ atoms: [ids[0]], bonds: [], rings: [] }, store.getState())).toBe(true);
+    expect(colourTargetGone({ atoms: [again[0]], bonds: [], rings: [] }, store.getState())).toBe(true);
     expect(colourTargetGone({ atoms: [], bonds: [bond], rings: [] }, store.getState())).toBe(true);
   });
 });

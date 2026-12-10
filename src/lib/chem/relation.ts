@@ -1,0 +1,114 @@
+/**
+ * A relation: something on a page that ties things of the drawing together, each by a reference (lib/chem/reference, docs/REFERENCES.md).
+ * One kind so far: an electron-pushing arrow (`electrons`), from where electrons leave - a lone pair on an atom, or a bond - to where they
+ * go - an atom, a bond, or the gap between two atoms where a bond forms. Its two ends are references; of the rest, only what the chemist
+ * chose is kept (`RelationShape`) - the curve itself is never kept, but laid by Meno's rule each time it is drawn (lib/chem/pushArrow).
+ *
+ * How its ends are kept through an edit, an atom dropped onto another and a copy is the reference's own (`endsSettled`, `refsCopied`).
+ * Pure: no DOM, no Tauri, no network.
+ */
+import type { PushBend } from "./pushArrow";
+import { endsSettled, refAtoms, refOfData, refsCopied, sameRef, type Ref, type RefPage } from "./reference";
+
+/** What a relation means: `electrons`, an electron-pushing arrow - a pair of electrons, or one (`RelationShape.half`). */
+export type RelationKind = "electrons";
+
+/**
+ * What of a relation the chemist chose, and Meno keeps: its head half - a fishhook, one electron - or full; where its curve is bent
+ * by hand (lib/chem/pushArrow `PushBend`; unset, as Meno bends it); a lone pair's dots left off its tail (`noPair`); and, from an atom
+ * with a negative charge, its tail at a lone pair rather than at the charge's mark (`fromPair`).
+ */
+export type RelationShape = { half?: true; bend?: PushBend; noPair?: true; fromPair?: true };
+
+/**
+ * A relation on the page: its id among the page's relations, its kind, its ends - an electron-pushing arrow's two, where it leaves and
+ * where it goes - what the chemist chose of its shape, and the colour it is drawn in where it is given one (#rrggbb; else the bonds' ink).
+ */
+export type Relation = { id: number; kind: RelationKind; ends: readonly Ref[]; shape?: RelationShape; color?: string };
+
+/** Whether a reference is one an electron-pushing arrow's end may be: an atom (not the H's written in its label), a bond, or a gap. */
+export function electronsEnd(r: Ref): boolean {
+  return ("atom" in r && !r.h) || "bond" in r || "gap" in r;
+}
+
+/** Whether a relation's ends are as its kind takes them: an electron-pushing arrow's, two - each an atom, a bond or a gap - not the same. */
+export function endsTaken(kind: RelationKind, ends: readonly Ref[]): boolean {
+  return kind === "electrons" && ends.length === 2 && ends.every(electronsEnd) && !sameRef(ends[0], ends[1]);
+}
+
+/** The atoms a relation's ends stand on, as the page is now - each end's, in order (`refAtoms`) - or null where any end names nothing there. */
+export function relationAtoms(r: Pick<Relation, "ends">, page: RefPage): number[] | null {
+  const out: number[] = [];
+  for (const e of r.ends) {
+    const ids = refAtoms(e, page);
+    if (!ids) return null;
+    out.push(...ids);
+  }
+  return out;
+}
+
+/**
+ * Relations true of the page `before` an edit, as they stand `after` it (`endsSettled`): each kept with its ends as they now stand - the
+ * same object where they are as they were - or gone where an end is gone or two ends now name one thing. `merged`: atoms dropped onto
+ * others, each by the id of the atom it became. The same list where none changed.
+ */
+export function relationsSettled(relations: readonly Relation[], before: RefPage, after: RefPage, merged?: ReadonlyMap<number, number>): readonly Relation[] {
+  let changed = false;
+  const out = relations.flatMap((r) => {
+    const ends = endsSettled(r.ends, before, after, merged);
+    if (!ends) {
+      changed = true;
+      return [];
+    }
+    if (ends.every((e, i) => e === r.ends[i])) return [r];
+    changed = true;
+    return [{ ...r, ends }];
+  });
+  return changed ? out : relations;
+}
+
+/**
+ * Relations carried onto a copy (`refsCopied`; `copied`: each id of an atom or a bond copied, to the copy's): those whose every end is
+ * in it, on the copy's ids, numbered from `firstId`; the others left behind.
+ */
+export function relationsCopied(relations: readonly Relation[], copied: ReadonlyMap<number, number>, firstId: number): Relation[] {
+  let id = firstId;
+  return relations.flatMap((r) => {
+    const ends = refsCopied(r.ends, copied);
+    return ends ? [{ ...r, id: id++, ends }] : [];
+  });
+}
+
+/** A colour as Meno keeps one: #rrggbb. */
+const isColour = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * A relation as a file holds it, read - or null where it does not read: its id, a kind Meno knows, its ends as that kind takes them
+ * (`refOfData`, `endsTaken`), and of its shape and colour only what reads as such (a bend within ten lengths of the line between its
+ * ends either way). Whether its ends are on the drawing the file holds is the reader's to ask (`relationAtoms`).
+ */
+export function relationRead(v: unknown): Relation | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const r = v as { id?: unknown; kind?: unknown; ends?: unknown; shape?: unknown; color?: unknown };
+  // (its id any number: a page numbers what it opens or takes in again, from its own counter)
+  if (!isNum(r.id) || r.kind !== "electrons" || !Array.isArray(r.ends)) return null;
+  const ends = r.ends.map(refOfData);
+  if (ends.some((e) => !e) || !endsTaken(r.kind, ends as Ref[])) return null;
+  const s = (typeof r.shape === "object" && r.shape !== null ? r.shape : {}) as { half?: unknown; bend?: { along?: unknown; out?: unknown } | null; noPair?: unknown; fromPair?: unknown };
+  const bend = s.bend && isNum(s.bend.along) && isNum(s.bend.out) && Math.abs(s.bend.along) < 10 && Math.abs(s.bend.out) < 10 ? { along: s.bend.along, out: s.bend.out } : undefined;
+  const shape: RelationShape = { ...(s.half === true ? { half: true } : {}), ...(bend ? { bend } : {}), ...(s.noPair === true ? { noPair: true } : {}), ...(s.fromPair === true ? { fromPair: true } : {}) };
+  return { id: r.id, kind: r.kind, ends: ends as Ref[], ...(Object.keys(shape).length ? { shape } : {}), ...(isColour(r.color) ? { color: r.color } : {}) };
+}
+
+const electronsKept = new WeakMap<readonly Relation[], readonly Relation[]>();
+
+/** A page's electron-pushing arrows, of its relations: the same list for the same relations - the list itself, where every one is one. */
+export function electronArrows(relations: readonly Relation[]): readonly Relation[] {
+  let kept = electronsKept.get(relations);
+  if (!kept) {
+    kept = relations.every((r) => r.kind === "electrons") ? relations : relations.filter((r) => r.kind === "electrons");
+    electronsKept.set(relations, kept);
+  }
+  return kept;
+}

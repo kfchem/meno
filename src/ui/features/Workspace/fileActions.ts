@@ -716,13 +716,14 @@ export function drawingLayout(
   }
   // (the electron-pushing arrows, drawn as the canvas draws them, with their lone pairs' dots)
   const pm = pushMeasures(style, NOMINAL_BOND_LENGTH);
-  const pushed = pushShapes(model.pushes ?? [], atoms, model.bonds, layout, opts, opts.fontPx, pm);
+  const pushed = pushShapes(model.relations ?? [], atoms, model.bonds, layout, opts, opts.fontPx, pm);
   for (const { push, shape } of pushed) {
-    const polys = pushOutlines(shape, !!push.half, pm);
+    const half = !!push.shape?.half;
+    const polys = pushOutlines(shape, half, pm);
     // (in the bonds' ink, unless the arrow is given its own colour: its line
     // as the curve it is, smooth however far a picture is enlarged, its head filled)
     const color = push.color ? { color: push.color } : {};
-    const { curve, head } = pushStroke(shape, !!push.half, pm);
+    const { curve, head } = pushStroke(shape, half, pm);
     (layout.curves ??= []).push({ points: curve, width: pm.thickness, round: pm.round, ...color });
     layout.polys.push({ points: head, ...color });
     layout.fills.push(...shape.dots.map((d) => ({ ...d, ...(push.color ? { color: push.color } : {}) })));
@@ -1208,11 +1209,11 @@ export type FileActions = ReturnType<typeof useFileActions>;
 const NO_RECORDS: Record<number, number> = {};
 
 /** Everything the canvas draws: its structures - their electron-pushing arrows and their rings' fills with them - arrows and "+" signs, words, and shapes. */
-export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "pushes" | "ringFills" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown">>): Drawn {
+export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown">>): Drawn {
   return {
     // (every record of each stack of drawings, the one it shows marked: utils/stacks)
     ...carriedDrawing(state.fullModel ?? state.model, state.recordsShown ?? NO_RECORDS),
-    ...(state.pushes?.length ? { pushes: state.pushes } : {}),
+    ...(state.relations?.length ? { relations: state.relations } : {}),
     ...(state.ringFills && Object.keys(state.ringFills).length ? { ringFills: state.ringFills } : {}),
     arrows: state.arrows,
     pluses: state.pluses,

@@ -84,7 +84,7 @@ export function linkToOffice(
       s.captions === prev.captions &&
       s.shapes === prev.shapes &&
       s.inks === prev.inks &&
-      s.pushes === prev.pushes &&
+      s.relations === prev.relations &&
       s.ringFills === prev.ringFills &&
       s.molecules3d === prev.molecules3d &&
       s.turns3d === prev.turns3d &&

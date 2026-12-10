@@ -8,6 +8,8 @@ import { pointAt, pushMeasures, pushStroke } from "../../../../lib/chem/pushArro
 import { styleOf, DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
+import type { Relation, RelationShape } from "../../../../lib/chem/relation";
+import type { Ref } from "../../../../lib/chem/reference";
 
 // hydroxide and bromomethane, for an SN2: O(1)  C(2)-Br(3), C-H(4)
 const L = 1.5;
@@ -24,68 +26,66 @@ const model: Model = {
   ],
 };
 const start = (): WorkspaceDocument => ({ ...emptyWorkspaceDocument(), model, nextId: 20 });
+/** An electron-pushing arrow as the page holds it: a relation from one end to the other, and what the chemist chose of it. */
+const arrow = (id: number, from: Ref, to: Ref, shape?: RelationShape): Relation => ({ id, kind: "electrons", ends: [from, to], ...(shape ? { shape } : {}) });
 
 describe("electron-pushing arrows in the document", () => {
   it("are added between atoms, bonds and gaps that are there, and not from a place to itself", () => {
     const d = addPush(addPush(start(), { atom: 1 }, { atom: 2 }, false), { bond: 10 }, { atom: 3 }, true);
-    expect(d.pushes).toEqual([
-      { id: 1, from: { atom: 1 }, to: { atom: 2 } },
-      { id: 2, from: { bond: 10 }, to: { atom: 3 }, half: true },
-    ]);
+    expect(d.relations).toEqual([arrow(1, { atom: 1 }, { atom: 2 }), arrow(2, { bond: 10 }, { atom: 3 }, { half: true })]);
     expect(addPush(start(), { atom: 1 }, { atom: 99 }, false)).toEqual(start());
     expect(addPush(start(), { atom: 1 }, { atom: 1 }, false)).toEqual(start());
-    expect(addPush(start(), { atom: 1 }, { gap: [1, 2] }, false).pushes).toHaveLength(1);
+    expect(addPush(start(), { atom: 1 }, { gap: [1, 2] }, false).relations).toHaveLength(1);
   });
 
   it("change their head, their bend and their ends, and go", () => {
     let d = addPush(start(), { atom: 1 }, { atom: 2 }, false);
     d = updatePush(d, 1, { half: true, bend: { along: 0.5, out: 0.8 } });
-    expect(d.pushes![0]).toMatchObject({ half: true, bend: { along: 0.5, out: 0.8 } });
+    expect(d.relations![0]).toMatchObject({ shape: { half: true, bend: { along: 0.5, out: 0.8 } } });
     d = updatePush(d, 1, { bend: null, to: { bond: 11 }, noPair: true });
-    expect(d.pushes![0]).toEqual({ id: 1, from: { atom: 1 }, to: { bond: 11 }, half: true, noPair: true });
-    expect(removePush(d, 1).pushes).toEqual([]);
+    expect(d.relations![0]).toEqual(arrow(1, { atom: 1 }, { bond: 11 }, { half: true, noPair: true }));
+    // (a change that changes nothing is no step)
+    expect(updatePush(d, 1, { half: true, to: { bond: 11 } })).toBe(d);
+    expect(removePush(d, 1).relations).toEqual([]);
   });
 
   it("go with the atom or the bond they stand on", () => {
     const d = addPush(addPush(start(), { atom: 1 }, { atom: 2 }, false), { bond: 10 }, { atom: 3 }, false);
-    expect(deleteParts(d, [3], []).pushes).toEqual([{ id: 1, from: { atom: 1 }, to: { atom: 2 } }]);
-    expect(deleteParts(d, [], [10]).pushes).toEqual([{ id: 1, from: { atom: 1 }, to: { atom: 2 } }]);
+    expect(deleteParts(d, [3], []).relations).toEqual([arrow(1, { atom: 1 }, { atom: 2 })]);
+    expect(deleteParts(d, [], [10]).relations).toEqual([arrow(1, { atom: 1 }, { atom: 2 })]);
   });
 
   it("are bent as Meno bends them again by a Clean-up of what they stand on, and to their other side by a turn over", () => {
     const d = updatePush(addPush(start(), { atom: 1 }, { atom: 2 }, false), 1, { bend: { along: 0.4, out: 0.6 } });
-    expect(turnPushesOver(d, new Set([1, 2])).pushes![0].bend).toEqual({ along: 0.4, out: -0.6 });
-    expect(turnPushesOver(d, new Set([2])).pushes![0].bend).toEqual({ along: 0.4, out: 0.6 });
+    expect(turnPushesOver(d, new Set([1, 2])).relations![0].shape?.bend).toEqual({ along: 0.4, out: -0.6 });
+    expect(turnPushesOver(d, new Set([2])).relations![0].shape?.bend).toEqual({ along: 0.4, out: 0.6 });
     const cleaned = relayout(d, { atoms: [{ id: 1, x: -3, y: 0 }, { id: 2, x: 0, y: 0.1 }], bonds: [] });
-    expect(cleaned.pushes![0].bend).toBeUndefined();
+    expect(cleaned.relations![0].shape?.bend).toBeUndefined();
   });
 
   it("are pasted with their atoms and bonds, on their new ids", () => {
-    const withArrows = { ...model, pushes: [{ id: 7, from: { atom: 1 }, to: { gap: [1, 2] as [number, number] } }, { id: 8, from: { bond: 10 }, to: { atom: 3 }, half: true as const }] };
-    const d = appendModel({ ...start(), nextId: 100, nextPushId: 5 }, withArrows);
+    const withArrows = { ...model, relations: [arrow(7, { atom: 1 }, { gap: [1, 2] }), arrow(8, { bond: 10 }, { atom: 3 }, { half: true })] };
+    const d = appendModel({ ...start(), nextId: 100, nextRelationId: 5 }, withArrows);
     const ids = d.model.atoms.slice(4).map((a) => a.id);
     const bondId = d.model.bonds[2].id;
-    expect(d.pushes).toEqual([
-      { id: 5, from: { atom: ids[0] }, to: { gap: [ids[0], ids[1]] } },
-      { id: 6, from: { bond: bondId }, to: { atom: ids[2] }, half: true },
-    ]);
+    expect(d.relations).toEqual([arrow(5, { atom: ids[0] }, { gap: [ids[0], ids[1]] }), arrow(6, { bond: bondId }, { atom: ids[2] }, { half: true })]);
     // (and opened as they were, numbered from one)
-    expect(replaceModel(emptyWorkspaceDocument(), withArrows).pushes!.map((p) => p.id)).toEqual([1, 2]);
+    expect(replaceModel(emptyWorkspaceDocument(), withArrows).relations!.map((p) => p.id)).toEqual([1, 2]);
   });
 });
 
 describe("electron-pushing arrows on the clipboard", () => {
-  const drawn = { ...model, pushes: [{ id: 1, from: { atom: 1 }, to: { atom: 2 } }, { id: 2, from: { bond: 10 }, to: { atom: 3 } }] };
+  const drawn = { ...model, relations: [arrow(1, { atom: 1 }, { atom: 2 }), arrow(2, { bond: 10 }, { atom: 3 })] };
 
   it("go with a copy when it holds both their ends", () => {
     const part = partToCopy(drawn, { atoms: new Set([2, 3, 4]), bonds: new Set([10, 11]) }, null)!;
-    expect(part.pushes).toEqual([{ id: 2, from: { bond: 10 }, to: { atom: 3 } }]);
-    expect(readRecord(recordText(part))!.pushes).toEqual(part.pushes);
+    expect(part.relations).toEqual([arrow(2, { bond: 10 }, { atom: 3 })]);
+    expect(readRecord(recordText(part))!.relations).toEqual(part.relations);
   });
 
   it("are read only where their ends are in the record, and as they should be", () => {
-    const text = recordText({ ...model, pushes: [{ id: 1, from: { atom: 1 }, to: { atom: 99 } }, { id: 2, from: { atom: 1 }, to: { atom: 2 }, bend: { along: 0.5, out: Infinity } }] as never });
-    expect(readRecord(text)!.pushes).toEqual([{ id: 2, from: { atom: 1 }, to: { atom: 2 } }]);
+    const text = recordText({ ...model, relations: [arrow(1, { atom: 1 }, { atom: 99 }), arrow(2, { atom: 1 }, { atom: 2 }, { bend: { along: 0.5, out: Infinity } })] });
+    expect(readRecord(text)!.relations).toEqual([arrow(2, { atom: 1 }, { atom: 2 })]);
   });
 });
 
@@ -141,16 +141,16 @@ describe("where an arrow being drawn goes", () => {
     const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
     const layout = layoutMolecule(atoms, layoutBonds(many.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
     const m = pushMeasures(style, B);
-    const dots = (from: number, to: number) => pushShapes([{ id: 1, from: { atom: from }, to: { atom: to } }], atoms, many.bonds, layout, opts, opts.fontPx, m)[0].shape.dots.length;
+    const dots = (from: number, to: number) => pushShapes([arrow(1, { atom: from }, { atom: to })], atoms, many.bonds, layout, opts, opts.fontPx, m)[0].shape.dots.length;
     // (NH4+'s N and PdCl2's Pd: none; TeMe2's Te and water's O: a pair's two)
     expect([dots(1, 2), dots(32, 33), dots(25, 26), dots(29, 30)]).toEqual([0, 0, 2, 2]);
   });
 
   it("leaves an anion from its charge, unless set to leave from a lone pair; a fishhook leaves a radical from its dot", () => {
     expect(tailOf({ el: "O", charge: -1 }, {})).toBe("charge");
-    expect(tailOf({ el: "O", charge: -1 }, { fromPair: true })).toBe("pair");
+    expect(tailOf({ el: "O", charge: -1 }, { shape: { fromPair: true } })).toBe("pair");
     expect(tailOf({ el: "N" }, {})).toBe("pair");
-    expect(tailOf({ el: "C", charge: -1, radical: "doublet" }, { half: true })).toBe("radical");
+    expect(tailOf({ el: "C", charge: -1, radical: "doublet" }, { shape: { half: true } })).toBe("radical");
     expect(tailOf({ el: "C", charge: -1, radical: "doublet" }, {})).toBe("charge");
   });
 
@@ -162,7 +162,7 @@ describe("where an arrow being drawn goes", () => {
     const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
     const layout = layoutMolecule(atoms, layoutBonds(model.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
     const m = pushMeasures(style, B);
-    const pushes = [{ id: 1, from: { atom: 1 }, to: { atom: 2 } }];
+    const pushes = [arrow(1, { atom: 1 }, { atom: 2 })];
     const laid = pushShapes(pushes, atoms, model.bonds, layout, opts, opts.fontPx, m);
     const was = endPlaces(pushes, atoms, model.bonds);
     // (all of it turned a quarter round and moved)
@@ -187,7 +187,7 @@ describe("where an arrow being drawn goes", () => {
     const layout = layoutMolecule(atoms, layoutBonds(model.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
     const m = pushMeasures(style, B);
     const shape = (fromPair: boolean) =>
-      pushShapes([{ id: 1, from: { atom: 1 }, to: { atom: 2 }, ...(fromPair ? { fromPair: true as const } : {}) }], atoms, model.bonds, layout, opts, opts.fontPx, m)[0].shape;
+      pushShapes([arrow(1, { atom: 1 }, { atom: 2 }, fromPair ? { fromPair: true } : undefined)], atoms, model.bonds, layout, opts, opts.fontPx, m)[0].shape;
     const fromCharge = shape(false);
     expect(fromCharge.dots).toHaveLength(0);
     // (its start near the mark: up and to the right of the O, where the charge is written)

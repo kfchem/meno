@@ -174,6 +174,41 @@ function pdfRegionRead(rest: string): RefRead {
   return { ref: { pdf, page: page - 1, box: [left, top, right, bottom] } };
 }
 
+/** The keys that say a reference's kind, as its data holds them: one of them, and only one, in each. */
+const KIND_KEYS = ["atom", "bond", "gap", "ring", "face", "group", "structure", "thing", "pdf"] as const;
+
+/**
+ * A reference as a file holds it - its data, as JSON reads it - or null where it is none: one kind's key, and only one, and what
+ * it holds as `readRef` reads its text (ids whole numbers from 1, a ring's atoms ascending, a face's from the lowest, a box's left not
+ * past its right). What else an object holds is not read. The data a file holds is the data `Ref` is: nothing is turned to text in it.
+ */
+export function refOfData(v: unknown): Ref | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const kinds = KIND_KEYS.filter((k) => k in o);
+  if (kinds.length !== 1) return null;
+  const isId = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x);
+  const isIds = (x: unknown): x is number[] => Array.isArray(x) && x.every(isId);
+  let given: Ref | null = null;
+  const kind = kinds[0];
+  if (kind === "atom" && isId(o.atom) && (o.h === undefined || o.h === true)) given = { atom: o.atom, ...(o.h ? { h: true as const } : {}) };
+  else if (kind === "bond" && isId(o.bond)) given = { bond: o.bond };
+  else if (kind === "structure" && isId(o.structure)) given = { structure: o.structure };
+  else if (kind === "gap" && isIds(o.gap) && o.gap.length === 2) given = { gap: [o.gap[0], o.gap[1]] };
+  else if (kind === "ring" && isIds(o.ring)) given = { ring: [...o.ring] };
+  else if (kind === "face" && isIds(o.face)) given = { face: [...o.face] };
+  else if (kind === "group" && isIds(o.group)) given = { group: [...o.group] };
+  else if (kind === "thing" && typeof o.thing === "string" && isId(o.id)) given = { thing: o.thing, id: o.id };
+  else if (kind === "pdf" && typeof o.pdf === "string" && isId(o.page) && Array.isArray(o.box) && o.box.length === 4 && o.box.every((n) => typeof n === "number" && Number.isFinite(n))) {
+    given = { pdf: o.pdf, page: o.page, box: [o.box[0], o.box[1], o.box[2], o.box[3]] };
+  }
+  if (!given) return null;
+  // (what it holds, as its text reads: of the same kind - a thing's kind no other kind's word - and the same text)
+  const read = readRef(refText(given));
+  if (!("ref" in read) || refText(read.ref) !== refText(given)) return null;
+  return KIND_KEYS.find((k) => k in read.ref) === kind ? given : null;
+}
+
 // --- on a page ---------------------------------------------------------------------------------------------
 
 /**
