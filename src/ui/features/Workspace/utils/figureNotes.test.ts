@@ -3,9 +3,10 @@ import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
-import { figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, roomWithNote, type NotePlaces } from "./figureNotes";
+import { figureNotePlaces, figureNotePointer, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, roomWithNote, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
 import { pageLength } from "./pageScale";
+import { pageHtmlStyle } from "../components/pageHtmlStyle";
 
 const SHA = "a".repeat(64);
 /** Two structures: an ethanol read from page 3 of a PDF, its O marked unsure, and a methane drawn by hand. */
@@ -166,5 +167,14 @@ describe("the note over a structure read from a figure", () => {
     const byHand: Model = { atoms: m.atoms.filter((a) => a.id === 10), bonds: [] };
     const own = drawnBox(byHand);
     expect(roomWithNote(byHand)).toEqual({ x0: own.minX, x1: own.maxX, y0: own.minY, y1: own.maxY });
+  });
+
+  it("takes the pointer on the note alone, shown and not quiet nor going - never in the HTML it is laid in, so as to leave a set's port beside its structure the press", () => {
+    expect(figureNotePointer(false, false)).toEqual({ layer: "none", note: "auto" });
+    expect(figureNotePointer(false, true)).toEqual({ layer: "none", note: "none" });
+    expect(figureNotePointer(true, false)).toEqual({ layer: "none", note: "none" });
+    // (the HTML the page lays it in, so styled: passing the pointer through - not taking it, as HTML on the page otherwise does)
+    expect(pageHtmlStyle({ style: { pointerEvents: figureNotePointer(false, false).layer } })).toEqual({ pointerEvents: "none" });
+    expect(pageHtmlStyle({})).toEqual({ pointerEvents: "auto" });
   });
 });

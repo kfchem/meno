@@ -167,6 +167,16 @@ export function figureNoteShown(note: FigureNote): boolean {
   return !note.checked && note.unsure > 0;
 }
 
+/**
+ * Where a structure's note takes the pointer, as its HTML is laid: on the note alone, as it is shown and not quiet nor going (`note`) -
+ * never in the HTML the page lays it in (`layer`). That is laid from the note's foot, and the note moved up and left of it over its
+ * structure, so it keeps, below and right of the foot, the room the note took before it was moved: taking the pointer, it would take,
+ * unseen, the press meant for what lies there - a set's port beside a structure in the set.
+ */
+export function figureNotePointer(leaving: boolean, quiet: boolean): { layer: "none"; note: "auto" | "none" } {
+  return { layer: "none", note: !leaving && !quiet ? "auto" : "none" };
+}
+
 /** What a structure's note says: that it was read from a figure, to be checked - and how many of its parts are still unsure. */
 export function figureNoteText(unsure: number): string {
   return `Read from a figure: check it${unsure ? ` · ${unsure} ${unsure === 1 ? "part" : "parts"} unsure` : ""}`;

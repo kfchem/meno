@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DURATION } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
-import { figureNotePlaces, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, type FigureNote, type NotePlaces } from "../utils/figureNotes";
+import { figureNotePlaces, figureNotePointer, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, type FigureNote, type NotePlaces } from "../utils/figureNotes";
 import { pageSized } from "../utils/pageScale";
 import PageHtml from "./PageHtml";
 
@@ -74,9 +74,12 @@ function FigureNote2D({ shown }: { shown: Shown }) {
     e.stopPropagation();
     if (leaving == null) store.getState().askPdfMenu({ id: Math.min(...note.atoms), clientX: e.clientX, clientY: e.clientY, kind: "atom" });
   };
+  // (the pointer taken on the note alone, never by the HTML it is laid in: that keeps, unseen, below and right of the note's foot, the
+  //  room the note took before it was moved over its structure - figureNotePointer)
+  const pointer = figureNotePointer(leaving != null, quiet);
   return (
     <group position={[at.x, at.y, 0]}>
-      <PageHtml zIndexRange={[34, 24]}>
+      <PageHtml zIndexRange={[34, 24]} style={{ pointerEvents: pointer.layer }}>
         <div
           className="meno-fade-in"
           style={{
@@ -84,7 +87,7 @@ function FigureNote2D({ shown }: { shown: Shown }) {
             opacity: leaving == null ? 1 : 0,
             transition: `opacity ${DURATION.base * 1000}ms var(--ease-meno-leave)`,
             // (where it came from, said quietly: never in the pointer's way)
-            pointerEvents: leaving == null && !quiet ? "auto" : "none",
+            pointerEvents: pointer.note,
           }}
           onContextMenu={menu}
           onPointerDown={(e) => e.button === 2 && e.stopPropagation()}
