@@ -2,6 +2,8 @@
 // (lib/layout/drawingOf `drawingRead`, lib/layout/drawn `readStereo`) reads none, in the reader's own words where its lines say why. Each
 // structure here a stand-in made for the test.
 import { describe, expect, it } from "vitest";
+import type { FigureDrawn } from "../../../../lib/figure/drawn";
+import atp from "../../../../lib/figure/fixtures/atp-rdkit.json";
 import type { FigureRead, ReadAtom, ReadBond } from "../../../../lib/figure/read";
 import { drawingModelOf, FISCHER_CROSS, NOT_DRAWN, structureOf } from "../../../../lib/figure/structure";
 import { drawingRead } from "../../../../lib/layout/drawingOf";
@@ -9,7 +11,7 @@ import { readStereo, type DrawnAtom, type DrawnBond } from "../../../../lib/layo
 import { layout2D } from "../../../../lib/layout/engine";
 import { fromSmiles } from "../../../../lib/layout/testdata/fromSmiles";
 import { chair } from "../../../../lib/layout/testdata/projections";
-import { figureLabels } from "./figures";
+import { figureFrom, figureLabels, type FigureResult } from "./figures";
 
 /** A bond on the page, in points. */
 const L = 20;
@@ -113,6 +115,59 @@ describe("the figure's note of a stereocentre none is read at", () => {
       bonds: [[0, 1], [0, 2], [2, 3], [0, 4], [0, 5]],
     });
     expect([...noted(f)]).toEqual([[0, FISCHER_CROSS]]);
+  });
+});
+
+describe("which centres the note is on: those the core leaves open (lib/chem/identity `placesOpen`), with what the drawing reads", () => {
+  // (each a known answer worked by hand from the structure's symmetry; the centres by atom index)
+  const at = (f: FigureRead) => [...noted(f).keys()].sort((p, q) => p - q);
+
+  it("pentane-2,3,4-triol: C3 noted wherever its two arms can be told apart", () => {
+    // (C2, C3, C4 are atoms 1, 2, 3. Both OH wedged up on this zigzag: the mirror through C3 takes C2 onto C4, so they are opposite,
+    //  (2R,4S) - C3 pseudo-asymmetric, its two ways two compounds (the two meso forms). One up and one down: (2R,4R) or (2S,4S), the
+    //  turn about C3 takes one arm onto the other - C3 says nothing. One read: the other open, so its arms cannot be swapped - C3 too)
+    expect(at(figure(triol([{ stereo: "up" }, { stereo: "up" }])))).toEqual([2]);
+    expect(at(figure(triol([{ stereo: "up" }, { stereo: "down" }])))).toEqual([]);
+    expect(at(figure(triol([{ stereo: "up" }, {}])))).toEqual([2, 3]);
+    expect(at(figure(triol([{}, {}])))).toEqual([1, 2, 3]);
+  });
+
+  it("1,4-dimethylcyclohexane drawn flat: each centre noted, and the far one where the near one is wedged", () => {
+    // (ring atoms 0..5, C1 atom 0 and C4 atom 3 across it, their methyls atoms 6 and 7: cis and trans are two compounds, so each centre
+    //  says something, however flat the ring is drawn)
+    const ring = ring6(0, 0);
+    const spec = (look: Partial<ReadBond>): Spec => ({
+      atoms: [...ring, [2 * ring[0][0], 2 * ring[0][1]], [2 * ring[3][0], 2 * ring[3][1]]],
+      bonds: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6, 1, look], [3, 7]],
+    });
+    expect(at(figure(spec({})))).toEqual([0, 3]);
+    expect(at(figure(spec({ stereo: "up" })))).toEqual([3]);
+    // (methylcyclohexane: its C1's two arms are the ring's two ways round, alike - no note)
+    expect(at(figure({ atoms: [...ring, [2 * ring[0][0], 2 * ring[0][1]]], bonds: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6]] }))).toEqual([]);
+  });
+
+  it("a deuterium drawn on a carbon (its label 2H, the 2 set high) is an atom of its own, not one of its hydrogens: CHD(OH)CH3 noted, CHD(CH3)2 not", () => {
+    expect(at(figure({ atoms: [[0, 0], [0, 1, "OH"], [0.87, -0.5, "2H"], [-0.87, -0.5]], bonds: [[0, 1], [0, 2], [0, 3]] }))).toEqual([0]);
+    expect(at(figure({ atoms: [[0, 0], [0, 1], [0.87, -0.5, "2H"], [-0.87, -0.5]], bonds: [[0, 1], [0, 2], [0, 3]] }))).toEqual([]);
+  });
+
+  it("an isopropyl's CH is not noted, the centre beside it is", () => {
+    // ((CH3)2CH-CH(OH)Cl: the centre atom 0, the isopropyl's CH atom 3, its two methyls alike)
+    expect(at(figure(chloro({}, [[-0.87, -0.5], [-1.73, 0], [-0.87, -1.5]], [[3, 4], [3, 5]])))).toEqual([0]);
+  });
+
+  it("a phosphate diester's P is not noted: its two end O are one form, whichever is drawn double", () => {
+    // (MeO-P(=O)(OH)-OEt: the P atom 0)
+    const f = figure({
+      atoms: [[0, 0, "P"], [0, 1, "O"], [0.87, -0.5, "OH"], [-0.87, -0.5, "O"], [-1.73, 0], [0, -1, "O"], [0.87, -1.5], [1.73, -1]],
+      bonds: [[0, 1, 2], [0, 2], [0, 3], [3, 4], [0, 5], [5, 6], [6, 7]],
+    });
+    expect(at(f)).toEqual([]);
+    // (and ATP as a figure draws it: none at any of its three P)
+    const r = figureFrom(atp as unknown as FigureDrawn, "a".repeat(64), 0) as FigureResult;
+    const said = r.model.atoms.filter((a) => a.unsure?.said.some((s) => NOTES.test(s)));
+    expect(r.model.atoms.filter((a) => a.el === "P")).toHaveLength(3);
+    expect(said.filter((a) => a.el === "P")).toEqual([]);
   });
 });
 
