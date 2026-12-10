@@ -142,6 +142,11 @@ Listings first, and a thing in full only when asked for.
   - A set: its rows that lie in scope, by name.
   - A step: its kind, its doer, its options, and whether its last run was done or failed.
   - Never a job's folder or files, a whole log or output (they can be large, and some programs' outputs carry their licence text), an input file, a wavefunction kept, or anything of where Meno keeps its own.
+- `look`: the picture the person sees - Export's picture of what lies
+  inside, those things selected - with each atom's name drawn beside it
+  as its number where asked (`{"names": true}`), so that a picture and a
+  reading agree. Offered where the conversation may read and its model is
+  given pictures (*Looking at the frame*, as built).
 
 **To search** - Meno's judgements, so core:
 - the same compound, by Meno's identity (`identityKey`);
@@ -224,6 +229,8 @@ nothing, and its card says why in one line.
 
 Each conversation has two rights, shown on its card: *may read* what lies
 inside, and *may propose changes*. A conversation with neither only talks.
+Looking at what lies inside - a picture of it, `look` - is reading it:
+*may read* covers it, as it covers `read`.
 A new one may read, and may not propose changes until the person turns
 that on.
 In stage 1, running is no right a conversation can have. A right to run,
@@ -244,7 +251,9 @@ turn that reaches the limit stops and says so.
   A structure read by another of its atoms is logged under its own name. It also records where it went
   (the connection and its host, or the outside program) and when. The
   words sent are in the exchange, not the log; *Clear* empties both
-  together.
+  together. A picture sent has a line of its own under its request: its
+  size in pixels and bytes, and the things it shows, by name; its bytes
+  are not among the characters.
 - The card lists it. It says plainly that what was sent cannot be recalled,
   and that a thing moved out of the frame is not sent again but is not
   unsent. Not sent again means the exchange too: a tool's answer that gave
@@ -260,7 +269,8 @@ send log. A .meno shared carries them, so *Save as* warns of that once, saying w
 the file will hold: what was said, the model's words, and where they
 were sent.
 Deleting the object deletes them. Its connection is saved by name, never
-with its key.
+with its key. A picture a look made is not saved: the send log keeps its
+line, and the conversation, opened again, tells the model to look again.
 
 ## Tests
 
@@ -613,3 +623,37 @@ key as it was given, and not one the plugin writes otherwise (a `/` a JSON
 writer gives as `\/`, say); what a plugin does with the key is its
 review's to check.
 
+### Looking at the frame
+
+**What it is.** `look` gives the model the picture the person sees of
+what lies inside the frame: the picture Export makes of those things
+selected - its structures, molecules in 3D, arrows, "+" signs and words -
+drawn on Export's own path (fileActions `seenDrawingSvg`), so that, its
+names left off, its SVG is Export's, byte for byte, and then drawn as a
+PNG as a copied picture is (picture `rasterized`), at the resolution
+Settings gives copied pictures, lowered so that no side passes 1600
+pixels (conversation/look). What lies inside that Export does not draw -
+a text sheet, a PDF, a picture on the page, a set, a step - is named in
+its answer as not drawn, to be read. What lies outside the frame is never
+in it, as in every tool.
+
+**Names.** Asked with `{"names": true}`, each atom's name is drawn beside
+it as its number - 12 for `atom:12`, the name `read` gives it - in Meno's
+own colour on a white halo, placed as R and S are: clear of the bonds,
+the labels and every text already drawn (chem/marks `atomNameItems`).
+Never in a picture the person takes.
+
+**Who may.** *May read* covers it. It is offered only through a
+connection whose model is given a picture as a picture: a model plugin
+whose manifest says `pictures: true` (PLUGINS.md, *Roles*), or the
+scripted test model made so. Through any other it is no tool, and no
+picture is ever sent to it.
+
+**Sent, logged, kept.** The picture is kept with the look's answer while
+the conversation is open, sent with it on the next go, and shown, as it
+was sent, under the look's line in the exchange. The send log gives it a
+line of its own under that request: *and a picture, W by H pixels (N
+KB)*, and what it shows. Once a thing it shows leaves the frame, the
+answer is withheld, its picture with it. It is never saved with the
+file; a look read back from one is sent as "not kept with the file: look
+again".
