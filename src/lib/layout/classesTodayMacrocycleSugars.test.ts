@@ -9,11 +9,23 @@ const statements: Statement[] = [
   // Sugars on a macrocycle. Erythromycin, azithromycin, clarithromycin: cladinose, its ring O 25 and anomeric carbon 20, and desosamine,
   // its ring O 38 and anomeric carbon 33 (each the carbon beside the ring O that carries the O to the big ring)
   ...(["Erythromycin", "Azithromycin", "Clarithromycin"] as const).flatMap((molecule): Statement[] => [
-    {
-      molecule,
-      says: "its sugars to the right of and below the big ring",
-      holds: (s) => [25, 38].every((o) => s.right(s.mid(sixRing(s, o)), s.mid(bigRing(s))) && s.above(s.mid(bigRing(s)), s.mid(sixRing(s, o)))),
-    },
+    // (erythromycin's and clarithromycin's desosamine is turned over on its link, so that both roots of the link stand on their
+    //  bisectors and no H is drawn there - an orientation IUPAC 2-Carb-5.5 allows for showing a linkage: it lies to the right of
+    //  the big ring, no longer below its middle)
+    molecule === "Azithromycin"
+      ? {
+          molecule,
+          says: "its sugars to the right of and below the big ring",
+          holds: (s) => [25, 38].every((o) => s.right(s.mid(sixRing(s, o)), s.mid(bigRing(s))) && s.above(s.mid(bigRing(s)), s.mid(sixRing(s, o)))),
+        }
+      : {
+          molecule,
+          says: "its cladinose to the right of and below the big ring, its desosamine to the right of it",
+          holds: (s) =>
+            s.right(s.mid(sixRing(s, 25)), s.mid(bigRing(s))) &&
+            s.above(s.mid(bigRing(s)), s.mid(sixRing(s, 25))) &&
+            s.right(s.mid(sixRing(s, 38)), s.mid(bigRing(s))),
+        },
     {
       molecule,
       says: "each sugar's anomeric carbon toward the big ring",
