@@ -71,6 +71,26 @@ describe("the rings through an atom", () => {
     );
     expect(ringsAt(chain, 2)).toEqual([]);
   });
+
+  it("are read in the atom's ring system alone: a ring on a long chain is found; a sheet of more than 120 fused atoms is taken as none", () => {
+    const { atoms, bonds } = ring(6);
+    const tail = Array.from({ length: 1000 }, (_, k) => ({ id: 100 + k, x: 3 + k, y: 0 }));
+    const tailBonds = tail.map((a, k) => ({ a: k ? a.id - 1 : 1, b: a.id }));
+    const g = ringGraph([...atoms, ...tail], [...bonds, ...tailBonds]);
+    expect(ringsAt(g, 1).map((r) => r.ids.length)).toEqual([6]);
+    expect(ringsAt(g, 600)).toEqual([]);
+    // (a brick lattice of fused six-rings, 11 rows of 12 atoms: 132 atoms in one ring system)
+    const sheet: { id: number; x: number; y: number }[] = [];
+    const sheetBonds: { a: number; b: number }[] = [];
+    for (let r = 0; r < 11; r++) for (let c = 0; c < 12; c++) sheet.push({ id: r * 12 + c, x: c, y: r });
+    for (let r = 0; r < 11; r++) for (let c = 0; c < 11; c++) sheetBonds.push({ a: r * 12 + c, b: r * 12 + c + 1 });
+    for (let r = 0; r < 10; r++) for (let c = r % 2; c < 12; c += 2) sheetBonds.push({ a: r * 12 + c, b: (r + 1) * 12 + c });
+    expect(ringsAt(ringGraph(sheet, sheetBonds), 66)).toEqual([]);
+    // (the same lattice cut to 5 rows, 60 atoms: its rings are read - the three six-rings at an atom of three bonds inside it)
+    const small = sheet.filter((a) => a.id < 60);
+    const smallBonds = sheetBonds.filter((b) => b.a < 60 && b.b < 60);
+    expect(ringsAt(ringGraph(small, smallBonds), 30).map((r) => r.ids.length)).toEqual([6, 6, 6]);
+  });
 });
 
 describe("a small ring fused on a ring's bond, by hand", () => {

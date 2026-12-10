@@ -16,10 +16,15 @@
  *   places a ring atom's group: never into a ring while there is room
  *   outside them (`roomOutsideRings`).
  *
+ * The rings are the core's (lib/chem/perception/rings): those of the smallest
+ * set of smallest rings of the ring system the atom is in, read once for each
+ * drawing, when first asked; a ring system of more than 120 atoms is taken
+ * as none (`PART_MOST`).
+ *
  * Pure geometry on the drawing's atoms and bonds: no store, no DOM.
  */
 import type { Pt } from "./extendSnap";
-import { smallestRings, type Edge } from "../../../../lib/chem/perception/rings";
+import { ringParts, smallestRings, type Edge } from "../../../../lib/chem/perception/rings";
 
 type Atoms = readonly { id: number; x: number; y: number }[];
 type Bonds = readonly { a: number; b: number; endpoints?: readonly number[] }[];
@@ -28,12 +33,17 @@ type Bonds = readonly { a: number; b: number; endpoints?: readonly number[] }[];
 export type RingGraph = {
   at: (id: number) => Pt | undefined;
   bonded: (id: number) => readonly number[];
-  /** The rings through atom `id`: those of its structure's smallest set of smallest rings (the core's), each its atoms' ids in order round it. */
+  /** The rings through atom `id`: those of its ring system's smallest set of smallest rings (the core's), each its atoms' ids in order round it. */
   ringsHolding: (id: number) => readonly (readonly number[])[];
 };
 
-/** The most atoms a structure may have for its rings to be read here (a drawing of thousands of atoms is never walked whole at a press). */
-const STRUCTURE_MOST = 2000;
+/** The most atoms a structure may have for its rings to be read here: past it, the walk out from the atom stops. */
+const STRUCTURE_MOST = 5000;
+/**
+ * The most atoms of one ring system (a part no single bond cuts in two) whose rings are read at a press: the smallest set of a larger one,
+ * a sheet of hundreds of fused rings, takes longer to find than a press may wait, and its atoms are taken as in no ring here.
+ */
+const PART_MOST = 120;
 /** The small rings fused by hand: three and four members. */
 const SMALL = [3, 4] as const;
 
@@ -79,11 +89,22 @@ export function ringGraph(atoms: Atoms, bonds: Bonds): RingGraph {
         }
       }
     });
-    for (const a of ids) holding.set(a, []);
-    for (const ring of smallestRings(ids.length, edges)) {
-      const round = ring.map((i) => ids[i]);
-      for (const a of round) holding.get(a)!.push(round);
+    // the ring system the atom is in (the atom is the walk's first, 0); none, where every bond at it would cut the structure in two
+    const part = ringParts(ids.length, edges).find((pt) => pt.atoms.includes(0));
+    if (!part) {
+      holding.set(id, []);
+      return [];
     }
+    const kept: (readonly number[])[][] = part.atoms.map(() => []);
+    if (part.atoms.length <= PART_MOST) {
+      const local = new Map(part.atoms.map((a, k) => [a, k]));
+      const partEdges = part.edges.map((e): Edge => [local.get(edges[e][0])!, local.get(edges[e][1])!]);
+      for (const ring of smallestRings(part.atoms.length, partEdges)) {
+        const round = ring.map((k) => ids[part.atoms[k]]);
+        for (const k of ring) kept[k].push(round);
+      }
+    }
+    part.atoms.forEach((a, k) => holding.set(ids[a], kept[k]));
     return holding.get(id)!;
   };
   const graph: RingGraph = { at: (id) => byId.get(id), bonded: neighbours, ringsHolding };
