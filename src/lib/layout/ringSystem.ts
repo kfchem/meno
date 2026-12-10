@@ -28,13 +28,35 @@ import {
   sub,
   type Point,
 } from "./geometry";
-import { keepsDoubles, macrocycleKeeping, macrocycleShapes, type RingDouble } from "./macrocycle";
+import { drawnRegular, keepsDoubles, macrocycleKeeping, macrocycleShapes, type RingDouble } from "./macrocycle";
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
 
-/** Rings this size and over are macrocycles, drawn as a closed zigzag. */
+/** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
 export const MACROCYCLE = 9;
+
+const regularRings = new WeakMap<Molecule, Map<string, boolean>>();
+
+/**
+ * Whether a ring of the molecule's is drawn as a macrocycle, a closed
+ * zigzag: nine atoms or more, and not one whose double bonds, all cis, no
+ * zigzag of its size keeps, which is drawn as a regular polygon and laid out
+ * as a ring of three to eight is - first or fused on to the rest by a side,
+ * its groups hanging outside it (macrocycle `drawnRegular`).
+ */
+export function isMacrocycle(mol: Molecule, ring: readonly number[]): boolean {
+  if (ring.length < MACROCYCLE) return false;
+  let known = regularRings.get(mol);
+  if (!known) regularRings.set(mol, (known = new Map()));
+  const key = [...ring].sort((p, q) => p - q).join(",");
+  let regular = known.get(key);
+  if (regular == null) {
+    regular = drawnRegular(ring, mol.rings, fixedDoubles(mol, ring));
+    known.set(key, regular);
+  }
+  return !regular;
+}
 
 /** The circumradius of a regular polygon of `n` sides of length 1. */
 const radius = (n: number) => 1 / (2 * Math.sin(Math.PI / n));
@@ -56,7 +78,7 @@ function squareStart(n: number): number {
  * That ring, or null for any other system.
  */
 function hubOf(mol: Molecule, rings: number[][]): number[] | null {
-  const macro = rings.filter((r) => r.length >= MACROCYCLE);
+  const macro = rings.filter((r) => isMacrocycle(mol, r));
   const runsThrough = (r: number[]) => macro.filter((m) => r.filter((a) => m.includes(a)).length >= 3).length;
   if (macro.length === 1) return blockHub(mol, rings, macro[0]);
   if (macro.length < 2) return null;
@@ -94,11 +116,12 @@ function blockHub(mol: Molecule, rings: number[][], macro: number[]): number[] |
 
 export function ringSystemVariants(mol: Molecule, sys: RingSystem): number {
   const rings = sys.rings.map((i) => mol.rings[i]);
-  const big = Math.max(0, ...rings.map((r) => r.length));
+  const macro = rings.filter((r) => isMacrocycle(mol, r));
+  const big = Math.max(0, ...macro.map((r) => r.length));
   // (a metal two chelates or more close at: each way of setting them round it)
-  if (big < MACROCYCLE) return metalHub(mol, rings)?.orders.length ?? 1;
+  if (!macro.length) return metalHub(mol, rings)?.orders.length ?? 1;
   if (hubOf(mol, rings)) return 1;
-  return Math.max(...rings.filter((r) => r.length === big).map((r) => macrocycleVariants(mol, r, rings).length));
+  return Math.max(...macro.filter((r) => r.length === big).map((r) => macrocycleVariants(mol, r, rings).length));
 }
 
 /**
@@ -141,7 +164,7 @@ export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[
  * other side from its ring neighbour, so a configuration given against it
  * is turned round).
  */
-function fixedDoubles(mol: Molecule, ring: number[]): RingDouble[] {
+function fixedDoubles(mol: Molecule, ring: readonly number[]): RingDouble[] {
   const n = ring.length;
   const fixed: RingDouble[] = [];
   for (let i = 0; i < n; i++) {
@@ -210,8 +233,8 @@ export function placeRingSystem(
     return kp < kq ? -1 : kp > kq ? 1 : 0;
   };
   const byOrder = (p: number[], q: number[]) => {
-    const pm = p.length >= MACROCYCLE ? p.length : 0;
-    const qm = q.length >= MACROCYCLE ? q.length : 0;
+    const pm = isMacrocycle(mol, p) ? p.length : 0;
+    const qm = isMacrocycle(mol, q) ? q.length : 0;
     if (pm !== qm) return qm - pm;
     if (fit(p) !== fit(q)) return fit(q) - fit(p);
     if (bridgedFrom(p) !== bridgedFrom(q)) return bridgedFrom(q) - bridgedFrom(p);
@@ -226,7 +249,7 @@ export function placeRingSystem(
   // rings alike in all that each tried first, the system that reads best
   // kept: which was listed first is no reason
   if (start == null && !hub && !metal) {
-    const tied = ordered.filter((r) => r.length < MACROCYCLE && byOrder(r, ordered[0]) === 0);
+    const tied = ordered.filter((r) => !isMacrocycle(mol, r) && byOrder(r, ordered[0]) === 0);
     if (tied.length > 1) {
       const layouts = tied
         .sort((p, q) => byKey(p, q) || ringRank(mol, p) - ringRank(mol, q))
@@ -245,15 +268,16 @@ export function placeRingSystem(
       .filter((r) => r !== first && r.filter((a) => first.includes(a)).length >= 3)
       .flatMap((r) => r.filter((a) => first.includes(a))),
   );
-  const shapes = first.length >= MACROCYCLE ? macrocycleVariants(mol, first, rings) : [];
-  if (first.length >= MACROCYCLE && through.size >= 0.4 * first.length && shortLinks(first, through)) {
+  const macroFirst = isMacrocycle(mol, first);
+  const shapes = macroFirst ? macrocycleVariants(mol, first, rings) : [];
+  if (macroFirst && through.size >= 0.4 * first.length && shortLinks(first, through)) {
     // (run along the side of each ring that carries the fewest groups,
     // where two sides are as long: the groups on that side face into the
     // ring of rings)
     const barer = alongBarerSides(mol, sys, first, rings);
     rings[firstAt] = barer;
     ringOfBlocks(mol, barer, rings, pos).forEach((i) => placedRing.add(i));
-  } else if (first.length >= MACROCYCLE) {
+  } else if (macroFirst) {
     const { shape, at } = shapes[variant % shapes.length];
     first.forEach((a, i) => pos.set(a, shape[at(i)]));
   } else {
@@ -309,7 +333,7 @@ export function placeRingSystem(
           (waiting ? -5000 : 0) +
           (shared === 2 ? 1000 : shared > 2 ? 500 : 0) +
           (r.length === 6 ? 50 : 0) +
-          (r.length < MACROCYCLE ? 20 : 0) -
+          (isMacrocycle(mol, r) ? 0 : 20) -
           r.length;
         if (rank > nextRank) [nextRank, next] = [rank, [i]];
         else if (rank === nextRank) next.push(i);
@@ -586,7 +610,7 @@ export function extendRingSystem(mol: Molecule, sys: RingSystem, pos: Map<number
       if (placed.has(i)) return;
       const shared = r.filter((a) => pos.has(a)).length;
       if (!shared) return;
-      const rank = (shared === 2 ? 1000 : shared > 2 ? 500 : 0) + (r.length === 6 ? 50 : 0) + (r.length < MACROCYCLE ? 20 : 0) - r.length;
+      const rank = (shared === 2 ? 1000 : shared > 2 ? 500 : 0) + (r.length === 6 ? 50 : 0) + (isMacrocycle(mol, r) ? 0 : 20) - r.length;
       if (rank > nextRank) {
         nextRank = rank;
         next = i;
@@ -908,6 +932,8 @@ type ChainRules = {
   loads: (pos: Map<number, Point>) => { at: Point; weight: number }[];
   /** Two atoms by their structure (`byStructure`): which end a run is drawn from, where nothing else tells. */
   before: (p: number, q: number) => number;
+  /** Whether a ring is drawn as a macrocycle (`isMacrocycle`), its runs chains, or regular, as a ring of up to eight is. */
+  macrocycle: (ring: readonly number[]) => boolean;
 };
 
 function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
@@ -933,7 +959,7 @@ function chainRules(mol: Molecule, sys: RingSystem): ChainRules {
       }
       return weight ? [{ at: pos.get(a)!, weight }] : [];
     });
-  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol) };
+  return { cis: chainCis(mol), neighbours: mol.neighbours, loads, before: byStructure(mol), macrocycle: (ring) => isMacrocycle(mol, ring) };
 }
 
 function chainCis(mol: Molecule): ChainCis {
@@ -957,11 +983,12 @@ function placeRing(ring: number[], pos: Map<number, Point>, rings: number[][] = 
     placeSpiro(ring, pos);
     return;
   }
+  const macro = rules ? rules.macrocycle(ring) : n >= MACROCYCLE;
   // A small ring its neighbours have fixed three atoms or more of (a
   // furan fused between rings, as morphine's): the rest of it where the
   // regular polygon that best fits those atoms puts it - its shape kept,
   // its bonds giving a little, rather than squeezed round an arc.
-  if (n >= 5 && n < MACROCYCLE && count >= 3 && count < n && fitPolygon(ring, pos)) return;
+  if (n >= 5 && !macro && count >= 3 && count < n && fitPolygon(ring, pos)) return;
   // the runs of unplaced atoms, each between two placed ones
   for (let i = 0; i < n; i++) {
     if (!placed[i] || placed[(i + 1) % n]) continue;
@@ -972,7 +999,7 @@ function placeRing(ring: number[], pos: Map<number, Point>, rings: number[][] = 
       j = (j + 1) % n;
     }
     // a macrocycle's run is a chain, drawn as one: a zigzag, never an arc
-    if (n >= MACROCYCLE && run.length >= 3) placeChainFrom(ring[i], ring[j], run, pos, rings, rules);
+    if (macro && run.length >= 3) placeChainFrom(ring[i], ring[j], run, pos, rings, rules);
     else placeRun(ring[i], ring[j], run, n, pos);
   }
 }
@@ -1114,7 +1141,7 @@ function shapesOf(mol: Molecule, sys: RingSystem, pos: Map<number, Point>) {
   // (and a chelate's ring at a metal two or more close at: its shape the
   // metal's geometry gives it, a square angle there, not a regular polygon)
   const metal = metalHub(mol, rings)?.at;
-  const shaped = rings.filter((r) => r.length < MACROCYCLE && !arcs.has(r) && (metal == null || !r.includes(metal)));
+  const shaped = rings.filter((r) => !isMacrocycle(mol, r) && !arcs.has(r) && (metal == null || !r.includes(metal)));
   const misfit = (r: number[]) =>
     regularFit(r.length, r.map((a, k) => [k, pos.get(a)!] as const)).error / r.length;
   return { shaped, misfit };

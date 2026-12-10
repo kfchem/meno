@@ -179,8 +179,18 @@ they hang from.
   dent or two among them (two turns inward together, for rings of up to
   24), and the best few that keep them all are offered instead; for an
   odd ring, the rings one larger, each drawn together where that eases
-  best of the places that keep them. A macrolide has its lactone at the
-  lower left, the ring numbered from its carbonyl carbon
+  best of the places that keep them. Where no shape of the size keeps
+  them - double bonds all cis, more of them than a zigzag closed on itself
+  has corners for: ethyl 1H-azonine-1-carboxylate's four in nine atoms,
+  cyclononatetraene's, all-cis [10]annulene's five - the ring is drawn as
+  a regular polygon instead, every bond of which is cis, and laid out as a
+  ring of three to eight is: fused on by a side, its groups outside it. A
+  side another ring is fused on counts there as one more cis bond (a
+  benzene on the side of a cyclononatriene, whose three alone a zigzag of
+  nine keeps). A ring with a trans double bond, or with cis ones a zigzag
+  keeps - a cyclononene, a macrolide, a cyclic peptide - is a macrocycle,
+  and so is one bridged across another ring, all cis or not. A macrolide
+  has its lactone at the lower left, the ring numbered from its carbonyl carbon
   counterclockwise - C2 to its right along the bottom,
   the ring O last, above it - as erythromycin and epothilone are drawn: of
   the ways of fitting the ring to its shape that put the heavy groups

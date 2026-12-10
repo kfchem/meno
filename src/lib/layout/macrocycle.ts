@@ -92,6 +92,34 @@ export function macrocycleKeeping(n: number, fixed: readonly RingDouble[], count
   return out;
 }
 
+/**
+ * Whether a ring of nine or more is drawn as a regular polygon, as a ring of
+ * three to eight is, rather than as a macrocycle: where every double bond in
+ * it given cis or trans (`given`, one at least) is cis, and no shape of its
+ * size keeps them - those offered, nor any `macrocycleKeeping` finds - with
+ * each side a ring is fused on, which a regular ring fused there holds cis
+ * too. A regular polygon draws every bond in it cis: an azonine's four double
+ * bonds, cyclononatetraene's, all-cis [10]annulene's five, for which no
+ * closed zigzag of the size has corners enough. `ring`: its atoms in order
+ * round it; `rings`: the rings of the structure, itself among them or not. A
+ * ring that shares three atoms or more with another - bridged across it, or
+ * running through it - is drawn as before.
+ */
+export function drawnRegular(ring: readonly number[], rings: readonly (readonly number[])[], given: readonly RingDouble[]): boolean {
+  const n = ring.length;
+  if (n < 9 || !given.length || given.some((d) => !d.cis)) return false;
+  const inRing = new Set(ring);
+  const others = rings.filter((q) => q.length !== n || q.some((a) => !inRing.has(a)));
+  if (others.some((q) => q.filter((a) => inRing.has(a)).length >= 3)) return false;
+  const fused: RingDouble[] = [];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [ring[i], ring[(i + 1) % n]];
+    if (!given.some((d) => d.i === i) && others.some((q) => q.includes(a) && q.includes(b))) fused.push({ i, cis: true });
+  }
+  const fixed = [...given, ...fused];
+  return !macrocycleShapes(n).some((shape) => keepsDoubles(shape, fixed)) && !macrocycleKeeping(n, fixed, 1).length;
+}
+
 const pools = new Map<number, { pts: Point[]; turns: number[] }[]>();
 
 /** Each lattice ring's contractions eased so far, by size, place in its pool and atom taken out. */
