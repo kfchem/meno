@@ -11,9 +11,11 @@ import { chargeText, implicitHydrogens, mostBonds, valenceOrder, type Radical } 
 import { hydrogenCounts, type CountedAtom, type CountedBond } from "../chem/perception/hydrogens";
 import { overBonded } from "../chem/perception/overBonded";
 import { bondsFromRight } from "../layout/names";
-import { candidates } from "../chem/perception/stereo/candidates";
 import { IN_LINE, lineOpenSaid } from "../chem/perception/stereo/from2d";
-import { drawingRead, type DrawingModel } from "../layout/drawingOf";
+import { drawingOf, type DrawingModel } from "../layout/drawingOf";
+import { linesOpen, readStereo, type DrawnAtom, type DrawnBond, type DrawnStereo } from "../layout/drawn";
+import { placesOpen, type IdentityInput } from "../chem/identity";
+import type { Places } from "../chem/perception/stereo/open";
 import { bondLength, type FigureRead } from "./read";
 
 /** What a stereocentre drawn as a cross of plain bonds on the page's axes says: a Fischer projection's, read so only when the chemist asks. */
@@ -352,14 +354,14 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
       ...(multiple[i] ? { multiple: multiple[i] } : {}),
     };
   });
-  // (where a configuration can be, by the core's candidates - lib/chem/perception/stereo/candidates, foundation part 13: an atom
-  //  of four groups, a P=O's or an S=O's too, or of three and a lone pair it keeps, never a metal's nor an N+ with an H - read
-  //  with each H drawn as an atom counted on its atom)
-  const centres = centresOf(read, orders, els, charges, (i) => implicitHydrogens(els[i], valence[i], charges[i], radicals[i]));
   // (a hashed bond whose narrow end is not drawn - its hashes even - is a hashed line, read by the reader's one rule for lines
   //  (perception/stereo/from2d `linesRead`): "below" at a stereocentre where the line runs to an end group or to no place for a stereocentre, else nothing, the centre
-  //  open and said. A wedge of which only the nearer end is known is narrow at the end that is a candidate centre: `centres`, the core's)
-  const centre = (i: number) => centres.has(i);
+  //  open and said. A wedge of which only the nearer end is known is narrow at the end that is a place for a configuration with nothing
+  //  read: the core's one answer (lib/chem/identity `placesOpen`, perception/stereo/open), asked of the structure as identity reads it,
+  //  a D drawn an atom of its own - worked out only where such a wedge is drawn)
+  let bare: Places | null = null;
+  const centre = (i: number) =>
+    (bare ??= placesOpen(identityRead(atoms, drawingOf(drawingModelOf({ atoms, bonds: read.bonds.map((b, k) => ({ a: b.a, b: b.b, order: orders[k] })) }))))).centre(i) !== null;
   const bonds = read.bonds.map((b, i): StructureBond => {
     const out: StructureBond = {
       a: b.a,
@@ -383,11 +385,11 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     }
     return out;
   });
-  // a stereocentre whose configuration the figure does not show is unsure: none is read, none guessed. Where a configuration can be -
-  // a candidate centre (`centres`), its groups each other than the rest - with no wedge narrow at it and no wavy bond, which says
-  // "either", it is asked of the drawing read as the page reads the same structure (lib/layout/drawingOf, lib/layout/drawn `readStereo`:
-  // its wedges, its hashed and bold lines, a ring's depth recognised, a cage's fit): where that reads a configuration, nothing is said;
-  // else why, where its lines say why (lib/layout/drawn `linesOpen`)
+  // a stereocentre whose configuration the figure does not show is unsure: none is read, none guessed. The drawing is read as the page
+  // reads the same structure (lib/layout/drawingOf, lib/layout/drawn `readStereo`: its wedges, its hashed and bold lines, a ring's depth
+  // recognised, a cage's fit), and the core's one answer asked of it with what that reads (lib/chem/identity `placesOpen`): each centre
+  // left open - none read, and one would say something, every other place left open held as it stands - with no wedge narrow at it and
+  // no wavy bond, which says "either", is said; why, where its lines say why (lib/layout/drawn `linesOpen`)
   const shown = new Set(bonds.filter((b) => b.stereo === "up" || b.stereo === "down").map((b) => b.a));
   const wavy = new Set(bonds.filter((b) => b.stereo === "wavy").flatMap((b) => [b.a, b.b]));
   const around: number[][] = atoms.map(() => []);
@@ -395,10 +397,6 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     around[b.a].push(b.b);
     around[b.b].push(b.a);
   });
-  // (an H drawn as an atom of its own, at the end of a bond, counted with its atom's hydrogens - an O's drawn apart from it, as its OH)
-  const lone = (n: number) => els[n] === "H" && around[n].length === 1;
-  const hs = atoms.map((_, i) => counted[i] + around[i].filter(lone).length);
-  const kinds = atomKinds(atoms, bonds, hs, lone);
   // (four plain bonds lying as a plus on the page's axes, each within the reader's IN_LINE of level or upright: a Fischer projection's
   // cross, which states no configuration until the chemist says it is one)
   const crossed = (i: number) => {
@@ -425,16 +423,12 @@ export function structureOf(given: FigureRead, reads: LabelReader, about?: { x: 
     const near = (t: number, to: number) => Math.abs(Math.atan2(Math.sin(t - to), Math.cos(t - to))) <= IN_LINE;
     return [0, Math.PI / 2, Math.PI, -Math.PI / 2].every((to) => ways.filter((t) => near(t, to)).length === 1);
   };
-  const asked = atoms.flatMap((_, i) => {
-    if (!centres.has(i) || shown.has(i) || wavy.has(i)) return [];
-    // (its groups each other than the rest: its hydrogens one group at most)
-    const groups = around[i].filter((n) => !lone(n)).map((n) => kinds[n]);
-    return hs[i] > 1 || new Set(groups).size !== groups.length ? [] : [i];
-  });
-  if (asked.length) {
-    const { read, why } = drawingRead(drawingModelOf({ atoms, bonds }));
-    for (const i of asked) {
-      if (read.has(i)) continue;
+  const drawing = drawingOf(drawingModelOf({ atoms, bonds }));
+  const places = placesOpen(identityRead(atoms, drawing, readStereo(drawing.atoms, drawing.bonds)));
+  const open = atoms.flatMap((_, i) => (shown.has(i) || wavy.has(i) || places.centre(i) !== "open" ? [] : [i]));
+  if (open.length) {
+    const why = linesOpen(drawing.atoms, drawing.bonds);
+    for (const i of open) {
       const words = why.get(i);
       (atoms[i].unsure ??= []).push(crossed(i) ? FISCHER_CROSS : words ? lineOpenSaid(words) : NOT_DRAWN);
     }
@@ -522,49 +516,29 @@ function repeatsExpanded(given: FigureRead): { read: FigureRead; of: number[]; m
 }
 
 /**
- * Which atoms are alike where they stand in the structure, as a number for
- * each: their element, charge, isotope, hydrogens (an H drawn apart, `lone`,
- * counted with them) and bonds, and then their
- * neighbours' alike, round by round until no more are told apart - two
- * atoms placed alike in the structure, as a ring's on either side of a
- * group, alike.
+ * A structure read from a figure as identity reads it (lib/chem/identity `IdentityInput`), atoms in its order: each atom's element,
+ * charge, mass number and unpaired electrons, its hydrogens not drawn as the drawing of it counts them (lib/layout/drawingOf
+ * `drawingOf`), an H drawn an atom - identity folds a plain one in, and keeps a D an atom - and the configurations `read` gives
+ * (lib/layout/drawn `readStereo`), none where it is not given.
  */
-function atomKinds(atoms: readonly StructureAtom[], bonds: readonly StructureBond[], hs: readonly number[], lone: (i: number) => boolean): number[] {
-  const around: { n: number; order: number }[][] = atoms.map(() => []);
-  bonds.forEach((b) => {
-    if (lone(b.a) || lone(b.b)) return;
-    around[b.a].push({ n: b.b, order: b.order });
-    around[b.b].push({ n: b.a, order: b.order });
-  });
-  const number = (keys: string[]) => {
-    const order = [...new Set(keys)].sort();
-    return keys.map((k) => order.indexOf(k));
+function identityRead(atoms: readonly StructureAtom[], drawing: { atoms: readonly DrawnAtom[]; bonds: readonly DrawnBond[] }, read?: DrawnStereo): IdentityInput {
+  return {
+    atoms: atoms.map((a, i) => {
+      const t = read?.tetra.get(i);
+      return {
+        el: a.el,
+        ...(a.charge ? { charge: a.charge } : {}),
+        ...(a.isotope ? { isotope: a.isotope } : {}),
+        ...(a.radical ? { radical: a.radical } : {}),
+        hs: drawing.atoms[i].hs,
+        ...(t ? { tetra: t } : {}),
+      };
+    }),
+    bonds: drawing.bonds.map((b, k) => {
+      const ct = read?.cisTrans.get(k);
+      return { a: b.a, b: b.b, order: b.order, ...(ct ? { stereo: { refs: ct.refs, cis: ct.cis } } : {}) };
+    }),
+    ...(read?.axes.length ? { axes: read.axes.map((x) => ({ atoms: x.atoms, refs: x.refs, sense: x.sense })) } : {}),
+    ...(read?.cumulated.length ? { cumulated: read.cumulated.map((x) => ({ atoms: x.atoms, refs: x.refs, cis: x.cis })) } : {}),
   };
-  let kinds = number(atoms.map((a, i) => [a.el, a.charge ?? 0, a.isotope ?? 0, a.radical ?? "", hs[i], around[i].map((x) => x.order).sort().join(".")].join("|")));
-  for (let round = 0; round < atoms.length; round++) {
-    const next = number(kinds.map((k, i) => `${k}:${around[i].map((x) => `${x.order}-${kinds[x.n]}`).sort().join(",")}`));
-    if (new Set(next).size === new Set(kinds).size) break;
-    kinds = next;
-  }
-  return kinds;
-}
-
-/**
- * The atoms of a figure read where a configuration can be: the core's candidate centres (lib/chem/perception/stereo/candidates),
- * of the structure with each H drawn as an atom of one bond counted among its atom's hydrogens, as identity reads it.
- */
-function centresOf(read: FigureRead, orders: readonly number[], els: readonly string[], charges: readonly number[], carried: (i: number) => number): Set<number> {
-  const around: number[][] = read.atoms.map(() => []);
-  read.bonds.forEach((b) => {
-    around[b.a].push(b.b);
-    around[b.b].push(b.a);
-  });
-  const plainH = (n: number) => els[n] === "H" && around[n].length === 1 && !charges[n];
-  const kept = read.atoms.flatMap((_, i) => (plainH(i) ? [] : [i]));
-  const at = new Map(kept.map((i, k) => [i, k]));
-  const g = {
-    atoms: kept.map((i) => ({ el: els[i], ...(charges[i] ? { charge: charges[i] } : {}), hs: carried(i) + around[i].filter(plainH).length })),
-    bonds: read.bonds.flatMap((b, k) => (at.has(b.a) && at.has(b.b) ? [{ a: at.get(b.a)!, b: at.get(b.b)!, order: orders[k] === AROMATIC_BOND ? 4 : orders[k] }] : [])),
-  };
-  return new Set(candidates(g).flatMap((c) => (c.kind === "centre" ? [kept[c.at]] : [])));
 }

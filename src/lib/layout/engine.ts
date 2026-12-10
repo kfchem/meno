@@ -27,7 +27,7 @@ import {
   type Grown,
   squareXAt,
 } from "./assemble";
-import { angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, segmentsCross, sub, wrap } from "./geometry";
+import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
@@ -3799,6 +3799,101 @@ function faceSugars(
     pos = found.pos;
     current = found.score;
     crossings = crossingsOf(bonds, pos);
+  }
+  // Then each root of a link - the macrolide's ring atom, the sugar's anomeric carbon - left with its bond to the glycosidic O more
+  // than 30 degrees off its ring bonds' outward bisector is set on it, so that its three bonds stand near 120 degrees apart and a
+  // wedge on the C-O bond says its configuration (Brecher 2006, ST-1.2.1); swung further, its bonds lie in a half of the page and
+  // its H is drawn instead. At the ring atom the O and the sugar are turned about it; at the anomeric carbon the sugar's ring, the
+  // O staying - each also turned over its link, the one that crosses and crowds least kept, and only where it crosses no more
+  // bonds and brings no more atoms near each other than before.
+  const ringOf = (c: number) => mol.neighbours[c].filter((n) => mol.ringBonds.has(c < n ? `${c},${n}` : `${n},${c}`));
+  const bisector = (p: Grown, c: number) => {
+    const at = p.get(c)!;
+    const [u, v] = ringOf(c).map((n) => angleOf(sub(p.get(n)!, at)));
+    return Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)) + Math.PI;
+  };
+  const offRoot = (p: Grown, c: number, o: number) => (ringOf(c).length === 2 ? wrap(angleOf(sub(p.get(o)!, p.get(c)!)) - bisector(p, c)) : 0);
+  const ROOT_OFF = rad(30) + 1e-6;
+  const near = (p: Grown) => {
+    let k = 0;
+    for (let i = 0; i < piece.length; i++) {
+      for (let j = i + 1; j < piece.length; j++) {
+        const [u, v] = [piece[i], piece[j]];
+        if (mol.el[u] === "H" || mol.el[v] === "H" || mol.neighbours[u].includes(v)) continue;
+        if (dist(p.get(u)!, p.get(v)!) < 0.75) k++;
+      }
+    }
+    return k;
+  };
+  for (const [a, b] of links) {
+    const [c, o] = mol.el[a] === "O" ? [b, a] : [a, b];
+    const off = offRoot(pos, c, o);
+    if (Math.abs(off) <= ROOT_OFF) continue;
+    const turned = new Map(pos);
+    if (mol.ringsOf[c].some((r) => mol.rings[r].length >= 12)) turnSide(turned, sideAtoms(mol, c, o), turned.get(c)!, -off);
+    else turnSide(turned, sideAtoms(mol, o, c).filter((v) => v !== c), turned.get(c)!, off);
+    const over = new Map(turned);
+    flip(mol, over, c, o, sides);
+    const was = { crossings: crossingsOf(bonds, pos), near: near(pos) };
+    const best = [turned, over]
+      .filter((t) => Math.abs(offRoot(t, c, o)) <= ROOT_OFF)
+      .map((t) => ({ t, crossings: crossingsOf(bonds, t), near: near(t) }))
+      .filter((t) => t.crossings <= was.crossings && t.near <= was.near)
+      .map((t) => ({ ...t, score: score(t.t) }))
+      .sort((p, q) => p.crossings - q.crossings || p.near - q.near || p.score - q.score)[0];
+    if (best) {
+      pos = best.t;
+      current = best.score;
+    }
+  }
+  // Last, each sugar's ring set square on the lattice, as the aglycone's ring is: a step before may have turned it a little to
+  // clear something (clarithromycin's cladinose, by its aglycone's methyl), which leaves the angle at the glycosidic O off 120 and
+  // the ring askew. The sugar is set back with both roots on their bisectors and 120 degrees at the O - its ring then lies square -
+  // in either of the two ways that can be (the O's other bond either way, the ring kept on the face it was turned to), and the one
+  // that crosses and crowds least taken, only where it crosses no more bonds, brings no more atoms near each other and reads no
+  // worse (`score`) than the tilt does; else the tilt stays.
+  const latticeOff = (p: Grown, ring: readonly number[]) => {
+    let sum = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const t = (angleOf(sub(p.get(ring[(i + 1) % ring.length])!, p.get(ring[i])!)) * 180) / Math.PI;
+      const r = (((t - 30) % 60) + 60) % 60;
+      sum += r > 30 ? r - 60 : r;
+    }
+    return sum / ring.length;
+  };
+  for (const o of [...new Set(links.map(([a, b]) => (mol.el[a] === "O" ? a : b)))]) {
+    const [p0, q0] = mol.neighbours[o];
+    const [ag, an] = mol.ringsOf[p0].some((r) => mol.rings[r].length >= 12) ? [p0, q0] : [q0, p0];
+    const ring = mol.sugarRings.find((r) => r.atoms.includes(an));
+    if (!ring || !ring.atoms.every((a) => pos.has(a)) || ringOf(ag).length !== 2 || ringOf(an).length !== 2) continue;
+    if (Math.abs(latticeOff(pos, ring.atoms)) < 0.5) continue;
+    const sugar = sideAtoms(mol, o, an);
+    const toO = dist(pos.get(ag)!, pos.get(o)!);
+    const toAn = dist(pos.get(o)!, pos.get(an)!);
+    const out = bisector(pos, ag);
+    const oAt = add(pos.get(ag)!, { x: toO * Math.cos(out), y: toO * Math.sin(out) });
+    const was = { crossings: crossingsOf(bonds, pos), near: near(pos) };
+    const ways: { t: Grown; near: number; crossings: number }[] = [];
+    for (const way of [1, -1]) {
+      const along = out + Math.PI + way * ((2 * Math.PI) / 3);
+      const anAt = add(oAt, { x: toAn * Math.cos(along), y: toAn * Math.sin(along) });
+      const trial = new Map(pos);
+      trial.set(o, oAt);
+      const c0 = pos.get(an)!;
+      const turn = along + Math.PI - bisector(pos, an);
+      for (const v of sugar) trial.set(v, add(anAt, rotate(sub(pos.get(v)!, c0), turn)));
+      if (Math.abs(latticeOff(trial, ring.atoms)) > 0.5) continue;
+      ways.push({ t: trial, near: near(trial), crossings: crossingsOf(bonds, trial) });
+    }
+    const best = ways
+      .filter((w) => w.crossings <= was.crossings && w.near <= was.near)
+      .map((w) => ({ ...w, score: score(w.t) }))
+      .filter((w) => w.score <= current + 1e-9)
+      .sort((p, q) => p.crossings - q.crossings || p.near - q.near || p.score - q.score)[0];
+    if (best) {
+      pos = best.t;
+      current = best.score;
+    }
   }
   return { pos, score: current };
 }
