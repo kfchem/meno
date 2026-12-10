@@ -10,8 +10,9 @@
  * is closed and self-avoiding exactly.
  *
  * An odd ring cannot close on the lattice: it is found one larger, with a free atom between two atoms that may bend, that atom
- * taken out, and the ring closed again by bending at four atoms only (`oddOutlines`), each kept within 108 to 135 degrees
- * (Brecher 2008, GR-3.3.2: best at 120 degrees, still fine to 135).
+ * taken out, and the ring closed again by bending at four atoms only (`oddOutlines`), placed where they leave the fewest of
+ * its bonds off the grid, each as near 108 to 135 degrees as an odd ring allows (Brecher 2008, GR-3.3.2: best at 120 degrees,
+ * still fine to 135).
  */
 import { cross, sub, type Point } from "./geometry";
 
@@ -604,15 +605,87 @@ export function closeAtFour(pts: readonly Point[], a: number, b: number, h3: num
   return out;
 }
 
+/** What a closure costs for each ring bond it leaves off the lattice, and for each degree a bend lies outside 108 to 135. */
+const OFF_GRID = 1.5;
+const OUTSIDE = 1;
+/** How far past 108 to 135 a bend may go where some closure keeps all four bends so near (an odd ring cannot keep all four within). */
+const BEYOND = 8;
+/** How near, in degrees, a bond lies to the grid to count as on it. */
+const ON_GRID = 1.5;
+/** Closures that must bend at least this many degrees outside 108 to 135 in all are not tried. */
+const OUTSIDE_TRIED = 8;
+
+/**
+ * How many degrees, in all, four bends must lie outside 108 to 135 when their turns (+ a corner pointing out) sum to `sum`: the two
+ * bends next to the gap may turn either way, the other two (`h3`, `h4`: pointing out or not) keep their way. Each bend within the
+ * window turns 45 to 72 degrees, so of the sums an odd ring needs (odd multiples of 60) four reach only 180, four alike all at 135 -
+ * and four at exactly 135 never close with bonds all of one length, so an odd ring bends at least one of the four a little outside.
+ */
+function outsideAtLeast(sum: number, h3: boolean, h4: boolean): number {
+  let least = Infinity;
+  for (const ab of [
+    [true, true],
+    [true, false],
+    [false, false],
+  ]) {
+    const out = [...ab, h3, h4].filter((c) => c).length;
+    const inn = 4 - out;
+    const lo = out * 45 - inn * 72;
+    const hi = out * 72 - inn * 45;
+    least = Math.min(least, Math.max(0, lo - sum, sum - hi));
+  }
+  return least;
+}
+
+/**
+ * A closed ring turned so that most of its bonds lie on the 30-degree grid: the four rigid runs of a closure are each turned their
+ * own way, and the largest set of them whose turns differ by whole steps of 30 degrees is set back on the grid - the bonds round
+ * `level`'s atoms (where a tail leaves) back on the lattice's own directions (30 + 60k degrees, so that a zigzag laid on from there
+ * runs level), else the most of them. `onGrid[i]`: bond i to i + 1 is on the grid; `onLattice[i]`: on the lattice's directions.
+ */
+function squaredToGrid(ps: readonly Point[], level: readonly number[]): { pts: Point[]; onGrid: boolean[]; onLattice: boolean[] } {
+  const n = ps.length;
+  // (how far each bond is turned from the lattice's directions, 30 + 60k: -30 to 30)
+  const off = ps.map((p, i) => {
+    const d = (Math.atan2(ps[(i + 1) % n].y - p.y, ps[(i + 1) % n].x - p.x) * 180) / Math.PI;
+    return ((((d - 30) % 60) + 90) % 60) - 30;
+  });
+  const alike = (u: number, v: number, step: number) => Math.abs(((((u - v) % step) + step + step / 2) % step) - step / 2) < ON_GRID;
+  let most = -1;
+  let kind = 0;
+  for (const u of off) {
+    const k = off.filter((v) => alike(u, v, 30)).length;
+    if (k > most) [most, kind] = [k, u];
+  }
+  const inKind = (j: number) => alike(off[j], kind, 30);
+  const atLevel = level.flatMap((i) => [i, (i - 1 + n) % n]).filter(inKind);
+  const pool = atLevel.length ? atLevel : off.map((_, j) => j).filter(inKind);
+  let turnBy = off[pool[0]];
+  let mostAlike = -1;
+  for (const j of pool) {
+    const k = pool.filter((m) => alike(off[m], off[j], 60)).length;
+    if (k > mostAlike) [mostAlike, turnBy] = [k, off[j]];
+  }
+  const [c, s] = [Math.cos((-turnBy * Math.PI) / 180), Math.sin((-turnBy * Math.PI) / 180)];
+  return {
+    pts: ps.map((p) => ({ x: c * p.x - s * p.y, y: s * p.x + c * p.y })),
+    onGrid: off.map((v) => alike(v, turnBy, 30)),
+    onLattice: off.map((v) => alike(v, turnBy, 60)),
+  };
+}
+
 /**
  * Outlines of an odd ring (`n` atoms): a lattice ring of n + 1 with a free atom put in after the ring's atom `gap`, that atom taken
- * out, and the ring closed bending at four atoms (`closeAtFour`) - `gap`, the next, and two more about a third of the way round
- * either way - of those `hingeCost` allows, cheapest first (a proline's N and alpha carbon, then a bare atom, then a C=O's carbon;
- * never a substituted alpha carbon). Never across a bond whose two turns are held together (a double bond's cis or trans); a gap
- * across a ring fused on keeps both its atoms pointing out. Each closure tried on the few cheapest lattice rings at each of up to
- * three gaps; the closures reread as `rerank` does, the hinges' cost and how far they bend added. Where some closures keep each atom
- * of `terms.level` on the run that stays on the lattice, between its two neighbours there, only those are offered: a tail laid on from
- * such an atom lies on the lattice too.
+ * out, and the ring closed bending at four atoms (`closeAtFour`) - `gap`, the next, and any two more further round that `hingeCost`
+ * allows (a proline's N and alpha carbon, a bare atom, a C=O's carbon; never a substituted alpha carbon). Of the ways to close each
+ * lattice ring, the one taken leaves the fewest of the ring's bonds off the grid once its four rigid runs are set so that the most of
+ * them lie on it (`squaredToGrid`), the hinges' cost, how far they bend from 120 degrees and how far outside 108 to 135 added - four
+ * bends can never all lie within (`outsideAtLeast`), so where some closure keeps each within `BEYOND` degrees of it, only such are
+ * taken. Never across a bond whose two turns are held together (a double bond's cis or trans); a gap across a ring fused on keeps
+ * both its atoms pointing out. Each closure tried on the few cheapest lattice rings at each of up to three gaps; the closures reread
+ * as `rerank` does. Where some closures keep each atom of `terms.level` off the hinges with both its ring bonds on the lattice's own
+ * directions, only those are offered: a tail laid on from such an atom lies on the lattice too; and of those, set widest, the ones
+ * whose tail leaves sideways first.
  */
 export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: number) => number, terms: OutlineTerms, count: number): Outline[] {
   // (a bond whose turns are free; held pointing out at both ends - a ring fused on it; or held otherwise)
@@ -633,7 +706,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     if (chosen.some((c) => Math.min((g - c + n) % n, (c - g + n) % n) < 3)) continue;
     chosen.push(g);
   }
-  const out: (Outline & { level: boolean })[] = [];
+  const out: (Outline & { level: boolean; within: boolean })[] = [];
   for (const gap of chosen) {
     // the ring one larger: atoms 0..gap, the free one, gap+1..n-1
     const orig = (j: number) => (j <= gap ? j : j === gap + 1 ? -1 : j - 1);
@@ -654,38 +727,50 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
     for (const o of lattice) {
       const pts = o.pts.filter((_, j) => orig(j) >= 0);
       const convex = o.convex.filter((_, j) => orig(j) >= 0);
-      // two more hinges, about a third of the way round from the gap either way
+      // (each atom's turn in the lattice ring, +60 a corner pointing out; the four that bend turn by what these and the free atom's sum to)
+      const turn = (c: boolean) => (c ? 60 : -60);
+      const owed = turn(o.convex[gap + 1]) + turn(convex[a]) + turn(convex[b]);
       const ahead = (j: number) => (j - b + n) % n;
-      const near = (target: number) => {
-        const c: number[] = [];
-        for (let d = 0; d < n && c.length < 3; d++) {
-          for (const j of [(target + d) % n, (target - d + n) % n]) {
-            if (j === a || j === b || c.includes(j)) continue;
-            if (ahead(j) < 3 || ahead(a) - ahead(j) < 3) continue;
-            if (hingeCost(j) < Infinity) c.push(j);
-          }
-        }
-        return c;
-      };
-      let best: (Outline & { level: boolean }) | null = null;
-      for (const h3 of near((gap + Math.round(n / 3)) % n)) {
-        for (const h4 of near((gap + Math.round((2 * n) / 3)) % n)) {
-          if (ahead(h4) - ahead(h3) < 3) continue;
+      let best: (Outline & { level: boolean; within: boolean }) | null = null;
+      for (let h3 = (b + 1) % n; ahead(h3) < n - 2; h3 = (h3 + 1) % n) {
+        if (hingeCost(h3) === Infinity) continue;
+        for (let h4 = (h3 + 1) % n; h4 !== a; h4 = (h4 + 1) % n) {
+          if (hingeCost(h4) === Infinity) continue;
+          if (outsideAtLeast(owed + turn(convex[h3]) + turn(convex[h4]), convex[h3], convex[h4]) > OUTSIDE_TRIED) continue;
           const closed = closeAtFour(pts, a, b, h3, h4);
           if (!closed) continue;
           const hinges = [a, b, h3, h4];
           const angles = bondAngles(closed);
           let bent = 0;
-          for (const i of hinges) bent += ((angles[i] - 120) / 10) ** 2;
-          const cost = o.cost + hinges.reduce((s, i) => s + hingeCost(i), 0) + 0.3 * bent;
-          // (the run h4..a stays where the lattice ring had it: an atom strictly inside it keeps its bonds on the lattice)
-          const level = (terms.level ?? []).every((i) => ahead(i) > ahead(h4) && ahead(i) < ahead(a));
-          if (!best || Number(level) > Number(best.level) || (level === best.level && cost < best.cost)) best = { pts: closed, convex, cost, level };
+          let outside = 0;
+          for (const i of hinges) {
+            bent += ((angles[i] - 120) / 10) ** 2;
+            outside += Math.max(0, HINGE_LEAST - angles[i], angles[i] - HINGE_MOST);
+          }
+          const { pts: squared, onGrid, onLattice } = squaredToGrid(closed, terms.level ?? []);
+          const offGrid = onGrid.filter((x) => !x).length;
+          const cost = o.cost + hinges.reduce((s, i) => s + hingeCost(i), 0) + 0.3 * bent + OFF_GRID * offGrid + OUTSIDE * outside;
+          // (an atom where a tail leaves keeps both its ring bonds on the lattice, so the tail laid on from it lies on the lattice too)
+          const level = (terms.level ?? []).every((i) => !hinges.includes(i) && onLattice[i] && onLattice[(i - 1 + n) % n]);
+          const within = hinges.every((i) => angles[i] >= HINGE_LEAST - BEYOND && angles[i] <= HINGE_MOST + BEYOND);
+          const rank = (x: { level: boolean; within: boolean }) => 2 * Number(x.level) + Number(x.within);
+          if (!best || rank({ level, within }) > rank(best) || (rank({ level, within }) === rank(best) && cost < best.cost)) best = { pts: squared, convex, cost, level, within };
         }
       }
       if (best) out.push(best);
     }
   }
-  const kept = out.filter((o) => o.level);
-  return rerank((kept.length ? kept : out).map(({ pts, convex, cost }) => ({ pts, convex, cost })), terms, count);
+  const levelled = out.filter((o) => o.level);
+  const pool = levelled.length ? levelled : out;
+  const kept = pool.some((o) => o.within) ? pool.filter((o) => o.within) : pool;
+  // (and of those, set widest, the ones a tail leaves sideways first - its first bond within 30 degrees of level - so that the zigzag
+  // laid on from it runs level beside the ring, not up or down from it)
+  const ranked = rerank(kept.map(({ pts, convex, cost }) => ({ pts, convex, cost })), terms, kept.length);
+  const sideways = (o: Outline) =>
+    (terms.level ?? []).every((i) => {
+      const [p, q, r] = [o.pts[(i - 1 + n) % n], o.pts[i], o.pts[(i + 1) % n]];
+      const away = { x: 2 * q.x - p.x - r.x, y: 2 * q.y - p.y - r.y };
+      return Math.abs(away.y) <= Math.hypot(away.x, away.y) * Math.sin(Math.PI / 6) + 1e-6;
+    });
+  return [...ranked.filter(sideways), ...ranked.filter((o) => !sideways(o))].slice(0, count);
 }

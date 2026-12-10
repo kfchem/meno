@@ -77,6 +77,45 @@ describe("an odd ring's outlines", () => {
     }
   });
 
+  it("are closed where most of their bonds stay on the 30-degree grid, each bend near 108 to 135 but never all four within", () => {
+    const onGrid = (o: Outline, i: number) => {
+      const [p, q] = [o.pts[i], o.pts[(i + 1) % o.pts.length]];
+      const d = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      return Math.abs(d / 30 - Math.round(d / 30)) * 30 < 1;
+    };
+    for (const n of [13, 23, 25, 31]) {
+      for (const o of oddOutlines(n, free, () => 1, alike(n), 3)) {
+        expect(o.pts.filter((_, i) => !onGrid(o, i)).length, `${n}`).toBeLessThan(n / 2);
+        const bent = bondAngles(o.pts).filter((a) => Math.abs(a - 120) > 1e-6);
+        // (an odd ring's four bends turn by 60 degrees more or less than a lattice ring's: all within 108 to 135 they never close)
+        expect(bent.some((a) => a < 108 - 1e-6 || a > 135 + 1e-6), `${n}`).toBe(true);
+        bent.forEach((a) => expect(a, `${n}`).toBeGreaterThanOrEqual(100 - 1e-6));
+        bent.forEach((a) => expect(a, `${n}`).toBeLessThanOrEqual(143 + 1e-6));
+      }
+    }
+  });
+
+  it("keeps an atom where a tail leaves off the hinges, its ring bonds on the lattice's own directions and its tail leaving sideways", () => {
+    for (const n of [13, 25, 31]) {
+      const found = oddOutlines(n, free, () => 1, { ...alike(n), level: [3] }, 3);
+      expect(found.length, `${n}`).toBeGreaterThan(0);
+      for (const o of found) {
+        expect(bondAngles(o.pts)[3], `${n}`).toBeCloseTo(120, 6);
+        for (const [i, j] of [
+          [2, 3],
+          [3, 4],
+        ]) {
+          const k = ((Math.atan2(o.pts[j].y - o.pts[i].y, o.pts[j].x - o.pts[i].x) * 180) / Math.PI - 30) / 60;
+          expect(Math.abs(k - Math.round(k)) * 60, `${n}: ${i}-${j}`).toBeLessThan(1);
+        }
+      }
+      // (the first offered leaves by a bond within 30 degrees of level, not straight up or down)
+      const [p, q, r] = found[0].pts.slice(2, 5);
+      const out = { x: 2 * q.x - p.x - r.x, y: 2 * q.y - p.y - r.y };
+      expect(Math.abs(out.y) / Math.hypot(out.x, out.y), `${n}`).toBeLessThanOrEqual(0.5 + 1e-6);
+    }
+  });
+
   it("bends where bending costs least, and never where it is not allowed", () => {
     // (a 15-ring that may bend only at its first eight atoms)
     const found = oddOutlines(15, free, (i) => (i < 8 ? 1 : Infinity), alike(15), 3);
