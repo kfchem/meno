@@ -172,7 +172,11 @@ and in particular:
     pointer went out - it jumped there as the pointer came back, and
     followed it with no button down (the maintainer, 2026-12-10). The
     window left, a drag is let go by its own Escape first, as above: what
-    was dragged goes back; a box, which has none, selects what it held. Three
+    was dragged goes back; a box or a lasso selects nothing, what was
+    selected before kept, as Escape in the middle of it lets it go - the
+    button's release after it selecting nothing, letting nothing go and
+    moving no view (a box once had no Escape: Escape, then the release,
+    still selected what it held, and so did the window left). Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -549,7 +553,7 @@ under the table):
 | Everything along the bonds from the last atom chosen to this one | Shift+click | Shift+click |
 | A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down | Ctrl+drag from the thing | Option+drag from the thing |
 | A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
-| A box: what it holds | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
+| A box: what it holds - Esc during the drag lets it go, nothing selected by it and what was selected before kept | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or right-click, *Select this structure* | the same |
 | Everything | Ctrl+A | ⌘A |
