@@ -13,7 +13,7 @@
 import type { DocumentStore } from "../../../../lib/doc";
 import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
-import { CHANGE_TOOLS, changeTool, type PageCalls } from "./change";
+import { CHANGE_TOOLS, changeTool, type Lit, type PageCalls } from "./change";
 import { addSaid } from "./ops";
 import { READ_TOOLS, callTool, listed } from "./tools";
 import { inScope, SEEN_KINDS, seenId, type Scope } from "./scope";
@@ -131,6 +131,8 @@ export type Turn = {
   why?: string;
   /** The key of the change set the turn made, where it changed the page: what *Discard* drops. */
   changed?: string;
+  /** The atoms and bonds of a drawing it changed in place, where it changed any: lit till its changes are kept or discarded. */
+  lit?: Lit;
   /** Why it stopped, where not because the model was done. */
   stopped?: "limit" | "asked" | "gone";
 };
@@ -165,6 +167,10 @@ export async function runTurn(o: {
   const key = `conversation:${id}:${o.turn}`;
   const by = `a conversation (${connection.id})`;
   let madeAny = false;
+  // (what of a drawing its changes changed in place, each once)
+  const lit = { atoms: new Set<number>(), bonds: new Set<number>() };
+  const madeSoFar = (): Pick<Turn, "changed" | "lit"> =>
+    !madeAny ? {} : { changed: key, ...(lit.atoms.size || lit.bonds.size ? { lit: { atoms: [...lit.atoms], bonds: [...lit.bonds] } } : {}) };
   // (one change set for the turn: its first change made as one, each after gone on with it)
   const act = (make: () => ReturnType<typeof changeTool>) => {
     let out!: ReturnType<typeof changeTool>;
@@ -172,7 +178,11 @@ export async function runTurn(o: {
       out = make();
       return undefined;
     });
-    if (out.ok) madeAny = true;
+    if (out.ok) {
+      madeAny = true;
+      for (const a of out.lit?.atoms ?? []) lit.atoms.add(a);
+      for (const b of out.lit?.bonds ?? []) lit.bonds.add(b);
+    }
     return out;
   };
   // (what the page gave since the last go: sent with the next)
@@ -182,14 +192,14 @@ export async function runTurn(o: {
   try {
     for (let replies = 0; ; replies++) {
       const c = conversation();
-      if (!c) return { sent: true, stopped: "gone", ...(madeAny ? { changed: key } : {}) };
+      if (!c) return { sent: true, stopped: "gone", ...madeSoFar() };
       if (o.stop?.()) {
         keep([{ by: "meno", text: "Stopped, as asked.", at: now() }]);
-        return { sent: true, stopped: "asked", ...(madeAny ? { changed: key } : {}) };
+        return { sent: true, stopped: "asked", ...madeSoFar() };
       }
       if (replies >= limits.replies) {
         keep([{ by: "meno", text: `Stopped at the limit of ${limits.replies} replies for one message.`, at: now() }]);
-        return { sent: true, stopped: "limit", ...(madeAny ? { changed: key } : {}) };
+        return { sent: true, stopped: "limit", ...madeSoFar() };
       }
       const request: ModelRequest = { told: TOLD, said: saidToSend(doc.getState(), c), tools: toolsFor(c) };
       keep([], [{ at: now(), to: connection.to, things: gave, chars: chars(request.said) + request.told.length }]);
@@ -206,12 +216,12 @@ export async function runTurn(o: {
         // (ended by Stop as it came: what it had said so far kept as its words, and said to have stopped)
         if (o.stop?.()) {
           keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: "Stopped, as asked.", at: now() }]);
-          return { sent: true, stopped: "asked", ...(madeAny ? { changed: key } : {}) };
+          return { sent: true, stopped: "asked", ...madeSoFar() };
         }
         // (an error or a broken connection as it came: what it had said so far kept as its words, then that it broke off, and why)
         const why = e instanceof Error ? e.message : String(e);
         keep([...(soFar ? [{ by: "model" as const, text: soFar, at: now() }] : []), { by: "meno", text: soFar ? `The reply broke off: ${why}` : `The model could not be reached: ${why}`, at: now() }]);
-        return { sent: true, ...(madeAny ? { changed: key } : {}) };
+        return { sent: true, ...madeSoFar() };
       } finally {
         o.heard?.("");
       }
@@ -219,15 +229,15 @@ export async function runTurn(o: {
       const text = typeof reply?.text === "string" ? reply.text : "";
       const asked = Array.isArray(reply?.calls) ? reply.calls.filter((k): k is ToolCall => typeof k?.tool === "string") : [];
       keep([{ by: "model", text, ...(asked.length ? { calls: asked } : {}), ...(reply?.keep !== undefined ? { keep: reply.keep } : {}), at: now() }]);
-      if (!asked.length) return { sent: true, ...(madeAny ? { changed: key } : {}) };
+      if (!asked.length) return { sent: true, ...madeSoFar() };
       for (const call of asked) {
         if (calls >= limits.calls) {
           keep([{ by: "meno", text: `Stopped at the limit of ${limits.calls} tool calls for one message.`, at: now() }]);
-          return { sent: true, stopped: "limit", ...(madeAny ? { changed: key } : {}) };
+          return { sent: true, stopped: "limit", ...madeSoFar() };
         }
         calls++;
         const now_ = conversation();
-        if (!now_) return { sent: true, stopped: "gone", ...(madeAny ? { changed: key } : {}) };
+        if (!now_) return { sent: true, stopped: "gone", ...madeSoFar() };
         // (a search's identities asked of the worker first: answering it then works none out on the drawing thread)
         if (call.tool === "search" && typeof call.args?.smiles === "string" && (call.args?.how === "same" || call.args?.how === "holds"))
           await searchAsked(doc.getState(), inScope(doc.getState(), scopeOf(now_)), call.args.smiles, call.args.how);
@@ -238,6 +248,6 @@ export async function runTurn(o: {
     }
   } catch (e) {
     keep([{ by: "meno", text: `The turn stopped: ${e instanceof Error ? e.message : String(e)}`, at: now() }]);
-    return { sent: true, ...(madeAny ? { changed: key } : {}) };
+    return { sent: true, ...madeSoFar() };
   }
 }

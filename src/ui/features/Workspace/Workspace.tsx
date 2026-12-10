@@ -223,6 +223,7 @@ import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
 import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
+import ConversationLit2D from "./components/ConversationLit2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
@@ -3424,6 +3425,8 @@ function WorkspaceContent({
           <ChargeHolds2D />
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
+          {/* what a conversation changed in place, lit till its changes are kept or discarded */}
+          <ConversationLit2D />
           {/* stereo drawn without a configuration, while Meno asks about it */}
           <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
