@@ -11,7 +11,7 @@
  *
  * An odd ring cannot close on the lattice: it is found one larger, with a free atom between two atoms that may bend, that atom
  * taken out, and the ring closed again by bending at four atoms only (`oddOutlines`), each kept within 108 to 135 degrees
- * (Brecher 2008, GR-3.3.2: 120 ideal, angles up to 135 acceptable).
+ * (Brecher 2008, GR-3.3.2: best at 120 degrees, still fine to 135).
  */
 import { cross, sub, type Point } from "./geometry";
 
@@ -499,7 +499,10 @@ export function bondAngles(ps: readonly Point[]): number[] {
   });
 }
 
-/** The angles a ring closed off the lattice bends its four hinges within, where it can (Brecher 2008, GR-3.3.2: 120 ideal, up to 135 acceptable). */
+/**
+ * The angles a ring closed off the lattice bends its four hinges within, where it can (Brecher 2008, GR-3.3.2: best at 120 degrees,
+ * still fine to 135).
+ */
 const HINGE_LEAST = 108;
 const HINGE_MOST = 135;
 
