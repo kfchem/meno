@@ -1,25 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { DURATION } from "../../../theme/motion";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type * as THREE from "three";
+import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
+import { DURATION, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
-import { figureNotePlaces, figureNotePointer, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, type FigureNote, type NotePlaces } from "../utils/figureNotes";
+import { figureNoteLines, figureNotePlaces, figureNoteShown, figureNotesKey, figureNoteSource, figureNotesOf, type FigureNote, type NotePlace, type NotePlaces } from "../utils/figureNotes";
 import { pageSized } from "../utils/pageScale";
+import { MARK_TAU } from "./MagnifiedMarks2D";
+import NotesMark3D from "./NotesMark3D";
 import PageHtml from "./PageHtml";
 
-/** A note as large as the page draws it at every zoom, hung from its foot (utils/pageScale `pageSized`). */
-const NOTES_SIZED = pageSized("foot");
+/** Where it came from, said quietly, as large as the page draws it at every zoom, hung from its foot (utils/pageScale `pageSized`). */
+const SOURCE_SIZED = pageSized("foot");
 
-/** A note shown, or going: what it says, where it stands, and since when it has been going. */
-type Shown = { key: number; note: FigureNote; at: { x: number; y: number }; leaving: number | null; quiet: boolean };
+/** A note shown, or going: what it says, where it stands, since when it has been going, whether it only says quietly where it came from, and whether its structure is shown magnified. */
+type Shown = { key: number; note: FigureNote; at: NotePlace; leaving: number | null; quiet: boolean; magnified: boolean };
 
 /**
- * The notes over the structures in 2D read from a figure (docs/PDF.md,
- * *Read from a figure*), as the 3D molecules' notes are: "Read from a
- * figure: check it" - and how many parts are still unsure - centred over
- * the structure's ink, half a bond off; scaled with the page within the
- * molecules' notes' bounds, and a dot where a bond is under 12 pixels on
- * the screen. One comes in once the structure has landed, not while it is
- * carried out of a PDF; said to be checked (its menu), it goes, eased. A
- * mark of Meno's, never in a picture of the drawing.
+ * The notes of the structures in 2D read from a figure (docs/PDF.md, *Read
+ * from a figure*), as the 3D molecules' notes are: one small mark - the
+ * warning sign - beside the structure's top right corner, its labels and
+ * all (NotesMark3D), its words in the page's tip while the pointer rests on
+ * it: "Read from a figure: check it", and how many parts are still unsure.
+ * Right-clicked, it gives the structure's menu, *Checked against the
+ * figure* among it. One comes in once the structure has landed, not while
+ * it is carried out of a PDF; said to be checked, it goes, eased. Where it
+ * came from is said quietly over the structure, the pointer on it. Marks of
+ * Meno's, never in a picture of the drawing.
  */
 export default function FigureNotes2D() {
   const model = useEditor((s) => s.model);
@@ -29,7 +36,7 @@ export default function FigureNotes2D() {
   const held = useRef<{ key: string; notes: FigureNote[] } | null>(null);
   if (held.current?.key !== key) held.current = { key, notes: figureNotesOf(model) };
   const all = held.current.notes;
-  // (the note over each with parts still unsure; where one came from, only while the pointer is on it - on an atom or a bond of it)
+  // (the mark of each with parts still unsure; where one came from, only while the pointer is on it - on an atom or a bond of it)
   const pointed = useEditor((s) => s.hovered.atomId ?? (s.hovered.bondId != null ? (s.model.bonds.find((b) => b.id === s.hovered.bondId)?.a ?? null) : null));
   const notes = useMemo(() => all.filter((n) => figureNoteShown(n) || (pointed != null && n.atoms.has(pointed))), [all, pointed]);
   // (and where they stand, again only for a structure moved: the one dragged - figureNotePlaces)
@@ -39,7 +46,12 @@ export default function FigureNotes2D() {
     setShown((was) => {
       const now = performance.now();
       const at = figureNotePlaces(model, notes, places.current);
-      const fresh = notes.map((note): Shown => ({ key: Math.min(...note.atoms), note, at: at.get(Math.min(...note.atoms))!, leaving: null, quiet: !figureNoteShown(note) }));
+      const byId = new Map(model.atoms.map((a) => [a.id, a] as const));
+      const fresh = notes.map((note): Shown => {
+        const k = Math.min(...note.atoms);
+        const atom = byId.get(k);
+        return { key: k, note, at: at.get(k)!, leaving: null, quiet: !figureNoteShown(note), magnified: atom != null && magnifiedOfAtom(atom) !== 1 };
+      });
       const keys = new Set(fresh.map((s) => s.key));
       const had = new Set(was.filter((s) => s.leaving == null).map((s) => s.key));
       // (while one is carried out of a PDF: none comes in that was not shown before - it comes once the structure has landed)
@@ -65,44 +77,52 @@ export default function FigureNotes2D() {
 
 function FigureNote2D({ shown }: { shown: Shown }) {
   const store = useEditorStore();
-  const { note, at, leaving, quiet } = shown;
+  const invalidate = useThree((s) => s.invalidate);
+  const { note, at, leaving, quiet, magnified } = shown;
   const from = useEditor((s) => s.pdfs.find((p) => p.sha256 === note.sha256)?.name ?? s.pictures.find((p) => p.sha256 === note.sha256)?.name ?? "the figure");
-  const title = figureNoteTitle(from, note.page);
-  // (its structure's menu, where it is right-clicked: as a right-click on the structure gives it)
-  const menu = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (leaving == null) store.getState().askPdfMenu({ id: Math.min(...note.atoms), clientX: e.clientX, clientY: e.clientY, kind: "atom" });
-  };
-  // (the pointer taken on the note alone, never by the HTML it is laid in: that keeps, unseen, below and right of the note's foot, the
-  //  room the note took before it was moved over its structure - figureNotePointer)
-  const pointer = figureNotePointer(leaving != null, quiet);
+  // (its structure's menu, the mark right-clicked: as a right-click on the structure gives it)
+  const onMenu = useCallback(
+    (e: MouseEvent) => {
+      if (leaving == null) store.getState().askPdfMenu({ id: Math.min(...note.atoms), clientX: e.clientX, clientY: e.clientY, kind: "atom" });
+    },
+    [leaving, note, store],
+  );
+  // (what its mark says: nothing - and so no mark, eased out - where it only says quietly where it came from, or is going)
+  const lines = useMemo(() => (quiet || leaving != null ? [] : figureNoteLines(note.unsure)), [quiet, leaving, note.unsure]);
+  // (following its corner as the structure moves, as the magnification mark at that corner does: the two in one row move as one)
+  const group = useRef<THREE.Group>(null);
+  const seen = useRef<{ x: number; y: number } | null>(null);
+  useFrame((_, dt) => {
+    const g = group.current;
+    if (!g) return;
+    const step = Math.min(dt, 1 / 20);
+    const was = seen.current;
+    const near = was != null && Math.abs(was.x - at.x) < 1e-3 && Math.abs(was.y - at.y) < 1e-3;
+    const now = !was || near ? { x: at.x, y: at.y } : { x: follow(was.x, at.x, step, MARK_TAU), y: follow(was.y, at.y, step, MARK_TAU) };
+    if (was && !near) invalidate();
+    seen.current = now;
+    g.position.set(now.x, now.y, 0);
+  });
   return (
-    <group position={[at.x, at.y, 0]}>
-      <PageHtml zIndexRange={[34, 24]} style={{ pointerEvents: pointer.layer }}>
-        <div
-          className="meno-fade-in"
-          style={{
-            transform: "translate(-50%, -100%)",
-            opacity: leaving == null ? 1 : 0,
-            transition: `opacity ${DURATION.base * 1000}ms var(--ease-meno-leave)`,
-            // (where it came from, said quietly: never in the pointer's way)
-            pointerEvents: pointer.note,
-          }}
-          onContextMenu={menu}
-          onPointerDown={(e) => e.button === 2 && e.stopPropagation()}
-          title={title}
-        >
-          {/* (as large as the page draws it: laid out at that size, its words crisp - utils/pageScale `pageSized`) */}
-          <div style={NOTES_SIZED}>
-          {quiet ? (
-            <div className="rounded-full border border-gh-line bg-white/90 px-2 text-[11px] leading-[20px] text-gh-gray shadow-sm whitespace-nowrap">{figureNoteSource(from, note.page)}</div>
-          ) : (
-            <div className="rounded-full border border-gh-line bg-white/90 px-2 text-[11px] leading-[20px] text-gh-gray shadow-sm whitespace-nowrap">{figureNoteText(note.unsure)}</div>
-          )}
-          </div>
-        </div>
-      </PageHtml>
-    </group>
+    <>
+      <group ref={group}>
+        <NotesMark3D notes={lines} inRow={magnified} onMenu={onMenu} />
+      </group>
+      {quiet && (
+        <group position={[at.over.x, at.over.y, 0]}>
+          {/* (where it came from, said quietly: never in the pointer's way) */}
+          <PageHtml zIndexRange={[34, 24]} style={{ pointerEvents: "none" }}>
+            <div
+              className="meno-fade-in"
+              style={{ transform: "translate(-50%, -100%)", opacity: leaving == null ? 1 : 0, transition: `opacity ${DURATION.base * 1000}ms var(--ease-meno-leave)`, pointerEvents: "none" }}
+            >
+              <div style={SOURCE_SIZED}>
+                <div className="rounded-full border border-gh-line bg-white/90 px-2 text-[11px] leading-[20px] text-gh-gray shadow-sm whitespace-nowrap">{figureNoteSource(from, note.page)}</div>
+              </div>
+            </div>
+          </PageHtml>
+        </group>
+      )}
+    </>
   );
 }

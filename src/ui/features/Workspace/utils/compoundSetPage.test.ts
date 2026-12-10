@@ -9,8 +9,12 @@ import { noting } from "./readNotes";
 import { regionText, type CompoundRow } from "./compoundSet";
 import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName, holdsCompounds } from "./compoundSetPage";
 import { partOf } from "../chem/cleanUp";
-import { roomWithNote } from "./figureNotes";
+import { drawnBox } from "../../../../utils/importers";
+import { PORT_PAGE_PX, SET_TOP } from "../workflow/look";
+import { figureNoteShown, figureNotesOf } from "./figureNotes";
 import { atomAs } from "./figures";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
+import { pageLength } from "./pageScale";
 
 const sha = "c".repeat(64);
 const other = "d".repeat(64);
@@ -111,22 +115,39 @@ describe("the set of a PDF's compounds, on the page", () => {
     expect(top(structures[1])).toBeLessThan(bottom(structures[0]));
   });
 
-  it("puts rows read with parts unsure clear of one another with the notes over them: no note over the row above, or the one beside", () => {
+  it("puts rows read with parts unsure as it puts any; each one's mark at its top right clear of the set's name, of the rows beside and above, and of the set's port", () => {
     const { doc, id } = made();
-    // (an ethanol read from a figure, its O unsure: the note over it says so)
+    // (an ethanol read from a figure, its O unsure: its note's mark says so)
     const read = (): Model => {
       const m = ethanol();
       const atoms = m.atoms.map((a) => ({ ...a, seen: { sha256: sha, page: 0, x: a.x, y: a.y, bond: 14.4 } }));
       atoms[2] = { ...atoms[2], unsure: { said: ["Drawn as O"], as: atomAs(atoms[2], m.bonds) } };
       return { atoms, bonds: m.bonds };
     };
-    const rows = ["1", "2", "3", "4"].map((n, k) => row(`read ${n}`, read(), [source(k, n)]));
-    const filled = compoundsFilled(doc, id, rows, new Set());
-    const rooms = held(filled, id).structures.map((ids) => roomWithNote(partOf(filled.model, new Set(ids))));
-    expect(rooms).toHaveLength(4);
-    // (each note wider than its ethanol: the room is the note's)
-    expect(rooms.every((r) => r.x1 - r.x0 > 3)).toBe(true);
-    for (const [i, a] of rooms.entries()) for (const b of rooms.slice(i + 1)) expect(a.x1 <= b.x0 + 1e-9 || b.x1 <= a.x0 + 1e-9 || a.y1 <= b.y0 + 1e-9 || b.y1 <= a.y0 + 1e-9).toBe(true);
+    // (more than a row's width of them: rows above and below, and rows beside)
+    const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
+    const filled = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, read(), [source(k, n)])), new Set());
+    const plain = compoundsFilled(doc, id, numbers.map((n, k) => row(`read ${n}`, ethanol(), [source(k, n)])), new Set());
+    // (laid out just as rows with no notes are: none made room for)
+    expect(figureNotesOf(filled.model).filter(figureNoteShown)).toHaveLength(numbers.length);
+    expect(filled.model.atoms.map((a) => [a.x, a.y])).toEqual(plain.model.atoms.map((a) => [a.x, a.y]));
+    expect(setOf(filled, id)).toMatchObject({ x0: setOf(plain, id).x0, x1: setOf(plain, id).x1, y0: setOf(plain, id).y0, y1: setOf(plain, id).y1 });
+    // (each mark beside its ink's top right corner, its labels and all: its gap out, as wide as it is, its top level with the ink's)
+    const inks = held(filled, id).structures.map((ids) => drawnBox(partOf(filled.model, new Set(ids))));
+    const marks = inks.map((b) => ({ x0: b.maxX + pageLength(NOTES_MARK_GAP_PX), x1: b.maxX + pageLength(NOTES_MARK_GAP_PX + NOTES_MARK_PX), y0: b.maxY - pageLength(NOTES_MARK_PX), y1: b.maxY }));
+    const apart = (a: { x0: number; x1: number; y0: number; y1: number }, b: { x0: number; x1: number; y0: number; y1: number }) => a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+    const set = setOf(filled, id);
+    // (more than one row, and more than one in a row: a mark with rows beside it and above it)
+    expect(new Set(inks.map((b) => b.maxY.toFixed(6))).size).toBeGreaterThan(1);
+    expect(new Set(inks.map((b) => b.maxX.toFixed(6))).size).toBeGreaterThan(1);
+    for (const [i, m] of marks.entries()) {
+      // (inside the frame, under the band its name stands in, and short of its port's ring on its right edge)
+      expect(m.y1).toBeLessThanOrEqual(set.y1 - SET_TOP + 1e-9);
+      expect(m.x1).toBeLessThanOrEqual(set.x1 - pageLength(PORT_PAGE_PX) / 2);
+      // (clear of every other row's ink, and of every other mark)
+      for (const [j, b] of inks.entries()) if (j !== i) expect(apart(m, { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY })).toBe(true);
+      for (const [j, o] of marks.entries()) if (j !== i) expect(apart(m, o)).toBe(true);
+    }
   });
 
   it("keeps its sources when saved and read back; a source whose region does not read is left out and counted", () => {

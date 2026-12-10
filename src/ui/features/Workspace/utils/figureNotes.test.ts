@@ -3,10 +3,9 @@ import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
-import { figureNotePlaces, figureNotePointer, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, roomWithNote, type NotePlaces } from "./figureNotes";
+import { figureNoteLines, figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
-import { pageLength } from "./pageScale";
-import { pageHtmlStyle } from "../components/pageHtmlStyle";
+import { notesTip } from "./molecule3d";
 
 const SHA = "a".repeat(64);
 /** Two structures: an ethanol read from page 3 of a PDF, its O marked unsure, and a methane drawn by hand. */
@@ -32,10 +31,11 @@ describe("the note over a structure read from a figure", () => {
     expect(notes.map((n) => [[...n.atoms], n.sha256, n.page, n.unsure])).toEqual([[[1, 2, 3], SHA, 2, 1]]);
   });
 
-  it("says to check it, and how many parts are unsure; where the pointer is on it, where it was read from and how to say it was checked", () => {
-    expect([figureNoteText(0), figureNoteText(1), figureNoteText(2)]).toEqual(["Read from a figure: check it", "Read from a figure: check it · 1 part unsure", "Read from a figure: check it · 2 parts unsure"]);
+  it("says in its mark's tip to check it, and how many parts are unsure, a line each; where it was read from, quietly and in its menu", () => {
+    expect([figureNoteLines(0), figureNoteLines(1), figureNoteLines(2)]).toEqual([["Read from a figure: check it"], ["Read from a figure: check it", "1 part unsure"], ["Read from a figure: check it", "2 parts unsure"]]);
+    // (the tip's words, as a molecule's in 3D are: a line to a note)
+    expect(notesTip(figureNoteLines(1))).toBe("Read from a figure: check it\n1 part unsure");
     expect([figureNoteSource("paper.pdf", 2), figureNoteSource("figure.png")]).toEqual(["From paper.pdf, p. 3", "From figure.png"]);
-    expect(figureNoteTitle("paper.pdf", 2)).toBe("From paper.pdf, p. 3, read as drawn there. Check it against the figure; right-click it to say it was checked.");
   });
 
   it("is shown over it only while parts of it are unsure: put right, or it said to be checked, one step, it goes - where it came from kept", () => {
@@ -146,35 +146,15 @@ describe("the note over a structure read from a figure", () => {
     expect(shown(half)).toEqual([[3], [5]]);
   });
 
-  it("takes room with its structure, over its ink and about its middle, where it stands at all times: a structure without one takes its ink's", () => {
+  it("stands at its structure's ink's top right corner, its labels and all - its mark beside it; where it came from is said over the ink's middle, half a bond off", () => {
     const m = model();
     const read: Model = { atoms: m.atoms.filter((a) => a.id < 10), bonds: m.bonds };
     const ink = drawnBox(read);
-    const room = roomWithNote(read);
-    const tall = pageLength(22);
-    // (up to the note's top: half a bond over the ink, and its height; down to the ink's foot)
-    expect(room.y1).toBeCloseTo(ink.maxY + NOMINAL_BOND_LENGTH / 2 + tall);
-    expect(room.y0).toBe(ink.minY);
+    // (the O's label reaches past the O itself: the corner is the ink's, not the atoms')
+    expect(ink.maxX).toBeGreaterThan(3);
     const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
-    expect(at.y + tall).toBeLessThanOrEqual(room.y1 + 1e-9);
-    // (as wide as its words - wider than the ethanol - about the ink's middle)
-    expect(room.x1 - room.x0).toBeGreaterThan(pageLength(figureNoteText(1).length * 6));
-    expect((room.x0 + room.x1) / 2).toBeCloseTo((ink.minX + ink.maxX) / 2);
-    // (none over it: put right, or drawn by hand)
-    const sure: Model = { ...read, atoms: read.atoms.map((a) => (a.id === 3 ? { ...a, unsure: undefined } : a)) };
-    const box = drawnBox(sure);
-    expect(roomWithNote(sure)).toEqual({ x0: box.minX, x1: box.maxX, y0: box.minY, y1: box.maxY });
-    const byHand: Model = { atoms: m.atoms.filter((a) => a.id === 10), bonds: [] };
-    const own = drawnBox(byHand);
-    expect(roomWithNote(byHand)).toEqual({ x0: own.minX, x1: own.maxX, y0: own.minY, y1: own.maxY });
-  });
-
-  it("takes the pointer on the note alone, shown and not quiet nor going - never in the HTML it is laid in, so as to leave a set's port beside its structure the press", () => {
-    expect(figureNotePointer(false, false)).toEqual({ layer: "none", note: "auto" });
-    expect(figureNotePointer(false, true)).toEqual({ layer: "none", note: "none" });
-    expect(figureNotePointer(true, false)).toEqual({ layer: "none", note: "none" });
-    // (the HTML the page lays it in, so styled: passing the pointer through - not taking it, as HTML on the page otherwise does)
-    expect(pageHtmlStyle({ style: { pointerEvents: figureNotePointer(false, false).layer } })).toEqual({ pointerEvents: "none" });
-    expect(pageHtmlStyle({})).toEqual({ pointerEvents: "auto" });
+    expect([at.x, at.y]).toEqual([ink.maxX, ink.maxY]);
+    expect(at.over.x).toBeCloseTo((ink.minX + ink.maxX) / 2, 9);
+    expect(at.over.y).toBeCloseTo(ink.maxY + NOMINAL_BOND_LENGTH / 2, 9);
   });
 });

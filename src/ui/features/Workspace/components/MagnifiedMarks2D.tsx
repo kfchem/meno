@@ -3,9 +3,11 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { magnifiedOfAtom, structuresOf } from "../../../../lib/chem/magnified2d";
 import { drawnBox } from "../../../../utils/importers";
-import { follow } from "../../../theme/motion";
+import { DURATION, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
 import type { Model } from "../store/types";
+import { magnifiedMarkShift } from "../utils/cornerMarks";
+import { figureNoteShown, figureNotesKey, figureNotesOf } from "../utils/figureNotes";
 import MagnifiedMark from "./MagnifiedMark";
 import PageHtml from "./PageHtml";
 
@@ -15,7 +17,8 @@ export const MARK_TAU = 0.12;
 /**
  * The marks of the structures in 2D shown magnified (docs/WORKSPACE.md,
  * *Magnified display*): how large each is shown - "150 %" - at its top
- * right, while it is hovered or selected, or its mark is in use.
+ * right, while it is hovered or selected, or its mark is in use; after the
+ * sign of a structure with a notice (FigureNotes2D), the two in one row.
  */
 export default function MagnifiedMarks2D() {
   const model = useEditor((s) => s.model);
@@ -27,16 +30,21 @@ export default function MagnifiedMarks2D() {
       }),
     [model],
   );
+  // (the atoms of the structures with a notice's sign - read from a figure, parts still unsure: worked out again only as those change)
+  const notesKey = useMemo(() => figureNotesKey(model), [model]);
+  const held = useRef<{ key: string; atoms: ReadonlySet<number> } | null>(null);
+  if (held.current?.key !== notesKey) held.current = { key: notesKey, atoms: new Set(figureNotesOf(model).filter(figureNoteShown).flatMap((n) => [...n.atoms])) };
+  const signed = held.current.atoms;
   return (
     <>
       {shown.map((s) => (
-        <MagnifiedMark2D key={[...s.atoms][0]} model={model} k={s.k} atoms={s.atoms} />
+        <MagnifiedMark2D key={[...s.atoms][0]} model={model} k={s.k} atoms={s.atoms} signed={[...s.atoms].some((id) => signed.has(id))} />
       ))}
     </>
   );
 }
 
-function MagnifiedMark2D({ model, k, atoms }: { model: Model; k: number; atoms: ReadonlySet<number> }) {
+function MagnifiedMark2D({ model, k, atoms, signed }: { model: Model; k: number; atoms: ReadonlySet<number>; signed: boolean }) {
   const store = useEditorStore();
   const { invalidate } = useThree();
   const [active, setActive] = useState(false);
@@ -65,7 +73,14 @@ function MagnifiedMark2D({ model, k, atoms }: { model: Model; k: number; atoms: 
   return (
     <group ref={group}>
       <PageHtml zIndexRange={[35, 25]}>
-        <div className="transition-opacity duration-150" style={{ transform: "translate(4px, -100%)", opacity: on ? 1 : 0, pointerEvents: on ? "auto" : "none" }}>
+        <div
+          style={{
+            transform: magnifiedMarkShift(signed),
+            transition: `opacity 150ms var(--ease-meno), transform ${DURATION.base * 1000}ms var(--ease-meno)`,
+            opacity: on ? 1 : 0,
+            pointerEvents: on ? "auto" : "none",
+          }}
+        >
           <MagnifiedMark k={k} onActive={setActive} onSet={(to, gesture) => store.getState().setMagnified([[...atoms][0]], [], to, gesture)} />
         </div>
       </PageHtml>

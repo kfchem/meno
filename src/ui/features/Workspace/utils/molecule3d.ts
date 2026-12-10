@@ -1511,6 +1511,11 @@ const OWN_CHOICE = new Set([HIDDEN_MARK, ADDED_MARK, CCD_HYDROGENS_MARK]);
 export const NOTES_MARK_PX = 10;
 export const NOTES_MARK_GAP_PX = 6;
 
+/** What the mark of a molecule's notes is: the warning sign a compound set's table shows before a row to check (pageGl/icons, workflow/CompoundSetTableBody). */
+export const NOTES_SIGN = "warning";
+/** How large the sign's drawing is, in page pixels: its square, the triangle in it about as wide as the mark (`NOTES_MARK_PX`) - the drawing leaves a little room round it. */
+export const NOTES_SIGN_PX = 12;
+
 /** The words of a molecule's mark (`notesOf`), one line to a note; none, and so no mark, where it says nothing. */
 export function notesTip(notes: readonly string[]): string | null {
   return notes.length ? notes.join("\n") : null;

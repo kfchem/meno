@@ -19,7 +19,7 @@ import { useStyle3D } from "../style3d";
 import { apartFrom, clearOfPort, keptBeside, seenBox } from "./keepInView";
 import { HANDLE_PX } from "./selectionExtent";
 import { MARK_TAU } from "./MagnifiedMarks2D";
-import { GROWN_FROM, MAKE3D_BUTTON_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
+import { GROWN_FROM, MAKE3D_BUTTON_PX, clearOfMarks, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
 import { pageMotion } from "../pageGl/runningTick";
 
 /**
@@ -113,7 +113,9 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
     const moved = Math.hypot(kept.x - nat.x, kept.y - nat.y) + Math.hypot(handle.x - target.handle.x, handle.y - target.handle.y);
     // (and never down onto the port's ring: where the view's edge leaves no room above it, the button is out of view, not on the port)
     const apart = apartFrom(kept, handle, gap, Math.min(1, moved / gap));
-    return clearOfPort(apart, nat, target.port, r + pageLength(PORT_PAGE_PX) / 2 + 4 / z);
+    const port = clearOfPort(apart, nat, target.port, r + pageLength(PORT_PAGE_PX) / 2 + 4 / z);
+    // (nor down onto the marks at a structure's top right - a notice's sign, a magnification mark: just clear above them, as at its own place)
+    return clearOfMarks(port, nat, target.marks, r, zoom);
   };
 
   // (where it first comes into view, there at once: it does not fly in from elsewhere)

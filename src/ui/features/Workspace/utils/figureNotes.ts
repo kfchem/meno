@@ -1,16 +1,16 @@
 /**
- * The notes over structures read from a figure (docs/PDF.md, *Read from a
+ * The notes of structures read from a figure (docs/PDF.md, *Read from a
  * figure*): a structure taken from a PDF's figure, or a picture's, with
- * parts still unsure says so - and to check it - until those are put right
- * or the chemist says it was checked; where it came from is kept with its
- * atoms and said quietly, the pointer on it, and in its menu.
+ * parts still unsure says so - and to check it - by a small mark at its top
+ * right, its words in the mark's tip, until those are put right or the
+ * chemist says it was checked; where it came from is kept with its atoms
+ * and said quietly, the pointer on it, and in its menu.
  */
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
 import type { Model } from "../store/types";
 import { atomAs, bondAs, readMarks } from "./figures";
-import { pageLength } from "./pageScale";
 
 /** A structure read from a figure: its atoms, where it was read from, how many parts of what is not said to be checked of it are still marked unsure, and whether all of it is said to be checked. */
 export type FigureNote = { atoms: ReadonlySet<number>; sha256: string; page?: number; unsure: number; checked: boolean };
@@ -63,47 +63,23 @@ export function figureNotesKey(model: Model): string {
   return parts.join(",");
 }
 
-/** How far over a structure's ink its note stands, in world units: half a bond. */
+/** How far over a structure's ink where it came from is said, quietly, the pointer on it: half a bond. */
 const NOTE_OVER = NOMINAL_BOND_LENGTH / 2;
-/** How tall a note is, in pixels at the page's size: its line of 20 and its border. */
-const NOTE_PX = 22;
-/** About how wide a note's words are, a letter, in pixels at the page's size (11 px type) - a little over, so that the room made for it is enough. */
-const NOTE_LETTER_PX = 7.5;
-/** A note's padding and border, across, in pixels at the page's size. */
-const NOTE_PAD_PX = 18;
 
-/**
- * The room a structure of `model` takes with its note (y up), where the
- * note stands over it at all times (`figureNoteShown`): its ink's box,
- * grown up to the note's top and, about its middle, as wide as the note -
- * as `figureNotePlaces` and the note's size have it. Its ink's box where it
- * has no such note. For structures laid out to carry their notes clear of
- * one another.
- */
-export function roomWithNote(model: Model): { x0: number; x1: number; y0: number; y1: number } {
-  const box = drawnBox(model);
-  let room = { x0: box.minX, x1: box.maxX, y0: box.minY, y1: box.maxY };
-  for (const note of figureNotesOf(model).filter(figureNoteShown)) {
-    const ink = drawnBox({ atoms: model.atoms.filter((a) => note.atoms.has(a.id)), bonds: model.bonds.filter((b) => note.atoms.has(b.a) && note.atoms.has(b.b)) });
-    const mid = (ink.minX + ink.maxX) / 2;
-    const half = pageLength(figureNoteText(note.unsure).length * NOTE_LETTER_PX + NOTE_PAD_PX) / 2;
-    room = { x0: Math.min(room.x0, mid - half), x1: Math.max(room.x1, mid + half), y0: room.y0, y1: Math.max(room.y1, ink.maxY + NOTE_OVER + pageLength(NOTE_PX)) };
-  }
-  return room;
-}
+/** Where a note stands: its structure's ink's top right corner, its labels and all (y up) - its mark beside it - and where it came from is said, over the ink's middle, half a bond off. */
+export type NotePlace = { x: number; y: number; over: { x: number; y: number } };
 
 /** Where notes stood, each with what its place was worked out from: kept between calls of `figureNotePlaces`. */
-export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: { x: number; y: number } }>;
+export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: NotePlace }>;
 
 /**
- * Where each note stands - over the middle of its structure's ink, its labels
- * and all, half a bond off (y up) - by the note's least atom id. Worked out
- * again only for a structure whose atoms have moved or changed since `held`
- * had it: a structure dragged, its note follows it, and only its own; the
- * others stay as they were, not worked out at each frame.
+ * Where each note stands (`NotePlace`), by the note's least atom id. Worked
+ * out again only for a structure whose atoms have moved or changed since
+ * `held` had it: a structure dragged, its note follows it, and only its own;
+ * the others stay as they were, not worked out at each frame.
  */
-export function figureNotePlaces(model: Model, notes: readonly FigureNote[], held: NotePlaces): Map<number, { x: number; y: number }> {
-  const out = new Map<number, { x: number; y: number }>();
+export function figureNotePlaces(model: Model, notes: readonly FigureNote[], held: NotePlaces): Map<number, NotePlace> {
+  const out = new Map<number, NotePlace>();
   if (!notes.length) {
     held.clear();
     return out;
@@ -132,7 +108,7 @@ export function figureNotePlaces(model: Model, notes: readonly FigureNote[], hel
       return void out.set(key, was.at);
     }
     const box = drawnBox({ atoms: atoms[i], bonds: bonds[i] });
-    const at = { x: (box.minX + box.maxX) / 2, y: box.maxY + NOTE_OVER };
+    const at = { x: box.maxX, y: box.maxY, over: { x: (box.minX + box.maxX) / 2, y: box.maxY + NOTE_OVER } };
     held.set(key, { atoms: atoms[i], bonds: bonds[i], from, at });
     out.set(key, at);
   });
@@ -162,32 +138,17 @@ export function readMarksShown(model: Model, marks: ReturnType<typeof readMarks>
   };
 }
 
-/** Whether a structure read from a figure has its note over it at all times: while parts of it not said to be checked are still unsure. Else where it came from is said only with the pointer on it, and in its menu. */
+/** Whether a structure read from a figure has its note's mark at all times: while parts of it not said to be checked are still unsure. Else where it came from is said only with the pointer on it, and in its menu. */
 export function figureNoteShown(note: FigureNote): boolean {
   return !note.checked && note.unsure > 0;
 }
 
-/**
- * Where a structure's note takes the pointer, as its HTML is laid: on the note alone, as it is shown and not quiet nor going (`note`) -
- * never in the HTML the page lays it in (`layer`). That is laid from the note's foot, and the note moved up and left of it over its
- * structure, so it keeps, below and right of the foot, the room the note took before it was moved: taking the pointer, it would take,
- * unseen, the press meant for what lies there - a set's port beside a structure in the set.
- */
-export function figureNotePointer(leaving: boolean, quiet: boolean): { layer: "none"; note: "auto" | "none" } {
-  return { layer: "none", note: !leaving && !quiet ? "auto" : "none" };
-}
-
-/** What a structure's note says: that it was read from a figure, to be checked - and how many of its parts are still unsure. */
-export function figureNoteText(unsure: number): string {
-  return `Read from a figure: check it${unsure ? ` · ${unsure} ${unsure === 1 ? "part" : "parts"} unsure` : ""}`;
+/** What a structure's note says, in its mark's tip, a line to a note (utils/molecule3d `notesTip`): that it was read from a figure, to be checked - and how many of its parts are still unsure. */
+export function figureNoteLines(unsure: number): string[] {
+  return ["Read from a figure: check it", ...(unsure ? [`${unsure} ${unsure === 1 ? "part" : "parts"} unsure`] : [])];
 }
 
 /** Where a structure read from a figure came from, as said quietly with the pointer on it and in its menu. */
 export function figureNoteSource(from: string, page?: number): string {
   return `From ${from}${page != null ? `, p. ${page + 1}` : ""}`;
-}
-
-/** What a structure's note says where the pointer is on it: where it was read from, and how to say it was checked. */
-export function figureNoteTitle(from: string, page?: number): string {
-  return `${figureNoteSource(from, page)}, read as drawn there. Check it against the figure; right-click it to say it was checked.`;
 }

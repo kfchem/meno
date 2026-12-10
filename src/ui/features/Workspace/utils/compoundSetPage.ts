@@ -9,7 +9,7 @@
 import { readRef } from "../../../../lib/chem/reference";
 import { appendModel, type WorkspaceDocument } from "../document";
 import type { CompoundSource, Member, Model, WorkflowSet } from "../store/types";
-import { drawnBox } from "../../../../utils/importers";
+import { boxOf } from "../chem/make3d";
 import { partOf } from "../chem/cleanUp";
 import { setMembers, structureMember } from "../workflow/entries";
 import { framesFitted } from "../workflow/fitFrames";
@@ -18,7 +18,6 @@ import { BETWEEN, CARD_H, CARD_W, SET_PAD, SET_TOP } from "../workflow/look";
 import { addSet } from "../workflow/model";
 import { laidOut, LEAST_W, numberedApart, ROW_MOST } from "../workflow/run";
 import { sameSources, type CompoundRow } from "./compoundSet";
-import { roomWithNote } from "./figureNotes";
 
 /** What the set of a PDF's compounds is named: by its PDF. */
 export const compoundsName = (pdfName: string): string => `Compounds of ${pdfName}`;
@@ -113,11 +112,12 @@ export function compoundsFilled(doc: WorkspaceDocument, id: number, rows: readon
   let next: WorkspaceDocument = { ...doc, sets: (doc.sets ?? []).map((b) => (b.id === id ? { ...b, members: kept } : b)) };
   if (fresh.length) {
     // (below what it holds now - its frame's top where it holds nothing - in rows no wider than a result set's, or the set is;
-    //  each taking its ink's room and its note's, where one stands over it: no note over the row above or the one beside)
-    const rooms = fresh.map((r) => ({ ...roomWithNote(r.model), chip: 0 }));
+    //  a note's mark at a row's top right stands in the gap beside it, clear of the row beside and of the one above)
+    const boxes = fresh.map((r) => boxOf(r.model));
+    const rooms = boxes.map((b) => ({ ...b, chip: 0 }));
     const lay = laidOut(rooms, LEAST_W, Math.max(ROW_MOST, set.x1 - set.x0 - 2 * SET_PAD, ...rooms.map((r) => r.x1 - r.x0)));
     const held = setMembers(next, { ...set, members: kept }).structures.flat();
-    const lowest = held.length ? drawnBox(partOf(next.model, new Set(held))).minY : null;
+    const lowest = held.length ? boxOf(partOf(next.model, new Set(held))).y0 : null;
     // (laid out from its frame's top, under its name: so its first row's top a row's gap under the lowest it holds)
     const top = lowest != null && Number.isFinite(lowest) ? lowest - BETWEEN + SET_TOP : set.y1;
     const at = lay.at.map((p) => ({ x: set.x0 + p.x, y: top + p.y }));

@@ -1645,7 +1645,18 @@ object is shown.
   press on it opens the same choices and *Back to 100 %*, and a drag along
   it sets the magnification freely, 25 % to 400 % - doubling every 120
   pixels to the right, halving to the left, in whole percents - eased as
-  it goes, one step to undo when let go.
+  it goes, one step to undo when let go. It stands on the top edge's
+  level, 4 screen pixels right of the corner. Where the object also has a
+  notice - a molecule's notes, or a structure read from a figure with
+  parts unsure - the two stand in one row, the notice's warning sign first:
+  the sign rises from beside the corner into the mark's row, its middle
+  level with the mark's, and the mark stands past it by the sign's room
+  (16 page pixels) and its own 4 screen pixels, neither over the other at
+  any zoom (`utils/cornerMarks`). The sign stands there for as long as the
+  object is shown magnified, whether or not the mark shows, and eases
+  there and back as the magnification is set or put back to 100 %. The
+  selection's 3D button keeps clear above the row (EDITOR-2D.md, *What is
+  done to a selection*).
 
 **Built in one pull request, in two stages**: first molecules in 3D (the
 transform after `solidOf`, the page's boxes, the menu and the mark, export),
@@ -2548,13 +2559,24 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   opened from says of its entries and its convergence. On the canvas
   these rest as one small mark beside the molecule's top right corner -
   clear of a set's name over it and of its atoms - however many there
-  are - the 2D marks' ring (`MarkBoxes2D`), drawn with the page and scaled
-  with it, easing in as they come and out as they go - and their words,
-  one line to each, show only while the pointer rests on the mark, in the
-  page's tip (`PageTip`) over the mark - under it only where there is
-  no room over it in the view - never as the molecule itself is pointed at; a
-  screen reader reads them at rest (`components/NotesMark3D`; the
-  maintainer, 2026-11-25). None where there is nothing to say. Every
+  are: the warning sign a compound set's table shows before a row to
+  check (a triangle with "!", `NOTES_SIGN`; PDF.md, *A PDF's compounds as
+  a set*), in the same accent colour, drawn by WebGL with the page
+  (`PageIcons`) and scaled with it, easing in as they come and out as
+  they go - and their words, one line to each, show only while the
+  pointer rests on the mark, in the page's tip (`PageTip`) over the mark -
+  under it only where there is no room over it in the view - never as the
+  molecule itself is pointed at; a screen reader reads them at rest
+  (`components/NotesMark3D`; the maintainer, 2026-11-25). The mark takes
+  the pointer in a round a little wider than itself, as one of the page's
+  regions (`usePageHits`, read where the mark stands as the pointer asks,
+  since it rides beside the molecule frame by frame): under a set's port,
+  so that a port beside it is pressed, never the mark; over a set's tab and
+  edges; after the drawing - an atom under it is pointed at first. Where the
+  molecule is shown magnified, the sign stands in the magnification mark's
+  row, before it, the two side by side (*Magnified display*). A structure
+  in 2D read from a figure with parts unsure has the same mark (PDF.md,
+  *Read from a figure*). None where there is nothing to say. Every
   picture made of it (SVG, PNG, EMF) says them over it in words, centred
   over its highest atom, moved up or sideways only as far as it must to
   stand clear of a measurement's value (*Measurements*, above).

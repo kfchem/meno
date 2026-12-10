@@ -14,7 +14,10 @@ import type { Model } from "../store/types";
 import { pageLength } from "../utils/pageScale";
 import { SET_PAD } from "../workflow/look";
 import { labelReach, selectionFrame } from "../workflow/selectionSet";
-import { GROWN_FROM, MAKE3D_BUTTON_PX, MARK_HIGH_PX, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
+import { GROWN_FROM, MAKE3D_BUTTON_PX, MARK_HIGH_PX, clearOfMarks, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
+import { cornerMarksReach, signLift } from "../utils/cornerMarks";
+import { atomAs } from "../utils/figures";
+import { NOTES_MARK_PX } from "../utils/molecule3d";
 import { SPRING_POP } from "../../../theme/motion";
 import { HANDLE_ABOVE, handleOf, selectionExtent } from "./selectionExtent";
 
@@ -45,6 +48,14 @@ function phenol(k: number) {
   return { model, layout, labels: labelReach(layout, laid, opts) };
 }
 
+/** `model` read from a figure, its O (id 7) marked unsure: a notice's sign at its top right (FigureNotes2D). */
+function readWithUnsureO(model: Model): Model {
+  const atoms = model.atoms.map((a) => ({ ...a, seen: { sha256: "e".repeat(64), page: 0, x: a.x, y: a.y, bond: 14.4 } }));
+  const o = atoms.findIndex((a) => a.id === 7);
+  atoms[o] = { ...atoms[o], unsure: { said: ["Drawn as O"], as: atomAs(atoms[o], model.bonds) } };
+  return { ...model, atoms } as Model;
+}
+
 describe("the 3D button of a selection: where it stands", () => {
   it("level with the turn handle and over the port, for a benzene selected whole: worked out by hand", () => {
     const ring = benzene(1);
@@ -52,7 +63,7 @@ describe("the 3D button of a selection: where it stands", () => {
     // (the port: the rightmost atom, half a bond more; the handle: three quarters of a bond over the top atom)
     expect(at.x).toBeCloseTo(L * Math.sin(Math.PI / 3) + L / 2, 9);
     expect(at.y).toBeCloseTo(L + 0.75 * L, 9);
-    expect(at.markTop).toBeNull();
+    expect(at.marks).toEqual([]);
     // (and by the very functions the handle and the port are placed by)
     const all = new Set([1, 2, 3, 4, 5, 6]);
     expect(at.x).toBe(selectionFrame(ring, all, [], new Set(), STYLE_3D, {}, {})!.x1);
@@ -84,9 +95,9 @@ describe("the 3D button of a selection: where it stands", () => {
   it("stands where it stood before only whole structures showed it: one benzene, and two, each selected whole", () => {
     // (the numbers the function gave for these selections when any part showed the button too)
     expect(L).toBe(1.8);
-    expect(make3dButtonAt(benzene(1), [1, 2, 3, 4, 5, 6], NOTHING_ELSE)).toMatchObject({ x: 2.45884572681199, y: 3.1500000000000004, markTop: null });
+    expect(make3dButtonAt(benzene(1), [1, 2, 3, 4, 5, 6], NOTHING_ELSE)).toMatchObject({ x: 2.45884572681199, y: 3.1500000000000004, marks: [] });
     const two = joined(benzene(1, 0, 0), benzene(21, -4 * L, 2 * L));
-    expect(make3dButtonAt(two, [1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26], NOTHING_ELSE)).toMatchObject({ x: 2.45884572681199, y: 6.75, markTop: null });
+    expect(make3dButtonAt(two, [1, 2, 3, 4, 5, 6, 21, 22, 23, 24, 25, 26], NOTHING_ELSE)).toMatchObject({ x: 2.45884572681199, y: 6.75, marks: [] });
   });
 
   it("for two structures selected whole: over the port right of the right one, level with the handle over the higher", () => {
@@ -114,13 +125,79 @@ describe("the 3D button of a selection: where it stands", () => {
     // (its foot over the ink's top as the page draws it)
     expect(at.y - R).toBeGreaterThan(layout.bounds.max.y);
     // (the mark stands on the top edge the mark is put by)
-    expect(at.markTop).toBeCloseTo(drawnBox(model).maxY, 9);
+    expect(at.marks).toHaveLength(1);
+    expect(at.marks[0]).toMatchObject({ magnified: true, signed: false });
+    expect(at.marks[0].top).toBeCloseTo(drawnBox(model).maxY, 9);
     // (close in, the mark is short on the page: the button stays level with the handle; far out, the mark is tall: just clear above it)
     expect(make3dButtonHigh(at, R, 100)).toBe(at.y);
     const far = 10;
     const up = make3dButtonHigh(at, R, far);
     expect(up).toBeGreaterThan(at.y);
-    expect(up - R).toBeCloseTo(at.markTop! + (MARK_HIGH_PX + 1) / far, 9);
+    expect(up - R).toBeCloseTo(at.marks[0].top + (MARK_HIGH_PX + 1) / far, 9);
+  });
+
+  it("with a notice (read from a figure, a part unsure): its sign hangs beside the corner, under its top - the button stays level with the handle at every zoom, clear above the sign", () => {
+    const { model, labels } = phenol(1);
+    const read = readWithUnsureO(model);
+    const at = make3dButtonAt(read, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
+    const top = drawnBox(read).maxY;
+    expect(at.marks).toHaveLength(1);
+    expect(at.marks[0]).toMatchObject({ magnified: false, signed: true });
+    expect(at.marks[0].top).toBeCloseTo(top, 9);
+    // (known answer: three quarters of a bond over the ring's top atoms - its foot half a bond over the top edge, the sign's own top,
+    //  at every zoom: the sign hangs under that edge, scaled with the page as the button is)
+    expect(at.y).toBeCloseTo(L * Math.sin(Math.PI / 3) + 0.75 * L, 9);
+    for (const zoom of [0.5, 2, 10, 40, 200]) expect(make3dButtonHigh(at, R, zoom)).toBe(at.y);
+    expect(at.y - R - top).toBeGreaterThan(pageLength(NOTES_MARK_PX));
+    // (brought down into the view by its top edge, it comes no lower than just clear above the sign: its foot a screen pixel over
+    //  the top edge - and no higher than its own place)
+    const zoom = 20;
+    const down = clearOfMarks({ x: at.x, y: top }, { x: at.x, y: at.y }, at.marks, R, zoom);
+    expect(down.x).toBe(at.x);
+    expect(down.y - R).toBeCloseTo(top + 1 / zoom, 9);
+    expect(clearOfMarks({ x: at.x, y: at.y - 0.01 }, { x: at.x, y: at.y }, at.marks, R, zoom)).toEqual({ x: at.x, y: at.y - 0.01 });
+    // (none: where it is brought to)
+    expect(clearOfMarks({ x: at.x, y: top }, { x: at.x, y: at.y }, [], R, zoom)).toEqual({ x: at.x, y: top });
+  });
+
+  it("with a notice and shown at 150 %: the sign and the magnification mark in one row over the corner, the button just clear above the row where it would reach it", () => {
+    const { model, labels } = phenol(1.5);
+    const read = readWithUnsureO(model);
+    const at = make3dButtonAt(read, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
+    const top = drawnBox(read).maxY;
+    expect(at.marks).toHaveLength(1);
+    expect(at.marks[0]).toMatchObject({ magnified: true, signed: true });
+    // (close in, the row is short on the page: level with the handle)
+    expect(make3dButtonHigh(at, R, 100)).toBe(at.y);
+    // (far out, the row is tall: its head the magnification mark's, 20 screen pixels - the sign in the row, its middle level with the
+    //  mark's, reaches 10 screen pixels and half its own height up - and the button's foot a screen pixel over it)
+    const far = 10;
+    expect(signLift(far, 1)).toBeLessThan(MARK_HIGH_PX / far);
+    expect(make3dButtonHigh(at, R, far) - R).toBeCloseTo(top + (MARK_HIGH_PX + 1) / far, 9);
+    // (very close in, the sign - scaled with the page - is the taller of the two: the head is its own)
+    const close = 80;
+    expect(cornerMarksReach(at.marks[0], close)!.head - top).toBeCloseTo(MARK_HIGH_PX / 2 / close + pageLength(NOTES_MARK_PX) / 2, 9);
+    expect(cornerMarksReach(at.marks[0], close)!.head - top).toBeGreaterThan(MARK_HIGH_PX / close);
+    // (and of a structure without its notice: just the magnification mark, as before)
+    const sure = make3dButtonAt(model, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
+    expect(sure.marks[0]).toMatchObject({ magnified: true, signed: false });
+    expect(make3dButtonHigh(sure, R, far)).toBeCloseTo(make3dButtonHigh(at, R, far), 9);
+  });
+
+  it("clear above each structure's marks where several are selected: moved past a lower one onto a higher, past that too", () => {
+    const zoom = 5;
+    const marks = [
+      { top: 0, magnified: true, signed: false },
+      { top: MARK_HIGH_PX / zoom + R, magnified: true, signed: true },
+    ];
+    const up = make3dButtonHigh({ y: 0, marks }, R, zoom);
+    const head = cornerMarksReach(marks[1], zoom)!.head;
+    expect(up).toBeCloseTo(head + 1 / zoom + R, 9);
+    // (clear of both)
+    for (const m of marks) {
+      const r = cornerMarksReach(m, zoom)!;
+      expect(up - R > r.head || up + R < r.foot).toBe(true);
+    }
   });
 
   it("takes the pointer over the whole of itself, where it is shown, and nowhere else", () => {
