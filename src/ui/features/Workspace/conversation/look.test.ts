@@ -56,7 +56,7 @@ function page() {
         ...[0, 1, 2, 3, 4, 5].map((k) => ({ id: 10 + k, el: "C", x: 400 + L * Math.cos((k * Math.PI) / 3), y: L * Math.sin((k * Math.PI) / 3), r: 0.3 })),
       ],
       bonds: [
-        { id: 7, a: 2, b: 1, order: 1 as const, stereo: "wedge" as const },
+        { id: 7, a: 2, b: 1, order: 1 as const, stereo: "up" as const },
         { id: 8, a: 2, b: 3, order: 1 as const },
         { id: 9, a: 2, b: 4, order: 1 as const },
         { id: 16, a: 4, b: 5, order: 2 as const },
@@ -185,7 +185,7 @@ describe("look in a turn", () => {
     doc.edit("may not read", (d) => updateConversation(d, 1, { rights: { read: false, propose: true } }));
     const seeing = scriptedModel(replies, "scripted-test-model", true);
     await runTurn({ doc, calls: store.getState(), id: 1, words: "Look", connection: seeing, turn: "t2", look });
-    expect(c().said.filter((x) => x.by === "tool").at(-1)).toMatchObject({ ok: false, answer: "This conversation may not read the page" });
+    expect(c().said.filter((x) => x.by === "tool").pop()).toMatchObject({ ok: false, answer: "This conversation may not read the page" });
     expect(looked).toBe(0);
   });
 
