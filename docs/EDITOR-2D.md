@@ -2579,7 +2579,12 @@ All hover-based, as above.
       beside it - is a round curl beside the bond, about as big as a label,
       with no corner in it;
     - its line is a bond's; its head small and barbed, the drawing style's
-      (*Electron-pushing arrows*: head length, width and notch). It is in
+      (*Electron-pushing arrows*: head length, width and notch), sitting
+      on the curve's last stretch: its point at the curve's end, the middle
+      of its back on the curve. The line runs on into the head with no gap
+      and no corner - it ends on the middle of the head's back going the
+      way the head points, bending the one way the curve bends right up to
+      it - on the canvas, in a picture and in an Office copy alike. It is in
       the bonds' ink, unless it is given a colour of its own from its menu
       (*Colour…*).
 
