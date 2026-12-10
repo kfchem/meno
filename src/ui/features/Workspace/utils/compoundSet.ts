@@ -180,6 +180,33 @@ export const rowNumbers = (sources: readonly CompoundSource[]): string[] => [...
 /** A row's pages, from 1, each once, in the order of its sources. */
 export const rowPages = (sources: readonly CompoundSource[]): number[] => [...new Set(sources.flatMap((s) => sourcePage(s) ?? []))];
 
+/** Numbers as a reader orders them: by the numbers in them, then their letters - 2 before 10, 4a before 4b before 5. */
+const naturally = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+
+/** A row's number as its rows are put in order by number: the first of its numbers in that order (`naturally`) - none where it has none. */
+export function rowNumberKey(sources: readonly CompoundSource[]): string | null {
+  const numbers = rowNumbers(sources);
+  return numbers.length ? numbers.reduce((a, b) => (naturally(b, a) < 0 ? b : a)) : null;
+}
+
+/**
+ * A row's place in its PDF as its rows are put in order by where they are
+ * drawn: the first page that draws it, then where on that page - top down,
+ * then left to right, to a tenth of a point - as one number to order by;
+ * none where no source names a place.
+ */
+export function rowPlaceKey(sources: readonly CompoundSource[]): number | null {
+  let first: number | null = null;
+  for (const s of sources) {
+    const r = regionOf(s.at);
+    if (!r) continue;
+    const tenth = (v: number) => Math.min(99_999, Math.max(0, Math.round(v * 10)));
+    const key = (r.page + 1) * 1e10 + tenth(r.box[1]) * 1e5 + tenth(r.box[0]);
+    if (first == null || key < first) first = key;
+  }
+  return first;
+}
+
 /** Pages as a row says them: "p. 3", "p. 3 · also p. 7, p. 12". */
 export function pagesSaid(pages: readonly number[]): string {
   if (!pages.length) return "";

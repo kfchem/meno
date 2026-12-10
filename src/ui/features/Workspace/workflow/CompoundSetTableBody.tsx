@@ -17,10 +17,12 @@ import { lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
 import { chooseRows } from "./setTable";
+import { COMPOUND_ORDER, compoundOrder, orderPressed, type CompoundColumn, type CompoundOrder } from "./compoundOrder";
+import SortChevron from "./SortChevron";
 
 /** How tall a row is, in px: room for a structure drawn small, and the caption that numbers it. */
 export const COMPOUND_ROW_PX = 64;
-/** How tall the line over each group of rows is, in px - those to check, and the rest. */
+/** How tall the line of the columns' names is, in px. */
 const HEAD_PX = 24;
 /** How many rows are drawn beyond those in view, each way: none blank as it scrolls. */
 const BEYOND = 4;
@@ -81,11 +83,14 @@ function CaptionPicture({ source, onShow }: { source: CompoundSource; onShow: (p
  * A PDF's compounds read as a table in the column (docs/PDF.md, *A PDF's
  * compounds as a set*): a row for each structure the set holds - its
  * numbers as the PDF prints them (their captions' pictures), its drawing as
- * it is on the page now, its SMILES, and the pages that draw it - those to
- * check first, each saying why. A number, or a page, pressed shows that
- * place in the PDF, marked a moment. Rows are chosen as in any of the
- * column's tables, and *Copy* puts those chosen - or all - on the
- * clipboard as text: number, SMILES and page.
+ * it is on the page now, its SMILES, and the pages that draw it; one to
+ * check marked by the warning sign before its number, why in its tip. In
+ * number order as it opens (`COMPOUND_ORDER`); a column's name pressed puts
+ * the rows in its order, up, and pressed again, down (./compoundOrder). A
+ * number, or a page, pressed shows that place in the PDF, marked a moment.
+ * Rows are chosen as in any of the column's tables, and *Copy* puts those
+ * chosen - or all - on the clipboard as text, in the table's order: number,
+ * SMILES and page.
  */
 export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   const store = useEditorStore();
@@ -106,26 +111,10 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
       return { at, ids, part, key: drawingKey(model, ids), sources, smiles: drawnSmiles(part), check: toCheck(sources, unsure) };
     });
   }, [store, model, set]);
-  // (those to check first, then the rest, each in the set's order)
-  const checking = useMemo(() => rows.filter((r) => r.check), [rows]);
-  const rest = useMemo(() => rows.filter((r) => !r.check), [rows]);
-  const sorted = useMemo(() => [...checking, ...rest], [checking, rest]);
-  const items = useMemo(
-    () => [
-      ...(checking.length ? [{ head: `To check (${checking.length})` } as const, ...checking.map((r) => ({ row: r }))] : []),
-      ...(rest.length ? [...(checking.length ? [{ head: `Read (${rest.length})` } as const] : []), ...rest.map((r) => ({ row: r }))] : []),
-    ],
-    [checking, rest],
-  );
-  const tops = useMemo(() => {
-    let y = 0;
-    return items.map((it) => {
-      const top = y;
-      y += "head" in it ? HEAD_PX : COMPOUND_ROW_PX;
-      return top;
-    });
-  }, [items]);
-  const height = items.length ? tops[tops.length - 1] + ("head" in items[items.length - 1] ? HEAD_PX : COMPOUND_ROW_PX) : 0;
+  // (in the order of a column, as its name was last pressed - by number as it opens)
+  const [order, setOrder] = useState<CompoundOrder>(COMPOUND_ORDER);
+  const sorted = useMemo(() => compoundOrder(rows, order).map((k) => rows[k]), [rows, order]);
+  const height = sorted.length * COMPOUND_ROW_PX;
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const anchor = useRef<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -138,7 +127,9 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
     setView({ top: body.scrollTop, height: body.clientHeight });
     return () => seen.disconnect();
   }, [body]);
-  const inView = items.flatMap((it, i) => (tops[i] + COMPOUND_ROW_PX * (BEYOND + 1) >= view.top && tops[i] <= view.top + view.height + COMPOUND_ROW_PX * BEYOND ? [{ it, i }] : []));
+  const first = Math.max(0, Math.floor(view.top / COMPOUND_ROW_PX) - BEYOND);
+  const last = Math.min(sorted.length, Math.ceil((view.top + view.height) / COMPOUND_ROW_PX) + BEYOND);
+  const inView = sorted.slice(first, last).map((row, j) => ({ row, i: first + j }));
   const name = setName(set, steps);
   const style = styleOf(docStyle);
   const grid = "minmax(6rem, auto) 7.5rem minmax(10rem, 1fr) minmax(6rem, auto)";
@@ -188,7 +179,6 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
       <div className="h-9 shrink-0 flex items-center gap-2 px-3 border-b border-gh-line">
         <span className="flex-1 min-w-0 truncate text-gh-gray" title={unreadTitle ?? name}>
           {chosen.size ? `${chosen.size.toLocaleString("en-US")} of ${n.toLocaleString("en-US")} chosen` : `${n.toLocaleString("en-US")} ${n === 1 ? "compound" : "compounds"}`}
-          {checking.length ? ` · ${checking.length.toLocaleString("en-US")} to check` : ""}
           {reading ? ` · ${reading}` : ""}
           {unread ? ` · ${unread}` : ""}
         </span>
@@ -200,73 +190,83 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
       <div ref={setBody} onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })} className="flex-1 min-h-0 overflow-auto">
         <div role="grid" aria-label={name} aria-rowcount={n + 1} className="w-max min-w-full">
           <div role="row" className="sticky top-0 z-10 grid pr-3 bg-white border-b border-gh-line text-gh-gray" style={{ gridTemplateColumns: grid, height: HEAD_PX }}>
-            {[
-              { name: "Number", title: "Its numbers as the PDF prints them: press one to see it there" },
-              { name: "Structure", title: "Its drawing, as it is on the page" },
-              { name: "SMILES", title: "As Meno writes it from the drawing" },
-              { name: "Source", title: "The pages that draw it: press one to see it there" },
-            ].map((h) => (
-              <div key={h.name} role="columnheader" title={h.title} className="min-w-0 px-2 flex items-center whitespace-nowrap">
-                {h.name}
-              </div>
-            ))}
-          </div>
-          <div className="relative" style={{ height }}>
-            {inView.map(({ it, i }) =>
-              "head" in it ? (
-                <div key={`head-${it.head}`} className="absolute inset-x-0 px-2 flex items-end pb-1 text-gh-gray" style={{ top: tops[i], height: HEAD_PX }}>
-                  {it.head}
+            {(
+              [
+                { name: "Number", by: "number", title: "Its numbers as the PDF prints them, in their order: press one to see it there" },
+                { name: "Structure", by: null, title: "Its drawing, as it is on the page" },
+                { name: "SMILES", by: "smiles", title: "As Meno writes it from the drawing" },
+                { name: "Source", by: "source", title: "The pages that draw it, in their order and by place on the page: press one to see it there" },
+              ] as { name: string; by: CompoundColumn | null; title: string }[]
+            ).map((h) => {
+              const on = h.by != null && order.by === h.by;
+              return h.by == null ? (
+                <div key={h.name} role="columnheader" title={h.title} className="min-w-0 px-2 flex items-center whitespace-nowrap">
+                  {h.name}
                 </div>
               ) : (
-                <div
-                  key={it.row.at}
-                  role="row"
-                  aria-selected={chosen.has(it.row.at)}
-                  onClick={(e) => choose(it.row, e)}
-                  className={clsx("absolute inset-x-0 grid pr-3 cursor-default select-none border-b border-gh-line/40", chosen.has(it.row.at) ? "bg-gh-base" : "hover:bg-gh-base/60")}
-                  style={{ gridTemplateColumns: grid, height: COMPOUND_ROW_PX, top: tops[i] }}
-                >
-                  <div role="gridcell" className="min-w-0 px-2 flex items-center gap-1">
-                    {it.row.check && (
-                      <span title={`To check: ${it.row.check}`} className="shrink-0">
-                        <ExclamationTriangleIcon className="h-3.5 w-3.5 text-accel-accent" />
-                      </span>
-                    )}
-                    {/* (each number once - the first place that prints it) */}
-                    {[...new Map(it.row.sources.filter((s) => s.label).map((s) => [s.label!, s])).values()].slice(0, 3).map((s) => (
-                      <CaptionPicture key={`${s.at}|${s.label}`} source={s} onShow={showSource(s)} />
-                    ))}
-                  </div>
-                  <div role="gridcell" className="min-w-0 p-1 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: structurePicture(`${it.row.key}|${JSON.stringify(docStyle)}|${aromaticEnabled}`, it.row.part, { aromaticEnabled, aromaticRings }, style) }} />
-                  <div role="gridcell" className="min-w-0 px-2 flex items-center">
-                    <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={it.row.smiles}>
-                      {it.row.smiles}
-                    </span>
-                  </div>
-                  <div role="gridcell" className="min-w-0 px-2 flex items-center flex-wrap gap-x-1 whitespace-nowrap">
-                    {rowPages(it.row.sources).map((page, k) => {
-                      const s = it.row.sources.find((x) => regionOf(x.at)?.page === page - 1)!;
-                      const r = regionOf(s.at)!;
-                      return (
-                        <span key={page}>
-                          {k === 1 ? "· also " : k > 1 ? ", " : ""}
-                          <button
-                            title={`Show it on p. ${page} of the PDF`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              show(r.pdf, r.page, r.box as Box);
-                            }}
-                            className="underline decoration-gh-line underline-offset-2 transition-colors duration-150 ease-meno hover:text-gh-black hover:decoration-gh-black"
-                          >
-                            {`p. ${page}`}
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
+                <div key={h.name} role="columnheader" aria-sort={on ? (order.down ? "descending" : "ascending") : "none"} className="min-w-0">
+                  <button
+                    title={h.title}
+                    onClick={() => setOrder(orderPressed(order, h.by!))}
+                    className={clsx("w-full h-full px-2 flex items-center gap-0.5 whitespace-nowrap hover:text-gh-black transition-colors duration-150 ease-meno", on && "text-gh-black")}
+                  >
+                    <span className="truncate">{h.name}</span>
+                    <SortChevron sorted={on} down={order.down} />
+                  </button>
                 </div>
-              ),
-            )}
+              );
+            })}
+          </div>
+          <div className="relative" style={{ height }}>
+            {inView.map(({ row, i }) => (
+              <div
+                key={row.at}
+                role="row"
+                aria-selected={chosen.has(row.at)}
+                onClick={(e) => choose(row, e)}
+                className={clsx("absolute inset-x-0 grid pr-3 cursor-default select-none border-b border-gh-line/40", chosen.has(row.at) ? "bg-gh-base" : "hover:bg-gh-base/60")}
+                style={{ gridTemplateColumns: grid, height: COMPOUND_ROW_PX, top: i * COMPOUND_ROW_PX }}
+              >
+                <div role="gridcell" className="min-w-0 px-2 flex items-center gap-1">
+                  {row.check && (
+                    <span title={`To check: ${row.check}`} className="shrink-0">
+                      <ExclamationTriangleIcon className="h-3.5 w-3.5 text-accel-accent" />
+                    </span>
+                  )}
+                  {/* (each number once - the first place that prints it) */}
+                  {[...new Map(row.sources.filter((s) => s.label).map((s) => [s.label!, s])).values()].slice(0, 3).map((s) => (
+                    <CaptionPicture key={`${s.at}|${s.label}`} source={s} onShow={showSource(s)} />
+                  ))}
+                </div>
+                <div role="gridcell" className="min-w-0 p-1 flex items-center justify-center overflow-hidden" dangerouslySetInnerHTML={{ __html: structurePicture(`${row.key}|${JSON.stringify(docStyle)}|${aromaticEnabled}`, row.part, { aromaticEnabled, aromaticRings }, style) }} />
+                <div role="gridcell" className="min-w-0 px-2 flex items-center">
+                  <span className="break-all line-clamp-3 font-mono text-[11px] leading-[14px]" title={row.smiles}>
+                    {row.smiles}
+                  </span>
+                </div>
+                <div role="gridcell" className="min-w-0 px-2 flex items-center flex-wrap gap-x-1 whitespace-nowrap">
+                  {rowPages(row.sources).map((page, k) => {
+                    const s = row.sources.find((x) => regionOf(x.at)?.page === page - 1)!;
+                    const r = regionOf(s.at)!;
+                    return (
+                      <span key={page}>
+                        {k === 1 ? "· also " : k > 1 ? ", " : ""}
+                        <button
+                          title={`Show it on p. ${page} of the PDF`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            show(r.pdf, r.page, r.box as Box);
+                          }}
+                          className="underline decoration-gh-line underline-offset-2 transition-colors duration-150 ease-meno hover:text-gh-black hover:decoration-gh-black"
+                        >
+                          {`p. ${page}`}
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

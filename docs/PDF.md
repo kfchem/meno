@@ -2679,14 +2679,26 @@ any set of structures is.
   - the pages that draw it: "p. 3 · also p. 7".
 
   A number, or a page, pressed shows that place in the PDF in the column,
-  marked a moment, as a compound's card does. Rows to check come first,
-  each with a mark saying why on hover: a number the PDF sets under two
-  different structures, a number whose caption names another number with
-  it ("4a,b": its picture the whole line), or a part of the drawing Meno
-  did not read with certainty (its notes on the page say which). Rows are chosen as in any
-  of the column's tables, and *Copy* puts those chosen - *Copy all* where
-  none is - on the clipboard as text, a line each under a line naming the
-  columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
+  marked a moment, as a compound's card does. The table opens in number
+  order, as a reader orders numbers - 2 before 10, 4a before 4b before 5,
+  a row by the first of its numbers in that order - with any row that has
+  no number after the rest (`COMPOUND_ORDER`, the one place that sets
+  it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
+  rows in its order, up, and pressed again, down, with the chevron the
+  structures table shows (`workflow/compoundOrder`, by that table's
+  `sortedRows`); *Source* goes by page, then by place on the page, top
+  down and then left to right; the drawing's column is a picture, not
+  ordered by. A row to check has the warning sign before its numbers,
+  wherever it stands, and why only while the pointer rests on the sign: a
+  number the PDF sets under two different structures, a number whose
+  caption names another number with it ("4a,b": its picture the whole
+  line), or a part of the drawing Meno did not read with certainty (its
+  mark on the page says which). There are no groups and no lines over
+  them; the table's head counts the compounds alone ("8 compounds"), the
+  signs saying which to check. Rows are chosen as in any of the column's
+  tables, and *Copy* puts those chosen - *Copy all* where none is - on the
+  clipboard as text, in the table's order, a line each under a line naming
+  the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
   between.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
