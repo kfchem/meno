@@ -299,6 +299,7 @@ import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
 import { isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
 import { freePlace, pageBoxes } from "./utils/freePlace";
+import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { styleOf } from "../../../lib/chem/style";
 import Presenter from "./presenting/Presenter";
@@ -2910,6 +2911,7 @@ function WorkspaceContent({
               ...(!p.spread && !p.icon && p.page < p.pages.length - 1 ? { onNext: () => st.turnPdf(p.id, p.page + 1) } : {}),
               ...(!p.spread && !p.icon && p.page > 0 ? { onPrevious: () => st.turnPdf(p.id, p.page - 1) } : {}),
               onRead: () => st.readPdf(p.id),
+              onCompounds: () => void compoundsAsSet(store, p.id),
               onNumbers: () => setPdfCard({ kind: "numbers", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onPages: () => setPdfCard({ kind: "pages", id: p.id, x: menu.x, y: menu.y, within: menu.within }),
               onSave: () => void savePdfFile(p).catch((e: unknown) => setChemError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)),

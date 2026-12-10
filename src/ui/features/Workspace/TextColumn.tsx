@@ -12,13 +12,16 @@ import TextBody from "../TextEditor";
 import { columnText, markdownReaderOf, setShowsSource, useShowsSource } from "../TextEditor/columnText";
 import MarkdownBody from "../TextEditor/MarkdownBody";
 import { DURATION, EASE_SLIDE, FADE } from "../../theme/motion";
-import { useEditor, useEditorStore } from "./store";
+import { documentOf, useEditor, useEditorStore } from "./store";
 import { useLocked } from "../../../lib/doc/locked";
 import LockedPdf from "./LockedPdf";
 import type { LostText, PdfFind, PdfItem, PdfLens, PdfStructurePick, WordPlace, WorkflowSet, WorkspaceText } from "./store/types";
 import SetTableBody from "./workflow/SetTableBody";
 import Select from "../../controls/Select";
 import StructuresTableBody from "./workflow/StructuresTableBody";
+import CompoundSetTableBody from "./workflow/CompoundSetTableBody";
+import { fillOf, isFilling, useCompoundFills } from "./utils/compoundFills";
+import { holdsCompounds } from "./utils/compoundSetPage";
 import { readAsTable } from "./workflow/entries";
 import { setName } from "./workflow/doers";
 import { COLUMN_NARROWEST, COLUMN_WIDEST, columnWidthFor, jobStateSaid, lostSaid, textExportPath } from "./utils/texts";
@@ -97,7 +100,9 @@ export default function TextColumn({ slideIn = false }: { slideIn?: boolean }) {
   const tableId = useEditor((s) => s.setTableShown);
   // (molecules in 3D a set holds off the page; or structures drawn, on the page and off it)
   const page = useEditorStore();
-  const tables = useMemo(() => setsRead.flatMap((id) => sets.filter((b) => b.id === id && readAsTable(page.getState(), b))), [sets, setsRead, page]);
+  // (and a PDF's compounds filling, empty while its first pages are read - utils/compoundSetFill)
+  const fills = useCompoundFills((s) => s.fills);
+  const tables = useMemo(() => setsRead.flatMap((id) => sets.filter((b) => b.id === id && (readAsTable(page.getState(), b) || !!fillOf(fills, documentOf(page), b.id)))), [sets, setsRead, page, fills]);
   // (a conversation read here: over all else - conversation/ConversationBody)
   const talkId = useEditor((s) => s.conversationShown);
   const talk = useEditor((s) => (talkId == null ? undefined : s.conversations.find((c) => c.id === talkId)));
@@ -387,7 +392,15 @@ function Column({
         </AnimatePresence>
         {talk && <ConversationBody key={`talk-${talk.id}`} conversation={talk} />}
         {pdf && (locked.has(pdf.sha256) ? <LockedPdf key={`locked-${pdf.id}`} pdf={pdf} /> : <PdfBody key={`pdf-${pdf.id}`} pdf={pdf} />)}
-        {table && (table.collection ? <SetTableBody key={`set-${table.id}`} set={table} /> : <StructuresTableBody key={`set-${table.id}`} set={table} />)}
+        {table &&
+          (table.collection ? (
+            <SetTableBody key={`set-${table.id}`} set={table} />
+          ) : holdsCompounds(table) || isFilling(documentOf(store), table.id) ? (
+            // (a PDF's compounds: their numbers as the PDF prints them, and where each is drawn - docs/PDF.md, *A PDF's compounds as a set*)
+            <CompoundSetTableBody key={`set-${table.id}`} set={table} />
+          ) : (
+            <StructuresTableBody key={`set-${table.id}`} set={table} />
+          ))}
         {lostShown && (
           <div key={`lost-${lostShown.id}`} role="status" className="absolute inset-0 flex items-start gap-2 px-4 py-3 bg-white text-xs text-gh-black">
             <ExclamationTriangleIcon className="h-4 w-4 shrink-0 text-accel-accent" />

@@ -292,6 +292,17 @@ describe("the right-click menu", () => {
     expect(one.listed).not.toContain("Print…");
   });
 
+  it("offers a PDF's compounds as a set, after writing on it - the group's first where writing is not offered", () => {
+    const pdf = { spread: false, icon: false, onSpread: none, onIcon: none, onRead: none, onNumbers: none, onPages: none, onSave: none };
+    expect(menu(target({ kind: "pdf", id: 1 }), { pdf }).listed).not.toContain("Compounds as a set");
+    const both = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onWrite: none, onCompounds: none } });
+    expect(both.listed.slice(both.listed.indexOf("Write on it"), both.listed.indexOf("Write on it") + 2)).toEqual(["Write on it", "Compounds as a set"]);
+    // (in the group writing on it begins: no rule between them)
+    expect(both.html).toMatch(/<span>Write on it<\/span><kbd[^>]*><\/kbd><\/button><button[^>]*><span>Compounds as a set/);
+    const alone = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCompounds: none } });
+    expect(alone.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Compounds as a set/);
+  });
+
   it("offers words' bold, italic and a list among their icons - ticked as they are - their size, line spacing and typeface under them, and how their lines lie listed", () => {
     const font = <div aria-label="Font rows">rows</div>;
     const words = { font, bold: true, italic: false, list: false, onBold: none, onItalic: none, onList: none, onSup: none, onSub: none };
