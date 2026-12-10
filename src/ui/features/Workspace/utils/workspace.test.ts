@@ -4,7 +4,7 @@ vi.mock("../../../../lib/calc/workers", () => ({ readerClient: () => Promise.rej
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import { DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
-import { readKept, readWorkspace, workspaceProblem, workspaceText } from "./workspace";
+import { readKept, readWorkspace, workspaceProblem, workspaceText, WORKSPACE_VERSION } from "./workspace";
 import { addSet, addStep } from "../workflow/model";
 import { placeResults } from "../workflow/run";
 import { collectionHash, countOf, numberedRecord, recordNumber, setMembers } from "../workflow/entries";
@@ -251,7 +251,7 @@ describe("a workspace file", () => {
   it("is not read where it is not one, or of a version this one does not read", () => {
     expect(readWorkspace("not json")).toBeNull();
     expect(readWorkspace(JSON.stringify({ format: "meno-structure", version: 1, atoms: [], bonds: [] }))).toBeNull();
-    expect(readWorkspace(JSON.stringify({ format: "meno-workspace", version: 3, atoms: [], bonds: [] }))).toBeNull();
+    expect(readWorkspace(JSON.stringify({ format: "meno-workspace", version: WORKSPACE_VERSION + 1, atoms: [], bonds: [] }))).toBeNull();
   });
 });
 
@@ -266,7 +266,7 @@ describe("a workspace that does not open", () => {
     state().addCaption("K2CO3, DMF", 0, 0);
     const saved = workspaceText(state());
     expect(workspaceProblem(saved)).toBeNull();
-    const newer = JSON.stringify({ ...JSON.parse(saved), version: 3 });
+    const newer = JSON.stringify({ ...JSON.parse(saved), version: WORKSPACE_VERSION + 1 });
     expect(workspaceProblem(newer)).toBe("it was saved by a newer Meno - update Meno to open it");
     expect(workspaceProblem("{")).toBe("it is not a workspace Meno reads");
     expect(workspaceProblem(JSON.stringify({ format: "something else", version: 1 }))).toBe("it is not a workspace Meno reads");
@@ -285,7 +285,7 @@ describe("a workspace with what is no entry in its lists", () => {
   // (a cyclopropane, its ring filled, an electron-pushing arrow on it - and one of everything else a workspace holds)
   const WHOLE = {
     format: "meno-workspace",
-    version: 1,
+    version: 3,
     atoms: [
       { id: 1, x: 0, y: 0, el: "C" },
       { id: 2, x: 1.5, y: 0, el: "C" },
@@ -296,7 +296,7 @@ describe("a workspace with what is no entry in its lists", () => {
       { id: 12, a: 2, b: 3, order: 1 },
       { id: 13, a: 3, b: 1, order: 1 },
     ],
-    pushes: [{ id: 1, from: { atom: 1 }, to: { bond: 12 } }],
+    relations: [{ id: 1, kind: "electrons", ends: [{ atom: 1 }, { bond: 12 }] }],
     ringFills: { "1-2-3": "#ff0000" },
     arrows: [{ id: 1, x: 6, y: 0, angle: 0, length: 2, corners: [{ along: 0.5, across: 0.2 }] }],
     pluses: [{ id: 1, x: -3, y: 0 }],
@@ -358,7 +358,7 @@ describe("a workspace with what is no entry in its lists", () => {
   it("reads, holding one of everything", () => {
     const ws = readWorkspace(JSON.stringify(WHOLE))!;
     const d = ws.drawn;
-    expect([d.atoms, d.bonds, d.pushes, d.arrows, d.arrows![0].corners, d.pluses, d.captions, d.captions![0].marks].map((l) => l?.length)).toEqual([3, 3, 1, 1, 1, 1, 1, 1]);
+    expect([d.atoms, d.bonds, d.relations, d.arrows, d.arrows![0].corners, d.pluses, d.captions, d.captions![0].marks].map((l) => l?.length)).toEqual([3, 3, 1, 1, 1, 1, 1, 1]);
     expect([d.molecules3d, d.molecules3d![0].measures, d.molecules3d![0].made?.how, d.pictures, d.slides, d.shapes, d.inks].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(d.ringFills).toEqual({ "1-2-3": "#ff0000" });
     const { sets, steps, wires } = ws.workflow!;
@@ -379,9 +379,10 @@ describe("a workspace with what is no entry in its lists", () => {
       const of = path.findIndex((k, i) => k === "collection" || ((k === "molecules" || k === "rest") && path[i - 1] === "results"));
       // (counted where the file counts them: a run's set-aside molecules as `restUnread`)
       const counter = path[of] === "rest" ? "restUnread" : "unread";
-      // (as an atom or a bond that does not read: the workspace, or the molecule it is of, does not - one a step gave read as one that is no molecule)
+      // (as an atom or a bond that does not read: the workspace, or the molecule it is of, does not - one a step gave read as one that is no molecule;
+      //  and as an end that does not read, the relation it is of)
       const expected =
-        key !== "atoms" && key !== "bonds"
+        key !== "atoms" && key !== "bonds" && key !== "ends"
           ? whole
           : path.length === 1
             ? null
@@ -469,7 +470,7 @@ describe("a workspace's sets, saved (version 2)", () => {
     const { st } = withSets();
     const text = workspaceText(st());
     const saved = JSON.parse(text);
-    expect(saved.version).toBe(2);
+    expect(saved.version).toBe(WORKSPACE_VERSION);
     expect(saved.sets[0].members.map(atomsOf)).toEqual([{ structure: [1, 2, 3] }, { molecule: 1 }]);
     expect(saved.sets[0].members[0].record.id).toEqual(expect.any(String));
     expect(saved.sets[1].members).toEqual([{ molecule: 0 }]);

@@ -166,13 +166,13 @@ async function drawn(beside?: (tail: P, o: P) => P) {
     await pointer("onPointerDown", p);
     if (pressed.length > before) return pressed[pressed.length - 1];
     if (!st().panHold.active) return null;
-    const was = st().pushes[0];
+    const was = st().relations[0];
     await act(async () => onWindow("pointermove", screen({ x: p.x + 20 / PX, y: p.y + 20 / PX })));
-    const bent = st().pushes[0].bend !== was.bend;
+    const bent = st().relations[0].shape?.bend !== was.shape?.bend;
     await act(async () => onWindow("pointermove", screen(p)));
     await act(async () => onWindow("pointerup", screen(p)));
     // (the arrow as it was, for the next press: an end let go goes onto what it is let go on)
-    if (st().pushes[0] !== was) await act(async () => st().updatePush(id, { from: was.from, to: was.to, bend: was.bend ?? null }));
+    if (st().relations[0] !== was) await act(async () => st().updatePush(id, { from: was.ends[0], to: was.ends[1], bend: was.shape?.bend ?? null }));
     return bent ? "bend" : "end";
   };
   return { doc, state, screen, st, id, o, from, to, near: near as { id: number; x: number; y: number } | null, light, pointer, press };
@@ -250,33 +250,33 @@ describe("Escape during a drag on an arrow's handles", () => {
   it("lets the bend of its middle go: the arrow as it was at the press, no step made, the release after it nothing", async () => {
     const d = await drawn();
     const middle = d.state.scene.getObjectByName(`push-${d.id}-middle`)!.getWorldPosition(new THREE.Vector3());
-    const before = d.st().pushes[0];
+    const before = d.st().relations[0];
     const depth = d.doc.history().undoDepth;
     await d.pointer("onPointerMove", middle);
     await d.pointer("onPointerDown", middle);
     expect(d.st().panHold.active).toBe(true);
     // (bent through a point 1.5 units off)
     await act(async () => onWindow("pointermove", d.screen({ x: middle.x, y: middle.y + 1.5 })));
-    expect(d.st().pushes[0].bend).not.toEqual(before.bend);
+    expect(d.st().relations[0].shape?.bend).not.toEqual(before.shape?.bend);
     expect(d.doc.history().undoDepth).toBe(depth + 1);
     await act(async () => escape());
-    expect(d.st().pushes[0]).toEqual(before);
+    expect(d.st().relations[0]).toEqual(before);
     expect(d.doc.history().undoDepth).toBe(depth);
     // (the pointer going on and the release: nothing)
     await act(async () => onWindow("pointermove", d.screen({ x: middle.x, y: middle.y - 1.5 })));
     await act(async () => onWindow("pointerup", d.screen({ x: middle.x, y: middle.y - 1.5 })));
-    expect(d.st().pushes[0]).toEqual(before);
+    expect(d.st().relations[0]).toEqual(before);
     expect(d.doc.history().undoDepth).toBe(depth);
     expect(d.st().panHold.active).toBe(false);
     // (undo goes back over the step before the press, not over a bend)
     await act(async () => d.doc.undo());
     expect(d.doc.history().undoDepth).toBe(depth - 1);
-    expect(d.st().pushes[0].bend).not.toEqual(before.bend);
+    expect(d.st().relations[0].shape?.bend).not.toEqual(before.shape?.bend);
   });
 
   it("lets an end's drag go: the end where it was, the release after it onto an atom nothing", async () => {
     const d = await drawn();
-    const before = d.st().pushes[0];
+    const before = d.st().relations[0];
     const depth = d.doc.history().undoDepth;
     await d.light(true);
     await d.pointer("onPointerMove", d.to);
@@ -286,7 +286,7 @@ describe("Escape during a drag on an arrow's handles", () => {
     await act(async () => escape());
     await act(async () => onWindow("pointermove", d.screen({ x: B, y: 0 })));
     await act(async () => onWindow("pointerup", d.screen({ x: B, y: 0 })));
-    expect(d.st().pushes[0]).toEqual(before);
+    expect(d.st().relations[0]).toEqual(before);
     expect(d.doc.history().undoDepth).toBe(depth);
     expect(d.st().panHold.active).toBe(false);
   });

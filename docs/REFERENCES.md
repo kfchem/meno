@@ -12,11 +12,32 @@ in `src/lib/chem/reference.ts`: plain data, a text form, and the rules by
 which it is kept, moved or let go when what it names is edited. That file is
 pure (no DOM, Tauri or network).
 
-Nothing on the page holds a reference yet. Electron-pushing arrows, words
-tied to a structure and the other pointers on the page keep their own data
-until each is moved onto this one definition. A conversation's tools give
-and take every name as a reference's text ([CONVERSATIONS.md](CONVERSATIONS.md),
-*Meno's tools to read*).
+Electron-pushing arrows hold references: each is a relation (below), its
+ends references. Words tied to a structure and the other pointers on the
+page keep their own data until each is moved onto this one definition.
+A conversation's tools give and take every name as a reference's text
+([CONVERSATIONS.md](CONVERSATIONS.md), *Meno's tools to read*).
+
+## Relations
+
+A relation ties things of the drawing together, each by a reference. It is
+defined once, in `src/lib/chem/relation.ts`, as pure as the reference file.
+A relation is its id among the page's relations, its kind, its ends in order,
+and only what the chemist chose of it.
+
+There is one kind so far: an electron-pushing arrow (`electrons`). It has
+two ends, the first where electrons leave and the second where they go.
+Each end is an atom, a bond, or the gap between two atoms where a bond
+forms, and the two are never the same. What the chemist chose is kept:
+a half head, a curve bent by hand, a lone pair's dots left off, and a tail
+at a lone pair. The curve itself is never kept: Meno lays it by its rule
+each time it is drawn, in pictures and Office objects as on the page.
+
+Every edit keeps a relation's ends by the references' own rules (*Through
+an edit*), and the page and a copy read them from the file by the same
+code. An arrow saved by an earlier build, before arrows were relations, is
+converted to one as its file is read (docs/FILE-IO.md, *Files saved by
+earlier builds*).
 
 ## What a reference names
 
@@ -118,21 +139,27 @@ carries references onto a copy.
 | Atoms added, a label changed | Nothing changes. Two structures bonded into one: each name stays, and both now name the one structure. |
 | An atom dropped onto another | What named it names the atom it was dropped on. A gap between the two goes, and a relation whose two ends are now one thing goes. |
 | Copy, paste | References whose every end is in the copy go with it, on the copy's ids; any other is left behind. A face goes the same way round the copy. A region of a PDF is a value and always goes. A structure goes by its naming atom; where only some of it is copied, it is first settled against what is copied, as if the rest were deleted. A thing is carried by its own list, not by the drawing's ids. |
-| Undo, redo | The page's history is snapshots, and references are plain data: each comes back as it was. |
+| Undo, redo | The page's history is snapshots, and references are plain data: each comes back as it was. The page's counter of ids does not go back (*Ids*). |
 
 ## Ids
 
-A page hands out ids to its atoms and bonds from one counter, and moves,
-turns, Clean-up, undo and saving keep them. An atom or bond deleted leaves
-its id unused: it is not handed out again while the page is open. An undo
-takes the counter back with the rest of the page, so what the undone step
-was given is handed out again.
+A page hands out ids to its atoms, bonds and their Sgroups from one
+counter, and moves, turns, Clean-up, undo and saving keep them. No id is
+handed out twice, so a reference held outside the drawing (a conversation's,
+an outside program's) never comes to mean another atom.
 
-Across saving and opening, an id freed by a delete is not yet kept unused.
-The workspace file does not keep the page's counter, and opening it starts
-the counter one past the largest id the file holds. So the ids of what was
-made last and deleted before saving are handed out again after opening.
-Within the file nothing is named twice, but a name kept outside it would
-come to mean another atom. `src/ui/features/Workspace/idsNotReused.test.ts`
-states the rule, with that case marked as a known failure until the counter
-is kept.
+- **A delete.** An atom or bond deleted leaves its id unused.
+- **Undo and redo.** They take the page back, but never its counter: what
+  an undone step was given is not handed out again. A press taken back,
+  as a pinch's first finger is, keeps the counter the same way.
+- **Save and open.** The workspace file keeps the page's counter
+  (`nextId`). Opening it, the counter goes on from the larger of the one
+  kept and one past the largest id the file holds, of every kind,
+  Sgroups' too. A file saved before the counter was kept goes on from its
+  largest id and one, which nothing in it has been given.
+
+`src/ui/features/Workspace/idsNotReused.test.ts` states the rule.
+
+A page's relations are numbered among themselves from their own counter,
+which opening starts again from one. Nothing outside the page names a
+relation by its id.

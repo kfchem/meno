@@ -49,13 +49,15 @@ describe("a ligand label's bond", () => {
     expect(takesLabelPair({ el: "Et" })).toBe(false);
   });
 
-  it("to a metal is a coordination bond still: Pd-PPh3", () => {
-    expect(bondLines(model([[1, "Pd"], [2, "PPh3"]], [[1, 2, 1]]))[0]).toBe("1 9 1 2 DISP=COORD");
+  it("to a metal is a coordination bond still, written from the P that lends its pair, whichever way it was drawn: Pd-PPh3", () => {
+    expect(bondLines(model([[1, "Pd"], [2, "PPh3"]], [[1, 2, 1]]))[0]).toBe("1 9 2 1 DISP=COORD");
+    expect(bondLines(model([[1, "PPh3"], [2, "Pd"]], [[1, 2, 1]]))[0]).toBe("1 9 1 2 DISP=COORD");
+    expect(bondLines(model([[1, "Pd"], [2, "py"]], [[1, 2, 1]]))[0]).toBe("1 9 2 1 DISP=COORD");
   });
 
-  it("to boron is a coordination bond still: Ph3P->BH3 drawn without charges", () => {
+  it("to boron is a coordination bond still, from the P: Ph3P->BH3 drawn without charges", () => {
     const m = model([[1, "B"], [2, "PPh3"]], [[1, 2, 1]]);
-    expect(bondLines(m)[0]).toBe("1 9 1 2 DISP=COORD");
+    expect(bondLines(m)[0]).toBe("1 9 2 1 DISP=COORD");
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
   });
 
@@ -70,6 +72,28 @@ describe("a ligand label's bond", () => {
     expect(block).toMatch(/V30 1 P [^\n]* CHG=1\n/);
     expect(bondLines(m)[0]).toBe("1 1 1 2");
     expect([...overBondedDrawn(m).keys()]).toEqual([]);
+  });
+});
+
+describe("a ligand label's charges, written out", () => {
+  /** Each atom of the block that has a charge or an unpaired electron, by its element and what its line says of them. */
+  const charged = (m: WriterModel) =>
+    chemMolblock(m)
+      .split("\n")
+      .filter((l) => /^M {2}V30 \d+ [A-Z*]/.test(l) && /CHG=|RAD=/.test(l))
+      .map((l) => [l.split(" ")[4], ...(l.match(/(?:CHG|RAD)=-?\d+/g) ?? [])].join(" "));
+
+  it("keeps those apart from where it binds: sSPhos on Pd, its sulfonate O- and its Na+, none of them a radical", () => {
+    for (const label of ["sSPhos", "SPhos-SO3Na"]) {
+      const m = model([[1, "Pd"], [2, label], [3, "Cl"], [4, "Cl"]], [[1, 2, 1], [1, 3, 1], [1, 4, 1]]);
+      expect(charged(m).sort(), label).toEqual(["Na CHG=1", "O CHG=-1"]);
+    }
+  });
+
+  it("leaves those where it binds to the bonds drawn: dppf's iron and rings, Cp*'s ring, acac's O", () => {
+    expect(charged(model([[1, "Pd"], [2, "dppf"]], [[1, 2, 1]])).filter((x) => x.includes("CHG"))).toEqual([]);
+    expect(charged(model([[1, "Rh"], [2, "Cp*"]], [[1, 2, 1]])).filter((x) => x.includes("CHG"))).toEqual([]);
+    expect(charged(model([[1, "Cu"], [2, "acac"]], [[1, 2, 1]]))).toEqual([]);
   });
 });
 

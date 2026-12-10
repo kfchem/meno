@@ -233,6 +233,22 @@ describe("bonds besides plain ones, through a file and back", () => {
     expect(out).toMatch(/M {2}V30 2 9 \d \d DISP=COORD\n/);
   });
 
+  it("writes a coordination bond between a metal and an atom of no metal from that atom, the one that lends, whichever way it was drawn", () => {
+    const pair = (first: string, second: string): WriterModel => ({
+      atoms: [
+        { id: 1, el: first, x: 0, y: 0 },
+        { id: 2, el: second, x: 1.5, y: 0 },
+      ],
+      bonds: [{ a: 1, b: 2, order: 1, coordination: true }],
+    });
+    // (Pt-N drawn from the Pt: written from the N; drawn from the N, as it is)
+    expect(writeMolfile(pair("Pt", "N"))).toMatch(/M {2}V30 1 9 2 1 DISP=COORD\n/);
+    expect(writeMolfile(pair("N", "Pt"))).toMatch(/M {2}V30 1 9 1 2 DISP=COORD\n/);
+    // (between two metals, or two atoms of none, as drawn; a dative arrow, as drawn)
+    expect(writeMolfile(pair("Pd", "Pd"))).toMatch(/M {2}V30 1 9 1 2 DISP=COORD\n/);
+    expect(writeMolfile({ ...pair("Pt", "N"), bonds: [{ a: 1, b: 2, order: 1, dative: true }] })).toMatch(/M {2}V30 1 9 1 2 DISP=DATIVE\n/);
+  });
+
   it("writes a double bond of either configuration as V3000's CFG=2", () => {
     const out = writeMolfile(
       { atoms: atoms(2), bonds: [{ a: 1, b: 2, order: 2, stereo: "either" }] },
@@ -465,7 +481,7 @@ describe("past what V2000 holds", () => {
     ];
     expect(writeMolfile3d(...pair(-9999.9))).toContain(" V2000\n");
     expect(writeMolfile3d(...pair(99997))).toContain(" V2000\n");
-    expect(writeMolfile3d(...pair(-10000))).toContain("M  V30 1 Cu -10000.0000 0.0000 0.0000 0\n");
+    expect(writeMolfile3d(...pair(-10000))).toContain("M  V30 1 Cu -10000.0000 0.0000 0.0000 0 VAL=1\n");
     expect(writeMolfile3d(...pair(99998))).toContain("M  V30 2 N 100000.0000 0.0000 0.0000 0\n");
     expect(writeMolfile3d(...pair(0, 9))).toContain("M  V30 1 9 1 2\n");
     expect(writeMolfile3d(...pair(0, 10))).toContain("M  V30 1 10 1 2\n");

@@ -339,7 +339,7 @@ describe("a record with what is no entry in its lists", () => {
   // (a cyclopropane, its ring filled, an electron-pushing arrow on it - and one of everything else a record carries)
   const WHOLE = {
     format: "meno-structure",
-    version: 1,
+    version: 2,
     atoms: [
       { id: 1, x: 0, y: 0, el: "C" },
       { id: 2, x: 1.5, y: 0, el: "C" },
@@ -350,7 +350,7 @@ describe("a record with what is no entry in its lists", () => {
       { id: 12, a: 2, b: 3, order: 1 },
       { id: 13, a: 3, b: 1, order: 1 },
     ],
-    pushes: [{ id: 1, from: { atom: 1 }, to: { bond: 12 } }],
+    relations: [{ id: 1, kind: "electrons", ends: [{ atom: 1 }, { bond: 12 }] }],
     ringFills: { "1-2-3": "#ff0000" },
     arrows: [{ id: 1, x: 6, y: 0, angle: 0, length: 2, corners: [{ along: 0.5, across: 0.2 }] }],
     pluses: [{ id: 1, x: -3, y: 0 }],
@@ -405,7 +405,7 @@ describe("a record with what is no entry in its lists", () => {
 
   it("reads, carrying one of everything", () => {
     const d = readRecord(JSON.stringify(WHOLE))!;
-    expect([d.atoms, d.bonds, d.pushes, d.arrows, d.arrows![0].corners, d.pluses, d.captions, d.captions![0].marks].map((l) => l?.length)).toEqual([3, 3, 1, 1, 1, 1, 1, 1]);
+    expect([d.atoms, d.bonds, d.relations, d.arrows, d.arrows![0].corners, d.pluses, d.captions, d.captions![0].marks].map((l) => l?.length)).toEqual([3, 3, 1, 1, 1, 1, 1, 1]);
     expect([d.molecules3d, d.molecules3d![0].measures, d.molecules3d![0].made?.how, d.pictures, d.slides, d.shapes, d.inks].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect([d.flow?.sets, d.flow?.steps, d.flow?.wires, d.pdfs, d.pdfs?.[0].placed, d.pdfs?.[0].inks, d.sheets].map((l) => l?.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(d.ringFills).toEqual({ "1-2-3": "#ff0000" });
@@ -417,9 +417,9 @@ describe("a record with what is no entry in its lists", () => {
     expect(entries.length).toBeGreaterThan(20);
     for (const path of entries) {
       const key = path[path.length - 1];
-      // (as an atom or a bond that does not read: the record, or the molecule it is of, does not)
+      // (as an atom or a bond that does not read: the record, or the molecule it is of, does not - and as an end that does not read, the relation it is of)
       const expected =
-        key !== "atoms" && key !== "bonds"
+        key !== "atoms" && key !== "bonds" && key !== "ends"
           ? whole
           : path.length === 1
             ? null

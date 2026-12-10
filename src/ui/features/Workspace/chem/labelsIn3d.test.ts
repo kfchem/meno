@@ -85,7 +85,10 @@ describe("a complex drawn with ligand labels, made in 3D", () => {
     const relabelled = cp2fe({ valence: 2 });
     expect(etaBound(relabelled).atoms.find((a) => a.id === 1)!.valence).toBeUndefined();
     const { block } = asked(relabelled);
-    expect(block.molblock).not.toMatch(/ Fe .*VAL=/);
+    // (the file states the valence of the Fe's bonds as it writes them instead - two multi-centre coordination bonds, none - never the
+    //  drawing's two: lib/chem/molWriter `statedValences`)
+    expect(block.molblock).not.toMatch(/ Fe .*VAL=2/);
+    expect(block.molblock).toMatch(/ Fe .*VAL=-1/);
     // (the drawing keeps it)
     expect(relabelled.atoms[0].valence).toBe(2);
     // (as drawn by hand: none to drop, and the same structure asked)
