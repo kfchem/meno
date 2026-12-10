@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawingUnder } from "../components/drawingUnder";
+import { NOTES_HIT_PX } from "../utils/molecule3d";
 import { NAME_DOWN, TAB_INSET } from "../workflow/look";
 import { frameTabParts, type FrameTab } from "./frameParts";
 import { PageRegions, type Beneath } from "./PageHits";
@@ -57,15 +58,15 @@ describe("which takes a press where a member lies over its set's tab or edge", (
 });
 
 describe("which takes the pointer where a notice's mark lies by its set's port and edge", () => {
-  // (a structure's mark beside its top right corner, near the set's right edge and its port there: the mark's round, 13 page pixels
-  //  about its middle (components/NotesMark3D), laid as it is - read where it stands as the pointer asks, as it rides with a molecule)
+  // (a structure's mark beside its top right corner, near the set's right edge and its port there: the mark's round, 16 page pixels
+  //  about its middle (utils/molecule3d `NOTES_HIT_PX`), laid as it is - read where it stands as the pointer asks, as it rides with a molecule)
   const mark = { x: box.x1 - 0.3, y: -3 };
   const port = { x: box.x1, y: -3.2 };
   const at = { ...mark };
   function laid(): PageRegions {
     const all = regions();
     all.add({ regions: [{ key: "port", part: "give", circle: { x: port.x, y: port.y, diameterPx: 14 }, z: 5 }], on: {} });
-    all.add({ regions: () => [{ key: "notes", part: "notes", circle: { x: at.x, y: at.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 26 } }, z: 2 }], on: {}, yields: true });
+    all.add({ regions: () => [{ key: "notes", part: "notes", circle: { x: at.x, y: at.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 2 * NOTES_HIT_PX } }, z: 2 }], on: {}, yields: true });
     return all;
   }
 

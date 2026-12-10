@@ -10,7 +10,7 @@ import { regionText, type CompoundRow } from "./compoundSet";
 import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName, holdsCompounds } from "./compoundSetPage";
 import { partOf } from "../chem/cleanUp";
 import { drawnBox } from "../../../../utils/importers";
-import { PORT_PAGE_PX, SET_TOP } from "../workflow/look";
+import { SET_TOP } from "../workflow/look";
 import { figureNoteShown, figureNotesOf } from "./figureNotes";
 import { atomAs } from "./figures";
 import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
@@ -115,7 +115,7 @@ describe("the set of a PDF's compounds, on the page", () => {
     expect(top(structures[1])).toBeLessThan(bottom(structures[0]));
   });
 
-  it("puts rows read with parts unsure as it puts any; each one's mark at its top right clear of the set's name, of the rows beside and above, and of the set's port", () => {
+  it("puts rows read with parts unsure as it puts any; each one's mark at its top right clear of the set's name, of the rows beside and above, and inside the frame's right edge", () => {
     const { doc, id } = made();
     // (an ethanol read from a figure, its O unsure: its note's mark says so)
     const read = (): Model => {
@@ -140,10 +140,13 @@ describe("the set of a PDF's compounds, on the page", () => {
     // (more than one row, and more than one in a row: a mark with rows beside it and above it)
     expect(new Set(inks.map((b) => b.maxY.toFixed(6))).size).toBeGreaterThan(1);
     expect(new Set(inks.map((b) => b.maxX.toFixed(6))).size).toBeGreaterThan(1);
+    // (known answer: the frame half a bond, 24 page pixels, past the rightmost ink; the mark 6 out and 15 wide, so 3 inside the edge)
+    expect(set.x1 - Math.max(...marks.map((m) => m.x1))).toBeCloseTo(pageLength(48 / 2 - NOTES_MARK_GAP_PX - NOTES_MARK_PX), 9);
+    expect(pageLength(48 / 2 - NOTES_MARK_GAP_PX - NOTES_MARK_PX)).toBeCloseTo(pageLength(3), 9);
     for (const [i, m] of marks.entries()) {
-      // (inside the frame, under the band its name stands in, and short of its port's ring on its right edge)
+      // (inside the frame: under the band its name stands in, and short of its right edge)
       expect(m.y1).toBeLessThanOrEqual(set.y1 - SET_TOP + 1e-9);
-      expect(m.x1).toBeLessThanOrEqual(set.x1 - pageLength(PORT_PAGE_PX) / 2);
+      expect(m.x1).toBeLessThan(set.x1);
       // (clear of every other row's ink, and of every other mark)
       for (const [j, b] of inks.entries()) if (j !== i) expect(apart(m, { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY })).toBe(true);
       for (const [j, o] of marks.entries()) if (j !== i) expect(apart(m, o)).toBe(true);

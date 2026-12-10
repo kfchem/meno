@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { HANDLE_ABOVE, HANDLE_PX, handleOf } from "../components/selectionExtent";
 import { MARK_HIGH_PX, MARK_OUT_PX, SIGN_ROOM_PX, cornerMarksReach, magnifiedMarkShift, signLift } from "./cornerMarks";
-import { NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
+import { NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX } from "./molecule3d";
 import { PAGE_PX, pageLength } from "./pageScale";
 
 const ZOOMS = [0.2, 1, 5, 27, 80, 400];
@@ -25,8 +25,12 @@ describe("the marks at a structure's top right corner", () => {
       const s = signBox(zoom, false);
       expect(s.y1).toBe(0);
       expect(s.x0).toBeCloseTo(6 * PAGE_PX, 12);
-      expect(s.x1 - s.x0).toBeCloseTo(10 * PAGE_PX, 12);
+      expect(s.x1 - s.x0).toBeCloseTo(15 * PAGE_PX, 12);
+      expect(s.y1 - s.y0).toBeCloseTo(15 * PAGE_PX, 12);
     }
+    // (its drawing 18 page pixels square, the triangle in it about the mark's 15 across; the round it takes the pointer in 7 past the drawing)
+    expect(NOTES_SIGN_PX).toBe(18);
+    expect(NOTES_HIT_PX).toBe(16);
   });
 
   it("put the sign and the magnification mark in one row, the sign first: their middles level, the mark past the sign, neither over the other - at every zoom", () => {
@@ -39,8 +43,8 @@ describe("the marks at a structure's top right corner", () => {
     }
     // (the magnification mark's HTML moved so: past the sign's room, in page pixels, and its own gap, in the screen's)
     expect(magnifiedMarkShift(false)).toBe("translate(4px, -100%)");
-    expect(magnifiedMarkShift(true)).toBe("translate(calc(4px + calc(16px * var(--page, 1) * var(--page-k, 1))), -100%)");
-    expect(SIGN_ROOM_PX).toBe(16);
+    expect(magnifiedMarkShift(true)).toBe("translate(calc(4px + calc(21px * var(--page, 1) * var(--page-k, 1))), -100%)");
+    expect(SIGN_ROOM_PX).toBe(21);
   });
 
   it("reach, for the 3D button to keep clear of: the corner's level down a sign's height; up a magnification mark's height; in one row, the taller of the two", () => {
@@ -70,8 +74,12 @@ describe("the marks at a structure's top right corner", () => {
           const dx = Math.max(box.x0 - handle.x, 0, handle.x - box.x1);
           const dy = Math.max(box.y0 - handle.y, 0, handle.y - box.y1);
           expect(Math.hypot(dx, dy), `${w} ${zoom} ${inRow}`).toBeGreaterThan(r);
+          // (and sideways alone, whatever its height or how far it is lifted: the sign begins its gap right of the corner, the
+          //  corner right of the middle, and the handle reaches no farther than that gap - so at every zoom between these too)
+          expect(dx, `${w} ${zoom} ${inRow}`).toBeGreaterThan(r);
         }
       }
     }
+    expect(NOTES_MARK_GAP_PX).toBeGreaterThanOrEqual(HANDLE_PX);
   });
 });

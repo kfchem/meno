@@ -5,7 +5,7 @@ import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { signLift } from "../utils/cornerMarks";
-import { NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, NOTES_SIGN_PX, notesTip } from "../utils/molecule3d";
+import { NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, NOTES_SIGN_PX, notesTip } from "../utils/molecule3d";
 import { PAGE_PX, pagePx } from "../utils/pageScale";
 import { useFaded } from "../pageGl/faded";
 import type { Region } from "../pageGl/hits";
@@ -15,8 +15,6 @@ import { FADE_MS } from "../pageGl/presence";
 import PageHtml from "./PageHtml";
 import PageTip from "./PageTip";
 
-/** The round the mark takes the pointer in, in page pixels (a bond is 48): wider than the mark (utils/molecule3d `NOTES_MARK_PX`), scaled with the page as all of it is. */
-const HIT_PX = 13;
 /**
  * Where the mark takes the pointer among what else on the page takes it (pageGl/hits `Region`): over a set's tab and edges (1, 0) and
  * a card's or a chip's (0), so that a set's frame never takes it first; under a port (5), so that a set's port beside it is pressed,
@@ -84,7 +82,7 @@ export default function NotesMark3D({ notes, inRow = false, onMenu }: { notes: r
     if (!g || !words) return [];
     g.updateWorldMatrix(true, false);
     const p = g.localToWorld(new THREE.Vector3(ax, at, 0));
-    return [{ key, part: "notes", circle: { x: p.x, y: p.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 2 * HIT_PX } }, z: HIT_Z, cursor: "default" }];
+    return [{ key, part: "notes", circle: { x: p.x, y: p.y, diameterPx: 0, size: { leastScreenPx: 0, onPagePx: 2 * NOTES_HIT_PX } }, z: HIT_Z, cursor: "default" }];
   }, [words, ax, at, key]);
   const on = useMemo<HitHandlers>(
     () => ({

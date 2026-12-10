@@ -1651,7 +1651,7 @@ object is shown.
   parts unsure - the two stand in one row, the notice's warning sign first:
   the sign rises from beside the corner into the mark's row, its middle
   level with the mark's, and the mark stands past it by the sign's room
-  (16 page pixels) and its own 4 screen pixels, neither over the other at
+  (21 page pixels) and its own 4 screen pixels, neither over the other at
   any zoom (`utils/cornerMarks`). The sign stands there for as long as the
   object is shown magnified, whether or not the mark shows, and eases
   there and back as the magnification is set or put back to 100 %. The
@@ -2562,10 +2562,13 @@ formula). Pure logic in `utils/completeness.ts`, the requests in
   are: the warning sign a compound set's table shows before a row to
   check (a triangle with "!", `NOTES_SIGN`; PDF.md, *A PDF's compounds as
   a set*), in the same accent colour, drawn by WebGL with the page
-  (`PageIcons`) and scaled with it, easing in as they come and out as
-  they go - and their words, one line to each, show only while the
-  pointer rests on the mark, in the page's tip (`PageTip`) over the mark -
-  under it only where there is no room over it in the view - never as the
+  (`PageIcons`) and scaled with it - 18 page pixels square
+  (`NOTES_SIGN_PX`), its line growing with it so that its "!" reads, the
+  triangle 15 across, 6 page pixels right of the corner - easing in as
+  they come and out as they go - and their words, one line to each, show
+  only while the pointer rests on the mark, in the page's tip (`PageTip`)
+  over the mark - under it only where there is no room over it in the
+  view - never as the
   molecule itself is pointed at; a screen reader reads them at rest
   (`components/NotesMark3D`; the maintainer, 2026-11-25). The mark takes
   the pointer in a round a little wider than itself, as one of the page's

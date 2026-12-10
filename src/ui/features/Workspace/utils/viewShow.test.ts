@@ -158,19 +158,19 @@ describe("molecules made in 3D from a drawing, shown", () => {
       expect(viewToShow({ x: 0, y: 23, zoom: 10 }, { ...screen }, shownWith([drawing], row.box), 0)).toBeNull();
     });
 
-    it("the mark of its notes beside its top right corner: 6 page px out and 10 wide, 16 x 1.8 / 48 = 0.6 of the page, at any zoom; none where it says nothing", () => {
-      expect(madeRoom(2).right).toBeCloseTo(0.6, 9);
-      expect(madeRoom(1).right).toBeCloseTo(0.6, 9);
+    it("the mark of its notes beside its top right corner: 6 page px out and 15 wide, 21 x 1.8 / 48 = 0.7875 of the page, at any zoom; none where it says nothing", () => {
+      expect(madeRoom(2).right).toBeCloseTo(0.7875, 9);
+      expect(madeRoom(1).right).toBeCloseTo(0.7875, 9);
       expect(madeRoom(0).right).toBe(0);
       expect(madeRoom(0).below).toBeCloseTo(1.425, 9);
     });
 
-    it("a molecule with notes is placed and seen with its mark: to the right, its body from 42.7 to 62.7, its mark out to 63.3", () => {
+    it("a molecule with notes is placed and seen with its mark: to the right, its body from 42.7 to 62.7, its mark out to 63.4875", () => {
       const row = placeRow([made], drawing, seenBox, undefined, taken, madeRoom(1));
       expect(row.inView).toBe(false);
-      // (the row's box from the drawing's edge 40 and the gap 2.7 to the body's right 62.7 and the mark's 0.6: 63.3; the body's middle at 42.7 + 10 = 52.7)
+      // (the row's box from the drawing's edge 40 and the gap 2.7 to the body's right 62.7 and the mark's 0.7875: 63.4875; the body's middle at 42.7 + 10 = 52.7)
       expect(row.box.x0).toBeCloseTo(42.7, 9);
-      expect(row.box.x1).toBeCloseTo(63.3, 9);
+      expect(row.box.x1).toBeCloseTo(63.4875, 9);
       expect(row.at[0].x).toBeCloseTo(52.7, 9);
     });
   });

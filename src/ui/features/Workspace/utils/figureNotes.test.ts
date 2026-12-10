@@ -5,7 +5,8 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
 import { figureNoteLines, figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
-import { notesTip } from "./molecule3d";
+import { NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesTip } from "./molecule3d";
+import { pageLength } from "./pageScale";
 
 const SHA = "a".repeat(64);
 /** Two structures: an ethanol read from page 3 of a PDF, its O marked unsure, and a methane drawn by hand. */
@@ -156,5 +157,34 @@ describe("the note over a structure read from a figure", () => {
     expect([at.x, at.y]).toEqual([ink.maxX, ink.maxY]);
     expect(at.over.x).toBeCloseTo((ink.minX + ink.maxX) / 2, 9);
     expect(at.over.y).toBeCloseTo(ink.maxY + NOMINAL_BOND_LENGTH / 2, 9);
+  });
+
+  it("has its sign clear of a label at that corner: a nitrile's N, its top right atom - the sign beside the N's letter, its gap right of it, at its full size", () => {
+    const L = NOMINAL_BOND_LENGTH;
+    const seen = (x: number) => ({ sha256: SHA, page: 0, x, y: 0, bond: 14.4 });
+    const atoms: Model["atoms"] = [
+      { id: 1, x: 0, y: 0, r: 0.9, el: "C", seen: seen(0) },
+      { id: 2, x: L * Math.cos(Math.PI / 6), y: L / 2, r: 0.9, el: "C", seen: seen(14) },
+      { id: 3, x: 2 * L * Math.cos(Math.PI / 6), y: L, r: 0.9, el: "N", seen: seen(28) },
+    ];
+    const bonds: Model["bonds"] = [
+      { id: 4, a: 1, b: 2, order: 1 },
+      { id: 5, a: 2, b: 3, order: 3 },
+    ];
+    atoms[2] = { ...atoms[2], unsure: { said: ["Drawn as N"], as: atomAs(atoms[2], bonds) } };
+    const read: Model = { atoms, bonds };
+    const n = atoms[2];
+    const ink = drawnBox(read);
+    // (the corner is the N's letter's: it reaches past the N, right and up)
+    expect(ink.maxX).toBeGreaterThan(n.x);
+    expect(ink.maxY).toBeGreaterThan(n.y);
+    const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
+    const sign = { x0: at.x + pageLength(NOTES_MARK_GAP_PX), x1: at.x + pageLength(NOTES_MARK_GAP_PX + NOTES_MARK_PX), y0: at.y - pageLength(NOTES_MARK_PX), y1: at.y };
+    // (beside the letter, not over it: the two side by side, the sign's top level with the letter's, a gap between)
+    expect(sign.y1).toBeCloseTo(ink.maxY, 9);
+    expect(sign.y0).toBeLessThan(n.y);
+    expect(sign.x0 - ink.maxX).toBeCloseTo(pageLength(NOTES_MARK_GAP_PX), 9);
+    expect(sign.x0).toBeGreaterThan(ink.maxX);
+    expect(sign.x1 - sign.x0).toBeCloseTo(pageLength(15), 9);
   });
 });
