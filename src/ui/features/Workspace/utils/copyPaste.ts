@@ -115,7 +115,8 @@ function wordsFromOf(v: unknown): WordsFrom | null {
 /**
  * The arrows, "+" signs and words drawn among the atoms `ids`: within half
  * a bond of the box round them, an arrow from end to end, words by their
- * middle - or over an arrow that is - and words that belong to a
+ * middle - those over an arrow too, by where they stand, not for the arrow
+ * (an arrow and its words are two things) - and words that belong to a
  * structure all of whose atoms are among them. What goes with a selection that is
  * copied, cut, deleted or moved.
  */
@@ -134,13 +135,12 @@ export function schemeAmong(drawn: Drawn, ids: Set<number>): { arrows: Arrow[]; 
   const within = (p: Pt) => p.x >= x0 - reach && p.x <= x1 + reach && p.y >= y0 - reach && p.y <= y1 + reach;
   // (its ends and the corners it turns at, all of them)
   const arrows = (drawn.arrows ?? []).filter((a) => arrowPoints(a).every(within));
-  const taken = new Set(arrows.map((a) => a.id));
-  // (and words that belong to a structure taken whole, however far - free words only by where they are)
+  // (and words that belong to a structure taken whole, however far - free words, and words over an arrow, only by where they are)
   const tied = new Set(tiedAmong({ model: drawn, captions: drawn.captions }, ids).map((c) => c.id));
   return {
     arrows,
     pluses: (drawn.pluses ?? []).filter(within),
-    captions: (drawn.captions ?? []).filter((c) => tied.has(c.id) || (!c.of && within(c)) || (c.arrow != null && taken.has(c.arrow))),
+    captions: (drawn.captions ?? []).filter((c) => tied.has(c.id) || (!c.of && within(c))),
   };
 }
 

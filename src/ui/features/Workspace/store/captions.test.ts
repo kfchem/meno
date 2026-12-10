@@ -61,7 +61,7 @@ describe("words on the page", () => {
     expect(state().captions[0].width).toBeUndefined();
   });
 
-  it("over an arrow go where it goes - moved, reshaped, with a selection - and stay where they are when it goes", () => {
+  it("over an arrow go where it goes as it is drawn out, stay where they stand as a selection moves it without them, and stay where they are when it goes", () => {
     const { state } = editor();
     const arrow = state().addArrow(0, 0);
     const over = state().addCaption("Pd(PPh3)4", 0, 1, arrow);
@@ -69,9 +69,14 @@ describe("words on the page", () => {
     state().updateArrow(arrow, { x: 2, y: -1 });
     expect(state().captions.find((c) => c.id === over)).toMatchObject({ x: 2, y: 0, arrow });
     expect(state().captions.find((c) => c.id === free)).toMatchObject({ x: 9, y: 9 });
-    // (moved with atoms, as a drag of a selection moves an arrow among it)
+    // (moved with atoms, as a drag of a selection moves an arrow among it, the words not in it: they stay where they stand - over it
+    //  still, put within their reach)
     state().moveAtoms([], "drag", { arrows: [{ id: arrow, x: 3, y: -1 }] });
-    expect(state().captions.find((c) => c.id === over)).toMatchObject({ x: 3, y: 0 });
+    expect(state().captions.find((c) => c.id === over)).toMatchObject({ x: 2, y: 0, arrow });
+    // (put far from them: they still stand where they stood, over none)
+    state().moveAtoms([], "far", { arrows: [{ id: arrow, x: 3, y: -20 }] });
+    expect(state().captions.find((c) => c.id === over)).toEqual({ id: over, x: 2, y: 0, text: "Pd(PPh3)4" });
+    state().updateArrow(arrow, { x: 3, y: -1 });
     // (moved itself as well: where it is put, not twice as far)
     state().moveAtoms([], "drag2", { arrows: [{ id: arrow, x: 4, y: -1 }], captions: [{ id: over, x: 4, y: 0 }] });
     expect(state().captions.find((c) => c.id === over)).toMatchObject({ x: 4, y: 0 });
@@ -106,20 +111,23 @@ describe("words on the page", () => {
     expect(state().captions.find((c) => c.id === over)).toMatchObject({ x: 0, y: 1 });
   });
 
-  it("go with a selection among them - over an arrow that is among it too - and are copied, pasted and saved with it", () => {
+  it("go with a selection among them by where they stand - over an arrow among it too, but never for the arrow - and are copied, pasted and saved with it", () => {
     const { state } = editor();
     const a = state().addAtom(0, 0, "C");
     const b = state().addAtom(10, 0, "C");
     const arrow = state().addArrow(5, 0, 0, 4);
-    const over = state().addCaption("hv", 5, 1, arrow);
+    const over = state().addCaption("hv", 5, 0.6, arrow);
+    // (words under the same arrow, beyond half a bond of the box round the atoms: not among them, though their arrow is)
+    const under = state().addCaption("-78 °C", 5, -1.2, arrow);
     const far = state().addCaption("far away", 30, 30);
     const drawn = drawnOf(state());
     const among = schemeAmong(drawn, new Set([a, b]));
+    expect(among.arrows.map((x) => x.id)).toEqual([arrow]);
     expect(among.captions.map((c) => c.id)).toEqual([over]);
     expect(among.captions.map((c) => c.id)).not.toContain(far);
     // (a copy's record keeps them, over their arrow)
     const record = readRecord(recordText({ ...drawn, captions: among.captions, arrows: among.arrows }))!;
-    expect(record.captions).toEqual([{ id: over, x: 5, y: 1, text: "hv", arrow }]);
+    expect(record.captions).toEqual([{ id: over, x: 5, y: 0.6, text: "hv", arrow }]);
     // (pasted, over the arrow pasted with them, as it is numbered there)
     const other = editor();
     other.state().addArrow(50, 50);
@@ -130,11 +138,14 @@ describe("words on the page", () => {
     expect(pasted[0].x).toBeCloseTo(other.state().arrows[1].x);
     // (a workspace keeps them all)
     const ws = readWorkspace(workspaceText({ ...state(), turns3d: {}, frames3d: {}, lists3d: {} }))!;
-    expect(ws.drawn.captions?.map((c) => c.text)).toEqual(["hv", "far away"]);
-    // (deleted with the selection: those among it - not those away from it)
+    expect(ws.drawn.captions?.map((c) => c.text)).toEqual(["hv", "-78 °C", "far away"]);
+    // (deleted with the selection: those among it - not those away from it, nor those over its arrow that are not among it, which
+    //  stay where they stand, over none)
     state().setSel({ atoms: new Set([a, b]), bonds: new Set() });
     state().deleteSelection();
-    expect(state().captions.map((c) => c.id)).toEqual([far]);
+    expect(state().arrows).toEqual([]);
+    expect(state().captions.map((c) => c.id)).toEqual([under, far]);
+    expect(state().captions.find((c) => c.id === under)).toEqual({ id: under, x: 5, y: -1.2, text: "-78 °C" });
   });
 
   it("are selected each as one thing - by Select all too - and deleted and pasted as the selection is", () => {

@@ -423,7 +423,11 @@ Shift+Enter, since Enter keeps the words, as it did before.
   box (`besidesBoxes`): each structure (its atoms, and half a label round
   those that show one), arrows, "+" signs and words, molecules in 3D as
   seen, pictures, PDFs, texts' sheets, slides and shapes - as far off as
-  three of its larger side and 200 pixels more.
+  three of its larger side and 200 pixels more. An arrow dragged by
+  itself (`Arrows2D`) moves alone, the selection staying where it is
+  (the maintainer, 2026-12-10): what moves is its own box, and what it
+  lines up with is all else on the page, selected or not - a structure
+  selected, and the words over it, too.
 - Where: a drag of the selection (`dragSelection`: a structure, words, a
   picture, a PDF, a text's sheet, a slide, a workflow's steps), molecules
   in 3D moved (`Molecules3D`), words moved alone (`Captions2D`), a slide's

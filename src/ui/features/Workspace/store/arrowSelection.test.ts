@@ -4,6 +4,10 @@ import { createWorkspaceDocument } from "../document";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { carriedWithMore, selectionScheme } from "../utils/selectionScheme";
 import { arrowsIn, wordsIn } from "../utils/selection";
+import { partTaken } from "../utils/partTaken";
+import { besidesBoxes, captionBox, selectedBox } from "../utils/extent";
+import { editorLayoutOptions } from "../layoutOptions";
+import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 
 function editor() {
   const doc = createWorkspaceDocument();
@@ -62,7 +66,7 @@ describe("arrows and \"+\" signs selected for themselves", () => {
     expect([...st().selPluses]).toEqual([plus]);
   });
 
-  it("are deleted with the selection, the words over an arrow with it, as one step", () => {
+  it("are deleted with the selection as one step - the words over an arrow left where they stand, over none", () => {
     const { doc, st, lone, plus } = page();
     const words = st().addCaption("look", -3, 1.5, lone);
     const depth = doc.history().undoDepth;
@@ -71,7 +75,7 @@ describe("arrows and \"+\" signs selected for themselves", () => {
     st().deleteSelection();
     expect(st().arrows.some((x) => x.id === lone)).toBe(false);
     expect(st().pluses).toEqual([]);
-    expect(st().captions.some((c) => c.id === words)).toBe(false);
+    expect(st().captions.find((c) => c.id === words)).toEqual({ id: words, x: -3, y: 1.5, text: "look" });
     expect(doc.history().undoDepth).toBe(depth + 1);
   });
 
@@ -132,5 +136,89 @@ describe("words over an arrow, taken by a box with the arrow", () => {
     const words = st().addCaption("look", -3, 1.5, lone);
     st().selectOnSlide(slide);
     expect([...st().selCaptions]).toEqual([words]);
+  });
+});
+
+// An arrow and the words over it are two things (the maintainer, 2026-12-10): whatever is done to the arrow selected for itself leaves
+// its words as they are, unless they are selected themselves (docs/EDITOR-2D.md, *Arrows and "+" signs are selected for themselves too*).
+describe("an arrow selected without the words over it", () => {
+  /** The reaction of `page`, its arrow with words over it - beyond half a bond of its atoms, so never among them by where they stand. */
+  function reaction() {
+    const p = page();
+    const words = p.st().addCaption("THF", 40 + 3 * L, 1.5, p.reacting);
+    const was = { ...p.st().captions.find((c) => c.id === words)! };
+    expect(was.arrow).toBe(p.reacting);
+    return { ...p, words, was, wordsNow: () => p.st().captions.find((c) => c.id === words) };
+  }
+
+  it("selected alone, as a click selects it, and deleted by the key: the words stay where they stand, over none; one undo brings both back as they were", () => {
+    const { doc, st, reacting, words, was, wordsNow } = reaction();
+    st().clearSel();
+    st().selectArrows([reacting]);
+    const depth = doc.history().undoDepth;
+    st().deleteSelection();
+    expect(st().arrows.some((x) => x.id === reacting)).toBe(false);
+    const { arrow: _arrow, ...free } = was;
+    expect(wordsNow()).toEqual(free);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    doc.undo();
+    expect(st().arrows.some((x) => x.id === reacting)).toBe(true);
+    expect(st().captions.find((c) => c.id === words)).toEqual(was);
+  });
+
+  it("selected with its structures, as Ctrl-clicks leave it, and deleted: the structures and the arrow go, the words stay where they stand", () => {
+    const { st, a, b, reacting, was, wordsNow } = reaction();
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set() });
+    st().selectArrows([reacting]);
+    expect(selectionScheme(st()).captions).toEqual([]);
+    st().deleteSelection();
+    expect(st().model.atoms).toEqual([]);
+    expect(st().arrows.some((x) => x.id === reacting)).toBe(false);
+    expect(wordsNow()).toMatchObject({ x: was.x, y: was.y, text: "THF" });
+    expect(wordsNow()!.arrow).toBeUndefined();
+  });
+
+  it("copied or cut alone: the copy holds the arrow and not its words, and a cut leaves them where they stand", () => {
+    const { st, reacting, was, wordsNow } = reaction();
+    st().clearSel();
+    st().selectArrows([reacting]);
+    const taken = partTaken(st())!;
+    expect(taken.part.arrows?.map((x) => x.id)).toEqual([reacting]);
+    expect(taken.part.captions).toBeUndefined();
+    // (what a cut takes away: what the copy took - utils/clipboardActions `cut`)
+    st().deleteDrawn(taken.part, taken.ids3d);
+    expect(st().arrows.some((x) => x.id === reacting)).toBe(false);
+    expect(wordsNow()).toMatchObject({ x: was.x, y: was.y, text: "THF" });
+    expect(wordsNow()!.arrow).toBeUndefined();
+  });
+
+  it("copied with the words selected too: both in the copy, the words over the arrow", () => {
+    const { st, reacting, words } = reaction();
+    st().clearSel();
+    st().selectArrows([reacting]);
+    st().selectCaptions([words], true);
+    const taken = partTaken(st())!;
+    expect(taken.part.arrows?.map((x) => x.id)).toEqual([reacting]);
+    expect(taken.part.captions?.map((c) => [c.id, c.arrow])).toEqual([[words, reacting]]);
+  });
+
+  it("turned over with its structures: the words stay where they stand", () => {
+    const { st, a, b, reacting, was, wordsNow } = reaction();
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set() });
+    st().selectArrows([reacting]);
+    st().turnSelectionOver("horizontal");
+    expect(wordsNow()).toMatchObject({ x: was.x, y: was.y });
+  });
+
+  it("is the selection's extent alone: its words are not in the box round the selection", () => {
+    const { st, reacting, was } = reaction();
+    st().clearSel();
+    st().selectArrows([reacting]);
+    const style = styleOf(DEFAULT_STYLE_CHOICE);
+    const box = selectedBox(st(), style)!;
+    const words = captionBox(was, editorLayoutOptions(style));
+    expect(box.y1).toBeLessThan(words.y0);
+    // (and they are among what is beside it, to line up with)
+    expect(besidesBoxes(st(), style)).toContainEqual(words);
   });
 });

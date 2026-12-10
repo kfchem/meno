@@ -2221,7 +2221,7 @@ being arrows.
 the "+" signs and the words, as they stand to each other in the figure,
 with one middle and one scale for all of it (a bond as long as Meno draws
 one). All of it goes beside the PDF as one step, the words selected with
-the atoms. Words over an arrow go with it, and grow it to fit them, as
+the atoms. Words over an arrow are over it, and grow it to fit them, as
 words put over an arrow do.
 
 **How well**: on a scheme drawn for it - two reactants with a "+" and a
