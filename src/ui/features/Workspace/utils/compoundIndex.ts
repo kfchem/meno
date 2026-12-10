@@ -16,9 +16,10 @@ import { familyOf, type CompoundLabel } from "./pageStructures";
  * Where a structure numbered so lies: its page, its figure's box there, its key in that figure, where its number is set, and the
  * region of the caption that gave it the number (./pageStructures `captionRegion`) - its number's own box where none was given - and
  * whether its drawing may stand for its number's family too (`generic`: "12" alone under a drawing with an R group, for 12a, 12b...);
- * and whether its figure is a picture, read by tracing it (`picture`).
+ * whether its caption names another number with it, and cannot be cut to show it alone (`shared`: "4a,b"); and whether its figure is
+ * a picture, read by tracing it (`picture`).
  */
-export type LabelPlace = { page: number; figure: Box; key: string; box: Box; caption: Box; generic?: true; picture?: true };
+export type LabelPlace = { page: number; figure: Box; key: string; box: Box; caption: Box; generic?: true; shared?: true; picture?: true };
 
 type Index = {
   /** Each number's structures, by its text as `labelText` writes it. */
@@ -58,7 +59,7 @@ export function labelsRead(sha256: string, page: number, figure: Box, labels: re
   ix.read.add(id);
   for (const l of labels) {
     const list = ix.places.get(l.label) ?? ix.places.set(l.label, []).get(l.label)!;
-    list.push({ page, figure, key: l.key, box: l.box, caption: l.caption ?? l.box, ...(l.generic ? { generic: true as const } : {}), ...(picture ? { picture: true as const } : {}) });
+    list.push({ page, figure, key: l.key, box: l.box, caption: l.caption ?? l.box, ...(l.generic ? { generic: true as const } : {}), ...(l.shared ? { shared: true as const } : {}), ...(picture ? { picture: true as const } : {}) });
     list.sort((a, b) => a.page - b.page || a.figure[1] - b.figure[1] || a.figure[0] - b.figure[0]);
   }
   if (labels.length) told(sha256);

@@ -2606,10 +2606,16 @@ mention a number, and the card.
   structure and its number to the nearest such gap on the right, never an
   edge through a word and the number's own word always whole; a number set
   inside its structure's box, its own word (`utils/pageStructures`
-  `captionRegion`). A number taken from a column under a drawing with an
-  R group shows the column's lines from the caption its structure won
-  down to its own, each whole: "28 R = Et" comes with "27 R = Me" above
-  it, the column it was read from. It is drawn again from the PDF at the scale
+  `captionRegion`). Each number's caption is the line that names it alone
+  (the maintainer's ruling): a number taken from a column under a drawing
+  with an R group shows its own line, "28 R = Et" without "27 R = Me"
+  above it, and a family's members sharing one caption block show each
+  its own line, "4b, R = Cl" without "4a, R = Me". Where a number's text
+  cannot be told apart from another number's - "4a,b" on one line, or
+  another member of its family on its line - the whole line is shown, and
+  in *A PDF's compounds as a set* its row is to check. The picture is one
+  rectangle round the structure and the caption, so for a number low in a
+  column the lines between pass through it. It is drawn again from the PDF at the scale
   the structure alone would be shown at - a point a pixel and a little
   enlarged where small, the structure at most 220 by 150 pixels - so the
   structure is as large as without its caption and the picture reaches
@@ -2675,8 +2681,9 @@ any set of structures is.
   A number, or a page, pressed shows that place in the PDF in the column,
   marked a moment, as a compound's card does. Rows to check come first,
   each with a mark saying why on hover: a number the PDF sets under two
-  different structures, or a part of the drawing Meno did not read with
-  certainty (its notes on the page say which). Rows are chosen as in any
+  different structures, a number whose caption names another number with
+  it ("4a,b": its picture the whole line), or a part of the drawing Meno
+  did not read with certainty (its notes on the page say which). Rows are chosen as in any
   of the column's tables, and *Copy* puts those chosen - *Copy all* where
   none is - on the clipboard as text, a line each under a line naming the
   columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs

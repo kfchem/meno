@@ -29,6 +29,20 @@ describe("a PDF's compounds as rows", () => {
     expect(rows[0].sources).toEqual([{ at: regionText(sha, 0, [1, 2, 3, 4]), caption: regionText(sha, 0, [10, 70, 40, 78]), label: "1" }]);
   });
 
+  it("keeps a row to check whose number shares its caption with another number - \"4a,b\" - its picture the whole line", () => {
+    const places = [at("4a", 0, "0:0", { shared: true }), at("6", 0, "0:1")];
+    const reads: Record<string, StructureRead | null> = {
+      "0:0:0": { model: model("C"), box: [1, 2, 3, 4], identity: "methane" },
+      "0:0:1": { model: model("N"), box: [5, 6, 7, 8], identity: "ammonia" },
+    };
+    const { rows } = compoundRows(sha, places, (p) => reads[`${p.page}:${p.key}`] ?? null, true);
+    expect(rows.map((r) => toCheck(r.sources, false))).toEqual(["4a shares its caption with another number", null]);
+    expect(rows[0].sources[0].caption).toBe(regionText(sha, 0, [10, 70, 40, 78]));
+    // (and set under another structure too: both said)
+    const twice = compoundRows(sha, [...places, at("4a", 1, "0:0")], (p) => (p.page === 1 ? { model: model("O"), box: [1, 2, 3, 4], identity: "water" } : (reads[`${p.page}:${p.key}`] ?? null)), true);
+    expect(toCheck(twice.rows[0].sources, false)).toBe("4a shares its caption with another number; 4a also numbers a different structure (p. 2)");
+  });
+
   it("writes each source's region as a lasting reference, its page from 1, and reads it back", () => {
     const text = regionText(sha, 2, [10.123, 20, 30.456, 40]);
     expect(text).toBe(`pdf:${sha}/3/10.12,20,30.46,40`);

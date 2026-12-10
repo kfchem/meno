@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { FigureDrawn } from "../../../../lib/figure/drawn";
 import type { Box, PageObject } from "../../../../lib/pdf/figures";
-import type { PageText } from "../../../../lib/pdf/text";
+import { marksBetween, type PageText } from "../../../../lib/pdf/text";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import type { Model } from "../store/types";
@@ -124,6 +124,39 @@ describe("a PDF's compounds as a set, from a PDF made of Meno's own drawings", (
     expect(family.map((f) => rowNumbers(f[0].sources))).toEqual([["4a"], ["4b"]]);
     expect(new Set(family.map((f) => f[0].model)).size).toBe(1);
     expect(new Set(family.map((f) => f[0].sources[0].at)).size).toBe(1);
+  });
+
+  it("cuts each member's caption to its own line: 4a's region holds only the line \"4a, R = Me\", 4b's only \"4b, R = Cl\"", async () => {
+    const { places, readOf, named } = await readPdf();
+    // (where the PDF sets each line: found by its letters on page 3)
+    const t = textOf(pdf.pages[2]);
+    const letters = String.fromCodePoint(...t.codes);
+    const lineOf = (said: string): Box => {
+      const a = letters.indexOf(said);
+      expect(a).toBeGreaterThanOrEqual(0);
+      return marksBetween(t, a, a + said.length)[0];
+    };
+    const lines = { "4a": lineOf("4a, R = Me"), "4b": lineOf("4b, R = Cl") };
+    const middle = (b: Box) => (b[1] + b[3]) / 2;
+    for (const [label, own, other] of [
+      ["4a", lines["4a"], lines["4b"]],
+      ["4b", lines["4b"], lines["4a"]],
+    ] as const) {
+      const place = places.find((p) => p.label === label)!.place;
+      // (the whole of its own line's letters, across and from its middle's height, and nothing of the other's)
+      expect(place.caption[0]).toBeLessThanOrEqual(own[0] + 1);
+      expect(place.caption[2]).toBeGreaterThanOrEqual(own[2] - 1);
+      expect(place.caption[1] <= middle(own) && middle(own) <= place.caption[3]).toBe(true);
+      expect(place.caption[1]).toBeGreaterThanOrEqual(own[1] - 0.5);
+      expect(place.caption[3]).toBeLessThanOrEqual(own[3] + 0.5);
+      expect(place.caption[1] <= middle(other) && middle(other) <= place.caption[3]).toBe(false);
+      expect(place.shared).toBeUndefined();
+    }
+    // (so each row's caption is a region of its own, and neither row is to check for it)
+    const { rows } = compoundRows(sha, places, readOf, true, () => named);
+    const [a, b] = ["4a", "4b"].map((l) => rowsOf(rows, l)[0].sources[0]);
+    expect(a.caption).not.toBe(b.caption);
+    expect([a.unsure, b.unsure]).toEqual([undefined, undefined]);
   });
 
   it("gives a number alone under a generic drawing a row for each member the text names, once the whole PDF is read", async () => {

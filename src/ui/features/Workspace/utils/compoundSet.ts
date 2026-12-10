@@ -12,6 +12,9 @@
  *   identity is not worked out in full is a row of its own;
  * - a number set under two drawings that are not the same structure is on
  *   two rows, each of its sources there marked unsure: to check;
+ * - a number whose caption cannot be told apart from another number's -
+ *   "4a,b" on one line - has its source there marked unsure too, its
+ *   picture the whole line (./pageStructures `CompoundLabel` `shared`);
  * - a family's generic drawing - one showing a variable group, R or Ar -
  *   gives a row for each number it stands for, the same drawing on each
  *   (the maintainer's ruling): each number set under it, or, for a number
@@ -106,7 +109,12 @@ export function compoundRows(
     const at = regionText(pdf, place.page, read.box);
     // (one whose identity is not worked out in full: a row of its own, by where it is drawn - never taken for another)
     const base = read.identity ?? `drawn ${at}`;
-    const source = (l: { label: string; place: LabelPlace }): CompoundSource => ({ at, caption: regionText(pdf, l.place.page, l.place.caption), label: l.label });
+    const source = (l: { label: string; place: LabelPlace }): CompoundSource => ({
+      at,
+      caption: regionText(pdf, l.place.page, l.place.caption),
+      label: l.label,
+      ...(l.place.shared ? { unsure: `${l.label} shares its caption with another number` } : {}),
+    });
     if (!generic(read.model)) {
       for (const l of d.labels) add(base, read.model, source(l));
       continue;
@@ -136,7 +144,8 @@ export function compoundRows(
       const others = s.label ? rowsOf.get(s.label)!.filter((o) => o !== r) : [];
       if (!others.length) return s;
       const pages = [...new Set(others.flatMap((o) => o.sources.filter((x) => x.label === s.label).map((x) => sourcePage(x))))].filter((p): p is number => p != null);
-      return { ...s, unsure: `${s.label} also numbers a different structure${pages.length ? ` (${pagesSaid(pages)})` : ""}` };
+      const also = `${s.label} also numbers a different structure${pages.length ? ` (${pagesSaid(pages)})` : ""}`;
+      return { ...s, unsure: s.unsure ? `${s.unsure}; ${also}` : also };
     });
   return { rows: all, unread };
 }
