@@ -1158,9 +1158,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         const own = mol.systems[mol.systemOf[c]].atoms.filter((a) => solid[a] && input.atoms[a].tetra);
         return !byAHair(input, mol, x, y, d, own, groups, [c]).has(c);
       };
+      // (a piece with a sugar drawn as a chair: a label left in the way on it draws the sugar flat)
+      const chaired = !!chairs && mol.sugars.units.some((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1));
+      const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+      const landing = landingIn(mol, piece, solid, cand.m.readings);
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, drawnFlaws(mol, piece, depth, solid, keepsAnti), landingIn(mol, piece, solid, cand.m.readings)).pos;
+      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, finished, landing, true, chaired).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -3266,6 +3270,8 @@ export function roomForHydrogens(
   landing?: (pos: Grown) => ReadonlySet<string>,
   /** Whether two labels' H's that meet are given room: they are, but for the drawing made without those moves to judge them by. */
   meets = true,
+  /** Whether the piece has a sugar drawn as a chair, which a label left in the way draws flat (`chairsPlaced`, its faults). */
+  chaired = false,
 ): { pos: Grown; score: number } {
   const here = new Set(piece);
   const bonds = [...mol.bondIndex.keys()]
@@ -3383,18 +3389,24 @@ export function roomForHydrogens(
     };
     // (moved whole, about the one bond it hangs from, so that the angles at its own atoms stay as they are: a small ring with the
     // label's atom or the atom its H runs into among its atoms - a histidine's imidazole NH - or the group such an atom ends, on a
-    // carbon with three bonds on no ring - an acid's C=O, its OH with it)
+    // carbon with three bonds on no ring - an acid's C=O, its OH with it. Hung from that bond: the smaller side of it, never the rest
+    // of the piece turned about the atom beyond - a Co's Cl, all the rest turned round it, is the whole drawing turned, its chelate
+    // rings off the three lines through the metal)
+    const hung = (b: { side: number[] }) => 2 * b.side.length < piece.length;
     const wholeBranches = (o: number) => {
       const s = mol.systemOf[o];
       if (s >= 0) {
         const inSys = new Set(mol.systems[s].atoms);
-        return mol.systems[s].atoms.flatMap((r) =>
-          mol.neighbours[r].filter((p) => here.has(p) && !inSys.has(p)).map((p) => ({ side: sideAtoms(mol, p, r), from: p, to: r })),
-        );
+        return mol.systems[s].atoms
+          .flatMap((r) => mol.neighbours[r].filter((p) => here.has(p) && !inSys.has(p)).map((p) => ({ side: sideAtoms(mol, p, r), from: p, to: r })))
+          .filter(hung);
       }
       const c = mol.neighbours[o].length === 1 ? mol.neighbours[o][0] : -1;
       if (c < 0 || mol.systemOf[c] >= 0 || mol.neighbours[c].length !== 3) return [];
-      return mol.neighbours[c].filter((q) => q !== o && here.has(q) && mol.neighbours[q].length > 1).map((q) => ({ side: sideAtoms(mol, q, c), from: q, to: c }));
+      return mol.neighbours[c]
+        .filter((q) => q !== o && here.has(q) && mol.neighbours[q].length > 1)
+        .map((q) => ({ side: sideAtoms(mol, q, c), from: q, to: c }))
+        .filter(hung);
     };
     for (const [a, hits] of now) {
       // (a move made for a label whose H meets another's, marked so: `landing` judges it)
@@ -3524,12 +3536,15 @@ export function roomForHydrogens(
     // (the faults a move leaves, as the finished drawing will have them: an H drawn on a centre counts)
     const faults = (p: Grown) => (finished ? finished(p)[0] : (flaws?.(p) ?? 0));
     let any = best[3].found();
-    // (one that bends an angle drawn by rule past 30 degrees off only where it leaves fewer H's written into something - or
-    // where the best that bends less would add a fault it does not)
+    // (one that bends an angle drawn by rule past 30 degrees off only where it leaves fewer H's written into something, or where
+    // the best that bends less would add a fault it does not - or, on a piece with a sugar drawn as a chair, which a label left in
+    // the way draws flat, where it leaves fewer labelled atoms with something in the way and no move that bends less betters the
+    // drawing at all: N-acetylglucosamine's acetamide, turned to clear the labels round it on its chair)
     const ruledBest = best[2].found();
     if (any && any.pos !== ruledBest?.pos && blocked(any.pos).hydrogens >= now.hydrogens) {
-      if (!ruledBest) break;
-      if (faults(ruledBest.pos) <= faults(any.pos)) any = ruledBest;
+      if (!ruledBest) {
+        if (!chaired || blocked(any.pos).size >= now.size) break;
+      } else if (faults(ruledBest.pos) <= faults(any.pos)) any = ruledBest;
     }
     if (!any) break;
     // (and where the best move clears a label - fewer labelled atoms with something in the way, or fewer H's written into
@@ -3566,7 +3581,7 @@ export function roomForHydrogens(
   // sends its other NH onto a phenyl the next move clears; gramicidin S's H2N, cleared of its neighbour's H, would leave its 2 on a
   // hashed bond)
   if (!meets || !landing || !met) return { pos, score: current };
-  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false);
+  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false, chaired);
   const landed = landing(without.pos);
   for (const k of landing(pos)) if (!landed.has(k)) return without;
   return { pos, score: current };

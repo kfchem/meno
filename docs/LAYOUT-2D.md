@@ -1136,7 +1136,10 @@ over, its NH to the ring's far side; an acid's COOH, its carbon on no ring,
 is turned over to put its OH where its C=O was. Both the peptide's N and
 the imidazole's are ring atoms, so before this no move was offered for
 them. Such a ring or group keeps the bond it hangs from as it is, and is
-moved only where that adds no fault.
+moved only where that adds no fault. It is the smaller side of that bond,
+never the rest of the piece turned about the atom beyond: Co(dien)Cl3's
+chelate rings and Co, turned so about a Cl, would be the whole drawing
+turned, off the three lines through the metal.
 
 The moves made for two H's that meet are kept only where the drawing they
 leave, read as the page will draw it, has no label ink where the drawing
@@ -1165,12 +1168,18 @@ a little longer or shorter bends nothing and is among them. Then those
 that close a chain atom's angle or open it past 150 degrees; then those
 that bend an angle drawn by rule; last those that leave one more than 30
 degrees off its rule, taken only where they leave fewer H's written into
-something, or where the best move that bends less would add a fault. In a
-round whose best move clears a label - fewer labelled atoms with something
-in the way, or fewer H's written into something - a move of a later kind
-is taken only where none of an earlier kind leaves as few labels and H's
-in the way, with no more faults: the chain atom next out gives way before
-the ring or trigonal atom does, here as in setting the angles right below.
+something, or where the best move that bends less would add a fault. On a
+piece with a sugar drawn as a chair, where a label left in the way draws
+the whole sugar flat (`chairsPlaced`, its faults), they are also taken
+where they leave fewer labelled atoms with something in the way and no
+move that bends less betters the drawing at all: N-acetylglucosamine's
+acetamide is turned so, its methyl 40 degrees off its place at the
+carbonyl carbon, as it always was. In a round whose best move clears a
+label - fewer labelled atoms with something in the way, or fewer H's
+written into something - a move of a later kind is taken only where none
+of an earlier kind leaves as few labels and H's in the way, with no more
+faults: the chain atom next out gives way before the ring or trigonal atom
+does, here as in setting the angles right below.
 The faults are counted as the finished drawing will have them, with the
 H's drawn on its stereocentres (`drawnFlaws`): alpha-amanitin's best move
 that bent less left such an H on a bond, a clash the drawing never had.
