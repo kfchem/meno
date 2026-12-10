@@ -3119,7 +3119,9 @@ All hover-based, as above.
     reach - along it, within its length, and across it, within two and a
     half ems - else they are words of their own. Words dragged go alone, as
     before. Both go when both are selected and either is dragged
-    (`Arrows2D`, `components/drawnArrows` `wordsKeptBy`).
+    (`Arrows2D`, `components/drawnArrows` `wordsKeptBy`). As it goes alone
+    it lines up with all else on the page, selected or not - a structure
+    selected, and its own words, too (docs/PRESENTING.md, *Guides*).
   - An arrow and its words are two things (the maintainer, 2026-12-10):
     a selection that holds the arrow and not them - a click on it, or it
     with other things - moves, turns, copies, cuts and deletes the arrow
