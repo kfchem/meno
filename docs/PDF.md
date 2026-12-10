@@ -2646,6 +2646,98 @@ mention a number, and the card.
   `lensGoesWhenMoved`), the card eased out as when the pointer leaves. ⌥
   pressed or let go over a number reads it again, in both.
 
+### A PDF's compounds as a set
+
+Every compound a PDF numbers, in one set beside it: a row for each
+structure, with all its numbers and every place the PDF draws it - to
+check, to copy out, or to wire into a step (*Conformers*, *Duplicates*) as
+any set of structures is.
+
+**How a chemist uses it.**
+
+- **Finding it.** The PDF's right-click menu on the page: *Compounds as a
+  set*, under *Write on it*.
+- **Doing it.** Chosen, a set named "Compounds of" the PDF's name is put
+  beside the PDF, to its right and level with its top where that is clear,
+  and opened as a table in the column. The PDF's pages are then gone
+  through for their numbers at once, not waiting for the hands to rest,
+  and the set fills as each page is read; the table's head says how far
+  it is ("12 compounds · reading p. 4 of 9"). Chosen again, the same set
+  is opened, and filled on from where it was.
+- **Seeing it.** One row for each structure (the maintainer's ruling):
+  - its numbers as the PDF prints them - each its caption's own picture,
+    drawn from the PDF, never a number Meno writes;
+  - its drawing as it is on the page, which can be edited there;
+  - its SMILES as Meno writes it from the drawing (*A structures set as a
+    table*, docs/WORKFLOWS.md);
+  - the pages that draw it: "p. 3 · also p. 7".
+
+  A number, or a page, pressed shows that place in the PDF in the column,
+  marked a moment, as a compound's card does. Rows to check come first,
+  each with a mark saying why on hover: a number the PDF sets under two
+  different structures, or a part of the drawing Meno did not read with
+  certainty (its notes on the page say which). Rows are chosen as in any
+  of the column's tables, and *Copy* puts those chosen - *Copy all* where
+  none is - on the clipboard as text, a line each under a line naming the
+  columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
+  between.
+- **Undoing it.** Making the set is one step: *Undo* takes it away,
+  rows and all; *Redo* brings it back filled. What the reading finds is
+  learnt of the PDF, not done by the chemist, and comes in as a step's
+  results do, with no undo step of its own. A row taken out of the set
+  (deleted, or dragged out) is not put back while the workspace is open;
+  an edited row keeps the chemist's drawing and only gains places.
+
+**What makes a row.**
+
+- **One structure, one row**, by Meno's identity - the rule *Duplicates*
+  goes by. A compound drawn on two pages is one row with two sources, its
+  numbers all on it. A drawing whose identity is not worked out in full
+  (a wedge that does not read, a label that names no group) is a row of
+  its own, never taken for another.
+- **One number under two different structures** is two rows, each marked
+  to check, naming the other's page.
+- **A family's generic drawing** - one with an R group or Ar - gives a row
+  for each number set under it ("4a, R = Me", "4b, R = Cl"), the same
+  drawing on each (the maintainer's ruling). A number that stands for its
+  family alone ("5" under it, *A compound's number*) gives a row for each
+  member the PDF's text names that has no drawing of its own ("compounds
+  5a and 5b"), else a row for the number itself - only once every page is
+  read, as a compound's card waits for it.
+- **Not made a row**: a structure numbered in a figure that is a picture
+  (numbers read from pictures are not taken), and a numbered structure
+  that could not be read - counted in the table's head, its pages on
+  hover.
+
+**Where its rows are kept.** Each row is a structure on the page, a member
+of the set; the record it carries (*A structure drawn's record*,
+docs/WORKFLOWS.md) holds its sources, each a lasting reference to a region
+of the PDF (lib/chem/reference: `pdf:<SHA-256>/<page>/l,t,r,b`) - the
+structure's box, its caption's, its number, the place the text names a
+family's member, and why it is to be checked. They are saved with the
+workspace and read back as data, a source whose region does not read left
+out and counted; two rows joined by an edit keep both's sources. The set
+is told as the PDF's by these sources - no field of its own.
+
+**How it is built.** `utils/compoundIndex` (the PDF's index of its
+numbers, which now says when it grows, how far through its pages it is,
+and which figures were pictures), `utils/compoundSet` (the rows, pure),
+`utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
+(the menu's command, and the filling as the index grows),
+`workflow/CompoundSetTableBody` (the table). The known answers are read
+from a PDF made of Meno's own drawings by the figure script
+(scripts/figure), printed with its words kept as words, and read by the
+app's PDF reader (`utils/compoundSetPdf.test.ts`).
+
+**Not yet.** The column's own PDF menu does not offer it - the page's
+does. A family's generic drawing goes into a step as drawn, its R group
+and all, so *Conformers* cannot make it in 3D. Each figure is read as the
+column reads it, when the hands rest: a set asked for while the chemist
+goes on working fills a little later. The set grows downward as rows come,
+and may come to lie over what is under it. The rows a chemist took out are
+remembered while the workspace is open: chosen again after it is opened
+anew, the menu's command puts them back.
+
 ### A picture read (part B, built 2026-10-11)
 
 *Read as structure* reads a figure in a box of a PDF that is a picture -
