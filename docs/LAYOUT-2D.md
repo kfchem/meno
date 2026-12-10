@@ -900,7 +900,7 @@ made after could put an H that was clear into something (`squareUp` in
     be (levulinic acid, 2-oxoglutaric acid), the acid's is up and the
     ketone's down, the acid's never laid level for it. An acid with no
     such C=O on its chain - a fatty acid, folded or not - is drawn as
-    before. Only a C=O is
+    before. (A peptide's C end is the one exception: below.) Only a C=O is
     counted so: a C=N, a C=C or an S=O branch goes where the rest puts it;
   - peptides from N-terminus to C-terminus, left to right, as their
     sequences are written - the N end left of the C end, however the ends
@@ -923,7 +923,23 @@ made after could put an H that was clear into something (`squareUp` in
     atoms or an atom bonded to one, and the piece is not squared up after,
     the chain setting it square. At either end the branch that carries the
     zigzag on is free: aspartame's runs on through its aspartate's
-    CH2COOH, its NH2 hanging below. Of the two ways a zigzag can lie level,
+    CH2COOH, its NH2 hanging below. At the C end, where the chain runs on
+    into its last C(=O) - not hung off the alpha carbon, the branch beside
+    it carrying the zigzag on - what is bonded on to that carbon carries the
+    zigzag on to the side, an acid's OH, an ester's OMe (aspartame's), an
+    amide's NH2, and the C=O stands on the carbon's bisector, up or down as
+    the zigzag's phase puts it: down where the carbon is a trough of the
+    zigzag (Ala-Pro-Gly's, Gly-Ala-Pro-Ala-Gly's), up where it is a peak
+    (Ala-Ala-Ala's). The acid's C=O is not held up there as it is
+    everywhere else: turned up, it carried the zigzag on itself and the OH
+    hung below, the chain's line broken at its last atom, where an ester's
+    and an amide's ran on through it. A lone amino acid's COOH, and any
+    other acid's, keeps its C=O up. The measure reads it so
+    (`layoutMetrics`, its reading order): at the last C(=O) of a run of
+    residues on no macrocycle, the bond to it from its alpha carbon rising
+    or falling by 0.2 to 0.7 of a bond - laid on the zigzag - a C=O on the
+    alpha carbon's side counts as an acid's C=O laid down does elsewhere.
+    Of the two ways a zigzag can lie level,
     the one that hangs a free NH2 straight down from its alpha carbon, as
     a lone amino acid's (glutathione's on its glutamate); with none, the one
     with the chain's first alpha carbon low and its C=O up. No zigzag with

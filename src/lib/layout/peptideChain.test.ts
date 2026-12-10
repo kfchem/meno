@@ -124,6 +124,34 @@ describe("a peptide's main chain", () => {
     expect(read(smilesOf("Benzylpenicillin"))).toContain(2);
   });
 
+  it("ends on its C end's zigzag: what is bonded on carries it on, the C=O on the carbon's bisector, up or down by the phase", () => {
+    // (each as [SMILES, its last alpha carbon, the C(=O) carbon, its =O, what is bonded on, the C=O up]: Ala-Pro-Gly's and
+    // Gly-Ala-Pro-Ala-Gly's acids end in a trough of the zigzag, their C=O down; Ala-Ala-Ala's on a peak, its C=O up; aspartame's
+    // ester and Ala-Ala-NH2's amide by their phase as well)
+    const ends: [string, number, number, number, number, boolean][] = [
+      ["C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N", 12, 13, 14, 15, false],
+      ["NCC(=O)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)N[C@@H](C)C(=O)NCC(=O)O", 22, 23, 24, 25, false],
+      ["C[C@H](N)C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)O", 11, 13, 14, 15, true],
+      [smilesOf("Aspartame"), 4, 2, 3, 1, false],
+      ["C[C@H](N)C(=O)N[C@@H](C)C(N)=O", 6, 8, 10, 9, false],
+    ];
+    for (const [smiles, alpha, c, o, on, up] of ends) {
+      const { out } = laid(smiles);
+      const way = direction(out, alpha, c);
+      expect(Math.abs(Math.abs(way) - 30), smiles).toBeLessThan(1e-6);
+      expect(direction(out, c, on), smiles).toBeCloseTo(-way, 6);
+      expect(direction(out, c, o), smiles).toBeCloseTo(up ? 90 : -90, 6);
+    }
+  });
+
+  it("leaves a lone amino acid's C=O and any other acid's up", () => {
+    // (L-alanine's carboxyl C 2 and =O 3; acetic acid's C 1 and =O 2)
+    const alanine = laid(smilesOf("L-Alanine")).out;
+    expect(alanine.y[3]).toBeGreaterThan(alanine.y[2]);
+    const acetic = laid("CC(=O)O").out;
+    expect(acetic.y[2]).toBeGreaterThan(acetic.y[1]);
+  });
+
   it("carries the zigzag on past a proline in the same phase", () => {
     // (Gly-Ala-Pro-Ala-Gly: C-alphas 1, 5, 13, 17, 22; C=O carbons 2, 7, 14, 19, 23; N's 4, 9 (the proline's), 16, 21; methyls 6, 18)
     const { out } = laid("NCC(=O)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)N[C@@H](C)C(=O)NCC(=O)O");

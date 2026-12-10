@@ -1895,6 +1895,28 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       way(first.n, last.carbonyl);
     }
     readingOrder += Math.max(0, backward - forward);
+    // and at a peptide's C end, where its main chain runs on into the last C(=O) as a zigzag - level, not hung off its alpha carbon
+    // (`levelChainOf`'s, on no ring) - what is bonded on to that carbon (an acid's OH, an ester's OMe, an amide's NH2) carries the
+    // zigzag on, and its C=O stands on the carbon's bisector: up where the carbon is a peak of the zigzag, down where it is a trough.
+    // Not held up as an acid's or a chain's C=O is (below); a lone amino acid's and any other acid's are, as ever
+    const cEnds = new Map<number, number>();
+    for (const run of residueRuns(residues)) {
+      const [first, last] = [residues.get(run[0])!, residues.get(run[run.length - 1])!];
+      if (run.length < 2 || last.next === first.alpha || run.some((alpha) => macrocycled.has(alpha))) continue;
+      const [c, alpha] = [last.carbonyl, last.alpha];
+      if (inRing.has(c) || inRing.has(alpha) || neighbours[c].length !== 3) continue;
+      const rise = Math.abs(y[c] - y[alpha]);
+      if (rise < 0.2 * L || rise > 0.7 * L) continue;
+      cEnds.set(c, alpha);
+    }
+    for (const [c, alpha] of cEnds) {
+      const oxo = neighbours[c].filter((b) => el[b] === "O" && orderAt(c, b) === 2);
+      if (oxo.length !== 1) continue;
+      // (how far the C=O stands out on the side away from the alpha carbon)
+      const out = (y[oxo[0]] - y[c]) * Math.sign(y[c] - y[alpha]);
+      if (out < -0.2 * L) readingOrder++;
+      else if (out < 0.2 * L) readingOrder += 0.5;
+    }
     // and an amino acid's NH2, at the start of its backbone, below the
     // alpha carbon: the backbone comes up from it to the carboxyl, the side
     // chain branching off to the left
@@ -1974,7 +1996,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     // or on an aromatic ring, in its plane (one on a saturated ring's
     // stereocentre goes where its stereo bond puts it: penicillin's down)
     for (let a = 0; a < n; a++) {
-      if (el[a] !== "C") continue;
+      if (el[a] !== "C" || cEnds.has(a)) continue;
       const saturated = (b: number) => inRing.has(b) && neighbours[b].every((c) => orderAt(b, c) === 1);
       if (neighbours[a].some((b) => el[b] !== "O" && saturated(b))) continue;
       const oxo = neighbours[a].filter((b) => el[b] === "O" && orderAt(a, b) === 2);
@@ -2010,7 +2032,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     // (levulinic acid), the acid's is, as the maintainer has it. One on a
     // ring's atom or beside a ring goes where the ring puts it.
     for (let a = 0; a < n; a++) {
-      const oxo = chainCarbonyl(a);
+      const oxo = cEnds.has(a) ? null : chainCarbonyl(a);
       // (up: within 45 degrees of straight up - one laid level, the chain bent to put it there, is not)
       if (oxo != null && y[oxo] < y[a] + 0.7 * L) readingOrder += 0.25;
     }
