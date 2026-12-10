@@ -1159,7 +1159,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       };
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws).pos;
+      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, drawnFlaws(mol, piece, depth, solid, keepsAnti)).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -3254,9 +3254,11 @@ export function roomForHydrogens(
   shows: (pos: Grown, centre: number) => boolean = () => true,
   /** Which way each label on an upright bond reads, by the piece's order (`readingsChosen`): its H measured there. */
   readings?: (pos: Grown) => readonly ("left" | "right" | undefined)[],
-  /** What the drawing gets wrong (`flawsIn`): a ring moved whole is moved only where it adds nothing to it, and a move that bends
-   * less taken in place of the best only where it adds no more than the best would. */
+  /** What the drawing gets wrong (`flawsIn`): a ring moved whole is moved only where it adds nothing to it. */
   flaws?: (pos: Grown) => number,
+  /** And the same as the finished drawing will be measured, with the H's drawn on its centres (`drawnFlaws`, its first): a move
+   * taken in place of the best for bending less only where it adds no more to it than the best would. */
+  finished?: Flaws,
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
@@ -3500,9 +3502,16 @@ export function roomForHydrogens(
         }
       }
     }
+    // (the faults a move leaves, as the finished drawing will have them: an H drawn on a centre counts)
+    const faults = (p: Grown) => (finished ? finished(p)[0] : (flaws?.(p) ?? 0));
     let any = best[3].found();
-    // (one that bends an angle drawn by rule past 30 degrees off only where it leaves fewer H's written into something)
-    if (any && any.pos !== best[2].found()?.pos && blocked(any.pos).hydrogens >= now.hydrogens) any = best[2].found();
+    // (one that bends an angle drawn by rule past 30 degrees off only where it leaves fewer H's written into something - or
+    // where the best that bends less would add a fault it does not)
+    const ruledBest = best[2].found();
+    if (any && any.pos !== ruledBest?.pos && blocked(any.pos).hydrogens >= now.hydrogens) {
+      if (!ruledBest) break;
+      if (faults(ruledBest.pos) <= faults(any.pos)) any = ruledBest;
+    }
     if (!any) break;
     // (and where the best move clears a label - fewer labelled atoms with something in the way, or fewer H's written into
     // something - one that bends taken only where none that bends less leaves as few labels and H's in the way, with no more
@@ -3510,11 +3519,12 @@ export function roomForHydrogens(
     let found = any;
     const after = blocked(any.pos);
     if (after.size < now.size || after.hydrogens < now.hydrogens) {
+      let most: number | undefined;
       for (const tier of [2, 1, 0]) {
         const less = best[tier].found();
         if (!less || less.pos === found.pos) continue;
         const left = blocked(less.pos);
-        if (left.size <= after.size && left.hydrogens <= after.hydrogens && (!flaws || flaws(less.pos) <= flaws(any.pos))) found = less;
+        if (left.size <= after.size && left.hydrogens <= after.hydrogens && faults(less.pos) <= (most ??= faults(any.pos))) found = less;
       }
     }
     pos = found.pos;

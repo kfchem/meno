@@ -225,4 +225,13 @@ describe("a cyclic peptide's angles and labels", () => {
     expect(bends(input, out).filter((b) => b.by > 0.5).map((b) => b.atom)).not.toContain(84);
     expect(angleAt(out, 83, 16, 84)).toBeCloseTo(120, 6);
   });
+
+  it("gives alpha-amanitin's labels room with no move that bends less but puts a drawn H on a bond", { timeout: 60_000 }, () => {
+    // (the best move that bent no angle drawn by rule left the H drawn on its centre 12 a third of a bond from the bond 23-24: one
+    // clash more than the drawing had; the faults are counted with the H's drawn on its centres, and that move is not taken)
+    const { input, out } = laid(smilesOf("alpha-Amanitin"));
+    const m = measureLaidOut(input, out);
+    expect(m.clashes).toBeLessThanOrEqual(6);
+    expect(m.overlaps + m.crossings + m.clashes + m.hydrogensInTheWay).toBeLessThanOrEqual(11);
+  });
 });

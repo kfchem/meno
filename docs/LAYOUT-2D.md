@@ -1130,12 +1130,15 @@ a little longer or shorter bends nothing and is among them. Then those
 that close a chain atom's angle or open it past 150 degrees; then those
 that bend an angle drawn by rule; last those that leave one more than 30
 degrees off its rule, taken only where they leave fewer H's written into
-something. In a round whose best move clears a label - fewer labelled
-atoms with something in the way, or fewer H's written into something - a
-move of a later kind is taken only where none of an earlier kind leaves as
-few labels and H's in the way, with no more faults: the chain atom next
-out gives way before the ring or trigonal atom does, here as in setting
-the angles right below. Bacitracin A's NHHN is cleared so, with no angle
+something, or where the best move that bends less would add a fault. In a
+round whose best move clears a label - fewer labelled atoms with something
+in the way, or fewer H's written into something - a move of a later kind
+is taken only where none of an earlier kind leaves as few labels and H's
+in the way, with no more faults: the chain atom next out gives way before
+the ring or trigonal atom does, here as in setting the angles right below.
+The faults are counted as the finished drawing will have them, with the
+H's drawn on its stereocentres (`drawnFlaws`): alpha-amanitin's best move
+that bent less left such an H on a bond, a clash the drawing never had. Bacitracin A's NHHN is cleared so, with no angle
 drawn by rule bent for it: the imidazole is turned over about its bond in;
 its NH, then beside the phenylalanine's ring, is cleared by turning that
 ring 20 degrees about its CH2, the angle there opened to 130 degrees and
