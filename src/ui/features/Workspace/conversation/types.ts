@@ -1,3 +1,5 @@
+import type { Scope } from "./scope";
+
 /**
  * A conversation on the page, as the document keeps it (docs/CONVERSATIONS.md,
  * *The Conversation object*): its frame - what it sees - or the whole page,
@@ -26,12 +28,25 @@ export type Said =
   | { by: "person"; text: string; at: number }
   /** `keep`: what the model's plugin keeps of its reply - its own record, opaque to Meno - sent back to it with what is said, and never saved (utils/workspace). */
   | { by: "model"; text: string; calls?: ToolCall[]; keep?: unknown; at: number }
-  /** A tool's answer, and the things of the page it gave, by their ids (`things`): not sent again once one lies outside the frame. */
-  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; at: number }
+  /**
+   * A tool's answer, and the things of the page it gave, by their ids (`things`): not sent again once one lies outside the frame.
+   * `picture`: what `look` drew, sent with the answer to a model that is given pictures - kept while the conversation is open, never
+   * saved (utils/workspace): a picture of the page is made again by looking again.
+   */
+  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; at: number }
   | { by: "meno"; text: string; at: number };
 
-/** What one turn sent, and where (*The send log*): each thing by its id and how many characters of it; the whole's characters; the connection, and its host where it has one. Never a key. */
-export type Sent = { at: number; to: string; things: { id: string; chars: number }[]; chars: number };
+/** A picture a tool gave (`look`): a PNG, as base64, and its size in pixels. */
+export type Picture = { type: "image/png"; data: string; width: number; height: number };
+
+/** A picture as the send log says it: its size in pixels and in bytes, and the things of the page it shows, by their ids. */
+export type SentPicture = { width: number; height: number; bytes: number; of: string[] };
+
+/**
+ * What one turn sent, and where (*The send log*): each thing by its id and how many characters of it; each picture, by its size and
+ * what it shows; the whole's characters, a picture's not among them; the connection, and its host where it has one. Never a key.
+ */
+export type Sent = { at: number; to: string; things: { id: string; chars: number }[]; pictures?: SentPicture[]; chars: number };
 
 export type Conversation = {
   id: number;
@@ -52,3 +67,15 @@ export type Conversation = {
   said: Said[];
   sent: Sent[];
 };
+
+/** What `look` answers (conversation/look): the picture's size, what it shows and what in the frame it does not, and how the names are drawn where they are. */
+export type LookAnswer = { picture: string; shows: string[]; notShown?: { ids: string[]; why: string }; names?: string };
+
+/** A picture of a scope made for a conversation, and what is said with it - the things it shows, by their ids; or why there is none. */
+export type Looked = { ok: true; answer: LookAnswer; picture: Picture; things: string[] } | { ok: false; why: string };
+
+/** A picture of a scope, for a conversation: what a turn calls `look` with (conversation/look `lookAt`). */
+export type Look = (scope: Scope, names: boolean) => Promise<Looked>;
+
+/** How many bytes a picture is, from its base64. */
+export const pictureBytes = (p: Pick<Picture, "data">) => Math.floor((p.data.length * 3) / 4) - (p.data.endsWith("==") ? 2 : p.data.endsWith("=") ? 1 : 0);
