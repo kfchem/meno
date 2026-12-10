@@ -1416,7 +1416,11 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   the two centres (IUPAC 2006 ST-0.2, ST-0.5), and at a spiro atom (below).
 - Which atoms are centres is the core's answer to which places are open
   (docs/CIP.md, *Open places*; `stereo.ts` asks it of the structure with
-  every configuration read): a centre is a place, open or stated - a
+  every configuration read, of each piece alone - a salt's ions, a page of
+  structures side by side - since the core's search for places alike goes
+  over the whole graph it is given, and copies of one symmetric structure
+  made it far slower than each piece alone): a centre is a place, open or
+  stated - a
   neighbour with no configuration read that could carry one is a centre
   to the centres beside it, a configuration read where it says nothing is
   not. So too whether a centre's H must be drawn: at a ring atom with

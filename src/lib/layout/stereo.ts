@@ -78,8 +78,84 @@ const placesFound = new WeakMap<LayoutInput, Places>();
 /** Which atoms of `mol` are centres - open or stated - and what each centre's bonds are, as the core has them. */
 function placesOf(mol: Molecule): Places {
   let found = placesFound.get(mol.input);
-  if (!found) placesFound.set(mol.input, (found = placesOpen(mol.input)));
+  if (!found) placesFound.set(mol.input, (found = placesByPiece(mol.input, mol.pieces)));
   return found;
+}
+
+/**
+ * `placesOpen` of each piece of `input` alone (a salt's ions, a page of structures side by side), by `input`'s atoms, and of a piece only
+ * when one of its atoms is asked. Which places of a molecule are open never depends on another molecule; but the core's search for
+ * places alike goes over the whole graph it is given, and copies of one symmetric structure side by side (myo-inositol's) made that
+ * search far slower than each piece alone. Where anything given ties two pieces - a configuration's or an arrangement's atom in another
+ * piece - the whole is asked at once, as before.
+ */
+export function placesByPiece(input: LayoutInput, pieces: readonly (readonly number[])[]): Places {
+  if (pieces.length < 2) return placesOpen(input);
+  const pieceOf = new Array<number>(input.atoms.length).fill(-1);
+  const place = new Array<number>(input.atoms.length).fill(-1);
+  pieces.forEach((p, k) => p.forEach((a, i) => ((pieceOf[a] = k), (place[a] = i))));
+  // (an implicit H, -1 in a configuration, is no atom: it stays as it is)
+  const one = (atoms: readonly number[]) => {
+    const ks = new Set(atoms.filter((a) => a >= 0).map((a) => pieceOf[a] ?? -1));
+    return ks.size <= 1 && !ks.has(-1);
+  };
+  const tied =
+    pieceOf.includes(-1) ||
+    input.atoms.some((a, i) => !one([i, ...(a.tetra?.neighbours ?? []), ...(a.pi ?? [])])) ||
+    input.bonds.some((b) => !one([b.a, b.b, ...(b.stereo?.refs ?? [])])) ||
+    [...(input.axes ?? []), ...(input.cumulated ?? [])].some((x) => !one([...x.atoms, ...x.refs])) ||
+    (input.arrangements ?? []).some((x) => !one([x.metal, ...x.pairs.flat()]));
+  if (tied) return placesOpen(input);
+  const to = (a: number) => (a < 0 ? a : place[a]);
+  const pair = (r: readonly [number, number]) => [to(r[0]), to(r[1])] as const;
+  const inPiece = (k: number) => {
+    const p = pieces[k];
+    const of = (a: number) => pieceOf[a] === k;
+    return placesOpen({
+      atoms: p.map((a) => {
+        const atom = input.atoms[a];
+        return {
+          ...atom,
+          ...(atom.tetra ? { tetra: { ...atom.tetra, neighbours: atom.tetra.neighbours.map(to) } } : {}),
+          ...(atom.pi ? { pi: atom.pi.map(to) } : {}),
+        };
+      }),
+      bonds: input.bonds
+        .filter((b) => of(b.a))
+        .map((b) => ({ ...b, a: to(b.a), b: to(b.b), ...(b.stereo ? { stereo: { ...b.stereo, refs: pair(b.stereo.refs) } } : {}) })),
+      ...(input.axes ? { axes: input.axes.filter((x) => of(x.atoms[0])).map((x) => ({ ...x, atoms: pair(x.atoms), refs: pair(x.refs) })) } : {}),
+      ...(input.cumulated
+        ? { cumulated: input.cumulated.filter((x) => of(x.atoms[0])).map((x) => ({ ...x, atoms: pair(x.atoms), refs: pair(x.refs) })) }
+        : {}),
+      ...(input.arrangements
+        ? { arrangements: input.arrangements.filter((x) => of(x.metal)).map((x) => ({ metal: to(x.metal), pairs: x.pairs.map(pair) })) }
+        : {}),
+    });
+  };
+  const asked: (Places | undefined)[] = [];
+  const of = (k: number) => (asked[k] ??= inPiece(k));
+  const back = (k: number, a: number) => (a < 0 ? a : pieces[k][a]);
+  const k = (a: number) => (Number.isInteger(a) ? (pieceOf[a] ?? -1) : -1);
+  return {
+    get open() {
+      return pieces.flatMap((_, i) =>
+        of(i).open.map((p) => (p.kind === "centre" ? { kind: p.kind, at: back(i, p.at) } : { kind: p.kind, ends: [back(i, p.ends[0]), back(i, p.ends[1])] as const })),
+      );
+    },
+    centre: (a) => (k(a) < 0 ? null : of(k(a)).centre(place[a])),
+    bond: (a, b) => (k(a) < 0 || k(a) !== k(b) ? null : of(k(a)).bond(place[a], place[b])),
+    marks: (a) => {
+      if (k(a) < 0) return { bonds: [], hydrogen: "none" };
+      const m = of(k(a)).marks(place[a]);
+      return { bonds: m.bonds.map((b) => ({ ...b, to: back(k(a), b.to) })), hydrogen: m.hydrogen };
+    },
+    get complete() {
+      return asked.every((p) => !p || p.complete);
+    },
+    get asks() {
+      return asked.reduce((n, p) => n + (p?.asks ?? 0), 0);
+    },
+  };
 }
 
 export function placeStereo(

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { layout2D, type Layout2D } from "./engine";
 import { key, perceive, type LayoutInput } from "./perceive";
 import { misreadCentres, notAsGiven } from "./readBack";
-import type { Stereo } from "./stereo";
+import { placesByPiece, type Stereo } from "./stereo";
+import { placesOpen } from "../chem/identity";
+import type { Places } from "../chem/perception/stereo/open";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 import benchmark from "../../../scripts/layout/molecules.json";
@@ -157,4 +159,31 @@ describe("of two bonds as wanted", () => {
     expect(marked("C[C@@H](O)CC")).toEqual(marked("O[C@H](C)CC"));
     expect(marked("CC[C@@H](C)O")).toEqual(marked("O[C@H](C)CC"));
   });
+});
+
+describe("a drawing of several pieces", () => {
+  it("is asked of each piece alone, with the answers the whole drawing gets", () => {
+    // (two copies of butan-2-ol, L-proline, yohimbine and a salt's ions: the core's open places of each piece alone, by the drawing's
+    //  atoms, the same as of the whole)
+    const input = fromSmiles(["C[C@@H](O)CC", "C[C@@H](O)CC", smilesOf("L-Proline"), smilesOf("Yohimbine"), "[Na+]", "[Cl-]"].join("."));
+    const mol = perceive(input);
+    expect(mol.pieces.length).toBe(6);
+    const alone = placesByPiece(input, mol.pieces);
+    const whole = placesOpen(input);
+    input.atoms.forEach((a, i) => {
+      expect(alone.centre(i), `atom ${i}`).toBe(whole.centre(i));
+      if (a.tetra) expect(alone.marks(i), `atom ${i}`).toEqual(whole.marks(i));
+    });
+    const sorted = (p: Places) => p.open.map((x) => JSON.stringify(x)).sort();
+    expect(sorted(alone)).toEqual(sorted(whole));
+  });
+
+  it("eight copies of L-proline side by side: each marked as one alone", () => {
+    const input = fromSmiles(Array.from({ length: 8 }, () => smilesOf("L-Proline")).join("."));
+    const d = layout2D(input);
+    const alphas = input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
+    expect(alphas).toHaveLength(8);
+    for (const c of alphas) expect(marksAt(d, c).map((w) => w.to)).toEqual([-1]);
+    readsAsGiven(input, d);
+  }, measured(600));
 });
