@@ -10,6 +10,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
 import type { Model } from "../store/types";
 import { atomAs, bondAs, readMarks } from "./figures";
+import { pageLength } from "./pageScale";
 
 /** A structure read from a figure: its atoms, where it was read from, how many parts of what is not said to be checked of it are still marked unsure, and whether all of it is said to be checked. */
 export type FigureNote = { atoms: ReadonlySet<number>; sha256: string; page?: number; unsure: number; checked: boolean };
@@ -64,6 +65,32 @@ export function figureNotesKey(model: Model): string {
 
 /** How far over a structure's ink its note stands, in world units: half a bond. */
 const NOTE_OVER = NOMINAL_BOND_LENGTH / 2;
+/** How tall a note is, in pixels at the page's size: its line of 20 and its border. */
+const NOTE_PX = 22;
+/** About how wide a note's words are, a letter, in pixels at the page's size (11 px type) - a little over, so that the room made for it is enough. */
+const NOTE_LETTER_PX = 7.5;
+/** A note's padding and border, across, in pixels at the page's size. */
+const NOTE_PAD_PX = 18;
+
+/**
+ * The room a structure of `model` takes with its note (y up), where the
+ * note stands over it at all times (`figureNoteShown`): its ink's box,
+ * grown up to the note's top and, about its middle, as wide as the note -
+ * as `figureNotePlaces` and the note's size have it. Its ink's box where it
+ * has no such note. For structures laid out to carry their notes clear of
+ * one another.
+ */
+export function roomWithNote(model: Model): { x0: number; x1: number; y0: number; y1: number } {
+  const box = drawnBox(model);
+  let room = { x0: box.minX, x1: box.maxX, y0: box.minY, y1: box.maxY };
+  for (const note of figureNotesOf(model).filter(figureNoteShown)) {
+    const ink = drawnBox({ atoms: model.atoms.filter((a) => note.atoms.has(a.id)), bonds: model.bonds.filter((b) => note.atoms.has(b.a) && note.atoms.has(b.b)) });
+    const mid = (ink.minX + ink.maxX) / 2;
+    const half = pageLength(figureNoteText(note.unsure).length * NOTE_LETTER_PX + NOTE_PAD_PX) / 2;
+    room = { x0: Math.min(room.x0, mid - half), x1: Math.max(room.x1, mid + half), y0: room.y0, y1: Math.max(room.y1, ink.maxY + NOTE_OVER + pageLength(NOTE_PX)) };
+  }
+  return room;
+}
 
 /** Where notes stood, each with what its place was worked out from: kept between calls of `figureNotePlaces`. */
 export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bonds"]; from: string; at: { x: number; y: number } }>;

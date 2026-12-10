@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
-import { figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, type NotePlaces } from "./figureNotes";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { drawnBox } from "../../../../utils/importers";
+import { figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, figureNoteText, figureNoteTitle, roomWithNote, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
+import { pageLength } from "./pageScale";
 
 const SHA = "a".repeat(64);
 /** Two structures: an ethanol read from page 3 of a PDF, its O marked unsure, and a methane drawn by hand. */
@@ -140,5 +143,28 @@ describe("the note over a structure read from a figure", () => {
     // (a bond with an end not checked: drawn still, as it is counted)
     const half = { ...both, atoms: both.atoms.map((a) => (a.id === 2 && a.seen ? { ...a, seen: { ...a.seen, checked: true as const } } : a)) };
     expect(shown(half)).toEqual([[3], [5]]);
+  });
+
+  it("takes room with its structure, over its ink and about its middle, where it stands at all times: a structure without one takes its ink's", () => {
+    const m = model();
+    const read: Model = { atoms: m.atoms.filter((a) => a.id < 10), bonds: m.bonds };
+    const ink = drawnBox(read);
+    const room = roomWithNote(read);
+    const tall = pageLength(22);
+    // (up to the note's top: half a bond over the ink, and its height; down to the ink's foot)
+    expect(room.y1).toBeCloseTo(ink.maxY + NOMINAL_BOND_LENGTH / 2 + tall);
+    expect(room.y0).toBe(ink.minY);
+    const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
+    expect(at.y + tall).toBeLessThanOrEqual(room.y1 + 1e-9);
+    // (as wide as its words - wider than the ethanol - about the ink's middle)
+    expect(room.x1 - room.x0).toBeGreaterThan(pageLength(figureNoteText(1).length * 6));
+    expect((room.x0 + room.x1) / 2).toBeCloseTo((ink.minX + ink.maxX) / 2);
+    // (none over it: put right, or drawn by hand)
+    const sure: Model = { ...read, atoms: read.atoms.map((a) => (a.id === 3 ? { ...a, unsure: undefined } : a)) };
+    const box = drawnBox(sure);
+    expect(roomWithNote(sure)).toEqual({ x0: box.minX, x1: box.maxX, y0: box.minY, y1: box.maxY });
+    const byHand: Model = { atoms: m.atoms.filter((a) => a.id === 10), bonds: [] };
+    const own = drawnBox(byHand);
+    expect(roomWithNote(byHand)).toEqual({ x0: own.minX, x1: own.maxX, y0: own.minY, y1: own.maxY });
   });
 });

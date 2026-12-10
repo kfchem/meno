@@ -8,6 +8,9 @@ import { readWorkflow } from "../workflow/saved";
 import { noting } from "./readNotes";
 import { regionText, type CompoundRow } from "./compoundSet";
 import { compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName, holdsCompounds } from "./compoundSetPage";
+import { partOf } from "../chem/cleanUp";
+import { roomWithNote } from "./figureNotes";
+import { atomAs } from "./figures";
 
 const sha = "c".repeat(64);
 const other = "d".repeat(64);
@@ -106,6 +109,24 @@ describe("the set of a PDF's compounds, on the page", () => {
     const top = (ids: readonly number[]) => Math.max(...ids.map((a) => next.model.atoms.find((x) => x.id === a)!.y));
     const bottom = (ids: readonly number[]) => Math.min(...ids.map((a) => next.model.atoms.find((x) => x.id === a)!.y));
     expect(top(structures[1])).toBeLessThan(bottom(structures[0]));
+  });
+
+  it("puts rows read with parts unsure clear of one another with the notes over them: no note over the row above, or the one beside", () => {
+    const { doc, id } = made();
+    // (an ethanol read from a figure, its O unsure: the note over it says so)
+    const read = (): Model => {
+      const m = ethanol();
+      const atoms = m.atoms.map((a) => ({ ...a, seen: { sha256: sha, page: 0, x: a.x, y: a.y, bond: 14.4 } }));
+      atoms[2] = { ...atoms[2], unsure: { said: ["Drawn as O"], as: atomAs(atoms[2], m.bonds) } };
+      return { atoms, bonds: m.bonds };
+    };
+    const rows = ["1", "2", "3", "4"].map((n, k) => row(`read ${n}`, read(), [source(k, n)]));
+    const filled = compoundsFilled(doc, id, rows, new Set());
+    const rooms = held(filled, id).structures.map((ids) => roomWithNote(partOf(filled.model, new Set(ids))));
+    expect(rooms).toHaveLength(4);
+    // (each note wider than its ethanol: the room is the note's)
+    expect(rooms.every((r) => r.x1 - r.x0 > 3)).toBe(true);
+    for (const [i, a] of rooms.entries()) for (const b of rooms.slice(i + 1)) expect(a.x1 <= b.x0 + 1e-9 || b.x1 <= a.x0 + 1e-9 || a.y1 <= b.y0 + 1e-9 || b.y1 <= a.y0 + 1e-9).toBe(true);
   });
 
   it("keeps its sources when saved and read back; a source whose region does not read is left out and counted", () => {
