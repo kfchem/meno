@@ -551,8 +551,12 @@ export type SmilesAtomOut = { el: string; charge?: number; isotope?: number; hs:
 /** How `smilesWritten` writes: the centres drawn in AND or OR groups, by atom, and the reader its text is read back by (Meno's own; another only in a test). */
 export type WrittenOptions = { groups?: readonly { atoms: readonly number[] }[]; readBack?: (text: string) => Smiles };
 
-/** A SMILES as written (`smilesWritten`), and the configurations given that it does not state - centres by atom, double bonds by bond index. */
-export type SmilesWritten = { text: string; unwritten: { centres: number[]; bonds: number[] } };
+/**
+ * A SMILES as written (`smilesWritten`); the configurations given that it does not state - centres by atom, double bonds by bond
+ * index; and the atoms, by index, in the order the text writes them (`order`: its first atom first) - every atom, an attachment's
+ * "*" too, once.
+ */
+export type SmilesWritten = { text: string; unwritten: { centres: number[]; bonds: number[] }; order: number[] };
 
 /** The hydrogens OpenSMILES gives an organic-subset atom written plainly, for bonds summing to `sum`. */
 function plainHydrogens(el: string, sum: number): number | null {
@@ -694,6 +698,9 @@ export function smilesWritten(
   }
   const { tree, parent, place, roots } = walked;
   for (const i of walked.refused) centres.delete(i);
+  // (each atom by its place in the walk: the order the text writes them, each atom before the branches after it)
+  const byPlace = atoms.map(() => 0);
+  place.forEach((p, i) => (byPlace[p] = i));
   // (an atom's bonds to the atoms after it, in the order they are written)
   const childrenOf = (u: number) => near[u].filter((e) => tree.has(e.bond) && parent[e.to] === u).sort((p, q) => place[p.to] - place[q.to]);
   // (each atom's neighbours in the order the reader takes a centre's: the atom before it, its H, its ring closures, the atoms after it)
@@ -844,13 +851,11 @@ export function smilesWritten(
   };
   // (read back: each configuration as given, and none stated that was not; a double bond that reads otherwise, and those whose
   //  marks touch it, taken out, until it reads so - or, the text not read at all, its centres with a lone pair, then every mark)
-  if (!centres.size && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: { centres: given, bonds: [] } };
-  const byPlace = atoms.map(() => 0);
-  place.forEach((p, i) => (byPlace[p] = i));
+  if (!centres.size && !bonds.some((b) => b.cisTrans)) return { text: text(new Map(), centres), unwritten: { centres: given, bonds: [] }, order: byPlace };
   const fromPlaces = (t: Configuration): Configuration => ({ neighbours: t.neighbours.map((n) => (n < 0 ? n : byPlace[n])), volume: t.volume });
   const rounds = given.length + bonds.length + 2;
   for (let round = 0; ; round++) {
-    if (round >= rounds) return { text: text(new Map(), new Set()), unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) } };
+    if (round >= rounds) return { text: text(new Map(), new Set()), unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) }, order: byPlace };
     const slashes = round > bonds.length ? new Map<number, boolean>() : marks();
     const written = text(slashes, centres);
     let back: Smiles;
@@ -862,7 +867,7 @@ export function smilesWritten(
       else if (centres.size || slashes.size) {
         centres.clear();
         bonds.forEach((_, k) => excluded.add(k));
-      } else return { text: written, unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) } };
+      } else return { text: written, unwritten: { centres: given, bonds: bonds.flatMap((b, k) => (b.cisTrans ? [k] : [])) }, order: byPlace };
       continue;
     }
     const wrong = new Set<number>();
@@ -896,6 +901,7 @@ export function smilesWritten(
       return {
         text: written,
         unwritten: { centres: given.filter((i) => !centres.has(i)), bonds: bonds.flatMap((b, k) => (b.cisTrans && said(k) ? [k] : [])) },
+        order: byPlace,
       };
     }
     // (the double bonds read wrong, and every one whose marks touch an atom of theirs or a run's end)

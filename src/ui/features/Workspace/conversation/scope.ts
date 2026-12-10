@@ -11,6 +11,7 @@
  * whole log or output is not a conversation's to read.
  */
 import { pdfBounds, pointOf } from "../../../../lib/pdf/layout";
+import { readRef } from "../../../../lib/chem/reference";
 import type { WorkspaceDocument } from "../document";
 import { inside, lyingIn, type Frame } from "../workflow/entries";
 import { setMiddle, stepMiddle } from "../workflow/parts";
@@ -25,9 +26,10 @@ export const SEEN_KINDS = ["structure", "molecule", "picture", "text", "pdf", "a
 export type SeenKind = (typeof SEEN_KINDS)[number];
 
 /**
- * A thing on the page as a conversation's tools name it: its kind and its
- * id - a structure drawn by its first atom's id, which it keeps however it
- * is edited, while that atom stays.
+ * A thing on the page as a conversation's tools name it: a reference's text
+ * (lib/chem/reference `refText`), its kind and its id - a structure drawn
+ * by its lowest atom's id, which it keeps however it is edited, while that
+ * atom stays. Given to a tool, a structure is named by any of its atoms.
  */
 export type SeenId = `${SeenKind}:${number}`;
 
@@ -76,11 +78,29 @@ export function inScope(d: WorkspaceDocument, scope: Scope): InScope {
 /** A thing's name for the tools: "molecule:3". */
 export const seenId = (kind: SeenKind, id: number): SeenId => `${kind}:${id}`;
 
-/** A name the tools were given, read: its kind and id - none where it names no kind they know, or no whole id. */
-export function readSeenId(v: unknown): { kind: SeenKind; id: number } | null {
-  const m = typeof v === "string" ? /^([a-z]+):(\d{1,15})$/.exec(v) : null;
-  if (!m || !(SEEN_KINDS as readonly string[]).includes(m[1])) return null;
-  return { kind: m[1] as SeenKind, id: Number(m[2]) };
+/** What a tool says of a name that is an atom's, a bond's or any other part of a drawing, where it takes a thing. */
+export const NOT_A_THING = "Name a thing as list names it, as structure:12 or molecule:3: an atom, a bond or a ring is read with its structure";
+
+/**
+ * A name a tool was given, read as a reference (lib/chem/reference `readRef`): the thing it names, by kind and id - a structure by
+ * the atom it was named by, any of its atoms (`structureHolding`); why it names none, in the reference's own plain words, or that it
+ * names a part of a drawing, not a thing; or null where it names a kind of thing the page has none of (`file:1`), which is said as
+ * any thing not there is.
+ */
+export function nameRead(v: unknown): { kind: SeenKind; id: number } | { why: string } | null {
+  if (typeof v !== "string") return { why: NOT_A_THING };
+  const read = readRef(v);
+  if ("problem" in read) return { why: read.problem };
+  const r = read.ref;
+  if ("structure" in r) return { kind: "structure", id: r.structure };
+  if (!("thing" in r)) return { why: NOT_A_THING };
+  return (SEEN_KINDS as readonly string[]).includes(r.thing) ? { kind: r.thing as SeenKind, id: r.id } : null;
+}
+
+/** The structure in scope that holds atom `atom`, by its name's id (its lowest atom's): none where no structure in scope holds it. */
+export function structureHolding(s: InScope, atom: number): number | undefined {
+  for (const [id, atoms] of s.structureAtoms) if (atoms.includes(atom)) return id;
+  return undefined;
 }
 
 /** Whether a scope holds a thing. */

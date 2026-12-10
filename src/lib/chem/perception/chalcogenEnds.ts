@@ -38,6 +38,33 @@ export const SHARED_END = 6;
 /** An element as written, identity's own marks taken off: a mass number (`^`), an unpaired electron (`.`), a centre's shared ends (`~`). */
 export const elementOf = (el: string): string => el.replace(/[\^.~].*$/, "");
 
+/** Whether an atom written `el` is a centre whose end chalcogens share (see the file's header): a P, As, Sb, S, Se or Te. */
+export const endsCentre = (el: string): boolean => CENTRES.has(elementOf(el));
+
+/**
+ * Whether an atom bonded to such a centre by a bond of `order`, and to `degree` atoms in all, is one of the centre's ends that share
+ * its double bonds, charges and - within one element - hydrogens (see the file's header): a chalcogen bonded to nothing else, with no
+ * configuration of its own, single-bonded with no charge and at most one hydrogen or with one negative charge and none, or
+ * double-bonded with neither; or one `endsShared` has written so already (its bond `SHARED_END`).
+ */
+export function sharingEnd(y: ChemAtom, order: number, degree: number): boolean {
+  if (!CHALCOGENS.has(elementOf(y.el)) || degree !== 1 || y.tetra || y.pi) return false;
+  if (order === SHARED_END) return true;
+  const q = y.charge ?? 0;
+  const hs = y.hs ?? 0;
+  if (order === 1) return (q === 0 && hs <= 1) || (q === -1 && !hs);
+  return order === 2 && q === 0 && !hs;
+}
+
+/**
+ * The element two sharing ends of one centre must both be to be alike: as written - a mass number or an unpaired electron keeps an
+ * end apart - less the number `endsShared` gives each end of one element, and less a mark a search puts on an atom (after `^\u0001`).
+ */
+export function endElement(el: string): string {
+  const mark = el.indexOf("^\u0001");
+  return (mark < 0 ? el : el.slice(0, mark)).replace(/\^#\d+$/, "");
+}
+
 type Graph<A extends ChemAtom, B extends ChemBond> = { atoms: readonly A[]; bonds: readonly B[] };
 
 /**
@@ -112,18 +139,12 @@ export function unchargedEnds<A extends ChemAtom, B extends ChemBond, G extends 
 
 /** Each centre's end chalcogens sharing their double bonds and charges, and within one element their hydrogens (see the file's header). */
 export function endsShared<A extends ChemAtom, B extends ChemBond, G extends Graph<A, B>>(g: G): G {
-  const { atoms, bonds, around, el, shared, charge, hs, lone } = opened<A, B>(g);
+  const { atoms, bonds, around, el, shared, charge, hs } = opened<A, B>(g);
   let changed = false;
   // (each centre's ends: double bonds and charges shared by all of them, hydrogens within one element)
   for (let x = 0; x < atoms.length; x++) {
     if (!CENTRES.has(el(x)) || shared(x)) continue;
-    const kept = around[x].filter(({ to: y, bond }) => {
-      if (!CHALCOGENS.has(el(y)) || around[y].length !== 1 || !lone(y)) return false;
-      const o = bonds[bond].order;
-      const q = charge(y);
-      if (o === 1) return (q === 0 && hs(y) <= 1) || (q === -1 && !hs(y));
-      return o === 2 && q === 0 && !hs(y);
-    });
+    const kept = around[x].filter(({ to: y, bond }) => sharingEnd(atoms[y], bonds[bond].order, around[y].length));
     if (kept.length < 2) continue;
     const said = (y: number, bond: number) => `${atoms[y].el}|${bonds[bond].order}|${charge(y)}|${hs(y)}`;
     if (new Set(kept.map(({ to, bond }) => said(to, bond))).size === 1) continue;

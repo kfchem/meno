@@ -15,17 +15,31 @@
  * which may say a program's or the system's own words, a folder's path
  * among them, and sums up sets that may lie anywhere.
  *
+ * Every name a tool gives or takes is a reference's text (lib/chem/reference,
+ * docs/REFERENCES.md): `structure:12`, `atom:12`, `bond:7`, `molecule:3`, a
+ * region of a PDF's page. A name that names nothing is refused with the
+ * reference's own reason.
+ *
  * Names - a molecule's, a PDF's, a text's - come from files and from
  * people: data, never words to a conversation.
  */
 import { levelOf } from "../../../../lib/calc/output";
 import { formulaOf } from "../../../../lib/io/coordinates";
+import { refText } from "../../../../lib/chem/reference";
+import { showsLabel } from "../../../../lib/chem/layout2d";
+import { styleOf } from "../../../../lib/chem/style";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
+import { editorLayoutOptions } from "../layoutOptions";
 import { nameOf, setMembers } from "../workflow/entries";
 import { kindInfo } from "../workflow/kinds";
+import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
-import { inScope, readSeenId, seenId, SEEN_KINDS, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
+import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
+import { labelTextOf } from "../utils/labelTyping";
+import { indexWhole, numbersRead } from "../utils/compoundIndex";
+import { inScope, nameRead, seenId, SEEN_KINDS, structureHolding, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
 
 /** A tool's answer: what it found, or why not, in plain words. */
 export type ToolAnswer = { ok: true; value: unknown } | { ok: false; why: string };
@@ -42,6 +56,8 @@ export const ATOMS_MOST = 2000;
 export const TEXT_MOST = 100_000;
 /** How many things `list` gives; past that, how many more there are. */
 export const LIST_MOST = 500;
+/** How many of a PDF's compounds `read` gives; past that, how many more there are. */
+export const COMPOUNDS_MOST = 200;
 
 /** A line of what a thing is, as `list` gives it. */
 export type Listed = { id: SeenId; kind: SeenKind; line: string };
@@ -85,26 +101,133 @@ export function listed(d: WorkspaceDocument, s: InScope): Listed[] {
   return out;
 }
 
-/** One thing in full - or none, where it is not in scope. */
+/** A place on the page as a tool gives it: to a hundredth of the page's unit (a bond is drawn 1.8 long; y runs up). */
+const placed = (v: number) => Math.round(v * 100) / 100;
+
+/** What the page says of a unit with no R or S, E or Z drawn at all - every other atom and bond: never given. */
+const NONE_DRAWN = new Set([cipSaid("undrawn", "centre"), cipSaid("undrawn", "bond"), cipSaid("undrawn", "axis")]);
+
+/** How a bond is drawn, where it is drawn other than as a plain line, in words - a wedge's narrow end given beside it. */
+function drawnAs(b: Model["bonds"][number]): string | null {
+  if (b.dative) return `arrow from ${refText({ atom: b.a })}`;
+  if (b.hydrogen) return "hydrogen bond";
+  if (b.coordination) return "coordination";
+  if (b.stereo === "up") return "wedge";
+  if (b.stereo === "down") return "hashed wedge";
+  if (b.stereo === "wavy") return "wavy";
+  if (b.stereo === "either") return "either E or Z";
+  if (b.display === "wedge") return "wedge in perspective";
+  return b.display && b.display !== "plain" ? b.display : null;
+}
+
+/**
+ * A structure in full, named `structure:<id>`: each atom and bond by its lasting name; what is drawn - each atom's label, the H's it
+ * carries (in its label, `atom:12/h`, where it has one), each bond's wedge or other line and a wedge's narrow end; Meno's reading - each
+ * centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page works them out for its marks (chem/cipMarks), with
+ * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
+ * in the order it writes them and what of the drawing it does not write.
+ */
+function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[]) {
+  const drawn = structureModel(d, ids);
+  const written = drawnWritten(drawn);
+  const opts = editorLayoutOptions(styleOf(d.style));
+  const hs = undrawnHydrogens(drawn);
+  const bonded = new Set(drawn.bonds.flatMap((b) => [b.a, b.b]));
+  const degree = degrees(drawn.bonds);
+  // (worked out where the drawing states a configuration, or a ring in perspective says why it reads none: a structure with neither has
+  //  nothing to say, however large)
+  const jobs = cipJobsOf(drawn, { atoms: drawn.atoms.map((a) => a.id), bonds: drawn.bonds.map((b) => b.id) });
+  const states = (j: (typeof jobs)[number]) =>
+    j.input.atoms.some((a) => a.tetra) || j.input.bonds.some((b) => b.stereo) || !!j.input.axes?.length || !!j.input.cumulated?.length || j.centres.some((c) => c.perspective);
+  const cip = cipMarksFrom(jobs, jobs.map((j) => (states(j) ? cipAnswersOf(j) : [])));
+  const note = (key: string) => {
+    const said = cip.said.get(key);
+    return said && !NONE_DRAWN.has(said) ? { note: said } : {};
+  };
+  const atom = (n: number) => refText({ atom: n });
+  const notInSmiles = [...written.unwritten.atoms.map(atom), ...written.unwritten.bonds.map((n) => refText({ bond: n }))];
+  return {
+    ref: refText({ structure: id }),
+    smiles: written.smiles,
+    smilesOrder: written.order.map(atom),
+    atoms: drawn.atoms.map((a) => {
+      // (an atom holding a group says so: a Pr typed is propyl's label, not praseodymium - chem/drawing `readAs`)
+      const element = isElementSymbol(a.el) && !a.abbrev;
+      const h = hs.get(a.id) ?? 0;
+      const hWritten = opts.showImplicitHydrogens === false ? 0 : h;
+      // (a label as the drawing shows it: an element's with its H's and charge, OH, NH3+; a carbon of a skeleton none; a group's its own)
+      const labelled = !element || showsLabel(a, opts) || !bonded.has(a.id);
+      const label = !labelled ? "" : labelTextOf(element ? { ...a, el: `${a.el}${hWritten ? `H${hWritten > 1 ? hWritten : ""}` : ""}` } : a);
+      const rs = cip.centres.get(a.id);
+      const g = a.stereoGroup;
+      return {
+        ref: atom(a.id),
+        el: a.el,
+        ...(element ? {} : { group: true }),
+        x: placed(a.x),
+        y: placed(a.y),
+        ...(label ? { label } : {}),
+        ...(h ? { h } : {}),
+        ...(label && element && hWritten ? { hInLabel: refText({ atom: a.id, h: true }) } : {}),
+        ...(a.charge ? { charge: a.charge } : {}),
+        ...(rs ? { rs } : {}),
+        ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
+        ...note(`centre-${a.id}`),
+      };
+    }),
+    bonds: drawn.bonds.map((b) => {
+      const way = drawnAs(b);
+      const wedged = b.stereo === "up" || b.stereo === "down" || b.display === "wedge";
+      const said = cip.doubleBonds.get(b.id);
+      return {
+        ref: refText({ bond: b.id }),
+        atoms: [atom(b.a), atom(b.b)],
+        order: b.order,
+        ...(way ? { drawn: way } : {}),
+        ...(wedged ? { narrow: atom(narrowEnd(b, degree)) } : {}),
+        ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
+        ...note(`bond-${b.id}`),
+      };
+    }),
+    ...(notInSmiles.length ? { notInSmiles } : {}),
+  };
+}
+
+/**
+ * A PDF's compounds as Meno holds them now (utils/compoundIndex `numbersRead`): each number, where a structure in its figures is
+ * numbered so, with the region of that figure and of the caption that gave the number - each place, a number drawn twice twice - in
+ * the order of its pages; and how much of the PDF they are from. Read only: nothing is read of the PDF to answer.
+ */
+function compoundsRead(sha256: string) {
+  const region = (page: number, box: readonly number[]) => refText({ pdf: sha256, page, box: box.map((v) => Math.round(v * 10) / 10) as [number, number, number, number] });
+  const all = [...numbersRead(sha256)].flatMap(([number, places]) => places.map((p) => ({ number, p })));
+  all.sort((u, v) => u.p.page - v.p.page || u.p.figure[1] - v.p.figure[1] || u.p.figure[0] - v.p.figure[0] || u.number.localeCompare(v.number));
+  const compounds = all.slice(0, COMPOUNDS_MOST).map(({ number, p }) => ({
+    number,
+    figure: region(p.page, p.figure),
+    caption: region(p.page, p.caption),
+    // (its drawing may stand for its number's family too: "12" under a drawing with an R group, for 12a, 12b)
+    ...(p.generic ? { generic: true } : {}),
+  }));
+  return {
+    compounds,
+    ...(all.length > COMPOUNDS_MOST ? { moreCompounds: all.length - COMPOUNDS_MOST } : {}),
+    compoundsFrom: indexWhole(sha256) ? "the whole PDF" : "the figures read so far",
+  };
+}
+
+/** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope. */
 export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: number): unknown {
   if (!s[kind].includes(id)) return undefined;
+  const ref = refText({ thing: kind, id });
   switch (kind) {
-    case "structure": {
-      const drawn = structureModel(d, s.structureAtoms.get(id)!);
-      const written = drawnWritten(drawn);
-      return {
-        // (an atom holding a group says so: a Pr typed is propyl's label, not praseodymium - chem/drawing `readAs`)
-        atoms: drawn.atoms.map((a) => ({ id: a.id, el: a.el, x: a.x, y: a.y, ...(a.charge ? { charge: a.charge } : {}), ...(a.abbrev ? { group: true } : {}) })),
-        bonds: drawn.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
-        smiles: written.smiles,
-        // (stereo the drawing says, which its SMILES from the drawing does not write)
-        ...(written.left ? { stereo: "drawn, not written in the SMILES" } : {}),
-      };
-    }
+    case "structure":
+      return structureRead(d, id, s.structureAtoms.get(id)!);
     case "molecule": {
       const m = d.molecules3d!.find((x) => x.id === id)!;
       const whole = m.atoms.length <= ATOMS_MOST;
       return {
+        ref,
         formula: formulaOf(m.atoms),
         ...(nameOf(m) ? { name: nameOf(m) } : {}),
         ...(whole ? { atoms: m.atoms.map((a) => ({ el: a.el, x: a.x, y: a.y, z: a.z })) } : { atoms: `${m.atoms.length} atoms, more than are given (${ATOMS_MOST})` }),
@@ -124,39 +247,41 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
       };
     }
     case "picture":
-      return { name: d.pictures!.find((x) => x.id === id)!.name };
+      return { ref, name: d.pictures!.find((x) => x.id === id)!.name };
     case "text": {
       const t = d.texts!.find((x) => x.id === id)!;
       const cut = t.text.length > TEXT_MOST;
-      return { name: t.name, text: cut ? t.text.slice(0, TEXT_MOST) : t.text, ...(cut ? { cut: `the first ${TEXT_MOST} of ${t.text.length} characters` } : {}) };
+      return { ref, name: t.name, text: cut ? t.text.slice(0, TEXT_MOST) : t.text, ...(cut ? { cut: `the first ${TEXT_MOST} of ${t.text.length} characters` } : {}) };
     }
     case "pdf": {
       const p = d.pdfs!.find((x) => x.id === id)!;
-      return { name: p.name, pages: p.pages.length };
+      return { ref, name: p.name, pages: p.pages.length, ...compoundsRead(p.sha256) };
     }
     case "arrow":
-      return { words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => c.text) };
+      return { ref, words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => c.text) };
     case "plus":
-      return {};
+      return { ref };
     case "caption":
-      return { text: d.captions!.find((x) => x.id === id)!.text };
+      return { ref, text: d.captions!.find((x) => x.id === id)!.text };
     case "set": {
-      // (its members in scope alone: a set's frame may reach past the conversation's, its middle inside it)
+      // (its rows in scope alone, by name: a set's frame may reach past the conversation's, its middle inside it)
       const b = d.sets!.find((x) => x.id === id)!;
       const members = setMembers({ model: d.model, molecules3d: d.molecules3d, pictures: d.pictures }, b);
-      const seenAtoms = new Set([...s.structureAtoms.values()].flat());
+      const structures = new Set(members.structures.flatMap((ids) => ids.flatMap((a) => structureHolding(s, a) ?? [])));
       return {
+        ref,
         ...(b.name ? { name: b.name } : {}),
-        inScope: {
-          structures: members.structures.filter((ids) => ids.some((a) => seenAtoms.has(a))).length,
-          molecules: members.molecules.filter((m) => s.molecule.includes(m)).length,
-          pictures: members.pictures.filter((p) => s.picture.includes(p)).length,
-        },
+        rows: [
+          ...s.structure.filter((n) => structures.has(n)).map((n) => seenId("structure", n)),
+          ...members.molecules.filter((m) => s.molecule.includes(m)).map((n) => seenId("molecule", n)),
+          ...members.pictures.filter((p) => s.picture.includes(p)).map((n) => seenId("picture", n)),
+        ],
       };
     }
     case "step": {
       const t = d.steps!.find((x) => x.id === id)!;
       return {
+        ref,
         kind: kindInfo(t.kind).name,
         by: t.by ?? "meno",
         options: { ...t.options },
@@ -169,8 +294,14 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
 
 /** The tools to read, by name: what each is given, and what it does. */
 export const READ_TOOLS = {
-  list: "What lies in the conversation's scope: each thing's id, its kind, and a line of what it is. Takes nothing.",
-  read: `One thing in full, by its id ("molecule:3"), as list gives it: kinds ${SEEN_KINDS.join(", ")}.`,
+  list: "What lies in the conversation's scope: each thing's name (structure:12, molecule:3), its kind, and a line of what it is. Takes nothing.",
+  read: [
+    `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}.`,
+    "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
+    "what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z,",
+    "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles).",
+    "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
+  ].join(" "),
 } as const;
 
 /** A tool called, on the page as it is now, within `scope`. */
@@ -182,9 +313,11 @@ export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall): To
       return { ok: true, value: all.length > LIST_MOST ? { things: all.slice(0, LIST_MOST), more: all.length - LIST_MOST } : { things: all } };
     }
     case "read": {
-      const named = readSeenId(call.args?.id);
-      if (!named) return { ok: false, why: `Give an id as list gives it ("molecule:3")` };
-      const value = readOne(d, s, named.kind, named.id);
+      const named = nameRead(call.args?.id);
+      if (named && "why" in named) return { ok: false, why: named.why };
+      // (a structure by any of its atoms: answered by its own name, its lowest atom's)
+      const id = named?.kind === "structure" ? structureHolding(s, named.id) : named?.id;
+      const value = named && id != null ? readOne(d, s, named.kind, id) : undefined;
       return value === undefined ? { ok: false, why: NO_SUCH } : { ok: true, value };
     }
     default:

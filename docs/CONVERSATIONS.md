@@ -133,13 +133,13 @@ Meno's own commands, called with plain data, never gestures replayed.
 Listings first, and a thing in full only when asked for.
 
 **To read**
-- `list`: what lies inside, each thing as its id, its kind and a line of
+- `list`: what lies inside, each thing as its name, its kind and a line of
   what it is.
 - `read`: one thing in full.
-  - A structure drawn: its atoms and bonds, and its SMILES as Meno writes it.
+  - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies.
-  - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; structures read from its pictures come in stage 2.
-  - A set: how many of its members lie in scope.
+  - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
+  - A set: its rows that lie in scope, by name.
   - A step: its kind, its doer, its options, and whether its last run was done or failed.
   - Never a job's folder or files, a whole log or output (they can be large, and some programs' outputs carry their licence text), an input file, a wavefunction kept, or anything of where Meno keeps its own.
 
@@ -239,8 +239,9 @@ turn that reaches the limit stops and says so.
 
 ## The send log
 
-- For each turn the log records what was sent: each thing by kind and id,
-  how much of it, and how many characters. It also records where it went
+- For each turn the log records what was sent: each thing by its name
+  (`structure:1`, `molecule:3`), how much of it, and how many characters.
+  A structure read by another of its atoms is logged under its own name. It also records where it went
   (the connection and its host, or the outside program) and when. The
   words sent are in the exchange, not the log; *Clear* empties both
   together.
@@ -358,22 +359,36 @@ molecule: a whole log or output is not a conversation's to read.
 ### Meno's tools to read (2026-11-04)
 
 Meno's own commands, called with plain data, never gestures replayed
-(`conversation/tools.ts`, `callTool`). A thing is named by its kind and
-id: `molecule:3`, `step:12`. A structure drawn is named by its first
-atom's id, which it keeps however it is edited while that atom stays.
+(`conversation/tools.ts`, `callTool`).
+
+**Names.** Every name a tool gives or takes is a reference, written as
+[REFERENCES.md](REFERENCES.md) writes it: `atom:12`, `bond:7`,
+`structure:12`, `molecule:3`, `step:12`, and a region of a PDF's page,
+`pdf:<SHA-256>/4/72,310,240,420`. An atom and a bond keep their names
+however the drawing is moved, cleaned up or undone, so a name read once
+still means the same atom later. A structure is named by its lowest atom's
+id; a tool takes it by any of its atoms, and answers under its own name.
+A name that names nothing is refused with the reference's own reason, as
+*"01" is not an id: an id is a whole number from 1, as structure:12*. An
+atom or a bond given where a thing is asked for is refused too: it is
+read with its structure.
 
 - **`list`** gives each thing in scope, as a line, up to 500 of them, saying how many more there are:
   - *a structure drawn: CO*;
   - *a molecule in 3D: H2O · B3LYP/def2-SVP · gas phase*;
   - *a step: Energy window · by meno · done*.
 - **`read`** gives one in full.
-  - A structure drawn: its atoms and bonds as Meno keeps them, and its SMILES as Meno writes it from the drawing. Where the drawing says stereo, which that SMILES does not write, it says so.
+  - A structure drawn, in three parts:
+    - *Each atom and bond by its name*, with where each atom is (a bond is drawn 1.8 long, y up) and each bond's atoms and order.
+    - *What is drawn.* Each atom's label as the drawing shows it (*OH*, *NH3+*, *Ph*; none on a carbon of the skeleton), and how many H's it carries that are not drawn as atoms. Where its label writes them, their name: `atom:12/h`. A drawn H is an atom with its own name. Each bond drawn other than as a plain line: a wedge, a hashed wedge, wavy, either E or Z, bold, hashed, dashed, a wedge in perspective, an arrow from its first atom, a hydrogen bond. Each wedge's narrow end, by its atom's name.
+    - *Meno's reading.* Each centre's R or S and each double bond's E or Z (an axis's Ra or Sa), as the page shows them when asked, and where a drawn wedge or double bond has none, the page's own words for why. A centre in an AND or OR group says its group (*and1*).
+    - *Its SMILES*, as Meno writes it from the drawing, with its atoms in the order it writes them (`smilesOrder`), by name: an atom a label stands for (OMe's methyl, Ph's six carbons) is named by the label's atom, once for each atom written. And what the drawing states that the SMILES does not write (`notInSmiles`), by name: a centre in an AND or OR group, a wedge that states nothing, an axis, a metal's arrangement.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
-  - A PDF: its name and how many pages.
+  - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far. Nothing is read of the PDF to answer.
   - An arrow: the words that go with it.
   - Words on the page: their text.
-  - A set: its name, and how many of the structures, molecules and pictures it holds lie in scope. A set's frame may reach past the conversation's, its middle inside it; what lies outside is not counted.
+  - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given.
   - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere.
 
 A thing outside the scope is answered as one that is not on the page, in
@@ -394,7 +409,15 @@ A tool Meno does not have is said to be none: *There is no tool called
 "run"*.
 
 The tests play a scripted test model's calls on a page and check each
-answer.
+answer. A known answer: (R,E)-pent-3-en-2-ol drawn with its O wedged reads
+R at the centre, E at the double bond, the wedge narrow at the centre, and
+its SMILES with its atoms in order by name - and each name means the same
+atom and bond after a move, a Clean-up and an undo.
+
+The exchange shows a read in Meno's words, never a name: *SMILES
+C[C@@H](O)/C=C/C*, *6 atoms*, *5 bonds*; a set's rows counted by kind,
+*In the frame: 2 structures, one picture*; a PDF's compounds counted,
+*2 compounds*, *From the figures read so far*.
 
 ### The conversation, kept and saved (2026-11-05)
 

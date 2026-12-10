@@ -115,7 +115,8 @@ function answer(d: () => WorkspaceDocument, c: Conversation, call: ToolCall, cal
     const a = callTool(d(), scope, call);
     const value = a.ok ? a.value : a.why;
     let gave: { id: string; chars: number }[] = [];
-    if (a.ok && call.tool === "read") gave = [{ id: String(call.args?.id), chars: chars(a.value) }];
+    // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
+    if (a.ok && call.tool === "read") gave = [{ id: String((a.value as { ref?: unknown }).ref ?? call.args?.id), chars: chars(a.value) }];
     if (a.ok && call.tool === "list") gave = listed(d(), inScope(d(), scope)).map((t) => ({ id: t.id, chars: t.line.length }));
     return { ok: a.ok, answer: value, gave, changed: false };
   }
