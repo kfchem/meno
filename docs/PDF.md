@@ -2074,14 +2074,23 @@ it where it lies out of view.
     ("Its bond is drawn short, as one to a label is, but no label is read
     at its end.");
   - a stereocentre whose configuration the figure does not show - no
-    wedge narrow at it, and none read from it by the reading the page
-    makes of the same structure (lib/layout/drawn `readStereo`: its hashed
-    and bold lines, a ring drawn in perspective, its depth recognised, a
-    cage's fit) - where Meno's candidates put a centre (four groups, a
-    P=O's or an S=O's too, or three and a lone pair it keeps, a
-    sulfoxide's S; never a metal's, nor an N+ with an H:
-    docs/WORKFLOWS-FOUNDATION.md), its groups each other than the rest,
-    its hydrogens one at most, no wavy bond at it: none is read, and none
+    wedge narrow at it, no wavy bond at it, and a centre left open by
+    the one answer every reader asks (docs/CIP.md, *Open places*:
+    lib/chem/identity `placesOpen`), asked of the structure with what
+    the reading the page makes of it reads (lib/layout/drawn
+    `readStereo`: its wedges, its hashed and bold lines, a ring drawn in
+    perspective, its depth recognised, a cage's fit): a candidate centre
+    (four groups, a P=O's or an S=O's too, or three and a lone pair it
+    keeps, a sulfoxide's S; never a metal's, nor an N+ with an H:
+    docs/WORKFLOWS-FOUNDATION.md) with none read, whose configuration
+    would say something while every other open place keeps where it is.
+    So the middle carbon of a pentane-2,3,4-triol is noted where its two
+    neighbours are drawn one R and one S, or either is open, and not
+    where they are drawn both R or both S; both centres of a
+    1,4-dimethylcyclohexane drawn flat, and the far one where the near
+    one is wedged; a carbon bearing a deuterium (2H) as an atom of its
+    own, CHD(OH)CH3; never an isopropyl's CH, nor a phosphate diester's
+    P, whose end oxygens are alike. None is read, and none
     guessed. Where a hashed or bold line at it says why, in the reader's
     words ("A bold bond to a group of this size does not say which end it
     belongs to: none is read here.", "A hashed line between two
@@ -2089,8 +2098,9 @@ it where it lies out of view.
     the page's mark on such a centre gives too, `lineOpenSaid`); four plain bonds
     as a cross, the Fischer cross's words; else "A stereocentre whose
     configuration is not drawn: none is read.". A wedge of which the
-    figure shows only the nearer end is narrow at the end that is a
-    candidate centre - a sulfoxide's S, a phosphine's P among them;
+    figure shows only the nearer end is narrow at the end that is a place
+    for a configuration, nothing read (the same answer) - a sulfoxide's
+    S, a phosphine's P among them;
   - an O alone, or a label with its hydrogens written, with more bonds
     coming to it than it takes, where one let go was all but as near as
     those kept ("More bonds come to it than it takes: those nearest its
