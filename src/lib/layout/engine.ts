@@ -33,7 +33,7 @@ import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./nam
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
-import { nsMiddle, tetrapyrroleIn, tetrapyrroleUpright } from "./tetrapyrrole";
+import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
@@ -1267,6 +1267,12 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const at = (a: number) => best.pos.get(a)!;
       const middle = nsMiddle(tetrapyrrole.ns, at);
       turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
+      // (its ring E by the lower right corner whichever way round the frame was set down - frames near alike in score are chosen
+      // between by a hair: else the piece mirrored left to right and stood upright again; not a piece with a solid, seen in depth)
+      if (tetrapyrroleMirrored(mol, tetrapyrrole, at) && !piece.some((a) => solid[a])) {
+        for (const a of piece) best.pos.set(a, { x: 2 * middle.x - best.pos.get(a)!.x, y: best.pos.get(a)!.y });
+        turnSide(best.pos, piece, middle, tetrapyrroleUpright(mol, piece, tetrapyrrole, at));
+      }
       tetrapyrroleChains(mol, piece, best.pos, middle);
     }
     const xs = piece.map((a) => best.pos.get(a)!.x);

@@ -147,15 +147,10 @@ export function tetrapyrroleIn(mol: Molecule, atoms: ReadonlySet<number>): { rin
  * least turn.
  */
 export function tetrapyrroleUpright(mol: Molecule, piece: readonly number[], found: { ring: number[]; ns: number[] }, at: (a: number) => Point): number {
-  const { ring, ns } = found;
+  const { ns } = found;
   const middle = nsMiddle(ns, at);
   const t0 = Math.atan2(at(ns[0]).y - middle.y, at(ns[0]).x - middle.x);
-  const inRing = new Set(ring);
-  const pyrrole = new Set(ns.flatMap((a) => mol.ringsOf[a].map((k) => mol.rings[k]).filter((r) => r.length === 5).flat()));
-  const fusedOn = mol.rings
-    .filter((r) => r !== ring && r.some((a) => inRing.has(a)) && !r.every((a) => pyrrole.has(a)))
-    .flat()
-    .filter((a) => !inRing.has(a));
+  const fusedOn = fusedOnAtoms(mol, found);
   const chains = piece.filter((a) => !mol.ringsOf[a].length && mol.el[a] !== "H");
   let best = 0;
   let bestScore = -Infinity;
@@ -170,6 +165,26 @@ export function tetrapyrroleUpright(mol: Molecule, piece: readonly number[], fou
     if (score > bestScore + 1e-9) [bestScore, best] = [score, turn];
   }
   return best;
+}
+
+/** The atoms of the rings fused on a tetrapyrrole's macrocycle other than its pyrroles (chlorophyll's ring E), outside it. */
+function fusedOnAtoms(mol: Molecule, found: { ring: number[]; ns: number[] }): number[] {
+  const inRing = new Set(found.ring);
+  const pyrrole = new Set(found.ns.flatMap((a) => mol.ringsOf[a].map((k) => mol.rings[k]).filter((r) => r.length === 5).flat()));
+  return mol.rings
+    .filter((r) => r !== found.ring && r.some((a) => inRing.has(a)) && !r.every((a) => pyrrole.has(a)))
+    .flat()
+    .filter((a) => !inRing.has(a));
+}
+
+/**
+ * Whether a tetrapyrrole stood upright has the ring fused on it (chlorophyll's ring E) left of its middle - the frame set down the
+ * other way round from the way it is drawn, ring E by the lower right corner, the pyrroles in turn clockwise from the upper left.
+ */
+export function tetrapyrroleMirrored(mol: Molecule, found: { ring: number[]; ns: number[] }, at: (a: number) => Point): boolean {
+  const fusedOn = fusedOnAtoms(mol, found);
+  if (!fusedOn.length) return false;
+  return fusedOn.reduce((s, a) => s + at(a).x, 0) / fusedOn.length < nsMiddle(found.ns, at).x;
 }
 
 /** The middle of a tetrapyrrole's four N. */
