@@ -97,6 +97,29 @@ and in particular:
   - A bond led within reach of an atom closes onto it, and so does one led
     onto an atom however far away - a long bond closes a ring too; the
     preview shows it closed before the button comes up.
+  - **A small ring fused on a ring's bond.** A bond led out of an atom of a
+    ring toward the next corner of a three- or four-membered ring fused on
+    one of its ring bonds, on the side away from that ring, goes to that
+    corner exactly while the pointer's way is within 15 degrees of it
+    (`CORNER_REACH`), unless 120 degrees to a bond is nearer still: the apex
+    of the equilateral triangle on the bond, or the square's corner. From a
+    corner so laid, the next bond goes on round the same small ring - the
+    square's next corner, or back onto the ring's other atom. So an
+    aziridine, an epoxide or a cyclopropane fused on a ring of six, seven or
+    eight comes out regular and outside the ring from the plain drags,
+    whatever the ring's size and however it is turned - on a bond off the
+    30-degree grid as on one along it (utils/ringsByHand
+    `smallRingCorners`). A bond two rings share already has no such corner,
+    nor is there one inside a ring or crowding an atom beside it. The
+    corners are found once for a stroke, never at each move of the pointer.
+  - **A bond where there is room, out of an atom of a ring** - a
+    double-click, a click with Option held - goes into the widest room the
+    atom's rings leave, on its bisector, as Clean-up places a ring atom's
+    group: never into a ring while there is room outside them. The H's at a
+    ring fusion and the group on a fused three-ring's N each go straight
+    out of the rings (utils/ringsByHand `roomOutsideRings`, from
+    utils/geometry `newBondFrom`). Out of an atom in no ring, or one whose
+    every room is a ring's, the bond goes where it went before.
   - **A ligand bound through a ring or chain of its atoms** (eta: Cp,
     benzene, allyl; the maintainer, 2026-10-17) is one bond: a line from
     the metal to the centre of the ring. A bond drawn from a metal that
