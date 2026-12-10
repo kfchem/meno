@@ -29,6 +29,34 @@ const turns = (s: PushShape) => {
   });
 };
 
+const sub = (a: P, b: P): P => ({ x: a.x - b.x, y: a.y - b.y });
+const add = (a: P, b: P): P => ({ x: a.x + b.x, y: a.y + b.y });
+const mul = (a: P, k: number): P => ({ x: a.x * k, y: a.y * k });
+const mid = (a: P, b: P): P => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const left = (a: P): P => ({ x: -a.y, y: a.x });
+const dotOf = (a: P, b: P) => a.x * b.x + a.y * b.y;
+const crossOf = (a: P, b: P) => a.x * b.y - a.y * b.x;
+const unitOf = (a: P): P => mul(a, 1 / Math.hypot(a.x, a.y));
+/** A point of a cubic given as its four points. */
+const cubicAt = (c: readonly P[], t: number): P => pointAt({ start: c[0], c1: c[1], c2: c[2], end: c[3] }, t);
+/** How sharply a cubic given as its four points bends at `t`: one over the radius, to the left of its way when more than nothing. */
+const bendOf = (c: readonly P[], t: number) => {
+  const u = 1 - t;
+  const d1 = add(add(mul(sub(c[1], c[0]), 3 * u * u), mul(sub(c[2], c[1]), 6 * u * t)), mul(sub(c[3], c[2]), 3 * t * t));
+  const d2 = add(mul(add(sub(c[2], mul(c[1], 2)), c[0]), 6 * u), mul(add(sub(c[3], mul(c[2], 2)), c[1]), 6 * t));
+  return crossOf(d1, d2) / Math.hypot(d1.x, d1.y) ** 3;
+};
+/** Whether a point is inside a polygon (by the crossings of a ray from it). */
+const inside = (poly: readonly P[], p: P) => {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) odd = !odd;
+  }
+  return odd;
+};
+
 describe("an electron-pushing arrow Meno lays", () => {
   it("comes onto an atom straight from behind a bond it loses, as in an SN2", () => {
     // HO- to the left of a carbon whose bond to Br, on its right, another arrow breaks
@@ -176,45 +204,152 @@ describe("an electron-pushing arrow's outlines", () => {
 describe("an electron-pushing arrow as a picture writes it", () => {
   const shape = pushShape(bare(0, 0), bare(3, 0), { along: 0.5, out: 0.5 }, empty, m)!;
 
-  it("is the curve itself up to its head, then straight on into the head", () => {
+  it("is its line as one cubic, from the arrow's start the way the curve leaves it, and its head filled, the head's point at the end", () => {
     const { curve, head } = pushStroke(shape, false, m);
-    expect(curve).toHaveLength(7);
+    expect(curve).toHaveLength(4);
     expect(curve[0]).toEqual(shape.start);
-    // (its first segment the arrow's own curve: a point of it on the curve)
-    const mid = (() => {
-      const [a, b, c, d] = curve.slice(0, 4);
-      const u = 0.5;
-      const k = [(1 - u) ** 3, 3 * (1 - u) ** 2 * u, 3 * (1 - u) * u * u, u ** 3];
-      return { x: k[0] * a.x + k[1] * b.x + k[2] * c.x + k[3] * d.x, y: k[0] * a.y + k[1] * b.y + k[2] * c.y + k[3] * d.y };
-    })();
-    const near = Math.min(...Array.from({ length: 401 }, (_, i) => pointAt(shape, i / 400)).map((p) => Math.hypot(p.x - mid.x, p.y - mid.y)));
-    expect(near).toBeLessThan(0.01);
+    const out = sub(curve[1], curve[0]);
+    const own = sub(shape.c1, shape.start);
+    expect(Math.abs(crossOf(out, own)) / (Math.hypot(out.x, out.y) * Math.hypot(own.x, own.y))).toBeLessThan(1e-9);
+    expect(dotOf(out, own)).toBeGreaterThan(0);
     expect(head[0]).toEqual(shape.end);
   });
 
-  it("turns from the curve into the head with no corner: the last run leaves the curve its way and comes into the head the head's way", () => {
-    const { curve, head } = pushStroke(shape, false, m);
-    const [, , c2, at, k1, k2, end] = curve;
-    const cross = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x * b.y - a.y * b.x) / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y));
-    // (the curve's way where it gives way, and the run's as it begins: one)
-    expect(Math.abs(cross({ x: at.x - c2.x, y: at.y - c2.y }, { x: k1.x - at.x, y: k1.y - at.y }))).toBeLessThan(1e-9);
-    // (the run's way as it ends, and the head's - from its back's middle to its point: one)
-    const back = { x: (head[1].x + head[3].x) / 2, y: (head[1].y + head[3].y) / 2 };
-    expect(Math.abs(cross({ x: end.x - k2.x, y: end.y - k2.y }, { x: head[0].x - back.x, y: head[0].y - back.y }))).toBeLessThan(1e-9);
+  it("is the curve itself where the arrow has no head", () => {
+    const { curve } = pushStroke(shape, false, { ...m, headLength: 0, headWidth: 0, headInset: 0 });
+    [shape.start, shape.c1, shape.c2, shape.end].forEach((p, i) => {
+      expect(curve[i].x).toBeCloseTo(p.x, 9);
+      expect(curve[i].y).toBeCloseTo(p.y, 9);
+    });
   });
 
-  it("is drawn on the canvas the same way: no turn in its outline's line sharper than the curve's own", () => {
+  it("is drawn on the canvas the same way: its outline's line the picture's curve, no turn in it sharper than the curve's own", () => {
     const [line] = pushOutlines(shape, false, m);
-    // (its left side, point to point: each turn small)
-    const left = line.slice(0, line.length / 2);
+    const { curve } = pushStroke(shape, false, m);
+    // (its left side, point to point: each turn small; its two sides either side of the picture's curve, half a line apart)
+    const left = line.slice(0, 65);
+    const right = line.slice(65, 130).reverse();
     let worst = 0;
     for (let i = 1; i + 1 < left.length; i++) {
-      const a = { x: left[i].x - left[i - 1].x, y: left[i].y - left[i - 1].y };
-      const b = { x: left[i + 1].x - left[i].x, y: left[i + 1].y - left[i].y };
-      if (Math.hypot(a.x, a.y) < 1e-9 || Math.hypot(b.x, b.y) < 1e-9) continue;
-      worst = Math.max(worst, Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y)));
+      const a = sub(left[i], left[i - 1]);
+      const b = sub(left[i + 1], left[i]);
+      worst = Math.max(worst, Math.abs(Math.atan2(crossOf(a, b), dotOf(a, b))));
     }
-    // (the curve itself turns about 0.02-0.04 a step; the corner there was 0.08)
     expect(worst).toBeLessThan(0.05);
+    for (let i = 0; i <= 64; i += 8) {
+      const p = cubicAt(curve, i / 64);
+      expect(Math.hypot(left[i].x - p.x, left[i].y - p.y)).toBeCloseTo(m.thickness / 2, 9);
+      expect(Math.hypot(right[i].x - p.x, right[i].y - p.y)).toBeCloseTo(m.thickness / 2, 9);
+    }
+  });
+});
+
+describe("where an electron-pushing arrow's line meets its head", () => {
+  // the canvas at 100%: a bond of the style as many pixels as its length in points, at 96 to the inch
+  const px = (ACS_1996.bondLengthPt * 96) / 72;
+  const bentUp = pushShape(bare(0, 0), bare(3, 0), { along: 0.5, out: 0.5 }, empty, m)!;
+  const bentDown = pushShape(bare(0, 0), bare(3, 0), { along: 0.5, out: -0.5 }, empty, m)!;
+  // (a C=O's two electrons onto its O: a tight curl, the head as long as a good part of it)
+  const co = pushShape(
+    { bond: [{ x: 0, y: 0 }, { x: 1, y: 0 }], middle: { x: 0.4, y: 0 }, reach: { left: 0.11, right: 0.11 } },
+    { atom: { x: 1, y: 0 }, clear: () => 0.25, bonds: [{ x: -1, y: 0 }] },
+    undefined,
+    empty,
+    m,
+  )!;
+  const cases = [
+    ["bent one way", bentUp],
+    ["bent the other", bentDown],
+    ["curled from a C=O onto its O", co],
+  ] as const;
+  /** The way the head points: from the middle of its back (a full head) or from its inner corner by the point (a fishhook's) to its point. */
+  const axisOf = (head: P[], half: boolean) => unitOf(sub(head[0], half ? head[3] : mid(head[1], head[3])));
+  const degrees = (a: P, b: P) => (Math.abs(Math.atan2(crossOf(a, b), dotOf(a, b))) * 180) / Math.PI;
+
+  for (const [name, shape] of cases)
+    for (const half of [false, true]) {
+      const kind = half ? "a fishhook" : "a full head";
+      it(`${name}, with ${kind}: the line ends on the head's back, going the way the head points (within 0.01 px at 400%, and 0.5 degrees)`, () => {
+        const { curve, head } = pushStroke(shape, half, m);
+        const [line] = pushOutlines(shape, half, m);
+        const end = curve[3];
+        const way = unitOf(sub(end, curve[2]));
+        expect(degrees(way, axisOf(head, half))).toBeLessThan(0.5);
+        // (on the middle of a full head's back; a fishhook's inner corner on the line's inner side)
+        const tolerance = 0.01 / (px * 4);
+        const t = m.thickness / 2;
+        const at = half ? add(end, mul(left(way), dotOf(sub(head[1], end), left(way)) > 0 ? -t : t)) : end;
+        expect(Math.hypot(at.x - head[2].x, at.y - head[2].y)).toBeLessThan(tolerance);
+        // (the canvas's line ends there too, square to the head's way)
+        const ends = [line[64], line[65]];
+        const middle = mid(ends[0], ends[1]);
+        expect(Math.hypot(middle.x - end.x, middle.y - end.y)).toBeLessThan(tolerance);
+        expect(Math.abs(dotOf(sub(ends[0], ends[1]), way))).toBeLessThan(tolerance);
+        // (and the head's point is the arrow's end, where it was laid)
+        expect(head[0]).toEqual(shape.end);
+      });
+
+      it(`${name}, with ${kind}: leaves no gap between line and head, a line 1 to 4 px wide at 50% to 400%`, () => {
+        let gaps = 0;
+        let tried = 0;
+        for (const zoom of [0.5, 1, 2, 4])
+          for (const width of [1, 2, 3, 4]) {
+            const step = 0.05 / (px * zoom);
+            const mm = { ...m, thickness: width / (px * zoom) };
+            const t = mm.thickness / 2;
+            const [line, head] = pushOutlines(shape, half, mm);
+            const { curve } = pushStroke(shape, half, mm);
+            const end = curve[3];
+            const way = unitOf(sub(end, curve[2]));
+            const across = left(way);
+            const covered = (p: P) => inside(line, p) || inside(head, p);
+            // along the line's middle, from a line's width back into it to near the head's point
+            const reach = Math.hypot(shape.end.x - end.x, shape.end.y - end.y) - 3 * t;
+            for (let a = -t; a <= reach; a += step) {
+              tried++;
+              if (!covered(add(end, mul(way, a)))) gaps++;
+            }
+            // and across it just behind and just ahead of where it ends, as far either side as the line and the head both
+            // reach there (a fishhook's inner side closing in toward its point)
+            const w = Math.min(t, (m.headWidth / 2) * (1 - m.headInset)) * 0.98;
+            const ahead = Math.min(step, 0.01 * reach);
+            for (const a of ahead > 0 ? [-step, ahead] : [-step])
+              for (let b = -w; b <= w; b += step) {
+                tried++;
+                if (!covered(add(add(end, mul(way, a)), mul(across, b)))) gaps++;
+              }
+          }
+        expect(tried).toBeGreaterThan(1000);
+        expect(gaps).toBe(0);
+      });
+    }
+
+  it("bends the line the one way the curve bends right up to the head, never much sharper than the curve and never far off it", () => {
+    for (const [, shape] of cases)
+      for (const half of [false, true]) {
+        const { curve } = pushStroke(shape, half, m);
+        const own = [shape.start, shape.c1, shape.c2, shape.end];
+        const bends = Array.from({ length: 201 }, (_, i) => bendOf(curve, i / 200));
+        const ownBends = Array.from({ length: 201 }, (_, i) => bendOf(own, i / 200));
+        // (one way only)
+        expect(new Set(bends.filter((k) => Math.abs(k) > 1e-6).map(Math.sign)).size).toBe(1);
+        expect(Math.sign(bends[200])).toBe(Math.sign(ownBends[200]));
+        // (a little sharper where it must come round onto the head's way before the head - not the corner of a turn)
+        expect(Math.max(...bends.map(Math.abs))).toBeLessThan(1.6 * Math.max(...ownBends.map(Math.abs)));
+        // (on the curve as laid, within a twentieth of a bond)
+        const laid = Array.from({ length: 801 }, (_, i) => pointAt(shape, i / 800));
+        for (let i = 0; i <= 100; i++) {
+          const p = cubicAt(curve, i / 100);
+          expect(Math.min(...laid.map((q) => Math.hypot(q.x - p.x, q.y - p.y)))).toBeLessThan(0.05);
+        }
+      }
+  });
+
+  it("puts a fishhook's one barb on the outside of a tight curl, away from the way it turns", () => {
+    const { head } = pushStroke(co, true, m);
+    const own = [co.start, co.c1, co.c2, co.end];
+    const axis = axisOf(head, true);
+    // (the barb to the right of the head's way where the curve turns left, and to the left where it turns right)
+    expect(Math.sign(crossOf(axis, sub(head[1], head[0])))).toBe(-Math.sign(bendOf(own, 1)));
   });
 });
