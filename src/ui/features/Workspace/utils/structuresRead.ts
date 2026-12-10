@@ -16,9 +16,10 @@ import { lettersAsShapes } from "./figures";
 
 /**
  * One figure's structures, what else it has drawn, and the compounds' numbers by its structures - and, a figure that is a picture
- * whose lines gave none, how finely to draw it to be traced (`picture`, in dots an inch): asked for again with its pixels.
+ * whose lines gave none, how finely to draw it to be traced (`picture`, in dots an inch): asked for again with its pixels; and, read so,
+ * that it was traced (`traced`).
  */
-export type FigureStructures = { structures: PageStructure[]; marks: PageMarks; labels: CompoundLabel[]; picture?: { dpi: number } };
+export type FigureStructures = { structures: PageStructure[]; marks: PageMarks; labels: CompoundLabel[]; picture?: { dpi: number }; traced?: true };
 
 
 /** What a figure's reading is given: the page's things and letters, its figures, which one this is, and the figure as the reader drew it - its JSON as bytes, as it comes, for the worker to unpack. */

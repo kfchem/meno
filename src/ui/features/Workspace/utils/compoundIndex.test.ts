@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardPlaces, forgetIndex, hurryIndex, indexPdf, indexWhole, labelPlaces, labelsRead, type PageLabels } from "./compoundIndex";
+import { cardPlaces, forgetIndex, hurryIndex, indexPdf, indexPlaces, indexProgress, indexWhole, labelPlaces, labelsRead, onIndexGrown, type PageLabels } from "./compoundIndex";
 
 type B = [number, number, number, number];
 const fig = (y: number): B => [0, y, 100, y + 50];
@@ -111,6 +111,36 @@ describe("a PDF's compounds by their numbers", () => {
     labelsRead("pdf", 0, fig(0), [{ ...label("12"), caption: [5, 10, 40, 18] }, label("13", "0:1")]);
     expect(labelPlaces("pdf", "12").map((p) => p.caption)).toEqual([[5, 10, 40, 18]]);
     expect(labelPlaces("pdf", "13").map((p) => p.caption)).toEqual([[10, 10, 20, 18]]);
+  });
+
+  it("gives every number with its place in the PDF's order - by page, figure, then where it is set - a picture's marked so", () => {
+    labelsRead("pdf", 2, fig(0), [label("9")]);
+    labelsRead("pdf", 0, fig(200), [label("4")]);
+    labelsRead("pdf", 0, fig(0), [{ ...label("2"), box: [10, 30, 20, 38] }, label("1", "0:1")], true);
+    expect(indexPlaces("pdf").map((p) => [p.label, p.place.page, p.place.picture ?? false])).toEqual([
+      ["1", 0, true],
+      ["2", 0, true],
+      ["4", 0, false],
+      ["9", 2, false],
+    ]);
+    expect(indexPlaces("other")).toEqual([]);
+  });
+
+  it("tells those listening each time it grows - a figure read again adding nothing tells none - and how far through its pages it is", async () => {
+    const told: number[] = [];
+    const stop = onIndexGrown("pdf", () => told.push(told.length));
+    labelsRead("pdf", 0, fig(0), [label("1")]);
+    labelsRead("pdf", 0, fig(0), [label("1")]);
+    labelsRead("pdf", 0, fig(100), []);
+    expect(told).toEqual([0]);
+    expect(indexProgress("pdf")).toBeNull();
+    await indexPdf("pdf", 2, async (p) => [{ figure: fig(300 + p), labels: [label(`${p + 5}`)] }], now);
+    expect(indexProgress("pdf")).toEqual({ read: 2, of: 2 });
+    expect(told.length).toBeGreaterThanOrEqual(3);
+    stop();
+    const was = told.length;
+    labelsRead("pdf", 1, fig(0), [label("8")]);
+    expect(told).toHaveLength(was);
   });
 });
 
