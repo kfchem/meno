@@ -215,7 +215,7 @@ describe("where an arrow being drawn goes", () => {
     const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
     const layout = layoutMolecule(atoms, layoutBonds(bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
     const m = pushMeasures(style, B);
-    const [{ shape }] = pushShapes([{ id: 1, from: { bond: 10 }, to: { atom: 2 } }], atoms, bonds, layout, opts, opts.fontPx, m);
+    const [{ shape }] = pushShapes([arrow(1, { bond: 10 }, { atom: 2 })], atoms, bonds, layout, opts, opts.fontPx, m);
     const { curve, head } = pushStroke(shape, false, m);
     type P = { x: number; y: number };
     const sub = (a: P, b: P) => ({ x: a.x - b.x, y: a.y - b.y });
