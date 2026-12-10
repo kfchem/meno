@@ -1040,7 +1040,22 @@ of one ring to the next (a sugar hung on a macrolide faces its aglycone
 instead, its anomeric carbon toward it, whichever side that is - still
 seen from the face its carbons number clockwise from, its ring oxygen
 where that puts it: turned over on its link, and swung clear, once the
-aglycone is set, which it leaves as it is); where two anomeric carbons are linked (sucrose),
+aglycone is set, which it leaves as it is. Then each root of its link -
+the macrolide's ring atom, the sugar's anomeric carbon - whose bond to the
+glycosidic O is more than 30 degrees off its ring bonds' outward bisector
+is set on that bisector, so that its three bonds stand about 120 degrees
+apart and a wedge on the C-O bond says its configuration with no H drawn
+(Brecher 2006, ST-1.2.1): at the ring atom the O and the sugar turned
+about it, at the anomeric carbon the sugar's ring, each also tried turned
+over its link - so a sugar can end seen from its other face, its carbons
+numbered counterclockwise, as IUPAC 2-Carb-5.5 allows for showing a
+linkage (erythromycin's desosamine, its ring O at the upper left). Last, a sugar a step before left tilted off the lattice is
+set square again, both roots on their bisectors and 120 degrees at the O,
+the O's other bond either way and the ring on the face it was turned to,
+where the drawing then reads no worse. Each is taken only where it
+crosses no more bonds and brings no more atoms near each other than
+before, the one that crowds least where both ways do, and else the
+drawing stays as it was); where two anomeric carbons are linked (sucrose),
 the aldose keeps its C1 on the right and the ketose gives way. In a nucleoside the base, on C1', is on the right, and the chain from
 C5' - the phosphates of ATP - runs off to the left.
 
@@ -1284,8 +1299,11 @@ all counted together, and before them anything it would misstate (a
 double bond turned the other way). Nor may a move crowd the labels more,
 or read more against the way a drawing is read (a sugar's ring O at the
 back and its anomeric carbon on the right, a sugar hung on a macrolide
-seen from the face its carbons number clockwise from, an acid's C=O up):
-a sugar is never turned over to set a bond on its bisector. Nor may a
+seen by default from the face its carbons number clockwise from, an
+acid's C=O up): a sugar is turned over to set a bond on its bisector only
+on its link to a macrolide, where that alone sets the link's roots on
+their bisectors with no H drawn (IUPAC 2-Carb-5.5, an unconventional
+orientation for showing a linkage). Nor may a
 move leave more stereocentres whose wedges no longer state their
 configuration, read back as Clean-up reads a drawing (`readStereo`): a
 centre left with two of its bonds in line and its wedge between them (a
