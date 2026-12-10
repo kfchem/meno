@@ -221,6 +221,14 @@ export type DrawingStyle = {
   electronArrowHeadWidth: Length;
   /** How far the back of its head is drawn in toward its point, as a fraction of the head's length: a barbed head. */
   electronArrowHeadInset: number;
+
+  // --- Arrows between atoms ------------------------------------------------
+  /**
+   * The colour an arrow between atoms is drawn in where it is given none of
+   * its own; unset, the bonds'. Its line and head are an electron-pushing
+   * arrow's, a little thinner (lib/chem/relationArrow `LINK_WEIGHT`).
+   */
+  linkArrowColor?: string;
 };
 
 /**

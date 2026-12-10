@@ -11,7 +11,7 @@ import type { AtomNumberKind, AtomNumbersShown, MapText } from "../utils/atomNum
 import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
-import type { PushPatch } from "../utils/relations";
+import type { LinkPatch, PushPatch } from "../utils/relations";
 import type { CyclePatch, ImportedScheme, MarkOf, MarkPlaces, Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
@@ -1650,19 +1650,20 @@ export type EditorState = {
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
   removeMeasure3d: (id: number, measure: number) => void;
-  /** The relations on the page: its electron-pushing arrows (lib/chem/relation). */
+  /** The relations on the page: its electron-pushing arrows and its arrows between atoms (lib/chem/relation). */
   relations: readonly Relation[];
   /** Atom maps between structures on the page, not on an arrow (chem/structureMaps). */
   structureMaps: StructureMap[];
-  /** The electron-pushing arrow under the pointer: its menu is the one a right-click opens. */
+  /** The electron-pushing arrow, or the arrow between atoms, under the pointer: its menu is the one a right-click opens. */
   hoveredPush: number | null;
   setHoveredPush: (id: number | null) => void;
   /**
-   * An electron-pushing arrow being drawn: from where - none yet, begun from
-   * Quick Add, until an atom or a bond is pressed - with a half head or a
+   * An electron-pushing arrow being drawn - or, `link`, an arrow between
+   * atoms: from where - none yet, begun from Quick Add, until an atom (or,
+   * for an electron-pushing arrow, a bond) is pressed - with a half head or a
    * full one, to where the pointer is, or the end under it (`to`).
    */
-  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null } | null;
+  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null; link?: true } | null;
   setPushDraw: (draw: EditorState["pushDraw"]) => void;
   /** An electron-pushing arrow added, as one step; its id. */
   addPush: (from: Ref, to: Ref, half: boolean) => number;
@@ -1670,6 +1671,11 @@ export type EditorState = {
   /** A bend let go: the arrow back as it was at the press (Escape). */
   dropPushChange: (id: number, gesture: string) => void;
   updatePush: (id: number, patch: PushPatch, gesture?: string) => void;
+  /** An arrow between atoms added, as one step; its id. */
+  addLink: (from: Ref, to: Ref) => number;
+  /** An arrow between atoms changed - its heads, its line, its side (null: as Meno lays it), its ends - a run of changes in one gesture one step. */
+  updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
+  /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - as one step. */
   removePush: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;

@@ -31,7 +31,8 @@ export type StyleGroup =
   | "Aromatic rings"
   | "Rings"
   | "Reaction arrows"
-  | "Electron-pushing arrows";
+  | "Electron-pushing arrows"
+  | "Arrows between atoms";
 
 export const STYLE_GROUPS: StyleGroup[] = [
   "Size",
@@ -45,6 +46,7 @@ export const STYLE_GROUPS: StyleGroup[] = [
   "Rings",
   "Reaction arrows",
   "Electron-pushing arrows",
+  "Arrows between atoms",
 ];
 
 /** What a share is a share of, for a setting given as one. */
@@ -559,6 +561,16 @@ export const STYLE_FIELDS: StyleField[] = [
     description: "How far the back of the head is drawn in towards its point, as a share of the head's length: none draws a triangle, more a barbed head.",
     kind: share("arrowhead length", 0, 0.8, 0.01),
   },
+
+  // --- Arrows between atoms --------------------------------------------------
+  {
+    key: "linkArrowColor",
+    group: "Arrows between atoms",
+    label: "Arrow between atoms: colour",
+    description: "The colour of an arrow that ties one atom to another, where the arrow is given no colour of its own.",
+    kind: { type: "colour" },
+    automatic: "the bond colour",
+  },
 ];
 
 const FIELD_BY_KEY = new Map(STYLE_FIELDS.map((f) => [f.key, f]));
@@ -588,6 +600,8 @@ export function automaticValue(
       return "short";
     case "reactionArrowThickness":
       return style.lineThickness;
+    case "linkArrowColor":
+      return style.bondColor;
     case "labelBaseline":
       return automaticBaseline(labelFont(style.fontFamily).capHeight);
     default:

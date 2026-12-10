@@ -56,7 +56,7 @@ import { heldSettled } from "./workflow/held";
 import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
 import { straightenedGroup } from "./projections/extend";
-import { bendsLetGo, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
+import { bendsLetGo, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
 
 export type WorkspaceDocument = {
   model: Model;
@@ -1104,9 +1104,11 @@ export function replaceDraggedAtomWith(
  */
 export function replaceModel(
   doc: WorkspaceDocument,
-  next: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
   counted = 1,
 ): WorkspaceDocument {
+  // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
+  const next = linksRead(given);
   const maxId = idsOf(next).reduce((most, id) => Math.max(most, id || 0), 0);
   return {
     ...doc,
@@ -1158,10 +1160,12 @@ function ownIdsFree(model: Model, next: Model): boolean {
  */
 export function appendModel(
   doc: WorkspaceDocument,
-  next: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
+  given: Model & { relations?: readonly Relation[]; ringFills?: RingFills },
   keep = false,
 ): WorkspaceDocument {
-  if (next.atoms.length === 0 && next.bonds.length === 0) return doc;
+  if (given.atoms.length === 0 && given.bonds.length === 0) return doc;
+  // (the arrows between atoms a MOL or SD file wrote as data on its atoms: arrows again - utils/relations `linksRead`)
+  const next = linksRead(given);
   const own = keep && ownIdsFree(doc.model, next);
   const idMap = new Map<number, number>();
   let cursor = doc.nextId;
@@ -1241,7 +1245,7 @@ export function appendModel(
       atoms: [...doc.model.atoms, ...(starless.size ? atoms.filter((a) => !starless.has(a.id)) : atoms)],
       bonds: [...doc.model.bonds, ...bonds],
     },
-    // (its electron-pushing arrows with it, on its atoms' and bonds' new ids)
+    // (its electron-pushing arrows and arrows between atoms with it, on its atoms' and bonds' new ids)
     ...relationsAdded(doc, next.relations, idMap, bondMap),
     ...(fills.length ? { ringFills: { ...(doc.ringFills ?? {}), ...Object.fromEntries(fills) } } : {}),
   };
@@ -2025,7 +2029,7 @@ export function removeArrow(
 
 // --- electron-pushing arrows: utils/relations -----------------------------
 
-export { addPush, removePush, turnPushesOver, updatePush } from "./utils/relations";
+export { addLink, addPush, removePush, turnPushesOver, updateLink, updatePush } from "./utils/relations";
 
 export function addPlus(doc: WorkspaceDocument, x: number, y: number): WorkspaceDocument {
   const pluses = doc.pluses ?? [];

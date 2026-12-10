@@ -39,6 +39,27 @@ export function pushFromMenu(target: Pick<MenuTarget, "kind" | "id">): Ref | nul
 }
 
 /**
+ * Where an arrow between atoms begun from a right-click menu starts
+ * (docs/EDITOR-2D.md, *Arrows between atoms*): the atom the menu is of - a
+ * drawn H among them; a bond's, the H drawn at one of its ends, else the
+ * atom of its two nearer where it was right-clicked; null on any other menu.
+ */
+export function linkFromMenu(target: Pick<MenuTarget, "kind" | "id" | "at">, model: Pick<EditorState["model"], "atoms" | "bonds">): Ref | null {
+  if (target.id == null) return null;
+  if (target.kind === "atom") return model.atoms.some((a) => a.id === target.id) ? { atom: target.id } : null;
+  if (target.kind !== "bond") return null;
+  const b = model.bonds.find((x) => x.id === target.id);
+  const a1 = b && model.atoms.find((a) => a.id === b.a);
+  const a2 = b && model.atoms.find((a) => a.id === b.b);
+  if (!a1 || !a2) return null;
+  const hOf = (a: typeof a1) => a.el === "H" && model.bonds.filter((x) => x.a === a.id || x.b === a.id).length === 1;
+  if (hOf(a1) !== hOf(a2)) return { atom: hOf(a1) ? a1.id : a2.id };
+  const at = target.at;
+  if (!at) return { atom: a1.id };
+  return { atom: Math.hypot(a1.x - at.x, a1.y - at.y) <= Math.hypot(a2.x - at.x, a2.y - at.y) ? a1.id : a2.id };
+}
+
+/**
  * Whether the part a right-click menu was opened on is no longer there -
  * undone away, deleted by a key, taken by a job's end - so that the menu
  * is not left open over nothing, its commands for what is gone. A menu on
