@@ -12,7 +12,7 @@ import { TAU, follow } from "../../../theme/motion";
 import { glideSpeed, recentMoves, type Move } from "../../../../lib/input/glide";
 import { fingersStep, makesPinch, pinchedView, type Pt } from "../../../../lib/input/pinch";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { gestureUnderWay } from "../store/gesture";
+import { gestureUnderWay, isMadeByMeno, madeByMeno } from "../store/gesture";
 import { movedUnderPress, stillPointer, viewMoved, type View } from "../../../../lib/input/stillPointer";
 import { MOV_PX } from "../constants";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -149,7 +149,37 @@ export function PanZoom2D() {
       vel.current.set(0, 0);
       recent.current = [];
     };
+    // A press ended with no glide and nothing moved after it: lost - the
+    // pointer taken, its capture lost, the window left - or found let go
+    // where the canvas never heard its button come up.
+    const endPress = () => {
+      if (!maybe.current.active && !dragging.current && !dblHold.current.active) return;
+      // (what the drag brought under the pointer is found once it is let go)
+      if (dragging.current) pointer.current.moved();
+      dragging.current = false;
+      maybe.current.active = false;
+      dblHold.current = { active: false, id: null };
+      recent.current = [];
+      vel.current.set(0, 0);
+      if (maybe.current.id != null) {
+        try {
+          dom.releasePointerCapture(maybe.current.id);
+        } catch {}
+      }
+      invalidate();
+    };
     const onMove = (e: PointerEvent) => {
+      // A mouse or a pen with no button down holds no press: its button came
+      // up where the canvas never heard it - outside the window, or over
+      // what lies beside the canvas. The press ends there, and the view is
+      // never moved from where it began or where it was last dragged
+      // (store/gesture, `watchReleases`). Meno's own move tells nothing of
+      // the button.
+      if (e.buttons === 0 && e.pointerType !== "touch" && !isMadeByMeno(e) && (maybe.current.active || dragging.current || dblHold.current.active)) {
+        endPress();
+        setViewPanning(false);
+        return;
+      }
       if (extendRef.current) {
         // If we enter extend mode, cancel any pending drag
         maybe.current.active = false;
@@ -195,10 +225,12 @@ export function PanZoom2D() {
     const onUp = (e: PointerEvent) => {
       if (dragging.current) {
         // let go while moving, it glides on as fast as it was going; held
-        // still first, it stays
+        // still first, it stays - as does one let go where the window never
+        // heard it, its release sent by Meno on finding the button up
+        // (store/gesture)
         const moves = recent.current;
         const latest = moves.length ? moves[moves.length - 1].t : -Infinity;
-        if (e.timeStamp - latest > HELD_MS || moves.length < 2) vel.current.set(0, 0);
+        if (isMadeByMeno(e) || e.timeStamp - latest > HELD_MS || moves.length < 2) vel.current.set(0, 0);
         else {
           const took = Math.max((latest - moves[0].t) / 1000, 1 / 60);
           const sum = moves.slice(1).reduce((a, r) => ({ x: a.x + r.dx, y: a.y + r.dy }), { x: 0, y: 0 });
@@ -221,6 +253,12 @@ export function PanZoom2D() {
       try {
         dom.releasePointerCapture(e.pointerId);
       } catch {}
+    };
+    // (a press let go anywhere but on the canvas - over the column, outside
+    // the window - is let go here too: no pan begins later from where it came down)
+    const onUpElsewhere = (e: PointerEvent) => {
+      if (e.target === dom || (!maybe.current.active && !dragging.current && !dblHold.current.active)) return;
+      if (e.pointerId === maybe.current.id || e.pointerId === dblHold.current.id) onUp(e);
     };
     // The view zoomed at once by `factor`, keeping the point under the
     // pointer where it is - a pinch's step, kept to glide on from.
@@ -451,14 +489,20 @@ export function PanZoom2D() {
     };
     const HEARD = ["pointermove", "pointerdown", "pointerup", "pointerleave", "pointercancel"] as const;
     for (const name of HEARD) dom.addEventListener(name, heard);
-    // (a pan lost - the pointer taken, its capture lost, the window left, the view gone: no pan any more, or undo would be taken for it)
-    const lostPan = () => setViewPanning(false);
+    // (a pan lost - the pointer taken, its capture lost, the window left, the view gone: no pan any more, or undo would be taken for it;
+    // and the press its pointer's, or any with the window left, ended where it is - nothing follows the pointer after it)
+    const lostPan = (e: Event) => {
+      const id = (e as PointerEvent).pointerId;
+      if (id == null || id === maybe.current.id || id === dblHold.current.id) endPress();
+      setViewPanning(false);
+    };
     dom.addEventListener("pointercancel", lostPan);
     dom.addEventListener("lostpointercapture", lostPan);
     window.addEventListener("blur", lostPan);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", onUpElsewhere, true);
     // (the wheel and a pinch over what is laid on the canvas zoom as over
     // the canvas: they are heard on the box the canvas's events are, where
     // drei's Html lays what has no layer of its own)
@@ -505,6 +549,7 @@ export function PanZoom2D() {
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onUpElsewhere, true);
       box.removeEventListener("wheel", onWheel);
       box.removeEventListener("gesturestart", onGestureStart);
       box.removeEventListener("gesturechange", onGestureChange);
@@ -590,7 +635,8 @@ export function PanZoom2D() {
       const now = pageAt(((at.clientX - r.left) / r.width) * 2 - 1, -(((at.clientY - r.top) / r.height) * 2 - 1), camera);
       if (movedUnderPress(was, now, cam.zoom || 1, MOV_PX)) setPressMovedUnder(camera, true);
     }
-    if (at) dom.dispatchEvent(new PointerEvent("pointermove", { ...at, button: -1, pointerType: "mouse", bubbles: true, cancelable: true }));
+    // (Meno's own move, which never tells whether a press is still held: store/gesture `madeByMeno`)
+    if (at) dom.dispatchEvent(madeByMeno(new PointerEvent("pointermove", { ...at, button: -1, pointerType: "mouse", bubbles: true, cancelable: true })));
     // a fit on its way: the view going there - its zoom by ratio, so a large
     // change takes no longer than a small one
     const goal = viewGoalOf(camera);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Rendering } from "./renders";
+import { renderInfo, type Rendering } from "./renders";
 import { said } from "./Renders2D";
 
 const film = (done: number | undefined, total: number | undefined, over: Partial<Rendering> = {}) => ({ kind: "film", state: "running", done, total, ...over }) as unknown as Rendering;
@@ -31,5 +31,14 @@ describe("what a render says it is doing", () => {
     expect(said(film(undefined, undefined))).toBe("Rendering…");
     expect(said(film(0, 100, { state: "preparing" }))).toBe("Getting ready…");
     expect(said(film(5, 100, { state: "finishing" }))).toBe("Putting it on the page…");
+  });
+});
+
+describe("what a render says of what it makes", () => {
+  it("is its note, in its grey mark's tip - none where it has none, or once it has failed, its frame saying why", () => {
+    const note = "Ribbons move every 2nd frame";
+    expect(renderInfo({ state: "running", note })).toEqual([note]);
+    expect(renderInfo({ state: "running" })).toEqual([]);
+    expect(renderInfo({ state: "failed", note })).toEqual([]);
   });
 });

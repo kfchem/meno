@@ -258,7 +258,7 @@ import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
 import { isScopedKind, menuScope, partsScope, reachedOf, selectionCount } from "./utils/menuScope";
-import { menuOn3d } from "./utils/menuOn3d";
+import { menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
 import { sendEscape, shutColumnOnceHeard } from "./columnEscape";
@@ -1055,7 +1055,8 @@ function WorkspaceContent({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store]);
-  // a PDF's menu, asked for by the column it is read in, where it was right-clicked
+  // a menu asked for from outside the canvas, where it was right-clicked: a PDF's, by the column it is read in; a structure's
+  // or a molecule in 3D's, by its mark (NotesMark3D)
   const menuAsk = useEditor((s) => s.menuAsk);
   useEffect(() => {
     if (!menuAsk) return;
@@ -1066,6 +1067,8 @@ function WorkspaceContent({
       kind: menuAsk.kind ?? "pdf",
       id: menuAsk.id,
       selection: "none",
+      // (a molecule in 3D's, asked by its mark: its own menu, it selected - utils/menuOn3d)
+      ...(menuAsk.kind === "molecule3d" ? wholeOn3d(store, menuAsk.id) : {}),
       at: pasteTarget(),
       x: menuAsk.clientX - box.left,
       y: menuAsk.clientY - box.top,

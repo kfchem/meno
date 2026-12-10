@@ -1,4 +1,5 @@
 import type { EditorStore } from "../store";
+import type { EditorState } from "../store/types";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
@@ -11,6 +12,17 @@ export type Held = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; altK
 /** How many boxes' sides round what moves the guides look as far as, and a little more, in pixels. */
 const NEAR_SIDES = 3;
 const NEAR_PX = 200;
+
+const NONE = new Set<number>();
+
+/**
+ * The page `st` as if nothing on it were selected: what an arrow moved by itself lines up with. It moves alone - the selection stays
+ * where it is - so all else on the page is there to line up with, selected or not: the structures, the other arrows, the "+" signs,
+ * the words (its own too: an arrow and its words are two things), the molecules in 3D, the pictures and the rest.
+ */
+function noneSelected(st: EditorState): EditorState {
+  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE };
+}
 
 /** The style the canvas is drawn in: the document's own, or the app's. */
 function styleNow(store: EditorStore): DrawingStyle {
@@ -45,14 +57,15 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
  * of (`dx`, `dy`), and shows what lines up; `end` takes the guides away.
  * Shift keeps the move to the way it goes most; Alt (⌘) holds them off.
  * `alone` names one arrow moved by itself, selected or not: its own box is
- * what moves, and it is no other's to line up with.
+ * what moves, and it is no other's to line up with - all else on the page
+ * is, what is selected too, as the selection does not move with it.
  */
 export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone?: { arrow: number }): { step: (dx: number, dy: number, keys: Held) => Pt; end: () => void } {
   const st = store.getState();
   const style = styleNow(store);
   const px = pixelOn(toWorld, from);
   const moving = alone ? arrowBoxOf(st, alone.arrow) : selectedBox(st, style, 1 / px, undefined, true);
-  const others = moving ? nearOf(moving, besidesBoxes(st, style, undefined, alone), NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
+  const others = moving ? nearOf(moving, besidesBoxes(alone ? noneSelected(st) : st, style, undefined, alone), NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
   let heldY = false;

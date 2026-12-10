@@ -30,10 +30,10 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (and the slides selected, in the talk's order; and the shapes selected, from the back)
   const slides = only != null ? [] : state.slides.filter((s) => state.selSlides.has(s.id));
   const shapes = only != null ? [] : state.shapes.filter((s) => state.selShapes.has(s.id));
-  // (and the arrows and "+" signs selected for themselves - one pointing at something - with the words over those arrows)
+  // (and the arrows and "+" signs selected for themselves - one pointing at something - but not the words over an arrow, unless they
+  //  are selected themselves: an arrow and its words are two things)
   const lone = only != null ? [] : state.arrows.filter((a) => state.selArrows.has(a.id));
   const lonePluses = only != null ? [] : state.pluses.filter((p) => state.selPluses.has(p.id));
-  words.push(...state.captions.filter((c) => c.arrow != null && lone.some((a) => a.id === c.arrow) && !words.some((w) => w.id === c.id)));
   // (and the writing by hand selected, each piece whole)
   const inks = only != null ? [] : state.inks.filter((k) => state.selInks.has(k.id));
   // (and the catalytic cycles selected, with what lies on them and the words of their arrows coming in and going out)

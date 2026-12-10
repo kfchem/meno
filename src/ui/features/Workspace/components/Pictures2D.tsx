@@ -27,7 +27,8 @@ import { isFilm } from "../../../../lib/picture/image";
 import { filmTexture, textures, type Shared } from "./pictureTextures";
 import { matteMaterial, matteUniforms } from "./matteMaterial";
 import type { Matte } from "../../../../lib/picture/matte";
-import { NOT_HAD_COLOR, NOT_HAD_CROSS } from "./notHadCross";
+import { NOT_HAD_COLOR, NOT_HAD_CROSS, pictureSays } from "./notHadCross";
+import { NoticeAt } from "./NotesMark3D";
 import { useNotHad } from "../../../../lib/doc/notHad";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
@@ -62,6 +63,8 @@ const HANDLE_HIT = 2;
 const LEAST_PX = 12;
 /** The grey a picture shows until it is decoded. */
 const UNREAD = "#eef0f2";
+/** Nothing said. */
+const NO_WORDS: readonly string[] = [];
 
 /**
  * The shapes every picture draws with, made once and shared: a geometry each
@@ -119,7 +122,11 @@ function useTexture(p: Pick<PictureItem, "sha256" | "media">, gl: THREE.WebGLRen
             made.texture = t;
             for (const w of made.waiting) w();
           })
-          .catch(() => undefined);
+          // (none to be made of them: said in its mark, the grey it shows kept)
+          .catch(() => {
+            made.unread = true;
+            for (const w of made.waiting) w();
+          });
       }
     }
     const e = entry;
@@ -253,6 +260,13 @@ const Picture = memo(function Picture({
   // (one that could not be had - damaged in its workspace's file, or not in it - crossed, until it is had again or taken away)
   const notHad = useNotHad((s) => s.shas.has(p.sha256));
   const texture = useTexture(p, gl, invalidate, notHad);
+  // (what is wrong with it, said in the mark beside its top right corner while it is not drawn: its words in the mark's tip)
+  const unread = textures.get(p.sha256)?.unread === true;
+  const says = useMemo(() => pictureSays({ notHad, unread, film: isFilm(p.media), drawn: !!texture }), [notHad, unread, p.media, texture]);
+  const corner = useMemo(() => {
+    const cs = cornersOf(p);
+    return [greatest(cs.map((c) => c.x)), greatest(cs.map((c) => c.y)), z] as [number, number, number];
+  }, [p, z]);
   // the light round it while the pointer is on it, coming and going - there only as long as it is, as are the rings below
   // (each part there for every picture was a part to take away as thousands were deleted, each taking longer for them all)
   const [glowing, setGlowing] = useState(false);
@@ -366,6 +380,7 @@ const Picture = memo(function Picture({
 
   const now = performance.now();
   return (
+    <>
     <group position={[p.x, p.y, z]} rotation={[0, 0, p.turn ?? 0]} visible={!hidden}>
       {glowing && <LightRound p={p} on={hovered} out={() => setGlowing(false)} />}
       <mesh
@@ -404,6 +419,9 @@ const Picture = memo(function Picture({
       {ringed && figures.map((f) => <SpotRing key={f.page ?? "own"} p={p} from={f} />)}
       {held && <HeldLight b={{ x0: -p.w / 2, x1: p.w / 2, y0: -p.h / 2, y1: p.h / 2 }} at={held} held={held} now={now} z={Z_STEP / 2} />}
     </group>
+    {/* (beside its top right corner as it lies, turned or not: one landing, unseen till then, says nothing yet) */}
+    <NoticeAt at={corner} notes={hidden ? NO_WORDS : says} />
+    </>
   );
 });
 

@@ -18,13 +18,16 @@ export function menuOn3d(store: { getState: () => EditorState }, id: number): Op
   const atom = pressed ? pressed.atom : st.hoveredAtom3d?.id === id ? st.hoveredAtom3d.atom : null;
   const bond = atom == null ? (pressed?.bond ?? null) : null;
   const on = atom != null ? { atom } : {};
-  const whole = (): Opened => {
-    if (!store.getState().sel3d.has(id)) store.getState().selectAlone("molecule3d", id);
-    return { kind: "molecule3d", id, selection: "here", drawing: selectedOf(store.getState()).drawing, ...on };
-  };
+  const whole = (): Opened => ({ ...wholeOn3d(store, id), ...on });
   if (st.sel3d.has(id) || (atom == null && bond == null)) return whole();
   store.getState().selectAlone3d(id, atom != null ? { atom } : { bond: bond! });
   // (an atom or a bond it does not have - gone with an undo - is none: the molecule's menu)
   if (store.getState().chosen3d?.id !== id) return whole();
   return { kind: "molecule3d", id, parts3d: true, selection: "none", ...(atom != null ? { atom } : { bond: bond! }) };
+}
+
+/** The molecule's own menu, it selected - alone, where it was not: as a right-click off its atoms and bonds opens it, or on its mark (NotesMark3D). */
+export function wholeOn3d(store: { getState: () => EditorState }, id: number): Opened {
+  if (!store.getState().sel3d.has(id)) store.getState().selectAlone("molecule3d", id);
+  return { kind: "molecule3d", id, selection: "here", drawing: selectedOf(store.getState()).drawing };
 }

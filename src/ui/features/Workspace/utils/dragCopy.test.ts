@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore, type EditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { Drawn } from "../store/types";
-import { dragCopy, pressWithKeys } from "./dragCopy";
+import { dragCopy, dragPressed, pressWithKeys } from "./dragCopy";
 import { guideMove } from "./guiding";
 
 // A copy dragged from a thing (the copy key held at the press): put down where it stands and moved, as one step.
@@ -311,5 +311,104 @@ describe("Shift held as what is selected is moved", () => {
     const g = guideMove(store, toWorld, { x: 0, y: 0 });
     expect(g.step(10, 3, { shiftKey: true, metaKey: false, ctrlKey: false, altKey: false })).toEqual({ x: 10, y: 0 });
     g.end();
+  });
+});
+
+// An arrow and the words over it are two things (the maintainer, 2026-12-10): a selection that holds the arrow and not its words moves
+// the arrow alone, the words standing where they stood - over it again where it is put within their reach, else over none - and a copy
+// of it dragged holds no words (docs/EDITOR-2D.md, *Arrows and "+" signs are selected for themselves too*).
+describe("an arrow selected without the words over it, dragged", () => {
+  // (the guides held off - ⌘ on a Mac, Alt elsewhere: it goes exactly as far as the pointer)
+  const off = { altKey: true, metaKey: true };
+
+  it("alone, as a press with a key held drags the selection: the words stand where they stood, over it while near, else over none; each drag one step", () => {
+    const fire = withWindow();
+    const { doc, store, state } = editor();
+    const arrow = state().addArrow(6, 0, 0, 4);
+    const words = state().addCaption("heat", 6, 0.8, arrow);
+    const was = { ...state().captions[0] };
+    state().clearSel();
+    state().selectArrows([arrow]);
+    const depth = doc.history().undoDepth;
+    dragPressed(store, toWorld, { x: 0, y: 0 }, { kind: "arrow", id: arrow }, () => undefined);
+    fire("pointermove", 50, 0, off);
+    fire("pointermove", 100, 0, off);
+    fire("pointerup", 100, 0, off);
+    expect(state().arrows[0].x).toBeCloseTo(7);
+    // (a bond along it: still within their reach)
+    expect(state().captions[0]).toEqual(was);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    // (put far from them: they stand where they stood, words of their own)
+    dragPressed(store, toWorld, { x: 0, y: 0 }, { kind: "arrow", id: arrow }, () => undefined);
+    fire("pointermove", 0, 1500, off);
+    fire("pointerup", 0, 1500, off);
+    expect(state().arrows[0].y).toBeCloseTo(15);
+    expect(state().captions.find((c) => c.id === words)).toEqual({ id: words, x: was.x, y: was.y, text: "heat" });
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    // (undo: the arrow back, and the words over it again)
+    doc.undo();
+    expect(state().captions[0]).toEqual(was);
+  });
+
+  it("away and back in one drag: the words over it again, as if it had gone no farther", () => {
+    const fire = withWindow();
+    const { store, state } = editor();
+    const arrow = state().addArrow(6, 0, 0, 4);
+    state().addCaption("heat", 6, 0.8, arrow);
+    const was = { ...state().captions[0] };
+    state().clearSel();
+    state().selectArrows([arrow]);
+    dragPressed(store, toWorld, { x: 0, y: 0 }, { kind: "arrow", id: arrow }, () => undefined);
+    fire("pointermove", 0, 1500, off);
+    expect(state().captions[0].arrow).toBeUndefined();
+    fire("pointermove", 100, 0, off);
+    fire("pointerup", 100, 0, off);
+    expect(state().captions[0]).toEqual(was);
+  });
+
+  it("with a structure: the structure and the arrow go, the words stand where they stood", () => {
+    const fire = withWindow();
+    const { store, state } = editor();
+    const ids = ring(store, 0, 0);
+    const arrow = state().addArrow(6, 0, 0, 4);
+    const words = state().addCaption("heat", 6, 0.8, arrow);
+    state().clearSel();
+    state().selectStructure(ids[0]);
+    state().selectArrows([arrow], true);
+    dragPressed(store, toWorld, { x: 0, y: 0 }, { kind: "atom", id: ids[0] }, () => undefined);
+    fire("pointermove", 0, 1500, off);
+    fire("pointerup", 0, 1500, off);
+    expect(state().arrows[0]).toMatchObject({ x: 6, y: 15 });
+    expect(state().model.atoms.every((a) => a.y > 10)).toBe(true);
+    expect(state().captions.find((c) => c.id === words)).toEqual({ id: words, x: 6, y: 0.8, text: "heat" });
+  });
+
+  it("with its words selected too: both go, the words over it still", () => {
+    const fire = withWindow();
+    const { store, state } = editor();
+    const arrow = state().addArrow(6, 0, 0, 4);
+    const words = state().addCaption("heat", 6, 0.8, arrow);
+    state().clearSel();
+    state().selectArrows([arrow]);
+    state().selectCaptions([words], true);
+    dragPressed(store, toWorld, { x: 0, y: 0 }, { kind: "arrow", id: arrow }, () => undefined);
+    fire("pointermove", 0, 1500, off);
+    fire("pointerup", 0, 1500, off);
+    expect(state().captions[0]).toMatchObject({ x: 6, y: 15.8, arrow });
+  });
+
+  it("as a copy, the arrow selected alone: the copy has no words; the first arrow keeps its own, where they were", () => {
+    const fire = withWindow();
+    const { store, state } = editor();
+    const arrow = state().addArrow(6, 0, 0, 4);
+    state().addCaption("heat", 6, 0.8, arrow);
+    const was = { ...state().captions[0] };
+    state().clearSel();
+    state().selectArrows([arrow]);
+    dragCopy(store, toWorld, { x: 0, y: 0 }, { kind: "arrow", id: arrow }, () => undefined);
+    fire("pointermove", 0, 1500, off);
+    fire("pointerup", 0, 1500, off);
+    expect(state().arrows.length).toBe(2);
+    expect(state().captions).toEqual([was]);
   });
 });

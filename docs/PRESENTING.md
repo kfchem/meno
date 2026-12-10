@@ -115,8 +115,8 @@ page; a talk is a way through it.
   its start as its slide comes, and a click on it pauses it or plays it on.
   A click elsewhere goes on. A drag elsewhere, the wheel and a pinch move
   and zoom the view freely - for a question; the veil goes meanwhile, and
-  the next key goes on from there. What works a molecule - its frames, its
-  *Make again* - is not shown; what it says - a measurement's value - is.
+  the next key goes on from there. What works a molecule - its frames - is
+  not shown; what it says - a measurement's value - is.
 - **The keys** are slides software's, and those a clicker sends: on with
   Right, Down, Space, Page Down, N or Enter; back with Left, Up, Page Up,
   Backspace or P; Home and End; a number and Enter goes to that slide; B or
@@ -423,7 +423,11 @@ Shift+Enter, since Enter keeps the words, as it did before.
   box (`besidesBoxes`): each structure (its atoms, and half a label round
   those that show one), arrows, "+" signs and words, molecules in 3D as
   seen, pictures, PDFs, texts' sheets, slides and shapes - as far off as
-  three of its larger side and 200 pixels more.
+  three of its larger side and 200 pixels more. An arrow dragged by
+  itself (`Arrows2D`) moves alone, the selection staying where it is
+  (the maintainer, 2026-12-10): what moves is its own box, and what it
+  lines up with is all else on the page, selected or not - a structure
+  selected, and the words over it, too.
 - Where: a drag of the selection (`dragSelection`: a structure, words, a
   picture, a PDF, a text's sheet, a slide, a workflow's steps), molecules
   in 3D moved (`Molecules3D`), words moved alone (`Captions2D`), a slide's

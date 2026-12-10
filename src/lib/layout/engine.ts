@@ -28,10 +28,11 @@ import {
   squareXAt,
 } from "./assemble";
 import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, wrap } from "./geometry";
-import { bisectorMisses, hydrogenRunsInto, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
+import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
+import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { extendRingSystem, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
+import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
@@ -1134,7 +1135,12 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       // (the drawing as it stands before room is made for labels: what sets
       // it square, below - a label's bond turned to clear another's ink does
       // not turn the whole)
-      const drafted = faced.pos;
+      // (a cyclic peptide's piece set square first, as it will be on the page, so that its H's are given room where they will be
+      // written: set square only after, by its bonds - no ring off it holds it - it turns a little, and an H cleared before can run
+      // into what it was clear of. Set square again at the end, from this, it does not turn)
+      const squared = chainHere && onMacrocycle && !fixed(piece) && !cand.m.lift;
+      const drafted = squared ? new Map(faced.pos) : faced.pos;
+      if (squared) squareUp(mol, piece, drafted, faced.pos, true);
       // (a stereocentre of a solid that the drawing shows for sure, read
       // with its depth, keeps showing it: tetrodotoxin's, none wedged - each
       // cage's depth, in a mirrored frame, as seen from its other side)
@@ -1152,9 +1158,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         const own = mol.systems[mol.systemOf[c]].atoms.filter((a) => solid[a] && input.atoms[a].tetra);
         return !byAHair(input, mol, x, y, d, own, groups, [c]).has(c);
       };
+      // (a piece with a sugar drawn as a chair: a label left in the way on it draws the sugar flat)
+      const chaired = !!chairs && mol.sugars.units.some((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1));
+      const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+      const landing = landingIn(mol, piece, solid, cand.m.readings);
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, faced.pos, scoreRoom(faced.pos), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings).pos;
+      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, finished, landing, true, chaired).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -1194,7 +1204,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const drawn = each.map((c) => {
         // (as it will be set on the page: squared up)
         const pos = new Map(c.pos);
-        if (!fixed(piece) && !c.m.lift && !level) squareUp(mol, piece, pos, c.drafted);
+        if (!fixed(piece) && !c.m.lift && !level) squareUp(mol, piece, pos, c.drafted, !!chainHere);
         return stereoScore(mol, piece, pos, c.m.lift, depth, measured, centres);
       });
       const k = drawn.reduce((b, v, i) => (v < drawn[b] - 1e-9 ? i : b), 0);
@@ -1239,7 +1249,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     }
     // (not a peptide's main chain: laid level, it sets the piece square)
     if (!level) {
-      if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted);
+      if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, !!chainHere);
       else standUp(mol, piece, best.pos);
     }
     // (a cyclic peptide's tail, its ring laid as ever: laid as a regular zigzag on from its ring, where that brings nothing into the
@@ -2024,7 +2034,7 @@ export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): Sy
   // a fused system too (two rings fused on neighbouring sides of a third,
   // meeting at their shared atom closer than their own angles allow -
   // saxitoxin's five-membered rings - the gap between them opened)
-  if (!bridged && rings.every((r) => r.length < 9)) flat = eased(flat);
+  if (!bridged && !rings.some((r) => isMacrocycle(mol, r))) flat = eased(flat);
   // a macrocycle bridged across a small ring - a 2,5-bridged
   // tetrahydropyran, a paracyclophane - that crowds or stretches it as
   // placed: laid from each of its rings in turn, the small ring regular and
@@ -2569,7 +2579,7 @@ function way2(p: number, q: number): number {
  * mirror level or upright, never tilted off it to bring one more bond onto
  * the lattice.
  */
-function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos): void {
+function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, chain = false): void {
   const here = new Set(piece);
   // A six-bond atom drawn as three lines through it is stood with one of them upright, as the text draws an octahedron (Brecher 2006,
   // ST-2.11; its own samples, SF6 and PCl6-): the piece turned the least way that does it, before anything else would set it.
@@ -2595,11 +2605,19 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos):
     }
     return;
   }
+  const onLattice = (r: readonly number[]) =>
+    r.every((a, i) => {
+      const p = ref.get(a)!;
+      const q = ref.get(r[(i + 1) % r.length])!;
+      const u = Math.atan2(q.y - p.y, q.x - p.x);
+      return Math.abs(u - (Math.PI / 6) * Math.round(u / (Math.PI / 6))) < rad(0.5);
+    });
   const square = mol.rings.some(
     (r) =>
       here.has(r[0]) &&
       (r.length === 4 || r.length === 6) &&
-      mol.rings.every((q) => q === r || q.filter((a) => r.includes(a)).length <= 2),
+      mol.rings.every((q) => q === r || q.filter((a) => r.includes(a)).length <= 2) &&
+      (!chain || onLattice(r)),
   );
   if (square) return;
   const dirs: number[] = [];
@@ -3241,17 +3259,31 @@ export function roomForHydrogens(
   shows: (pos: Grown, centre: number) => boolean = () => true,
   /** Which way each label on an upright bond reads, by the piece's order (`readingsChosen`): its H measured there. */
   readings?: (pos: Grown) => readonly ("left" | "right" | undefined)[],
+  /** What the drawing gets wrong (`flawsIn`): a ring moved whole is moved only where it adds nothing to it. */
+  flaws?: (pos: Grown) => number,
+  /** And the same as the finished drawing will be measured, with the H's drawn on its centres (`drawnFlaws`, its first): a move
+   * taken in place of the best for bending less only where it adds no more to it than the best would. */
+  finished?: Flaws,
+  /** Where the labels land as the page will draw them, the H's on its centres drawn with them (`labelsLanding`): the moves made for
+   * two labels' H's that meet kept only where no glyph of any label lands where it does without them, and a move that bends less
+   * taken in place of the best only where it lands none where the best does not. */
+  landing?: (pos: Grown) => ReadonlySet<string>,
+  /** Whether two labels' H's that meet are given room: they are, but for the drawing made without those moves to judge them by. */
+  meets = true,
+  /** Whether the piece has a sugar drawn as a chair, which a label left in the way draws flat (`chairsPlaced`, its faults). */
+  chaired = false,
 ): { pos: Grown; score: number } {
-  let pos = start;
-  let current = startScore;
   const here = new Set(piece);
   const bonds = [...mol.bondIndex.keys()]
     .map((k) => k.split(",").map(Number) as [number, number])
     .filter(([a]) => here.has(a));
-  // what each label's H runs into, where the drawing sets it
-  const blocked = (p: Grown): Map<number, number[]> => {
-    const out = new Map<number, number[]>();
+  // what each label's H runs into, where the drawing sets it (and how many H's run into something, and which labels' H's meet
+  // another's)
+  const blocked = (p: Grown): Map<number, number[]> & { hydrogens: number; meets: Set<number> } => {
+    const out = Object.assign(new Map<number, number[]>(), { hydrogens: 0, meets: new Set<number>() });
     const read = readings?.(p);
+    // (each label's H where the drawing writes it, with its count)
+    const spots = new Map<number, { x: number; y: number; count: boolean }>();
     for (const [i, a] of piece.entries()) {
       if (mol.el[a] === "C" || !(mol.hs[a] > 0) || !mol.neighbours[a].length) continue;
       const at = p.get(a)!;
@@ -3265,18 +3297,29 @@ export function roomForHydrogens(
         mol.input.atoms[a]?.labelSide ?? read?.[i],
       );
       const w = hydrogenWritten(off, mol.hs[a]);
-      const h = { x: at.x + w.x, y: at.y + w.y };
-      const count = w.count;
+      spots.set(a, { x: at.x + w.x, y: at.y + w.y, count: w.count });
+    }
+    for (const [a, h] of spots) {
+      const count = h.count;
       const hits: number[] = [];
       for (const b of piece) {
         if (b === a) continue;
         if (hydrogenRunsInto(sub(p.get(b)!, h), mol.el[b] !== "C", count)) hits.push(b);
       }
+      // (and another label's H: what it runs into is that label)
+      for (const [b, o] of spots) {
+        if (b === a || !meets || !hydrogensMeet(h, o)) continue;
+        hits.push(b);
+        out.meets.add(a);
+      }
       for (const [b, c] of bonds) {
         if (b === a || c === a) continue;
         if (toSegment(h, p.get(b)!, p.get(c)!) < 0.3) hits.push(b, c);
       }
-      if (hits.length) out.set(a, [...new Set(hits)]);
+      if (hits.length) {
+        out.set(a, [...new Set(hits)]);
+        out.hydrogens++;
+      }
     }
     // and each name's letters, likewise
     for (const [a, hits] of namesInTheWay(mol, piece, p)) out.set(a, [...new Set([...(out.get(a) ?? []), ...hits])]);
@@ -3315,38 +3358,128 @@ export function roomForHydrogens(
   // the best of every move for every H in the way, from the drawing as it
   // stands, a round at a time (`bestMove`)
   const order = byMove(mol);
+  let pos = start;
+  let current = startScore;
+  // (the moves made for a label whose H meets another's, and whether one was taken)
+  const meetMoves = new WeakSet<Grown>();
+  let met = false;
   let crossings = crossingsOf(bonds, pos);
   for (let round = 0; round < MOVE_ROUNDS; round++) {
     const now = blocked(pos);
     if (!now.size) break;
     // each branch moved once, by the bond it hangs from - however many H's
     // it is in the way of - and widely where it is a name's own
-    const branches = new Map<string, { side: number[]; from: number; to: number; own: boolean; wide: boolean }>();
-    const offer = (side: number[], from: number, to: number, own: boolean, wide: boolean) => {
+    const branches = new Map<string, { side: number[]; from: number; to: number; own: boolean; wide: boolean; whole: boolean; plain: boolean; meet: boolean }>();
+    const offer = (side: number[], from: number, to: number, own: boolean, wide: boolean, whole = false, meet = false) => {
       // (nor a bond of a stereocentre's four, drawn as its configuration is
       // best shown: turned, it is no longer that form - `isFourCentre`)
       if (fixed(side) || isFourCentre(mol, from)) return;
       const k = `${from}>${to}`;
       const was = branches.get(k);
-      branches.set(k, { side, from, to, own: own || !!was?.own, wide: wide || !!was?.wide });
+      branches.set(k, {
+        side,
+        from,
+        to,
+        own: own || !!was?.own,
+        wide: wide || !!was?.wide,
+        whole: whole || !!was?.whole,
+        plain: !whole || !!was?.plain,
+        meet: meet || !!was?.meet,
+      });
+    };
+    // (moved whole, about the one bond it hangs from, so that the angles at its own atoms stay as they are: a small ring with the
+    // label's atom or the atom its H runs into among its atoms - a histidine's imidazole NH - or the group such an atom ends, on a
+    // carbon with three bonds on no ring - an acid's C=O, its OH with it. Hung from that bond: the smaller side of it, never the rest
+    // of the piece turned about the atom beyond - a Co's Cl, all the rest turned round it, is the whole drawing turned, its chelate
+    // rings off the three lines through the metal)
+    const hung = (b: { side: number[] }) => 2 * b.side.length < piece.length;
+    const wholeBranches = (o: number) => {
+      const s = mol.systemOf[o];
+      if (s >= 0) {
+        const inSys = new Set(mol.systems[s].atoms);
+        return mol.systems[s].atoms
+          .flatMap((r) => mol.neighbours[r].filter((p) => here.has(p) && !inSys.has(p)).map((p) => ({ side: sideAtoms(mol, p, r), from: p, to: r })))
+          .filter(hung);
+      }
+      const c = mol.neighbours[o].length === 1 ? mol.neighbours[o][0] : -1;
+      if (c < 0 || mol.systemOf[c] >= 0 || mol.neighbours[c].length !== 3) return [];
+      return mol.neighbours[c]
+        .filter((q) => q !== o && here.has(q) && mol.neighbours[q].length > 1)
+        .map((q) => ({ side: sideAtoms(mol, q, c), from: q, to: c }))
+        .filter(hung);
     };
     for (const [a, hits] of now) {
+      // (a move made for a label whose H meets another's, marked so: `landing` judges it)
+      const meet = now.meets.has(a);
       // its own bond, where it ends there (an OH, an SH, an NH2, an OTBS)
       const named = isName(mol.el[a]);
-      if (mol.neighbours[a].length === 1 && mol.systemOf[a] < 0) offer([a], mol.neighbours[a][0], a, true, named);
+      if (mol.neighbours[a].length === 1 && mol.systemOf[a] < 0) offer([a], mol.neighbours[a][0], a, true, named, false, meet);
+      // or the small ring or group it is on
+      for (const b of wholeBranches(a)) if (b.side.length <= 12 && !b.side.some((v) => hits.includes(v))) offer(b.side, b.from, b.to, false, false, true, meet);
       // or what it runs into: an end atom (a C=O's O), or a small branch
-      // out of the rest at it
+      // out of the rest at it, or the small ring or group it is on
       for (const o of hits) {
+        for (const b of wholeBranches(o)) if (b.side.length <= 12 && !b.side.includes(a)) offer(b.side, b.from, b.to, false, false, true, meet);
         for (const p of mol.neighbours[o]) {
           if (mol.ringBonds.has(p < o ? `${p},${o}` : `${o},${p}`)) continue;
           const side = sideAtoms(mol, p, o);
           // (not one that carries the H's own atom along with it)
           if (side.length > 12 || side.includes(a)) continue;
-          offer(side, p, o, false, named && side.length === 1);
+          offer(side, p, o, false, named && side.length === 1, false, meet);
         }
       }
     }
-    const best = bestMove(order);
+    // (the moves that keep every angle drawn by rule - a trigonal atom's 120 degrees, a ring atom's bond out on its bisector - and
+    // turn a bond about a chain atom only to open an angle there, to `OPENED_TO` at most, before any that bends a chain atom's
+    // angle further, and those before any that bends an angle drawn by rule: the chain atom next out gives way before the ring or
+    // trigonal atom does. A bond drawn a little longer or shorter bends nothing, and is among the first)
+    // (by how much each kind of move bends: none, a chain atom's angle, an angle drawn by rule, one past 30 degrees off)
+    const best = [bestMove(order), bestMove(order), bestMove(order), bestMove(order)];
+    // (a bond turned about a trigonal atom, or about a ring atom with two ring bonds - its bond out, on the bisector, as the
+    // instruments read them: `trigonalBends`, `bisectorMisses`)
+    const ruled = (from: number, to: number) => {
+      const nb = mol.neighbours[from];
+      if (nb.length === 3 && nb.some((w) => orderOf(mol, from, w) === 2)) return true;
+      const inRing = nb.filter((w) => mol.ringBonds.has(from < w ? `${from},${w}` : `${w},${from}`));
+      return inRing.length === 2 && !inRing.includes(to);
+    };
+    const anglesAt = (p: Grown, from: number, to: number) => {
+      const at = p.get(from)!;
+      const u = angleOf(sub(p.get(to)!, at));
+      return mol.neighbours[from].filter((w) => w !== to && p.has(w)).map((w) => Math.abs(wrap(angleOf(sub(p.get(w)!, at)) - u)));
+    };
+    // (how far off its rule the atom a bond turns about lies: a trigonal atom's largest angle off 120 degrees, a ring atom's bonds
+    // out off its bisector)
+    const offRule = (p: Grown, v: number) => {
+      const at = p.get(v)!;
+      const way = (w: number) => angleOf(sub(p.get(w)!, at));
+      const nb = mol.neighbours[v].filter((w) => p.has(w));
+      const inRing = nb.filter((w) => mol.ringBonds.has(v < w ? `${v},${w}` : `${w},${v}`));
+      if (inRing.length === 2 && nb.length > 2) {
+        const out = nb.filter((w) => !inRing.includes(w));
+        const mean = angleOf(out.reduce((m, w) => ({ x: m.x + Math.cos(way(w)), y: m.y + Math.sin(way(w)) }), { x: 0, y: 0 }));
+        const [r1, r2] = inRing.map(way);
+        const bisector = angleOf({ x: -(Math.cos(r1) + Math.cos(r2)), y: -(Math.sin(r1) + Math.sin(r2)) });
+        return Math.abs(wrap(mean - bisector));
+      }
+      const ways = nb.map(way).sort((u, w) => u - w);
+      return Math.max(...ways.map((u, i) => Math.abs((i + 1 < ways.length ? ways[i + 1] : ways[0] + 2 * Math.PI) - u - rad(120))));
+    };
+    const bends = (trial: Grown, from: number, to: number) => {
+      if (ruled(from, to)) return 2;
+      if (mol.ringsOf[from].length) return 0;
+      const was = anglesAt(pos, from, to);
+      return anglesAt(trial, from, to).some((t, i) => t < Math.min(was[i], rad(120)) - 1e-6 || t > Math.max(was[i], OPENED_TO) + 1e-6) ? 1 : 0;
+    };
+    const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, ok: () => boolean) => {
+      if (s >= current - 1e-6) return;
+      let tier = turned ? bends(trial, from, to) : 0;
+      if (tier === 2 && offRule(trial, from) > Math.max(offRule(pos, from), rad(30)) + 1e-6) tier = 3;
+      const into = best.slice(tier);
+      if (!into.some((m) => m.wouldTake(s, key)) || !ok()) return;
+      if (meet) meetMoves.add(trial);
+      for (const m of into) if (m.wouldTake(s, key)) m.offer(trial, s, key);
+    };
     // (a group off a stereocentre of a solid drawn in perspective, which
     // the drawing shows for sure: no move that leaves it unsure - the way
     // the group's bond goes is what shows it)
@@ -3356,7 +3489,10 @@ export function roomForHydrogens(
       if (!sure.has(from)) sure.set(from, shows(pos, from));
       return !sure.get(from) || shows(trial, from);
     };
-    for (const { side, from, to, own, wide } of branches.values()) {
+    // (a ring or group moved whole only where that adds no fault: it lies on no atom or bond it was clear of)
+    let flawsNow: number | undefined;
+    const clean = (trial: Grown, whole: boolean) => !whole || !flaws || flaws(trial) <= (flawsNow ??= flaws(pos));
+    for (const { side, from, to, own, wide, whole, plain, meet } of branches.values()) {
       // the branch on the other side of the chain it hangs from, where that
       // is a chain atom with nothing else on it: the other way a zigzag
       // goes (a CH2OH's HO turned off the HO a bond under it)
@@ -3369,27 +3505,85 @@ export function roomForHydrogens(
         const s = score(trial);
         // (offered after every turn: a turn past 60 degrees is none of them)
         const key = { kind: own ? 0 : 1, atoms: [from, to], step: (2 * 61 + 1) * stretches.length };
-        if (s < current - 1e-6 && best.wouldTake(s, key) && crossingsOf(bonds, trial) <= crossings && keeps(trial, from)) best.offer(trial, s, key);
+        take(trial, s, key, false, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+      }
+      // a ring or group turned over about the bond it hangs from: the same, its atoms the other way round it (a histidine's NH
+      // across the ring from where it was, an acid's OH where its C=O was) - and turned a little as well, as any branch is
+      for (const t of whole ? turns(false) : []) {
+        const trial = new Map(pos);
+        const pa = trial.get(from)!;
+        const pb = trial.get(to)!;
+        for (const v of side) if (v !== to) trial.set(v, mirror(trial.get(v)!, pa, pb));
+        if (t) turnSide(trial, side, pa, (t * Math.PI) / 180);
+        const s = score(trial);
+        const key = { kind: 1, atoms: [from, to], step: ((2 * 61 + 2) * 61 + turnStep(t)) * stretches.length };
+        take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, whole));
       }
       for (const t of turns(wide)) {
         for (const [i, by] of stretches.entries()) {
-          if (!t && !by) continue;
+          // (a ring or group moved whole keeps the bond it hangs from as it is)
+          if ((!t && !by) || (!plain && by)) continue;
           const trial = new Map(pos);
           if (t) turnSide(trial, side, trial.get(from)!, (t * Math.PI) / 180);
           if (by) stretchSide(trial, side, trial.get(from)!, trial.get(to)!, by);
           const s = score(trial);
           const key = { kind: own ? 0 : 1, atoms: [from, to], step: turnStep(t) * stretches.length + i };
           // (no move that crosses more bonds)
-          if (s < current - 1e-6 && best.wouldTake(s, key) && crossingsOf(bonds, trial) <= crossings && keeps(trial, from)) best.offer(trial, s, key);
+          take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
         }
       }
     }
-    const found = best.found();
-    if (!found) break;
+    // (the faults a move leaves, as the finished drawing will have them: an H drawn on a centre counts)
+    const faults = (p: Grown) => (finished ? finished(p)[0] : (flaws?.(p) ?? 0));
+    let any = best[3].found();
+    // (one that bends an angle drawn by rule past 30 degrees off only where it leaves fewer H's written into something, or where
+    // the best that bends less would add a fault it does not - or, on a piece with a sugar drawn as a chair, which a label left in
+    // the way draws flat, where it leaves fewer labelled atoms with something in the way and no move that bends less betters the
+    // drawing at all: N-acetylglucosamine's acetamide, turned to clear the labels round it on its chair)
+    const ruledBest = best[2].found();
+    if (any && any.pos !== ruledBest?.pos && blocked(any.pos).hydrogens >= now.hydrogens) {
+      if (!ruledBest) {
+        if (!chaired || blocked(any.pos).size >= now.size) break;
+      } else if (faults(ruledBest.pos) <= faults(any.pos)) any = ruledBest;
+    }
+    if (!any) break;
+    // (and where the best move clears a label - fewer labelled atoms with something in the way, or fewer H's written into
+    // something - one that bends taken only where none that bends less leaves as few labels and H's in the way, with no more
+    // faults and no label ink, as the page will draw it, where the best leaves none: romidepsin's stacked NH, left on a side
+    // chain's bond by a move that bent only a chain atom's angle where the best, bending an angle drawn by rule, clears it; a move
+    // that only eases the crowding round the labels is taken by its score alone, as it always was)
+    let found = any;
+    const after = blocked(any.pos);
+    if (after.size < now.size || after.hydrogens < now.hydrogens) {
+      let most: number | undefined;
+      let landed: ReadonlySet<string> | undefined;
+      const landsNoMore = (p: Grown) => {
+        if (!landing) return true;
+        landed ??= landing(any.pos);
+        for (const k of landing(p)) if (!landed.has(k)) return false;
+        return true;
+      };
+      for (const tier of [2, 1, 0]) {
+        const less = best[tier].found();
+        if (!less || less.pos === found.pos) continue;
+        const left = blocked(less.pos);
+        if (left.size <= after.size && left.hydrogens <= after.hydrogens && faults(less.pos) <= (most ??= faults(any.pos)) && landsNoMore(less.pos)) found = less;
+      }
+    }
+    met ||= meetMoves.has(found.pos);
     pos = found.pos;
     current = found.score;
     crossings = crossingsOf(bonds, pos);
   }
+  // (the moves for two labels' H's that meet kept only where, as the page will draw the drawing they leave, no glyph of any label -
+  // symbol, H or count - lands on a bond or on another label where none does without them: else the drawing as it is without them.
+  // Judged on the drawing they leave, not move by move: bacitracin's imidazole, turned over to clear its NH of the NH beside it,
+  // sends its other NH onto a phenyl the next move clears; gramicidin S's H2N, cleared of its neighbour's H, would leave its 2 on a
+  // hashed bond)
+  if (!meets || !landing || !met) return { pos, score: current };
+  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false, chaired);
+  const landed = landing(without.pos);
+  for (const k of landing(pos)) if (!landed.has(k)) return without;
   return { pos, score: current };
 }
 
@@ -3795,6 +3989,33 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
 }
 
 /**
+ * Where a piece's labels land (`labelsLanding`) as the page will draw it at `pos`: each flat stereocentre's wedge and drawn H
+ * placed as they will be (`placeStereo`), each label on an upright bond read as `readings` puts it.
+ */
+function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown) => ReadonlySet<string> {
+  const index = new Map(piece.map((a, i) => [a, i]));
+  const tetra = new Map([...mol.tetra].filter(([a]) => index.has(a) && !solid[a]));
+  const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
+    const [a, b] = k.split(",").map(Number);
+    return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
+  });
+  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
+  return (pos) => {
+    const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
+    return landingOf(
+      atoms,
+      bonds,
+      (i) => pos.get(piece[i])!,
+      {
+        wedges: stereo.wedges.flatMap((w) => (index.has(w.from) && (w.to === -1 || index.has(w.to)) ? [{ from: index.get(w.from)!, to: w.to === -1 ? -1 : index.get(w.to)!, stereo: w.stereo }] : [])),
+        hydrogens: stereo.hydrogens.flatMap((h) => (index.has(h.on) ? [{ on: index.get(h.on)!, at: h.at }] : [])),
+      },
+      readings(pos),
+    );
+  };
+}
+
+/**
  * What the last step may not make worse (`drawnFlaws`), and the same measured roughly, without the H's drawn on centres or the
  * wedges (`rough`, its first three only): far quicker, as placing them is what takes the time, and a move that makes it worse is not
  * tried further.
@@ -3914,6 +4135,9 @@ function restoring(mol: Molecule, here: ReadonlySet<number>, pos: Grown, a: numb
   };
   const ringBonds = nb.filter((b) => mol.ringBonds.has(a < b ? `${a},${b}` : `${b},${a}`));
   const outs = nb.filter((b) => !ringBonds.includes(b) && mol.el[b] !== "H");
+  // (a ring atom's one bond out set on its bisector with the angle at the chain atom next out opened to make room: tried last)
+  const opened: Grown[] = [];
+  if (ringBonds.length === 2 && outs.length === 1) opened.push(...openedNextOut(mol, here, pos, a, ringBonds, outs[0], movable));
   if (ringBonds.length === 2 && outs.length >= 1 && outs.length <= 2) {
     // a ring atom: its bonds out on the bisector of the larger angle between its ring bonds
     const [p, q] = ringBonds.map(way);
@@ -3982,7 +4206,69 @@ function restoring(mol: Molecule, here: ReadonlySet<number>, pos: Grown, a: numb
       flipped.push(f);
     }
   }
-  return [...out, ...flipped];
+  return [...out, ...flipped, ...opened];
+}
+
+/** The angle the chain atom next out of a ring atom is opened to, where that makes room for the ring atom's bond out on its bisector (`openedNextOut`). */
+export const OPENED_TO = rad(150);
+
+/**
+ * The moves that set ring atom `a`'s one bond out, to `c`, on the bisector of its ring bonds (`ringBonds`) and open the angle at `c`
+ * to `OPENED_TO` - a methylene between the ring and the rest, a benzyl's CH2 - so that what the bisector alone would lay on something
+ * is carried clear (`restoring`, tried after the moves that keep 120 degrees at `c`). `c` is a carbon on no ring, its two bonds single
+ * and to heavy atoms, and the angle between them under `OPENED_TO`. Where the ring is the smaller side at `a`, the ring and all on it
+ * turn about `c`, opening the angle there, and then about `a` onto its bisector; where the rest beyond `c` is, `c` and all beyond it
+ * turn about `a` onto the bisector, and then what lies beyond `c` turns about `c`, opening the angle there. The side so turned about
+ * `c` may also lie flipped over its own bond, its other face out. The side that never moves is the largest at each atom (`movable`).
+ */
+function openedNextOut(
+  mol: Molecule,
+  here: ReadonlySet<number>,
+  pos: Grown,
+  a: number,
+  ringBonds: readonly number[],
+  c: number,
+  movable: (side: readonly number[]) => boolean,
+): Grown[] {
+  const heavy = mol.neighbours[c].filter((v) => here.has(v) && mol.el[v] !== "H");
+  if (mol.el[c] !== "C" || mol.charge[c] !== 0 || mol.ringsOf[c].length || heavy.length !== 2 || mol.linked[c].length !== mol.neighbours[c].length) return [];
+  if (heavy.some((v) => orderOf(mol, c, v) !== 1)) return [];
+  const d = heavy[0] === a ? heavy[1] : heavy[0];
+  const way = (p: Grown, from: number, to: number) => angleOf(sub(p.get(to)!, p.get(from)!));
+  // (the bisector of the larger angle between `a`'s two ring bonds, as they lie in `p`)
+  const bisectorAt = (p: Grown) => way2(way(p, a, ringBonds[0]), way(p, a, ringBonds[1]));
+  const ringSide = sideAtoms(mol, a, ringBonds[0]);
+  const outSide = sideAtoms(mol, a, c);
+  const aSide = sideAtoms(mol, c, a);
+  const dSide = sideAtoms(mol, c, d);
+  // (the angle at `c` opened: the side `turning` turned about `c` away from the other bond there, `other`)
+  const open = (p: Grown, turning: readonly number[], other: number, moving: number) => {
+    const t = wrap(way(p, c, moving) - way(p, c, other));
+    if (Math.abs(t) >= OPENED_TO - 1e-6) return false;
+    turnSide(p, turning, p.get(c)!, Math.sign(t) * (OPENED_TO - Math.abs(t)));
+    return true;
+  };
+  // (and that side flipped over its own bond from `c`)
+  const flippedOver = (p: Grown, turning: readonly number[], first: number) => {
+    const f = new Map(p);
+    for (const v of turning) if (v !== first) f.set(v, mirror(f.get(v)!, p.get(c)!, p.get(first)!));
+    return f;
+  };
+  const out: Grown[] = [];
+  if (ringSide.length < outSide.length && aSide.length < dSide.length && !ringSide.includes(c) && movable(aSide)) {
+    // the ring the smaller side: turned about `c`, then onto its bisector at `a`
+    const trial = new Map(pos);
+    if (open(trial, aSide, d, a)) {
+      turnSide(trial, ringSide, trial.get(a)!, wrap(way(trial, a, c) - bisectorAt(trial)));
+      out.push(trial, flippedOver(trial, aSide, a));
+    }
+  } else if (outSide.length < ringSide.length && !outSide.includes(a) && movable(outSide)) {
+    // the rest beyond `c` the smaller side: `c` onto the bisector at `a`, then the angle at `c` opened
+    const trial = new Map(pos);
+    turnSide(trial, outSide, pos.get(a)!, wrap(bisectorAt(trial) - way(trial, a, c)));
+    if (open(trial, dSide, a, d)) out.push(trial, flippedOver(trial, dSide, d));
+  }
+  return out;
 }
 
 export function scorer(

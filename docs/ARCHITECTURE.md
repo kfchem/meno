@@ -324,7 +324,18 @@ Nothing a part shows lives in the part, so a part made again shows the same:
   column stay. A gesture lost while the canvas stays - the window left,
   the pointer taken from it - is let go by its own Escape, and the flags
   it leaves are cleared (`endGestures`, `letLostGesturesGo` in
-  store/gesture): a flag left set would take every undo after it.
+  store/gesture): a flag left set would take every undo after it. A
+  press whose release the page never hears - let go outside the window -
+  is ended by a release Meno sends itself, where the press was last seen
+  held, as soon as its button is found up: a mouse or a pen back with no
+  button down, the same pointer pressed again, its capture lost with no
+  release, or the window left (`watchReleases` in store/gesture, heard on
+  the window before every other listener but the touches': releasesFirst,
+  imported second in main.tsx). Every drag ends by its own release that
+  way, in one place; the view's pan (PanZoom2D) also ends a press on a move
+  with no button down and on a release heard anywhere on the window, and
+  does not glide on after a release Meno sent. Meno's own moves - the view moved under a
+  still pointer - are marked (`madeByMeno`) and never taken for a sign.
 
 A part that fails again as it is made shows its card again. The column's
 Hide is the way on when the column itself is what fails. For the canvas

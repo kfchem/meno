@@ -74,7 +74,7 @@ const NOTES_HIGH = NOTES_MARK_PX * PX;
 /**
  * Boxes round what a molecule in 3D shows besides its atoms, as it is seen
  * (`seen`, its atoms' bounds on the page): its frames chip under it, as
- * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`). A place
+ * wide as it is (pageGl/liveChip), and the mark of its notes beside its top right corner (`notesOf`; what it was edited from). A place
  * found clear of its atoms alone was found over these: a TS's notes over
  * the chip of the molecule above it.
  */
@@ -84,7 +84,7 @@ export function shownBeside(m: Molecule3D, seen: Box, style: Style3D): Box[] {
     const half = Math.max(chipWide(m) / 2, (seen.x1 - seen.x0) / 2);
     out.push({ x0: m.at.x - half, x1: m.at.x + half, y0: seen.y0 - CHIP, y1: seen.y0 });
   }
-  if (notesOf(m, solidOf(m, style), lookOf(m)).length) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
+  if (notesOf(m, solidOf(m, style), lookOf(m)).length || m.edited) out.push({ x0: seen.x1, x1: seen.x1 + NOTES_ROOM, y0: seen.y1 - NOTES_HIGH, y1: seen.y1 });
   return out;
 }
 

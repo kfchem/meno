@@ -9,6 +9,7 @@ import { cloneElement, type ReactElement } from "react";
 import { ArrowPathIcon, CheckCircleIcon, ChevronRightIcon, ClockIcon, ExclamationCircleIcon, ExclamationTriangleIcon, StopCircleIcon } from "@heroicons/react/24/outline";
 import { StepGlyph, STEP_ICONS } from "../workflow/icons";
 import { MENU_ICONS } from "../menuIcons";
+import { INFO_SIGN } from "../utils/molecule3d";
 
 /** An icon on the page: where its middle is (the page's units), `sizePx` page pixels square, tinted sRGB `color`, turned `turn` radians clockwise as seen (a chevron opening) - and turning `spin` times a second (a step's running icon). */
 export type PageIcon = { key: string; icon: string; x: number; y: number; sizePx: number; color: string; turn?: number; spin?: number; z?: number; opacity?: number };
@@ -32,6 +33,13 @@ for (const [name, Hero] of Object.entries(HERO)) addPageIcon(name, (size) => <He
 addPageIcon("chevron-right", (size) => <ChevronRightIcon width={size} height={size} strokeWidth={2.5} aria-hidden />);
 // (the menu's own "3D", for the selection's 3D button: the very icon the menu shows - make3dIcon)
 addPageIcon("make3d", (size) => cloneElement(MENU_ICONS.make3d, { width: size, height: size }));
+// (a mark that only says how a thing is - where it was read from, what it was edited from: the 2D marks' ring, drawn as large as the
+//  warning sign's triangle in a drawing as large as the sign's - its line 1.5 page px, a tenth filled, as MarkBoxes2D draws it)
+addPageIcon(INFO_SIGN, (size) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+    <circle cx={12} cy={12} r={9} fill="currentColor" fillOpacity={0.1} stroke="currentColor" strokeWidth={2} />
+  </svg>
+));
 
 /** Every icon's name, in the order the atlas lays them. */
 export function pageIconNames(): string[] {

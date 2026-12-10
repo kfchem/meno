@@ -28,7 +28,7 @@ import { eyeOf } from "../utils/page";
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { selectionMoving } from "../utils/dragSelection";
-import { selectionScheme } from "../utils/selectionScheme";
+import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
 import { TAU, follow } from "../../../theme/motion";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
@@ -348,6 +348,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // (the arrows, "+" signs and words among it, and those selected for themselves, carried round too - the words' places, their letters upright - as a drag takes them)
     const among = selectionScheme(st);
     const words = among.captions;
+    // (and the words over an arrow carried that are not in it themselves left where they stand: an arrow and its words are two things)
+    const left = wordsLeft(st.captions, among.arrows, words);
     const scheme = among.arrows.length || among.pluses.length || words.length;
     const carried = molecules.map(turningOf(st.turns3d, style3dOf(store.getState())));
     const p0 = toWorld(e.clientX, e.clientY);
@@ -376,7 +378,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       const marks =
         pics.length || markAts || sheets.length || pdfs.length || slides.length || shapes.length || inks.length || cycles.length || scheme
           ? {
-              ...(scheme ? { arrows: turnedArrows(among.arrows, about, angle), pluses: turned(among.pluses, about, angle), captions: turned(words, about, angle) } : {}),
+              ...(scheme ? { arrows: turnedArrows(among.arrows, about, angle), pluses: turned(among.pluses, about, angle), captions: turned(words, about, angle), wordsLeft: left } : {}),
               ...(pics.length ? { pictures: picturesAt(angle) } : {}),
               ...(markAts ? { markAts } : {}),
               ...(sheets.length ? { texts: sheetsAt(angle) } : {}),

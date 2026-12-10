@@ -1,0 +1,10 @@
+// A press let go where the window never heard it - outside the window - is
+// ended where it was last seen by a listener on the window that must hear the
+// pointer before any other but whose a touch is (touchesFirst), so that the
+// button found up ends the press before anything else hears the pointer
+// (store/gesture `watchReleases`). It is put on here, by the module main.tsx
+// imports second; the module it imports has no imports of its own to run
+// (releasesFirst.test).
+import { watchReleases } from "./ui/features/Workspace/store/gesture";
+
+if (typeof window !== "undefined") watchReleases(window);

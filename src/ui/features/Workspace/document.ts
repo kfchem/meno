@@ -24,7 +24,7 @@ import { magnificationWithin } from "./utils/magnified";
 import { magnifiedTo, oneMagnificationEach } from "../../../lib/chem/magnified2d";
 import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/workspaceStyle3d";
 import { pathLength, pointAlong, type ArrowLook } from "../../../lib/chem/reactionArrow";
-import { arrowPoints, reactionMeant } from "../../../lib/chem/reactionScheme";
+import { arrowPoints, reactionMeant, wordsLine } from "../../../lib/chem/reactionScheme";
 import { mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
 import { numbers3d, sideMolecules, type StructureMap } from "./chem/structureMaps";
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
@@ -37,7 +37,8 @@ import type { Arrow, ArrowAtomMap, ArrowFormPatch, Atom, Bond, Caption, CaptionB
 import { sha256Hex } from "../../../lib/binary/sha256";
 import { ringKeyOf, ringThere } from "./utils/rings";
 import { addedStacks, freshRecordsId, freshStackId, settledRecords, unmarked } from "./utils/stacks";
-import type { WordsMark } from "../../../lib/chem/captions";
+import { inArrowReach, wordsSet, type WordsMark } from "../../../lib/chem/captions";
+import { labelSetOf } from "../../../lib/chem/layout2d";
 import { isBox, moved as shapeMoved } from "../../../lib/chem/shapes";
 import { GAP_MOST, sameBranch, type Cycle, type CycleBranch } from "../../../lib/chem/cycle";
 import type { InkStroke } from "../../../lib/chem/ink";
@@ -2075,6 +2076,12 @@ export type MarkPlaces = {
   shapes?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
   /** Charges and R, S, E and Z put by hand, turned with the rest: where each now stands from what it is of (`withMarksAt`). */
   markAts?: MarksAt;
+  /**
+   * Words over the arrows moved that do not go with them, each with the arrow it was over as the move began (utils/selectionScheme
+   * `wordsLeft`): they stay where they stand, over that arrow still only where it is put within their reach. Named, a gesture's every
+   * frame weighs them from the same start, so that words let go of as the arrow went by are over it again where it comes back.
+   */
+  wordsLeft?: readonly { id: number; arrow: number }[];
 };
 
 /** Where marks put by hand stand from what they are of - each atom's charge and R or S, each bond's E or Z - none, put back. */
@@ -2159,12 +2166,11 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     const p = m.get(t.id);
     return p ? { ...t, x: p.x, y: p.y } : t;
   };
-  // (words over an arrow moved, and not moved themselves, go as far as it went)
-  const by = new Map<number, { x: number; y: number }>();
-  for (const a of doc.arrows) {
-    const p = arrowAt.get(a.id);
-    if (p) by.set(a.id, { x: p.x - a.x, y: p.y - a.y });
-  }
+  // (words over an arrow moved, and not moved themselves, stay where they stand - an arrow and its words are two things (the
+  //  maintainer, 2026-12-10) - over it still only where it is put within their reach: as one moved alone leaves them, components/Arrows2D)
+  const left = new Map((places.wordsLeft ?? []).map((w) => [w.id, w.arrow]));
+  for (const c of doc.captions ?? []) if (c.arrow != null && arrowAt.has(c.arrow) && !captionAt.has(c.id) && !left.has(c.id)) left.set(c.id, c.arrow);
+  for (const id of captionAt.keys()) left.delete(id);
   const moved = {
     ...doc,
     arrows: doc.arrows.map((a) => {
@@ -2174,7 +2180,30 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
     pluses: (doc.pluses ?? []).map((p) => at(p, plusAt)),
     ...(doc.captions ? { captions: doc.captions.map((c) => at(c, captionAt)) } : {}),
   };
-  return withCaptionsBy(moved, by, new Set(captionAt.keys()));
+  return withWordsOverIfNear(moved, left);
+}
+
+/**
+ * `doc` with each of the words `left` names over the arrow it names where they stand within its reach as it now lies - along it, within
+ * its length, and across it, within two and a half ems (lib/chem/captions `inArrowReach`) - else over none; nothing moved.
+ */
+function withWordsOverIfNear(doc: WorkspaceDocument, left: ReadonlyMap<number, number>): WorkspaceDocument {
+  if (!left.size || !doc.captions?.some((c) => left.has(c.id))) return doc;
+  const opts = editorLayoutOptions(styleOf(doc.style));
+  const set = labelSetOf(opts);
+  const arrows = new Map(doc.arrows.map((a) => [a.id, a]));
+  let changed = false;
+  const captions = doc.captions.map((c) => {
+    if (!left.has(c.id)) return c;
+    const a = arrows.get(left.get(c.id)!);
+    const r = a ? wordsSet(c, opts, set) : null;
+    const over = a && r && inArrowReach(c, { w: r.halfW, h: r.halfH }, wordsLine(a), opts.fontPx) ? a.id : undefined;
+    if (over === c.arrow) return c;
+    changed = true;
+    const { arrow: _arrow, ...rest } = c;
+    return over != null ? { ...rest, arrow: over } : rest;
+  });
+  return changed ? { ...doc, captions } : doc;
 }
 
 /** Something a hand can put a mark of: an atom's charge, an atom's R or S, a bond's E or Z. */
@@ -2743,13 +2772,13 @@ export function removeCaption(doc: WorkspaceDocument, id: number): WorkspaceDocu
   return captions.length === (doc.captions ?? []).length ? doc : { ...doc, captions };
 }
 
-/** `doc` with the words over each arrow `by` names moved as far as it says - but those `still` - as their arrow went. */
-function withCaptionsBy(doc: WorkspaceDocument, by: Map<number, { x: number; y: number }>, still: ReadonlySet<number> = new Set()): WorkspaceDocument {
-  if (!doc.captions?.some((c) => c.arrow != null && by.has(c.arrow) && !still.has(c.id))) return doc;
+/** `doc` with the words over each arrow `by` names moved as far as it says, as their arrow went: drawn out by an end. */
+function withCaptionsBy(doc: WorkspaceDocument, by: Map<number, { x: number; y: number }>): WorkspaceDocument {
+  if (!doc.captions?.some((c) => c.arrow != null && by.has(c.arrow))) return doc;
   return {
     ...doc,
     captions: doc.captions.map((c) => {
-      const d = c.arrow != null && !still.has(c.id) ? by.get(c.arrow) : undefined;
+      const d = c.arrow != null ? by.get(c.arrow) : undefined;
       return d && (d.x || d.y) ? { ...c, x: c.x + d.x, y: c.y + d.y } : c;
     }),
   };

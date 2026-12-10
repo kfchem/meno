@@ -24,7 +24,7 @@ import { metalSlots } from "./hapto";
 import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, twoLonePairsOnFour, type Molecule } from "./perceive";
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
-import { MACROCYCLE } from "./ringSystem";
+import { isMacrocycle, MACROCYCLE } from "./ringSystem";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { backboneOnward, residueRuns } from "../chem/perception/residues";
 
@@ -612,7 +612,7 @@ function assign(
     // (a macrocycle's centre is not counted: at a zigzag corner the
     // substituent takes the wider side, inside the macrocycle or out)
     const centres = mol.ringsOf[a]
-      .filter((r) => mol.rings[r].length < MACROCYCLE)
+      .filter((r) => !isMacrocycle(mol, mol.rings[r]))
       .map((r) => angleOf(sub(centroid(mol.rings[r].map((v) => pos.get(v)!)), at)));
     // A metal in a ring (a chelate's): its ligands out of the ring evenly
     // over the room outside it, the one it was reached by among them - not
@@ -1147,7 +1147,7 @@ function placeChild(
   const slots = splitOutside(
     ringNb.map((v) => angleOf(sub(L.get(v)!, c0))),
     mol.ringsOf[child]
-      .filter((r) => mol.rings[r].length < MACROCYCLE)
+      .filter((r) => !isMacrocycle(mol, mol.rings[r]))
       .map((r) => angleOf(sub(centroid(mol.rings[r].map((v) => L.get(v)!)), c0))),
     out.length,
   );

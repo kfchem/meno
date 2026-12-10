@@ -5,7 +5,7 @@ import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { signLift } from "../utils/cornerMarks";
-import { NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, NOTES_SIGN_PX, notesTip } from "../utils/molecule3d";
+import { INFO_SIGN, NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX, noticeOf } from "../utils/molecule3d";
 import { PAGE_PX, pagePx } from "../utils/pageScale";
 import { useFaded } from "../pageGl/faded";
 import type { Region } from "../pageGl/hits";
@@ -23,26 +23,45 @@ import PageTip from "./PageTip";
 const HIT_Z = 2;
 /** Over the page, under the molecules' own HTML, as the chips it stands for were. */
 const TIP_Z: [number, number] = [30, 20];
+/** Nothing that only says how a thing is. */
+const NONE: readonly string[] = [];
 
 /**
- * What a molecule in 3D says about its data (utils/molecule3d `notesOf`) -
- * and what a structure in 2D read from a figure with parts unsure says
- * (FigureNotes2D): one small mark beside it, the warning sign a set's table
- * shows before a row to check (utils/molecule3d `NOTES_SIGN`), drawn by
- * WebGL with the page, however many notes it has, and none where it has
- * none; easing in as they come and out as they go. Its words show only
- * while the pointer rests on the mark - not on the molecule, which is
- * pointed at all the time it is turned - in the page's tip (PageTip), one
- * line to a note; a screen reader reads them from it at rest. Drawn where
- * the parent's group stands: the molecule's top right corner as seen, the
- * mark beside it - never over a set's name above it, nor its atoms. `inRow`:
- * the molecule is shown magnified, its mark of that ("150 %") at the same
- * corner - the sign stands in that mark's row, before it (utils/cornerMarks),
- * eased there and back. `onMenu`: its menu, where it has one, the mark
- * right-clicked.
+ * What a thing on the page says of itself, in one small mark beside its top
+ * right corner (docs/WORKSPACE.md, *A thing's notice*): what a molecule in
+ * 3D says about its data (utils/molecule3d `notesOf`), what a structure in
+ * 2D read from a figure says (FigureNotes2D), a picture or a PDF that could
+ * not be read, a step that failed or cannot run, a render's note. Where
+ * anything of it says what is wrong (`notes`), the mark is the warning sign
+ * a set's table shows before a row to check (utils/molecule3d
+ * `NOTES_SIGN`); where it only says how the thing is (`info`: where it was
+ * read from, what it was edited from), the 2D marks' ring in the page's own
+ * grey (`INFO_SIGN`) - one mark however much it says (`noticeOf`), drawn by
+ * WebGL with the page, and none where it says nothing; easing in as it
+ * comes and out as it goes, and from the one sign to the other. Its words
+ * show only while the pointer rests on the mark - not on the thing, which a
+ * molecule is pointed at all the time it is turned - in the page's tip
+ * (PageTip), one line to each, the warnings first; a screen reader reads
+ * them from it at rest. Drawn where the parent's group stands: the thing's
+ * top right corner as seen, the mark beside it - never over a set's name
+ * above it, nor its atoms. `inRow`: the thing is shown magnified, its mark
+ * of that ("150 %") at the same corner - the sign stands in that mark's
+ * row, before it (utils/cornerMarks), eased there and back. `onMenu`: its
+ * menu, where it has one, the mark right-clicked.
  */
-export default function NotesMark3D({ notes, inRow = false, onMenu }: { notes: readonly string[]; inRow?: boolean; onMenu?: (e: MouseEvent) => void }) {
-  const words = notesTip(notes);
+export default function NotesMark3D({
+  notes,
+  info = NONE,
+  inRow = false,
+  onMenu,
+}: {
+  notes: readonly string[];
+  info?: readonly string[];
+  inRow?: boolean;
+  onMenu?: (e: MouseEvent) => void;
+}) {
+  const notice = noticeOf(notes, info);
+  const words = notice?.words ?? null;
   // (kept while the sign fades out: its words for a screen reader, and its room, till it has gone)
   const shown = usePresence(words ? [words] : [], () => "notes", FADE_MS);
   const [pointed, setPointed] = useState(false);
@@ -55,9 +74,13 @@ export default function NotesMark3D({ notes, inRow = false, onMenu }: { notes: r
   // (its middle: beside the molecule's top right corner, the gap to its right, its top level with the molecule's top)
   const ax = (NOTES_MARK_GAP_PX + NOTES_MARK_PX / 2) * PAGE_PX;
   const at = (-NOTES_MARK_PX / 2) * PAGE_PX;
-  // (the sign, faded in as it comes - this is drawn only once there is something to say - and out as it goes)
-  const sign = useFaded(words ? [NOTES_SIGN] : [], (k) => k, true);
-  const icons = useMemo(() => sign.map((s) => ({ key: s.key, icon: NOTES_SIGN, x: ax, y: at, sizePx: NOTES_SIGN_PX, color: COLORS.attention, opacity: s.opacity })), [sign, ax, at]);
+  // (the sign, faded in as it comes - this is drawn only once there is something to say - and out as it goes; the one sign fading
+  //  into the other as a warning comes or goes)
+  const sign = useFaded(notice ? [notice.sign] : [], (k) => k, true);
+  const icons = useMemo(
+    () => sign.map((s) => ({ key: s.key, icon: s.key, x: ax, y: at, sizePx: NOTES_SIGN_PX, color: s.key === INFO_SIGN ? COLORS.quiet : COLORS.attention, opacity: s.opacity })),
+    [sign, ax, at],
+  );
   const group = useRef<THREE.Group>(null);
   // (up into a magnification mark's row, or down from it: eased, how far it has gone; its place there kept at every zoom, as that
   //  mark is as large on the screen at every zoom)
@@ -99,11 +122,26 @@ export default function NotesMark3D({ notes, inRow = false, onMenu }: { notes: r
       <PageIcons items={icons} />
       {/* (its words for a screen reader, at rest, and its room, for a fit to take in: never taking the pointer - the page's region does) */}
       <PageHtml position={[ax, at, 0]} center zIndexRange={TIP_Z} style={{ pointerEvents: "none" }}>
-        <div role="note" data-notes-mark="" data-fit-page="" style={{ width: pagePx(NOTES_MARK_PX), height: pagePx(NOTES_MARK_PX) }}>
+        <div role="note" data-notes-mark={notice?.sign ?? ""} data-fit-page="" style={{ width: pagePx(NOTES_MARK_PX), height: pagePx(NOTES_MARK_PX) }}>
           <span className="sr-only">{said}</span>
         </div>
       </PageHtml>
       <PageTip at={pointed && words ? { key: "notes", x: ax, y: at, w: NOTES_MARK_PX * PAGE_PX, h: NOTES_MARK_PX * PAGE_PX, text: words } : null} zoom={camera.zoom || 1} zIndexRange={TIP_Z} aboveFirst />
+    </group>
+  );
+}
+
+/**
+ * A thing's mark (NotesMark3D) at `at` - the thing's top right corner, on the
+ * page - there only while it says anything, or while its sign fades out: a
+ * picture, a PDF, a step's card, a render, each with what it says now.
+ */
+export function NoticeAt({ at, notes, info = NONE, onMenu }: { at: readonly [number, number, number]; notes: readonly string[]; info?: readonly string[]; onMenu?: (e: MouseEvent) => void }) {
+  const there = usePresence(notes.length || info.length ? ["notice"] : [], (k) => k, FADE_MS).length > 0;
+  if (!there) return null;
+  return (
+    <group position={at as [number, number, number]}>
+      <NotesMark3D notes={notes} info={info} onMenu={onMenu} />
     </group>
   );
 }

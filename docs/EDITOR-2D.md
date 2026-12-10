@@ -161,7 +161,18 @@ and in particular:
     the words' own, as in a text field, and never the document's under
     them (`wordsUnderWay`). A gesture lost - the window left, the pointer
     taken from it - is let go the same way, and its flags with it, so that
-    no undo after it is taken for it (`letLostGesturesGo`). Three
+    no undo after it is taken for it (`letLostGesturesGo`). A press let go
+    where the page never hears it - outside the window - ends as if let go
+    where it was last seen held, as soon as its button is found up: the
+    pointer back with no button down, or pressed again, its capture lost
+    with no release, or the window left (`watchReleases`, store/gesture,
+    heard on the window before all but whose a touch is: releasesFirst). A box
+    selects what it held then; a drag of the view, or of what is selected,
+    stays where it was taken, and the view never moves from where the
+    pointer went out - it jumped there as the pointer came back, and
+    followed it with no button down (the maintainer, 2026-12-10). The
+    window left, a drag is let go by its own Escape first, as above: what
+    was dragged goes back; a box, which has none, selects what it held. Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -1155,8 +1166,8 @@ line through the selection's port (the workflow's, on its right edge:
 WORKFLOWS.md, *An input*): level with the handle, over the port - and,
 where a structure shown magnified would bring its mark onto the button as
 the page is zoomed out, just clear above the mark (`make3dButtonAt`,
-`make3dButtonHigh`). A structure with a notice - read from a figure with
-parts unsure - has its warning sign beside its top right corner, hanging
+`make3dButtonHigh`). A structure read from a figure has its notice's mark
+(WORKSPACE.md, *A thing's notice*) beside its top right corner, hanging
 from the top edge's level and scaled with the page as the button is: the
 button, three quarters of a bond over the top, stands half a bond clear
 of it at every zoom. Where the structure is also shown magnified, the
@@ -1320,7 +1331,8 @@ interface does under the press, its wider shadow drawn in to half.
   reaction arrows, "+" signs and words among it, as a drag does. An
   arrow is carried round and points as far round, or is mirrored and
   points the mirrored way. Words move to their new places, their letters
-  upright, and words over an arrow stay with it.
+  upright - those over an arrow only where they are in the selection
+  themselves (below).
 - **Arrows and "+" signs are selected for themselves too** (2026-10-12):
   one standing alone - an arrow pointing at something on a slide - as a
   shape is. A click selects one alone, Ctrl/⌘ and a click adds it or takes
@@ -1330,11 +1342,34 @@ interface does under the press, its wider shadow drawn in to half.
   for their place and its length only); Select All and a slide's
   *Select what is on it* take them as well. Selected, one is lit round, and goes
   with the selection when it is moved, turned, copied, cut, deleted,
-  coloured (an arrow) or pasted, the words over an arrow with it. An
+  coloured (an arrow) or pasted. An
   arrow or a "+" among the selection's atoms is carried as before, and
   once only, selected for itself or not (`utils/selectionScheme.ts`). A
   press on one carried by a selection with more takes all of it; else a
   drag moves it alone, as before.
+- **An arrow and the words over it are two things** (the maintainer,
+  2026-12-10). The words go with a selection only where they are in it
+  themselves: taken by a box or a lasso by where they stand, added by a
+  Ctrl/⌘-click, selected with all, or among its atoms by where they
+  stand - never for the arrow they are over. An arrow selected without
+  them - by a click, or with other things - leaves them as they are,
+  whatever is done to it:
+  - deleted, by the key or from a menu, or cut: the words stay where they
+    stand, words of their own (`withoutArrowsOf` in `document.ts`);
+  - copied: the copy holds the arrow and not the words;
+  - moved, turned or turned over with the selection, or dragged as a copy:
+    the words stand where they stood, over it again where it is put within
+    their reach, as when it is dragged by itself (below, *Text*) - weighed
+    from where the move began, so that an arrow taken away and brought
+    back in one drag has them over it again (`MarkPlaces.wordsLeft` in
+    `document.ts`);
+  - the box round the selection, its handles and the guides it lines up
+    with leave the words out of the selection: they are among what is
+    beside it.
+  An arrow's words stay tied to it for their place and its length only:
+  it is drawn out for them, and they go with it as it is drawn out by an
+  end or given corners. A catalytic cycle's arrows' words are the
+  cycle's, as before.
 - What the pointer rests on is let go when an undo or a redo takes it away
   or moves it from under the pointer (2026-10-13: an atom dragged, undone
   back across the page, stayed lit, and Delete or a letter acted on it
@@ -3086,9 +3121,8 @@ All hover-based, as above.
   - Put down near an arrow - within its length and two and a half ems of
     it - they go over it or under it, on the side they were put, centred on
     its middle and half an em clear of it, beyond any words already there;
-    and go where the arrow goes as it is drawn out, or with a selection
-    that takes it, until they are dragged off it. Put down elsewhere, they
-    stay where they are put.
+    and go where the arrow goes as it is drawn out, until they are dragged
+    off it. Put down elsewhere, they stay where they are put.
   - An arrow and its words move apart, each on its own (the maintainer,
     2026-11-09): the arrow dragged by itself goes alone, its words staying
     where they stand. They are let go of it as it moves, so that it is not
@@ -3096,7 +3130,17 @@ All hover-based, as above.
     reach - along it, within its length, and across it, within two and a
     half ems - else they are words of their own. Words dragged go alone, as
     before. Both go when both are selected and either is dragged
-    (`Arrows2D`, `components/drawnArrows` `wordsKeptBy`).
+    (`Arrows2D`, `components/drawnArrows` `wordsKeptBy`). As it goes alone
+    it lines up with all else on the page, selected or not - a structure
+    selected, and its own words, too (docs/PRESENTING.md, *Guides*).
+  - An arrow and its words are two things (the maintainer, 2026-12-10):
+    a selection that holds the arrow and not them - a click on it, or it
+    with other things - moves, turns, copies, cuts and deletes the arrow
+    alone, the words standing where they stood: over it again where it is
+    put within their reach, as above, and words of their own where it is
+    deleted or cut. They go with it only where they are selected
+    themselves (*Arrows and "+" signs are selected for themselves too*,
+    above).
   - An arrow is as long as its words need (the maintainer, 2026-10-11):
     where the words over it or under it would run past it, it is drawn out
     about its middle - nothing else moves - to reach three quarters of an
@@ -3223,8 +3267,9 @@ All hover-based, as above.
     written in place drawn by Meno itself,
     as it will draw a text's typing (docs/PDF.md, step 5), will break as
     they will be kept.
-  - With a selection when among it, or over an arrow among it: copied,
-    cut, deleted and moved with it (not turned). Saved in the workspace,
+  - With a selection when among it by where they stand, or selected
+    themselves - never for an arrow they are over: copied, cut, deleted
+    and moved with it (not turned). Saved in the workspace,
     kept by a copy's record, drawn in an exported SVG and in the pictures a
     copy puts on the clipboard; taken into a fit. An RXN or MOL file has no
     place for them, and does not keep them.

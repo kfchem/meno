@@ -9,6 +9,7 @@ import { tag, tagNeeds } from "../../../../lib/nodes/tag";
 import { readLists } from "./enumerate";
 import { NO_POSITIONS } from "./substituents";
 import { notReadyFor } from "./doers";
+import { cardState } from "./cardState";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer draws the card.
 
@@ -96,14 +97,15 @@ describe("what a step still needs before it can run", () => {
       expect(speciesSet([], "molecules", charge, multiplicity)).toEqual({ ok: false, said: needsOf(step("species", { charge, multiplicity })) });
   });
 
-  it("is said on the card where Ready would be - never Ready while it cannot run - and once: its summary its kind alone", () => {
+  it("is said in the mark beside the card, the card saying Cannot run where Ready would be - never Ready while it cannot run - and its summary its kind alone", () => {
     const needing = card(step("species"));
-    expect(needing).toContain("Give a charge, a multiplicity, or both");
+    expect(needing).toContain(">Cannot run<");
     expect(needing).not.toContain(">Ready<");
-    // (as shown: in the card's words, not its tooltips)
+    // (as shown: in the card's words, not its tooltips - the need itself said in its mark, drawn beside the card: cardState `why`)
     const shown = (html: string, words: string) => html.replace(/<[^>]*>/g, "\n").split("\n").filter((t) => t.includes(words)).length;
-    expect(shown(needing, "Give a charge, a multiplicity, or both")).toBe(1);
-    expect(shown(card(step("filter")), "No conditions yet")).toBe(1);
+    expect(shown(needing, "Give a charge, a multiplicity, or both")).toBe(0);
+    expect(shown(card(step("filter")), "No conditions yet")).toBe(0);
+    expect(cardState("ready", undefined, undefined, 0, notReadyFor(step("species")))).toMatchObject({ text: "Cannot run", why: "Give a charge, a multiplicity, or both" });
     // (how it works, said where it can run)
     expect(card(step("species", { charge: "0" }))).toContain("Species \u00b7 Charge 0, its own multiplicity");
     expect(card(step("species", { charge: "0" }))).toContain(">Ready<");

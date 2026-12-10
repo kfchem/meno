@@ -75,10 +75,10 @@ describe("a step's card, shut, drawn by WebGL", () => {
   });
 
   it("says its state in full in the page's tip as it is pointed at, and only then", () => {
-    const c = card({ state: { icon: "failed", text: "Failed · the program stopped", tone: "attention" }, stateTip: "Failed · the program stopped\nRun 2" });
+    const c = card({ state: { icon: "done", text: "3 of 5 made", tone: "base" }, stateTip: "3 of 5 made\n2 seeds made none" });
     expect(cardFace(c).tip).toBeNull();
     expect(cardFace(c).regions.map((r) => r.part)).toEqual(["card", "state"]);
-    expect(cardFace(c, true).tip).toMatchObject({ text: "Failed · the program stopped\nRun 2" });
+    expect(cardFace(c, true).tip).toMatchObject({ text: "3 of 5 made\n2 seeds made none" });
   });
 
   it("is a card's least height with one line each, counts a log's line in its height, and draws its bar from its words' column, never past full", () => {

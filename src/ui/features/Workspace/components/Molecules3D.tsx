@@ -29,7 +29,7 @@ import { eyeOf, FRAME_ORDER, pageAt } from "../utils/page";
 import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
 import { guideMove } from "../utils/guiding";
-import { selectionScheme } from "../utils/selectionScheme";
+import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
 import { setMembers } from "../workflow/entries";
 import CalcList3D from "./CalcList3D";
 import { isAsk, readGrid, resultKey, resultsOn, type Ask, type ListResult } from "../../../../lib/calc/results";
@@ -107,6 +107,8 @@ type Gesture =
         arrows: { id: number; x: number; y: number }[];
         pluses: { id: number; x: number; y: number }[];
         captions: { id: number; x: number; y: number }[];
+        /** The words over those arrows not selected with them, each with its arrow: left where they stand (document `MarkPlaces`). */
+        left: { id: number; arrow: number }[];
         /** A workflow's sets and steps selected with it: where their frames and cards were. */
         sets: { id: number; x0: number; y0: number; x1: number; y1: number }[];
         steps: { id: number; x: number; y: number }[];
@@ -182,8 +184,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const remake = useContext(Remake3D);
   // (each molecule's handlers made once and kept: the same functions every time they are drawn again - utils/moleculeHandlers)
   const handlersKept = useRef(new Map<number, MoleculeHandlers>());
-  const remakeNow = useRef(remake);
-  remakeNow.current = remake;
   // (and those of a molecule gone, let go)
   if (handlersKept.current.size > molecules.length) {
     const here = new Set(molecules.map((m) => m.id));
@@ -480,6 +480,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             arrows: g.drawn.arrows.map(by),
             pluses: g.drawn.pluses.map(by),
             captions: g.drawn.captions.map(by),
+            wordsLeft: g.drawn.left,
             molecules3d: solids,
             sets: g.drawn.sets.map((b) => ({ id: b.id, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
             steps: g.drawn.steps.map(by),
@@ -521,6 +522,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
           arrows: among.arrows.map((a) => ({ id: a.id, x: a.x, y: a.y })),
           pluses: among.pluses.map((x) => ({ id: x.id, x: x.x, y: x.y })),
           captions: among.captions.map((x) => ({ id: x.id, x: x.x, y: x.y })),
+          // (the words over an arrow it carries that are not in it themselves: left where they stand)
+          left: wordsLeft(st.captions, among.arrows, among.captions),
           sets: sets.map((b) => ({ id: b.id, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 })),
           steps: st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y })),
         },
@@ -837,7 +840,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         // (and what colours it, where another grid does)
         const colourBy = list && row?.colour ? held(m.calc, list, row.colour.by, asks, wantAsked.current, readGrid, place) : undefined;
         const asking = [motion, surface, colourBy].find((h) => h?.state && h.state !== "given")?.state;
-        const on = moleculeHandlers(handlersKept.current, m.id, store, remakeNow);
+        const on = moleculeHandlers(handlersKept.current, m.id, store);
         return (
           <Molecule3DView
             key={m.id}
@@ -871,7 +874,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             overlay={!!overlay[m.id]}
             linkedAtom={hoveredDrawn != null && m.drawnFrom ? (m.drawnFrom.indexOf(hoveredDrawn) >= 0 ? m.drawnFrom.indexOf(hoveredDrawn) : null) : null}
             onHoverAtom={on.onHoverAtom}
-            onRemake={remake && changedSince.has(m.id) ? on.onRemake : undefined}
+            drawingChanged={!!remake && changedSince.has(m.id)}
+            onMenu={on.onMenu}
             motion={motion?.value ?? null}
             surface={surface?.value ?? null}
             surfaceIso={open?.iso}

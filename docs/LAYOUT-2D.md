@@ -179,8 +179,18 @@ they hang from.
   dent or two among them (two turns inward together, for rings of up to
   24), and the best few that keep them all are offered instead; for an
   odd ring, the rings one larger, each drawn together where that eases
-  best of the places that keep them. A macrolide has its lactone at the
-  lower left, the ring numbered from its carbonyl carbon
+  best of the places that keep them. Where no shape of the size keeps
+  them - double bonds all cis, more of them than a zigzag closed on itself
+  has corners for: ethyl 1H-azonine-1-carboxylate's four in nine atoms,
+  cyclononatetraene's, all-cis [10]annulene's five - the ring is drawn as
+  a regular polygon instead, every bond of which is cis, and laid out as a
+  ring of three to eight is: fused on by a side, its groups outside it. A
+  side another ring is fused on counts there as one more cis bond (a
+  benzene on the side of a cyclononatriene, whose three alone a zigzag of
+  nine keeps). A ring with a trans double bond, or with cis ones a zigzag
+  keeps - a cyclononene, a macrolide, a cyclic peptide - is a macrocycle,
+  and so is one bridged across another ring, all cis or not. A macrolide
+  has its lactone at the lower left, the ring numbered from its carbonyl carbon
   counterclockwise - C2 to its right along the bottom,
   the ring O last, above it - as erythromycin and epothilone are drawn: of
   the ways of fitting the ring to its shape that put the heavy groups
@@ -817,6 +827,20 @@ image is square by that mirror instead: N-bromosuccinimide is set with its
 N-Br upright and its two C=O alike either side. It is never tilted to bring
 one C=O onto the lattice at the other's cost.
 
+A cyclic peptide with a tail (section 4) is turned so as well, by its
+bonds, even with a six-membered ring on it that could lie square: such a
+ring holds it only where it already lies on the lattice, each of its bonds
+within half a degree of it. The tail is laid on from the ring along the
+line the ring sends it, so a ring off the lattice would hold the tail off
+level: teixobactin's phenyl, on the phenylalanine at its tail's N end, lay
+nearly 3 degrees off and held the whole tail as far off level, and
+polymyxin B1's tail lay off level the same way. Such a piece is
+turned before room is made for its labels' H's (section 5), so that each
+H is given room where it will be written: an H's place beside or above its
+symbol goes by the way its bonds leave it, and a turn of a few degrees
+made after could put an H that was clear into something (`squareUp` in
+`engine.ts`).
+
 ## 4. Reading order
 
 - **The long axis level.** A drawing is wider than it is tall, and its
@@ -886,7 +910,7 @@ one C=O onto the lattice at the other's cost.
     be (levulinic acid, 2-oxoglutaric acid), the acid's is up and the
     ketone's down, the acid's never laid level for it. An acid with no
     such C=O on its chain - a fatty acid, folded or not - is drawn as
-    before. Only a C=O is
+    before. (A peptide's C end is the one exception: below.) Only a C=O is
     counted so: a C=N, a C=C or an S=O branch goes where the rest puts it;
   - peptides from N-terminus to C-terminus, left to right, as their
     sequences are written - the N end left of the C end, however the ends
@@ -909,7 +933,23 @@ one C=O onto the lattice at the other's cost.
     atoms or an atom bonded to one, and the piece is not squared up after,
     the chain setting it square. At either end the branch that carries the
     zigzag on is free: aspartame's runs on through its aspartate's
-    CH2COOH, its NH2 hanging below. Of the two ways a zigzag can lie level,
+    CH2COOH, its NH2 hanging below. At the C end, where the chain runs on
+    into its last C(=O) - not hung off the alpha carbon, the branch beside
+    it carrying the zigzag on - what is bonded on to that carbon carries the
+    zigzag on to the side, an acid's OH, an ester's OMe (aspartame's), an
+    amide's NH2, and the C=O stands on the carbon's bisector, up or down as
+    the zigzag's phase puts it: down where the carbon is a trough of the
+    zigzag (Ala-Pro-Gly's, Gly-Ala-Pro-Ala-Gly's), up where it is a peak
+    (Ala-Ala-Ala's). The acid's C=O is not held up there as it is
+    everywhere else: turned up, it carried the zigzag on itself and the OH
+    hung below, the chain's line broken at its last atom, where an ester's
+    and an amide's ran on through it. A lone amino acid's COOH, and any
+    other acid's, keeps its C=O up. The measure reads it so
+    (`layoutMetrics`, its reading order): at the last C(=O) of a run of
+    residues on no macrocycle, the bond to it from its alpha carbon rising
+    or falling by 0.2 to 0.7 of a bond - laid on the zigzag - a C=O on the
+    alpha carbon's side counts as an acid's C=O laid down does elsewhere.
+    Of the two ways a zigzag can lie level,
     the one that hangs a free NH2 straight down from its alpha carbon, as
     a lone amino acid's (glutathione's on its glutamate); with none, the one
     with the chain's first alpha carbon low and its C=O up. No zigzag with
@@ -935,8 +975,10 @@ one C=O onto the lattice at the other's cost.
     ring where its own drawing sets it, its main chain not laid level; a
     tail that leaves the ring by a bond on no ring (oxytocin's
     Pro-Leu-Gly-NH2, a lipopeptide's acylated end) is laid after as a
-    regular zigzag on from that bond, along the line the ring sends it,
-    not level, a proline in it laid as above. It is laid so where that
+    regular zigzag on from that bond, along the line the ring sends it, a
+    proline in it laid as above; the piece is set square by its bonds
+    first (section 3), so that a tail the ring sends along the lattice, as
+    teixobactin's, lies level. It is laid so where that
     brings no fault, crowds no label, states no centre's marks less,
     bends no atom more by either angle instrument and lays the tail's
     backbone, each alpha carbon to the next, no further from level on
@@ -1101,12 +1143,88 @@ further out (`hydrogenWritten`): taken as beside the N, cephalosporin C's
 H2N ran into the O of the C=O a bond to its left unseen. Beside another
 label's symbol, on its row, an H wants a word's space: 0.8 of a bond
 between the H and that symbol's middle, or OH N reads as one word
-(tacrolimus's hemiketal OH, 0.69 short of its piperidine's N). Where it - or
-its count, NH2's 2 after it and set lower - would run into another label, an atom or a bond, the
-bond to the atom is turned a little or drawn a little longer or shorter -
-an OH, an SH - or the same is done to what it runs into, a C=O's O or a
-small branch (taxol's benzoate, clear of its C1 OH). The H is never moved
-under the symbol to make room, and no move that crosses bonds is taken.
+(tacrolimus's hemiketal OH, 0.69 short of its piperidine's N). Two labels'
+H's want the same of each other, each with its count after it
+(`hydrogensMeet`): bacitracin A's peptide NH and its histidine's
+imidazole HN, 0.65 of a bond apart side by side, read as NHHN. Before,
+two H's met only nearer than 0.6 across, and room was made for an H only
+from other labels' symbols, atoms and bonds, never from another H. Where
+an H - or its count, NH2's 2 after it and set lower - would run into
+another label, an atom or a bond, the bond to the atom is turned a little
+or drawn a little longer or shorter - an OH, an SH - or the same is done
+to what it runs into, a C=O's O or a small branch (taxol's benzoate,
+clear of its C1 OH). A small ring or group hung on one bond, with the
+label's atom or the atom it runs into among its atoms, may also be moved
+whole about the bond's outer atom: turned, or turned over about the bond,
+its atoms the other way round it. Bacitracin A's imidazole is turned
+over, its NH to the ring's far side; an acid's COOH, its carbon on no ring,
+is turned over to put its OH where its C=O was. Both the peptide's N and
+the imidazole's are ring atoms, so before this no move was offered for
+them. Such a ring or group keeps the bond it hangs from as it is, and is
+moved only where that adds no fault. It is the smaller side of that bond,
+never the rest of the piece turned about the atom beyond: Co(dien)Cl3's
+chelate rings and Co, turned so about a Cl, would be the whole drawing
+turned, off the three lines through the metal.
+
+The moves made for two H's that meet are kept only where the drawing they
+leave, read as the page will draw it, has no label ink where the drawing
+made without them has none (`labelsLanding`, lib/layout/labelsRead): each
+label set by the drawing code itself in the default style, read the way it
+is put to read, its symbol, its H and the H's count each as the font
+shapes it, with the H's drawn on the stereocentres and the wedges drawn.
+Where a glyph of any label then lies on a bond - within 0.02 of a bond
+past the line's half width, a bond of its own atom apart - or on another
+label's glyph, and does not without those moves, the drawing without them
+is kept. They are judged on the drawing they leave, not one by one:
+bacitracin A's imidazole, turned over, puts its other NH by the
+phenylalanine's ring, which the next move clears. Gramicidin S's
+ornithine H2N, cleared of the H of the H2N beside it, would put its 2 on a
+hashed bond; the two are left crowding each other as before. Only these
+moves are judged so, and the measure itself still takes no account of an
+H's count on a bond: counted there, it moved other drawings that had no
+label to clear. Gramicidin S's other H2N has its 2 on a bond, with these
+moves or without.
+
+The moves come in four kinds, by what they bend. First those that keep
+every angle drawn by rule (a trigonal atom's 120 degrees, a ring atom's
+bond out on its bisector) and turn a bond about a chain atom only to open
+the angle there, to 150 degrees at most (`OPENED_TO`, below); a bond drawn
+a little longer or shorter bends nothing and is among them. Then those
+that close a chain atom's angle or open it past 150 degrees; then those
+that bend an angle drawn by rule; last those that leave one more than 30
+degrees off its rule, taken only where they leave fewer H's written into
+something, or where the best move that bends less would add a fault. On a
+piece with a sugar drawn as a chair, where a label left in the way draws
+the whole sugar flat (`chairsPlaced`, its faults), they are also taken
+where they leave fewer labelled atoms with something in the way and no
+move that bends less betters the drawing at all: N-acetylglucosamine's
+acetamide is turned so, its methyl 40 degrees off its place at the
+carbonyl carbon, as it always was. In a round whose best move clears a
+label - fewer labelled atoms with something in the way, or fewer H's
+written into something - a move of a later kind is taken only where none
+of an earlier kind leaves as few labels and H's in the way, with no more
+faults: the chain atom next out gives way before the ring or trigonal atom
+does, here as in setting the angles right below.
+The faults are counted as the finished drawing will have them, with the
+H's drawn on its stereocentres (`drawnFlaws`): alpha-amanitin's best move
+that bent less left such an H on a bond, a clash the drawing never had.
+Nor is a move that bends less taken where, read as the page will draw it
+(`labelsLanding`, above), it leaves a glyph of a label on a bond or on
+another label where the best move leaves none: romidepsin's stacked NH,
+which the best move clears by bending an angle drawn by rule, stayed on a
+side chain's bond after a move that bent only a chain atom's angle, ink
+the measure counts as no fault.
+Bacitracin A's NHHN is cleared so, with no angle drawn by rule bent for
+it: the imidazole is turned over about its bond in;
+its NH, then beside the phenylalanine's ring, is cleared by turning that
+ring 20 degrees about its CH2, the angle there opened to 130 degrees and
+the bond into the ring drawn 0.45 of a bond longer; the aspartate beside it
+is not moved, its CH2 and its acid's carbon at 120 degrees. A move that
+clears no label and only eases the crowding round them is taken by its
+score alone, as before: ordered by kind as well, the moves after it went
+otherwise, and vinblastine ended with a 10-degree trigonal bend it never
+had. The H is never moved under the symbol to make room, and no move that
+crosses bonds is taken.
 Nothing else is moved for it: the drawing is set first, its H's last.
 A label lying on a bare vertex it is not bonded to - nearer than 0.6 of a
 bond, its letter running into the bonds that meet there - is given room
@@ -1180,6 +1298,24 @@ instruments count what is left. The largest side of an atom never moves, so the 
 turned is as it was. An atom of a ring system drawn in perspective, in
 depth or by its forms (a cage), of a sugar's chair, of a ring bound
 face-on to a metal or of a propeller's blades is left to its own rule.
+Where a ring atom has one bond out, to a carbon on no ring whose two
+single bonds go to heavy atoms (a benzyl's CH2), and every move above
+leaves something in the way, the bond out is set on the ring atom's
+bisector and the angle at the CH2 is opened to make room, to 150 degrees
+(`openedNextOut`, `OPENED_TO`). The smaller side moves: the ring and all
+on it turned about the CH2 and then onto the bisector, or the rest beyond
+the CH2 turned about it, or either of those flipped over its own bond.
+These moves are tried last, after every move that keeps 120 degrees at
+the CH2, as the maintainer ruled: where the bisector alone would overlap,
+the methylene's angle widens first. Gramicidin S's phenylalanines had
+their phenyls' bonds out 30 degrees off the bisector, because the phenyl
+turned onto it lay on the ring; with the CH2 at 150 degrees both lie on
+it. The opening stops at 150: that is one step of the page's 30-degree
+lattice past 120, the most a vertex can open and still read as a corner
+(nearer 180 the two bonds read as one line), and the same give the engine
+allows elsewhere (a proline's N and alpha carbon on a level main chain).
+The rule holds for any such CH2 between a ring and the rest.
+
 The moves go over the drawing three times at most, as a move taken can
 free another.
 
@@ -1602,9 +1738,18 @@ drawing's configuration beside it*). Meno's engine lays it out from that
 configuration, not from the block's wedges: the block is only places, and
 a lossy carrier (a ring of 36 or more comes as a regular polygon, its
 centres stating nothing). So a large ring comes out as Meno draws large
-rings - its re-entrant angles, a group at a re-entrant atom inward, never
-round (Brecher 2008, GR-3.3.2; Brecher 2006, ST-1.4) - with every centre
-and double bond given, a ring double bond as given (ST-4.3).
+rings (*Macrocycles*, above) - with re-entrant angles and never round, as
+a ring of nine or more is drawn (Brecher 2008, GR-3.3.2) - with every
+centre and double bond given, a ring double bond as given (ST-4.3). A
+group at a re-entrant atom points into the ring. IUPAC holds a
+stereocentre at a re-entrant atom not acceptable where the ring can be
+drawn another way, and keeps one exception: the traditional form of
+erythromycin A and compounds close to it, whose groups at re-entrant
+atoms point in (Brecher 2006, ST-1.4). Elsewhere it puts groups on the
+atoms pointing out wherever the ring allows (Brecher 2008, GR-4.2.7).
+Meno keeps erythromycin's form for macrolides, by the maintainer's
+convention, and sets the atoms carrying the larger groups on the corners
+pointing out.
 
 The drawing laid out is read back by the one reader, and must state every
 centre, double bond, axis and odd cumulene given, each as given, and none

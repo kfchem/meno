@@ -84,6 +84,9 @@ import { inkOnPage } from "../utils/pdfInk";
 import { hoverKeeper } from "./keptHover";
 import { useLocked } from "../../../../lib/doc/locked";
 import { useNotHad } from "../../../../lib/doc/notHad";
+import { NOT_HAD_SAID } from "./notHadCross";
+import { NoticeAt } from "./NotesMark3D";
+import { greatest } from "../../../../lib/chem/lists";
 
 /** Eased in and out, cubic: what is lifted rises and settles. */
 export const ease = (u: number) => {
@@ -124,6 +127,10 @@ const MIN_BOX_PT = 6;
 const RIM_PX = 16;
 /** How far a press moves before it moves the view (PanZoom2D's), in pixels: a hold begun is let go. */
 const PAN_PX = 3;
+/** What a PDF's mark says: that it could not be had - or nothing; and how far over its pages the mark stands. */
+const NOT_HAD_WORDS: readonly string[] = [NOT_HAD_SAID];
+const NO_WORDS: readonly string[] = [];
+const NOTICE_Z = 0.5;
 
 type Pointerish = { button?: number; clientX: number; clientY: number; pointerId?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 const native = (e: unknown): Pointerish => ((e as { nativeEvent?: Pointerish }).nativeEvent ?? (e as Pointerish));
@@ -934,6 +941,8 @@ function PdfStack(props: {
           />
         )}
         {name}
+        {/* (what is wrong with it - it could not be had - said in the mark beside its pages' top right corner, its words in its tip) */}
+        <NoticeAt at={[greatest(sheets.map(({ s }) => s.x + s.w / 2)), greatest(sheets.map(({ s }) => s.y + s.h / 2)), NOTICE_Z]} notes={props.notHad ? NOT_HAD_WORDS : NO_WORDS} />
         {/* (a page in a place of its own: its number under it, as the name lies under the rest - over every page, as they may lie over it) */}
         {p.pages.map((_, i) =>
           numberSeen(i) > 0.001 ? (
@@ -993,6 +1002,8 @@ function PdfStack(props: {
       {light}
       {held}
       {name}
+      {/* (what is wrong with it - it could not be had - said in the mark beside its top right corner, its words in its tip) */}
+      <NoticeAt at={[b.x1, b.y1, NOTICE_Z]} notes={props.notHad ? NOT_HAD_WORDS : NO_WORDS} />
     </group>
   );
 }

@@ -1323,9 +1323,9 @@ export type EditorState = {
   pdfSel: PdfSelection | null;
   setPdfSel: (sel: PdfSelection | null) => void;
   /** The canvas asked to open a PDF's menu where the column was right-clicked, in the window's pixels. */
-  /** A menu asked for from outside the canvas: a PDF's, by the column it is read in; or a structure's, by the note over it (an atom of it). */
-  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" } | null;
-  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" } | null) => void;
+  /** A menu asked for from outside the canvas: a PDF's, by the column it is read in; a structure's, by the mark beside it (an atom of it); or a molecule in 3D's, by its mark - it selected, as a right-click on it selects it. */
+  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" } | null;
+  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" } | null) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */

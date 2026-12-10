@@ -1,6 +1,6 @@
 import type { EditorStore } from "../store";
 import { setMembers } from "../workflow/entries";
-import { selectionScheme } from "./selectionScheme";
+import { selectionScheme, wordsLeft } from "./selectionScheme";
 import { guideMove, type Held } from "./guiding";
 import { shapePlace } from "../document";
 import { strokeMoved } from "../../../../lib/chem/ink";
@@ -57,6 +57,8 @@ export function dragSelection(
     ? { arrows: carried.arrows.filter((a) => !leave.arrows.has(a.id)), pluses: carried.pluses.filter((p) => !leave.pluses.has(p.id)), captions: carried.captions.filter((c) => !leave.captions.has(c.id)) }
     : carried;
   const words = [...among.captions, ...st.captions.filter((c) => onCycles.some((o) => o.captions.includes(c.id)) && !among.captions.some((w) => w.id === c.id)).map((c) => ({ id: c.id, x: c.x, y: c.y }))];
+  // (the words over an arrow it carries that are not in it themselves: left where they stand - an arrow and its words are two things)
+  const left = wordsLeft(st.captions, among.arrows, words);
   const solids = st.molecules3d.filter((m) => takenSolids.has(m.id)).map((m) => ({ id: m.id, at: m.at }));
   const steps = st.steps.filter((s) => st.selFlow.steps.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   // (a set's pictures - a Render step's - with it)
@@ -89,6 +91,7 @@ export function dragSelection(
       arrows: among.arrows.map(by),
       pluses: among.pluses.map(by),
       captions: words.map(by),
+      wordsLeft: left,
       molecules3d: solids.map((m) => ({ id: m.id, at: { x: m.at.x + dx, y: m.at.y + dy } })),
       sets: sets.map((b) => ({ id: b.id, x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0 + dy, y1: b.y1 + dy })),
       steps: steps.map(by),

@@ -3,9 +3,9 @@ import type { Bond, Model } from "../store/types";
 import { emptyWorkspaceDocument, setFigureChecked } from "../document";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { drawnBox } from "../../../../utils/importers";
-import { figureNoteLines, figureNotePlaces, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
+import { figureNoteLines, figureNotePlaces, figureNoteSays, figureNoteShown, readMarksShown, figureNotesKey, figureNoteSource, figureNotesOf, type NotePlaces } from "./figureNotes";
 import { atomAs, bondAs, readMarks } from "./figures";
-import { NOTES_MARK_GAP_PX, NOTES_MARK_PX, notesTip } from "./molecule3d";
+import { INFO_SIGN, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN, noticeOf, notesTip } from "./molecule3d";
 import { pageLength } from "./pageScale";
 
 const SHA = "a".repeat(64);
@@ -37,6 +37,17 @@ describe("the note over a structure read from a figure", () => {
     // (the tip's words, as a molecule's in 3D are: a line to a note)
     expect(notesTip(figureNoteLines(1))).toBe("Read from a figure: check it\n1 part unsure");
     expect([figureNoteSource("paper.pdf", 2), figureNoteSource("figure.png")]).toEqual(["From paper.pdf, p. 3", "From figure.png"]);
+  });
+
+  it("is one mark: the warning sign while parts are unsure, its tip saying so and then where it came from; checked, the grey ring, saying only where it came from", () => {
+    const m = model();
+    const unsure = figureNoteSays(figureNotesOf(m)[0], "paper.pdf");
+    expect(unsure).toEqual({ warnings: ["Read from a figure: check it", "1 part unsure"], info: ["From paper.pdf, p. 3"] });
+    expect(noticeOf(unsure.warnings, unsure.info)).toEqual({ sign: NOTES_SIGN, words: "Read from a figure: check it\n1 part unsure\nFrom paper.pdf, p. 3" });
+    const checked = figureNotesOf(setFigureChecked({ ...emptyWorkspaceDocument(), model: m }, [1, 2, 3], true).model)[0];
+    const says = figureNoteSays(checked, "paper.pdf");
+    expect(says).toEqual({ warnings: [], info: ["From paper.pdf, p. 3"] });
+    expect(noticeOf(says.warnings, says.info)).toEqual({ sign: INFO_SIGN, words: "From paper.pdf, p. 3" });
   });
 
   it("is shown over it only while parts of it are unsure: put right, or it said to be checked, one step, it goes - where it came from kept", () => {
@@ -147,16 +158,14 @@ describe("the note over a structure read from a figure", () => {
     expect(shown(half)).toEqual([[3], [5]]);
   });
 
-  it("stands at its structure's ink's top right corner, its labels and all - its mark beside it; where it came from is said over the ink's middle, half a bond off", () => {
+  it("stands at its structure's ink's top right corner, its labels and all - its mark beside it", () => {
     const m = model();
     const read: Model = { atoms: m.atoms.filter((a) => a.id < 10), bonds: m.bonds };
     const ink = drawnBox(read);
     // (the O's label reaches past the O itself: the corner is the ink's, not the atoms')
     expect(ink.maxX).toBeGreaterThan(3);
     const at = figureNotePlaces(read, figureNotesOf(read), new Map()).get(1)!;
-    expect([at.x, at.y]).toEqual([ink.maxX, ink.maxY]);
-    expect(at.over.x).toBeCloseTo((ink.minX + ink.maxX) / 2, 9);
-    expect(at.over.y).toBeCloseTo(ink.maxY + NOMINAL_BOND_LENGTH / 2, 9);
+    expect(at).toEqual({ x: ink.maxX, y: ink.maxY });
   });
 
   it("has its sign clear of a label at that corner: a nitrile's N, its top right atom - the sign beside the N's letter, its gap right of it, at its full size", () => {
