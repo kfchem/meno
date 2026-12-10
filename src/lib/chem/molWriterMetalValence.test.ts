@@ -27,8 +27,9 @@ describe("a P, S or Se bonded to a metal, as a MOL file says it", () => {
   it("says a phosphine's P on Pd has the valence of its four bonds: no H for a reader to add", () => {
     const v = valences(writeMolfile(drawn("Cl[Pd](Cl)P(c1ccccc1)(c1ccccc1)c1ccccc1"), { version: "V3000" }));
     expect(v.filter((x) => x.startsWith("P") && !x.startsWith("Pd"))).toEqual(["P4"]);
-    // (and nothing else said: the carbons, chlorines and Pd as before)
-    expect(v.filter((x) => /\d/.test(x))).toEqual(["P4"]);
+    // (and nothing else said but the Pd's own, its three bonds - a metal states its valence too (molWriterStatedValence.test.ts) -
+    //  the carbons and chlorines as before)
+    expect(v.filter((x) => /\d/.test(x))).toEqual(["Pd3", "P4"]);
   });
 
   it("says it of each P of Pd(PPh3)4, and of the P a label on a metal holds (PPh3, written out bound)", () => {
@@ -82,6 +83,7 @@ describe("a P, S or Se bonded to a metal, as a MOL file says it", () => {
     ];
     const bonds = [0, 2, 3, 4].map((j, k) => ({ a1: k === 0 ? 0 : 1, a2: k === 0 ? 1 : j, order: 1 }));
     const v = valences(writeMolfile3d(atoms, bonds, { version: "V3000" }));
-    expect(v.filter((x) => /\d/.test(x))).toEqual(["P4"]);
+    // (and the Pd its one bond)
+    expect(v.filter((x) => /\d/.test(x))).toEqual(["Pd1", "P4"]);
   });
 });

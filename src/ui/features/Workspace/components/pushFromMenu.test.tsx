@@ -104,15 +104,15 @@ describe("an electron-pushing arrow from an atom's right-click menu", () => {
     store.setState({ hovered: { atomId: c, bondId: null } });
     await act(async () => pointer("pointermove", { clientX: 500, clientY: 250 }));
     expect(st().pushDraw).toMatchObject({ from: { atom: a }, half: true, to: { atom: c } });
-    expect(st().pushes).toHaveLength(0);
+    expect(st().relations).toHaveLength(0);
 
     // (a click there: put down, one step - a fishhook from the atom right-clicked to the one under the pointer)
     await act(async () => pointer("pointerdown", { clientX: 500, clientY: 250 }));
     expect(st().pushDraw).toBeNull();
-    expect(st().pushes).toHaveLength(1);
-    expect(st().pushes[0]).toMatchObject({ from: { atom: a }, to: { atom: c }, half: true });
+    expect(st().relations).toHaveLength(1);
+    expect(st().relations[0]).toMatchObject({ kind: "electrons", ends: [{ atom: a }, { atom: c }], shape: { half: true } });
     // (one step: undone at once)
     await act(async () => void doc.undo());
-    expect(st().pushes).toHaveLength(0);
+    expect(st().relations).toHaveLength(0);
   });
 });

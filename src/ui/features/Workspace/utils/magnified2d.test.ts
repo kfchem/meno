@@ -123,7 +123,9 @@ describe("a structure in 2D shown magnified", () => {
     }
     expect(magnifiedOfAtom(joined.atoms.find((a) => a.id === 50)!)).toBe(K);
     doc.undo();
-    expect(doc.getState()).toBe(before);
+    // (the page as it was - but for its counter of ids: what the join was given is not given again, docs/REFERENCES.md *Ids*)
+    expect(doc.getState().model).toBe(before.model);
+    expect(doc.getState()).toEqual({ ...before, nextId: doc.getState().nextId });
     expect(magnifiedOfAtom(st().model.atoms.find((a) => a.id === 50)!)).toBe(1);
     expect(magnifiedOfAtom(st().model.atoms.find((a) => a.id === 1)!)).toBe(K);
   });
