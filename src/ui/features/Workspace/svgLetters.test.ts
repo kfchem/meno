@@ -44,7 +44,7 @@ describe("a picture carries the letters it uses", () => {
   const meno: DrawingStyle = { ...MENO, fontFamily: "IBM Plex Sans" };
 
   it("holds one face of IBM Plex Sans, with the letters of the arrow's words and the atoms' labels, and the words are still text", () => {
-    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, meno, false, true);
+    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, meno, true);
     const faces = carried(svg);
     expect(faces.map((f) => [f.family, f.weight, f.style])).toEqual([["IBM Plex Sans", "400", "normal"]]);
     const font = openFont(faces[0].bytes);
@@ -64,30 +64,30 @@ describe("a picture carries the letters it uses", () => {
       { id: 8, x: 4 * L, y: 0, text: "t-BuOK", arrow: 1, marks: [{ from: 0, to: 1, italic: true }, { from: 2, to: 4, bold: true }] },
       { id: 9, x: 4 * L, y: 0, text: "NH4Cl", arrow: 1 },
     ] };
-    const faces = carried(drawingSvg(model2, aromatic, meno, false, true));
+    const faces = carried(drawingSvg(model2, aromatic, meno, true));
     expect(faces.map((f) => `${f.weight} ${f.style}`).sort()).toEqual(["400 normal", "700 normal", "400 italic"].sort());
   });
 
   it("writes one @font-face per face used, and none without the asking", () => {
     const model = scheme({ over: "Et3N", under: "CH2Cl2" });
     expect(drawingSvg(model, aromatic, meno)).not.toContain("@font-face");
-    expect(drawingSvg(model, aromatic, meno, false, true).match(/@font-face/g)).toHaveLength(1);
+    expect(drawingSvg(model, aromatic, meno, true).match(/@font-face/g)).toHaveLength(1);
   });
 
   it("does not carry a typeface picked from the computer's own, which is only named", () => {
     const own: DrawingStyle = { ...MENO, fontFamily: "Garamond" };
-    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, own, false, true);
+    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, own, true);
     expect(svg).not.toContain("@font-face");
     expect(svg).toContain("font-family=\"Garamond,");
   });
 
   it("does not carry Arial, which a reader has", () => {
-    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, ACS_1996, false, true);
+    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, ACS_1996, true);
     expect(svg).not.toContain("@font-face");
   });
 
   it("limits each face to the letters it holds, so that two pictures in one page add up", () => {
-    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, meno, false, true);
+    const svg = drawingSvg(scheme({ over: "Et3N", under: "CH2Cl2" }), aromatic, meno, true);
     expect(svg).toMatch(/unicode-range:U\+32-33,U\+43,U\+45,U\+48,U\+4E-4F,U\+6C,U\+74\}/);
   });
 });

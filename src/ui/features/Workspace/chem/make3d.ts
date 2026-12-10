@@ -16,7 +16,7 @@ import type { ChemClient, Conformers, Like } from "../../../../lib/roles/client"
 import type { OptionValues } from "../../../../lib/options";
 import { conformersSoughtOf, MOST_CONFORMERS, RING_CONFORMERS, roundsAsked, soughtNumber } from "../../../../lib/chem/conformersSought";
 import { inRounds, roundsSaid, RoundsSearch, SEARCH_BUDGET_MS } from "./conformerRounds";
-import { growingJudge, type GrowingJudge, type ShownWith } from "./growing";
+import { growingJudge, shownOf as pageShownOf, type GrowingJudge, type ShownWith } from "./growing";
 import { configurationIn, lone, partsAlone, sameConfiguration, takesNoSearch, wholeOf } from "./partsAlone";
 import { roundsJudge } from "./roundsJudge";
 import { WITHIN_3D, type CalculationSettings, type ChemistrySettings } from "../../../../lib/settings/appSettings";
@@ -866,7 +866,7 @@ export async function conformersOf(
 
 /** What a 3D structure's search that goes on gives at once, and what is left of it (`conformersGrowing`). */
 export type Growth = {
-  /** Each stereoisomer asked for, its conformers of the first round, as the page shows them: what is put on the page at once. */
+  /** Each stereoisomer asked for, its conformers of the first round - or of its first look, where it has one - as the page shows them: what is put on the page at once. */
   first: Conformers[];
   /** The rest of the search, each stereoisomer's in turn: each told as it grows (`grown`), by its place among `first`, how far it has got said - ending with what it found, how it ended said. Run once. */
   rest: (grown: (k: number, c: Conformers) => void) => Promise<void>;
@@ -901,6 +901,27 @@ export async function growOn(
 /** A row of how they were made: how far a search that goes on has got. */
 const searchingRow = (s: RoundsSearch) => ({ label: "Rounds", text: `${s.rounds} round${s.rounds === 1 ? "" : "s"}, ${s.tried.toLocaleString("en")} tried so far: searching on` });
 
+/** The most conformers a first look shows (`firstLookOf`). */
+export const LOOK_MOST = 8;
+/** The fewest atoms other than hydrogen a structure has for its search to begin with a first look: one smaller has its first round soon enough. */
+export const LOOK_FROM = 20;
+/** A row of how they were made: a first look, its search going on - never counted as a round, nor what it tried. */
+const LOOK_ROW = { label: "Rounds", text: "a first look: searching on" };
+
+/**
+ * How many conformers a 3D structure's search shows first, before its
+ * first round (`conformersGrowing`): one for each thread the search may use,
+ * `LOOK_MOST` at most - none where the structure is small (`LOOK_FROM`), its
+ * first round soon there itself, or where that round asks no more than the
+ * look would.
+ */
+export function firstLookOf(molblock: string, threads: number, first: number): number {
+  const k = Math.min(LOOK_MOST, Math.max(1, Math.floor(threads)));
+  if (first <= k) return 0;
+  const heavy = readMolfile(molblock)?.atoms.filter((a) => a.symbol !== "H").length ?? 0;
+  return heavy >= LOOK_FROM ? k : 0;
+}
+
 /**
  * A 3D structure made from a drawing, its search going on after its first
  * round (docs/WORKSPACE.md, *As its search goes on*): as `conformersOf`
@@ -911,7 +932,18 @@ const searchingRow = (s: RoundsSearch) => ({ label: "Rounds", text: `${s.rounds}
  * (chem/growing), each told as it lands. All of them within the time a
  * search takes at most (`SEARCH_BUDGET_MS`), the time they ran, not that
  * they waited; `stopped`, asked before each round after the first, ends
- * them, what came kept. Each stereoisomer's judge is a worker of its own
+ * them, what came kept.
+ *
+ * A structure that is not small (`firstLookOf`; `look`, where given) is
+ * shown first as a first look: a few conformers of the first round's own
+ * draw, asked for each stereoisomer before any first round - the first of
+ * that round's own, so that round holds them. What is put on the page at
+ * once is then the looks (`Growth.first`), and the first rounds are the
+ * rest's, each laid over its look as it lands. A look is neither judged nor
+ * counted: the search, its rounds and what it tried, are as they would be
+ * without it. A structure of parts searched alone has none.
+ *
+ * Each stereoisomer's judge is a worker of its own
  * (`judgeOf`: chem/growing `growingJudge`), kept until its search has
  * ended - at most one for each stereoisomer asked for - and let go then,
  * or where the rest is not run (`Growth.drop`).
@@ -926,6 +958,7 @@ export async function conformersGrowing(
   rounds: PageRounds,
   stopped: () => boolean,
   judgeOf: typeof growingJudge = growingJudge,
+  look?: number,
 ): Promise<Growth> {
   const made = await isomersToMake(stereo, block.molblock, block.like, which, CONFORMERS_MS);
   // (the page's own: one core left to the page where Settings sets none - lib/jobs `pageThreadsOf`, as conformersOnPage asks)
@@ -939,10 +972,12 @@ export async function conformersGrowing(
   const live: Live[] = [];
   // (the time they have run, all together: each takes what the others have left of the most)
   const spent = () => live.reduce((t, l) => t + l.search.spent, 0);
-  const start = async (molblock: string, iso: Configuration, reflect: boolean, own?: Live["w"], r: PageRounds = rounds): Promise<Live> => {
+  const start = async (molblock: string, iso: Configuration, reflect: boolean, own?: Live["w"], r: PageRounds = rounds, onto?: readonly number[]): Promise<Live> => {
     const asked = metalHoldsOf(molblock);
     const ask = async (n: number, draw: number) => {
-      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
+      // (a round after the first gives way to what another 3D structure asks before its first picture - its stereoisomers, its first
+      //  look or round - and is asked again after: the same draw, so the same set - lib/plugins/queue)
+      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
       return c as Conformers;
     };
@@ -951,7 +986,7 @@ export async function conformersGrowing(
     const w = own ?? { open: made.open, checks, eta: holds };
     // (its judge kept past the search's end, to make what it found the page's: let go here, once that is done)
     const search = new RoundsSearch(ask, { ...r, draws: true, stopped, budget: () => SEARCH_BUDGET_MS - (spent() - (self.search?.spent ?? 0)) }, (first) => {
-      judge = judgeOf(first, r.window, { open: w.open, checks: w.checks, parts: partsOf(first.atoms, first.bonds, w.eta?.eta), reflect });
+      judge = judgeOf(first, r.window, { open: w.open, checks: w.checks, parts: partsOf(first.atoms, first.bonds, w.eta?.eta), reflect }, onto);
       return { add: judge.add, end: () => {} };
     });
     self.search = search;
@@ -998,6 +1033,48 @@ export async function conformersGrowing(
       return "partsAlone" in theirs ? { ...c, partsAlone: true as const } : c;
     },
   });
+  // (a first look before the first rounds, where the structure is not small and not of parts searched alone: firstLookOf)
+  const k = parts ? 0 : (look ?? firstLookOf(block.molblock, sent.threads, rounds.first));
+  const as = parts ? [] : await Promise.all(made.isomers.map((iso, i) => (made.halves?.[i]?.mirrorOf != null ? ("itself" as const) : madeAs(block.part, iso))));
+  const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
+  // (a stereoisomer's search, its first round run - laid over its look, where it has one; a half that is another's reflection, that one's)
+  const unitOf = async (i: number, iso: Configuration, onto?: readonly number[]): Promise<Unit> => {
+    const twin = made.halves?.[i]?.mirrorOf;
+    if (twin != null) return mirrorUnit(twin, i);
+    let l: Live;
+    if (as[i] === "itself") l = await start(block.molblock, iso, false, undefined, rounds, onto);
+    else {
+      // (of two enantiomers, the other's mirror image - made itself where its reflection has not its configuration after all)
+      const twin = await start(mirrorBlock, mirroredConfiguration(iso), true, undefined, rounds, onto);
+      if (twin.search.made && hasConfiguration(reflectedConformers(twin.search.made), block.part, iso)) l = twin;
+      else {
+        twin.let();
+        live.splice(live.indexOf(twin), 1);
+        l = await start(block.molblock, iso, false, undefined, rounds, onto);
+      }
+    }
+    const unit: Unit = { searches: [l], shown: new Map(), whole: () => withRows(unit.shown.get(l)!, i) };
+    return unit;
+  };
+  // (each one's first look, as the page shows it, and where its first frame lies - its first round laid over it)
+  const looks: { whole: Conformers; onto?: readonly number[] }[] = [];
+  const lookAt = async (i: number, iso: Configuration): Promise<{ whole: Conformers; onto?: readonly number[] }> => {
+    const ask = async (molblock: string, of: Configuration) => {
+      const asked = metalHoldsOf(molblock);
+      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(of)], count: k, draw: 0, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
+      if (!c) throw new Error("the search gave nothing for its first look");
+      return c as Conformers;
+    };
+    // (made as its first round will be: of two enantiomers, the other's mirror image, where its reflection has its configuration)
+    let reflect = as[i] === "mirror";
+    let raw = await ask(reflect ? mirrorBlock : block.molblock, reflect ? mirroredConfiguration(iso) : iso);
+    if (reflect && !hasConfiguration(reflectedConformers(raw), block.part, iso)) {
+      reflect = false;
+      raw = await ask(block.molblock, iso);
+    }
+    const shown = pageShownOf({ ...raw, how: [...(raw.how ?? []), LOOK_ROW] }, { open: made.open, checks, parts: partsOf(raw.atoms, raw.bonds, holds?.eta), reflect });
+    return { whole: withRows(shown, i), ...(shown.frames[0] ? { onto: shown.frames[0] } : {}) };
+  };
   try {
     if (parts) {
       // (a part on its own: none of the whole's open elements its own to choose, its own checks; one atom, no search)
@@ -1031,29 +1108,18 @@ export async function conformersGrowing(
         };
         units.push(unit);
       }
+    } else if (!k) {
+      for (const [i, iso] of made.isomers.entries()) units.push(await unitOf(i, iso));
     } else {
-      const as = await Promise.all(made.isomers.map((iso, i) => (made.halves?.[i]?.mirrorOf != null ? ("itself" as const) : madeAs(block.part, iso))));
-      const mirrorBlock = as.includes("mirror") ? chemMolblock(etaBound(mirroredPart(block.part))) : "";
+      // (each one's first look, before any first round: what goes on the page at once)
       for (const [i, iso] of made.isomers.entries()) {
         const twin = made.halves?.[i]?.mirrorOf;
         if (twin != null) {
-          units.push(mirrorUnit(twin, i));
+          const theirs = looks[twin]!.whole;
+          looks.push({ whole: withRows(withChosen(withOwnCip(reflectedConformers(theirs)), made.open), i) });
           continue;
         }
-        let l: Live;
-        if (as[i] === "itself") l = await start(block.molblock, iso, false);
-        else {
-          // (of two enantiomers, the other's mirror image - made itself where its reflection has not its configuration after all)
-          const twin = await start(mirrorBlock, mirroredConfiguration(iso), true);
-          if (twin.search.made && hasConfiguration(reflectedConformers(twin.search.made), block.part, iso)) l = twin;
-          else {
-            twin.let();
-            live.splice(live.indexOf(twin), 1);
-            l = await start(block.molblock, iso, false);
-          }
-        }
-        const unit: Unit = { searches: [l], shown: new Map(), whole: () => withRows(unit.shown.get(l)!, i) };
-        units.push(unit);
+        looks.push(await lookAt(i, iso));
       }
     }
   } catch (e) {
@@ -1061,8 +1127,8 @@ export async function conformersGrowing(
     live.forEach((l) => l.let());
     throw e;
   }
-  for (const u of units) for (const l of u.searches) u.shown.set(l, await shownOf(l, [said(l)]));
-  const first = units.map((u) => u.whole());
+  if (!looks.length) for (const u of units) for (const l of u.searches) u.shown.set(l, await shownOf(l, [said(l)]));
+  const first = looks.length ? looks.map((l) => l.whole) : units.map((u) => u.whole());
   let ran = false;
   const rest = async (grown: (k: number, c: Conformers) => void) => {
     if (ran) return;
@@ -1072,6 +1138,14 @@ export async function conformersGrowing(
       grown(k, units[k].whole());
       units.forEach((m, j) => m.twinOf === k && grown(j, m.whole()));
     };
+    // (after the looks, each one's first round in turn, laid over its look as it lands - a half made as another's reflection with it)
+    if (looks.length)
+      for (const [i, iso] of made.isomers.entries()) {
+        const u = await unitOf(i, iso, looks[i].onto);
+        units.push(u);
+        for (const l of u.searches) u.shown.set(l, await shownOf(l, [said(l)]));
+        grown(i, u.whole());
+      }
     for (const [k, u] of units.entries()) {
       for (const l of u.searches) {
         try {

@@ -14,7 +14,7 @@ import type { Look3D, Measure3D, Molecule3D, Rising3D, Turn3D } from "../store/t
 import { menoShader } from "../utils/menoShader";
 import { pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
-import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, notesOf, plainNoteOf, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type DrawnBond, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick, type ValueAt } from "../utils/molecule3d";
+import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, notesOf, plainNoteOf, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type DrawnBond, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
 import { kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
@@ -52,12 +52,17 @@ import { CHIP_HTML } from "../pageGl/chips";
 import type { ChipFacts } from "../utils/chipSaid";
 import { refinedFrame } from "../workflow/takeFrames";
 import MagnifiedMark from "./MagnifiedMark";
+import { valueAt } from "../pageGl/valueChip";
+import { valuesBoardOf, type ValueSeen } from "./valuesBoard";
 
 /**
  * Drawn after everything on the page, and depth-tested: what stands off the
  * page is never covered by what lies on it, whatever order that is drawn in.
  */
 export const OVER_PAGE = 100;
+
+/** How many views have told the canvas where their values are (`ValuesBoard`): each its own key. */
+let slots = 0;
 
 /**
  * The outline's light, by how lit the molecule is - 0 not at all, 1 hovered
@@ -547,11 +552,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const shown = useRef<THREE.Vector3 | null>(null);
   // measurements on their way in or out: how far in, and the last drawn of one gone
   const measureLevels = useRef(new Map<number, { v: number; m: Measure3D }>());
-  const labels = useRef(new Map<number, { anchor: THREE.Group | null; el: HTMLDivElement | null }>());
-  // each value's size on the screen, with the text it was read for: read
-  // again only when its text changes, not every frame - what the stereo
-  // labels keep clear of
-  const valueSizes = useRef(new Map<number, { text: string; w: number; h: number }>());
+  // each measurement's value: its point, in the molecule's own frame, what it says and how opaque it is, as its marks
+  // were last drawn (drawMeasures) - drawn by WebGL with every other one on the canvas (ValueChips3D), told where
+  // it is put each frame (`board`), from this view's own `slot`
+  const values = useRef(new Map<number, { o: THREE.Vector3; text: string; seen: number }>());
+  const board = useMemo(() => valuesBoardOf(gl.domElement), [gl]);
+  const slot = useMemo(() => ({ key: `v${++slots}` }), []);
+  useEffect(() => () => board.drop(slot), [board, slot]);
+  // (a value being typed: its field, over the canvas, at its point)
+  const field = useRef<{ anchor: THREE.Group | null; el: HTMLDivElement | null }>({ anchor: null, el: null });
   // (where each measurement's value stands about its point as last drawn, which it glides on from: valueSpots)
   const valuesAbout = useRef(new Map<number, SpotAbout>());
   const [measureTexts, setMeasureTexts] = useState<Record<number, string>>({});
@@ -1449,55 +1458,67 @@ function Molecule3DView(props: Molecule3DViewProps) {
       }
       if (v === 0 && to === 0) {
         measureLevels.current.delete(id);
+        values.current.delete(id);
+        valuesAbout.current.delete(id);
         fading = true;
       }
     }
     if (reshaped || fading || dirty.current) drawMeasures(p);
     // the measurements' values: on their points - or, where one is in the
     // way of another, off it and clear of it, kept there while that is
-    // clear (valueSpots) - and glided where they go, as the stereo labels are
+    // clear (valueSpots, by pageGl/valueChip `valueAt`, as a picture of them
+    // places them) - and glided where they go, as the stereo labels are;
+    // told to the canvas, which draws them (ValueChips3D). One coming or
+    // going stays where it was last put.
     const valuesPlaced: LabelBox[] = [];
-    if (labels.current.size) {
+    const frameOfMarks = pieces.current?.parent;
+    const seenValues: ValueSeen[] = [];
+    if (values.current.size && frameOfMarks) {
       const w = new THREE.Vector3();
       // (a value's chip grows and shrinks with the page, from its middle: its size on the screen is its own times that)
       const chipScale = pageScale(camera.zoom || 1);
-      const values: (ValueAt & { id: number; el: HTMLDivElement })[] = [];
-      for (const [id, l] of labels.current) {
+      frameOfMarks.updateWorldMatrix(true, false);
+      const onScreen = (x: number, y: number, z: number) => {
+        frameOfMarks.localToWorld(w.set(x, y, z)).project(camera);
+        return { x: ((w.x + 1) / 2) * size.width, y: ((1 - w.y) / 2) * size.height };
+      };
+      const placing: { id: number; at: ReturnType<typeof valueAt>; text: string; seen: number; placed: boolean }[] = [];
+      for (const [id, v] of values.current) {
         const level = measureLevels.current.get(id);
-        const parent = l.anchor?.parent;
-        if (!l.anchor || !parent || !l.el || !level || level.v < 0.5) continue;
-        // (each value's size read when its text is new)
-        const text = l.el.textContent ?? "";
-        let box = valueSizes.current.get(id);
-        if (!box || box.text !== text) {
-          box = { text, w: l.el.offsetWidth, h: l.el.offsetHeight };
-          valueSizes.current.set(id, box);
-        }
-        parent.updateWorldMatrix(true, false);
-        const onScreen = (x: number, y: number, z: number) => {
-          parent.localToWorld(w.set(x, y, z)).project(camera);
-          return { x: ((w.x + 1) / 2) * size.width, y: ((1 - w.y) / 2) * size.height };
-        };
-        const o = onScreen(l.anchor.position.x, l.anchor.position.y, l.anchor.position.z);
+        if (!level) continue;
+        const o = onScreen(v.o.x, v.o.y, v.o.z);
         const own = level.m.atoms.map((i) => onScreen(p[3 * i], p[3 * i + 1], p[3 * i + 2]));
-        // (the way off: square to a distance's line, out from an angle's atoms)
-        const way =
-          own.length === 2
-            ? { x: own[0].y - own[1].y, y: own[1].x - own[0].x }
-            : { x: o.x - own.reduce((t, q) => t + q.x, 0) / own.length, y: o.y - own.reduce((t, q) => t + q.y, 0) / own.length };
-        values.push({ o, half: { x: (box.w / 2) * chipScale, y: (box.h / 2) * chipScale }, way: Math.hypot(way.x, way.y) > 1e-9 ? way : { x: 0, y: -1 }, was: valuesAbout.current.get(id), id, el: l.el });
+        placing.push({ id, at: valueAt(o, own, v.text, chipScale, valuesAbout.current.get(id)), text: v.text, seen: v.seen, placed: level.v >= 0.5 });
       }
-      const goals = valueSpots(values, chipScale);
-      values.forEach((v, k) => {
-        const about = v.was ? spotFollowed(v.was, goals[k], step, STEREO_TAU) : goals[k];
+      const placed = placing.filter((v) => v.placed);
+      const goals = valueSpots(placed.map((v) => v.at), chipScale);
+      placed.forEach((v, k) => {
+        const about = v.at.was ? spotFollowed(v.at.was, goals[k], step, STEREO_TAU) : goals[k];
         valuesAbout.current.set(v.id, about);
         if (about.a !== goals[k].a || about.r !== goals[k].r) moving = true;
-        const dx = about.r * Math.cos(about.a);
-        const dy = about.r * Math.sin(about.a);
-        v.el.style.transform = dx || dy ? `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` : "";
-        valuesPlaced.push({ x: v.o.x + dx, y: v.o.y + dy, hx: v.half.x, hy: v.half.y });
       });
+      for (const v of placing) {
+        const about = valuesAbout.current.get(v.id);
+        const dx = about ? about.r * Math.cos(about.a) : 0;
+        const dy = about ? about.r * Math.sin(about.a) : 0;
+        const at = { x: v.at.o.x + dx, y: v.at.o.y + dy };
+        if (v.placed) valuesPlaced.push({ x: at.x, y: at.y, hx: v.at.half.x, hy: v.at.half.y });
+        const typed = props.editingMeasure === v.id ? field.current.el : null;
+        if (typed) typed.style.transform = dx || dy ? `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` : "";
+        seenValues.push({
+          key: `${slot.key}:${v.id}`,
+          molecule: m.id,
+          measure: v.id,
+          at,
+          half: v.at.half,
+          text: v.text,
+          opacity: v.seen,
+          lit: props.hoveredMeasure === v.id || props.editingMeasure === v.id,
+          field: typed,
+        });
+      }
     }
+    board.report(slot, seenValues);
     // the stereo labels, on their atom - a double bond's, at its middle - and
     // set off from it on the screen, as the drawing's are: clear of its ball,
     // the widest way out between its bonds as it is seen now - or the
@@ -1702,9 +1723,16 @@ function Molecule3DView(props: Molecule3DViewProps) {
         for (const v of marks.fan) fanPoints.push(v.x, v.y, v.z);
       }
       texts[id] = measureText(kindOf(l.m.atoms), measureValue(p, l.m.atoms));
-      const label = labels.current.get(id);
-      if (label?.anchor) label.anchor.position.copy(marks.label);
-      if (label?.el) label.el.style.opacity = String(seen);
+      const v = values.current.get(id);
+      if (v) {
+        v.o.copy(marks.label);
+        v.text = texts[id];
+        v.seen = seen;
+      } else values.current.set(id, { o: marks.label.clone(), text: texts[id], seen });
+      if (props.editingMeasure === id) {
+        field.current.anchor?.position.copy(marks.label);
+        if (field.current.el) field.current.el.style.opacity = String(seen);
+      }
       // (its value being written, gone out of sight: written no more)
       if (props.editingMeasure === id && seen < 0.5 && l.v > 0.5) props.onEditDone?.();
     }
@@ -2016,47 +2044,49 @@ function Molecule3DView(props: Molecule3DViewProps) {
             toneMapped={false}
           />
         </mesh>
-        {shownMeasures.map((x) => (
+        {/* (each value drawn by WebGL with every other one on the canvas -
+            ValueChips3D - and said here to what reads the page aloud) */}
+        {shownMeasures.length > 0 && (
+          <PageHtml style={{ pointerEvents: "none" }}>
+            <ul className="sr-only" aria-label="Measurements">
+              {shownMeasures.map((x) => (
+                <li key={x.id}>{measureTexts[x.id] ?? ""}</li>
+              ))}
+            </ul>
+          </PageHtml>
+        )}
+        {/* (a value being typed: in its field, a chip as the canvas draws
+            one, at its point and put where its value is - the pointer going
+            through it to the molecule but in the field) */}
+        {props.editingMeasure != null && props.onSetMeasure && shownMeasures.some((x) => x.id === props.editingMeasure) && (
           <group
-            key={x.id}
+            key={props.editingMeasure}
             ref={(g) => {
-              const l = labels.current.get(x.id) ?? { anchor: null, el: null };
-              l.anchor = g;
-              labels.current.set(x.id, l);
+              field.current.anchor = g;
+              const v = props.editingMeasure != null ? values.current.get(props.editingMeasure) : undefined;
+              if (g && v) g.position.copy(v.o);
             }}
           >
-            {/* (the pointer goes through it to the molecule: what it is over
-                is found by its box - Molecules3D - for its menu and the
-                Delete key) */}
             <PageHtml center zIndexRange={[30, 20]} style={{ pointerEvents: "none" }}>
               {/* (as large as the page draws it: a chip on the page) */}
               <div className="meno-page-chip" style={SIZED_MIDDLE}>
                 <div
                   ref={(el) => {
-                    const l = labels.current.get(x.id) ?? { anchor: null, el: null };
-                    l.el = el;
-                    labels.current.set(x.id, l);
+                    field.current.el = el;
                   }}
-                  data-measure3d={`${m.id}:${x.id}`}
-                  className={`pointer-events-none px-1.5 rounded-full bg-white/90 border text-[11px] leading-[18px] text-gh-black tabular-nums whitespace-nowrap select-none shadow-sm transition-colors duration-150 ${
-                    props.hoveredMeasure === x.id || props.editingMeasure === x.id ? "border-[#1e90ff]" : "border-gh-line"
-                  }`}
-                  style={{ opacity: 0 }}
+                  className="pointer-events-none px-1.5 rounded-full bg-white/90 border border-[#1e90ff] text-[11px] leading-[18px] text-gh-black tabular-nums whitespace-nowrap select-none shadow-sm"
+                  style={{ opacity: values.current.get(props.editingMeasure)?.seen ?? 0 }}
                 >
-                  {props.editingMeasure === x.id && props.onSetMeasure ? (
-                    <MeasureField
-                      text={measureTexts[x.id] ?? ""}
-                      onSet={(v) => props.onSetMeasure!(x.id, v)}
-                      onDone={() => props.onEditDone?.()}
-                    />
-                  ) : (
-                    (measureTexts[x.id] ?? "")
-                  )}
+                  <MeasureField
+                    text={measureTexts[props.editingMeasure] ?? ""}
+                    onSet={(v) => props.onSetMeasure!(props.editingMeasure!, v)}
+                    onDone={() => props.onEditDone?.()}
+                  />
                 </div>
               </div>
             </PageHtml>
           </group>
-        ))}
+        )}
         {solid.frames.length > 1 && (
           <Overlay3D
             solid={solid}

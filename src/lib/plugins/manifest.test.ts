@@ -32,6 +32,16 @@ describe("a plugin's manifest", () => {
     for (const contract of [2, 0, "1", null, 1.5]) expect(acceptManifest({ ...good, contract }), String(contract)).toBeNull();
   });
 
+  it("says which of its worker's requests take long, by name - each once; a list with anything else in it, or no list, left out", () => {
+    expect(acceptManifest({ ...good, long: ["conformers", "stereoisomers", "conformers"] })?.long).toEqual(["conformers", "stereoisomers"]);
+    // (none: a plugin that keeps one worker for all it is asked)
+    expect(acceptManifest({ ...good, long: [] })?.long).toEqual([]);
+    for (const long of ["conformers", ["Conformers"], ["conformers", 3], ["a b"], {}]) expect(acceptManifest({ ...good, long }), JSON.stringify(long)).not.toHaveProperty("long");
+    // (a plugin that runs nothing asks nothing)
+    const { environment: _e, ...data } = good;
+    expect(acceptManifest({ ...data, reads: [], kinds: [], long: ["run"] }) ?? {}).not.toHaveProperty("long");
+  });
+
   it("is read as data: what it is, what makes its environment, the kinds of file it knows and those it reads", () => {
     expect(acceptManifest(good)).toEqual(good);
     // (what it does not say, it has none of)

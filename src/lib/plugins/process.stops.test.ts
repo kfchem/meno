@@ -50,14 +50,13 @@ vi.mock("../pyEnv", () => ({
 
 const { workerOf, stopWorker, workerRunning } = await import("./process");
 
-const demo = { id: "demo", name: "Demo", profile: "plugin-demo", worker: "plugins/demo/1.0.0/worker.py" } as unknown as PythonPlugin;
+const demo = { id: "demo", name: "Demo", profile: "plugin-demo", worker: "plugins/demo/1.0.0/worker.py", roles: [], reads: [], writes: [] } as unknown as PythonPlugin;
 
 /** Lets the page's promises run on (no timer moves). */
 const ticks = async (n = 200) => {
   for (let i = 0; i < n; i++) await Promise.resolve();
 };
 const spawned = () => calls.filter((c) => c.cmd === "ext_spawn_sidecar").length;
-const killed = (id: string) => calls.some((c) => c.cmd === "ext_kill" && c.args.id === id);
 /** A worker saying its first line. */
 const ready = (id: string) => emit("ext:stdout", { id, line: JSON.stringify({ event: "ready", version: "1.0" }) });
 /** The exits emitted so far, heard now. */
@@ -117,21 +116,30 @@ describe("a plugin's worker, stopped and started again", () => {
     emit("ext:exit", { id: a.id });
     await ticks();
     const b = await started();
-    let failed = false;
-    a.reader.collect("energy", [], {}, {}, "", "done").catch(() => (failed = true));
-    return { b, failed: () => failed };
+    let answer: unknown = null;
+    void a.reader.collect("energy", [], {}, {}, "", "done").then((r) => (answer = r));
+    await ticks();
+    return { b, answer: () => answer };
   }
 
-  it("fails a question asked of a worker that has gone at once, not when its 120 s are out", async () => {
-    const { failed } = await askedAfterItWent();
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(failed()).toBe(true);
+  it("asks a question of a worker's client, asked after that worker went, of the one started in its place", async () => {
+    const { b, answer } = await askedAfterItWent();
+    const sent = calls.filter((c) => c.cmd === "ext_stdin");
+    expect(sent.map((c) => c.args.id)).toEqual([b.id]);
+    const q = JSON.parse(String(sent[0].args.data)) as { id: number };
+    emit("ext:stdout", { id: b.id, line: JSON.stringify({ id: q.id, ok: true, result: { entries: [] } }) });
+    await ticks();
+    expect(answer()).toEqual({ entries: [] });
   });
 
-  it("... and does not stop the worker that runs now when its time would have run out", async () => {
-    const { b } = await askedAfterItWent();
-    await vi.advanceTimersByTimeAsync(130_000);
-    expect(killed(b.id)).toBe(false);
+  it("... and fails one asked of a plugin taken away at once, starting nothing", async () => {
+    const a = await started();
+    await stopWorker("demo");
+    let said: string | null = null;
+    a.reader.collect("energy", [], {}, {}, "", "done").catch((e: Error) => (said = e.message));
+    await ticks();
+    expect(said).toBe("demo was taken away");
+    expect(spawned()).toBe(1);
   });
 
   it("fails the start of a worker that goes as it starts at once, saying why as it said - not when its 90 s are out", async () => {

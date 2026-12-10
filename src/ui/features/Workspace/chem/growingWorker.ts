@@ -8,7 +8,7 @@ import { Growing, roundTaken, type RoundSent, type ShownWith } from "./growing";
 import type { Conformers } from "../../../../lib/roles/client";
 
 type Asked =
-  | { kind: "start"; atoms: Conformers["atoms"]; bonds: Conformers["bonds"]; window: number; w: ShownWith }
+  | { kind: "start"; atoms: Conformers["atoms"]; bonds: Conformers["bonds"]; window: number; w: ShownWith; onto?: number[] }
   | { kind: "add"; round: RoundSent }
   | { kind: "shown"; more: { label: string; text: string }[] };
 
@@ -22,7 +22,7 @@ let growing: Growing | null = null;
 
 scope.onmessage = (e) => {
   try {
-    if (e.data.kind === "start") growing = new Growing(e.data.atoms, e.data.bonds, e.data.window, e.data.w);
+    if (e.data.kind === "start") growing = new Growing(e.data.atoms, e.data.bonds, e.data.window, e.data.w, e.data.onto);
     else if (e.data.kind === "add") {
       const { got, energies } = roundTaken(e.data.round);
       scope.postMessage({ kind: "added", fresh: growing ? growing.add(got, energies) : 0 });
