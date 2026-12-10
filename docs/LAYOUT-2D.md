@@ -200,7 +200,29 @@ they hang from.
   it runs through regular and outside it, the macrocycle running along the
   side of each that carries fewer groups where two are as long (the
   groups on that side face into the circle: a cyclodextrin's CH2OHs
-  inside, its secondary OHs out). One with chains between its
+  inside, its secondary OHs out). A tetrapyrrole - porphine, a
+  porphyrin, a chlorin such as chlorophyll's: four pyrroles, each with
+  its N on the ring of sixteen, each linked to the next by one atom - is
+  a square instead, by the maintainer's ruling: a pyrrole at each corner,
+  its N on the square's diagonal pointing in, as the N of a ring that
+  holds a metal are drawn (Brecher 2008, GR-4.2.7), and each link at the
+  middle of a side, one bond from the two carbons it joins: 131.6 degrees
+  at each link, and outside its pyrrole each carbon beside an N 123.2 on
+  the N's side and 128.8 on the other. A ring fused on at a link
+  (chlorophyll's ring E) is set
+  at the bottom, by the lower right corner; with none, the square stands
+  with the weight of the groups off its rings at the bottom (heme's two
+  propionic acids hang down). A metal given as an ion of its own
+  (chlorophyll's Mg2+, heme's Fe2+) is set at the middle of the four N,
+  and no bond is added to it. A side of six atoms or more off its rings,
+  with no ring of its own (chlorophyll's phytyl ester), is laid along its
+  longest path as a regular zigzag, every angle 120 degrees, on from its
+  first bond and its groups on its atoms' bisectors: of the two ways it
+  can start, those that bring nothing nearer the rest, cross nothing more
+  and keep each double bond along it cis or trans as it was, the one that
+  hangs furthest down. A tetrapyrrole whose N is bonded to anything
+  outside its pyrrole (a metal drawn with bonds) is laid as before. One
+  with chains between its
   rings (vancomycin's peptide) is a chain like any other macrocycle:
   where several run through the same ring, that ring is drawn first and
   each macrocycle is a zigzag from ring to ring, turning as a hexagon

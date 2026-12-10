@@ -32,6 +32,7 @@ import { keepsDoubles, macrocycleKeeping, macrocycleShapes, type RingDouble } fr
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
+import { tetrapyrroleLaid } from "./tetrapyrrole";
 
 /** Rings this size and over are macrocycles, drawn as a closed zigzag. */
 export const MACROCYCLE = 9;
@@ -623,7 +624,9 @@ function shortLinks(ring: number[], through: Set<number>): boolean {
  * out on its own, and stands in the macrocycle as one straight side from
  * where the macrocycle enters it to where it leaves; the macrocycle, so
  * shortened, is set round a circle, and each group hung on its side with
- * the rest of it outside. Returns the rings it placed, by index.
+ * the rest of it outside - except a tetrapyrrole's, which is a square with
+ * a pyrrole at each corner (`tetrapyrroleLaid`). Returns the rings it
+ * placed, by index.
  */
 function ringOfBlocks(
   mol: Molecule,
@@ -631,6 +634,9 @@ function ringOfBlocks(
   rings: number[][],
   pos: Map<number, Point>,
 ): number[] {
+  // (a tetrapyrrole's: a square, its pyrroles at the corners - `tetrapyrroleLaid`)
+  const square = tetrapyrroleLaid(mol, macro, rings, pos);
+  if (square) return square;
   const n = macro.length;
   const others = rings.map((_, i) => i).filter((i) => rings[i] !== macro);
   // groups: rings fused to each other
