@@ -311,7 +311,10 @@ alkylidenes =CHPh and =CH2, bound by a double bond. A label bonded to a
 metal binds it as the ligand does when it is expanded or written out: a
 neutral donor by a coordination bond from it (drawn, as before, as a plain
 line), an anionic one (acac's O, TsDPEN's sulfonamide N) by a bond, a pi
-system by a haptic bond to the star at its centre. A chiral ligand is
+system by a haptic bond to the star at its centre. Where it binds, it is
+neutral, its charge left to the bond drawn (acac's O, Cp*'s ring, dppf's
+iron and rings); a charge apart from where it binds is the ligand's own
+and kept: sSPhos is written with its sulfonate's O- and its Na+. A chiral ligand is
 given as one enantiomer, and named as one by its descriptor:
 (S,S)-DPEN, (R,R)-DPEN (see *Configurations* below). Each ligand's formula,
 and that each of its ring bonds is in a ring of five or six (cod's of
@@ -658,8 +661,11 @@ label on a metal that names a ligand bound in a complex - Cp, Cp*, allyl,
 cod, CO - is written out as bound (lib/chem/boundLigand): a pi system
 through all its atoms, by a multi-centre bond (ENDPTS, ATTACH=ALL) to a
 star at its centre, one for each of its pi systems (cod's two C=C); a
-neutral donor by a coordination bond. Read back, its Sgroup contracts to
-the label again, on its metal by one bond as it was drawn, the pi systems
+neutral donor by a coordination bond, written from the donor's atom, the
+one that lends its pair (PPh3's P, py's N), whichever way it was drawn.
+A coordination bond drawn between a metal and an atom of no metal is
+written from that atom so too; an arrow, as drawn. Read back, its Sgroup
+contracts to the label again, on its metal by one bond as it was drawn, the pi systems
 kept with it (the bonds out to its stars, `haptic`), so that it is written
 and made in 3D as before: a ferrocene drawn with Cp labels, saved and
 opened, is still a sandwich. A
@@ -668,6 +674,50 @@ an abbreviation Sgroup of its one star atom (V3000, which has no alias). An
 Rgroup, an atom list, a valence and a query hydrogen count go in their
 fields. V3000 lines longer than 80 characters are continued, as the format
 has it.
+
+A valence is stated (V2000's vvv, V3000's VAL) for each atom whose
+hydrogens a program reading the file would count otherwise than Meno does,
+so that it finds the hydrogens Meno counts and no more:
+
+- a tin, lead, aluminium, gallium, indium, thallium or bismuth atom, and
+  any metal: Meno gives these no hydrogens they are not drawn with, where
+  a reader may fill them to a valence of its own - Me3Sn-R read as
+  Me3SnH, Me2Al-R as Me2AlH, an ether's Mg as MgH2, a lone Na as NaH;
+- a carbon that lends its pair, to a metal or by an arrow - an NHC's, a
+  Fischer carbene's, CO's, an isocyanide's: Meno counts the pair two of
+  its valence, a reader none, and would read it as CH2;
+- a halogen of more than one bond, an iodine of two or four: Meno takes
+  it no further than its bonds, a reader on to a higher valence with an H;
+- a P, an S or an Se bonded to a metal: Meno chooses its valence by its
+  bonds to non-metals alone (a phosphine on Pd is P(III), no H), a reader
+  by all of them (P(V), with an H).
+
+The valence stated is the atom's bonds' orders as a reader sums them, and
+the hydrogens Meno counts: a single, double or triple bond its order; a
+coordination bond nothing at the atom that lends the pair, written first,
+and one at a metal it is written to, as a file's valence counts it there
+(cisplatin's Pt is stated 4: two bonds to Cl, two from its NH3). An atom
+whose valence or hydrogen count the drawing sets keeps it. Not stated: an
+O that an N, S or P lends its pair to by an arrow (an amine oxide drawn
+Me3N->O), which a reader would take, its valence stated, for a radical -
+the file leaves it as drawn. A molecule in 3D states the same, each H an
+atom. Opened in Meno again, a carbon so stated shows its symbol, as a
+carbon of any set valence but four does.
+
+Meno counts an atom's unpaired electrons as drawn: none unless a radical
+is drawn on it. A program reading the file may count some where none are
+drawn, and the file has no field to tell it otherwise: an atom whose
+bonds and hydrogens come to no valence the program knows for its element
+may have the rest counted as unpaired electrons, its valence stated or
+not (a radical is not read beside a stated valence). These are a tin,
+lead, aluminium, gallium or bismuth atom short of its usual valence
+(Me3Sn-R, SnCl2, Me2Al-R), an iodine of two or four bonds, the carbon of
+a carbene (an NHC's, a Fischer carbene's), a P, S or Se bonded by a
+plain bond to a metal (a phosphine on Pd, its P of four bonds), a metal
+drawn short of every bond it makes (an ether's Mg alone), an atom whose
+valence or hydrogens the drawing sets at an odd or short count (C[Se](C)C,
+a carbon of valence three), and an atom drawn alone (a carbon, an H, an
+Na). Their hydrogens are read as Meno counts them.
 
 A drawing with one arrow showing a reaction - a structure drawn near its
 tail or its point - is saved as an RXN file (*Save* to a name ending

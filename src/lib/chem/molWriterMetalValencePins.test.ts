@@ -47,6 +47,9 @@ describe("a P, S or Se bonded to a metal, as a MOL file says its valence", () =>
     expect(ofX(on("S", 0, { charge: -1 }), "S")).toEqual(["S1"]);
   });
 
+  // (the metal states its own valence too, molWriterStatedValence.test.ts: left out here)
+  const notMetal = (x: string) => /\d/.test(x) && !x.startsWith("Pd");
+
   it("in 3D, says it of a P whichever way its bond to the metal is listed", () => {
     const atoms = [
       { el: "P", x: 0, y: 0, z: 0 },
@@ -56,11 +59,11 @@ describe("a P, S or Se bonded to a metal, as a MOL file says its valence", () =>
       { el: "C", x: -0.8, y: 0, z: 1.5 },
     ];
     const bonds = [1, 2, 3, 4].map((j) => ({ a1: 0, a2: j, order: 1 }));
-    expect(valences(writeMolfile3d(atoms, bonds, { version: "V3000" })).filter((x) => /\d/.test(x))).toEqual(["P4"]);
-    expect(valences(writeMolfile3d(atoms, bonds.map((b) => ({ a1: b.a2, a2: b.a1, order: b.order })), { version: "V3000" })).filter((x) => /\d/.test(x))).toEqual(["P4"]);
+    expect(valences(writeMolfile3d(atoms, bonds, { version: "V3000" })).filter(notMetal)).toEqual(["P4"]);
+    expect(valences(writeMolfile3d(atoms, bonds.map((b) => ({ a1: b.a2, a2: b.a1, order: b.order })), { version: "V3000" })).filter(notMetal)).toEqual(["P4"]);
   });
 
-  it("in 3D, says it of no other element on a metal, and of a P on its coordination bond (type 9) by its own three bonds", () => {
+  it("in 3D, says it of no other non-metal on a metal, and of a P on its coordination bond (type 9) by its own three bonds", () => {
     const atoms = [
       { el: "Pd", x: 0, y: 0, z: 0 },
       { el: "N", x: 2, y: 0, z: 0 },
@@ -69,7 +72,7 @@ describe("a P, S or Se bonded to a metal, as a MOL file says its valence", () =>
       { el: "Cl", x: 0, y: -2, z: 0 },
     ];
     const bonds = [1, 2, 3, 4].map((j) => ({ a1: 0, a2: j, order: 1 }));
-    expect(valences(writeMolfile3d(atoms, bonds, { version: "V3000" })).filter((x) => /\d/.test(x))).toEqual([]);
+    expect(valences(writeMolfile3d(atoms, bonds, { version: "V3000" })).filter(notMetal)).toEqual([]);
     const phosphine = [
       { el: "Pd", x: 0, y: 0, z: 0 },
       { el: "P", x: 2.3, y: 0, z: 0 },
@@ -78,7 +81,7 @@ describe("a P, S or Se bonded to a metal, as a MOL file says its valence", () =>
       { el: "C", x: 3, y: 0, z: 1.5 },
     ];
     const coordination = [{ a1: 0, a2: 1, order: 9 }, ...[2, 3, 4].map((j) => ({ a1: 1, a2: j, order: 1 }))];
-    expect(valences(writeMolfile3d(phosphine, coordination, { version: "V3000" })).filter((x) => /\d/.test(x))).toEqual(["P3"]);
+    expect(valences(writeMolfile3d(phosphine, coordination, { version: "V3000" })).filter(notMetal)).toEqual(["P3"]);
   });
 });
 
