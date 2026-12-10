@@ -295,7 +295,10 @@ something is *open*: a configuration is missing there
 (lib/chem/perception/stereo/open `openIn`; lib/chem/identity `placesOpen`
 asks it by a drawing's atoms). It is one answer for every reader that asks
 whether a configuration is missing, and it is the structure's alone - how
-the drawing lies on the page does not enter it.
+the drawing lies on the page does not enter it. The drawing's reader asks
+it too, with nothing read, for which end a hashed or bold line belongs to:
+an end that is no place is not the line's (*A hashed or bold line read*,
+docs/EDITOR-2D.md).
 
 - **Only a candidate is a place** (lib/chem/perception/stereo/candidates):
   a centre, a double bond in no ring of seven atoms or fewer, an allene's
