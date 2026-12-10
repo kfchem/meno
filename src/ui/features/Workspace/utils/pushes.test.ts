@@ -4,7 +4,7 @@ import type { Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
 import { carriedShapes, endPlaces, lonePairsOn, partAt, pushShapes, pushTargetAt, tailOf } from "./pushes";
 import { layoutMolecule } from "../../../../lib/chem/layout2d";
-import { pushMeasures } from "../../../../lib/chem/pushArrow";
+import { pointAt, pushMeasures, pushStroke } from "../../../../lib/chem/pushArrow";
 import { styleOf, DEFAULT_STYLE_CHOICE } from "../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
@@ -194,5 +194,58 @@ describe("where an arrow being drawn goes", () => {
     expect(fromCharge.start.x).toBeGreaterThan(atoms[0].x);
     expect(fromCharge.start.y).toBeGreaterThan(atoms[0].y);
     expect(shape(true).dots).toHaveLength(2);
+  });
+
+  it("draws a C=O's arrow onto its O running into its head: no gap, no corner, bent the one way the curve is, where it was laid", () => {
+    // acetone: the C=O's two electrons onto the O, as the canvas lays them
+    const style = styleOf(DEFAULT_STYLE_CHOICE);
+    const B = NOMINAL_BOND_LENGTH;
+    const atoms = [
+      { id: 1, el: "C", x: 0, y: 0 },
+      { id: 2, el: "O", x: 0, y: B },
+      { id: 3, el: "C", x: -0.866 * B, y: -0.5 * B },
+      { id: 4, el: "C", x: 0.866 * B, y: -0.5 * B },
+    ];
+    const bonds: Model["bonds"] = [
+      { id: 10, a: 1, b: 2, order: 2 },
+      { id: 11, a: 1, b: 3, order: 1 },
+      { id: 12, a: 1, b: 4, order: 1 },
+    ];
+    const index = new Map(atoms.map((a, i) => [a.id, i]));
+    const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
+    const layout = layoutMolecule(atoms, layoutBonds(bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
+    const m = pushMeasures(style, B);
+    const [{ shape }] = pushShapes([{ id: 1, from: { bond: 10 }, to: { atom: 2 } }], atoms, bonds, layout, opts, opts.fontPx, m);
+    const { curve, head } = pushStroke(shape, false, m);
+    type P = { x: number; y: number };
+    const sub = (a: P, b: P) => ({ x: a.x - b.x, y: a.y - b.y });
+    const cross = (a: P, b: P) => a.x * b.y - a.y * b.x;
+    const bend = (c: readonly P[], t: number) => {
+      const u = 1 - t;
+      const d1 = { x: 3 * u * u * (c[1].x - c[0].x) + 6 * u * t * (c[2].x - c[1].x) + 3 * t * t * (c[3].x - c[2].x), y: 3 * u * u * (c[1].y - c[0].y) + 6 * u * t * (c[2].y - c[1].y) + 3 * t * t * (c[3].y - c[2].y) };
+      const d2 = { x: 6 * u * (c[2].x - 2 * c[1].x + c[0].x) + 6 * t * (c[3].x - 2 * c[2].x + c[1].x), y: 6 * u * (c[2].y - 2 * c[1].y + c[0].y) + 6 * t * (c[3].y - 2 * c[2].y + c[1].y) };
+      return cross(d1, d2) / Math.hypot(d1.x, d1.y) ** 3;
+    };
+    // (its ends where they were laid: the head's point on the arrow's end, the line from its start)
+    expect(head[0]).toEqual(shape.end);
+    expect(curve[0]).toEqual(shape.start);
+    // (the line ends on the middle of the head's back - 0.01 px at 400%, a bond 19.2 px at 100% - going the way the head points, within half a degree)
+    expect(Math.hypot(curve[3].x - head[2].x, curve[3].y - head[2].y)).toBeLessThan(0.01 / ((19.2 / B) * 4));
+    const way = sub(curve[3], curve[2]);
+    const axis = sub(head[0], { x: (head[1].x + head[3].x) / 2, y: (head[1].y + head[3].y) / 2 });
+    expect((Math.abs(Math.atan2(cross(way, axis), way.x * axis.x + way.y * axis.y)) * 180) / Math.PI).toBeLessThan(0.5);
+    // (bent the one way the laid curve is, right up to the head, and not much more sharply: no corner in its last stretch)
+    const own = [shape.start, shape.c1, shape.c2, shape.end];
+    const bends = Array.from({ length: 201 }, (_, i) => bend(curve, i / 200));
+    const ownBends = Array.from({ length: 201 }, (_, i) => bend(own, i / 200));
+    expect(new Set(bends.map(Math.sign)).size).toBe(1);
+    expect(Math.sign(bends[0])).toBe(Math.sign(ownBends[0]));
+    expect(Math.max(...bends.map(Math.abs))).toBeLessThan(1.5 * Math.max(...ownBends.map(Math.abs)));
+    // (and where it was laid: within a twentieth of a bond of the laid curve all along)
+    const laid = Array.from({ length: 801 }, (_, i) => pointAt(shape, i / 800));
+    for (let i = 0; i <= 100; i++) {
+      const p = pointAt({ start: curve[0], c1: curve[1], c2: curve[2], end: curve[3] }, i / 100);
+      expect(Math.min(...laid.map((q) => Math.hypot(q.x - p.x, q.y - p.y)))).toBeLessThan(0.05 * B);
+    }
   });
 });
