@@ -651,7 +651,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
     if (either[a] || !g.labelled?.[a] || !((g.hydrogens?.[a] ?? 0) > 0) || g.elements?.[a] === "C" || !neighbours[a].length) return [];
     const side = g.sides?.[a] ?? (g.reads?.[a] && readsEitherWay(g, a, neighbours) ? g.reads[a] : undefined);
     const w = hydrogenWritten(hydrogenSpot(neighbours[a].map((b) => way(a, b)), side), g.hydrogens![a]);
-    return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L }];
+    return [{ x: g.x[a] + w.x * L, y: g.y[a] + w.y * L, count: w.count }];
   });
   const names = g.elements?.some((e) => isName(e)) ? [...namesLaid({ x: g.x, y: g.y, edges: g.edges, elements: g.elements, hydrogens: g.hydrogens, ...(g.sides ? { sides: g.sides } : {}), ...(g.reads ? { reads: g.reads } : {}) }, L).values()].map((v) => v.box) : [];
   const runsInto = (a: number, side: "left" | "right") => {
@@ -661,7 +661,7 @@ export function readingsChosen(g: Geometry): ("left" | "right" | undefined)[] {
     for (let b = 0; b < g.x.length; b++) {
       if (b !== a && hydrogenRunsInto({ x: (g.x[b] - h.x) / L, y: (g.y[b] - h.y) / L }, !!g.labelled?.[b], w.count)) count++;
     }
-    for (const o of spots) if (Math.abs(h.x - o.x) < 0.6 * L && Math.abs(h.y - o.y) < 0.55 * L) count++;
+    for (const o of spots) if (hydrogensMeet({ x: h.x / L, y: h.y / L, count: w.count }, { x: o.x / L, y: o.y / L, count: o.count })) count++;
     for (const [p, q] of g.edges) {
       if (p !== a && q !== a && pointToSegment(h.x, h.y, g.x[p], g.y[p], g.x[q], g.y[q]) < 0.3 * L) count++;
     }
@@ -689,6 +689,16 @@ export function hydrogenRunsInto(d: { x: number; y: number }, labelled: boolean,
   const right = count ? w + 0.3 : w;
   const down = count ? t + 0.1 : t;
   return d.x > -w && d.x < right && d.y > -down && d.y < t;
+}
+
+/**
+ * Whether two labels' H's, where the drawing writes them (`hydrogenWritten`: each from its atom, in bond lengths, and whether its
+ * count follows it), run into each other: as an H runs into another label's symbol (`hydrogenRunsInto`) - side by side a word's
+ * space, 0.8 of a bond, or NH HN reads as one word (bacitracin's peptide NH beside its histidine's imidazole HN), one over the
+ * other a sliver of paper - each with its own count after it.
+ */
+export function hydrogensMeet(h: { x: number; y: number; count: boolean }, o: { x: number; y: number; count: boolean }): boolean {
+  return hydrogenRunsInto({ x: o.x - h.x, y: o.y - h.y }, true, h.count) || hydrogenRunsInto({ x: h.x - o.x, y: h.y - o.y }, true, o.count);
 }
 
 function segmentsCross(
@@ -1364,7 +1374,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
         if (hydrogenRunsInto({ x: (x[b] - h.x) / L, y: (y[b] - h.y) / L }, g.labelled[b], h.count)) crowded = true;
       }
       for (const o of spots.slice(i + 1)) {
-        if (Math.abs(h.x - o.x) < 0.6 * L && Math.abs(h.y - o.y) < 0.55 * L) crowded = true;
+        if (hydrogensMeet({ x: h.x / L, y: h.y / L, count: h.count }, { x: o.x / L, y: o.y / L, count: o.count })) crowded = true;
       }
       for (const [p, q] of edges) {
         if (crowded) break;

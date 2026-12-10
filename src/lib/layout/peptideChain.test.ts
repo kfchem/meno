@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import benchmark from "../../../scripts/layout/molecules.json";
-import { forgetLaidOut, layout2D, type Layout2D } from "./engine";
-import { bisectorMisses } from "./metrics";
+import { forgetLaidOut, layout2D, measureLaidOut, OPENED_TO, type Layout2D } from "./engine";
+import { bisectorMisses, trigonalBends } from "./metrics";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A peptide's main chain laid as a regular zigzag, level, its N end on the left - every bond along it 30 degrees above or below level
@@ -29,6 +29,19 @@ const misses = (input: ReturnType<typeof fromSmiles>, out: Layout2D) =>
     orders: input.bonds.map((b) => b.order),
     elements: input.atoms.map((a) => a.el),
   }).atoms;
+
+/** The trigonal instrument's readings on a drawing. */
+const bends = (input: ReturnType<typeof fromSmiles>, out: Layout2D) =>
+  trigonalBends({
+    x: out.x,
+    y: out.y,
+    edges: input.bonds.map((b) => [b.a, b.b] as [number, number]),
+    orders: input.bonds.map((b) => b.order),
+    elements: input.atoms.map((a) => a.el),
+  }).atoms;
+
+/** The angle at `a` between its bonds to `p` and `q`, in degrees, 0 to 180. */
+const angleAt = (out: Layout2D, a: number, p: number, q: number) => Math.abs(((direction(out, a, p) - direction(out, a, q) + 540) % 360) - 180);
 
 /** The atoms each centre's marks go to, as [centre, atom] (-1 for a drawn H). */
 const marked = (out: Layout2D) => out.wedges.map((w) => [w.from, w.to]);
@@ -169,4 +182,47 @@ describe("an amino acid alone", () => {
     // (C1C[C@H](NC1)C(=O)O: C-alpha 2, carboxyl C 5)
     expect(marked(laid(smilesOf("L-Proline")).out)).toEqual([[2, 5]]);
   });
+});
+
+describe("a cyclic peptide's angles and labels", () => {
+  it("sets gramicidin S's phenylalanines' bonds out on their bisectors, each CH2 opened to 150 degrees to make room", () => {
+    // (the right-hand phenylalanine: CH2 57, its phenyl's ipso carbon 58, ring 59 and 63, alpha carbon 31; the left-hand one: alpha
+    // carbon 8 on the ring, its ring bonds to 7 and 9, CH2 75, ipso carbon 76)
+    const { input, out } = laid(smilesOf("Gramicidin S"));
+    const off = misses(input, out).filter((m) => m.by > 0.5).map((m) => m.atom);
+    expect(off).not.toContain(58);
+    expect(off).not.toContain(8);
+    expect(off).not.toContain(76);
+    expect(angleAt(out, 57, 31, 58)).toBeCloseTo((OPENED_TO * 180) / Math.PI, 6);
+    expect(angleAt(out, 75, 8, 76)).toBeCloseTo(150, 6);
+    expect(angleAt(out, 58, 57, 59)).toBeCloseTo(120, 6);
+    expect(angleAt(out, 58, 57, 63)).toBeCloseTo(120, 6);
+  }, 30_000);
+
+  it("lays teixobactin's and polymyxin B1's main chains level, every bond along them 30 degrees above or below", () => {
+    // (each main chain from its N end, by `levelChainOf`: teixobactin's from its N-methylphenylalanine's N, polymyxin's from its
+    // acylated diaminobutyrate's N)
+    const teixobactin = [85, 77, 75, 74, 69, 67, 66, 63, 61, 60, 54, 52, 51, 46, 44, 43, 38, 36, 35, 32, 30, 29];
+    const polymyxin = [10, 11, 15, 17, 18, 22, 24, 25, 29, 31];
+    for (const [name, chain] of [["Teixobactin", teixobactin], ["Polymyxin B1", polymyxin]] as const) {
+      const { out } = laid(smilesOf(name));
+      const ways = chain.slice(1).map((b, i) => direction(out, chain[i], b));
+      // (to the tenth of a degree the piece is turned by in setting it square: nearly 3 degrees off before)
+      ways.forEach((w, i) => expect(Math.abs(Math.abs(w) - 30), `${name} bond ${i}`).toBeLessThan(0.15));
+      ways.slice(1).forEach((w, i) => expect(Math.sign(w), `${name} bond ${i + 1}`).toBe(-Math.sign(ways[i])));
+    }
+  }, 30_000);
+
+  it("writes no H of bacitracin A's labels into another label or its H: its imidazole turned over, its CH2 opened", () => {
+    // (the peptide N 15 and the histidine's imidazole NH 92 read NHHN side by side; the imidazole - 88 on its CH2 87, 89, 90, 91, 92 -
+    // is turned over about its bond in, its NH on the far side, and turned a little about its CH2, the angle there opened, no
+    // further than `OPENED_TO`; the aspartate beside it - its CH2 83, its acid's carbon 84 - is left at 120 degrees)
+    const { input, out } = laid(smilesOf("Bacitracin A"));
+    expect(measureLaidOut(input, out).hydrogensInTheWay).toBe(0);
+    expect(out.x[92]).toBeGreaterThan(out.x[88]);
+    expect(angleAt(out, 87, 12, 88)).toBeGreaterThan(121);
+    expect(angleAt(out, 87, 12, 88)).toBeLessThanOrEqual((OPENED_TO * 180) / Math.PI + 1e-6);
+    expect(bends(input, out).filter((b) => b.by > 0.5).map((b) => b.atom)).not.toContain(84);
+    expect(angleAt(out, 83, 16, 84)).toBeCloseTo(120, 6);
+  }, 30_000);
 });
