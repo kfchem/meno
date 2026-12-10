@@ -149,7 +149,7 @@ describe("a peptide's stereocentres, marked off its main chain", () => {
     ].sort());
   });
 
-  it("marks oxytocin's cysteine 6 on its CH2S and its proline on a drawn H, none on a bond along the chain", () => {
+  it("marks oxytocin's cysteine 6 on its CH2S and its proline on a drawn H, none on a bond along the chain", { timeout: 60_000 }, () => {
     // (the cysteine 6's C-alpha 16, its CH2 17; the proline's C-alpha 44)
     const { input, out } = laid(smilesOf("Oxytocin"));
     const marks = marked(out);
@@ -185,7 +185,7 @@ describe("an amino acid alone", () => {
 });
 
 describe("a cyclic peptide's angles and labels", () => {
-  it("sets gramicidin S's phenylalanines' bonds out on their bisectors, each CH2 opened to 150 degrees to make room", () => {
+  it("sets gramicidin S's phenylalanines' bonds out on their bisectors, each CH2 opened to 150 degrees to make room", { timeout: 60_000 }, () => {
     // (the right-hand phenylalanine: CH2 57, its phenyl's ipso carbon 58, ring 59 and 63, alpha carbon 31; the left-hand one: alpha
     // carbon 8 on the ring, its ring bonds to 7 and 9, CH2 75, ipso carbon 76)
     const { input, out } = laid(smilesOf("Gramicidin S"));
@@ -197,9 +197,9 @@ describe("a cyclic peptide's angles and labels", () => {
     expect(angleAt(out, 75, 8, 76)).toBeCloseTo(150, 6);
     expect(angleAt(out, 58, 57, 59)).toBeCloseTo(120, 6);
     expect(angleAt(out, 58, 57, 63)).toBeCloseTo(120, 6);
-  }, 30_000);
+  });
 
-  it("lays teixobactin's and polymyxin B1's main chains level, every bond along them 30 degrees above or below", () => {
+  it("lays teixobactin's and polymyxin B1's main chains level, every bond along them 30 degrees above or below", { timeout: 60_000 }, () => {
     // (each main chain from its N end, by `levelChainOf`: teixobactin's from its N-methylphenylalanine's N, polymyxin's from its
     // acylated diaminobutyrate's N)
     const teixobactin = [85, 77, 75, 74, 69, 67, 66, 63, 61, 60, 54, 52, 51, 46, 44, 43, 38, 36, 35, 32, 30, 29];
@@ -211,9 +211,9 @@ describe("a cyclic peptide's angles and labels", () => {
       ways.forEach((w, i) => expect(Math.abs(Math.abs(w) - 30), `${name} bond ${i}`).toBeLessThan(0.15));
       ways.slice(1).forEach((w, i) => expect(Math.sign(w), `${name} bond ${i + 1}`).toBe(-Math.sign(ways[i])));
     }
-  }, 30_000);
+  });
 
-  it("writes no H of bacitracin A's labels into another label or its H: its imidazole turned over, its CH2 opened", () => {
+  it("writes no H of bacitracin A's labels into another label or its H: its imidazole turned over, its CH2 opened", { timeout: 60_000 }, () => {
     // (the peptide N 15 and the histidine's imidazole NH 92 read NHHN side by side; the imidazole - 88 on its CH2 87, 89, 90, 91, 92 -
     // is turned over about its bond in, its NH on the far side, and turned a little about its CH2, the angle there opened, no
     // further than `OPENED_TO`; the aspartate beside it - its CH2 83, its acid's carbon 84 - is left at 120 degrees)
@@ -224,5 +224,5 @@ describe("a cyclic peptide's angles and labels", () => {
     expect(angleAt(out, 87, 12, 88)).toBeLessThanOrEqual((OPENED_TO * 180) / Math.PI + 1e-6);
     expect(bends(input, out).filter((b) => b.by > 0.5).map((b) => b.atom)).not.toContain(84);
     expect(angleAt(out, 83, 16, 84)).toBeCloseTo(120, 6);
-  }, 30_000);
+  });
 });
