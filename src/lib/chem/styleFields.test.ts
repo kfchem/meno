@@ -31,6 +31,7 @@ const EVERY_SETTING: (keyof DrawingStyle)[] = [
   "hashStartOffset",
   "labelBaseline",
   "reactionArrowThickness",
+  "linkArrowColor",
 ];
 
 describe("the settings list", () => {
@@ -55,10 +56,13 @@ describe("the settings list", () => {
     expect(optional.sort()).toEqual([
       "hashStartOffset",
       "labelBaseline",
+      "linkArrowColor",
       "reactionArrowThickness",
       "tripleGap",
       "wedgeBroadEnd",
     ]);
+    // (an arrow between atoms in the bonds' ink, unless the style gives them their own)
+    expect(automaticValue("linkArrowColor", ACS_1996)).toBe(ACS_1996.bondColor);
     expect(automaticValue("tripleGap", ACS_1996)).toEqual(ACS_1996.doubleGap);
     expect(automaticValue("hashStartOffset", ACS_1996)).toEqual(ACS_1996.hashInterval);
     expect(automaticValue("reactionArrowThickness", ACS_1996)).toEqual(ACS_1996.lineThickness);

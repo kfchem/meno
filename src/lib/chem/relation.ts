@@ -1,8 +1,10 @@
 /**
  * A relation: something on a page that ties things of the drawing together, each by a reference (lib/chem/reference, docs/REFERENCES.md).
- * One kind so far: an electron-pushing arrow (`electrons`), from where electrons leave - a lone pair on an atom, or a bond - to where they
- * go - an atom, a bond, or the gap between two atoms where a bond forms. Its two ends are references; of the rest, only what the chemist
- * chose is kept (`RelationShape`) - the curve itself is never kept, but laid by Meno's rule each time it is drawn (lib/chem/pushArrow).
+ * Two kinds: an electron-pushing arrow (`electrons`), from where electrons leave - a lone pair on an atom, or a bond - to where they
+ * go - an atom, a bond, or the gap between two atoms where a bond forms; and an arrow between atoms (`link`), tying one atom - or the
+ * H written in its label - to another, with no meaning of its own: what it says is the chemist's. Its two ends are references; of the
+ * rest, only what the chemist chose is kept (`RelationShape`) - the curve itself is never kept, but laid by Meno's rule each time it is
+ * drawn (lib/chem/pushArrow, lib/chem/relationArrow).
  *
  * How its ends are kept through an edit, an atom dropped onto another and a copy is the reference's own (`endsSettled`, `refsCopied`).
  * Pure: no DOM, no Tauri, no network.
@@ -10,15 +12,33 @@
 import type { PushBend } from "./pushArrow";
 import { endsSettled, refAtoms, refOfData, refsCopied, sameRef, type Ref, type RefPage } from "./reference";
 
-/** What a relation means: `electrons`, an electron-pushing arrow - a pair of electrons, or one (`RelationShape.half`). */
-export type RelationKind = "electrons";
+/**
+ * What a relation is: `electrons`, an electron-pushing arrow - a pair of electrons, or one (`RelationShape.half`); `link`, an arrow
+ * between two atoms, which says nothing by itself.
+ */
+export type RelationKind = "electrons" | "link";
+
+/** How an arrow between atoms' heads are drawn: `open`, two short strokes in a V that its line runs into; `filled`, as an electron-pushing arrow's. */
+export type LinkHead = "open" | "filled";
 
 /**
- * What of a relation the chemist chose, and Meno keeps: its head half - a fishhook, one electron - or full; where its curve is bent
- * by hand (lib/chem/pushArrow `PushBend`; unset, as Meno bends it); a lone pair's dots left off its tail (`noPair`); and, from an atom
- * with a negative charge, its tail at a lone pair rather than at the charge's mark (`fromPair`).
+ * What of a relation the chemist chose, and Meno keeps. An electron-pushing arrow's: its head half - a fishhook, one electron - or
+ * full; where its curve is bent by hand (lib/chem/pushArrow `PushBend`; unset, as Meno bends it); a lone pair's dots left off its tail
+ * (`noPair`); and, from an atom with a negative charge, its tail at a lone pair rather than at the charge's mark (`fromPair`). An arrow
+ * between atoms': which of its ends have a head (`heads`, its first end's and its second's; unset, both), how they are drawn (`head`;
+ * unset, open), its line in dashes (`dash`), and the side of the line from its first end to its second its arc stands on, where the
+ * chemist chose one (`side`: 1 its left, -1 its right; unset, as Meno lays it).
  */
-export type RelationShape = { half?: true; bend?: PushBend; noPair?: true; fromPair?: true };
+export type RelationShape = {
+  half?: true;
+  bend?: PushBend;
+  noPair?: true;
+  fromPair?: true;
+  heads?: readonly [boolean, boolean];
+  head?: LinkHead;
+  dash?: true;
+  side?: 1 | -1;
+};
 
 /**
  * A relation on the page: its id among the page's relations, its kind, its ends - an electron-pushing arrow's two, where it leaves and
@@ -31,9 +51,11 @@ export function electronsEnd(r: Ref): boolean {
   return ("atom" in r && !r.h) || "bond" in r || "gap" in r;
 }
 
-/** Whether a relation's ends are as its kind takes them: an electron-pushing arrow's, two - each an atom, a bond or a gap - not the same. */
+/** Whether a relation's ends are as its kind takes them: two, not the same - an electron-pushing arrow's each an atom, a bond or a gap; an arrow between atoms' each an atom or the H's written in its label, of two atoms. */
 export function endsTaken(kind: RelationKind, ends: readonly Ref[]): boolean {
-  return kind === "electrons" && ends.length === 2 && ends.every(electronsEnd) && !sameRef(ends[0], ends[1]);
+  if (ends.length !== 2 || sameRef(ends[0], ends[1])) return false;
+  if (kind === "electrons") return ends.every(electronsEnd);
+  return kind === "link" && "atom" in ends[0] && "atom" in ends[1] && ends[0].atom !== ends[1].atom;
 }
 
 /** The atoms a relation's ends stand on, as the page is now - each end's, in order (`refAtoms`) - or null where any end names nothing there. */
@@ -56,7 +78,8 @@ export function relationsSettled(relations: readonly Relation[], before: RefPage
   let changed = false;
   const out = relations.flatMap((r) => {
     const ends = endsSettled(r.ends, before, after, merged);
-    if (!ends) {
+    // (gone too where its ends are no longer as its kind takes them: an arrow between atoms whose two atoms became one)
+    if (!ends || !endsTaken(r.kind, ends)) {
       changed = true;
       return [];
     }
@@ -92,23 +115,59 @@ export function relationRead(v: unknown): Relation | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
   const r = v as { id?: unknown; kind?: unknown; ends?: unknown; shape?: unknown; color?: unknown };
   // (its id any number: a page numbers what it opens or takes in again, from its own counter)
-  if (!isNum(r.id) || r.kind !== "electrons" || !Array.isArray(r.ends)) return null;
+  if (!isNum(r.id) || (r.kind !== "electrons" && r.kind !== "link") || !Array.isArray(r.ends)) return null;
   const ends = r.ends.map(refOfData);
   if (ends.some((e) => !e) || !endsTaken(r.kind, ends as Ref[])) return null;
-  const s = (typeof r.shape === "object" && r.shape !== null ? r.shape : {}) as { half?: unknown; bend?: { along?: unknown; out?: unknown } | null; noPair?: unknown; fromPair?: unknown };
-  const bend = s.bend && isNum(s.bend.along) && isNum(s.bend.out) && Math.abs(s.bend.along) < 10 && Math.abs(s.bend.out) < 10 ? { along: s.bend.along, out: s.bend.out } : undefined;
-  const shape: RelationShape = { ...(s.half === true ? { half: true } : {}), ...(bend ? { bend } : {}), ...(s.noPair === true ? { noPair: true } : {}), ...(s.fromPair === true ? { fromPair: true } : {}) };
+  const s = (typeof r.shape === "object" && r.shape !== null ? r.shape : {}) as {
+    half?: unknown;
+    bend?: { along?: unknown; out?: unknown } | null;
+    noPair?: unknown;
+    fromPair?: unknown;
+    heads?: unknown;
+    head?: unknown;
+    dash?: unknown;
+    side?: unknown;
+  };
+  let shape: RelationShape;
+  if (r.kind === "electrons") {
+    const bend = s.bend && isNum(s.bend.along) && isNum(s.bend.out) && Math.abs(s.bend.along) < 10 && Math.abs(s.bend.out) < 10 ? { along: s.bend.along, out: s.bend.out } : undefined;
+    shape = { ...(s.half === true ? { half: true } : {}), ...(bend ? { bend } : {}), ...(s.noPair === true ? { noPair: true } : {}), ...(s.fromPair === true ? { fromPair: true } : {}) };
+  } else {
+    const heads = Array.isArray(s.heads) && s.heads.length === 2 && s.heads.every((h) => typeof h === "boolean") ? ([s.heads[0], s.heads[1]] as const) : undefined;
+    shape = {
+      // (both heads, as it is unset, not written)
+      ...(heads && !(heads[0] && heads[1]) ? { heads } : {}),
+      ...(s.head === "filled" ? { head: "filled" as const } : {}),
+      ...(s.dash === true ? { dash: true } : {}),
+      ...(s.side === 1 || s.side === -1 ? { side: s.side } : {}),
+    };
+  }
   return { id: r.id, kind: r.kind, ends: ends as Ref[], ...(Object.keys(shape).length ? { shape } : {}), ...(isColour(r.color) ? { color: r.color } : {}) };
 }
 
-const electronsKept = new WeakMap<readonly Relation[], readonly Relation[]>();
+const kindsKept: Record<RelationKind, WeakMap<readonly Relation[], readonly Relation[]>> = { electrons: new WeakMap(), link: new WeakMap() };
+
+/** A page's relations of one kind: the same list for the same relations - the list itself, where every one is of it. */
+function ofKind(relations: readonly Relation[], kind: RelationKind): readonly Relation[] {
+  let kept = kindsKept[kind].get(relations);
+  if (!kept) {
+    kept = relations.every((r) => r.kind === kind) ? relations : relations.filter((r) => r.kind === kind);
+    kindsKept[kind].set(relations, kept);
+  }
+  return kept;
+}
 
 /** A page's electron-pushing arrows, of its relations: the same list for the same relations - the list itself, where every one is one. */
 export function electronArrows(relations: readonly Relation[]): readonly Relation[] {
-  let kept = electronsKept.get(relations);
-  if (!kept) {
-    kept = relations.every((r) => r.kind === "electrons") ? relations : relations.filter((r) => r.kind === "electrons");
-    electronsKept.set(relations, kept);
-  }
-  return kept;
+  return ofKind(relations, "electrons");
+}
+
+/** A page's arrows between atoms, of its relations: the same list for the same relations. */
+export function linkArrows(relations: readonly Relation[]): readonly Relation[] {
+  return ofKind(relations, "link");
+}
+
+/** Which ends of an arrow between atoms have a head: its first's and its second's - both, unless it says otherwise. */
+export function linkHeads(r: Pick<Relation, "shape">): readonly [boolean, boolean] {
+  return r.shape?.heads ?? [true, true];
 }

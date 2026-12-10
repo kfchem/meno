@@ -590,6 +590,14 @@ function bendAt(c: Cubic, t: number): number {
 }
 
 /**
+ * How a head is drawn: an electron-pushing arrow's - filled, `full`, or a
+ * fishhook's one barb, `half` - or `open`: two short strokes in a V, as wide
+ * as the line, that the line runs into (an arrow between atoms',
+ * lib/chem/relationArrow).
+ */
+export type HeadDraw = "full" | "half" | "open";
+
+/**
  * An arrow as every drawing of it has it - the canvas's outlines and a
  * picture's curve alike - its head and its line, meeting in one place.
  *
@@ -598,27 +606,38 @@ function bendAt(c: Cubic, t: number): number {
  * the head points from there to its point - along the curve's last
  * stretch, so that it sits on the curve as a chemist draws it. It is barbed
  * as the style draws it: full, or (`half`) the one side of it on the outside
- * of the curve, as a fishhook is drawn.
+ * of the curve, as a fishhook is drawn. Open, its two strokes leave its point
+ * either side of its axis, as long and as far apart as a full head's barbs,
+ * and the middle it is drawn from is where their inner edges meet.
  *
  * The line is the curve up to the head's back, its last control point
  * turned onto the head's axis - set as far out along it as keeps the line
  * bending, where it meets the head, as sharply as the curve bends there. So
  * it ends on the middle of the head's back going the way the head points,
  * with no gap and no corner, and bends the one way the curve bends right up
- * to it; its start, and the way it leaves its start, are the curve's.
+ * to it; its start, and the way it leaves its start, are the curve's. Into an
+ * open head it runs to where the strokes' inner edges meet: its end, square or
+ * round, lies wholly within the strokes, so that no paper shows between them.
+ *
+ * The head is no longer than `share` of the curve, nor than `most` where that is given.
  */
-function pushParts(shape: PushShape, half: boolean, m: PushMeasures): { line: Cubic; head: P[] } {
+function pushParts(shape: Cubic, draw: HeadDraw, m: PushMeasures, share = 0.42, most = Infinity): { line: Cubic; head: P[] } {
   const t = Math.max(0, m.thickness / 2);
   const n = 64;
   const pts = along(shape, n);
   let total = 0;
   for (let i = 1; i <= n; i++) total += len(sub(pts[i], pts[i - 1]));
   // (the head no longer than a little under half the arrow)
-  const h = Math.max(0, Math.min(m.headLength, total * 0.42));
+  const h = Math.max(0, Math.min(m.headLength, total * share, most));
+  const w = Math.max(m.headWidth / 2, t);
+  // (open: its strokes as wide as the line, at the angle a full head's barbs leave its point - where they meet inside, the
+  // middle of its back; a head too small for strokes that wide drawn full)
+  const sin = Math.sin(Math.atan2(w, Math.max(h, 1e-12)));
+  const open = draw === "open" && h > 0 && (2 * t) / sin < 0.6 * h;
   const inset = Math.max(0, Math.min(0.6, m.headInset));
   const e = shape.end;
   // (how far the middle of the head's back is from its point)
-  const reach = h * (1 - inset);
+  const reach = open ? (2 * t) / sin : h * (draw === "open" ? 1 : 1 - inset);
   // where along the curve the head's back is: the last place as far as that from the point - found among the steps,
   // then halved down to; or, the curve nowhere so far from it, the place farthest from it
   let k = n;
@@ -642,7 +661,6 @@ function pushParts(shape: PushShape, half: boolean, m: PushMeasures): { line: Cu
   const scale = len(sub(shape.c1, shape.start)) + len(sub(shape.c2, shape.c1)) + len(sub(e, shape.c2));
   const heading = len(sub(e, part.end)) > 1e-9 * scale ? unit(sub(e, part.end)) : endWay(shape);
   const base = sub(e, mul(heading, h));
-  const w = Math.max(m.headWidth / 2, t);
   const across = left(heading);
   // (the middle of its back, drawn in toward its point: on the curve, where the curve is that far from the point)
   const notch = sub(e, mul(heading, reach));
@@ -652,15 +670,129 @@ function pushParts(shape: PushShape, half: boolean, m: PushMeasures): { line: Cu
   const bend = bendAt(shape, at);
   const lean = cross(sub(notch, part.c1), heading);
   const leg = bend * lean > 0 ? Math.max(own / 2, Math.min(own * 2, Math.sqrt(((2 / 3) * lean) / bend))) : own;
+  const line = { start: shape.start, c1: part.c1, c2: sub(notch, mul(heading, leg)), end: notch };
+  if (open) {
+    // (each stroke's outer edge from the point to a barb's end; its inner edge as far in as the line is wide, square to it)
+    const cos = Math.cos(Math.atan2(w, h));
+    const inLeft = sub(add(base, mul(across, w)), mul(add(mul(heading, sin), mul(across, cos)), 2 * t));
+    const inRight = sub(sub(base, mul(across, w)), mul(sub(mul(heading, sin), mul(across, cos)), 2 * t));
+    return { line, head: [e, add(base, mul(across, w)), inLeft, notch, inRight, sub(base, mul(across, w))] };
+  }
+  if (draw !== "half") return { line, head: [e, add(base, mul(across, w)), notch, sub(base, mul(across, w))] };
   // (the outside of the curve: away from the way it turns from its own way at the head's back into the head's - or,
   // coming in straight, the side its middle stands, seen from the middle of its ends)
   const turning = cross(sub(part.end, part.c2), heading);
   const turns = Math.abs(turning) > 1e-9 * own;
   const outside = (turns ? turning < 0 : dot(sub(pointAt(shape, 0.5), mid(shape.start, e)), across) >= 0) ? across : mul(across, -1);
-  const head = half
-    ? [e, add(base, mul(outside, w)), add(notch, mul(outside, -t)), sub(e, mul(heading, t * 2))]
-    : [e, add(base, mul(across, w)), notch, sub(base, mul(across, w))];
-  return { line: { start: shape.start, c1: part.c1, c2: sub(notch, mul(heading, leg)), end: notch }, head };
+  return { line, head: [e, add(base, mul(outside, w)), add(notch, mul(outside, -t)), sub(e, mul(heading, t * 2))] };
+}
+
+/** A cubic run the other way: from its end to its start. */
+function reversed(c: Cubic): Cubic {
+  return { start: c.end, c1: c.c2, c2: c.c1, end: c.start };
+}
+
+/** How long a cubic is, along itself. */
+function lengthOf(c: Cubic, n = 64): number {
+  const pts = along(c, n);
+  let total = 0;
+  for (let i = 1; i <= n; i++) total += len(sub(pts[i], pts[i - 1]));
+  return total;
+}
+
+/** The part of a cubic between `a` and `b` along it (0 <= a < b <= 1), as a cubic of its own. */
+function partBetween(c: Cubic, a: number, b: number): Cubic {
+  const first = firstPart(c, b);
+  return b > 1e-12 ? reversed(firstPart(reversed(first), 1 - a / b)) : first;
+}
+
+/**
+ * A line's outline, `t` either side of it, square to it all along - round
+ * about its ends where `round`.
+ */
+function lineOutline(line: Cubic, t: number, round: { start: boolean; end: boolean }): P[] {
+  const n = 64;
+  const sides = Array.from({ length: n + 1 }, (_, i) => {
+    const p = pointAt(line, i / n);
+    const nn = left(wayAt(line, i / n));
+    return { l: add(p, mul(nn, t)), r: sub(p, mul(nn, t)) };
+  });
+  // (round about an end: from the side `from` of it, round the way `way` out of it, to the other side)
+  const cap = (at: P, from: P, way: P): P[] => {
+    const a0 = Math.atan2(from.y, from.x);
+    const turn = cross(from, way) >= 0 ? 1 : -1;
+    return Array.from({ length: 11 }, (_, i) => add(at, { x: t * Math.cos(a0 + turn * ((i + 1) / 12) * Math.PI), y: t * Math.sin(a0 + turn * ((i + 1) / 12) * Math.PI) }));
+  };
+  const first = wayAt(line, 0);
+  const last = wayAt(line, 1);
+  return [
+    ...sides.map((q) => q.l),
+    ...(round.end ? cap(line.end, left(last), last) : []),
+    ...sides.map((q) => q.r).reverse(),
+    ...(round.start ? cap(line.start, mul(left(first), -1), mul(first, -1)) : []),
+  ];
+}
+
+/**
+ * An arrow between atoms as every drawing of it has it (lib/chem/relationArrow): its line, and a head at each end
+ * `heads` gives one - each as `pushParts` meets a head to its line, no head longer than a little under half the arrow,
+ * nor, with two, than three tenths of it - open or filled.
+ */
+export function linkParts(shape: Cubic, heads: readonly [boolean, boolean], draw: "open" | "full", m: PushMeasures): { line: Cubic; heads: P[][] } {
+  const most = lengthOf(shape) * (heads[0] && heads[1] ? 0.3 : 0.42);
+  let line: Cubic = shape;
+  const out: P[][] = [];
+  if (heads[1]) {
+    const r = pushParts(line, draw, m, 1, most);
+    line = r.line;
+    out.push(r.head);
+  }
+  if (heads[0]) {
+    const r = pushParts(reversed(line), draw, m, 1, most);
+    line = reversed(r.line);
+    out.push(r.head);
+  }
+  return { line, heads: out };
+}
+
+/**
+ * A line in dashes, as a reaction arrow's are drawn (4.5 times its width, 3 apart), each its own piece of the curve -
+ * spread a little, so that a dash lies at each of its ends, and meets the head there.
+ */
+export function dashesAlong(line: Cubic, width: number): Cubic[] {
+  const n = 128;
+  const pts = along(line, n);
+  const at = [0];
+  for (let i = 1; i <= n; i++) at.push(at[i - 1] + len(sub(pts[i], pts[i - 1])));
+  const total = at[n];
+  const dash = 4.5 * width;
+  const gap = 3 * width;
+  const count = Math.max(1, Math.round((total + gap) / (dash + gap)));
+  if (count < 2 || !(total > 0)) return [line];
+  const k = (total + gap) / (count * (dash + gap));
+  // (where along the curve a length along it is)
+  const tOf = (s: number) => {
+    let i = 1;
+    while (i < n && at[i] < s) i++;
+    const span = at[i] - at[i - 1];
+    return (i - 1 + (span > 0 ? (s - at[i - 1]) / span : 0)) / n;
+  };
+  return Array.from({ length: count }, (_, i) => partBetween(line, tOf(i * (dash + gap) * k), Math.min(1, tOf((i * (dash + gap) + dash) * k))));
+}
+
+/** An arrow between atoms as outlines to fill - its line, or its dashes, round at their ends in a style with round ends, and its heads. The canvas draws these. */
+export function linkOutlines(shape: Cubic, heads: readonly [boolean, boolean], draw: "open" | "full", dash: boolean, m: PushMeasures): P[][] {
+  const t = Math.max(0, m.thickness / 2);
+  const { line, heads: drawn } = linkParts(shape, heads, draw, m);
+  const pieces = dash ? dashesAlong(line, 2 * t) : [line];
+  return [...pieces.map((p) => lineOutline(p, t, { start: m.round, end: m.round })), ...drawn];
+}
+
+/** An arrow between atoms as a picture writes it: its line, or each of its dashes, as the curve it is (to be stroked as wide as its line, round at its ends in a style with round ends), and its heads to fill. */
+export function linkStrokes(shape: Cubic, heads: readonly [boolean, boolean], draw: "open" | "full", dash: boolean, m: PushMeasures): { curves: P[][]; heads: P[][] } {
+  const { line, heads: drawn } = linkParts(shape, heads, draw, m);
+  const pieces = dash ? dashesAlong(line, m.thickness) : [line];
+  return { curves: pieces.map((c) => [c.start, c.c1, c.c2, c.end]), heads: drawn };
 }
 
 /**
@@ -670,7 +802,7 @@ function pushParts(shape: PushShape, half: boolean, m: PushMeasures): { line: Cu
  */
 export function pushOutlines(shape: PushShape, half: boolean, m: PushMeasures): P[][] {
   const t = Math.max(0, m.thickness / 2);
-  const { line, head } = pushParts(shape, half, m);
+  const { line, head } = pushParts(shape, half ? "half" : "full", m);
   const n = 64;
   // (each side its way along the curve, square to it: at the head, square to the head's axis)
   const sides = Array.from({ length: n + 1 }, (_, i) => {
@@ -699,6 +831,6 @@ export function pushOutlines(shape: PushShape, half: boolean, m: PushMeasures): 
  * fill, as the canvas's outlines have them.
  */
 export function pushStroke(shape: PushShape, half: boolean, m: PushMeasures): { curve: P[]; head: P[] } {
-  const { line, head } = pushParts(shape, half, m);
+  const { line, head } = pushParts(shape, half ? "half" : "full", m);
   return { curve: [line.start, line.c1, line.c2, line.end], head };
 }
