@@ -22,7 +22,7 @@ import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { byOf, kindsOf, optionsFor } from "../workflow/doers";
 import { KINDS, type StepKind } from "../workflow/kinds";
-import { inScope, placingFrameOf, readSeenId, seenId, type Scope } from "./scope";
+import { inScope, nameRead, placingFrameOf, seenId, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -272,15 +272,18 @@ export function changeTool(
       return { ok: true, value: { id: seenId("step", calls.addStep(info.kind as StepKind, by, spot.at.x, spot.at.y)) } };
     }
     case "wire": {
-      const from = readSeenId(args.from);
-      const to = readSeenId(args.to);
+      const from = nameRead(args.from);
+      const to = nameRead(args.to);
+      // (a name that names nothing: why, in the reference's own words)
+      for (const n of [from, to]) if (n && "why" in n) return { ok: false, why: n.why };
       const s = seen();
-      if (!from || from.kind !== "set" || !s.set.includes(from.id) || !to || to.kind !== "step" || !s.step.includes(to.id)) return { ok: false, why: "There is no such object" };
+      if (!from || "why" in from || from.kind !== "set" || !s.set.includes(from.id) || !to || "why" in to || to.kind !== "step" || !s.step.includes(to.id)) return { ok: false, why: "There is no such object" };
       const port = str("port", 40) ?? undefined;
       return calls.connect({ set: from.id }, to.id, port) ? { ok: true, value: { wired: true } } : { ok: false, why: "That set cannot be wired to that step" };
     }
     case "set_options": {
-      const named = readSeenId(args.step);
+      const named = nameRead(args.step);
+      if (named && "why" in named) return { ok: false, why: named.why };
       const s = seen();
       if (!named || named.kind !== "step" || !s.step.includes(named.id)) return { ok: false, why: "There is no such object" };
       const step = d().steps!.find((x) => x.id === named.id)!;

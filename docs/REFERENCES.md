@@ -15,6 +15,8 @@ pure (no DOM, Tauri or network).
 Electron-pushing arrows hold references: each is a relation (below), its
 ends references. Words tied to a structure and the other pointers on the
 page keep their own data until each is moved onto this one definition.
+A conversation's tools give and take every name as a reference's text
+([CONVERSATIONS.md](CONVERSATIONS.md), *Meno's tools to read*).
 
 ## Relations
 

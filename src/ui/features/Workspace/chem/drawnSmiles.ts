@@ -37,9 +37,12 @@ import { lentBond } from "../../../../lib/chem/perception/lentBond";
  * (lib/chem/smiles `smilesWritten`). An atom mapped to a reaction's atom
  * is written with its map number in its bracket ([CH3:1]).
  */
-export function drawnWritten(given: Model): { smiles: string; left: boolean } {
-  if (!given.atoms.length) return { smiles: "", left: false };
-  const drawn = lentFormDrawn(labelsDrawnOut(given));
+export function drawnWritten(given: Model): DrawnWritten {
+  if (!given.atoms.length) return { smiles: "", left: false, order: [], unwritten: { atoms: [], bonds: [] } };
+  // (each atom drawn out of a label, by the label's atom: the atom it is drawn in)
+  const from = new Map<number, number>();
+  const drawn = lentFormDrawn(labelsDrawnOut(given, from));
+  const shownAs = (id: number) => from.get(id) ?? id;
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const hs = undrawnHydrogens(drawn);
   const { input, unread } = identityInputOf(drawn);
@@ -61,17 +64,33 @@ export function drawnWritten(given: Model): { smiles: string; left: boolean } {
   });
   const pair = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
   const stated = new Map(input.bonds.flatMap((b) => (b.stereo ? [[pair(b.a, b.b), b.stereo] as const] : [])));
+  // (each bond written, by its id on the drawing)
+  const bondIds: number[] = [];
   const bonds = drawn.bonds.flatMap((b): SmilesBond[] => {
     if (!ofTheStructure(b)) return [];
     const a1 = index.get(b.a);
     const a2 = index.get(b.b);
     if (a1 == null || a2 == null) return [];
     const st = stated.get(pair(a1, a2));
+    bondIds.push(b.id);
     // (a bond that stays lent: an arrow from its donor, `a`, in the form)
     if (lentBond(b)) return [{ a1, a2, order: 1, coordination: true }];
     return [{ a1, a2, order: b.order, ...(st ? { cisTrans: { refs: [st.refs[0], st.refs[1]] as [number, number], cis: st.cis } } : {}) }];
   });
   const written = smilesWritten(atoms, bonds, 0, { groups });
+  const order = written.order.map((i) => shownAs(drawn.atoms[i].id));
+  // (what the drawing states and the text does not write, by atom and bond as drawn: a centre not written - in an AND or OR group, on a
+  //  label, or one the writer cannot state - one whose wedges do not read, a double bond not written, and each axis's and odd cumulene's
+  //  bonds, which no SMILES writes; a bond within a label by the label's atom)
+  const leftAtoms = new Set<number>([
+    ...input.atoms.flatMap((a, i) => (a.tetra && (grouped.has(i) || !atoms[i].tetra || written.unwritten.centres.includes(i)) ? [shownAs(drawn.atoms[i].id)] : [])),
+    ...unread.map(shownAs),
+  ]);
+  const leftBonds = new Set<number>();
+  const leftBond = (id: number, a: number) => (id > 0 ? leftBonds.add(id) : leftAtoms.add(shownAs(a)));
+  for (const k of written.unwritten.bonds) leftBond(bondIds[k], drawn.atoms[bonds[k].a1].id);
+  for (const unit of [...(input.axes ?? []), ...(input.cumulated ?? [])]) for (const b of runBetween(drawn, drawn.atoms[unit.atoms[0]].id, drawn.atoms[unit.atoms[1]].id)) leftBond(b.id, b.a);
+  const unwritten = () => ({ atoms: [...leftAtoms].sort((p, q) => p - q), bonds: [...leftBonds].sort((p, q) => p - q) });
   const notWritten =
     unread.length > 0 ||
     input.atoms.some((a, i) => a.tetra && (grouped.has(i) || !atoms[i].tetra)) ||
@@ -79,14 +98,55 @@ export function drawnWritten(given: Model): { smiles: string; left: boolean } {
     written.unwritten.bonds.length > 0 ||
     !!input.axes?.length ||
     !!input.cumulated?.length;
-  if (notWritten || !input.arrangements?.length) return { smiles: written.text, left: notWritten };
+  if (notWritten || !input.arrangements?.length) return { smiles: written.text, left: notWritten, order, unwritten: unwritten() };
   // (a metal's donors across from each other, where they say something: cisplatin's, not PtCl4 2-'s, which every pairing writes alike)
   const { arrangements: _said, ...plain } = input;
-  return { smiles: written.text, left: identityText(input) !== identityText(plain) };
+  const left = identityText(input) !== identityText(plain);
+  if (left) for (const m of input.arrangements) leftAtoms.add(shownAs(drawn.atoms[m.metal].id));
+  return { smiles: written.text, left, order, unwritten: unwritten() };
 }
+
+/**
+ * A structure drawn, written (`drawnWritten`): its SMILES; whether the drawing states a configuration the SMILES does not write
+ * (`left`), and which (`unwritten`: atoms and bonds by id); and the atoms in the order the SMILES writes them, by id (`order`) - an
+ * atom written out of a label (OH's O is the label's own atom; Ph's six carbons) by the label's atom, once for each atom written.
+ */
+export type DrawnWritten = { smiles: string; left: boolean; order: number[]; unwritten: { atoms: number[]; bonds: number[] } };
 
 /** A structure drawn as SMILES, as Meno writes it from the drawing (`drawnWritten`). */
 export const drawnSmiles = (drawn: Model): string => drawnWritten(drawn).smiles;
 
 /** Whether a structure's drawing carries stereo that its SMILES from the drawing does not write (`drawnWritten`). */
 export const drawnStereo = (drawn: Model): boolean => drawnWritten(drawn).left;
+
+/**
+ * The bonds of an axis or a run of cumulated double bonds between its two end atoms `p` and `q`: the bond between them, where they
+ * are bonded (a biaryl's), else the double bonds that run from one to the other (an allene's two, a butatriene's three).
+ */
+function runBetween(m: Model, p: number, q: number): Model["bonds"] {
+  const direct = m.bonds.find((b) => (b.a === p && b.b === q) || (b.a === q && b.b === p));
+  if (direct) return [direct];
+  // (out from p along double bonds, each atom reached by the bond it was reached by, until q is)
+  const by = new Map<number, Model["bonds"][number]>();
+  const reached = new Set([p]);
+  for (let edge = [p]; edge.length && !reached.has(q); ) {
+    const next: number[] = [];
+    for (const b of m.bonds) {
+      if (b.order !== 2) continue;
+      for (const [from, to] of [[b.a, b.b], [b.b, b.a]] as const) {
+        if (!edge.includes(from) || reached.has(to)) continue;
+        reached.add(to);
+        by.set(to, b);
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+  const out: Model["bonds"] = [];
+  for (let at = q; by.has(at); ) {
+    const b = by.get(at)!;
+    out.push(b);
+    at = b.a === at ? b.b : b.a;
+  }
+  return reached.has(q) ? out : [];
+}
