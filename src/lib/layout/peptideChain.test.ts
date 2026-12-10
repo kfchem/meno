@@ -210,9 +210,10 @@ describe("an amino acid alone", () => {
     expect(marked(out)).toEqual([[1, 0]]);
   });
 
-  it("marks L-proline on its carboxyl, the bond off its ring", () => {
-    // (C1C[C@H](NC1)C(=O)O: C-alpha 2, carboxyl C 5)
-    expect(marked(laid(smilesOf("L-Proline")).out)).toEqual([[2, 5]]);
+  it("marks L-proline on its drawn H, the bond off its ring to its carboxyl plain", () => {
+    // (C1C[C@H](NC1)C(=O)O: C-alpha 2, carboxyl C 5; -1 the H drawn on the alpha carbon - docs/LAYOUT-2D.md, section 6: a ring
+    //  atom whose one open bond out of its rings goes to an acyl carbon has its H drawn to carry the mark, the maintainer's ruling)
+    expect(marked(laid(smilesOf("L-Proline")).out)).toEqual([[2, -1]]);
   });
 });
 
