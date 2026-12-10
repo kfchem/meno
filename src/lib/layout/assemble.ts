@@ -402,7 +402,8 @@ function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
 }
 
 /**
- * A peptide's main chain as the layout lays it level (engine's `laidOutOnce`): of the piece's runs of residues (the core's, lib/chem/
+ * A peptide's main chain as the layout lays it level (engine's `laidOutOnce`; on a piece with a macrocycle, as a zigzag on from the
+ * ring, not level: `tailLaid`): of the piece's runs of residues (the core's, lib/chem/
  * perception/residues), the longest stretch of the N, alpha carbon and C(=O) of each in turn that lies on no ring closing the chain on
  * itself - a macrocycle, or a ring through a peptide bond (a diketopiperazine's) - with two alpha carbons on it or more: a linear
  * peptide's whole backbone, the tail of a cyclic one (oxytocin's Pro-Leu-Gly-NH2). Proline's N and alpha carbon, on a small ring of

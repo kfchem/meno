@@ -46,6 +46,19 @@ describe("a peptide's main chain", () => {
     expect(direction(out, 15, 20)).toBeCloseTo(-90, 6);
     expect(out.y[18]).toBeGreaterThan(out.y[17]);
   });
+
+  it("lays oxytocin's tail as a regular zigzag on from its ring, its proline's N and C-alpha turning it the same way", () => {
+    // (the cysteine 6's C=O carbon 38 on the ring's side; the proline's N 40 and C-alpha 44; then C(=O) 45, the leucine's N 47,
+    // C-alpha 48, C(=O) 53, the glycine's N 55, C-alpha 56, C(=O)NH2 57)
+    const { out } = laid(smilesOf("Oxytocin"));
+    const chain = [38, 40, 44, 45, 47, 48, 53, 55, 56, 57];
+    const ways = chain.slice(1).map((b, i) => direction(out, chain[i], b));
+    const turns = ways.slice(1).map((w, i) => ((w - ways[i] + 540) % 360) - 180);
+    // (the proline's pentagon regular: 54 degrees at each, the bonds on along the chain on its bisectors; then 60, the other way each time)
+    expect(Math.abs(turns[0])).toBeCloseTo(54, 1);
+    expect(turns[1]).toBeCloseTo(turns[0], 1);
+    turns.slice(2).forEach((t, i) => expect(t).toBeCloseTo((i % 2 ? 1 : -1) * Math.sign(turns[0]) * 60, 6));
+  });
 });
 
 describe("a peptide's stereocentres, marked off its main chain", () => {

@@ -898,7 +898,7 @@ one C=O onto the lattice at the other's cost.
     and the ring hangs from it: aspartame, its NH2 below and its acid's
     C=O up. A peptide's main chain - the N, alpha carbon and C(=O) of each
     residue of a run of two or more, the whole molecule or part of a larger
-    one, a cyclic peptide's tail (`assemble.ts` `levelChainOf`) - is laid
+    one with no macrocycle (`assemble.ts` `levelChainOf`) - is laid
     as a regular zigzag, level, its N end on the left: every bond along it
     30 degrees above or below level in turn, 120 degrees at every atom,
     each C=O straight up or down on its carbon's bisector, each side
@@ -911,13 +911,24 @@ one C=O onto the lattice at the other's cost.
     the one that hangs a free NH2 straight down from its alpha carbon, as
     a lone amino acid's (glutathione's on its glutamate); with none, the one
     with the chain's first alpha carbon low and its C=O up. A proline's
-    ring turns the chain by 108 degrees across its N and alpha carbon
-    where a zigzag turns by none or by 120, so no zigzag lies level on both
-    sides of it: the longest stretch of the chain on no ring is laid level
-    and the rest follows at the angle the ring gives. A cyclic peptide's
-    ring is drawn as any macrocycle and turned whole with its tail, its
-    shape kept; the C=O's on the ring are not yet set straight. An amino
-    acid alone is drawn as ruled. The carbonyl carbon of a residue is an acid's or what an acid
+    regular pentagon, with the chain's bonds out of its N and alpha carbon
+    on their bisectors (126 degrees from the ring bond between them), turns
+    the chain the same way at both, by 54 degrees each, 108 in all, where
+    two level stretches of a zigzag differ in way by none, 60, 120 or 180
+    degrees: no such zigzag lies level on both sides of it. The longest
+    stretch of the chain on no ring is laid level and the rest follows at
+    the angle the ring gives. A cyclic peptide, a peptide on a macrocycle,
+    is drawn as any macrocycle, its ring where its own drawing sets it, its
+    main chain not laid level; a tail that leaves the ring by a bond on no
+    ring (oxytocin's Pro-Leu-Gly-NH2, a lipopeptide's acylated end) is laid
+    after as a regular zigzag on from that bond, along the line the ring
+    sends it, not level, its proline's N and alpha carbon turning it as
+    above. It is laid so where that brings no fault, crowds no label,
+    states no centre's marks less, bends no atom more by either angle
+    instrument and lays the tail's backbone, each alpha carbon to the next,
+    no further from level on average than it lay; elsewhere it stays as
+    drawn (`engine.ts` `tailLaid`). The ring's way and the C=O's on it are
+    not yet set straight. An amino acid alone is drawn as ruled. The carbonyl carbon of a residue is an acid's or what an acid
     makes with an O or an N - an amide's, a lactam's, an ester's, a
     lactone's - in a ring or not; a residue is an alpha carbon with its N
     and its carbonyl carbon, its side chain the rest of its bonds, joined
