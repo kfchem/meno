@@ -32,7 +32,7 @@ import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogen
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { extendRingSystem, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
+import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { drawnRingSets, keptFlat } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
@@ -2034,7 +2034,7 @@ export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): Sy
   // a fused system too (two rings fused on neighbouring sides of a third,
   // meeting at their shared atom closer than their own angles allow -
   // saxitoxin's five-membered rings - the gap between them opened)
-  if (!bridged && rings.every((r) => r.length < 9)) flat = eased(flat);
+  if (!bridged && !rings.some((r) => isMacrocycle(mol, r))) flat = eased(flat);
   // a macrocycle bridged across a small ring - a 2,5-bridged
   // tetrahydropyran, a paracyclophane - that crowds or stretches it as
   // placed: laid from each of its rings in turn, the small ring regular and

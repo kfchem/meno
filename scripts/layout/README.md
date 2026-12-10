@@ -159,8 +159,8 @@ before, not a record of how particular molecules are drawn.
 |---|---|
 | bond lengths | how much bond lengths vary |
 | angles | how far angles at chain atoms are from ideal: 120°, or 180° across a triple bond, between two double bonds or between two phosphate crosses; a bond joining a cross to a zigzag may give way to 150° |
-| rings | how far rings of up to eight are from regular polygons. In a bridged system drawn flat with more than one smallest set of rings, the set that fits the drawing best is read - shortest first, then the most regular - not the one the order of the atoms gives |
-| macrocycle angles | how far the angles round a ring of nine or more are from a zigzag's 120° - a macrocycle drawn as a round polygon is far off; a ring that runs through other rings (a porphyrin's) is a ring of rings, and not counted |
+| rings | how far rings of up to eight are from regular polygons, and a larger one drawn as one (its double bonds all cis, more than a zigzag of its size keeps: docs/LAYOUT-2D.md, section 2). In a bridged system drawn flat with more than one smallest set of rings, the set that fits the drawing best is read - shortest first, then the most regular - not the one the order of the atoms gives |
+| macrocycle angles | how far the angles round a ring of nine or more are from a zigzag's 120° - a macrocycle drawn as a round polygon is far off; a ring that runs through other rings (a porphyrin's) is a ring of rings, and not counted, nor is one drawn as a regular polygon (counted under rings) |
 | substituents | how far a ring atom's other bonds are from splitting the room outside the ring evenly: an H at a ring fusion drawn straight out, not aslant. In a bridged system the room outside is read against every ring as small as one of its smallest set - all three of quinuclidine's six-membered cycles, of which the set holds two by the order of the atoms |
 | wedges on rings | wedges and hashes on ring bonds, where they read badly |
 
@@ -185,7 +185,7 @@ molecule on which either grew by more than half a degree, and exits 1:
 
 | | |
 |---|---|
-| bend at a trigonal atom | at an atom with three bonds, a double bond among them, in no ring of eight or fewer: how far one of its three angles is from 120° (an ester's C=O turned 30° reads 30) |
+| bend at a trigonal atom | at an atom with three bonds, a double bond among them, in no ring drawn as a regular polygon: how far one of its three angles is from 120° (an ester's C=O turned 30° reads 30) |
 | off a ring's bisector | at a ring atom with two ring bonds and one or two bonds out - a ring C=O's among them, a drawn H's not: how far that bond, or the pair's mean direction, is from the bisector of the larger angle between its ring bonds |
 
 Neither reads a ring drawn in perspective. They judge nothing: where a

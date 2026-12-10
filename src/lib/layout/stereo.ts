@@ -16,7 +16,7 @@
 import { angleOf, centroid, drawnVolume, insidePolygon, segmentsCross, splitOutside, splitWidestGap, sub, type Point } from "./geometry";
 import { hydrogenSpot, hydrogenWritten } from "./metrics";
 import { key, type Molecule } from "./perceive";
-import { MACROCYCLE } from "./ringSystem";
+import { isMacrocycle, MACROCYCLE } from "./ringSystem";
 import { atomDepth, isName, namesLaid } from "./names";
 import { drawnAxisSense, torsionSense } from "../chem/perception/stereo/senses";
 import { fourBondsSayNothing } from "../chem/perception/stereo/from2d";
@@ -309,7 +309,7 @@ export function placeStereo(
       const own = mol.neighbours[c].map((n) => angleOf(sub(pos.get(n)!, at)));
       // (its own rings, and whether each has a double bond of its own - one
       // no other ring shares, whose second line is drawn inside it)
-      const ownRings = mol.ringsOf[c].filter((i) => mol.rings[i].length <= 8 && mol.rings[i].every((v) => pos.has(v)));
+      const ownRings = mol.ringsOf[c].filter((i) => !isMacrocycle(mol, mol.rings[i]) && mol.rings[i].every((v) => pos.has(v)));
       const insides = ownRings.map((i) => {
         const r = mol.rings[i];
         return {

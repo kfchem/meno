@@ -16,6 +16,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
+import { drawnRegular, type RingDouble } from "./macrocycle";
 import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
@@ -796,6 +797,27 @@ function seenInDepth(g: Geometry, r: readonly number[]): boolean {
   return (!!g.perspective && r.every((a) => g.perspective![a])) || r.some((a) => (g.depth?.[a] ?? 0) !== 0);
 }
 
+/**
+ * A ring's double bonds whose cis or trans is given (`Geometry.cisTrans`), by place round it - from its atom `i` to the next - and
+ * whether its atoms either side, round the ring, are cis (as lib/layout/ringSystem reads the molecule's).
+ */
+function ringDoubles(g: Geometry, ring: readonly number[]): RingDouble[] {
+  const n = ring.length;
+  const bonded = (p: number, q: number) => g.edges.some(([a, b]) => (a === p && b === q) || (a === q && b === p));
+  return (g.cisTrans ?? []).flatMap(({ bond, refs, cis }) => {
+    const [a, b] = g.edges[bond];
+    const [i, j] = [ring.indexOf(a), ring.indexOf(b)];
+    if (i < 0 || j < 0) return [];
+    const k = (i + 1) % n === j ? i : (j + 1) % n === i ? j : -1;
+    if (k < 0) return [];
+    const [u, v] = [ring[k], ring[(k + 1) % n]];
+    // (each end's given neighbour, and whether it is the ring's own: one out of the ring is across from it)
+    const onU = refs[0] !== v && bonded(u, refs[0]) ? refs[0] : refs[1];
+    const onV = onU === refs[0] ? refs[1] : refs[0];
+    return [{ i: k, cis: cis !== (onU !== ring[(k - 1 + n) % n]) !== (onV !== ring[(k + 2) % n]) }];
+  });
+}
+
 /** What a measure reads of a drawing's structure alone, worked out once for the same arrays. */
 function structureOf(g: Geometry): Structure {
   const from = [g.x.length, g.orders, g.wedged, g.labelled, g.elements, g.hydrogens, g.charges, g.fourForm, g.onward, g.rings, g.cisTrans, g.perspective, g.depth, g.tetra];
@@ -926,8 +948,12 @@ function readStructure(g: Geometry): Structure {
   };
 
   const inDepth = (r: readonly number[]) => seenInDepth(g, r);
-  const small = rings.filter((r) => r.length <= 8 && !inDepth(r));
-  const inSmall = new Set(rings.filter((r) => r.length <= 8).flat());
+  // (and a ring of nine or more the layout draws regular - its double bonds all cis, where no zigzag of its size keeps them,
+  // macrocycle `drawnRegular` - is measured as one of eight or fewer is, by its shape, not round its corners)
+  const regular = new Set(rings.filter((r) => r.length >= 9 && drawnRegular(r, rings, ringDoubles(g, r))));
+  const polygon = (r: number[]) => r.length <= 8 || regular.has(r);
+  const small = rings.filter((r) => polygon(r) && !inDepth(r));
+  const inSmall = new Set(rings.filter(polygon).flat());
   // (not one that runs through other rings - a porphyrin's, a
   // cyclodextrin's: that is a ring of rings, set round a circle)
   const threaded = (r: number[]) =>
@@ -937,7 +963,7 @@ function readStructure(g: Geometry): Structure {
         .flatMap((q) => q.filter((a) => r.includes(a))),
     ).size >=
     0.4 * r.length;
-  const macrocycles = rings.filter((r) => r.length >= 9 && !threaded(r));
+  const macrocycles = rings.filter((r) => r.length >= 9 && !threaded(r) && !regular.has(r));
 
   const ringBonds = new Set<number>();
   for (const r of rings) {
