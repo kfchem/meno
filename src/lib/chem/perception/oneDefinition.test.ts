@@ -130,10 +130,9 @@ export const STILL_APART: Copy[] = [
   { concept: "alike groups", file: "lib/chem/identity.ts", name: "groupsAlike", part: "by design", why: "the one test asked of the structure as identity compares it, by the input's atoms: a use of the core's alikeIn, not a rule" },
   { concept: "alike groups", file: "ui/features/Workspace/chem/alikeGroups.ts", name: "alikeIn", part: "by design", why: "the one test asked of a drawing by atom id, through identity's groupsAlike: a use, not a rule" },
   { concept: "alike groups", file: "lib/nodes/base.ts", name: "alikeIn", part: "stays", why: "another question under the name: whether two values of a step's setting (a method, a basis) are written alike" },
-  // which places are open: identity's form of the one answer is an asker of it; the figure reader's own groups of atoms alike go
+  // which places are open: identity's form of the one answer is an asker of it
   { concept: "open places", file: "lib/chem/identity.ts", name: "placesOpen", part: "by design", why: "the one answer asked of the structure as identity compares it, by the input's atoms: a use of the core's openIn, not a rule" },
   { concept: "open places", file: "ui/features/Workspace/chem/make3d.ts", name: "openIn", part: "stays", why: "another question under the name: what a block made in 3D leaves open of what its count said, by the drawing's ids" },
-  { concept: "open places", file: "lib/figure/structure.ts", name: "atomKinds", part: "to move", why: "the figure reader's own classes of atoms alike by element, charge, hydrogens and bonds, which say where a centre read can stand: goes once the figure reader asks the core's open places" },
   // a file's rule over the core's count, by design: what a file states, not a count
   { concept: "stated valence", file: "lib/chem/molWriter.ts", name: "statedValences", part: "by design", why: "a file's rule: which atoms a MOL file states a valence for and what it states - its bonds' orders as written and the core's hydrogenCounts - so that a reader leaves the core's hydrogens; no count of its own, and the one rule the 2D and the 3D writer ask" },
 ];
