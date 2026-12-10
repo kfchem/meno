@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { labelsLanding, type ReadAtom, type ReadBond } from "./labelsRead";
+
+// Where labels land, read from the drawing as the page draws it: each glyph of a label - its symbol, its H, the H's count - on a
+// bond or on another label's glyph. Bond length 1; the page's y runs up.
+
+describe("where a drawing's labels land", () => {
+  // (an NH2 on a bond in from the left, read to the right: its 2 below the line, about 0.8 to 1 right of the N)
+  const amine = (at: number): { atoms: ReadAtom[]; bonds: ReadBond[] } => ({
+    atoms: [
+      { x: 0, y: 0, el: "N", hs: 2 },
+      { x: -1, y: 0, el: "C", hs: 3 },
+      { x: at, y: -1.2, el: "C", hs: 3 },
+      { x: at, y: -0.3, el: "C", hs: 3 },
+    ],
+    bonds: [
+      { a: 0, b: 1, order: 1 },
+      { a: 2, b: 3, order: 1 },
+    ],
+  });
+
+  it("finds an H's count on a bond that passes under it, and nothing where the bond passes clear of it", () => {
+    const { atoms, bonds } = amine(0.9);
+    expect([...labelsLanding(atoms, bonds)]).toEqual(["0/2-3"]);
+    const clear = amine(1.3);
+    expect([...labelsLanding(clear.atoms, clear.bonds)]).toEqual([]);
+  });
+
+  it("finds a label written into another, and nothing where the two stand apart", () => {
+    // (an OH read to the right, an HO read to the left, each at the end of a bond out to the side)
+    const facing = (gap: number): ReadAtom[] => [
+      { x: 0, y: 0, el: "O", hs: 1 },
+      { x: -1, y: 0, el: "C", hs: 3 },
+      { x: gap, y: 0, el: "O", hs: 1 },
+      { x: gap + 1, y: 0, el: "C", hs: 3 },
+    ];
+    const bonds: ReadBond[] = [
+      { a: 0, b: 1, order: 1 },
+      { a: 2, b: 3, order: 1 },
+    ];
+    expect([...labelsLanding(facing(1.2), bonds)]).toEqual(["0~2"]);
+    expect([...labelsLanding(facing(2.5), bonds)]).toEqual([]);
+  });
+
+  it("takes no bond of a label's own atom for one it lands on: the drawing trims it to the label", () => {
+    expect([...labelsLanding([{ x: 0, y: 0, el: "O", hs: 1 }, { x: 1, y: 0, el: "C", hs: 3 }], [{ a: 0, b: 1, order: 1 }])]).toEqual([]);
+  });
+});

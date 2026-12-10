@@ -1,0 +1,189 @@
+/**
+ * Where a drawing's labels land, drawn as the page draws it - in the app's default style, by the drawing code itself
+ * (lib/chem/layout2d): each label read the way it is put to read, its symbol, its H and the H's count, each glyph as the font
+ * shapes it. A glyph lands on a bond where it comes within `LANDS_WITHIN` of the bond's line or wedge - a bond of the label's own
+ * atom apart, which is trimmed to it - and on another label where it comes as near to one of that label's glyphs. Everything at
+ * bond length 1.
+ */
+import { buildAllPrimitives, buildTextLabels, implicitHydrogens, labelHulls, labelSetOf, type Atom, type Bond } from "../chem/layout2d";
+import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
+import { NOMINAL_BOND_LENGTH } from "../chem/acs";
+import type { LabelSide } from "./names";
+import type { Point } from "./geometry";
+
+const OPTIONS = layoutOptionsFor(styleOf(DEFAULT_STYLE_CHOICE), NOMINAL_BOND_LENGTH, { units: "world", minLinePx: 0 });
+const ZOOM = 40;
+
+/**
+ * How near a glyph may come to a bond's line, past the line's own half width, or to another label's glyph, in bond lengths,
+ * before it lies on it: a hair's breadth - nearer, the two read as touching.
+ */
+export const LANDS_WITHIN = 0.02;
+
+/** An atom of the drawing read: where it is, what it is, how many H it carries, and the way its label is put to read. */
+export type ReadAtom = { x: number; y: number; el: string; hs: number; charge?: number; side?: LabelSide; reads?: "left" | "right" };
+/** A bond of the drawing read, by its atoms' places, with its wedge where it has one (narrow at `narrow`). */
+export type ReadBond = { a: number; b: number; order: number; stereo?: "up" | "down"; narrow?: number };
+
+/**
+ * Each place where a label lands, by atom (`id`, each atom's name; unset, its place): `a/b-c`, a glyph of atom a's label on the
+ * bond b-c; `a~b`, a glyph of atom a's label on one of atom b's.
+ */
+export function labelsLanding(atoms: readonly ReadAtom[], bonds: readonly ReadBond[], id: (i: number) => string = String): Set<string> {
+  const out = new Set<string>();
+  const L = NOMINAL_BOND_LENGTH;
+  const sums = atoms.map(() => 0);
+  for (const b of bonds) {
+    sums[b.a] += b.order;
+    sums[b.b] += b.order;
+  }
+  const drawnAtoms: Atom[] = atoms.map((a, i) => {
+    const usual = implicitHydrogens(a.el, sums[i], a.charge ?? 0);
+    return {
+      id: i,
+      x: a.x * L,
+      y: a.y * L,
+      el: a.el,
+      ...(a.charge ? { charge: a.charge } : {}),
+      // (the H it carries, where its element's usual valence would give it other)
+      ...(a.el !== "C" && usual !== a.hs ? { valence: sums[i] + a.hs } : {}),
+      ...(a.side ? { labelSide: a.side } : {}),
+      ...(a.reads ? { reads: a.reads } : {}),
+    } as Atom;
+  });
+  const tag = (k: number) => `#bond-${k}`;
+  const drawnBonds: Bond[] = bonds.map((b, k) => ({
+    a1: b.a,
+    a2: b.b,
+    order: Math.min(3, Math.max(1, Math.round(b.order))) as 1 | 2 | 3,
+    color: tag(k),
+    ...(b.stereo ? { stereo: b.stereo, narrow: b.narrow ?? b.a } : {}),
+  }));
+  const labels = buildTextLabels(drawnAtoms, OPTIONS, drawnBonds);
+  const drawn = buildAllPrimitives(drawnAtoms, drawnBonds, OPTIONS, ZOOM, labels);
+  const set = labelSetOf(OPTIONS);
+  // (each label's glyphs where they lie, by its atom)
+  const glyphs = new Map<number, Point[][]>();
+  for (const t of labels) {
+    if (t.atom == null) continue;
+    const hulls = labelHulls(t, OPTIONS.fontPx, set).map((h) => h.map((p) => ({ x: (t.x + p.x) / L, y: (t.y + p.y) / L })));
+    glyphs.set(t.atom, [...(glyphs.get(t.atom) ?? []), ...hulls]);
+  }
+  if (!glyphs.size) return out;
+  // (each bond's shapes as drawn: its lines with their half width - set in pixels at `ZOOM` - and its wedge's shapes)
+  const byTag = new Map(drawnBonds.map((_, k) => [tag(k), k]));
+  const shapes: { bond: number; points: Point[]; reach: number }[] = [
+    ...drawn.lines.flatMap((l) => {
+      const k = byTag.get(l.color ?? "");
+      return k == null ? [] : [{ bond: k, points: [{ x: l.x1 / L, y: l.y1 / L }, { x: l.x2 / L, y: l.y2 / L }], reach: l.widthPx / ZOOM / 2 / L }];
+    }),
+    ...drawn.polys.flatMap((p) => {
+      const k = byTag.get(p.color ?? "");
+      return k == null ? [] : [{ bond: k, points: p.points.map((q) => ({ x: q.x / L, y: q.y / L })), reach: 0 }];
+    }),
+  ];
+  const boxOf = (ps: readonly Point[]) => ({
+    x0: Math.min(...ps.map((p) => p.x)),
+    x1: Math.max(...ps.map((p) => p.x)),
+    y0: Math.min(...ps.map((p) => p.y)),
+    y1: Math.max(...ps.map((p) => p.y)),
+  });
+  const apart = (p: ReturnType<typeof boxOf>, q: ReturnType<typeof boxOf>, by: number) => p.x0 - q.x1 > by || q.x0 - p.x1 > by || p.y0 - q.y1 > by || q.y0 - p.y1 > by;
+  const boxes = new Map([...glyphs].map(([a, hs]) => [a, hs.map(boxOf)]));
+  for (const [a, hulls] of glyphs) {
+    const own = boxes.get(a)!;
+    for (const s of shapes) {
+      const { a: p, b: q } = bonds[s.bond];
+      if (p === a || q === a) continue;
+      const key = `${id(a)}/${[id(p), id(q)].sort().join("-")}`;
+      if (out.has(key)) continue;
+      const sb = boxOf(s.points);
+      const by = s.reach + LANDS_WITHIN;
+      if (hulls.some((h, i) => !apart(own[i], sb, by) && shapesApart(h, s.points) < by)) out.add(key);
+    }
+    for (const [b, others] of glyphs) {
+      if (b <= a) continue;
+      const theirs = boxes.get(b)!;
+      if (hulls.some((h, i) => others.some((o, j) => !apart(own[i], theirs[j], LANDS_WITHIN) && shapesApart(h, o) < LANDS_WITHIN))) out.add([id(a), id(b)].sort().join("~"));
+    }
+  }
+  return out;
+}
+
+/**
+ * The same (`labelsLanding`) of a drawing laid out: `atoms` and `bonds` as given, each atom at `at`, each H drawn on a centre
+ * (`stereo.hydrogens`) an atom of its own, named `H` and its centre's name, each wedge on its bond (`to` -1: its centre's drawn H),
+ * and each label on an upright bond read as `reads` puts it.
+ */
+export function landingOf(
+  atoms: readonly { el: string; hs?: number; charge?: number; labelSide?: LabelSide }[],
+  bonds: readonly { a: number; b: number; order: number }[],
+  at: (a: number) => Point,
+  stereo: { wedges: readonly { from: number; to: number; stereo: "up" | "down" }[]; hydrogens: readonly { on: number; at: Point }[] },
+  reads?: readonly ("left" | "right" | undefined)[],
+): Set<string> {
+  const n = atoms.length;
+  const read: ReadAtom[] = atoms.map((a, i) => ({
+    ...at(i),
+    el: a.el,
+    hs: a.hs ?? 0,
+    ...(a.charge ? { charge: a.charge } : {}),
+    ...(a.labelSide ? { side: a.labelSide } : {}),
+    ...(reads?.[i] ? { reads: reads[i] } : {}),
+  }));
+  const drawnBonds: ReadBond[] = bonds.map((b) => ({ a: b.a, b: b.b, order: b.order }));
+  const drawnH = new Map<number, number>();
+  for (const h of stereo.hydrogens) {
+    drawnH.set(h.on, read.length);
+    read[h.on] = { ...read[h.on], hs: Math.max(0, read[h.on].hs - 1) };
+    read.push({ ...h.at, el: "H", hs: 0 });
+    drawnBonds.push({ a: h.on, b: read.length - 1, order: 1 });
+  }
+  for (const w of stereo.wedges) {
+    const to = w.to === -1 ? drawnH.get(w.from) : w.to;
+    const k = drawnBonds.findIndex((b) => (b.a === w.from && b.b === to) || (b.b === w.from && b.a === to));
+    if (k >= 0) drawnBonds[k] = { ...drawnBonds[k], stereo: w.stereo, narrow: w.from };
+  }
+  return labelsLanding(read, drawnBonds, (i) => (i < n ? String(i) : `H${stereo.hydrogens[i - n].on}`));
+}
+
+/** How far apart two shapes are - a point, a line, a convex outline - or 0 where they meet or one holds the other. */
+function shapesApart(p: readonly Point[], q: readonly Point[]): number {
+  if (holds(p, q[0]) || holds(q, p[0])) return 0;
+  let least = Infinity;
+  const edges = (s: readonly Point[]) => (s.length < 2 ? [[s[0], s[0]]] : s.length === 2 ? [[s[0], s[1]]] : s.map((v, i) => [v, s[(i + 1) % s.length]]));
+  for (const [a, b] of edges(p)) {
+    for (const [c, d] of edges(q)) {
+      if (crosses(a, b, c, d)) return 0;
+      least = Math.min(least, toSegment(a, c, d), toSegment(b, c, d), toSegment(c, a, b), toSegment(d, a, b));
+    }
+  }
+  return least;
+}
+
+/** Whether a convex outline of three corners or more holds a point. */
+function holds(s: readonly Point[], p: Point): boolean {
+  if (s.length < 3) return false;
+  let sign = 0;
+  for (let i = 0; i < s.length; i++) {
+    const a = s[i];
+    const b = s[(i + 1) % s.length];
+    const c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    if (Math.abs(c) < 1e-12) continue;
+    if (sign && Math.sign(c) !== sign) return false;
+    sign = Math.sign(c);
+  }
+  return true;
+}
+
+function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+  const o = (p: Point, q: Point, r: Point) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+}
+
+function toSegment(p: Point, a: Point, b: Point): number {
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+  return Math.hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
+}

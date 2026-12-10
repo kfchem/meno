@@ -30,6 +30,7 @@ import {
 import { angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, segmentsCross, sub, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
+import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
@@ -1159,7 +1160,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       };
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, drawnFlaws(mol, piece, depth, solid, keepsAnti)).pos;
+      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, drawnFlaws(mol, piece, depth, solid, keepsAnti), landingIn(mol, piece, solid, cand.m.readings)).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -3259,16 +3260,20 @@ export function roomForHydrogens(
   /** And the same as the finished drawing will be measured, with the H's drawn on its centres (`drawnFlaws`, its first): a move
    * taken in place of the best for bending less only where it adds no more to it than the best would. */
   finished?: Flaws,
+  /** Where the labels land as the page will draw them, the H's on its centres drawn with them (`labelsLanding`): the moves made for
+   * two labels' H's that meet kept only where no glyph of any label lands where it does without them. */
+  landing?: (pos: Grown) => ReadonlySet<string>,
+  /** Whether two labels' H's that meet are given room: they are, but for the drawing made without those moves to judge them by. */
+  meets = true,
 ): { pos: Grown; score: number } {
-  let pos = start;
-  let current = startScore;
   const here = new Set(piece);
   const bonds = [...mol.bondIndex.keys()]
     .map((k) => k.split(",").map(Number) as [number, number])
     .filter(([a]) => here.has(a));
-  // what each label's H runs into, where the drawing sets it (and how many H's run into something)
-  const blocked = (p: Grown): Map<number, number[]> & { hydrogens: number } => {
-    const out = Object.assign(new Map<number, number[]>(), { hydrogens: 0 });
+  // what each label's H runs into, where the drawing sets it (and how many H's run into something, and which labels' H's meet
+  // another's)
+  const blocked = (p: Grown): Map<number, number[]> & { hydrogens: number; meets: Set<number> } => {
+    const out = Object.assign(new Map<number, number[]>(), { hydrogens: 0, meets: new Set<number>() });
     const read = readings?.(p);
     // (each label's H where the drawing writes it, with its count)
     const spots = new Map<number, { x: number; y: number; count: boolean }>();
@@ -3295,7 +3300,11 @@ export function roomForHydrogens(
         if (hydrogenRunsInto(sub(p.get(b)!, h), mol.el[b] !== "C", count)) hits.push(b);
       }
       // (and another label's H: what it runs into is that label)
-      for (const [b, o] of spots) if (b !== a && hydrogensMeet(h, o)) hits.push(b);
+      for (const [b, o] of spots) {
+        if (b === a || !meets || !hydrogensMeet(h, o)) continue;
+        hits.push(b);
+        out.meets.add(a);
+      }
       for (const [b, c] of bonds) {
         if (b === a || c === a) continue;
         if (toSegment(h, p.get(b)!, p.get(c)!) < 0.3) hits.push(b, c);
@@ -3342,14 +3351,19 @@ export function roomForHydrogens(
   // the best of every move for every H in the way, from the drawing as it
   // stands, a round at a time (`bestMove`)
   const order = byMove(mol);
+  let pos = start;
+  let current = startScore;
+  // (the moves made for a label whose H meets another's, and whether one was taken)
+  const meetMoves = new WeakSet<Grown>();
+  let met = false;
   let crossings = crossingsOf(bonds, pos);
   for (let round = 0; round < MOVE_ROUNDS; round++) {
     const now = blocked(pos);
     if (!now.size) break;
     // each branch moved once, by the bond it hangs from - however many H's
     // it is in the way of - and widely where it is a name's own
-    const branches = new Map<string, { side: number[]; from: number; to: number; own: boolean; wide: boolean; whole: boolean; plain: boolean }>();
-    const offer = (side: number[], from: number, to: number, own: boolean, wide: boolean, whole = false) => {
+    const branches = new Map<string, { side: number[]; from: number; to: number; own: boolean; wide: boolean; whole: boolean; plain: boolean; meet: boolean }>();
+    const offer = (side: number[], from: number, to: number, own: boolean, wide: boolean, whole = false, meet = false) => {
       // (nor a bond of a stereocentre's four, drawn as its configuration is
       // best shown: turned, it is no longer that form - `isFourCentre`)
       if (fixed(side) || isFourCentre(mol, from)) return;
@@ -3363,6 +3377,7 @@ export function roomForHydrogens(
         wide: wide || !!was?.wide,
         whole: whole || !!was?.whole,
         plain: !whole || !!was?.plain,
+        meet: meet || !!was?.meet,
       });
     };
     // (moved whole, about the one bond it hangs from, so that the angles at its own atoms stay as they are: a small ring with the
@@ -3381,21 +3396,23 @@ export function roomForHydrogens(
       return mol.neighbours[c].filter((q) => q !== o && here.has(q) && mol.neighbours[q].length > 1).map((q) => ({ side: sideAtoms(mol, q, c), from: q, to: c }));
     };
     for (const [a, hits] of now) {
+      // (a move made for a label whose H meets another's, marked so: `landing` judges it)
+      const meet = now.meets.has(a);
       // its own bond, where it ends there (an OH, an SH, an NH2, an OTBS)
       const named = isName(mol.el[a]);
-      if (mol.neighbours[a].length === 1 && mol.systemOf[a] < 0) offer([a], mol.neighbours[a][0], a, true, named);
+      if (mol.neighbours[a].length === 1 && mol.systemOf[a] < 0) offer([a], mol.neighbours[a][0], a, true, named, false, meet);
       // or the small ring or group it is on
-      for (const b of wholeBranches(a)) if (b.side.length <= 12 && !b.side.some((v) => hits.includes(v))) offer(b.side, b.from, b.to, false, false, true);
+      for (const b of wholeBranches(a)) if (b.side.length <= 12 && !b.side.some((v) => hits.includes(v))) offer(b.side, b.from, b.to, false, false, true, meet);
       // or what it runs into: an end atom (a C=O's O), or a small branch
       // out of the rest at it, or the small ring or group it is on
       for (const o of hits) {
-        for (const b of wholeBranches(o)) if (b.side.length <= 12 && !b.side.includes(a)) offer(b.side, b.from, b.to, false, false, true);
+        for (const b of wholeBranches(o)) if (b.side.length <= 12 && !b.side.includes(a)) offer(b.side, b.from, b.to, false, false, true, meet);
         for (const p of mol.neighbours[o]) {
           if (mol.ringBonds.has(p < o ? `${p},${o}` : `${o},${p}`)) continue;
           const side = sideAtoms(mol, p, o);
           // (not one that carries the H's own atom along with it)
           if (side.length > 12 || side.includes(a)) continue;
-          offer(side, p, o, false, named && side.length === 1);
+          offer(side, p, o, false, named && side.length === 1, false, meet);
         }
       }
     }
@@ -3441,12 +3458,13 @@ export function roomForHydrogens(
       const was = anglesAt(pos, from, to);
       return anglesAt(trial, from, to).some((t, i) => t < Math.min(was[i], rad(120)) - 1e-6 || t > Math.max(was[i], OPENED_TO) + 1e-6) ? 1 : 0;
     };
-    const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, ok: () => boolean) => {
+    const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, ok: () => boolean) => {
       if (s >= current - 1e-6) return;
       let tier = turned ? bends(trial, from, to) : 0;
       if (tier === 2 && offRule(trial, from) > Math.max(offRule(pos, from), rad(30)) + 1e-6) tier = 3;
       const into = best.slice(tier);
       if (!into.some((m) => m.wouldTake(s, key)) || !ok()) return;
+      if (meet) meetMoves.add(trial);
       for (const m of into) if (m.wouldTake(s, key)) m.offer(trial, s, key);
     };
     // (a group off a stereocentre of a solid drawn in perspective, which
@@ -3461,7 +3479,7 @@ export function roomForHydrogens(
     // (a ring or group moved whole only where that adds no fault: it lies on no atom or bond it was clear of)
     let flawsNow: number | undefined;
     const clean = (trial: Grown, whole: boolean) => !whole || !flaws || flaws(trial) <= (flawsNow ??= flaws(pos));
-    for (const { side, from, to, own, wide, whole, plain } of branches.values()) {
+    for (const { side, from, to, own, wide, whole, plain, meet } of branches.values()) {
       // the branch on the other side of the chain it hangs from, where that
       // is a chain atom with nothing else on it: the other way a zigzag
       // goes (a CH2OH's HO turned off the HO a bond under it)
@@ -3474,7 +3492,7 @@ export function roomForHydrogens(
         const s = score(trial);
         // (offered after every turn: a turn past 60 degrees is none of them)
         const key = { kind: own ? 0 : 1, atoms: [from, to], step: (2 * 61 + 1) * stretches.length };
-        take(trial, s, key, false, from, to, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+        take(trial, s, key, false, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
       }
       // a ring or group turned over about the bond it hangs from: the same, its atoms the other way round it (a histidine's NH
       // across the ring from where it was, an acid's OH where its C=O was) - and turned a little as well, as any branch is
@@ -3486,7 +3504,7 @@ export function roomForHydrogens(
         if (t) turnSide(trial, side, pa, (t * Math.PI) / 180);
         const s = score(trial);
         const key = { kind: 1, atoms: [from, to], step: ((2 * 61 + 2) * 61 + turnStep(t)) * stretches.length };
-        take(trial, s, key, t !== 0, from, to, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, whole));
+        take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, whole));
       }
       for (const t of turns(wide)) {
         for (const [i, by] of stretches.entries()) {
@@ -3498,7 +3516,7 @@ export function roomForHydrogens(
           const s = score(trial);
           const key = { kind: own ? 0 : 1, atoms: [from, to], step: turnStep(t) * stretches.length + i };
           // (no move that crosses more bonds)
-          take(trial, s, key, t !== 0, from, to, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
+          take(trial, s, key, t !== 0, from, to, meet, () => crossingsOf(bonds, trial) <= crossings && keeps(trial, from) && clean(trial, !plain));
         }
       }
     }
@@ -3527,10 +3545,20 @@ export function roomForHydrogens(
         if (left.size <= after.size && left.hydrogens <= after.hydrogens && faults(less.pos) <= (most ??= faults(any.pos))) found = less;
       }
     }
+    met ||= meetMoves.has(found.pos);
     pos = found.pos;
     current = found.score;
     crossings = crossingsOf(bonds, pos);
   }
+  // (the moves for two labels' H's that meet kept only where, as the page will draw the drawing they leave, no glyph of any label -
+  // symbol, H or count - lands on a bond or on another label where none does without them: else the drawing as it is without them.
+  // Judged on the drawing they leave, not move by move: bacitracin's imidazole, turned over to clear its NH of the NH beside it,
+  // sends its other NH onto a phenyl the next move clears; gramicidin S's H2N, cleared of its neighbour's H, would leave its 2 on a
+  // hashed bond)
+  if (!meets || !landing || !met) return { pos, score: current };
+  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, undefined, false);
+  const landed = landing(without.pos);
+  for (const k of landing(pos)) if (!landed.has(k)) return without;
   return { pos, score: current };
 }
 
@@ -3838,6 +3866,33 @@ export function drawnFlaws(mol: Molecule, piece: readonly number[], depth: reado
     return [...read({ ...g, x: xs, y: ys, wedged: marks.map((m) => m.e) }), tetra.size ? unstated(g, xs, ys, marks, drawnOn) : 0];
   };
   return Object.assign(flaws, { rough });
+}
+
+/**
+ * Where a piece's labels land (`labelsLanding`) as the page will draw it at `pos`: each flat stereocentre's wedge and drawn H
+ * placed as they will be (`placeStereo`), each label on an upright bond read as `readings` puts it.
+ */
+function landingIn(mol: Molecule, piece: readonly number[], solid: readonly boolean[], readings: (pos: Grown) => readonly ("left" | "right" | undefined)[]): (pos: Grown) => ReadonlySet<string> {
+  const index = new Map(piece.map((a, i) => [a, i]));
+  const tetra = new Map([...mol.tetra].filter(([a]) => index.has(a) && !solid[a]));
+  const bonds = [...mol.bondIndex].flatMap(([k, i]) => {
+    const [a, b] = k.split(",").map(Number);
+    return index.has(a) && index.has(b) ? [{ a: index.get(a)!, b: index.get(b)!, order: mol.bonds[i].order }] : [];
+  });
+  const atoms = piece.map((a) => ({ el: mol.el[a], hs: mol.hs[a], charge: mol.charge[a], labelSide: mol.input.atoms[a]?.labelSide }));
+  return (pos) => {
+    const stereo = tetra.size ? placeStereo(mol, pos as Map<number, Point>, tetra) : { wedges: [], hydrogens: [] };
+    return landingOf(
+      atoms,
+      bonds,
+      (i) => pos.get(piece[i])!,
+      {
+        wedges: stereo.wedges.flatMap((w) => (index.has(w.from) && (w.to === -1 || index.has(w.to)) ? [{ from: index.get(w.from)!, to: w.to === -1 ? -1 : index.get(w.to)!, stereo: w.stereo }] : [])),
+        hydrogens: stereo.hydrogens.flatMap((h) => (index.has(h.on) ? [{ on: index.get(h.on)!, at: h.at }] : [])),
+      },
+      readings(pos),
+    );
+  };
 }
 
 /**

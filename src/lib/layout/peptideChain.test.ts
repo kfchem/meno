@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import benchmark from "../../../scripts/layout/molecules.json";
 import { forgetLaidOut, layout2D, measureLaidOut, OPENED_TO, type Layout2D } from "./engine";
+import { landingOf } from "./labelsRead";
 import { bisectorMisses, trigonalBends } from "./metrics";
 import { fromSmiles } from "./testdata/fromSmiles";
 
@@ -42,6 +43,9 @@ const bends = (input: ReturnType<typeof fromSmiles>, out: Layout2D) =>
 
 /** The angle at `a` between its bonds to `p` and `q`, in degrees, 0 to 180. */
 const angleAt = (out: Layout2D, a: number, p: number, q: number) => Math.abs(((direction(out, a, p) - direction(out, a, q) + 540) % 360) - 180);
+
+/** Where the labels land as the page draws the drawing, its drawn H's and wedges with it (`labelsLanding`). */
+const landing = (input: ReturnType<typeof fromSmiles>, out: Layout2D) => [...landingOf(input.atoms, input.bonds, (i) => ({ x: out.x[i], y: out.y[i] }), out, out.reads)];
 
 /** The atoms each centre's marks go to, as [centre, atom] (-1 for a drawn H). */
 const marked = (out: Layout2D) => out.wedges.map((w) => [w.from, w.to]);
@@ -199,6 +203,13 @@ describe("a cyclic peptide's angles and labels", () => {
     expect(angleAt(out, 58, 57, 63)).toBeCloseTo(120, 6);
   });
 
+  it("moves no gramicidin S label for an H that meets another's where a glyph would land on a bond: its H2N left as it was", { timeout: 60_000 }, () => {
+    // (the ornithine H2N at 53 reads into the H of the H2N at 71; cleared of it, it would put its 2 on the hashed bond 23-68, and is
+    // left where it was; the one glyph that does land, the count of 71 on the bond 51-52, lands there without the move as well)
+    const { input, out } = laid(smilesOf("Gramicidin S"));
+    expect(landing(input, out).filter((k) => k !== "71/51-52")).toEqual([]);
+  });
+
   it("lays teixobactin's and polymyxin B1's main chains level, every bond along them 30 degrees above or below", { timeout: 60_000 }, () => {
     // (each main chain from its N end, by `levelChainOf`: teixobactin's from its N-methylphenylalanine's N, polymyxin's from its
     // acylated diaminobutyrate's N)
@@ -219,6 +230,8 @@ describe("a cyclic peptide's angles and labels", () => {
     // further than `OPENED_TO`; the aspartate beside it - its CH2 83, its acid's carbon 84 - is left at 120 degrees)
     const { input, out } = laid(smilesOf("Bacitracin A"));
     expect(measureLaidOut(input, out).hydrogensInTheWay).toBe(0);
+    // (and, as the page draws it, no glyph of any label on a bond or on another label)
+    expect(landing(input, out)).toEqual([]);
     expect(out.x[92]).toBeGreaterThan(out.x[88]);
     expect(angleAt(out, 87, 12, 88)).toBeGreaterThan(121);
     expect(angleAt(out, 87, 12, 88)).toBeLessThanOrEqual((OPENED_TO * 180) / Math.PI + 1e-6);

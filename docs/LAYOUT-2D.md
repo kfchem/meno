@@ -1122,6 +1122,25 @@ the imidazole's are ring atoms, so before this no move was offered for
 them. Such a ring or group keeps the bond it hangs from as it is, and is
 moved only where that adds no fault.
 
+The moves made for two H's that meet are kept only where the drawing they
+leave, read as the page will draw it, has no label ink where the drawing
+made without them has none (`labelsLanding`, lib/layout/labelsRead): each
+label set by the drawing code itself in the default style, read the way it
+is put to read, its symbol, its H and the H's count each as the font
+shapes it, with the H's drawn on the stereocentres and the wedges drawn.
+Where a glyph of any label then lies on a bond - within 0.02 of a bond
+past the line's half width, a bond of its own atom apart - or on another
+label's glyph, and does not without those moves, the drawing without them
+is kept. They are judged on the drawing they leave, not one by one:
+bacitracin A's imidazole, turned over, puts its other NH by the
+phenylalanine's ring, which the next move clears. Gramicidin S's
+ornithine H2N, cleared of the H of the H2N beside it, would put its 2 on a
+hashed bond; the two are left crowding each other as before. Only these
+moves are judged so, and the measure itself still takes no account of an
+H's count on a bond: counted there, it moved other drawings that had no
+label to clear. Gramicidin S's other H2N has its 2 on a bond, with these
+moves or without.
+
 The moves come in four kinds, by what they bend. First those that keep
 every angle drawn by rule (a trigonal atom's 120 degrees, a ring atom's
 bond out on its bisector) and turn a bond about a chain atom only to open
@@ -1138,8 +1157,9 @@ in the way, with no more faults: the chain atom next out gives way before
 the ring or trigonal atom does, here as in setting the angles right below.
 The faults are counted as the finished drawing will have them, with the
 H's drawn on its stereocentres (`drawnFlaws`): alpha-amanitin's best move
-that bent less left such an H on a bond, a clash the drawing never had. Bacitracin A's NHHN is cleared so, with no angle
-drawn by rule bent for it: the imidazole is turned over about its bond in;
+that bent less left such an H on a bond, a clash the drawing never had.
+Bacitracin A's NHHN is cleared so, with no angle drawn by rule bent for
+it: the imidazole is turned over about its bond in;
 its NH, then beside the phenylalanine's ring, is cleared by turning that
 ring 20 degrees about its CH2, the angle there opened to 130 degrees and
 the bond into the ring drawn 0.45 of a bond longer; the aspartate beside it
