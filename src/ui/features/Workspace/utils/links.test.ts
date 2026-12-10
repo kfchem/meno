@@ -184,14 +184,16 @@ describe("arrows between atoms on a chair", () => {
     atoms: Object.entries(at).map(([id, p]) => ({ id: Number(id), el: id === "8" || id === "10" ? "H" : "C", x: p.x, y: p.y, r: 0.9 })),
     bonds: [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1], [1, 7], [1, 8], [3, 9], [3, 10]].map(([a, b], i) => ({ id: 100 + i, a, b, order: 1 as const })),
   };
-  const style = styleOf(DEFAULT_STYLE_CHOICE);
-  const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
-  const index = new Map(chair.atoms.map((a, i) => [a.id, i]));
-  const layout = layoutMolecule(chair.atoms, layoutBonds(chair.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
-  const lm = linkMeasures(style, B);
   const atoms = chair.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el }));
   const segments = chair.bonds.map((b) => [at[b.a], at[b.b]] as const);
-  const laidFor = (from: Ref, to: Ref) => linkShapes([link(1, from, to)], atoms, chair.bonds, layout, opts, opts.fontPx, lm)[0];
+  const index = new Map(chair.atoms.map((a, i) => [a.id, i]));
+  // (in Meno's own style or another's, its labels larger or smaller against its bonds)
+  const laidFor = (from: Ref, to: Ref, preset = DEFAULT_STYLE_CHOICE.preset) => {
+    const style = styleOf({ preset, changes: {} });
+    const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
+    const layout = layoutMolecule(chair.atoms, layoutBonds(chair.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
+    return linkShapes([link(1, from, to)], atoms, chair.bonds, layout, opts, opts.fontPx, linkMeasures(style, B))[0];
+  };
   const angle = (p: { x: number; y: number }, q: { x: number; y: number }) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
   // (how evenly it bends: its mean radius of bending over its tightest - 1 for an arc of a circle)
   const unevenness = (shape: Parameters<typeof pointAt>[0]) => {
@@ -210,16 +212,16 @@ describe("arrows between atoms on a chair", () => {
     return length / turned / tightest;
   };
 
-  it("ties the two axial H's over their face, an even arc crossing nothing (R2, R3, R5)", () => {
-    const one = laidFor({ atom: 8 }, { atom: 10 });
+  it.each(["meno", "acs1996"])("ties the two axial H's over their face, an even arc crossing nothing, standing well clear (R2, R3, R5) - %s", (preset) => {
+    const one = laidFor({ atom: 8 }, { atom: 10 }, preset);
     const pts = laidOf(one.shape, [at[8], at[10]]).pts;
     expect(crossingsOf(pts, segments)).toHaveLength(0);
-    // (above both H's, rising a fifth to a half of the way between them)
+    // (above both H's, rising near the middle of R5's span - a third of the way between them - not at its foot)
     const mid = pointAt(one.shape, 0.5);
     const d = at[10].x - at[8].x;
-    expect(mid.y - at[8].y).toBeGreaterThan(0.2 * d);
-    expect(mid.y - at[8].y).toBeLessThan(0.5 * d);
-    expect(unevenness(one.shape)).toBeLessThan(1.6);
+    expect(mid.y - at[8].y).toBeGreaterThan(0.28 * d);
+    expect(mid.y - at[8].y).toBeLessThan(0.4 * d);
+    expect(unevenness(one.shape)).toBeLessThan(1.3);
   });
 
   it("comes to a methyl's tip from beside it, never from behind its bond, and to the chair's middle atom from the open side below (R2)", () => {

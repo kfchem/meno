@@ -7,8 +7,8 @@
  *
  * - R1 Tips in clear paper. A tip stops `TIP_LABEL_CLEAR` em past the ink of
  *   a label, `TIP_BARE_CLEAR` L from a bare vertex, whether or not it has a
- *   head; no bond's line and no other label's box lies within
- *   `TIP_LABEL_CLEAR` em of a head's outline.
+ *   head; no bond's line and no other label's box lies within `HEAD_ROOM` em
+ *   of a head's outline.
  * - R2 The tip comes from outside. The last tenth of the arc reaches an H -
  *   drawn, or written in a label - from the half plane away from its own
  *   bond (and from the rest of the label). Any other atom is reached from
@@ -60,13 +60,19 @@ const apart = (a: P, b: P) => Math.acos(Math.max(-1, Math.min(1, dot(unit(a), un
 
 /** How thick an arrow between atoms' line is, and how big its heads, beside an electron-pushing arrow's: a little thinner. */
 export const LINK_WEIGHT = 0.75;
-/** R1: how far past a label's ink a tip stops, and how far its head keeps from any bond's line and any other label's box, in ems. */
-export const TIP_LABEL_CLEAR = 0.15;
-/** R1: how far from a bare vertex a tip stops, in bonds. */
-export const TIP_BARE_CLEAR = 0.12;
+/** R1: how far past a label's ink a tip stops, in ems - wider than an electron-pushing arrow's 0.15, whose head points into
+ * a bond or a pair: this one stops short of a letter, and at 0.15 its head's wing all but met the letter's corner. */
+export const TIP_LABEL_CLEAR = 0.25;
+/** R1: how far from a bare vertex a tip stops, in bonds (an electron-pushing arrow's 0.12, widened as `TIP_LABEL_CLEAR` is);
+ * and how near the arc comes to any other atom. */
+export const TIP_BARE_CLEAR = 0.18;
+/** R1: how far a head keeps from any bond's line and any other label's box, in ems (an electron-pushing arrow's). */
+export const HEAD_ROOM = 0.15;
 /** R5: the least and the most an arc rises, a share of the straight distance between its ends. */
 const RISE_LOW = 0.2;
 const RISE_HIGH = 0.5;
+/** R5: the height an arc is drawn to where nothing asks for another - the middle of R5's span, well clear of its ends. */
+const RISE_BEST = 0.33;
 /** R3: the longest an arc is, against the straight distance. */
 const LONGEST = 3;
 /** R7: how far apart nested arcs keep, in bonds; how far apart two tips on one end meet it. */
@@ -439,7 +445,7 @@ function sitting(shape: PushShape, pts: readonly P[], a: LinkEndAt, b: LinkEndAt
   const enclosed = enclosedBy(pts, a.atom, b.atom, scene.atoms);
   // R1: its heads clear of every bond's line and every other label's box
   const room = tipRoom(shape, [a, b], scene, look);
-  const need = TIP_LABEL_CLEAR * look.em;
+  const need = HEAD_ROOM * look.em;
   if (room.head < need) cost += 4 * Math.min(1, (need - room.head) / need);
   // comfortably clear of the drawing all along - away from its tips, where it is as near its own ends as R1 sets
   const ownSegments = (p: P) => scene.segments.filter(([u, v]) => same(u, p) || same(v, p));
@@ -466,7 +472,7 @@ function sitting(shape: PushShape, pts: readonly P[], a: LinkEndAt, b: LinkEndAt
   // R5: how high it stands
   const { rise } = riseOf(pts, a.at, b.at);
   const r = rise / d;
-  cost += 6 * (Math.max(0, RISE_LOW - r) + Math.max(0, r - RISE_HIGH)) + 1.5 * (r - 0.32) ** 2;
+  cost += 6 * (Math.max(0, RISE_LOW - r) + Math.max(0, r - RISE_HIGH)) + 2 * Math.abs(r - RISE_BEST);
   // (and no longer than it needs: R4's shorter arc)
   cost += 0.5 * (length / d - 1);
   // (one way round - an arc, never an S - and never at a corner)
@@ -485,13 +491,15 @@ function sitting(shape: PushShape, pts: readonly P[], a: LinkEndAt, b: LinkEndAt
   // (and bending evenly, as an arc of a circle does - not straight legs with a bend at the top)
   const turned = leftward + rightward;
   // (never more than R5's height asks: an arc that must turn round an end is not sent far out to be rounder)
-  if (turned > 20 * DEG && Number.isFinite(tightest)) cost += Math.min(1, 0.8 * Math.max(0, length / turned / tightest - 1.6));
+  if (turned > 20 * DEG && Number.isFinite(tightest)) cost += Math.min(1, 0.8 * Math.max(0, length / turned / tightest - 1.3));
   // R7: the arcs laid before it
   for (const o of scene.links ?? []) {
     const shared = [a.at, b.at].filter((p) => o.ends.some((q) => same(p, q)));
     if (!endsAlternate([a.at, b.at], o.ends) && arcsCross(pts, o.pts)) cost += 20;
     const gap = arcsApart(pts, o.pts, shared, 0.6 * L);
-    if (gap < NESTED_APART * L) cost += 4 * (1 - gap / (NESTED_APART * L));
+    // (a tenth to spare: the arcs are measured here at their samples, not all along)
+    const keep = 1.1 * NESTED_APART * L;
+    if (gap < keep) cost += 4 * (1 - gap / keep);
     for (const s of shared) {
       const mine = same(s, a.at) ? tipWay(shape, 0) : tipWay(shape, 1);
       const theirs = same(s, o.ends[0]) ? unit(sub(o.pts[1], o.pts[0])) : unit(sub(o.pts[o.pts.length - 2], o.pts[o.pts.length - 1]));

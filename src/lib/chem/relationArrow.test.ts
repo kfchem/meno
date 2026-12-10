@@ -16,6 +16,7 @@ import {
   tipRoom,
   tipWay,
   writtenH,
+  HEAD_ROOM,
   TIP_BARE_CLEAR,
   TIP_LABEL_CLEAR,
   type LinkEndAt,
@@ -65,7 +66,7 @@ function holdsR1R2(shape: PushShape, a: LinkEndAt, b: LinkEndAt, scene: LinkScen
   const room = tipRoom(shape, [a, b], scene, look);
   expect(room.tips[0]).toBeCloseTo(0, 6);
   expect(room.tips[1]).toBeCloseTo(0, 6);
-  expect(room.head).toBeGreaterThanOrEqual(TIP_LABEL_CLEAR * em - 1e-9);
+  expect(room.head).toBeGreaterThanOrEqual(HEAD_ROOM * em - 1e-9);
   expect(fromOutside(shape, a, 0)).toBe(true);
   expect(fromOutside(shape, b, 1)).toBe(true);
 }
@@ -152,7 +153,7 @@ describe("an arrow between atoms, as Meno lays it", () => {
     expect(riseOf(pts(ba.shape), d.at("A"), d.at("B")).side).toBe(-1);
   });
 
-  it("a carbon end: a bare vertex inside a chain is reached from outside its two bonds, its tip 0.12 L off", () => {
+  it("a carbon end: a bare vertex inside a chain is reached from outside its two bonds, its tip 0.18 L off", () => {
     const d = drawing(
       { C1: [0, 0], C2: [0.866, 0.5], C3: [1.732, 0], C4: [2.598, 0.5], C5: [3.464, 0] },
       [["C1", "C2"], ["C2", "C3"], ["C3", "C4"], ["C4", "C5"]],

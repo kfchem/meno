@@ -2640,17 +2640,22 @@ All hover-based, as above.
     Escape or a right press lets it go.
   - Laid by rule each time it is drawn, never kept as a curve
     (`lib/chem/relationArrow`, R1 to R10): each tip stands clear of the
-    drawing - 0.15 em past a label's ink, the H's own ink for a written H;
-    0.12 of a bond from a bare vertex, as an electron-pushing arrow's -
+    drawing - 0.25 em past a label's ink, the H's own ink for a written H;
+    0.18 of a bond from a bare vertex, a little wider than an
+    electron-pushing arrow's, as its tip stops short of what it ties -
     whether it has a head there or not, and never on a bond's middle or at
     a lone pair; its last stretch comes in from outside the atom, never
-    across it; it crosses no bond where it can help it, round the structure
+    across it - to an H from the side away from its bond, to any other atom
+    from there or from a wide gap between its bonds (140 degrees or more,
+    50 degrees or more off them): a methyl's tip from beside it, the middle
+    atom of a chair from the open side below it; it crosses no bond where it can help it, round the structure
     on the side that encloses less of it, and where it must cross - an H
     inside a macrocycle to one outside it - it crosses as few bonds as it
     can, near their middles and steeply; it rises off the line between its
     ends by between a fifth and a half of that line, keeps clear of every
-    other line and label, and never crosses an arrow laid before it, two
-    arrows from one atom leaving it well apart. Of two sides alike, it goes
+    other line and label, bends evenly, as an arc of a circle does, and
+    never crosses an arrow laid before it, two arrows from one atom leaving
+    it well apart. Of two sides alike, it goes
     anticlockwise from its first end.
   - Its middle dragged across the line between its ends sets it on that
     side, one step; Meno keeps the side through moves, turns and Clean-up,
