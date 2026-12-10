@@ -60,8 +60,9 @@ export const CONCEPTS: Record<string, RegExp> = {
   "lent bond": /^(?:export )?(?:function|const) (lentForm|lentBond|lender)\b/,
   // an acyl carbon and its kind - an acid's carbonyl, an ester's, an amide's, a ketone's (perception/acyls.ts): no test of its own beside it
   acyls: /^(?:export )?(?:function|const) (acylsOf|acylKind|isAcyl|isCarbonyl|isAcidCarbonyl|carbonylOf|OF_AN_ACID)\b/,
-  // a peptide's main chain at an alpha carbon (perception/residues.ts)
-  residues: /^(?:export )?(?:function|const) (backbone|backboneOnward|alphaCarbon|residuesOf)\b/,
+  // a peptide's residues - an alpha carbon, its N, its carbonyl carbon, its side chain - their peptide bonds and runs, and the main chain at an
+  // alpha carbon reached from any side (perception/residues.ts): the layout asks it and keeps no test of its own
+  residues: /^(?:export )?(?:function|const) (backbone|backboneOnward|alphaCarbon|alphaCarbons|isAlphaCarbon|residuesOf|residueOf|residueRuns|peptideBonds|sideChainOf)\b/,
   // which places are open - can carry a configuration, carry none, and one would say something (perception/stereo/open.ts `openIn`):
   // no rule of its own beside it, by first atoms or by groups of atoms alike
   "open places": /^(?:export )?(?:function|const) (openIn|placesOpen|atomKinds|lineCentres|stereocentreLike)\b/,
@@ -215,6 +216,7 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("const CENTRES = new Set(['C']);\nconst CENTRES_SEEN = 1;\n", CONCEPTS["centre elements"])).toEqual([{ name: "CENTRES", line: 1 }]);
     expect(declarationsIn("function isCarbonyl(mol, c) {}\nconst isCarbonylish = 1;\n", CONCEPTS.acyls)).toEqual([{ name: "isCarbonyl", line: 1 }]);
     expect(declarationsIn("function backbone(mol, a, parent, children) {}\nconst backbones = 1;\n", CONCEPTS.residues)).toEqual([{ name: "backbone", line: 1 }]);
+    expect(declarationsIn("const isAlphaCarbon = (mol, c) => true;\nfunction residueRunsDrawn() {}\n", CONCEPTS.residues)).toEqual([{ name: "isAlphaCarbon", line: 1 }]);
     expect(declarationsIn("function lineCentres(atoms, bonds) {}\nconst openInside = 1;\n", CONCEPTS["open places"])).toEqual([{ name: "lineCentres", line: 1 }]);
     expect(declarationsIn("function metalBoundValences(model) {}\nconst statedValencesSeen = 1;\n", CONCEPTS["stated valence"])).toEqual([{ name: "metalBoundValences", line: 1 }]);
   });

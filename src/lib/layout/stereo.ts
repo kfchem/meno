@@ -16,6 +16,7 @@
 import { angleOf, centroid, drawnVolume, insidePolygon, segmentsCross, splitOutside, splitWidestGap, sub, type Point } from "./geometry";
 import { hydrogenSpot, hydrogenWritten } from "./metrics";
 import { key, type Molecule } from "./perceive";
+import { MACROCYCLE } from "./ringSystem";
 import { atomDepth, isName, namesLaid } from "./names";
 import { drawnAxisSense, torsionSense } from "../chem/perception/stereo/senses";
 import { fourBondsSayNothing } from "../chem/perception/stereo/from2d";
@@ -203,6 +204,37 @@ export function placeStereo(
   // centres with fewest ways to show them first, so they get theirs
   const options = (c: number) => mol.neighbours[c].filter((n) => !ringBond(c, n)).length;
 
+  // A peptide's main chain carries no mark: at the alpha carbon of a residue joined to another (the core's reading, lib/chem/
+  // perception/residues), its bond to its N where a residue comes before it and to its C(=O) where one comes after; and, at either end
+  // of a run, of the bonds left the one that carries the zigzag on as the drawing lays it - drawn parallel to the chain's bond two
+  // along, as a zigzag's every other bond is: aspartame's CH2COOH, its NH2 hanging; glutathione's NH to its glutamate, its CH2SH
+  // hanging. Those bonds are taken after a drawn H, as a last resort; the first bond of a side chain on a ring that is a macrocycle
+  // only - a cysteine's CH2S in a ring closed through its sulfur - before it, as any bond out of a ring would be. (A side chain on a
+  // small ring of its own, proline's, keeps its ring bonds plain: its H is drawn.)
+  const along = new Map<number, Set<number>>();
+  const parallel = (u: Point, v: Point) => Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y));
+  for (const r of mol.residues.values()) {
+    if ((r.previous < 0 && r.next < 0) || !pos.has(r.alpha)) continue;
+    const on = new Set<number>();
+    if (r.previous >= 0) on.add(r.n);
+    if (r.next >= 0) on.add(r.carbonyl);
+    // (the zigzag carried on at an end in no ring: m-c-k-k2 at the first residue, its m-c parallel to k-k2; n2-n-c-m at the last, c-m
+    // to n2-n)
+    const [k, k2] = r.previous < 0 ? [r.carbonyl, mol.residues.get(r.next)!.n] : [r.n, mol.residues.get(r.previous)!.carbonyl];
+    const ends = (r.previous < 0 ? [r.n] : [r.carbonyl]).concat(r.side).filter((m) => pos.has(m));
+    if ((r.previous < 0 || r.next < 0) && mol.systemOf[r.alpha] < 0 && pos.has(k) && pos.has(k2) && ends.length) {
+      const c = pos.get(r.alpha)!;
+      const way = r.previous < 0 ? sub(pos.get(k2)!, pos.get(k)!) : sub(pos.get(k)!, pos.get(k2)!);
+      const off = (m: number) => parallel(r.previous < 0 ? sub(c, pos.get(m)!) : sub(pos.get(m)!, c), way);
+      const m = ends.reduce((b, v) => (off(v) < off(b) ? v : b));
+      if (off(m) < ZIGZAG_ON) on.add(m);
+    }
+    along.set(r.alpha, on);
+  }
+  const onMainChain = (c: number, n: number) => along.get(c)?.has(n) ?? false;
+  const sideInMacrocycle = (c: number, n: number) =>
+    along.has(c) && mol.residues.get(c)!.side.includes(n) && mol.ringsOf[c].filter((i) => mol.ringsOf[n].includes(i)).every((i) => mol.rings[i].length >= MACROCYCLE);
+
   // how a centre would be shown, as things stand: its wedge, and its H
   // where one is drawn
   const plan = (c: number) => {
@@ -240,10 +272,11 @@ export function placeStereo(
       const centre = isCentre(n);
       const side = !centre && pos.has(n) ? bridgeSide(c, n) : 0;
       const rank =
-        (inRing ? (ringFirst ? 1 : 100) - (side ? 0.5 + (0.5 * room(n)) / Math.PI : 0) : 0) +
+        (inRing && !sideInMacrocycle(c, n) ? (ringFirst ? 1 : 100) - (side ? 0.5 + (0.5 * room(n)) / Math.PI : 0) : 0) +
         (end ? 0 : 2) +
         (centre ? 4 : 0) +
         (mol.el[n] === "H" ? -1 : 0) +
+        (onMainChain(c, n) ? MAIN_CHAIN_LAST : 0) +
         touches(c, n);
       choices.push({ to: n, rank, ...(side ? { side } : {}) });
     }
@@ -579,6 +612,12 @@ const PAIR_IN_LINE = (10 * Math.PI) / 180;
 
 /** How far each bond in the page round a centre is turned, either way, to ask whether a wedge reads the same. */
 const TURN_TEST = (12 * Math.PI) / 180;
+
+/** How near parallel to the main chain's bond two along a bond at a run's end is drawn to carry the zigzag on (`placeStereo`). */
+const ZIGZAG_ON = (20 * Math.PI) / 180;
+
+/** What a bond along a peptide's main chain adds to its rank as a place for a mark: more than a drawn H's, so it is taken last. */
+const MAIN_CHAIN_LAST = 50;
 
 /** `p` turned about `c` by `t`. */
 function turnAbout(p: Point, c: Point, t: number): Point {

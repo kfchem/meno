@@ -19,7 +19,7 @@ import { ringsAlike, smallestRings, type Edge } from "./rings";
 import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
 import { ringsDrawnAsSugars, type RingDrawnAsSugar } from "../chem/perception/sugars";
-import { isAcidCarbonyl, type Acyls } from "../chem/perception/acyls";
+import { residueRuns, type Residues } from "../chem/perception/residues";
 
 /** The rings drawn as a sugar's ring of a geometry measured with none given, by its bonds - kept with them, as the bonds of one structure are measured many times. */
 const sugarRingsAsked = new WeakMap<readonly Edge[], readonly RingDrawnAsSugar[]>();
@@ -39,21 +39,21 @@ function sugarRingsOf(g: Geometry): readonly RingDrawnAsSugar[] {
   return rings;
 }
 
-/** The acyl carbons of a geometry measured, by its bonds - kept with them, as its sugar rings are. */
-const acylsAsked = new WeakMap<readonly Edge[], Acyls>();
+/** The residues of a geometry measured, by its bonds - kept with them, as its sugar rings are. */
+const residuesAsked = new WeakMap<readonly Edge[], Residues>();
 
-/** A geometry's acyl carbons, as the core reads them (`Facts.acyls`) of its elements and bonds: none without its elements. */
-function acylsOfGeometry(g: Geometry): Acyls {
+/** A geometry's residues, as the core reads them (`Facts.residues`) of its elements and bonds: none without its elements. */
+function residuesOfGeometry(g: Geometry): Residues {
   if (!g.elements) return new Map();
-  const had = acylsAsked.get(g.edges);
+  const had = residuesAsked.get(g.edges);
   if (had) return had;
   const graph = {
     atoms: g.elements.map((el, i) => ({ el, ...(g.hydrogens ? { hs: g.hydrogens[i] } : {}) })),
     bonds: g.edges.map(([a, b], i) => ({ a, b, order: g.orders?.[i] ?? 1 })),
   };
-  const acyls = factsOf(graph).acyls;
-  acylsAsked.set(g.edges, acyls);
-  return acyls;
+  const residues = factsOf(graph).residues;
+  residuesAsked.set(g.edges, residues);
+  return residues;
 }
 
 export type Geometry = {
@@ -1862,32 +1862,36 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     }
     readingOrder += Math.max(0, wrongWay - rightWay);
     // the backbone of an amino acid or a peptide from N to C, left to
-    // right, as sequences are written: at each carbon bearing an N and a
-    // carbonyl carbon (an acid's, an ester's, an amide's: the core's), the
-    // N to the left of it. Round a cyclic peptide half must run back, so
-    // again only the excess counts.
-    const acyls = acylsOfGeometry(g);
+    // right, as sequences are written: at each residue (the core's: its
+    // alpha carbon, its N, its carbonyl carbon), the N to the left of the
+    // carbonyl carbon; and a peptide's run of residues so too, end to end -
+    // its first residue's N to the left of its last's carbonyl carbon, the
+    // N end left and the C end right, however its ends hang - unless the run
+    // is part of a macrocycle's ring, closed through a side chain or an
+    // ester as a cyclic peptide's round. Round a cyclic peptide half must
+    // run back, so again only the excess counts.
+    const residues = residuesOfGeometry(g);
     let forward = 0;
     let backward = 0;
-    for (let a = 0; a < n; a++) {
-      if (el[a] !== "C") continue;
-      const nitrogen = neighbours[a].find((b) => el[b] === "N");
-      const carbonyl = neighbours[a].find((b) => isAcidCarbonyl(acyls.get(b)));
-      if (nitrogen == null || carbonyl == null) continue;
-      if (x[nitrogen] < x[carbonyl] - 0.25 * L) forward++;
-      else if (x[nitrogen] > x[carbonyl] + 0.25 * L) backward++;
+    const way = (n: number, carbonyl: number) => {
+      if (x[n] < x[carbonyl] - 0.25 * L) forward++;
+      else if (x[n] > x[carbonyl] + 0.25 * L) backward++;
+    };
+    for (const r of residues.values()) way(r.n, r.carbonyl);
+    const macrocycled = new Set(rings.filter((r) => r.length > 8).flat());
+    for (const run of residueRuns(residues)) {
+      const [first, last] = [residues.get(run[0])!, residues.get(run[run.length - 1])!];
+      if (run.length < 2 || last.next === first.alpha || run.some((alpha) => macrocycled.has(alpha))) continue;
+      way(first.n, last.carbonyl);
     }
     readingOrder += Math.max(0, backward - forward);
     // and an amino acid's NH2, at the start of its backbone, below the
     // alpha carbon: the backbone comes up from it to the carboxyl, the side
     // chain branching off to the left
-    for (let a = 0; a < n; a++) {
-      if (el[a] !== "N" || inRing.has(a) || neighbours[a].length !== 1) continue;
-      if ((g.hydrogens?.[a] ?? 0) === 0) continue;
-      const alpha = neighbours[a][0];
-      if (el[alpha] !== "C" || inRing.has(alpha)) continue;
-      const acid = neighbours[alpha].some((b) => isAcidCarbonyl(acyls.get(b)));
-      if (acid && y[a] > y[alpha] - 0.25 * L) readingOrder += 0.5;
+    for (const r of residues.values()) {
+      if (inRing.has(r.n) || inRing.has(r.alpha) || neighbours[r.n].length !== 1) continue;
+      if ((g.hydrogens?.[r.n] ?? 0) === 0) continue;
+      if (y[r.n] > y[r.alpha] - 0.25 * L) readingOrder += 0.5;
     }
     // a ring drawn as a sugar's - a sugar unit, or a saturated ring of five
     // or six with one oxygen and oxygens on its carbons (the core says
@@ -2442,17 +2446,35 @@ export function trigonalBends(g: Geometry): AnglesOff {
  * them - the angle between that bond (of two, their mean direction) and the bisector of the larger angle between its two ring
  * bonds. A bond to an H is left out: an H drawn on a ring atom is drawn for its stereocentre, and where it goes is the marks'
  * business, not the bond it stands beside. Not an atom in a ring drawn in perspective, whose bonds out are axial and equatorial. A
- * macrocycle's corner is read so too, its larger angle inside the ring or out; it reads, and judges nothing.
+ * macrocycle's corner is read so too, its larger angle inside the ring or out; it reads, and judges nothing. Not a proline's N and
+ * alpha carbon with a peptide's main chain running through them, each with the chain's bond its one bond out: the chain is laid
+ * through them along their ring bond, so those two bonds lie off their bisectors by rule.
  */
 export function bisectorMisses(g: Geometry): AnglesOff {
   const { x, y } = g;
   const n = x.length;
   const { ringNeighbours, outsideOf, ringsAt } = structureOf(g);
+  // (a proline's N and alpha carbon with the main chain running through them - a residue's whose N and alpha carbon share a pentagon
+  // and no other ring, its N bonded by a peptide bond to the residue before - where the chain's bonds are the only ones out: the chain
+  // runs through them along their ring bond, those two bonds 24 degrees off by rule (LAYOUT-2D.md), and the two are not read; nothing
+  // else is left out so)
+  const alongChain = new Set<number>();
+  const residues = residuesOfGeometry(g);
+  for (const res of residues.values()) {
+    const before = residues.get(res.previous);
+    if (!before) continue;
+    if (ringsAt[res.n].length !== 1 || ringsAt[res.alpha].length !== 1 || ringsAt[res.n][0] !== ringsAt[res.alpha][0]) continue;
+    if (ringsAt[res.n][0].length !== 5) continue;
+    const out = (v: number) => outsideOf[v].filter((b) => g.elements?.[b] !== "H");
+    const [fromN, fromAlpha] = [out(res.n), out(res.alpha)];
+    if (fromN.length !== 1 || fromN[0] !== before.carbonyl || fromAlpha.length !== 1 || fromAlpha[0] !== res.carbonyl) continue;
+    alongChain.add(res.n).add(res.alpha);
+  }
   const atoms: AngleOff[] = [];
   for (let a = 0; a < n; a++) {
     const inside = ringNeighbours[a];
     const outside = outsideOf[a].filter((b) => g.elements?.[b] !== "H");
-    if (inside.length !== 2 || outside.length < 1 || outside.length > 2) continue;
+    if (inside.length !== 2 || outside.length < 1 || outside.length > 2 || alongChain.has(a)) continue;
     if (ringsAt[a].some((r) => seenInDepth(g, r))) continue;
     const unit = (b: number) => {
       const d = Math.hypot(x[b] - x[a], y[b] - y[a]) || 1;

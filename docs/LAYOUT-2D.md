@@ -775,11 +775,13 @@ they hang from.
   (`bisectorMisses`, `trigonalBends` in `metrics.ts`); where the steps
   that set a drawing right leave either bent, the last step sets it
   straight again wherever nothing comes into the way for it (section 5,
-  *The angles, last*). Beside a
-  narrow gap between rings - three five-membered rings round one atom
-  leave 36 degrees between two of its neighbours - each of the two leans
-  its bonds out of the gap, up to 40 degrees and keeping 35 from its own
-  ring bonds, rather than pointing them across it at the other's
+  *The angles, last*). A proline's N and alpha carbon with a peptide's
+  main chain running through them are the one exception: their bonds out
+  lie 24 degrees off by rule, and are not read (a peptide's main chain,
+  below). Beside a narrow gap between rings - three five-membered rings
+  round one atom leave 36 degrees between two of its neighbours - each of
+  the two leans its bonds out of the gap, up to 40 degrees and keeping 35
+  from its own ring bonds, rather than pointing them across it at the other's
   (bilobalide's C4 and C9, even with the gap eased: pointed at each other,
   C4's OH was turned into its ring, and its four bonds left in half the
   page). Not in a bridged system laid flat, whose narrow gaps are where a
@@ -887,15 +889,69 @@ one C=O onto the lattice at the other's cost.
     before. Only a C=O is
     counted so: a C=N, a C=C or an S=O branch goes where the rest puts it;
   - peptides from N-terminus to C-terminus, left to right, as their
-    sequences are written, the backbone carrying straight on through each
-    alpha carbon and the side chains branching off; an amino acid then
-    comes out with its side chain on the left, the COOH on the right (C=O
-    up) and the NH2 below. The carbonyl carbon of a residue is an acid's or
-    what an acid makes with an O or an N - an amide's, a lactam's, an
-    ester's, a lactone's - in a ring or not; which carbon is one, and which
-    neighbour of an alpha carbon carries the backbone on, is said once, in
-    the foundation (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and
-    the layout asks it;
+    sequences are written - the N end left of the C end, however the ends
+    hang - the backbone carrying straight on through each alpha carbon and
+    the side chains branching off, whichever side the drawing reaches an
+    alpha carbon from: its N, its carbonyl carbon or its side chain; an
+    amino acid then comes out with its side chain on the left, the COOH on
+    the right (C=O up) and the NH2 below. A peptide of two residues or more
+    whose rings are small ones on its side chains is grown from the middle
+    of its main chain, not from a ring, so that the main chain lies level
+    and the ring hangs from it: aspartame, its NH2 below and its acid's
+    C=O up. A peptide's main chain - the N, alpha carbon and C(=O) of each
+    residue of a run of two or more, the whole molecule or part of a larger
+    one with no macrocycle (`assemble.ts` `levelChainOf`) - is laid
+    as a regular zigzag, level, its N end on the left: every bond along it
+    30 degrees above or below level in turn, 120 degrees at every atom,
+    each C=O straight up or down on its carbon's bisector, each side
+    chain's first bond on its alpha carbon's, the N-H on the N's. It is
+    held so: no later step turns or moves a group that carries one of its
+    atoms or an atom bonded to one, and the piece is not squared up after,
+    the chain setting it square. At either end the branch that carries the
+    zigzag on is free: aspartame's runs on through its aspartate's
+    CH2COOH, its NH2 hanging below. Of the two ways a zigzag can lie level,
+    the one that hangs a free NH2 straight down from its alpha carbon, as
+    a lone amino acid's (glutathione's on its glutamate); with none, the one
+    with the chain's first alpha carbon low and its C=O up. No zigzag with
+    120 degrees at every atom passes level through a proline: its regular
+    pentagon, the chain's bonds on its bisectors, would turn the chain the
+    same way at its N and alpha carbon, by 54 degrees each, 108 in all,
+    where two level stretches of a zigzag differ in way by none, 60, 120
+    or 180 degrees. So the ring's bond between its N and alpha carbon is
+    laid along the zigzag's line, 150 degrees at both, the chain's bonds on
+    either side at 30 degrees above or below level as everywhere else: the
+    chain turns by 30 degrees at each, the same way, and runs on level on
+    both sides in the same phase, the pentagon on the side away from the
+    two C=O's beside it (`engine.ts` `prolineLaid`, from the longest
+    stretch of the chain on no ring, as grown). The two bonds the chain
+    leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
+    and the bisector instrument does not read a proline's N and alpha
+    carbon where the main chain runs through them, the chain's bond the
+    one bond out of each (`bisectorMisses`); it leaves out nothing else.
+    A chain that ends on a proline's N is laid level up to it, the bond
+    out of its alpha carbon on the pentagon's bisector, and a ring other
+    than a pentagon on two atoms of the chain is left as grown. A cyclic
+    peptide, a peptide on a macrocycle, is drawn as any macrocycle, its
+    ring where its own drawing sets it, its main chain not laid level; a
+    tail that leaves the ring by a bond on no ring (oxytocin's
+    Pro-Leu-Gly-NH2, a lipopeptide's acylated end) is laid after as a
+    regular zigzag on from that bond, along the line the ring sends it,
+    not level, a proline in it laid as above. It is laid so where that
+    brings no fault, crowds no label, states no centre's marks less,
+    bends no atom more by either angle instrument and lays the tail's
+    backbone, each alpha carbon to the next, no further from level on
+    average than it lay; elsewhere it stays as drawn (`engine.ts`
+    `tailLaid`). The ring's way and the C=O's on it are not yet set
+    straight. An amino acid alone is drawn as ruled. The carbonyl carbon
+    of a residue is an acid's or what an acid makes with an O or an N -
+    an amide's, a lactam's, an ester's, a lactone's - in a ring or not;
+    a residue is an alpha carbon with its N and its carbonyl carbon, its
+    side chain the rest of its bonds, joined to the next by a peptide
+    bond, an ester's O (a depsipeptide's) no join. Which carbon is one,
+    which neighbour of an alpha carbon carries the backbone on, and
+    which residues make one run, is said once, in the foundation
+    (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and the
+    layout - its growth and its measure - asks it;
   - sugars (below).
 - **Rings hung on a macrocycle** - the sugars of a macrolide - to its right
   and below it: the aglycone at the upper left, read first.
@@ -1182,6 +1238,15 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   no other: at a ring atom with no H to draw whose every bond out of the
   rings goes to another centre, a ring bond rather than the bond between
   the two centres (IUPAC 2006 ST-0.2, ST-0.5), and at a spiro atom (below).
+- A peptide's main chain carries no mark (`stereo.ts` `placeStereo`): at
+  an alpha carbon the mark goes on the bond that leaves the chain - the
+  side chain's first bond, or at an end of the chain a hanging NH2 or
+  COOH, whichever does not carry the zigzag on - and failing that on a
+  drawn H, never on a bond along the chain: glutathione's cysteine on its
+  CH2SH, aspartame's phenylalanine on its CH2Ph, a proline's on its H. So
+  too in a cyclic peptide; a side chain's first bond that lies on the
+  macrocycle and no smaller ring counts there as a side chain's, not as a
+  ring bond (oxytocin's cysteine 6 on its CH2S).
 - A stereocentre with four bonds in no ring, drawn as above: a solid and
   a hashed wedge on the two bonds that lie a sixth of a turn apart, the
   other two plain (ST-1.1.1). Two such centres side by side: the bond
@@ -1563,8 +1628,10 @@ its SMILES writes, by a mark of its own.
    as its chair, level; a ring bound face-on to a metal, with the metal,
    in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,
-   from the middle of its longest chain, placing each bond by the rules of
-   section 2 and choosing among free placements by section 5.
+   from the middle of its longest chain - a peptide whose rings are small
+   ones on its side chains from the middle of its main chain - placing
+   each bond by the rules of section 2 and choosing among free placements
+   by section 5.
 4. Try the frame's orientations and keep the one that reads best by
    section 4, its free choices tried the other way and its parts
    untangled (section 5). Where finished drawings are chosen between - a

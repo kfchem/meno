@@ -26,7 +26,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import { MACROCYCLE } from "./ringSystem";
 import { byStructure, ringKey, ringRank } from "./ranks";
-import { backboneOnward } from "../chem/perception/residues";
+import { backboneOnward, residueRuns } from "../chem/perception/residues";
 
 /** How the frame is set: turned by a multiple of 60 degrees, and mirrored or not. */
 /**
@@ -179,7 +179,9 @@ export function grow(
     for (const [a, p] of L) pos.set(a, set(sub(p, c)));
     queue.push(...mol.systems[root].atoms);
   } else {
-    const { middle, path } = middleOfLongestPath(mol, piece);
+    // (a chain compound with its rings on its side chains grown from the middle of its main chain, as one with none is from its longest)
+    const chain = mainChainOf(mol, piece);
+    const { middle, path } = chain ? { middle: chain[Math.floor((chain.length - 1) / 2)], path: chain } : middleOfLongestPath(mol, piece);
     pos.set(middle, { x: 0, y: 0 });
     // the longest chain level through the middle, the middle at a peak;
     // anything else on it straight up
@@ -328,7 +330,7 @@ export function rootSystem(mol: Molecule, piece: number[]): number {
  */
 export function rootSystems(mol: Molecule, piece: number[]): number[] {
   const systemsHere = [...new Set(piece.map((a) => mol.systemOf[a]).filter((s) => s >= 0))];
-  if (!systemsHere.length) return [];
+  if (!systemsHere.length || mainChainOf(mol, piece)) return [];
   const reach = (s: number) => {
     const d = new Map<number, number>();
     const q = [...mol.systems[s].atoms];
@@ -358,6 +360,82 @@ export function rootSystems(mol: Molecule, piece: number[]): number[] {
     if (!out.some((o) => keyOf(o) === keyOf(s))) out.push(s);
   }
   return out;
+}
+
+/**
+ * The main chain a chain compound is grown from, rather than from a ring:
+ * a peptide's longest run of residues, two or more (the core's, lib/chem/
+ * perception/residues), N, alpha carbon and C(=O) of each in turn, where
+ * none of them is in a ring and every ring of the piece is a small one on a
+ * side chain - aspartame's phenyl on its phenylalanine - so that the main
+ * chain carries the zigzag, level, and the ring hangs from it, as a peptide
+ * is drawn. Null for any other piece: an amino acid alone (tryptophan is
+ * drawn from its indole, its backbone hung from it as an amino acid's is),
+ * a cyclic peptide, a ring on the main chain (proline's) or at either end
+ * of it, a ring on no side chain.
+ */
+function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
+  const here = new Set(piece);
+  const runs = residueRuns(mol.residues).filter((run) => here.has(run[0]) && run.length >= 2);
+  if (!runs.length) return null;
+  const run = runs.reduce((best, r) => (r.length > best.length ? r : best));
+  const chain = run.flatMap((alpha) => {
+    const r = mol.residues.get(alpha)!;
+    return [r.n, alpha, r.carbonyl];
+  });
+  if (chain.some((v) => mol.systemOf[v] >= 0)) return null;
+  // (what hangs from the run's side chains, not passing through the chain)
+  const onChain = new Set(chain);
+  const side = new Set<number>();
+  const q = run.flatMap((alpha) => mol.residues.get(alpha)!.side);
+  q.forEach((v) => side.add(v));
+  for (let h = 0; h < q.length; h++) {
+    for (const v of mol.neighbours[q[h]]) {
+      if (side.has(v) || onChain.has(v)) continue;
+      side.add(v);
+      q.push(v);
+    }
+  }
+  const ringed = piece.filter((v) => mol.systemOf[v] >= 0);
+  const small = (v: number) => mol.ringsOf[v].every((r) => mol.rings[r].length < MACROCYCLE);
+  return ringed.length && ringed.every((v) => side.has(v) && small(v)) ? chain : null;
+}
+
+/**
+ * A peptide's main chain as the layout lays it level (engine's `laidOutOnce`; on a piece with a macrocycle, as a zigzag on from the
+ * ring, not level: `tailLaid`): of the piece's runs of residues (the core's, lib/chem/
+ * perception/residues), the longest stretch of the N, alpha carbon and C(=O) of each in turn that lies on no ring closing the chain on
+ * itself - a macrocycle, or a ring through a peptide bond (a diketopiperazine's) - with two alpha carbons on it or more: a linear
+ * peptide's whole backbone, the tail of a cyclic one (oxytocin's Pro-Leu-Gly-NH2). Proline's N and alpha carbon, on a small ring of
+ * their own, are on it. `free`: those of its ends that end the run - the run's first N, its last C(=O) - which may change places with
+ * the branch beside them, the chain level either way (aspartame's NH2 with its CH2COOH). Null where there is none: an amino acid alone,
+ * a cyclic peptide with no tail of two residues.
+ */
+export function levelChainOf(mol: Molecule, piece: number[]): { chain: number[]; free: number[] } | null {
+  const here = new Set(piece);
+  let best: { chain: number[]; free: number[]; alphas: number } | null = null;
+  for (const run of residueRuns(mol.residues)) {
+    if (run.length < 2 || !here.has(run[0])) continue;
+    const core = run.flatMap((alpha) => {
+      const r = mol.residues.get(alpha)!;
+      return [r.n, alpha, r.carbonyl];
+    });
+    // (each peptide bond of the run, by its C(=O) and its N)
+    const links = run.slice(1).map((alpha) => [mol.residues.get(mol.residues.get(alpha)!.previous)!.carbonyl, mol.residues.get(alpha)!.n]);
+    const closing = (ring: number[]) => ring.length >= MACROCYCLE || links.some(([c, n]) => ring.includes(c) && ring.includes(n));
+    const off = (v: number) => mol.ringsOf[v].some((r) => closing(mol.rings[r]));
+    let from = 0;
+    for (let i = 0; i <= core.length; i++) {
+      if (i < core.length && !off(core[i])) continue;
+      const chain = core.slice(from, i);
+      from = i + 1;
+      const alphas = run.filter((a) => chain.includes(a)).length;
+      if (alphas < 2 || (best && alphas <= best.alphas)) continue;
+      const free = [core[0], core[core.length - 1]].filter((v) => v === chain[0] || v === chain[chain.length - 1]);
+      best = { chain, free, alphas };
+    }
+  }
+  return best && { chain: best.chain, free: best.free };
 }
 
 /**
@@ -714,11 +792,12 @@ function assign(
   }
   if (k === 1) return [[children[0], carryOn]];
   // At an alpha carbon the backbone carries on, N to C(=O) or back, and the
-  // side chain branches off - however much heavier the side chain is. Which
-  // carbon is an acid's C=O, and which neighbour carries the backbone on, is
-  // the core's (lib/chem/perception/acyls, residues).
-  const next = backboneOnward(mol.input, mol.acyls, a, parent, children);
-  const first = next ?? byWeight[0];
+  // side chain branches off - however much heavier the side chain is; reached
+  // from its side chain, on to its C(=O), its N branching. Which carbon is an
+  // alpha carbon, and which neighbour carries the backbone on from whichever
+  // it was reached by, is the core's (lib/chem/perception/residues).
+  const next = backboneOnward(mol.residues, a, parent);
+  const first = next != null && children.includes(next) ? next : byWeight[0];
   const second = children.find((c) => c !== first)!;
   return [
     [first, carryOn],
