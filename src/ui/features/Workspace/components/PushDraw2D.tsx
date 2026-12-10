@@ -6,7 +6,8 @@ import { pushMeasures, pushOutlines } from "../../../../lib/chem/pushArrow";
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { useEditor, useEditorStore } from "../store";
-import type { PushArrow } from "../store/types";
+import type { Relation } from "../store/types";
+import { sameRef } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { partAt, pushShapes, pushTargetAt } from "../utils/pushes";
 import { useDrawingStyle } from "../useDrawingStyle";
@@ -83,7 +84,7 @@ export default function PushDraw2D() {
         return;
       }
       const to = targetAt(e.clientX, e.clientY) ?? d.to;
-      if (to && JSON.stringify(to) !== JSON.stringify(d.from)) s.addPush(d.from, to, d.half);
+      if (to && !sameRef(to, d.from)) s.addPush(d.from, to, d.half);
       s.setPushDraw(null);
     };
     // (a drag from the menu's icon, let go on an end: put down there)
@@ -92,7 +93,7 @@ export default function PushDraw2D() {
       const d = s.pushDraw;
       if (!d?.from || !over(e) || e.button !== 0) return;
       const to = targetAt(e.clientX, e.clientY);
-      if (!to || JSON.stringify(to) === JSON.stringify(d.from)) return;
+      if (!to || sameRef(to, d.from)) return;
       s.addPush(d.from, to, d.half);
       s.setPushDraw(null);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
@@ -123,7 +124,7 @@ export default function PushDraw2D() {
   // the arrow as it would be put down: to the end under the pointer, or to the pointer
   const preview = useMemo(() => {
     if (!draw?.from || !draw.pointer) return null;
-    const push: PushArrow = { id: -1, from: draw.from, to: draw.to ?? draw.from, ...(draw.half ? { half: true as const } : {}) };
+    const push: Relation = { id: -1, kind: "electrons", ends: [draw.from, draw.to ?? draw.from], ...(draw.half ? { shape: { half: true } } : {}) };
     const [one] = pushShapes([push], atoms, bonds, layout, opts, opts.fontPx, m, draw.to ? undefined : { of: -1, end: "to", at: draw.pointer });
     if (!one) return null;
     const positions: number[] = [];
