@@ -34,7 +34,7 @@ import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
-import { ringClass } from "./ringClasses";
+import { drawnByClass } from "./ringClasses";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat } from "./ringSets";
@@ -1001,7 +1001,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     // is closed off the lattice along two of its runs, and the tail leaves it from the one on - `squareUp`)
     const squareBy = chainHere && onMacrocycle && peptideRingOf(mol, piece) ? tailBonds(mol, chainHere.chain) : !!chainHere;
     // (on a cyclic peptide, no branch point opened flat or folded where it was not: `untangle`)
-    const branchesHeld = peptideRings(mol, piece).length ? "held" : undefined;
+    const branchesHeld = peptideRings(mol, piece).length > 0;
     const inner = new Set(level ? level.chain.filter((a) => !level.free.includes(a)) : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
     const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v));
@@ -1132,18 +1132,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       .map((cand) => {
         const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds);
         const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld);
-        return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored, joined };
+        return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored };
       })
       .sort(bestFirst(mol, piece));
-    // (where the best still has an atom on another or on a bond, it is untangled again from where it was rejoined, a branch point now
-    // free to fold - never to open flat - and that taken if it leaves fewer: a fold is better than a bond hidden under an atom;
-    // romidepsin's Val)
-    const left = branchesHeld ? atomsOnOthers(mol, piece, set[0].pos) : 0;
-    if (left) {
-      const top = set[0];
-      const folded = untangle(mol, piece, top.joined.pos, top.joined.score, top.m.score, holds, heldHere, "folds");
-      if (atomsOnOthers(mol, piece, folded.pos) < left) set[0] = { ...top, ...folded, flaws: top.m.flaws(folded.pos) };
-    }
     // (each set right to the end - its sugars faced, room made for its
     // H's and names, its fans settled)
     const finish = (cand: (typeof set)[number]) => {
@@ -3255,10 +3246,9 @@ function toSegment(h: Point, p: Point, q: Point): number {
  * angle, a little and then more, and at last stretch the bond it hangs
  * from - each kept only if the drawing scores better for it. Each round
  * tries every such move from the drawing as it stands and takes the best
- * (`bestMove`). With `branches` held (a cyclic peptide's piece), no turn
+ * (`bestMove`). With `branchesHeld` (a cyclic peptide's piece), no turn
  * opens a branch point (in no ring smaller than nine) flat or folds it
- * (`openedFlat`) where it was not so; with "folds", a turn may fold one,
- * never open it flat.
+ * (`openedFlat`) where it was not so.
  */
 export function untangle(
   mol: Molecule,
@@ -3269,7 +3259,7 @@ export function untangle(
   fixed: (atoms: readonly number[]) => boolean = () => false,
   /** Atoms held where they are, a bond to them not stretched either: a group on a sugar's chair, on the chair's place for it. */
   held: ReadonlySet<number> = new Set(),
-  branches?: "held" | "folds",
+  branchesHeld = false,
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
@@ -3322,8 +3312,7 @@ export function untangle(
         const moves: [MoveKey, (p: Grown) => void][] = [];
         // (an upright cage is moved, not turned; and no turn that opens a saturated branch point flat - an isopropyl's two methyls
         // straight across its CH, the third bond square to them - or folds it: `openedFlat`)
-        const folds = branches === "folds";
-        const wasFlat = !branches || openedFlat(mol, pos, from, !folds);
+        const wasFlat = !branchesHeld || openedFlat(mol, pos, from);
         for (const t of fixed(side) || (faceOn.has(from) && !faceOn.has(to)) ? [] : [15, -15, 30, -30, 45, -45, 60, -60, 90, -90]) {
           moves.push([{ kind: 0, atoms: [from, to], step: turnStep(t) }, (p) => turnSide(p, side, p.get(from)!, (t * Math.PI) / 180)]);
         }
@@ -3331,7 +3320,7 @@ export function untangle(
           for (let k = moves.length - 1; k >= 0; k--) {
             const trial = new Map(pos);
             moves[k][1](trial);
-            if (openedFlat(mol, trial, from, !folds)) moves.splice(k, 1);
+            if (openedFlat(mol, trial, from)) moves.splice(k, 1);
           }
         }
         // (a bond drawn at most 0.6 longer than its own length, however
@@ -3359,27 +3348,6 @@ export function untangle(
   return crossingsOf(bonds, pos) > crossed ? safe : { pos, score: current };
 }
 
-/** How many heavy atoms of a piece lie on another (within 0.3 bond) or on a bond not their own (within 0.2 bond of its middle part). */
-function atomsOnOthers(mol: Molecule, piece: number[], pos: Grown): number {
-  const heavy = piece.filter((a) => mol.el[a] !== "H" && pos.has(a));
-  const here = new Set(heavy);
-  let k = 0;
-  for (let i = 0; i < heavy.length; i++) for (let j = i + 1; j < heavy.length; j++) if (dist(pos.get(heavy[i])!, pos.get(heavy[j])!) < 0.3) k++;
-  for (const key of mol.bondIndex.keys()) {
-    const [a, b] = key.split(",").map(Number);
-    if (!here.has(a) || !here.has(b)) continue;
-    const [p, q] = [pos.get(a)!, pos.get(b)!];
-    const len2 = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
-    for (const v of heavy) {
-      if (v === a || v === b) continue;
-      const h = pos.get(v)!;
-      const t = len2 ? ((h.x - p.x) * (q.x - p.x) + (h.y - p.y) * (q.y - p.y)) / len2 : 0;
-      if (t > 0.05 && t < 0.95 && toSegment(h, p, q) < 0.2) k++;
-    }
-  }
-  return k;
-}
-
 /** How far apart, at most, two bonds of a saturated branch point are drawn by a move (`openedFlat`). */
 const FLAT_OPEN = rad(150) + 1e-6;
 
@@ -3387,12 +3355,12 @@ const FLAT_OPEN = rad(150) + 1e-6;
  * Whether atom `a` - in no ring smaller than nine, single bonds only, three or more heavy neighbours, no metal - is drawn opened flat
  * or folded: two of its bonds more than 150 degrees apart - with three neighbours, any such pair (a T: an isopropyl's methyls straight
  * across its CH); with four, such a pair with the other two on one side of it (a cross, two straight pairs, is a quaternary atom's
- * own drawing) - or, with `folds`, every bond in one half round it (a fan: an isopropyl's methyls 60 degrees apart, both to one
- * side). An atom of a large ring is held the same (microcystin-LR's D-Glu alpha carbon, its COOH once turned 165 degrees off a ring
- * bond). A small ring's atom's bonds are its ring's to set, and a crowded cage may need one opened (bilobalide's C9, turned to clear
- * its tert-butyl).
+ * own drawing) - or every bond in one half round it (a fan: an isopropyl's methyls 60 degrees apart, both to one side). An atom of
+ * a large ring is held the same (microcystin-LR's D-Glu alpha carbon, its COOH once turned 165 degrees off a ring bond). A small
+ * ring's atom's bonds are its ring's to set, and a crowded cage may need one opened (bilobalide's C9, turned to clear its
+ * tert-butyl).
  */
-function openedFlat(mol: Molecule, pos: Grown, a: number, folds = true): boolean {
+function openedFlat(mol: Molecule, pos: Grown, a: number): boolean {
   if (isMetal(mol.el[a]) || mol.el[a] === "H" || !pos.has(a) || mol.ringsOf[a].some((r) => mol.rings[r].length < MACROCYCLE)) return false;
   const round = mol.neighbours[a].filter((b) => mol.el[b] !== "H" && pos.has(b));
   if (round.length < 3 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1 || isMetal(mol.el[b]))) return false;
@@ -3400,7 +3368,7 @@ function openedFlat(mol: Molecule, pos: Grown, a: number, folds = true): boolean
   const way = round.map((b) => Math.atan2(pos.get(b)!.y - p.y, pos.get(b)!.x - p.x));
   const sorted = [...way].sort((u, v) => u - v);
   const gaps = sorted.map((w, k) => (k + 1 < sorted.length ? sorted[k + 1] : sorted[0] + 2 * Math.PI) - w);
-  if (folds && Math.max(...gaps) > Math.PI + 1e-6) return true;
+  if (Math.max(...gaps) > Math.PI + 1e-6) return true;
   for (let i = 0; i < way.length; i++)
     for (let j = i + 1; j < way.length; j++) {
       if (Math.abs(wrap(way[i] - way[j])) <= FLAT_OPEN) continue;
@@ -3858,17 +3826,20 @@ function settleFans(
   return { pos, score: current };
 }
 
-/** The largest macrocycle of a piece where it is a cyclic peptide's (`ringClass`), else null. */
+/** The largest macrocycle of a piece where it is a cyclic peptide's drawn by its class (`drawnByClass`), else null. */
 function peptideRingOf(mol: Molecule, piece: readonly number[]): number[] | null {
   const here = new Set(piece);
   const ring = mol.rings.filter((r) => r.length >= MACROCYCLE && here.has(r[0])).sort((p, q) => q.length - p.length)[0];
-  return ring && ringClass(mol, ring) === "peptide" ? ring : null;
+  return ring && drawnByClass(mol, ring) ? ring : null;
 }
 
-/** The peptide rings of a piece of twelve atoms or more, whose side chains are set by `sideRingsSquare` and `sideChainsApart`. */
+/**
+ * The peptide rings of a piece of twelve atoms or more drawn by their class (`drawnByClass`), whose side chains are set by
+ * `sideRingsSquare` and `sideChainsApart`.
+ */
 function peptideRings(mol: Molecule, piece: readonly number[]): number[][] {
   const here = new Set(piece);
-  return mol.rings.filter((r) => r.length >= 12 && here.has(r[0]) && ringClass(mol, r) === "peptide");
+  return mol.rings.filter((r) => r.length >= 12 && here.has(r[0]) && drawnByClass(mol, r));
 }
 
 /** A cyclic peptide's tail's bonds that set it square (`squareUp`): its main chain's longest stretch on no ring (`levelStretch`). */

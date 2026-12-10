@@ -4,7 +4,7 @@ import heldout from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
 import { forgetLaidOut, layout2D, type Layout2D } from "./engine";
 import { perceive, type Molecule } from "./perceive";
-import { outlinesByClass, ringClass } from "./ringClasses";
+import { drawnByClass, outlinesByClass, ringClass } from "./ringClasses";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A macrocycle read by its class, and a cyclic peptide's ring drawn from its class's outlines (ringClasses.ts, outline.ts): what the
@@ -125,12 +125,14 @@ describe("a macrocycle's class", () => {
     expect(offered.length).toBeGreaterThan(0);
     expect(offered.length).toBeLessThanOrEqual(3);
     offered.forEach((o) => expect(o).toHaveLength(gramicidin.ring.length));
-    // (romidepsin's and alpha-amanitin's large rings share a path: each keeps the shapes it has)
+    expect(drawnByClass(gramicidin.mol, gramicidin.ring)).toBe(true);
+    // (romidepsin's and alpha-amanitin's large rings share a path: each keeps the shapes it has, and the steps every ring has)
     for (const name of ["Romidepsin", "alpha-Amanitin"]) {
       const mol = perceive(fromSmiles(smilesOf(name)));
       const shared = mol.rings.filter((r) => r.length >= 9 && mol.rings.some((q) => q !== r && q.length >= 9 && q.filter((a) => r.includes(a)).length >= 3));
       expect(shared.length, name).toBeGreaterThan(0);
       shared.forEach((r) => expect(outlinesByClass(mol, r, mol.rings, []), name).toBeNull());
+      shared.forEach((r) => expect(drawnByClass(mol, r), name).toBe(false));
     }
   });
 });

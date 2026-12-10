@@ -208,15 +208,26 @@ export function outlinesByClass(mol: Molecule, ring: readonly number[], rings: r
   if (!known) cache.set(mol, (known = new Map()));
   const key = ring.join(",");
   if (known.has(key)) return known.get(key)!;
-  const found = ringClass(mol, ring) === "peptide" ? peptideOutlines(mol, ring, rings, fixed) : null;
+  const found = drawnByClass(mol, ring, rings) ? peptideOutlines(mol, ring, rings, fixed) : null;
   known.set(key, found);
   return found;
+}
+
+/**
+ * Whether a ring is drawn by its class (`outlinesByClass`, and the engine's steps for a cyclic peptide's side chains and tail): a
+ * cyclic peptide's ring sharing at most two atoms with each other ring of nine or more. One sharing more - alpha-amanitin's,
+ * romidepsin's - keeps the shapes it has, and the steps any ring has.
+ */
+export function drawnByClass(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[] = mol.rings): boolean {
+  if (ringClass(mol, ring) !== "peptide") return false;
+  const inRing = new Set(ring);
+  const same = (r: readonly number[]) => r.length === ring.length && r.every((a) => inRing.has(a));
+  return !rings.some((r) => r.length >= 9 && !same(r) && r.filter((a) => inRing.has(a)).length >= 3);
 }
 
 /** A cyclic peptide's outlines (`outlinesByClass`), the best `OFFERED`. */
 function peptideOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
   const n = ring.length;
-  if (rings.some((r) => r !== ring && r.length >= 9 && r.filter((a) => ring.includes(a)).length >= 3)) return null;
   const classesAll = atomClasses(mol);
   const classes = ring.map((a) => classesAll[a]);
   const costs = peptideCosts(mol, ring, rings, fixed);

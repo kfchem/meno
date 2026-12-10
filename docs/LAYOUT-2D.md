@@ -225,8 +225,8 @@ they hang from.
   then a C=O's carbon, the rest at 120 degrees. The three best outlines
   are each grown and the drawing that reads best kept. A ring that shares
   three atoms or more with another of nine or more (alpha-amanitin's,
-  romidepsin's) keeps the shapes it has, as do crowns, macrolides and the
-  rest.
+  romidepsin's) keeps the shapes it has and the steps every ring has, as
+  do crowns, macrolides and the rest.
 - **Rings of rings**: a macrocycle that is rings strung together and
   nothing else - a porphyrin's pyrroles, a cyclodextrin's glucoses, each
   linked to the next by an atom or two - is set round a circle, each ring
@@ -1036,22 +1036,22 @@ made after could put an H that was clear into something (`squareUp` in
     average than it lay; elsewhere it stays as drawn (`engine.ts`
     `tailLaid`). A tail the ring set level already but for its far end
     is tried laid on from its own first bond too (teixobactin's
-    N-methyl end, hung on its alpha carbon's bisector). On the ring, an
-    aromatic side chain - Phe's, Tyr's, Trp's, His's - is laid square
-    on its CH2: on the alpha carbon's bisector, 120 degrees at the CH2,
-    the ring's axis on from its bond, or the whole side chain turned 30
-    degrees off the bisector where that crosses and crowds less
+    N-methyl end, hung on its alpha carbon's bisector). On a ring drawn by
+    its class, an aromatic side chain - Phe's, Tyr's, Trp's, His's - is
+    laid square on its CH2: on the alpha carbon's bisector, 120 degrees at
+    the CH2, the ring's axis on from its bond, or the whole side chain
+    turned 30 degrees off the bisector where that crosses and crowds less
     (`sideRingsSquare`); two side chains that meet (tyrocidine A's Val
     methyl on its Tyr's CH2) are each turned whole 30 degrees off their
     alpha carbon's bisector where that leaves fewer atoms near
-    (`sideChainsApart`); and no move that clears an overlap opens a
-    branch point to more than 150 degrees between two of its bonds, nor
-    folds one but where atoms would otherwise lie on each other
-    (`untangle`, `openedFlat`). An amino acid alone is drawn as ruled. The carbonyl carbon
-    of a residue is an acid's or what an acid makes with an O or an N -
-    an amide's, a lactam's, an ester's, a lactone's - in a ring or not;
-    a residue is an alpha carbon with its N and its carbonyl carbon, its
-    side chain the rest of its bonds, joined to the next by a peptide
+    (`sideChainsApart`); and no move that clears an overlap opens a branch
+    point to more than 150 degrees between two of its bonds, nor folds
+    one, all its bonds to one side (`untangle`, `openedFlat`). An amino
+    acid alone is drawn as ruled. The carbonyl carbon of a residue is an
+    acid's or what an acid makes with an O or an N - an amide's, a
+    lactam's, an ester's, a lactone's - in a ring or not; a residue is an
+    alpha carbon with its N and its carbonyl carbon, its side chain the
+    rest of its bonds, joined to the next by a peptide
     bond, an ester's O (a depsipeptide's) no join. Which carbon is one,
     which neighbour of an alpha carbon carries the backbone on, and
     which residues make one run, is said once, in the foundation
