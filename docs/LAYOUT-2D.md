@@ -1584,9 +1584,18 @@ drawing's configuration beside it*). Meno's engine lays it out from that
 configuration, not from the block's wedges: the block is only places, and
 a lossy carrier (a ring of 36 or more comes as a regular polygon, its
 centres stating nothing). So a large ring comes out as Meno draws large
-rings - its re-entrant angles, a group at a re-entrant atom inward, never
-round (Brecher 2008, GR-3.3.2; Brecher 2006, ST-1.4) - with every centre
-and double bond given, a ring double bond as given (ST-4.3).
+rings (*Macrocycles*, above) - with re-entrant angles and never round, as
+a ring of nine or more is drawn (Brecher 2008, GR-3.3.2) - with every
+centre and double bond given, a ring double bond as given (ST-4.3). A
+group at a re-entrant atom points into the ring. IUPAC holds a
+stereocentre at a re-entrant atom not acceptable where the ring can be
+drawn another way, and keeps one exception: the traditional form of
+erythromycin A and compounds close to it, whose groups at re-entrant
+atoms point in (Brecher 2006, ST-1.4). Elsewhere it puts groups on the
+atoms pointing out wherever the ring allows (Brecher 2008, GR-4.2.7).
+Meno keeps erythromycin's form for macrolides, by the maintainer's
+convention, and sets the atoms carrying the larger groups on the corners
+pointing out.
 
 The drawing laid out is read back by the one reader, and must state every
 centre, double bond, axis and odd cumulene given, each as given, and none
