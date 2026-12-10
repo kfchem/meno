@@ -2708,6 +2708,14 @@ All hover-based, as above.
   - **Heads**, a reaction's and a crossed-out one's: at its point, or at
     both ends (a resonance arrow). A plain line with no head is a shape
     (docs/PRESENTING.md, *Shapes*).
+  - **Where the line meets a head**, any kind: the line runs on into the
+    head as far as the middle of its back - into a half head, halfway along
+    it at least - so that nothing shows between them at any zoom or line
+    width. Its end is square across, but where a corner of it would show
+    beside the head (a line nearly as wide as the head, its back drawn in
+    deep), that corner stops on the head's edge. A head reaching back past
+    the line's last corner takes the line's end at that corner. On the
+    canvas, in a picture and in an Office copy alike.
   - **Dashed**, any kind; **thin, regular or thick** - six tenths and
     twice the regular, as a shape's lines are - its heads growing with a
     thick line; and **a colour**, from the colour card its menu opens, as
