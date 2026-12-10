@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layout2D, type Layout2D } from "./engine";
 import { key, perceive, type LayoutInput } from "./perceive";
 import { misreadCentres, notAsGiven } from "./readBack";
-import { MARKS, placeStereo, type MarkChoices, type Stereo } from "./stereo";
+import type { Stereo } from "./stereo";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
 import benchmark from "../../../scripts/layout/molecules.json";
@@ -17,12 +17,6 @@ const marksAt = (d: Stereo, c: number) => d.wedges.filter((w) => w.from === c);
 const readsAsGiven = (input: LayoutInput, d: Layout2D) => {
   expect(misreadCentres(input, d)).toEqual([]);
   expect(notAsGiven(input, d)).toEqual([]);
-};
-/** The drawing's atoms where they are, its marks placed afresh with the choices given. */
-const markedWith = (input: LayoutInput, d: Layout2D, choose: MarkChoices): Layout2D => {
-  const mol = perceive(input);
-  const pos = new Map(d.x.map((x, i) => [i, { x, y: d.y[i] }]));
-  return { ...d, ...placeStereo(mol, pos, mol.tetra, undefined, undefined, undefined, choose) };
 };
 
 describe("a bond to an acyl carbon", () => {
@@ -44,34 +38,51 @@ describe("a bond to an acyl carbon", () => {
   }, measured(4000));
 
   // L-proline: 2 its alpha carbon, ring bonds to 1 and 3 (the N), its only bond out of the ring to 5, the acid's carbon
-  it("L-proline, as Clean-up draws it: the mark on the bond to the acid's carbon, no H drawn", () => {
+  it("L-proline: the H drawn and marked, the bond to the acid's carbon plain", () => {
     const input = fromSmiles(smilesOf("L-Proline"));
     const d = layout2D(input);
-    expect(MARKS.acylBond).toBe("acyl");
-    expect(marksAt(d, 2)).toEqual([{ from: 2, to: 5, stereo: expect.any(String) }]);
-    expect(d.hydrogens).toEqual([]);
-    readsAsGiven(input, d);
-  });
-
-  it("L-proline, asked for the H: the H drawn and marked, the bond to the acid's carbon plain", () => {
-    const input = fromSmiles(smilesOf("L-Proline"));
-    const d = markedWith(input, layout2D(input), { ...MARKS, acylBond: "hydrogen" });
     expect(marksAt(d, 2)).toEqual([{ from: 2, to: -1, stereo: expect.any(String) }]);
     expect(d.hydrogens.map((h) => h.on)).toEqual([2]);
     readsAsGiven(input, d);
   });
 
   // yohimbine: 4 its C16, ring bonds to 5 (C17, a centre) and 9 (C15, a centre), its only bond out of the rings to 2, the ester's carbon
-  it("yohimbine's C16 either way: on the bond to the ester's carbon, or on an H with that bond plain", () => {
+  it("yohimbine's C16: the H drawn and marked, the bond to the ester's carbon plain", () => {
     const input = fromSmiles(smilesOf("Yohimbine"));
     const d = layout2D(input);
-    expect(marksAt(d, 4).map((w) => w.to)).toEqual([2]);
+    expect(marksAt(d, 4).map((w) => w.to)).toEqual([-1]);
+    expect(d.hydrogens.map((x) => x.on)).toContain(4);
+    expect(d.wedges.some((w) => (w.from === 4 && w.to === 2) || (w.from === 2 && w.to === 4))).toBe(false);
     readsAsGiven(input, d);
-    const h = markedWith(input, d, { ...MARKS, acylBond: "hydrogen" });
-    expect(marksAt(h, 4).map((w) => w.to)).toEqual([-1]);
-    expect(h.hydrogens.map((x) => x.on)).toContain(4);
-    readsAsGiven(input, h);
   }, measured(4000));
+
+  it("amphotericin B's C16, where an H would be hemmed in by the labels beside it: the bond to its acid's carbon keeps the mark", () => {
+    // (19 its C16, a ring atom with an H; its one bond out of the ring to 51, the acid's carbon, between its C15 OH and the acid)
+    const input = fromSmiles(smilesOf("Amphotericin B"));
+    const d = layout2D(input);
+    expect(marksAt(d, 19).map((w) => w.to)).toEqual([51]);
+    expect(d.hydrogens.map((h) => h.on)).not.toContain(19);
+    readsAsGiven(input, d);
+  }, measured(8000));
+
+  it("in no ring, the bond to the acyl carbon before the H: a centre between two centres marked on its acid's bond, no H drawn", () => {
+    // (3 the centre, in no ring: bonds to 1 and 7, both centres, and to 4, the acid's carbon)
+    const input = fromSmiles("C[C@@H](O)[C@H](C(=O)O)[C@@H](N)CC");
+    const d = layout2D(input);
+    expect(marksAt(d, 3).map((w) => w.to)).toEqual([4]);
+    expect(d.hydrogens.map((h) => h.on)).not.toContain(3);
+    readsAsGiven(input, d);
+  });
+
+  it("with no H to draw, the bond to the acyl carbon carries the mark rather than a ring bond: a decalin's fusion carbon with an ester", () => {
+    // (4 the fusion carbon, no H: ring bonds to 5, 9 (the other fusion carbon, a centre) and 13; its one bond out of the rings to 2,
+    //  the ester's carbon)
+    const input = fromSmiles("COC(=O)[C@@]12CCCC[C@H]1CCCC2");
+    const d = layout2D(input);
+    expect(marksAt(d, 4).map((w) => w.to)).toEqual([2]);
+    expect(d.hydrogens.map((h) => h.on)).not.toContain(4);
+    readsAsGiven(input, d);
+  });
 });
 
 describe("a centre next door", () => {
@@ -102,15 +113,7 @@ describe("two marks at a ring atom", () => {
 
   it("only for two simple groups: beside a ring that is a centre, the methyl alone marked, the bond to the ring plain", () => {
     const d = layout2D(input);
-    expect(MARKS.twoGroups).toBe("simple");
     expect(marksAt(d, 1).map((w) => w.to)).toEqual([0]);
-    readsAsGiven(input, d);
-  });
-
-  it("asked for any two groups: a solid and a hashed wedge on the two", () => {
-    const d = markedWith(input, layout2D(input), { ...MARKS, twoGroups: "any" });
-    expect(marksAt(d, 1).map((w) => w.to).sort((p, q) => p - q)).toEqual([0, 6]);
-    expect(new Set(marksAt(d, 1).map((w) => w.stereo)).size).toBe(2);
     readsAsGiven(input, d);
   });
 
@@ -121,9 +124,6 @@ describe("two marks at a ring atom", () => {
     const d = layout2D(g);
     expect(marksAt(d, 4).map((w) => w.to)).toEqual([2]);
     readsAsGiven(g, d);
-    const any = markedWith(g, d, { ...MARKS, twoGroups: "any" });
-    expect(marksAt(any, 4).map((w) => w.to).sort((p, q) => p - q)).toEqual([2, 5]);
-    readsAsGiven(g, any);
   });
 
   it("salinomycin and monensin: no wedge between two centres; erythromycin keeps its two OH-and-methyl pairs", () => {

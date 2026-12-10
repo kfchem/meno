@@ -1407,7 +1407,8 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   atom that is not a centre (a methyl, an OH, an NH2); a chain's first
   bond; a bond to an acyl carbon - a C=O's carbon - only after those, so
   that a centre beside an ester or an amide carbonyl is marked on its other
-  chain (aspartame's, salinomycin's); a drawn H; a bond to another centre;
+  chain (aspartame's, salinomycin's), and at a ring atom with an H after the
+  H too (below); a drawn H; a bond to another centre;
   a bond along a peptide's main chain (below); and last a ring bond - to a
   saturated atom before one with a double bond or in an aromatic ring, and
   to another centre last of all: galantamine's quaternary carbon, all four
@@ -1416,11 +1417,15 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   drawn nearest the bisector of the centre's other bonds (ST-1.2.1), and of
   bonds alike there the structure's own order (`ranks.ts`), never the order
   the atoms came in.
-- A centre with an H whose one bond out of its rings that may carry the
+- A ring atom with an H whose one bond out of its rings that may carry the
   mark goes to an acyl carbon - yohimbine's C16 beside its ester,
-  proline's alpha carbon beside its acid - is marked on that bond, no H
-  drawn (`MARKS.acylBond`; asked for "hydrogen", the H is drawn and marked
-  and that bond stays plain).
+  proline's alpha carbon beside its acid - has its H drawn to carry the
+  mark, and that bond stays plain (the maintainer's ruling). Only where the
+  H has room: with less than half a bond's, hemmed in by the labels beside
+  it - amphotericin B's C16 between its OH and its acid - that bond carries
+  the mark, and nothing is crowded for it. With no H to draw - a decalin's
+  fusion carbon with an ester - that bond carries it, before any ring
+  bond; at a centre in no ring it comes before the H, as above.
 - A peptide's main chain carries no mark (`stereo.ts` `placeStereo`): at
   an alpha carbon the mark goes on the bond that leaves the chain - the
   side chain's first bond, or at an end of the chain a hanging NH2 or
@@ -1483,11 +1488,14 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   way.
 - A ring atom's two groups - erythromycin's OH and methyl on one carbon -
   each show which face they are on: the one in front on a wedge, the other
-  behind on hashes. Only two simple groups: where one of them is a ring's
-  atom or itself a centre - salinomycin's and monensin's methyls beside the
-  next ring - that one keeps a plain bond and the other alone is marked,
-  never a wedge from one centre to the next (ST-1.3.1, ST-0.5;
-  `MARKS.twoGroups`).
+  behind on hashes. Only two simple groups (the maintainer's ruling): where
+  one of them is a ring's atom or itself a centre - salinomycin's and
+  monensin's methyls beside the next ring - that one keeps a plain bond and
+  the other alone is marked, never a wedge from one centre to the next
+  (ST-1.3.1, ST-0.5). For that, a group that is a ring's atom is taken as
+  late as one that is a centre, so the one mark goes to the small group
+  whatever it is - vinblastine's C16' on its ester, not on its bond to the
+  other half.
 - Double bonds are drawn as they are: a cis double bond with its
   substituents on one side.
 - A wedge says what a reader reads it as - and RDKit, which is how that is
