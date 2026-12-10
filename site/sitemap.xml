@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://kfchem.github.io/meno/</loc>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/installing/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/installing/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/installing/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/installing/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/installing/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/installing/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/installing/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/installing/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/drawing/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/drawing/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/drawing/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/drawing/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/drawing/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/drawing/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/drawing/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/drawing/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/projections/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/projections/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/projections/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/projections/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/projections/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/projections/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/projections/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/projections/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/stereochemistry/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/stereochemistry/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/stereochemistry/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/stereochemistry/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/stereochemistry/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/stereochemistry/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/stereochemistry/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/stereochemistry/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/3d/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/3d/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/3d/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/3d/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/3d/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/3d/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/3d/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/3d/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/pictures/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/pictures/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/pictures/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/pictures/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/pictures/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/pictures/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/pictures/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/pictures/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/workflows/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/workflows/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/workflows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/workflows/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/workflows/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/workflows/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/workflows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/workflows/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/steps/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/steps/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/steps/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/steps/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/steps/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/steps/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/steps/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/steps/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/calculations/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/calculations/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/calculations/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/calculations/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/calculations/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/calculations/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/calculations/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/calculations/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/conversations/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/conversations/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/conversations/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/conversations/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/conversations/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/conversations/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/conversations/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/conversations/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/pdfs/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/pdfs/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/pdfs/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/pdfs/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/pdfs/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/pdfs/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/pdfs/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/pdfs/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/slides/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/slides/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/slides/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/slides/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/slides/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/slides/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/slides/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/slides/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/files/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/files/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/files/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/files/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/files/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/files/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/files/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/files/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/plugins/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/plugins/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/plugins/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/plugins/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/plugins/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/plugins/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/plugins/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/plugins/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/settings/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/settings/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/settings/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/settings/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/settings/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/settings/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/settings/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/settings/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/draw-3d/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-3d/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-3d/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-3d/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/draw-3d/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-3d/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-3d/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-3d/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/put-down-by-name/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/put-down-by-name/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/put-down-by-name/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/put-down-by-name/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/put-down-by-name/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/put-down-by-name/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/put-down-by-name/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/put-down-by-name/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/draw-reaction-scheme/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-reaction-scheme/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-reaction-scheme/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-reaction-scheme/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/draw-reaction-scheme/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-reaction-scheme/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-reaction-scheme/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-reaction-scheme/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/draw-catalytic-cycle/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-catalytic-cycle/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-catalytic-cycle/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-catalytic-cycle/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/draw-catalytic-cycle/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-catalytic-cycle/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-catalytic-cycle/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-catalytic-cycle/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/draw-chair/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-chair/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-chair/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-chair/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/draw-chair/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/draw-chair/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/draw-chair/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/draw-chair/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/look-through-conformers/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/look-through-conformers/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/look-through-conformers/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/look-through-conformers/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/look-through-conformers/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/look-through-conformers/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/look-through-conformers/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/look-through-conformers/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/paper-to-slides/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/paper-to-slides/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/paper-to-slides/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/paper-to-slides/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/paper-to-slides/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/paper-to-slides/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/paper-to-slides/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/paper-to-slides/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/run-conformer-search/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/run-conformer-search/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/run-conformer-search/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/run-conformer-search/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/run-conformer-search/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/run-conformer-search/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/run-conformer-search/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/run-conformer-search/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/make-a-picture/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/make-a-picture/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/make-a-picture/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/make-a-picture/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/make-a-picture/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/make-a-picture/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/make-a-picture/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/make-a-picture/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/en/how-to/ask-an-assistant/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/ask-an-assistant/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/ask-an-assistant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/ask-an-assistant/"/>
+  </url>
+  <url>
+    <loc>https://kfchem.github.io/meno/manual/ja/how-to/ask-an-assistant/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://kfchem.github.io/meno/manual/en/how-to/ask-an-assistant/"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://kfchem.github.io/meno/manual/ja/how-to/ask-an-assistant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://kfchem.github.io/meno/manual/en/how-to/ask-an-assistant/"/>
+  </url>
+</urlset>

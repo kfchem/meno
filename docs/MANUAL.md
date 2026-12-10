@@ -86,6 +86,23 @@ one, and the manual does not mind.
 `npm test` builds the real pages along with the tests, so a page the build
 would refuse fails there - and in CI, on every pull request.
 
+## Finding it
+
+Every page names its own address (canonical) and the same page in the other
+language (hreflang), and has a title and a description of its own. The
+website's `site/sitemap.xml` lists all of them; there is no robots.txt, as
+crawlers read one only at a host's root, so the sitemap goes to the search
+engines through their own consoles. The sitemap is written from the manual's build: after adding or
+renaming a page, run
+
+```
+node scripts/site/sitemap.mjs
+```
+
+and commit the result; `sitemap.test.mjs` fails until it is up to date. The
+home page carries its structured data (schema.org `SoftwareApplication`) in
+`site/index.html`.
+
 ## Publishing
 
 The Pages workflow (`.github/workflows/pages.yml`) builds the website, then
