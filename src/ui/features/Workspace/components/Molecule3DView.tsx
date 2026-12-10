@@ -14,7 +14,7 @@ import type { Look3D, Measure3D, Molecule3D, Rising3D, Turn3D } from "../store/t
 import { menoShader } from "../utils/menoShader";
 import { pagePx, pageScale, pageSized } from "../utils/pageScale";
 import { bentStickGeometry, stickBends, withStickBend } from "../utils/stickBend";
-import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, notesOf, plainNoteOf, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type DrawnBond, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
+import { FRAMES_CHIP_GAP, imaginaryShown, withCentres, fadeStep, bentLinesOf, bondLines, bondReach, frameBondsOf, linesBetween, moleculeSays, frameOf, framesChipAt, linesOf, magnifiedOf, seenShare, sharesOf, sharesWithheld, solidOf, spotFollowed, stereoMarks3d, stereoSpotsShown, valueSpots, WORLD_PER_ANGSTROM, type BondLine, type DrawnBond, type LabelBox, type LabelFade, type SpotAbout, type StereoMark3D, type Stick } from "../utils/molecule3d";
 import { LONG_PRESS_SHOW_MS } from "../constants";
 import { kindOf, MEASURE_FAN_OPACITY, MEASURE_RADIUS, measureMarks, measureText, measureValue, piecesOf } from "../utils/measure3d";
 import { eyeOf, FRAME_ORDER, seenAt } from "../utils/page";
@@ -48,7 +48,6 @@ import { raycastCylinders, raycastSpheres } from "./raycast3d";
 import { commitInstanceMatrices } from "./instances";
 import { named3d } from "../workflow/selectionSet";
 import { usePlaced } from "../pageGl/PagePlaced";
-import { CHIP_HTML } from "../pageGl/chips";
 import { FADE_MS } from "../pageGl/presence";
 import type { ChipFacts } from "../utils/chipSaid";
 import { refinedFrame } from "../workflow/takeFrames";
@@ -244,8 +243,10 @@ export type Molecule3DViewProps = {
   linkedAtom?: number | null;
   /** Its atom under the pointer, as it comes and goes. */
   onHoverAtom?: (atom: number | null) => void;
-  /** Its drawing has changed since it was made from it: made again, asked for. */
-  onRemake?: () => void;
+  /** Its drawing has changed since it was made from it: said in its mark, made again from its menu (PartMenu). */
+  drawingChanged?: boolean;
+  /** Its menu, asked for by its mark right-clicked. */
+  onMenu?: (e: MouseEvent) => void;
   /** Its other frames - conformers - drawn over the one it shows. */
   overlay?: boolean;
   /** Its stereocentres' and double bonds' labels shown, by atom and bond index (document `stereoShownOf`); none, none. */
@@ -460,12 +461,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // the other: of one a look leaves out, its ring and any measurement of it
   // go with it)
   const seenOf = (...atoms: number[]) => seenShare(hidden, atoms, fill.current);
-  // what it says about its data, as it is drawn now (its notes, the one that says only how it is among them - in a set,
-  // where molecules stand close under its name, that one left to its frames chip, which says its frames): its mark's words
-  const plain = useMemo(() => plainNoteOf(m), [m]);
-  const notesNow = useMemo(() => notesOf(m, solid, look).filter((t) => !(props.inSet && t === plain)), [m, solid, look, props.inSet, plain]);
+  // what it says of itself, as it is drawn now - its mark's words (NotesMark3D): what is wrong, and what only says how it is,
+  // in grey where nothing is wrong (utils/molecule3d `moleculeSays`)
+  const says = useMemo(() => moleculeSays(m, solid, look, { drawingChanged: props.drawingChanged, inSet: props.inSet }), [m, solid, look, props.drawingChanged, props.inSet]);
   // (its mark kept while it eases out - as long as its sign takes to fade: NotesMark3D)
-  const markShown = usePresence(notesNow.length ? ["notes"] : [], (k) => k, FADE_MS).length > 0;
+  const markShown = usePresence(says.warnings.length || says.info.length ? ["notes"] : [], (k) => k, FADE_MS).length > 0;
   // (a bond to an atom a look leaves out is let go with it: whether either look leaves any out)
   const leaves = useMemo(() => hidden.primary.includes(1) || hidden.secondary.includes(1), [hidden]);
   const swell = useRef(new Map<number, { v: number; vel: number; to: number }>());
@@ -2135,33 +2135,16 @@ function Molecule3DView(props: Molecule3DViewProps) {
       {/* (rising out of its drawing, it shows its frames once it has risen) */}
       {/* (read from a calculation, it says what the calculation was - a
           single geometry's only when it is pointed at) */}
-      {(solid.frames.length > 1 || m.conformerSet || props.onRemake || m.calc || m.edited || named3d(m)) && !props.rising && (
+      {(solid.frames.length > 1 || m.conformerSet || m.calc || named3d(m)) && !props.rising && (
         <group ref={pill}>
           {/* (one of a stack: its stack's chip says which, not its own - StackChip3D; one called by a name of its own says it) */}
-          {chipThere ? (
-            <>
-              {/* (what goes under the chip - Make again, a list of results - in HTML of its own, below the chip WebGL draws, as far
-                  down as it is tall now: its controls not yet drawn by WebGL) */}
-              {(props.onRemake || props.list) && (
-                <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]}>
-                  <div className="meno-control-chip flex flex-col items-center" style={{ transform: `translate(-50%, ${pagePx(FRAMES_CHIP_GAP + chip.heightPx)})` }}>
-                    <div className="flex flex-col items-center" style={{ ...SIZED_TOP, pointerEvents: "auto" }}>
-                      {props.onRemake && <Changed onRemake={props.onRemake} />}
-                      {props.list}
-                    </div>
-                  </div>
-                </PageHtml>
-              )}
-            </>
-          ) : (
-            <PageHtml zIndexRange={[30, 20]}>
-              <div
-                className="meno-page-chip meno-control-chip flex flex-col items-center"
-                style={{ transform: `translate(-50%, ${pagePx(10)})` }}
-              >
-                <div className="flex flex-col items-center" style={SIZED_TOP}>
-                  {m.edited && <Edited from={m.edited.from} />}
-                  {props.onRemake && <Changed onRemake={props.onRemake} />}
+          {/* (what goes under the chip - a list of results - in HTML of its own, below the chip WebGL draws, as far down as it is
+              tall now: its controls not yet drawn by WebGL) */}
+          {chipThere && props.list && (
+            <PageHtml zIndexRange={chip.raised ? CHIP_RAISED_Z : [30, 20]}>
+              <div className="meno-control-chip flex flex-col items-center" style={{ transform: `translate(-50%, ${pagePx(FRAMES_CHIP_GAP + chip.heightPx)})` }}>
+                <div className="flex flex-col items-center" style={{ ...SIZED_TOP, pointerEvents: "auto" }}>
+                  {props.list}
                 </div>
               </div>
             </PageHtml>
@@ -2186,10 +2169,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
           </PageHtml>
         </group>
       )}
-      {/* (what it says about its data: one mark over it while it says anything, its words while the mark is pointed at) */}
+      {/* (what it says of itself: one mark beside it while it says anything, its words while the mark is pointed at, its menu
+          as it is right-clicked) */}
       {markShown && !props.rising && (
         <group ref={markAnchor}>
-          <NotesMark3D notes={notesNow} inRow={magnifiedOf(m) !== 1 && !!props.onMagnify} />
+          <NotesMark3D notes={says.warnings} info={says.info} inRow={magnifiedOf(m) !== 1 && !!props.onMagnify} onMenu={props.onMenu} />
         </group>
       )}
     </group>
@@ -2278,15 +2262,6 @@ function placePiece(mesh: THREE.InstancedMesh, k: number, a: THREE.Vector3, b: T
   mesh.setMatrixAt(k, mtx);
 }
 
-/** Made by editing a result: what from, said quietly under it - an edited result is no longer that result. */
-function Edited({ from }: { from: string }) {
-  return (
-    <div className={`mt-1.5 ${CHIP_HTML}`}>
-      Edited from {from}
-    </div>
-  );
-}
-
 /**
  * A measurement's value being typed, in its chip: the number as it is now,
  * selected, and its unit; Enter sets what is typed (a comma or a true minus
@@ -2324,21 +2299,6 @@ function MeasureField({ text, onSet, onDone }: { text: string; onSet: (value: nu
       />
       <span>{unit}</span>
     </span>
-  );
-}
-
-/** Its drawing changed since it was made from it: said quietly, under its frames, with the way to make it again. */
-function Changed({ onRemake }: { onRemake: () => void }) {
-  return (
-    <div
-      className={`mt-1.5 ${CHIP_HTML}`}
-      onPointerDown={(e) => e.stopPropagation()}
-    >
-      Its drawing has changed ·{" "}
-      <button className="text-accel-base hover:underline" onClick={onRemake}>
-        Make again
-      </button>
-    </div>
   );
 }
 

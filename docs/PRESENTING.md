@@ -115,8 +115,8 @@ page; a talk is a way through it.
   its start as its slide comes, and a click on it pauses it or plays it on.
   A click elsewhere goes on. A drag elsewhere, the wheel and a pinch move
   and zoom the view freely - for a question; the veil goes meanwhile, and
-  the next key goes on from there. What works a molecule - its frames, its
-  *Make again* - is not shown; what it says - a measurement's value - is.
+  the next key goes on from there. What works a molecule - its frames - is
+  not shown; what it says - a measurement's value - is.
 - **The keys** are slides software's, and those a clicker sends: on with
   Right, Down, Space, Page Down, N or Enter; back with Left, Up, Page Up,
   Backspace or P; Home and End; a number and Enter goes to that slide; B or

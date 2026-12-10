@@ -33,6 +33,8 @@ import { useShownFrames } from "./useShownFrames";
 import { useSetSigns } from "./useSetSigns";
 import { hairWritten, PAGE_PX, zoomWritten } from "../utils/pageScale";
 import { usePresence } from "../../../theme/presence";
+import { NoticeAt } from "./NotesMark3D";
+import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
 import { canWire, entryOnPage, givesOf, inputOf, newestWire, sourcesInto, stateOf, stepsRun, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
@@ -76,6 +78,8 @@ type Pt = { x: number; y: number };
 const WIRE = "rgb(89, 99, 110)";
 const ACCENT = "rgb(49, 118, 137)";
 const ATTENTION = "rgb(205, 69, 96)";
+/** Nothing said: a step's mark going, why it was there gone. */
+const NO_WHY: readonly string[] = [];
 /** A wire's width on the screen, in px, at any zoom; and the band round it the pointer takes. */
 /** A wire's width in page pixels (`wireWidth`); how wide it takes the pointer, in screen pixels. */
 const WIRE_PX = 1.25;
@@ -1239,6 +1243,8 @@ export default function Workflow2D() {
   }, [saying, setInfo, steps]);
   // sets and steps, each drawn as it is - and those just gone, as they last were, fading out; the steps' cards shut drawn by WebGL
   const faceList: CardFaceOf[] = [];
+  // (and of each step that failed or cannot run, why: said in the mark beside its card's top right corner - NotesMark3D)
+  const whyList: { key: number; why: string; x: number; y: number }[] = [];
   const parts = [
     // (what a set holds - a summary, a table, a chart - in HTML: its frame and tab by WebGL, `setTabs`; its name written anew too, `PageField`;
     //  a step's result set's folding into its exit's port as it is held, and growing out of it as it is shown again)
@@ -1281,6 +1287,7 @@ export default function Workflow2D() {
       //  crossing, the card never paler than it is)
       {
         const line = wireRefused?.step === s.id ? refusedState(wireRefused.said) : cardState(state, s.ran?.said, run?.view, Date.now(), missing);
+        if (line.why) whyList.push({ key: s.id, why: line.why, x: s.x + CARD_W, y: s.y });
         const inputs = inputsFor(s.kind, byOf(s));
         // (under its opened HTML: its inputs' names are the HTML's, and its state's icon still - nothing drawn twice, nothing turning unseen)
         const under = openStep === s.id || shutting === s.id;
@@ -1290,7 +1297,7 @@ export default function Workflow2D() {
           y: s.y,
           icon: info.icon,
           who,
-          summary: [info.name, how && how !== line.text ? how : ""].filter(Boolean).join(" \u00b7 "),
+          summary: [info.name, how && how !== line.text && how !== line.why ? how : ""].filter(Boolean).join(" \u00b7 "),
           state: under ? { ...line, turning: false } : line,
           ...(state === "running" && run?.view.line ? { said: run.view.line, ...(s.kind === "render" ? { saidInWords: true as const } : {}) } : {}),
           ...(state === "running" && run && (run.view.share != null || run.view.total > 1) ? { progress: run.view.share ?? run.view.ended / run.view.total } : {}),
@@ -1538,18 +1545,23 @@ export default function Workflow2D() {
         hover({ hoveredStep: id });
       } else unhover("hoveredStep", id);
     },
-    menu: (key, _part, e) => {
-      const s = stepById.get(stepOfKey(key));
-      if (!s) return;
-      // (what its card says that a chemist copies - a failure, a program's line - copied from its menu: no words on the page are selected)
-      const face = faceList.find((f) => f.key === key);
-      const lines = [
-        ...(face?.state.tone === "attention" ? [{ name: "Copy failure", text: face.stateTip ?? face.state.text }] : []),
-        ...(face?.said ? [{ name: "Copy log line", text: face.said }] : []),
-      ];
-      store.getState().setWorkflowView({ workflowMenu: { kind: "step", id: s.id, clientX: e.screen.x, clientY: e.screen.y, ...(lines.length ? { lines } : {}) } });
-    },
+    menu: (key, _part, e) => stepMenu(stepOfKey(key), e.screen.x, e.screen.y),
   };
+  /** A step's menu, asked for on its card, or on the mark beside it, at a point of the window. */
+  const stepMenu = (id: number, clientX: number, clientY: number) => {
+    const s = stepById.get(id);
+    if (!s) return;
+    // (what its card says that a chemist copies - a failure, why, a program's line - copied from its menu: no words on the page are selected)
+    const face = faceList.find((f) => f.key === `step:${id}`);
+    const why = whyList.find((w) => w.key === id)?.why;
+    const lines = [
+      ...(face?.state.tone === "attention" ? [{ name: "Copy failure", text: [why ? `${face.state.text} \u00b7 ${why}` : face.state.text, s.ran?.named].filter(Boolean).join("\n") }] : []),
+      ...(face?.said ? [{ name: "Copy log line", text: face.said }] : []),
+    ];
+    store.getState().setWorkflowView({ workflowMenu: { kind: "step", id: s.id, clientX, clientY, ...(lines.length ? { lines } : {}) } });
+  };
+  // (why each step failed or cannot run, beside its card's top right corner - kept while it fades out, its card gone)
+  const whys = usePresence(whyList, (w) => String(w.key), FADE_MS);
   // the card opened over the rest, on the page: what the ports under it are not drawn for; a port's reach, half its 9 hairs (a hair, 1 / zoom on the page)
   const coverStep = cover ? stepById.get(cover.step) : undefined;
   const coverFrame = coverStep && cover ? { x0: coverStep.x, x1: coverStep.x + cover.w, y0: coverStep.y - cover.h, y1: coverStep.y } : null;
@@ -1725,6 +1737,10 @@ export default function Workflow2D() {
       {repeatTabs.length > 0 && <FrameTabs items={repeatTabs.map(levelOf)} on={onRepeatTabs} />}
       {/* the steps' cards, shut, by WebGL: over the wires and the drawing, under the molecules' chips (CARDS_ORDER) */}
       <PageLayer shapes={cards.shapes} texts={cards.texts} icons={cards.icons} regions={cards.regions} on={onCard} tip={cards.tip} order={CARDS_ORDER} />
+      {/* why a step failed or cannot run: the mark beside its card's top right corner, its words in its tip, its menu the card's */}
+      {whys.map(({ key, item, leaving }) => (
+        <NoticeAt key={key} at={[item.x, item.y, 0]} notes={leaving ? NO_WHY : [item.why]} onMenu={(e) => stepMenu(item.key, e.clientX, e.clientY)} />
+      ))}
       {/* Sets and steps drawn in HTML on one layer laid on the page at its
           scale: one, so that what is under the pointer is found among them
           in the order they are drawn - sets, then steps, then the

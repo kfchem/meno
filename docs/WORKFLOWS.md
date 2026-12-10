@@ -220,7 +220,7 @@ As Meno's own things look (decided: 15), not as the figures here do:
 - **Icons** in the style of the icons Meno already uses (Heroicons'
   outline), from that set where one fits.
 - **Chips on the page** - a molecule's frames chip, a measurement's
-  value, *Its drawing has changed · Make again* - grow and shrink with the
+  value - grow and shrink with the
   page, as its cards and sets do (decided: 19), from where they hang, so
   that a chip under a molecule in a set stays within the room the set
   keeps for it. Below 75 %, where their smallest words would be under
@@ -1271,7 +1271,8 @@ no step after it would have anything to work on.
 | Waiting | a clock, grey | *Waiting · 2nd* - its place in the queue |
 | Running | turning, the base colour | *Running 1:12*, or *Running · 7 of 81*; the log's last line under it (a Render step's: how far it is in Meno's own words, *Rendering 40%...*, never a line of its program's); a thin bar where the program says how far it is |
 | Done | a tick, the base colour | *2:03 · E −42.108710 Eh* (its electronic energy), or *81 of 81*, or *23 kept* - how long, and the number the step is for |
-| Failed | an exclamation mark, the attention colour | *Failed* - and the line of the log that says why, where nothing was done. Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
+| Failed | an exclamation mark, the attention colour | *Failed*; the line of the log that says why, where nothing was done, in the warning sign beside the card's top right corner, its words in the page's tip as it is pointed at (WORKSPACE.md, *A thing's notice*). Where some entries were, the step is done: *78 of 81 · 3 of 81 failed (2: not converged; 1: refused)* |
+| Cannot run | an exclamation mark, grey | *Cannot run* where it would say *Ready* - its program found nowhere, or an option still needed - and why in the warning sign beside the card, as a failed step's |
 | Stopped | a stop, grey | *Stopped after 0:31* |
 | Changed | turning arrows, grey | *Changed · run again* - its options, or what comes into it (its atoms with their charges, radicals and isotopes, their places, its frames), changed since its run; its results stay as they are |
 
@@ -1348,8 +1349,8 @@ beside its edge - being drawn over all of it.
   more (2026-10-22);
 - **The window is the chemist's** (2026-11-05): *Energy window* sets
   none. Its field is empty until the chemist gives one, and until then
-  the card says what it needs ("Give the window, in kcal/mol") and the
-  step does not run; run without one, its line says the same. Put down
+  the card says *Cannot run*, and its mark what it needs ("Give the
+  window, in kcal/mol"), and the step does not run; run without one, its line says the same. Put down
   from Quick Add with none, its card opens at once with that field
   focused, so that the ask is seen as it is put down - as does any step
   that still needs a value of its options (a Conformers step's window for
@@ -2464,8 +2465,9 @@ Decided while building it, for the maintainer to confirm:
   that can be run). On macOS, a Meno opened from the Dock or the Finder is
   given the system's PATH, not a shell's: ORCA and Gaussian are usually
   located once there.
-- **A step whose program is found nowhere** says *ORCA not found* where it
-  would say *Ready*, and its *Run* opens Settings, *Plugins*; run with
+- **A step whose program is found nowhere** says *Cannot run* where it
+  would say *Ready*, and *ORCA not found* in the mark beside its card;
+  its *Run* opens Settings, *Plugins*; run with
   others, it fails saying where to locate it.
 - **ORCA** is given its input as its manual lays it out: one simple input
   line - the method, basis set, dispersion correction (D3BJ or D4), the run
@@ -2696,8 +2698,8 @@ Built, as the maintainer chose from pictures (decided: 18, 19):
   out at that scale (CSS `zoom`, `pageSized`), its words set at the size
   they are seen at - not drawn at one size and scaled by a transform
   (2026-10-25; so the
-  frames chip, *Make again*, a measurement's value and the notes over a
-  figure; a molecule's mark of its notes is drawn with the page) - once the zoom stands still.
+  frames chip, a measurement's value and the notes over a
+  figure; a thing's notice is drawn with the page) - once the zoom stands still.
 - **Chips scaled while the zoom moves, laid out once it stands**
   (2026-11-05): laying out every chip at every frame of a zoom held a page
   of 283 molecules in 3D - some 14 700 elements in its chips - to a frame
@@ -4397,7 +4399,8 @@ the first in each path (step 48).
   chemist's to change), and within what: *Each group* - a conformer set's compounds -
   *Each value of a property*, the property named (*path*, *species*, as a
   Tag wrote them), or *All together*. Its card says it in a line ("the
-  lowest 64 by energy in each species"), or what it still needs.
+  lowest 64 by energy in each species"), or, in its mark, what it still
+  needs.
 - **What it gives**: those kept, in their ranked order, on its first exit;
   *The rest* on its second, each as it came, its place written on it
   (`set_aside`: "ranked 3 of 7 in its group by energy, lowest first; the
@@ -4468,8 +4471,8 @@ of a reaction path's two ends put back on its saddle point, matched on
   another name"), whether the entry has one or not.
 - A property whose name holds " as " cannot be put on: *Put on* reads it
   as a name and the one it goes on as.
-- Its card says it in a line ("species as first end, matched on path"), or what it
-  still needs. It takes molecules in 3D and conformer sets; a table to
+- Its card says it in a line ("species as first end, matched on path"), or, in
+  its mark, what it still needs. It takes molecules in 3D and conformer sets; a table to
   join from, and joining by identity or by drawn atom (the foundation's
   other two ways), are not built yet.
 ### 3D results onto structures (2026-11-05)

@@ -160,6 +160,18 @@ describe("the 3D button of a selection: where it stands", () => {
     expect(clearOfMarks({ x: at.x, y: top }, { x: at.x, y: at.y }, [], R, zoom)).toEqual({ x: at.x, y: top });
   });
 
+  it("with a grey mark (read from a figure, said to be checked): at the same corner as the sign, the button kept clear of it alike", () => {
+    const { model, labels } = phenol(1);
+    const read = readWithUnsureO(model);
+    const checked = { ...read, atoms: read.atoms.map((a) => (a.seen ? { ...a, seen: { ...a.seen, checked: true as const } } : a)) };
+    const at = make3dButtonAt(checked, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
+    expect(at.marks).toHaveLength(1);
+    expect(at.marks[0]).toMatchObject({ magnified: false, signed: true });
+    expect(at.marks[0].top).toBeCloseTo(drawnBox(checked).maxY, 9);
+    // (drawn by hand: no mark)
+    expect(make3dButtonAt(model, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!.marks).toEqual([]);
+  });
+
   it("with a notice and shown at 150 %: the sign and the magnification mark in one row over the corner, the button just clear above the row where it would reach it", () => {
     const { model, labels } = phenol(1.5);
     const read = readWithUnsureO(model);

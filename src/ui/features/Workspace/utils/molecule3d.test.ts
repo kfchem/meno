@@ -30,6 +30,10 @@ import {
   labelSpot,
   notesOf,
   notesTip,
+  noticeOf,
+  moleculeSays,
+  INFO_SIGN,
+  NOTES_SIGN,
   plainNoteOf,
   saidOf,
   populations,
@@ -99,6 +103,32 @@ describe("a molecule in 3D as it is drawn", () => {
     expect(plainNoteOf(opt({ entryFrames: [3], notConverged: true }))).toBeNull();
     expect(plainNoteOf(opt({ entryFrames: [], noEntryWhy: "unstated" }))).toBeNull();
     expect(plainNoteOf(ethane())).toBeNull();
+  });
+
+  it("has one mark: the warning sign where anything is wrong, else the grey ring - its tip the warnings first, then what only says how it is", () => {
+    expect(noticeOf([], [])).toBeNull();
+    expect(noticeOf(["No H in file"])).toEqual({ sign: NOTES_SIGN, words: "No H in file" });
+    expect(noticeOf([], ["Edited from opt.log"])).toEqual({ sign: INFO_SIGN, words: "Edited from opt.log" });
+    expect(noticeOf(["Its drawing has changed"], ["Edited from opt.log"])).toEqual({ sign: NOTES_SIGN, words: "Its drawing has changed\nEdited from opt.log" });
+  });
+
+  it("says its drawing has changed as a warning, and what it was edited from and its converged entries in grey - left to its chip in a set", () => {
+    // (a C2 with no hydrogens in its file: that, what is wrong with its data, said first of all it says)
+    const m = ethane();
+    const solid = solidOf(m, STYLE_3D);
+    expect(moleculeSays(m, solid, "primary")).toEqual({ warnings: ["No H in file"], info: [] });
+    expect(moleculeSays(m, solid, "primary", { drawingChanged: true })).toEqual({ warnings: ["Its drawing has changed", "No H in file"], info: [] });
+    const edited: Molecule3D = { ...m, edited: { from: "opt.log" } };
+    expect(moleculeSays(edited, solid, "primary")).toEqual({ warnings: ["No H in file"], info: ["Edited from opt.log"] });
+    const both = moleculeSays(edited, solid, "primary", { drawingChanged: true });
+    expect(noticeOf(both.warnings, both.info)).toEqual({ sign: NOTES_SIGN, words: "Its drawing has changed\nNo H in file\nEdited from opt.log" });
+    // (nothing wrong, only what it was edited from: the grey ring)
+    expect(noticeOf([], moleculeSays(edited, solid, "primary").info)).toEqual({ sign: INFO_SIGN, words: "Edited from opt.log" });
+    const ethaneAt = (k: number) => [10, 5, 1 + k, 11.5, 5, 1 + k];
+    const done: Molecule3D = { ...m, frames: [ethaneAt(1), ethaneAt(2), ethaneAt(3)], entryFrames: [3] };
+    const doneSolid = solidOf(done, STYLE_3D);
+    expect(moleculeSays(done, doneSolid, "primary")).toEqual({ warnings: ["No H in file"], info: ["1 of 4 frames is an entry (the converged one)"] });
+    expect(moleculeSays(done, doneSolid, "primary", { inSet: true })).toEqual({ warnings: ["No H in file"], info: [] });
   });
 
   it("is laid about its centre, a bond of 1.5 Å as long as a drawn one", () => {

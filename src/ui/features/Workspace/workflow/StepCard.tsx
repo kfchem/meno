@@ -142,9 +142,9 @@ const STATE_ICONS = { waiting: ClockIcon, running: ArrowPathIcon, stopped: StopC
 const TONE_CLASS = { quiet: "text-gh-gray", base: "text-accel-base", attention: "text-accel-accent" } as const;
 
 /** What a state says, with its icon and its words' colour (cardState). */
-export function stateLine(...args: Parameters<typeof cardState>): { Icon?: typeof CheckCircleIcon; text: string; tone: string; turning?: true } {
+export function stateLine(...args: Parameters<typeof cardState>): { Icon?: typeof CheckCircleIcon; text: string; tone: string; turning?: true; why?: string } {
   const c = cardState(...args);
-  return { ...(c.icon ? { Icon: STATE_ICONS[c.icon] } : {}), text: c.text, tone: TONE_CLASS[c.tone], ...(c.turning ? { turning: true as const } : {}) };
+  return { ...(c.icon ? { Icon: STATE_ICONS[c.icon] } : {}), text: c.text, tone: TONE_CLASS[c.tone], ...(c.turning ? { turning: true as const } : {}), ...(c.why ? { why: c.why } : {}) };
 }
 
 export type StepCardProps = {
@@ -204,9 +204,10 @@ export type StepCardProps = {
  * does it fills - and its options.
  */
 export default function StepCard(p: StepCardProps) {
-  const line = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing);
-  // (what it does and how, under its name - its kind alone where its state line says the same: what it still needs, said once)
-  const summary = [p.info.name, p.how && p.how !== line.text ? p.how : ""].filter(Boolean).join(" \u00b7 ");
+  const line: ReturnType<typeof stateLine> = p.refused ? { Icon: ExclamationCircleIcon, text: p.refused, tone: TONE_CLASS.attention } : stateLine(p.state, p.step.ran?.said, p.run, Date.now(), p.missing);
+  // (what it does and how, under its name - its kind alone where its state line, or the mark beside the card, says the same: what it
+  //  still needs, said once - Workflow2D draws that mark, why it cannot run or failed, its words in its tip)
+  const summary = [p.info.name, p.how && p.how !== line.text && p.how !== line.why ? p.how : ""].filter(Boolean).join(" \u00b7 ");
   const said = p.state === "running" && p.run?.line ? p.run.line : undefined;
   // (how far a run is, as a share: of several jobs, how many have ended - and how far each running one says it is)
   const progress = p.state === "running" && p.run && (p.run.share != null || p.run.total > 1) ? (p.run.share ?? p.run.ended / p.run.total) : undefined;

@@ -1112,7 +1112,9 @@ work.meno (zip)
   are kept in the workspace's JSON with its name and SHA-256. It goes when
   the chemist closes its tab, or when a text of the same words comes (the
   same SHA-256), which takes its place. A picture or a PDF stays where it
-  lay, crossed from corner to corner (`lib/doc/notHad`), until it is had
+  lay, crossed from corner to corner (`lib/doc/notHad`), with the warning
+  sign beside its top right corner saying *Could not be read from the
+  workspace* as it is pointed at (WORKSPACE.md, *A thing's notice*), until it is had
   again - the same image or PDF put down afresh, or opened in another
   workspace's file - or is taken away: never healed unseen, never let drop
   unsaid. A PDF Meno holds whole already, where it keeps the PDFs it has

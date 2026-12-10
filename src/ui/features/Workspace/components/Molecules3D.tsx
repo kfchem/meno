@@ -182,8 +182,6 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const remake = useContext(Remake3D);
   // (each molecule's handlers made once and kept: the same functions every time they are drawn again - utils/moleculeHandlers)
   const handlersKept = useRef(new Map<number, MoleculeHandlers>());
-  const remakeNow = useRef(remake);
-  remakeNow.current = remake;
   // (and those of a molecule gone, let go)
   if (handlersKept.current.size > molecules.length) {
     const here = new Set(molecules.map((m) => m.id));
@@ -837,7 +835,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         // (and what colours it, where another grid does)
         const colourBy = list && row?.colour ? held(m.calc, list, row.colour.by, asks, wantAsked.current, readGrid, place) : undefined;
         const asking = [motion, surface, colourBy].find((h) => h?.state && h.state !== "given")?.state;
-        const on = moleculeHandlers(handlersKept.current, m.id, store, remakeNow);
+        const on = moleculeHandlers(handlersKept.current, m.id, store);
         return (
           <Molecule3DView
             key={m.id}
@@ -871,7 +869,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             overlay={!!overlay[m.id]}
             linkedAtom={hoveredDrawn != null && m.drawnFrom ? (m.drawnFrom.indexOf(hoveredDrawn) >= 0 ? m.drawnFrom.indexOf(hoveredDrawn) : null) : null}
             onHoverAtom={on.onHoverAtom}
-            onRemake={remake && changedSince.has(m.id) ? on.onRemake : undefined}
+            drawingChanged={!!remake && changedSince.has(m.id)}
+            onMenu={on.onMenu}
             motion={motion?.value ?? null}
             surface={surface?.value ?? null}
             surfaceIso={open?.iso}

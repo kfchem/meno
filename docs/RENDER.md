@@ -113,8 +113,9 @@ down -Z (3.4). Built by `render/renderScene.ts`:
   it. A film that moves its atoms has the ribbon of each moment, shown
   only then (a scale key of `STEP`, 3.11) - every so many moments where a
   large protein's ribbons, all told, would weigh too much (1.5 million
-  points), each held till the next; the render's frame on the page then
-  says so ("Ribbons move every 4th frame").
+  points), each held till the next; the grey mark beside the render's
+  frame on the page then says so as it is pointed at ("Ribbons move every
+  4th frame").
 - **Lines on its balls**, where its look draws them (`ballLines`): great
   circles about the molecule's own axes - x and y, or all three - each a
   thin ring (`lib/scene/shapes.ts` `unitRing`) lying on its ball, as wide
@@ -321,7 +322,10 @@ its button just below it, in a box as wide as two lines of them need or
 as the frame, keeping only its bar. The frame and its words zoom with the
 page alike, so where they go is the same at every zoom, and it is set as
 the render begins, by all it may say as it runs; why one failed goes
-inside where it holds, below where it is long. Words below a frame are
+inside where it holds, below where it is long. A note on how it is made
+is said in the grey mark beside the frame's top right corner, its words
+in the page's tip (WORKSPACE.md, *A thing's notice*); the frame keeps
+room for the mark. Words below a frame are
 part of it on the page: its place is found clear of all with them, they
 are kept clear as it is, and where the view eases to a render, it takes
 them in too. What
