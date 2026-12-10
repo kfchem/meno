@@ -572,6 +572,9 @@ export function linkShape(a: LinkEndAt, b: LinkEndAt, scene: LinkScene, look: Li
     const best = bestOf(s);
     return best ? [{ sat: best.sat, shape: best.shape, side: s }] : [];
   });
+  // (a side by hand where no arc can come - below two H's drawn up, each reached only from above - gives way: the arrow is laid as
+  // Meno lays it, never lost)
+  if (side && !found.length) return linkShape(a, b, scene, look);
   if (found.length < 2) return found[0] ? { shape: found[0].shape, side: found[0].side } : null;
   const [x, y] = found;
   // (the two sides alike, within a little: anticlockwise from the lower id - the arc on the right of the way from it)

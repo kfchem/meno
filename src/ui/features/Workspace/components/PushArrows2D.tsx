@@ -223,6 +223,10 @@ export default function PushArrows2D() {
     return { x: p.x, y: p.y };
   };
 
+  /** Whether an arrow between atoms can be laid on `side` (`linkShape` lays it on the other where no arc can stand there). */
+  const sideStands = (link: Relation, side: 1 | -1) =>
+    linkShapes([{ ...link, shape: { ...link.shape, side } }], atoms, bonds, laidOn, opts, opts.fontPx, lm)[0]?.side === side;
+
   /**
    * A press on an arrow's line, or on its middle where the middle takes it
    * (`handleTakes`, `held`): it bends through the pointer as it goes, one step.
@@ -256,9 +260,12 @@ export default function PushArrows2D() {
       if (!went && Math.hypot(mv.clientX - start.x, mv.clientY - start.y) < 3) return;
       went = true;
       const p = toWorld(mv.clientX, mv.clientY);
-      // (an arrow between atoms: on the side of the line between its ends the pointer is on)
-      if (link) store.getState().updateLink(id, { side: (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0 ? 1 : -1 }, gesture);
-      else store.getState().updatePush(id, { bend: bendThrough(a, b, p) }, gesture);
+      // (an arrow between atoms: on the side of the line between its ends the pointer is on - where an arc can stand there)
+      if (link) {
+        const side: 1 | -1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0 ? 1 : -1;
+        const on = store.getState().relations.find((r) => r.id === id);
+        if (on && on.shape?.side !== side && sideStands(on, side)) store.getState().updateLink(id, { side }, gesture);
+      } else store.getState().updatePush(id, { bend: bendThrough(a, b, p) }, gesture);
     };
     // Escape lets the bend go, the arrow as it was at the press
     const onKey = (k: KeyboardEvent) => {

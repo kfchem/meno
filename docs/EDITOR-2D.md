@@ -2658,8 +2658,11 @@ All hover-based, as above.
     it well apart. Of two sides alike, it goes
     anticlockwise from its first end.
   - Its middle dragged across the line between its ends sets it on that
-    side, one step; Meno keeps the side through moves, turns and Clean-up,
-    and a turn over of both its ends sets it on the other side, as a
+    side, one step, where an arc can stand there (not below two H's drawn
+    up, each reached only from above); Meno keeps the side through moves,
+    turns and Clean-up - where the drawing changes so that no arc can
+    stand on it, it is laid where one can - and a turn over of both its
+    ends sets it on the other side, as a
     mirror shows it. Two clicks on it, or *Lay as Meno does* in its menu,
     let the side go. As it is laid again otherwise than it was - its ends
     moved past where the other way round is better, its side changed - it

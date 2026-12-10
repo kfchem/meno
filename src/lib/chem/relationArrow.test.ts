@@ -84,6 +84,15 @@ describe("an arrow between atoms, as Meno lays it", () => {
     holdsR1R2(laid.shape, d.end("H1"), d.end("H2"), d.scene, both);
   });
 
+  it("R4: a side by hand where no arc can come - below two H's drawn up - gives way, and the arrow is laid as Meno lays it, not lost", () => {
+    const d = drawing({ C1: [0, -1], H1: [0, 0], C2: [2, -1], H2: [2, 0] }, [["C1", "H1"], ["C2", "H2"]], ["H1", "H2"]);
+    const free = linkShape(d.end("H1"), d.end("H2"), d.scene, both)!;
+    const below = linkShape(d.end("H1"), d.end("H2"), d.scene, both, -1);
+    expect(below).not.toBeNull();
+    expect(below!.side).toBe(1);
+    expect(below!.shape).toEqual(free.shape);
+  });
+
   it("R3: two H's drawn up from C1 and C3 of a zigzag chain - the arc passes above, crossing nothing", () => {
     const d = drawing(
       { C1: [0, 0], C2: [0.866, -0.5], C3: [1.732, 0], C4: [2.598, -0.5], H1: [0, 1], H3: [1.732, 1] },
