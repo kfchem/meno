@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colorRef, emfComments, emfPlusRecords, emfRecords, layoutEmf } from "./emf";
 import { drawingLayout } from "../../ui/features/Workspace/fileActions";
-import { ACS_1996 } from "./style";
+import { ACS_1996, MENO } from "./style";
 import { createSVG, SolidsNotDrawn } from "./layout2d";
 import { NOMINAL_BOND_LENGTH } from "./acs";
 import { MARK_SCALE } from "../../ui/features/Workspace/chem/marks";
@@ -423,6 +423,123 @@ describe("an electron-pushing arrow in a picture", () => {
     const { emf } = layoutEmf(layout, opts);
     expect(emfRecords(emf)!.filter((r) => r.type === 2)).toHaveLength(2); // EMR_POLYBEZIER
     expect(emfPlusRecords(emf).filter((r) => r.type === 0x4019)).toHaveLength(2); // EmfPlusDrawBeziers
+  });
+
+  /** Of a line ending at `end`, coming from `from`, and a head from its back's middle `back` to its point `tip`: how far the line ends off the back's middle, and how far off the head's axis the line's way is, by sine. */
+  const joint = (from: number[], end: number[], back: number[], tip: number[]) => {
+    const way = [end[0] - from[0], end[1] - from[1]];
+    const axis = [tip[0] - back[0], tip[1] - back[1]];
+    return { off: Math.hypot(end[0] - back[0], end[1] - back[1]), sine: (way[0] * axis[1] - way[1] * axis[0]) / (Math.hypot(way[0], way[1]) * Math.hypot(axis[0], axis[1])), along: way[0] * axis[0] + way[1] * axis[1] };
+  };
+
+  it("meets its head in an SVG where the canvas has it: on the middle of the head's back, going the way the head points", () => {
+    const svg = createSVG(layout, opts);
+    const curves = [...svg.matchAll(/<path d="(M[^"]*C[^"]*)" fill="none"/g)].map((x) => x[1].match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number));
+    const heads = [...svg.matchAll(/<path d="(M [^"]*Z)" fill="[^"]*" stroke="none"/g)].map((x) => x[1].match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number)).filter((n) => n.length === 8);
+    expect(curves).toHaveLength(2);
+    for (const c of curves) {
+      const end = c.slice(-2);
+      const from = c.slice(-4, -2);
+      // (a full head: its point, a barb, its back's middle, the other barb)
+      const head = heads.find((h) => Math.hypot(h[4] - end[0], h[5] - end[1]) < 1e-9)!;
+      expect(head).toBeDefined();
+      const j = joint(from, end, head.slice(4, 6), head.slice(0, 2));
+      expect(j.off).toBe(0);
+      expect(Math.abs(j.sine)).toBeLessThan(1e-9);
+      expect(j.along).toBeGreaterThan(0);
+    }
+  });
+
+  it("meets its head in an EMF there too, as near as the EMF's whole units come", () => {
+    const { emf } = layoutEmf(layout, opts);
+    const records = emfRecords(emf)!;
+    const pointsOf = (body: Uint8Array) => {
+      const v = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      return Array.from({ length: v.getUint32(16, true) }, (_, i) => [v.getInt32(20 + 8 * i, true), v.getInt32(24 + 8 * i, true)]);
+    };
+    const curves = records.filter((r) => r.type === 2).map((r) => pointsOf(r.body)); // EMR_POLYBEZIER
+    const heads = records.filter((r) => r.type === 3).map((r) => pointsOf(r.body)).filter((p) => p.length === 4); // EMR_POLYGON
+    expect(curves).toHaveLength(2);
+    for (const c of curves) {
+      expect(c).toHaveLength(4);
+      const end = c[3];
+      const head = heads.find((h) => h[2][0] === end[0] && h[2][1] === end[1])!;
+      expect(head).toBeDefined();
+      const j = joint(c[2], end, head[2], head[0]);
+      expect(j.off).toBe(0);
+      // (the line's last control point on the head's axis, as near as a unit)
+      expect(Math.abs(j.sine) * Math.hypot(end[0] - c[2][0], end[1] - c[2][1])).toBeLessThanOrEqual(1);
+      expect(j.along).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("a reaction arrow in a picture", () => {
+  // an arrow with a head at either end, and an equilibrium with whole heads, in Meno's style: each head's back drawn in
+  const drawn: Drawn = {
+    atoms: [],
+    bonds: [],
+    arrows: [
+      { id: 1, x: 0, y: 0, angle: 0, length: 3 * L, heads: 2 },
+      { id: 2, x: 0, y: -2 * L, angle: 0, length: 3 * L, kind: "equilibrium", full: true },
+    ],
+  };
+  const { layout, opts } = drawingLayout(drawn, aromatic, MENO);
+  /** Of four corners, whether they are a line's - a stretch with square ends - rather than a head's. */
+  const isLine = (q: number[][]) => Math.abs((q[1][0] - q[0][0]) * (q[3][0] - q[0][0]) + (q[1][1] - q[0][1]) * (q[3][1] - q[0][1])) < 1e-6 * Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]);
+  /**
+   * Each head - its corners: a barb, its point, the other barb, its back's
+   * middle - and the end of a line nearest it: how far that end's middle is
+   * off the head's back's middle, and how far off the head's axis the line
+   * goes there, by sine.
+   */
+  const joints = (quads: number[][][]) => {
+    const lines = quads.filter(isLine);
+    const heads = quads.filter((q) => !isLine(q));
+    return heads.map((head) => {
+      const [tip, back] = [head[1], head[3]];
+      const ends = lines.flatMap((q) => [
+        { at: [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2], way: [q[1][0] - q[0][0], q[1][1] - q[0][1]] },
+        { at: [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], way: [q[0][0] - q[1][0], q[0][1] - q[1][1]] },
+      ]);
+      const end = ends.reduce((a, b) => (Math.hypot(a.at[0] - back[0], a.at[1] - back[1]) <= Math.hypot(b.at[0] - back[0], b.at[1] - back[1]) ? a : b));
+      const axis = [tip[0] - back[0], tip[1] - back[1]];
+      return {
+        off: Math.hypot(end.at[0] - back[0], end.at[1] - back[1]),
+        sine: (end.way[0] * axis[1] - end.way[1] * axis[0]) / (Math.hypot(end.way[0], end.way[1]) * Math.hypot(axis[0], axis[1])),
+      };
+    });
+  };
+
+  it("meets each head in an SVG on the middle of its back, going the way it points", () => {
+    const svg = createSVG(layout, opts);
+    const quads = [...svg.matchAll(/<path d="(M [^"]*Z)" fill="[^"]*" stroke="none"/g)]
+      .map((x) => x[1].match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number))
+      .filter((n) => n.length === 8)
+      .map((n) => [0, 1, 2, 3].map((i) => n.slice(2 * i, 2 * i + 2)));
+    const found = joints(quads);
+    expect(found).toHaveLength(4);
+    for (const j of found) {
+      expect(j.off).toBeLessThan(1e-9);
+      expect(Math.abs(j.sine)).toBeLessThan(1e-9);
+    }
+  });
+
+  it("meets each head in an EMF there too, as near as the EMF's whole units come", () => {
+    const { emf } = layoutEmf(layout, opts);
+    const quads = emfRecords(emf)!
+      .filter((r) => r.type === 3) // EMR_POLYGON
+      .map((r) => {
+        const v = new DataView(r.body.buffer, r.body.byteOffset, r.body.byteLength);
+        return Array.from({ length: v.getUint32(16, true) }, (_, i) => [v.getInt32(20 + 8 * i, true), v.getInt32(24 + 8 * i, true)]);
+      })
+      .filter((p) => p.length === 4);
+    const found = joints(quads);
+    expect(found).toHaveLength(4);
+    for (const j of found) {
+      expect(j.off).toBeLessThanOrEqual(1);
+      expect(Math.abs(j.sine)).toBeLessThan(0.01);
+    }
   });
 });
 

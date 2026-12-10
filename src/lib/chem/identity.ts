@@ -33,6 +33,7 @@ import { endsShared, unchargedEnds } from "./perception/chalcogenEnds";
 import { blanksOf, filledIn, valuesOf } from "./perception/stereo/units";
 import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
+import { openIn, type Place as OpenPlace, type Places } from "./perception/stereo/open";
 import { notStatedAt, notStatedText } from "./ligandsNotStated";
 
 // (identity's fill of what sets nothing: the core's, perception/stereo/units)
@@ -287,7 +288,49 @@ export function groupsAlike(input: IdentityInput): AlikeTest {
       .pairs(a, b)
       .map(([x, y]) => [x < 0 ? -1 : (back[x] ?? -1), y < 0 ? -1 : (back[y] ?? -1)] as const);
   };
-  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs });
+  return Object.assign((at: number, besides?: number) => pairs(at, besides).length > 0, { pairs, complete: () => test?.complete() ?? true });
+}
+
+/**
+ * Which places of `input` are open, by `input`'s atoms (perception/stereo/open `openIn`, the one answer): its candidates and the
+ * configurations it reads, its plain hydrogens folded in, and its groups asked alike of the structure as identity compares it, as
+ * `groupsAlike` asks them - so that a place it says sets nothing, identity writes the same either way. An atom that is a plain hydrogen
+ * is no place; a plain hydrogen drawn on a centre is its `hydrogen` in `marks`, not one of its bonds. A centre in an AND or OR group is
+ * read. Nothing is worked out until a place is asked.
+ */
+export function placesOpen(input: IdentityInput): Places {
+  const { groups: _groups, ...drawn } = input;
+  const plain = plainHydrogenAtoms(drawn);
+  // (each atom's place in the folded structure, and back, as `groupsAlike`'s)
+  const place: number[] = [];
+  const back: number[] = [];
+  plain.forEach((h, i) => {
+    place.push(h ? -1 : back.length);
+    if (!h) back.push(i);
+  });
+  let got: Places | null = null;
+  // (the candidates and what is read: the drawing's hydrogens folded, its bonds as drawn; the groups: identity's form, its atoms the same)
+  const places = () => (got ??= openIn(hydrogensFolded(drawn), compared(drawn)));
+  const to = (at: number) => (Number.isInteger(at) ? (place[at] ?? -1) : -1);
+  const from = (x: number) => back[x] ?? -1;
+  return {
+    get open(): readonly OpenPlace[] {
+      return places().open.map((p) => (p.kind === "centre" ? { kind: "centre", at: from(p.at) } : { kind: p.kind, ends: [from(p.ends[0]), from(p.ends[1])] as const }));
+    },
+    centre: (at) => (to(at) < 0 ? null : places().centre(to(at))),
+    bond: (a, b) => (to(a) < 0 || to(b) < 0 ? null : places().bond(to(a), to(b))),
+    marks: (at) => {
+      if (to(at) < 0) return { bonds: [], hydrogen: "none" };
+      const m = places().marks(to(at));
+      return { bonds: m.bonds.map((b) => ({ ...b, to: from(b.to) })), hydrogen: m.hydrogen };
+    },
+    get complete() {
+      return places().complete;
+    },
+    get asks() {
+      return places().asks;
+    },
+  };
 }
 
 /**

@@ -51,7 +51,17 @@ const thingSaid = (id: unknown) => (typeof id === "string" ? (READ_KIND[id.split
 const counted = (n: number, one: string, many = `${one}s`) => (n === 1 ? `one ${one}` : `${n} ${many}`);
 
 /** The fields of what is read that a reader is told, by what each is called in words: any other is the model's alone, never shown. */
-const FIELD_WORDS: Record<string, string> = { formula: "Formula", name: "Name", stereo: "Stereo", kind: "Kind", by: "By", ran: "Ran" };
+const FIELD_WORDS: Record<string, string> = { formula: "Formula", name: "Name", kind: "Kind", by: "By", ran: "Ran" };
+
+/** Things by name ("structure:3"), counted by kind in words: "2 structures, one molecule". */
+const kindsCounted = (names: readonly unknown[]) => {
+  const byKind = new Map<string, number>();
+  for (const n of names) {
+    const noun = thingSaid(n).replace(/^an? /, "");
+    byKind.set(noun, (byKind.get(noun) ?? 0) + 1);
+  }
+  return [...byKind].map(([noun, n]) => counted(n, noun)).join(", ");
+};
 
 /** What one field of what was read says, in words: none where it says nothing a reader takes, or is not one a reader is told. */
 function fieldSaid(key: string, v: unknown): string | null {
@@ -73,10 +83,15 @@ function fieldSaid(key: string, v: unknown): string | null {
       const o = v as { values?: unknown; unit?: unknown };
       return Array.isArray(o.values) ? `${counted(o.values.length, "energy", "energies")}, in ${String(o.unit ?? "")}`.trim() : null;
     }
-    case "inScope": {
-      const o = v as Record<string, unknown>;
-      return `In the frame: ${counted(Number(o.structures) || 0, "structure")}, ${counted(Number(o.molecules) || 0, "molecule")}, ${counted(Number(o.pictures) || 0, "picture")}`;
-    }
+    case "rows":
+      // (a set's rows in the frame, by kind)
+      return Array.isArray(v) ? (v.length ? `In the frame: ${kindsCounted(v)}` : "None in the frame") : null;
+    case "notInSmiles":
+      return Array.isArray(v) && v.length ? `Not written in the SMILES: the stereo at ${counted(v.length, "place")}` : null;
+    case "compounds":
+      return Array.isArray(v) ? counted(new Set(v.map((c) => (c as { number?: unknown } | null)?.number)).size, "compound") : null;
+    case "compoundsFrom":
+      return `From ${String(v)}`;
     case "options": {
       const parts = Object.entries(v as Record<string, unknown>).filter(([, x]) => x != null && typeof x !== "object").map(([k, x]) => `${k} ${String(x)}`);
       return parts.length ? `Options: ${parts.join(", ")}` : null;

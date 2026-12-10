@@ -146,6 +146,9 @@ export function levelCorner(p: P, q: P, pointer: P, near: number): P {
   return { x: snap(pointer.x, [p.x, q.x]), y: snap(pointer.y, [p.y, q.y]) };
 }
 
+/** How far short of a line's end its left and right edges stop, going into a head (`arrowPieces`). */
+type Edges = { left: number; right: number };
+
 const dist = (a: P, b: P) => Math.hypot(b.x - a.x, b.y - a.y);
 const unitOf = (a: P, b: P): P => {
   const l = dist(a, b) || 1;
@@ -252,10 +255,36 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): 
   const none = form.heads === 0 && !kind;
   if (!kind && !two && !none && !form.dash && path.length === 2 && share === 1) return [arrowOutline(from, to, m)];
   const out: P[][] = [];
-  const line = (points: readonly P[]) => {
+  /**
+   * The line through `points`, or its dashes. An end of it that runs into a
+   * head (`start`, `end`) has each edge - left and right of the way the line
+   * goes - stopping that much short of its middle, so that no corner of it
+   * shows beside the head; its middle stays where the line was cut.
+   */
+  const line = (points: readonly P[], start?: Edges, end?: Edges) => {
+    const first = points[0];
+    const last = points[points.length - 1];
+    const near = (p: P, q: P) => dist(p, q) <= 1e-9 * (1 + Math.abs(q.x) + Math.abs(q.y));
     for (const piece of form.dash ? dashesOf(points, 2 * t) : [points.slice()]) {
       const o = strokeOutline(piece, 2 * t);
-      if (o.length > 2) out.push(o);
+      if (o.length <= 2) continue;
+      const n = piece.length;
+      // (the outline runs up the right edge, then back down the left)
+      if (end && near(piece[n - 1], last) && (end.left > 0 || end.right > 0)) {
+        const reach = dist(piece[n - 2], piece[n - 1]);
+        const u = unitOf(piece[n - 2], piece[n - 1]);
+        const back = (p: P, k: number): P => ({ x: p.x - u.x * Math.min(k, reach), y: p.y - u.y * Math.min(k, reach) });
+        o.splice(n - 1, 2, back(o[n - 1], end.right), piece[n - 1], back(o[n], end.left));
+      }
+      if (start && near(piece[0], first) && (start.left > 0 || start.right > 0)) {
+        const reach = dist(piece[0], piece[1]);
+        const u = unitOf(piece[0], piece[1]);
+        const on = (p: P, k: number): P => ({ x: p.x + u.x * Math.min(k, reach), y: p.y + u.y * Math.min(k, reach) });
+        o[0] = on(o[0], start.right);
+        o[o.length - 1] = on(o[o.length - 1], start.left);
+        o.push(piece[0]);
+      }
+      out.push(o);
     }
   };
   /** A head with its point at `s` along `points`, pointing along them (or back, `back`), whole or half - `side` 1 its left half, -1 its right. */
@@ -270,14 +299,39 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): 
     else if (side === -1) out.push([tip, notch, at(0, -w)]);
     else out.push(d > 0 ? [at(0, -w), tip, at(0, w), notch] : [at(0, -w), tip, at(0, w)]);
   };
-  const into = h - d * (w > 0 ? 1 - t / w : 0);
+  /**
+   * Where a line through `points` is cut for a head at its end (`atEnd`) or
+   * at its start, whole or `half`: how far from that end, and how far short
+   * of the cut its edges stop. Its middle runs on into the head as far as
+   * the middle of the head's back - a half head's, halfway along the head
+   * at least, as it was drawn - so that nothing shows between them. Its end
+   * is square across, but where a corner of that would show beside the head
+   * (a line nearly as wide as the head, its back drawn in deep), that corner
+   * stops short, on the head's edge. A head reaching back past the line's
+   * last corner takes the line's end at that corner, inside it.
+   */
+  const cutFor = (points: readonly P[], atEnd: boolean, half: boolean): { cut: number; edges?: Edges } => {
+    const middle = half ? Math.max(h / 2, d) : d;
+    const cut = h - middle;
+    const n = points.length;
+    const leg = atEnd ? dist(points[n - 2], points[n - 1]) : dist(points[0], points[1]);
+    if (cut > leg) return { cut: leg };
+    // (the head's edge across from the line's edge: where its sides are as far apart as the line is wide)
+    const short = Math.max(0, middle - (w > 0 ? h * (1 - t / w) : 0));
+    if (!(short > 0)) return { cut };
+    // (a whole head over both edges; a half head over the one on its outer side, the left of the way it points - the
+    //  line's left at its end, its right at its start)
+    return { cut, edges: { left: !half || atEnd ? short : 0, right: !half || !atEnd ? short : 0 } };
+  };
   if (kind === "equilibrium") {
     // two lines, a head's half width apart: the upper to the point, the lower back to the tail, each its head on its outer side
     const g = Math.max(1.3 * w, 5 * t);
     const upper = offsetPath(path, g / 2);
     const lower = offsetPath(path, -g / 2);
-    line(trimmed(upper, 0, form.full ? into : 0.5 * h));
-    line(trimmed(lower, form.full ? into : 0.5 * h, 0));
+    const top = cutFor(upper, true, !form.full);
+    const bottom = cutFor(lower, false, !form.full);
+    line(trimmed(upper, 0, top.cut), undefined, top.edges);
+    line(trimmed(lower, bottom.cut, 0), bottom.edges);
     head(upper, pathLength(upper), false, form.full ? 0 : 1);
     head(lower, 0, true, form.full ? 0 : 1);
     return out;
@@ -301,8 +355,10 @@ export function arrowPieces(from: P, to: P, form: ArrowForm, m: ArrowMeasures): 
     if (m.round && !form.dash && t > 0) out.push(disc(path[0], t), disc(path[path.length - 1], t));
     return out;
   }
-  // one line, cut where its heads take over, with its heads
-  line(trimmed(path, two ? into : 0, into));
+  // one line, running on into its heads, with its heads
+  const tip = cutFor(path, true, false);
+  const tail = two ? cutFor(path, false, false) : { cut: 0 };
+  line(trimmed(path, tail.cut, tip.cut), tail.edges, tip.edges);
   if (!two && m.round && !form.dash && t > 0) out.push(disc(path[0], t));
   head(path, total, false);
   if (two) head(path, 0, true);

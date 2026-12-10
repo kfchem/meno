@@ -56,8 +56,8 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
       atoms: [at(1, "N", 0, 0, charge ? { charge } : {}), at(2, "C", 0, 1.5), at(3, "C", 1.3, -0.75), at(4, "C", -1.3, -0.75), at(5, "C", 2.6, 0), at(6, "C", -2.6, 0), at(7, "C", -3.9, -0.75)],
       bonds: [bond(10, 1, 2, 1, { stereo: "up" }), bond(11, 1, 3), bond(12, 1, 4), bond(13, 3, 5), bond(14, 4, 6), bond(15, 6, 7)],
     });
-    expect(drawnWritten(nitrogen(1))).toEqual({ smiles: "[NH+](C)(CC)CCC", left: true });
-    expect(drawnWritten(nitrogen(0))).toEqual({ smiles: "N(C)(CC)CCC", left: true });
+    expect(drawnWritten(nitrogen(1))).toMatchObject({ smiles: "[NH+](C)(CC)CCC", left: true });
+    expect(drawnWritten(nitrogen(0))).toMatchObject({ smiles: "N(C)(CC)CCC", left: true });
   });
 
   it("keeps a lone pair's centre that holds its configuration: a sulfoxide's S, an oxaziridine's N", () => {
@@ -67,14 +67,14 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
       atoms: [at(1, "S", 0, 0), at(2, "O", 0, 1.5), at(3, "C", 1.3, -0.75), at(4, "C", -1.3, -0.75), at(5, "C", -2.6, 0)],
       bonds: [bond(10, 1, 2, 2), bond(11, 1, 3, 1, { stereo }), bond(12, 1, 4), bond(13, 4, 5)],
     });
-    expect(drawnWritten(sulfoxide("up"))).toEqual({ smiles: "O=[S@@](C)CC", left: false });
+    expect(drawnWritten(sulfoxide("up"))).toMatchObject({ smiles: "O=[S@@](C)CC", left: false });
     expect(drawnSmiles(sulfoxide("down"))).toBe("O=[S@](C)CC");
     // (2,3,3-trimethyloxaziridine, the N's methyl wedged: the ring holds the N from turning over - kept; its mirror image the other mark)
     const oxaziridine = (stereo: "up" | "down"): Model => ({
       atoms: [at(1, "N", 0, 0), at(2, "O", 0.75, 1.3), at(3, "C", 1.5, 0), at(4, "C", -1.4, -0.5), at(5, "C", 2.9, 0.5), at(6, "C", 1.5, -1.5)],
       bonds: [bond(10, 1, 2), bond(11, 2, 3), bond(12, 3, 1), bond(13, 1, 4, 1, { stereo }), bond(14, 3, 5), bond(15, 3, 6)],
     });
-    expect(drawnWritten(oxaziridine("up"))).toEqual({ smiles: "O1[N@@](C1(C)C)C", left: false });
+    expect(drawnWritten(oxaziridine("up"))).toMatchObject({ smiles: "O1[N@@](C1(C)C)C", left: false });
     expect(drawnSmiles(oxaziridine("down"))).toBe("O1[N@](C1(C)C)C");
   });
 
@@ -89,6 +89,38 @@ describe("a structure drawn, as Meno writes it as SMILES (drawnWritten)", () => 
     expect(drawnSmiles(butane({ stereo: "up", narrow: 2 }))).toBe("C[C@H](C(C)F)Cl");
     expect(drawnSmiles(butane({ display: "hashed" }))).toBe("CC(C(C)F)Cl");
     expect(drawnStereo(butane({ display: "hashed" }))).toBe(false);
+  });
+});
+
+describe("a structure's atoms in the order its SMILES writes them, and what it does not write (drawnWritten)", () => {
+  it("gives the atoms by id in the order written - each atom a label stands for by the label's own, once for each", () => {
+    // (OMe: its O the label's atom, its methyl drawn out of the label; Ph: six carbons, all the label's)
+    expect(drawnWritten(ethylWith("OMe"))).toMatchObject({ smiles: "CCOC", order: [1, 2, 3, 3] });
+    expect(drawnWritten(ethylWith("Ph"))).toMatchObject({ smiles: "CCC1=CC=CC=C1", order: [1, 2, 3, 3, 3, 3, 3, 3] });
+  });
+
+  it("names what the drawing states and the text does not write: a centre in an AND group, a wedge that states nothing, an allene's axis", () => {
+    // ((R)-butan-2-ol, its O wedged at C2 (1): written - and drawn in an AND group, the SMILES would state one of the two, so not)
+    const L = 1.5;
+    const p = (deg: number) => ({ x: L * Math.cos((deg * Math.PI) / 180), y: L * Math.sin((deg * Math.PI) / 180) });
+    const butanol = (extra: Partial<Atom> = {}): Model => ({
+      atoms: [at(1, "C", 0, 0, extra), at(2, "C", p(210).x, p(210).y), at(3, "C", p(330).x, p(330).y), at(4, "O", p(90).x, p(90).y), at(5, "C", p(330).x + 1.3, p(330).y + 0.75)],
+      bonds: [bond(10, 1, 2), bond(11, 1, 3), bond(12, 1, 4, 1, { stereo: "up", narrow: 1 }), bond(13, 3, 5)],
+    });
+    expect(drawnWritten(butanol())).toMatchObject({ smiles: "[C@@H](C)(CC)O", left: false, order: [1, 2, 3, 5, 4], unwritten: { atoms: [], bonds: [] } });
+    expect(drawnWritten(butanol({ stereoGroup: { kind: "and", n: 1 } }))).toMatchObject({ smiles: "C(C)(CC)O", left: true, unwritten: { atoms: [1], bonds: [] } });
+    // (a protonated amine's N wedged: no configuration it keeps - the wedge said, not written)
+    const amine: Model = {
+      atoms: [at(1, "N", 0, 0, { charge: 1 }), at(2, "C", 0, 1.5), at(3, "C", 1.3, -0.75), at(4, "C", -1.3, -0.75), at(5, "C", 2.6, 0), at(6, "C", -2.6, 0), at(7, "C", -3.9, -0.75)],
+      bonds: [bond(10, 1, 2, 1, { stereo: "up" }), bond(11, 1, 3), bond(12, 1, 4), bond(13, 3, 5), bond(14, 4, 6), bond(15, 6, 7)],
+    };
+    expect(drawnWritten(amine)).toMatchObject({ smiles: "[NH+](C)(CC)CCC", order: [1, 2, 3, 5, 4, 6, 7], unwritten: { atoms: [1], bonds: [] } });
+    // (hexa-2,3-diene, its end wedged: an axis no SMILES writes - named by its two double bonds)
+    const allene: Model = {
+      atoms: [at(1, "C", 0, 0), at(2, "C", 1.3, 0.75), at(3, "C", 2.6, 0.75), at(4, "C", 3.9, 0.75), at(5, "C", 5.2, 0), at(6, "C", 5.2, 1.5), at(7, "C", 6.5, 2.25)],
+      bonds: [bond(10, 1, 2), bond(11, 2, 3, 2), bond(12, 3, 4, 2), bond(13, 4, 5, 1, { stereo: "up" }), bond(14, 4, 6), bond(15, 6, 7)],
+    };
+    expect(drawnWritten(allene)).toMatchObject({ smiles: "CC=C=C(C)CC", left: true, unwritten: { atoms: [], bonds: [11, 12] } });
   });
 });
 
@@ -120,7 +152,7 @@ describe("a lent bond as Meno writes it from the drawing (drawnWritten)", () => 
 
   it("writes a lent bond between two main-group atoms with its charges, on a single bond", () => {
     // (the arrow lends the N's pair to the O: N+ of four bonds and no H, O- of one and no H - the text of the drawing with charges)
-    expect(drawnWritten(amineOxide())).toEqual({ smiles: "C[N+](C)(C)[O-]", left: false });
+    expect(drawnWritten(amineOxide())).toMatchObject({ smiles: "C[N+](C)(C)[O-]", left: false });
     // (the arrow drawn with both charges as well says one thing twice: written once)
     expect(drawnSmiles(amineOxide(1, -1))).toBe("C[N+](C)(C)[O-]");
     // (nitromethane, its second O drawn on an arrow; H3N->BH3; Me2S->O; Me2S with two arrows, the sulfone's charges S 2+ and two O-)
@@ -133,12 +165,12 @@ describe("a lent bond as Meno writes it from the drawing (drawnWritten)", () => 
 
   it("writes a lent bond to a metal as ->, its arrow at the metal, both atoms in brackets with their hydrogens", () => {
     // (the carbonyl as drawn: no charge on C or O, none written; C has none of its own H - lending its pair and triply bonded)
-    expect(drawnWritten(carbonyl(D))).toEqual({ smiles: "[Ni]<-[C]#O", left: false });
+    expect(drawnWritten(carbonyl(D))).toMatchObject({ smiles: "[Ni]<-[C]#O", left: false });
     expect(drawnSmiles(carbonyl(D, -1, 1))).toBe("[Ni]<-[C-]#[O+]");
     // (a plain coordination line between them gives the arrow's text: the C, which takes no pair, is the one that lends)
     expect(drawnSmiles(carbonyl({ coordination: true }))).toBe("[Ni]<-[C]#O");
     // (cis-PtCl2(PH3)2, the Pt first: each P lends, three H on each; its two donors across or side by side are not written - said)
-    expect(drawnWritten(platinum(D))).toEqual({ smiles: "[Pt](<-[PH3])(<-[PH3])(Cl)Cl", left: true });
+    expect(drawnWritten(platinum(D))).toMatchObject({ smiles: "[Pt](<-[PH3])(<-[PH3])(Cl)Cl", left: true });
     // (PtCl2(en): the chelate's ring closes on its own C-N bond, not on a metal's)
     expect(drawnSmiles(chelate)).toBe("[Pt](<-[NH2]CC1)(<-[NH2]1)(Cl)Cl");
     // (Me2O->AlCl3, the C first: the O lends; aluminium takes a pair as a metal does, so ->; a platinum lending to a gold and to a BH3)

@@ -288,6 +288,50 @@ group of each, and whether the two are on one side (`Cumulated`).
   that turns over says so where a label would be.
 - **The plugin's labels are never read.**
 
+## Open places
+
+A place where a configuration can stand, none is stated, and one would say
+something is *open*: a configuration is missing there
+(lib/chem/perception/stereo/open `openIn`; lib/chem/identity `placesOpen`
+asks it by a drawing's atoms). It is one answer for every reader that asks
+whether a configuration is missing, and it is the structure's alone - how
+the drawing lies on the page does not enter it.
+
+- **Only a candidate is a place** (lib/chem/perception/stereo/candidates):
+  a centre, a double bond in no ring of seven atoms or fewer, an allene's
+  axis, an odd cumulene. A biaryl's axis is a candidate only where the
+  drawing states one, and is never open.
+- **A place with a configuration stated is never open.** It is *stated*
+  where that configuration says something; where it says nothing - a wedge
+  at an isopropyl's CH - it is no place.
+- **A place with none is open unless its configuration would say nothing,
+  whatever the rest:** two of its groups alike while every other open place
+  keeps where it is and its sense. So both centres of 1,4-dimethylcyclohexane
+  are open (turning one makes the cis form trans), and the middle carbon of
+  pentane-2,3,4-triol is open until its two neighbours are stated both R or
+  both S. A place found to say nothing holds nothing, so the rest are asked
+  again: held, di-isopropylcarbinol's two isopropyl CH would tell its
+  carbinol carbon's two groups apart; they say nothing, so it says nothing
+  either.
+- **Centres a ring system ties to each other are one place**: a cage's
+  bridgeheads, a small fused bicycle's junctions. Norbornane's, adamantane's
+  and cubane's are no place; camphor's two are open, and both are stated
+  when either is.
+- **Three or four alike arms** on a centre, each of which can come out only
+  two ways, leave it saying nothing: two of the arms always come out alike
+  (tris(sec-butyl)methane's middle carbon). Arms alike in their atoms but
+  stated at different places are not enough: they can all come out
+  different.
+- **The end oxygens of a phosphate are alike**, whichever is drawn double
+  or charged, so a phosphate diester's P is no place (*Which structures are
+  the same*, docs/WORKFLOWS-FOUNDATION.md).
+
+No stereoisomer is written to find it. It is checked against Meno's count
+of stereoisomers (lib/chem/isomers `decidingOf`): the open places are the
+places whose two ways make two compounds, on every figure the figure
+reader's tests read, as read and with nothing read, wherever the count
+counts.
+
 ## No label, and why
 
 A unit with no label always says why; none is ever guessed.
