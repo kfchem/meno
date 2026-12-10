@@ -2716,7 +2716,14 @@ All hover-based, as above.
   - Under the pointer it is lit from behind, its two ends ringed, and a tip
     says what it ties: *H on C1 - C3*, each atom by its element and its
     place in its structure, in the order a MOL file of it numbers them, and
-    an H by the atom it is on. Its menu: *Heads at both ends* (as it is
+    an H by the atom it is on. A drawn H that is one of two on its atom is
+    said as the one it is - *pro-R H on C1 - C3* - where the drawing tells
+    the two apart: raised to deuterium, it makes its atom R (pro-R) or S
+    (pro-S), or r or s between two centres alike but for their hand (pro-r,
+    pro-s), as R and S are read on the page (docs/CIP.md). Two H's both
+    drawn flat say nothing of which is which, and the tip says only *H on
+    C1*; an H written in a label is never one of the two. The tip waits for
+    the answer rather than changing as it comes. Its menu: *Heads at both ends* (as it is
     drawn), *Head at the first end*, *Head at the second end*, *No heads*;
     *Open heads* or *Filled heads*; *Dashed*; *Colour…*; *Delete arrow*.
     Its ends are dragged onto another atom as an electron-pushing arrow's
