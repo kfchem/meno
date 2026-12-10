@@ -2299,8 +2299,9 @@ function levelStretch(mol: Molecule, chain: readonly number[]): [number, number]
  * A peptide's main chain through a proline laid level on both sides of it (`laidOutOnce`, as grown, before `setLevel`): its longest
  * stretch on no ring (`levelStretch`) kept as grown, and the chain on from it, on either side where a proline is, laid on as a zigzag
  * in the same phase (`zigzagOn`): the proline's N-to-alpha-carbon bond along the zigzag's axis, 150 degrees at both, its ring on the
- * side away from the chain's turns there - and so from the C=O's on either side of it. A side with no proline is left as grown, and
- * so is one with an atom held where it is.
+ * side away from the chain's turns there - and so from the C=O's on either side of it; a proline the chain ends on, its bond out on
+ * its pentagon's bisector. A side with no proline is left as grown, and so is one with a ring other than a pentagon on two atoms
+ * along the chain, or with an atom held where it is.
  */
 function prolineLaid(mol: Molecule, chain: readonly number[], pos: Grown, held: (atoms: readonly number[]) => boolean): void {
   const stretch = levelStretch(mol, chain);
@@ -2308,7 +2309,8 @@ function prolineLaid(mol: Molecule, chain: readonly number[], pos: Grown, held: 
   const [from, to] = stretch;
   const at = (v: number) => pos.get(v)!;
   const way = (a: number, b: number) => angleOf(sub(at(b), at(a)));
-  const paired = (part: readonly number[]) => part.some((v, i) => i + 1 < part.length && mol.ringsOf[v].some((q) => mol.ringsOf[part[i + 1]].includes(q)));
+  // (the rings two atoms next to each other along a part of the chain share: a proline's pentagon)
+  const shared = (part: readonly number[]) => part.slice(1).flatMap((v, i) => mol.ringsOf[part[i]].filter((q) => mol.ringsOf[v].includes(q)));
   // (the atom before one along the zigzag: the chain's, but where that is the N end's free NH2, hung off the zigzag, the side chain
   // carrying it on in its place)
   const zigzagBefore = (k: number, back: number) => {
@@ -2322,7 +2324,8 @@ function prolineLaid(mol: Molecule, chain: readonly number[], pos: Grown, held: 
     [chain[from + 1], chain.slice(0, from + 1).reverse(), chain[from + 2]],
   ];
   for (const [r, tail, before] of sides) {
-    if (tail.length < 2 || !paired(tail) || held(sideAtoms(mol, r, tail[0]))) continue;
+    const rings = shared(tail);
+    if (tail.length < 2 || !rings.length || rings.some((q) => mol.rings[q].length !== 5) || held(sideAtoms(mol, r, tail[0]))) continue;
     const on = zigzagOn(mol, r, tail, pos);
     if (!on) continue;
     // (the first atom turning the other way from the stretch's last, as a zigzag runs on)
@@ -2408,7 +2411,8 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
  * drawn, each atom of `tail` turns the chain by 60 degrees, the other way from the atom before - but a proline's N and alpha carbon,
  * two atoms along the chain on one ring, turn it the same way, by 30 degrees each, so that the bond between them lies along the
  * zigzag's axis and the chain runs on beyond them along the same line, in the same phase (their bonds along the chain 24 degrees off
- * a regular pentagon's bisectors). What hangs from each atom of the chain is carried with it, rigidly, as it hung off the chain before
+ * a regular pentagon's bisectors). Where the chain ends on the two, or their ring is not a pentagon, each turns it by half the ring's
+ * angle there instead, the chain's bonds on the ring's bisectors. What hangs from each atom of the chain is carried with it, rigidly, as it hung off the chain before
  * (mirrored where the chain now turns the other way there): a lone group's first bond on its atom's bisector; at the chain's far end,
  * its groups at 120 degrees, carrying the zigzag on - but a free NH2 there, the N end's, hangs on its alpha carbon's bisector, its side
  * chain carrying the zigzag on, as grown; proline's ring with its N-to-alpha-carbon bond, on the side away from the chain's turns
@@ -2443,8 +2447,18 @@ function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown)
   const onPair = (i: number) => (i + 1 < tail.length && pairAt(i)) || (i > 0 && pairAt(i - 1));
   const at = (v: number) => pos.get(v)!;
   const way = (from: number, to: number) => angleOf(sub(at(to), at(from)));
-  // each atom's turn: by 60 degrees, or by 30 at a proline's N and alpha carbon
-  const turn = tail.map((_, i) => (onPair(i) ? Math.PI / 6 : Math.PI / 3));
+  // each atom's turn: by 60 degrees; by 30 at a proline's N and alpha carbon where the chain runs on beyond them; and at a pair the
+  // chain ends on, or on a ring other than a pentagon, by half the ring's angle there as drawn, the chain's bonds on its bisectors
+  const turn = tail.map((c, i) => {
+    const g = onPair(i);
+    if (!g) return Math.PI / 3;
+    const p = Math.min(k(g.at[0]), k(g.at[1]));
+    const other = tail[p] === c ? tail[p + 1] : tail[p];
+    const ring = mol.ringsOf[c].map((q) => mol.rings[q]).find((q) => q.includes(other));
+    if (ring?.length === 5 && p + 2 < tail.length) return Math.PI / 6;
+    const s = mol.linked[c].find((v) => v !== other && ring?.includes(v));
+    return s == null ? Math.PI / 3 : Math.abs(wrap(way(c, other) - way(c, s))) / 2;
+  });
   // the way each atom turned as drawn: the way the chain turns there, or, at its far end, the way the zigzag would carry on
   const before = tail.map((c, i) => (i === 0 ? way(r, c) : way(tail[i - 1], c)));
   const turnedBefore: number[] = [];

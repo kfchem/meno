@@ -775,11 +775,13 @@ they hang from.
   (`bisectorMisses`, `trigonalBends` in `metrics.ts`); where the steps
   that set a drawing right leave either bent, the last step sets it
   straight again wherever nothing comes into the way for it (section 5,
-  *The angles, last*). Beside a
-  narrow gap between rings - three five-membered rings round one atom
-  leave 36 degrees between two of its neighbours - each of the two leans
-  its bonds out of the gap, up to 40 degrees and keeping 35 from its own
-  ring bonds, rather than pointing them across it at the other's
+  *The angles, last*). A proline's N and alpha carbon with a peptide's
+  main chain running through them are the one exception: their bonds out
+  lie 24 degrees off by rule, and are not read (a peptide's main chain,
+  below). Beside a narrow gap between rings - three five-membered rings
+  round one atom leave 36 degrees between two of its neighbours - each of
+  the two leans its bonds out of the gap, up to 40 degrees and keeping 35
+  from its own ring bonds, rather than pointing them across it at the other's
   (bilobalide's C4 and C9, even with the gap eased: pointed at each other,
   C4's OH was turned into its ring, and its four bonds left in half the
   page). Not in a bridged system laid flat, whose narrow gaps are where a
@@ -924,27 +926,32 @@ one C=O onto the lattice at the other's cost.
     stretch of the chain on no ring, as grown). The two bonds the chain
     leaves the pentagon by lie 24 degrees off its bisectors so, by rule,
     and the bisector instrument does not read a proline's N and alpha
-    carbon on a peptide's main chain where the chain's is their one bond
-    out (`bisectorMisses`); it leaves out nothing else. A cyclic peptide, a
-    peptide on a macrocycle, is drawn as any macrocycle, its ring where its
-    own drawing sets it, its main chain not laid level; a tail that leaves
-    the ring by a bond on no ring (oxytocin's Pro-Leu-Gly-NH2, a
-    lipopeptide's acylated end) is laid after as a regular zigzag on from
-    that bond, along the line the ring sends it, not level, a proline in it
-    laid as above. It is laid so where that brings no fault, crowds no
-    label, states no centre's marks less, bends no atom more by either
-    angle instrument and lays the tail's backbone, each alpha carbon to the
-    next, no further from level on average than it lay; elsewhere it stays
-    as drawn (`engine.ts` `tailLaid`). The ring's way and the C=O's on it
-    are not yet set straight. An amino acid alone is drawn as ruled. The carbonyl carbon of a residue is an acid's or what an acid
-    makes with an O or an N - an amide's, a lactam's, an ester's, a
-    lactone's - in a ring or not; a residue is an alpha carbon with its N
-    and its carbonyl carbon, its side chain the rest of its bonds, joined
-    to the next by a peptide bond, an ester's O (a depsipeptide's) no
-    join. Which carbon is one, which neighbour of an alpha carbon carries
-    the backbone on, and which residues make one run, is said once, in the
-    foundation (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and
-    the layout - its growth and its measure - asks it;
+    carbon where the main chain runs through them, the chain's bond the
+    one bond out of each (`bisectorMisses`); it leaves out nothing else.
+    A chain that ends on a proline's N is laid level up to it, the bond
+    out of its alpha carbon on the pentagon's bisector, and a ring other
+    than a pentagon on two atoms of the chain is left as grown. A cyclic
+    peptide, a peptide on a macrocycle, is drawn as any macrocycle, its
+    ring where its own drawing sets it, its main chain not laid level; a
+    tail that leaves the ring by a bond on no ring (oxytocin's
+    Pro-Leu-Gly-NH2, a lipopeptide's acylated end) is laid after as a
+    regular zigzag on from that bond, along the line the ring sends it,
+    not level, a proline in it laid as above. It is laid so where that
+    brings no fault, crowds no label, states no centre's marks less,
+    bends no atom more by either angle instrument and lays the tail's
+    backbone, each alpha carbon to the next, no further from level on
+    average than it lay; elsewhere it stays as drawn (`engine.ts`
+    `tailLaid`). The ring's way and the C=O's on it are not yet set
+    straight. An amino acid alone is drawn as ruled. The carbonyl carbon
+    of a residue is an acid's or what an acid makes with an O or an N -
+    an amide's, a lactam's, an ester's, a lactone's - in a ring or not;
+    a residue is an alpha carbon with its N and its carbonyl carbon, its
+    side chain the rest of its bonds, joined to the next by a peptide
+    bond, an ester's O (a depsipeptide's) no join. Which carbon is one,
+    which neighbour of an alpha carbon carries the backbone on, and
+    which residues make one run, is said once, in the foundation
+    (`src/lib/chem/perception/acyls.ts`, `residues.ts`), and the
+    layout - its growth and its measure - asks it;
   - sugars (below).
 - **Rings hung on a macrocycle** - the sugars of a macrolide - to its right
   and below it: the aglycone at the upper left, read first.

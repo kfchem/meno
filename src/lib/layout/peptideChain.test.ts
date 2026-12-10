@@ -20,6 +20,16 @@ const smilesOf = (name: string) => benchmark.molecules.find((m) => m.name === na
 /** The direction of the bond from `a` to `b`, in degrees anticlockwise from the page's right. */
 const direction = (out: Layout2D, a: number, b: number) => (Math.atan2(out.y[b] - out.y[a], out.x[b] - out.x[a]) * 180) / Math.PI;
 
+/** The bisector instrument's readings on a drawing. */
+const misses = (input: ReturnType<typeof fromSmiles>, out: Layout2D) =>
+  bisectorMisses({
+    x: out.x,
+    y: out.y,
+    edges: input.bonds.map((b) => [b.a, b.b] as [number, number]),
+    orders: input.bonds.map((b) => b.order),
+    elements: input.atoms.map((a) => a.el),
+  }).atoms;
+
 /** The atoms each centre's marks go to, as [centre, atom] (-1 for a drawn H). */
 const marked = (out: Layout2D) => out.wedges.map((w) => [w.from, w.to]);
 
@@ -74,16 +84,27 @@ describe("a peptide's main chain", () => {
     expect(marked(out)).toContainEqual([8, -1]);
   });
 
+  it("lays a chain that ends on a proline level up to it, the bond out of its C-alpha on the pentagon's bisector", () => {
+    // (Pro-Gly-Gly, C end first: the proline's C-alpha 11, N 15; the chain on from it 11-9-8-7-5-4-3-1)
+    const { input, out } = laid("OC(=O)CNC(=O)CNC(=O)[C@@H]1CCCN1");
+    const path = [11, 9, 8, 7, 5, 4, 3, 1];
+    const sense = Math.sign(-direction(out, 11, 9));
+    path.slice(1).forEach((b, i) => expect(direction(out, path[i], b)).toBeCloseTo(sense * (i % 2 ? 30 : -30), 6));
+    const off = misses(input, out).find((t) => t.atom === 11);
+    expect(off?.by).toBeLessThan(0.5);
+  });
+
   it("leaves the proline's N and C-alpha on the chain unread by the bisector instrument, and nothing else", () => {
-    // (their bonds along the chain 24 degrees off the pentagon's bisectors by rule; a lone proline's carboxyl is read as ever)
+    // (their bonds along the chain 24 degrees off the pentagon's bisectors by rule; a lone proline's carboxyl is read as ever, and so
+    // is a penicillin's, its C bearing it on the thiazolidine with the N shared with the lactam)
     const read = (smiles: string) => {
       const { input, out } = laid(smiles);
-      const g = { x: out.x, y: out.y, edges: input.bonds.map((b) => [b.a, b.b] as [number, number]), orders: input.bonds.map((b) => b.order), elements: input.atoms.map((a) => a.el) };
-      return bisectorMisses(g).atoms.map((t) => t.atom);
+      return misses(input, out).map((t) => t.atom);
     };
     expect(read("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N")).not.toContain(4);
     expect(read("C[C@@H](C(=O)N1CCC[C@H]1C(=O)NCC(=O)O)N")).not.toContain(8);
     expect(read(smilesOf("L-Proline"))).toContain(2);
+    expect(read(smilesOf("Benzylpenicillin"))).toContain(2);
   });
 
   it("carries the zigzag on past a proline in the same phase", () => {
