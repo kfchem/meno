@@ -161,7 +161,18 @@ and in particular:
     the words' own, as in a text field, and never the document's under
     them (`wordsUnderWay`). A gesture lost - the window left, the pointer
     taken from it - is let go the same way, and its flags with it, so that
-    no undo after it is taken for it (`letLostGesturesGo`). Three
+    no undo after it is taken for it (`letLostGesturesGo`). A press let go
+    where the page never hears it - outside the window - ends as if let go
+    where it was last seen held, as soon as its button is found up: the
+    pointer back with no button down, or pressed again, its capture lost
+    with no release, or the window left (`watchReleases`, store/gesture,
+    heard on the window before all but whose a touch is: releasesFirst). A box
+    selects what it held then; a drag of the view, or of what is selected,
+    stays where it was taken, and the view never moves from where the
+    pointer went out - it jumped there as the pointer came back, and
+    followed it with no button down (the maintainer, 2026-12-10). The
+    window left, a drag is let go by its own Escape first, as above: what
+    was dragged goes back; a box, which has none, selects what it held. Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a

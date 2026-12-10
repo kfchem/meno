@@ -1,6 +1,8 @@
 // First of all, before any other listener is put on the window: whose a touch is (touchesFirst)
 import "./touchesFirst";
-// Before anything else but that: the page's errors and warnings into Meno's log as well (lib/log)
+// Next, before any other listener on the window: a press let go outside it ended where it was last seen (releasesFirst)
+import "./releasesFirst";
+// Before anything else but those: the page's errors and warnings into Meno's log as well (lib/log)
 import "./lib/logStart";
 // Before anything draws text: where text finds the characters its font lacks.
 import "./ui/fonts/textRenderer";
