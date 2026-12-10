@@ -108,7 +108,8 @@ export function linkSceneOf(
     const own = ways.get(e.atom) ?? [];
     const written = label && e.h ? writtenH(label, fontSize, set) : null;
     if (written) return { id: a.id, at: written.at, atom: a, clear: boxClear(written.box, TIP_LABEL_CLEAR * fontSize), away: [...written.away, ...own] };
-    if (!label) return { id: a.id, at: a, atom: a, clear: () => TIP_BARE_CLEAR * bondLength, away: own };
+    // (an atom other than an H may be reached from a wide gap between its bonds too: R2)
+    if (!label) return { id: a.id, at: a, atom: a, clear: () => TIP_BARE_CLEAR * bondLength, away: own, open: true };
     // (a label: its tip past its ink; the side its H's are written on taken, as a bond's is - an arrow to the O of OH comes to the O)
     const box = labelBox(label, fontSize, set);
     const more = 0.3 * fontSize;
@@ -117,7 +118,7 @@ export function linkSceneOf(
     if (box.left > box.right + more) sides.push({ x: -1, y: 0 });
     if (box.top > box.bottom + more) sides.push({ x: 0, y: 1 });
     if (box.bottom > box.top + more) sides.push({ x: 0, y: -1 });
-    return { id: a.id, at: a, atom: a, clear: boxClear(box, TIP_LABEL_CLEAR * fontSize), away: [...own, ...sides] };
+    return { id: a.id, at: a, atom: a, clear: boxClear(box, TIP_LABEL_CLEAR * fontSize), away: [...own, ...sides], ...(a.el === "H" ? {} : { open: true }) };
   };
   return { scene, endAt };
 }

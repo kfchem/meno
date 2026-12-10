@@ -9,9 +9,12 @@
  *   a label, `TIP_BARE_CLEAR` L from a bare vertex, whether or not it has a
  *   head; no bond's line and no other label's box lies within
  *   `TIP_LABEL_CLEAR` em of a head's outline.
- * - R2 The tip comes from outside. The last tenth of the arc reaches an end
- *   from the half plane away from its own bonds (for the H written in a
- *   label, away from the rest of the label too).
+ * - R2 The tip comes from outside. The last tenth of the arc reaches an H -
+ *   drawn, or written in a label - from the half plane away from its own
+ *   bond (and from the rest of the label). Any other atom is reached from
+ *   that half plane or from a wide gap between its bonds (`OPEN_GAP` or
+ *   more, as below a chair's middle atom), never along one of its bonds
+ *   (`OFF_BOND`): a methyl's tip from beside it, not from behind it.
  * - R3 The arc stays off the skeleton. Where an arc crossing no bond and no
  *   label exists within three times the straight distance, that one is taken.
  * - R4 The outer side. Of the sides that pass R3, the one enclosing fewer
@@ -69,6 +72,10 @@ const LONGEST = 3;
 /** R7: how far apart nested arcs keep, in bonds; how far apart two tips on one end meet it. */
 const NESTED_APART = 0.3;
 const TIPS_APART = 25 * DEG;
+/** R2: an atom other than an H is also reached from a gap between its bonds this wide or wider... */
+const OPEN_GAP = 140 * DEG;
+/** ...and from no nearer to one of its bonds than this. */
+const OFF_BOND = 50 * DEG;
 /** How near the drawing an arc comes before it is no longer comfortably clear of it, in bonds. */
 const COMFORT = 0.42;
 
@@ -84,7 +91,7 @@ export function linkMeasures(style: DrawingStyle, bondLength: number): PushMeasu
  * far from there its tip stops toward a direction (R1); and which ways its
  * own bonds - and, for a written H, the rest of its label - leave it (R2).
  */
-export type LinkEndAt = { id: number; at: P; atom: P; clear: (toward: P) => number; away: readonly P[] };
+export type LinkEndAt = { id: number; at: P; atom: P; clear: (toward: P) => number; away: readonly P[]; open?: boolean };
 
 /** An arc laid already: points along it, and where its two ends are. */
 export type LinkLaid = { pts: readonly P[]; ends: readonly [P, P] };
@@ -151,13 +158,42 @@ export function facing(away: readonly P[]): P | null {
   return len(sum) > 0.2 ? unit(mul(sum, -1)) : null;
 }
 
-/** R2: whether the last tenth of an arc (its end `which`, 0 its start) reaches its end from the half plane away from the end's own bonds. */
-export function fromOutside(shape: Pick<PushShape, "start" | "c1" | "c2" | "end">, end: Pick<LinkEndAt, "at" | "away">, which: 0 | 1): boolean {
+/** R2: the gap between an end's bonds that the way `u` lies in - how wide, and how far `u` is from its nearer side - or null with none. */
+function gapOf(away: readonly P[], u: P): { wide: number; off: number } | null {
+  if (!away.length) return null;
+  const angle = (v: P) => Math.atan2(v.y, v.x);
+  const a = angle(u);
+  let before = Infinity;
+  let after = Infinity;
+  for (const w of away) {
+    const d = (((angle(w) - a) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    after = Math.min(after, d);
+    before = Math.min(before, 2 * Math.PI - d);
+  }
+  return { wide: before + after, off: Math.min(before, after) };
+}
+
+/** R2: whether an atom other than an H may be reached the way `u`, out from it: off its bonds, in a wide gap between them. */
+function inOpenGap(e: Pick<LinkEndAt, "away" | "open">, u: P, off: number): boolean {
+  if (!e.open) return false;
+  const g = gapOf(e.away, u);
+  return !g || (g.wide >= OPEN_GAP - 1e-9 && g.off >= off - 1e-9);
+}
+
+/**
+ * R2: whether the last tenth of an arc (its end `which`, 0 its start) reaches its end from the half plane away from the
+ * end's own bonds - or, an atom other than an H, from a wide gap between them, off them.
+ */
+export function fromOutside(shape: Pick<PushShape, "start" | "c1" | "c2" | "end">, end: Pick<LinkEndAt, "at" | "away" | "open">, which: 0 | 1): boolean {
   const face = facing(end.away);
   if (!face) return true;
   for (let i = 0; i <= 10; i++) {
     const p = pointAt(shape, which ? 1 - i / 100 : i / 100);
-    if (dot(sub(p, end.at), face) < -1e-9) return false;
+    const v = sub(p, end.at);
+    if (dot(v, face) >= -1e-9) continue;
+    // (bending, its last tenth may come a little nearer a bond than it left)
+    if (inOpenGap(end, v, OFF_BOND - 20 * DEG)) continue;
+    return false;
   }
   return true;
 }
@@ -315,9 +351,11 @@ export function boxClear(box: { left: number; right: number; top: number; bottom
 
 /**
  * R2: whether an arc may leave an end the way `u`: into the half plane it faces - no nearer its edge than 10 degrees,
- * so that the arc's last tenth, bending, stays in it - and not within 30 degrees of its own bonds.
+ * so that the arc's last tenth, bending, stays in it - and not within 30 degrees of its own bonds; or, an atom other
+ * than an H, into a wide gap between its bonds, `OFF_BOND` off them.
  */
 function allowed(e: LinkEndAt, u: P): boolean {
+  if (inOpenGap(e, u, OFF_BOND)) return true;
   const face = facing(e.away);
   return !(face && dot(u, face) < Math.sin(10 * DEG) - 1e-9) && e.away.every((w) => apart(u, w) >= 30 * DEG - 1e-9);
 }
@@ -444,6 +482,10 @@ function sitting(shape: PushShape, pts: readonly P[], a: LinkEndAt, b: LinkEndAt
     else rightward += t;
   }
   cost += 3 * Math.max(0, Math.min(leftward, rightward) - 6 * DEG) + 4 * Math.max(0, 1 - tightest / (0.22 * L));
+  // (and bending evenly, as an arc of a circle does - not straight legs with a bend at the top)
+  const turned = leftward + rightward;
+  // (never more than R5's height asks: an arc that must turn round an end is not sent far out to be rounder)
+  if (turned > 20 * DEG && Number.isFinite(tightest)) cost += Math.min(1, 0.8 * Math.max(0, length / turned / tightest - 1.6));
   // R7: the arcs laid before it
   for (const o of scene.links ?? []) {
     const shared = [a.at, b.at].filter((p) => o.ends.some((q) => same(p, q)));

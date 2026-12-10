@@ -171,3 +171,73 @@ describe("arrows between atoms as the drawing lays them", () => {
     expect(linkFromMenu({ kind: "push", id: 1, at: { x: 0, y: 0 } }, model)).toBeNull();
   });
 });
+
+describe("arrows between atoms on a chair", () => {
+  // A chair as Meno draws one, its left end up, with an equatorial methyl (7, 9) and an axial H (8, 10) on its atoms 1
+  // and 3, both H's up; worked out on the drawing's grid, a bond 212 of its units long, y up.
+  const u = (x: number, y: number) => ({ x: (x / 212) * B, y: (-y / 212) * B });
+  const at: Record<number, { x: number; y: number }> = {
+    1: u(295, 459), 2: u(497, 513), 3: u(700, 459), 4: u(808, 642), 5: u(602, 587), 6: u(400, 640),
+    7: u(93, 513), 8: u(295, 255), 9: u(902, 513), 10: u(700, 255),
+  };
+  const chair: Model = {
+    atoms: Object.entries(at).map(([id, p]) => ({ id: Number(id), el: id === "8" || id === "10" ? "H" : "C", x: p.x, y: p.y, r: 0.9 })),
+    bonds: [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 1], [1, 7], [1, 8], [3, 9], [3, 10]].map(([a, b], i) => ({ id: 100 + i, a, b, order: 1 as const })),
+  };
+  const style = styleOf(DEFAULT_STYLE_CHOICE);
+  const opts = editorLayoutOptions(style, { minLinePx: 0, paddingPx: 4 });
+  const index = new Map(chair.atoms.map((a, i) => [a.id, i]));
+  const layout = layoutMolecule(chair.atoms, layoutBonds(chair.bonds, index), opts, (style.bondLengthPt * 96) / 72 / B);
+  const lm = linkMeasures(style, B);
+  const atoms = chair.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y, el: a.el }));
+  const segments = chair.bonds.map((b) => [at[b.a], at[b.b]] as const);
+  const laidFor = (from: Ref, to: Ref) => linkShapes([link(1, from, to)], atoms, chair.bonds, layout, opts, opts.fontPx, lm)[0];
+  const angle = (p: { x: number; y: number }, q: { x: number; y: number }) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+  // (how evenly it bends: its mean radius of bending over its tightest - 1 for an arc of a circle)
+  const unevenness = (shape: Parameters<typeof pointAt>[0]) => {
+    const pts = Array.from({ length: 33 }, (_, i) => pointAt(shape, i / 32));
+    let length = 0;
+    let turned = 0;
+    let tightest = Infinity;
+    for (let i = 1; i < pts.length; i++) length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    for (let i = 2; i < pts.length; i++) {
+      const a = Math.atan2(pts[i - 1].y - pts[i - 2].y, pts[i - 1].x - pts[i - 2].x);
+      const b = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x);
+      const t = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+      turned += t;
+      if (t > 1e-9) tightest = Math.min(tightest, Math.hypot(pts[i].x - pts[i - 2].x, pts[i].y - pts[i - 2].y) / 2 / t);
+    }
+    return length / turned / tightest;
+  };
+
+  it("ties the two axial H's over their face, an even arc crossing nothing (R2, R3, R5)", () => {
+    const one = laidFor({ atom: 8 }, { atom: 10 });
+    const pts = laidOf(one.shape, [at[8], at[10]]).pts;
+    expect(crossingsOf(pts, segments)).toHaveLength(0);
+    // (above both H's, rising a fifth to a half of the way between them)
+    const mid = pointAt(one.shape, 0.5);
+    const d = at[10].x - at[8].x;
+    expect(mid.y - at[8].y).toBeGreaterThan(0.2 * d);
+    expect(mid.y - at[8].y).toBeLessThan(0.5 * d);
+    expect(unevenness(one.shape)).toBeLessThan(1.6);
+  });
+
+  it("comes to a methyl's tip from beside it, never from behind its bond, and to the chair's middle atom from the open side below (R2)", () => {
+    const one = laidFor({ atom: 7 }, { atom: 5 });
+    const pts = laidOf(one.shape, [at[7], at[5]]).pts;
+    expect(crossingsOf(pts, segments)).toHaveLength(0);
+    // (it leaves C7 50 degrees or more off its bond to C1 - not round the back of it, as an H's arrow must)
+    const off = Math.abs(angle(at[7], one.shape.start) - angle(at[7], at[1]));
+    expect(Math.min(off, 360 - off)).toBeGreaterThanOrEqual(49.9);
+    expect(one.shape.start.y).toBeLessThan(at[7].y);
+    // (C5's bonds leave a gap of some 150 degrees below it: the arc comes up into it, under the ring)
+    expect(one.shape.end.y).toBeLessThan(at[5].y);
+    expect(pointAt(one.shape, 0.5).y).toBeLessThan(at[6].y);
+    expect(unevenness(one.shape)).toBeLessThan(1.6);
+  });
+
+  it("keeps an H's own rule: an H drawn up is reached from above, never from beside or below (R2)", () => {
+    const one = laidFor({ atom: 8 }, { atom: 5 });
+    expect(one.shape.start.y).toBeGreaterThan(at[8].y);
+  });
+});
