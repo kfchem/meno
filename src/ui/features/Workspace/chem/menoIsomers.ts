@@ -12,7 +12,7 @@ import { symmetryOrbits } from "../../../../lib/chem/perception/symmetry";
 import type { ChemGraph } from "../../../../lib/chem/perception/graph";
 import { hydrogensFolded, plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
-import { sentOf, type IsomerConfiguration } from "../../../../lib/chem/perception/stereo/configuration";
+import { sentOf, type ConfiguredAxis, type IsomerConfiguration } from "../../../../lib/chem/perception/stereo/configuration";
 import { movingCN, movingSaid, stereoGraphOf, type IsomersMade, type StereoLeft } from "../../../../lib/chem/stereoOpen";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
@@ -168,8 +168,8 @@ const anyLeft = (left: StereoLeft) => left.atoms.length + left.bonds.length > 0;
 /**
  * A stereoisomer (`isomersOf`, of `read.folded`) as the plugin is given it: each centre and double bond it configures, by the
  * blocks' places - a centre's neighbours as its bonds' atoms, a plain H drawn as an atom named where its folded place stood, one
- * not drawn left out (the plugin's toolkit takes the first three) - and whether it configures an axis or a cumulene, which the
- * plugin is not given.
+ * not drawn left out (the plugin's toolkit takes the first three) - and whether it configures an axis or a cumulene, which is not
+ * given in it (the drawing's axes go beside the structure: `axesSent`).
  */
 export function asGiven(read: BlocksRead, molblocks: readonly string[], isomer: Stereoisomer): { configuration: IsomerConfiguration; handed: boolean } {
   const graph = stereoGraphOf(molblocks)!;
@@ -208,11 +208,27 @@ export function asGiven(read: BlocksRead, molblocks: readonly string[], isomer: 
     const k = b.stereo ? blockBond.get(pair(inputAt[b.a], inputAt[b.b])) : undefined;
     return k == null || !b.stereo ? [] : [{ bond: k, ends: [inputAt[b.stereo.refs[0]], inputAt[b.stereo.refs[1]]] as [number, number], cis: b.stereo.cis }];
   });
-  // (an axis's and a run's, by the blocks' places: Meno's own, never given to the plugin - kept among what it makes, chem/make3d)
-  const pairOf = (x: { atoms: readonly [number, number]; refs: readonly [number, number] }) => ({ atoms: [inputAt[x.atoms[0]], inputAt[x.atoms[1]]] as [number, number], refs: [inputAt[x.refs[0]], inputAt[x.refs[1]]] as [number, number] });
-  const axes = (g.axes ?? []).map((x) => ({ ...pairOf(x), sense: x.sense }));
-  const cumulated = (g.cumulated ?? []).map((x) => ({ ...pairOf(x), cis: x.cis }));
+  // (an axis's and a run's, by the blocks' places: Meno's own, kept among what is made - chem/make3d; the axes the drawing states go to
+  //  the plugin beside the structure, `axesSent`, never in a stereoisomer's configuration)
+  const axes = (g.axes ?? []).map((x) => ({ ...placesOf(inputAt, x), sense: x.sense }));
+  const cumulated = (g.cumulated ?? []).map((x) => ({ ...placesOf(inputAt, x), cis: x.cis }));
   return { configuration: { centres, doubles, ...(axes.length ? { axes } : {}), ...(cumulated.length ? { cumulated } : {}) }, handed: !!(axes.length || cumulated.length) };
+}
+
+/** An axis's or a run's two atoms and refs, by the blocks' places (`inputAt`). */
+const placesOf = (inputAt: readonly number[], x: { atoms: readonly [number, number]; refs: readonly [number, number] }) => ({
+  atoms: [inputAt[x.atoms[0]], inputAt[x.atoms[1]]] as [number, number],
+  refs: [inputAt[x.refs[0]], inputAt[x.refs[1]]] as [number, number],
+});
+
+/**
+ * The axes a structure's drawing states, as Meno reads them from its wedges (lib/chem/perception/stereo/from2d: a biaryl's, an
+ * allene's), by the blocks' places - sent beside the structure to the plugin that makes it in 3D (`axes`, lib/roles/client
+ * `conformers` and `stereoisomers`), which holds those and no axis of its own toolkit's reading: none, and nothing is sent.
+ */
+export function axesSent(read: BlocksRead | null): { axes?: ConfiguredAxis[] } {
+  const axes = (read?.folded.axes ?? []).map((x) => ({ ...placesOf(read!.inputAt, x), sense: x.sense }));
+  return axes.length ? { axes } : {};
 }
 
 
@@ -284,8 +300,9 @@ export function flipIsOwn(g: ChemGraph, set: readonly number[]): boolean {
  * A structure's stereoisomers made in 3D as Meno counts them: each given whole to the plugin (`stereoisomers`, its configuration
  * `configured`, one asked), those it cannot make left out - none made, `free`; at most `most`, refused whole past it where `whole`;
  * with `first`, only the first made of those tried (past the ways the count tries, the first way), none made never `free`.
- * An axis's or a run's configuration goes with each, Meno's own: the plugin is not given it, and chem/make3d keeps among the
- * conformers made those that have it. A structure Meno does not count (`isomersOf`: a cage left open) is said so.
+ * An axis's or a run's configuration goes with each, Meno's own: chem/make3d keeps among the conformers made those that have it. The
+ * axes the drawing states go beside the structure (`axesSent`), the only ones the plugin holds as it tries each in 3D. A structure
+ * Meno does not count (`isomersOf`: a cage left open) is said so.
  */
 export async function isomersByMeno(
   chem: ChemClient,
@@ -306,6 +323,7 @@ export async function isomersByMeno(
   if (asked.whole && kept.length > asked.most) return { made: { tooMany: { counted: asked.most + 1, bound: kept.length } }, said: [] };
   const started = Date.now();
   const isomers: Extract<IsomersMade, { isomers: unknown }>["isomers"] = [];
+  const axes = axesSent(read);
   for (const x of kept.slice(0, asked.most)) {
     if (asked.withinMs != null && Date.now() - started > asked.withinMs) return { made: { tooLong: true }, said: [] };
     const made = await chem.request(
@@ -314,6 +332,7 @@ export async function isomersByMeno(
         molblocks: [...molblocks],
         open: readBack,
         configured: sentOf(x.configuration),
+        ...axes,
         notEnumerated: [...notEnumerated],
         most: 1,
         inThreeD: true,
