@@ -39,7 +39,7 @@ const TURN_EXAMPLE = '{"command": "turn", "id": "structure:12", "angle": 90}';
 const OVER_EXAMPLE = '{"command": "turn", "id": "structure:12", "over": "left to right"}';
 
 /** A refusal: the person's words first, a sentence; then, where there is any, what of it is the model's, and the form that works. */
-const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
+export const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
 
 /** What a name not in scope - or not on the page - is answered: the same words either way, the name given back to the model. */
 const notThere = <P>(name: string, example: string): Planned<P> => no(NO_SUCH, `Not in the frame: ${name}`, example);
@@ -56,7 +56,7 @@ function seenRelations(page: WorkspaceDocument, s: InScope): Map<number, Relatio
 }
 
 /** The structures of scope `s` holding any of `atoms`, read as `read` gives each, put together: what `readsOtherwise` compares. */
-function readsOf(page: WorkspaceDocument, s: InScope, atoms: Iterable<number>): ReadNow {
+export function readsOf(page: WorkspaceDocument, s: InScope, atoms: Iterable<number>): ReadNow {
   const ids = new Set<number>();
   for (const a of atoms) {
     const id = structureHolding(s, a);
@@ -67,10 +67,10 @@ function readsOf(page: WorkspaceDocument, s: InScope, atoms: Iterable<number>): 
 }
 
 /** Where what a conversation moves may go: its frame, the card's room left out - anywhere, for one of the whole page. */
-const roomOf = (scope: Scope) => ("page" in scope ? null : placingFrameOf(scope.frame));
+export const roomOf = (scope: Scope) => ("page" in scope ? null : placingFrameOf(scope.frame));
 
 /** The room's bounds, for the model: to a hundredth. */
-const roomSaid = (room: { x0: number; y0: number; x1: number; y1: number }) => {
+export const roomSaid = (room: { x0: number; y0: number; x1: number; y1: number }) => {
   const r = (v: number) => Math.round(v * 100) / 100;
   return `x from ${r(Math.min(room.x0, room.x1))} to ${r(Math.max(room.x0, room.x1))}, y from ${r(Math.min(room.y0, room.y1))} to ${r(Math.max(room.y0, room.y1))}`;
 };
@@ -157,6 +157,34 @@ function wordsGone(c: Caption, s: InScope): unknown {
 }
 
 /**
+ * What went with a change by the page's rules, beyond what it named (`named`'s relations and words) - each arrow between atoms or
+ * electron arrow whose end went, and words and numbers that went with their structure - each as an answer names it (`removed`), with
+ * the relations among them; and words, a number, now tied to another atom of their structure (`retied`: the page's own pass,
+ * utils/tiedCaptions). `s0` and `s1`, the scope before and after.
+ */
+export function wentWith(
+  before: WorkspaceDocument,
+  after: WorkspaceDocument,
+  s0: InScope,
+  s1: InScope,
+  named: { relations?: readonly number[]; captions?: readonly number[] } = {},
+): { removed: unknown[]; retied: unknown[]; relationsGone: Relation[] } {
+  const seen0 = seenRelations(before, s0);
+  const relationsNow = new Set((after.relations ?? []).map((r) => r.id));
+  const relationsGone = (before.relations ?? []).filter((r) => !relationsNow.has(r.id) && !named.relations?.includes(r.id));
+  const captionsNow = new Map((after.captions ?? []).map((c) => [c.id, c]));
+  const captionsGone = (before.captions ?? []).filter((c) => !captionsNow.has(c.id) && !named.captions?.includes(c.id));
+  const removed = [...relationsGone.map((r) => relationGone(r, seen0.has(r.id))), ...captionsGone.map((c) => wordsGone(c, s0))];
+  const retied = (before.captions ?? []).flatMap((c) => {
+    const now = captionsNow.get(c.id);
+    if (!now?.of || !c.of || JSON.stringify(now.of) === JSON.stringify(c.of) || !s1.caption.includes(c.id)) return [];
+    const of = tiedTo(now, s1, true);
+    return of ? [{ id: refText({ thing: "caption", id: c.id }), words: c.text.slice(0, 80), of }] : [];
+  });
+  return { removed, retied, relationsGone };
+}
+
+/**
  * `delete` made, as the Delete key deletes those things selected and nothing else (store `deleteNamed`), and each arrow between atoms
  * or electron arrow named as its own menu deletes it (`removePush`) - one change set. Its answer: what was named and went; what went
  * with it by the page's rules (`alsoDeleted`: a carbon left with no bond; `removed`: arrows between atoms and electron arrows whose end
@@ -167,7 +195,6 @@ function wordsGone(c: Caption, s: InScope): unknown {
 export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: DeletePlan): Changed {
   const before = d();
   const s0 = inScope(before, scope);
-  const seen0 = seenRelations(before, s0);
   // (the structures it takes from - by what of them it names - and what of them stands)
   const ends = before.model.bonds.filter((b) => p.bonds.includes(b.id)).flatMap((b) => [b.a, b.b]);
   const touched = new Set([...p.atoms, ...ends].flatMap((a) => (structureHolding(s0, a) !== undefined ? [structureHolding(s0, a)!] : [])));
@@ -183,18 +210,7 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const bondsNow = new Set(after.model.bonds.map((b) => b.id));
   // (what of the drawing went that was not named: a carbon left with no bond goes with it, as for the person)
   const alsoDeleted = touchedAtoms.filter((a) => !atomsNow.has(a) && !p.atoms.includes(a)).map((a) => refText({ atom: a }));
-  const relationsNow = new Set((after.relations ?? []).map((r) => r.id));
-  const relationsGone = (before.relations ?? []).filter((r) => !relationsNow.has(r.id) && !p.relations.includes(r.id));
-  const captionsNow = new Map((after.captions ?? []).map((c) => [c.id, c]));
-  const captionsGone = (before.captions ?? []).filter((c) => !captionsNow.has(c.id) && !p.captions.includes(c.id));
-  const removed = [...relationsGone.map((r) => relationGone(r, seen0.has(r.id))), ...captionsGone.map((c) => wordsGone(c, s0))];
-  // (words, a number, tied now to another atom of their structure: the page's own pass - utils/tiedCaptions)
-  const retied = (before.captions ?? []).flatMap((c) => {
-    const now = captionsNow.get(c.id);
-    if (!now?.of || !c.of || JSON.stringify(now.of) === JSON.stringify(c.of) || !s1.caption.includes(c.id)) return [];
-    const of = tiedTo(now, s1, true);
-    return of ? [{ id: refText({ thing: "caption", id: c.id }), words: c.text.slice(0, 80), of }] : [];
-  });
+  const { removed, retied, relationsGone } = wentWith(before, after, s0, s1, p);
   // (each structure left of those it took from, by its name now - and what it was named, where that differs)
   const leftIds = new Set(touchedAtoms.filter((a) => atomsNow.has(a)).flatMap((a) => (structureHolding(s1, a) !== undefined ? [structureHolding(s1, a)!] : [])));
   const left = [...leftIds].map((id) => {

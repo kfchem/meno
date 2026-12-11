@@ -30,7 +30,8 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "atom:3", radical: true })).toBe("Gave an atom an unpaired electron");
     expect(set({ id: "atom:3", radical: false })).toBe("Took an atom's unpaired electron away");
     expect(set({ id: "step:3", options: { window: 7 } })).toBe("Set a step's options");
-    expect(callSaid({ tool: "change", args: { command: "rewrite" } })).toBe("Asked for something Meno does not do");
+    expect(callSaid({ tool: "change", args: { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" } })).toBe("Rewrote a structure");
+    expect(callSaid({ tool: "change", args: { command: "redraw" } })).toBe("Asked for something Meno does not do");
     // (what a delete, a move or a turn took, counted by what each thing is)
     const change = (args: Record<string, unknown>) => callSaid({ tool: "change", args });
     expect(change({ command: "delete", ids: ["atom:3", "atom:4", "relation:2"] })).toBe("Deleted 2 atoms and an arrow");
@@ -136,6 +137,12 @@ describe("what a call found, unfolded", () => {
     ]);
     expect(foundRows(tool("change", { moved: ["atom:2"], centres: { "atom:1": "S" }, hydrogens: { "atom:4": "pro-S", "atom:5": "pro-R" } }))).toEqual(["A centre now reads S", "2 H's now read pro-S, pro-R"]);
     expect(foundRows(tool("change", { turned: "structure:1", angle: 90 }))).toEqual([]);
+    // (a rewrite: its SMILES now and what reads otherwise - its mapped SMILES and the names of what it added, never; split, each piece)
+    const rewrote = { id: "structure:1", smiles: "C[C@H](O)/C=C/C", mappedSmiles: "[CH3:2][C@H:1]([OH:3])/[CH:4]=[CH:5]/[CH3:6]", added: ["atom:100"], marked: ["atom:1"], centres: { "atom:1": "S" } };
+    expect(foundRows(tool("change", rewrote))).toEqual(["SMILES C[C@H](O)/C=C/C", "A centre now reads S"]);
+    const split = { was: "structure:1", pieces: [{ id: "structure:1", smiles: "CC", mappedSmiles: "[CH3:1][CH3:2]" }, { id: "structure:5", smiles: "O", mappedSmiles: "[OH2:5]" }], deleted: ["atom:3"] };
+    expect(foundRows(tool("change", split))).toEqual(["Now in two: SMILES CC; SMILES O"]);
+    expect([...foundRows(tool("change", rewrote)), ...foundRows(tool("change", split))].join(" ")).not.toMatch(/[{}"]|structure:\d|atom:\d|:\d+\]/);
     expect(foundRows(tool("change", deleted)).join(" ")).not.toMatch(/[{}[\]"]|structure:\d|atom:\d|relation:\d|caption:\d/);
     // (a piece put down: nothing more than its line)
     expect(foundRows(tool("put", { id: "arrow:1" }))).toEqual([]);

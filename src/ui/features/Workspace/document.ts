@@ -663,6 +663,35 @@ export function withoutAtoms(doc: WorkspaceDocument, ids: Iterable<number>): Wor
 }
 
 /**
+ * A structure as it is to be, given whole (a conversation's `rewrite`, conversation/rewrite): its atoms and bonds - those it keeps by
+ * their ids, the rest new, numbered on from the page's next - and `was`, its atoms before; `nextId`, the page's next id after it.
+ */
+export type StructureEdit = { was: number[]; atoms: Atom[]; bonds: Bond[]; nextId: number };
+
+/**
+ * `doc` with the structure of the atoms `edit.was` made `edit`'s atoms and bonds, where it stood among the page's - one step: each atom
+ * and bond it keeps by its id, the rest new; an atom of it left out gone, and each relation an end of which went with it (`relationsOn`).
+ * Its words and number, its record and its set settle as after any edit. `doc` itself where nothing differs.
+ */
+export function structureRewritten(doc: WorkspaceDocument, edit: StructureEdit): WorkspaceDocument {
+  const was = new Set(edit.was);
+  const { atoms, bonds } = doc.model;
+  const ofIt = (b: Bond) => was.has(b.a) || was.has(b.b);
+  // (where the structure stood among the page's atoms and bonds: at its first, after as many of the others as stood before it)
+  const firstAtom = atoms.findIndex((a) => was.has(a.id));
+  const firstBond = bonds.findIndex(ofIt);
+  const keptAtoms = atoms.filter((a) => !was.has(a.id));
+  const keptBonds = bonds.filter((b) => !ofIt(b));
+  const ai = firstAtom < 0 ? keptAtoms.length : atoms.slice(0, firstAtom).filter((a) => !was.has(a.id)).length;
+  const bi = firstBond < 0 ? keptBonds.length : bonds.slice(0, firstBond).filter((b) => !ofIt(b)).length;
+  const nextAtoms = [...keptAtoms.slice(0, ai), ...edit.atoms, ...keptAtoms.slice(ai)];
+  const nextBonds = [...keptBonds.slice(0, bi), ...edit.bonds, ...keptBonds.slice(bi)];
+  const same = nextAtoms.length === atoms.length && nextBonds.length === bonds.length && nextAtoms.every((a, i) => a === atoms[i]) && nextBonds.every((b, i) => b === bonds[i]);
+  if (same) return doc;
+  return relationsOn({ ...doc, model: { atoms: nextAtoms, bonds: nextBonds }, nextId: Math.max(doc.nextId, edit.nextId) }, doc);
+}
+
+/**
  * A new layout for some of the structure, as edits: where each atom goes
  * (and its depth, where it is drawn in perspective; none, where it is not),
  * the wedges changed, and the H atoms drawn to carry a wedge - added, or
