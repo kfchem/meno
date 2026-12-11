@@ -1,4 +1,5 @@
 import type { Conversation } from "../conversation/types";
+import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
 import type { Talking } from "./slices/conversationsSlice";
@@ -23,6 +24,7 @@ import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle
 export type { Cycle } from "../../../../lib/chem/cycle";
 import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
+import type { RingAim } from "../utils/ringBySize";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
@@ -1787,6 +1789,12 @@ export type EditorState = {
   stopConversation: (id: number) => void;
   keepConversationChanges: (id: number) => void;
   discardConversationChanges: (id: number) => "dropped" | "running" | "since" | "none";
+  /** The question a conversation has put to the person, waiting on their pick (conversation/ask): one at a time - the view's, no step of the history. */
+  asked: Asked | null;
+  /** A question put to the person: answered by the atom they pick, or none; "busy" where one is before them already. */
+  askPerson: (q: Asked) => Promise<Picked>;
+  /** The person's answer to the question before them: an atom of its structure they picked, or none (Escape). */
+  answerAsk: (atom: number | null) => void;
   /** The catalytic cycles on the page (lib/chem/cycle); which are selected, which is under the pointer - the view's. */
   cycles: Cycle[];
   selCycles: Set<number>;
@@ -1933,11 +1941,12 @@ export type EditorState = {
   /** The words `id` made free of the structure they belong to: free words, where they are - one step. */
   freeCaption: (id: number) => void;
   /**
-   * The compounds of the scheme of the arrows `arrows` numbered 1, 2, 3 in
-   * reading order, each number words under its structure belonging to it
-   * (utils/compoundNumbers) - one step; nothing where there is none.
+   * The compounds of the scheme of the arrows `arrows` numbered in reading
+   * order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
+   * words under its structure belonging to it (utils/compoundNumbers) - one
+   * step; nothing where there is none.
    */
-  numberCompounds: (arrows: readonly number[]) => void;
+  numberCompounds: (arrows: readonly number[], from?: number) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */
@@ -1956,8 +1965,14 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
+    /** Opened by Space pressed twice: what a ring's size typed in its field is put on - the atom or bond under the pointer or selected, or the pointer's point (utils/ringBySize `ringAimOf`); none, where Quick Add puts what it draws. */
+    ring?: RingAim;
   } | null;
+  /** Quick Add opened (or closed: null), its field empty. */
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
+  /** The ring's size Quick Add's field holds now, typed as a number (utils/ringBySize `ringSizeTyped`): the ring shown where Enter will draw it (components/RingPreview2D); null, none. */
+  quickRing: number | null;
+  setQuickRing: (n: number | null) => void;
   /**
    * A double-click on empty space: Quick Add there - or, with the column
    * open beside the canvas, the column shut, the work coming back to the

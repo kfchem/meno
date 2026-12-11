@@ -59,8 +59,8 @@ and in particular:
     atom it is bonded to or shares a neighbour with: that would lose a bond
     (or the atom itself), so there the drag only moves it (`utils/dropMerge`, `utils/dropOutcome`).
     Fusing two drawn rings by dragging atom onto atom therefore stops after
-    the first pair - the second shares a neighbour with it; fused and spiro
-    rings come from the ring templates.
+    the first pair - the second shares a neighbour with it; a ring fused on
+    a bond is typed by its size (*A ring by its size*, below), not dragged.
   - A double-click on an atom draws one bond where there is room; a
     double-click that drags draws one bond where it is led. Near 120
     degrees from a bond already there it snaps to that, and an arc grows
@@ -492,8 +492,10 @@ one (`bondOut`), one undo step; the new atom is the one the next key goes
 on from, so that 1 1 1 draws three bonds of a chain with the pointer where
 it was (a move of the pointer takes the atom under it again). Digits never
 begin a label. A bond's menu says each beside *Single bond*,
-*Double bond* and *Triple bond*. They are the only keys that change a structure;
-ring templates and the like are still not keys.
+*Double bond* and *Triple bond*. They are the only keys that change a structure,
+and no more are added (the maintainer: the digit keys are 1, 2 and 3
+alone). A ring is no key and no template: its size is typed, as a
+number, in Quick Add's field (*A ring by its size*, below).
 
 **A menu's first row is icons** (the maintainer, 2026-10-10: the menus had
 grown busy, and a row of icons for what is done most - as Windows has -
@@ -540,7 +542,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Writing by hand | colour; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it); arrow style |
+| An arrow | colour, cut, copy; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
 | A catalytic cycle | colour; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, how far its arrows stop short of what is on it (close, a little apart, apart, well apart; the one it is ticked), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | |
@@ -658,7 +660,8 @@ of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
 Add's own field for a SMILES or a name alone, without the row of icons,
 in the middle of the view (of what the column leaves seen), easing in as
 Quick Add does, its highlight whole round it as in Quick Add's own; what is
-typed is put down there. Only with the page having
+typed is put down there - a ring's size typed, on the bond selected or at
+the pointer (*A ring by its size*, below). Only with the page having
 the keys: never with the caret in a field, words typed on the page, a
 button, a reader or any card or menu focused or open, nor in a talk
 (hooks/useSpaceTwice). A structure put down from the field, however it
@@ -676,6 +679,67 @@ frame, steps' cards and renders under way. A slide is not a thing, nor a
 shape (a rectangle or an ellipse drawn round things or under them): only
 what stands on or in them is taken, and a structure asked for there is put
 there. Near a catalytic cycle's line it is put on the line first, as before.
+
+**A ring by its size** (the maintainer). A group is typed by its
+abbreviation; a ring's size has none, so it is typed as a number. In
+Quick Add's field, a whole number alone from 3 to 20 (`RING_LEAST`,
+`RING_MOST`) draws a ring of that many carbons, single bonds, as one undo
+step (utils/ringBySize). It is no key and no template: the field is opened
+as ever, and nothing is drawn before Enter.
+**The field adds the ring to what is selected:**
+
+- **With a bond selected, Space twice, the number, Enter: the ring is fused
+  on that bond** (the maintainer's rule). The bond is kept as it is - its
+  order, its wedge - as one of the ring's sides, and the ring is regular,
+  every side as long as it. The ring goes on the side of the bond that the other bonds at its
+  ends crowd less (`crowding`): on a ring's bond, outside the ring; in a
+  bay, on round the rings there. Where they crowd both sides alike - a bond
+  of a zigzag chain, a bond alone - the side whose corners come least near
+  what is drawn; where that is alike too, the side the pointer is on, else
+  the upper one. A corner that comes within 0.3 of a bond of a drawn atom is
+  that atom, and a bond drawn already is not drawn again: a third ring fused
+  in a bay closes on the second (phenalene's thirteen carbons).
+- **With an atom selected, Space twice, the number, Enter: the ring is
+  joined to that atom** - a cyclo-n-yl - by a new bond, a bond long, where
+  a bond out of the atom goes where there is room: out of a
+  ring's atom, on the bisector of the widest room its rings leave
+  (utils/ringsByHand `roomOutsideRings`, as a double-click draws one); out
+  of any other, on the bisector of the widest gap between its bonds -
+  straight on from a lone bond, up at 30 degrees from an atom alone. The
+  ring, regular, every side a bond long, hangs from the new bond's end,
+  straight on along it.
+- **An atom with no room for the bond is refused**: a carbon of four
+  bonds, an O of two, a label for a group already bonded (`ringRefused`,
+  by the hydrogens its bonds leave it - none left, no bond more). The ring
+  is then not offered and not drawn, and Enter says why in the field, as it
+  says a SMILES is not read - *C has no room for another bond* - and the
+  field stays. So too a bond whose end has no room: the ring fused on it
+  would give that atom one bond more. A metal takes any.
+- With nothing selected, the bond or atom under the pointer as the field
+  opens is taken as one selected. With nothing under the pointer either, the
+  ring is put down on its own at the pointer, **as Clean-up draws that ring
+  alone**, by Clean-up's own layout (utils/quickAddSmiles `layRing`), so a
+  Clean-up afterwards neither turns it nor moves an atom: a three with a
+  corner straight down; a four to an eight regular, every side a bond long -
+  a four and an eight with a side flat at the bottom, a five and a seven
+  with a corner straight up, a six with two sides upright; a ring of nine
+  or more as Clean-up draws a macrocycle, not always a regular polygon. It
+  is laid out once for each size, off the drawing's thread: Enter pressed
+  before it is closes the field all the same, and the ring is put down as
+  soon as it is. It is never put over what is on the page, as nothing from
+  the field is, and it is selected, as a SMILES drawn is. Where the pointer
+  is not on the page, it goes where the field puts what it draws.
+- Before Enter, the field says what Enter draws - *8-membered ring* - as it
+  says what a text is drawn as, and thin lines in the highlight's colour
+  show the ring where Enter puts it: its sides, and the bond joining it to an
+  atom, easing in, and out as the text becomes something else or the field
+  closes (components/RingPreview2D). They are worked out once for each size
+  typed, never at a frame.
+- Any other text is read as before: a number out of range, a SMILES that
+  begins with a digit (*8C*), a name. Digits of either width are read alike,
+  as an input method may type them. Quick Add opened by a double-click on
+  empty space takes a ring's size in its field too, put down where the
+  double-click was.
 
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
@@ -2191,12 +2255,13 @@ All hover-based, as above.
   A MOL or SDF file keeps the label as an atom alias (V2000 `A` line;
   V3000 an abbreviation Sgroup), which is read back as the same label; an
   X or an L on a metal is written as the format's own pseudo-atom symbol.
-- Ring templates (3- to 8-membered, benzene), fused onto a bond or an atom;
-  chains. (Chains and rings came back on 2026-10-03 as the honeycomb: three
+- Rings fused onto a bond or joined to an atom; chains. (Chains and rings came back on 2026-10-03 as the honeycomb: three
   clicks on an atom, or Quick Add's *Chain* from empty space - two clicks
   there open Quick Add since 2026-10-08 - the honeycomb's ring where a
-  loop comes round to the chain - see *Drawing is dragging bonds out of atoms*. Benzene
-  and other ring templates are still to come.)
+  loop comes round to the chain - see *Drawing is dragging bonds out of atoms*.
+  A ring of any size from 3 to 20 is typed as its size in Quick Add's
+  field, fused on the bond selected - *A ring by its size*; benzene is typed
+  as a SMILES. There are no ring templates.)
 - Every bond type from the pointer: wavy, bold, dashed, and the rest of what
   the cycle cannot reach today.
 - Abbreviations (Me, Ph, Boc, OTBS …) that read correctly and can be expanded.
@@ -3077,13 +3142,21 @@ All hover-based, as above.
     molecule. Nothing is said as it is added, moved or freed.
   - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
     `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
-    compounds*, where the scheme it is in has compounds by its arrows. It
-    numbers the compounds of that scheme - the arrow and those joined to
-    it, one after another, by a compound they share, one step's product
-    the next one's reactant; with other arrows selected with it, the
-    arrows selected - 1, 2, 3 in reading order: the steps by their
-    arrows' middles, in rows top to bottom (a row half a bond high), each
-    row left to right; each step's reactants before its products; on a
+    compounds*, where the scheme it is in has compounds by its arrows.
+    Pressed, it opens a field under it, eased in as *Magnification*'s row
+    is: *Start at*, holding the number the scheme's numbers start at now
+    and selected, so that a number typed takes its place. Enter numbers
+    the compounds from it; Escape closes the menu and nothing is
+    numbered; pressed again, the field folds away. A whole number, 1 or
+    more, is given with Enter as a size typed in a text box's menu is;
+    anything else - 0, 2.5, 5a - outlines the field and Enter does
+    nothing. It numbers the compounds of that scheme - the arrow and
+    those joined to it, one after another, by a compound they share, one
+    step's product the next one's reactant; with other arrows selected
+    with it, the arrows selected - from that number on in reading order
+    (1, 2, 3 from 1; 5, 6, 7 from 5): the steps by their arrows' middles,
+    in rows top to bottom (a row half a bond high), each row left to
+    right; each step's reactants before its products; on a
     side, in reading order. A step's compounds are read from where they
     lie, each time it is asked - nothing is kept on an arrow: on each
     side, the structure nearest that end of the arrow - its tail, its
@@ -3106,8 +3179,14 @@ All hover-based, as above.
     changes: they are moved, deleted, copied, pasted and saved with their
     structures as any text that belongs to one; an arrow deleted alone
     leaves them; freed from its structure, a number is ordinary text, and
-    the next *Number compounds* puts a new one under it. Each scheme is
-    numbered from 1.
+    the next *Number compounds* puts a new one under it. What a scheme
+    starts at is read off its numbers each time, as its compounds are,
+    and kept nowhere else (`numberedFrom`): the lowest whole number among
+    the numbers under its compounds - 5 after 5, 6, 7, and still 5 with a
+    compound added before them as yet without one - and 1 where it has
+    none. So it is kept as the numbers are, saved with them, and a
+    scheme numbered from 5 is offered 5 when asked again; asked from 1,
+    its numbers are written anew where they stand, 1, 2, 3.
   - Written in place, from Quick Add; written anew as words are anywhere
     (the maintainer, 2026-10-10): a click on them puts the caret there, a drag on them
     selects letters from where it pressed, a second click selects a word
