@@ -967,6 +967,13 @@ function WorkspaceContent({
     [store],
   );
   const [menu, setMenu] = useState<MenuTarget | null>(null);
+  // (while a menu is open, what its rows say of the thing follows the thing: a choice made in it - the menu kept open - said at once;
+  //  the drawing and the molecules in 3D are followed already)
+  useEditor((s) => (menu ? s.arrows : null));
+  useEditor((s) => (menu ? s.captions : null));
+  useEditor((s) => (menu ? s.shapes : null));
+  useEditor((s) => (menu ? s.cycles : null));
+  useEditor((s) => (menu ? s.relations : null));
   // (R/S and E/Z: what the menu's item acts on and its words, worked out once as the menu opens - so the words read are what is done, whatever
   //  changes while it is open: utils/stereoShown)
   const stereoAtMenu = useMemo(() => (menu ? stereoItemFor(store.getState(), menu) : null), [menu, store]);
@@ -1464,6 +1471,10 @@ function WorkspaceContent({
   // (and structures in 2D: the one right-clicked, or those the selection holds)
   const magnifyAtoms = (menu?.kind === "atom" || menu?.kind === "bond") && menuAtom != null && menu.selection !== "here" ? [menuAtom] : menu?.selection === "here" ? [...menuSel.atoms] : [];
   const magnifyFirst = molecules3d.find((m) => m.id === magnifyIds[0]) ?? model.atoms.find((a) => a.id === magnifyAtoms[0]);
+  // (atoms and bonds selected together, right-clicked on one of them: the menu theirs together - each atom's row acting on the atoms
+  //  selected, each bond's on the bonds - utils/menuScope `parts`)
+  const menuParts =
+    !!menu && menu.selection === "here" && (menu.kind === "atom" || menu.kind === "bond") && menu.id != null && menuScope(store.getState(), menu.kind, menu.id).menu === "parts";
   const menuMagnify = magnifyFirst ? { now: magnifyFirst.magnified ?? 1, set: (k: number) => store.getState().setMagnified(magnifyAtoms, magnifyIds, k) } : undefined;
   // (the molecules selected, one compound: *Join as conformers*, on any of them or on the page beside them, as the menu opened - `joinIds`)
   const onJoinConformers = joinIds.length
@@ -2724,8 +2735,6 @@ function WorkspaceContent({
               list: c.text.split("\n").every((l) => !l.trim() || listItem(l)),
               onBold: () => st.styleWords(ids, "bold"),
               onItalic: () => st.styleWords(ids, "italic"),
-              onSup: () => st.styleWords(ids, "sup"),
-              onSub: () => st.styleWords(ids, "sub"),
               onList: () => {
                 // (as a list's lines are made so while written: all of them items, or plain again - each as the one right-clicked goes)
                 const isList = (w: Caption) => w.text.split("\n").every((l) => !l.trim() || listItem(l));
@@ -3092,18 +3101,24 @@ function WorkspaceContent({
           onTurnOver={(axis) => store.getState().turnSelectionOver(axis)}
           // (an atom's charge and unpaired electron: every atom selected with it, one step - docs/EDITOR-2D.md, *Selecting*)
           onCharge={(step) => {
+            if (menuParts) return store.getState().stepCharges(store.getState().sel.atoms, step);
             if (menu.kind !== "atom" || menu.id == null) return;
             const { sel } = store.getState();
             if (menu.selection === "here" && sel.atoms.has(menu.id) && sel.atoms.size > 1) store.getState().stepCharges(sel.atoms, step);
             else chargeAtom(menu.id, step);
           }}
           onRadical={() => {
-            if (menu.kind !== "atom" || menu.id == null) return;
             const st = store.getState();
+            if (menuParts) return st.setRadicals(st.sel.atoms, ![...st.sel.atoms].every((id) => st.model.atoms.find((a) => a.id === id)?.radical));
+            if (menu.kind !== "atom" || menu.id == null) return;
             if (menu.selection === "here" && st.sel.atoms.has(menu.id) && st.sel.atoms.size > 1) st.setRadicals(st.sel.atoms, !st.model.atoms.find((a) => a.id === menu.id)?.radical);
             else radicalAtom(menu.id);
           }}
-          radical={!!model.atoms.find((a) => a.id === menu.id)?.radical}
+          radical={
+            menuParts
+              ? [...store.getState().sel.atoms].every((id) => model.atoms.find((a) => a.id === id)?.radical)
+              : !!model.atoms.find((a) => a.id === menu.id)?.radical
+          }
           onChain={(() => {
             const a = menu.kind === "atom" && menu.id != null ? model.atoms.find((x) => x.id === menu.id) : undefined;
             if (!a) return undefined;
@@ -3149,7 +3164,12 @@ function WorkspaceContent({
             return a?.typed && a.typed !== a.el ? { typed: a.typed, run: () => store.getState().labelAsTyped(a.id) } : undefined;
           })()}
           // (a bond's kind: the bonds selected, where the one right-clicked is among them - one step for all)
-          bondKind={menu.kind === "bond" && menu.id != null ? bondKindMenu(store.getState(), menu.id) : undefined}
+          bondKind={(() => {
+            const st = store.getState();
+            // (atoms and bonds together, right-clicked on an atom: the bonds selected with it)
+            const id = menu.kind === "bond" ? menu.id : menuParts ? [...st.sel.bonds][0] : null;
+            return id != null ? bondKindMenu(st, id) : undefined;
+          })()}
           // (which of two crossing bonds is in front, where no depth says it: at the crossing nearest the pointer - chem/crossings)
           crossing={menu.kind === "bond" && menu.id != null ? crossingMenu(store.getState().model, menu.id, menu.at, store.getState().orderCrossing) : undefined}
           canvas={canvasCommands(menu.at)}

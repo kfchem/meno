@@ -34,23 +34,23 @@
 - 化学式は、入力と同時に整形されます。K2CO3 の数字は下付き、NH4+ のプラスは上付き、t-BuOK の t は斜体になります。
 - 設定の「General」セクションにある「Write words on the page as they are meant」がオンの場合は、ページ（キャンバス）に入力した略記が意味どおりの表記に変換されます。たとえば 60dc は 60 °C になります。
 - 矢印の横に配置したテキストは矢印の上か下に並び、矢印がテキストに合わせて伸びます。
-- テキストを右クリックすると、「Edit text」、「Bold」、「Italic」、「Bullets」、「Colour…」、「Align left」「Align centre」「Align right」「Justify」、「Superscript」「Subscript」があります。メニューのアイコンの下で、文字サイズ（ポイント単位で8、10、12、14、18、24。4から288までの任意の値を入力し、Enterで確定することもできます）、行間（1、1.15、1.5、2。0.5から4までの任意の値も指定できます）、書体を選べます。選ぶとすぐに反映され、メニューは開いたままなので、続けてほかの値を試せます。
+- テキストを右クリックすると、「Edit text」、「Bold」、「Italic」、「Bullets」、「Colour…」があります。メニューのアイコンの下で、「Size」（ポイント単位で8、10、12、14、18、24。「Other」に4から288までの任意の値を入力し、Enterで確定することもできます）、「Line spacing」（1、1.15、1.5、2。0.5から4までの任意の値も指定できます）、「Typeface」（このコンピューターにある書体を検索する欄もあります）、「Align」（「Left」「Centre」「Right」「Justify」）を選べます。それぞれ、いまの設定を示す1行で表示され、クリックするとその下に選択肢が開きます。選ぶとすぐに反映されて行が閉じ、メニューは開いたままなので、続けてほかの値を試せます。「Superscript」と「Subscript」は、テキストを入力しているときのメニューにあります。
 
 構造式の名前や番号は、全体を選択した構造式、または3D構造の右クリックメニューにある「Add text」で、構造式の下に追加できます。テキストを追加した構造式では、メニューにこの項目は表示されなくなります。このテキストは構造式に属し、構造式と一緒に移動、回転、コピー、削除されます。テキストの右クリックメニューで「Free from its structure」を選ぶと、構造式から切り離されます。
 
 ## 矢印とサイクル {#arrows}
 
-「Arrow」を選び、クリックで矢印を配置するか、ドラッグで矢印を描きます。矢印を右クリックすると、種類（「Reaction arrow」「Equilibrium」「Retrosynthetic」「No reaction」）、矢じり、「Dashed line」、太さ（「Thin line」「Regular line」「Thick line」）、すべての矢印の外観を設定する「Arrow style…」を選べます。
+「Arrow」を選び、クリックで矢印を配置するか、ドラッグで矢印を描きます。矢印を右クリックすると、「Kind」（「Reaction arrow」「Equilibrium」「Retrosynthetic」「No reaction」）、「Heads」、「Line」（「Thin」「Regular」「Thick」）、「Dashed line」、すべての矢印の外観を設定する「Arrow style…」を選べます。「Kind」「Heads」「Line」は、それぞれいまの設定を示す1行で表示され、クリックするとその下に選択肢が開きます。
 
 キャンバスの空白部分をダブルクリックして表示される項目から「Scheme」を選ぶと、「Plus」「Electron-pushing arrow」「Catalytic cycle」「Slide」が表示されます。「Plus」を選ぶと、ダブルクリックした位置に「+」が配置されます。「Electron-pushing arrow」では、まず矢印の始点となる原子か結合をクリックします。ボタンを離したままポインターを動かすと、矢印がポインターに追従します。終点となる原子か結合、または結合が生じる2つの原子の間をクリックすると、矢印が配置されます。キャンバスの空白部分をクリックするかEscapeを押すと、取り消されます。
 
-触媒サイクルは、「Scheme」の「Catalytic cycle」で作成します。触媒サイクルは、テキストを配置した円環状の矢印です。円周の線を右クリックすると、「Arrow coming in」と「Arrow going out」（選ぶとすぐにテキストを入力します）、「Turn clockwise」か「Turn anticlockwise」、サイクル上のテキストと矢印の間隔（「Arrows close」から「Arrows well apart」まで）を選べます。
+触媒サイクルは、「Scheme」の「Catalytic cycle」で作成します。触媒サイクルは、テキストを配置した円環状の矢印です。円周の線を右クリックすると、「Arrow coming in」と「Arrow going out」（選ぶとすぐにテキストを入力します）、「Turn clockwise」か「Turn anticlockwise」、サイクル上のテキストと矢印の間隔「Arrows」（「Close」から「Well apart」まで）を選べます。
 
 ## 図形と手書き {#shapes}
 
 キャンバスの空白部分をダブルクリックして表示される項目から「Marks on the page」を選ぶと、ページ（キャンバス）に描く「Rectangle」「Ellipse」「Line」「Pen」が1列に並びます。図形のアイコンからそのままドラッグするか、アイコンをクリックしてからボタンを離したままポインターを動かし、もう一度クリックします。Shiftを押すと正方形や円になり、線は15°刻みの向きになります。
 
-- 図形を右クリックすると、「Corners…」（長方形のみ）、線の種類（「Line as bonds」「1 pt line」「2 pt line」「Dashed line」）、「Bring to front」「Send to back」があります。
+- 図形を右クリックすると、「Line」（「As bonds」「1 pt」「2 pt」）、「Dashed line」、「Corners…」（長方形のみ）、「Bring to front」「Send to back」があります。
 - 選択した項目の右クリックメニューで「Box around these」（項目1つの場合は「Box around this」）を選ぶと、その周囲に長方形が描かれます。
 - 列の最後にある「Pen」を選ぶとペンのカードが開き、「Pen」「Marker」「Eraser」と、それぞれの色と太さが表示されます。「Done」を選ぶかEscapeを押すと終了します。手書きの右クリックメニューで「Delete writing」を選ぶと、手書きが削除されます。
 

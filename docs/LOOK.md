@@ -201,6 +201,14 @@ From `src/ui/theme/motion.ts` (`--ease-meno`, `--ease-meno-leave` in CSS):
   ticked), by keyboard as well as pointer. The menu shows nine rows whole
   at most, so a list of nine is never cut by its own padding. A longer
   one shows half the tenth, so that it can be seen to go on (`LIST_ROWS`).
+- **Choice in a menu** (one of several, in a right-click menu; the
+  maintainer: every such choice is one row easing open in place, never a
+  ticked list or a row of buttons): one row `h-8 px-3`, its name at the
+  left and the choice it has at the right in `text-xs text-gh-gray`, with
+  a chevron that turns over as it opens. Pressed, the choices ease open
+  under it in place (height and opacity, 0.18 s, the menus' ease), each
+  `h-8 pl-6`, the one it has in `text-accel-base`, no tick; a pick eases
+  it shut. One open at a time in a menu (`MenuChoice`).
 - **Segmented choice** (few short choices, all shown): `rounded-md border
   border-gh-line`, segments `h-7 px-2.5 text-xs` parted by `border-l
   border-gh-line`, the chosen one `bg-accel-base text-white`, the others
