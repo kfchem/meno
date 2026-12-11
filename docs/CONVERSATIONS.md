@@ -235,6 +235,8 @@ Each conversation has two rights, shown on its card: *may read* what lies
 inside, and *may propose changes*. A conversation with neither only talks.
 Looking at what lies inside - a picture of it, `look` - is reading it:
 *may read* covers it, as it covers `read`.
+Asking the person to pick an atom of a structure inside (`ask`) is under
+*may read* too: the person picks, and nothing changes.
 A new one may read, and may not propose changes until the person turns
 that on.
 In stage 1, running is no right a conversation can have. A right to run,

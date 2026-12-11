@@ -26,7 +26,6 @@ import { KINDS, type StepKind } from "../workflow/kinds";
 import { inScope, nameRead, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { centredAt } from "../utils/copyPaste";
-import { refText } from "../../../../lib/chem/reference";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
