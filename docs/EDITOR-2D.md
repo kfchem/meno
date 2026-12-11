@@ -511,7 +511,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Writing by hand | colour; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); arrow style |
+| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it); arrow style |
 | A catalytic cycle | colour; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, how far its arrows stop short of what is on it (close, a little apart, apart, well apart; the one it is ticked), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A set, a "+", a wire | Delete | save as procedure (a set) |
@@ -2999,6 +2999,39 @@ All hover-based, as above.
     copies only by where it is (within half a bond) or as selected. Of a
     molecule in 3D it is on the page, not in a still picture made of the
     molecule. Nothing is said as it is added, moved or freed.
+  - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
+    `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
+    compounds*, where the scheme it is in has compounds by its arrows. It
+    numbers the compounds of that scheme - the arrow and those joined to
+    it, one after another, by a compound they share, one step's product
+    the next one's reactant; with other arrows selected with it, the
+    arrows selected - 1, 2, 3 in reading order: the steps by their
+    arrows' middles, in rows top to bottom (a row half a bond high), each
+    row left to right; each step's reactants before its products; on a
+    side, in reading order. A step's compounds are read from where they
+    lie, each time it is asked - nothing is kept on an arrow: on each
+    side, the structure nearest that end of the arrow - its tail, its
+    point - within five bonds of it, and those a "+" joins to it (on the
+    line between their middles, within two bonds of each); a salt drawn
+    as its ions is one. Reagents over or under the arrow are not
+    numbered, nor is a structure with only space between it and a side.
+    A compound drawn twice - the same structure, as *Duplicates* finds
+    one - has one number under both, where it is first met; a drawing not
+    read in full is a compound of its own. A two-headed arrow joining
+    resonance forms, and a line with no head, number nothing. Each number
+    is text that belongs to its structure, as above: bold, centred a
+    line's height under its drawn box - under the structure's own text,
+    where that stands below it - and marked as the compound's number
+    (`Caption.number`). Asked again - a step added, a compound drawn or
+    moved - the numbers written before are written anew where they stand,
+    set as their first letter was; text typed under a structure is left
+    as it is. It is one undo step, and nothing where every number is
+    right already. The numbers are not kept in step as the scheme
+    changes: they are moved, deleted, copied, pasted and saved with their
+    structures as any text that belongs to one; an arrow deleted alone
+    leaves them; freed from its structure, a number is ordinary text, and
+    the next *Number compounds* puts a new one under it. Each scheme is
+    numbered from 1.
   - Written in place, from Quick Add; written anew as words are anywhere
     (the maintainer, 2026-10-10): a click on them puts the caret there, a drag on them
     selects letters from where it pressed, a second click selects a word

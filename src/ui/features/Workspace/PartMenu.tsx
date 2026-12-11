@@ -522,6 +522,8 @@ export default function PartMenu({
     weight: ArrowWeight | "regular";
     setWeight: (weight: ArrowWeight | "regular") => void;
     onStraighten?: () => void;
+    /** Its scheme's compounds numbered 1, 2, 3 in reading order, under each (docs/EDITOR-2D.md, *Numbering a scheme's compounds*): where a compound is drawn by it. */
+    onNumberCompounds?: () => void;
     /**
      * Its reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
      * how it stands - none made, made of a drawing changed since, made with
@@ -997,6 +999,8 @@ export default function PartMenu({
                   ...(arrow.atomMap.standing === "changed" && arrow.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => arrow.atomMap!.onShow(false) }] : []),
                 ]
             : []),
+          // (its scheme's compounds numbered in reading order: where one is drawn by it)
+          ...(arrow?.onNumberCompounds ? [{ name: "Number compounds", keys: "", run: arrow.onNumberCompounds, divider: true }] : []),
           { name: "Arrow style…", keys: "", run: onArrowStyle, divider: true },
         ]
       : target.kind === "plus"
