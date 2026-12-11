@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { resolve, sameFormula, type Reading, type Where } from "./resolve";
+import { resolve, ringReading, sameFormula, type Reading, type Where } from "./resolve";
+import { abbreviationOf } from "../../../../lib/chem/abbreviations";
 
 /** A reading as the table says it: how it reads, and as what - its label (or element) and formula. */
 function said(r: Reading): string {
@@ -79,6 +80,35 @@ describe("a typed string read where it is typed", () => {
 
   it("an empty string reads as nothing, and says no problem", () => {
     expect(resolve("  ", "molecule")).toEqual({ readings: [] });
+  });
+});
+
+describe("a ring's size, read where it is asked for (Quick Add's field)", () => {
+  // (the known answers: IUPAC's names of the cycloalkanes and their groups, CnH2n and CnH2n-1 - undec- for eleven, icos- for twenty)
+  it.each([
+    [3, "cyclopropane", "C3H6", "cyclopropyl", "C3H5"],
+    [8, "cyclooctane", "C8H16", "cyclooctyl", "C8H15"],
+    [11, "cycloundecane", "C11H22", "cycloundecyl", "C11H21"],
+    [20, "cycloicosane", "C20H40", "cycloicosyl", "C20H39"],
+  ])("%i: whole, the cycloalkane by its name and formula; joined to an atom, the cycloalkyl", (n, whole, formula, group, groupFormula) => {
+    expect(resolve(String(n), "molecule", "molecule").readings).toEqual([ringReading(String(n), "molecule")]);
+    expect(ringReading(String(n), "molecule")).toMatchObject({ typed: String(n), as: "ring", label: String(n), size: n, name: whole, formula });
+    expect(ringReading(String(n), "group")).toMatchObject({ as: "ring", label: String(n), size: n, name: group, formula: groupFormula });
+  });
+
+  it("is a ring of single-bonded carbons: whole, attached by none of its atoms; as a group, by one", () => {
+    const whole = ringReading("6", "molecule")!;
+    expect(whole.group.atoms.map((a) => a.el)).toEqual(Array(6).fill("C"));
+    expect(whole.group.bonds.map((b) => [b.a1, b.a2, b.order])).toEqual([0, 1, 2, 3, 4, 5].map((i) => [i, (i + 1) % 6, 1]));
+    expect(whole.group.attach).toEqual([]);
+    expect(ringReading("6", "group")!.group.attach).toEqual([0]);
+  });
+
+  it("only a whole number alone from 3 to 20, and only where it is asked for: a label 8 on the canvas is no ring, nor in the dictionary", () => {
+    for (const typed of ["2", "21", "8C", "C8", "cyclooctane"]) expect(resolve(typed, "molecule", "molecule").readings.some((r) => r.as === "ring"), typed).toBe(false);
+    expect(ringReading("\uff18", "molecule")?.size).toBe(8);
+    for (const where of ["molecule", "group"] as const) expect(resolve("8", where).readings.some((r) => r.as === "ring")).toBe(false);
+    expect(abbreviationOf("8")).toBeUndefined();
   });
 });
 

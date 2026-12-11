@@ -4,8 +4,9 @@
  * bond, or joined to an atom by a bond of its own - a regular polygon,
  * every side a bond long - or on its own where nothing is aimed at, laid
  * out as Clean-up lays that ring out alone (utils/quickAddSmiles
- * `layRing`). A ring's size has no abbreviation, so the number is what is
- * typed; it is no template, nor a key.
+ * `layRing`). The number typed is read, named and offered as the
+ * dictionary's molecules are (chem/resolve `ringReading`); it is no
+ * template, nor a key.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLengthFrom } from "./magnified";
@@ -19,24 +20,6 @@ type Drawing = {
   atoms: readonly { id: number; x: number; y: number; magnified?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical }[];
   bonds: readonly { id: number; a: number; b: number; order?: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean }[];
 };
-
-/** The smallest ring a number typed draws, and the largest. */
-export const RING_LEAST = 3;
-export const RING_MOST = 20;
-
-/**
- * The ring's size a text typed in Quick Add's field says: a whole number
- * alone, from `RING_LEAST` to `RING_MOST` - in digits of either width, as
- * an input method may type them - or null, for any other text (a SMILES
- * that begins with a digit, a name, a number out of range), which the field
- * reads as before.
- */
-export function ringSizeTyped(text: string): number | null {
-  const t = text.normalize("NFKC").trim();
-  if (!/^[0-9]+$/.test(t)) return null;
-  const n = Number(t);
-  return n >= RING_LEAST && n <= RING_MOST ? n : null;
-}
 
 /** How far a regular ring of `n`, its sides `side` long, has its corners from its middle. */
 export function ringRadius(n: number, side: number): number {
@@ -58,11 +41,10 @@ export function ringAtPoint(n: number, at: Pt, side: number = NOMINAL_BOND_LENGT
 /** An end of a bond a ring adds: an atom drawn already, by its id, or one of the ring's new atoms, by its place among them. */
 export type RingEnd = { id: number } | { new: number };
 
-/** What a ring adds to the drawing it is joined to: its new atoms, where each goes; its new bonds; and the lines the preview draws - each side of the ring and the bond joining it. */
+/** What a ring adds to the drawing it is joined to: its new atoms, where each goes; and its new bonds. */
 export type RingJoined = {
   atoms: Pt[];
   bonds: { a: RingEnd; b: RingEnd }[];
-  lines: [Pt, Pt][];
 };
 
 /**
@@ -124,19 +106,15 @@ function joined(drawing: Drawing, corners: Pt[], fixed: ReadonlyMap<number, numb
   });
   const bonded = (a: RingEnd, b: RingEnd) => "id" in a && "id" in b && (a.id === b.id || drawing.bonds.some((x) => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)));
   const bonds: RingJoined["bonds"] = [];
-  const lines: RingJoined["lines"] = [];
   if (extra) {
-    const from = drawing.atoms.find((a) => a.id === extra.atom)!;
     const to = ends[extra.corner];
     if (!bonded({ id: extra.atom }, to)) bonds.push({ a: { id: extra.atom }, b: to });
-    lines.push([{ x: from.x, y: from.y }, corners[extra.corner]]);
   }
-  corners.forEach((p, i) => {
+  corners.forEach((_, i) => {
     const j = (i + 1) % corners.length;
     if (!bonded(ends[i], ends[j])) bonds.push({ a: ends[i], b: ends[j] });
-    lines.push([p, corners[j]]);
   });
-  return { atoms, bonds, lines };
+  return { atoms, bonds };
 }
 
 /**

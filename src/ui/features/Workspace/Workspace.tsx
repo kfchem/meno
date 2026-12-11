@@ -34,7 +34,6 @@ import {
   StrokeStart2D,
   ExtendPreview2D,
   ClickBondPreview2D,
-  RingPreview2D,
   HoldProgress2D,
   ChainGuide2D,
   MovePreview2D,
@@ -252,7 +251,7 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { namedDrawn, putDownFound, putDownRing, putDownSmiles, ringPlanned } from "./utils/quickAddSmiles";
+import { namedDrawn, putDownFound, putDownSmiles, ringTyped } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2314,17 +2313,9 @@ function WorkspaceContent({
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
-            // (a ring's size typed in its field: shown where it goes, and drawn there on Enter, one step - utils/ringBySize)
-            onRing={{
-              shown: (n) => store.getState().setQuickRing(n),
-              draw: (n) => void putDownRing(store, quickAdd, n),
-              refused: (n) => {
-                // (only a ring joined to what is drawn may be refused: one of its own is not worked out at each keystroke for it)
-                if (!quickAdd.ring || "at" in quickAdd.ring) return null;
-                const plan = ringPlanned(store.getState(), quickAdd, n);
-                return plan && "joined" in plan ? plan.refused : null;
-              },
-            }}
+            // (a ring's size typed in its field, however Quick Add opened: named - a cycloalkyl where it is joined to an atom - and drawn
+            //  on Enter, one step - utils/quickAddSmiles `ringTyped`)
+            onRing={ringTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -3472,7 +3463,6 @@ function WorkspaceContent({
           {/* Hover overlay */}
           <ExtendPreview2D />
           <ClickBondPreview2D />
-          <RingPreview2D />
           {/* The 120-degree arc while a bond snaps to it */}
           <SnapArc2D />
           {/* A projection's free position, named while a group is led to it */}
