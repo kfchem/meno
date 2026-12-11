@@ -17,7 +17,7 @@ import { SolidsNotDrawn } from "../../../lib/chem/layout2d";
 import type { EditorStore } from "./store";
 import type { Drawn } from "./store/types";
 import { partTaken } from "./utils/partTaken";
-import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, recordText, type PastesAt } from "./utils/copyPaste";
+import { centredAt, clipItems, drawsPicture, hasFlow, pastePlace, type PastesAt } from "./utils/copyPaste";
 import { pictureOnClipboard, picturePng, pictureToAdd } from "./utils/pictures";
 
 type Pt = { x: number; y: number };
@@ -255,26 +255,8 @@ export function useClipboardActions(
     [part, onError],
   );
 
-  // a picture on the page, alone: for Meno, and as itself for other programs
-  const copyPicture = useCallback(
-    (id: number) =>
-      copying(async () => {
-        const p = store.getState().pictures.find((x) => x.id === id);
-        if (!p) return;
-        const mine = ++begun.current;
-        try {
-          const png = await picturePng(p);
-          if (mine !== begun.current) return;
-          await writeClipboard([{ flavor: "meno", text: recordText({ atoms: [], bonds: [], pictures: [p], bondPt: styleOf(store.getState().docStyle).bondLengthPt, labelPt: labelPtOf(store.getState().docStyle) }) }, ...(png ? [{ flavor: "png" as const, bytes: png }] : [])]);
-        } catch (e) {
-          onError(`Copy failed: ${e instanceof Error ? e.message : String(e)}`);
-        }
-      }),
-    [store, onError],
-  );
-
   // (what a copy would take - the selection, as it is seen - for Export to write)
-  return useMemo(() => ({ copy, cut, paste, copySmiles, copyPicture, part }), [copy, cut, paste, copySmiles, copyPicture, part]);
+  return useMemo(() => ({ copy, cut, paste, copySmiles, part }), [copy, cut, paste, copySmiles, part]);
 }
 
 export { copiedMolecules } from "./utils/partTaken";

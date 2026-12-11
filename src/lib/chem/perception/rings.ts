@@ -326,8 +326,15 @@ export const spiro = (r: Ring, s: Ring): boolean => {
 /** Two rings sharing one bond: fused. */
 export const fused = (r: Ring, s: Ring): boolean => shared(r, s).bonds === 1;
 
-/** Bridged, as three or more atoms in common: the bridge rings of a norbornane share three. */
-export const sharesThreeAtoms = (r: Ring, s: Ring): boolean => shared(r, s).atoms >= 3;
+/**
+ * Bridged, as three or more atoms in common: the bridge rings of a norbornane share three. The one test of two rings bridged, which
+ * every reader asks (cages.ts: a set of rings bridged, a cage, a cage core); counted by atoms alone, the first three found enough.
+ */
+export const sharesThreeAtoms = (r: Ring, s: Ring): boolean => {
+  let n = 0;
+  for (const a of r) if (s.includes(a) && ++n >= 3) return true;
+  return false;
+};
 
 /** Bridged, as more than one bond shared with a ring no larger: whether `r` is held in its shape by `s` (conformersSought's question: can it flip). Against a larger ring, more than one bond is no bridge but the way round it. */
 export const sharesMoreThanABond = (r: Ring, s: Ring): boolean => s.length <= r.length && shared(r, s).bonds > 1;

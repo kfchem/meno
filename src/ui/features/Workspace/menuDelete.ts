@@ -24,6 +24,8 @@ export function deleteFromMenu(st: EditorState, menu: MenuTarget, deletePart: (k
   else if (menu.kind === "plus" && menu.id != null) st.removePlus(menu.id);
   else if (menu.kind === "push" && menu.id != null) st.removePush(menu.id);
   else if (menu.kind === "measure3d" && menu.id != null && menu.measure != null) st.removeMeasure3d(menu.id, menu.measure);
+  // (a conversation and what was said with it, as the key on its tab - not while it talks: store `removeConversation`)
+  else if (menu.kind === "conversation" && menu.id != null) st.removeConversation(menu.id);
   else if (menu.selection === "here") st.deleteSelection();
   else if (menu.kind === "molecule3d" && menu.id != null) st.removeMolecule3d(menu.id);
   else if (menu.kind && menu.id != null) deletePart(menu.kind, menu.id);

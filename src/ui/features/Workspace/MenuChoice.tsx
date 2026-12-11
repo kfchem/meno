@@ -15,6 +15,62 @@ export type ChoiceSet = { name: string; now: string; options: readonly ChoiceOpt
 const OPENING = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /**
+ * Where a set's choices ease open, in place, and shut: under the row they open from - brought into view as they open, in a menu
+ * that scrolls (`intoView`) - or under a mark (MagnifiedMark).
+ */
+export function ChoicesEasing({ open, name, className = "", intoView = false, children }: { open: boolean; name: string; className?: string; intoView?: boolean; children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          key="choices"
+          ref={panel}
+          role="group"
+          aria-label={name}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={OPENING}
+          // (opened low in a menu that scrolls: brought into view)
+          onAnimationComplete={intoView ? () => panel.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }) : undefined}
+          className={`overflow-hidden ${className}`}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * A set's choices, one under another, the one on in the accent colour: one picked shuts them (`shut`) and is given, where it
+ * was not on already. Inset under the row they open from (`inset`), or not, where they open from a mark (MagnifiedMark).
+ */
+export function ChoiceOptions({ options, shut, inset = true }: { options: readonly ChoiceOption[]; shut: () => void; inset?: boolean }) {
+  return (
+    <>
+      {options.map((o) => (
+        <button
+          key={o.name}
+          role="menuitemradio"
+          aria-checked={o.on}
+          onClick={() => {
+            shut();
+            if (!o.on) o.pick();
+          }}
+          className={`w-full h-8 ${inset ? "pl-6" : "pl-3"} pr-3 flex items-center text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none ${o.on ? "text-accel-base" : "text-gh-black"}`}
+        >
+          <span className="min-w-0 truncate" style={o.face ? { fontFamily: `'${o.face}'` } : undefined}>
+            {o.name}
+          </span>
+        </button>
+      ))}
+    </>
+  );
+}
+
+/**
  * Which of a menu's sets of choices is open, by its name: one at a time, so that opening one shuts the one open. A set outside
  * a menu keeps its own.
  */
@@ -34,7 +90,6 @@ export default function MenuChoice({ set, more, note }: { set: ChoiceSet; more?:
   const [own, setOwn] = useState(false);
   const open = shared ? shared.open === set.name : own;
   const setOpen = (on: boolean) => (shared ? shared.setOpen(on ? set.name : null) : setOwn(on));
-  const panel = useRef<HTMLDivElement>(null);
   const shut = () => setOpen(false);
   return (
     <>
@@ -62,39 +117,11 @@ export default function MenuChoice({ set, more, note }: { set: ChoiceSet; more?:
           </motion.div>
         )}
       </AnimatePresence>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="choices"
-            ref={panel}
-            role="group"
-            aria-label={set.name}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={OPENING}
-            // (opened low in a menu that scrolls: brought into view)
-            onAnimationComplete={() => panel.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })}
-            className="overflow-hidden"
-          >
-            {set.options.map((o) => (
-              <button
-                key={o.name}
-                role="menuitemradio"
-                aria-checked={o.on}
-                onClick={() => {
-                  shut();
-                  if (!o.on) o.pick();
-                }}
-                className={`w-full h-8 pl-6 pr-3 flex items-center text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none ${o.on ? "text-accel-base" : "text-gh-black"}`}
-              >
-                <span style={o.face ? { fontFamily: `'${o.face}'` } : undefined}>{o.name}</span>
-              </button>
-            ))}
-            {more?.(shut)}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* (as wide as the menu, never widening it: a long choice is cut short) */}
+      <ChoicesEasing open={open} name={set.name} intoView className="w-0 min-w-full">
+        <ChoiceOptions options={set.options} shut={shut} />
+        {more?.(shut)}
+      </ChoicesEasing>
     </>
   );
 }

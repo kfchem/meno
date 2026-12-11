@@ -11,6 +11,8 @@ import { affineFit, solidOf, turnedConfigurations } from "./cage";
 import { add, dir, dist, segmentsCross, sub, type Point } from "./geometry";
 import { orderOf, type Molecule, type RingSystem } from "./perceive";
 import { placeRingSystem } from "./ringSystem";
+import { bridgedRings } from "../chem/perception/cages";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 
 export type Bridged = {
   pos: Map<number, Point>;
@@ -32,7 +34,7 @@ type Path = { from: number; to: number; atoms: number[] };
 function splits(mol: Molecule, sys: RingSystem): { core: number[]; paths: Path[] }[] {
   const rings = sys.rings;
   const shared = (p: number, q: number) => mol.rings[p].filter((a) => mol.rings[q].includes(a)).length;
-  const bridged = rings.flatMap((p, i) => rings.slice(i + 1).filter((q) => shared(p, q) >= 3).map((q) => [p, q]));
+  const bridged = rings.flatMap((p, i) => rings.slice(i + 1).filter((q) => sharesThreeAtoms(mol.rings[p], mol.rings[q])).map((q) => [p, q]));
   if (!bridged.length) return [];
   const removable = [...new Set(bridged.flat())];
   const sets: number[][] = removable.map((r) => [r]);
@@ -43,7 +45,7 @@ function splits(mol: Molecule, sys: RingSystem): { core: number[]; paths: Path[]
   for (const gone of sets) {
     const core = rings.filter((r) => !gone.includes(r));
     if (!core.length) continue;
-    if (core.some((p, i) => core.slice(i + 1).some((q) => shared(p, q) >= 3))) continue;
+    if (bridgedRings(core.map((r) => mol.rings[r]))) continue;
     // the flat rings one piece
     const reached = new Set([core[0]]);
     for (let grew = true; grew; ) {

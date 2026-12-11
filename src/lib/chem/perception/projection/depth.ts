@@ -10,7 +10,8 @@
  * as drawn.
  */
 import { READ_AS_HAWORTH, READ_IN_PERSPECTIVE, recogniseByViews, recogniseChairs, recogniseHaworth, type Recognised } from "./recognise";
-import { ringSystemsOf, sharesThreeAtoms, smallestRings } from "../rings";
+import { ringSystemsOf, smallestRings } from "../rings";
+import { bridgedRings } from "../cages";
 import { ofTheStructure } from "../graph";
 import { readStereo, threeRingPairs, type DrawnAtom, type DrawnBond } from "../stereo/from2d";
 import { notCandidate } from "../stereo/candidates";
@@ -99,7 +100,7 @@ function recognise(atoms: readonly DrawnAtom[], drawn: readonly DrawnBond[], cag
     );
     // (a bridged system or a cage: the ways Meno draws it in perspective, fitted - read by a mark only; told by rings sharing three atoms
     //  or more, or by the engine's own test for a cage)
-    const bridged = rings.some((r, i) => rings.some((q, j) => j > i && sharesThreeAtoms(r, q)));
+    const bridged = bridgedRings(rings);
     const asked = cageViews && (bridged || rings.length >= 2) ? (views ??= cageViews(atoms, drawn))(sys.atoms) : null;
     if (bridged || asked?.cage) {
       if (!asked) continue;

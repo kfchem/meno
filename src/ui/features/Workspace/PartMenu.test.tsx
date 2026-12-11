@@ -297,40 +297,6 @@ describe("the right-click menu", () => {
     expect(menu(target({ kind: "pdf", id: 1 }), { pdf: { ...spread, onRows: none } }).listed).toEqual(expect.arrayContaining(["Gather pages", "Put pages in rows"]));
   });
 
-  it("offers to print a PDF - and where its author does not allow it, says so beside the command, which cannot be pressed", () => {
-    const pdf = { spread: false, icon: false, onSpread: none, onIcon: none, onRead: none, onNumbers: none, onPages: none, onSave: none, onPrint: none };
-    const allowed = menu(target({ kind: "pdf", id: 1 }), { pdf });
-    expect(allowed.listed.slice(allowed.listed.indexOf("Save as PDF…"))).toEqual(["Save as PDF…", "Print…"]);
-    expect(allowed.html).not.toMatch(/<button[^>]*disabled=""[^>]*><span>Print…/);
-    const refused = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, printNot: true } });
-    expect(refused.listed).toContain("Print… (its author does not allow printing)");
-    expect(refused.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Print… \(its author does not allow printing\)/);
-  });
-
-  it("offers a new PDF from a PDF - its pages numbered, or arranged - and it written to a file; several selected, made one", () => {
-    const pdf = { spread: false, icon: false, onSpread: none, onIcon: none, onRead: none, onNumbers: none, onPages: none, onSave: none };
-    const one = menu(target({ kind: "pdf", id: 1 }), { pdf });
-    expect(one.listed).toEqual(expect.arrayContaining(["Page numbers…", "Pages…", "Save as PDF…"]));
-    expect(one.listed).not.toContain("Combine into one PDF");
-    // (a rule above the group: it begins one)
-    expect(one.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Page numbers…/);
-    const two = menu(target({ kind: "pdf", id: 1 }), { pdf, onCombinePdfs: none });
-    expect(two.listed.slice(two.listed.indexOf("Page numbers…"))).toEqual(["Page numbers…", "Pages…", "Combine into one PDF", "Save as PDF…"]);
-    // (printing is offered where the PDF's pages can be printed)
-    expect(one.listed).not.toContain("Print…");
-  });
-
-  it("offers a PDF's compounds as a set, after writing on it - the group's first where writing is not offered", () => {
-    const pdf = { spread: false, icon: false, onSpread: none, onIcon: none, onRead: none, onNumbers: none, onPages: none, onSave: none };
-    expect(menu(target({ kind: "pdf", id: 1 }), { pdf }).listed).not.toContain("Compounds as a set");
-    const both = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onWrite: none, onCompounds: none } });
-    expect(both.listed.slice(both.listed.indexOf("Write on it"), both.listed.indexOf("Write on it") + 2)).toEqual(["Write on it", "Compounds as a set"]);
-    // (in the group writing on it begins: no rule between them)
-    expect(both.html).toMatch(/<span>Write on it<\/span><kbd[^>]*><\/kbd><\/button><\/div><div[^>]*><button[^>]*><span>Compounds as a set/);
-    const alone = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCompounds: none } });
-    expect(alone.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Compounds as a set/);
-  });
-
   it("offers words' bold, italic and a list among their icons - pressed in as they are - their size, line spacing and typeface under them, and how their lines lie in one row after", () => {
     const font = <div aria-label="Font rows">rows</div>;
     const words = { font, bold: true, italic: false, list: false, onBold: none, onItalic: none, onList: none };
@@ -369,74 +335,146 @@ describe("the right-click menu", () => {
 describe("the menu of a molecule in 3D, and of a measurement on one", () => {
   const molecule3d = (extra: object = {}) => ({
     otherLook: { name: "Space-filling", atoms: "space" as const, run: none },
-    chosen: 3,
+    chosen: 0,
     onMeasure: none,
     onResetTurn: none,
     onTurnOnce: none,
     onCut: none,
     onCopy: none,
-    onSelectWhole: none,
     ...extra,
   });
-  it("offers to set what is selected of it, beside measuring it, where it can be set", () => {
-    const t = target({ kind: "molecule3d", id: 1 });
-    expect(menu(t, { molecule3d: molecule3d({ onSetChosen: none }) }).listed).toEqual(["Measure angle", "Set angle…", "Reset orientation"]);
-    // (a torsion angle about a ring's bond cannot be set: measured only)
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 4 }) }).listed).toEqual(["Measure torsion angle", "Reset orientation"]);
-  });
-  it("offers its other look and Turn once as icons, and Reset orientation in words", () => {
-    const m = menu(target({ kind: "molecule3d", id: 1 }), { molecule3d: molecule3d({ chosen: 0 }) });
-    expect(m.icons).toEqual(expect.arrayContaining(["Space-filling", "Turn once"]));
-    expect(m.icons).not.toContain("Reset orientation");
-    expect(m.listed[0]).toBe("Reset orientation");
-  });
-  it("offers what completes a file's molecule - its bond orders, its hydrogens - together, under a line", () => {
-    const t = target({ kind: "molecule3d", id: 1 });
-    const { listed, html } = menu(t, { molecule3d: molecule3d({ chosen: 0, onOrdersFromDictionary: none, onOrdersFromSmiles: none, onEstimateOrders: none, onAddHydrogens: none }) });
-    expect(listed).toEqual(["Reset orientation", "Bond orders from the CCD", "Bond orders from SMILES…", "Estimate bond orders from distances", "Add hydrogens…"]);
-    // (after Reset orientation: one line, above the first of them)
-    expect(html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Bond orders from the CCD/);
-    // (after another item: one line, above the first of them)
-    const after = menu(t, { molecule3d: molecule3d({ chosen: 0, onTurnLikeDrawing: none, onOrdersFromDictionary: none, onOrdersFromSmiles: none }) }).html;
-    expect(after).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Bond orders from the CCD/);
-    expect(after).not.toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Bond orders from SMILES/);
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 0, onAddHydrogens: none }) }).listed).toEqual(["Reset orientation", "Add hydrogens…"]);
-    // (a skeleton that has no hydrogens to add, said whole by the chemist)
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 0, onWholeWithoutH: none }) }).listed).toEqual(["Reset orientation", "Complete without hydrogens"]);
-  });
-  it("offers its magnification in one row, saying the one it is shown at - its true size among the choices", () => {
-    const t = target({ kind: "molecule3d", id: 1 });
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }), magnify: { now: 1, set: none } }).chosen).toEqual({ Magnification: "100 %" });
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }), magnify: { now: 1.5, set: none } }).chosen).toEqual({ Magnification: "150 %" });
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }), magnify: { now: 1.5, set: none } }).listed).not.toContain("Back to 100 %");
-    expect(menu(t, { molecule3d: molecule3d({ chosen: 0 }) }).listed).not.toContain("Magnification");
-  });
-  it("on an atom or a bond of it, acts on the atoms and bonds selected first, then offers its own rows as the molecule's and Select this molecule", () => {
-    const t = target({ kind: "molecule3d", id: 1, parts3d: true, atom: 2 });
-    const four = menu(t, {
-      molecule3d: molecule3d({ chosen: 4 }),
-      scope: { menu: "mixed", thing: "This atom", count: "4 atoms", more: true, ofKind: "4 atoms", whole: false },
-      stereo: { name: "Show R/S of 2 atoms", run: none },
-      numbers: { items: [{ name: "Show atom numbers", run: none }], kinds: [] },
-      onAddText: none,
+  /** "This molecule": right-clicked off its atoms, on its mark, or on it selected whole - it selected alone. */
+  const thisMolecule = { menu: "thing" as const, thing: "This molecule", count: "This molecule", more: false, ofKind: "1 molecule", whole: false };
+  const onMolecule = (extra: Partial<Parameters<typeof PartMenu>[0]> = {}) => menu(target({ kind: "molecule3d", id: 1, selection: "here", drawing: false }), { scope: thisMolecule, ...extra });
+  /** What makes something of it, and what is offered of every selection: given, as the workspace gives them. */
+  const outs = { onAddText: none, onRender: none, magnify: { now: 1, set: none }, onExport: none, onUseAsInput: none, onSlideAround: none, onBoxAround: none };
+  /** The menu of the atoms and bonds selected in it, right-clicked on one of them: `chosen` atoms along their path, said as `count`. */
+  const onParts = (count: string, chosen: number, at: { atom: number } | { bond: number }, extra: Partial<Parameters<typeof PartMenu>[0]> = {}) =>
+    menu(target({ kind: "molecule3d", id: 1, parts3d: true, ...at }), {
+      molecule3d: molecule3d({ chosen, onSetChosen: none }),
+      scope: { menu: "mixed", thing: count.startsWith("This") ? count : "This atom", count, more: !count.startsWith("This"), ofKind: count, whole: false },
+      ...outs,
+      ...extra,
     });
-    expect(four.lines).toEqual(["4 atoms"]);
-    // (the molecule's own icons, named as its; Delete the molecule's, never "Delete selection")
-    expect(four.icons).toEqual(["Cut molecule", "Copy molecule", "Space-filling", "Turn once", "Delete molecule"]);
-    expect(four.selIcons).toEqual([]);
-    expect(four.listed).toEqual(["Measure torsion angle", "Show R/S of 2 atoms", "Show atom numbers", "Select this molecule", "Add text", "Reset orientation"]);
-    expect(four.html).toContain('aria-label="Selection"');
-    // (one atom: said so, nothing to measure)
-    const one = menu(t, { molecule3d: molecule3d({ chosen: 0 }), scope: { menu: "mixed", thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false } });
+
+  it("on an atom: said so, nothing but what acts on it - its R and S and its number shown - and no icons, nothing of the molecule's", () => {
+    const one = onParts("This atom", 1, { atom: 2 }, {
+      stereo: { name: "Show R/S of this atom", run: none },
+      numbers: { items: [{ name: "Show this atom's number", run: none }], kinds: [{ name: "Atom order", checked: true, run: none }, { name: "Atom map", checked: false, run: none }] },
+    });
     expect(one.lines).toEqual(["This atom"]);
-    expect(one.listed).toEqual(["Select this molecule", "Reset orientation"]);
+    expect(one.icons).toEqual([]);
+    expect(one.selIcons).toEqual([]);
+    // (the kind of number is the molecule's, so not here; the apostrophe as the page writes it)
+    expect(one.listed).toEqual(["Show R/S of this atom", "Show this atom&#x27;s number"]);
     expect(one.html).toContain('aria-label="Atom"');
-    // (a bond alone: its length)
-    const bond = menu(target({ kind: "molecule3d", id: 1, parts3d: true, bond: 0 }), { molecule3d: molecule3d({ chosen: 2 }), scope: { menu: "mixed", thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false } });
+    expect(one.html).not.toMatch(/[Mm]olecule/);
+  });
+
+  it("on two atoms, three and four: their distance, angle or torsion angle measured and set, and nothing else", () => {
+    const two = onParts("2 atoms", 2, { atom: 2 });
+    expect(two.lines).toEqual(["2 atoms"]);
+    expect(two.listed).toEqual(["Measure distance", "Set distance…"]);
+    const three = onParts("3 atoms", 3, { atom: 2 }, { stereo: { name: "Show R/S of 3 atoms", run: none } });
+    expect(three.listed).toEqual(["Measure angle", "Set angle…", "Show R/S of 3 atoms"]);
+    // (a line between what is measured and what is shown on them)
+    expect(three.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Show R\/S of 3 atoms/);
+    const four = onParts("4 atoms", 4, { atom: 2 });
+    expect(four.listed).toEqual(["Measure torsion angle", "Set torsion angle…"]);
+    expect(four.icons).toEqual([]);
+    expect(four.html).toContain('aria-label="Selection"');
+    expect(four.html).not.toMatch(/[Mm]olecule/);
+  });
+
+  it("on a bond: its length measured and set", () => {
+    const bond = onParts("This bond", 2, { bond: 0 });
     expect(bond.lines).toEqual(["This bond"]);
-    expect(bond.listed[0]).toBe("Measure distance");
+    expect(bond.icons).toEqual([]);
+    expect(bond.listed).toEqual(["Measure distance", "Set distance…"]);
     expect(bond.html).toContain('aria-label="Bond"');
   });
+
+  it("off its atoms or on its mark: \"This molecule\", its look, its turn, cut, copy and Delete as icons, and its rows in groups", () => {
+    const m = onMolecule({ molecule3d: molecule3d(), ...outs });
+    expect(m.lines).toEqual(["This molecule"]);
+    expect(m.icons).toEqual(["Space-filling", "Turn once", "Cut", "Copy", "Delete molecule"]);
+    expect(m.selIcons).toEqual([]);
+    // (what is offered of every selection - a slide or a box round it - is the selection's menu's, not here)
+    expect(m.listed).toEqual(["Reset orientation", "Add text", "Render…", "Magnification", "Export…", "Use as input"]);
+    expect(m.html).toContain('aria-label="Molecule"');
+    // (nothing measured from it: that is its atoms' menu)
+    expect(onMolecule({ molecule3d: molecule3d({ chosen: 3 }) }).listed).toEqual(["Reset orientation"]);
+  });
+
+  it("holds every row it can have in its groups - shown, turned, made of, conformers, results, made from it - a line above each", () => {
+    const m = onMolecule({
+      molecule3d: molecule3d({
+        overlay: { on: false, conformers: true, set: none },
+        framesConformers: { on: true, set: none },
+        onTurnLikeDrawing: none,
+        onRemake: none,
+        onDrawFormula: none,
+        onOrdersFromDictionary: none,
+        onOrdersFromSmiles: none,
+        onEstimateOrders: none,
+        onAddHydrogens: none,
+        onWholeWithoutH: none,
+        onJoinConformers: none,
+        stack: { spread: false, run: none },
+        lists: [{ name: "Energies", open: none }],
+        output: { name: "job.log", show: none },
+      }),
+      stereo: { name: "Show R/S", run: none },
+      numbers: { items: [{ name: "Show atom numbers", run: none }], kinds: [{ name: "Atom order", checked: true, run: none }, { name: "Atom map", checked: false, run: none }] },
+      ...outs,
+    });
+    expect(m.listed).toEqual([
+      "Show R/S",
+      "Show atom numbers",
+      "Numbers",
+      "Show all conformers",
+      "Frames are conformers",
+      "Reset orientation",
+      "Turn like the drawing",
+      "Make again from the drawing",
+      "Draw as formula",
+      "Bond orders from the CCD",
+      "Bond orders from SMILES…",
+      "Estimate bond orders from distances",
+      "Add hydrogens…",
+      "Complete without hydrogens",
+      "Join as conformers",
+      "Lay out as a grid",
+      "Energies",
+      "Show job.log",
+      "Add text",
+      "Render…",
+      "Magnification",
+      "Export…",
+      "Use as input",
+    ]);
+    const after = (name: string) => new RegExp(`role="separator"[^>]*></div><button[^>]*><span>${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+    for (const first of ["Reset orientation", "Make again from the drawing", "Join as conformers", "Energies", "Add text"]) expect(m.html).toMatch(after(first));
+    expect(m.html).not.toMatch(after("Show R/S"));
+    expect(m.html).not.toMatch(after("Bond orders from the CCD"));
+    expect(m.chosen).toMatchObject({ Numbers: "Atom order", Magnification: "100 %" });
+  });
+
+  it("several selected: the rows of a selection of several molecules, as before", () => {
+    const scope = { menu: "mixed" as const, thing: "This molecule", count: "2 molecules", more: true, ofKind: "2 molecules", whole: false };
+    const m = menu(target({ kind: "molecule3d", id: 1, selection: "here", drawing: false }), { scope, molecule3d: molecule3d(), ...outs });
+    expect(m.lines).toEqual(["2 molecules"]);
+    expect(m.icons).toEqual(["Space-filling", "Turn once", "Cut", "Copy", "Delete selection"]);
+    expect(m.listed).toEqual(["Reset orientation", "Add text", "Render…", "Magnification", "Export…", "Use as input", "Slide around these", "Box around these"]);
+  });
+
+  it("offers its magnification in one row, saying the one it is shown at - its true size among the choices", () => {
+    expect(onMolecule({ molecule3d: molecule3d(), magnify: { now: 1, set: none } }).chosen).toEqual({ Magnification: "100 %" });
+    expect(onMolecule({ molecule3d: molecule3d(), magnify: { now: 1.5, set: none } }).chosen).toEqual({ Magnification: "150 %" });
+    expect(onMolecule({ molecule3d: molecule3d(), magnify: { now: 1.5, set: none } }).listed).not.toContain("Back to 100 %");
+    expect(onMolecule({ molecule3d: molecule3d() }).listed).not.toContain("Magnification");
+  });
+
   it("offers to set a measurement right-clicked, where it can be set", () => {
     const t = target({ kind: "measure3d", id: 1, measure: 1 });
     expect(menu(t, { measure3d: { atoms: 2, onSet: none } })).toMatchObject({ icons: ["Delete measurement"], listed: ["Set distance…"] });
@@ -444,9 +482,131 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
   });
 });
 
-describe("the menu of writing by hand", () => {
-  it("offers its colour and Delete, as icons", () => {
-    expect(menu(target({ kind: "ink", id: 1 }), { onColour: none }).icons).toEqual(["Colour…", "Delete writing"]);
+describe("the menu of a PDF", () => {
+  const pdf = { spread: false, icon: false, onSpread: none, onIcon: none, onRead: none, onNext: none, onNumbers: none, onPages: none, onSave: none };
+  /** Its menu where nothing is picked on it: its pages, and it as a file. */
+  const PAGES = ["Spread pages", "Page numbers…", "Pages…", "Save as PDF…"];
+  /** The keys a row shows, by its name. */
+  const keysOf = (html: string, name: string) => html.match(new RegExp(`<span>${name}</span><kbd[^>]*>([^<]*)</kbd>`))?.[1];
+
+  it("with nothing picked on it: its page icons, Delete, and its pages and it as a file, in groups", () => {
+    const m = menu(target({ kind: "pdf", id: 1 }), { pdf });
+    expect(m.icons).toEqual(["Read", "Previous page", "Next page", "Minimize to an icon", "Delete PDF"]);
+    expect(m.listed).toEqual(PAGES);
+    expect(m.html).toMatch(/role="separator"[^>]*><\/div><button[^>]*><span>Save as PDF…/);
+  });
+
+  it("with words selected: Copy words first, with its key - the key copies them - and what they hold read as structures", () => {
+    const m = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCopy: none, onStructures: none } });
+    expect(m.listed).toEqual(["Copy words", "3D structures", ...PAGES]);
+    expect(keysOf(m.html, "Copy words")).toMatch(/C$/);
+  });
+
+  it("with structures picked: copied and put on the page, named so - no key, which does not copy them", () => {
+    const m = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCopyStructures: none, onPutStructures: none } });
+    expect(m.listed).toEqual(["Copy structures", "Put structures on the page", ...PAGES]);
+    expect(keysOf(m.html, "Copy structures")).toBe("");
+    // (words and structures are never picked at once; given both, the key is on the words alone)
+    const both = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCopy: none, onCopyStructures: none, onPutStructures: none } });
+    expect(both.listed.slice(0, 3)).toEqual(["Copy words", "Copy structures", "Put structures on the page"]);
+    expect(keysOf(both.html, "Copy words")).toMatch(/C$/);
+    expect(keysOf(both.html, "Copy structures")).toBe("");
+  });
+
+  it("with a box drawn: its picture copied and put on the page, named so, and read as a structure", () => {
+    const m = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCopyBox: none, onPutBox: none, onStructures: none }, onReadStructure: none });
+    expect(m.listed).toEqual(["Copy picture", "Put picture on the page", "Read as structure", "3D structures", ...PAGES]);
+  });
+
+  it("holds every row it can have in its groups: what is picked, what is read, its pages, it as a file", () => {
+    const m = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCopy: none, onStructures: none, onCompounds: none, onRows: none, onWrite: none, onPrint: none, spread: true } });
+    expect(m.listed).toEqual(["Copy words", "3D structures", "Compounds as a set", "Gather pages", "Put pages in rows", "Page numbers…", "Pages…", "Write on it", "Save as PDF…", "Print…"]);
+    for (const first of ["3D structures", "Gather pages", "Save as PDF…"]) expect(m.html).toMatch(new RegExp(`role="separator"[^>]*></div><button[^>]*><span>${first}`));
+    // (spread, its pages are not turned)
+    expect(m.icons).toEqual(["Read", "Minimize to an icon", "Delete PDF"]);
+  });
+
+  it("offers Print… greyed where its author does not allow printing - why is in the manual, not on the menu", () => {
+    const allowed = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onPrint: none } });
+    expect(allowed.listed.slice(-2)).toEqual(["Save as PDF…", "Print…"]);
+    expect(allowed.html).not.toMatch(/<button[^>]*disabled=""[^>]*><span>Print…/);
+    const refused = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onPrint: none, printNot: true } });
+    expect(refused.listed.slice(-1)).toEqual(["Print…"]);
+    expect(refused.html).toMatch(/<button[^>]*disabled=""[^>]*><span>Print…<\/span>/);
+    // (printing is offered where the PDF's pages can be printed)
+    expect(menu(target({ kind: "pdf", id: 1 }), { pdf }).listed).not.toContain("Print…");
+  });
+
+  it("selected on the page: cut and copied beside its icons, Delete last; several selected, made one from the selection's rows", () => {
+    const one = menu(target({ kind: "pdf", id: 1, selection: "here" }), { pdf, onCombinePdfs: none, onExport: none, onSlideAround: none });
+    expect(one.icons).toEqual(["Read", "Previous page", "Next page", "Minimize to an icon", "Delete PDF"]);
+    expect(one.selIcons).toEqual(["Cut", "Copy"]);
+    expect(one.rows).toEqual([["Read", "Previous page", "Next page", "Minimize to an icon", "Cut", "Copy", "Delete PDF"]]);
+    // (nothing of a selection's: no new PDF of one, no slide round it)
+    expect(one.listed).toEqual(PAGES);
+    const scope = { menu: "mixed" as const, thing: "This PDF", count: "2 PDFs", more: true, ofKind: "2 PDFs", whole: false };
+    const two = menu(target({ kind: "pdf", id: 1, selection: "here" }), { pdf, scope, onCombinePdfs: none });
+    expect(two.listed).toContain("Combine into one PDF");
+  });
+});
+
+describe("the menu of a picture, a film, a text's sheet, a slide and writing by hand", () => {
+  const picture = { film: false, playing: null, onPlay: none, onSave: none };
+
+  it("a picture: cut, copied - for Meno and other programs alike - and deleted as icons; saved, read and its PDF shown, listed", () => {
+    const m = menu(target({ kind: "picture", id: 1, selection: "here" }), { picture, onReadStructure: none, onShowSource: none, onExport: none, onBoxAround: none });
+    expect(m.icons).toEqual(["Delete picture"]);
+    expect(m.selIcons).toEqual(["Cut", "Copy"]);
+    expect(m.listed).toEqual(["Save picture…", "Read as structure", "Show in the PDF"]);
+    expect(menu(target({ kind: "picture", id: 1, selection: "here" }), { picture }).listed).toEqual(["Save picture…"]);
+  });
+
+  it("a film: saved, and played or paused where it lies", () => {
+    const m = menu(target({ kind: "picture", id: 1, selection: "here" }), { picture: { ...picture, film: true, playing: true } });
+    expect(m.selIcons).toEqual(["Cut", "Copy"]);
+    expect(m.listed).toEqual(["Save film…", "Pause"]);
+    expect(menu(target({ kind: "picture", id: 1, selection: "here" }), { picture: { ...picture, film: true, playing: false } }).listed).toEqual(["Save film…", "Play"]);
+  });
+
+  it("a text's sheet that holds coordinates: read, made an icon, cut, copied and deleted as icons; its structures and its table listed", () => {
+    const text = { icon: false, onRead: none, onIcon: none, onStructures: none, onTable: none };
+    const m = menu(target({ kind: "text", id: 1, selection: "here" }), { text, onExport: none, onSlideAround: none });
+    expect(m.rows).toEqual([["Read", "Minimize to an icon", "Cut", "Copy", "Delete text"]]);
+    expect(m.listed).toEqual(["3D structures", "Put on the page as a table"]);
+    expect(menu(target({ kind: "text", id: 1, selection: "here" }), { text: { ...text, icon: true, onStructures: undefined, onTable: undefined } }).listed).toEqual([]);
+  });
+
+  it("a slide: its talk's icons, cut, copied and deleted; its shape in one row, what is on it selected, and it exported", () => {
+    const slide = { onPresent: none, onLater: none, around: false, onAround: none, standard: false, onShape: none, onSelectOn: none };
+    const m = menu(target({ kind: "slide", id: 1, selection: "here" }), { slide, onExport: none, onSlideAround: none, onBoxAround: none });
+    expect(m.icons).toEqual(["Present from here", "Earlier in the talk", "Later in the talk", "Show the page around it", "Delete slide"]);
+    expect(m.selIcons).toEqual(["Cut", "Copy"]);
+    expect(m.listed).toEqual(["Shape", "Select what is on it", "Export…"]);
+    expect(m.chosen).toEqual({ Shape: "16:9" });
+    expect(menu(target({ kind: "slide", id: 1, selection: "here" }), { slide: { ...slide, standard: true } }).chosen).toEqual({ Shape: "4:3" });
+  });
+
+  it("writing by hand: its colour, cut, copied and deleted, as icons", () => {
+    const m = menu(target({ kind: "ink", id: 1, selection: "here" }), { onColour: none, onExport: none });
+    expect(m.rows).toEqual([["Colour…", "Cut", "Copy", "Delete writing"]]);
+    expect(m.listed).toEqual([]);
+  });
+});
+
+describe("the menu of a conversation, right-clicked on its frame", () => {
+  const scope = { menu: "thing" as const, thing: "This conversation", count: "This conversation", more: false, ofKind: "1 conversation", whole: false };
+  it("says so, and offers what a click and the key do there: read in the column, deleted", () => {
+    const m = menu(target({ kind: "conversation", id: 1 }), { scope, conversation: { onRead: none, talking: false } });
+    expect(m.lines).toEqual(["This conversation"]);
+    expect(m.icons).toEqual(["Read", "Delete conversation"]);
+    expect(m.selIcons).toEqual([]);
+    expect(m.listed).toEqual([]);
+    expect(m.html).toContain('aria-label="Conversation"');
+    expect(m.html).not.toMatch(/aria-label="Delete conversation"[^>]*disabled=""/);
+  });
+  it("while it talks, not deleted - as the key does not", () => {
+    const m = menu(target({ kind: "conversation", id: 1 }), { scope, conversation: { onRead: none, talking: true } });
+    expect(m.html).toMatch(/aria-label="Delete conversation"[^>]*disabled=""/);
   });
 });
 
@@ -831,7 +991,7 @@ describe("frames and molecules taken as conformers, on the menu", () => {
     const page = menu(target({ selection: "here", drawing: false }), { onJoinConformers: none });
     expect(page.listed).toContain("Join as conformers");
     expect(menu(target({ selection: "here", drawing: false })).listed).not.toContain("Join as conformers");
-    const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none, onSelectWhole: none };
+    const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none };
     const on = menu(target({ kind: "molecule3d", id: 1, selection: "here" }), { molecule3d: { ...base, onJoinConformers: none, framesConformers: { on: false, set: none } } as never });
     expect(on.listed).toContain("Join as conformers");
     expect(on.listed).toContain("Frames are conformers");
@@ -840,7 +1000,7 @@ describe("frames and molecules taken as conformers, on the menu", () => {
   });
 
   // (a molecule with more listed under Join as conformers: laid out as a grid, its output, Reset orientation)
-  const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none, onSelectWhole: none };
+  const base = { otherLook: { name: "Balls and sticks", atoms: "balls" as const, run: none }, onTurnOnce: none, chosen: 0, onMeasure: none, onResetTurn: none, onCut: none, onCopy: none };
   const joining = { ...base, onJoinConformers: none, framesConformers: { on: false, set: none }, stack: { spread: false, run: none }, output: { name: "made-up.out", show: none } } as never;
   const onMolecule = target({ kind: "molecule3d", id: 1, selection: "here" });
 

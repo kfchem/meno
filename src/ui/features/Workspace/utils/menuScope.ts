@@ -218,6 +218,15 @@ export function partsScope(chosen: { atoms: readonly number[]; bonds: readonly n
   return { menu: "mixed", thing, count: alone || !held.length ? thing : held.map(([k, n]) => said(k, n)).join(", "), more: !alone && held.length > 0, ofKind, whole: false };
 }
 
+/**
+ * The first line of the menu of a thing that is never selected - a conversation, right-clicked on its frame: that thing,
+ * "This conversation". Its menu is its own.
+ */
+export function unselectedScope(name: string): MenuScope {
+  const thing = `This ${name}`;
+  return { menu: "thing", thing, count: thing, more: false, ofKind: `1 ${name}`, whole: false };
+}
+
 /** Whether a menu's kind is one a first line names (a selectable thing's). */
 export function isScopedKind(kind: string): kind is ScopedKind {
   return kind in NAMES;

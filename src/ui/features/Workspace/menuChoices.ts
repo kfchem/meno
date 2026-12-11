@@ -209,3 +209,12 @@ export function wordsFontChoices(words: {
     { name: "Typeface", now: face, options: faces },
   ];
 }
+
+/** A slide's shape: 16:9, as it is made, or 4:3 (docs/PRESENTING.md, *Slides on the page*). */
+export function slideShapeChoice(slide: { standard: boolean; onShape: () => void }): ChoiceSet {
+  const options = [
+    { name: "16:9", on: !slide.standard, pick: slide.onShape },
+    { name: "4:3", on: slide.standard, pick: slide.onShape },
+  ];
+  return { name: "Shape", now: slide.standard ? "4:3" : "16:9", options };
+}

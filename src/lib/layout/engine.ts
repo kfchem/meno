@@ -31,7 +31,7 @@ import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segme
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
-import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
+import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { drawnByClass, ringStood } from "./ringClasses";
@@ -42,7 +42,9 @@ import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { onAglycone, sugarChairs } from "./sugarChairs";
 import { chairFaults, chairsPlaced } from "./chairTurns";
-import { affineFit, axialOut, cageCore, flatCost, idealPolyhedron, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -1864,13 +1866,13 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   // bonds put them, seen from the side that reads best (cage.ts) - however
   // its rings are joined: bridged across one another, or fused round a
   // middle they close off (ginkgolide B, gibberellic acid, paeoniflorin's
-  // cage), up to twenty atoms. Or, it having a cage in it with rings fused
+  // cage), up to twenty atoms (WHOLE_SOLID_MOST_ATOMS). Or, it having a cage in it with rings fused
   // to the cage on a side - an indole joined to ibogaine's isoquinuclidine
   // by a seven-membered ring, tetrodotoxin's guanidine ring - the cage so,
   // and the rings fused to it flat onto it. Whichever has the fewest faults,
   // where that is clearly fewer than flat.
   const rings = sys.rings.map((r) => mol.rings[r]);
-  const wholeFits = sys.atoms.length <= 20 && rings.every((r) => r.length <= 8) && !sys.atoms.some((a) => mol.el[a] === "*" || isMetal(mol.el[a]));
+  const wholeFits = solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS);
   // Such a system, with a chair in it and no planar ring, is drawn ring by ring in its forms where every ring of five and six takes one
   // (cageForms) - a chair lying, the rings on it each a chair lying or upright, a flat six-ring or an envelope - and kept so only where
   // the finished drawing has no fault (layout2D). Not a lone cage with three-rings fused on single bonds of it: drawn as the cage is.
@@ -2065,7 +2067,7 @@ function fromSmallRings(mol: Molecule, sys: RingSystem): Map<number, Point> | nu
   let least = Infinity;
   for (let k = 0; k < sys.rings.length; k++) {
     const ring = rings[k];
-    if (ring.length >= 9 || !rings.some((q) => q.length >= 9 && q.filter((a) => ring.includes(a)).length >= 3)) continue;
+    if (ring.length >= 9 || !rings.some((q) => q.length >= 9 && sharesThreeAtoms(q, ring))) continue;
     const trial = placeRingSystem(mol, sys, 0, sys.rings[k]);
     if (flatCost(mol, sys, trial) >= 1 || narrowGap(mol, sys, trial)) {
       const eased = new Map(trial);
@@ -2100,11 +2102,6 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
     const side = (q: Point) => Math.sign((c.x - a.x) * (q.y - a.y) - (c.y - a.y) * (q.x - a.x));
     return (side(p[2]!) === side(p[3]!)) === st.cis;
   });
-}
-
-/** Whether two of these rings share three atoms or more: a ring bridged across another, whatever their sizes. */
-function bridgedRings(rings: readonly (readonly number[])[]): boolean {
-  return rings.some((r, j) => rings.some((q, k) => k > j && q.filter((a) => r.includes(a)).length >= 3));
 }
 
 export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): SystemLayout {
@@ -2827,13 +2824,17 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
   // (a centre drawn as the X - XeF4, PtCl3(NH3)- - its bonds measured 45 degrees round, a right angle apart: on its own lattice
   // so, not turned off it)
   const xs = new Set(piece.filter((a) => squareXAt(mol, a)));
+  // (and a pair on the tip of a three-membered ring fused on another, 90 degrees apart about straight out (assemble
+  // `TIP_PAIR_HALF`): each 15 degrees off the lattice where straight out is on it - measured so, as the metrics measure them)
+  const tips = new Set(piece.filter((a) => threeRingTip(mol, a) && mol.neighbours[a].filter((v) => !mol.ringBonds.has(key(a, v))).length === 2));
   for (const [k] of mol.bondIndex) {
     const [a, b] = k.split(",").map(Number);
     if (!here.has(a) || mol.ringBonds.has(k)) continue;
     const p = ref.get(a)!;
     const q = ref.get(b)!;
     const x = xs.has(a) || xs.has(b);
-    dirs.push(Math.atan2(q.y - p.y, q.x - p.x) - (x ? Math.PI / 4 : 0));
+    const tip = tips.has(a) || tips.has(b);
+    dirs.push(Math.atan2(q.y - p.y, q.x - p.x) - (x ? Math.PI / 4 : tip ? Math.PI / 12 : 0));
     steps.push(x ? Math.PI / 2 : Math.PI / 6);
   }
   if (!dirs.length) return;

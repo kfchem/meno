@@ -256,7 +256,7 @@ stops being part of the work.
   reader: a double-click selects a word, a triple-click a line. On a
   stack, a drag moves the view, and a long press on its words selects
   from the word under it (*As built*, step 3). ⌘C copies it, and the
-  right-click menu has *Copy*.
+  right-click menu has *Copy words*, the key beside it.
 - **A line's band is its words'** (2026-10-23): a press in the white
   between two lines - half way to each - or up to a line's height past its
   ends selects from the line it is in, so a press between the rows of a
@@ -305,9 +305,9 @@ stops being part of the work.
   outlined.
   - Dragged on, the box lifts off as a picture and follows the pointer,
     and settles where it is let go.
-  - Its right-click menu has *Put on the page*, which places it beside
-    what is in view, clear of what is there, as a new molecule in 3D is
-    placed, and *Copy picture*.
+  - Its right-click menu has *Put picture on the page*, which places it
+    beside what is in view, clear of what is there, as a new molecule in
+    3D is placed, and *Copy picture*.
   - Esc, or a click elsewhere, lets the box go.
 - **A picture taken out is drawn from the PDF itself**, not from the
   screen, at the resolution Settings, *Files*, sets for copied pictures
@@ -324,10 +324,11 @@ its own, put on the page beside it - an icon, as one opened is, clear of the
 PDFs there - one step, which an undo takes back. It is held as any other
 (its bytes in Meno's cache by their SHA-256, and in the workspace's file).
 
-- **Where.** On a PDF's right-click menu, in a group of their own: *Page
-  numbers…*, *Pages…*, *Combine into one PDF* (two or more PDFs selected,
-  right-clicked on one of them or on the selection) and *Save as PDF…*,
-  which writes a PDF's bytes, as they are, to a file picked.
+- **Where.** On a PDF's right-click menu: *Page numbers…* and *Pages…*
+  in the group of its pages, and *Save as PDF…*, which writes a PDF's
+  bytes, as they are, to a file picked, in the last group with *Print…*.
+  *Combine into one PDF* is the selection's: two or more PDFs selected,
+  right-clicked on one of them or on the page beside them.
 - **Page numbers…** A card shows the first page with its number where it will
   be, as it is chosen: 1, 2, 3 or S1, S2, S3 (supporting information's); the
   first page's number; at the foot's left, middle or right. *Make numbered
@@ -365,7 +366,7 @@ PDFs there - one step, which an undo takes back. It is held as any other
 
 ## Printing
 
-- **Where**: *Print…* on a PDF's right-click menu (beside *Save as PDF…*), the
+- **Where**: *Print…* on a PDF's right-click menu (under *Save as PDF…*), the
   printer button in the column's header while the column shows a PDF, and
   Ctrl/Cmd+P while it does.
 - **How it is printed**: each page is drawn by PDFium at 300 dots an inch
@@ -396,8 +397,10 @@ PDFs there - one step, which an undo takes back. It is held as any other
 - **What its author allows**: the PDF's permissions are read from the PDF
   (`FPDF_GetDocPermissions`, with its security handler's revision: ISO 32000-1,
   table 22, bits 3 and 12). Where printing is not allowed, the command is
-  shown, cannot be pressed, and says why - in its tip, and as the notice
-  of Ctrl/Cmd+P and the menu: "Its author does not allow printing." Where it
+  shown and cannot be pressed: the printer button says why in its tip,
+  and Ctrl/Cmd+P as its notice - "Its author does not allow printing." -
+  while *Print…* on the menu is greyed, the reason in the manual (a menu
+  row names what it does, not a rule; docs/EDITOR-2D.md). Where it
   is allowed only in a quality from which a faithful copy could not be made (bit 3 set, bit 12 clear), the pages are drawn at 150 dots
   an inch. A PDF whose permissions cannot be read is taken as not allowing
   it. Never worked around. A PDF with no security handler, or with an owner
@@ -1214,7 +1217,7 @@ Built:
   - On a stack at full size, a drag moves the view, as a drag on empty space does. Held still a moment on its words - as a box begins on empty space, the same ring spreading - the word under the press is selected, and the selection is drawn on from it as the pointer goes. A click selected nothing then (it selects the PDF since: *With the rest of the page*, below); two read the PDF in the column.
   - A press between two lines, or just past a line's end, counts as on the line beside it.
   - The words selected are marked in Meno's light, the same on the stack and in the column.
-  - Cmd/Ctrl+C copies them, or *Copy* in the PDF's menu; a right-click in the column opens that menu too. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
+  - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
   - Selecting words lets the drawing's selection go. Esc, or a click elsewhere, lets the words go.
 - **Searching**, with Cmd/Ctrl+F or *Find in PDF…* in the right-click menu on empty space.
   - A field opens over the top of the column, holding the words selected, if any.
@@ -1257,14 +1260,14 @@ Step 4 comes in two parts: pictures on the page first (4a), then figures cut out
   - A click selects it alone. Ctrl/Cmd and a click adds it to the selection or takes it out. A box or a lasso takes those whose middle it holds, and *Select all* takes them all.
   - Selected, its frame shows, with a handle at each corner. A corner dragged makes it larger or smaller, keeping its proportions, the opposite corner where it was (Meno's own diagonal pointer). A drag on it moves the whole selection, and the selection's handle turns it with the rest, in steps of 15 degrees or freely after a pause.
   - Deleted, copied, cut and pasted with the rest of the selection, each as one step to undo. Delete over one deletes it.
-  - Its right-click menu has *Copy picture* (a PNG for other programs, and Meno's record for Meno) and *Delete picture*.
+  - Its right-click menu has *Cut* and *Copy* - a PNG for other programs, and Meno's record for Meno - and *Delete picture*.
 - **Saved** in the workspace: its image kept as it is (`image/png` or `image/jpeg`, stored, by its SHA-256), and `pictures` in `workspace.json` listing each one's place, size, turn, size in pixels and name. A workspace's file opened holds its pictures, each read from it when first drawn.
 - **Fitting the view (Cmd/Ctrl+1) takes in the pictures** with everything else.
 
 Decided while building it, for the maintainer to confirm:
 - **A picture is moved as a full-size PDF is** (the maintainer's rule for PDFs): a drag on it moves the view, and a long press takes hold of it. A click selects it.
 - **Pictures lie under the drawing, over the PDFs.** Among themselves they lie in the order they were put there. A structure drawn over a picture is never hidden by it; their order among structures is left for later.
-- **No name is shown under a picture.** The picture shows itself; its name is kept, for *Copy picture* and the workspace.
+- **No name is shown under a picture.** The picture shows itself; its name is kept, for a copy and the workspace.
 - **One picture copied alone goes to other programs as itself.** A selection with structures copies the drawing's picture as before, without the pictures (*Not yet*, below: pictures in Export and *Copy picture* of the drawing).
 - **Pictures copied inside Meno are carried by their SHA-256.** A paste in any tab of the same Meno finds them; one copied in another Meno running is left out.
 
@@ -1294,7 +1297,7 @@ Built:
   - Let go on the canvas, it settles there and is a picture on the page, just where it was let go, selected, as one step.
   - Let go anywhere else, it goes back down onto the box.
   - Pressed and let go where it was - a click on it - the box is let go, as words selected are (2026-10-14: kept, a page boxed whole held every click on it).
-- **Its menu.** With a box on it, the PDF's right-click menu starts with *Put on the page* - beside what is in view, clear of what is there, as a picture opened is - and *Copy picture*.
+- **Its menu.** With a box on it, the PDF's right-click menu starts with *Copy picture* and *Put picture on the page* - beside what is in view, clear of what is there, as a picture opened is.
 - **Drawn from the PDF itself**, by PDFium, at the resolution Settings, *Files*, sets for copied pictures (600 dpi by default), lowered where the picture would come to more than 48 million pixels. On the page, it is the size the figure is printed.
 - **Where it came from.** The picture is named after the PDF and its page (*figures, page 2.png*), and keeps the PDF's SHA-256, the page and the box (`from` in `workspace.json`'s `pictures`, and in what a copy carries). *Show in the PDF*, in its menu, reads that PDF in the column, goes to the box and marks it for a moment.
 
@@ -2297,7 +2300,7 @@ words are: by itself, not by a box drawn round it.
   cannot be, or where its stereochemistry would read otherwise, it is left
   as drawn (lib/layout/regularise).
 - **Clicked, it is selected**, and Shift adds another. Its right-click menu
-  has *Put on the page* and *Copy*.
+  has *Copy structures* and *Put structures on the page*.
 - **Its own labels are its**: a press on a label's letters takes the
   structure, not the text. Words outside a structure, a compound's number
   under it among them, stay text.
@@ -2337,7 +2340,7 @@ words are: by itself, not by a box drawn round it.
 - the structure under the pointer is lit along its bonds and over its labels, the cursor a hand; one picked is lit stronger;
 - a press within half a bond of a structure takes it, before any words about it (a scheme's conditions set close by);
 - dragged, Meno's drawing of it lifts off where it lay on the page, as large as it was there, and grows to the canvas's size over the canvas, held where it was pressed; let go there, it is put down with its middle under the pointer, one step, selected; let go anywhere else, it eases back and fades;
-- clicked, it is picked; ⌘-click (Ctrl-click on Windows) adds it to those picked or takes it out, as everywhere in Meno, and Shift-click does the same, structures having no range between them (in words, Shift-click still draws the selection on, onto another page too); a link under a structure is not followed, the structure taken first; a right-click on one picks it, and the menu has *Put on the page* (beside the PDF, all picked in a row, one step) and *Copy*;
+- clicked, it is picked; ⌘-click (Ctrl-click on Windows) adds it to those picked or takes it out, as everywhere in Meno, and Shift-click does the same, structures having no range between them (in words, Shift-click still draws the selection on, onto another page too); a link under a structure is not followed, the structure taken first; a right-click on one picks it, and the menu has *Copy structures* and *Put structures on the page* (beside the PDF, all picked in a row, one step) - no key beside them: Ctrl/Cmd+C copies words selected, never structures picked;
 - one refused - a line of words, or a picture drawn too small to read, lit along its lines as traced - is never carried: a press says why, where the chemistry's notices are said; one taken with parts not read is carried, those marked.
 
 **A structure, and where it lies** (`utils/pageStructures`):

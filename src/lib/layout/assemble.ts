@@ -17,14 +17,16 @@ import {
   splitOutside,
   splitWidestGap,
   sub,
+  TIP_PAIR_HALF,
   wrap,
   type Point,
 } from "./geometry";
 import { metalSlots } from "./hapto";
-import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, twoLonePairsOnFour, type Molecule } from "./perceive";
+import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, threeRingTip, twoLonePairsOnFour, type Molecule } from "./perceive";
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import { isMacrocycle, MACROCYCLE } from "./ringSystem";
+import { bridgedRings } from "../chem/perception/cages";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { backboneOnward, residueRuns } from "../chem/perception/residues";
 
@@ -511,7 +513,7 @@ function leanAway(mol: Molecule, pos: Grown, a: number, taken: readonly number[]
   // (not in a bridged system laid flat, its gaps where a bridge was pressed
   // into the page - tetrodotoxin's)
   const rings = mol.systems[mol.systemOf[a]].rings.map((r) => mol.rings[r]);
-  if (rings.some((r, i) => rings.slice(i + 1).some((q) => q.filter((v) => r.includes(v)).length >= 3))) return slots;
+  if (bridgedRings(rings)) return slots;
   // (an atom across a narrow gap: bonded with `a` to one atom, the two
   // bonds under 45 degrees apart)
   const near: Point[] = [];
@@ -655,7 +657,8 @@ function assign(
       const byCentre = [...free].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
       return byWeight.map((c, i) => [c, byCentre[i]]);
     }
-    const even = mol.systemOf[a] >= 0 ? splitOutside(taken, centres, k) : splitWidestGap(taken, k);
+    // (a pair on the tip of a three-membered ring fused on another: 90 degrees apart, `TIP_PAIR_HALF`)
+    const even = mol.systemOf[a] >= 0 ? splitOutside(taken, centres, k, threeRingTip(mol, a) ? TIP_PAIR_HALF : undefined) : splitWidestGap(taken, k);
     const slots = mol.systemOf[a] >= 0 ? leanAway(mol, pos, a, taken, even) : even;
     const mid = slots.reduce((s, t) => s + t, 0) / slots.length;
     const byCentre = [...slots].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
@@ -1150,6 +1153,8 @@ function placeChild(
       .filter((r) => !isMacrocycle(mol, mol.rings[r]))
       .map((r) => angleOf(sub(centroid(mol.rings[r].map((v) => L.get(v)!)), c0))),
     out.length,
+    // (hung from the tip of a three-membered ring fused on another, the bond in one of its pair, 90 degrees apart)
+    threeRingTip(mol, child) ? TIP_PAIR_HALF : undefined,
   );
   const mid = slots.reduce((sum, x) => sum + x, 0) / slots.length;
   const hinted = hints.get(child)?.get(a);

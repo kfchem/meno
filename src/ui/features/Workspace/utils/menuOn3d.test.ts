@@ -104,7 +104,7 @@ describe("a right-click on a molecule in 3D", () => {
     expect(st().chosen3d).toBeNull();
   });
 
-  it("then Select this molecule: it selected whole, the atoms let go - what a drag then moves", () => {
+  it("then selected whole (a long press, a box): the atoms let go - what a drag then moves", () => {
     const { st, id, rightClick } = page();
     st().chooseAtom3d(id, 0);
     rightClick({ atom: 0 });
