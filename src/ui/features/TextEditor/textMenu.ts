@@ -10,7 +10,9 @@
  * coordinates (lib/io/coordinates). On words being written on the page,
  * Bold, Italic, Superscript and Subscript besides, as their keys set what is
  * selected - or, nothing selected, all the letters, as the menu of words
- * not being written does (`letters`). The menu itself is TextMenuHost.tsx.
+ * not being written does (`letters`) - and their Typeface: what is
+ * selected - or, nothing selected, all of them - set in another
+ * (`TextTypeface`). The menu itself is TextMenuHost.tsx.
  */
 import { create } from "zustand";
 import { IS_MAC } from "../../../lib/doc/shortcuts";
@@ -40,10 +42,46 @@ export type TextMenuTarget = {
    * `menuToggle`) - and whether all of those are so already.
    */
   letters?: { has: (side: LetterSide) => boolean; toggle: (side: LetterSide) => void };
+  /** Words being written on the page: the typeface of what is selected - or of all of them - to be set otherwise. */
+  typeface?: TextTypeface;
 };
 
 /** A side of how letters are set: bold, in italics, raised or lowered. */
 export type LetterSide = "bold" | "italic" | "sup" | "sub";
+
+/**
+ * The typeface letters being written are set in, as the menu shows and
+ * changes it: what is selected, or, nothing selected, all of them - and,
+ * there being none yet, what is typed first.
+ */
+export type TextTypeface = {
+  /** The one they are set in now; null where they are set in more than one. */
+  now(): string | null;
+  /** The ones offered first, in order: the drawing's own, then those that come with Meno or that most computers have. */
+  suggested: readonly string[];
+  /** Them set in `family`, once its letters are read: one step to undo. */
+  set(family: string): void;
+};
+
+/**
+ * The typefaces a menu offers, in two groups, each once: `suggested` as
+ * they are, then those on this computer (`system`) that are not among them,
+ * as the system lists them. A group with none in it is left out.
+ */
+export function typefaceGroups(suggested: readonly string[], system: readonly string[]): { title: string; families: string[] }[] {
+  const seen = new Set<string>();
+  const once = (list: readonly string[]) =>
+    list.filter((f) => {
+      const k = f.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  return [
+    { title: "Suggested", families: once(suggested) },
+    { title: "On this computer", families: once(system) },
+  ].filter((g) => g.families.length > 0);
+}
 
 export type TextMenuKind = "cut" | "copy" | "paste" | "selectAll";
 export type TextMenuItem = { kind: TextMenuKind; name: string; keys: string; enabled: boolean };

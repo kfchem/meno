@@ -74,16 +74,16 @@ function counts(st: Held): [ScopedKind, number][] {
 }
 
 /**
- * The atom a selection of one atom alone, or of one bond alone with its two atoms, is of (the bond's first): null for any other selection.
- * Turn over takes such a selection's whole structure (docs/EDITOR-2D.md, *Turn over*).
+ * The atom a selection of one atom alone, or of one bond - alone, or with its two atoms - is of (the bond's first): null for any other
+ * selection. Turn over takes such a selection's whole structure (docs/EDITOR-2D.md, *Turn over*).
  */
 export function oneAtomOrBond(st: Held): number | null {
-  const kinds = counts(st).map(([k]) => k);
+  const kinds = counts(st).map(([k]) => k).join();
   const { atoms, bonds } = st.sel;
-  if (kinds.join() === "atom" && atoms.size === 1) return [...atoms][0];
-  if (kinds.join() !== "atom,bond" || atoms.size !== 2 || bonds.size !== 1) return null;
+  if (kinds === "atom" && atoms.size === 1) return [...atoms][0];
+  if (bonds.size !== 1 || !(kinds === "bond" || (kinds === "atom,bond" && atoms.size === 2))) return null;
   const b = st.model.bonds.find((x) => bonds.has(x.id));
-  return b && atoms.has(b.a) && atoms.has(b.b) ? b.a : null;
+  return b && [...atoms].every((a) => a === b.a || a === b.b) ? b.a : null;
 }
 
 /** Whether the atoms and bonds selected are each structure whole - every atom of it and every bond between them - and some are. */
@@ -162,12 +162,8 @@ const OWN_FOR_SEVERAL: readonly ScopedKind[] = ["atom", "arrow", "plus", "captio
 export function menuScope(st: Held, kind: ScopedKind, id: number): MenuScope {
   const thing = `This ${NAMES[kind][0]}`;
   const held = counts(st);
-  // (the selection is the one thing: an atom alone; a bond with its two atoms; anything else, it alone)
-  const bond = kind === "bond" ? st.model.bonds.find((b) => b.id === id) : undefined;
-  const alone =
-    kind === "bond"
-      ? !!bond && st.sel.bonds.size === 1 && st.sel.bonds.has(id) && [...st.sel.atoms].every((a) => a === bond.a || a === bond.b) && held.every(([k]) => k === "atom" || k === "bond")
-      : held.length === 1 && held[0][0] === kind && held[0][1] === 1;
+  // (the selection is the one thing: it alone - a bond selected alone, its atoms not with it; a bond with its two atoms is "2 atoms, 1 bond")
+  const alone = held.length === 1 && held[0][0] === kind && held[0][1] === 1 && (kind !== "bond" || st.sel.bonds.has(id));
   const said = (k: ScopedKind, n: number) => `${n} ${NAMES[k][n === 1 ? 0 : 1]}`;
   const ofKind = said(kind, held.find(([k]) => k === kind)?.[1] ?? 1);
   if (alone) return { menu: "thing", thing, count: thing, more: false, ofKind, whole: false };

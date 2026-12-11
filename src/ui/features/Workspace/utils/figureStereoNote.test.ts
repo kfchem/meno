@@ -50,6 +50,11 @@ const chloro = (look: Partial<ReadBond>, methyl: [number, number, string?][] = [
   atoms: [[0, 0], [0, 1, "OH"], [0.87, -0.5, "Cl"], ...methyl],
   bonds: [[0, 1], [0, 2], [0, 3, 1, look], ...more],
 });
+// (a carbon, atom 0, with a hashed line to its OH, an ethyl, a bold line to a methyl and `last` - a methyl where none is given)
+const quaternary = (last?: string): Spec => ({
+  atoms: [[0, 0], [0, 1, "OH"], [0.87, -0.5], [-0.87, -0.5], [1.73, 0], last ? [0, -1, last] : [0, -1]],
+  bonds: [[0, 1, 1, { either: true }], [0, 2], [2, 4], [0, 3, 1, { bold: true }], [0, 5]],
+});
 // (a ring of six about (cx, cy), one bond long, its first atom down-right... on round)
 const ring6 = (cx: number, cy: number): [number, number][] => [30, -30, -90, -150, 150, 90].map((d) => [cx + Math.cos((d * Math.PI) / 180), cy + Math.sin((d * Math.PI) / 180)]);
 
@@ -209,7 +214,10 @@ describe("the figure's note and the page's reading never contradict each other",
     ["a hashed line to a methyl", chloro({ either: true })],
     ["pentane-2,3,4-triol, up and down", triol([{ stereo: "up" }, { stereo: "down" }])],
     ["pentane-2,3,4-triol, bold and hashed lines", triol([{ bold: true }, { either: true }])],
-    ["a quaternary centre, a bold methyl and a hashed line to its OH", { atoms: [[0, 0], [0, 1, "OH"], [0.87, -0.5], [-0.87, -0.5], [1.73, 0], [0, -1]], bonds: [[0, 1, 1, { either: true }], [0, 2], [2, 4], [0, 3, 1, { bold: true }], [0, 5]] }],
+    // (2-chlorobutan-2-ol: C2, atom 0, with its OH, its ethyl, a methyl and a Cl)
+    ["a quaternary centre, a bold methyl and a hashed line to its OH", quaternary("Cl")],
+    // (2-methylbutan-2-ol: the same drawing with a second methyl for the Cl - C2's two methyls alike, so no stereocentre)
+    ["2-methylbutan-2-ol, a bold methyl and a hashed line to its OH", quaternary()],
   ];
   it.each(cases)("%s: no note where the reading reads one", (_what, spec) => {
     const f = figure(spec);
@@ -218,5 +226,8 @@ describe("the figure's note and the page's reading never contradict each other",
   });
   it("a quaternary centre with a bold methyl and a hashed line to its OH is read", () => {
     expect(pageRead(figure(cases[6][1]))).toContain(0);
+  });
+  it("2-methylbutan-2-ol's C2, its two methyls alike, is no stereocentre: nothing read there", () => {
+    expect(pageRead(figure(cases[7][1]))).toEqual([]);
   });
 });

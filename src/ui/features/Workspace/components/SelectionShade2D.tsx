@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { TAU, follow } from "../../../theme/motion";
-import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
+import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, END_OF_DISC, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
 import type { Model } from "../store/types";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
 
@@ -34,12 +34,13 @@ function shadings(geometry: THREE.BufferGeometry, room: number): THREE.Instanced
 
 /**
  * What is selected of the drawing, shaded under it: a disc under each atom,
- * a band under each bond. Each part comes into view and goes out of it
- * rather than appear and vanish (TAU.quick), the page's white going over
- * to the shade, so that where parts overlap it stays even. A drawing of
- * tens of thousands of atoms selected whole is two meshes, its parts
- * instances of them, coloured as they come and go without drawing the
- * canvas's components again.
+ * a band under each bond, ending round where its atom is not selected (a
+ * disc as wide as the band there, `END_OF_DISC`). Each part comes into
+ * view and goes out of it rather than appear and vanish (TAU.quick), the
+ * page's white going over to the shade, so that where parts overlap it
+ * stays even. A drawing of tens of thousands of atoms selected whole is
+ * two meshes, its parts instances of them, coloured as they come and go
+ * without drawing the canvas's components again.
  */
 export default function SelectionShade2D({
   shown,
@@ -93,7 +94,7 @@ export default function SelectionShade2D({
   const paint = () => {
     let discs = 0;
     let bands = 0;
-    for (const e of parts.current.values()) e.atom ? discs++ : bands++;
+    for (const e of parts.current.values()) e.atom || e.end ? discs++ : bands++;
     let m = meshes.current;
     if (!m || m.discs.instanceMatrix.count < discs || m.bands.instanceMatrix.count < bands) {
       if (m) for (const mesh of [m.discs, m.bands]) {
@@ -114,6 +115,10 @@ export default function SelectionShade2D({
       tint.copy(white).lerp(own, f != null ? 1 : e.level);
       if (e.atom) {
         m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeTranslation(e.atom.x, e.atom.y, depth.disc));
+        m.discs.setColorAt(i++, tint);
+      } else if (e.end) {
+        // (a bond's round end: as wide as its band, and as deep)
+        m.discs.setMatrixAt(i, place.makeScale(END_OF_DISC, END_OF_DISC, 1).setPosition(e.end.x, e.end.y, depth.band));
         m.discs.setColorAt(i++, tint);
       } else if (e.bond) {
         const { p, q } = e.bond;

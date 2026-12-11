@@ -138,7 +138,10 @@ source of its measures):
 - **Selected**: a disc under each atom (radius 0.26 of a bond) and a band
   along each bond (1.1 times the disc's radius), in `SELECTION_SHADE`
   (the highlight at 0.45 of its strength, opaque, so that where discs
-  and bands meet it is no darker), under the drawing.
+  and bands meet it is no darker), under the drawing. A bond selected
+  without its atoms, no disc at its ends, has round ends instead: a disc
+  as wide as its band at each of its atoms, so that it ends in a half
+  circle and two such bonds meet round (the maintainer, 2026-12-11).
 - **A whole structure pointed at** (a PDF's, or one a conversation asks
   the person about, `AskCard2D`): the selection's discs and bands at half
   its strength; picked and pointed at, 1.3 times.

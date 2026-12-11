@@ -26,6 +26,17 @@ export function bondsAmong(model: Pick<Model, "bonds">, atoms: ReadonlySet<numbe
   return new Set(model.bonds.filter((b) => atoms.has(b.a) && atoms.has(b.b)).map((b) => b.id));
 }
 
+/**
+ * The atoms a move, a copy, a cut, a turn, a turn-over or a clean-up of the selection `sel` takes: its atoms and the two ends of each
+ * of its bonds. A bond is selected alone - its atoms are not selected with it, nor shaded (docs/EDITOR-2D.md, *Selecting*) - yet what
+ * is done to it in space is done to its two atoms. Delete, a colour and the bond's menu take the bond alone.
+ */
+export function atomsTaken(model: Pick<Model, "bonds">, sel: Pick<Sel, "atoms" | "bonds">): Set<number> {
+  const out = new Set(sel.atoms);
+  if (sel.bonds.size) for (const b of model.bonds) if (sel.bonds.has(b.id)) out.add(b.a).add(b.b);
+  return out;
+}
+
 /** The atoms inside the box with corners `p` and `q`, and the bonds among them. */
 export function inBox(model: Model, p: Pt, q: Pt): Sel {
   const [x0, x1] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];

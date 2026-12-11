@@ -120,10 +120,11 @@ import { PdfNumbersCard, PdfPagesCard } from "./PdfMakeCards";
 import { combined, putBeside, savePdfFile } from "./pdfMake";
 import { printed, printingKnown } from "../../../lib/pdf/print";
 import { usePrinting } from "./hooks/usePrinting";
-import { listItem, stylesOf, wordsSet } from "../../../lib/chem/captions";
+import { listItem, marksAll, stylesOf, wordsSet } from "../../../lib/chem/captions";
 import WordsFont from "./WordsFont";
 import { WordsEditor } from "./utils/wordsEditor";
 import { ringAt, ringsAmong, ringsOf } from "./utils/rings";
+import { atomsTaken } from "./utils/selection";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
@@ -1163,7 +1164,8 @@ function WorkspaceContent({
       } else if (isCleanUpKey(e)) {
         e.preventDefault();
         // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
-        runCleanUp(drawingSelected ? sel.atoms : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
+        // (a bond selected by its two atoms: utils/selection `atomsTaken`)
+        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -1885,9 +1887,15 @@ function WorkspaceContent({
   const sizeWords = (ids: readonly number[], pt: number | null) => wordsEach(ids, "size text", () => ({ patch: { size: pt }, after: { size: pt ?? undefined } }));
   // (their lines as far apart as asked - single, none of their own)
   const spaceWords = (ids: readonly number[], lines: number | null) => wordsEach(ids, "change line spacing", () => ({ patch: { lines }, after: { lines: lines ?? undefined } }));
-  // (in a typeface of their own - none, the drawing's - once its letters are read: set in it at once, not in another first)
+  // (in a typeface of their own - none, the drawing's - once its letters are read: set in it at once, not in another first;
+  // every letter in it, those set in one of their own besides)
   const faceWords = (ids: readonly number[], font: string | null) =>
-    void typefaceRead(font ?? style.fontFamily).then(() => wordsEach(ids, "change typeface", () => ({ patch: { font }, after: { font: font ?? undefined } })));
+    void typefaceRead(font ?? style.fontFamily).then(() =>
+      wordsEach(ids, "change typeface", (c) => {
+        const marks = c.marks?.some((m) => m.font) ? marksAll(c.text, c.marks, { font: null }) : undefined;
+        return { patch: { font, ...(marks ? { marks } : {}) }, after: { font: font ?? undefined, ...(marks ? { marks } : {}) } };
+      }),
+    );
   // (what a menu's own items reach: utils/menuScope `reachedOf`)
   const ofKind = reachedOf;
   const [startZoom] = useState(() => startingZoom(style));
@@ -2573,9 +2581,10 @@ function WorkspaceContent({
           }}
           onSaveAbbreviation={() => {
             const { model: m, sel } = store.getState();
-            const made = abbreviationFromSelection(m, sel.atoms);
-            if ("problem" in made) sayAbout(`This selection cannot be saved as an abbreviation. ${made.problem}`, sel.atoms);
-            else openSaveAbbreviation([...sel.atoms], made.smiles, made.notKept);
+            const atoms = atomsTaken(m, sel);
+            const made = abbreviationFromSelection(m, atoms);
+            if ("problem" in made) sayAbout(`This selection cannot be saved as an abbreviation. ${made.problem}`, atoms);
+            else openSaveAbbreviation([...atoms], made.smiles, made.notKept);
           }}
           onRunStep={() => {
             if (menu.kind !== "step" || menu.id == null) return;
@@ -2996,7 +3005,7 @@ function WorkspaceContent({
           onCleanUp={() =>
             runCleanUp(
               menu.selection === "here"
-                ? store.getState().sel.atoms
+                ? atomsTaken(store.getState().model, store.getState().sel)
                 : structureAt(menu.kind, menu.id),
             )
           }
@@ -3016,7 +3025,7 @@ function WorkspaceContent({
             return () => runCleanUp(at, false, { part: store.getState().sel });
           })()}
           onMake3d={() => {
-            const around = menu.selection === "here" ? store.getState().sel.atoms : structureAt(menu.kind, menu.id);
+            const around = menu.selection === "here" ? atomsTaken(store.getState().model, store.getState().sel) : structureAt(menu.kind, menu.id);
             if (around != null) void make3d(typeof around === "number" ? [around] : around);
           }}
           asChair={(() => {
@@ -3238,7 +3247,7 @@ function WorkspaceContent({
             // (one structure of several parts: the structures selected made one; the one right-clicked, of several parts, taken apart - utils/joinedParts)
             const st = store.getState();
             const at = structureOfMenu(menu);
-            const picked = menu.selection === "here" ? st.sel.atoms : new Set<number>();
+            const picked = menu.selection === "here" ? atomsTaken(st.model, st.sel) : new Set<number>();
             const { join: joinable, separate: joined } = partsOffered(st.model, picked, at);
             if (!joinable && !joined) return undefined;
             return {
@@ -3255,7 +3264,7 @@ function WorkspaceContent({
             if (at == null) return undefined;
             const before = fragmentOf(st.model, at);
             // (the structures selected: drawn, or a molecule in 3D still its drawing's)
-            const picked = new Set<number>(st.sel.atoms);
+            const picked = atomsTaken(st.model, st.sel);
             for (const m of st.molecules3d) if (st.sel3d.has(m.id) && linkOf(m, st.model) === "live") for (const id of m.drawnFrom!) if (id != null) picked.add(id);
             const structures = structuresOf(st.model).filter((s) => s.some((id) => picked.has(id)));
             const afters = structures.filter((s) => !s.some((id) => before.has(id)));

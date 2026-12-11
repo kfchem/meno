@@ -18,7 +18,7 @@ function page() {
 }
 
 describe("a right-click menu's first line", () => {
-  it("says the one thing where it is selected alone: an atom, a bond with its atoms", () => {
+  it("says the one thing where it is selected alone: an atom, a bond", () => {
     const { st, a, ab } = page();
     st().selectAlone("atom", a);
     expect(menuScope(st(), "atom", a)).toEqual({ menu: "thing", thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false });
@@ -110,6 +110,20 @@ describe("the page's menu beside a selection", () => {
     st().setSel({ atoms: new Set([a]), bonds: new Set() });
     expect(pageScope(st())).toMatchObject({ menu: "mixed", count: "1 atom, 1 arrow", more: true });
   });
+
+  it("says a bond selected alone as the bond, several as their count, and a bond with its two atoms chosen as both", () => {
+    const { st, a, b, ab, bc, cd } = page();
+    // (Cmd/Ctrl-clicks on bonds: the bonds alone)
+    st().toggleBondSel(ab);
+    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "thing", thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false });
+    st().toggleBondSel(bc);
+    st().toggleBondSel(cd);
+    // (several bonds alone: the menu of a selection as before - bonds are not among the kinds whose several share their own menu)
+    expect(menuScope(st(), "bond", bc)).toEqual({ menu: "mixed", thing: "This bond", count: "3 bonds", more: true, ofKind: "3 bonds", whole: false });
+    // (the bond and its two atoms, each chosen)
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set([ab]) });
+    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "mixed", thing: "This bond", count: "2 atoms, 1 bond", more: true, ofKind: "1 bond", whole: false });
+  });
 });
 
 describe("whole structures selected", () => {
@@ -161,13 +175,15 @@ describe("whole structures selected", () => {
 });
 
 describe("a right-click on a thing not selected", () => {
-  it("selects it alone, whatever was selected let go - a structure's atoms let go for one atom; for a bond, the bond and its atoms", () => {
+  it("selects it alone, whatever was selected let go - a structure's atoms let go for one atom; for a bond, the bond alone", () => {
     const { st, a, b, c, d, ab, cd } = page();
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab]) });
     st().selectAlone("atom", d);
     expect([[...st().sel.atoms], [...st().sel.bonds]]).toEqual([[d], []]);
     st().selectAlone("bond", cd);
-    expect([[...st().sel.atoms].sort(), [...st().sel.bonds]]).toEqual([[c, d].sort(), [cd]]);
+    expect([[...st().sel.atoms], [...st().sel.bonds]]).toEqual([[], [cd]]);
+    // (a Shift+click's path still starts from the bond's first atom)
+    expect(st().selAnchor).toBe(c);
   });
 });
 

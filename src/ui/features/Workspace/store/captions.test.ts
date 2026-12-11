@@ -311,6 +311,57 @@ describe("words given a line spacing and a typeface of their own (docs/EDITOR-2D
     expect(odd.captions![1]).toMatchObject({ font: "Times New Roman", lines: 2 });
   });
 
+  it("keep letters set in a typeface of their own - saved, copied and read back, a name no typeface has left out - and write them in it in pictures, only them", () => {
+    const { state } = editor();
+    const marks = [{ from: 6, to: 12, font: "Georgia" }];
+    const id = state().addCaption("Ph3P, reflux, 3 h", 0, 0, undefined, undefined, undefined, undefined, { marks });
+    expect(state().captions[0].marks).toEqual(marks);
+    expect(readWorkspace(workspaceText(state()))!.drawn.captions![0].marks).toEqual(marks);
+    expect(readRecord(recordText({ atoms: [], bonds: [], captions: state().captions }))!.captions![0].marks).toEqual(marks);
+    const odd = readRecord(JSON.stringify({ format: "meno-structure", version: 1, atoms: [], bonds: [], captions: [{ id: 1, x: 0, y: 0, text: "abcd", marks: [{ from: 0, to: 2, font: 'Arial"/><script>' }, { from: 2, to: 4, font: "Georgia", bold: true }] }] }))!;
+    expect(odd.captions![0].marks).toEqual([{ from: 2, to: 4, bold: true, font: "Georgia" }]);
+    // (in pictures: those letters in it, the rest in the words' - here the drawing's, Arial)
+    const captions = state().captions.filter((c) => c.id === id);
+    const svg = drawingSvg({ atoms: [], bonds: [], captions }, { aromaticEnabled: false, aromaticRings: {} }, ACS_1996);
+    const texts = [...svg.matchAll(/<text[^>]*font-family="([^"]+)"[^>]*>([^<]*)<\/text>/g)].map((m) => ({ family: m[1], text: m[2] }));
+    expect(texts.map((t) => t.text).join("")).toBe("Ph3P, reflux, 3 h");
+    expect(texts.filter((t) => t.family.startsWith("Georgia")).map((t) => t.text)).toEqual(["reflux"]);
+    expect(texts.filter((t) => !t.family.startsWith("Georgia")).every((t) => t.family.startsWith("Arial"))).toBe(true);
+    // (EMF, the Office copy: those letters' text in a font of their own, by its name - EXTCREATEFONTINDIRECTW's face name - and the rest in Arial)
+    const drawn = drawingLayout({ atoms: [], bonds: [], captions }, { aromaticEnabled: false, aromaticRings: {} }, ACS_1996);
+    const records = emfRecords(layoutEmf(drawn.layout, drawn.opts).emf)!;
+    const faceName = (r: { body: Uint8Array }) => {
+      const v = new DataView(r.body.buffer, r.body.byteOffset, r.body.byteLength);
+      let name = "";
+      for (let i = 32; i < 96; i += 2) {
+        const u = v.getUint16(i, true);
+        if (!u) break;
+        name += String.fromCharCode(u);
+      }
+      return name;
+    };
+    const fonts = records.filter((r) => r.type === 82);
+    // (Arial at two sizes: the words' and their count's)
+    expect([...new Set(fonts.map(faceName))].sort()).toEqual(["Arial", "Georgia"]);
+    // (each run's text after its font is chosen: "reflux" while Georgia's is, the rest while Arial's)
+    const handleOf = (r: { body: Uint8Array }) => new DataView(r.body.buffer, r.body.byteOffset, r.body.byteLength).getUint32(0, true);
+    const georgia = handleOf(fonts.find((r) => faceName(r) === "Georgia")!);
+    let chosen = -1;
+    const written: { font: number; text: string }[] = [];
+    for (const r of records) {
+      const v = new DataView(r.body.buffer, r.body.byteOffset, r.body.byteLength);
+      if (r.type === 37) chosen = v.getUint32(0, true); // EMR_SELECTOBJECT
+      if (r.type === 84) {
+        // EMR_EXTTEXTOUTW: its EMRTEXT after the bounds, mode and scales - its count, then where its characters are
+        const n = v.getUint32(28 + 8, true);
+        const at = v.getUint32(28 + 12, true) - 8;
+        written.push({ font: chosen, text: String.fromCharCode(...Array.from({ length: n }, (_, i) => v.getUint16(at + 2 * i, true))) });
+      }
+    }
+    expect(written.filter((w) => w.font === georgia).map((w) => w.text)).toEqual(["reflux"]);
+    expect(written.map((w) => w.text).join("")).toBe("Ph3P, reflux, 3 h");
+  });
+
   it("are set with their lines as far apart as their spacing says, a box keeping its top", () => {
     const opts = editorLayoutOptions(ACS_1996);
     const set = labelSetOf(opts);
