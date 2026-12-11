@@ -28,10 +28,17 @@ export function callSaid(c: ToolCall): string {
       return "Wired a set to a step";
     case "set_options":
       return "Set a step's options";
+    case "change":
+      // (a bond drawn anew, or an atom's label written: what it is, never its name)
+      if (text("label")) return `Labelled an atom ${text("label")}`;
+      return Object.prototype.hasOwnProperty.call(DRAWN_SAID, text("drawn")) ? `Drew a bond as ${DRAWN_SAID[text("drawn")]}` : "Changed a drawing where it is";
     default:
       return "Asked for something Meno does not do";
   }
 }
+
+/** How a bond is drawn, as the exchange says it (`change`'s words, conversation/change). */
+const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
 
 export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
