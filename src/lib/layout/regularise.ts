@@ -49,6 +49,7 @@ const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const apart = (a: number, b: number) => Math.abs(turn(a - b));
 
 import { drawnAsChair } from "../chem/perception/projection/recognise";
+import { bridgedRings } from "../chem/perception/cages";
 export { drawnAsChair };
 
 /** A ring's atoms in order round it. */
@@ -74,8 +75,7 @@ function keptAsDrawn(mol: Molecule, sysAt: number, drawn: readonly DrawnAtom[]):
   if (sys.atoms.some((i) => isMetal(drawn[i].el) || drawn[i].el === "*")) return true;
   if (sys.rings.some((r) => mol.rings[r].length === 6 && drawnAsChair(roundRing(mol, mol.rings[r]).map((i) => drawn[i])))) return true;
   // (a bridged system - two of its rings sharing more than a bond - drawn as it is meant, in perspective: the maintainer, 2026-10-27)
-  const rings = sys.rings.map((r) => new Set(mol.rings[r]));
-  if (rings.some((r, i) => rings.some((t, j) => j > i && [...r].filter((a) => t.has(a)).length > 2))) return true;
+  if (bridgedRings(sys.rings.map((r) => mol.rings[r]))) return true;
   const laid = layoutFlat(mol, sys);
   return !!laid.solid || !!laid.depth?.size;
 }

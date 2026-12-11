@@ -42,7 +42,9 @@ import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { onAglycone, sugarChairs } from "./sugarChairs";
 import { chairFaults, chairsPlaced } from "./chairTurns";
-import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { affineFit, axialOut, flatCost, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -1859,13 +1861,13 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   // bonds put them, seen from the side that reads best (cage.ts) - however
   // its rings are joined: bridged across one another, or fused round a
   // middle they close off (ginkgolide B, gibberellic acid, paeoniflorin's
-  // cage), up to twenty atoms. Or, it having a cage in it with rings fused
+  // cage), up to twenty atoms (WHOLE_SOLID_MOST_ATOMS). Or, it having a cage in it with rings fused
   // to the cage on a side - an indole joined to ibogaine's isoquinuclidine
   // by a seven-membered ring, tetrodotoxin's guanidine ring - the cage so,
   // and the rings fused to it flat onto it. Whichever has the fewest faults,
   // where that is clearly fewer than flat.
   const rings = sys.rings.map((r) => mol.rings[r]);
-  const wholeFits = sys.atoms.length <= 20 && rings.every((r) => r.length <= 8) && !sys.atoms.some((a) => mol.el[a] === "*" || isMetal(mol.el[a]));
+  const wholeFits = solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS);
   // Such a system, with a chair in it and no planar ring, is drawn ring by ring in its forms where every ring of five and six takes one
   // (cageForms) - a chair lying, the rings on it each a chair lying or upright, a flat six-ring or an envelope - and kept so only where
   // the finished drawing has no fault (layout2D). Not a lone cage with three-rings fused on single bonds of it: drawn as the cage is.
@@ -2060,7 +2062,7 @@ function fromSmallRings(mol: Molecule, sys: RingSystem): Map<number, Point> | nu
   let least = Infinity;
   for (let k = 0; k < sys.rings.length; k++) {
     const ring = rings[k];
-    if (ring.length >= 9 || !rings.some((q) => q.length >= 9 && q.filter((a) => ring.includes(a)).length >= 3)) continue;
+    if (ring.length >= 9 || !rings.some((q) => q.length >= 9 && sharesThreeAtoms(q, ring))) continue;
     const trial = placeRingSystem(mol, sys, 0, sys.rings[k]);
     if (flatCost(mol, sys, trial) >= 1 || narrowGap(mol, sys, trial)) {
       const eased = new Map(trial);
@@ -2095,11 +2097,6 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
     const side = (q: Point) => Math.sign((c.x - a.x) * (q.y - a.y) - (c.y - a.y) * (q.x - a.x));
     return (side(p[2]!) === side(p[3]!)) === st.cis;
   });
-}
-
-/** Whether two of these rings share three atoms or more: a ring bridged across another, whatever their sizes. */
-function bridgedRings(rings: readonly (readonly number[])[]): boolean {
-  return rings.some((r, j) => rings.some((q, k) => k > j && q.filter((a) => r.includes(a)).length >= 3));
 }
 
 export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): SystemLayout {

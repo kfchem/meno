@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cipInput } from "../../cip/testdata/cipFrom";
-import { cageAtoms } from "./units";
+import { cageAtoms } from "../cages";
 
 const caged = (smiles: string) => [...cageAtoms(cipInput(smiles))].sort((a, b) => a - b);
 
