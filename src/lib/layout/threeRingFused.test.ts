@@ -6,6 +6,7 @@ import { notAsGiven } from "./readBack";
 import benchmark from "../../../scripts/layout/molecules.json";
 import heldOut from "../../../scripts/layout/heldout.json";
 import { fromSmiles } from "./testdata/fromSmiles";
+import { countedApart, splayed } from "./testdata/splay";
 import { measured } from "../../testing/timeouts";
 
 /**
@@ -14,7 +15,9 @@ import { measured } from "../../testing/timeouts";
  * fourth bond at a shared atom on the bisector of the sector the rings leave free (GR-4.2.2); a single group on the triangle's tip
  * on its outward bisector (GR-4.2.1), a pair there 90 degrees apart about it, so that neither carries on one of the triangle's
  * sides. The known answers are those of the construction: at a shared atom the two rings' angles add, 60 + 120 = 180 on a
- * six-membered ring, 60 + 128.6 = 188.6 on a seven, read the shorter way round as 171.4. Atoms by their index in the SMILES.
+ * six-membered ring, 60 + 128.6 = 188.6 on a seven, read the shorter way round as 171.4 - and such an atom is counted apart from
+ * the atoms a drawing opens (`countedApart`), as two six-membered rings sharing two bonds drawn flat are. Atoms by their index in
+ * the SMILES.
  */
 
 const smilesOf = (name: string) => [...benchmark.molecules, ...heldOut.molecules].find((m) => m.name === name)!.smiles!;
@@ -132,6 +135,41 @@ describe("a three-membered ring fused on a larger ring", () => {
   it.each(["Phorbol", "Ingenol", "Withaferin A"])("%s reads back as the molecule given, its wedges where they now go", (name) => {
     const { input, out } = laid(smilesOf(name));
     expect(notAsGiven(input, out)).toEqual([]);
+  });
+});
+
+describe("a pair of ring bonds as two regular rings set it, counted apart", () => {
+  it.each([
+    // (the atom, the angle the two rings' angles add to, the shorter way round)
+    ["Phorbol", 4, 180],
+    ["Ingenol", 3, 171.4],
+    ["Ingenol", 4, 171.4],
+    ["Withaferin A", 20, 180],
+    ["Picrotoxinin", 13, 168],
+    ["Benzylpenicillin", 3, 162],
+    ["Benzylpenicillin", 4, 162],
+    ["Sparteine", 5, 180],
+    ["Sparteine", 7, 180],
+  ])("%s, atom %i: %d degrees within 3, and not among the atoms the drawing opens", (name, a, sum) => {
+    const { input, out, widest } = laid(smilesOf(name));
+    expect(Math.abs(widest(a as number) - (sum as number))).toBeLessThanOrEqual(3);
+    expect([...splayed(input, out).keys()]).not.toContain(`${input.atoms[a as number].el}${a}`);
+  }, measured(2_300)); // (picrotoxinin)
+
+  it("a pair the two rings' angles do not set is not: the six-membered ring's bond turned 10 degrees", () => {
+    // (norcarane: C3 shared, its six-membered ring's bond to C2, the triangle's to its tip C4)
+    const { input, out, mol, apart } = laid("C1CCC2CC2C1");
+    expect(Math.abs(apart(3, 2, 4) - 180)).toBeLessThanOrEqual(3);
+    expect(countedApart(input, mol.rings, out, 3, 2, 4, apart(3, 2, 4))).toBe(true);
+    const t = (10 * Math.PI) / 180;
+    const [dx, dy] = [out.x[2] - out.x[3], out.y[2] - out.y[3]];
+    const turned = { x: [...out.x], y: [...out.y] };
+    turned.x[2] = out.x[3] + dx * Math.cos(t) - dy * Math.sin(t);
+    turned.y[2] = out.y[3] + dx * Math.sin(t) + dy * Math.cos(t);
+    const way = (b: number) => Math.atan2(turned.y[b] - turned.y[3], turned.x[b] - turned.x[3]);
+    const opened = Math.abs(deg(Math.atan2(Math.sin(way(2) - way(4)), Math.cos(way(2) - way(4)))));
+    expect(Math.abs(opened - 170)).toBeLessThanOrEqual(3);
+    expect(countedApart(input, mol.rings, turned, 3, 2, 4, opened)).toBe(false);
   });
 });
 

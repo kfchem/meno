@@ -984,11 +984,19 @@ they hang from.
   listed by molecule with why (`testdata/splay.ts`, a test on each list).
   Accepted, by the maintainer's ruling: an atom of a sugar drawn as a
   chair, and of a cage drawn in perspective, whose bonds the solid sets.
-  The rest are known faults - regular small rings fused, the angle left
-  outside them; junctions where a large ring or many rings meet; two
-  six-membered rings sharing two bonds drawn flat; atoms of rings of nine
+  The rest are known faults - a group off its ring atom's bisector;
+  junctions where a large ring or many rings meet; atoms of rings of nine
   or more - and leave the list as they are put right. A drawing that opens
-  an atom not listed, or one wider than listed, fails.
+  an atom not listed, or one wider than listed, fails. Not counted at all,
+  by the drawing and its rings alone (`countedApart`): a pair of ring
+  bonds whose angle is the sum of two rings' angles at the atom, within 3
+  degrees, the rings abutting on its bond to a third ring neighbour - two
+  regular rings of eight or fewer sharing that one bond (a three-membered
+  ring fused on another, above; a beta-lactam's four-membered ring on its
+  five-membered one, 90 + 108, 162 the shorter way round), or two
+  six-membered rings sharing two bonds drawn flat, the bridge between them
+  at the middle of one, 120 + 60 (sparteine; GR-3.3.4). No drawing of those
+  rings as they must be opens the pair less.
 - **Parts joined**: where two parts each with rings of their own meet at a
   single bond - a sugar on its glycosidic oxygen, taxol's side chain on
   its ester - each is drawn well on its own and then joined, the angle at
