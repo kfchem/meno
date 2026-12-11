@@ -62,7 +62,7 @@ Where that plugin's service needs a key, type it under *Its key*, in that part o
 What was said and sent is saved with the workspace, in its file.
 
 - *Clear what was said and sent*, in the fold at the foot of the column, empties both. Undo does not bring them back.
-- To delete a conversation, point at its frame's tab and press Delete. What was said with it goes too. A conversation that is talking is not deleted.
+- To delete a conversation, point at its frame's tab and press Delete, or right-click the tab or the frame's line and choose *Delete conversation*. What was said with it goes too. A conversation that is talking is not deleted: the menu's *Delete conversation* is greyed while it talks. The same menu has *Read*, which reads it in the column; a right-click inside the frame gives the page's menu.
 
 ## What it never does {#never}
 

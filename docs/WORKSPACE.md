@@ -1654,7 +1654,9 @@ object is shown.
   300 %. A selection's objects each take it, about their own centres.
 - While one is not at 100 %, a small mark at its top right - *150 %* -
   shows on hover, while it is selected and while the mark is in use; a
-  press on it opens the same choices and *Back to 100 %*, and a drag along
+  press on it eases the same choices open under it - 100 % among them, the
+  one shown in the accent colour - and a pick sets it and eases them shut
+  (`MagnificationChoices`); a drag along
   it sets the magnification freely, 25 % to 400 % - doubling every 120
   pixels to the right, halving to the left, in whole percents - eased as
   it goes, one step to undo when let go. It stands on the top edge's

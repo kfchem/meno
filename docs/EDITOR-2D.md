@@ -560,15 +560,16 @@ which looks like no other part of Meno and was not shown in every view).
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not) |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
-| A molecule in 3D, selected whole or right-clicked off its atoms and bonds | cut, copy, the other look, turn once; Delete | add text (where it has none of its own), R/S and atom numbers of it, all its conformers (or frames), lay out as a grid or stack again (one of a stack), its lists, its output, reset orientation, turn like its drawing, make it again, draw its formula; bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens; render |
-| An atom or a bond of a molecule in 3D | the molecule's: cut molecule, copy molecule, the other look, turn once; Delete molecule | measure what is selected, set its distance, angle or torsion angle; R/S and atom numbers of what is selected; select this molecule; then the molecule's own rows, as above, acting on it alone |
+| A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
+| An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
 | Words on the page, and a compound number | edit, bold, italic, bullets, colour, cut, copy; Delete | size, line spacing, typeface, align - left, centre, right or justify (each one row); free from its structure (text that belongs to one), as wide as its words, show in the PDF |
-| A PDF | read, previous page, next page (its pages stacked), an icon or full size; Delete | copy (words chosen on it), put on the page, copy picture, read as structure (a box drawn on it), spread or gather pages, put pages in rows (spread, some in places of their own), write on it |
-| A text's sheet | read, an icon or full size; Delete | |
-| A picture | copy picture (not a film); Delete | show in the PDF (one cut out of a PDF), read as structure (not a film), play or pause (a film), save picture or save film |
+| A PDF | read, previous page, next page (its pages stacked), an icon or full size, cut, copy (selected); Delete | in groups, each where it applies: what is picked on it - copy words (words selected; the key that copies them beside it), copy structures and put structures on the page (structures picked), copy picture and put picture on the page (a box drawn); what is read of it - read as structure (a box), 3D structures, compounds as a set; its pages - spread or gather pages, put pages in rows (spread, some in places of their own), page numbers, pages, write on it; it as a file - save as PDF, print (greyed where its author does not allow printing) |
+| A text's sheet | read, an icon or full size, cut, copy; Delete | 3D structures (coordinates in it), put on the page as a table (a table in it) |
+| A picture or a film | cut, copy - for Meno, and as itself for other programs; Delete | save picture or save film, read as structure (not a film), show in the PDF (one cut out of a PDF), play or pause (a film) |
 | A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), bring to front, send to back |
-| Writing by hand | colour; Delete | |
-| A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
+| Writing by hand | colour, cut, copy; Delete | |
+| A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, export |
+| A conversation's tab or frame line - "This conversation" | read (in the column, as a click on its tab does); Delete (not while it talks) | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
 | An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
@@ -578,8 +579,8 @@ which looks like no other part of Meno and was not shown in every view).
 
 Where one of several is chosen - an arrow's kind, heads and line, words'
 size, line spacing, typeface and alignment, a shape's line, a cycle's
-gap, a crossing, a magnification, a label's side, a number's kind - it
-is one row: its name, and the one it has now beside it. Pressed, the row
+gap, a crossing, a magnification, a label's side, a number's kind, a
+slide's shape - it is one row: its name, and the one it has now beside it. Pressed, the row
 eases open in place, the menu growing under it, to show the others, the
 one it has in the accent colour, never ticked; a pick sets it as one step
 and the row eases shut, the menu kept open with the row saying the new
@@ -589,7 +590,12 @@ as before). One row is open at a time: another pressed, the first eases
 shut. Words' size and line spacing take a number typed under their
 choices, and their typeface a name searched among those on this computer
 (the maintainer: every set of choices as an accordion; never a ticked
-list or a row of buttons; `MenuChoice`).
+list or a row of buttons; `MenuChoice`). The same holds outside these
+menus: *Typeface* on the menu of words being written is one such row,
+easing open under it to the suggested typefaces and then those on this
+computer, each shown in itself (`TypefaceRow`); and a press on a
+magnification mark eases its choices in under the mark, 100 % among them,
+the one shown in the accent colour (`MagnificationChoices`).
 Rows that appear or go as the thing changes - an equilibrium's half or
 full heads - ease in and out too.
 
@@ -1556,11 +1562,35 @@ interface does under the press, its wider shadow drawn in to half.
     *these* for several. The page's own rows (*Select all*, *New text*,
     fitting, the texts, styles) come after a click on the page, which
     lets the selection go, and by their keys.
+  - A picture or a film, a PDF, a slide, a text's sheet and writing by
+    hand, each selected alone: its own rows only, *Cut* and *Copy* beside
+    its icons as for the other things that stand alone on the page;
+    *Export…* is a slide's own, as it is made to be exported, and of the
+    rest the selection's (the table above). A PDF's rows are named for
+    what they act on - *Copy words*, *Copy structures*, *Put structures on
+    the page*, *Copy picture*, *Put picture on the page* - Ctrl/⌘+C shown
+    beside *Copy words* alone, which it copies; picked structures are
+    copied by their row. *Print…* is greyed where the PDF's author does
+    not allow printing, the reason given on the printer button's tip and
+    in the manual, not on the menu.
+  - A molecule in 3D: right-clicked on an atom or a bond, the atoms and
+    bonds chosen in it, its first line "This atom", "This bond" or "3
+    atoms", and only what acts on them - measured and set, their R and S
+    and numbers shown (`parts3d`, utils/menuOn3d). Right-clicked off its
+    atoms, on its mark, or on it selected whole (a long press, a box drawn
+    round it): the molecule's own menu, "This molecule", its rows in
+    groups - what is shown on it, how it is turned, what it is made of,
+    its conformers, its results, what is made from it. The molecule's rows
+    are never on its atoms' menu, nor theirs on its (the maintainer: the
+    molecule is selected whole by a long press or a box, so its atoms'
+    menu needs no row for it). Several molecules selected
+    keep the menu they gave before.
+  - A conversation's frame, right-clicked on its tab or its line: its own
+    menu, "This conversation" - *Read*, as a click on its tab does, and
+    *Delete conversation*, as the key with the pointer on it does, not
+    while it talks. Inside the frame is the page, and its menu.
   - A selection of several kinds - an arrow with structures, words with
-    atoms - keeps the menu it gave before (above), as
-    do the menus of the kinds not named here: a picture, a PDF, a
-    slide, a text's sheet, writing by hand, a molecule
-    in 3D.
+    atoms - keeps the menu it gave before (above).
   - *Open…* and *Save As…* are not on the page's menu: they are on the
     save icon's, at the top right, with *Save* (*Saving*, docs/WORKSPACE.md).
 - Turning over is seeing
@@ -3558,14 +3588,16 @@ All hover-based, as above.
       own (below) too.
     - *Some of their letters in a typeface of their own* (the maintainer,
       2026-12-11): while they are written, the right-click menu's
-      *Typeface*, under *Subscript* (*Letters marked*, below), shows the
-      one what is selected is in (none where it is in
-      more than one) and, pointed at, lists beside it the typefaces to pick
+      *Typeface*, under *Subscript* (*Letters marked*, below), is one row
+      saying the one what is selected is in (*Mixed* where it is in more
+      than one) and, pressed, eases open under it to the typefaces to pick
       from - the drawing's, the words' own, those that come with Meno or
-      that most computers have, then every one on this computer, each shown
-      in itself, the one they are in ticked. Picked, what is selected is
-      set in it; nothing selected, all their letters are; none yet, what is
-      typed first. Given once its letters are read, as above. One undo
+      that most computers have, then every one on this computer in a list
+      that scrolls (only those in view of it laid out, however many there
+      are: `SystemTypefaces`), each shown in itself, the one they are in in
+      the accent colour. Picked, what is selected is set in it, the row
+      easing shut saying it and the menu staying open; nothing selected,
+      all their letters are; none yet, what is typed first. Given once its letters are read, as above. One undo
       step, and a letter typed after one is set as it is. A letter in the
       words' own typeface has none of its own. Kept with all their letters
       in one typeface of their own, that one is the words' own, as if

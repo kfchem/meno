@@ -64,8 +64,8 @@ page; a talk is a way through it.
   others moving up or down one. Its menu has *Earlier in the talk* and
   *Later in the talk*.
 - **Its menu**: *Present from here*, earlier, later, *Show the page around
-  it* (ticked when it does), Delete; *Make it 4:3* (or 16:9), *Select what
-  is on it*.
+  it* (ticked when it does), *Cut*, *Copy*, Delete; *Shape*, one row saying
+  16:9 or 4:3 that eases open to both, *Select what is on it*, *Export…*.
 - **Saved** in the workspace's file, in the talk's order (`slides` in
   `workspace.json`; docs/FILE-IO.md), and carried by Meno's own record on
   the clipboard. Fit (Ctrl/Cmd+1) takes them in.

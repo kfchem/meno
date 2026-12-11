@@ -32,7 +32,7 @@ Choose *Open…*, or drop files on the window: each goes where it belongs.
 
 - Choose structures or molecules, right-click, and choose *Export…*. The *Export* card offers *MOL file*, *SD file*, *RXN file* for a reaction, *PDB file* and *XYZ file* for molecules in 3D, and *SVG picture*; then Meno asks where to save it.
 - *Copy as SMILES*, on the same menu, copies a drawing's SMILES.
-- A picture's right-click menu has *Copy picture* and *Save picture…* (*Save film…* for a film), and a PDF's has *Save as PDF…*.
+- A picture's right-click menu has *Copy*, which copies it as a picture for other programs too, and *Save picture…* (*Save film…* for a film), and a PDF's has *Save as PDF…*.
 
 A copy puts a picture beside the structure, for programs that take no drawing of their own. Where that picture is made of pixels - for a program that takes no drawing in vectors, and for molecules in 3D in any picture - Settings, *Files*, *Copied pictures* sets how sharp: *300 dpi*, *600 dpi* or *1200 dpi*.
 

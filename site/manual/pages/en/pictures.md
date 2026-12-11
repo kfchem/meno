@@ -62,7 +62,7 @@ If a render fails, the frame says why, and its button, now *Put away*, puts the 
 
 A picture comes onto the page as a PNG, a film as an MP4 that plays where it lies, over and over, without sound. Move it or make it larger as any picture on the page.
 
-- Right-click a picture for *Save picture…* and *Copy picture*; a film for *Pause* or *Play*, and *Save film…*. *Delete picture* takes either away.
+- Right-click a picture for *Save picture…*, and *Copy* to copy it for Meno and as a picture for other programs; a film for *Pause* or *Play*, and *Save film…*. *Delete picture* takes either away.
 - A picture rendered on *Transparent* keeps its transparency, in Meno and in the PNG saved.
 - A film rendered on *Transparent* lies over whatever is under it on the page. *Save film…* saves it as a *Film with transparency (QuickTime)*. Not every program reads such a film; for a slide in another program, render the film on the slide's colour instead.
 - On Meno's own slides, a film plays from its start as its slide comes, and a click pauses it or plays it on ([Presenting](slides#presenting)).
