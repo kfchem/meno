@@ -20,6 +20,11 @@ import { cross, sub, type Point } from "./geometry";
 export type OutlineCosts = {
   atom: (i: number, convex: boolean) => number;
   pair: (i: number, convexHere: boolean, convexNext: boolean) => number;
+  /**
+   * What atom `i` costs standing at `at`, from atom 0 (the walk's start): a bridge's end, as far from the other end - atom 0 - as the
+   * bridge reaches (`acrossOutlines`). None where not given; only the lattice's walks look at it (`latticeOutlines`).
+   */
+  place?: (i: number, at: Point) => number;
 };
 
 /** An outline: the ring's atoms in order, clockwise, bond 1; which of them are corners pointing out; and its cost. */
@@ -185,6 +190,9 @@ class Heap {
 export function latticeOutlines(n: number, costs: OutlineCosts, area: number, count: number): Outline[] {
   const areaW = area / ((n * n) / (4 * Math.PI));
   const bondCost = (p1: number, q1: number, p2: number, q2: number) => (areaW * (p1 * q2 - q1 * p2) * H) / 2;
+  // (an atom's place, where it costs: the last bond closes onto atom 0, which stands where it starts)
+  const place = costs.place;
+  const placeCost = (i: number, p: number, q: number) => (place && i < n ? place(i, toPoint(p, q)) : 0);
   const memo = new Map<number, number>();
   const go = (t0: number, i: number, p: number, q: number, D: number, tPrev: number): number => {
     const key = (((((t0 > 0 ? 1 : 0) * 128 + i) * 128 + p + 64) * 128 + q + 64) * 32 + D + 16) * 2 + (tPrev > 0 ? 1 : 0);
@@ -196,7 +204,7 @@ export function latticeOutlines(n: number, costs: OutlineCosts, area: number, co
       const [dp, dq] = STEP[mod6(D2)];
       const p2 = p + dp;
       const q2 = q + dq;
-      const c = costs.atom(i, t < 0) + costs.pair(i - 1, tPrev < 0, t < 0) + bondCost(p, q, p2, q2);
+      const c = costs.atom(i, t < 0) + costs.pair(i - 1, tPrev < 0, t < 0) + bondCost(p, q, p2, q2) + placeCost(i + 1, p2, q2);
       if (i === n - 1) {
         if (p2 !== 0 || q2 !== 0 || D2 !== -6 - t0) continue;
         best = Math.min(best, c + costs.atom(0, t0 < 0) + costs.pair(n - 1, t < 0, t0 < 0));
@@ -212,7 +220,8 @@ export function latticeOutlines(n: number, costs: OutlineCosts, area: number, co
   const root: Node = { i: 0, p: 0, q: 0, D: 0, t: 0, t0: 0, g: 0, f: 0, up: null };
   for (const t0 of [-1, 1]) {
     const h = go(t0, 1, 1, 0, 0, t0);
-    if (h < Infinity) heap.push({ i: 1, p: 1, q: 0, D: 0, t: t0, t0, g: 0, f: h, up: root });
+    const g = placeCost(1, 1, 0);
+    if (h < Infinity) heap.push({ i: 1, p: 1, q: 0, D: 0, t: t0, t0, g, f: g + h, up: root });
   }
   const out: Outline[] = [];
   let pops = 0;
@@ -227,7 +236,7 @@ export function latticeOutlines(n: number, costs: OutlineCosts, area: number, co
       const [dp, dq] = STEP[mod6(D2)];
       const p2 = u.p + dp;
       const q2 = u.q + dq;
-      const c = costs.atom(u.i, t < 0) + costs.pair(u.i - 1, u.t < 0, t < 0) + bondCost(u.p, u.q, p2, q2);
+      const c = costs.atom(u.i, t < 0) + costs.pair(u.i - 1, u.t < 0, t < 0) + bondCost(u.p, u.q, p2, q2) + placeCost(u.i + 1, p2, q2);
       if (u.i === n - 1) {
         if (p2 !== 0 || q2 !== 0 || D2 !== -6 - u.t0) continue;
         const g = u.g + c + costs.atom(0, u.t0 < 0) + costs.pair(n - 1, t < 0, u.t0 < 0);
@@ -894,6 +903,7 @@ export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: numbe
         const y = orig((j + 1) % (n + 1));
         return x < 0 || y < 0 ? 0 : costs.pair(x, p, q);
       },
+      place: costs.place && ((j, at) => (orig(j) < 0 ? 0 : costs.place!(orig(j), at))),
     };
     const lattice = scored(latticeOutlines(n + 1, big, terms.area, 12), { ...terms, classes: [...terms.classes.slice(0, gap + 1), -1, ...terms.classes.slice(gap + 1)] })
       .slice(0, 4)

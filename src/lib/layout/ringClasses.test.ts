@@ -127,7 +127,8 @@ describe("a macrocycle's class", () => {
     expect(offered.length).toBeLessThanOrEqual(3);
     offered.forEach((o) => expect(o).toHaveLength(gramicidin.ring.length));
     expect(drawnByClass(gramicidin.mol, gramicidin.ring)).toBe(true);
-    // (romidepsin's and alpha-amanitin's large rings share a path: each keeps the shapes it has, and the steps every ring has)
+    // (romidepsin's and alpha-amanitin's large rings share a path: neither is drawn by its class alone - the two are one ring and a
+    // bridge, ringAcross.test.ts)
     for (const name of ["Romidepsin", "alpha-Amanitin"]) {
       const mol = perceive(fromSmiles(smilesOf(name)));
       const shared = mol.rings.filter((r) => r.length >= 9 && mol.rings.some((q) => q !== r && q.length >= 9 && q.filter((a) => r.includes(a)).length >= 3));
@@ -374,7 +375,8 @@ describe("a crown and a bare ring drawn by their class", () => {
     expect(Math.min(...plain.ring.filter((a) => plain.mol.el[a] === "O").map((o) => Math.abs(direction(plain, plain.at(o)) - 90)))).toBeLessThan(1);
   });
 
-  it("keeps a cryptand's rings, which share a path, in the shapes they have, and a crown whose double bonds no outline keeps", () => {
+  it("draws none of a cryptand's rings as a crown alone, and no crown whose double bonds no outline keeps", () => {
+    // (the cryptand's rings share a path: it is drawn as one ring and a bridge, ringAcross.test.ts)
     const cryptand = perceive(fromSmiles("C1COCCOCCN2CCOCCOCCN1CCOCCOCC2"));
     for (const ring of cryptand.rings) {
       expect(crownByClass(cryptand, ring)).toBe(false);

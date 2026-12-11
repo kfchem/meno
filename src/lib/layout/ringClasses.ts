@@ -21,7 +21,7 @@ import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
 import { evenedOutline, latticeOutlines, oddOutlines, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { isMetal, type Molecule } from "./perceive";
-import { atomClasses } from "./ranks";
+import { atomClasses, ringKey, ringRank } from "./ranks";
 
 export type RingClass = "peptide" | "crown" | "macrolide" | "other";
 
@@ -83,16 +83,20 @@ function carbonyl(mol: Molecule, ring: readonly number[], c: number): boolean {
  *   on no ring;
  * - a macrolide: a lactone in it (a ring O beside a ring C=O);
  * - any other.
+ *
+ * `across`: the atoms of a bridge across the ring's inside (`acrossOf`), counted as the ring's own, not as groups on it - cryptand
+ * [2.2.2]'s N, each with a third chain to the other, are bare.
  */
-export function ringClass(mol: Molecule, ring: readonly number[]): RingClass {
+export function ringClass(mol: Molecule, ring: readonly number[], across: readonly number[] = []): RingClass {
   const inRing = new Set(ring);
   const residues = [...mol.residues.values()].filter((r) => inRing.has(r.alpha) && inRing.has(r.carbonyl));
   if (residues.length >= 3) return "peptide";
   const n = ring.length;
+  const own = new Set([...ring, ...across]);
   const at = ring.map((a, i) => (hetero(mol.el[a]) ? i : -1)).filter((i) => i >= 0);
-  const bare = (a: number) => mol.neighbours[a].every((b) => inRing.has(b) || mol.el[b] === "H" || isMetal(mol.el[b]));
+  const bare = (a: number) => mol.neighbours[a].every((b) => own.has(b) || mol.el[b] === "H" || isMetal(mol.el[b]));
   // (a double bond out of the ring to an atom on no ring: a C=O, a =CH2 - not a fused benzene's)
-  const exoDouble = ring.some((a) => mol.neighbours[a].some((b) => !inRing.has(b) && !mol.ringsOf[b].length && bondOrder(mol, a, b) === 2));
+  const exoDouble = ring.some((a) => mol.neighbours[a].some((b) => !own.has(b) && !mol.ringsOf[b].length && bondOrder(mol, a, b) === 2));
   if (at.length >= 3 && !exoDouble && at.every((i) => bare(ring[i])) && at.every((i, k) => ((at[(k + 1) % at.length] - i + n) % n || n) >= 3)) return "crown";
   const lactone = ring.some((c, i) => carbonyl(mol, ring, c) && (mol.el[ring[(i + 1) % n]] === "O" || mol.el[ring[(i - 1 + n) % n]] === "O"));
   return lactone ? "macrolide" : "other";
@@ -308,8 +312,8 @@ const cache = new WeakMap<Molecule, Map<string, Point[][] | null>>();
  * The outlines a macrocycle is offered in by its class, each its atoms in ring order, clockwise: a cyclic peptide's
  * (`peptideOutlines`), a crown's (`crownOutlines`), a bare ring's of twelve or fourteen (`bareOutline`). Null where it keeps the
  * shapes it has - every other ring, a peptide ring that shares three atoms or more with another large ring (two rings sharing a
- * path, as amanitin's), and a crown sharing atoms with another ring other than by a side (a cryptand's). Kept for the molecule and
- * ring.
+ * path, as amanitin's, drawn as one ring and a bridge instead: `acrossOf`), and a crown sharing atoms with another ring other than by
+ * a side (a cryptand's, drawn so too). Kept for the molecule and ring.
  */
 export function outlinesByClass(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
   let known = cache.get(mol);
@@ -336,6 +340,141 @@ export function drawnByClass(mol: Molecule, ring: readonly number[], rings: read
   const inRing = new Set(ring);
   const same = (r: readonly number[]) => r.length === ring.length && r.every((a) => inRing.has(a));
   return !rings.some((r) => r.length >= 9 && !same(r) && r.filter((a) => inRing.has(a)).length >= 3);
+}
+
+/**
+ * Two rings of nine or more sharing a path, read as one ring and a bridge across its inside (`acrossOf`): `ring` the cycle drawn as
+ * the ring, its atoms in order from the bridge's first end; `bridge` the third path between the two atoms where the paths part, from
+ * one end on the ring to the other; `pair` the two rings it is read from.
+ */
+export type Across = { ring: number[]; bridge: number[]; pair: [readonly number[], readonly number[]] };
+
+/** What a bridge's end pointing out of its ring costs (`acrossOutlines`): as much as a held wish broken - it points in, its bridge across the ring's inside. */
+const END_OUT = HELD;
+
+/** How many outlines a ring with a bridge across it is offered (`acrossOutlines`): each is tried for room for its bridge, and few have it. */
+const ACROSS_OFFERED = 12;
+
+/** Weight of the square of how far, in bonds, a bridge's two ends miss the span of the bridge laid as a zigzag (`acrossOutlines`). */
+const SPAN = 1;
+
+/**
+ * Of a ring system, its two rings of nine or more where they share a path - alpha-amanitin's and phalloidin's two rings sharing the
+ * Trp-Cys link, romidepsin's sharing a run of its backbone, cryptand [2.2.2]'s sharing a chain from N to N - read as one ring and a
+ * bridge across it. Of the three paths between the two atoms where the paths part, any two make a cycle and the third is its bridge;
+ * the cycle taken as the ring is the one its class reads best, as chemists draw these - the bridge inside:
+ * - a cyclic peptide's with the most residues on it - the backbone, the link across it;
+ * - else a crown's, its bridge's atoms counted as its own (cryptand [2.2.2]: any of its three, alike - by their structure, then by
+ *   their atoms' canonical rank).
+ *
+ * Null for any other system: more or fewer large rings, a path that is not one run along both, a smaller ring run through by either
+ * (vancomycin's rings strung through its benzenes), or no cycle read as a peptide or a crown.
+ */
+export function acrossOf(mol: Molecule, rings: readonly (readonly number[])[]): Across | null {
+  const large = rings.filter((r) => r.length >= 9);
+  if (large.length !== 2) return null;
+  const [p, q] = large;
+  const inP = new Set(p);
+  const inQ = new Set(q);
+  const shared = p.filter((a) => inQ.has(a));
+  if (shared.length < 3) return null;
+  if (rings.some((r) => r !== p && r !== q && (r.filter((a) => inP.has(a)).length >= 3 || r.filter((a) => inQ.has(a)).length >= 3))) return null;
+  const sharedSet = new Set(shared);
+  // (the shared atoms one run along each ring: its first and last atom are where the paths part)
+  const runOf = (r: readonly number[]): number[] | null => {
+    const n = r.length;
+    const s = r.findIndex((a, i) => sharedSet.has(a) && !sharedSet.has(r[(i - 1 + n) % n]));
+    if (s < 0) return null;
+    const run: number[] = [];
+    for (let k = 0; k < n && sharedSet.has(r[(s + k) % n]); k++) run.push(r[(s + k) % n]);
+    return run.length === shared.length ? run : null;
+  };
+  const run = runOf(p);
+  if (!run || !runOf(q)) return null;
+  const [a, b] = [run[0], run[run.length - 1]];
+  // (each ring's own path from a to b, the shared one left out)
+  const ownPath = (r: readonly number[]): number[] => {
+    const n = r.length;
+    const ia = r.indexOf(a);
+    const step = sharedSet.has(r[(ia + 1) % n]) ? -1 : 1;
+    const path = [a];
+    for (let k = 1; path[path.length - 1] !== b; k++) path.push(r[(((ia + step * k) % n) + n) % n]);
+    return path;
+  };
+  const paths = [run, ownPath(p), ownPath(q)];
+  const readings = paths.map((bridge, k) => {
+    const [u, v] = paths.filter((_, j) => j !== k);
+    const ring = [...u, ...[...v].reverse().slice(1, -1)];
+    const inRing = new Set(ring);
+    const cls = ringClass(mol, ring, bridge.slice(1, -1));
+    const residues = [...mol.residues.values()].filter((x) => inRing.has(x.alpha) && inRing.has(x.carbonyl)).length;
+    return { ring, bridge, weight: cls === "peptide" ? 1 + residues : cls === "crown" ? 1 : 0 };
+  });
+  const byBridge = (x: (typeof readings)[number], y: (typeof readings)[number]) => {
+    const [kx, ky] = [ringKey(mol, x.bridge), ringKey(mol, y.bridge)];
+    return kx < ky ? -1 : kx > ky ? 1 : ringRank(mol, x.bridge) - ringRank(mol, y.bridge);
+  };
+  const best = readings.filter((x) => x.weight > 0).sort((x, y) => y.weight - x.weight || byBridge(x, y))[0];
+  return best ? { ring: best.ring, bridge: best.bridge, pair: [p, q] } : null;
+}
+
+/** How far a chain of `m` bonds reaches laid as a zigzag, each bond 30 degrees off its line, in bonds. */
+const zigzagSpan = (m: number) => Math.hypot((m * Math.sqrt(3)) / 2, (m % 2) / 2);
+
+/**
+ * The outlines of a ring with a bridge across its inside (`acrossOf`), each its atoms in ring order, clockwise: found as its class
+ * finds them - a cyclic peptide's, its side chains out (`peptideOutlines`); a crown's, its O, N and S in - with two costs more: the
+ * bridge's two ends point into the ring (`END_OUT`), and stand about as far apart as the bridge reaches laid as a zigzag, so that it
+ * can be laid across as a chain (`place`). The bridge's atoms are not counted as groups on the ring. More are offered
+ * (`ACROSS_OFFERED`), none set aside for a C=O into a pocket or for how its shape repeats: which has room for the bridge chooses
+ * (`acrossStretched`). Null where none keeps every held wish (a double bond's cis or trans, a ring fused on a side pointing out, an
+ * end pointing in), or the ring is read as neither.
+ */
+export function acrossOutlines(mol: Molecule, across: Across, rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
+  const { ring, bridge } = across;
+  const n = ring.length;
+  const cls = ringClass(mol, ring, bridge.slice(1, -1));
+  const inRing = new Set(ring);
+  // (the rings on its sides, and the bridge as one more, whose atoms are then on no group)
+  const sides = rings.filter((r) => r.filter((a) => inRing.has(a)).length <= 2);
+  const near = [...sides, bridge];
+  // (the ring runs from the bridge's first end, atom 0 of every walk: its other end's place is how far apart they stand)
+  const end = ring.indexOf(bridge[bridge.length - 1]);
+  const ends = [0, end];
+  const span = zigzagSpan(bridge.length - 1);
+  const base = classCosts(mol, ring, near, fixed, cls === "crown");
+  const costs: OutlineCosts = {
+    atom: (i, convex) => base.atom(i, convex) + (convex && ends.includes(i) ? END_OUT : 0),
+    pair: base.pair,
+    place: (i, at) => (i === end ? SPAN * (Math.hypot(at.x, at.y) - span) ** 2 : 0),
+  };
+  const classesAll = atomClasses(mol);
+  const classes = ring.map((a) => classesAll[a]);
+  let terms: OutlineTerms;
+  if (cls === "peptide") {
+    const level = [...mol.residues.values()]
+      .filter((r) => inRing.has(r.alpha) && ((!inRing.has(r.n) && r.previous >= 0) || (!inRing.has(r.carbonyl) && r.next >= 0)))
+      .map((r) => ring.indexOf(r.alpha))
+      .filter((i) => !ends.includes(i));
+    // (no outline set aside for a C=O into a pocket or for how its shape repeats: the room for the bridge chooses among them)
+    terms = { area: 1, aspect: 2, target: 0.55, symmetry: 0.5, classes, groups: groupsOf(mol, ring, near), crowd: CROWD, crowdLeast: CROWD_LEAST, level };
+  } else if (cls === "crown") terms = { area: 1, aspect: 0.5, target: 1, symmetry: 2, classes };
+  else return null;
+  let outlines: Outline[];
+  if (n % 2) {
+    // (an end never bends: its bridge leaves it along its bisector)
+    const hinge = hingeCostFor(mol, ring, sides);
+    outlines = oddOutlines(n, costs, (i) => (ends.includes(i) ? Infinity : hinge(i)), terms, ACROSS_OFFERED);
+  } else {
+    const pool = latticeOutlines(n, costs, terms.area, 40);
+    // (those the same at each unit, all of them, each with its ends' place costed as the search does)
+    const k = rotationOrder(classes);
+    const placed = (o: Outline): Outline => ({ ...o, cost: o.cost + costs.place!(end, { x: o.pts[end].x - o.pts[0].x, y: o.pts[end].y - o.pts[0].y }) });
+    for (const kk of [2, 3, 6]) if (k % kk === 0) pool.push(...symmetricOutlines(n, kk, costs, terms.area, Infinity).map(placed));
+    outlines = rerank(pool, terms, ACROSS_OFFERED);
+  }
+  const kept = outlines.filter((o) => o.cost < HELD / 2);
+  return kept.length ? kept.map((o) => o.pts) : null;
 }
 
 /** A cyclic peptide's outlines (`outlinesByClass`), the best `OFFERED`. */
@@ -376,8 +515,8 @@ function peptideOutlines(mol: Molecule, ring: readonly number[], rings: readonly
 
 /**
  * Whether a ring is drawn as a crown (`crownOutlines`, `ringStood`): read as one (`ringClass`), and sharing atoms with no other ring
- * but one fused on a side - two neighbours on it (benzo-15-crown-5's benzene). A cryptand's rings, sharing a path, keep the shapes
- * they have.
+ * but one fused on a side - two neighbours on it (benzo-15-crown-5's benzene). A cryptand's rings, sharing a path, are drawn as one
+ * ring and a bridge instead (`acrossOf`).
  */
 export function crownByClass(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[] = mol.rings): boolean {
   if (ring.length < 9 || ringClass(mol, ring) !== "crown") return false;
