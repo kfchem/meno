@@ -31,7 +31,7 @@ describe("a right-click menu's first line", () => {
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set() });
     expect(menuScope(st(), "atom", b)).toEqual({ menu: "kind", thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false });
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab, bc]) });
-    expect(menuScope(st(), "bond", ab)).toMatchObject({ menu: "mixed", count: "3 atoms, 2 bonds", more: true });
+    expect(menuScope(st(), "bond", ab)).toMatchObject({ menu: "parts", count: "3 atoms, 2 bonds", more: true });
   });
 });
 
@@ -54,10 +54,31 @@ describe("which menu a right-click gives (docs/EDITOR-2D.md, *What a right-click
     st().selectPluses([]);
     st().selectCaptions(words);
     expect(menuScope(st(), "caption", words[1])).toMatchObject({ menu: "kind", count: "2 texts" });
-    // (several bonds - and so their atoms - are of two kinds: the menu as it was)
+    // (several bonds alone: the bond's, for them all)
     st().selectCaptions([]);
+    st().setSel({ atoms: new Set(), bonds: new Set([ab, bc]) });
+    expect(menuScope(st(), "bond", bc)).toMatchObject({ menu: "kind", count: "2 bonds" });
+    // (atoms and bonds - less than a whole structure: theirs together, on an atom or a bond of them alike)
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab, bc]) });
-    expect(menuScope(st(), "bond", bc).menu).toBe("mixed");
+    expect(menuScope(st(), "bond", bc).menu).toBe("parts");
+    expect(menuScope(st(), "atom", a).menu).toBe("parts");
+    // (and with a thing of another kind: the menu as it was)
+    st().selectArrows([arrows[0]], true);
+    expect(menuScope(st(), "atom", a).menu).toBe("mixed");
+  });
+
+  it("says words that are a compound's number as a number: 'This number', '2 numbers' - and texts where any is not", () => {
+    const { st } = page();
+    const n = [st().addCaption("1", 0, 0), st().addCaption("2", 5, 0)];
+    const plain = st().addCaption("heat", 10, 0);
+    // (as Number compounds writes them: marked as numbers)
+    const held = () => ({ ...st(), captions: st().captions.map((c) => (n.includes(c.id) ? { ...c, number: true as const } : c)) });
+    st().selectCaptions([n[0]]);
+    expect(menuScope(held(), "caption", n[0])).toMatchObject({ menu: "thing", count: "This number" });
+    st().selectCaptions(n);
+    expect(menuScope(held(), "caption", n[0])).toMatchObject({ menu: "kind", count: "2 numbers" });
+    st().selectCaptions([n[0], plain]);
+    expect(menuScope(held(), "caption", n[0])).toMatchObject({ menu: "kind", count: "2 texts" });
   });
 
   it("is the structure's on an atom or a bond of whole structures selected: 'This structure', '2 structures'", () => {
@@ -109,6 +130,10 @@ describe("the page's menu beside a selection", () => {
     expect(pageScope(st())).toMatchObject({ menu: "selection", count: "1 arrow", more: false });
     st().setSel({ atoms: new Set([a]), bonds: new Set() });
     expect(pageScope(st())).toMatchObject({ menu: "mixed", count: "1 atom, 1 arrow", more: true });
+    // (atoms and bonds, less than a structure: the selection's)
+    st().selectArrows([]);
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set([bc]) });
+    expect(pageScope(st())).toMatchObject({ menu: "selection", count: "2 atoms, 1 bond", more: true });
   });
 
   it("says a bond selected alone as the bond, several as their count, and a bond with its two atoms chosen as both", () => {
@@ -118,11 +143,11 @@ describe("the page's menu beside a selection", () => {
     expect(menuScope(st(), "bond", ab)).toEqual({ menu: "thing", thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false });
     st().toggleBondSel(bc);
     st().toggleBondSel(cd);
-    // (several bonds alone: the menu of a selection as before - bonds are not among the kinds whose several share their own menu)
-    expect(menuScope(st(), "bond", bc)).toEqual({ menu: "mixed", thing: "This bond", count: "3 bonds", more: true, ofKind: "3 bonds", whole: false });
-    // (the bond and its two atoms, each chosen)
+    // (several bonds alone: the bond's menu, for them all)
+    expect(menuScope(st(), "bond", bc)).toEqual({ menu: "kind", thing: "This bond", count: "3 bonds", more: true, ofKind: "3 bonds", whole: false });
+    // (the bond and its two atoms, each chosen: theirs together)
     st().setSel({ atoms: new Set([a, b]), bonds: new Set([ab]) });
-    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "mixed", thing: "This bond", count: "2 atoms, 1 bond", more: true, ofKind: "1 bond", whole: false });
+    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "parts", thing: "This bond", count: "2 atoms, 1 bond", more: true, ofKind: "1 bond", whole: false });
   });
 });
 

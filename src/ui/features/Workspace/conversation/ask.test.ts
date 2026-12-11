@@ -62,9 +62,9 @@ describe("a question answered by a pick", () => {
     expect(toolsFor({ rights: { read: false, propose: true } }).map((t) => t.name)).not.toContain("ask");
   });
 
-  it("has put_structure answer with its atoms' names, in the order the SMILES writes them", async () => {
+  it("has put answer with its atoms' names, in the order the SMILES writes them", async () => {
     const { doc, turn, tools } = page(true);
-    await turn([{ text: "", calls: [{ tool: "put_structure", args: { smiles: "OCC(=O)N" } }] }, { text: "There." }]);
+    await turn([{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "OCC(=O)N" } }] }, { text: "There." }]);
     const put = tools()[0];
     expect(put.ok).toBe(true);
     const { id, atoms } = put.answer as { id: string; atoms: string[] };
@@ -78,9 +78,9 @@ describe("a question answered by a pick", () => {
     expect(atoms.map((a) => el.get(a))).toEqual(["O", "C", "C", "O", "N"]);
   });
 
-  it("returns the atom the person picks, by the name put_structure gave it - and leaves the drawing's history as it was", async () => {
+  it("returns the atom the person picks, by the name put gave it - and leaves the drawing's history as it was", async () => {
     const { doc, store, turn, tools, asked } = page(true);
-    await turn([{ text: "", calls: [{ tool: "put_structure", args: { smiles: "OCC(=O)N" } }] }, { text: "There." }]);
+    await turn([{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "OCC(=O)N" } }] }, { text: "There." }]);
     const { id, atoms } = tools()[0].answer as { id: string; atoms: string[] };
     const depth = doc.history().undoDepth;
     const steps = doc.steps().back.length;
@@ -161,8 +161,9 @@ describe("a question answered by a pick", () => {
 
   it("refuses a question not given as one, a thing not a structure, and a conversation that may not read", async () => {
     const { doc, store, turn, tools } = page();
-    await turn([{ text: "", calls: [{ tool: "ask", args: { id: "structure:1" } }, { tool: "ask", args: { id: "structure:1", question: "x".repeat(QUESTION_MOST + 1) } }, { tool: "ask", args: { id: "arrow:1", question: "Which?" } }] }, { text: "." }]);
-    expect(tools().map((t) => t.answer)).toEqual([NOT_A_QUESTION, NOT_A_QUESTION, NOT_A_STRUCTURE]);
+    await turn([{ text: "", calls: [{ tool: "ask", args: { id: "structure:1" } }, { tool: "ask", args: { id: "structure:1", question: "x".repeat(QUESTION_MOST + 1) } }, { tool: "ask", args: { id: "arrow:1", question: "Which?" } }, { tool: "ask", args: { id: "structure:1", question: "  " } }] }, { text: "." }]);
+    // (its form checked as every command's is, by the table: then what it names, by the question's own check)
+    expect(tools().map((t) => t.answer)).toEqual(['Give "question": {"id": "structure:12", "question": "Which oxygen?"}', `"question" is text of at most ${QUESTION_MOST} characters: {"id": "structure:12", "question": "Which oxygen?"}`, NOT_A_STRUCTURE, NOT_A_QUESTION]);
     doc.edit("may not read", (d) => updateConversation(d, 1, { rights: { read: false } }));
     await turn([askOf("structure:1"), { text: "." }]);
     expect(lastOf(tools())).toMatchObject({ ok: false, answer: "This conversation may not read the page" });

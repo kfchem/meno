@@ -588,20 +588,51 @@ const CAGE_VIEW_MARGIN = 3;
 /** What is laid out again another way: systems drawn alone, flat, as a solid, as one whole solid; and the sugars flat (`sugarChairs`). */
 type Redo = { alone: Set<number>; flat: Set<number>; solid: Set<number>; whole: Set<number>; sugarsFlat?: boolean };
 
-type LaidOut = { out: Layout2D; mol: Molecule; solidToo: number[]; wholeToo: number[]; chairs: number[]; chairFaults: number; ruled: Set<number> };
+type LaidOut = {
+  out: Layout2D;
+  mol: Molecule;
+  solidToo: number[];
+  wholeToo: number[];
+  chairs: number[];
+  chairFaults: number;
+  ruled: Set<number>;
+  /** Ring atoms with one group out that rejoining or untangling opened past 150 degrees (`ringOpener`), where they were not held. */
+  ringsOpened: number[];
+  /** Each piece's drawing chosen, by its first atom: its place among the piece's finalists. */
+  picked: Map<number, number>;
+};
 
+/**
+ * The drawing laid out, and where a ring atom with one group out that rejoining or untangling opened past 150 degrees is still
+ * opened at the end, laid out again with those steps holding such atoms (`ringOpener`) - each piece from the same finalist as
+ * before, so that the drawing faces the way it did - and that kept where it reads as given with no more faults. The steps may
+ * open one on the way where a later step sets it back (kainic acid's C7, its CH2COOH turned 30 degrees to clear a crowding and
+ * set back on its bisector last), and a held step may draw another finalist best that faces the other way (okadaic acid's,
+ * turned over, its chain not turned about C29): which way a drawing faces is not theirs to choose.
+ */
 function laidOut(input: LayoutInput, redo: Redo): LaidOut {
-  try {
-    return laidOutOnce(input, redo);
-  } finally {
-    heldExits.clear();
-    exitLengths.clear();
-  }
+  const once = (held?: ReadonlyMap<number, number>) => {
+    try {
+      return laidOutOnce(input, redo, held);
+    } finally {
+      heldExits.clear();
+      exitLengths.clear();
+    }
+  };
+  const first = once();
+  if (!first.ringsOpened.some((a) => drawnOpened(first.mol, first.out, a))) return first;
+  const held = once(first.picked);
+  return !misread(input, held.mol, held.out).size && drawingFaults(input, held.mol, held.out) <= drawingFaults(input, first.mol, first.out) ? held : first;
 }
 
-function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
+/** `pickedBefore`: each piece's finalist to draw (`picked`), rejoined and untangled with its ring atoms with one group out held (`laidOut`). */
+function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<number, number>): LaidOut {
   // (each bridged system with its rings the smallest set it lies flat from best)
   const mol = drawnRingSets(perceive(input), layoutFlat);
+  // (the ring atoms with one group out rejoining or untangling opened, where they are not held, and each piece's finalist drawn:
+  // `laidOut`)
+  const ringsOpened = new Set<number>();
+  const picked = new Map<number, number>();
   // (the sugars as chairs, where they are drawn so: each unit's system laid out as its chair, held level)
   const chairs = redo.sugarsFlat || input.sugarsFlat ? null : sugarChairs(mol);
   const local = new Map<number, Map<number, Point>>();
@@ -923,7 +954,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         // camphor as it is always drawn, not the other way round)
         // (views as good by the system's own measure go to what hangs from them)
         const views = cageViews.get(i);
-        const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair, lengthsHeld, lengthsHeld);
+        const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair, lengthsHeld, undefined, lengthsHeld);
         const rule = views?.[v].rule;
         if (rule) {
           const pos = restOfGroups(i, piece, done.pos, flipsHere, rule);
@@ -1092,7 +1123,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
     const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
     const tried = amined.some((c) => low(c.pos)) ? amined.filter((c) => low(c.pos)) : amined;
-    let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown };
+    let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
     // worse can be set right to a better drawing)
@@ -1133,18 +1164,19 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const pool = own.some((d) => d.score <= grown.score + 1e-9) ? own : [grown, ...own];
       return pool.sort(bestFirst(mol, piece)).slice(0, piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
     });
+    const opening = pickedBefore ? undefined : ringsOpened;
     const set = finalists
-      .map((cand) => {
-        const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds);
-        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, lengthsHeld);
-        return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored };
+      .map((cand, k) => {
+        const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds, opening);
+        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, opening, lengthsHeld);
+        return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored, k };
       })
       .sort(bestFirst(mol, piece));
     // (each set right to the end - its sugars faced, room made for its
     // H's and names, its fans settled)
     const finish = (cand: (typeof set)[number]) => {
       const { scoreH, scoreFan, scoreRoom } = cand.m;
-      const sugared = faceSugars(mol, piece, cand.pos, scoreH(cand.pos), scoreH, sides);
+      const sugared = faceSugars(mol, piece, cand.pos, scoreH(cand.pos), scoreH, sides, holds);
       // (a cyclic peptide's aromatic side chains laid square, and its side chains that meet turned apart)
       const squaredRings = sideRingsSquare(mol, piece, sugared.pos, sugared.score, scoreH);
       const faced = { ...sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH), m: cand.m, mirrored: cand.mirrored };
@@ -1187,16 +1219,19 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
       for (const [si, rule] of formsOf) if (mol.systems[si].atoms.some((a) => here.has(a))) settled = restOfGroups(si, piece, settled, flipsHere, rule);
-      return { pos: settled, score: scoreH(settled), m: faced.m, mirrored: faced.mirrored, drafted };
+      return { pos: settled, score: scoreH(settled), m: faced.m, mirrored: faced.mirrored, drafted, k: cand.k };
     };
     // (where they differ in what they misstate or in faults, each finished
     // and those with the fewest flaws kept, whatever else they cost - a
     // double bond turned first, then faults - counted on the finished
     // drawing, not the draft: a clash the finishing clears is no fault -
-    // and chosen among as before)
-    let pool = set;
+    // and chosen among as before. Laid out again with its ring atoms held, `laidOut`: the finalist drawn before, whatever the held
+    // steps make of the others)
+    const before = pickedBefore?.get(piece[0]);
+    const again = before == null ? undefined : set.find((c) => c.k === before);
+    let pool = again ? [again] : set;
     const done = new Map<(typeof set)[number], ReturnType<typeof finish>>();
-    if (rules.on && set.some((c) => c.flaws !== set[0].flaws)) {
+    if (!again && rules.on && set.some((c) => c.flaws !== set[0].flaws)) {
       const flaws = set.map((c) => {
         const f = finish(c);
         done.set(c, f);
@@ -1215,7 +1250,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     const tied = pool.filter((c) => c.score <= pool[0].score + 1e-9);
     // (where the rules leave other drawings to choose among than today's choice does, they took part)
     const todayTied = set.filter((c) => c.score <= set[0].score + 1e-9);
-    if (tied.length !== todayTied.length || tied.some((c, k) => c !== todayTied[k])) rules.engaged = true;
+    if (!again && (tied.length !== todayTied.length || tied.some((c, k) => c !== todayTied[k]))) rules.engaged = true;
     const centres = piece.filter((a) => mol.tetra.has(a) && !solid[a]);
     if (tied.length > 1 && centres.length) {
       const each = tied.map(finished);
@@ -1228,6 +1263,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const k = drawn.reduce((b, v, i) => (v < drawn[b] - 1e-9 ? i : b), 0);
       best = each[k];
     } else best = finished(pool[0]);
+    if (best.k != null) picked.set(piece[0], best.k);
     const { lift } = best.m;
     const drafted = best.drafted ?? best.pos;
     // (the blades it was drawn with turned: their depth, and so drawn)
@@ -1544,7 +1580,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
   const wavy = chairs ? [...chairs.values()].flatMap((c) => c.wavy) : [];
   const out: Layout2D = { x, y, depth, solid, bold, toward, dashed, ...stereo, ...(wavy.length ? { wavy } : {}) };
   if (formsOf.size) drawnByForms.set(out, [...formsOf].map(([si, rule]) => ({ atoms: mol.systems[si].atoms, rule })));
-  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled };
+  return { out, mol, solidToo, wholeToo, chairs: chairs ? [...chairs.keys()] : [], chairFaults, ruled, ringsOpened: [...ringsOpened], picked };
 }
 
 /**
@@ -2914,11 +2950,16 @@ function rejoin(
   startScore: number,
   score: (pos: Grown) => number,
   fixed: (atoms: readonly number[]) => boolean = () => false,
+  /** Where given, a ring atom with one group out is not held (`ringOpener`): each one a move taken opens is noted here instead. */
+  opened?: Set<number>,
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
   const here = new Set(piece);
   const order = byMove(mol);
+  // (and no turn that opens a ring atom's one group out past 150 degrees from its ring: `ringOpener` - a chain turned about its ring
+  // atom to clear the rest; or, with `opened`, noted there)
+  const opens = ringOpener(mol, piece);
   const joins = [...mol.bondIndex.entries()]
     .filter(([k, i]) => !mol.ringBonds.has(k) && mol.bonds[i].order === 1)
     .map(([k]) => k.split(",").map(Number) as [number, number])
@@ -2968,6 +3009,7 @@ function rejoin(
               for (const v of beyond) trial.set(v, mirror(trial.get(v)!, p0, p1));
             }
             turnSide(trial, group, trial.get(pivot)!, (t * Math.PI) / 180);
+            if (!opened && opens(pos, trial).length) continue;
             const s = score(trial);
             if (s < current - 1e-6) best.offer(trial, s, { kind: (mirrored ? 2 : 0) + (pivot === from ? 0 : 1), atoms: [from, to], step: turnStep(t) });
           }
@@ -2976,6 +3018,7 @@ function rejoin(
     }
     const found = best.found();
     if (!found) break;
+    for (const a of opened ? opens(pos, found.pos) : []) opened!.add(a);
     pos = found.pos;
     current = found.score;
   }
@@ -3279,6 +3322,8 @@ export function untangle(
   /** Atoms held where they are, a bond to them not stretched either: a group on a sugar's chair, on the chair's place for it. */
   held: ReadonlySet<number> = new Set(),
   branchesHeld = false,
+  /** Where given, a ring atom with one group out is not held (`ringOpener`): each one a move taken opens is noted here instead. */
+  opened?: Set<number>,
   /** Whether no bond is drawn longer: the piece holds a ring drawn with a bridge across it (`drawnAcross`). */
   lengthsHeld = false,
 ): { pos: Grown; score: number } {
@@ -3319,6 +3364,8 @@ export function untangle(
   // the best of every move from the drawing as it stands, a round at a
   // time (`bestMove`)
   const order = byMove(mol);
+  // (nor one that opens a ring atom's one group out past 150 degrees from its ring: `ringOpener` - or, with `opened`, noted there)
+  const opens = ringOpener(mol, piece);
   for (let round = 0; round < MOVE_ROUNDS; round++) {
     const hit = clashing(mol, piece, pos);
     if (!hit.size) break;
@@ -3358,6 +3405,7 @@ export function untangle(
         for (const [key, move] of moves) {
           const trial = new Map(pos);
           move(trial);
+          if (!opened && opens(pos, trial).length) continue;
           const s = judge(trial);
           if (s < current - 1e-6) best.offer(trial, s, key);
         }
@@ -3365,6 +3413,7 @@ export function untangle(
     }
     const found = best.found();
     if (!found) break;
+    for (const a of opened ? opens(pos, found.pos) : []) opened!.add(a);
     pos = found.pos;
     current = found.score;
     if (crossingsOf(bonds, pos) <= crossed) safe = { pos, score: current };
@@ -3376,7 +3425,7 @@ export function untangle(
 /** What a pair of heavy atoms drawn one on the other weighs while `untangle` holds every bond's length, as in the score (`SCORE_WEIGHTS.overlaps`); a pair nearer than 0.75 bond, its share (`nearShortfall`). */
 const NEAR_HELD = 10;
 
-/** How far apart, at most, two bonds of a saturated branch point are drawn by a move (`openedFlat`). */
+/** How far apart, at most, two bonds of a saturated branch point are drawn by a move (`openedFlat`), or of a ring atom with one group out (`ringOpener`). */
 const FLAT_OPEN = rad(150) + 1e-6;
 
 /**
@@ -3385,8 +3434,7 @@ const FLAT_OPEN = rad(150) + 1e-6;
  * across its CH); with four, such a pair with the other two on one side of it (a cross, two straight pairs, is a quaternary atom's
  * own drawing) - or every bond in one half round it (a fan: an isopropyl's methyls 60 degrees apart, both to one side). An atom of
  * a large ring is held the same (microcystin-LR's D-Glu alpha carbon, its COOH once turned 165 degrees off a ring bond). A small
- * ring's atom's bonds are its ring's to set, and a crowded cage may need one opened (bilobalide's C9, turned to clear its
- * tert-butyl).
+ * ring's atom's bonds are its ring's to set; one with one group out is held by `ringOpener`.
  */
 function openedFlat(mol: Molecule, pos: Grown, a: number): boolean {
   if (isMetal(mol.el[a]) || mol.el[a] === "H" || !pos.has(a) || mol.ringsOf[a].some((r) => mol.rings[r].length < MACROCYCLE)) return false;
@@ -3406,6 +3454,68 @@ function openedFlat(mol: Molecule, pos: Grown, a: number): boolean {
       if (sides.every((t) => t > 0) || sides.every((t) => t < 0)) return true;
     }
   return false;
+}
+
+/**
+ * Whether atom `a` is a ring atom with one group out, its bonds kept 150 degrees apart at most by every step after it is placed
+ * (`ringOpener`): in a ring system with no ring of nine or more and none bound to a metal, its bonds single, three of them to
+ * heavy atoms - two in its ring and one out of the ring system. Its bond out belongs on the outward bisector of its ring bonds (IUPAC 2008
+ * GR-4.2.1; at a fusion atom GR-4.2.2): 120 degrees from each on a six-membered ring, 126 on a five-membered one. Turned further,
+ * two of its bonds run nearly straight on and the group reads as part of the ring's outline (an anthracycline's daunosamine
+ * turned round its anomeric carbon to face the way a sugar is drawn, its glycosidic O then straight on from a ring bond).
+ */
+function oneGroupOut(mol: Molecule, a: number): boolean {
+  const s = mol.systemOf[a];
+  if (s < 0 || mol.el[a] === "H" || isMetal(mol.el[a])) return false;
+  if (mol.systems[s].rings.some((r) => mol.rings[r].length >= MACROCYCLE)) return false;
+  // (nor a ring system bound to a metal: a ligand's ring is set about its metal, section 7 - an NHC's N-aryl beside a square
+  // planar Pd)
+  if (mol.systems[s].atoms.some((v) => mol.neighbours[v].some((b) => isMetal(mol.el[b])))) return false;
+  const heavy = mol.neighbours[a].filter((b) => mol.el[b] !== "H");
+  if (heavy.length !== 3 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1 || isMetal(mol.el[b]))) return false;
+  const inRing = heavy.filter((b) => mol.ringBonds.has(a < b ? `${a},${b}` : `${b},${a}`));
+  return inRing.length === 2 && heavy.some((b) => mol.systemOf[b] !== s);
+}
+
+/**
+ * The widest gap round atom `a` between two of its bonds to heavy atoms next to each other, as `pos` draws them: more than 150
+ * degrees where two of them run nearly straight on (a T), more than 180 where all of them lie to one side (a fan).
+ */
+function widestGap(mol: Molecule, pos: Grown, a: number): number {
+  const at = pos.get(a);
+  if (!at) return 0;
+  const ways = mol.neighbours[a]
+    .filter((b) => mol.el[b] !== "H" && pos.has(b))
+    .map((b) => angleOf(sub(pos.get(b)!, at)))
+    .sort((u, v) => u - v);
+  return ways.length < 2 ? 0 : Math.max(...ways.map((w, k) => (k + 1 < ways.length ? ways[k + 1] : ways[0] + 2 * Math.PI) - w));
+}
+
+/**
+ * Whether a move after placement, from the drawing `was` to `now`, opens a ring atom with one group out of `piece` (`oneGroupOut`)
+ * to a gap of more than 150 degrees between two of its bonds next to each other (`widestGap`: two of them nearly straight on, or
+ * all to one side) where it was not so - the rule `openedFlat` keeps for chain atoms, for these ring atoms. Where such atoms are
+ * held (`laidOut`) such a move is not taken, but where it takes away a crossing of bonds that is there: a crowded cage may need one opened (bilobalide's C9, its OH
+ * turned off the groups of the tert-butyl's carbon across the narrow gap between them). Not a sugar's ring atom where the piece
+ * has a macrolide's ring: those sugars are turned to their face and set on their roots by their own steps (`faceSugars`), which
+ * may take a sugar through such a turn on the way.
+ */
+function ringOpener(mol: Molecule, piece: readonly number[]): (was: Grown, now: Grown) => number[] {
+  const macrolide = piece.some((a) => mol.ringsOf[a].some((r) => mol.rings[r].length >= 12));
+  const held = piece.filter((a) => oneGroupOut(mol, a) && !(macrolide && inSugarRing(mol, a)));
+  const here = new Set(piece);
+  const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([a]) => here.has(a));
+  return (was, now) => {
+    const opened = held.filter((a) => widestGap(mol, now, a) > FLAT_OPEN && widestGap(mol, was, a) <= FLAT_OPEN);
+    return opened.length && crossingsOf(bonds, now) >= crossingsOf(bonds, was) ? opened : [];
+  };
+}
+
+/** Whether ring atom `a` is drawn opened past 150 degrees in the finished drawing `out` (`widestGap`). */
+function drawnOpened(mol: Molecule, out: Layout2D, a: number): boolean {
+  const pos: Grown = new Map(mol.neighbours[a].filter((b) => b < out.x.length).map((b) => [b, { x: out.x[b], y: out.y[b] }]));
+  pos.set(a, { x: out.x[a], y: out.y[a] });
+  return widestGap(mol, pos, a) > FLAT_OPEN;
 }
 
 /** How much longer `untangle` draws a bond at a time, and in all at most the last. */
@@ -3577,6 +3687,8 @@ export function roomForHydrogens(
   // the best of every move for every H in the way, from the drawing as it
   // stands, a round at a time (`bestMove`)
   const order = byMove(mol);
+  // (and none that opens a ring atom's one group out past 150 degrees from its ring: `ringOpener`)
+  const opens = ringOpener(mol, piece);
   let pos = start;
   let current = startScore;
   // (the moves made for a label whose H meets another's, and whether one was taken)
@@ -3691,7 +3803,7 @@ export function roomForHydrogens(
       return anglesAt(trial, from, to).some((t, i) => t < Math.min(was[i], rad(120)) - 1e-6 || t > Math.max(was[i], OPENED_TO) + 1e-6) ? 1 : 0;
     };
     const take = (trial: Grown, s: number, key: MoveKey, turned: boolean, from: number, to: number, meet: boolean, ok: () => boolean) => {
-      if (s >= current - 1e-6) return;
+      if (s >= current - 1e-6 || opens(pos, trial).length) return;
       let tier = turned ? bends(trial, from, to) : 0;
       if (tier === 2 && offRule(trial, from) > Math.max(offRule(pos, from), rad(30)) + 1e-6) tier = 3;
       const into = best.slice(tier);
@@ -3837,6 +3949,8 @@ function settleFans(
   // the best turn of any fan from the drawing as it stands, a round at a
   // time (`bestMove`)
   const order = byMove(mol);
+  // (none turned so that the ring atom it hangs from opens past 150 degrees: `ringOpener`)
+  const opens = ringOpener(mol, piece);
   for (let round = 0; round < MOVE_ROUNDS; round++) {
     const crossings = crossingsOf(bonds, pos);
     const best = bestMove(order);
@@ -3845,6 +3959,7 @@ function settleFans(
         if (!t) continue;
         const trial = new Map(pos);
         turnSide(trial, side, trial.get(end)!, (t * Math.PI) / 180);
+        if (opens(pos, trial).length) continue;
         const s = score(trial);
         const key = { kind: 0, atoms: [end, a], step: turnStep(t) };
         if (s < current - 1e-6 && best.wouldTake(s, key) && crossingsOf(bonds, trial) <= crossings) best.offer(trial, s, key);
@@ -4514,7 +4629,9 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
  * clockwise from, the aglycone staying as it is: turned over on one side or
  * the other of its glycosidic O, and swung round that link as far as it
  * must be to clear the rest. No move that crosses bonds is taken. Each
- * round tries every sugar's moves and takes the best (`bestMove`).
+ * round tries every sugar's moves and takes the best (`bestMove`). And a
+ * sugar hung on a ring of a small-ring system (`sugarRoots`) set with its
+ * anomeric carbon's bond to the O on that carbon's bisector.
  */
 function faceSugars(
   mol: Molecule,
@@ -4523,12 +4640,15 @@ function faceSugars(
   startScore: number,
   score: (pos: Grown) => number,
   sides: Map<string, number>,
+  /** Atoms held where they are: a sugar drawn as a chair. */
+  fixed: (atoms: readonly number[]) => boolean = () => false,
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
   const here = new Set(piece);
   const links = sugarLinks(mol).filter(([a]) => here.has(a));
-  if (!links.length) return { pos, score: current };
+  const roots = sugarRoots(mol).filter(([c]) => here.has(c));
+  if (!links.length && !roots.length) return { pos, score: current };
   const bonds = [...mol.bondIndex.keys()]
     .map((k) => k.split(",").map(Number) as [number, number])
     .filter(([a]) => here.has(a));
@@ -4618,6 +4738,23 @@ function faceSugars(
       current = best.score;
     }
   }
+  // And a flat sugar hung by its O on a ring of a small-ring system that is no sugar's (doxorubicin's daunosamine, ouabain's
+  // rhamnose): its anomeric carbon's bond to the O set on its ring bonds' outward bisector, where it lies more than 5 degrees off
+  // (IUPAC 2008 GR-4.2.1), the sugar's ring turned about that carbon, the O staying - not turned over (that is the macrolide's
+  // sugar's), and only where it crosses no more bonds and brings no more atoms near each other than before. The wedge then goes on
+  // that bond and no H is drawn there (IUPAC 2006 ST-1.2.1).
+  const ROOT_SET = rad(5) + 1e-6;
+  for (const [c, o] of roots) {
+    const sugar = sideAtoms(mol, o, c).filter((v) => v !== c);
+    if (!sugar.every((v) => pos.has(v)) || fixed([c, ...sugar])) continue;
+    const off = offRoot(pos, c, o);
+    if (Math.abs(off) <= ROOT_SET) continue;
+    const turned = new Map(pos);
+    turnSide(turned, sugar, turned.get(c)!, off);
+    if (crossingsOf(bonds, turned) > crossingsOf(bonds, pos) || near(turned) > near(pos)) continue;
+    pos = turned;
+    current = score(turned);
+  }
   // Last, each sugar's ring set square on the lattice, as the aglycone's ring is: a step before may have turned it a little to
   // clear something (clarithromycin's cladinose, by its aglycone's methyl), which leaves the angle at the glycosidic O off 120 and
   // the ring askew. The sugar is set back with both roots on their bisectors and 120 degrees at the O - its ring then lies square -
@@ -4679,6 +4816,29 @@ function sugarLinks(mol: Molecule): [number, number][] {
     const [p, q] = mol.neighbours[o];
     if (macro(p) && inSugarRing(mol, q)) out.push([p, o], [o, q]);
     else if (macro(q) && inSugarRing(mol, p)) out.push([q, o], [o, p]);
+  }
+  return out;
+}
+
+/**
+ * Each sugar's anomeric carbon hung by its glycosidic O on a ring atom of a system with no ring of nine or more that is no sugar's
+ * own (an anthracycline's daunosamine, a cardiac glycoside's rhamnose; not a sugar on a sugar, nor on a macrolide): [the anomeric
+ * carbon, the O] - one with one group out (`oneGroupOut`).
+ */
+function sugarRoots(mol: Molecule): [number, number][] {
+  const out: [number, number][] = [];
+  for (let o = 0; o < mol.n; o++) {
+    if (mol.el[o] !== "O" || mol.systemOf[o] >= 0 || mol.neighbours[o].length !== 2) continue;
+    const [p, q] = mol.neighbours[o];
+    for (const [ag, c] of [
+      [p, q],
+      [q, p],
+    ]) {
+      const s = mol.systemOf[ag];
+      if (s < 0 || !inSugarRing(mol, c) || mol.systems[s].atoms.some((v) => inSugarRing(mol, v)) || !oneGroupOut(mol, c)) continue;
+      if (mol.systems[s].rings.some((r) => mol.rings[r].length >= MACROCYCLE)) continue;
+      out.push([c, o]);
+    }
   }
   return out;
 }

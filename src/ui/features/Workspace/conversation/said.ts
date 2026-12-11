@@ -1,53 +1,86 @@
 /** What a conversation's tool calls did, as the exchange says it (ConversationBody): what it is on the page, never how Meno does it. */
 import type { Said, SentPicture, ToolCall } from "./types";
 
-/** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
-export function callSaid(c: ToolCall): string {
-  const a = c.args ?? {};
-  const text = (k: string) => (typeof a[k] === "string" ? (a[k] as string).slice(0, 80) : "");
-  switch (c.tool) {
-    case "ask":
-      return `Asked you to pick an atom: ${text("question")}`;
-    case "list":
-      return "Listed what lies in the frame";
-    case "read":
-      return `Read ${READ_KIND[text("id").split(":")[0]] ?? "a thing"} in the frame`;
-    case "look":
-      return a.names === true ? "Looked at the frame, each atom named" : "Looked at the frame";
-    case "search":
-      return a.how === "holds" ? `Looked for structures holding ${text("smiles")}` : `Looked for ${text("smiles")}`;
-    case "put_structure":
-      return `Put down ${text("smiles")}`;
-    case "put_arrow":
-      return "Put down an arrow";
-    case "put_plus":
-      return 'Put down a "+"';
-    case "put_text":
-      return `Put down a text${text("name") ? `, ${text("name")}` : ""}`;
-    case "add_step":
-      return `Added a step${text("kind") ? `: ${text("kind")}` : ""}`;
-    case "wire":
-      return "Wired a set to a step";
-    case "set_options":
-      return "Set a step's options";
-    case "change":
-      // (a bond drawn anew, or an atom's label written: what it is, never its name)
-      if (text("label")) return `Labelled an atom ${text("label")}`;
-      return Object.prototype.hasOwnProperty.call(DRAWN_SAID, text("drawn")) ? `Drew a bond as ${DRAWN_SAID[text("drawn")]}` : "Changed a drawing where it is";
-    default:
-      return "Asked for something Meno does not do";
-  }
+/** A command's arguments, as a model gives them. */
+type Args = Readonly<Record<string, unknown>>;
+
+/** The tools whose commands are entries of their own, by the argument that says which (conversation/table): `put` by what it puts, `change` by how. */
+export const SELECTOR: Readonly<Record<string, string>> = { put: "what", change: "command" };
+
+/** The table's entry a call is of, by name - "read", "put structure", "change set" - or none, where it names none. */
+export function entryName(c: ToolCall): string | null {
+  const sel = Object.prototype.hasOwnProperty.call(SELECTOR, c.tool) ? SELECTOR[c.tool] : undefined;
+  if (!sel) return c.tool;
+  const v = c.args?.[sel];
+  return typeof v === "string" ? `${c.tool} ${v}` : null;
 }
 
-/** How a bond is drawn, as the exchange says it (`change`'s words, conversation/change). */
+const textOf = (a: Args, k: string) => (typeof a[k] === "string" ? (a[k] as string).slice(0, 80) : "");
+
+/** How a bond is drawn, as the exchange says it (`set`'s words, conversation/change). */
 const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
+
+/** A charge as it is written: +1, -2. */
+const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+/** What a `set` did, said: what it is on the page, never its name. */
+function setSaid(a: Args): string {
+  const own = (k: string) => a[k] !== undefined;
+  if (own("label") && textOf(a, "label")) return `Labelled an atom ${textOf(a, "label")}`;
+  if (own("order") && ["single", "double", "triple"].includes(textOf(a, "order"))) return `Made a bond ${textOf(a, "order")}`;
+  if (own("drawn") && Object.prototype.hasOwnProperty.call(DRAWN_SAID, textOf(a, "drawn"))) return `Drew a bond as ${DRAWN_SAID[textOf(a, "drawn")]}`;
+  if (typeof a.charge === "number" && Number.isInteger(a.charge)) return a.charge === 0 ? "Took an atom's charge away" : `Gave an atom a charge of ${chargeSaid(a.charge)}`;
+  if (a.radical === true) return "Gave an atom an unpaired electron";
+  if (a.radical === false) return "Took an atom's unpaired electron away";
+  if (own("options")) return "Set a step's options";
+  return "Changed a thing where it is";
+}
+
+/**
+ * What each entry of the table did, as the exchange says it (the table's `said`, conversation/table): what it is on the page - never
+ * how Meno does it, nor a tool's or a thing's name. Its call itself is folded below.
+ */
+export const SAID: Readonly<Record<string, (a: Args) => string>> = {
+  list: () => "Listed what lies in the frame",
+  read: (a) => `Read ${READ_KIND[textOf(a, "id").split(":")[0]] ?? "a thing"} in the frame`,
+  search: (a) => (a.how === "holds" ? `Looked for structures holding ${textOf(a, "smiles")}` : `Looked for ${textOf(a, "smiles")}`),
+  look: (a) => (a.names === true ? "Looked at the frame, each atom named" : "Looked at the frame"),
+  ask: (a) => `Asked you to pick an atom: ${textOf(a, "question")}`,
+  "put structure": (a) => `Put down ${textOf(a, "smiles")}`,
+  "put arrow": () => "Put down an arrow",
+  "put plus": () => 'Put down a "+"',
+  "put text": (a) => `Put down a text${textOf(a, "name") ? `, ${textOf(a, "name")}` : ""}`,
+  "put step": (a) => `Added a step${textOf(a, "kind") ? `: ${textOf(a, "kind")}` : ""}`,
+  "put wire": () => "Wired a set to a step",
+  "change set": setSaid,
+};
+
+/** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
+export function callSaid(c: ToolCall): string {
+  const name = entryName(c);
+  return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}) : "Asked for something Meno does not do";
+}
 
 export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
 
+/**
+ * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's
+ * alone (docs/CONVERSATIONS.md, *Seven tools, one table of commands*). Where the form ends a sentence of its own ("Write the label
+ * anew: {...}"), that sentence goes with it.
+ */
+export function refusalSaid(why: string): string {
+  const at = why.indexOf("{");
+  if (at < 0) return why;
+  const before = why.slice(0, at);
+  const sentence = before.lastIndexOf(". ");
+  const kept = (sentence >= 0 ? before.slice(0, sentence) : before).replace(/(?:\s*(?:[:,]|\bas\b))+\s*$/, "").trim();
+  return kept || "Refused";
+}
+
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below. */
 export function answerLine(s: Extract<Said, { by: "tool" }>): string {
-  if (!s.ok) return typeof s.answer === "string" ? s.answer : "Refused";
+  if (!s.ok) return typeof s.answer === "string" ? refusalSaid(s.answer) : "Refused";
   const a = s.answer as Record<string, unknown> | null;
   if (s.tool === "ask" && a) return typeof a.atom === "string" ? "You picked an atom" : "You picked none";
   if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;

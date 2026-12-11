@@ -19,7 +19,7 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { chemistryLine, offerDone, enterDoes, fieldReadings, fieldRows, lookedUpNotAdded, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type QuickAddAsk, type RingTyped } from "./quickAddSmiles";
+import { chemistryLine, offerDone, enterDoes, fieldReadings, fieldRows, lookedUpNotAdded, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type QuickAddAsk, type Refused } from "./quickAddSmiles";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
@@ -269,12 +269,12 @@ export default function QuickAdd({
   onClose,
   anchor,
   typed = false,
-  onRing,
+  onGroup,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
-  /** A ring's size typed in its field, a whole number alone: offered by its name, and drawn on Enter (utils/ringBySize). */
-  onRing?: RingTyped;
+  /** A group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - offered by its name, and drawn on Enter where the field is aimed (utils/quickAddSmiles `groupTyped`). */
+  onGroup?: GroupTyped;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -451,7 +451,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onRing={onRing} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onGroup={onGroup} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -538,7 +538,7 @@ function SmilesField({
   ask,
   onCoordinates,
   onOutput,
-  onRing,
+  onGroup,
 }: {
   width: number;
   open: boolean;
@@ -554,7 +554,7 @@ function SmilesField({
   ask: QuickAddAsk;
   onCoordinates?: (structures: CoordinateStructure[]) => void;
   onOutput?: (text: string) => void;
-  onRing?: RingTyped;
+  onGroup?: GroupTyped;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -569,18 +569,19 @@ function SmilesField({
   const share = useDownloads((d) => (chem.state === "setting-up" ? d[chem.id] : card.phase === "going" && card.plugin ? d[card.plugin.id] : undefined));
   // (what the text reads as - offered only where the dictionary has it: a SMILES alone is drawn as it was - and which is chosen)
   const named = onNamed != null;
-  // (a ring's size - a whole number alone, 3 to 20 - read as a ring by the same reader, named and offered as the dictionary's
-  //  molecules are: a cycloalkane, or a cycloalkyl where it is joined to an atom; refused where an atom it would bond to has no
-  //  room: not offered, and Enter says why - ./quickAddSmiles `fieldReadings`)
-  const { readings, ring, refused: ringNo } = useMemo(() => fieldReadings(text, named, onRing), [text, named, onRing]);
+  // (a group - a ring's size, a group the dictionary has, a SMILES with its "*" - read by the same reader, named and offered as the
+  //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
+  //  draws nothing - ./quickAddSmiles `fieldReadings`)
+  const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup), [text, named, onGroup]);
   // (the plugin that looks names up, where one does; the network's state, for a lookup that cannot go out)
   const finder = onFound ? rolePlugin("names") : undefined;
   const offline = useNetwork((n) => n.offline);
   // (one known not to be added - taken away, or its set-up not done - offered as such: nothing asked of the network for it)
   const finderAway = useReaders((r) => (finder ? r.state[finder.id] === "absent" || r.state[finder.id] === "removing" : false));
-  const lookable = !!finder && text.trim().length > 0 && !ring;
+  // (a group typed is no name to look up)
+  const lookable = !!finder && text.trim().length > 0 && !group && !refused;
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
-  const shown = fieldRows(readings, lookable);
+  const shown = fieldRows(readings, lookable, group);
   const { offered, rows } = shown;
   const [choice, setChoice] = useState(0);
   const at = Math.min(choice, Math.max(0, rows - 1));
@@ -688,10 +689,10 @@ function SmilesField({
       onSubmit={(e) => {
         e.preventDefault();
         const smiles = text.trim();
-        if (!smiles || busy || going || reading.current) return;
-        const does = enterDoes(shown, choice, !!several);
-        if (ringNo) setError(ringNo);
-        else if (does === "ring" && chosen?.as === "ring") onRing!.draw(chosen.size);
+        // (a group refused: nothing drawn - its chip says why)
+        if (!smiles || busy || going || reading.current || refused) return;
+        const does = enterDoes(shown, choice, !!several, group);
+        if (does === "group" && chosen) onGroup!.draw(chosen);
         else if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)], looked!.name);
         else if (does === "look up") lookUp(smiles);
         else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
@@ -760,6 +761,8 @@ function SmilesField({
           }
         />
       </Under>
+      {/* (a group typed that cannot go where the field is aimed: why, in its chip - nothing to choose, and Enter draws nothing) */}
+      <Under shown={!!refused && !several}>{refused && <RefusedChip refused={refused} />}</Under>
       <Under shown={!!several && !!finder}>
         {several && finder && (
           <FoundRows
@@ -932,6 +935,22 @@ export function DrawAs({
   );
 }
 
+/**
+ * A group typed that cannot go where Quick Add's field is aimed, in a chip under the field where its reading would be: what it is
+ * and why not, in Meno's words (./quickAddSmiles `fieldReadings`) - not a choice: quieter than one, and nothing to press.
+ */
+function RefusedChip({ refused }: { refused: Refused }) {
+  return (
+    <div className="flex pt-1">
+      <span role="status" title={`${refused.head} \u00b7 ${refused.why}`} className="h-6 max-w-full truncate rounded-full border border-dashed border-gh-line px-2 text-[11px] leading-6 text-gh-gray">
+        {refused.headIsFormula ? <FormulaText text={refused.head} /> : refused.head}
+        {" \u00b7 "}
+        {refused.why}
+      </span>
+    </div>
+  );
+}
+
 /** A reading's words as `readingParts` has them, a formula's counts set below the line. */
 function ReadingShown({ r }: { r: Reading }) {
   const { head, headIsFormula, formula } = readingParts(r);
@@ -941,7 +960,7 @@ function ReadingShown({ r }: { r: Reading }) {
       {formula && (
         <>
           {" \u00b7 "}
-          <FormulaText text={formula} />
+          <FormulaText text={formula} counts />
         </>
       )}
     </>

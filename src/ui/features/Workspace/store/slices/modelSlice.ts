@@ -28,6 +28,7 @@ import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
 import { useReadings } from "../../../../../lib/calc/readings";
 import type { ImportedScheme, WorkspaceDocument } from "../../document";
+import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
 import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
@@ -249,6 +250,11 @@ export const createModelSlice = (
 
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => {
     doc.edit(name, (d) => ops.placeAtoms(d, moves));
+  },
+
+  joinGroup: (atomId: number, group: GroupStructure) => {
+    // (drawn at true size, and shown as large as the structure it is joined to: utils/trueSize)
+    doc.edit(ops.GROUP_STEP, (d) => editAtTrueSize(d, (t) => ops.joinGroup(t, atomId, group), atomId));
   },
 
   addSolid: (atoms: Omit<Atom, "id">[], bonds: { a: { id: number } | { new: number }; b: { id: number } | { new: number } }[], name: string) => {

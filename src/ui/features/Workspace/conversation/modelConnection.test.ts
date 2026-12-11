@@ -5,7 +5,7 @@ import { consentOf, modelConnection, NOT_READ, REPLY_MS, replyOf, type ModelStep
 
 const plugin = { id: "talker", name: "Talker", roleHosts: { "language-model": ["api.example.com", "files.example.com"] }, roleOptions: {} } as unknown as PythonPlugin;
 
-const request = { told: "Meno's words", said: [{ by: "person" as const, text: "What is this?", at: 1 }], tools: [{ name: "look", does: "looks at the page" }] };
+const request = { told: "Meno's words", said: [{ by: "person" as const, text: "What is this?", at: 1 }], tools: [{ name: "look" as const, does: "looks at the page", takes: { type: "object" as const, properties: { names: { type: "boolean" as const } }, additionalProperties: false as const } }] };
 
 /** Meno's steps as the test has them: whether the person says yes, whether it was allowed before, the worker's answer - and what was done. */
 function steps(o: { yes?: boolean; before?: boolean; running?: boolean; answer?: unknown; parts?: string[]; held?: Promise<void> } = {}) {

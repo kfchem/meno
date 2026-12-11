@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
-import { ringAimOf, ringAtPoint, ringOnAtom, ringOnBond, ringRadius, ringRefused, type RingJoined } from "./ringBySize";
+import { ringAtPoint, ringOnAtom, ringOnBond, ringRadius, joinRefused, type RingJoined } from "./ringBySize";
 import { ringSizeTyped } from "../chem/resolve";
 
 type Pt = { x: number; y: number };
@@ -211,23 +211,7 @@ describe("a ring joined to an atom", () => {
   });
 });
 
-describe("what a ring typed is put on", () => {
-  const six = ring(6);
-  const none = { atoms: new Set<number>(), bonds: new Set<number>() };
-  it("is the one bond or atom selected, else the atom or bond under the pointer, else the pointer's point", () => {
-    // (a bond selected, the pointer over another: the bond selected - the maintainer's rule)
-    expect(ringAimOf({ model: six, hovered: { atomId: null, bondId: 101 }, sel: { atoms: new Set([3, 4]), bonds: new Set([103]) } }, { x: 1, y: 1 })).toEqual({ bond: 103 });
-    expect(ringAimOf({ model: six, hovered: { atomId: 2, bondId: null }, sel: none }, { x: 1, y: 1 })).toEqual({ atom: 2 });
-    expect(ringAimOf({ model: six, hovered: { atomId: null, bondId: 103 }, sel: none }, { x: 1, y: 1 })).toEqual({ bond: 103, pointer: { x: 1, y: 1 } });
-    expect(ringAimOf({ model: six, hovered: { atomId: null, bondId: null }, sel: { atoms: new Set([3, 4]), bonds: new Set([103]) } }, { x: 1, y: 1 })).toEqual({ bond: 103 });
-    expect(ringAimOf({ model: six, hovered: { atomId: null, bondId: null }, sel: { atoms: new Set([5]), bonds: new Set() } }, null)).toEqual({ atom: 5 });
-    // (more than one thing selected: none of them)
-    expect(ringAimOf({ model: six, hovered: { atomId: null, bondId: null }, sel: { atoms: new Set([1, 2, 3]), bonds: new Set([101, 102]) } }, { x: 9, y: 9 })).toEqual({ at: { x: 9, y: 9 } });
-    expect(ringAimOf({ model: six, hovered: { atomId: null, bondId: null }, sel: none }, null)).toBeUndefined();
-  });
-});
-
-describe("ringRefused", () => {
+describe("joinRefused", () => {
   /** An atom `el` at the origin with `n` single bonds out to carbons, and a ring of three joined to it by one new bond. */
   const withBonds = (el: string, n: number, extra: { charge?: number } = {}) => {
     const atoms = [{ id: 1, x: 0, y: 0, el, ...extra }, ...Array.from({ length: n }, (_, k) => ({ id: 2 + k, x: Math.cos(k), y: Math.sin(k), el: "C" }))];
@@ -237,23 +221,23 @@ describe("ringRefused", () => {
   const joinedTo = (id: number) => ({ atoms: [{ x: 5, y: 5 }], bonds: [{ a: { id }, b: { new: 0 } }] });
 
   it("refuses a carbon of four bonds, an O of two, a carbocation of three; takes a carbon of three, an N of two, a metal, an R alone", () => {
-    expect(ringRefused(withBonds("C", 4), joinedTo(1))).toBe("C has no room for another bond");
-    expect(ringRefused(withBonds("O", 2), joinedTo(1))).toBe("O has no room for another bond");
-    expect(ringRefused(withBonds("C", 3, { charge: 1 }), joinedTo(1))).toBe("C has no room for another bond");
-    expect(ringRefused(withBonds("C", 3), joinedTo(1))).toBeNull();
-    expect(ringRefused(withBonds("N", 2), joinedTo(1))).toBeNull();
-    expect(ringRefused(withBonds("Fe", 6), joinedTo(1))).toBeNull();
-    expect(ringRefused(withBonds("R", 0), joinedTo(1))).toBeNull();
+    expect(joinRefused(withBonds("C", 4), joinedTo(1))).toBe("C has no room for another bond");
+    expect(joinRefused(withBonds("O", 2), joinedTo(1))).toBe("O has no room for another bond");
+    expect(joinRefused(withBonds("C", 3, { charge: 1 }), joinedTo(1))).toBe("C has no room for another bond");
+    expect(joinRefused(withBonds("C", 3), joinedTo(1))).toBeNull();
+    expect(joinRefused(withBonds("N", 2), joinedTo(1))).toBeNull();
+    expect(joinRefused(withBonds("Fe", 6), joinedTo(1))).toBeNull();
+    expect(joinRefused(withBonds("R", 0), joinedTo(1))).toBeNull();
   });
 
   it("refuses a group's label already bonded: OMe, Ph", () => {
-    expect(ringRefused(withBonds("OMe", 1), joinedTo(1))).toBe("OMe has no room for another bond");
-    expect(ringRefused(withBonds("Ph", 1), joinedTo(1))).toBe("Ph has no room for another bond");
+    expect(joinRefused(withBonds("OMe", 1), joinedTo(1))).toBe("OMe has no room for another bond");
+    expect(joinRefused(withBonds("Ph", 1), joinedTo(1))).toBe("Ph has no room for another bond");
   });
 
   it("counts each new bond: a carbon of three bonds takes one, not two", () => {
     const two = { atoms: [{ x: 5, y: 5 }, { x: 6, y: 5 }], bonds: [{ a: { id: 1 }, b: { new: 0 } }, { a: { id: 1 }, b: { new: 1 } }] };
-    expect(ringRefused(withBonds("C", 3), two)).toBe("C has no room for another bond");
-    expect(ringRefused(withBonds("C", 2), two)).toBeNull();
+    expect(joinRefused(withBonds("C", 3), two)).toBe("C has no room for another bond");
+    expect(joinRefused(withBonds("C", 2), two)).toBeNull();
   });
 });

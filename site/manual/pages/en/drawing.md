@@ -23,6 +23,8 @@ Or just type a SMILES: the first key opens the SMILES field with it, the rest go
 
 The same field opens by itself in the middle of the view when you press Space twice, quickly, while nothing else has the keys - no field with the caret, no menu open. Type a SMILES or a name there, as in the row's field, and press Enter: the structure is put in the middle of the view. Escape closes the field, and nothing is put down.
 
+The field also takes a group, and puts it on what is selected. Type a label - Ph, OMe, Boc, CO2Et - a ring's size as a number from 3 to 20, or a SMILES with one `*` where the group is attached, such as `*C(=O)C`. Before you press Enter, the group's name and formula are shown under the field: *phenyl · C6H5*. With an atom selected, Enter joins the group to that atom by a new bond; an element's symbol, such as Cl, is joined the same way. With a bond selected, a ring's size fuses that ring on the bond. With nothing selected, the atom or bond under the pointer is taken instead; with nothing there either, the group is put down on its own, with a hydrogen where it would be attached - Ph gives benzene - where you double-clicked, or at the pointer. The group is drawn out as atoms and bonds, not kept as a label. Where it cannot go - on a bond only a ring is fused, and an atom with no room takes nothing more - the field says why under it, and Enter draws nothing. One undo takes the group away.
+
 A structure put down from the field never lies over what is already on the page. Where something is in the way, it goes in the nearest free room, and the view follows it if it lands out of sight. It never goes into a conversation's frame by itself: drag it in when you want the conversation to see it. One undo takes the structure away.
 
 ## A structure by its name {#by-name}
@@ -53,7 +55,7 @@ Point at an atom, and it lights up: what comes next is done to it.
 - Point at a bond and press 1, 2 or 3 to make it single, double or triple. Press 1 again on a single bond for a wedge, again for a hashed wedge, and again for a plain bond; the next wedge then has its narrow end at the other atom. Press 2 again on a double bond to move its second line. A key changes only the bond under the pointer.
 - Double-click a bond to make it double; triple-click it to make it triple. Double-click a double bond to move its second line.
 - Click a bond to turn it: a double or triple bond becomes single; a single bond goes round wedge, hashed wedge, and plain with its other end narrow.
-- Where two bonds of a structure cross, right-click one of them near the crossing and choose *In front* or *Behind*. The bond behind is drawn with a gap where it passes the other. Choose the same item again to take the gap away.
+- Where two bonds of a structure cross, right-click one of them near the crossing, click *Crossing* and choose *In front* or *Behind*. The bond behind is drawn with a gap where it passes the other. *No gap* takes the gap away.
 
 ## Chains and rings {#chains}
 
@@ -61,7 +63,7 @@ Double-click empty space and choose *Chain* from the icons, or choose *Chain fro
 
 - Lead it round a hexagon, back to where it went through, and it closes a six-membered ring.
 - Lead it on round the next hexagon, over the bond the two share, and it closes that ring too: fused rings - naphthalene, phenanthrene - come in one stroke.
-- Rings of other sizes, such as a cyclopentane, are drawn bond by bond.
+- Rings of other sizes, such as a cyclopentane, are drawn bond by bond, or typed by their size in the field ([above](#quick-add)).
 
 ## A chair {#projections}
 
@@ -94,10 +96,10 @@ A label is read as a chemist means it: typed small, tbscl becomes TBSCl, and the
 
 ## Right-click: what an atom or a bond can be {#menus}
 
-Right-click an atom or a bond for what can be done to it: a row of icons, each saying its name as the pointer rests on it, then a list. A menu holds only what acts on what its first line names. A right-click chooses what it is on; the first line says *This atom*, or *3 atoms* when you right-click one of several atoms chosen - the menu is then an atom's, and acts on each of them. Where the whole structure is chosen, its menu is the structure's: *This structure*, or *3 structures*. A choice of several kinds - *3 atoms, 2 bonds* - has a menu of its own. Cut and copy with ⌘X and ⌘C (Ctrl+X and Ctrl+C on Windows), or on the menu of what is chosen.
+Right-click an atom or a bond for what can be done to it: a row of icons, each saying its name as the pointer rests on it, then a list. A menu holds only what acts on what its first line names. A right-click chooses what it is on; the first line says *This atom*, or *3 atoms* when you right-click one of several atoms chosen - the menu is then an atom's, and acts on each of them; several bonds chosen give a bond's menu the same way (*2 bonds*). Atoms and bonds of a structure chosen together - *1 atom, 2 bonds* - give one menu with what acts on all of them: *Charge one up*, *Charge one down*, the bonds' kinds, *Clean up this part*, *Colour…*, *Delete*, *Unpaired electron* and *Magnification*. Where the whole structure is chosen, its menu is the structure's: *This structure*, or *3 structures*. A choice of other kinds together - *3 atoms, 2 arrows* - has a menu of its own. Where a menu offers one of several, such as *Label side*, it is one row saying the one chosen now: click it and the others open under it; click one and the row closes on it. Cut and copy with ⌘X and ⌘C (Ctrl+X and Ctrl+C on Windows), or on the menu of what is chosen.
 
 - An atom: the icons are *Charge one up*, *Charge one down*, *Electron-pushing arrow*, *Fishhook arrow*, *Arrow between atoms*, *Colour…* and *Delete atom*. The list holds *Edit label*, *Label side* (where the label has a side to choose), *Chain from here* (where the atom has room for another bond), *Unpaired electron*, and *Show R/S* where it can be a stereocentre.
-- A bond: the icons are its kinds - *Single bond*, *Double bond*, *Triple bond*, *Wedge*, *Hashed wedge* - then *More kinds of bond*. The icon of the bond's own kind is drawn as the bond lies; press it again to turn a wedge's narrow end to the other atom, or to move a double bond's second line. With several bonds chosen, a kind is set on all of them. *More kinds of bond* opens a second row: *Wavy bond*, *Bold bond*, *Bold dashed bond*, *Dashed bond* and *Dative bond*. *Colour…* and *Delete bond* are last. The list holds *Electron-pushing arrow*, *Fishhook arrow* and *Arrow between atoms*, and *In front* and *Behind* where it crosses another bond.
+- A bond: the icons are its kinds - *Single bond*, *Double bond*, *Triple bond*, *Wedge*, *Hashed wedge* - then *More kinds of bond*. The icon of the bond's own kind is drawn as the bond lies; press it again to turn a wedge's narrow end to the other atom, or to move a double bond's second line. With several bonds chosen, a kind is set on all of them. *More kinds of bond* opens a second row: *Wavy bond*, *Bold bond*, *Bold dashed bond*, *Dashed bond* and *Dative bond*. *Colour…* and *Delete bond* are last. The list holds *Electron-pushing arrow*, *Fishhook arrow* and *Arrow between atoms*, and *Crossing* - *In front*, *Behind* or *No gap* - where it crosses another bond.
 - Inside a ring: *Colour…*, and *Draw as chair* where the ring can be drawn as one ([A chair](#projections)).
 - A structure chosen whole - press and hold it, or draw a box round it: the icons are *Clean up this structure*, *3D structure*, *Colour…*, *Cut*, *Copy* and *Delete structure*. The list holds *Add text*, *Magnification*, *Copy as SMILES*, *Export…*, *Turn over left to right*, *Turn over top to bottom*, *Slide around this*, *Box around this* and *Save as abbreviation…*, and what the structure has besides, such as *Flip chair*. Right-click empty space beside it for the same menu, with *Paste* first.
 
@@ -110,7 +112,7 @@ A curved arrow shows where electrons go: with a full head for a pair, with a hal
 3. Move the pointer with the button up: the arrow follows it to the atom or the bond under it, or to the gap between two atoms where a bond forms.
 4. Click there to put it down. Or, at step 2, press on the atom or bond and drag to where the arrow goes, and let go there.
 
-A click on nothing, or Escape, lets it go. The arrow stays with its atoms as they are moved or cleaned up. Drag its line to bend it; right-click it for *Full head*, *Fishhook (half head)*, *Colour…* and *Delete arrow*, and, where it was bent by hand, *Bend as Meno does*. An arrow from a negative charge has *From the charge* and *From a lone pair*. Reaction arrows are on the page on [slides](slides#arrows).
+A click on nothing, or Escape, lets it go. The arrow stays with its atoms as they are moved or cleaned up. Drag its line to bend it; right-click it for *Full head*, *Fishhook (half head)*, *Colour…* and *Delete arrow*, and, where it was bent by hand, *Bend as Meno does*. An arrow from a negative charge has *From*: *The charge* or *A lone pair*. Reaction arrows are on the page on [slides](slides#arrows).
 
 ## Choosing what to work on {#selecting}
 

@@ -1,21 +1,22 @@
-import { useState } from "react";
-import { WORDS_SIZE_CHIPS, WORDS_SPACINGS } from "../../../lib/chem/captions";
-import { LABEL_TYPEFACES } from "../../../lib/chem/styleFields";
-import TypefacePicker from "../StyleEditor/TypefacePicker";
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { DEFAULT_LABEL_FAMILY } from "../../../lib/chem/labelFonts";
+import { useLabelFonts, useSystemTypefaces, useTypefaces } from "../../fonts/typefaces";
+import MenuChoice from "./MenuChoice";
+import { wordsFontChoices } from "./menuChoices";
 import { useEditor } from "./store";
 import { faceFor, parsePoints, parseSpacing, spacingFor } from "./utils/wordsFont";
 
 const ROUND = (v: number) => String(Math.round(v * 100) / 100);
 
+/** How many typefaces on this computer a word found shows at once: the list under it scrolls for more. */
+const FOUND_MOST = 40;
 
 /**
- * How words on the page are set, inside their menu under its icons
- * (docs/EDITOR-2D.md, *Text*): their size in points - 8, 10, 12, 14, 18 or
- * 24, or any other typed - how far apart their lines are - single, 1.15,
- * one and a half, double, or any other typed - and their typeface, the
- * drawing's or one of their own. Each pressed, or typed and Enter, is
- * given at once, one step, the menu kept open to try another; those they
- * have now are lit, as they change.
+ * How words on the page are set, in their menu after its icons (docs/EDITOR-2D.md, *Text*): their size, line spacing and
+ * typeface, each one row saying what they have now that eases open to choose another - or, under the choices, to type a size
+ * or a spacing and Enter, or to find a typeface on this computer. Each is given at once, one step, the menu kept open to see it
+ * or try another; the rows say the words as they change.
  */
 export default function WordsFont({
   id,
@@ -37,80 +38,110 @@ export default function WordsFont({
   /** Their own typeface; null, the drawing's. */
   onFont: (family: string | null) => void;
 }) {
-  // (as the words are now: each change seen lit as it is given)
+  // (as the words are now: each change said as it is given)
   const c = useEditor((s) => s.captions.find((w) => w.id === id));
   const lines = c?.lines ?? 1;
   const family = c?.font ?? null;
   // (the size they are set at: their own, or the labels')
   const pt = c?.size ?? label;
-  const [typed, setTyped] = useState(() => ROUND(pt));
-  const [spaced, setSpaced] = useState(() => ROUND(lines));
-  const typedPt = parsePoints(typed);
-  const typedOk = typedPt != null;
-  const spacedBy = parseSpacing(spaced);
-  const spacedOk = spacedBy != null;
-  const giveSize = (v: number) => {
-    onSize(v);
-    setTyped(ROUND(v));
-  };
-  const giveLines = (v: number) => {
-    onLines(spacingFor(v));
-    setSpaced(ROUND(v));
-  };
-  const chip = (on: boolean) =>
-    `h-7 min-w-8 px-1.5 rounded-md border text-xs tabular-nums transition-colors duration-150 ease-meno ${on ? "border-accel-base text-accel-base bg-accel-lightbase/40" : "border-gh-line hover:bg-gh-base"}`;
-  const field = (ok: boolean) =>
-    `w-14 h-7 rounded-md border px-2 text-xs text-right text-gh-black tabular-nums outline-none ${ok ? "border-gh-line focus:border-accel-base" : "border-accel-accent"}`;
-  const heading = "block text-[11px] text-gh-gray mb-1";
+  const [size, spacing, typeface] = wordsFontChoices({ pt, lines, family, drawing, onSize, onLines, onFont });
+  const face = family ?? drawing;
+  useTypefaces(face);
+  const state = useLabelFonts((s) => s.state[face]);
   return (
-    <div className="px-2 pb-1 flex flex-col gap-2">
-      <div>
-        <span className={heading}>Size</span>
-        <div role="group" aria-label="Sizes" className="flex items-center gap-1">
-          {WORDS_SIZE_CHIPS.map((v) => (
-            <button key={v} onClick={() => giveSize(v)} className={chip(Math.abs(pt - v) < 1e-6)}>
-              {v}
-            </button>
-          ))}
-          <input
-            aria-label="Size in points"
-            inputMode="decimal"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && typedPt != null) giveSize(typedPt);
-            }}
-            className={`${field(typedOk)} ml-1`}
-          />
-          <span className="text-xs text-gh-gray">pt</span>
-        </div>
-      </div>
-      <div>
-        <span className={heading}>Line spacing</span>
-        <div role="group" aria-label="Line spacings" className="flex items-center gap-1">
-          {WORDS_SPACINGS.map((v) => (
-            <button key={v} onClick={() => giveLines(v)} className={chip(Math.abs(lines - v) < 1e-6)}>
-              {v}
-            </button>
-          ))}
-          <input
-            aria-label="Line spacing"
-            inputMode="decimal"
-            value={spaced}
-            onChange={(e) => setSpaced(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && spacedBy != null) giveLines(spacedBy);
-            }}
-            className={`${field(spacedOk)} ml-1`}
-          />
-          <span className="text-xs text-gh-gray">×</span>
-        </div>
-      </div>
-      <div>
-        <span className={heading}>Typeface</span>
-        {/* (the drawing's first: picked, the words follow the drawing's typeface again) */}
-        <TypefacePicker value={family ?? drawing} suggested={[drawing, ...LABEL_TYPEFACES.filter((f) => f !== drawing)]} label="Typeface" onChange={(f) => onFont(faceFor(f, drawing))} />
-      </div>
+    <>
+      <MenuChoice set={size} more={(shut) => <Typed label="Other size in points" unit="pt" now={pt} read={parsePoints} give={(v) => (onSize(v), shut())} />} />
+      <MenuChoice set={spacing} more={(shut) => <Typed label="Other line spacing" unit="×" now={lines} read={parseSpacing} give={(v) => (onLines(spacingFor(v)), shut())} />} />
+      <MenuChoice
+        set={typeface}
+        note={
+          (state === "missing" || state === "unreadable") && (
+            <div className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-accel-accent whitespace-normal" style={{ width: 0, minWidth: "100%" }}>
+              {state === "missing" ? `Not on this computer: drawn in ${DEFAULT_LABEL_FAMILY}.` : `Its file cannot be read: drawn in ${DEFAULT_LABEL_FAMILY}.`}
+            </div>
+          )
+        }
+        more={(shut) => <FindTypeface shown={typeface.options.map((o) => o.name)} now={face} give={(f) => (onFont(faceFor(f, drawing)), shut())} />}
+      />
+    </>
+  );
+}
+
+/** A value typed, under a set's choices: given with Enter where it reads as one - its box marked where it does not. */
+function Typed({ label, unit, now, read, give }: { label: string; unit: string; now: number; read: (text: string) => number | null; give: (v: number) => void }) {
+  const [typed, setTyped] = useState(() => ROUND(now));
+  const ok = read(typed) != null;
+  return (
+    <div className="h-9 pl-6 pr-3 flex items-center gap-1.5 text-xs text-gh-gray">
+      <span>Other</span>
+      <input
+        aria-label={label}
+        inputMode="decimal"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={(e) => {
+          const v = e.key === "Enter" ? read(typed) : null;
+          if (v != null) give(v);
+        }}
+        className={`ml-auto w-14 h-7 rounded-md border px-2 text-xs text-right text-gh-black tabular-nums outline-none ${ok ? "border-gh-line focus:border-accel-base" : "border-accel-accent"}`}
+      />
+      <span>{unit}</span>
+    </div>
+  );
+}
+
+/** A typeface on this computer found by name, under the ones offered: those that hold what is typed, each in itself; Enter takes the first. */
+function FindTypeface({ shown, now, give }: { shown: readonly string[]; now: string; give: (family: string) => void }) {
+  const [query, setQuery] = useState("");
+  const system = useSystemTypefaces();
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const offered = new Set(shown.map((f) => f.toLowerCase()));
+    return system.filter((f) => !offered.has(f.toLowerCase()) && f.toLowerCase().includes(q)).slice(0, FOUND_MOST);
+  }, [query, shown, system]);
+  return (
+    <div className="pl-6 pr-3 pb-1">
+      <input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Find a typeface"
+        aria-label="Find a typeface"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && found[0]) give(found[0]);
+        }}
+        className="w-full h-7 my-1 rounded-md border border-gh-line px-2 text-xs outline-none focus:border-accel-base"
+      />
+      {/* (the list easing in as a name is typed, and out as it is cleared) */}
+      <AnimatePresence initial={false}>
+        {query.trim() && (
+          <motion.div
+            key="found"
+            role="listbox"
+            aria-label="Typefaces on this computer"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+            className="max-h-40 overflow-auto"
+          >
+            {found.map((f) => (
+              <button
+                key={f}
+                role="option"
+                aria-selected={f === now}
+                onClick={() => give(f)}
+                className={`w-full h-7 px-2 flex items-center text-left whitespace-nowrap rounded-md transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none ${f === now ? "text-accel-base" : "text-gh-black"}`}
+              >
+                <span className="truncate" style={{ fontFamily: `'${f}'` }}>
+                  {f}
+                </span>
+              </button>
+            ))}
+            {found.length === 0 && <div className="px-2 py-1 text-xs text-gh-gray">No typeface matches.</div>}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
