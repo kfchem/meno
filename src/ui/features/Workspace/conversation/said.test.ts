@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs } from "./said";
+import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, refusalSaid } from "./said";
 import { NO_ROOM } from "./change";
 
 describe("what a tool call did, as the exchange says it", () => {
@@ -61,6 +61,22 @@ describe("the exchange's rows", () => {
     expect(answerLine({ by: "tool", tool: "put", ok: false, answer: NO_ROOM, at: 1 })).toBe(NO_ROOM);
   });
 
+});
+
+describe("a refusal, as the person reads it", () => {
+  it("says what was wrong, and leaves the call that works to the model", () => {
+    expect(refusalSaid('Ph is a group: its H\'s and charge are written in its label. Write the label anew: {"command": "set", "id": "atom:1", "label": "..."}')).toBe(
+      "Ph is a group: its H's and charge are written in its label",
+    );
+    expect(refusalSaid('"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}')).toBe('"charge" is a whole number from -15 to 15');
+    expect(refusalSaid('It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}')).toBe('It takes no "at": only "what", "smiles"');
+    expect(refusalSaid('Give its arguments as an object: {"id": "structure:12"}')).toBe("Give its arguments as an object");
+    // (as an older workspace saved it)
+    expect(refusalSaid('Give atom:9\'s label, as the person types one: {"id": "atom:9", "label": "OH"}')).toBe("Give atom:9's label, as the person types one");
+    // (none to leave out: as it is)
+    expect(refusalSaid("There is no such object")).toBe("There is no such object");
+    expect(answerLine({ by: "tool", tool: "change", answer: '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}', ok: false, at: 1 })).toBe('"radical" is true or false');
+  });
 });
 
 describe("what a call found, unfolded", () => {

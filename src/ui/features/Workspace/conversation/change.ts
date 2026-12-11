@@ -352,7 +352,7 @@ export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<stri
         return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
       return { ok: true, plan: { what, atom, label } };
     }
-    if (isGroup(atom)) return { ok: false, why: `${name} stands for ${atom.el}, whose H's and charge are written in its label: write its label anew, {"command": "set", "id": "${name}", "label"}` };
+    if (isGroup(atom)) return { ok: false, why: `${atom.el} is a group: its H's and charge are written in its label. Write the label anew: {"command": "set", "id": "${name}", "label": "..."}` };
     if (what === "charge") {
       const charge = args.charge as number;
       if ((atom.charge ?? 0) === charge) return { ok: false, why: `${name}'s charge is ${charge} already: nothing was changed` };
@@ -411,7 +411,7 @@ function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<
   // (an atom that stands for a group - OMe, CO2H, R - has its H's written in its label: its bond keeps the order the label is written for)
   for (const end of [bond.a, bond.b]) {
     const a = byId.get(end);
-    if (a && isGroup(a)) return { ok: false, why: `${refText({ atom: end })} stands for ${a.el}, whose H's are written in its label: a bond to it keeps its order. Write its label anew first, {"command": "set", "id": "${refText({ atom: end })}", "label"}` };
+    if (a && isGroup(a)) return { ok: false, why: `${a.el} is a group: its H's are written in its label, so a bond to it keeps its order. Write the label anew first: {"command": "set", "id": "${refText({ atom: end })}", "label": "..."}` };
   }
   const patch = bondKindPatchOn(word, bond, page.model.bonds);
   const next = bondUpdated(page, bond.id, patch);

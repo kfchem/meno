@@ -392,6 +392,6 @@ describe("set, known answers", () => {
     expect(pageMoved(before, p.doc.getState(), p.id)).toBe(false);
     // (an atom that stands for a group: its charge and H's written in its label)
     p.store.getState().writeLabel([3], "OMe");
-    expect(setNow(p, { id: "atom:3", charge: -1 })).toEqual({ ok: false, why: 'atom:3 stands for OMe, whose H\'s and charge are written in its label: write its label anew, {"command": "set", "id": "atom:3", "label"}' });
+    expect(setNow(p, { id: "atom:3", charge: -1 })).toEqual({ ok: false, why: 'OMe is a group: its H\'s and charge are written in its label. Write the label anew: {"command": "set", "id": "atom:3", "label": "..."}' });
   });
 });

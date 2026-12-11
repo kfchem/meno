@@ -319,7 +319,7 @@ describe("a conversation changes one bond's order where it is", () => {
     // (an atom that stands for a group: its H's written in its label, its bond's order kept)
     store.getState().writeLabel([6], "OMe");
     const labelled = doc.getState().model;
-    expect(change({ id: "bond:11", order: "double" })).toEqual({ ok: false, why: 'atom:6 stands for OMe, whose H\'s are written in its label: a bond to it keeps its order. Write its label anew first, {"command": "set", "id": "atom:6", "label"}' });
+    expect(change({ id: "bond:11", order: "double" })).toEqual({ ok: false, why: 'OMe is a group: its H\'s are written in its label, so a bond to it keeps its order. Write the label anew first: {"command": "set", "id": "atom:6", "label": "..."}' });
     expect(doc.getState().model).toBe(labelled);
   });
 });

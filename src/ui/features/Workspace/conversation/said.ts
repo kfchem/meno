@@ -64,9 +64,23 @@ export function callSaid(c: ToolCall): string {
 export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
 
+/**
+ * A refusal as the person reads it: what was wrong, without the form that works after it - a call written out, which is the model's
+ * alone (docs/CONVERSATIONS.md, *Seven tools, one table of commands*). Where the form ends a sentence of its own ("Write the label
+ * anew: {...}"), that sentence goes with it.
+ */
+export function refusalSaid(why: string): string {
+  const at = why.indexOf("{");
+  if (at < 0) return why;
+  const before = why.slice(0, at);
+  const sentence = before.lastIndexOf(". ");
+  const kept = (sentence >= 0 ? before.slice(0, sentence) : before).replace(/(?:\s*(?:[:,]|\bas\b))+\s*$/, "").trim();
+  return kept || "Refused";
+}
+
 /** How a tool's answer is shown in the exchange: what came of it, in a line - its data folded below. */
 export function answerLine(s: Extract<Said, { by: "tool" }>): string {
-  if (!s.ok) return typeof s.answer === "string" ? s.answer : "Refused";
+  if (!s.ok) return typeof s.answer === "string" ? refusalSaid(s.answer) : "Refused";
   const a = s.answer as Record<string, unknown> | null;
   if (s.tool === "ask" && a) return typeof a.atom === "string" ? "You picked an atom" : "You picked none";
   if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;

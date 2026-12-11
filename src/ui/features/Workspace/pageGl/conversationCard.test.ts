@@ -56,6 +56,18 @@ describe("a conversation's words as the card's blocks", () => {
     expect(cardBlocks([])).toEqual([]);
   });
 
+  it("says a refusal in words, without the call the model is shown as what works: no JSON on the card", () => {
+    const why = 'Ph is a group: its H\'s and charge are written in its label. Write the label anew: {"command": "set", "id": "atom:1", "label": "..."}';
+    const said: Said[] = [
+      { by: "person", text: "Charge the phenyl", at: 1 },
+      { by: "model", text: "", calls: [{ tool: "change", args: { command: "set", id: "atom:1", charge: 1 } }], at: 2 },
+      { by: "tool", tool: "change", answer: why, ok: false, at: 3 },
+    ];
+    const blocks = cardBlocks(said);
+    expect(blocks[blocks.length - 1]).toEqual<CardBlock>({ kind: "tool", text: "Gave an atom a charge of +1 \u00b7 Ph is a group: its H's and charge are written in its label", failed: true });
+    for (const b of blocks) if ("text" in b) expect(b.text).not.toMatch(/[{}]|"command"|atom:\d/);
+  });
+
   it("lays a reply coming in as it will be laid whole, before that it is working; its latest alone where it is long", () => {
     expect(cardBlocks([], { running: true, heard: "It is:\n- methanol" })).toEqual<CardBlock[]>([
       { kind: "reply", spans: [{ text: "It is:" }] },
