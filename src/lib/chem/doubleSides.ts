@@ -5,7 +5,8 @@
  * After the IUPAC 2008 recommendations for structure diagrams, GR-1.10:
  *
  * - a bond in a ring: inside it - an aromatic ring's as `aromaticSides` shows it; a fusion bond into the ring with more other
- *   double bonds, a six-membered one on a tie (GR-1.10.3 and GR-1.10.4);
+ *   double bonds, a six-membered one on a tie, never a ring of more than eight atoms where a smaller shares it (GR-1.10.3 and
+ *   GR-1.10.4, `aromaticSides` `ringSides`);
  * - more of its neighbours on one side of its line than on the other: that side (GR-1.10.1) - propene's toward the methyl;
  * - as many on each side, all at one end: centred (GR-1.10.2) - a C=O, a C=CH2, an acid's C=O;
  * - as many on each side, at both ends - a trans bond with one group at each end (GR-1.10.3), four groups (GR-1.10.4) - in a

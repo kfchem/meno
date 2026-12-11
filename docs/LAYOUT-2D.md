@@ -1896,7 +1896,17 @@ hand, the same bond after Clean-up, and the first step of its round
   smaller ring (GR-1.10.4). So a fusion bond of a naphthalene skeleton goes
   toward the ring holding the other double bond, and hydrindene's toward
   its six-ring on a tie. A ring's trans double bond, cyclooctene's, goes
-  toward the ring's centre (GR-1.10.3).
+  toward the ring's centre (GR-1.10.3). A macrocycle's bond whose ring
+  centre lies on the bond's own line has no inside, and the chain choice
+  below decides it. Two refinements apply:
+  - A bond of a ring that is aromatic as drawn counts as a double bond,
+    being one in the ring's other form. So the Kekulé structure a fused
+    benzene happens to be written in does not decide the side. An
+    indole's C2=C3 stays in the five-ring when a saturated six-ring
+    shares it, as in yohimbine.
+  - A ring of more than eight atoms takes a bond only where no smaller ring
+    shares it. So a porphyrin's or a corrin's C=N stays in its pyrrole
+    ring, not in the macrocycle.
 - **More groups on one side** of the line through its two atoms: that side
   (GR-1.10.1). Propene's goes toward its methyl, 2-methylbut-2-ene's
   toward its two methyls, and a (Z) bond's toward its two groups.

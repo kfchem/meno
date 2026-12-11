@@ -156,9 +156,13 @@ export function aromaticRingSides(
  * aromatic ring's as `aromaticRingSides` has it, and any other inside the
  * ring it is in - one shared by rings (a fusion bond), the ring with more
  * other double bonds; between rings with as many, a six-membered one, then
- * the smaller (IUPAC 2008, GR-1.10.4). A ring's double bond is drawn inside the ring, however
- * the atoms round it happen to lie: a bridged system's bond, taxol's, is
- * not left outside it by the bonds of the bridge.
+ * the smaller (IUPAC 2008, GR-1.10.4). A bond of a ring aromatic as drawn
+ * counts as a double bond there - it is one in the ring's other form - so
+ * which form a fused benzene is written in does not decide; and a ring of
+ * more than eight atoms, a porphyrin's or a macrocycle's, takes a bond only
+ * where no smaller ring shares it. A ring's double bond is drawn inside the
+ * ring, however the atoms round it happen to lie: a bridged system's bond,
+ * taxol's, is not left outside it by the bonds of the bridge.
  */
 export function ringSides(
   atomCount: number,
@@ -176,7 +180,11 @@ export function ringSides(
   const ringBonds = rings.map((ring) =>
     ring.map((a, i) => bondAt.get(key(a, ring[(i + 1) % ring.length]))!),
   );
-  const doublesIn = ringBonds.map((es) => es.filter((e) => bonds[e]?.order === 2).length);
+  // (a bond of a ring aromatic as drawn is a double bond in the ring's other form: counted as one wherever a ring beside it is weighed)
+  const aromaticBonds = new Set(rings.flatMap((ring, r) => (aromaticRing(ring, bondAt, bonds, elements, charges) ? ringBonds[r] : [])));
+  const doublesIn = ringBonds.map((es) => es.filter((e) => bonds[e]?.order === 2 || aromaticBonds.has(e)).length);
+  const large = (k: number) => (rings[k].length > 8 ? 1 : 0);
+  const six = (k: number) => (rings[k].length === 6 ? 1 : 0);
   // the rings each bond is in, in their order
   const ringsOf = new Map<number, number[]>();
   ringBonds.forEach((es, r) => {
@@ -190,12 +198,13 @@ export function ringSides(
     if (b.order !== 2 || out.has(e)) return;
     let best = -1;
     (ringsOf.get(e) ?? []).forEach((r) => {
-      // (more double bonds of its own first; then a six-membered ring; then the smaller)
-      const six = (k: number) => (rings[k].length === 6 ? 1 : 0);
+      // (a ring of eight atoms or fewer before a larger; then more double bonds of its own; then a six-membered ring; then the smaller)
       if (
         best < 0 ||
-        doublesIn[r] > doublesIn[best] ||
-        (doublesIn[r] === doublesIn[best] && (six(r) > six(best) || (six(r) === six(best) && rings[r].length < rings[best].length)))
+        large(r) < large(best) ||
+        (large(r) === large(best) &&
+          (doublesIn[r] > doublesIn[best] ||
+            (doublesIn[r] === doublesIn[best] && (six(r) > six(best) || (six(r) === six(best) && rings[r].length < rings[best].length)))))
       ) {
         best = r;
       }
