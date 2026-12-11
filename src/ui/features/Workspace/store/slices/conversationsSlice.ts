@@ -139,7 +139,18 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       try {
         // (asked from a card left scrolled up: it goes to its latest, where the question and what follows are)
         doc.amend((d) => scrolledConversation(d, id, null));
-        turn = await runTurn({ doc, calls: get(), id, words, connection, turn: `${Date.now()}`, stop: () => !!get().talking[id]?.stop, heard });
+        turn = await runTurn({
+          doc,
+          calls: get(),
+          id,
+          words,
+          connection,
+          turn: `${Date.now()}`,
+          stop: () => !!get().talking[id]?.stop,
+          heard,
+          // (a picture of its scope on Export's path, the page as it is then: conversation/look)
+          look: async (scope, names) => (await import("../../conversation/look")).lookAt(get(), scope, names),
+        });
       } finally {
         live.delete(id);
         heard("");

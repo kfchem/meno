@@ -47,7 +47,7 @@ import { FAILURE_WORDS, UNREAD_SAID } from "./workflow/failures";
 import { skeletonWhy } from "../../../lib/chem/skeleton";
 import { picturedValues } from "./utils/measure3d";
 import { valueChipReach } from "./pageGl/valueChip";
-import { MARK_SCALE, STEREO_GAP, stereoPictureItems, stereoTextItem } from "./chem/marks";
+import { MARK_SCALE, STEREO_GAP, atomNameItems, stereoPictureItems, stereoTextItem } from "./chem/marks";
 import { stereoShownOf } from "./document";
 import { COLORS } from "../../theme/colors";
 import { style3dOf } from "./style3dOf";
@@ -655,7 +655,11 @@ export function exportPxPerWorld(style: DrawingStyle): number {
  * hidden, its bond orders not known: `notePictureMarks`); true, the default,
  * writes it.
  */
-export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks">> & { notes?: boolean };
+/**
+ * What a picture of the drawing takes of the page's state besides the drawing. `names`: each atom's name drawn beside it, as its
+ * number (chem/marks `atomNameItems`) - what a conversation sees of its frame (conversation/look), never a picture the person takes.
+ */
+export type PictureState = Pick<EditorState, "aromaticEnabled" | "aromaticRings"> & Partial<Pick<EditorState, "docStyle3d" | "shownMarks">> & { notes?: boolean; names?: boolean };
 
 /**
  * The drawing exactly as the canvas lays it out, at the style's own size,
@@ -916,6 +920,22 @@ export function drawingLayout(
       ys.push(t.y - box.bottom - h, t.y + box.top + h);
     }
     take(xs, ys);
+  }
+  // (each atom's name, as its number, where asked - over all else, clear of it - in Meno's own colour on a white halo: a
+  //  conversation's look alone)
+  if (aromatic.names) {
+    const names = atomNameItems({ atoms, model, texts: [...layout.texts, ...(layout.solidsTexts ?? [])], opts }).map((t) => ({ ...t, color: COLORS.base, halo: COLORS.background }));
+    const nameSet = labelSetOf(opts);
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const t of names) {
+      const box = labelBox(t, t.fontPx, nameSet);
+      const h = HALO_EMS * t.fontPx;
+      xs.push(t.x - box.left - h, t.x + box.right + h);
+      ys.push(t.y - box.bottom - h, t.y + box.top + h);
+    }
+    if (names.length) take(xs, ys);
+    layout.texts.push(...names);
   }
   return { layout, opts, reach };
 }
