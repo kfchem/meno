@@ -1506,3 +1506,83 @@ describe("an axis's end asked whether it is a pyramid of three, its bonds by a K
     expect(drawn("n1(cccc1)-c1ccccc1C", 0, 1).axes).toHaveLength(1);
   });
 });
+
+describe("an amide's N-C(=O) bond, drawn: an axis only where a wedge and hashes are both drawn at its ends", () => {
+  /**
+   * N-Ethyl-N-methylacetamide drawn flat, its C(=O) 0 and its N 3 across the page: the C's O 1 above and methyl 2 below, the N's
+   * methyl 4 above and CH2 5 below (its CH3 6 beyond). Each mark a bond out of `narrow` to `to`, a wedge (up) or hashes (down).
+   */
+  const amide = (marks: [number, number, "up" | "down"][]) => {
+    const atoms: DrawnAtom[] = [
+      { x: 0, y: 0, hs: 0, el: "C" },
+      { x: -0.5, y: 0.866, hs: 0, el: "O" },
+      { x: -0.5, y: -0.866, hs: 3, el: "C" },
+      { x: 1, y: 0, hs: 0, el: "N" },
+      { x: 1.5, y: 0.866, hs: 3, el: "C" },
+      { x: 1.5, y: -0.866, hs: 2, el: "C" },
+      { x: 2.5, y: -0.866, hs: 3, el: "C" },
+    ];
+    const bonds: DrawnBond[] = (
+      [
+        [0, 1, 2],
+        [0, 2, 1],
+        [0, 3, 1],
+        [3, 4, 1],
+        [3, 5, 1],
+        [5, 6, 1],
+      ] as const
+    ).map(([a, b, order]) => {
+      const m = marks.find(([n, to]) => (n === a && to === b) || (n === b && to === a));
+      return { a, b, order, ...(m ? { wedge: { narrow: m[0], stereo: m[2] } } : {}) };
+    });
+    return core(atoms, bonds).axes;
+  };
+
+  it("reads none from one mark at an end, nor from wedges alone", () => {
+    expect(amide([[3, 4, "up"]])).toEqual([]);
+    expect(amide([[3, 5, "down"]])).toEqual([]);
+    expect(amide([[0, 2, "up"]])).toEqual([]);
+    expect(amide([
+      [3, 4, "up"],
+      [0, 2, "up"],
+    ])).toEqual([]);
+  });
+
+  it("reads one from a wedge and hashes at its ends, with the sense they state", () => {
+    // (hand-derived: the N's methyl out of the page, its O in it - the torsion methyl-N-C-O from (1.5, 0.87, 1) to (-0.5, 0.87, 0)
+    //  is +49 degrees; the CH2 out of the page, the methyl in it, -49)
+    expect(amide([
+      [3, 4, "up"],
+      [3, 5, "down"],
+    ])).toEqual([{ atoms: [3, 0], refs: [4, 1], sense: 1 }]);
+    expect(amide([
+      [3, 4, "down"],
+      [3, 5, "up"],
+    ])).toEqual([{ atoms: [3, 0], refs: [4, 1], sense: -1 }]);
+    // (one at each end: the N's CH2 out of the page, and the C's methyl behind it so its O out of the page - one sense, -1)
+    expect(amide([
+      [3, 5, "up"],
+      [0, 2, "down"],
+    ])).toEqual([{ atoms: [0, 3], refs: [1, 4], sense: -1 }]);
+  });
+
+  it("reads none where its marks state the two senses", () => {
+    expect(amide([
+      [3, 4, "up"],
+      [0, 2, "down"],
+    ])).toEqual([]);
+  });
+
+  it("still reads an anilide's N-aryl axis from one wedge at its N, as before - and none about its N-C(=O) bond", () => {
+    // (N-methyl-N-(2-methylphenyl)acetamide laid out by the engine, wedged from its N 3 to its methyl 4: the N's bond to the aryl, 3-5)
+    const smiles = "CC(=O)N(C)c1ccccc1C";
+    const read = readSmiles(smiles);
+    const l = layout2D(fromSmiles(smiles));
+    const atoms: DrawnAtom[] = read.atoms.map((a, i) => ({ x: l.x[i], y: l.y[i], el: a.el, hs: a.hs ?? 0 }));
+    const bonds: DrawnBond[] = read.bonds.map((b) =>
+      (b.a1 === 3 && b.a2 === 4) || (b.a1 === 4 && b.a2 === 3) ? { a: b.a1, b: b.a2, order: b.order, wedge: { narrow: 3, stereo: "up" as const } } : { a: b.a1, b: b.a2, order: b.order },
+    );
+    const axes = core(atoms, bonds).axes;
+    expect(axes.map((x) => [...x.atoms].sort((p, q) => p - q))).toEqual([[3, 5]]);
+  });
+});

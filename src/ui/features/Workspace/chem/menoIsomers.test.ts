@@ -8,7 +8,7 @@ import { NOT_COUNTED_JOINED } from "../../../../lib/chem/isomers";
 import { v2000 } from "../../../../lib/chem/testdata/v2000";
 import type { ChemClient } from "../../../../lib/roles/client";
 import { asGiven, axesSent, blocksRead, isomersByMeno, leftByMeno } from "./menoIsomers";
-import { biarylWedged } from "./testdata/axesDrawn";
+import { azahomocubaneCbz, biarylWedged } from "./testdata/axesDrawn";
 import { drawnFromSmiles } from "./testdata/identityCases";
 import { isomersOf } from "../../../../lib/chem/isomers";
 
@@ -136,6 +136,9 @@ describe("the axes a drawing states, sent beside it to the plugin that makes it 
 
   it("is none where the drawing states none - and nothing is sent", () => {
     expect(axesSent(blocksRead([block("CC(O)CC")]))).toEqual({});
+    // (N-Cbz-9-azahomocubane wedged from its N into the cage: the wedge is the cage's, and the carbamate's N-C(=O) no axis)
+    expect(axesSent(blocksRead([azahomocubaneCbz(true)]))).toEqual({});
+    expect(axesSent(blocksRead([azahomocubaneCbz(false)]))).toEqual({});
     expect(axesSent(null)).toEqual({});
   });
 

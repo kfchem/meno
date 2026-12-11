@@ -74,3 +74,70 @@ export function biarylWedged(wedge: 1 | 6): string {
   ];
   return molblock("biaryl", atoms, bonds);
 }
+
+/**
+ * Benzyl 9-azahomocubane-9-carboxylate (N-Cbz-9-azahomocubane) drawn by hand
+ * as a chemist draws it: the cube as two offset squares, the N above its
+ * front top-left corner, bridging it and the back top-left one (their edge
+ * left out), wedged from the N to the front corner, narrow at the N (`wedge`
+ * true), and the Cbz on the N to its upper left. Atoms: the cube's corners
+ * 0-7, the N 8, the carbamate's C 9, its C=O O 10. The wedge at the N is
+ * about the cage; the N-C(=O) bond's axis is not drawn.
+ */
+export function azahomocubaneCbz(wedge: boolean): string {
+  const corners: Atom[] = [
+    ["C", 0, 0],
+    ["C", 1, 0],
+    ["C", 0, -1.04],
+    ["C", 1, -1.04],
+    ["C", 0.48, 0.46],
+    ["C", 1.5, 0.46],
+    ["C", 0.49, -0.58],
+    ["C", 1.5, -0.58],
+  ];
+  // (the cube's edges but the front top-left to back top-left one, 0-4, which the N is put into)
+  const edges: Bond[] = [
+    [0, 1, 1],
+    [1, 3, 1],
+    [3, 2, 1],
+    [2, 0, 1],
+    [4, 5, 1],
+    [5, 7, 1],
+    [7, 6, 1],
+    [6, 4, 1],
+    [1, 5, 1],
+    [2, 6, 1],
+    [3, 7, 1],
+  ];
+  const [nx, ny] = [-0.5, 0.83];
+  const at = (dx: number, dy: number): [number, number] => [nx + dx, ny + dy];
+  const ring: [number, number][] = [
+    [0, 0],
+    [-0.87, 0.5],
+    [-1.73, 0],
+    [-1.73, -1],
+    [-0.87, -1.5],
+    [0, -1],
+  ];
+  const atoms: Atom[] = [
+    ...corners,
+    ["N", nx, ny],
+    ["C", ...at(-0.87, 0.5)],
+    ["O", ...at(-0.87, 1.5)],
+    ["O", ...at(-1.73, 0)],
+    ["C", ...at(-2.6, 0.5)],
+    ...ring.map(([dx, dy]): Atom => ["C", ...at(-3.46 + dx, dy)]),
+  ];
+  const bonds: Bond[] = [
+    ...edges,
+    [8, 0, 1, wedge ? 1 : 0],
+    [8, 4, 1],
+    [8, 9, 1],
+    [9, 10, 2],
+    [9, 11, 1],
+    [11, 12, 1],
+    [12, 13, 1],
+    ...ring.map((_, k): Bond => [13 + k, 13 + ((k + 1) % 6), k % 2 === 0 ? 2 : 1]),
+  ];
+  return molblock("azahomocubane", atoms, bonds);
+}
