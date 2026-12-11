@@ -222,8 +222,27 @@ they hang from.
   of that side pointing out, and a double bond keeps its cis or trans. An
   odd ring is drawn one atom shorter on the lattice and closed by bending
   at four atoms, a proline's N or alpha carbon first, then a bare atom,
-  then a C=O's carbon, the rest at 120 degrees. The three best outlines
-  are each grown and the drawing that reads best kept. A ring that shares
+  then a C=O's carbon, the rest at 120 degrees. The four go wherever they
+  leave the fewest of the ring's bonds off the grid, each run between two
+  of them set back on it as far as it can be: often a short stretch eased
+  together, not four bends spread round the ring that turn most of it
+  off. Four bends can never all lie within 108 to 135 degrees on an odd
+  ring - they share the 60 degrees the one atom left out owes, and only
+  four at 135 add up, which do not close - so one or two lie a few degrees
+  outside, never more than eight where a closure can keep them so near.
+  Where the outlines offered include one that four bends close only
+  pressed to that limit, a bend of 100 degrees, each lattice ring offered
+  is closed at five atoms instead wherever five keep every angle within
+  108 to 135 - five can share what the atom left out owes, each turning
+  45 to 72 degrees - and the pressed one is left out where another keeps
+  the ring's groups and C=O pointing out as well (microcystin-LR: five
+  bends, from 127 to 135 degrees). Rings that four bends close short of
+  that keep their four, and so does one whose five bends would turn a
+  group into the ring (teixobactin: two of its C=O).
+  An atom a tail leaves from is kept off the bends, its ring bonds on the
+  lattice, and outlines that send the tail out sideways, not up or down,
+  are offered first. The three best outlines are each grown and the
+  drawing that reads best kept. A ring that shares
   three atoms or more with another of nine or more (alpha-amanitin's,
   romidepsin's) keeps the shapes it has and the steps every ring has, as
   do crowns, macrolides and the rest.
@@ -878,8 +897,8 @@ ring holds it only where it already lies on the lattice, each of its bonds
 within half a degree of it. One whose ring is drawn by its class
 (section 2, *A macrocycle by its class*) is turned by its tail's bonds
 alone - its main chain's longest stretch on no ring - since an odd ring is
-closed off the lattice along two of its runs and the tail may leave it
-from one that is on. One with no tail is turned a multiple of 30 degrees
+closed off the lattice along some of its runs and the tail leaves it from
+one that is on. One with no tail is turned a multiple of 30 degrees
 to lay its ring's long axis level (`engine.ts` `ringLevelled`), its bonds
 staying on the lattice. The tail is laid on from the ring along the
 line the ring sends it, so a ring off the lattice would hold the tail off
