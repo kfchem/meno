@@ -231,8 +231,8 @@ they hang from.
   so that its symmetry shows, by one general rule and no templates
   (`engine.ts` `symmetryShown`, `symmetryCopied`). Two parts alike - the
   far sides of two single bonds outside any ring, eight heavy atoms or
-  more each, the same atoms, bonds and configurations, together no more
-  than half the molecule: actinomycin D's two lactones, the two aryls on
+  more each, the same atoms, bonds and configurations, each no more than
+  half the molecule: actinomycin D's two lactones, the two aryls on
   an NHC - are drawn as each other's mirror image in the line halfway
   between the bonds they hang by, where the rest is drawn symmetric about
   that line; or as each other's copy turned half round that point, where
@@ -245,8 +245,8 @@ they hang from.
   and beauvericin's three repeats - whose ring is already drawn the same
   at each turn or mirror the molecule allows has the groups hung on it
   drawn the same at each repeat, copied from the one drawn best. None of
-  this is taken where it would cross a bond, bring atoms nearer than they
-  were, open an atom's three bonds to more than 150 degrees or fold them,
+  this is taken where it would cross more bonds, bring more atoms near
+  each other, open an atom's bonds to more than 150 degrees or fold them,
   add a fault, crowd a label, or turn a double bond's cis or trans; the
   wedges are chosen afresh from each centre's configuration, so a
   mirrored part's are its mirror image's. A ring of sugars (a
