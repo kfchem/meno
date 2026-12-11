@@ -171,6 +171,11 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           // (a picture of its scope on Export's path, the page as it is then: conversation/look)
           look: async (scope, names) => (await import("../../conversation/look")).lookAt(get(), scope, names),
           made: (soFar) => talk(id, shownOf(soFar)),
+          // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
+          selected: () => {
+            const st = get();
+            return { atoms: st.sel.atoms, bonds: st.sel.bonds, arrows: st.selArrows, pluses: st.selPluses, captions: st.selCaptions, texts: st.selTexts, pictures: st.selPictures, pdfs: st.selPdfs, molecules: st.sel3d, sets: st.selFlow.sets, steps: st.selFlow.steps };
+          },
         });
       } finally {
         live.delete(id);

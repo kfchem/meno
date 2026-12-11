@@ -175,9 +175,31 @@ export function changesCounted(was: Page, now: Page): string {
   ];
   const added = [...some(newAtoms, "atom", "atoms"), ...some(newBonds, "bond", "bonds"), ...some(gone(now.steps, was.steps).length, "step", "steps"), ...some(gone(now.sets, was.sets).length, "set", "sets")];
   const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));
+  // (what is drawn in another colour, or highlighted otherwise - an atom, a bond, an arrow of any kind, words: a colour alone, never
+  //  counted as changed besides)
+  const kept = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => {
+    const by = new Map((a ?? []).map((x) => [x.id, x]));
+    return (b ?? []).flatMap((x) => (by.has(x.id) ? [[by.get(x.id)!, x] as const] : []));
+  };
+  const differs = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined, of: (x: T) => unknown) => kept(a, b).filter(([p, q]) => JSON.stringify(of(p) ?? null) !== JSON.stringify(of(q) ?? null));
+  const inkOf = (c: NonNullable<Page["captions"]>[number]) => (c.marks ?? []).map((m) => [m.from, m.to, m.color ?? null]).filter((m) => m[2] !== null);
+  const coloured = [
+    ...some(differs(was.model.atoms, now.model.atoms, (a) => a.color).length, "atom", "atoms"),
+    ...some(differs(was.model.bonds, now.model.bonds, (b) => b.color).length, "bond", "bonds"),
+    ...some(differs(was.arrows, now.arrows, (a) => a.color).length, "arrow", "arrows"),
+    ...relationsBy(differs(was.relations, now.relations, (r) => r.color).map(([, r]) => r)),
+    ...(differs(was.captions, now.captions, inkOf).some(([p, q]) => p.text === q.text) ? ["words"] : []),
+  ];
+  const highlighted = [...some(differs(was.model.atoms, now.model.atoms, (a) => a.highlight).length, "atom", "atoms"), ...some(differs(was.model.bonds, now.model.bonds, (b) => b.highlight).length, "bond", "bonds")];
+  // (an arrow's form - its kind, heads, dashes, line - and an arrow between atoms' or an electron arrow's heads and dashes: never where
+  //  it lies or how it bends, a move's)
+  const formOf = (a: NonNullable<Page["arrows"]>[number]) => [a.kind ?? null, a.heads ?? null, a.full ?? null, a.dash ?? null, a.weight ?? null];
+  const relationFormOf = (r: NonNullable<Page["relations"]>[number]) => [r.shape?.heads ?? null, r.shape?.head ?? null, r.shape?.dash ?? null, r.shape?.half ?? null];
   const changed = [
     ...some(changedAtoms, "atom", "atoms"),
     ...some(changedBonds, "bond", "bonds"),
+    ...some(differs(was.arrows, now.arrows, formOf).length, "arrow", "arrows"),
+    ...relationsBy(differs(was.relations, now.relations, relationFormOf).map(([, r]) => r)),
     ...((now.captions ?? []).some((c) => {
       const w = (was.captions ?? []).find((x) => x.id === c.id);
       return w && w.text !== c.text;
@@ -189,6 +211,8 @@ export function changesCounted(was: Page, now: Page): string {
   const wired = gone(now.wires, was.wires).length;
   const clauses = [
     ...(changed.length ? [`changed ${listed(changed)}`] : []),
+    ...(coloured.length ? [`coloured ${listed(coloured)}`] : []),
+    ...(highlighted.length ? [`highlighted ${listed(highlighted)}`] : []),
     ...(put.length ? [`put down ${listed(put)}`] : []),
     ...(added.length ? [`added ${listed(added)}`] : []),
     ...(wired ? [`wired ${wired === 1 ? "a set to a step" : `${wired} sets to steps`}`] : []),

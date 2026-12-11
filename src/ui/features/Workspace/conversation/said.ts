@@ -23,6 +23,12 @@ const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a we
 /** A charge as it is written: +1, -2. */
 const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
+/** A thing a `set` is set on, by its name's kind, as the exchange says it. */
+const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "an arrow", relation: "an arrow", caption: "words" };
+
+/** A reaction arrow's kind, as the exchange says what one was made. */
+const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow", equilibrium: "an equilibrium arrow", retrosynthetic: "a retrosynthetic arrow", "no reaction": "a no-reaction arrow" };
+
 /** What a `set` did, said: what it is on the page, never its name. */
 function setSaid(a: Args): string {
   const own = (k: string) => a[k] !== undefined;
@@ -33,6 +39,17 @@ function setSaid(a: Args): string {
   if (a.radical === true) return "Gave an atom an unpaired electron";
   if (a.radical === false) return "Took an atom's unpaired electron away";
   if (own("options")) return "Set a step's options";
+  const thing = THING_SAID[textOf(a, "id").split(":")[0]] ?? "a thing";
+  const its = thing === "words" ? "the words'" : `${thing.replace(/^an? /, "the ")}'s`;
+  if (own("colour")) return textOf(a, "colour").toLowerCase() === "none" ? `Took ${its} colour away` : `Coloured ${thing}`;
+  if (own("highlight")) return textOf(a, "highlight").toLowerCase() === "none" ? `Took ${its} highlight away` : `Highlighted ${thing}`;
+  if (own("kind") && Object.prototype.hasOwnProperty.call(KIND_SAID, textOf(a, "kind"))) return `Made an arrow ${KIND_SAID[textOf(a, "kind")]}`;
+  if (own("heads")) return "Changed an arrow's heads";
+  if (own("head")) return a.head === "fishhook" ? "Gave an arrow a fishhook" : "Changed an arrow's head";
+  if (own("line") && textOf(a, "line")) return `Made an arrow's line ${textOf(a, "line")}`;
+  if (a.dash === true) return "Dashed an arrow's line";
+  if (a.dash === false) return "Made an arrow's line whole";
+  if (own("text") && textOf(a, "text")) return `Wrote the words anew: ${textOf(a, "text")}`;
   return "Changed a thing where it is";
 }
 
@@ -86,10 +103,14 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "put text": (a) => `Put down a text${textOf(a, "name") ? `, ${textOf(a, "name")}` : ""}`,
   "put step": (a) => `Added a step${textOf(a, "kind") ? `: ${textOf(a, "kind")}` : ""}`,
   "put wire": () => "Wired a set to a step",
+  "put arrow between atoms": () => "Drew an arrow between atoms",
+  "put electron arrow": (a) => (a.head === "fishhook" ? "Drew an electron arrow, a fishhook" : "Drew an electron arrow"),
+  "put words": (a) => (textOf(a, "text") ? `Wrote words: ${textOf(a, "text")}` : "Wrote words"),
   "change set": setSaid,
   "change delete": (a) => (namesCounted(a.ids) ? `Deleted ${namesCounted(a.ids)}` : "Deleted things in the frame"),
   "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),
   "change turn": turnSaid,
+  "change number": () => "Numbered the compounds",
 };
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
@@ -98,7 +119,7 @@ export function callSaid(c: ToolCall): string {
   return name && Object.prototype.hasOwnProperty.call(SAID, name) ? SAID[name](c.args ?? {}) : "Asked for something Meno does not do";
 }
 
-export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
+export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", relation: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
 
 /**

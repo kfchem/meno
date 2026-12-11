@@ -30,6 +30,23 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "atom:3", radical: true })).toBe("Gave an atom an unpaired electron");
     expect(set({ id: "atom:3", radical: false })).toBe("Took an atom's unpaired electron away");
     expect(set({ id: "step:3", options: { window: 7 } })).toBe("Set a step's options");
+    // (a mark's: its colour, its highlight, an arrow's form, words written anew)
+    expect(set({ id: "atom:11", colour: "#1f5fbf" })).toBe("Coloured an atom");
+    expect(set({ id: "structure:1", colour: "none" })).toBe("Took the structure's colour away");
+    expect(set({ id: "caption:4", colour: "#c0392b" })).toBe("Coloured words");
+    expect(set({ id: "bond:7", highlight: "#ffe082" })).toBe("Highlighted a bond");
+    expect(set({ id: "arrow:2", kind: "equilibrium" })).toBe("Made an arrow an equilibrium arrow");
+    expect(set({ id: "arrow:2", kind: "no reaction" })).toBe("Made an arrow a no-reaction arrow");
+    expect(set({ id: "arrow:2", kind: "toString" })).toBe("Changed a thing where it is");
+    expect(set({ id: "arrow:2", line: "thick" })).toBe("Made an arrow's line thick");
+    expect(set({ id: "relation:5", heads: "at the second end" })).toBe("Changed an arrow's heads");
+    expect(set({ id: "relation:5", head: "fishhook" })).toBe("Gave an arrow a fishhook");
+    expect(set({ id: "relation:5", dash: true })).toBe("Dashed an arrow's line");
+    expect(set({ id: "caption:4", text: "LDA, THF" })).toBe("Wrote the words anew: LDA, THF");
+    expect(callSaid({ tool: "put", args: { what: "arrow between atoms", from: "atom:3", to: "atom:7" } })).toBe("Drew an arrow between atoms");
+    expect(callSaid({ tool: "put", args: { what: "electron arrow", from: "bond:5", to: "atom:3", head: "fishhook" } })).toBe("Drew an electron arrow, a fishhook");
+    expect(callSaid({ tool: "put", args: { what: "words", text: "attack", at: { x: 1, y: 2 } } })).toBe("Wrote words: attack");
+    expect(callSaid({ tool: "change", args: { command: "number", id: "arrow:2" } })).toBe("Numbered the compounds");
     expect(callSaid({ tool: "change", args: { command: "rewrite" } })).toBe("Asked for something Meno does not do");
     // (what a delete, a move or a turn took, counted by what each thing is)
     const change = (args: Record<string, unknown>) => callSaid({ tool: "change", args });
@@ -48,11 +65,13 @@ describe("what a tool call did, as the exchange says it", () => {
       ["search", { smiles: "C", how: "same" }],
       ["look", { names: true }],
       ["ask", { id: "structure:3", question: "Which?" }],
-      ...["structure", "arrow", "plus", "text", "step", "wire"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
+      ...["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
       ["change", { command: "set", id: "step:3", order: "double" }],
       ["change", { command: "delete", ids: ["step:3", "atom:3"] }],
       ["change", { command: "move", ids: ["step:3"], by: { x: 1, y: 0 } }],
       ["change", { command: "turn", id: "step:3", angle: 30 }],
+      ["change", { command: "number", id: "arrow:3" }],
+      ...["colour", "highlight", "kind", "heads", "head", "line", "dash", "text"].map((k): [string, Record<string, unknown>] => ["change", { command: "set", id: "arrow:3", [k]: "none" }]),
     ];
     for (const [tool, args] of calls) expect(callSaid({ tool, args })).not.toMatch(/_|:\d|"what"|"command"/);
   });

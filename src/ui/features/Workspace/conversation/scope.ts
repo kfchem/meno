@@ -108,3 +108,55 @@ export function structureHolding(s: InScope, atom: number): number | undefined {
 
 /** Whether a scope holds a thing. */
 export const holds = (s: InScope, kind: SeenKind, id: number): boolean => s[kind].includes(id);
+
+/** Whether words are seen: lying in scope by their middle - or, over an arrow, with the arrow they go with (`read` gives them with it). */
+export function wordsSeen(d: Pick<WorkspaceDocument, "captions">, s: InScope, id: number): boolean {
+  if (s.caption.includes(id)) return true;
+  const c = d.captions?.find((x) => x.id === id);
+  return c?.arrow != null && s.arrow.includes(c.arrow);
+}
+
+/** What the person has selected, by kind and id, as the page holds it: what `list` gives of it inside the frame - never outside. */
+export type Selected = {
+  atoms: ReadonlySet<number>;
+  bonds: ReadonlySet<number>;
+  arrows?: ReadonlySet<number>;
+  pluses?: ReadonlySet<number>;
+  captions?: ReadonlySet<number>;
+  texts?: ReadonlySet<number>;
+  pictures?: ReadonlySet<number>;
+  pdfs?: ReadonlySet<number>;
+  molecules?: ReadonlySet<number>;
+  sets?: ReadonlySet<number>;
+  steps?: ReadonlySet<number>;
+};
+
+/**
+ * What of the person's selection lies in a scope, by name: a structure selected whole by its name, else its atoms and the bonds
+ * between them that are selected; and each other thing in scope that is selected. Nothing outside the scope is named.
+ */
+export function selectedIn(d: Pick<WorkspaceDocument, "model" | "captions">, s: InScope, sel: Selected): string[] {
+  const out: string[] = [];
+  for (const [id, atoms] of s.structureAtoms) {
+    if (atoms.every((a) => sel.atoms.has(a))) {
+      out.push(seenId("structure", id));
+      continue;
+    }
+    const mine = new Set(atoms);
+    out.push(...atoms.filter((a) => sel.atoms.has(a)).map((a) => `atom:${a}`));
+    out.push(...d.model.bonds.filter((b) => sel.bonds.has(b.id) && mine.has(b.a) && mine.has(b.b)).map((b) => `bond:${b.id}`));
+  }
+  const things: [SeenKind, ReadonlySet<number> | undefined][] = [
+    ["molecule", sel.molecules],
+    ["picture", sel.pictures],
+    ["text", sel.texts],
+    ["pdf", sel.pdfs],
+    ["arrow", sel.arrows],
+    ["plus", sel.pluses],
+    ["set", sel.sets],
+    ["step", sel.steps],
+  ];
+  for (const [kind, ids] of things) if (ids) out.push(...s[kind].filter((id) => ids.has(id)).map((id) => seenId(kind, id)));
+  for (const c of d.captions ?? []) if (sel.captions?.has(c.id) && wordsSeen(d, s, c.id)) out.push(seenId("caption", c.id));
+  return out;
+}

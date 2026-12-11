@@ -21,7 +21,7 @@ import { atomsMiddle } from "../utils/turnBy";
 import { turned } from "../utils/selection";
 import { inside } from "../workflow/entries";
 import { readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
-import { inScope, placingFrameOf, SEEN_KINDS, structureHolding, type InScope, type Scope } from "./scope";
+import { inScope, placingFrameOf, SEEN_KINDS, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { NO_SUCH, RELATION_KIND, structureRead } from "./tools";
 
 type Pt = { x: number; y: number };
@@ -39,13 +39,13 @@ const TURN_EXAMPLE = '{"command": "turn", "id": "structure:12", "angle": 90}';
 const OVER_EXAMPLE = '{"command": "turn", "id": "structure:12", "over": "left to right"}';
 
 /** A refusal: the person's words first, a sentence; then, where there is any, what of it is the model's, and the form that works. */
-const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
+export const no = <P>(said: string, more: string, example: string): Planned<P> => ({ ok: false, why: more ? `${said}. ${more}: ${example}` : `${said}: ${example}` });
 
 /** What a name not in scope - or not on the page - is answered: the same words either way, the name given back to the model. */
-const notThere = <P>(name: string, example: string): Planned<P> => no(NO_SUCH, `Not in the frame: ${name}`, example);
+export const notThere = <P>(name: string, example: string): Planned<P> => no(NO_SUCH, `Not in the frame: ${name}`, example);
 
 /** Each relation of the page whose ends all lie in a structure in scope: those a conversation sees (docs/CONVERSATIONS.md, *Seven tools, one table of commands*: `read`). */
-function seenRelations(page: WorkspaceDocument, s: InScope): Map<number, Relation> {
+export function seenRelations(page: WorkspaceDocument, s: InScope): Map<number, Relation> {
   const at = refPageOf(page.model);
   return new Map(
     (page.relations ?? []).flatMap((r) => {
@@ -123,7 +123,8 @@ export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<s
         if (!relations.has(r.id)) return notThere(name, DELETE_EXAMPLE);
         add(plan.relations, r.id);
       } else if (r.thing === "arrow" || r.thing === "plus" || r.thing === "caption") {
-        if (!s[r.thing].includes(r.id)) return notThere(name, DELETE_EXAMPLE);
+        // (words over an arrow, seen with it)
+        if (r.thing === "caption" ? !wordsSeen(page, s, r.id) : !s[r.thing].includes(r.id)) return notThere(name, DELETE_EXAMPLE);
         add(r.thing === "arrow" ? plan.arrows : r.thing === "plus" ? plan.pluses : plan.captions, r.id);
       } else if ((SEEN_KINDS as readonly string[]).includes(r.thing)) {
         return no("Only a drawing's atoms, bonds and structures, its arrows, \"+\" signs and words are deleted from here: ask the person to delete the rest", `${name} is not one`, DELETE_EXAMPLE);
