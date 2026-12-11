@@ -24,7 +24,7 @@ import { lookEvery } from "../workflow/lookEvery";
 import { repeatBox } from "../workflow/repeat";
 import { labelReach, selectionFrame, selectionInSet } from "../workflow/selectionSet";
 import { unseenSets } from "../workflow/onPage";
-import { exitChip, exitNames } from "../workflow/exitNames";
+import { checkName, exitChip, exitNames } from "../workflow/exitNames";
 import type { Drawn } from "../pageGl/PagePlaced";
 import PagePlaced, { usePlaced } from "../pageGl/PagePlaced";
 import type { PageText } from "../pageGl/texts";
@@ -36,7 +36,7 @@ import { usePresence } from "../../../theme/presence";
 import { NoticeAt } from "./NotesMark3D";
 import { FADE_MS } from "../pageGl/presence";
 import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
-import { canWire, entryOnPage, givesOf, inputOf, newestWire, sourcesInto, stateOf, stepsRun, wiresInto, wireRefusal } from "../workflow/flow";
+import { canWire, entryOnPage, givesOf, inputOf, newestWire, sameEnd, setsAside, sourcesInto, stateOf, stepsRun, TO_CHECK, TO_CHECK_NAME, wiredMembers, wiresInto, wireRefusal } from "../workflow/flow";
 import { bindable } from "../../../../lib/boundOptions";
 import { addHow } from "../workflow/addStep";
 import { droppedBy, namesOf } from "../workflow/earlierRuns";
@@ -45,7 +45,7 @@ import { cardFrameOf, exitStart } from "../workflow/place";
 import { useReaders } from "../../../../lib/calc/workers";
 import { QUIET_AFTER_MIN, useAppSettings } from "../../../../lib/settings/appSettings";
 import { finished, quietFor } from "../../../../lib/jobs";
-import { CARD_H, CARD_W, framesHash, HTML_DISTANCE, inputLead, nearWire, onLayer, portDown, PORT_PAGE_PX, PX, setGives, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
+import { CARD_H, CARD_W, checkGives, framesHash, givesAt, HTML_DISTANCE, inputLead, nearWire, onLayer, portDown, PORT_PAGE_PX, PX, setTakes, shuttingCard, stepTakes as portTakes, underCard, byTurn, FrameBudget, pointsFor, roundedWay, WIRE_LANE, WireEasing, wireLanes, wireRoute, wireKey, type WireRouted } from "../workflow/look";
 import { byOf, doerOf, inputsFor, installedFor, kindsOf, notReadyFor, optionsFor, optionsNeed, setName, stepOptions, takesNothingBy } from "../workflow/doers";
 import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../workflow/diagramOptions";
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
@@ -56,7 +56,7 @@ import PageLayer from "../pageGl/PageLayer";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { cardFace, TONE, type CardFaceOf } from "../pageGl/cardFace";
-import { dropOn, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
+import { dropOn, giveKey, portCount, portOfKey, portParts, sourcesSaid, type PortAt } from "../pageGl/ports";
 import { PAGE_GL_ORDER } from "../pageGl/PageShapes";
 import { devicePx, thinLine } from "../pageGl/units";
 import { useEasedValues, useFaded } from "../pageGl/faded";
@@ -1081,7 +1081,7 @@ export default function Workflow2D() {
     const b = hoveredExit != null ? sets.find((x) => x.id === hoveredExit) : undefined;
     return b?.made && (b.collection?.length || b.drawnCollection?.length) && !onPage.some((x) => x.id === b.id) ? b : undefined;
   }, [hoveredExit, sets, onPage]);
-  const names = useMemo(() => {
+  const stepNames = useMemo(() => {
     const shown = new Set(onPage.map((b) => b.id));
     return exitNames(
       steps.filter((s) => s.id !== saying?.made?.step),
@@ -1091,15 +1091,26 @@ export default function Workflow2D() {
       },
     );
   }, [steps, exitSets, onPage, saying]);
+  // (a set of a PDF's compounds gives from two ports - its own and To check (flow `setsAside`): how many rows each gives now, as the
+  //  page changes - an answered row goes from the one to the other - said in the page's tip on its port)
+  const aside = useMemo(
+    () =>
+      new Map(
+        onPage.flatMap((b) =>
+          setsAside(b) ? [[b.id, { own: wiredMembers(flow, { set: b.id }, b).structures.length, check: wiredMembers(flow, { set: b.id, exit: TO_CHECK }, b).structures.length }] as const] : [],
+        ),
+      ),
+    [flow, onPage],
+  );
   /** Where a step's result set's exit gives on its card (place `exitStart`): the port its wires, and the line to the set where it is on the page, leave from. */
   const exitGives = (b: WorkflowSet): Pt | null => {
     const s = b.made ? stepById.get(b.made.step) : undefined;
     return s && b.made ? exitStart(s, b.made.exit) : null;
   };
-  /** Where a wire out of a set starts (place `wireStart`): a step's result set's at its exit's port on the card, held or not; a set the chemist made, at its frame's right side, as it is drawn. */
+  /** Where a wire out of a set starts (place `wireStart`): a step's result set's at its exit's port on the card, held or not; a set the chemist made, at its frame's right side, as it is drawn - its own port, or its *To check* (look `givesAt`). */
   const gives = (end: WireEnd): Pt | null => {
     const b = setById.get(end.set);
-    return b ? (exitGives(b) ?? setGives(shownOf(b))) : null;
+    return b ? (exitGives(b) ?? givesAt(shownOf(b), end.exit)) : null;
   };
   // (a step whose options are its role's starts from Settings' choices for it: those changed, its card and state follow)
   const settingsOptions = useAppSettings((s) => s.options);
@@ -1171,7 +1182,7 @@ export default function Workflow2D() {
     if (!wireDrag) return "plain";
     if (side === "take" && wireDrag.from && "port" in id) return canWire(flow, wireDrag.from, id.step, id.port) ? "lit" : "plain";
     if (side === "give" && wireDrag.to != null && "set" in id) return canWire(flow, id, wireDrag.to.step, wireDrag.to.port) ? "lit" : "plain";
-    if (side === "give" && wireDrag.from && "set" in id && id.set === wireDrag.from.set) return "lit";
+    if (side === "give" && wireDrag.from && "set" in id && sameEnd(id, wireDrag.from)) return "lit";
     return "plain";
   };
 
@@ -1241,6 +1252,11 @@ export default function Workflow2D() {
     return saying && info?.summary && p ? exitChip(`exit-chip:${saying.id}`, info.name, `${info.summary.count} ${info.summary.nouns}`, p) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- exitGives: of the steps, which are among these
   }, [saying, setInfo, steps]);
+  // (the exits' names, and beside each PDF's compounds' set's To check port its name: where its frame stands as drawn)
+  const names = useMemo(
+    () => [...stepNames, ...onPage.flatMap((b) => (aside.has(b.id) ? [checkName(b.id, checkGives(shownSets.get(b.id) ?? b), TO_CHECK_NAME)] : []))],
+    [stepNames, onPage, aside, shownSets],
+  );
   // sets and steps, each drawn as it is - and those just gone, as they last were, fading out; the steps' cards shut drawn by WebGL
   const faceList: CardFaceOf[] = [];
   // (and of each step that failed or cannot run, why: said in the mark beside its card's top right corner - NotesMark3D)
@@ -1578,7 +1594,10 @@ export default function Workflow2D() {
   for (const b of onPage) {
     const f = shownOf(b);
     const info = setInfo.get(b.id)!;
-    if (!b.made && !underOpened({ x: f.x1, y: (f.y0 + f.y1) / 2 })) portList.push({ key: `port:give:${b.id}`, x: f.x1, y: (f.y0 + f.y1) / 2, ofPx: (f.y1 - f.y0) / PX, label: `Out of ${info.name}` });
+    if (!b.made && !underOpened({ x: f.x1, y: (f.y0 + f.y1) / 2 })) portList.push({ key: giveKey({ set: b.id }), x: f.x1, y: (f.y0 + f.y1) / 2, ofPx: (f.y1 - f.y0) / PX, label: `Out of ${info.name}` });
+    // (and a set of a PDF's compounds' To check, a port's step below: the rows to check, as a step's later exit gives what it set aside)
+    const check = aside.has(b.id) ? checkGives(f) : null;
+    if (check && !underOpened(check)) portList.push({ key: giveKey({ set: b.id, exit: TO_CHECK }), ...check, ofPx: (f.y1 - f.y0) / PX, label: `${TO_CHECK_NAME} out of ${info.name}` });
     // (a set a step made: one that takes on its left - drawn only, where its step's wire comes in)
     if (b.made && !underOpened({ x: f.x0, y: (f.y0 + f.y1) / 2 })) portList.push({ key: `port:into:${b.id}`, x: f.x0, y: (f.y0 + f.y1) / 2, ofPx: (f.y1 - f.y0) / PX, label: `Into ${info.name}`, noHits: true });
   }
@@ -1633,6 +1652,13 @@ export default function Workflow2D() {
     const count = from && portCount(item, from.length, tone, opacity);
     if (count) portCounts.push(count);
     if (from && !leaving && portPointed === item.key) portTip = { key: item.key, text: sourcesSaid(from), x: item.x, y: item.y, w: PORT_PAGE_PX * PX, h: PORT_PAGE_PX * PX };
+    // (a PDF's compounds' ports: how many rows each gives now - "Compounds of paper.pdf · 37 structures", "To check · 3 structures")
+    const gave = portPointed === item.key && !leaving ? portOfKey(item.key) : null;
+    const rows = gave && "give" in gave ? aside.get(gave.give.set) : undefined;
+    if (gave && "give" in gave && rows) {
+      const n = gave.give.exit ? rows.check : rows.own;
+      portTip = { key: item.key, text: `${gave.give.exit ? TO_CHECK_NAME : (setInfo.get(gave.give.set)?.name ?? "")} \u00b7 ${n} ${n === 1 ? "structure" : "structures"}`, x: item.x, y: item.y, w: PORT_PAGE_PX * PX, h: PORT_PAGE_PX * PX };
+    }
   }
   const onPort: HitHandlers = {
     down: (key, _part, e) => {

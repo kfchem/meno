@@ -8,13 +8,13 @@
  * exit's port brought it (`placeNext`).
  */
 import type { WorkspaceDocument } from "../document";
-import type { WorkflowSet, WorkflowStep } from "../store/types";
+import type { WireEnd, WorkflowSet, WorkflowStep } from "../store/types";
 import { inside, setMembers, structuresOf, type Frame } from "./entries";
 import { boxOf } from "../chem/make3d";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { cardHighOf, exitPlace, exitsOf, inputsOf, ONE_EXIT, type StepKind } from "./kinds";
 import { isHeld, unseenSets } from "./onPage";
-import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, inputLead, nearWire, portDown, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
+import { BETWEEN, CARD_H, CARD_TALL, CARD_W, GAP, givesAt, inputLead, nearWire, portDown, setGives, setTakes, stepGives, stepTakes, wirePath } from "./look";
 
 /** A frame `w` by `h`, its top left at (x, y). */
 export const frameAt = (x: number, y: number, w: number, h: number): Frame => ({ x0: x, x1: x + w, y0: y - h, y1: y });
@@ -72,9 +72,9 @@ export function lineFrom(doc: Pick<WorkspaceDocument, "sets" | "steps">, self?: 
  * where it has one on the page, gives from no port of its own; a set the
  * chemist made, at its frame's right side.
  */
-export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | "kind">[] | ReadonlyMap<number, Pick<WorkflowStep, "id" | "x" | "y" | "kind">>, set: Frame & Pick<WorkflowSet, "made">): Pt {
+export function wireStart(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | "kind">[] | ReadonlyMap<number, Pick<WorkflowStep, "id" | "x" | "y" | "kind">>, set: Frame & Pick<WorkflowSet, "made">, exit?: WireEnd["exit"]): Pt {
   const s = set.made ? ("get" in steps ? steps.get(set.made.step) : steps.find((x) => x.id === set.made!.step)) : undefined;
-  return s && set.made ? exitStart(s, set.made.exit) : setGives(set);
+  return s && set.made ? exitStart(s, set.made.exit) : givesAt(set, exit);
 }
 
 /** A step's card, shut: where it stands on the page, as tall as its kind's ports make it (kinds `cardHighOf`) - what wires go round, and where a step's text flies from (utils/textBody). */
@@ -131,7 +131,7 @@ function takenOn(doc: WorkspaceDocument, self?: Self, along?: { x0: number; x1: 
     if (b.id === self?.set && !by) to.push({ step: s.id, at: takes(s, w.to.port), card: cardFrameOf(s), ...lead(s, w.to.port) });
     else if (by || !own(b.id)) {
       const e = { from: by ? cardFrameOf(by) : b, to: cardFrameOf(s), ...lead(s, w.to.port) };
-      const p = wireStart(steps, b);
+      const p = wireStart(steps, b, w.from.exit);
       const q = takes(s, w.to.port);
       points.push(...wirePath(p, q, e, nearWire(p, q, e, round)));
     }

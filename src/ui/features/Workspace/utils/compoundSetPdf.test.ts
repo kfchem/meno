@@ -10,6 +10,12 @@ import { forgetIndex, indexPlaces, labelsRead, type LabelPlace } from "./compoun
 import { compoundRows, mentionedOn, rowNumbers, rowPages, rowsCopied, type CompoundRow, type StructureRead } from "./compoundSet";
 import { drawnFromSmiles } from "./smilesDrawn";
 import { figureRead } from "./structuresRead";
+import { emptyWorkspaceDocument, setFigureChecked } from "../document";
+import { setMembers } from "../workflow/entries";
+import { findSet, inputOf, TO_CHECK } from "../workflow/flow";
+import { addStep, connect } from "../workflow/model";
+import { compoundSetAdded, compoundsFilled, compoundsName } from "./compoundSetPage";
+import { rowCheck } from "./rowCheck";
 import pdf from "./fixtures/compound-set-pages.json";
 
 /**
@@ -200,5 +206,29 @@ describe("a PDF's compounds as a set, from a PDF made of Meno's own drawings", (
     // (a family's members: the generic drawing's SMILES, its R group as "*")
     expect(smilesOf(4)).toBe(smilesOf(5));
     expect(smilesOf(4)).toContain("*");
+  });
+
+  it("sets aside, wired from its To check, the rows its table signs - all but 1 - and 1 alone from the set's own port; each said checked against the figure goes on with 1", async () => {
+    const { places, readOf, named } = await readPdf();
+    const { rows } = compoundRows(sha, places, readOf, true, () => named);
+    const before = emptyWorkspaceDocument();
+    const set = before.nextWorkflowId ?? 1;
+    let doc = compoundsFilled(compoundSetAdded(before, { x: 20, y: 0 }, compoundsName("schemes.pdf")), set, rows, new Set());
+    const passed = doc.nextWorkflowId!;
+    doc = addStep(doc, "duplicates", 400, 0, undefined, "meno");
+    const checking = doc.nextWorkflowId!;
+    doc = addStep(doc, "duplicates", 400, -200, undefined, "meno");
+    doc = connect(connect(doc, { set }, passed), { set, exit: TO_CHECK }, checking);
+    const numbers = (d: typeof doc, step: number) => (inputOf(d, step)?.records ?? []).map((r) => `${rowNumbers(r?.sources ?? []).join(",")} p. ${rowPages(r?.sources ?? []).join(",")}`);
+    // (the table's signs: before every number but 1 - the two 3s for their number, the rest for parts of their drawings read unsure)
+    const { structures, records } = setMembers(doc, findSet(doc, set)!);
+    expect(structures.map((ids, k) => !!rowCheck(doc.model, ids, records[k]?.sources ?? []))).toEqual([false, true, true, true, true, true, true, true]);
+    expect(numbers(doc, checking)).toEqual(["2 p. 1", "3 p. 2", "3 p. 3", "4a p. 3", "4b p. 3", "5a p. 3", "5b p. 3"]);
+    expect(numbers(doc, passed)).toEqual(["1 p. 1,2"]);
+    // (2, and the 3 of page 2, looked at against their figures and said checked: they go on with 1, the others stay)
+    const of = (n: string, page: number) => structures[records.findIndex((r) => rowNumbers(r?.sources ?? [])[0] === n && rowPages(r?.sources ?? [])[0] === page)];
+    const checked = setFigureChecked(setFigureChecked(doc, of("2", 1), true), of("3", 2), true);
+    expect(numbers(checked, checking)).toEqual(["3 p. 3", "4a p. 3", "4b p. 3", "5a p. 3", "5b p. 3"]);
+    expect(numbers(checked, passed)).toEqual(["1 p. 1,2", "2 p. 1", "3 p. 2"]);
   });
 });
