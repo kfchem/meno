@@ -3,8 +3,14 @@ import { BatchedText, Text } from "troika-three-text";
 import { createDerivedMaterial } from "troika-three-utils";
 import { fadeLetters } from "./labelFade";
 
-/** A run of a label's letters as it is drawn: where (its baseline's start, in the page's units), how large, in what colour, leaning or thickened. */
-export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean };
+/**
+ * A run of a label's letters as it is drawn: where (its baseline's start, in
+ * the page's units), how large, in what colour, leaning or thickened - and
+ * from what font file, where it is not the batch's: letters of words set in
+ * a typeface of their own. One batch draws them all: troika keeps every
+ * typeface's letters in one atlas.
+ */
+export type BatchRun = { text: string; x: number; y: number; size: number; color: string; italic: boolean; bold: boolean; font?: string };
 
 /** How far an italic run leans, and how much a bold one's letters are thickened: as Labels2D draws them one by one. */
 export const ITALIC_SLANT = Math.tan((12 * Math.PI) / 180);
@@ -159,7 +165,7 @@ export class TextBatch {
     // while the batch sets its letters anew)
     const was = this.held.get(key);
     if (was && was.members.length === runs.length) {
-      runs.forEach((run, i) => dress(was.members[i], run, opacity));
+      runs.forEach((run, i) => dress(was.members[i], run, opacity, this.font));
       for (const t of was.members) this.resync(t, was.chunk);
       this.held.set(key, { ...was, item });
       this.packWhenSet(was.chunk);
@@ -169,10 +175,9 @@ export class TextBatch {
     const chunk = this.chunkFor(runs.length);
     const members = runs.map((run) => {
       const t = new Text();
-      t.font = this.font;
       t.anchorX = "left";
       t.anchorY = "top-baseline";
-      dress(t, run, opacity);
+      dress(t, run, opacity, this.font);
       t.addEventListener("synccomplete" as never, this.heard);
       chunk.addText(t);
       this.chunkOf.set(t, chunk);
@@ -286,8 +291,9 @@ export class TextBatch {
   }
 }
 
-/** A member of the batch set as a run of a label has it: its letters, size, colour, place - leaning, or bold. */
-function dress(t: Text, run: BatchRun, opacity: number): void {
+/** A member of the batch set as a run of a label has it: its letters, font, size, colour, place - leaning, or bold; `font`, the batch's. */
+function dress(t: Text, run: BatchRun, opacity: number, font: string): void {
+  t.font = run.font ?? font;
   t.text = run.text;
   t.fontSize = run.size;
   t.color = run.color;
