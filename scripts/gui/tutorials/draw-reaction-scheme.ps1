@@ -108,7 +108,8 @@ if ($acs.Count -ne 1) { throw "the style ACS 1996: $($acs.Count) found" }
 Step acs Click -At (Part RadioButton $acs[0].Name)
 Start-Sleep -Seconds 1
 Rest-Pointer
-Step close-styles Click -At (Part Button "Close")
+# (the panel's close button is named for what it closes, apart from the window's and the tab's)
+Step close-styles Click -At (Part Button "Close Styles")
 Start-Sleep -Seconds 2
 Rest-Pointer
 
