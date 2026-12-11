@@ -18,6 +18,7 @@ import { dragSelection } from "../utils/dragSelection";
 import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ReactionArrow2D from "./ReactionArrow2D";
+import { useConversationLit } from "./conversationLit";
 import { useDrawnArrows, wordsKeptBy } from "./drawnArrows";
 import { TAU, follow } from "../../../theme/motion";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -66,6 +67,8 @@ export default function Arrows2D() {
   const madeArrows = useEditor((s) => s.arrows);
   const hoveredArrow = useEditor((s) => s.hoveredArrow);
   const selArrows = useEditor((s) => s.selArrows);
+  // (a reaction arrow a conversation changed, lit as a selected one is till its changes are kept or discarded)
+  const litArrows = useConversationLit().arrows;
   // (one being drawn from Quick Add, as it will be made)
   const draft = useEditor((s) => s.arrowDraft);
   const store = useEditorStore();
@@ -394,7 +397,7 @@ export default function Arrows2D() {
             onPointerDown={(e) => startMove(a.id, e)}
           >
             <ReactionArrow2D x1={from.x} y1={from.y} x2={to.x} y2={to.y} look={a.look} form={a} color={a.color} />
-            {selArrows.has(a.id) && <ArrowLight points={pts} />}
+            <ArrowLight points={pts} shown={selArrows.has(a.id) || litArrows.has(a.id)} />
             {/* invisible thicker hit area to ease dragging: a stretch at a time, where it turns */}
             {pts.slice(1).map((q, i) => {
               const p = pts[i];
@@ -419,8 +422,27 @@ export default function Arrows2D() {
   );
 }
 
-/** The light round an arrow selected, along its line and its corners, as wide on the page at every zoom. */
-function ArrowLight({ points }: { points: readonly { x: number; y: number }[] }) {
+/** The light round an arrow selected, along its line and its corners, as wide on the page at every zoom: coming and going, eased. */
+function ArrowLight({ points, shown }: { points: readonly { x: number; y: number }[]; shown: boolean }) {
+  const [there, setThere] = useState(shown);
+  if (shown && !there) setThere(true);
+  return there ? <ArrowLightDrawn points={points} shown={shown} gone={() => setThere(false)} /> : null;
+}
+
+/** The light itself, there only while it shows or goes: `gone` told once it has gone. */
+function ArrowLightDrawn({ points, shown, gone }: { points: readonly { x: number; y: number }[]; shown: boolean; gone: () => void }) {
+  const invalidate = useThree((st) => st.invalidate);
+  const material = useMemo(() => new THREE.MeshBasicMaterial({ color: COLORS.highlight, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), []);
+  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => invalidate(), [shown, invalidate]);
+  useFrame((_, dt) => {
+    const to = shown ? CHOSEN : 0;
+    if (material.opacity === to) return;
+    const n = follow(material.opacity, to, Math.min(dt, 1 / 20), TAU.quick);
+    material.opacity = Math.abs(n - to) < 1e-3 ? to : n;
+    invalidate();
+    if (material.opacity === 0 && !shown) gone();
+  });
   const key = JSON.stringify(points);
   const geometry = useMemo(() => {
     const t = strokeTriangles(points, false, 2 * pageLength(LIT_PX));
@@ -433,8 +455,6 @@ function ArrowLight({ points }: { points: readonly { x: number; y: number }[] })
   }, [key]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry} position={[0, 0, -0.005]} frustumCulled={false} raycast={() => {}}>
-      <meshBasicMaterial color={COLORS.highlight} transparent opacity={CHOSEN} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
-    </mesh>
+    <mesh geometry={geometry} material={material} position={[0, 0, -0.005]} frustumCulled={false} raycast={() => {}} />
   );
 }
