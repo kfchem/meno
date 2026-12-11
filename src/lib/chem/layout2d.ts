@@ -337,6 +337,8 @@ export type TextRun = {
   bold?: boolean;
   /** Its colour, where it is not the text's (as #rrggbb): words on the page marked so. */
   color?: string;
+  /** Set in a typeface of its own, by its name, where it is not the label's: words on the page marked so. */
+  family?: string;
 };
 
 /**
@@ -485,9 +487,10 @@ export type PlacedRun = {
   sub: boolean;
   /** In italics: see `TextRun`. */
   italic?: boolean;
-  /** Bold, and in a colour of its own: see `TextRun`. */
+  /** Bold, in a colour and in a typeface of its own: see `TextRun`. */
   bold?: boolean;
   color?: string;
+  family?: string;
   /** Drawn, not set in type: see `TextRun`. */
   mark?: "charge" | "radical";
   x: number;
@@ -801,13 +804,18 @@ function runWidth(font: LabelFont, text: string, size: number): number {
   return w;
 }
 
+/** The typeface a run is set in: its own (`TextRun.family`), or the label's, `font`. */
+function runFont(run: { family?: string }, font: LabelFont): LabelFont {
+  return run.family ? labelFont(run.family) : font;
+}
+
 /** How wide `runs` come to set side by side at `fontSize`, as `placeLabel` sets them: each at its own size, a mark at its own width. */
 export function runsWidth(runs: readonly TextRun[], fontSize: number, set: LabelSet = ACS_LABEL_SET): number {
   const font = labelFont(set.fontFamily);
   let w = 0;
   for (const r of runs) {
     const size = fontSize * (r.sub || r.sup || r.mark ? set.subscriptSize : 1);
-    w += r.mark ? size * MARK_WIDTH : runWidth(font, r.text, size);
+    w += r.mark ? size * MARK_WIDTH : runWidth(runFont(r, font), r.text, size);
   }
   return w;
 }
@@ -830,12 +838,13 @@ export function runsPlaces(runs: readonly TextRun[], fontSize: number, set: Labe
       w = size * MARK_WIDTH;
       for (let k = 1; k < r.text.length; k++) out.push(done + w);
     } else {
+      const face = runFont(r, font);
       let k = 0;
       for (const ch of r.text) {
         if (k > 0) out.push(done + w);
         // (cut between the halves of a letter of two code units: the first half, as runWidth reads it)
-        if (ch.length === 2) out.push(done + (w + font.advance(ch[0]) * size));
-        w += font.advance(ch) * size;
+        if (ch.length === 2) out.push(done + (w + face.advance(ch[0]) * size));
+        w += face.advance(ch) * size;
         k += ch.length;
       }
     }
@@ -877,10 +886,10 @@ export function placeLabel(
   const anchor = Math.min(t.anchorRun ?? 0, runs.length - 1);
   const small = (r: TextRun) => r.sub || r.sup || r.mark;
   const sizes = runs.map((r) => fontSize * (small(r) ? set.subscriptSize : 1));
-  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(font, r.text, sizes[i])));
+  const widths = runs.map((r, i) => (r.mark ? sizes[i] * MARK_WIDTH : runWidth(runFont(r, font), r.text, sizes[i])));
   /** Where a run starts so that its first letter (or its mark) is centred on the atom. */
   const centredOn = (i: number) =>
-    t.x - (runs[i].mark ? widths[i] : font.advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
+    t.x - (runs[i].mark ? widths[i] : runFont(runs[i], font).advance([...runs[i].text][0] ?? " ") * sizes[i]) / 2;
   /** Where the symbol starts: its first letter on the atom, or all of it. */
   const symbolAt = () =>
     t.centreSymbol ? t.x - widths[anchor] / 2 : centredOn(anchor);
@@ -893,6 +902,7 @@ export function placeLabel(
     ...(runs[i].italic ? { italic: true } : {}),
     ...(runs[i].bold ? { bold: true } : {}),
     ...(runs[i].color ? { color: runs[i].color } : {}),
+    ...(runs[i].family ? { family: runs[i].family } : {}),
     ...(runs[i].mark ? { mark: runs[i].mark } : {}),
     x,
     y: runs[i].sub ? line - fontSize * set.subscriptDrop : runs[i].sup || runs[i].mark ? line + rise : line,
@@ -948,7 +958,7 @@ export function placeLabel(
 export function markExtent(runs: readonly PlacedRun[], set: LabelSet = ACS_LABEL_SET): { x: number; y: number; halfW: number; halfH: number } {
   const font = labelFont(set.fontFamily);
   const x0 = Math.min(...runs.map((r) => r.x));
-  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(font, r.text, r.size))));
+  const x1 = Math.max(...runs.map((r) => r.x + (r.mark ? r.size * MARK_WIDTH : runWidth(runFont(r, font), r.text, r.size))));
   const first = runs[0];
   return {
     x: (x0 + x1) / 2,
@@ -1084,13 +1094,14 @@ export function labelHulls(
       );
       continue;
     }
+    const face = runFont(run, font);
     for (const ch of run.text) {
-      const hull = font.hull(ch).map((p) => ({
+      const hull = face.hull(ch).map((p) => ({
         x: pen + p.x * run.size,
         y: run.y - t.y + p.y * run.size,
       }));
       if (hull.length > 0) out.push(hull);
-      pen += font.advance(ch) * run.size;
+      pen += face.advance(ch) * run.size;
     }
   }
   // (two electrons of the atom's own round its symbol, as a charge's circle is: a bond is kept clear of them by where they are put)
@@ -5978,12 +5989,14 @@ function svgLabel(
   fill: string,
   use?: TextUse,
 ): string {
-  const fontFamily = xmlAttr(fontStack(set.fontFamily ?? "Arial"));
+  const family = set.fontFamily ?? "Arial";
+  const fontFamily = xmlAttr(fontStack(family));
   let out = "";
   const runs = placeLabel(t, fontSize, set).filter((run) => !run.mark);
-  if (use) for (const run of runs) noteText(use, set.fontFamily ?? "Arial", !!run.bold, !!run.italic, xmlChars(run.text));
+  // (each run in its typeface: its own, where it has one - letters of words marked so - or the label's)
+  if (use) for (const run of runs) noteText(use, run.family ?? family, !!run.bold, !!run.italic, xmlChars(run.text));
   const text = (run: (typeof runs)[number], paint: string) =>
-    `<text x="${run.x}" y="${-run.y}" font-family="${fontFamily}"` +
+    `<text x="${run.x}" y="${-run.y}" font-family="${run.family ? xmlAttr(fontStack(run.family)) : fontFamily}"` +
     ` font-size="${run.size}"${run.italic ? ' font-style="italic"' : ""}${run.bold ? ' font-weight="bold"' : ""} ${paint}` +
     ` text-anchor="start">${escapeXml(run.text)}</text>`;
   // (a halo: a stroke round the letters, as far out round them as the canvas's outline - HALO_EMS of their size - every run's

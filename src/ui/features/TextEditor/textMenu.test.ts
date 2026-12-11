@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { WordsEditor } from "../Workspace/utils/wordsEditor";
-import { fieldTarget, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, wordsTarget, type TextMenuTarget } from "./textMenu";
+import { fieldTarget, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceGroups, wordsTarget, type TextMenuTarget } from "./textMenu";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 
@@ -59,6 +59,15 @@ describe("the right-click menu on words", () => {
     await runTextMenu("copy", { ...fieldTarget(ed, () => null), after: () => told++ });
     await runTextMenu("selectAll", { ...fieldTarget(ed, () => null), after: () => told++ });
     expect(told).toBe(2);
+  });
+
+  it("offers typefaces to set words in: those suggested first, then this computer's - each once, whatever its case", () => {
+    expect(typefaceGroups(["IBM Plex Sans", "IBM Plex Sans", "IBM Plex Sans JP", "Arial", "Helvetica"], ["arial", "Georgia", "Menlo"])).toEqual([
+      { title: "Suggested", families: ["IBM Plex Sans", "IBM Plex Sans JP", "Arial", "Helvetica"] },
+      { title: "On this computer", families: ["Georgia", "Menlo"] },
+    ]);
+    // (none on this computer - outside the app: no group for them)
+    expect(typefaceGroups(["Arial"], [])).toEqual([{ title: "Suggested", families: ["Arial"] }]);
   });
 });
 

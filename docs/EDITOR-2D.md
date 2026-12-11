@@ -3376,6 +3376,26 @@ All hover-based, as above.
       in pictures (SVG by its name - and, for IBM Plex Sans, with the
       letters it uses; PNG by its name; EMF with its own font records), laid out by the typeface's own widths. One that cannot be
       had on a computer is drawn there in IBM Plex Sans, as a style's is.
+      Picked here, every letter of them is in it, those given one of their
+      own (below) too.
+    - *Some of their letters in a typeface of their own* (the maintainer,
+      2026-12-11): while they are written, the right-click menu's
+      *Typeface*, under *Subscript* (*Letters marked*, below), shows the
+      one what is selected is in (none where it is in
+      more than one) and, pointed at, lists beside it the typefaces to pick
+      from - the drawing's, the words' own, those that come with Meno or
+      that most computers have, then every one on this computer, each shown
+      in itself, the one they are in ticked. Picked, what is selected is
+      set in it; nothing selected, all their letters are; none yet, what is
+      typed first. Given once its letters are read, as above. One undo
+      step, and a letter typed after one is set as it is. A letter in the
+      words' own typeface has none of its own. Kept with all their letters
+      in one typeface of their own, that one is the words' own, as if
+      picked for them all. The typeface is kept as a mark of the letters,
+      as bold is (below): saved, copied, and written so in pictures - SVG
+      naming it on those letters alone, EMF in a font record of its own -
+      laid out by its own widths. One that cannot be had on a computer is
+      drawn there in IBM Plex Sans.
     - *Letters marked*: bold, italic, a colour, raised or lowered (kcal
       mol⁻¹, ΔG‡, r²SCAN). While they are written, Ctrl/Cmd+B and +I set
       what is selected bold or in italics, Ctrl/Cmd with + raises it and

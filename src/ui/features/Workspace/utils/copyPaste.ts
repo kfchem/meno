@@ -617,7 +617,7 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
   };
 }
 
-/** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered - apart and in order. */
+/** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered, a typeface of their own - apart and in order. */
 function marksRead(v: unknown, length: number): WordsMark[] {
   if (!Array.isArray(v)) return [];
   const read = (v as Partial<WordsMark>[]).flatMap((m): WordsMark[] => {
@@ -627,6 +627,7 @@ function marksRead(v: unknown, length: number): WordsMark[] {
       ...(m.italic === true ? { italic: true as const } : {}),
       ...(isColour(m.color) ? { color: m.color } : {}),
       ...(m.script === "sup" || m.script === "sub" ? { script: m.script } : {}),
+      ...(typeof m.font === "string" && isTypefaceName(m.font) ? { font: m.font } : {}),
     };
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });
