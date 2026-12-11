@@ -520,7 +520,8 @@ begin a label. A bond's menu says each beside *Single bond*,
 *Double bond* and *Triple bond*. They are the only keys that change a structure,
 and no more are added (the maintainer: the digit keys are 1, 2 and 3
 alone). A ring is no key and no template: its size is typed, as a
-number, in Quick Add's field (*A ring by its size*, below).
+number, in Quick Add's field (*A ring by its size*, below), as any other
+group is (*A group typed in the field*, below).
 
 **A menu's first row is icons** (the maintainer, 2026-10-10: the menus had
 grown busy, and a row of icons for what is done most - as Windows has -
@@ -685,8 +686,9 @@ of the pointer starting over (Workspace/utils/spaceTwice) - opens Quick
 Add's own field for a SMILES or a name alone, without the row of icons,
 in the middle of the view (of what the column leaves seen), easing in as
 Quick Add does, its highlight whole round it as in Quick Add's own; what is
-typed is put down there - a ring's size typed, on the bond selected or at
-the pointer (*A ring by its size*, below). Only with the page having
+typed is put down there - a group typed, a ring's size among them, on the
+atom or the bond selected or at the pointer (*A group typed in the field*,
+below). Only with the page having
 the keys: never with the caret in a field, words typed on the page, a
 button, a reader or any card or menu focused or open, nor in a talk
 (hooks/useSpaceTwice). A structure put down from the field, however it
@@ -740,12 +742,13 @@ atom labelled 8 is no ring.
   ring, regular, every side a bond long, hangs from the new bond's end,
   straight on along it.
 - **An atom with no room for the bond is refused**: a carbon of four
-  bonds, an O of two, a label for a group already bonded (`ringRefused`,
+  bonds, an O of two, a label for a group already bonded (`joinRefused`,
   by the hydrogens its bonds leave it - none left, no bond more). The ring
-  is then not offered and not drawn, and Enter says why in the field, as it
-  says a SMILES is not read - *C has no room for another bond* - and the
-  field stays. So too a bond whose end has no room: the ring fused on it
-  would give that atom one bond more. A metal takes any.
+  is then not offered and not drawn: under the field, where its name would
+  be, it says why - *cyclohexyl · C has no room for another bond* - Enter
+  draws nothing, and the field stays (*A group typed in the field*, below).
+  So too a bond whose end has no room: the ring fused on it would give that
+  atom one bond more. A metal takes any.
 - With nothing selected, the bond or atom under the pointer as the field
   opens is taken as one selected. With nothing under the pointer either, the
   ring is put down on its own at the pointer, **as Clean-up draws that ring
@@ -774,8 +777,61 @@ atom labelled 8 is no ring.
   as an input method may type them. Quick Add opened by a double-click on
   empty space takes a ring's size in its field too, put down where the
   double-click was: named the same, nothing shown before Enter, and drawn
-  by the same code (utils/quickAddSmiles `ringTyped`), however Quick Add
+  by the same code (utils/quickAddSmiles `groupTyped`), however Quick Add
   was opened.
+
+**A group typed in the field** (the maintainer's rule). What a ring's size
+does, any group does: typed in Quick Add's field, it goes on what is
+selected by the one path a ring's size takes (utils/quickAddSmiles
+`groupTyped`, `putDownGroup`), however Quick Add was opened, named under
+the field before Enter and drawn with it as one undo step. A group is:
+
+- a label the dictionary reads as a group, as a label on the drawing is
+  read (chem/resolve, `resolve(text, "group")`): Ph, OMe, Boc, CO2Et, NCS,
+  those its label grammar puts together, the chemist's own abbreviations;
+- a SMILES with one "*", bonded by one single bond to the atom the group is
+  attached by: *\*C(=O)C*, *\*c1ccncc1*;
+- a ring's size (*A ring by its size*, above);
+- with an atom selected, an element's symbol: Cl, Br - a carbon, C, is a
+  methyl.
+
+It is drawn out, its atoms and bonds, never left as a label (document
+`joinGroup`, laid out as a label drawn out is, `expandAbbreviation`):
+
+- **With an atom selected, the group is joined to that atom** by a new
+  single bond from the atom the group is attached by - the "*"'s neighbour,
+  a label's first atom - the bond going where a ring's would
+  (utils/ringBySize `bondOutOf`), the group laid out from it, straight on.
+  It is named by its name and its formula, the attachment not counted as a
+  hydrogen: *phenyl · C6H5*, *methoxy · CH3O*, *SMILES · C2H3O*. A text
+  that reads as a molecule too - CN, cyano and the SMILES of methylamine;
+  C, a methyl and methane - offers the group first and the molecule after
+  it, drawn on its own as before.
+- **With a bond selected, only a ring is fused**: any other group is
+  refused - *phenyl · only a ring is fused on a bond*. A molecule's name or
+  a SMILES with no "*" is read there as before.
+- **With nothing selected, the group is put down at the pointer** as the
+  molecule it makes with a hydrogen where it would be attached: Ph is
+  benzene, *Ph · C6H6*; OMe methanol; *\*C(=O)C* acetaldehyde - laid out,
+  never over what is on the page, and selected, as a SMILES drawn is. A
+  text that reads as a molecule too - a SMILES, CN; a name, DMF - is that
+  molecule there, and an element's symbol alone is read as a SMILES, as
+  before.
+- With nothing selected, the atom or the bond under the pointer as the field
+  opens is taken as one selected, as for a ring. A double-click opens Quick
+  Add only on empty space with nothing selected, so a group typed in the
+  field it opens is put down where the double-click was.
+- **Where it cannot go, nothing is drawn and the field says why**: in the
+  place of the group's name under the field, a quieter chip, dashed and
+  nothing to press, says what was read and why it cannot go - an atom with
+  no room, *methoxy · C has no room for another bond*; a group that is no
+  ring on a bond; a SMILES with a "*" that cannot be read,
+  *SMILES · The SMILES cannot be read: ...*. Enter then draws nothing, no
+  name is looked up for it, and the field stays to be typed again.
+- Nothing is said after it is drawn: the group drawn is what it did.
+- A group drawn out by the field is the same atoms and bonds as one drawn
+  by hand: a Clean-up afterwards may write a protecting group among them
+  (Boc, TBS) by its label, as it does one drawn by hand.
 
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
@@ -2306,7 +2362,9 @@ All hover-based, as above.
   loop comes round to the chain - see *Drawing is dragging bonds out of atoms*.
   A ring of any size from 3 to 20 is typed as its size in Quick Add's
   field, fused on the bond selected - *A ring by its size*; benzene is typed
-  as a SMILES. There are no ring templates.)
+  as a SMILES, or as Ph. Any group is typed there too, by its label or as a
+  SMILES with its "*" - *A group typed in the field*. There are no ring
+  templates.)
 - Every bond type from the pointer: wavy, bold, dashed, and the rest of what
   the cycle cannot reach today.
 - Abbreviations (Me, Ph, Boc, OTBS …) that read correctly and can be expanded.
