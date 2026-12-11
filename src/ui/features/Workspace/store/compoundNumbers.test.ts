@@ -4,7 +4,9 @@ import { createWorkspaceDocument } from "../document";
 import { centredAt, partToCopy, readRecord, recordText } from "../utils/copyPaste";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { drawnOf } from "../fileActions";
-import { compoundNumbers, schemeArrows } from "../utils/compoundNumbers";
+import { compoundNumbers, numberedFrom, schemeArrows } from "../utils/compoundNumbers";
+import { enterGives } from "../utils/menuKeys";
+import { compoundNumberTyped } from "../../../../lib/chem/reactionScheme";
 import { drawnStructureBox } from "../utils/tiedCaptions";
 import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { editorLayoutOptions } from "../layoutOptions";
@@ -153,5 +155,86 @@ describe("a scheme's compounds numbered", () => {
     expect(st().arrows.map((a) => a.id)).not.toContain(a2);
     expect(st().arrows).toHaveLength(2);
     expect(st().captions).toEqual(before);
+  });
+});
+
+describe("a scheme's compounds numbered from a number chosen", () => {
+  const texts = (st: () => St, ...compounds: number[][]) => compounds.map((ids) => numberOf(st, ids)?.text);
+
+  it("from 5 are 5, 6, 7 in reading order, in one step, each where 1, 2, 3 would be", () => {
+    const { doc, st, A, B, C: Cc, a1, a2 } = scheme();
+    const depth = doc.history().undoDepth;
+    st().numberCompounds([a1, a2], 5);
+    expect(texts(st, A, B, Cc)).toEqual(["5", "6", "7"]);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    expect(doc.history().undoLabel).toBe("number compounds");
+    const box = drawnStructureBox(st().model, new Set(B), doc.getState().style)!;
+    expect(numberOf(st, B)).toMatchObject({ number: true, marks: [{ from: 0, to: 1, bold: true }] });
+    expect(numberOf(st, B)!.x).toBeCloseTo((box.x0 + box.x1) / 2, 9);
+    expect(numberOf(st, B)!.y).toBeCloseTo(box.y0 - FONT, 9);
+    doc.undo();
+    expect(st().captions).toEqual([]);
+  });
+
+  it("from 5, give a compound drawn twice one number: the ethanol of either row 5, the ethylamine 8", () => {
+    const { st, A, A2, B, C: Cc, D, a1, a2, a3 } = scheme();
+    st().numberCompounds([a1, a2, a3], 5);
+    expect(texts(st, A, A2, B, Cc, D)).toEqual(["5", "5", "6", "7", "8"]);
+    expect(compoundNumbers(st(), [a1, a2, a3], 5).map((c) => c.number)).toEqual([5, 5, 6, 7, 8]);
+  });
+
+  it("start, asked again, where its numbers start now: 1 with none, 5 after 5, 6, 7 - and 5 still with a compound added before them", () => {
+    const { st, a1, a2, a3 } = scheme();
+    expect(numberedFrom(st(), [a1, a2])).toBe(1);
+    st().numberCompounds([a1, a2], 5);
+    expect(numberedFrom(st(), [a1, a2])).toBe(5);
+    // (the row below - numbered with them - has no number yet: still 5)
+    expect(numberedFrom(st(), [a1, a2, a3])).toBe(5);
+    // (another scheme's numbers are not its own: the row below alone has none)
+    expect(numberedFrom(st(), [a3])).toBe(1);
+    // (the second step numbered alone from 5, then the first with it: the ethanol before them comes first, and the scheme still starts at 5)
+    const again = scheme();
+    again.st().numberCompounds([again.a2], 5);
+    expect(texts(again.st, again.B, again.C)).toEqual(["5", "6"]);
+    const from = numberedFrom(again.st(), [again.a1, again.a2]);
+    expect(from).toBe(5);
+    again.st().numberCompounds([again.a1, again.a2], from);
+    expect(texts(again.st, again.A, again.B, again.C)).toEqual(["5", "6", "7"]);
+  });
+
+  it("start where their numbers read as whole numbers only: a number typed over as 5a is not read", () => {
+    const { st, A, B, a1, a2 } = scheme();
+    st().numberCompounds([a1, a2], 5);
+    st().updateCaption(numberOf(st, A)!.id, { text: "5a" });
+    expect(numberOf(st, A)).toMatchObject({ text: "5a", number: true });
+    expect(numberOf(st, B)!.text).toBe("6");
+    expect(numberedFrom(st(), [a1, a2])).toBe(6);
+  });
+
+  it("asked again from 1, are written anew where they stand - 1, 2, 3 - in one step, which gives 5, 6, 7 back", () => {
+    const { doc, st, A, B, C: Cc, a1, a2 } = scheme();
+    st().numberCompounds([a1, a2], 5);
+    const was = [A, B, Cc].map((ids) => numberOf(st, ids)!);
+    const depth = doc.history().undoDepth;
+    st().numberCompounds([a1, a2], 1);
+    expect([A, B, Cc].map((ids) => numberOf(st, ids))).toEqual(was.map((c, i) => ({ ...c, text: String(i + 1) })));
+    expect(st().captions).toHaveLength(3);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    doc.undo();
+    expect(texts(st, A, B, Cc)).toEqual(["5", "6", "7"]);
+  });
+
+  it("are given by Enter alone, with a whole number typed; Escape gives nothing, and nothing is numbered", () => {
+    const { doc, st, a1, a2 } = scheme();
+    expect(enterGives("Enter", "5", compoundNumberTyped)).toBe(5);
+    expect(enterGives("Enter", " 12 ", compoundNumberTyped)).toBe(12);
+    for (const typed of ["0", "2.5", "5a", "-3", ""]) expect(enterGives("Enter", typed, compoundNumberTyped)).toBeNull();
+    // (the field as the menu has it: what a key gives is numbered from, and nothing else is done)
+    const depth = doc.history().undoDepth;
+    const given = enterGives("Escape", "5", compoundNumberTyped);
+    expect(given).toBeNull();
+    if (given != null) st().numberCompounds([a1, a2], given);
+    expect(st().captions).toEqual([]);
+    expect(doc.history().undoDepth).toBe(depth);
   });
 });
