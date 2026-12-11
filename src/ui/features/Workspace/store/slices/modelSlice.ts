@@ -32,13 +32,14 @@ import type { GroupStructure } from "../../../../../lib/chem/ligands";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
 import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
-import { atomsTaken, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
+import { atomsTaken, bondsAmong, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
 import { fragmentOf } from "../../chem/cleanUp";
 import { keepingCentres } from "../../configuration/turnedOver";
 import { endsRenamed } from "../../utils/cycles";
-import { selectionScheme } from "../../utils/selectionScheme";
+import { selectionScheme, wordsLeft } from "../../utils/selectionScheme";
+import { atomsMiddle, turnOf } from "../../utils/turnBy";
 import { relinked } from "../../utils/drawnLink";
 import { pictureBytes } from "../../../../../lib/picture/held";
 import { resultKey } from "../../../../../lib/calc/results";
@@ -153,6 +154,37 @@ const haworthPuts = new WeakMap<Model, HaworthPut>();
 
 /** How near the chair just put down Quick Add is opened for its icon to turn that chair, in bonds from its ring's middle: on it, not beside it. */
 const CHAIR_TURN_REACH = 2;
+
+/** Nothing selected but what a call names: the page's selection of every other kind left out of what it carries. */
+const NOTHING_ELSE_SELECTED = { selArrows: new Set<number>(), selPluses: new Set<number>(), selCaptions: new Set<number>(), selPictures: new Set<number>(), selTexts: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), sel3d: new Set<number>() };
+
+/** Each move or turn made by a call, not a gesture of the pointer: a step of its own. */
+let drawnMoves = 0;
+
+/**
+ * The atoms `turning` turned over, left to right (`vertical`) or top to bottom, with what `st` - the page, its selection the atoms
+ * turned - carries (docs/EDITOR-2D.md, *Turn over*): one step, "turn over". The menu's Turn over and a conversation's both end here.
+ */
+function turnOverIn(doc: DocumentStore<WorkspaceDocument>, st: EditorState, turning: Set<number>, axis: "vertical" | "horizontal") {
+  const { model } = st;
+  // (marks put by hand turned over with them)
+  const markAts = marksAtOf(model, turning, (p) => (axis === "vertical" ? { x: -p.x, y: p.y } : { x: p.x, y: -p.y }));
+  // (the arrows, "+" signs and words among them, and those selected for themselves, too - the words' places, their letters upright - as a drag takes them)
+  const among = selectionScheme(st);
+  const words = among.captions;
+  // (all of it - and the pictures, texts' sheets, PDFs, slides, shapes and molecules in 3D selected with it - about the middle of all it moves, which so stays where it was)
+  const mid = turnOverMiddle(st, { arrows: among.arrows, pluses: among.pluses, captions: words })!;
+  // (a ring in perspective with no depth: its worked-out depth stored first, so that it is turned over as one drawn with depth is - the
+  //  same compound seen from its other side, not its mirror image: chem/depthHeld)
+  const held = recognisedDepthOf(model, turning);
+  const base = held.size ? depthStored({ ...ops.emptyWorkspaceDocument(), model }, held).model : model;
+  // (and each centre it turns with only some of its neighbours, or whose neighbour it turns, kept too: configuration/turnedOver)
+  const over = keepingCentres(base, turning, turnedOver(base, turning, axis, mid));
+  const mirrored = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: axis === "vertical" ? 2 * mid.x - p.x : p.x, y: axis === "horizontal" ? 2 * mid.y - p.y : p.y });
+  const scheme = { arrows: turnedOverArrows(among.arrows, mid, axis), pluses: among.pluses.map(mirrored), captions: words.map(mirrored) };
+  // (and the electron-pushing arrows on it, each bent to its other side)
+  doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
+}
 
 export const createModelSlice = (
   doc: DocumentStore<WorkspaceDocument>,
@@ -303,24 +335,52 @@ export const createModelSlice = (
     //  the selection kept as it is. Turned alone, an atom would not move and a bond would only swap its two atoms)
     const one = oneAtomOrBond(get());
     const turning = one == null ? taken : fragmentOf(model, one);
-    const st = { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } };
-    // (marks put by hand turned over with them)
-    const markAts = marksAtOf(model, turning, (p) => (axis === "vertical" ? { x: -p.x, y: p.y } : { x: p.x, y: -p.y }));
-    // (the arrows, "+" signs and words among them, and those selected for themselves, too - the words' places, their letters upright - as a drag takes them)
-    const among = selectionScheme(st);
-    const words = among.captions;
-    // (all of it - and the pictures, texts' sheets, PDFs, slides, shapes and molecules in 3D selected with it - about the middle of all it moves, which so stays where it was)
-    const mid = turnOverMiddle(st, { arrows: among.arrows, pluses: among.pluses, captions: words })!;
-    // (a ring in perspective with no depth: its worked-out depth stored first, so that it is turned over as one drawn with depth is - the
-    //  same compound seen from its other side, not its mirror image: chem/depthHeld)
-    const held = recognisedDepthOf(model, turning);
-    const base = held.size ? depthStored({ ...ops.emptyWorkspaceDocument(), model }, held).model : model;
-    // (and each centre it turns with only some of its neighbours, or whose neighbour it turns, kept too: configuration/turnedOver)
-    const over = keepingCentres(base, turning, turnedOver(base, turning, axis, mid));
-    const mirrored = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: axis === "vertical" ? 2 * mid.x - p.x : p.x, y: axis === "horizontal" ? 2 * mid.y - p.y : p.y });
-    const scheme = { arrows: turnedOverArrows(among.arrows, mid, axis), pluses: among.pluses.map(mirrored), captions: words.map(mirrored) };
-    // (and the electron-pushing arrows on it, each bent to its other side)
-    doc.edit("turn over", (d) => ops.turnPushesOver(ops.placeMarks(ops.placeAtoms(depthStored(d, held), over.atoms, over.bonds), { markAts, ...scheme, ...turnedOverRest(st, axis, mid) }), turning));
+    turnOverIn(doc, { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } }, turning, axis);
+  },
+
+  turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => {
+    // (as a selection of those atoms and nothing else is turned over: the page's selection itself never touched)
+    const turning = new Set(atoms);
+    if (!turning.size) return;
+    turnOverIn(doc, { ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: turning, bonds: bondsAmong(get().model, turning) } }, turning, axis);
+  },
+
+  turnDrawn: (atoms: ReadonlySet<number>, angle: number) => {
+    // (as the turn handle turns a selection of those atoms and nothing else, let go at `angle`: about their middle - one step)
+    const turning = new Set(atoms);
+    const about = atomsMiddle(get().model, turning);
+    if (!about || !angle) return;
+    const gesture = `turn-${++drawnMoves}`;
+    get().holdRecognisedDepth(turning, gesture);
+    const at = turnOf({ ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: turning, bonds: bondsAmong(get().model, turning) } }, turning, about)(angle);
+    get().moveAtoms(at.moves, gesture, at.marks);
+    get().settleMove(gesture, turning);
+  },
+
+  moveDrawn: (atoms: ReadonlySet<number>, by: { x: number; y: number }) => {
+    // (as a drag moves a selection of those atoms and nothing else: the arrows, "+" signs and words among them with them - the words
+    //  over an arrow carried that are not among them themselves left where they stand - one step)
+    const moving = new Set(atoms);
+    if (!moving.size || (!by.x && !by.y)) return;
+    const st = { ...get(), ...NOTHING_ELSE_SELECTED, sel: { atoms: moving, bonds: bondsAmong(get().model, moving) } };
+    const among = selectionScheme(st, moving);
+    const shifted = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: p.x + by.x, y: p.y + by.y });
+    const gesture = `move-${++drawnMoves}`;
+    get().moveAtoms(st.model.atoms.filter((a) => moving.has(a.id)).map(shifted), gesture, {
+      arrows: among.arrows.map(shifted),
+      pluses: among.pluses.map(shifted),
+      captions: among.captions.map(shifted),
+      wordsLeft: wordsLeft(st.captions, among.arrows, among.captions),
+    });
+    get().settleMove(gesture, moving);
+  },
+
+  deleteNamed: (parts: { atoms?: Iterable<number>; bonds?: Iterable<number>; arrows?: Iterable<number>; pluses?: Iterable<number>; captions?: Iterable<number> }) => {
+    // (as the Delete key deletes a selection of those things and nothing else - an arrow alone, its words left standing - one step)
+    const ids = (xs?: Iterable<number>) => new Set(xs ?? []);
+    const deleted = doc.edit("delete selection", (d) => ops.deleteDrawn(d, ids(parts.atoms), ids(parts.bonds), ids(parts.arrows), ids(parts.pluses), ids(parts.captions)));
+    if (deleted) forgetDeleted(set);
+    return deleted;
   },
 
   putMark: (of: ops.MarkOf, at: MarkAt | null, gesture?: string) => {

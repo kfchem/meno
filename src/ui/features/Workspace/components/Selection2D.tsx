@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
-import { arrowsIn, atomsTaken, inBox, inLasso, marksAtOf, molecules3dIn, turnStops, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
+import { arrowsIn, atomsTaken, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -28,7 +28,7 @@ import { eyeOf } from "../utils/page";
 import type { Model, Molecule3D, Turn3D } from "../store/types";
 import { useDrawnLayout } from "./drawnLayoutContext";
 import { selectionMoving } from "../utils/dragSelection";
-import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
+import { turnOf } from "../utils/turnBy";
 import { TAU, follow } from "../../../theme/motion";
 import { hiddenInStacks } from "../utils/stacks";
 import SelectionShade2D from "./SelectionShade2D";
@@ -350,9 +350,10 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const about = selectionExtent(st.model, turning, st.molecules3d, st.sel3d, st.turns3d, st.frames3d, style3dOf(store.getState()), eyeOf(camera)?.z, pics)?.mid;
     if (!about) return;
     const from = st.model.atoms.filter((a) => turning.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
-    // (marks put by hand turned with it: from where they were as the turn began)
-    const model0 = st.model;
-    const marksAt = (angle: number) => marksAtOf(model0, turning, turnedBy(angle));
+    // (its atoms carried round, the marks put by hand on them turned with them, and the arrows, "+" signs and words among it carried
+    //  round too - the words over an arrow carried that are not in it themselves left where they stand: utils/turnBy, as a
+    //  conversation's turn is made)
+    const drawingAt = turnOf(st, turning, about);
     // (pictures carried round, and turned as far; texts' sheets and PDFs carried round by their middles, upright)
     const picturesAt = (angle: number) => turned(pics, about, angle).map((q, i) => ({ ...q, turn: (pics[i].turn ?? 0) + angle }));
     const sheets = st.texts.flatMap((t) => {
@@ -372,12 +373,6 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     // (catalytic cycles carried round by their middles, their arrows in and out joining them as far round)
     const cycles = st.cycles.filter((c) => st.selCycles.has(c.id));
     const cyclesAt = (angle: number) => cycles.map((c) => ({ id: c.id, ccw: c.ccw, ...cycleTurned(c, about, angle) }));
-    // (the arrows, "+" signs and words among it, and those selected for themselves, carried round too - the words' places, their letters upright - as a drag takes them)
-    const among = selectionScheme(st, turning);
-    const words = among.captions;
-    // (and the words over an arrow carried that are not in it themselves left where they stand: an arrow and its words are two things)
-    const left = wordsLeft(st.captions, among.arrows, words);
-    const scheme = among.arrows.length || among.pluses.length || words.length;
     const carried = molecules.map(turningOf(st.turns3d, style3dOf(store.getState())));
     const p0 = toWorld(e.clientX, e.clientY);
     const a0 = Math.atan2(p0.y - about.y, p0.x - about.x);
@@ -401,13 +396,12 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       if (angle === put) return;
       put = angle;
       // (molecules with the drawing: carried round in its plane, and turned with it)
-      const markAts = marksAt(angle);
+      const drawing = drawingAt(angle);
       const marks =
-        pics.length || markAts || sheets.length || pdfs.length || slides.length || shapes.length || inks.length || cycles.length || scheme
+        pics.length || drawing.marks || sheets.length || pdfs.length || slides.length || shapes.length || inks.length || cycles.length
           ? {
-              ...(scheme ? { arrows: turnedArrows(among.arrows, about, angle), pluses: turned(among.pluses, about, angle), captions: turned(words, about, angle), wordsLeft: left } : {}),
+              ...drawing.marks,
               ...(pics.length ? { pictures: picturesAt(angle) } : {}),
-              ...(markAts ? { markAts } : {}),
               ...(sheets.length ? { texts: sheetsAt(angle) } : {}),
               ...(pdfs.length ? { pdfs: turned(pdfs, about, angle) } : {}),
               ...(slides.length ? { slides: turned(slides, about, angle) } : {}),
@@ -416,8 +410,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
               ...(cycles.length ? { cycles: cyclesAt(angle) } : {}),
             }
           : undefined;
-      if (carried.length) store.getState().turnMolecules3d(turnedInPlane(carried, about, angle), gesture, turned(from, about, angle), marks);
-      else store.getState().moveAtoms(turned(from, about, angle), gesture, marks);
+      if (carried.length) store.getState().turnMolecules3d(turnedInPlane(carried, about, angle), gesture, drawing.moves, marks);
+      else store.getState().moveAtoms(drawing.moves, gesture, marks);
     };
     // (one turn a frame, every turn laying the drawing out again: the angle shown springs to its step - as a bond's does - or, let go of the steps, eases to the pointer's; frames go on while it is on its way)
     const frameAt = (now: number) => {
