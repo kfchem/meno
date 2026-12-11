@@ -18,6 +18,7 @@ import type { WorkspaceDocument } from "../document";
 import { questionOf, pickAnswered, type AskCalls } from "./ask";
 import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeSet, makeStructure, makeText, planArrow, planPlus, planSet, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
+import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope } from "./scope";
 import { search, searchAsked } from "./search";
@@ -107,7 +108,8 @@ export const TABLE: readonly Entry[] = [
       `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}. Use it before changing a thing.`,
       "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
       "what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z,",
-      "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles).",
+      "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);",
+      "and its mapped SMILES (mappedSmiles), each atom mapped by its name - [CH3:12] is atom:12, a drawn H [H:15], a label standing for a group [*:9] - ready to edit for rewrite.",
       "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
     ].join(" "),
     example: '{"id": "structure:12"}',
@@ -342,6 +344,31 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planTurn(c.page(), c.scope(), args),
     make: (c, p) => makeTurn(c.page, c.calls, c.scope(), p),
     said: SAID["change turn"],
+  }),
+  changing<RewritePlan>({
+    tool: "change",
+    command: "rewrite",
+    right: "propose",
+    takes: object(
+      {
+        command: one("rewrite"),
+        id: NAME,
+        smiles: text(4000, "The structure's mapped SMILES as read gives it (mappedSmiles), edited: each atom kept by its map, a new one with none"),
+      },
+      ["command", "id", "smiles"],
+    ),
+    does: [
+      '"rewrite": one structure made as it should be, in one step - a group swapped, a ring added, a centre inverted:',
+      `${REWRITE_EXAMPLE}.`,
+      '"smiles" is the structure\'s "mappedSmiles" from read, edited: an atom mapped ([CH3:7] is atom:7) keeps its name and its place; one with no map is new, placed beside the atoms it is bonded to; one left out is deleted.',
+      "No atom kept moves. A centre or double bond as it was keeps its marks; one changed or new is drawn anew. A drawn H left out stays where its atom still has that many H's.",
+      'What read lists in "notInSmiles" is kept where untouched: a rewrite that would touch it is refused. One atom or bond is cheaper with "set".',
+      'The answer gives the structure by its name now with its mapped SMILES, the atoms "added" and "deleted", the centres whose marks were drawn anew ("marked"), what went with it ("removed"), and what reads otherwise.',
+    ].join(" "),
+    example: REWRITE_EXAMPLE,
+    plan: (c, args) => planRewriteOffThread(c.page(), c.scope(), args),
+    make: (c, p) => makeRewrite(c.page, c.calls, c.scope(), p),
+    said: SAID["change rewrite"],
   }),
 ];
 

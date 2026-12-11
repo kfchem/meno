@@ -90,6 +90,7 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "change delete": (a) => (namesCounted(a.ids) ? `Deleted ${namesCounted(a.ids)}` : "Deleted things in the frame"),
   "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),
   "change turn": turnSaid,
+  "change rewrite": () => "Rewrote a structure",
 };
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
@@ -218,6 +219,8 @@ function fieldSaid(key: string, v: unknown): string | null {
       return Array.isArray(v) && v.length ? `${v.length === 1 ? "Words now stand" : `${v.length} sets of words now stand`} by another atom of their structure` : null;
     case "left":
       return Array.isArray(v) ? (v.length ? `Left: ${v.map((x) => `SMILES ${String((x as { smiles?: unknown } | null)?.smiles ?? "")}`).join("; ")}` : null) : null;
+    case "pieces":
+      return Array.isArray(v) && v.length ? `Now in ${v.length === 2 ? "two" : v.length}: ${v.map((x) => `SMILES ${String((x as { smiles?: unknown } | null)?.smiles ?? "")}`).join("; ")}` : null;
     case "centres":
     case "doubles":
     case "hydrogens":

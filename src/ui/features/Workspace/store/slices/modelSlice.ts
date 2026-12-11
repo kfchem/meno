@@ -383,6 +383,13 @@ export const createModelSlice = (
     return deleted;
   },
 
+  rewriteStructure: (edit: ops.StructureEdit) => {
+    // (a structure made as it is given, whole - its kept atoms by their ids - one step: an atom left out leaves the selection with it)
+    const done = doc.edit("rewrite structure", (d) => ops.structureRewritten(d, edit));
+    if (done) forgetDeleted(set);
+    return done;
+  },
+
   putMark: (of: ops.MarkOf, at: MarkAt | null, gesture?: string) => {
     doc.edit(at ? "move mark" : "put mark back", (d) => ops.putMark(d, of, at), gesture ? gestureStep(`mark:${gesture}`) : undefined);
   },

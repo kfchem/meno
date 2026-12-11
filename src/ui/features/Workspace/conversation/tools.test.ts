@@ -314,6 +314,7 @@ describe("a structure read: what is drawn and how Meno reads it, each part by it
       value: {
         ref: "structure:1",
         smiles: "C[C@@H](O)/C=C/C",
+        mappedSmiles: "[CH3:2][C@@H:1]([OH:3])/[CH:4]=[CH:5]/[CH3:6]",
         smilesOrder: ["atom:2", "atom:1", "atom:3", "atom:4", "atom:5", "atom:6"],
         atoms: [
           { ref: "atom:2", el: "C", x: -1.56, y: -0.9, h: 3 },

@@ -65,6 +65,7 @@ export type PageCalls = Pick<
   | "settleMove"
   | "turnDrawn"
   | "turnOver"
+  | "rewriteStructure"
 >;
 
 const MARGIN = 1.5;
