@@ -63,13 +63,13 @@ foreach ($i in 0, 1) {
     Start-Sleep -Milliseconds 800
 }
 
-# a slide round each: the structure chosen whole by holding it, then its menu's Slide around these
+# a slide round each: the structure chosen whole by holding it, then its menu's Slide around this
 foreach ($i in 0, 1) {
     $which = @("first", "second")[$i]
     Step "choose-$which" LongPress -At (Point $dropAt[$i][0] $dropAt[$i][1])
     Start-Sleep -Milliseconds 600
     Step "menu-$which" RightClick -At (Point $dropAt[$i][0] $dropAt[$i][1])
-    Step "slide-$which" Click -At (Part MenuItem "Slide around these")
+    Step "slide-$which" Click -At (Part MenuItem "Slide around this")
     Start-Sleep -Seconds 2
     Move-MenoPointer -X $rest[0] -Y $rest[1]
     Start-Sleep -Milliseconds 800
