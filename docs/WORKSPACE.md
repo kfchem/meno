@@ -427,6 +427,13 @@ Taken while stage 1 was built, on 2026-10-03:
     states is kept with the first change made to it, and nothing is said
     for that. One that does not read whole, or names an atom the drawing
     has not, is left out and read again.
+  - Save is the icon in the title bar, between Undo and Settings, and
+    Ctrl/Cmd+S. Held, or right-clicked, it opens a small menu under it,
+    eased in and out as the app's menus are: *Save*, *Save As…*
+    (Ctrl/Cmd+Shift+S) and *Open…* (Ctrl/Cmd+O), each with its keys - Save
+    and Save As… shown but not to be chosen where the tab in front is no
+    workspace (the maintainer: they had been on the menu on empty space,
+    among the page's own; `layouts/SaveButton`).
   - Save and Save As write `.meno`, and nothing else (since 2026-10-06,
     #151; before, with 3D molecules on the canvas, Save offered a
     workspace or an SD file). Other kinds are written by *Export…*, on
@@ -524,7 +531,8 @@ Taken on 2026-10-10 (menus and gestures):
   bar, by Settings (and Ctrl/Cmd+S); Export is the selection's; a SMILES
   is drawn from Quick Add; Open…, Save As…, New text and what concerns the
   view - fitting, R/S and E/Z, the texts, the drawing style - and *Run all*
-  are on the right-click menu on empty space, with their keys.
+  are on the right-click menu on empty space, with their keys. (Open… and
+  Save As… are on the save icon's menu since: *Saving*, above.)
 - **Quick Add opens at once.** The chain from empty space is one of its
   icons, so a double-click need not wait to see whether a third click
   comes (docs/EDITOR-2D.md, *Quick Add*).

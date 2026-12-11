@@ -90,7 +90,8 @@ src/
                           trafficLightPosition; SystemButtonsRoom keeps their room, none in full screen)
   ui/layouts/Tabs         the tab strip: reorder by dragging, the chosen tab's curved corners, the one line under
                           the tabs (the bar's, which a tab not chosen leaves showing)
-  ui/layouts/commands     Open… asked for from inside a view (the menu on empty space), shown by App as Ctrl/Cmd+O is
+  ui/layouts/commands     files asked to be opened from inside a view (a workspace file dropped or pasted on a canvas), opened by App as Open opens them
+  ui/layouts/SaveButton   the title bar's Save: a click saves the front tab; held or right-clicked, a small menu of Save, Save As… and Open…
   ui/layouts/ErrorBoundary a part that fails as it is drawn, and the card left in its place (see *When a part fails*)
   ui/fonts/               the typefaces labels are drawn in, read from their files; troika, which draws
                           them, takes each letter from the first font that has it and places letters
@@ -195,8 +196,9 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
 - **Closing the last tab quits Meno.**
 - **Commands.** The canvas carries nothing but the drawing. Commands are
   on the right-click menus, with their keys: what is under the pointer, or
-  the selection, has its own; on empty space, what the workspace does as a
-  whole - Open…, Save As…, New text, Fit to content (Ctrl/Cmd+1), R/S and E/Z,
+  the selection, has its own (docs/EDITOR-2D.md, *What a right-click
+  gives*); on empty space, what the workspace does as a
+  whole - New text, Fit to content (Ctrl/Cmd+1), R/S and E/Z,
   the texts, Drawing style, Run all. Undo is a button in the title bar,
   before Save (`ui/layouts/UndoButton`): a click is Edit > Undo's
   (`editFromMenu`), held for the long press (`longPressMs`) or
@@ -212,9 +214,11 @@ site/                     the website, kfchem.github.io/meno: plain HTML, CSS an
   the keys, Edit > Redo and the list do it. Save is a
   button in the title bar, by
   Settings (`ctl.save`, the front tab's saver from `lib/doc/savers`), and
-  Ctrl/Cmd+S; Export is the selection's (Select all first, for the whole
-  page); a SMILES is drawn from Quick Add. Open… from the menu goes through
-  `askToOpen` (`ui/layouts/commands.ts`) to App's file dialog. (Meno's
+  Ctrl/Cmd+S; held for the long press or right-clicked, it opens a small
+  menu under it, as Undo's history opens (`ui/layouts/SaveButton`): Save,
+  Save As… (`ctl.saveAs`, the front tab's from `setSaverAs`) and Open…
+  (`ctl.openFiles`, App's file dialog), each with its keys. Export is the selection's (Select all first, for the whole
+  page); a SMILES is drawn from Quick Add. (Meno's
   menu, from its logo, held them all until 2026-10-10, when the maintainer
   found it full of what Select all and a right-click do already.) The
   system's own menu bar is left as the system has it.

@@ -10,7 +10,7 @@ A wedge says that the bond comes towards you from the atom at its narrow end; a 
 - A bond's right-click menu - unless whole structures are selected, when the menu is theirs - has, among the icons at its top, a wedge and a hashed wedge (their tips: *Wedge*, *Hashed wedge*); pressed again, the icon turns the narrow end to the other atom ([Drawing](drawing#menus)).
 - A wedge keeps its narrow end at its atom while you draw on: bonds added at either end do not move it.
 - *Wavy bond*, under *More kinds of bond*, says the configuration at that atom is not known.
-- A structure drawn as a Fischer projection - each stereocentre a cross of plain bonds, one above another - states nothing as drawn. Its right-click menu offers *Read as Fischer projection*: the level bonds at each cross become wedges, and the configuration is then the drawing's. One undo takes it back.
+- A structure drawn as a Fischer projection - each stereocentre a cross of plain bonds, one above another - states nothing as drawn. Chosen whole - press and hold it - its right-click menu offers *Read as Fischer projection*: the level bonds at each cross become wedges, and the configuration is then the drawing's. One undo takes it back.
 
 Where a wedge states its configuration only by how its bonds happen to fall - two of them in a line, say - or a double bond has a group almost in line with it, Meno rings the atom or the bond, dashed. Point at the ring: "This stereocentre can be read either way as drawn.", or "This double bond can be read as cis or trans as drawn." Move an atom until the ring goes.
 
@@ -60,14 +60,14 @@ Meno's own moves - *Clean up this structure*, turning over - keep every configur
 
 Turning over is looking at the molecule from its other side: the same compound, not its mirror image.
 
-1. Choose the structures, or right-click an atom or a bond of one.
-2. Right-click and choose *Turn over left to right* or *Turn over top to bottom*.
+1. Choose the structures: press and hold one to choose it whole.
+2. Right-click it and choose *Turn over left to right* or *Turn over top to bottom*.
 
-The drawing is mirrored, and every wedge becomes hashed and every hashed wedge a wedge, so each stereocentre keeps its configuration, and R stays R. On one atom or one bond, the whole structure it is in turns over. Turned over in part, a centre keeps its configuration too, where its wedges can say it; where they cannot, or for a double bond turned in part, the note says what changed.
+The drawing is mirrored, and every wedge becomes hashed and every hashed wedge a wedge, so each stereocentre keeps its configuration, and R stays R. With one atom or one bond chosen, right-click empty space beside it: the whole structure it is in turns over. Turned over in part, a centre keeps its configuration too, where its wedges can say it; where they cannot, or for a double bond turned in part, the note says what changed.
 
 ## Making 3D from an open drawing {#which-stereoisomer}
 
-On an atom's right-click menu, the icon marked 3D, its tip *3D structure*, makes the drawing in 3D; on a bond's, *3D structure* is a row of words ([3D structures](3d#making)). A drawing that stands for one stereoisomer is made at once. Where it leaves a stereocentre, a double bond or a chiral axis open, and the choice changes the compound, Meno asks first, in a card above the page: *Which stereoisomer?* It rings those places on the drawing, and says how many there are and how many stereoisomers the structure can be - "1 stereocentre is drawn without a configuration, so this structure can be either of 2 stereoisomers."
+On the right-click menu of a structure chosen whole - press and hold it - the icon marked 3D, its tip *3D structure*, makes the drawing in 3D ([3D structures](3d#making)). A drawing that stands for one stereoisomer is made at once. Where it leaves a stereocentre, a double bond or a chiral axis open, and the choice changes the compound, Meno asks first, in a card above the page: *Which stereoisomer?* It rings those places on the drawing, and says how many there are and how many stereoisomers the structure can be - "1 stereocentre is drawn without a configuration, so this structure can be either of 2 stereoisomers."
 
 - *Make all 4* - the button says how many - makes each of them, each as a molecule in 3D of its own. Each shows R and S at the places the drawing left open, to tell them apart. Of two enantiomers, one is made as the other's mirror image, with the same conformers and energies. Where there are more than 32, only *Make one* is offered.
 - *Make one* makes one of them.

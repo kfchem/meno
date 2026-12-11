@@ -40,7 +40,7 @@ Some groups are drawn shorter than a bond so that they do not run into something
 
 ## Axial and equatorial: Flip chair {#flip}
 
-Right-click an atom or a bond of a chair and choose *Flip chair*. The ring flips: each group goes from axial to equatorial, or back, and stays on its own face, so the compound is the same. It is offered on a chair that stands alone, with every group at one of its places.
+Press and hold a chair to choose it whole, right-click it and choose *Flip chair*. The ring flips: each group goes from axial to equatorial, or back, and stays on its own face, so the compound is the same. It is offered on a chair that stands alone, with every group at one of its places.
 
 ## A second chair fused on a bond {#fusing}
 
@@ -56,8 +56,8 @@ A chair, a Haworth ring and a Newman projection state the configuration of every
 
 ## Flat and back {#flat}
 
-- *Draw flat*, on the right-click menu of a chair, a Haworth ring or a Newman projection, lays the structure out flat, with wedges for what the drawing showed in depth. The configuration stays the same.
-- *Draw as chair*, on the right-click menu of a six-membered ring of single bonds drawn flat with its wedges - a cyclohexane, or a ring holding an oxygen, as a pyranose's - draws it as a chair: each group goes to the place that keeps its configuration, as a rule in the chair with fewer groups axial. *Flip chair* gives the other chair. A centre left open stays open, on a wavy bond. Which chair is drawn is a way of drawing, not a statement of which conformer is favoured.
+- *Draw flat*, on the right-click menu of a chair, a Haworth ring or a Newman projection chosen whole, lays the structure out flat, with wedges for what the drawing showed in depth. The configuration stays the same.
+- *Draw as chair*, on the menu that a right-click inside a ring opens, for a six-membered ring of single bonds drawn flat with its wedges - a cyclohexane, or a ring holding an oxygen, as a pyranose's - draws it as a chair: each group goes to the place that keeps its configuration, as a rule in the chair with fewer groups axial. *Flip chair* gives the other chair. A centre left open stays open, on a wavy bond. Which chair is drawn is a way of drawing, not a statement of which conformer is favoured.
 - Where the flat ring gives no configuration at all, the menu shows *Draw as chair* greyed with the reason: "Its configuration is not drawn: a chair would state one."
 - *Draw as chair* is offered on a ring of single bonds with nothing fused, spiro or bridged on it.
 - *Clean up this structure* keeps a chair or a Haworth ring as it is drawn and tidies what hangs from it. It leaves a Newman projection as it is and says so.

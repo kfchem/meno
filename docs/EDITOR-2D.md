@@ -505,8 +505,8 @@ The selection's icons - *Cut* and *Copy*, and on empty space the rest of
 its own - follow the thing's on the same line, a small gap between the
 two, Delete at the right end: the menu is made as wide as that one line
 needs - never narrower than its least, 240 px - up to the line of the
-fullest menu, ten icons (an atom's eight with its arrows, and cut and copy:
-392 px). Only past that do the selection's stand on a line of their own
+fullest menu, ten icons (an atom's eight with its arrows in a selection of
+several kinds, and cut and copy: 392 px). Only past that do the selection's stand on a line of their own
 under the thing's, Delete staying at the right end of the line of the icons
 it came with (the maintainer: the icons had stood on two lines where one
 would hold them; `menuIconLines`). A menu so widened still opens inside the
@@ -522,15 +522,17 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up its structure, its structure in 3D, an electron-pushing arrow from it, a fishhook from it, colour; Delete | label side (a row eased in under it: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
-| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those); Delete | clean up, 3D, an electron-pushing arrow from it, a fishhook from it, colour, select its structure, add text (where its structure has none of its own), lay out as a grid or stack again (a record of a stack) |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (a row eased in under it: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
+| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, in front or behind (two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
+| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), use as input, save as abbreviation |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from the charge or from a lone pair (from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
-| The selection - added to the menu of any thing in it, and of empty space (*Selecting*, below) | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
-| Inside a ring, nothing selected | colour | select its structure |
-| Empty space | paste, select all | open, save as, new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
+| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | make one structure, an atom map, copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
+| The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
+| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not) |
+| Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D, selected whole or right-clicked off its atoms and bonds | cut, copy, the other look, turn once; Delete | add text (where it has none of its own), R/S and atom numbers of it, all its conformers (or frames), lay out as a grid or stack again (one of a stack), its lists, its output, reset orientation, turn like its drawing, make it again, draw its formula; bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens; render |
 | An atom or a bond of a molecule in 3D | the molecule's: cut molecule, copy molecule, the other look, turn once; Delete molecule | measure what is selected, set its distance, angle or torsion angle; R/S and atom numbers of what is selected; select this molecule; then the molecule's own rows, as above, acting on it alone |
-| Words on the page | edit, size, bold, italic, bullets, colour; Delete | free from its structure (text that belongs to one), align left, centre, right, justify; superscript, subscript; as wide as its words, show in the PDF |
+| Words on the page, and a compound number | edit, size, bold, italic, bullets, colour, cut, copy; Delete | free from its structure (text that belongs to one), align left, centre, right, justify; superscript, subscript; as wide as its words, show in the PDF |
 | A PDF | read, previous page, next page (its pages stacked), an icon or full size; Delete | copy (words chosen on it), put on the page, copy picture, read as structure (a box drawn on it), spread or gather pages, put pages in rows (spread, some in places of their own), write on it |
 | A text's sheet | read, an icon or full size; Delete | |
 | A picture | copy picture (not a film); Delete | show in the PDF (one cut out of a PDF), read as structure (not a film), play or pause (a film), save picture or save film |
@@ -538,10 +540,11 @@ which looks like no other part of Meno and was not shown in every view).
 | Writing by hand | colour; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it); arrow style |
+| An arrow | colour, cut, copy; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it); arrow style |
 | A catalytic cycle | colour; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, how far its arrows stop short of what is on it (close, a little apart, apart, well apart; the one it is ticked), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
-| A set, a "+", a wire | Delete | save as procedure (a set) |
+| A "+" | cut, copy; Delete | |
+| A set, a wire | Delete | save as procedure (a set) |
 
 The icon that turns a molecule in 3D to its other look - the second 3D
 style, one step from the right-click menu as from a double-click
@@ -558,12 +561,12 @@ where they are known, say. With no atom or bond in the selection -
 molecules in 3D, words or shapes alone - what only a drawing has is left
 out of its menu: clean up, 3D, colour, copy as SMILES, turning over and
 save as abbreviation. With whole structures selected - every atom and bond of each, more than
-one atom or bond - the menu of an atom or a bond in them lists only what acts on
+one atom or bond - an atom or a bond in them gives the structures' menu, which acts on
 them as a whole: what sets one atom's or one bond's own (charge, kind and
 order, label, an unpaired electron, a chain from it, an electron-pushing
-arrow from it, which bond is in front) is left out, as nobody means to give every
+arrow from it, which bond is in front) is not on it, as nobody means to give every
 bond of a molecule a double bond; one atom, one bond, or part of a structure
-selected keeps its menu as above (`wholeStructures`, utils/menuScope). What Quick Add puts down - an arrow, a "+",
+selected keeps its menu as above (`structuresSelected`, utils/menuScope). What Quick Add puts down - an arrow, a "+",
 words - is no longer on the menus on empty space; and what concerns the
 whole workspace is done by selecting all of it first.
 
@@ -578,7 +581,7 @@ under the table):
 | A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
 | A box: what it holds - Esc during the drag lets it go, nothing selected by it and what was selected before kept | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
-| A whole structure | a long press on an atom or a bond (and a drag from there moves it); or right-click, *Select this structure* | the same |
+| A whole structure | a long press on an atom or a bond (and a drag from there moves it); or a box or a lasso round it | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
 
@@ -1021,7 +1024,7 @@ on a page), and the **Newman projection** (`newman`).
   as above for every picture of the chair, the places as drawn (1152 drawings), and R and S of two 2-methyl-cis-decalins worked by hand,
   one with its methyl at a shortened place. Groups led out of the new ring before this (by the plain rule) stay where they are and are read
   as they were.
-- **Draw as chair** (a flat six-membered ring right-clicked, an atom or a bond of it; `projections/fromFlat`): the ring drawn as a chair of the
+- **Draw as chair** (a flat six-membered ring right-clicked inside, on its own menu; `projections/fromFlat`): the ring drawn as a chair of the
   tool's, each group moved onto the free position that states the configuration the flat drawing states (the reader's, asked of the solid's
   own places), what hangs from it carried as drawn, turned as its bond to the ring turns, the ring's wedges gone (its configuration is in the
   depth now), as one step. A wedge narrow at an atom off the ring is that atom's - a centre beside the ring or further out, such as the CH of
@@ -1292,7 +1295,8 @@ interface does under the press, its wider shadow drawn in to half.
 - **A right-click opens the menu of the thing under the pointer** (the
   maintainer, 2026-11-14: a right-click on an atom had done one thing
   selected and another not): always that kind's menu, its icons in their
-  places, its first line saying what it acts on.
+  places, its first line saying what it acts on - and, by the rule under
+  *What a right-click gives* (below), holding only what acts on that.
   - A thing not selected is selected by the right-click, alone - whatever
     was selected let go, as a file browser does - as the menu opens; it
     stays selected if the menu is closed with nothing chosen. That is no
@@ -1306,7 +1310,7 @@ interface does under the press, its wider shadow drawn in to half.
     molecule by itself. Its first line: "This atom", "4 atoms", "This
     bond". On the molecule selected whole, or off its atoms and bonds,
     the menu is the molecule's, the molecule selected.
-  - On a thing selected with more, its menu is the same, and its first
+  - On a thing selected with things of other kinds, its menu is the same, and its first
     line counts the selection by kind ("3 atoms, 2 bonds"). Its kind's own
     items reach every selected thing of that kind, one step: an atom's
     charge and unpaired electron (*Charge one up on 3 atoms*), a bond's
@@ -1316,7 +1320,7 @@ interface does under the press, its wider shadow drawn in to half.
     PDF's pages spread or gathered and its icon, a molecule in 3D's other
     look, its turn reset and its one turn round. What is about the one
     thing stays its own: an arrow from this atom, *Expand abbreviation*,
-    *Select this structure*, a rectangle's corners, a cycle's arrows and
+    a rectangle's corners, a cycle's arrows and
     its turn, a PDF's pages turned, read or printed, a picture's copy and
     save. Clean up, 3D, colour and Delete reach the whole selection
     (*Clean up these structures*, *Delete selection*).
@@ -1326,12 +1330,50 @@ interface does under the press, its wider shadow drawn in to half.
     *Render…*, *Turn over left to right*, *Turn over top to bottom*, *Slide
     around these*, *Box around these*, *Use as input*, *Save as
     abbreviation…*.
-  - On empty space, the page's menu, the selection kept: where something
-    is selected, its first line counts it, and the selection's own are
+  - On empty space beside a selection of several kinds, the page's menu, the selection kept: its first line counts it, and the selection's own are
     added - *Cut*, *Copy*, *Clean up these structures*, *3D structures*,
     *Colour…*, *Delete selection* and its listed items.
   - Its keys keep the ruling of 2026-10-13 (above); a key shown beside an
-    item is shown only where the item acts on what the key does. Turning over is seeing
+    item is shown only where the item acts on what the key does.
+- **What a right-click gives** (the maintainer: the menus had grown to
+  hold, beside a thing's own rows, its structure's and the selection's;
+  `MenuOf`, utils/menuScope). A menu holds only rows that act on what its
+  first line names.
+  - An atom, a bond, a ring (right-clicked inside it), a reaction arrow, a
+    "+", words and a compound number, each selected alone: its own rows
+    only (the table above). Nothing of its structure's - clean up, 3D, add
+    text, Fischer, a chair flipped or drawn flat, separate, a stack, an
+    atom map - and nothing of the selection's - *Export…*, *Copy as
+    SMILES*, turning over, *Slide around*, *Box around*, *Use as input*,
+    *Save as abbreviation…*. A ring's menu is its own whatever is selected
+    elsewhere, *Draw as chair* on it. An arrow, a "+" and words, which
+    stand alone on the page, have *Cut* and *Copy*; an atom and a bond,
+    parts of a structure, do not, and Ctrl/⌘+X and C still cut and copy
+    them.
+  - Several of one kind selected - atoms, arrows, "+" signs or words, and
+    nothing else - and one of them right-clicked: that kind's menu, acting
+    on every one of them as one step, its first line counting them ("3
+    atoms"), its rows under their plain names (*Charge one up*, *Delete*).
+  - Whole structures selected - by a long press on an atom or a bond, a
+    box, a lasso or Select all; their own words with them - and an atom or
+    a bond of them right-clicked, or a ring of them, or the page beside
+    them: the structures' menu, its first line "This structure" or "3
+    structures" (`structuresSelected`). What is about one structure - add
+    text, Fischer, a chair, separate, the figure, a stack - is there only
+    for one; *Make one structure*, for several.
+  - The page right-clicked beside a selection of one kind: that
+    selection's menu, *Paste* first - *Slide around this* for one thing,
+    *these* for several. The page's own rows (*Select all*, *New text*,
+    fitting, the texts, styles) come after a click on the page, which
+    lets the selection go, and by their keys.
+  - A selection of several kinds - an arrow with structures, part of a
+    structure with its bonds - keeps the menu it gave before (above), as
+    do the menus of the kinds not named here: a shape, a picture, a PDF, a
+    slide, a text's sheet, writing by hand, a catalytic cycle, a molecule
+    in 3D.
+  - *Open…* and *Save As…* are not on the page's menu: they are on the
+    save icon's, at the top right, with *Save* (*Saving*, docs/WORKSPACE.md).
+- Turning over is seeing
   the molecule from its other side, not its mirror image: the drawing is
   mirrored and every wedge on it becomes hashes and every hash a wedge, so
   each stereocentre keeps its configuration. Each stays narrow at the
@@ -1345,8 +1387,8 @@ interface does under the press, its wider shadow drawn in to half.
   whichever keeps its configuration - even a wedge none of whose atoms
   moved. Where neither can (the places it is left in state nothing
   readable), and for a double bond or an axis turned in part, the move is
-  as it is and the note says what changed. Turn over on
-  one atom, or on one bond (its menu), turns over the whole structure it
+  as it is and the note says what changed. Turn over with
+  one atom, or one bond, selected (the menu of the page beside it) turns over the whole structure it
   is in, about that structure's middle, the selection kept as it was: an
   atom alone would not move, a bond alone would only swap its two atoms.
 - Turned over, a selection is mirrored about the middle of all it moves,
@@ -3360,7 +3402,7 @@ All hover-based, as above.
     `utils/joinedParts`). The bonds stay as drawn: nothing reads a bond
     that is not there.
   - **What takes it as one:**
-    - *Select this structure*;
+    - a long press on it, which selects it whole;
     - copy and paste: a pasted one is given a number of its own, so it
       joins nothing on the page;
     - *3D structure*: one molecule in 3D, its parts embedded together and
@@ -3958,7 +4000,7 @@ traced from reference drawings.
   something to lose. (PR #43) Since 2026-10-06 (docs/FILE-IO.md), Save and
   Save As write the workspace (`.meno`) alone; MOL, SDF, RXN and SVG are
   written by Export; and closing offers Save beside Close without saving.
-- Open (Ctrl/Cmd+O, or the menu on empty space) adds a file to the
+- Open (Ctrl/Cmd+O, or the save icon's menu at the top right) adds a file to the
   workspace in front, as a drop on its canvas does, in free space near
   the middle of the view; only a `.meno` opens a tab of its own (the
   maintainer, 2026-10-13: docs/WORKSPACE.md). Text goes into the column of
@@ -3975,11 +4017,13 @@ traced from reference drawings.
 - SVG export, drawn exactly as on the canvas - with the drawing style it was
   drawn in - and PNG. The SVG export draws what the canvas draws (PR #36),
   at ACS 1996's own size (PR #43); PNG to come.
-- No buttons on the canvas (2026-10-04): Open (Ctrl/Cmd+O), Save As, New
+- No buttons on the canvas (2026-10-04): New
   text, Fit to content (Ctrl/Cmd+1) and Drawing style are on the
   right-click menu on empty space (R/S and E/Z on the menus of what they
   are shown on); Save is a button in the title bar, by
-  Settings, and Ctrl/Cmd+S; Export is on the selection's menu; Clean-up
+  Settings, and Ctrl/Cmd+S - held or right-clicked, a small menu of Save,
+  Save As… (Ctrl/Cmd+Shift+S) and Open… (Ctrl/Cmd+O), which were on the
+  menu on empty space before (the maintainer); Export is on the selection's menu; Clean-up
   and 3D structures of everything are Select all and the selection's menu
   (or Ctrl/Cmd+Shift+K on nothing); a SMILES is drawn from Quick Add.
   (Meno's menu, from its logo, held them until 2026-10-10.) Open adds a
