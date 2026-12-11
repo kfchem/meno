@@ -293,6 +293,15 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
 }
 
 /** The tools to read, by name: what each is given, and what it does. */
+/**
+ * `look` (conversation/look): a picture of what lies in the frame, the picture Export makes of it, with each atom's name drawn
+ * beside it where asked - offered where the conversation may read, through a connection that gives its model a picture as a
+ * picture (turn `toolsFor`).
+ */
+export const LOOK_TOOL = {
+  look: 'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12).',
+} as const;
+
 export const READ_TOOLS = {
   list: "What lies in the conversation's scope: each thing's name (structure:12, molecule:3), its kind, and a line of what it is. Takes nothing.",
   read: [

@@ -330,7 +330,7 @@ export function rasterFrame(
  * a PNG, and the resolution it was drawn at; null where there is no page to
  * draw it in.
  */
-async function rasterized(
+export async function rasterized(
   svg: string,
   wantedDpi: number,
 ): Promise<{ png: Uint8Array; dpi: number } | null> {

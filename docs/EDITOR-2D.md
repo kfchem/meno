@@ -3851,7 +3851,14 @@ lipids each have their own way of being drawn, which it should know.
      and a half: a 1-arylphosphole's P, two ring bonds and its aryl, keeps
      its lone pair and is such a pyramid, its bond to the aryl no axis. An N's wedge may
      still be an axis's, where its lone pair lies in a ring or a carbonyl
-     beside it (an N-aryl pyrrole, an anilide). A wedge out of an
+     beside it (an N-aryl pyrrole, an anilide's N-aryl bond). The bond
+     between an N and a carbonyl C - an amide's, a carbamate's, a urea's,
+     an imide's - is read as an axis only where a wedge and hashes are
+     both drawn at its two ends, the two saying the same turn: a chemist
+     who means that axis draws both. One wedge there alone is most often
+     about the ring or cage the N is in (an N-Cbz azacage wedged from its
+     N into the cage), and states no axis; nor do wedges alone, hashes
+     alone, or a wedge and hashes that say opposite turns. A wedge out of an
      allene's end - narrow there, on either of its groups - states the
      allene's axis (IUPAC 2006 ST-1.6) and nothing else, so it is read as
      no axis's end about the end's bond to an aryl or a carbonyl: that

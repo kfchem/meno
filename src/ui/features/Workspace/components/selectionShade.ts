@@ -28,6 +28,9 @@ export const SELECTION_SHADE = overWhite(COLORS.highlight, ALPHA.highlight * SHA
 export const DISC_OF_BOND = ATOM_HOVER_RING_RADIUS_RATIO;
 export const BAND_OF_DISC = 1.1;
 
+/** Where the selection's discs and bands lie: under the drawing, a disc over a band - another shade (a conversation's change lit) under both. */
+export const SELECTION_DEPTH = { disc: -0.04, band: -0.045 } as const;
+
 /** A structure of a PDF under the pointer, not picked, is shaded as a selection is, at half its strength; picked and under the pointer, a little more than picked. */
 export const POINTED_SHADE = overWhite(COLORS.highlight, ALPHA.highlight * SHADE * 0.5);
 export const PICKED_POINTED_SHADE = overWhite(COLORS.highlight, ALPHA.highlight * SHADE * 1.3);

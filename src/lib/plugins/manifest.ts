@@ -231,6 +231,12 @@ export type RoleDecl = {
    * (docs/CONVERSATIONS.md, *Connections*; docs/PLUGINS.md, *Roles*).
    */
   hosts?: string[];
+  /**
+   * Its model is given a picture as a picture: a tool's answer that carries one (`look`) is sent to it as an image, not as text
+   * (docs/CONVERSATIONS.md, *Meno's tools*; docs/PLUGINS.md, *converse*) - the language-model role's alone. Not declared, a
+   * conversation through it is not offered `look`.
+   */
+  pictures?: true;
 };
 
 /** A model's confidence below which what it reads is unsure, and on what that was set. */
@@ -1147,6 +1153,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
             ...(motions.length ? { motions } : {}),
             ...(unsure ? { unsure } : {}),
             ...(hosts ? { hosts } : {}),
+            ...(r.role === "language-model" && r.pictures === true ? { pictures: true as const } : {}),
           };
         },
         (r) => r.role,

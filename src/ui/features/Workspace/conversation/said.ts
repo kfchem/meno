@@ -1,5 +1,5 @@
 /** What a conversation's tool calls did, as the exchange says it (ConversationBody): what it is on the page, never how Meno does it. */
-import type { Said, ToolCall } from "./types";
+import type { Said, SentPicture, ToolCall } from "./types";
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
 export function callSaid(c: ToolCall): string {
@@ -10,6 +10,8 @@ export function callSaid(c: ToolCall): string {
       return "Listed what lies in the frame";
     case "read":
       return `Read ${READ_KIND[text("id").split(":")[0]] ?? "a thing"} in the frame`;
+    case "look":
+      return a.names === true ? "Looked at the frame, each atom named" : "Looked at the frame";
     case "search":
       return a.how === "holds" ? `Looked for structures holding ${text("smiles")}` : `Looked for ${text("smiles")}`;
     case "put_structure":
@@ -26,10 +28,17 @@ export function callSaid(c: ToolCall): string {
       return "Wired a set to a step";
     case "set_options":
       return "Set a step's options";
+    case "change":
+      // (a bond drawn anew, or an atom's label written: what it is, never its name)
+      if (text("label")) return `Labelled an atom ${text("label")}`;
+      return Object.prototype.hasOwnProperty.call(DRAWN_SAID, text("drawn")) ? `Drew a bond as ${DRAWN_SAID[text("drawn")]}` : "Changed a drawing where it is";
     default:
       return "Asked for something Meno does not do";
   }
 }
+
+/** How a bond is drawn, as the exchange says it (`change`'s words, conversation/change). */
+const DRAWN_SAID: Record<string, string> = { plain: "a plain line", wedge: "a wedge", "hashed wedge": "a hashed wedge", wavy: "a wavy line", bold: "a bold line", hashed: "a hashed line", dashed: "a dashed line" };
 
 export const READ_KIND: Record<string, string> = { structure: "a structure", molecule: "a molecule", picture: "a picture", text: "a text", pdf: "a PDF", arrow: "an arrow", plus: 'a "+"', caption: "words", set: "a set", step: "a step" };
 
@@ -40,9 +49,17 @@ export function answerLine(s: Extract<Said, { by: "tool" }>): string {
   const a = s.answer as Record<string, unknown> | null;
   if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;
   if (s.tool === "search" && a && Array.isArray(a.found)) return a.found.length === 1 ? "One found" : `${a.found.length} found`;
+  // (a look: its picture, by its size)
+  if (s.tool === "look" && s.picture) return `A picture, ${s.picture.width} by ${s.picture.height} pixels`;
   return "Done";
 }
 
+
+/** A picture as the send log says it, on a line of its own: its size, in pixels and bytes, and the things it showed. */
+export function pictureSentLine(p: SentPicture): string {
+  const size = p.bytes < 1024 ? `${p.bytes} bytes` : `${Math.round(p.bytes / 1024)} KB`;
+  return `and a picture, ${p.width} by ${p.height} pixels (${size})${p.of.length ? ` · ${p.of.join(", ")}` : ""}`;
+}
 
 /** A thing on the page by its id ("structure:3"), as the exchange says it: "a structure". */
 const thingSaid = (id: unknown) => (typeof id === "string" ? (READ_KIND[id.split(":")[0]] ?? "a thing") : "a thing");
@@ -117,6 +134,16 @@ export function foundRows(s: Extract<Said, { by: "tool" }> | undefined): string[
   if (Array.isArray(o.things)) {
     const rows = o.things.map((t) => (t && typeof (t as { line?: unknown }).line === "string" ? (t as { line: string }).line : thingSaid((t as { id?: unknown } | null)?.id)));
     return typeof o.more === "number" && o.more > 0 ? [...rows, `and ${o.more} more`] : rows;
+  }
+  if (s.tool === "look" && Array.isArray(o.shows)) {
+    // (what the picture shows, by kind; what in the frame it does not; and the picture itself where it is kept)
+    const notShown = (o.notShown as { ids?: unknown } | undefined)?.ids;
+    return [
+      `Shows ${kindsCounted(o.shows)}`,
+      ...(Array.isArray(notShown) && notShown.length ? [`Not drawn in it: ${kindsCounted(notShown)}`] : []),
+      ...(typeof o.names === "string" ? ["Each atom's name drawn beside it as its number"] : []),
+      ...(s.picture ? [] : ["The picture is not kept with the file"]),
+    ];
   }
   if (Array.isArray(o.found)) {
     // (what was found, by what it is, counted: "2 structures")

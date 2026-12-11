@@ -111,6 +111,8 @@ export function modelConnection(p: PythonPlugin, steps: ModelSteps = MENO_STEPS)
   return {
     id: p.id,
     to: hosts.join(", "),
+    // (its model given a picture as a picture, where its plugin says so: then it is offered look)
+    ...(p.rolePictures?.includes(MODEL_ROLE) ? { pictures: true } : {}),
     async send(request: ModelRequest, heard?: (text: string) => void): Promise<ModelReply> {
       const purpose = modelPurpose(p.id, hosts);
       const before = steps.allowed(purpose);
