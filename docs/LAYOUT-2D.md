@@ -618,9 +618,10 @@ they hang from.
   a body diagonal). A polyhedron is always seen from the right: it has no
   other side for a drawing set down mirrored. Its edges are plain, none
   bold, and a bond passing behind another is broken there as any cage's.
-  Up to twenty atoms (`POLYHEDRON_MOST_ATOMS`), no face of more than eight,
-  no metal in it. A molecule near a regular polyhedron is one IUPAC finds
-  suited to a drawing in perspective (Brecher 2008, GR-3.3.4).
+  Up to twenty atoms (`WHOLE_SOLID_MOST_ATOMS`), no face of more than
+  eight (`CAGE_MOST_RING`), no metal in it. A molecule near a regular
+  polyhedron is one IUPAC finds suited to a drawing in perspective
+  (Brecher 2008, GR-3.3.4).
 - **A closed surface**: a ring system of more than twenty atoms that
   closes on itself as a polyhedron does - C60, C70, a larger fullerene -
   is drawn as its Schlegel diagram (`schlegel.ts`): seen through one face,

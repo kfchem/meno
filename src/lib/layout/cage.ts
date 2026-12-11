@@ -37,7 +37,7 @@ import { atomClasses, byStructure } from "./ranks";
 import { closedFaces } from "./schlegel";
 import { freeCorners } from "../chem/perception/stereo/senses";
 import { SHARED_WITH_A_DOUBLE_BOND } from "../chem/perception/stereo/lonePairs";
-import { smallestSets } from "../chem/perception/cages";
+import { CAGE_MOST_RING, smallestSets, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { parity, volumeSign } from "../chem/perception/stereo/geometry";
 import type { FormsInfo } from "./cageForms";
 
@@ -717,9 +717,6 @@ export function everyCageView(mol: Molecule, given: RingSystem): { ranked: (Cage
   return { ranked, tied: best && best.cost < 8 ? tied : [] };
 }
 
-/** The most atoms a polyhedron drawn as its ideal solid has (`idealPolyhedron`): dodecahedrane's twenty, more than any other cage's. */
-export const POLYHEDRON_MOST_ATOMS = 20;
-
 /** A polyhedron's ideal solid (`idealPolyhedron`): each atom's place, every bond one long; and its faces, each its atoms in order round it. */
 export type IdealSolid = { solid: Map<number, Vec3>; faces: number[][] };
 
@@ -730,10 +727,10 @@ export type IdealSolid = { solid: Map<number, Vec3>; faces: number[][] };
  * angles: cubane's cube is a cube, so that edges parallel in it are parallel in the drawing and one length. Null - the system drawn
  * as any other cage - where the eased solid comes out no convex polyhedron, a face not flat or an atom outside one, or is seen no
  * way clear enough to draw (`clearWays`); and for a system that is no closed surface, has a metal or a star in it, a face of more
- * than eight atoms, or more than POLYHEDRON_MOST_ATOMS atoms.
+ * than a cage's ring has (CAGE_MOST_RING), or more atoms than a whole solid has (WHOLE_SOLID_MOST_ATOMS: dodecahedrane's twenty).
  */
 export function idealPolyhedron(mol: Molecule, sys: RingSystem): IdealSolid | null {
-  if (sys.atoms.length > POLYHEDRON_MOST_ATOMS || sys.rings.length < 3) return null;
+  if (sys.atoms.length > WHOLE_SOLID_MOST_ATOMS || sys.rings.length < 3) return null;
   const key = `${contentOf(mol)}|${[...sys.atoms].sort((p, q) => p - q).join(",")}`;
   if (ideals.has(key)) return ideals.get(key)!;
   const found = idealAnew(mol, sys);
@@ -751,7 +748,7 @@ const IDEAL_ROUNDS = 2000;
 function idealAnew(mol: Molecule, given: RingSystem): IdealSolid | null {
   if (given.atoms.some((a) => mol.el[a] === "*" || isMetal(mol.el[a]))) return null;
   const found = closedFaces(mol, given);
-  if (!found || found.some((f) => f.length > 8)) return null;
+  if (!found || found.some((f) => f.length > CAGE_MOST_RING)) return null;
   // (atoms and faces in the order the structure gives: the solid and its views come out the same whatever order the atoms come in)
   const atoms = [...given.atoms].sort(byStructure(mol));
   const index = new Map(atoms.map((a, i) => [a, i]));
