@@ -44,17 +44,21 @@ function shadings(geometry: THREE.BufferGeometry, room: number): THREE.Instanced
 export default function SelectionShade2D({
   shown,
   atoms,
+  color,
   bonds,
   click,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
   bonds: ReadonlySet<number>;
+  /** Its shade, where it is not the selection's: a structure pointed at, at half its strength (`POINTED_SHADE`). */
+  color?: string;
   /** The atom a click selected last (the store's `clickShade`): its shade spreading, or drawing back. */
   click?: { atomId: number; at: number; fresh: boolean; back: boolean } | null;
 }) {
   const clicked = useRef(click);
   clicked.current = click;
+  const own = useMemo(() => (color ? new THREE.Color(color) : shade), [color]);
   /** The key of the atom whose shade spreads or draws back now, and how far: none once it is there. */
   const spreading = (): { key: string; f: number; back: boolean } | null => {
     const c = clicked.current;
@@ -104,7 +108,7 @@ export default function SelectionShade2D({
     for (const [k, e] of parts.current) {
       // (a clicked atom's: whole in colour, spreading from it, or drawing back into it)
       const f = s && s.key === k ? s.f : null;
-      tint.copy(white).lerp(shade, f != null ? 1 : e.level);
+      tint.copy(white).lerp(own, f != null ? 1 : e.level);
       if (e.atom) {
         m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, -0.04) : place.makeTranslation(e.atom.x, e.atom.y, -0.04));
         m.discs.setColorAt(i++, tint);
