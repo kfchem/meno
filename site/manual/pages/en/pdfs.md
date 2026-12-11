@@ -5,7 +5,7 @@ How to put a paper on the page, read it beside your work, take its structures ou
 ## Opening a PDF {#opening}
 
 - Drop a PDF on Meno's window: it is put down where you drop it, as an icon with its name under it. Several can be dropped at once.
-- Or right-click empty space and choose *Open…* (⌘O on a Mac, Ctrl+O on Windows).
+- Or press and hold the *Save* button at the top right of the window, or right-click it, and choose *Open…* (⌘O on a Mac, Ctrl+O on Windows).
 - Right-click the PDF and choose *Show full size* to see its pages as a stack on the page; *Minimize to an icon* makes it an icon again.
 - *Delete PDF*, on the same menu, or the Delete key with the pointer over it, takes it off the page.
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Model } from "../store/types";
-import { ringAimOf, ringAtPoint, ringOnAtom, ringOnBond, ringRadius, ringRefused, ringSizeTyped, type RingJoined } from "./ringBySize";
+import { ringAimOf, ringAtPoint, ringOnAtom, ringOnBond, ringRadius, ringRefused, type RingJoined } from "./ringBySize";
+import { ringSizeTyped } from "../chem/resolve";
 
 type Pt = { x: number; y: number };
 const L = NOMINAL_BOND_LENGTH;
@@ -36,12 +37,17 @@ function ring(n: number, at: Pt = { x: 0, y: 0 }): Model {
   };
 }
 
-/** The corners of the ring a join made, in order round it: the drawn atoms it is fused at or closes on, and its new ones. */
+/**
+ * The corners of the ring a join made, in order round it: the drawn atoms it is fused at or closes on, and its new ones - read off
+ * its new bonds, which go round it in order (after the `extra` joining it to an atom); fused on a bond, that bond, not drawn again,
+ * closes it: its two atoms first.
+ */
 function cornersOf(drawing: Model, made: RingJoined, extra = 0): Pt[] {
-  const ends = made.lines.slice(extra).map(([p]) => p);
-  // (each line runs from a corner to the next: the first ends are the corners, in order)
-  for (const p of ends) expect(made.atoms.some((q) => dist(p, q) < 1e-9) || drawing.atoms.some((q) => dist(p, q) < 1e-9)).toBe(true);
-  return ends;
+  const at = (e: { id: number } | { new: number }): Pt => ("id" in e ? drawing.atoms.find((a) => a.id === e.id)! : made.atoms[e.new]);
+  const sides = made.bonds.slice(extra);
+  const ends = [sides[0].a, ...sides.map((b) => b.b)].map(at);
+  if (dist(ends[0], ends[ends.length - 1]) < 1e-9) return ends.slice(0, -1);
+  return [ends[ends.length - 1], ...ends.slice(0, -1)];
 }
 
 /** The model a join makes, the new atoms given ids from 1000 and the new bonds from 2000. */
@@ -228,7 +234,7 @@ describe("ringRefused", () => {
     const bonds = Array.from({ length: n }, (_, k) => ({ id: 100 + k, a: 1, b: 2 + k, order: 1 }));
     return { atoms, bonds };
   };
-  const joinedTo = (id: number) => ({ atoms: [{ x: 5, y: 5 }], bonds: [{ a: { id }, b: { new: 0 } }], lines: [] });
+  const joinedTo = (id: number) => ({ atoms: [{ x: 5, y: 5 }], bonds: [{ a: { id }, b: { new: 0 } }] });
 
   it("refuses a carbon of four bonds, an O of two, a carbocation of three; takes a carbon of three, an N of two, a metal, an R alone", () => {
     expect(ringRefused(withBonds("C", 4), joinedTo(1))).toBe("C has no room for another bond");
@@ -246,7 +252,7 @@ describe("ringRefused", () => {
   });
 
   it("counts each new bond: a carbon of three bonds takes one, not two", () => {
-    const two = { atoms: [{ x: 5, y: 5 }, { x: 6, y: 5 }], bonds: [{ a: { id: 1 }, b: { new: 0 } }, { a: { id: 1 }, b: { new: 1 } }], lines: [] };
+    const two = { atoms: [{ x: 5, y: 5 }, { x: 6, y: 5 }], bonds: [{ a: { id: 1 }, b: { new: 0 } }, { a: { id: 1 }, b: { new: 1 } }] };
     expect(ringRefused(withBonds("C", 3), two)).toBe("C has no room for another bond");
     expect(ringRefused(withBonds("C", 2), two)).toBeNull();
   });

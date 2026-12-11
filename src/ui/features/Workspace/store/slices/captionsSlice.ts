@@ -41,9 +41,7 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         if (w && w.n === words.n && w.arrow === words.arrow && w.x === words.x && w.y === words.y && w.halfW === words.halfW && w.halfH === words.halfH) return prev;
         return { ...prev, wordsWriting: words };
       }),
-    // (opened, closed or opened again: its field empty, so no ring shown)
-    setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q, quickRing: null }),
-    setQuickRing: (n: number | null) => set((prev: EditorState) => (prev.quickRing === n || (n != null && !prev.quickAdd) ? prev : { ...prev, quickRing: n })),
+    setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q }),
     addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"] }) => {
       const id = doc.getState().nextCaptionId ?? 1;
       doc.edit("add text", (d) =>

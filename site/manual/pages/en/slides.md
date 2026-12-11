@@ -4,7 +4,7 @@ How to make a talk of what is on the page - slides, and presenting them - and ho
 
 ## Slides {#slides}
 
-A slide is a frame on the page: what lies under it is what the audience sees. Choose what a slide should hold, right-click, and choose *Slide around these*; or make one of what is in view: double-click empty space, choose *Scheme*, then *Slide*. A new slide goes last in the talk.
+A slide is a frame on the page: what lies under it is what the audience sees. Choose what a slide should hold, right-click, and choose *Slide around these* (*Slide around this*, for one structure or one thing); or make one of what is in view: double-click empty space, choose *Scheme*, then *Slide*. A new slide goes last in the talk.
 
 - Its number stands at its upper left, and a dashed arrow leads on to the next slide. Neither shows in the talk, nor in any picture of the page.
 - Drag its number onto another slide to give it that slide's place in the talk; nothing moves on the page. *Earlier in the talk* and *Later in the talk*, on its right-click menu, move it one place.
@@ -36,7 +36,7 @@ A film rendered with its *Background* set to *Transparent* lies on the slide wit
 - Words put down beside an arrow stand above or below it, and the arrow grows to fit them.
 - Right-click words for *Edit text*, *Bold*, *Italic*, *Bullets*, *Colour…*, *Align left*, *Align centre*, *Align right*, *Justify*, *Superscript* and *Subscript*. Under the menu's icons are their size in points - 8, 10, 12, 14, 18 or 24, or any from 4 to 288, typed and given with Enter - their line spacing - 1, 1.15, 1.5 or 2, or any from 0.5 to 4 - and their typeface. Each is given at once, and the menu stays open to try another.
 
-A structure's name or number goes under it with *Add text*, on the right-click menu of one of its atoms or bonds, or of a molecule in 3D; once the structure has its words, the menu no longer offers it. Those words belong to the structure: they move, turn, copy and are deleted with it. *Free from its structure*, on the words' right-click menu, lets them go.
+A structure's name or number goes under it with *Add text*, on the right-click menu of the structure chosen whole, or of a molecule in 3D; once the structure has its words, the menu no longer offers it. Those words belong to the structure: they move, turn, copy and are deleted with it. *Free from its structure*, on the words' right-click menu, lets them go.
 
 ## Arrows and cycles {#arrows}
 
@@ -51,7 +51,7 @@ A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with wo
 *Marks on the page*, in what a double-click on empty space offers, opens a row of *Rectangle*, *Ellipse*, *Line* and *Pen*. Press a shape and drag, or click it, lead it with the button up, and click. Shift makes a square or a circle, or keeps a line to steps of 15°.
 
 - Right-click a shape for *Corners…* (a rectangle's), its line - *Line as bonds*, *1 pt line*, *2 pt line*, *Dashed line* - and *Bring to front* or *Send to back*.
-- *Box around these*, on the right-click menu of what is chosen, draws a rectangle round it.
+- *Box around these* (or *this*), on the right-click menu of what is chosen, draws a rectangle round it.
 - *Pen*, at the end of that row, opens the pen's card: *Pen*, *Marker* and *Eraser*, with their colours and widths. *Done*, or Escape, ends it; *Delete writing*, on writing's right-click menu, takes it away.
 
 ## Colour {#colour}

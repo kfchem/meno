@@ -2,7 +2,7 @@
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
-import { sameFormula, type Reading } from "./chem/resolve";
+import { resolve, sameFormula, type Reading, type Where } from "./chem/resolve";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import type { NameFound, NamedStructure } from "./chem/nameLookup";
 
@@ -57,32 +57,56 @@ export function offerDone<F>(needs: RoleId, found: F | null, typed: string, read
 
 /**
  * The rows offered under the field: each reading of the text - offered only
- * where the dictionary has it, or where a lookup is offered beside them - and
+ * where the dictionary has it, or it is a ring's size (chem/resolve
+ * `ringReading`), or where a lookup is offered beside them - and
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  */
 export function fieldRows(readings: readonly Reading[], lookable: boolean): { offered: readonly Reading[]; lookup: boolean; rows: number } {
-  const offered = readings.some((r) => r.as === "label") || lookable ? readings : [];
+  const offered = readings.some((r) => r.as === "label" || r.as === "ring") || lookable ? readings : [];
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
 
-/** What Enter does in the field: draws a ring of the size typed, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+/**
+ * A ring's size typed in the SMILES field (utils/ringBySize): offered under it as the dictionary's molecules are, by its name and
+ * formula (chem/resolve `ringReading`) - a cycloalkyl where it is joined to an atom (`toAtom`) - and drawn on Enter, nothing before;
+ * unless it is refused (`refused`: why, said in the field as a SMILES it cannot read is, and nothing drawn). The same for Quick Add
+ * however it is opened - two clicks on empty page, or Space pressed twice (utils/quickAddSmiles `ringTyped`).
+ */
+export type RingTyped = { toAtom?: boolean; draw: (n: number) => void; refused?: (n: number) => string | null };
+
+/**
+ * What the SMILES field's text reads as (chem/resolve): the readings offered under it (`fieldRows`) - the dictionary's, where it takes
+ * names (`named`), and a ring's size, where it takes one (`rings`), read by the same reader and offered as a molecule the dictionary has
+ * is: no SMILES, no name, then. The ring typed (`ring`), and why it is refused (`refused`): none offered then, and Enter says why. Read
+ * as it is typed, and nothing more: nothing is shown on the page before Enter.
+ */
+export function fieldReadings(text: string, named: boolean, rings?: RingTyped): { readings: readonly Reading[]; ring: Extract<Reading, { as: "ring" }> | null; refused: string | null } {
+  const where: Where | undefined = rings ? (rings.toAtom ? "group" : "molecule") : undefined;
+  if (!named && !where) return { readings: [], ring: null, refused: null };
+  const read = resolve(text, "molecule", where).readings;
+  const ring = read.find((r): r is Extract<Reading, { as: "ring" }> => r.as === "ring") ?? null;
+  if (!ring) return { readings: named ? read : [], ring: null, refused: null };
+  const refused = rings?.refused?.(ring.size) ?? null;
+  return { readings: refused ? [] : read, ring, refused };
+}
+
+/** What Enter does in the field: draws the ring a size typed reads as, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
 export type EnterDoes = "ring" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
  * found by a lookup on show or not. A lookup is sent only where its row is
  * the one chosen: never by typing, and never in place of a reading - which
- * comes first, chosen till another is. A ring's size typed (`ring`: the
- * text a whole number alone, utils/ringBySize `ringSizeTyped`) draws that
- * ring, and nothing else is offered for it.
+ * comes first, chosen till another is. A ring's size chosen (chem/resolve
+ * `ringReading`) draws that ring.
  */
-export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, ring = false): EnterDoes {
-  if (ring) return "ring";
+export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean): EnterDoes {
   if (several) return "found";
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
-  return rows.offered[at]?.as === "label" ? "named" : "smiles";
+  const as = rows.offered[at]?.as;
+  return as === "ring" ? "ring" : as === "label" ? "named" : "smiles";
 }
 
 /**
@@ -112,15 +136,12 @@ export function chemistryLine(chem: ChemState, share: number | undefined, waitin
   return `${step}.${waiting ? " This is drawn when it is ready." : ""}`;
 }
 
-/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. */
+/** What a reading under the SMILES field shows: its name (or "SMILES", or its label, or its formula) and its formula after it - none where the head is that formula already. A ring's size, as a molecule the dictionary has: its name - cyclooctane - and formula. */
 export function readingParts(r: Reading): { head: string; headIsFormula: boolean; formula: string | null } {
-  const named = r.as === "smiles" ? "SMILES" : r.as === "label" && r.name ? r.name : null;
+  const named = r.as === "smiles" ? "SMILES" : (r.as === "label" || r.as === "ring") && r.name ? r.name : null;
   const head = named ?? (r.as === "label" ? r.label : r.formula);
   return { head, headIsFormula: named === null, formula: r.as === "label" && !r.name && sameFormula(r.label, r.formula) ? null : r.formula };
 }
-
-/** What the SMILES field says a ring's size typed draws (utils/ringBySize `ringSizeTyped`). */
-export const ringSaid = (n: number): string => `${n}-membered ring`;
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */
 export function readingSaid(r: Reading): string {

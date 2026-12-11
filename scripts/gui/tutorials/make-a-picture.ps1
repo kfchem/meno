@@ -94,12 +94,13 @@ $hit = $false
 foreach ($pt in @(@($qx, $qy), @(($qx + 100), $qy), @(($qx + 200), $qy), @($qx, ($qy + 100)), @(($qx + 100), ($qy + 100)), @(($qx + 200), ($qy + 100)), @(($qx + 300), ($qy + 50)))) {
     Step rc2d RightClick -At (Point $pt[0] $pt[1])
     Start-Sleep -Seconds 1
-    if (@(Get-MenoPartsLike -Role MenuItem -Like "3D structures").Count) { $hit = $true; break }
+    if (@(Get-MenoPartsLike -Role MenuItem -Like "3D structure*").Count) { $hit = $true; break }
     Send-MenoKey Escape
     Start-Sleep -Milliseconds 500
 }
-if (-not $hit) { Save-MenoShot -Path (Join-Path $Out "no-3d-menu.png") | Out-Null; throw "no '3D structures' on the menu" }
-Step make3d Click -At (Part MenuItem "3D structures")
+if (-not $hit) { Save-MenoShot -Path (Join-Path $Out "no-3d-menu.png") | Out-Null; throw "no '3D structure' on the menu" }
+# (one structure chosen whole: its menu says 3D structure; a selection of several, 3D structures)
+Step make3d Click -At (Part MenuItem "3D structure")
 Start-Sleep -Seconds 10
 Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 Stop-IfAsked "after 3D structures"
