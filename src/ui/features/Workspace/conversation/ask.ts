@@ -15,15 +15,6 @@ import { inkBox } from "./change";
 import { inScope, nameRead, seenId, structureHolding, type Scope } from "./scope";
 import { NO_SUCH } from "./tools";
 
-/** The tool to ask, by name: what it is given, and what it gives. Offered where a conversation may read. */
-export const ASK_TOOL = {
-  ask: [
-    'A question put to the person by one structure in scope, answered by the atom they pick in it: {"id": "structure:12", "question": "..."}.',
-    'Gives {"atom": "atom:14", "el": "O"} - the atom by the name read and put_structure give it - or {"atom": null} where the person picks none.',
-    "Only the person picks: ask where you cannot tell which atom they mean.",
-  ].join(" "),
-} as const;
-
 /** The most characters a question has. */
 export const QUESTION_MOST = 300;
 
@@ -66,7 +57,7 @@ export function questionOf(d: WorkspaceDocument, scope: Scope, conversation: num
 
 /**
  * What the tool gives once the person has answered `q`: the atom of its
- * structure they picked, by its name - as read and put_structure give it -
+ * structure they picked, by its name - as read and put give it -
  * and its element, where it lies in `scope` still; none, where they picked
  * none; or why there is no answer.
  */

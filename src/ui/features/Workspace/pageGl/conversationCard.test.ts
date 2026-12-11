@@ -39,9 +39,9 @@ describe("a conversation's words as the card's blocks", () => {
   it("is the exchange as blocks - question, reply, a call with what came of it, Meno's word - then that it works, then the changes waiting", () => {
     const said: Said[] = [
       { by: "person", text: "Optimise these", at: 1 },
-      { by: "model", text: "Done.\n- A", calls: [{ tool: "list" }, { tool: "put_plus" }], at: 2 },
+      { by: "model", text: "Done.\n- A", calls: [{ tool: "list" }, { tool: "put", args: { what: "plus" } }], at: 2 },
       { by: "tool", tool: "list", answer: { things: [{ id: "structure:1" }, { id: "structure:2" }] }, ok: true, at: 3 },
-      { by: "tool", tool: "put_plus", answer: "No room", ok: false, at: 4 },
+      { by: "tool", tool: "put", answer: "No room", ok: false, at: 4 },
       { by: "meno", text: "Stopped at its limit", at: 5 },
     ];
     expect(cardBlocks(said)).toEqual<CardBlock[]>([
@@ -54,6 +54,18 @@ describe("a conversation's words as the card's blocks", () => {
     ]);
     expect(cardBlocks(said, { running: true, changed: true }).slice(-2)).toEqual<CardBlock[]>([{ kind: "note", text: "Talking…" }, { kind: "changes" }]);
     expect(cardBlocks([])).toEqual([]);
+  });
+
+  it("says a refusal in words, without the call the model is shown as what works: no JSON on the card", () => {
+    const why = 'Ph is a group: its H\'s and charge are written in its label. Write the label anew: {"command": "set", "id": "atom:1", "label": "..."}';
+    const said: Said[] = [
+      { by: "person", text: "Charge the phenyl", at: 1 },
+      { by: "model", text: "", calls: [{ tool: "change", args: { command: "set", id: "atom:1", charge: 1 } }], at: 2 },
+      { by: "tool", tool: "change", answer: why, ok: false, at: 3 },
+    ];
+    const blocks = cardBlocks(said);
+    expect(blocks[blocks.length - 1]).toEqual<CardBlock>({ kind: "tool", text: "Gave an atom a charge of +1 \u00b7 Ph is a group: its H's and charge are written in its label", failed: true });
+    for (const b of blocks) if ("text" in b) expect(b.text).not.toMatch(/[{}]|"command"|atom:\d/);
   });
 
   it("lays a reply coming in as it will be laid whole, before that it is working; its latest alone where it is long", () => {

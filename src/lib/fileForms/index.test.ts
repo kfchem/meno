@@ -8,6 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../calc/workers", () => ({ readerClient: () => Promise.reject(new Error("no workers in tests")) }));
 import { currentForm, inCurrentForm, RECORD, WORKSPACE, type SavedData } from "./index";
 import { electronsAsRelations } from "./electronsAsRelations";
+import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
+import { callSaid } from "../../ui/features/Workspace/conversation/said";
 import { connectStoreToDocument, createEditorStore } from "../../ui/features/Workspace/store";
 import { createWorkspaceDocument } from "../../ui/features/Workspace/document";
 import { readWorkspace, workspaceText } from "../../ui/features/Workspace/utils/workspace";
@@ -94,6 +96,116 @@ describe("a workspace saved by an earlier build", () => {
     const before = structuredClone(saved);
     converted(saved, WORKSPACE);
     expect(saved).toEqual(before);
+  });
+});
+
+/**
+ * A conversation as a file of the third form kept it: what its model asked for by the tools then - a piece put down, a step added and
+ * wired, a step's options set, a bond drawn anew where it is - and the row of each answer.
+ */
+const OLD_CALLS = [
+  { tool: "put_structure", args: { smiles: "CCOC(C)=O" } },
+  { tool: "put_arrow" },
+  { tool: "put_plus", args: {} },
+  { tool: "put_text", args: { name: "Notes", text: "Esterified" } },
+  { tool: "add_step", args: { kind: "Energy window", by: "meno" } },
+  { tool: "wire", args: { from: "set:3", to: "step:7" } },
+  { tool: "set_options", args: { step: "step:7", options: { window: 7 } } },
+  { tool: "change", args: { id: "bond:8", drawn: "wedge", narrow: "atom:1" } },
+  { tool: "change", args: { id: "atom:3", label: "NH2" } },
+  { tool: "read", args: { id: "structure:1" } },
+];
+const OLD_CONVERSATION = {
+  x0: -10,
+  y0: -10,
+  x1: 60,
+  y1: 40,
+  rights: { read: true, propose: true },
+  said: [
+    { by: "person", text: "Draw the ester and set it up", at: 1 },
+    { by: "model", text: "", calls: OLD_CALLS, at: 2 },
+    { by: "tool", tool: "put_structure", ok: true, answer: { id: "structure:9", atoms: ["atom:9", "atom:10"] }, things: ["structure:9"], at: 3 },
+    { by: "tool", tool: "put_arrow", ok: true, answer: { id: "arrow:1" }, at: 4 },
+    { by: "tool", tool: "set_options", ok: false, answer: "There is no such object", at: 5 },
+    { by: "tool", tool: "change", ok: true, answer: { id: "bond:8", drawn: "wedge", narrow: "atom:1" }, at: 6 },
+    { by: "tool", tool: "read", ok: true, answer: { smiles: "CCO" }, things: ["structure:1"], at: 7 },
+    { by: "model", text: "Done.", at: 8 },
+  ],
+  sent: [],
+};
+/** The same calls, as the seven tools say them now. */
+const CALLS_NOW = [
+  { tool: "put", args: { what: "structure", smiles: "CCOC(C)=O" } },
+  { tool: "put", args: { what: "arrow" } },
+  { tool: "put", args: { what: "plus" } },
+  { tool: "put", args: { what: "text", name: "Notes", text: "Esterified" } },
+  { tool: "put", args: { what: "step", kind: "Energy window", by: "meno" } },
+  { tool: "put", args: { what: "wire", from: "set:3", to: "step:7" } },
+  { tool: "change", args: { command: "set", id: "step:7", options: { window: 7 } } },
+  { tool: "change", args: { command: "set", id: "bond:8", drawn: "wedge", narrow: "atom:1" } },
+  { tool: "change", args: { command: "set", id: "atom:3", label: "NH2" } },
+  { tool: "read", args: { id: "structure:1" } },
+];
+
+describe("a workspace of the third form, its conversations' tools those of before the one table", () => {
+  it("opens with what each model asked for said by the seven tools - each call, and the row of each answer - the rest as it was", () => {
+    const saved = { format: WORKSPACE, version: 3, ...SN2, relations: ARROWS, conversations: [OLD_CONVERSATION] };
+    const data = converted(saved, WORKSPACE);
+    expect(data.version).toBe(currentForm(WORKSPACE));
+    expect(data.relations).toBe(ARROWS);
+    const page = opened(JSON.stringify(saved));
+    const said = page.conversations![0].said;
+    expect(said.flatMap((s) => (s.by === "model" && s.calls ? s.calls : []))).toEqual(CALLS_NOW);
+    expect(said.flatMap((s) => (s.by === "tool" ? [s.tool] : []))).toEqual(["put", "put", "change", "change", "read"]);
+    // (each row of what was said, and each answer, as it was: none left out)
+    expect(said.map((s) => s.at)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(said.find((s) => s.at === 3)).toEqual({ ...OLD_CONVERSATION.said[2], tool: "put" });
+    // (and so the exchange says what each did, as it did when it was saved)
+    expect(CALLS_NOW.map(callSaid)).toEqual([
+      "Put down CCOC(C)=O",
+      "Put down an arrow",
+      'Put down a "+"',
+      "Put down a text, Notes",
+      "Added a step: Energy window",
+      "Wired a set to a step",
+      "Set a step's options",
+      "Drew a bond as a wedge",
+      "Labelled an atom NH2",
+      "Read a structure in the frame",
+    ]);
+    // (saved again: in the form written now, passing through as it is)
+    const again = JSON.parse(workspaceText(page));
+    expect(again.version).toBe(currentForm(WORKSPACE));
+    expect(converted(again, WORKSPACE)).toBe(again);
+    expect(again.conversations[0].said[1].calls).toEqual(CALLS_NOW);
+  });
+
+  it("of the first form: converted through every form between", () => {
+    const page = opened(JSON.stringify({ format: WORKSPACE, ...SN2, pushes: OLD_PUSHES, conversations: [OLD_CONVERSATION] }));
+    expect(page.relations).toEqual(ARROWS);
+    expect(page.conversations![0].said[1]).toMatchObject({ by: "model", calls: CALLS_NOW });
+  });
+
+  it("is converted on a copy: the data given is left as it was", () => {
+    const saved = { format: WORKSPACE, version: 3, ...SN2, conversations: [OLD_CONVERSATION] };
+    const before = structuredClone(saved);
+    converted(saved, WORKSPACE);
+    expect(saved).toEqual(before);
+  });
+});
+
+describe("the converter of a conversation's tools to the one table", () => {
+  it("moves each call as it is, reading nothing into it: what is no call, or names no tool of before, left as it was", () => {
+    const strays = [null, 7, "put_arrow", { tool: "put_arrow", args: [1] }, { tool: "toString" }, { tool: "look", args: { names: true } }, { args: {} }];
+    const data = conversationToolsAsOneTable({ format: WORKSPACE, conversations: [null, 3, { said: "x" }, { said: [null, { by: "model", calls: strays, text: "", at: 1 }, { by: "tool", tool: "constructor", at: 2 }] }] });
+    expect(data.conversations).toEqual([null, 3, { said: "x" }, { said: [null, { by: "model", calls: strays, text: "", at: 1 }, { by: "tool", tool: "constructor", at: 2 }] }]);
+    // (what it puts, or how it changes, said once, whatever the old arguments held of that name)
+    const once = conversationToolsAsOneTable({ conversations: [{ said: [{ by: "model", calls: [{ tool: "put_plus", args: { what: "minus" } }, { tool: "change", args: { command: "rewrite", id: "atom:1" } }] }] }] });
+    expect((once.conversations as { said: { calls: unknown[] }[] }[])[0].said[0].calls).toEqual([
+      { tool: "put", args: { what: "plus" } },
+      { tool: "change", args: { command: "set", id: "atom:1" } },
+    ]);
+    expect(conversationToolsAsOneTable({ format: WORKSPACE })).toEqual({ format: WORKSPACE });
   });
 });
 

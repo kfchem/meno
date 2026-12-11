@@ -8,6 +8,7 @@
  *
  * Kept apart from the rest of Meno: this folder works on the data as JSON reads it and imports nothing from outside itself.
  */
+import { conversationToolsAsOneTable } from "./conversationToolsAsOneTable";
 import { electronsAsRelations } from "./electronsAsRelations";
 import { setsFoundFromFrames } from "./setsFoundFromFrames";
 
@@ -30,8 +31,9 @@ export type SavedKind = typeof WORKSPACE | typeof RECORD;
 const FORMS: Record<SavedKind, { first: number; converters: readonly Converter[] }> = {
   [WORKSPACE]: {
     first: 1,
-    // 1 to 2: a set's members kept by the file; 2 to 3: electron-pushing arrows as relations, and the page's counter of ids kept
-    converters: [setsFoundFromFrames, electronsAsRelations],
+    // 1 to 2: a set's members kept by the file; 2 to 3: electron-pushing arrows as relations, and the page's counter of ids kept;
+    // 3 to 4: a conversation's tools as one table of seven
+    converters: [setsFoundFromFrames, electronsAsRelations, conversationToolsAsOneTable],
   },
   // 1 to 2: electron-pushing arrows as relations
   [RECORD]: { first: 1, converters: [electronsAsRelations] },

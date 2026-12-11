@@ -1152,7 +1152,19 @@ The same for every plugin and for Meno's own parts:
     the tools it calls, `{tool, args?}`; and what it keeps of the reply -
     its service's own record of it, opaque to Meno, given back with what
     was said and never saved), `key` added by the backend alone
-    (CONVERSATIONS.md, *Talking through a plugin*). With `stream: true`,
+    (CONVERSATIONS.md, *Talking through a plugin*). `tools` lists the
+    tools the conversation may call, each `{name, does, takes}`: its name;
+    what it does, when to use it and when another, naming every argument
+    it takes; and the form of its arguments, a JSON Schema of an object
+    (`type`, `properties`, `required`, `additionalProperties: false`;
+    each argument `string`, `integer`, `number`, `boolean` or `object`,
+    perhaps with `enum`, `minimum`, `maximum`, `maxLength` or
+    `description`). The plugin passes `takes` on to its service as the
+    tool's input form where the service takes one; one that does not still
+    works, `does` naming the arguments too. Meno checks every argument
+    against the form itself, whatever the plugin sent, and refuses in words
+    what is not of it (CONVERSATIONS.md, *Seven tools, one table of
+    commands*). With `stream: true`,
     its words may be sent as they come, before its answer, each part a
     line of its own - `{id, partial: "..."}`, the words that part says on
     from the last, plain text - and its answer then still holds them all.
