@@ -2,11 +2,13 @@ import type { EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
 import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
-import { emptyWorkspaceDocument, expandAbbreviation } from "../document";
+import { emptyWorkspaceDocument, expandAbbreviation, relayout } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint, ringOnAtom, ringOnBond, ringRefused, type RingJoined } from "./ringBySize";
+import { layOut } from "../chem/layOut";
+import { layoutJob, relayoutFrom } from "../chem/engineLayout";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -106,13 +108,57 @@ function placeFor(st: EditorState, at: { x: number; y: number }, drawn: Model): 
   return { placed, shown: moved ? { x0: free.x + foot.x0, y0: free.y + foot.y0, x1: free.x + foot.x1, y1: free.y + foot.y1 } : null };
 }
 
-/** A regular ring of `n` carbons on its own (./ringBySize `ringAtPoint`), its middle at the origin, its sides a bond long. */
-export function ringDrawn(n: number): Model {
+/** Each ring on its own as Clean-up lays it out, by its size and the page's style; and those being laid out. */
+const laidRings = new Map<string, Model>();
+const layingRings = new Map<string, Promise<Model>>();
+const ringKey = (n: number, docStyle: EditorState["docStyle"]) => `${n} ${JSON.stringify(docStyle)}`;
+
+/**
+ * A ring of `n` carbons on its own as Clean-up lays out that ring alone in the page's style (`docStyle`), once laid out
+ * (`layRing`); none before. So a Clean-up after it leaves it as it is, every atom where it was: a three a corner straight
+ * down, a four to an eight regular - a side flat at the bottom or a corner straight up - and nine and more as Clean-up
+ * draws a macrocycle. Its atoms' ids 1 to n round it, its bonds' n + 1 on; its middle at the origin.
+ */
+export function ringLaid(n: number, docStyle: EditorState["docStyle"]): Model | undefined {
+  return laidRings.get(ringKey(n, docStyle));
+}
+
+/**
+ * Lays a ring of `n` on its own out as Clean-up does (`ringLaid`), by the same calls, chem/cleanUp's: the engine's layout of
+ * it, off the drawing's thread (chem/layOut `layOut`), put on the page by `relayoutFrom` - from a regular ring of its size
+ * (./ringBySize `ringAtPoint`), which it is where the engine cannot lay it out. Once for each size and style; asked again
+ * while it is laid out, the same.
+ */
+export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<Model> {
+  const key = ringKey(n, docStyle);
+  const known = laidRings.get(key);
+  if (known) return Promise.resolve(known);
+  const going = layingRings.get(key);
+  if (going) return going;
   const corners = ringAtPoint(n, { x: 0, y: 0 });
-  return {
+  const plain: Model = {
     atoms: corners.map((p, i) => ({ id: i + 1, x: p.x, y: p.y, r: 0.9, el: "C" })),
     bonds: corners.map((_, i) => ({ id: n + i + 1, a: i + 1, b: ((i + 1) % n) + 1, order: 1, stereo: "none" })),
   };
+  const job = layoutJob(plain);
+  const laying = layOut(job.input)
+    .then((laid) => {
+      const change = relayoutFrom(plain, plain, job, laid, styleOf(docStyle));
+      const model = relayout({ ...emptyWorkspaceDocument(), model: plain, nextId: 2 * n + 1 }, change).model;
+      laidRings.set(key, model);
+      return model;
+    })
+    .catch(() => plain)
+    .finally(() => layingRings.delete(key));
+  layingRings.set(key, laying);
+  return laying;
+}
+
+/** A ring on its own (`drawn`) put down as a SMILES read is (`placeFor`), and the lines of its sides. */
+function ringPlaced(st: EditorState, at: Pt, drawn: Model) {
+  const { placed, shown } = placeFor(st, at, drawn);
+  const by = new Map(placed.atoms.map((a) => [a.id, a]));
+  return { placed, shown, lines: placed.bonds.map((b): [Pt, Pt] => [by.get(b.a)!, by.get(b.b)!]) };
 }
 
 /**
@@ -125,7 +171,7 @@ export function ringDrawn(n: number): Model {
  * and the bond joining it - the preview's (components/RingPreview2D), none
  * where it is refused (`refused`: why, where an atom it would bond to has no
  * room - ./ringBySize `ringRefused`). Null where the atom or bond aimed at
- * has gone.
+ * has gone, and for a ring on its own not yet laid out (`layRing`).
  */
 export type RingPlanned =
   | { joined: RingJoined; refused: string | null; lines: [Pt, Pt][] }
@@ -141,9 +187,8 @@ export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["qui
     const refused = ringRefused(st.model, joined);
     return { joined, refused, lines: refused ? [] : joined.lines };
   }
-  const { placed, shown } = placeFor(st, aim.at, ringDrawn(n));
-  const at = new Map(placed.atoms.map((a) => [a.id, a]));
-  return { placed, shown, lines: placed.bonds.map((b): [Pt, Pt] => [at.get(b.a)!, at.get(b.b)!]) };
+  const drawn = ringLaid(n, st.docStyle);
+  return drawn ? ringPlaced(st, aim.at, drawn) : null;
 }
 
 /**
@@ -152,21 +197,32 @@ export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["qui
  * (`putDownSmiles`), or it is refused: then nothing is drawn, and the field
  * stays, saying why (`ringPlanned`'s `refused`). Put down on its own, it is
  * selected, as a SMILES read is, and brought into view where it went
- * further off. Whether it was drawn.
+ * further off - as soon as it is laid out (`layRing`), Quick Add closed at
+ * once. Whether it was drawn, or will be.
  */
 export function putDownRing(store: { getState(): EditorState }, asked: EditorState["quickAdd"], n: number): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
+  const aim = asked.ring ?? { at: asked.at };
+  if ("at" in aim) {
+    // (laid out as Clean-up lays it out: put down as soon as it is, where it was not yet - Quick Add closed all the same)
+    st.setQuickAdd(null);
+    const put = (drawn: Model) => {
+      const now = store.getState();
+      const { placed, shown } = ringPlaced(now, aim.at, drawn);
+      now.pasteModel(placed, RING_STEP);
+      if (shown) now.requestShow(shown);
+    };
+    const laid = ringLaid(n, st.docStyle);
+    if (laid) put(laid);
+    else void layRing(n, st.docStyle).then(put);
+    return true;
+  }
   const plan = ringPlanned(st, asked, n);
   if (plan && "joined" in plan && plan.refused) return false;
   st.setQuickAdd(null);
-  if (!plan) return false;
-  if ("joined" in plan) {
-    st.addSolid(plan.joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), plan.joined.bonds, RING_STEP);
-    return true;
-  }
-  st.pasteModel(plan.placed, RING_STEP);
-  if (plan.shown) st.requestShow(plan.shown);
+  if (!plan || !("joined" in plan)) return false;
+  st.addSolid(plan.joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), plan.joined.bonds, RING_STEP);
   return true;
 }
 

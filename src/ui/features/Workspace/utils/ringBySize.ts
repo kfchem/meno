@@ -1,9 +1,11 @@
 /**
  * A ring drawn by its size, typed as a number in Quick Add's field
- * (docs/EDITOR-2D.md, *A ring by its size*): a regular polygon of carbons,
- * every side a bond long - on its own where nothing is aimed at, fused on a
- * bond, or joined to an atom by a bond of its own. A ring's size has no
- * abbreviation, so the number is what is typed; it is no template, nor a key.
+ * (docs/EDITOR-2D.md, *A ring by its size*): a ring of carbons fused on a
+ * bond, or joined to an atom by a bond of its own - a regular polygon,
+ * every side a bond long - or on its own where nothing is aimed at, laid
+ * out as Clean-up lays that ring out alone (utils/quickAddSmiles
+ * `layRing`). A ring's size has no abbreviation, so the number is what is
+ * typed; it is no template, nor a key.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLengthFrom } from "./magnified";
@@ -36,28 +38,19 @@ export function ringSizeTyped(text: string): number | null {
   return n >= RING_LEAST && n <= RING_MOST ? n : null;
 }
 
-/**
- * Where a ring on its own has its first corner, as Clean-up sets a ring
- * square on the lattice (lib/layout/ringSystem `squareStart`): straight up
- * - an odd ring with a side flat at the bottom, a six with two sides
- * upright - and, for a four and an eight, a half step on, a side flat at
- * the top and at the bottom.
- */
-export function firstCorner(n: number): number {
-  return n === 4 || n === 8 ? Math.PI / 2 + Math.PI / n : Math.PI / 2;
-}
-
 /** How far a regular ring of `n`, its sides `side` long, has its corners from its middle. */
 export function ringRadius(n: number, side: number): number {
   return side / (2 * Math.sin(Math.PI / n));
 }
 
-/** A regular ring of `n` on its own, its middle at `at`, its sides `side` long and turned as Clean-up turns it (`firstCorner`): its corners in order round it. */
+/**
+ * A regular ring of `n`, its middle at `at`, its sides `side` long: its corners in order round it, the first straight up.
+ * A ring a number draws on its own is laid out from it as Clean-up lays it out (utils/quickAddSmiles `layRing`).
+ */
 export function ringAtPoint(n: number, at: Pt, side: number = NOMINAL_BOND_LENGTH): Pt[] {
   const r = ringRadius(n, side);
-  const t0 = firstCorner(n);
   return Array.from({ length: n }, (_, i) => {
-    const t = t0 - (i * 2 * Math.PI) / n;
+    const t = Math.PI / 2 - (i * 2 * Math.PI) / n;
     return { x: at.x + r * Math.cos(t), y: at.y + r * Math.sin(t) };
   });
 }

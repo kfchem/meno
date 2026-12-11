@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { EditorState } from "../store/types";
-import { putDownRing, ringPlanned } from "./quickAddSmiles";
+import { layRing, putDownRing, ringLaid, ringPlanned } from "./quickAddSmiles";
+import { cleanUp } from "../chem/cleanUp";
 import { ringAtPoint, ringRadius, ringSizeTyped, type RingAim } from "./ringBySize";
 import { enterDoes, fieldRows } from "../quickAddSmiles";
 import { resolve } from "../chem/resolve";
@@ -34,8 +35,9 @@ function sixDrawn(st: () => EditorState): number[] {
 }
 
 describe("a ring's size typed in Quick Add's field, Enter pressed", () => {
-  it("puts an eight down at the pointer's point, regular, as one undo step, and Quick Add closes", () => {
+  it("puts an eight down at the pointer's point, regular, as one undo step, and Quick Add closes", async () => {
     const { doc, store, st } = editor();
+    await layRing(8, st().docStyle);
     const before = doc.history().undoDepth;
     const asked = opened(st, { at: { x: -20, y: 7 } });
     expect(putDownRing(store, asked, 8)).toBe(true);
@@ -57,8 +59,9 @@ describe("a ring's size typed in Quick Add's field, Enter pressed", () => {
     expect(st().model.atoms).toHaveLength(0);
   });
 
-  it("puts it where Quick Add puts what it draws when nothing is aimed at", () => {
+  it("puts it where Quick Add puts what it draws when nothing is aimed at", async () => {
     const { store, st } = editor();
+    await layRing(5, st().docStyle);
     expect(putDownRing(store, opened(st), 5)).toBe(true);
     const { atoms } = st().model;
     const xs = atoms.map((a) => a.x);
@@ -113,9 +116,10 @@ describe("a ring's size typed in Quick Add's field, Enter pressed", () => {
     expect(st().quickAdd).toBeNull();
   });
 
-  it("shows, before Enter, the lines Enter draws: the ring's sides and, joined to an atom, its bond", () => {
+  it("shows, before Enter, the lines Enter draws: the ring's sides and, joined to an atom, its bond", async () => {
     const { st } = editor();
     const ids = sixDrawn(st);
+    await layRing(8, st().docStyle);
     expect(ringPlanned(st(), opened(st, { at: { x: 30, y: 30 } }), 8)!.lines).toHaveLength(8);
     expect(ringPlanned(st(), opened(st, { atom: ids[0] }), 8)!.lines).toHaveLength(9);
     // (the typed size forgotten as Quick Add closes or opens again)
@@ -125,6 +129,53 @@ describe("a ring's size typed in Quick Add's field, Enter pressed", () => {
     expect(st().quickRing).toBeNull();
     st().setQuickRing(8);
     expect(st().quickRing).toBeNull();
+  });
+});
+
+describe("a ring on its own, laid out as Clean-up lays that ring out alone", () => {
+  it.each([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])("of %i is where Clean-up puts it: a Clean-up after it moves no atom, up to a shift, within 1e-6", async (n) => {
+    // (the known answer: Meno's own Clean-up of the ring the field put down - so a Clean-up afterwards does not turn it)
+    const { store, st } = editor();
+    await layRing(n, st().docStyle);
+    expect(putDownRing(store, opened(st, { at: { x: 3, y: -4 } }), n)).toBe(true);
+    const drawn = st().model.atoms.map((a) => ({ id: a.id, x: a.x, y: a.y }));
+    expect(drawn).toHaveLength(n);
+    await cleanUp(store);
+    const cleaned = new Map(st().model.atoms.map((a) => [a.id, a]));
+    expect(cleaned.size).toBe(n);
+    const middle = (ps: readonly { x: number; y: number }[]) => ({ x: ps.reduce((t, p) => t + p.x, 0) / ps.length, y: ps.reduce((t, p) => t + p.y, 0) / ps.length });
+    const m0 = middle(drawn);
+    const m1 = middle([...cleaned.values()]);
+    for (const a of drawn) {
+      const b = cleaned.get(a.id)!;
+      expect(Math.abs(a.x - m0.x - (b.x - m1.x))).toBeLessThan(1e-6);
+      expect(Math.abs(a.y - m0.y - (b.y - m1.y))).toBeLessThan(1e-6);
+    }
+  });
+
+  it("a three with a corner straight down, as Clean-up draws one", async () => {
+    const { store, st } = editor();
+    await layRing(3, st().docStyle);
+    putDownRing(store, opened(st, { at: { x: 0, y: 0 } }), 3);
+    const ys = st().model.atoms.map((a) => a.y).sort((p, q) => p - q);
+    // (model y up: one corner lowest, the other two level above it)
+    expect(ys[1] - ys[0]).toBeGreaterThan(0.5 * L);
+    expect(Math.abs(ys[2] - ys[1])).toBeLessThan(1e-6);
+  });
+
+  it("Enter before it is laid out: Quick Add closes at once, and the ring is put down as soon as it is, as one undo step", async () => {
+    const { doc, store, st } = editor();
+    const asked = opened(st, { at: { x: 1, y: 2 } });
+    expect(ringLaid(17, st().docStyle)).toBeUndefined();
+    expect(ringPlanned(st(), asked, 17)).toBeNull();
+    const before = doc.history().undoDepth;
+    expect(putDownRing(store, asked, 17)).toBe(true);
+    expect(st().quickAdd).toBeNull();
+    await layRing(17, st().docStyle);
+    await new Promise((done) => setTimeout(done, 0));
+    expect(st().model.atoms).toHaveLength(17);
+    expect(st().model.bonds).toHaveLength(17);
+    expect(doc.history().undoDepth).toBe(before + 1);
   });
 });
 

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { layout2D } from "../../../../lib/layout/engine";
-import { layoutJob } from "../chem/engineLayout";
 import type { Model } from "../store/types";
 import { ringAimOf, ringAtPoint, ringOnAtom, ringOnBond, ringRadius, ringRefused, ringSizeTyped, type RingJoined } from "./ringBySize";
 
@@ -29,7 +27,7 @@ function expectRegular(corners: readonly Pt[], side: number) {
   });
 }
 
-/** A ring of `n` carbons drawn as Meno's own Clean-up would, regular, sides a bond long, its middle at the origin; ids 1..n, bonds 101.. from atom i to i + 1. */
+/** A regular ring of `n` carbons, sides a bond long, its middle at the origin; ids 1..n, bonds 101.. from atom i to i + 1. */
 function ring(n: number, at: Pt = { x: 0, y: 0 }): Model {
   const corners = ringAtPoint(n, at);
   return {
@@ -77,7 +75,7 @@ describe("a ring's size typed in Quick Add's field", () => {
   });
 });
 
-describe("a ring on its own", () => {
+describe("a regular ring", () => {
   it.each([3, 5, 8, 12])("of %i is a regular polygon, every side a bond long, its middle where it is put", (n) => {
     const corners = ringAtPoint(n, { x: 4, y: -2 });
     expect(corners).toHaveLength(n);
@@ -85,32 +83,6 @@ describe("a ring on its own", () => {
     const m = middleOf(corners);
     expect(Math.abs(m.x - 4)).toBeLessThan(1e-9);
     expect(Math.abs(m.y + 2)).toBeLessThan(1e-9);
-  });
-
-  it("lies with a side flat at the bottom - a three, a five, an eight - and a twelve with a corner straight up", () => {
-    const flatBottom = (corners: Pt[]) => {
-      const ys = corners.map((p) => p.y).sort((p, q) => p - q);
-      return Math.abs(ys[0] - ys[1]) < 1e-9 && ys[2] - ys[1] > 1e-3;
-    };
-    expect(flatBottom(ringAtPoint(3, { x: 0, y: 0 }))).toBe(true);
-    expect(flatBottom(ringAtPoint(5, { x: 0, y: 0 }))).toBe(true);
-    expect(flatBottom(ringAtPoint(8, { x: 0, y: 0 }))).toBe(true);
-    const twelve = ringAtPoint(12, { x: 0, y: 0 });
-    expect(twelve.some((p) => Math.abs(p.x) < 1e-9 && Math.abs(p.y - ringRadius(12, L)) < 1e-9)).toBe(true);
-  });
-
-  it.each([4, 5, 6, 7, 8])("of %i is turned as Clean-up lays that ring out alone", (n) => {
-    // (the known answer: Meno's own layout engine, given the ring drawn any way, gives its corners at these turns)
-    const drawn = ring(n);
-    const tilted = { ...drawn, atoms: drawn.atoms.map((a) => ({ ...a, x: a.x * Math.cos(0.4) - a.y * Math.sin(0.4), y: a.x * Math.sin(0.4) + a.y * Math.cos(0.4) })) };
-    const out = layout2D(layoutJob(tilted).input);
-    const turnsOf = (ps: Pt[]) => {
-      const m = middleOf(ps);
-      return ps.map((p) => Math.atan2(p.y - m.y, p.x - m.x)).sort((p, q) => p - q);
-    };
-    const engine = turnsOf(out.x.map((x, i) => ({ x, y: out.y[i] })));
-    const ours = turnsOf(ringAtPoint(n, { x: 0, y: 0 }));
-    ours.forEach((t, i) => expect(Math.abs(t - engine[i])).toBeLessThan(1e-6));
   });
 });
 

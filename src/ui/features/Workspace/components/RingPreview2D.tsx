@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import { devicePx, thinLine } from "../pageGl/units";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor, useEditorStore } from "../store";
 import { COLORS, ALPHA } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { RING_MOST } from "../utils/ringBySize";
-import { ringPlanned } from "../utils/quickAddSmiles";
+import { layRing, ringLaid, ringPlanned } from "../utils/quickAddSmiles";
 import { useDrawnLayout } from "./drawnLayoutContext";
 
 /** Lines the preview has at most: a ring's sides, and the bond that joins it to an atom. */
@@ -16,13 +16,25 @@ const LINES = RING_MOST + 1;
  * Where a ring's size typed in Quick Add's field will be drawn (docs/EDITOR-2D.md, *A ring by its size*): while the field
  * holds one, thin lines in the highlight's colour where Enter puts the ring - its sides, and the bond that joins it to an
  * atom - as a bond held to be drawn by one click is shown (ClickBondPreview2D), easing in, and out as the text changes to
- * something else or Quick Add closes. Worked out once for each size typed, not at each frame.
+ * something else or Quick Add closes. Worked out once for each size typed, not at each frame; a ring on its own as soon as
+ * it is laid out as Clean-up lays it out (utils/quickAddSmiles `layRing`), off the drawing's thread.
  */
 export default function RingPreview2D() {
   const store = useEditorStore();
   const { camera, gl, invalidate } = useThree();
   const n = useEditor((s) => s.quickRing);
   const asked = useEditor((s) => s.quickAdd);
+  const docStyle = useEditor((s) => s.docStyle);
+  // (a ring on its own laid out: shown then - once for each size and style)
+  const [laid, setLaid] = useState(0);
+  useEffect(() => {
+    if (n == null || !asked || (asked.ring && !("at" in asked.ring)) || ringLaid(n, docStyle)) return;
+    let live = true;
+    void layRing(n, docStyle).then(() => live && setLaid((k) => k + 1));
+    return () => {
+      live = false;
+    };
+  }, [n, asked, docStyle]);
   const lineWidthWorld = useDrawnLayout().opts.lineWidthPx;
   const meshes = useRef<(THREE.Mesh | null)[]>([]);
   const seen = useRef(0);
@@ -32,7 +44,8 @@ export default function RingPreview2D() {
     if (n == null || !asked) return null;
     return ringPlanned(store.getState(), asked, n)?.lines ?? null;
     // (the drawing it is put on does not change while Quick Add is open)
-  }, [n, asked, store]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- laid, docStyle: a ring on its own laid out since, in the page's style
+  }, [n, asked, store, laid, docStyle]);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const z = useMemo(() => new THREE.Vector3(0, 0, 1), []);
   // (a frame drawn as it comes or goes: the page draws only when asked)

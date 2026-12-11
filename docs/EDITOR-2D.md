@@ -680,15 +680,15 @@ there. Near a catalytic cycle's line it is put on the line first, as before.
 **A ring by its size** (the maintainer). A group is typed by its
 abbreviation; a ring's size has none, so it is typed as a number. In
 Quick Add's field, a whole number alone from 3 to 20 (`RING_LEAST`,
-`RING_MOST`) draws a regular ring of that many carbons, single bonds, every
-side a bond long, as one undo step (utils/ringBySize). It is no key and no
-template: the field is opened as ever, and nothing is drawn before Enter.
+`RING_MOST`) draws a ring of that many carbons, single bonds, as one undo
+step (utils/ringBySize). It is no key and no template: the field is opened
+as ever, and nothing is drawn before Enter.
 **The field adds the ring to what is selected:**
 
 - **With a bond selected, Space twice, the number, Enter: the ring is fused
   on that bond** (the maintainer's rule). The bond is kept as it is - its
-  order, its wedge - as one of the ring's sides, and every side is as long
-  as it. The ring goes on the side of the bond that the other bonds at its
+  order, its wedge - as one of the ring's sides, and the ring is regular,
+  every side as long as it. The ring goes on the side of the bond that the other bonds at its
   ends crowd less (`crowding`): on a ring's bond, outside the ring; in a
   bay, on round the rings there. Where they crowd both sides alike - a bond
   of a zigzag chain, a bond alone - the side whose corners come least near
@@ -703,7 +703,8 @@ template: the field is opened as ever, and nothing is drawn before Enter.
   (utils/ringsByHand `roomOutsideRings`, as a double-click draws one); out
   of any other, on the bisector of the widest gap between its bonds -
   straight on from a lone bond, up at 30 degrees from an atom alone. The
-  ring hangs from the new bond's end, straight on along it.
+  ring, regular, every side a bond long, hangs from the new bond's end,
+  straight on along it.
 - **An atom with no room for the bond is refused**: a carbon of four
   bonds, an O of two, a label for a group already bonded (`ringRefused`,
   by the hydrogens its bonds leave it - none left, no bond more). The ring
@@ -713,14 +714,18 @@ template: the field is opened as ever, and nothing is drawn before Enter.
   would give that atom one bond more. A metal takes any.
 - With nothing selected, the bond or atom under the pointer as the field
   opens is taken as one selected. With nothing under the pointer either, the
-  ring is put down on its own at the pointer, turned as Clean-up turns a
-  ring alone (layout/ringSystem `squareStart`): a corner straight up - an
-  odd ring flat at the bottom, a six with two sides upright - and a four and
-  an eight with a side flat at the bottom. It is never put over what is on
-  the page, as nothing from the field is, and it is selected, as a SMILES
-  drawn is. Where the pointer is not on the page, it goes where the field
-  puts what it draws. A ring of nine or more Clean-up may later draw
-  otherwise, as it draws a macrocycle.
+  ring is put down on its own at the pointer, **as Clean-up draws that ring
+  alone**, by Clean-up's own layout (utils/quickAddSmiles `layRing`), so a
+  Clean-up afterwards neither turns it nor moves an atom: a three with a
+  corner straight down; a four to an eight regular, every side a bond long -
+  a four and an eight with a side flat at the bottom, a five and a seven
+  with a corner straight up, a six with two sides upright; a ring of nine
+  or more as Clean-up draws a macrocycle, not always a regular polygon. It
+  is laid out once for each size, off the drawing's thread: Enter pressed
+  before it is closes the field all the same, and the ring is put down as
+  soon as it is. It is never put over what is on the page, as nothing from
+  the field is, and it is selected, as a SMILES drawn is. Where the pointer
+  is not on the page, it goes where the field puts what it draws.
 - Before Enter, the field says what Enter draws - *8-membered ring* - as it
   says what a text is drawn as, and thin lines in the highlight's colour
   show the ring where Enter puts it: its sides, and the bond joining it to an
