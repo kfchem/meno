@@ -34,7 +34,7 @@ import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
-import { drawnByClass } from "./ringClasses";
+import { drawnByClass, ringStood } from "./ringClasses";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat } from "./ringSets";
@@ -1296,6 +1296,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       }
       tetrapyrroleChains(mol, piece, best.pos, middle);
     }
+    // a crown stood on a mirror line, and a bare ring of twelve or fourteen as its preferred outline stands (`ringStood`)
+    const stood = lift || fixed(piece) ? null : ringStood(mol, piece, (a) => best.pos.get(a)!);
+    if (stood && Math.abs(stood.turn) > 1e-9) turnSide(best.pos, piece, stood.centre, stood.turn);
     const xs = piece.map((a) => best.pos.get(a)!.x);
     const ys = piece.map((a) => best.pos.get(a)!.y);
     // a bond and a half of paper between one piece's ink and the next's:

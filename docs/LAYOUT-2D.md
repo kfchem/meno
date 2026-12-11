@@ -226,7 +226,28 @@ they hang from.
   are each grown and the drawing that reads best kept. A ring that shares
   three atoms or more with another of nine or more (alpha-amanitin's,
   romidepsin's) keeps the shapes it has and the steps every ring has, as
-  do crowns, macrolides and the rest.
+  do macrolides and the rest but those below.
+- **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
+  or S or more on its ring, each bare and three bonds or more from the
+  next) is drawn from one outline, its units read by those atoms alone:
+  every O, N and S points into the ring, and the ring is the same at each
+  unit. Where a unit is a sixth, a third or a half of the ring it lies on
+  the lattice (18-crown-6, its six O at the six inner corners); where no
+  lattice walk repeats so - 12-crown-4's four units, 15-crown-5's five,
+  21-crown-7's seven, 24-crown-8's eight - each unit keeps its corners
+  and every angle is eased off 120 degrees by the same few degrees, so
+  that each unit turns alike and the ring closes on itself (never past
+  108 or 135 degrees). A ring fused on a unit's C-C counts as part of the
+  plain crown (benzo-15-crown-5 as 15-crown-5). The crown is then stood
+  on a mirror line: a ring fused on its side at the left
+  (benzo-15-crown-5's benzene; dibenzo-18-crown-6's, left and right),
+  else the rarer of its O, N and S at the bottom (an aza crown's N), else
+  an O at the top. A cryptand's rings, which share a path, keep the
+  shapes they have. A bare ring of twelve or fourteen carbons - single
+  bonds, nothing on it but H, on no other ring - takes the preferred
+  outline for its size, stood upright with one atom alone at the top:
+  twelve in three lobes, fourteen a cross of two halves alike. Bare rings
+  of other sizes keep the shapes they have.
 - **Rings of rings**: a macrocycle that is rings strung together and
   nothing else - a porphyrin's pyrroles, a cyclodextrin's glucoses, each
   linked to the next by an atom or two - is set round a circle, each ring

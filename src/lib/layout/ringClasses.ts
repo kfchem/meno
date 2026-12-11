@@ -9,11 +9,16 @@
  * - a ring fused on a side keeps both its atoms pointing out, and a double bond given cis or trans is drawn so;
  * - an odd ring is closed bending at four atoms, a proline's first (`oddOutlines`).
  *
+ * A crown is drawn from its class's outline too: every O, N and S pointing into the ring and the ring the same at each of its units,
+ * read by those atoms alone - on the lattice where a unit turns a sixth of the ring or a third or half (18-crown-6), evened round off
+ * it where not (12-crown-4, 15-crown-5) - and stood on a mirror line (`ringStood`). A bare ring of twelve or fourteen carbons takes the
+ * preferred outline for its size (`bareOutline`).
+ *
  * Any other ring keeps the shapes it has (`macrocycleShapes`).
  */
 import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
-import { latticeOutlines, oddOutlines, rerank, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { evenedOutline, latticeOutlines, oddOutlines, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { isMetal, type Molecule } from "./perceive";
 import { atomClasses } from "./ranks";
 
@@ -42,6 +47,17 @@ const CROWD_LEAST = 4;
 
 /** A broken wish that is never traded: a double bond's cis or trans, a ring fused on a side pointing in. */
 const HELD = 1000;
+
+/** What a crown's O (N, S) costs pointing out of its ring: more than a ring's atoms all pointing as the area would have them. */
+const HETERO_OUT = 2;
+
+/** The preferred outline of a bare ring of twelve and of fourteen (`bareOutline`): one unit's turns, true a corner pointing out. */
+const PREFERRED: Readonly<Record<number, readonly boolean[]>> = {
+  // (three lobes, each three corners out and one in between)
+  12: [true, true, true, false],
+  // (two halves, each two corners out, one in, two out, one in, one out: a cross stood upright)
+  14: [true, true, false, true, true, false, true],
+};
 
 const bondOrder = (mol: Molecule, a: number, b: number) => mol.bonds[mol.bondIndex.get(a < b ? `${a},${b}` : `${b},${a}`)!]?.order ?? 0;
 
@@ -106,15 +122,16 @@ function fusedOn(ring: readonly number[], rings: readonly (readonly number[])[])
 }
 
 /**
- * What each atom of a peptide ring wants, and each two neighbours together: the cost of each turn.
+ * What each atom of a peptide's or a crown's ring wants, and each two neighbours together: the cost of each turn.
  * - A group off an atom costs its heavy atoms (to 12) where the atom is a corner pointing in; an alpha carbon's side chain six more.
  * - A C=O costs `CO_OUT` pointing in: it follows the shape.
+ * - A crown's O, N and S (`crown`), each bare, cost `HETERO_OUT` pointing out: they point in.
  * - A ring fused on a side wants both its atoms pointing out; a ring run through by three atoms its middle one pointing in, by more
  *   pointing out.
  * - A double bond given cis or trans is kept.
  * - An amide wants its two ring atoms turning apart, a little, so the backbone zigzags.
  */
-function peptideCosts(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): OutlineCosts {
+function classCosts(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[], crown = false): OutlineCosts {
   const n = ring.length;
   const inRing = new Set(ring);
   const alphas = new Set([...mol.residues.values()].filter((r) => inRing.has(r.alpha)).map((r) => r.alpha));
@@ -153,8 +170,9 @@ function peptideCosts(mol: Molecule, ring: readonly number[], rings: readonly (r
     const b = ring[(i + 1) % n];
     if ((carbonyl(mol, ring, a) && (mol.el[b] === "N" || mol.el[b] === "O")) || (carbonyl(mol, ring, b) && (mol.el[a] === "N" || mol.el[a] === "O"))) amide.add(i);
   }
+  const heteroOut = ring.map((a) => (crown && hetero(mol.el[a]) ? HETERO_OUT : 0));
   return {
-    atom: (i, convex) => (convex ? wantIn[i] : out[i] + wantOut[i]),
+    atom: (i, convex) => (convex ? wantIn[i] + heteroOut[i] : out[i] + wantOut[i]),
     pair: (i, here, next) => {
       let c = 0;
       if (fusedSide.has(i) && !(here && next)) c += HELD;
@@ -199,16 +217,23 @@ function groupsOf(mol: Molecule, ring: readonly number[], rings: readonly (reado
 const cache = new WeakMap<Molecule, Map<string, Point[][] | null>>();
 
 /**
- * The outlines a macrocycle is offered in by its class, each its atoms in ring order, clockwise; null where it keeps the shapes it
- * has - every ring but a cyclic peptide's, and a peptide ring that shares three atoms or more with another large ring (two rings
- * sharing a path, as amanitin's). Kept for the molecule and ring.
+ * The outlines a macrocycle is offered in by its class, each its atoms in ring order, clockwise: a cyclic peptide's
+ * (`peptideOutlines`), a crown's (`crownOutlines`), a bare ring's of twelve or fourteen (`bareOutline`). Null where it keeps the
+ * shapes it has - every other ring, a peptide ring that shares three atoms or more with another large ring (two rings sharing a
+ * path, as amanitin's), and a crown sharing atoms with another ring other than by a side (a cryptand's). Kept for the molecule and
+ * ring.
  */
 export function outlinesByClass(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
   let known = cache.get(mol);
   if (!known) cache.set(mol, (known = new Map()));
   const key = ring.join(",");
   if (known.has(key)) return known.get(key)!;
-  const found = drawnByClass(mol, ring, rings) ? peptideOutlines(mol, ring, rings, fixed) : null;
+  const bare = bareRing(mol, ring, rings) ? bareOutline(ring.length) : null;
+  const found = drawnByClass(mol, ring, rings)
+    ? peptideOutlines(mol, ring, rings, fixed)
+    : crownByClass(mol, ring, rings)
+      ? crownOutlines(mol, ring, rings, fixed)
+      : bare && [bare];
   known.set(key, found);
   return found;
 }
@@ -230,7 +255,7 @@ function peptideOutlines(mol: Molecule, ring: readonly number[], rings: readonly
   const n = ring.length;
   const classesAll = atomClasses(mol);
   const classes = ring.map((a) => classesAll[a]);
-  const costs = peptideCosts(mol, ring, rings, fixed);
+  const costs = classCosts(mol, ring, rings, fixed);
   const stiff = ring.map((a) => carbonylOut(mol, ring, a));
   // (where the main chain leaves the ring as a tail: an alpha carbon on it whose N or C=O carbon is off it, bonded on to the next residue)
   const inRing = new Set(ring);
@@ -259,4 +284,136 @@ function peptideOutlines(mol: Molecule, ring: readonly number[], rings: readonly
     outlines = rerank(pool, terms, OFFERED);
   }
   return outlines.length ? outlines.map((o) => o.pts) : null;
+}
+
+/**
+ * Whether a ring is drawn as a crown (`crownOutlines`, `ringStood`): read as one (`ringClass`), and sharing atoms with no other ring
+ * but one fused on a side - two neighbours on it (benzo-15-crown-5's benzene). A cryptand's rings, sharing a path, keep the shapes
+ * they have.
+ */
+export function crownByClass(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[] = mol.rings): boolean {
+  if (ring.length < 9 || ringClass(mol, ring) !== "crown") return false;
+  const n = ring.length;
+  const inRing = new Set(ring);
+  const same = (r: readonly number[]) => r.length === n && r.every((a) => inRing.has(a));
+  return rings.every((r) => {
+    if (same(r)) return true;
+    const shared = ring.map((a, i) => (r.includes(a) ? i : -1)).filter((i) => i >= 0);
+    return !shared.length || (shared.length === 2 && ((shared[0] + 1) % n === shared[1] || (shared[1] + 1) % n === shared[0]));
+  });
+}
+
+/**
+ * A crown's outline (`outlinesByClass`), one alone - the next best turns an O, N or S out of the ring. Its units are read by those
+ * atoms alone, so a ring fused on a unit's C-C counts as its plain crown (benzo-15-crown-5 as 15-crown-5): where k units repeat
+ * round it and the lattice has no walk that does - a unit a quarter, a fifth, a seventh of the ring, or a ring of odd size - its
+ * units are evened round (`evenedOutline`), every O, N and S pointing in; else the outline is searched for on the lattice, those
+ * the same at each unit among those looked at, and the best taken for its symmetry and for lying about as tall as wide.
+ */
+function crownOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
+  const n = ring.length;
+  const costs = classCosts(mol, ring, rings, fixed, true);
+  const k = rotationOrder(ring.map((a) => (hetero(mol.el[a]) ? 1 : 0)));
+  if (k >= 3 && (n % 2 || 6 % k)) {
+    const unit = ring.slice(0, n / k).map((a) => !hetero(mol.el[a]));
+    const evened = evenedOutline(n, k, unit);
+    // (not where its turns would break a held wish: a double bond's cis or trans, a ring fused on a side pointing in)
+    const convex = ring.map((_, i) => unit[i % unit.length]);
+    const held = convex.some((c, i) => costs.pair(i, c, convex[(i + 1) % n]) >= HELD);
+    if (evened && !held) return [evened];
+  }
+  const classesAll = atomClasses(mol);
+  const terms: OutlineTerms = { area: 1, aspect: 0.5, target: 1, symmetry: 2, classes: ring.map((a) => classesAll[a]) };
+  let outlines: Outline[];
+  if (n % 2) outlines = oddOutlines(n, costs, hingeCostFor(mol, ring, rings), terms, 1);
+  else {
+    const pool = latticeOutlines(n, costs, terms.area, 40);
+    for (const kk of [2, 3, 6]) if (k % kk === 0) pool.push(...symmetricOutlines(n, kk, costs, terms.area, 20));
+    outlines = rerank(pool, terms, 1);
+  }
+  return outlines.length ? outlines.map((o) => o.pts) : null;
+}
+
+/** Whether a ring is bare: carbons alone, joined by single bonds, nothing on them but H, and no atom on another ring. */
+function bareRing(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[]): boolean {
+  const n = ring.length;
+  const inRing = new Set(ring);
+  const same = (r: readonly number[]) => r.length === n && r.every((a) => inRing.has(a));
+  return (
+    ring.every((a, i) => mol.el[a] === "C" && !mol.charge[a] && bondOrder(mol, a, ring[(i + 1) % n]) === 1 && mol.neighbours[a].every((b) => inRing.has(b) || mol.el[b] === "H")) &&
+    rings.every((r) => same(r) || !r.some((a) => inRing.has(a)))
+  );
+}
+
+/**
+ * The preferred outline of a bare ring of `n` atoms (`PREFERRED`), as its size is drawn where nothing on it asks for another: twelve
+ * in three lobes, fourteen a cross. Null for other sizes. It is stood upright on the page by `ringStood`.
+ */
+export function bareOutline(n: number): Point[] | null {
+  const unit = PREFERRED[n];
+  return unit ? turnsOutline(Array.from({ length: n }, (_, i) => unit[i % unit.length])) : null;
+}
+
+/**
+ * The turn that stands a piece's large ring as its class draws it, about the ring's middle, where the piece is that ring (with the
+ * rings fused on its sides, for a crown) and its H's alone; null for any other piece.
+ * - A crown drawn by its class (`crownByClass`) on one of its mirror lines: a ring fused on its side at the left (benzo-15-crown-5's
+ *   benzene; dibenzo-18-crown-6's, left and right), else an atom of the rarer of its O, N and S at the bottom (an aza crown's N), else
+ *   an O (N, S) at the top - the least turn that does it.
+ * - A bare ring drawn in its preferred outline (`bareOutline`) as that outline stands: of its turns by 60 degrees, which keep it on the
+ *   lattice, the tallest with one atom alone at the top - twelve with a lobe at the top, fourteen a cross stood upright; the least
+ *   turn of those.
+ */
+export function ringStood(mol: Molecule, piece: readonly number[], at: (a: number) => Point): { centre: Point; turn: number } | null {
+  const here = new Set(piece);
+  const ring = mol.rings.filter((r) => r.length >= 9 && here.has(r[0])).sort((p, q) => q.length - p.length)[0];
+  if (!ring) return null;
+  const crown = crownByClass(mol, ring);
+  if (!crown && !(PREFERRED[ring.length] && bareRing(mol, ring, mol.rings))) return null;
+  const fused = mol.rings.filter((r) => r !== ring && r.some((a) => ring.includes(a)));
+  const drawn = new Set([...ring, ...fused.flat()]);
+  if (piece.some((a) => !drawn.has(a) && mol.el[a] !== "H")) return null;
+  const middle = (atoms: readonly number[]) => ({ x: atoms.reduce((t, a) => t + at(a).x, 0) / atoms.length, y: atoms.reduce((t, a) => t + at(a).y, 0) / atoms.length });
+  const centre = middle(ring);
+  const least = (turns: readonly number[]) => turns.reduce((b, t) => (Math.abs(t) < Math.abs(b) - 1e-9 ? t : b));
+  if (!crown) {
+    // (each turn by its height for width, and whether one atom alone is at the top: the tallest of those with one, the least turn)
+    const stood = [0, 1, 2, 3, -2, -1].map((k) => {
+      const turn = (k * Math.PI) / 3;
+      const q = ring.map((a) => rotated(at(a), centre, turn));
+      const top = Math.max(...q.map((p) => p.y));
+      const alone = q.filter((p) => p.y > top - 0.1 * bondOf(ring, at)).length === 1;
+      return { turn, alone, hw: heightForWidthOf(q) };
+    });
+    const tallest = Math.max(...stood.filter((s) => s.alone).map((s) => s.hw));
+    const best = stood.filter((s) => s.alone && s.hw > tallest - 1e-6);
+    return best.length ? { centre, turn: least(best.map((s) => s.turn)) } : null;
+  }
+  const heteroatoms = ring.filter((a) => hetero(mol.el[a]));
+  const count = (el: string) => heteroatoms.filter((a) => mol.el[a] === el).length;
+  const rare = [...new Set(heteroatoms.map((a) => mol.el[a]))].sort((p, q) => count(p) - count(q) || (p < q ? -1 : 1))[0];
+  const [anchors, toward] = fused.length
+    ? [fused.map(middle), Math.PI]
+    : count(rare) < heteroatoms.length
+      ? [heteroatoms.filter((a) => mol.el[a] === rare).map(at), -Math.PI / 2]
+      : [heteroatoms.map(at), Math.PI / 2];
+  const wrap = (t: number) => Math.atan2(Math.sin(t), Math.cos(t));
+  return { centre, turn: least(anchors.map((p) => wrap(toward - Math.atan2(p.y - centre.y, p.x - centre.x)))) };
+}
+
+/** A point turned about `centre` by `turn`. */
+function rotated(p: Point, centre: Point, turn: number): Point {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const [dx, dy] = [p.x - centre.x, p.y - centre.y];
+  return { x: centre.x + dx * c - dy * s, y: centre.y + dx * s + dy * c };
+}
+
+/** A ring's bond length as drawn: its first bond's. */
+const bondOf = (ring: readonly number[], at: (a: number) => Point) => Math.hypot(at(ring[1]).x - at(ring[0]).x, at(ring[1]).y - at(ring[0]).y);
+
+/** Points' height for width, as they lie. */
+function heightForWidthOf(ps: readonly Point[]): number {
+  const xs = ps.map((p) => p.x);
+  const ys = ps.map((p) => p.y);
+  return (Math.max(...ys) - Math.min(...ys)) / Math.max(1e-9, Math.max(...xs) - Math.min(...xs));
 }
