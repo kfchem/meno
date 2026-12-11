@@ -521,6 +521,18 @@ describe("an arrow's menu and its atom map", () => {
   });
 });
 
+describe("an arrow's menu and its scheme's numbers", () => {
+  const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none };
+  const listed = (over: object) => menu(target({ kind: "arrow", id: 1 }), { arrow: { ...arrow, ...over } as never }).listed;
+
+  it("numbers the compounds where its scheme has them, before the arrow's style; nothing where it has none", () => {
+    const offered = listed({ onNumberCompounds: none });
+    expect(offered).toContain("Number compounds");
+    expect(offered.indexOf("Number compounds")).toBe(offered.indexOf("Arrow style…") - 1);
+    expect(listed({})).not.toContain("Number compounds");
+  });
+});
+
 describe("the right-click's one rule (docs/EDITOR-2D.md, *Selecting*)", () => {
   const atomHere = (scope: { thing: string; count: string; more: boolean; ofKind: string; whole: boolean }) => ({ ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1, scope });
 

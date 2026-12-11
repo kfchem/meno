@@ -15,6 +15,7 @@
  * step.
  */
 import { snapBond, type Pt } from "./extendSnap";
+import { ringGraph, smallRingCorners, type RingCorner } from "./ringsByHand";
 import { followChain, startChain, type Chain } from "./chain";
 import { cellOf, nearestCell, neighboursOf } from "./honeycomb";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -310,6 +311,20 @@ export type StrokeTarget = {
 /** The angle each stroke's bond was last held at (`snapBond`), for as long as the stroke is the same. */
 const lastSnap = new WeakMap<Stroke, number>();
 
+/**
+ * The corners of small rings a bond stroke's bond may snap to (./ringsByHand `smallRingCorners`), found once for each stroke and drawing,
+ * not at every step: a bond out of an atom already there, before it is laid.
+ */
+const cornersFound = new WeakMap<Stroke, { atoms: object; bonds: object; corners: RingCorner[] }>();
+function cornersOf(model: StrokeModel, s: Stroke, tipAtom: number | undefined): RingCorner[] {
+  if (s.kind !== "bond" || s.nodes.length || tipAtom == null) return [];
+  const known = cornersFound.get(s);
+  if (known && known.atoms === model.atoms && known.bonds === model.bonds) return known.corners;
+  const corners = smallRingCorners(ringGraph(model.atoms, model.bonds), tipAtom);
+  cornersFound.set(s, { atoms: model.atoms, bonds: model.bonds, corners });
+  return corners;
+}
+
 /** The bond the pointer is leading, not yet laid down. */
 export function strokeTarget(
   model: StrokeModel,
@@ -336,7 +351,7 @@ export function strokeTarget(
   } else if (s.free) {
     end = pointer;
   } else {
-    const b = snapBond(t.tip, t.neighbours, pointer, length, lastSnap.get(s));
+    const b = snapBond(t.tip, t.neighbours, pointer, length, lastSnap.get(s), cornersOf(model, s, t.tipAtom));
     lastSnap.set(s, b.angle);
     end = b.end;
     trigonalTo = b.trigonalTo;

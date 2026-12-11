@@ -106,6 +106,24 @@ export function wordsLine<A extends SchemeArrow & Pick<ArrowForm, "corners">>(a:
 type RoleAtom = { id: number; x: number; y: number; sgroups?: readonly { id: number }[] };
 type RoleBond = { a: number; b: number; endpoints?: readonly number[] };
 
+/**
+ * Whether a "+" stands between the middles `p` and `q`: on the line from
+ * the one to the other, between them, and within a bond (`bondLength`) of it.
+ */
+function plusOnLine(p: P, q: P, pluses: readonly SchemePlus[], bondLength: number): boolean {
+  return pluses.some((s) => onLineBetween(s, p, q, bondLength));
+}
+
+/** Whether the "+" `s` stands on the line from `p` to `q`, between them, and within a bond (`bondLength`) of it. */
+function onLineBetween(s: SchemePlus, p: P, q: P, bondLength: number): boolean {
+  const d = { x: q.x - p.x, y: q.y - p.y };
+  const len2 = d.x * d.x + d.y * d.y;
+  if (!(len2 > 0)) return false;
+  const t = ((s.x - p.x) * d.x + (s.y - p.y) * d.y) / len2;
+  const off = Math.abs((s.x - p.x) * d.y - (s.y - p.y) * d.x) / Math.sqrt(len2);
+  return t > 0 && t < 1 && off < bondLength;
+}
+
 /** A drawn reaction's molecules by role, each the ids of its atoms. */
 export type ReactionRoles = { reactants: number[][]; products: number[][]; reagents: number[][] };
 
@@ -174,18 +192,7 @@ export function reactionRoles(
     return { ids: atoms.map((a) => a.id), min, max, c, along, across, role };
   });
 
-  // a "+" between two pieces: along the line from the one's middle to the
-  // other's, and within a bond of it
-  const plusBetween = (p: Piece, q: Piece) => {
-    const d = { x: q.c.x - p.c.x, y: q.c.y - p.c.y };
-    const len2 = d.x * d.x + d.y * d.y;
-    if (!(len2 > 0)) return false;
-    return pluses.some((s) => {
-      const t = ((s.x - p.c.x) * d.x + (s.y - p.c.y) * d.y) / len2;
-      const off = Math.abs((s.x - p.c.x) * d.y - (s.y - p.c.y) * d.x) / Math.sqrt(len2);
-      return t > 0 && t < 1 && off < bondLength;
-    });
-  };
+  const plusBetween = (p: Piece, q: Piece) => plusOnLine(p.c, q.c, pluses, bondLength);
   const gap = (p: Piece, q: Piece) =>
     Math.hypot(
       Math.max(0, p.min.x - q.max.x, q.min.x - p.max.x),
@@ -217,6 +224,117 @@ export function reactionRoles(
     products: byRole.products.sort(alongIt).map((m) => m.ids),
     reagents: byRole.reagents.sort((a, b) => side(a) - side(b) || alongIt(a, b)).map((m) => m.ids),
   };
+}
+
+/**
+ * `items` in reading order, by where each is (`at`; up is up): in rows top
+ * to bottom - a row is those whose heights lie within `rowGap` of its
+ * highest - and each row left to right.
+ */
+export function inReadingOrder<T>(items: readonly T[], at: (t: T) => P, rowGap: number): T[] {
+  const rows: T[][] = [];
+  let top = Infinity;
+  for (const t of [...items].sort((p, q) => at(q).y - at(p).y)) {
+    if (!rows.length || top - at(t).y > rowGap) {
+      rows.push([]);
+      top = at(t).y;
+    }
+    rows[rows.length - 1].push(t);
+  }
+  return rows.flatMap((row) => row.sort((p, q) => at(p).x - at(q).x));
+}
+
+/**
+ * How near an arrow's tail or point the first compound of that side must
+ * stand, in bonds: as near as the atom map and an RXN file take it.
+ */
+const STEP_NEAR_BONDS = 5;
+
+/** How near both molecules a "+" between them stands, in bonds: about a bond from each, as one is set. */
+const PLUS_NEAR_BONDS = 2;
+
+/**
+ * The compounds of one step of a scheme, as *Number compounds* reads them
+ * (docs/EDITOR-2D.md, *Numbering a scheme's compounds*): on each side, the
+ * molecule nearest that end of the arrow - its tail for the reactants, its
+ * point for the products - within five bonds of it, and those joined to it,
+ * one after another, by a "+" between them - on the line between their
+ * middles, and within two bonds of each; each a molecule as
+ * `reactionRoles` makes one, a salt drawn as its ions one. Reagents over or
+ * under the arrow are of neither side, nor is a structure with only space
+ * between it and the side: another row's, or another step's. Each side in
+ * reading order (`inReadingOrder`, a row half a bond high); by atom id,
+ * each molecule's atoms.
+ */
+export function stepSides(
+  model: { atoms: readonly RoleAtom[]; bonds: readonly RoleBond[] },
+  arrow: SchemeArrow,
+  pluses: readonly SchemePlus[],
+  bondLength: number,
+): { reactants: number[][]; products: number[][] } {
+  const roles = reactionRoles(model, arrow, pluses, bondLength);
+  const byId = new Map(model.atoms.map((a) => [a.id, a]));
+  type Placed = { ids: number[]; min: P; max: P; c: P };
+  const placed = (ids: number[]): Placed => {
+    const atoms = ids.map((id) => byId.get(id)!);
+    const min = { x: least(atoms.map((a) => a.x)), y: least(atoms.map((a) => a.y)) };
+    const max = { x: greatest(atoms.map((a) => a.x)), y: greatest(atoms.map((a) => a.y)) };
+    return { ids, min, max, c: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 } };
+  };
+  const { from, to } = arrowEnds(arrow);
+  const gap = (m: Placed, at: P) => Math.hypot(Math.max(0, m.min.x - at.x, at.x - m.max.x), Math.max(0, m.min.y - at.y, at.y - m.max.y));
+  const plusJoins = (m: Placed, n: Placed) =>
+    pluses.some((s) => onLineBetween(s, m.c, n.c, bondLength) && gap(m, s) < PLUS_NEAR_BONDS * bondLength && gap(n, s) < PLUS_NEAR_BONDS * bondLength);
+  const side = (molecules: number[][], end: P): number[][] => {
+    const all = molecules.map(placed);
+    const first = all.filter((m) => gap(m, end) < STEP_NEAR_BONDS * bondLength).sort((p, q) => gap(p, end) - gap(q, end))[0];
+    if (!first) return [];
+    const taken = [first];
+    for (let grown = true; grown; ) {
+      grown = false;
+      for (const m of all)
+        if (!taken.includes(m) && taken.some((t) => plusJoins(t, m))) {
+          taken.push(m);
+          grown = true;
+        }
+    }
+    return inReadingOrder(taken, (m) => m.c, bondLength / 2).map((m) => m.ids);
+  };
+  return { reactants: side(roles.reactants, from), products: side(roles.products, to) };
+}
+
+/** A step of a scheme as numbering takes it: where its arrow's middle is, and its compounds on either side, each by its key, in reading order. */
+export type NumberedStep<K> = { at: P; reactants: readonly K[]; products: readonly K[] };
+
+/**
+ * A scheme's compounds in the order *Number compounds* numbers them: its
+ * steps in reading order by their arrows' middles (`inReadingOrder`, a row
+ * `rowGap` high) - rows top to bottom, each left to right - each step's
+ * reactants before its products; a compound, by its key, once, where it
+ * is first met. The same key for a compound drawn twice gives it one
+ * number.
+ */
+export function compoundsInReadingOrder<K>(steps: readonly NumberedStep<K>[], rowGap: number): K[] {
+  const seen = new Set<K>();
+  const out: K[] = [];
+  for (const step of inReadingOrder(steps, (s) => s.at, rowGap))
+    for (const key of [...step.reactants, ...step.products])
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+  return out;
+}
+
+/**
+ * Whether the compounds on an arrow's sides are numbered as compounds of
+ * a scheme: not where it joins resonance forms of one species (two heads,
+ * not an equilibrium), nor where it is a line with no head, which says no
+ * way to read.
+ */
+export function stepNumbered(arrow: { kind?: ArrowKind | null; heads?: 0 | 1 | 2 }): boolean {
+  if (arrow.kind === "equilibrium" || arrow.kind === "retrosynthetic" || arrow.kind === "noReaction") return true;
+  return arrow.heads !== 0 && arrow.heads !== 2;
 }
 
 /** A scheme's arrow as a picture is given it: where it lies, its form, what it sets for itself, its colour. */
