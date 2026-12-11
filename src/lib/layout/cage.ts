@@ -798,9 +798,15 @@ function idealAnew(mol: Molecule, given: RingSystem): IdealSolid | null {
   // (eased from a solid taken the way round its stereocentres say, and so still; as its mirror image, turned)
   const solid = handedVote(mol, atoms, index, Y) < 0 ? Y.map(([x, y, z]) => [x, y, -z] as Vec3) : Y;
   // (and seen some way clear enough to draw)
-  if (!clearWays(solid, faces, bondsWithin(mol, index)).length) return null;
-  return { solid: new Map(atoms.map((a, i) => [a, solid[i]])), faces: faces.map((f) => f.map((i) => atoms[i])) };
+  const ways = clearWays(solid, faces, bondsWithin(mol, index));
+  if (!ways.length) return null;
+  const ideal = { solid: new Map(atoms.map((a, i) => [a, solid[i]])), faces: faces.map((f) => f.map((i) => atoms[i])) };
+  seenWays.set(ideal, { atoms, ways });
+  return ideal;
 }
+
+/** The ways each ideal solid is seen clear (`clearWays`), its atoms counted as `atoms` lists them: found once, for each view asked of it after. */
+const seenWays = new WeakMap<IdealSolid, { atoms: number[]; ways: FaceSeen[] }>();
 
 /** A face's atoms by their places, from its first in the order given, round toward the nearer of that atom's two neighbours on it. */
 function canonicalFace(f: readonly number[]): number[] {
@@ -945,11 +951,16 @@ function clearWays(X: Vec3[], faces: readonly (readonly number[])[], bonds: [num
 function faceViews(mol: Molecule, sys: RingSystem, ideal: IdealSolid, index: Map<number, number>, bonds: [number, number][]): CageView[] {
   const atoms = sys.atoms;
   const X = atoms.map((a) => ideal.solid.get(a)!);
-  const clear = clearWays(
-    X,
-    ideal.faces.map((f) => f.map((a) => index.get(a)!)),
-    bonds,
-  );
+  // (found with the solid, its atoms counted there as the structure orders them: here as the system lists them)
+  const kept = seenWays.get(ideal);
+  const at = new Map(kept?.atoms.map((a, i) => [a, i]));
+  const clear = kept
+    ? kept.ways.map((s) => ({ ...s, pts: atoms.map((a) => s.pts[at.get(a)!]), depth: atoms.map((a) => s.depth[at.get(a)!]) }))
+    : clearWays(
+        X,
+        ideal.faces.map((f) => f.map((a) => index.get(a)!)),
+        bonds,
+      );
   // the bonds out, as the solid points them and seen the same way: a bond's length out in the page
   const labelled = (a: number) => mol.el[a] !== "C";
   const withExits = (s: FaceSeen): FaceExits => {
