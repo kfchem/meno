@@ -194,7 +194,24 @@ they hang from.
   counterclockwise - C2 to its right along the bottom,
   the ring O last, above it - as erythromycin and epothilone are drawn: of
   the ways of fitting the ring to its shape that put the heavy groups
-  outside, the one that does so. A ring of up to fifteen, seven bonds a
+  outside, the one that does so. An odd macrolide with no other ring on
+  two of its atoms (azithromycin's fifteen) is offered, beside those
+  shapes, outlines found for its own atoms as a cyclic peptide's odd ring
+  is (*A macrocycle by its class*, below): one atom shorter on the
+  lattice, closed by bending at four atoms (or five), the rest at 120
+  degrees, its groups pointing out wherever they can (Brecher 2008,
+  GR-3.3.2, GR-4.2.7) - a group at a corner pointing in costs its heavy
+  atoms, up to twelve, a C=O one - lying wide, about half as tall as it
+  is wide. None is offered that turns its lactone's C=O into the ring or
+  breaks a double bond's cis or trans, each weighed by its turns as it
+  closes. The best three, each turned half round or mirrored to set the
+  lactone at the lower left, are grown with the shapes, and the drawing
+  that reads best kept: azithromycin's ring is bent at four atoms where
+  its shapes leave thirteen angles off 120. An even macrolide keeps the
+  shapes alone (erythromycin's form: *A structure from a plugin*), and so
+  does one with a ring fused or bridged on it (brefeldin A's cyclopentane,
+  tacrolimus's and sirolimus's pyrans), the shapes there already turning
+  as that ring wants. A ring of up to fifteen, seven bonds a
   side at most, is as tall as it is wide whatever its shape, and lies as
   that puts it. One that runs through a block of rings fused to each
   other - rifampicin's ansa chain through its naphthofuranone - starts
@@ -1919,7 +1936,8 @@ atoms point in (Brecher 2006, ST-1.4). Elsewhere it puts groups on the
 atoms pointing out wherever the ring allows (Brecher 2008, GR-4.2.7).
 Meno keeps erythromycin's form for macrolides, by the maintainer's
 convention, and sets the atoms carrying the larger groups on the corners
-pointing out.
+pointing out; an odd macrolide on no other ring is offered outlines of its
+own besides, its groups out (*Macrocycles*, above).
 
 The drawing laid out is read back by the one reader, and must state every
 centre, double bond, axis and odd cumulene given, each as given, and none
