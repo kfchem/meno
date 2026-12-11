@@ -58,10 +58,10 @@ function fits(f: Form, v: unknown): boolean {
 
 /**
  * Why `args` are not of the form `takes` - an argument it does not take, one it must have and has not, one of another kind or past
- * its bounds - followed by the form that works (`example`); none, where they are of it. Only the arguments a command names are
- * checked here: what they mean on the page is the command's own to check.
+ * its bounds - followed by the form that works (`example`, or the one `examples` gives for the argument at fault); none, where they
+ * are of it. Only the arguments a command names are checked here: what they mean on the page is the command's own to check.
  */
-export function formRefusal(takes: Form, args: unknown, example: string): string | null {
+export function formRefusal(takes: Form, args: unknown, example: string, examples: Readonly<Record<string, string>> = {}): string | null {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return `Give its arguments as an object: ${example}`;
   const props = takes.properties ?? {};
   const a = args as Record<string, unknown>;
@@ -75,7 +75,7 @@ export function formRefusal(takes: Form, args: unknown, example: string): string
   for (const [k, f] of Object.entries(props)) {
     if (a[k] === undefined) continue;
     // (its own words after, where it has some: why it is of that form)
-    if (!fits(f, a[k])) return `${JSON.stringify(k)} is ${kindSaid(f)}${f.description ? ` - ${f.description}` : ""}: ${example}`;
+    if (!fits(f, a[k])) return `${JSON.stringify(k)} is ${kindSaid(f)}${f.description ? ` - ${f.description}` : ""}: ${examples[k] ?? example}`;
   }
   return null;
 }

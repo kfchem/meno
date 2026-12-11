@@ -55,6 +55,8 @@ type Common = {
   does: string;
   /** Its form, as a call that works: what a refusal ends with. */
   example: string;
+  /** A call that works with one argument, by the argument: what a refusal about that argument ends with, where it is not `example`'s. */
+  examples?: Readonly<Record<string, string>>;
   said: (args: Args) => string;
 };
 
@@ -261,6 +263,14 @@ export const TABLE: readonly Entry[] = [
       "The answer says what Meno now reads where it differs.",
     ].join(" "),
     example: '{"command": "set", "id": "bond:7", "order": "double"}',
+    examples: {
+      drawn: '{"command": "set", "id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}',
+      narrow: '{"command": "set", "id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}',
+      label: '{"command": "set", "id": "atom:3", "label": "OH"}',
+      charge: '{"command": "set", "id": "atom:3", "charge": -1}',
+      radical: '{"command": "set", "id": "atom:3", "radical": true}',
+      options: '{"command": "set", "id": "step:7", "options": {...}}',
+    },
     plan: (c, args) => planSet(c.page(), c.scope(), args),
     make: (c, p) => makeSet(c.page, c.calls, c.scope(), p),
     said: SAID["change set"],
@@ -333,7 +343,7 @@ export function entryOf(call: ToolCall, looks = true): { entry: Entry } | { why:
 }
 
 /** Why a call's arguments are not of its entry's form, in words, the form that works after; none, where they are. */
-export const argsRefusal = (e: Entry, args: unknown) => formRefusal(e.takes, args ?? {}, e.example);
+export const argsRefusal = (e: Entry, args: unknown) => formRefusal(e.takes, args ?? {}, e.example, e.examples);
 
 /** Every argument an entry's form names: what its description must name, each (the sweep). */
 export const entryArguments = (e: Entry) => argumentsOf(e.takes);
