@@ -42,7 +42,7 @@ import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { onAglycone, sugarChairs } from "./sugarChairs";
 import { chairFaults, chairsPlaced } from "./chairTurns";
-import { affineFit, axialOut, cageCore, flatCost, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
+import { affineFit, axialOut, cageCore, flatCost, idealPolyhedron, isCage, keepsConfigurations, projectCage, solidOf, templateOnBond, tiedViews, type CageView } from "./cage";
 import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
@@ -454,7 +454,7 @@ function layoutKinds(input: LayoutInput, sugarsFlat: boolean): { out: Layout2D; 
     }
     let best = out;
     let bestScore = drawingScore(input, mol, out);
-    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !ruled.has(i) && !isCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
+    const chosen = mol.systems.flatMap((sys, i) => (!redo.flat.has(i) && !chairs.includes(i) && !ruled.has(i) && !drawnAsCage(mol, sys) && out.solid.some((s, a) => s && mol.systemOf[a] === i) ? [i] : []));
     if (chosen.length) {
       const flat = laidOut(input, { ...redo, flat: new Set([...redo.flat, ...chosen]) });
       const score = drawingScore(input, mol, flat.out);
@@ -1833,11 +1833,16 @@ type SystemLayout = {
   rule?: FormsInfo;
 };
 
+/** A system drawn as a cage (`layoutSystem`): one the engine takes for a cage (`isCage`), or a polyhedron drawn as its ideal solid up to twenty atoms - dodecahedrane. */
+function drawnAsCage(mol: Molecule, sys: RingSystem): boolean {
+  return isCage(mol, sys) || idealPolyhedron(mol, sys) != null;
+}
+
 function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false): SystemLayout {
   const sys = mol.systems[i];
-  // a cage - norbornane, tropane, quinuclidine, adamantane - is drawn in
+  // a cage - norbornane, tropane, quinuclidine, adamantane, cubane - is drawn in
   // perspective, the way it always is; anything else flat
-  if (isCage(mol, sys)) {
+  if (drawnAsCage(mol, sys)) {
     const cage = projectCage(mol, sys);
     // (and the next best of its textbook views, to try with what hangs from it)
     const views = [cage, ...[1, 2].flatMap((rank) => projectCage(mol, sys, rank) ?? [])];

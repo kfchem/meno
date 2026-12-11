@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { axialOut, cageCore, drawnAsChairOrBoat, flatCost, isCage, keepsConfigurations, projectCage, putBackTurned, solidOf, type Vec3 } from "./cage";
+import { axialOut, cageCore, drawnAsChairOrBoat, flatCost, idealPolyhedron, isCage, keepsConfigurations, projectCage, putBackTurned, solidOf, type Vec3 } from "./cage";
 import { readSmiles } from "../chem/smiles";
 import { kekuleOrders } from "../chem/kekulize";
 import { implicitHydrogens } from "../chem/molecule";
 import { layout2D } from "./engine";
 import { perceive, type LayoutInput } from "./perceive";
 import { fromSmiles } from "./testdata/fromSmiles";
-import { shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
+import { asSeen, shuffled, SHUFFLE_SEEDS } from "./testdata/shuffled";
+import { prism } from "./testdata/polyhedra";
+import { CROSSING_LEAST_ANGLE_DEG, passesBehind } from "../chem/layout2d";
 import { measured } from "../../testing/timeouts";
 
 /** Carbons joined by the bonds given. */
@@ -373,5 +375,152 @@ describe("a ring system's solid, an atom in it asked to be straight", () => {
     };
     expect(angleAt0(false)).toBeLessThan(120);
     expect(angleAt0(true)).toBeGreaterThan(165);
+  });
+});
+
+describe("a polyhedron drawn as its ideal solid", () => {
+  const CUBANE = "C12C3C4C1C5C2C3C45";
+  const PRISMANE = "C12C3C1C1C2C31";
+  const DODECAHEDRANE = "C12C3C4C5C1C1C6C2C2C3C3C4C4C5C1C1C6C2C3C41";
+  const METHYLCUBANE = "CC12C3C4C1C5C2C3C45";
+  const CUBANE_DIACID = "OC(=O)C12C3C4C1C5C2C3C45C(=O)O";
+  /** A molecule as the engine draws it, with its largest ring system, that system's ideal solid and its bonds. */
+  const drawnSolid = (input: LayoutInput) => {
+    const mol = perceive(input);
+    const sys = mol.systems.reduce((p, q) => (q.atoms.length > p.atoms.length ? q : p));
+    const out = layout2D(input);
+    const inSys = new Set(sys.atoms);
+    const bonds = input.bonds.filter((b) => inSys.has(b.a) && inSys.has(b.b)).map((b): [number, number] => [b.a, b.b]);
+    return { mol, sys, out, bonds, ideal: idealPolyhedron(mol, sys) };
+  };
+  const length = (out: { x: number[]; y: number[] }, [a, b]: [number, number]) => Math.hypot(out.x[b] - out.x[a], out.y[b] - out.y[a]);
+  /** A bond's direction in the page, in degrees from 0 up to 180. */
+  const heading = (out: { x: number[]; y: number[] }, [a, b]: [number, number]) => {
+    const t = (Math.atan2(out.y[b] - out.y[a], out.x[b] - out.x[a]) * 180) / Math.PI;
+    return ((t % 180) + 180) % 180;
+  };
+  const apartDeg = (p: number, q: number) => Math.min(Math.abs(p - q), 180 - Math.abs(p - q));
+
+  it("draws cubane, prismane and dodecahedrane with the edges parallel in the solid parallel in the drawing, within a degree, and one length, within 2 percent", () => {
+    for (const [smiles, pairs] of [
+      [CUBANE, 18], // (three ways, four edges each)
+      [PRISMANE, 6], // (the three edges between the triangles; each triangle's edges and the other's)
+      [DODECAHEDRANE, 15], // (each edge and the one opposite it)
+    ] as const) {
+      const { out, bonds, ideal } = drawnSolid(fromSmiles(smiles));
+      expect(ideal, smiles).not.toBeNull();
+      const X = ideal!.solid;
+      const along = ([a, b]: [number, number]) => {
+        const d = X.get(b)!.map((v, k) => v - X.get(a)![k]);
+        return d.map((v) => v / Math.hypot(...d));
+      };
+      let parallel = 0;
+      for (let p = 0; p < bonds.length; p++)
+        for (let q = p + 1; q < bonds.length; q++) {
+          const [u, w] = [along(bonds[p]), along(bonds[q])];
+          if (Math.abs(u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) < 1 - 1e-6) continue;
+          parallel++;
+          expect(apartDeg(heading(out, bonds[p]), heading(out, bonds[q])), smiles).toBeLessThan(1);
+          expect(Math.abs(length(out, bonds[p]) / length(out, bonds[q]) - 1), smiles).toBeLessThan(0.02);
+        }
+      expect(parallel, smiles).toBe(pairs);
+      // (drawn plain: no edge bold)
+      expect(out.bold, smiles).toEqual([]);
+    }
+  }, measured(1100));
+
+  it("sees cubane a little from the right and from above, its edges at 168, 33 and 90 degrees in the page and its back face up and to the right of the front - with a group on it too", () => {
+    for (const smiles of [CUBANE, METHYLCUBANE, CUBANE_DIACID]) {
+      const { out, bonds, ideal } = drawnSolid(fromSmiles(smiles));
+      for (const b of bonds) expect(Math.min(...[168, 33, 90].map((t) => apartDeg(heading(out, b), t))), smiles).toBeLessThan(1);
+      // (the front face the nearest on the whole, the back face the farthest)
+      const mean = (atoms: number[], of: (a: number) => number) => atoms.reduce((s, a) => s + of(a), 0) / atoms.length;
+      const byDepth = [...ideal!.faces].sort((p, q) => mean(q, (a) => out.depth[a]!) - mean(p, (a) => out.depth[a]!));
+      const middle = (atoms: number[]) => ({ x: mean(atoms, (a) => out.x[a]), y: mean(atoms, (a) => out.y[a]) });
+      const [front, back] = [middle(byDepth[0]), middle(byDepth[5])];
+      expect(back.x, smiles).toBeGreaterThan(front.x);
+      expect(back.y, smiles).toBeGreaterThan(front.y);
+    }
+  }, measured(300));
+
+  it("keeps every atom 0.3 of a bond or more from every other, and each bond passing behind another behind it where they cross, to be broken there", () => {
+    for (const smiles of [CUBANE, METHYLCUBANE, CUBANE_DIACID, PRISMANE, DODECAHEDRANE]) {
+      const input = fromSmiles(smiles);
+      const { out } = drawnSolid(input);
+      const n = out.x.length;
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) expect(length(out, [a, b]), smiles).toBeGreaterThanOrEqual(0.3);
+      let crossings = 0;
+      for (const p of input.bonds)
+        for (const q of input.bonds) {
+          if (p === q || p.a === q.a || p.a === q.b || p.b === q.a || p.b === q.b) continue;
+          const d = { x: out.x[p.b] - out.x[p.a], y: out.y[p.b] - out.y[p.a] };
+          const g = { x: out.x[q.b] - out.x[q.a], y: out.y[q.b] - out.y[q.a] };
+          const den = d.x * g.y - d.y * g.x;
+          if (Math.abs(den) < 1e-9) continue;
+          const [ex, ey] = [out.x[q.a] - out.x[p.a], out.y[q.a] - out.y[p.a]];
+          const t = (ex * g.y - ey * g.x) / den;
+          const u = (ex * d.y - ey * d.x) / den;
+          if (t <= 0 || t >= 1 || u <= 0 || u >= 1) continue;
+          // (each crossing once: the bond behind, its depth there a quarter of a bond or more behind the other's, at an angle the drawing breaks)
+          const z = [p.a, p.b, q.a, q.b].map((a) => out.depth[a] ?? undefined);
+          const [bp, bq] = [{ a1: p.a, a2: p.b, order: 1 as const }, { a1: q.a, a2: q.b, order: 1 as const }];
+          if (!passesBehind(bp, bq, z, t, u)) continue;
+          crossings++;
+          expect(z[2]! + (z[3]! - z[2]!) * u - (z[0]! + (z[1]! - z[0]!) * t), smiles).toBeGreaterThan(0.25);
+          expect(apartDeg(heading(out, [p.a, p.b]), heading(out, [q.a, q.b])), smiles).toBeGreaterThan(CROSSING_LEAST_ANGLE_DEG);
+        }
+      expect(crossings, smiles).toBeGreaterThan(0);
+    }
+  }, measured(1100));
+
+  it("puts a group on cubane straight out from its corner, the way the solid points it, and clear of the cage: methylcubane, cubane-1,4-dicarboxylic acid", () => {
+    for (const smiles of [METHYLCUBANE, CUBANE_DIACID]) {
+      const { mol, sys, out } = drawnSolid(fromSmiles(smiles));
+      const inSys = new Set(sys.atoms);
+      const middle = { x: sys.atoms.reduce((s, a) => s + out.x[a], 0) / 8, y: sys.atoms.reduce((s, a) => s + out.y[a], 0) / 8 };
+      let groups = 0;
+      for (const a of sys.atoms)
+        for (const b of mol.neighbours[a].filter((c) => !inSys.has(c))) {
+          groups++;
+          // (a cube's corner points straight away from its middle, and so it is seen to)
+          const out_ = { x: out.x[b] - out.x[a], y: out.y[b] - out.y[a] };
+          const away = { x: out.x[a] - middle.x, y: out.y[a] - middle.y };
+          const cos = (out_.x * away.x + out_.y * away.y) / Math.hypot(out_.x, out_.y) / Math.hypot(away.x, away.y);
+          expect((Math.acos(Math.min(1, cos)) * 180) / Math.PI, smiles).toBeLessThan(1);
+        }
+      expect(groups, smiles).toBe(smiles === METHYLCUBANE ? 1 : 2);
+      // (no atom of a group within a bond of a cage atom it is not bonded to)
+      for (let i = 0; i < out.x.length; i++) {
+        if (inSys.has(i)) continue;
+        for (const c of sys.atoms) if (!mol.neighbours[i].includes(c)) expect(length(out, [i, c]), smiles).toBeGreaterThan(1);
+      }
+    }
+  }, measured(300));
+
+  it("draws dodecahedrane, a closed solid of twenty atoms, each atom at a depth", () => {
+    const { sys, out, ideal } = drawnSolid(fromSmiles(DODECAHEDRANE));
+    expect(ideal).not.toBeNull();
+    expect(sys.atoms.filter((a) => out.depth[a] != null)).toHaveLength(20);
+  }, measured(1100));
+
+  it("draws a polyhedron the same whatever order its atoms come in", () => {
+    for (const smiles of [CUBANE, METHYLCUBANE, CUBANE_DIACID, PRISMANE]) {
+      const g = fromSmiles(smiles);
+      const seen = asSeen(g, layout2D(g));
+      for (const seed of SHUFFLE_SEEDS) {
+        const other = shuffled(g, seed);
+        expect(asSeen(other, layout2D(other)), `${smiles}, order ${seed}`).toBe(seen);
+      }
+    }
+  }, measured(2000));
+
+  it("has no ideal solid for a cage that is no polyhedron - adamantane, norbornane, DABCO, bicyclo[1.1.1]pentane, twistane - nor for octaprismane, seen no way clear: each drawn as any other cage", () => {
+    for (const smiles of ["C1C2CC3CC1CC(C2)C3", "C1CC2CCC1C2", "C1CN2CCN1CC2", "C1C2CC1C2", "C1CC2CC3C1CC2CC3"]) {
+      const mol = perceive(fromSmiles(smiles));
+      expect(idealPolyhedron(mol, mol.systems[0]), smiles).toBeNull();
+    }
+    const octaprismane = perceive(prism(8));
+    expect(idealPolyhedron(octaprismane, octaprismane.systems[0])).toBeNull();
+    expect(isCage(octaprismane, octaprismane.systems[0])).toBe(true);
   });
 });
