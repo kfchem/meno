@@ -246,6 +246,32 @@ they hang from.
   three atoms or more with another of nine or more (alpha-amanitin's,
   romidepsin's) keeps the shapes it has and the steps every ring has, as
   do crowns, macrolides and the rest.
+- **Symmetry made plain**: a molecule symmetric in its structure is drawn
+  so that its symmetry shows, by one general rule and no templates
+  (`engine.ts` `symmetryShown`, `symmetryCopied`). Two parts alike - the
+  far sides of two single bonds outside any ring, eight heavy atoms or
+  more each, the same atoms, bonds and configurations, each no more than
+  half the molecule: actinomycin D's two lactones, the two aryls on
+  an NHC - are drawn as each other's mirror image in the line halfway
+  between the bonds they hang by, where the rest is drawn symmetric about
+  that line; or as each other's copy turned half round that point, where
+  the rest is drawn so. Each part in turn is drawn again as the other's
+  image, a bond on its way to its first ring turned over or drawn longer
+  as untangling may, and the one that clears the rest best kept; the
+  drawing is then turned with that line upright, the parts above, unless
+  turning puts a label on something. A large ring (twelve or more) the
+  same all round - gramicidin S's two halves, valinomycin's, enniatin B's
+  and beauvericin's three repeats - whose ring is already drawn the same
+  at each turn or mirror the molecule allows has the groups hung on it
+  drawn the same at each repeat, copied from the one drawn best. None of
+  this is taken where it would cross more bonds, bring more atoms near
+  each other, open an atom's bonds to more than 150 degrees or fold them,
+  add a fault, crowd a label, or turn a double bond's cis or trans; the
+  wedges are chosen afresh from each centre's configuration, so a
+  mirrored part's are its mirror image's. A ring of sugars (a
+  cyclodextrin) keeps the sugar rule, and a part drawn by a rule of its
+  own - a cage, a chair, a pi system on a metal - stands as that rule puts
+  it.
 - **Rings of rings**: a macrocycle that is rings strung together and
   nothing else - a porphyrin's pyrroles, a cyclodextrin's glucoses, each
   linked to the next by an atom or two - is set round a circle, each ring
