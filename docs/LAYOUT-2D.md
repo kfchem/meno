@@ -924,6 +924,47 @@ they hang from.
   C4's OH was turned into its ring, and its four bonds left in half the
   page). Not in a bridged system laid flat, whose narrow gaps are where a
   bridge was pressed into the page.
+- **Not opened past 150 degrees**: a ring atom with one group out - in a
+  ring system with no ring of nine or more and none bound to a metal (a
+  ligand's ring is set about its metal, section 7), its bonds single, two
+  in its ring and one out of the ring system - keeps its group near its
+  bisector through every step after it is placed: none turns it so far
+  that two of its bonds stand more than 150 degrees apart, or all three to
+  one side (IUPAC 2008 GR-4.2.1, GR-4.2.2; on a five-membered ring the
+  group is then at most 24 degrees off its bisector, on a six-membered
+  one 30). The steps were taking it there: a sugar turned round its
+  anomeric carbon to face the way a sugar is drawn (doxorubicin's
+  daunosamine, its glycosidic O left straight on from a ring bond); a
+  chain turned about its ring atom to clear the rest (okadaic acid's C29);
+  an OH turned to clear a label (ouabain's C10, now left at 150 degrees,
+  the CH2OH beside it drawn longer instead). Rejoining and untangling
+  hold such an atom only where it would end opened: they may open one on
+  the way where a later step sets it back (kainic acid's C7; a sugar's
+  anomeric carbon, its root then set on its bisector), so the drawing is
+  made without the hold there, and made again with it where an atom they
+  opened is still opened at the end - each piece from the same finalist
+  as before, so that the drawing faces the way it did (held, okadaic
+  acid's other finalist read best, turned over) - and that drawing kept
+  where it reads as given with no more faults. An atom already so before
+  a step is left as it is - as placed, a group leaned out of a narrow gap
+  may stand so (ginkgolide B's C16 and C22) - and a move that opens one is
+  still taken where it takes away a crossing of bonds, which hides more
+  than a wide angle does (bilobalide's C9, its OH turned off the groups of
+  the tert-butyl's carbon across the gap). A sugar hung on a macrolide is
+  not held: its own steps turn it to its face and set its roots
+  (*Sugars and nucleosides*). A chain's branch points are held the same
+  way by untangling in a cyclic peptide (`openedFlat`).
+- **Opened, and listed**: every atom the engine draws with two bonds more
+  than 151 degrees apart on the benchmark and held-out molecules (with
+  four bonds, only where the other two lie on one side of that pair) is
+  listed by molecule with why (`testdata/splay.ts`, a test on each list).
+  Accepted, by the maintainer's ruling: an atom of a sugar drawn as a
+  chair, and of a cage drawn in perspective, whose bonds the solid sets.
+  The rest are known faults - regular small rings fused, the angle left
+  outside them; junctions where a large ring or many rings meet; two
+  six-membered rings sharing two bonds drawn flat; atoms of rings of nine
+  or more - and leave the list as they are put right. A drawing that opens
+  an atom not listed, or one wider than listed, fails.
 - **Parts joined**: where two parts each with rings of their own meet at a
   single bond - a sugar on its glycosidic oxygen, taxol's side chain on
   its ester - each is drawn well on its own and then joined, the angle at
@@ -1179,7 +1220,15 @@ the O's other bond either way and the ring on the face it was turned to,
 where the drawing then reads no worse. Each is taken only where it
 crosses no more bonds and brings no more atoms near each other than
 before, the one that crowds least where both ways do, and else the
-drawing stays as it was); where two anomeric carbons are linked (sucrose),
+drawing stays as it was). A flat sugar hung by its O on a ring of a
+small-ring system - no sugar's, no macrolide's: an anthracycline's
+daunosamine, a cardiac glycoside's rhamnose - has its anomeric carbon's
+bond to the O set on that carbon's bisector where it lies more than 5
+degrees off (IUPAC 2008 GR-4.2.1), the sugar's ring turned about the
+carbon and not turned over, where that crosses no more bonds and brings no
+more atoms near each other; its three bonds then stand 120 degrees apart
+and a wedge on the C-O bond says its configuration with no H drawn
+(IUPAC 2006 ST-1.2.1). Where two anomeric carbons are linked (sucrose),
 the aldose keeps its C1 on the right and the ketose gives way. In a nucleoside the base, on C1', is on the right, and the chain from
 C5' - the phosphates of ATP - runs off to the left.
 
@@ -2057,7 +2106,8 @@ its SMILES writes, by a mark of its own.
    2026-10-29). Only there: inside the search a drawing part made has
    clashes the passes after it clear, and weighed above everything they
    steer it off.
-5. Last, turn a macrolide's sugars to their face and make room for the
+5. Last, turn a macrolide's sugars to their face, set a sugar's root on
+   its bisector, and make room for the
    H's of labels and the letters of names, each by a small local move
    (sections 4 and 5); and turn
    aryl rings crowded round an atom as a propeller (section 7), where
