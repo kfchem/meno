@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readClipboard, writeClipboard } from "../../../lib/clipboard";
 import { WordsEditor } from "../Workspace/utils/wordsEditor";
-import { fieldTarget, outputIn, runTextMenu, structuresIn, textMenuItems, typefaceGroups, type TextMenuTarget } from "./textMenu";
+import { fieldTarget, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceGroups, wordsTarget, type TextMenuTarget } from "./textMenu";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 
@@ -68,6 +68,52 @@ describe("the right-click menu on words", () => {
     ]);
     // (none on this computer - outside the app: no group for them)
     expect(typefaceGroups(["Arial"], [])).toEqual([{ title: "Suggested", families: ["Arial"] }]);
+  });
+});
+
+describe("how the letters are set, on the menu of words being written on the page", () => {
+  const words = (text: string, from: number, to: number) => {
+    const ed = new WordsEditor(text);
+    ed.sel = { anchor: from, head: to };
+    return { ed, t: wordsTarget(ed, () => null) };
+  };
+
+  it("lists Bold, Italic, Superscript and Subscript with their keys - none on other words: a label, the column's text", () => {
+    const t = words("dG", 0, 2).t;
+    expect(letterMenuItems(t, true).map((i) => `${i.name} ${i.keys}`)).toEqual(["Bold ⌘B", "Italic ⌘I", "Superscript ⌘+", "Subscript ⌘="]);
+    expect(letterMenuItems(t, false).map((i) => i.keys)).toEqual(["Ctrl+B", "Ctrl+I", "Ctrl++", "Ctrl+="]);
+    expect(letterMenuItems(fieldTarget(new WordsEditor("C1"), () => null))).toEqual([]);
+    expect(letterMenuItems({ selected: () => "", hasText: () => true, selectAll: () => {} })).toEqual([]);
+  });
+
+  it("sets what is selected alone, ticked where all of it is so - and, nothing selected, all the letters", () => {
+    // (kcal mol-1: mol in italics, then all of it bold)
+    const { ed, t } = words("kcal mol", 5, 8);
+    runLetterMenu("italic", t);
+    expect(ed.marks()).toEqual([{ from: 5, to: 8, italic: true }]);
+    expect(letterMenuItems(t).map((i) => [i.side, i.checked])).toEqual([
+      ["bold", false],
+      ["italic", true],
+      ["sup", false],
+      ["sub", false],
+    ]);
+    ed.sel = { anchor: 2, head: 2 };
+    runLetterMenu("bold", t);
+    expect(ed.marks()).toEqual([
+      { from: 0, to: 5, bold: true },
+      { from: 5, to: 8, bold: true, italic: true },
+    ]);
+    expect(letterMenuItems(t).find((i) => i.side === "bold")?.checked).toBe(true);
+    expect(letterMenuItems(t).find((i) => i.side === "italic")?.checked).toBe(false);
+  });
+
+  it("is told after each, to show the caret and give the words the keys again", () => {
+    let told = 0;
+    const ed = new WordsEditor("abc");
+    ed.sel = { anchor: 0, head: 1 };
+    runLetterMenu("sub", { ...wordsTarget(ed, () => null), after: () => told++ });
+    expect(told).toBe(1);
+    expect(ed.marks()).toEqual([{ from: 0, to: 1, script: "sub" }]);
   });
 });
 

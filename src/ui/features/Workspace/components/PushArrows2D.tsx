@@ -13,7 +13,8 @@ import type { Ref } from "../../../../lib/chem/reference";
 import { pageAt } from "../utils/page";
 import { handleTakes } from "../utils/pushHandle";
 import { carriedShapes, endPlaces, laidKey, pushShapes, pushTargetAt } from "../utils/pushes";
-import { linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
+import { drawnHydrogenEnds, linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
+import { useHydrogensSaid } from "../chem/useHydrogensSaid";
 import PageTip from "./PageTip";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -103,7 +104,8 @@ export default function PushArrows2D() {
   // (the page's arrows: its electron-pushing arrows and its arrows between atoms - its relations, the same list while they are the same)
   const pushes = useEditor((s) => s.relations);
   const hoveredPush = useEditor((s) => s.hoveredPush);
-  const bonds = useEditor((s) => s.model.bonds);
+  const model = useEditor((s) => s.model);
+  const bonds = model.bonds;
   const store = useEditorStore();
   const { atoms, layout, opts } = useDrawnLayout();
   const style = useDrawingStyle();
@@ -364,10 +366,13 @@ export default function PushArrows2D() {
   const reach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const ringR = ATOM_HOVER_RING_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
   const atomOf = (e: Ref) => ("atom" in e ? atoms.filter((a) => a.id === e.atom) : []);
-  // (an arrow between atoms under the pointer says what it ties)
+  // (an arrow between atoms under the pointer says what it ties - a drawn H, which of the two on its atom it is, once that is worked
+  //  out for the drawing as it is: until then its tip waits, never changing its words as they come)
   const zoom = useDrawnZoom((z) => (hoveredPush != null ? z : 1));
+  const said = useHydrogensSaid(model, pushes);
   const tipOf = shapes.find((x) => x.push.id === hoveredPush && x.push.kind === "link" && !moving);
-  const tip = tipOf ? { key: `link-${tipOf.push.id}`, ...linkMiddle(tipOf.shape), w: 0.3 * NOMINAL_BOND_LENGTH, h: 0.3 * NOMINAL_BOND_LENGTH, text: linkWords(tipOf.push, atoms, bonds) } : null;
+  const waits = !!tipOf && !said && drawnHydrogenEnds([tipOf.push], atoms).length > 0;
+  const tip = tipOf && !waits ? { key: `link-${tipOf.push.id}`, ...linkMiddle(tipOf.shape), w: 0.3 * NOMINAL_BOND_LENGTH, h: 0.3 * NOMINAL_BOND_LENGTH, text: linkWords(tipOf.push, atoms, bonds, said ?? undefined) } : null;
   return (
     <group>
       <PageTip at={tip} zoom={zoom} />

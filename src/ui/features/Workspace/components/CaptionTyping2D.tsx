@@ -14,7 +14,8 @@
  * Enter keeps them, Shift+Enter starts another line - in a list, its next
  * item - Escape lets them go, and a press elsewhere keeps them too.
  * Ctrl/Cmd+B and +I set what is selected bold or in italics, Ctrl/Cmd and +
- * raised and Ctrl/Cmd and = lowered (wherever a keyboard has + and =);
+ * raised and Ctrl/Cmd and = lowered (wherever a keyboard has + and =) - as
+ * do Bold, Italic, Superscript and Subscript on their right-click menu;
  * Ctrl/Cmd+Shift+> and < make the words a
  * size larger or smaller; Tab and Shift+Tab take a list's items in and out
  * a level (docs/EDITOR-2D.md, *Text*). A box given a width keeps its
@@ -316,7 +317,7 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
 
   // drawn again as the words change and the view moves; a press among them theirs
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
-  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, typeface });
+  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, letters: true, typeface });
 
   // (lit as they open, and no longer as they are kept or let go)
   const light = useRef<THREE.MeshBasicMaterial>(null);

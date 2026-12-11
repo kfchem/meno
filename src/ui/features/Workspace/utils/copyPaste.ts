@@ -382,13 +382,17 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     const from = wordsFromOf(c.from);
     // (words over an arrow not there are over none - and so said)
     if (c.arrow != null && !(isNum(c.arrow) && arrowIds.has(c.arrow))) leftOut("captionArrow");
+    const over = isNum(c.arrow) && arrowIds.has(c.arrow);
+    const tie = !over && c.of != null ? ofRead(c.of, ids) : null;
     return (
       {
         id: c.id,
         x: c.x,
         y: c.y,
         text: c.text,
-        ...(isNum(c.arrow) && arrowIds.has(c.arrow) ? { arrow: c.arrow } : c.of != null ? ofRead(c.of, ids) : branchRead(c.branch)),
+        ...(over ? { arrow: c.arrow } : tie ? tie : branchRead(c.branch)),
+        // (a compound's number: only of words that belong to a drawing's structure)
+        ...(c.number === true && tie?.of && "atom" in tie.of ? { number: true as const } : {}),
         ...(isNum(c.width) && c.width > 0 ? { width: c.width } : {}),
         ...(c.align === "left" || c.align === "right" || c.align === "justify" ? { align: c.align } : {}),
         ...(from ? { from } : {}),
@@ -416,7 +420,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
   // (words that belong to a molecule in 3D - by its place among those it carries - not there are free)
   for (const [i, c] of captions.entries()) {
     if (c.of && "molecule" in c.of && !(Number.isInteger(c.of.molecule) && c.of.molecule >= 0 && c.of.molecule < molecules3d.length)) {
-      const { of: _of, ...free } = c;
+      const { of: _of, number: _number, ...free } = c;
       captions[i] = free;
     }
   }

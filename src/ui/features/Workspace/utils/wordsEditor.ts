@@ -27,6 +27,7 @@ import type { Command, Unit } from "../../../../lib/text/keys";
 import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
 import type { Composing } from "../../TextEditor/editor";
 import type { FieldBox, FieldHost } from "../../TextEditor/typingField";
+import type { LetterSide } from "../../TextEditor/textMenu";
 
 type Pt = { x: number; y: number };
 
@@ -224,6 +225,10 @@ export class WordsEditor implements FieldHost {
       this.onChange();
       return;
     }
+    this.restyleLetters(from, to, r);
+  }
+  /** Letters `[from, to)` set otherwise, as one step to undo - what is selected left as it is. */
+  private restyleLetters(from: number, to: number, r: Restyle): void {
     this.undone.push(this.asNow());
     this.redone = [];
     this.lastTyped = null;
@@ -231,60 +236,74 @@ export class WordsEditor implements FieldHost {
     this.moved(this.sel, true);
   }
 
-  /**
-   * The letters a typeface chosen from the menu sets, from and to: what is
-   * selected, or, nothing selected, all of them - none, there being none:
-   * then what is typed next.
-   */
-  private faceRange(): [number, number] {
+  /** A side of how letters are set turned on, or off where all of what is selected - or what is typed next - has it. */
+  toggle(side: LetterSide): void {
+    this.restyle(toggled(this.setByKeys(), side));
+  }
+  /** How what the keys set is set now: the letters selected - or, none, what is typed next. */
+  private setByKeys(): (WordsStyle | undefined)[] {
     const from = selFrom(this.sel);
     const to = selTo(this.sel);
-    return from < to ? [from, to] : [0, this.text.length];
+    return from === to ? [this.pending ?? (from > 0 ? this.styles[from - 1] : this.styles[from])] : this.styles.slice(from, to);
   }
 
   /**
-   * The typeface the letters the menu sets (`faceRange`) show in - each its
-   * own, or the words' - or null where they show in more than one. A line's
-   * end shows in none. There being no letters, what is typed next.
+   * The letters their menu sets while they are written (TextEditor/textMenu
+   * `letters`): those selected - or, none selected, all of them, as the
+   * menu of words not being written sets them; none at all, what is typed next.
+   */
+  private menuLetters(): { from: number; to: number } | null {
+    const from = selFrom(this.sel);
+    const to = selTo(this.sel);
+    if (from !== to) return { from, to };
+    return this.text.length ? { from: 0, to: this.text.length } : null;
+  }
+  /** Whether all the letters their menu sets have `side` - what its item is ticked by, as a press of it would set them back. */
+  menuHas(side: LetterSide): boolean {
+    const at = this.menuLetters();
+    const now = at ? this.styles.slice(at.from, at.to) : this.setByKeys();
+    const r = toggled(now, side);
+    return side === "sup" || side === "sub" ? r.script === null : r[side] === false;
+  }
+  /** A side turned on for the letters their menu sets (`menuLetters`), or off where all of them have it: a step of its own to undo, what is selected kept. */
+  menuToggle(side: LetterSide): void {
+    const at = this.menuLetters();
+    if (!at) {
+      this.toggle(side);
+      return;
+    }
+    this.restyleLetters(at.from, at.to, toggled(this.styles.slice(at.from, at.to), side));
+  }
+
+  /**
+   * The typeface the letters their menu sets (`menuLetters`) show in - each
+   * its own, or the words' - or null where they show in more than one. A
+   * line's end shows in none. There being no letters, what is typed next.
    */
   menuFace(): string | null {
-    const [from, to] = this.faceRange();
-    if (from === to) return this.pending?.font ?? this.face;
+    const at = this.menuLetters();
+    if (!at) return this.pending?.font ?? this.face;
     const shown: (WordsStyle | undefined)[] = [];
-    for (let i = from; i < to; i++) if (this.text[i] !== "\n") shown.push(this.styles[i]);
+    for (let i = at.from; i < at.to; i++) if (this.text[i] !== "\n") shown.push(this.styles[i]);
     return shown.length ? faceOf(shown, this.face) : this.face;
   }
-
   /**
-   * The letters the menu sets (`faceRange`) set in `family` - a step of its
-   * own to undo; none where they are already. In the words' own typeface,
-   * in none of their own. There being no letters, what is typed next.
+   * The letters their menu sets (`menuLetters`) set in `family` - a step of
+   * its own to undo, what is selected kept; none where they are already. In
+   * the words' own typeface, in none of their own. There being no letters,
+   * what is typed next.
    */
   setFace(family: string): void {
     const font = family === this.face ? null : family;
-    const [from, to] = this.faceRange();
-    if (from === to) {
+    const at = this.menuLetters();
+    if (!at) {
       this.pending = restyled(this.pending ?? undefined, { font }) ?? {};
       this.stirred = performance.now();
       this.onChange();
       return;
     }
-    const was = this.styles;
-    const next = was.map((s, i) => (i >= from && i < to ? restyled(s, { font }) : s));
-    if (next.every((s, i) => (s?.font ?? null) === (was[i]?.font ?? null))) return;
-    this.undone.push(this.asNow());
-    this.redone = [];
-    this.lastTyped = null;
-    this.styles = next;
-    this.moved(this.sel, true);
-  }
-
-  /** A side of how letters are set turned on, or off where all of what is selected - or what is typed next - has it. */
-  toggle(side: "bold" | "italic" | "sup" | "sub"): void {
-    const from = selFrom(this.sel);
-    const to = selTo(this.sel);
-    const now = from === to ? [this.pending ?? (from > 0 ? this.styles[from - 1] : this.styles[from])] : this.styles.slice(from, to);
-    this.restyle(toggled(now, side));
+    if (this.styles.slice(at.from, at.to).every((s) => (s?.font ?? null) === font)) return;
+    this.restyleLetters(at.from, at.to, { font });
   }
 
   /** The typed lines the selection - or the caret - is on: where each begins. */

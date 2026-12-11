@@ -15,7 +15,7 @@ import { selFrom, selTo, type Sel } from "../../../../lib/text/editing";
 import { COLORS } from "../../../theme/colors";
 import type { Composing } from "../../TextEditor/editor";
 import type { TypingField } from "../../TextEditor/typingField";
-import { fieldTarget, useTextMenu, type TextTypeface } from "../../TextEditor/textMenu";
+import { fieldTarget, useTextMenu, wordsTarget, type TextTypeface } from "../../TextEditor/textMenu";
 import type { WordsEditor } from "../utils/wordsEditor";
 import type { CaptionPress } from "../store/types";
 import { pageLength } from "../utils/pageScale";
@@ -156,7 +156,9 @@ export function useWriting(ed: WordsEditor, field: RefObject<TypingField | null>
  * the page is theirs: the caret there, two clicks a word, three a line, a
  * drag selecting on, the field keeping the keys; two clicks or a
  * right-click among them no Quick Add, no menu. `seed`, the press that
- * opened them, counted as their first click. Off while `off`. Words whose
+ * opened them, counted as their first click. Off while `off`. `letters`:
+ * their right-click menu sets how their letters are set too (TextEditor/
+ * textMenu `letters`) - words on the page, not an atom's label. Words whose
  * letters can be set in another typeface give it (`typeface`): their menu
  * has Typeface besides.
  */
@@ -167,6 +169,7 @@ export function usePressAmong(o: {
   world: RefObject<(cx: number, cy: number) => Pt>;
   seed?: CaptionPress;
   off: boolean;
+  letters?: boolean;
   typeface?: RefObject<TextTypeface | null>;
 }): void {
   const { gl } = useThree();
@@ -219,7 +222,7 @@ export function usePressAmong(o: {
         ed.pressAt(q, 1, false);
         field.current?.sync();
       }
-      const target = fieldTarget(ed, () => field.current);
+      const target = (o.letters ? wordsTarget : fieldTarget)(ed, () => field.current);
       const typeface = o.typeface?.current;
       useTextMenu.getState().open(e.clientX, e.clientY, typeface ? { ...target, typeface } : target);
     };

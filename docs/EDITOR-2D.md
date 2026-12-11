@@ -97,6 +97,29 @@ and in particular:
   - A bond led within reach of an atom closes onto it, and so does one led
     onto an atom however far away - a long bond closes a ring too; the
     preview shows it closed before the button comes up.
+  - **A small ring fused on a ring's bond.** A bond led out of an atom of a
+    ring toward the next corner of a three- or four-membered ring fused on
+    one of its ring bonds, on the side away from that ring, goes to that
+    corner exactly while the pointer's way is within 15 degrees of it
+    (`CORNER_REACH`), unless 120 degrees to a bond is nearer still: the apex
+    of the equilateral triangle on the bond, or the square's corner. From a
+    corner so laid, the next bond goes on round the same small ring - the
+    square's next corner, or back onto the ring's other atom. So an
+    aziridine, an epoxide or a cyclopropane fused on a ring of six, seven or
+    eight comes out regular and outside the ring from the plain drags,
+    whatever the ring's size and however it is turned - on a bond off the
+    30-degree grid as on one along it (utils/ringsByHand
+    `smallRingCorners`). A bond two rings share already has no such corner,
+    nor is there one inside a ring or crowding an atom beside it. The
+    corners are found once for a stroke, never at each move of the pointer.
+  - **A bond where there is room, out of an atom of a ring** - a
+    double-click, a click with Option held - goes into the widest room the
+    atom's rings leave, on its bisector, as Clean-up places a ring atom's
+    group: never into a ring while there is room outside them. The H's at a
+    ring fusion and the group on a fused three-ring's N each go straight
+    out of the rings (utils/ringsByHand `roomOutsideRings`, from
+    utils/geometry `newBondFrom`). Out of an atom in no ring, or one whose
+    every room is a ring's, the bond goes where it went before.
   - **A ligand bound through a ring or chain of its atoms** (eta: Cp,
     benzene, allyl; the maintainer, 2026-10-17) is one bond: a line from
     the metal to the centre of the ring. A bond drawn from a metal that
@@ -172,7 +195,11 @@ and in particular:
     pointer went out - it jumped there as the pointer came back, and
     followed it with no button down (the maintainer, 2026-12-10). The
     window left, a drag is let go by its own Escape first, as above: what
-    was dragged goes back; a box, which has none, selects what it held. Three
+    was dragged goes back; a box or a lasso selects nothing, what was
+    selected before kept, as Escape in the middle of it lets it go - the
+    button's release after it selecting nothing, letting nothing go and
+    moving no view (a box once had no Escape: Escape, then the release,
+    still selected what it held, and so did the window left). Three
     clicks on an atom are not a chain gesture, nor are they anywhere: a
     third click is a click like the first (the maintainer, 2026-10-16: it
     misfired - double-clicking OH again and again, or a click then a
@@ -511,7 +538,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Writing by hand | colour; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); arrow style |
+| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it); arrow style |
 | A catalytic cycle | colour; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, how far its arrows stop short of what is on it (close, a little apart, apart, well apart; the one it is ticked), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A set, a "+", a wire | Delete | save as procedure (a set) |
@@ -549,7 +576,7 @@ under the table):
 | Everything along the bonds from the last atom chosen to this one | Shift+click | Shift+click |
 | A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down | Ctrl+drag from the thing | Option+drag from the thing |
 | A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
-| A box: what it holds | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
+| A box: what it holds - Esc during the drag lets it go, nothing selected by it and what was selected before kept | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or right-click, *Select this structure* | the same |
 | Everything | Ctrl+A | ⌘A |
@@ -2716,7 +2743,14 @@ All hover-based, as above.
   - Under the pointer it is lit from behind, its two ends ringed, and a tip
     says what it ties: *H on C1 - C3*, each atom by its element and its
     place in its structure, in the order a MOL file of it numbers them, and
-    an H by the atom it is on. Its menu: *Heads at both ends* (as it is
+    an H by the atom it is on. A drawn H that is one of two on its atom is
+    said as the one it is - *pro-R H on C1 - C3* - where the drawing tells
+    the two apart: raised to deuterium, it makes its atom R (pro-R) or S
+    (pro-S), or r or s between two centres alike but for their hand (pro-r,
+    pro-s), as R and S are read on the page (docs/CIP.md). Two H's both
+    drawn flat say nothing of which is which, and the tip says only *H on
+    C1*; an H written in a label is never one of the two. The tip waits for
+    the answer rather than changing as it comes. Its menu: *Heads at both ends* (as it is
     drawn), *Head at the first end*, *Head at the second end*, *No heads*;
     *Open heads* or *Filled heads*; *Dashed*; *Colour…*; *Delete arrow*.
     Its ends are dragged onto another atom as an electron-pushing arrow's
@@ -2999,6 +3033,39 @@ All hover-based, as above.
     copies only by where it is (within half a bond) or as selected. Of a
     molecule in 3D it is on the page, not in a still picture made of the
     molecule. Nothing is said as it is added, moved or freed.
+  - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
+    `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
+    compounds*, where the scheme it is in has compounds by its arrows. It
+    numbers the compounds of that scheme - the arrow and those joined to
+    it, one after another, by a compound they share, one step's product
+    the next one's reactant; with other arrows selected with it, the
+    arrows selected - 1, 2, 3 in reading order: the steps by their
+    arrows' middles, in rows top to bottom (a row half a bond high), each
+    row left to right; each step's reactants before its products; on a
+    side, in reading order. A step's compounds are read from where they
+    lie, each time it is asked - nothing is kept on an arrow: on each
+    side, the structure nearest that end of the arrow - its tail, its
+    point - within five bonds of it, and those a "+" joins to it (on the
+    line between their middles, within two bonds of each); a salt drawn
+    as its ions is one. Reagents over or under the arrow are not
+    numbered, nor is a structure with only space between it and a side.
+    A compound drawn twice - the same structure, as *Duplicates* finds
+    one - has one number under both, where it is first met; a drawing not
+    read in full is a compound of its own. A two-headed arrow joining
+    resonance forms, and a line with no head, number nothing. Each number
+    is text that belongs to its structure, as above: bold, centred a
+    line's height under its drawn box - under the structure's own text,
+    where that stands below it - and marked as the compound's number
+    (`Caption.number`). Asked again - a step added, a compound drawn or
+    moved - the numbers written before are written anew where they stand,
+    set as their first letter was; text typed under a structure is left
+    as it is. It is one undo step, and nothing where every number is
+    right already. The numbers are not kept in step as the scheme
+    changes: they are moved, deleted, copied, pasted and saved with their
+    structures as any text that belongs to one; an arrow deleted alone
+    leaves them; freed from its structure, a number is ordinary text, and
+    the next *Number compounds* puts a new one under it. Each scheme is
+    numbered from 1.
   - Written in place, from Quick Add; written anew as words are anywhere
     (the maintainer, 2026-10-10): a click on them puts the caret there, a drag on them
     selects letters from where it pressed, a second click selects a word
@@ -3230,7 +3297,8 @@ All hover-based, as above.
       own (below) too.
     - *Some of their letters in a typeface of their own* (the maintainer,
       2026-12-11): while they are written, the right-click menu's
-      *Typeface* shows the one what is selected is in (none where it is in
+      *Typeface*, under *Subscript* (*Letters marked*, below), shows the
+      one what is selected is in (none where it is in
       more than one) and, pointed at, lists beside it the typefaces to pick
       from - the drawing's, the words' own, those that come with Meno or
       that most computers have, then every one on this computer, each shown
@@ -3253,7 +3321,14 @@ All hover-based, as above.
       Shift and - for = on a Japanese keyboard; the menu names them Ctrl++
       and Ctrl+= (⌘+ and ⌘=) - or, nothing selected, what is typed next
       - and set it back where all of it is already so; a letter typed is
-      set as the one before it. From their menu, *Bold* and *Italic*
+      set as the one before it. A right-click among them while they are
+      written gives *Bold*, *Italic*, *Superscript* and *Subscript* under
+      Cut, Copy, Paste and Select All, with their keys, each ticked where
+      all the letters it sets are so: they set the letters selected alone,
+      as the keys do - or, nothing selected, all the letters, as the menu
+      of words not being written does (with no letters yet, what is typed
+      next); each is a step of the words' own undo, and what is selected
+      stays selected. From their menu, *Bold* and *Italic*
       (ticked where all their letters are), *Superscript* and *Subscript*
       do so to all their letters, as does the colour card's *Colour* row,
       from the palette (Settings, *General*), where they are right-clicked

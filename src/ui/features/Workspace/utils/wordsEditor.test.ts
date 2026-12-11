@@ -174,6 +174,62 @@ describe("letters set otherwise, and lists, as words are written", () => {
     expect(ed.marks()).toEqual([{ from: 0, to: 3, bold: true }]);
   });
 
+  it("set, from their menu, the letters selected only - or, none selected, all of them - each a step to undo, what is selected kept", () => {
+    // (Ph3P, reflux 3 h: the word reflux in italics, alone)
+    const ed = writing("Ph3P reflux 3 h");
+    ed.sel = { anchor: 5, head: 11 };
+    expect(ed.menuHas("italic")).toBe(false);
+    ed.menuToggle("italic");
+    expect(ed.marks()).toEqual([{ from: 5, to: 11, italic: true }]);
+    expect(ed.sel).toEqual({ anchor: 5, head: 11 });
+    expect(ed.menuHas("italic")).toBe(true);
+    expect(ed.menuHas("bold")).toBe(false);
+    // (the caret alone: all the letters, as the menu of words not being written sets them - ticked once all are so)
+    ed.sel = caretAt(15);
+    expect(ed.menuHas("italic")).toBe(false);
+    ed.menuToggle("bold");
+    expect(ed.marks()).toEqual([
+      { from: 0, to: 5, bold: true },
+      { from: 5, to: 11, bold: true, italic: true },
+      { from: 11, to: 15, bold: true },
+    ]);
+    expect(ed.sel).toEqual(caretAt(15));
+    expect(ed.menuHas("bold")).toBe(true);
+    // (and back, all of them being so)
+    ed.menuToggle("bold");
+    expect(ed.marks()).toEqual([{ from: 5, to: 11, italic: true }]);
+    ed.undo();
+    expect(ed.marks()).toHaveLength(3);
+    ed.undo();
+    expect(ed.marks()).toEqual([{ from: 5, to: 11, italic: true }]);
+    ed.undo();
+    expect(ed.marks()).toEqual([]);
+  });
+
+  it("raise or lower, from their menu, the letters selected only, and set them back where all are so", () => {
+    // (r2SCAN: the 2 raised)
+    const ed = writing("r2SCAN");
+    ed.sel = { anchor: 1, head: 2 };
+    ed.menuToggle("sup");
+    expect(ed.marks()).toEqual([{ from: 1, to: 2, script: "sup" }]);
+    expect(ed.menuHas("sup")).toBe(true);
+    expect(ed.menuHas("sub")).toBe(false);
+    ed.menuToggle("sub");
+    expect(ed.marks()).toEqual([{ from: 1, to: 2, script: "sub" }]);
+    ed.menuToggle("sub");
+    expect(ed.marks()).toEqual([]);
+  });
+
+  it("set, from their menu with no letters yet, what is typed next - as the keys do", () => {
+    const ed = writing("");
+    expect(ed.menuHas("italic")).toBe(false);
+    ed.menuToggle("italic");
+    expect(ed.menuHas("italic")).toBe(true);
+    ed.replaceSelection("t");
+    ed.replaceSelection("Bu");
+    expect(ed.marks()).toEqual([{ from: 0, to: 3, italic: true }]);
+  });
+
   it("type raised at the caret once asked, until the caret moves", () => {
     const ed = writing("mol");
     ed.replaceSelection(" ");

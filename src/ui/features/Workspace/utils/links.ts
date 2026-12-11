@@ -3,6 +3,7 @@ import { pointAt, type PushEndAt, type PushMeasures, type PushShape } from "../.
 import { boxClear, laidOf, linkShape, writtenH, TIP_BARE_CLEAR, TIP_LABEL_CLEAR, type LinkEndAt, type LinkLaid, type LinkScene } from "../../../../lib/chem/relationArrow";
 import { linkArrows, linkHeads, type Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
+import type { HydrogenSaid } from "../../../../lib/chem/hydrogenSaid";
 import type { Bond } from "../store/types";
 
 /**
@@ -155,9 +156,10 @@ export function linkTargetAt(
 
 /**
  * Where a hover tip on an arrow between atoms says what it ties: each end as its structure numbers its atoms - in the order a molfile
- * of it numbers them - an H drawn or written by the atom it is on ("H on C3 - C8").
+ * of it numbers them - an H drawn or written by the atom it is on ("H on C3 - C8"), and a drawn H which of the two on its atom it is,
+ * where `said` says so (chem/hydrogensSaid: "pro-R H on C2 - C8").
  */
-export function linkWords(link: Pick<Relation, "ends">, atoms: readonly AtomAt[], bonds: readonly BondAt[]): string {
+export function linkWords(link: Pick<Relation, "ends">, atoms: readonly AtomAt[], bonds: readonly BondAt[], said?: ReadonlyMap<number, HydrogenSaid>): string {
   const index = new Map(atoms.map((a, i) => [a.id, i]));
   // (each atom's structure: the atoms joined to it, in the drawing's order)
   const parent = atoms.map((_, i) => i);
@@ -188,10 +190,23 @@ export function linkWords(link: Pick<Relation, "ends">, atoms: readonly AtomAt[]
     if (e.h) return `H on ${named(e.atom)}`;
     const a = atoms[i];
     const on = next.get(a.id) ?? [];
-    if (a.el === "H" && on.length === 1) return `H on ${named(on[0])}`;
+    if (a.el === "H" && on.length === 1) return `${said?.has(a.id) ? `${said.get(a.id)} ` : ""}H on ${named(on[0])}`;
     return named(a.id);
   };
   return `${say(link.ends[0])} - ${say(link.ends[1])}`;
+}
+
+/**
+ * The drawn H's the arrows between atoms of `relations` end on, by id: each end that names an atom of `atoms` drawn as an H (an end on
+ * the H's written in a label is the label's, never one of them) - those whose tips can say which of the two on its atom each is.
+ */
+export function drawnHydrogenEnds(relations: readonly Relation[], atoms: readonly Pick<AtomAt, "id" | "el">[]): number[] {
+  const links = linkArrows(relations);
+  if (!links.length) return [];
+  const hydrogens = new Set(atoms.filter((a) => a.el === "H").map((a) => a.id));
+  const out = new Set<number>();
+  for (const link of links) for (const e of link.ends) if ("atom" in e && !e.h && hydrogens.has(e.atom)) out.add(e.atom);
+  return [...out].sort((p, q) => p - q);
 }
 
 /** The middle of a laid arc, where its tip is said. */
