@@ -23,6 +23,7 @@ import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle
 export type { Cycle } from "../../../../lib/chem/cycle";
 import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
+import type { RingAim } from "../utils/ringBySize";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
@@ -1957,8 +1958,14 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
+    /** Opened by Space pressed twice: what a ring's size typed in its field is put on - the atom or bond under the pointer or selected, or the pointer's point (utils/ringBySize `ringAimOf`); none, where Quick Add puts what it draws. */
+    ring?: RingAim;
   } | null;
+  /** Quick Add opened (or closed: null), its field empty. */
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
+  /** The ring's size Quick Add's field holds now, typed as a number (utils/ringBySize `ringSizeTyped`): the ring shown where Enter will draw it (components/RingPreview2D); null, none. */
+  quickRing: number | null;
+  setQuickRing: (n: number | null) => void;
   /**
    * A double-click on empty space: Quick Add there - or, with the column
    * open beside the canvas, the column shut, the work coming back to the
