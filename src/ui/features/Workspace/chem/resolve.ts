@@ -23,7 +23,7 @@
  * atom, the cycloalkyl group. Not the dictionary's (lib/chem/abbreviations):
  * an atom labelled 8 on the canvas is no ring.
  */
-import { abbreviationOf, abbreviationStructure, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
+import { abbreviationOf, abbreviationStructure, bondedAbbreviationOf, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
 import { structureFormula } from "../../../../lib/chem/ligands";
@@ -38,8 +38,8 @@ export type Where = "group" | "molecule";
 /**
  * What a string reads as: an element's atom; or a structure - a label's,
  * by the dictionary and the label grammar, or a SMILES - with its formula,
- * and, for a molecule the dictionary has, its name. A group's structure is
- * attached where its "*" was; a molecule's by none of its atoms.
+ * and, for a group or a molecule the dictionary has, its name. A group's
+ * structure is attached where its "*" was; a molecule's by none of its atoms.
  */
 export type Reading =
   | { typed: string; as: "element"; el: string; charge?: number; isotope?: number; formula: string }
@@ -108,7 +108,7 @@ export function ringReading(typed: string, where: Where): Extract<Reading, { as:
 }
 
 /** A group's formula, its bond out counted as a bond (structureFormula counts no star): CH3 for Me. */
-function groupFormula(g: GroupStructure): string {
+export function groupFormula(g: GroupStructure): string {
   const star = g.atoms.length;
   return structureFormula({ ...g, atoms: [...g.atoms, { el: "*" }], bonds: [...g.bonds, { a1: g.attach[0], a2: star, order: 1 }] });
 }
@@ -152,7 +152,10 @@ function asGroup(typed: string): Resolved {
   if (group.attach.length > 1) return no(`${label} is attached by ${group.attach.length} atoms: an R group is attached by one`);
   if (group.lends?.[0]) return no(`${label} is a ligand, bound by a pair it lends: an R group is bonded by one single bond`);
   if (group.haptic?.length) return no(`${label} is bound through a pi system: an R group is bonded by one single bond`);
-  return { readings: [{ typed, as: "label", label, group, formula: groupFormula(group) }] };
+  // (named as the dictionary names it bonded - NCS, isothiocyanato; one put together by rule, SO2Ph, by its label alone)
+  const entry = bondedAbbreviationOf(label) ?? abbreviationOf(label);
+  const name = entry && !entry.carrying && entry.name !== label ? entry.name : undefined;
+  return { readings: [{ typed, as: "label", label, group, formula: groupFormula(group), ...(name ? { name } : {}) }] };
 }
 
 /**

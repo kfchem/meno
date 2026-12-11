@@ -251,7 +251,7 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { namedDrawn, putDownFound, putDownSmiles, ringTyped } from "./utils/quickAddSmiles";
+import { groupTyped, namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2313,9 +2313,9 @@ function WorkspaceContent({
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
-            // (a ring's size typed in its field, however Quick Add opened: named - a cycloalkyl where it is joined to an atom - and drawn
-            //  on Enter, one step - utils/quickAddSmiles `ringTyped`)
-            onRing={ringTyped(store, quickAdd)}
+            // (a group typed in its field - a ring's size, a group the dictionary has, a SMILES with its "*" - however Quick Add opened:
+            //  named as it goes where the field is aimed, and drawn there on Enter, one step - utils/quickAddSmiles `groupTyped`)
+            onGroup={groupTyped(store, quickAdd)}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;

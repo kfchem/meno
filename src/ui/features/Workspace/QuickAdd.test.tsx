@@ -148,7 +148,7 @@ describe("what the SMILES field's text will be drawn as", () => {
   it("a ring's size: named with its formula on the dictionary's own chip, as DMF is - cyclooctane; joined to an atom, cyclooctyl", () => {
     const words = (html: string) => html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
     const ring = (toAtom: boolean) => {
-      const { readings } = fieldReadings("8", true, { toAtom, draw: none });
+      const { readings } = fieldReadings("8", true, { on: toAtom ? "atom" : "point", draw: none });
       return renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
     };
     expect(words(ring(false))).toBe("cyclooctane \u00b7 C8H16");
@@ -158,6 +158,14 @@ describe("what the SMILES field's text will be drawn as", () => {
     const chip = (html: string) => /^(<div [^>]*>)<button ([^>]*)>/.exec(html.replace(/ aria-label="[^"]*"/g, ""))?.slice(1);
     expect(chip(ring(false))).toEqual(chip(drawAs("DMF")));
     expect(chip(ring(false))).toBeDefined();
+  });
+
+  it("a group joined to an atom: named with its formula, each count below the line - phenyl's C6H5 read as a formula, not as Ph's other name", () => {
+    const { readings } = fieldReadings("Ph", true, { on: "atom", draw: none });
+    const html = renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
+    expect(html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "")).toBe("phenyl · C6H5");
+    expect(html).toMatch(/font-size:0.75em[^>]*>6</);
+    expect(html).toMatch(/font-size:0.75em[^>]*>5</);
   });
 
   it("a label that is its formula said once (PdCl2), one that is not with its formula (Et3N)", () => {
@@ -274,9 +282,9 @@ describe("Quick Add opened by Space pressed twice", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the chips - a ring's size among them, as the dictionary's molecules are - the compounds found, none found, a lookup's error, where
-    //  chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(8);
+    // (the chips - a group typed among them, as the dictionary's molecules are - a group refused, the compounds found, none found, a
+    //  lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(9);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 

@@ -23,6 +23,8 @@ Or just type a SMILES: the first key opens the SMILES field with it, the rest go
 
 The same field opens by itself in the middle of the view when you press Space twice, quickly, while nothing else has the keys - no field with the caret, no menu open. Type a SMILES or a name there, as in the row's field, and press Enter: the structure is put in the middle of the view. Escape closes the field, and nothing is put down.
 
+The field also takes a group, and puts it on what is selected. Type a label - Ph, OMe, Boc, CO2Et - a ring's size as a number from 3 to 20, or a SMILES with one `*` where the group is attached, such as `*C(=O)C`. Before you press Enter, the group's name and formula are shown under the field: *phenyl · C6H5*. With an atom selected, Enter joins the group to that atom by a new bond; an element's symbol, such as Cl, is joined the same way. With a bond selected, a ring's size fuses that ring on the bond. With nothing selected, the atom or bond under the pointer is taken instead; with nothing there either, the group is put down on its own, with a hydrogen where it would be attached - Ph gives benzene - where you double-clicked, or at the pointer. The group is drawn out as atoms and bonds, not kept as a label. Where it cannot go - on a bond only a ring is fused, and an atom with no room takes nothing more - the field says why under it, and Enter draws nothing. One undo takes the group away.
+
 A structure put down from the field never lies over what is already on the page. Where something is in the way, it goes in the nearest free room, and the view follows it if it lands out of sight. It never goes into a conversation's frame by itself: drag it in when you want the conversation to see it. One undo takes the structure away.
 
 ## A structure by its name {#by-name}
@@ -61,7 +63,7 @@ Double-click empty space and choose *Chain* from the icons, or choose *Chain fro
 
 - Lead it round a hexagon, back to where it went through, and it closes a six-membered ring.
 - Lead it on round the next hexagon, over the bond the two share, and it closes that ring too: fused rings - naphthalene, phenanthrene - come in one stroke.
-- Rings of other sizes, such as a cyclopentane, are drawn bond by bond.
+- Rings of other sizes, such as a cyclopentane, are drawn bond by bond, or typed by their size in the field ([above](#quick-add)).
 
 ## A chair {#projections}
 

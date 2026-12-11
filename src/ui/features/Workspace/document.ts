@@ -17,6 +17,7 @@ import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
+import { bondOutOf } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
 import { mayBecome } from "./utils/dropMerge";
@@ -925,6 +926,31 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     });
   }
   return { ...doc, nextId, model: { atoms: nextAtoms, bonds: nextBonds }, expanded: ids };
+}
+
+/** The name of the step to undo a group typed in Quick Add's field makes, joined to an atom (`joinGroup`) or put down on its own. */
+export const GROUP_STEP = "draw group";
+
+/**
+ * A group joined to the atom `atomId` by a new single bond and drawn out
+ * as its atoms and bonds - typed in Quick Add's field with that atom
+ * selected (utils/quickAddSmiles `putDownGroup`): the atom it is attached
+ * by a bond out of `atomId` where there is room (utils/ringBySize
+ * `bondOutOf`), the rest laid out on from that bond as an abbreviation
+ * drawn out is (`expandAbbreviation`, one function for both). The drawing
+ * as it was where there is no such atom.
+ */
+export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupStructure): WorkspaceDocument {
+  const from = doc.model.atoms.find((a) => a.id === atomId);
+  const out = bondOutOf(doc.model, atomId);
+  const head = group.atoms[group.attach[0] ?? 0];
+  if (!from || !out || !head) return doc;
+  const id = doc.nextId;
+  const atom: Atom = { id, x: from.x + out.side * Math.cos(out.way), y: from.y + out.side * Math.sin(out.way), r: from.r, el: head.el };
+  const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
+  // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
+  const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
+  return doc.expanded ? { ...joined, expanded: doc.expanded } : joined;
 }
 
 /** Atoms to show as one, labelled `label` where the atom `at` is (chem/cleanUp). */
