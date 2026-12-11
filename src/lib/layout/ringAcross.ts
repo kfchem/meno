@@ -5,7 +5,7 @@
  * direction - never by bending the ring (`acrossStretched`).
  */
 import { add, cross, dist, dot, insidePolygon, len, norm, rotate, scale, sub, type Point } from "./geometry";
-import type { Molecule } from "./perceive";
+import { key, type Molecule } from "./perceive";
 import type { Across } from "./ringClasses";
 
 /** Whether a chain's neighbours either side of its double bond `u`=`v` are to be cis, as given; null where nothing is given. */
@@ -31,6 +31,8 @@ const LONGEST = 6;
 const ROOM_STEP = 0.25;
 /** How many of the ring's bonds may be drawn longer, at most. */
 const MOST_LONGER = 4;
+/** What a ring C=O pointing into the ring costs a way, against a bond drawn a bond longer costing 2. */
+const CARBONYL_IN = 4;
 /** How many ways with the fewest bonds drawn longer are found before the search stops, the best of them kept. */
 const WAYS_FOUND = 12;
 /**
@@ -50,16 +52,26 @@ const HELD = 1000;
  *   ring bonds - or no way is found.
  * - The bridge is grown from both ends, each next bond a sixth of a turn either way, and met by one atom a bond from both halves. On
  *   the lattice, the halves meet at 120 degrees where the far half stands a lattice step off; where the two rings the bridge parts
- *   the ring into are odd, they cannot, and the meeting atom and its two neighbours bend instead, each 105 to 135 degrees.
+ *   the ring into are odd, they cannot, and the meeting atom and its two neighbours bend instead (`BEND_LEAST`, `BEND_MOST`).
  * - The far half and the far end stand where the meeting puts them: the ring's bonds on either side of the far end are drawn longer,
  *   each along its own direction, so that the ring closes onto it - on each side, one bond pointing that way, or two that sum to it.
- * - Then, where the bridge, a ring fused on it, a group on it, or a group of the ring pointing in comes nearer the ring than
- *   `CLEAR` (`OFF_BOND` to a bond), or outside it, room is made: two of the ring's bonds on one side of the bridge, pointing opposite
- *   ways, drawn longer by as much each, move the run of the ring between them away - by the least that clears it.
- * - Ways that draw the fewest bonds longer, then by the least in all, then that crowd least, bend least and keep the bridge's double
- *   bonds as given, first; no more than `MOST_LONGER` bonds longer, none by more than `LONGEST`.
+ * - Then, where the bridge, a ring fused on it or a group on it comes nearer the ring than `CLEAR` (`OFF_BOND` to a bond), or
+ *   outside it, or a group of the ring pointing in comes as near any of those - and, with `groupsClear`, the group's next atoms too,
+ *   or it comes as near the ring's other atoms or another such group, or out of the ring - room is made: two of the ring's bonds on
+ *   one side of the bridge, pointing opposite ways, drawn longer by as much each, move the run of the ring between them - by the
+ *   least that clears that side.
+ * - No bond a smaller ring is fused on (a proline's) is drawn longer: its ring is drawn on it regular.
+ * - Ways that draw the fewest bonds longer, then by the least in all, then that crowd least, point fewest C=O in, bend least and keep
+ *   the bridge's double bonds as given, first; no more than `MOST_LONGER` bonds longer, none by more than `LONGEST`.
  */
-export function acrossStretched(mol: Molecule, across: Across, shape: readonly Point[], rings: readonly (readonly number[])[], cis: Cis): Stretched[] {
+export function acrossStretched(
+  mol: Molecule,
+  across: Across,
+  shape: readonly Point[],
+  rings: readonly (readonly number[])[],
+  cis: Cis,
+  groupsClear = true,
+): Stretched[] {
   const { ring, bridge } = across;
   const n = ring.length;
   const m = bridge.length - 1;
@@ -87,6 +99,16 @@ export function acrossStretched(mol: Molecule, across: Across, shape: readonly P
     .map((_, k) => k)
     .filter((k) => k !== 0 && k !== end && groupsOf(ring[k]).length && insidePolygon(add(shape[k], scale(inward(k), 0.25)), shape));
   const small = rings.filter((r) => r.length < 9);
+  // (the ring's bonds a smaller ring is fused on - a proline's: never drawn longer, its ring drawn on it regular)
+  const fused = new Set(ring.map((_, i) => i).filter((i) => small.some((r) => r.includes(ring[i]) && r.includes(ring[(i + 1) % n]))));
+  // (the ring's C=O pointing into it, at a corner pointing in: the same however its bonds are drawn longer)
+  const carbonylsIn = ring.filter(
+    (x, k) =>
+      k !== 0 &&
+      k !== end &&
+      mol.neighbours[x].some((o) => mol.el[o] === "O" && !inRing.has(o) && mol.bonds[mol.bondIndex.get(key(x, o))!].order === 2) &&
+      insidePolygon(add(shape[k], scale(inward(k), 0.25)), shape),
+  ).length;
 
   // every chain of k atoms from `from`, its first bond along d, each next turned a sixth either way, no two not bonded within CLEAR
   type Half = { pts: Point[]; v: Point };
@@ -169,9 +191,10 @@ export function acrossStretched(mol: Molecule, across: Across, shape: readonly P
     if (len(target) < 1e-6) return [new Map()];
     const out: Map<number, number>[] = [];
     const t = norm(target);
-    for (let i = lo; i < hi; i++) if (dot(unit[i], t) > 1 - 1e-9) out.push(new Map([[i, len(target)]]));
+    for (let i = lo; i < hi; i++) if (!fused.has(i) && dot(unit[i], t) > 1 - 1e-9) out.push(new Map([[i, len(target)]]));
     for (let i = lo; i < hi; i++)
       for (let j = i + 1; j < hi; j++) {
+        if (fused.has(i) || fused.has(j)) continue;
         const det = cross(unit[i], unit[j]);
         if (Math.abs(det) < 1e-6) continue;
         const [ei, ej] = [cross(target, unit[j]) / det, cross(unit[i], target) / det];
@@ -244,14 +267,33 @@ export function acrossStretched(mol: Molecule, across: Across, shape: readonly P
           if (offBond(q, r[i], r[i2]) < OFF_BOND && push({ q, ks: [i, i2] })) return out;
         }
       }
-      for (const k of pointingIn) {
+      // (each group pointing in: its first atom a bond in along its corner's bisector and, where it goes on, its next a sixth of a turn
+      // to one side or both - clear of the free places, of the ring's other atoms and of each other group, inside the ring)
+      const sites = pointingIn.map((k) => {
         const s = add(r[k], inward(k));
-        for (const q of free) if (dist(s, q) < CLEAR && push({ q, ks: [k] })) return out;
+        const more = Math.min(2, Math.max(0, ...groupsOf(ring[k]).map((g) => mol.neighbours[g].filter((y) => y !== ring[k] && heavy(y)).length)));
+        return { k, s, next: more ? [add(s, rotate(inward(k), SIXTH)), add(s, rotate(inward(k), -SIXTH))] : [], more };
+      });
+      const clashes = (k: number, p: Point): Fault[] => {
+        const f: Fault[] = [];
+        for (const q of free) if (dist(p, q) < CLEAR) f.push({ q, ks: [k] });
+        if (!groupsClear) return f;
+        if (!insidePolygon(p, r)) return [{ q: p, ks: [k] }];
+        for (let j = 0; j < n; j++) if (Math.abs(j - k) > 1 && Math.abs(j - k) < n - 1 && dist(p, r[j]) < CLEAR) f.push({ q: p, ks: [k, j] });
+        for (const o of sites) if (o.k !== k && dist(p, o.s) < CLEAR) f.push({ q: p, ks: [k, o.k] });
+        return f;
+      };
+      for (const { k, s, next, more } of sites) {
+        for (const f of clashes(k, s)) if (push(f)) return out;
+        if (!more || !groupsClear) continue;
+        const each = next.map((t) => clashes(k, t));
+        const failing = each.filter((f) => f.length).length;
+        if (failing > next.length - more) for (const f of each.flat()) if (push(f)) return out;
       }
       return out;
     };
     // (room on each side of the bridge: where the ring's atoms on that side are at fault, two of its bonds there pointing opposite
-    // ways, either side of every such atom, drawn longer by the least that clears them all - bare ones first)
+    // ways drawn longer alike, the run between them moved along - by the least that clears them all, bare ones first)
     const r0 = ringAt(base);
     const fs0 = sound(r0) ? faults(r0) : null;
     const sideOf = (k: number) => (k > 0 && k < end ? 1 : k > end ? 2 : 0);
@@ -265,12 +307,11 @@ export function acrossStretched(mol: Molecule, across: Across, shape: readonly P
         longer = null;
         break;
       }
-      const [lo, hi] = [Math.min(...at), Math.max(...at)];
       const [from, to] = side === 1 ? [0, end] : [end, n];
       let best: { i: number; j: number; by: number; groups: number } | null = null;
-      for (let i = from; i < lo; i++)
-        for (let j = hi; j < to; j++) {
-          if (longer.has(i) || longer.has(j) || dot(unit[i], unit[j]) > -1 + 1e-9) continue;
+      for (let i = from; i < to; i++)
+        for (let j = i + 1; j < to; j++) {
+          if (longer.has(i) || longer.has(j) || fused.has(i) || fused.has(j) || dot(unit[i], unit[j]) > -1 + 1e-9) continue;
           const groups = groupsOf(ring[i]).length + groupsOf(ring[i + 1]).length + groupsOf(ring[j]).length + groupsOf(ring[(j + 1) % n]).length;
           for (let by = ROOM_STEP; by <= LONGEST + 1e-9; by += ROOM_STEP) {
             if (best && (by > best.by + 1e-9 || (by > best.by - 1e-9 && groups >= best.groups))) break;
@@ -312,7 +353,7 @@ export function acrossStretched(mol: Molecule, across: Across, shape: readonly P
       longer,
       chain,
       r,
-      cost: 2 * total(longer) + crowding(r, free) + chain.bends + doubles(chain.pts) + 0.5 * bare(longer),
+      cost: 2 * total(longer) + crowding(r, free) + chain.bends + doubles(chain.pts) + 0.5 * bare(longer) + CARBONYL_IN * carbonylsIn,
     }))
     .sort((p, q) => p.cost - q.cost)
     .map(({ longer, chain, r, cost }) => {

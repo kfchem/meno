@@ -399,23 +399,36 @@ they hang from.
   a crown's, the bridge's atoms counted as the ring's own (the cryptand's
   N are then bare) - and the bridge is drawn across its inside, as such
   molecules are drawn (`ringClasses.ts` `acrossOf`). The ring's outline is
-  found as its class finds one (*A macrocycle by its class*), with one
-  cost more: the bridge's two ends point into the ring, and stand about as
-  far apart as the bridge reaches laid as a zigzag (`acrossOutlines`). The
-  bridge is laid between them as a chain, each bond a sixth of a turn from
-  the last, wholly inside the ring and its double bonds as given
-  (`ringSystem.ts` `acrossLaid`); where the ring's inside is too small for
-  it, the outline is drawn larger, a step at a time, until it fits. The
-  lattice has no room inside a ring for a ring fused on the bridge
-  (alpha-amanitin's indole) or for a long bridge (romidepsin's nine atoms,
-  the cryptand's ten), so the system is then eased: its atoms kept about
-  as far apart as a zigzag's second neighbours, each branch point held at
-  120 degrees between its bonds (Brecher 2008, GR-3.3.2) - one of single
-  bonds only, or on a ring held to its shape, hardest; a C=O's carbon
-  least - while its unbranched atoms open, so that the ring comes out
-  round and off the lattice; then eased as any ring system is, every bond
-  back to its length. Of the three best ways of laying the bridge across
-  each of the ring's best outlines, the drawing that reads best is kept.
+  found as its class finds one (*A macrocycle by its class*), with two
+  costs more: the bridge's two ends point into the ring - an outline with
+  an end pointing out is not kept - and stand about as far apart as the
+  bridge reaches laid as a zigzag (`acrossOutlines`). The ring stays on
+  the lattice as found: every angle 120 degrees but an odd ring's own
+  bends. The bridge is laid inside it on the lattice too, a chain grown
+  from both ends, each bond a sixth of a turn from the last, its double
+  bonds as given; where the two rings the bridge parts the ring into are
+  odd, its halves cannot meet on the lattice, and the atom where they meet
+  and its two neighbours bend, about 20 degrees each
+  (`ringAcross.ts` `acrossStretched`). Where the ring's inside is too
+  small - for the bridge, a ring fused on it (alpha-amanitin's indole) or
+  a group pointing in - room is made by drawing the fewest of the ring's
+  bonds longer, each straight on along its own direction, never by bending
+  the ring: the bonds either side of the bridge's far end, one pointing
+  the way it must move or two that sum to it, close the ring onto it; and
+  two bonds on one side of the bridge, pointing opposite ways and drawn
+  longer alike, move the run of the ring between them clear - each by the
+  least that does it, bonds with no group on them first, and none a
+  smaller ring is fused on (a proline's). A group of the ring pointing in
+  is kept clear of the ring's other atoms and of other such groups as
+  well where any outline has room for that, else of the bridge alone. Of
+  the ring's outlines, those that draw the fewest bonds longer, then by
+  the least in all, crowd least and point fewest C=O in, are tried, three
+  ways of laying the bridge across each, and the drawing that reads best
+  is kept. Nothing eases the system after: what is fused on the bridge is
+  drawn on it as any fused ring is, and every angle and direction of the
+  ring and the bridge stays as laid. Measured: alpha-amanitin and
+  phalloidin draw four of the ring's bonds longer, romidepsin three, the
+  cryptand two.
   Two large rings sharing one atom or two (spiro, or fused on a bond), and
   a pair one of which a smaller ring runs through (vancomycin's, strung
   through its benzenes), are not read so.

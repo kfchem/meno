@@ -423,10 +423,12 @@ const zigzagSpan = (m: number) => Math.hypot((m * Math.sqrt(3)) / 2, (m % 2) / 2
 
 /**
  * The outlines of a ring with a bridge across its inside (`acrossOf`), each its atoms in ring order, clockwise: found as its class
- * finds them - a cyclic peptide's, its side chains out (`peptideOutlines`); a crown's, its O, N and S in - with one cost more: the
- * bridge's two ends point into the ring, and stand about as far apart as the bridge reaches laid as a zigzag, so that it can be laid
- * across as a chain (`place`). The bridge's atoms are not counted as groups on the ring. Null where none keeps every held wish (a
- * double bond's cis or trans, a ring fused on a side pointing out), or the ring is read as neither.
+ * finds them - a cyclic peptide's, its side chains out (`peptideOutlines`); a crown's, its O, N and S in - with two costs more: the
+ * bridge's two ends point into the ring (`END_OUT`), and stand about as far apart as the bridge reaches laid as a zigzag, so that it
+ * can be laid across as a chain (`place`). The bridge's atoms are not counted as groups on the ring. More are offered
+ * (`ACROSS_OFFERED`), none set aside for a C=O into a pocket or for how its shape repeats: which has room for the bridge chooses
+ * (`acrossStretched`). Null where none keeps every held wish (a double bond's cis or trans, a ring fused on a side pointing out, an
+ * end pointing in), or the ring is read as neither.
  */
 export function acrossOutlines(mol: Molecule, across: Across, rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
   const { ring, bridge } = across;

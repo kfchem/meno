@@ -9,8 +9,9 @@ import { acrossOf, ringClass } from "./ringClasses";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // Two rings of nine or more sharing a path, drawn as one ring and a bridge across its inside (ringClasses.ts `acrossOf`,
-// `acrossOutlines`; ringSystem.ts `acrossDrawn`, `acrossLaid`): alpha-amanitin's and phalloidin's two rings sharing the Trp-Cys link,
-// romidepsin's sharing a run of its backbone, cryptand [2.2.2]'s sharing a chain from N to N. Atoms by their index in the SMILES.
+// `acrossOutlines`; ringAcross.ts `acrossStretched`; ringSystem.ts `acrossDrawn`): alpha-amanitin's and phalloidin's two rings sharing
+// the Trp-Cys link, romidepsin's sharing a run of its backbone, cryptand [2.2.2]'s sharing a chain from N to N. Atoms by their index in
+// the SMILES.
 
 type Point = { x: number; y: number };
 type Drawn = { input: LayoutInput; mol: Molecule; out: Layout2D; at: (a: number) => Point; bond: number };
@@ -154,28 +155,54 @@ describe("an outline's walk on the lattice costing where an atom stands", () => 
 describe("a ring and the bridge across it, drawn", () => {
   // (measured: about 4 s for the four drawings, the first time, on a busy machine)
   it(
-    "lays the bridge inside the ring, every bond its length, no atom near another and no bond across another",
+    "keeps the ring on the lattice, the bridge inside it, a few of the ring's bonds drawn longer, no atom near another and no bond across another",
     { timeout: measured(4_000) },
     () => {
-      for (const name of FOUR) {
+      // (each: how many of the ring's bonds are drawn longer, measured; how far the ring's angles and the bridge's miss 120 degrees, at
+      // most - none but where a ring is odd: phalloidin's of 21 closed by its own bends, and the bridge where the two rings it parts
+      // the ring into are odd, romidepsin's of 15 and 17 and phalloidin's of 15, its three bends sharing a sixth of a turn)
+      for (const [name, longer, ringOff, bridgeOff] of [
+        ["alpha-Amanitin", 4, 0, 0],
+        ["Phalloidin", 4, 15, 21],
+        ["Romidepsin", 3, 0, 21],
+        ["Cryptand [2.2.2]", 2, 0, 0],
+      ] as const) {
         const d = drawn(name);
         const across = acrossIn(d.mol)!;
-        const poly = across.ring.map(d.at);
-        across.bridge.slice(1, -1).forEach((a) => expect(inside(d.at(a), poly), `${name}: bridge atom ${a}`).toBe(true));
+        const { ring, bridge } = across;
+        const n = ring.length;
+        const poly = ring.map(d.at);
+        bridge.slice(1, -1).forEach((a) => expect(inside(d.at(a), poly), `${name}: bridge atom ${a}`).toBe(true));
+        // (the ring's angles, and the bridge's - at its ends, between it and each of the ring's bonds there too)
+        ring.forEach((a, k) => expect(Math.abs(angleAt(d, a, ring[(k + n - 1) % n], ring[(k + 1) % n]) - 120), `${name}: ring at ${a}`).toBeLessThanOrEqual(ringOff + 0.5));
+        for (let j = 1; j < bridge.length - 1; j++)
+          expect(Math.abs(angleAt(d, bridge[j], bridge[j - 1], bridge[j + 1]) - 120), `${name}: bridge at ${bridge[j]}`).toBeLessThanOrEqual(bridgeOff + 0.5);
+        for (const [e, next] of [
+          [bridge[0], bridge[1]],
+          [bridge[bridge.length - 1], bridge[bridge.length - 2]],
+        ]) {
+          const k = ring.indexOf(e);
+          for (const r of [ring[(k + n - 1) % n], ring[(k + 1) % n]]) expect(Math.abs(angleAt(d, e, r, next) - 120), `${name}: end ${e}`).toBeLessThanOrEqual(ringOff + 0.5);
+        }
+        // (the ring's bonds drawn longer, straight and each at least a bond and a half; every other bond of the system its length)
+        const length = (a: number, b: number) => Math.hypot(d.out.x[a] - d.out.x[b], d.out.y[a] - d.out.y[b]) / d.bond;
+        const drawnLonger = ring.filter((a, k) => length(a, ring[(k + 1) % n]) > 1.05);
+        expect(drawnLonger, name).toHaveLength(longer);
+        ring.forEach((a, k) => {
+          const l = length(a, ring[(k + 1) % n]);
+          expect(l < 1.05 ? l > 0.95 : l >= 1.5, `${name}: ring bond at ${a}, ${l.toFixed(2)} long`).toBe(true);
+        });
+        const sys = d.mol.systemOf[ring[0]];
+        const inRing = (a: number, b: number) => ring.some((x, k) => (x === a && ring[(k + 1) % n] === b) || (x === b && ring[(k + 1) % n] === a));
+        for (const b of d.mol.bonds.filter((b) => d.mol.systemOf[b.a] === sys && d.mol.systemOf[b.b] === sys && !inRing(b.a, b.b)))
+          expect(Math.abs(length(b.a, b.b) - 1), `${name}: bond ${b.a}-${b.b}`).toBeLessThan(0.05);
+        // (no two atoms not bonded within 0.6 of a bond, no bond across another: on main the bridge was drawn through the ring)
         const heavy = [...Array(d.mol.n).keys()].filter((a) => d.mol.el[a] !== "H");
         const bonds = d.mol.bonds.filter((b) => d.mol.el[b.a] !== "H" && d.mol.el[b.b] !== "H");
-        // (each bond of the ring system: ring, bridge and the rings fused on them)
-        const sys = d.mol.systemOf[across.ring[0]];
-        for (const b of bonds.filter((b) => d.mol.systemOf[b.a] === sys && d.mol.systemOf[b.b] === sys)) {
-          const l = Math.hypot(d.out.x[b.a] - d.out.x[b.b], d.out.y[b.a] - d.out.y[b.b]) / d.bond;
-          expect(Math.abs(l - 1), `${name}: bond ${b.a}-${b.b}`).toBeLessThan(0.05);
-        }
-        // (no two atoms not bonded within 0.6 of a bond: on main the bridge was drawn through the ring, atoms on each other)
         heavy.forEach((a, i) =>
           heavy.slice(i + 1).forEach((b) => {
             if (d.mol.neighbours[a].includes(b)) return;
-            const gap = Math.hypot(d.out.x[a] - d.out.x[b], d.out.y[a] - d.out.y[b]) / d.bond;
-            expect(gap, `${name}: ${a} and ${b}`).toBeGreaterThan(0.6);
+            expect(length(a, b), `${name}: ${a} and ${b}`).toBeGreaterThan(0.6);
           }),
         );
         bonds.forEach((p, i) =>
@@ -208,11 +235,11 @@ describe("a ring and the bridge across it, drawn", () => {
     }
   });
 
-  it("points no ring C=O of alpha-amanitin's and romidepsin's into the ring but one", { timeout: measured(4_000) }, () => {
-    // (main turned four of alpha-amanitin's into its ring, one of romidepsin's; the ring opened round for the bridge and the indole
-    // fused on it leaves one of alpha-amanitin's pointing in, its asparagine's C=O on the hydroxyproline's N)
+  it("points no more ring C=O of alpha-amanitin's into the ring than two, none of romidepsin's", { timeout: measured(4_000) }, () => {
+    // (main turned three of alpha-amanitin's into its ring, one of romidepsin's; of the outlines the bridge and the indole fused on it
+    // find room in, the best leave two of alpha-amanitin's pointing in, none of romidepsin's)
     for (const [name, most] of [
-      ["alpha-Amanitin", 1],
+      ["alpha-Amanitin", 2],
       ["Romidepsin", 0],
     ] as const) {
       const d = drawn(name);

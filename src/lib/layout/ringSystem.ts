@@ -136,7 +136,8 @@ export function ringSystemVariants(mol: Molecule, sys: RingSystem): number {
  * (`acrossOutlines`), the ways of laying the bridge inside it on the
  * lattice, a few of the ring's bonds drawn longer where its inside is too
  * small (`acrossStretched`) - each the places of the ring's atoms and the
- * bridge's. Of all the outlines, only those whose ways draw the fewest
+ * bridge's; the ring's groups pointing in kept clear of everything where
+ * any outline has room for that, else of the bridge alone. Of all the outlines, only those whose ways draw the fewest
  * bonds longer, the best few (`ACROSS_TRIED`), each with its best few ways
  * (`BRIDGES_TRIED`). Null where the system is not so drawn: no such pair,
  * or no outline the bridge can be laid across. Kept for the system.
@@ -147,7 +148,10 @@ function acrossDrawn(mol: Molecule, sys: RingSystem): Map<number, Point>[][] | n
   const across = acrossOf(mol, rings);
   const outlines = across && acrossOutlines(mol, across, rings, fixedDoubles(mol, across.ring));
   const cis = chainCis(mol);
-  const ways = (outlines ?? []).map((shape) => acrossStretched(mol, across!, shape, rings, cis)).filter((w) => w.length);
+  // (with the ring's groups pointing in clear of all; where no outline has room for that, clear of the bridge alone)
+  const waysIn = (groupsClear: boolean) => (outlines ?? []).map((shape) => acrossStretched(mol, across!, shape, rings, cis, groupsClear)).filter((w) => w.length);
+  const clear = waysIn(true);
+  const ways = clear.length ? clear : waysIn(false);
   const fewest = Math.min(...ways.map((w) => w[0].longer.length));
   const kept = ways
     .filter((w) => w[0].longer.length === fewest)
