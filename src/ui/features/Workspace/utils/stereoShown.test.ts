@@ -210,7 +210,7 @@ describe("R/S and E/Z, shown on what they are asked for on", () => {
     st().chooseAtom3d(m3d, 1);
     expect(stereoAt(store, m3d, { atom: 1 })).toMatchObject({ name: "Hide R/S of 2 atoms", of: { molecules: [{ id: m3d, atoms: [0, 1], bonds: [] }] } });
     expect(st().sel3d.size).toBe(0);
-    // (selected whole - Select this molecule - the atoms let go: on an atom of it, the whole molecule)
+    // (selected whole - a long press, a box - the atoms let go: on an atom of it, the whole molecule)
     st().selectAlone("molecule3d", m3d);
     const menu = rightClick(store, m3d, { atom: 1 });
     expect(menu).toMatchObject({ kind: "molecule3d", id: m3d, selection: "here" });

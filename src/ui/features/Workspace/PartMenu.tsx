@@ -12,9 +12,8 @@ import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
 import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
-import { NOT_ALLOWED } from "../../../lib/pdf/print";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
@@ -35,7 +34,7 @@ export type MenuTarget = {
    * The atom, bond, reaction arrow or "+" right-clicked, or a molecule in 3D
    * or a measurement on one; null, when it was nothing.
    */
-  kind: "atom" | "bond" | "arrow" | "plus" | "caption" | "pdf" | "picture" | "text" | "molecule3d" | "measure3d" | "chip" | "set" | "step" | "wire" | "push" | "ring" | "slide" | "shape" | "ink" | "cycle" | null;
+  kind: "atom" | "bond" | "arrow" | "plus" | "caption" | "pdf" | "picture" | "text" | "molecule3d" | "measure3d" | "chip" | "set" | "step" | "wire" | "push" | "ring" | "slide" | "shape" | "ink" | "cycle" | "conversation" | null;
   /** Its id: for a measurement, its molecule's; for a ring, one of its atoms'. */
   id: number | null;
   /** A ring right-clicked inside: its key (utils/rings). */
@@ -51,8 +50,8 @@ export type MenuTarget = {
   /** A molecule in 3D's bond under the pointer as it was right-clicked, by index (no atom under it). */
   bond?: number;
   /**
-   * A molecule in 3D right-clicked on an atom or a bond: the menu of the atoms and bonds selected in it (store `chosen3d`),
-   * the molecule's own rows after theirs, acting on it alone - it is not selected (`selection` none).
+   * A molecule in 3D right-clicked on an atom or a bond: the menu of the atoms and bonds selected in it (store `chosen3d`), their
+   * own rows alone - nothing of the molecule's, which is not selected (`selection` none).
    */
   parts3d?: true;
   /**
@@ -136,8 +135,6 @@ export type MenuMolecule3D = {
   /** It alone, cut or copied. */
   onCut: () => void;
   onCopy: () => void;
-  /** It selected whole, alone - the atoms and bonds selected in it let go: from the menu of one of its atoms or bonds. */
-  onSelectWhole: () => void;
   /** Turned to lie as the drawing it was made from does; unset, where it was made from none there is. */
   onTurnLikeDrawing?: () => void;
   /** Made again from its drawing, which has changed since; unset, where it has not. */
@@ -299,9 +296,9 @@ export default function PartMenu({
   onStepOptions,
   step,
   pdf,
-  onCopyPicture,
   onReadStructure,
   text,
+  conversation,
   onSaveProcedure,
   onRepeatSteps,
   keepInFile,
@@ -474,12 +471,15 @@ export default function PartMenu({
   };
   /** The PDFs selected made one new PDF, in the order they are read on the page. */
   onCombinePdfs?: () => void;
-  /** The picture right-clicked copied, for Meno and as a picture for other programs. */
-  onCopyPicture?: () => void;
   /** The figure in the box drawn on the PDF right-clicked, or the picture right-clicked cut out of a PDF, read as a structure drawn beside it (docs/PDF.md, *Stage 5*). */
   onReadStructure?: () => void;
   /** What a text whose sheet was right-clicked can do: read in the column, made an icon or full size. */
   text?: { icon: boolean; onRead: () => void; onIcon: () => void; onStructures?: () => void; onTable?: () => void };
+  /**
+   * What a conversation right-clicked on its tab can do, as a click and a key do it there (docs/CONVERSATIONS.md): read in the
+   * column, or deleted - not while it talks (`talking`), as the key does not.
+   */
+  conversation?: { onRead: () => void; talking: boolean };
   /** The whole flow a step or a set right-clicked is part of, saved as a procedure, named. */
   onSaveProcedure?: () => void;
   /** *Repeat these steps*: a Repeat made round the step pointed at - or round every step chosen, where it is among them (workflow/model `repeatAround`). */
@@ -824,40 +824,51 @@ export default function PartMenu({
   const joinNot = !!joinKnownNot?.();
   const joinItem = (run: () => void): Item =>
     joinNot ? { name: "Join as conformers (not one compound)", keys: "", run: () => {}, disabled: true } : { name: "Join as conformers", keys: "", run };
+  // (the molecule's own, in groups, each a line above it where something is over it: what is shown on it; how it is turned; what
+  //  it is made of; its conformers; what its calculations gave; and what is made of it - each row where it applies, as before)
+  const group = (items: Item[]): Item[] => items.map((item, k) => (k === 0 ? { ...item, divider: true } : item));
   const moleculeOwn: Item[] = molecule3d
     ? [
-        ...(molecule3d.overlay
-          ? [
-              {
-                name: `Show ${molecule3d.overlay.on ? "one" : "all"} ${molecule3d.overlay.conformers ? "conformer" : "frame"}${molecule3d.overlay.on ? "" : "s"}`,
-                keys: "",
-                run: () => molecule3d.overlay!.set(!molecule3d.overlay!.on),
-              },
-            ]
-          : []),
-        ...(molecule3d.framesConformers
-          ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]
-          : []),
-        ...(molecule3d.onJoinConformers ? [joinItem(molecule3d.onJoinConformers)] : []),
-        ...(molecule3d.stack ? [{ name: molecule3d.stack.spread ? "Stack again" : "Lay out as a grid", keys: "", run: molecule3d.stack.run }] : []),
-        ...(molecule3d.lists ?? []).map((l) => ({ name: l.name, keys: "", run: l.open })),
-        ...(molecule3d.output ? [{ name: `Show ${molecule3d.output.name}`, keys: "", run: molecule3d.output.show }] : []),
-        // (in words, beside turning it like the drawing: no picture of it reads at a glance - the maintainer, 2026-10-28)
-        { name: "Reset orientation", keys: "", run: molecule3d.onResetTurn },
-        ...(molecule3d.onTurnLikeDrawing ? [{ name: "Turn like the drawing", keys: "", run: molecule3d.onTurnLikeDrawing }] : []),
-        ...(molecule3d.onRemake ? [{ name: "Make again from the drawing", keys: "", run: molecule3d.onRemake, divider: true }] : []),
-        ...(molecule3d.onDrawFormula ? [{ name: "Draw as formula", keys: "", run: molecule3d.onDrawFormula }] : []),
-        // (what its file leaves out, completed: one group, a line above it)
-        ...[
+        ...group([
+          ...stereoItem,
+          ...(molecule3d.overlay
+            ? [
+                {
+                  name: `Show ${molecule3d.overlay.on ? "one" : "all"} ${molecule3d.overlay.conformers ? "conformer" : "frame"}${molecule3d.overlay.on ? "" : "s"}`,
+                  keys: "",
+                  run: () => molecule3d.overlay!.set(!molecule3d.overlay!.on),
+                },
+              ]
+            : []),
+          ...(molecule3d.framesConformers
+            ? [{ name: "Frames are conformers", keys: "", run: () => molecule3d.framesConformers!.set(!molecule3d.framesConformers!.on), checked: molecule3d.framesConformers.on }]
+            : []),
+        ]),
+        ...group([
+          // (in words, beside turning it like the drawing: no picture of it reads at a glance - the maintainer, 2026-10-28)
+          { name: "Reset orientation", keys: "", run: molecule3d.onResetTurn },
+          ...(molecule3d.onTurnLikeDrawing ? [{ name: "Turn like the drawing", keys: "", run: molecule3d.onTurnLikeDrawing }] : []),
+        ]),
+        // (made again, or drawn; what its file leaves out, completed)
+        ...group([
+          ...(molecule3d.onRemake ? [{ name: "Make again from the drawing", keys: "", run: molecule3d.onRemake }] : []),
+          ...(molecule3d.onDrawFormula ? [{ name: "Draw as formula", keys: "", run: molecule3d.onDrawFormula }] : []),
           ...(molecule3d.onOrdersFromDictionary ? [{ name: "Bond orders from the CCD", keys: "", run: molecule3d.onOrdersFromDictionary }] : []),
           ...(molecule3d.onOrdersFromSmiles ? [{ name: "Bond orders from SMILES…", keys: "", run: molecule3d.onOrdersFromSmiles }] : []),
           ...(molecule3d.onEstimateOrders ? [{ name: "Estimate bond orders from distances", keys: "", run: molecule3d.onEstimateOrders }] : []),
           ...(molecule3d.onAddHydrogens ? [{ name: "Add hydrogens…", keys: "", run: molecule3d.onAddHydrogens }] : []),
           ...(molecule3d.onWholeWithoutH ? [{ name: "Complete without hydrogens", keys: "", run: molecule3d.onWholeWithoutH }] : []),
-        ].map((item, k) => (k === 0 ? { ...item, divider: true } : item)),
+        ]),
+        ...group([
+          ...(molecule3d.onJoinConformers ? [joinItem(molecule3d.onJoinConformers)] : []),
+          ...(molecule3d.stack ? [{ name: molecule3d.stack.spread ? "Stack again" : "Lay out as a grid", keys: "", run: molecule3d.stack.run }] : []),
+        ]),
+        ...group([
+          ...(molecule3d.lists ?? []).map((l) => ({ name: l.name, keys: "", run: l.open })),
+          ...(molecule3d.output ? [{ name: `Show ${molecule3d.output.name}`, keys: "", run: molecule3d.output.show }] : []),
+        ]),
       ]
     : [];
-  const moleculeList: Item[] = [...measureItems, ...moleculeOwn];
   // What each target's menu has: the frequent, as icons along its top -
   // Delete at its right end, always - and the rest listed under them.
   // (shown larger or smaller: one row, its magnifications easing open under it - its true size among them)
@@ -875,8 +886,20 @@ export default function PartMenu({
   const menuOf: MenuOf = scope?.menu ?? (fromPage && target.selection === "here" ? "mixed" : "thing");
   const mixed = menuOf === "mixed";
   // (things that stand alone on the page: cut and copy beside their own icons, where they are selected)
-  const alone = target.kind === "arrow" || target.kind === "plus" || target.kind === "caption" || target.kind === "shape" || target.kind === "cycle";
-  const ownRule = !mixed && (fromPage || target.kind === "atom" || target.kind === "bond" || target.kind === "ring" || alone);
+  const alone =
+    target.kind === "arrow" ||
+    target.kind === "plus" ||
+    target.kind === "caption" ||
+    target.kind === "shape" ||
+    target.kind === "cycle" ||
+    target.kind === "pdf" ||
+    target.kind === "picture" ||
+    target.kind === "text" ||
+    target.kind === "ink" ||
+    target.kind === "slide";
+  // (a molecule in 3D's own menu - "This molecule" - holds its own cut and copy; an atom's or a bond's of it, nothing of the selection's)
+  const molecule = target.kind === "molecule3d" && !target.parts3d;
+  const ownRule = !mixed && (fromPage || target.kind === "atom" || target.kind === "bond" || target.kind === "ring" || alone || molecule || target.kind === "conversation");
   const atomsAndBonds = ownRule && menuOf === "parts" && (target.kind === "atom" || target.kind === "bond");
   const structures = ownRule && menuOf === "structure" && (fromPage || target.kind === "atom" || target.kind === "bond");
   const pageSelection = ownRule && fromPage && menuOf === "selection";
@@ -980,32 +1003,31 @@ export default function PartMenu({
       ? [del("Delete measurement"), ...(measure3d ? [{ name: SET_NAME[measure3d.atoms], keys: "", run: measure3d.onSet }] : [])]
       : target.kind === "molecule3d" && molecule3d && target.parts3d
       ? [
-          // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it first, then the molecule's
-          // own - named as its where a name could be taken for theirs - acting on it alone (the maintainer, 2026-12-02)
-          { name: "Cut molecule", keys: "", run: molecule3d.onCut, icon: MENU_ICONS.cut },
-          { name: "Copy molecule", keys: "", run: molecule3d.onCopy, icon: MENU_ICONS.copy },
-          ...moleculeRow,
-          del("Delete molecule", false),
+          // an atom or a bond of it right-clicked: what acts on the atoms and bonds selected in it, and nothing of the molecule's -
+          // its own menu is had off its atoms, on its mark, or on it selected whole by a long press (the maintainer, 2026-12-02 and
+          // 2026-12-11): measured and set; R and S, and their numbers, shown or hidden on them - the kind of number is the molecule's
           ...measureItems,
-          ...stereoItem,
-          { name: "Select this molecule", keys: "", run: molecule3d.onSelectWhole, divider: true },
-          ...(onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
-          ...moleculeOwn,
-          ...(onRender ? [{ name: "Render…", keys: "", run: onRender, divider: true }] : []),
-          ...magnifyItems,
+          ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
+          ...(numbers?.items ?? []).map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
         ]
       : target.kind === "molecule3d" && molecule3d
       ? [
+          // the molecule's own: its look and its turn, cut, copied and deleted, as icons; then its rows in groups, and what is made
+          // of it last
+          ...moleculeRow,
           { name: "Cut", keys: keys ? shortcut("X") : "", run: molecule3d.onCut, icon: MENU_ICONS.cut },
           { name: "Copy", keys: keys ? shortcut("C") : "", run: molecule3d.onCopy, icon: MENU_ICONS.copy },
-          ...moleculeRow,
           del("Delete molecule", keys),
-          ...(onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
-          ...stereoItem,
-          ...moleculeList,
-          // (rendered, by a plugin added that renders)
-          ...(onRender ? [{ name: "Render…", keys: "", run: onRender, divider: moleculeList.length > 0 }] : []),
-          ...magnifyItems,
+          ...moleculeOwn,
+          ...group([
+            ...(onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
+            // (rendered, by a plugin added that renders)
+            ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
+            ...magnifyItems.map((i) => ({ ...i, divider: false })),
+            // (a picture of it is made to be exported; and it taken into a workflow)
+            ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
+            ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput }] : []),
+          ]),
         ]
       : target.kind === "arrow"
       ? [
@@ -1109,27 +1131,34 @@ export default function PartMenu({
               ]
             : []),
           del("Delete PDF"),
-          ...(pdf?.onCopy ? [{ name: "Copy", keys: shortcut("C"), run: pdf.onCopy }] : []),
-          ...(pdf?.onPutStructures ? [{ name: "Put on the page", keys: "", run: pdf.onPutStructures }] : []),
-          ...(pdf?.onCopyStructures ? [{ name: "Copy", keys: shortcut("C"), run: pdf.onCopyStructures }] : []),
-          ...(pdf?.onPutBox ? [{ name: "Put on the page", keys: "", run: pdf.onPutBox }] : []),
-          ...(pdf?.onCopyBox ? [{ name: "Copy picture", keys: "", run: pdf.onCopyBox }] : []),
-          ...(pdf && onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
-          ...(pdf?.onStructures ? [{ name: "3D structures", keys: "", run: pdf.onStructures }] : []),
-          ...(pdf && !pdf.icon ? [{ name: pdf.spread ? "Gather pages" : "Spread pages", keys: "", run: pdf.onSpread, divider: !!(pdf.onCopy || pdf.onPutBox || pdf.onPutStructures) }] : []),
-          ...(pdf?.onRows ? [{ name: "Put pages in rows", keys: "", run: pdf.onRows }] : []),
-          ...(pdf?.onWrite && !pdf.icon ? [{ name: "Write on it", keys: "", run: pdf.onWrite, divider: true }] : []),
-          ...(pdf?.onCompounds ? [{ name: "Compounds as a set", keys: "", run: pdf.onCompounds, divider: !(pdf.onWrite && !pdf.icon) }] : []),
-          // (a new PDF from it, and it written to a file)
-          ...(pdf
-            ? [
-                { name: "Page numbers…", keys: "", run: pdf.onNumbers, divider: true },
-                { name: "Pages…", keys: "", run: pdf.onPages },
-                ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs }] : []),
-                { name: "Save as PDF…", keys: "", run: pdf.onSave },
-                ...(pdf.onPrint ? [{ name: pdf.printNot ? `Print… (${NOT_ALLOWED.toLowerCase()})` : "Print…", keys: "", run: pdf.onPrint, disabled: pdf.printNot }] : []),
-              ]
-            : []),
+          // (what is picked on it - words selected, structures picked, a box drawn: one of them at a time - copied or put on the
+          //  page, each named for what it takes; the key's hint only where the key does it - words copied, as nothing else is
+          //  selected then)
+          ...group([
+            ...(pdf?.onCopy ? [{ name: "Copy words", keys: shortcut("C"), run: pdf.onCopy }] : []),
+            ...(pdf?.onCopyStructures ? [{ name: "Copy structures", keys: "", run: pdf.onCopyStructures }] : []),
+            ...(pdf?.onPutStructures ? [{ name: "Put structures on the page", keys: "", run: pdf.onPutStructures }] : []),
+            ...(pdf?.onCopyBox ? [{ name: "Copy picture", keys: "", run: pdf.onCopyBox }] : []),
+            ...(pdf?.onPutBox ? [{ name: "Put picture on the page", keys: "", run: pdf.onPutBox }] : []),
+          ]),
+          // (what is read from it)
+          ...group([
+            ...(pdf && onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
+            ...(pdf?.onStructures ? [{ name: "3D structures", keys: "", run: pdf.onStructures }] : []),
+            ...(pdf?.onCompounds ? [{ name: "Compounds as a set", keys: "", run: pdf.onCompounds }] : []),
+          ]),
+          // (its pages: laid out, numbered, taken as a new PDF, written on)
+          ...group([
+            ...(pdf && !pdf.icon ? [{ name: pdf.spread ? "Gather pages" : "Spread pages", keys: "", run: pdf.onSpread }] : []),
+            ...(pdf?.onRows ? [{ name: "Put pages in rows", keys: "", run: pdf.onRows }] : []),
+            ...(pdf ? [{ name: "Page numbers…", keys: "", run: pdf.onNumbers }, { name: "Pages…", keys: "", run: pdf.onPages }] : []),
+            ...(pdf?.onWrite && !pdf.icon ? [{ name: "Write on it", keys: "", run: pdf.onWrite }] : []),
+          ]),
+          // (it as a file: saved, printed - greyed where its author does not allow printing, why said in the manual)
+          ...group([
+            ...(pdf ? [{ name: "Save as PDF…", keys: "", run: pdf.onSave }] : []),
+            ...(pdf?.onPrint ? [{ name: "Print…", keys: "", run: pdf.onPrint, disabled: pdf.printNot }] : []),
+          ]),
         ]
       : target.kind === "text"
       ? [
@@ -1146,13 +1175,13 @@ export default function PartMenu({
         ]
       : target.kind === "picture"
       ? [
-          ...(onCopyPicture ? [{ name: "Copy picture", keys: "", run: onCopyPicture, icon: MENU_ICONS.picture }] : []),
+          // (its Copy, beside Cut, writes it for other programs and for Meno alike: no copy of another name)
           del("Delete picture"),
-          ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
-          ...(onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
-          // (saved as a file; a film, played or paused where it lies)
-          ...(picture?.film && picture.playing != null ? [{ name: picture.playing ? "Pause" : "Play", keys: "", run: () => picture.onPlay(!picture.playing) }] : []),
+          // (saved as a file; read; where it came from; a film, played or paused where it lies)
           ...(picture ? [{ name: picture.film ? "Save film…" : "Save picture…", keys: "", run: picture.onSave }] : []),
+          ...(onReadStructure ? [{ name: "Read as structure", keys: "", run: onReadStructure }] : []),
+          ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource }] : []),
+          ...(picture?.film && picture.playing != null ? [{ name: picture.playing ? "Pause" : "Play", keys: "", run: () => picture.onPlay(!picture.playing) }] : []),
         ]
       : target.kind === "slide" && slide
       ? [
@@ -1161,8 +1190,10 @@ export default function PartMenu({
           { name: "Later in the talk", keys: "", run: slide.onLater ?? (() => {}), icon: MENU_ICONS.later, disabled: !slide.onLater },
           { name: "Show the page around it", keys: "", run: slide.onAround, icon: MENU_ICONS.around, checked: slide.around },
           del("Delete slide"),
-          { name: slide.standard ? "Make it 16:9" : "Make it 4:3", keys: "", run: slide.onShape },
+          // (its shape: one row, 16:9 and 4:3 easing open under it; what lies on it selected; a slide is made to be exported)
+          choiceItem(slideShapeChoice(slide)),
           { name: "Select what is on it", keys: "", run: slide.onSelectOn },
+          ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ]
       : target.kind === "shape" && shape
       ? [
@@ -1178,6 +1209,12 @@ export default function PartMenu({
         ]
       : target.kind === "ink"
       ? [...colour, del("Delete writing")]
+      : target.kind === "conversation" && conversation
+      ? [
+          // (what a click on its tab and the key do there: read in the column, deleted - not while it talks, as the key does not)
+          { name: "Read", keys: "", run: conversation.onRead, icon: MENU_ICONS.read },
+          { ...del("Delete conversation"), disabled: conversation.talking },
+        ]
       : target.kind === "cycle" && cycle
       ? [
           ...colour,
@@ -1462,6 +1499,8 @@ export default function PartMenu({
                       ? "Writing"
                     : target.kind === "cycle"
                       ? "Catalytic cycle"
+                    : target.kind === "conversation"
+                      ? "Conversation"
                       : "Canvas"
       }
       tabIndex={-1}

@@ -8,7 +8,8 @@ import { ringThere } from "./rings";
 type Parts = Pick<
   EditorState,
   "model" | "captions" | "pdfs" | "pictures" | "texts" | "arrows" | "pluses" | "relations" | "slides" | "shapes" | "inks" | "cycles" | "molecules3d" | "sets" | "steps" | "wires"
->;
+> &
+  Partial<Pick<EditorState, "conversations">>;
 
 const has = (items: readonly { id: number }[], id: number | null) => id != null && items.some((x) => x.id === id);
 
@@ -112,6 +113,8 @@ export function menuTargetGone(target: MenuTarget, s: Parts): boolean {
       return !has(s.steps, id);
     case "wire":
       return !has(s.wires, id);
+    case "conversation":
+      return !!s.conversations && !has(s.conversations, id);
   }
 }
 

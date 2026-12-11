@@ -361,6 +361,11 @@ export default function ConversationFrames() {
             if (c && on) st.setHoveredConversation(c.id);
             else if (c && st.hoveredConversation === c.id) st.setHoveredConversation(null);
           },
+          // (right-clicked on its tab or its line: its own menu - Read, Delete - which the canvas opens where it was asked)
+          menu: (key, e) => {
+            const c = byKey(key);
+            if (c) store.getState().askPdfMenu({ id: c.id, clientX: e.event.clientX, clientY: e.event.clientY, kind: "conversation" });
+          },
         }}
       />
     </>

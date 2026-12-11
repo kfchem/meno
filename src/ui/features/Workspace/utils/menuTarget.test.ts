@@ -59,6 +59,14 @@ describe("a right-click menu over a part gone (Workspace closes it)", () => {
     expect(menuTargetGone(on("ink", k), state())).toBe(true);
   });
 
+  it("knows a conversation deleted - its frame's menu with it", () => {
+    const { state } = editor();
+    const c = state().addConversation({ x0: 0, y0: 0, x1: 10, y1: 10 })!;
+    expect(menuTargetGone(on("conversation", c), state())).toBe(false);
+    state().removeConversation(c);
+    expect(menuTargetGone(on("conversation", c), state())).toBe(true);
+  });
+
   it("knows an atom deleted, and leaves a menu on empty space be", () => {
     const { state } = editor();
     const c = state().addAtom(0, 0, "C");

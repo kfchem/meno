@@ -259,7 +259,7 @@ import { chairOffered, projectionOffered } from "./projections/ringMenu";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
-import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected } from "./utils/menuScope";
+import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected, unselectedScope } from "./utils/menuScope";
 import { menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
@@ -1064,7 +1064,7 @@ function WorkspaceContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store]);
   // a menu asked for from outside the canvas, where it was right-clicked: a PDF's, by the column it is read in; a structure's
-  // or a molecule in 3D's, by its mark (NotesMark3D)
+  // or a molecule in 3D's, by its mark (NotesMark3D); a conversation's, by its frame (conversation/ConversationFrames)
   const menuAsk = useEditor((s) => s.menuAsk);
   useEffect(() => {
     if (!menuAsk) return;
@@ -1526,9 +1526,6 @@ function WorkspaceContent({
           : {}),
         onCut: () => void clip.cut(menuMolecule.id),
         onCopy: () => void clip.copy(menuMolecule.id),
-        // (from an atom's or a bond's menu: the molecule selected whole, its atoms let go - as a long press selects a structure in
-        //  2D)
-        onSelectWhole: () => store.getState().selectAlone("molecule3d", menuMolecule.id),
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
         ...(menuLink == null || menuLink === "gone" ? { onDrawFormula: () => void drawFormula(menuMolecule.id) } : {}),
@@ -2566,6 +2563,8 @@ function WorkspaceContent({
           // (what it acts on, said first)
           scope={(() => {
             const st = store.getState();
+            // (a conversation's, on its frame: it, never selected)
+            if (menu.kind === "conversation") return unselectedScope("conversation");
             // (an atom's or a bond's of a molecule in 3D: the atoms and bonds selected in it)
             if (menu.parts3d) return partsScope(st.chosen3d);
             if (menu.selection !== "here") return undefined;
@@ -2794,7 +2793,6 @@ function WorkspaceContent({
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
             return c?.of ? () => store.getState().freeCaption(c.id) : undefined;
           })()}
-          onCopyPicture={menu.kind === "picture" && menu.id != null && store.getState().pictures.find((x) => x.id === menu.id)?.media !== "video/mp4" ? () => void clip.copyPicture(menu.id!) : undefined}
           picture={(() => {
             const p = menu.kind === "picture" ? store.getState().pictures.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;
@@ -2936,6 +2934,14 @@ function WorkspaceContent({
                 return table ? { onTable: () => void store.getState().placeTable(table, at, t.name) } : {};
               })(),
             };
+          })()}
+          conversation={(() => {
+            // (a conversation right-clicked on its frame: read in the column, as a click on its tab reads it; deleted, as the key
+            //  on its tab deletes it - not while it talks)
+            const st = store.getState();
+            const c = menu.kind === "conversation" ? st.conversations.find((x) => x.id === menu.id) : undefined;
+            if (!c) return undefined;
+            return { onRead: () => store.getState().readConversation(c.id), talking: !!st.talking[c.id]?.running };
           })()}
           pdf={(() => {
             const p = menu.kind === "pdf" ? store.getState().pdfs.find((x) => x.id === menu.id) : undefined;
