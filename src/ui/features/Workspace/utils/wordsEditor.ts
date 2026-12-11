@@ -27,6 +27,7 @@ import type { Command, Unit } from "../../../../lib/text/keys";
 import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
 import type { Composing } from "../../TextEditor/editor";
 import type { FieldBox, FieldHost } from "../../TextEditor/typingField";
+import type { LetterSide } from "../../TextEditor/textMenu";
 
 type Pt = { x: number; y: number };
 
@@ -222,6 +223,10 @@ export class WordsEditor implements FieldHost {
       this.onChange();
       return;
     }
+    this.restyleLetters(from, to, r);
+  }
+  /** Letters `[from, to)` set otherwise, as one step to undo - what is selected left as it is. */
+  private restyleLetters(from: number, to: number, r: Restyle): void {
     this.undone.push(this.asNow());
     this.redone = [];
     this.lastTyped = null;
@@ -230,11 +235,42 @@ export class WordsEditor implements FieldHost {
   }
 
   /** A side of how letters are set turned on, or off where all of what is selected - or what is typed next - has it. */
-  toggle(side: "bold" | "italic" | "sup" | "sub"): void {
+  toggle(side: LetterSide): void {
+    this.restyle(toggled(this.setByKeys(), side));
+  }
+  /** How what the keys set is set now: the letters selected - or, none, what is typed next. */
+  private setByKeys(): (WordsStyle | undefined)[] {
     const from = selFrom(this.sel);
     const to = selTo(this.sel);
-    const now = from === to ? [this.pending ?? (from > 0 ? this.styles[from - 1] : this.styles[from])] : this.styles.slice(from, to);
-    this.restyle(toggled(now, side));
+    return from === to ? [this.pending ?? (from > 0 ? this.styles[from - 1] : this.styles[from])] : this.styles.slice(from, to);
+  }
+
+  /**
+   * The letters their menu sets while they are written (TextEditor/textMenu
+   * `letters`): those selected - or, none selected, all of them, as the
+   * menu of words not being written sets them; none at all, what is typed next.
+   */
+  private menuLetters(): { from: number; to: number } | null {
+    const from = selFrom(this.sel);
+    const to = selTo(this.sel);
+    if (from !== to) return { from, to };
+    return this.text.length ? { from: 0, to: this.text.length } : null;
+  }
+  /** Whether all the letters their menu sets have `side` - what its item is ticked by, as a press of it would set them back. */
+  menuHas(side: LetterSide): boolean {
+    const at = this.menuLetters();
+    const now = at ? this.styles.slice(at.from, at.to) : this.setByKeys();
+    const r = toggled(now, side);
+    return side === "sup" || side === "sub" ? r.script === null : r[side] === false;
+  }
+  /** A side turned on for the letters their menu sets (`menuLetters`), or off where all of them have it: a step of its own to undo, what is selected kept. */
+  menuToggle(side: LetterSide): void {
+    const at = this.menuLetters();
+    if (!at) {
+      this.toggle(side);
+      return;
+    }
+    this.restyleLetters(at.from, at.to, toggled(this.styles.slice(at.from, at.to), side));
   }
 
   /** The typed lines the selection - or the caret - is on: where each begins. */

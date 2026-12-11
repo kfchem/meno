@@ -3294,7 +3294,14 @@ All hover-based, as above.
       Shift and - for = on a Japanese keyboard; the menu names them Ctrl++
       and Ctrl+= (⌘+ and ⌘=) - or, nothing selected, what is typed next
       - and set it back where all of it is already so; a letter typed is
-      set as the one before it. From their menu, *Bold* and *Italic*
+      set as the one before it. A right-click among them while they are
+      written gives *Bold*, *Italic*, *Superscript* and *Subscript* under
+      Cut, Copy, Paste and Select All, with their keys, each ticked where
+      all the letters it sets are so: they set the letters selected alone,
+      as the keys do - or, nothing selected, all the letters, as the menu
+      of words not being written does (with no letters yet, what is typed
+      next); each is a step of the words' own undo, and what is selected
+      stays selected. From their menu, *Bold* and *Italic*
       (ticked where all their letters are), *Superscript* and *Subscript*
       do so to all their letters, as does the colour card's *Colour* row,
       from the palette (Settings, *General*), where they are right-clicked
