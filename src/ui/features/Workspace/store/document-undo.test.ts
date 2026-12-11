@@ -219,12 +219,12 @@ describe("editor store over a document", () => {
     expect(state().sel.atoms.size).toBe(6);
     expect(state().sel.bonds.size).toBe(4);
     state().clearSel();
-    // a bond comes with its atoms, and goes on its own
+    // a bond comes alone, its atoms not with it, and goes on its own
     const ef = state().model.bonds.find((x) => x.a === e || x.b === e)!.id;
     state().toggleBondSel(ef);
-    expect([...state().sel.atoms].sort()).toEqual([e, f].sort());
+    expect([[...state().sel.atoms], [...state().sel.bonds]]).toEqual([[], [ef]]);
     state().toggleBondSel(ef);
-    expect(state().sel.bonds.size).toBe(0);
+    expect([state().sel.atoms.size, state().sel.bonds.size]).toEqual([0, 0]);
     state().clearSel();
     state().selectStructure(f);
     expect([...state().sel.atoms].sort()).toEqual([e, f].sort());

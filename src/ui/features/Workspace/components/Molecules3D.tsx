@@ -30,6 +30,7 @@ import { coastFrom, type Coast } from "../utils/coast";
 import { useCoasting } from "./useCoasting";
 import { guideMove } from "../utils/guiding";
 import { selectionScheme, wordsLeft } from "../utils/selectionScheme";
+import { atomsTaken } from "../utils/selection";
 import { setMembers } from "../workflow/entries";
 import CalcList3D from "./CalcList3D";
 import { isAsk, readGrid, resultKey, resultsOn, type Ask, type ListResult } from "../../../../lib/calc/results";
@@ -503,7 +504,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
       const held = sets.map((b) => setMembers(st, b));
       const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
-      const takenAtoms = new Set([...st.sel.atoms, ...held.flatMap((h) => h.structures.flat())]);
+      const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat())]);
       const group = st.molecules3d.filter((x) => takenSolids.has(x.id)).map((x) => x.id);
       const withDrawing = takenAtoms.size > 0;
       // (the arrows, "+" signs and words among the atoms taken, and those selected for themselves)

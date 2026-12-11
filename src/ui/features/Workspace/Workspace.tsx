@@ -123,6 +123,7 @@ import { listItem, stylesOf, wordsSet } from "../../../lib/chem/captions";
 import WordsFont from "./WordsFont";
 import { WordsEditor } from "./utils/wordsEditor";
 import { ringAt, ringsAmong, ringsOf } from "./utils/rings";
+import { atomsTaken } from "./utils/selection";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
@@ -1164,7 +1165,8 @@ function WorkspaceContent({
       } else if (isCleanUpKey(e)) {
         e.preventDefault();
         // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
-        runCleanUp(drawingSelected ? sel.atoms : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
+        // (a bond selected by its two atoms: utils/selection `atomsTaken`)
+        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -2549,9 +2551,10 @@ function WorkspaceContent({
           }}
           onSaveAbbreviation={() => {
             const { model: m, sel } = store.getState();
-            const made = abbreviationFromSelection(m, sel.atoms);
-            if ("problem" in made) sayAbout(`This selection cannot be saved as an abbreviation. ${made.problem}`, sel.atoms);
-            else openSaveAbbreviation([...sel.atoms], made.smiles, made.notKept);
+            const atoms = atomsTaken(m, sel);
+            const made = abbreviationFromSelection(m, atoms);
+            if ("problem" in made) sayAbout(`This selection cannot be saved as an abbreviation. ${made.problem}`, atoms);
+            else openSaveAbbreviation([...atoms], made.smiles, made.notKept);
           }}
           onRunStep={() => {
             if (menu.kind !== "step" || menu.id == null) return;
@@ -2972,7 +2975,7 @@ function WorkspaceContent({
           onCleanUp={() =>
             runCleanUp(
               menu.selection === "here"
-                ? store.getState().sel.atoms
+                ? atomsTaken(store.getState().model, store.getState().sel)
                 : structureAt(menu.kind, menu.id),
             )
           }
@@ -2992,7 +2995,7 @@ function WorkspaceContent({
             return () => runCleanUp(at, false, { part: store.getState().sel });
           })()}
           onMake3d={() => {
-            const around = menu.selection === "here" ? store.getState().sel.atoms : structureAt(menu.kind, menu.id);
+            const around = menu.selection === "here" ? atomsTaken(store.getState().model, store.getState().sel) : structureAt(menu.kind, menu.id);
             if (around != null) void make3d(typeof around === "number" ? [around] : around);
           }}
           onSelectStructure={() => {
@@ -3219,7 +3222,7 @@ function WorkspaceContent({
             // (one structure of several parts: the structures selected made one; the one right-clicked, of several parts, taken apart - utils/joinedParts)
             const st = store.getState();
             const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
-            const picked = menu.selection === "here" ? st.sel.atoms : new Set<number>();
+            const picked = menu.selection === "here" ? atomsTaken(st.model, st.sel) : new Set<number>();
             const { join: joinable, separate: joined } = partsOffered(st.model, picked, at);
             if (!joinable && !joined) return undefined;
             return {
@@ -3236,7 +3239,7 @@ function WorkspaceContent({
             if (at == null) return undefined;
             const before = fragmentOf(st.model, at);
             // (the structures selected: drawn, or a molecule in 3D still its drawing's)
-            const picked = new Set<number>(st.sel.atoms);
+            const picked = atomsTaken(st.model, st.sel);
             for (const m of st.molecules3d) if (st.sel3d.has(m.id) && linkOf(m, st.model) === "live") for (const id of m.drawnFrom!) if (id != null) picked.add(id);
             const structures = structuresOf(st.model).filter((s) => s.some((id) => picked.has(id)));
             const afters = structures.filter((s) => !s.some((id) => before.has(id)));
