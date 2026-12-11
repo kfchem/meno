@@ -635,7 +635,7 @@ export function layoutEmf(
       // (and in a typeface of their own: in it)
       for (const run of placeLabel(t, size, t.family ? { ...set, fontFamily: t.family } : set)) {
         if (run.mark || !run.text) continue; // (a mark is drawn with the lines and shapes)
-        writeRun(run, run.color ? colorRef(run.color) : color, t.family);
+        writeRun(run, run.color ? colorRef(run.color) : color, run.family ?? t.family);
       }
     }
   }
@@ -756,7 +756,7 @@ export function layoutEmf(
     const size = t.ownSize ? (opts.units === "world" ? t.fontPx : t.fontPx / zoom) : opts.units === "world" ? opts.fontPx : opts.fontPx / zoom;
     for (const run of placeLabel(t, size, t.family ? { ...set, fontFamily: t.family } : set)) {
       if (run.mark || !run.text) continue;
-      writeRun(run, run.color ? colorRef(run.color) : t.color ? colorRef(t.color) : ink, t.family);
+      writeRun(run, run.color ? colorRef(run.color) : t.color ? colorRef(t.color) : ink, run.family ?? t.family);
     }
   }
   if (fonts.size) {
