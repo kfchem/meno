@@ -19,7 +19,7 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { chemistryLine, offerDone, enterDoes, fieldRows, lookedUpNotAdded, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type QuickAddAsk } from "./quickAddSmiles";
+import { chemistryLine, offerDone, enterDoes, fieldRows, lookedUpNotAdded, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, ringSaid, sendLookUp, type QuickAddAsk } from "./quickAddSmiles";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
@@ -30,6 +30,10 @@ import { useNetwork } from "../../../lib/net/network";
 import { foundNotes, type NameFound, type NamedStructure } from "./chem/nameLookup";
 import { lookUpName, notAddedSaid, offlineSaid } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
+import { ringSizeTyped } from "./utils/ringBySize";
+
+/** A ring's size typed in the SMILES field (utils/ringBySize): shown where Enter will draw it as it is typed (`shown`, null as it goes), and drawn on Enter. */
+export type RingTyped = { shown: (n: number | null) => void; draw: (n: number) => void };
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -269,9 +273,12 @@ export default function QuickAdd({
   onClose,
   anchor,
   typed = false,
+  onRing,
 }: {
   /** Opened by Space pressed twice: its field for a SMILES or a name alone, the caret in it, the card standing about (`x`, `y`) - the middle of the view - rather than up and to the right of it. */
   typed?: boolean;
+  /** A ring's size typed in its field, a whole number alone: shown, and drawn on Enter (utils/ringBySize). */
+  onRing?: RingTyped;
   /** The canvas, for it to stand at its point on the page and the view to ease along for it (useMenuAt). */
   anchor?: MenuAnchor;
   x: number;
@@ -448,7 +455,7 @@ export default function QuickAdd({
           {/* (clipped for the ease - but over the card's padding, so the field's focus ring shows whole: at its sides; alone, with no rule
                over it to leave room, above and below it too) */}
           <div className={typed ? "-m-1 p-1 overflow-hidden" : "-mx-1 px-1 overflow-hidden"} inert={open !== "smiles"}>
-            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
+            <SmilesField width={width - 8} open={open === "smiles"} alone={typed} seed={seed} onRing={onRing} onSmiles={onSmiles} onNamed={onNamed} onFound={onFound} onSaid={onSaid} ask={ask} onCoordinates={onCoordinates} onOutput={onOutput} />
           </div>
         </div>
       )}
@@ -535,6 +542,7 @@ function SmilesField({
   ask,
   onCoordinates,
   onOutput,
+  onRing,
 }: {
   width: number;
   open: boolean;
@@ -550,8 +558,16 @@ function SmilesField({
   ask: QuickAddAsk;
   onCoordinates?: (structures: CoordinateStructure[]) => void;
   onOutput?: (text: string) => void;
+  onRing?: RingTyped;
 }) {
   const [text, setText] = useState("");
+  // (a ring's size - a whole number alone, 3 to 20: no SMILES, no name - drawn as a ring, shown where it goes as it is typed)
+  const ring = onRing ? ringSizeTyped(text) : null;
+  const ringShown = useRef(onRing?.shown);
+  ringShown.current = onRing?.shown;
+  useEffect(() => {
+    ringShown.current?.(ring);
+  }, [ring]);
   const [error, setError] = useState<string | null>(null);
   // (a SMILES no plugin here reads: the plugins online that do, each to add - RoleOffer)
   const [needs, setNeeds] = useState<RoleId | null>(null);
@@ -564,13 +580,13 @@ function SmilesField({
   const share = useDownloads((d) => (chem.state === "setting-up" ? d[chem.id] : card.phase === "going" && card.plugin ? d[card.plugin.id] : undefined));
   // (what the text reads as - offered only where the dictionary has it: a SMILES alone is drawn as it was - and which is chosen)
   const named = onNamed != null;
-  const readings = useMemo(() => (named ? resolve(text, "molecule").readings : []), [text, named]);
+  const readings = useMemo(() => (named && ring == null ? resolve(text, "molecule").readings : []), [text, named, ring]);
   // (the plugin that looks names up, where one does; the network's state, for a lookup that cannot go out)
   const finder = onFound ? rolePlugin("names") : undefined;
   const offline = useNetwork((n) => n.offline);
   // (one known not to be added - taken away, or its set-up not done - offered as such: nothing asked of the network for it)
   const finderAway = useReaders((r) => (finder ? r.state[finder.id] === "absent" || r.state[finder.id] === "removing" : false));
-  const lookable = !!finder && text.trim().length > 0;
+  const lookable = !!finder && text.trim().length > 0 && ring == null;
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
   const shown = fieldRows(readings, lookable);
   const { offered, rows } = shown;
@@ -681,8 +697,9 @@ function SmilesField({
         e.preventDefault();
         const smiles = text.trim();
         if (!smiles || busy || going || reading.current) return;
-        const does = enterDoes(shown, choice, !!several);
-        if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)], looked!.name);
+        const does = enterDoes(shown, choice, !!several, ring != null);
+        if (does === "ring") onRing!.draw(ring!);
+        else if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)], looked!.name);
         else if (does === "look up") lookUp(smiles);
         else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
         else read(smiles);
@@ -729,6 +746,14 @@ function SmilesField({
         className="w-full h-8 rounded-md border border-gh-line px-2 font-mono text-xs outline-none focus:border-accel-base focus:ring-2 focus:ring-accel-lightbase"
       />
       {/* (each line under the field comes and goes eased, the card growing down from the field: `Under`) */}
+      {/* (a ring's size: what Enter draws, as a reading is said - the ring itself shown on the page, where it goes) */}
+      <Under shown={ring != null}>
+        {ring != null && (
+          <div role="group" aria-label="Draw as" className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
+            <span className="h-6 max-w-full truncate rounded-full border border-accel-base bg-accel-lightbase px-2 text-[11px] leading-6 text-gh-black">{ringSaid(ring)}</span>
+          </div>
+        )}
+      </Under>
       <Under shown={rows > 0 && !several}>
         <DrawAs
           offered={offered}

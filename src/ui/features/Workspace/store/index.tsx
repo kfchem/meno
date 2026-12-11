@@ -420,6 +420,7 @@ export function createEditorStore(
     captionLeft: null,
     wordsWriting: null,
     quickAdd: null,
+    quickRing: null,
     hoveredSet: null,
     hoveredExit: null,
     chosenSet: null,

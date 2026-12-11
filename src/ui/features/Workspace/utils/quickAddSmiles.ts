@@ -6,6 +6,7 @@ import { emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
+import { ringAtPoint, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -85,6 +86,13 @@ function arrivedAt(store: FoundStore, at: { x: number; y: number }, drawn: Model
  * The box it went to, where that is not `at`, for the view to show it.
  */
 function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, step?: string) {
+  const { placed, shown } = placeFor(st, at, drawn);
+  st.pasteModel(placed, step);
+  return shown;
+}
+
+/** Where `drawn` goes, put down centred at `at` (`placedAt`), and the box it goes to where that is not `at` - nothing put down. */
+function placeFor(st: EditorState, at: { x: number; y: number }, drawn: Model): { placed: Model; shown: { x0: number; y0: number; x1: number; y1: number } | null } {
   const style = styleOf(st.docStyle);
   let placed = centredAt(drawn, at);
   const [thing] = st.cycles.length ? cycleThings(placed, [], style) : [];
@@ -95,9 +103,68 @@ function placedAt(st: EditorState, at: { x: number; y: number }, drawn: Model, s
   const free = freeRoomFor(st, foot, target, style);
   const moved = free.x !== target.x || free.y !== target.y;
   if (moved) placed = centredAt(drawn, free);
-  st.pasteModel(placed, step);
-  return moved ? { x0: free.x + foot.x0, y0: free.y + foot.y0, x1: free.x + foot.x1, y1: free.y + foot.y1 } : null;
+  return { placed, shown: moved ? { x0: free.x + foot.x0, y0: free.y + foot.y0, x1: free.x + foot.x1, y1: free.y + foot.y1 } : null };
 }
+
+/** A regular ring of `n` carbons on its own (./ringBySize `ringAtPoint`), its middle at the origin, its sides a bond long. */
+export function ringDrawn(n: number): Model {
+  const corners = ringAtPoint(n, { x: 0, y: 0 });
+  return {
+    atoms: corners.map((p, i) => ({ id: i + 1, x: p.x, y: p.y, r: 0.9, el: "C" })),
+    bonds: corners.map((_, i) => ({ id: n + i + 1, a: i + 1, b: ((i + 1) % n) + 1, order: 1, stereo: "none" })),
+  };
+}
+
+/**
+ * What a ring of `n` typed in Quick Add's field (`asked`, the Quick Add it
+ * is typed in) draws, where it is aimed as the field opened (./ringBySize
+ * `ringAimOf`): fused on a bond or joined to an atom (`joined`), or a ring
+ * of its own put down as a SMILES read is - at the point aimed at, else
+ * where Quick Add puts what it draws, never over what is there (`placed`,
+ * and the box it went to where that is not the point). `lines`: its sides,
+ * and the bond joining it - the preview's (components/RingPreview2D). Null
+ * where the atom or bond aimed at has gone.
+ */
+export type RingPlanned =
+  | { joined: RingJoined; lines: [Pt, Pt][] }
+  | { placed: Model; shown: { x0: number; y0: number; x1: number; y1: number } | null; lines: [Pt, Pt][] };
+
+type Pt = { x: number; y: number };
+
+export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, n: number): RingPlanned | null {
+  const aim = asked.ring ?? { at: asked.at };
+  if ("bond" in aim || "atom" in aim) {
+    const joined = "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
+    return joined && { joined, lines: joined.lines };
+  }
+  const { placed, shown } = placeFor(st, aim.at, ringDrawn(n));
+  const at = new Map(placed.atoms.map((a) => [a.id, a]));
+  return { placed, shown, lines: placed.bonds.map((b): [Pt, Pt] => [at.get(b.a)!, at.get(b.b)!]) };
+}
+
+/**
+ * A ring of `n` typed in Quick Add's field drawn (`ringPlanned`), as one
+ * step to undo - unless that Quick Add has gone, as a SMILES read is
+ * (`putDownSmiles`). Put down on its own, it is selected, as a SMILES read
+ * is, and brought into view where it went further off. Whether it was drawn.
+ */
+export function putDownRing(store: { getState(): EditorState }, asked: EditorState["quickAdd"], n: number): boolean {
+  const st = store.getState();
+  if (!asked || st.quickAdd !== asked) return false;
+  const plan = ringPlanned(st, asked, n);
+  st.setQuickAdd(null);
+  if (!plan) return false;
+  if ("joined" in plan) {
+    st.addSolid(plan.joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), plan.joined.bonds, RING_STEP);
+    return true;
+  }
+  st.pasteModel(plan.placed, RING_STEP);
+  if (plan.shown) st.requestShow(plan.shown);
+  return true;
+}
+
+/** The name of a ring's step to undo. */
+export const RING_STEP = "draw ring";
 
 /**
  * A molecule the dictionary draws whole - typed in Quick Add, and read as
