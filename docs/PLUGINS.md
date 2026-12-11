@@ -1157,9 +1157,10 @@ The same for every plugin and for Meno's own parts:
     what it does, when to use it and when another, naming every argument
     it takes; and the form of its arguments, a JSON Schema of an object
     (`type`, `properties`, `required`, `additionalProperties: false`;
-    each argument `string`, `integer`, `number`, `boolean` or `object`,
-    perhaps with `enum`, `minimum`, `maximum`, `maxLength` or
-    `description`). The plugin passes `takes` on to its service as the
+    each argument `string`, `integer`, `number`, `boolean`, `object` or
+    `array` - a list, its members' form in `items`, as `change`'s `ids` -
+    perhaps with `enum`, `minimum`, `maximum`, `maxLength`, `minItems`,
+    `maxItems` or `description`). The plugin passes `takes` on to its service as the
     tool's input form where the service takes one; one that does not still
     works, `does` naming the arguments too. Meno checks every argument
     against the form itself, whatever the plugin sent, and refuses in words
