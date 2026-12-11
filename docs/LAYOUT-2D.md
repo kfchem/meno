@@ -242,9 +242,10 @@ they hang from.
   An atom a tail leaves from is kept off the bends, its ring bonds on the
   lattice, and outlines that send the tail out sideways, not up or down,
   are offered first. The three best outlines are each grown and the
-  drawing that reads best kept. A ring that shares
-  three atoms or more with another of nine or more (alpha-amanitin's,
-  romidepsin's) keeps the shapes it has and the steps every ring has, as
+  drawing that reads best kept. Two rings of nine or more sharing a path
+  are drawn as one ring and a bridge (*Two large rings sharing a path*,
+  below); any other ring sharing three atoms or more with another of nine
+  or more keeps the shapes it has and the steps every ring has, as
   do crowns, macrolides and the rest.
 - **Symmetry made plain**: a molecule symmetric in its structure is drawn
   so that its symmetry shows, by one general rule and no templates
@@ -351,6 +352,35 @@ they hang from.
   it keeps the macrocycle's double bonds as given. Placed as it was, a
   2,5-bridged tetrahydropyran's chain lay on the ring's O, its bond over
   C2-O, and the wedge went onto that hidden bond (2026-10-29).
+- **Two large rings sharing a path** - alpha-amanitin's and phalloidin's
+  two rings sharing the Trp-Cys link, romidepsin's depsipeptide and its
+  S-S chain, cryptand [2.2.2]'s three chains from N to N: of the three
+  paths between the two atoms where the rings part, any two close a cycle
+  and the third bridges it. The cycle drawn as the ring is the one its
+  class reads best - a cyclic peptide's with the most residues on it, else
+  a crown's, the bridge's atoms counted as the ring's own (the cryptand's
+  N are then bare) - and the bridge is drawn across its inside, as such
+  molecules are drawn (`ringClasses.ts` `acrossOf`). The ring's outline is
+  found as its class finds one (*A macrocycle by its class*), with one
+  cost more: the bridge's two ends point into the ring, and stand about as
+  far apart as the bridge reaches laid as a zigzag (`acrossOutlines`). The
+  bridge is laid between them as a chain, each bond a sixth of a turn from
+  the last, wholly inside the ring and its double bonds as given
+  (`ringSystem.ts` `acrossLaid`); where the ring's inside is too small for
+  it, the outline is drawn larger, a step at a time, until it fits. The
+  lattice has no room inside a ring for a ring fused on the bridge
+  (alpha-amanitin's indole) or for a long bridge (romidepsin's nine atoms,
+  the cryptand's ten), so the system is then eased: its atoms kept about
+  as far apart as a zigzag's second neighbours, each branch point held at
+  120 degrees between its bonds (Brecher 2008, GR-3.3.2) - one of single
+  bonds only, or on a ring held to its shape, hardest; a C=O's carbon
+  least - while its unbranched atoms open, so that the ring comes out
+  round and off the lattice; then eased as any ring system is, every bond
+  back to its length. Of the three best ways of laying the bridge across
+  each of the ring's best outlines, the drawing that reads best is kept.
+  Two large rings sharing one atom or two (spiro, or fused on a bond), and
+  a pair one of which a smaller ring runs through (vancomycin's, strung
+  through its benzenes), are not read so.
 - **Cages**: a system whose rings are all bridged, each sharing three atoms
   or more with another (norbornane, camphor, tropane, quinuclidine,
   adamantane), or a polyhedron (cubane), is drawn in perspective, as the
