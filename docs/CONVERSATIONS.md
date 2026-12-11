@@ -824,9 +824,13 @@ the answer says it.
 
 What a chemist draws on a scheme besides its structures, a conversation
 draws through the same calls (`conversation/marks`): the person's own menu,
-card or typing ends in each. A drawn mark holds no meaning of its own: an
-arrow between atoms says nothing by itself, and Meno gives it none. What it
-means is in the chemist's words beside it, if anywhere.
+card or typing ends in each. The two kinds of arrow on a drawing are told
+apart for the model in plain words. An electron arrow shows electrons
+moving in a mechanism step; asked to draw an attack, a push or electrons
+moving, the model is told to use it. An arrow between atoms ties two atoms
+the person wants related and holds no meaning of its own: it says nothing
+by itself, and Meno gives it none. What it means is in the chemist's words
+beside it, if anywhere.
 
 - **An arrow between atoms**, `{"what": "arrow between atoms", "from":
   "atom:3", "to": "atom:11"}`: between two atoms in scope, or the H's an
@@ -835,10 +839,11 @@ means is in the chemist's words beside it, if anywhere.
   drawn first: *No H is written there to end on: draw the H first*. Its
   answer gives its name and where its middle lies. Its ends are its atoms
   by name: moved, cleaned up or turned, it still ties them.
-- **An electron arrow**, `{"what": "electron arrow", "from": "bond:7",
-  "to": "atom:3"}`: from and to an atom, a bond, or the gap between two
-  atoms where a bond forms (`gap:3-9`), its head full, as one is first
-  drawn, or a fishhook (`"head": "fishhook"`).
+- **An electron arrow**, `{"what": "electron arrow", "from": "atom:3",
+  "to": "atom:7"}`: electrons moving, from an atom (its lone pair or
+  charge) or a bond, to an atom, a bond, or the gap between two atoms where
+  a bond forms (`gap:3-9`); its head full for a pair, as one is first
+  drawn, or a fishhook for one electron (`"head": "fishhook"`).
 - **Words**, `{"what": "words", "text": "attack", "at": {"x": 12, "y": 8}}`:
   near a place, at the nearest point there clear of every bond, label,
   arrow and words; over or under a reaction arrow, as words typed by it go
@@ -876,16 +881,18 @@ means is in the chemist's words beside it, if anywhere.
 - **Lit till kept or discarded.** Each arrow and words put or changed is
   lit as a selected one is, eased in and out, with the turn's other
   changes; *Keep* lets the light go, *Discard* takes them all back as one
-  undo step. The card counts them as what they are: *Put down an arrow
-  between atoms and words*, *Coloured an atom*, *Changed an arrow*.
+  undo step. The card counts them as what they are: *Put down an electron
+  arrow and words*, *Coloured an atom*, *Changed an arrow*.
 
 How it is used: the chemist asks, in a frame round ethanol and
-acetaldehyde, for an arrow from the OH oxygen to the carbonyl carbon with
+acetaldehyde, for the attack of the OH oxygen on the carbonyl carbon with
 *attack* written beside it. The conversation reads the two structures,
-puts an arrow between atoms from `atom:3` to `atom:7`, and puts the words
-near the middle its answer gave. Both are lit; the card says *Put down an
-arrow between atoms and words, as one undo step*. Kept, the arrow can be
-deleted alone: the words stay. Asked to number the compounds, then to
+puts an electron arrow from the O, `atom:3`, to the carbonyl C, `atom:7`,
+a full head, and puts the words near the middle its answer gave. Both are
+lit; the card says *Put down an electron arrow and words, as one undo
+step*. Kept, the arrow can be deleted alone: the words stay. Asked for an
+arrow between the two methyl carbons, it puts an arrow between atoms, and
+the person says what it means. Asked to number the compounds, then to
 colour the nitrogen blue, it numbers the scheme 1, 2, 3 under its
 structures and colours the one atom, each lit till kept.
 

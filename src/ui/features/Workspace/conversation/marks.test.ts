@@ -12,7 +12,7 @@ import { changesCounted } from "./changesSaid";
 import { setConnectionMaker } from "./connections";
 import { callSaid, refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
-import { changeTool } from "./table";
+import { changeTool, toolsFor } from "./table";
 import { inScope } from "./scope";
 import { callTool } from "./tools";
 import { scopeOf } from "./turn";
@@ -116,22 +116,22 @@ afterEach(() => setConnectionMaker(() => null));
 describe("an arrow between atoms, put by a conversation", () => {
   it("ties the two atoms named - and still does once they are moved, by a move and by Clean-up's new layout", () => {
     const p = page();
-    const v = value(p.change("put", { what: "arrow between atoms", from: "atom:3", to: "atom:7" }));
-    expect(v).toMatchObject({ id: expect.stringMatching(/^relation:\d+$/), kind: "arrow between atoms", ends: ["atom:3", "atom:7"], middle: { x: expect.any(Number), y: expect.any(Number) } });
+    const v = value(p.change("put", { what: "arrow between atoms", from: "atom:1", to: "atom:6" }));
+    expect(v).toMatchObject({ id: expect.stringMatching(/^relation:\d+$/), kind: "arrow between atoms", ends: ["atom:1", "atom:6"], middle: { x: expect.any(Number), y: expect.any(Number) } });
     const id = idOf(v.id);
-    expect(relationOf(p.doc.getState(), id)).toMatchObject({ kind: "link", ends: [{ atom: 3 }, { atom: 7 }] });
+    expect(relationOf(p.doc.getState(), id)).toMatchObject({ kind: "link", ends: [{ atom: 1 }, { atom: 6 }] });
     // (its middle where it is laid: between the two atoms across, the arc standing off their line)
     const m = v.middle as { x: number; y: number };
-    expect(m.x).toBeGreaterThan(2 * c);
-    expect(m.x).toBeLessThan(8 + c);
+    expect(m.x).toBeGreaterThan(0);
+    expect(m.x).toBeLessThan(8);
     // (moved: ethanol a bond down, through the conversation's own move)
     value(p.change("change", { command: "move", ids: ["structure:1"], by: { x: 0, y: -L } }));
-    expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 3 }, { atom: 7 }]);
-    // (laid anew as Clean-up lays it: acetone's carbonyl C moved)
-    p.store.getState().relayout({ atoms: [{ id: 7, x: 8 + c, y: L / 2 + 0.4 }], bonds: [] });
-    expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 3 }, { atom: 7 }]);
+    expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 1 }, { atom: 6 }]);
+    // (laid anew as Clean-up lays it: acetaldehyde's methyl C moved)
+    p.store.getState().relayout({ atoms: [{ id: 6, x: 8, y: 0.4 }], bonds: [] });
+    expect(relationOf(p.doc.getState(), id).ends).toEqual([{ atom: 1 }, { atom: 6 }]);
     const read = value(p.read(`relation:${id}`));
-    expect(read).toMatchObject({ ref: `relation:${id}`, kind: "arrow between atoms", ends: ["atom:3", "atom:7"] });
+    expect(read).toMatchObject({ ref: `relation:${id}`, kind: "arrow between atoms", ends: ["atom:1", "atom:6"] });
     expect((read.middle as { y: number }).y).not.toBe(m.y);
   });
 
@@ -163,9 +163,9 @@ describe("an arrow between atoms, put by a conversation", () => {
 
   it("is an arrow and nothing more: deleted alone, the words beside it stay where they are", () => {
     const p = page();
-    const link = value(p.change("put", { what: "arrow between atoms", from: "atom:3", to: "atom:7" }));
+    const link = value(p.change("put", { what: "arrow between atoms", from: "atom:1", to: "atom:6" }));
     const m = link.middle as { x: number; y: number };
-    const words = value(p.change("put", { what: "words", text: "attack", at: { x: m.x, y: m.y + 1 } }));
+    const words = value(p.change("put", { what: "words", text: "compare", at: { x: m.x, y: m.y + 1 } }));
     const kept = p.doc.getState().captions!.find((x) => x.id === idOf(words.id))!;
     value(p.change("change", { command: "delete", ids: [link.id] }));
     expect(p.doc.getState().relations ?? []).toEqual([]);
@@ -174,7 +174,7 @@ describe("an arrow between atoms, put by a conversation", () => {
 
   it("is given heads, a filled head and dashes by the words of its menu - and refused where it is so already", () => {
     const p = page();
-    const id = idOf(value(p.change("put", { what: "arrow between atoms", from: "atom:3", to: "atom:7" })).id);
+    const id = idOf(value(p.change("put", { what: "arrow between atoms", from: "atom:1", to: "atom:6" })).id);
     expect(value(p.change("change", { command: "set", id: `relation:${id}`, heads: "at the second end" }))).toMatchObject({ heads: "at the second end" });
     expect(relationOf(p.doc.getState(), id).shape).toMatchObject({ heads: [false, true] });
     expect(value(p.change("change", { command: "set", id: `relation:${id}`, head: "filled" }))).toMatchObject({ head: "filled" });
@@ -347,7 +347,7 @@ describe("colours, set by a conversation", () => {
     expect(d().model.bonds.filter((b) => b.color === "#2e7d32").map((b) => b.id)).toEqual([4, 5]);
     value(p.change("change", { command: "set", id: `arrow:${p.arrow}`, colour: "#6a1b9a" }));
     expect(d().arrows.find((a) => a.id === p.arrow)!.color).toBe("#6a1b9a");
-    const link = value(p.change("put", { what: "arrow between atoms", from: "atom:3", to: "atom:7" }));
+    const link = value(p.change("put", { what: "arrow between atoms", from: "atom:1", to: "atom:6" }));
     value(p.change("change", { command: "set", id: link.id, colour: "#6a1b9a" }));
     expect(relationOf(d(), idOf(link.id)).color).toBe("#6a1b9a");
     value(p.change("change", { command: "set", id: "atom:31", colour: "none" }));
@@ -368,12 +368,12 @@ describe("colours, set by a conversation", () => {
 });
 
 describe("in a turn", () => {
-  it("draws an arrow and words beside it, lit till kept or discarded, as one undo step - Discard giving the page back", async () => {
+  it("draws an electron arrow and words beside it, lit till kept or discarded, as one undo step - Discard giving the page back", async () => {
     const p = page();
     const before = p.doc.getState();
     const steps = p.doc.steps().back.length;
     await turn(p, [
-      { tool: "put", args: { what: "arrow between atoms", from: "atom:3", to: "atom:7" } },
+      { tool: "put", args: { what: "electron arrow", from: "atom:3", to: "atom:7" } },
       { tool: "put", args: { what: "words", text: "attack", at: { x: 6, y: 3 } } },
       { tool: "change", args: { command: "set", id: "atom:8", colour: "#1f5fbf" } },
     ]);
@@ -383,7 +383,7 @@ describe("in a turn", () => {
     const rel = p.doc.getState().relations![0].id;
     const words = p.doc.getState().captions![0].id;
     expect(talking.lit).toEqual({ atoms: [8], bonds: [], relations: [rel], captions: [words] });
-    expect(talking.changes).toBe("Coloured an atom and put down an arrow between atoms and words, as one undo step.");
+    expect(talking.changes).toBe("Coloured an atom and put down an electron arrow and words, as one undo step.");
     expect(p.store.getState().discardConversationChanges(p.id)).toBe("dropped");
     expect(p.doc.getState().model).toEqual(before.model);
     expect(p.doc.getState().relations ?? []).toEqual([]);
@@ -411,6 +411,50 @@ describe("in a turn", () => {
     expect(p.answers().map((a) => a.ok)).toEqual([true, true]);
     expect(calls.map(callSaid)).toEqual(["Numbered the compounds", "Coloured an atom"]);
     expect(p.store.getState().talking[p.id].changes).toBe("Coloured an atom and put down 3 compound numbers, as one undo step.");
+  });
+});
+
+/** The scripted model of the pictures: the person's words answered by the kind of arrow the tools' text tells a model to use for them. */
+function byTheirWords(said: string): { tool: string; args: Record<string, unknown> }[] {
+  // (an attack, a push, electrons moving: an electron arrow from the O's lone pair to the carbonyl C, a full head)
+  if (/attack|push|electrons/i.test(said)) return [{ tool: "put", args: { what: "electron arrow", from: "atom:3", to: "atom:7" } }, { tool: "put", args: { what: "words", text: "attack", at: { x: 6, y: 3.4 } } }];
+  // (an arrow between two atoms, asked for as one: an arrow between atoms, its meaning the person's)
+  return [{ tool: "put", args: { what: "arrow between atoms", from: "atom:1", to: "atom:6" } }];
+}
+
+describe("the arrow a request asks for", () => {
+  it("tells the model that electrons moving - an attack, a push - are an electron arrow, and that an arrow between atoms carries no meaning", () => {
+    const p = page();
+    const put = toolsFor({ rights: { read: true, propose: true } }).find((t) => t.name === "put")!.does;
+    expect(put).toContain('"electron arrow": electrons moving in a mechanism step');
+    expect(put).toContain("When asked to draw an attack, a push or electrons moving, use this.");
+    expect(put).toContain('"arrow between atoms": an arrow that ties two atoms the person wants related');
+    expect(put).toContain("It carries no meaning of its own: the person gives it one, in their words. Never for electrons moving: that is an electron arrow.");
+    expect(p.doc.getState().relations ?? []).toEqual([]);
+  });
+
+  it("draws the attack of the OH oxygen on the carbonyl carbon as an electron arrow from the O to the C, a full head - never an arrow between atoms", async () => {
+    const p = page();
+    const said = "Draw the attack of the OH oxygen on the carbonyl carbon and write 'attack' beside it";
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: byTheirWords(said) }, { text: "Done." }]));
+    await p.store.getState().sendToConversation(p.id, said);
+    expect(p.answers().map((a) => a.ok)).toEqual([true, true]);
+    const [r] = p.doc.getState().relations!;
+    expect(r).toMatchObject({ kind: "electrons", ends: [{ atom: 3 }, { atom: 7 }] });
+    expect(r.kind).not.toBe("link");
+    expect(r.shape?.half).toBeUndefined();
+    expect(value(p.read(`relation:${r.id}`))).toMatchObject({ kind: "electron arrow", ends: ["atom:3", "atom:7"] });
+    expect(p.doc.getState().captions!.map((x) => x.text)).toEqual(["attack"]);
+    expect(p.store.getState().talking[p.id].changes).toBe("Put down an electron arrow and words, as one undo step.");
+  });
+
+  it("draws an arrow between the two methyl carbons as an arrow between atoms", async () => {
+    const p = page();
+    const said = "Draw an arrow between the two methyl carbons";
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: byTheirWords(said) }, { text: "Done." }]));
+    await p.store.getState().sendToConversation(p.id, said);
+    const [r] = p.doc.getState().relations!;
+    expect(r).toMatchObject({ kind: "link", ends: [{ atom: 1 }, { atom: 6 }] });
   });
 });
 
