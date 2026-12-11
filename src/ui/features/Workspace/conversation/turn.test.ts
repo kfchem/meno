@@ -102,7 +102,13 @@ describe("a turn of a conversation", () => {
       { text: "", calls: [{ tool: "put", args: { what: "arrow" } }, { tool: "put", args: { what: "plus" } }] },
       { text: "Done." },
     ]);
-    expect(await done).toEqual({ sent: true, changed: "conversation:1:t1" });
+    // (what it put lit; the page before its first change and after its last, what its card counts)
+    const made = await done;
+    expect(made).toMatchObject({ sent: true, changed: "conversation:1:t1", lit: { atoms: expect.any(Array), bonds: expect.any(Array) } });
+    expect(Object.keys(made)).toEqual(["sent", "changed", "lit", "pages"]);
+    expect([made.pages!.was.arrows.length, made.pages!.now.arrows.length]).toEqual([1, 2]);
+    expect(made.pages!.now.model).toBe(doc.getState().model);
+    expect(made.lit!.atoms.map((a) => doc.getState().model.atoms.find((x) => x.id === a)!.el).sort()).toEqual(["C", "C", "O"]);
     expect(doc.history()).toMatchObject({ undoDepth: steps + 1, undoBy: "a conversation (scripted-test-model)" });
     expect(doc.getState().arrows).toHaveLength(2);
     expect(doc.getState().model.atoms.length).toBe(11);
@@ -224,7 +230,8 @@ describe("a turn of a conversation", () => {
     const calls = { ...store.getState(), addPlus: () => { throw new Error("the page refused it"); } };
     const model = scriptedModel([{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }, { tool: "put", args: { what: "plus" } }] }, { text: "." }]);
     const turn = await runTurn({ doc, calls, id: 1, words: "Go.", connection: model, turn: "t9" });
-    expect(turn).toEqual({ sent: true, changed: "conversation:1:t9" });
+    expect(turn).toMatchObject({ sent: true, changed: "conversation:1:t9" });
+    expect(turn.pages!.now.model.atoms.length - turn.pages!.was.model.atoms.length).toBe(3);
     expect(last(said())).toMatchObject({ by: "meno", text: "The turn stopped: the page refused it" });
   });
 

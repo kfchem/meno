@@ -1,14 +1,14 @@
 /**
  * What a conversation's command takes (docs/CONVERSATIONS.md, *One table of commands*): the form of its arguments, written as a JSON
  * Schema of the few kinds a command needs - an object of named arguments, each text, a whole number, a number, true or false, one of
- * a few values, or an object - and checked here, by Meno, whatever a plugin sent: a model's plugin may hand the form on to its
+ * a few values, an object, or a list of one of these - and checked here, by Meno, whatever a plugin sent: a model's plugin may hand the form on to its
  * service, or not, and an argument is checked the same either way. A refusal is one sentence saying what is wrong, then the form that
  * works.
  */
 
 /** The form of a command's arguments, or of one of them: a JSON Schema of the kinds a command takes. */
 export type Form = {
-  type: "object" | "string" | "integer" | "number" | "boolean";
+  type: "object" | "string" | "integer" | "number" | "boolean" | "array";
   description?: string;
   /** The values it may be, where it is one of a few. */
   enum?: readonly (string | number | boolean)[];
@@ -19,6 +19,10 @@ export type Form = {
   minimum?: number;
   maximum?: number;
   maxLength?: number;
+  /** A list's items, each of this form, and how many it holds at least and at most. */
+  items?: Form;
+  minItems?: number;
+  maxItems?: number;
 };
 
 const quoted = (vs: readonly unknown[]) => vs.map((v) => JSON.stringify(v)).join(", ");
@@ -37,6 +41,10 @@ function kindSaid(f: Form): string {
       return "true or false";
     case "object":
       return "an object";
+    case "array": {
+      const most = f.maxItems != null ? ` of at most ${f.maxItems}` : "";
+      return `a list${most}${f.items ? `, each ${kindSaid(f.items)}` : ""}`;
+    }
   }
 }
 
@@ -53,6 +61,8 @@ function fits(f: Form, v: unknown): boolean {
       return typeof v === "boolean";
     case "object":
       return typeof v === "object" && v !== null && !Array.isArray(v);
+    case "array":
+      return Array.isArray(v) && v.length >= (f.minItems ?? 0) && (f.maxItems == null || v.length <= f.maxItems) && (!f.items || v.every((x) => fits(f.items!, x)));
   }
 }
 

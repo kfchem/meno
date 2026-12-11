@@ -128,9 +128,6 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   // known: an atom of a ring of nine or more
   Sirolimus: { C4: [179, "large ring"] },
   "Epothilone B": { C6: [180, "large ring"] },
-  "alpha-Amanitin": { C12: [180, "large ring"], C19: [180, "large ring"] },
-  Phalloidin: { C5: [180, "large ring"], N21: [168, "large ring"], C52: [170, "large ring"] },
-  Romidepsin: { C10: [180, "large ring"] },
   Natamycin: { C23: [180, "large ring"] },
   "Bryostatin 1": { C27: [180, "large ring"] },
   "Halichondrin B": {

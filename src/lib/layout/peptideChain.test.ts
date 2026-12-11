@@ -270,11 +270,12 @@ describe("a cyclic peptide's angles and labels", () => {
 
   it("gives romidepsin's labels room with no move that bends less but leaves a label on a bond the best move clears", { timeout: 60_000 }, () => {
     // (its stacked amide NH, N 29: the best move clears it of the side chain's bond 33-34; one that bent only a chain atom's angle
-    // left it there. Its two other landings, on the bonds 22-23 and 23-24 of its tangled ring, it has had all along)
+    // left it there. Its two other landings, on the bonds 22-23 and 23-24 of its rings drawn tangled, went with the tangle: the two
+    // are one ring and a bridge)
     const { input, out } = laid(smilesOf("Romidepsin"));
     const landed = landing(input, out);
     expect(landed).not.toContain("29/33-34");
-    expect(landed.length).toBeLessThanOrEqual(2);
+    expect(landed).toEqual([]);
   });
 
   it("gives alpha-amanitin's labels room with no move that bends less but puts a drawn H on a bond", { timeout: 60_000 }, () => {
