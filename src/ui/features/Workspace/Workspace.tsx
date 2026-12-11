@@ -222,6 +222,7 @@ import { guideNotice } from "../../../lib/guide/guide";
 import { selectionFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
+import AskCard2D from "./components/AskCard2D";
 import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
 import ConversationLit2D from "./components/ConversationLit2D";
@@ -3442,6 +3443,8 @@ function WorkspaceContent({
           <ChemMarks2D marks={marks} unsure={unsure} read={readUnsure} />
           {/* charges, each taken hold of on its own ink and moved by hand */}
           <ChargeHolds2D />
+          {/* a question a conversation has put to the person: its card by the structure, lit, till they pick an atom of it */}
+          <AskCard2D />
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
           {/* what a conversation changed in place, lit till its changes are kept or discarded */}
