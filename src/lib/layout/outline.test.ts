@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bondAngles, closeAtFour, evenedOutline, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { bondAngles, closeAtFour, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { evenedOutline, turnsOutline } from "./outline";
 import { dist } from "./geometry";
 
 // A macrocycle's outline found on the 60-degree lattice from what its atoms want (outline.ts): closed walks, one turn at each atom,
