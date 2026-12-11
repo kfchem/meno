@@ -22,6 +22,7 @@ import { readCoordinates, type CoordinateStructure } from "../../../lib/io/coord
 import { quotedTables } from "../../../lib/io/kinds";
 import { outputKindIn } from "../../../lib/calc/probe";
 import type { FieldHost, TypingField } from "./typingField";
+import type { ChoiceSet } from "../Workspace/MenuChoice";
 
 /** What the menu works on: words that can be changed - a field's - or only read. */
 export type TextMenuTarget = {
@@ -81,6 +82,16 @@ export function typefaceGroups(suggested: readonly string[], system: readonly st
     { title: "Suggested", families: once(suggested) },
     { title: "On this computer", families: once(system) },
   ].filter((g) => g.families.length > 0);
+}
+
+/**
+ * Typeface as one row of choices (Workspace MenuChoice: a choice of one of several eases open in place): the one the letters are
+ * set in now - "Mixed", in more than one - and those offered first, each shown in itself; one picked, them set in it
+ * (`onPick`). Those on this computer besides are the open row's list after them (`typefaceGroups`).
+ */
+export function typefaceChoice(now: string | null, suggested: readonly string[], onPick: (family: string) => void): ChoiceSet {
+  const offered = typefaceGroups(suggested, []).flatMap((g) => g.families);
+  return { name: "Typeface", now: now ?? "Mixed", options: offered.map((family) => ({ name: family, on: family === now, pick: () => onPick(family), face: family })) };
 }
 
 export type TextMenuKind = "cut" | "copy" | "paste" | "selectAll";

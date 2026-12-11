@@ -5,16 +5,19 @@
  * page are kept as soon as their field lets them go - and Escape closes it
  * alone, the words not let go of. A press elsewhere only closes it, as any
  * menu's does (Workspace utils/press `swallowPress`). On words being
- * written on the page, Typeface opens a list beside it of the typefaces to
- * set what is selected in, each shown in itself.
+ * written on the page, Typeface is one row that eases open in place, as a
+ * choice of one of several does everywhere in Meno (Workspace MenuChoice):
+ * the typefaces to set what is selected in, each shown in itself - those
+ * offered first, then those on this computer in a list that scrolls.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
+import { CheckIcon } from "@heroicons/react/24/outline";
 import { RISE } from "../../theme/motion";
 import { useSystemTypefaces } from "../../fonts/typefaces";
 import { swallowPress } from "../Workspace/utils/press";
-import { clipboardHasText, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceGroups, useTextMenu, type TextTypeface } from "./textMenu";
+import MenuChoice from "../Workspace/MenuChoice";
+import { clipboardHasText, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, typefaceChoice, typefaceGroups, useTextMenu, type TextTypeface } from "./textMenu";
 
 export default function TextMenuHost() {
   const at = useTextMenu((s) => s.at);
@@ -78,8 +81,6 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
   // (a calculation's output: read as one opened is, by its reader - never in part as coordinates)
   const takeOutput = useTextMenu((s) => s.output);
   const [output] = useState(() => (takeOutput ? outputIn(target) : null));
-  // (the list of typefaces beside it: opened as Typeface is pointed at, shut as another item is)
-  const [faces, setFaces] = useState(false);
   return (
     <motion.div
       ref={ref}
@@ -87,7 +88,8 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
       role="menu"
       aria-label="Text"
       className="fixed z-50 min-w-[12rem] rounded-md border border-gh-line bg-white py-1 shadow-lg text-sm text-gh-black"
-      style={place}
+      // (taller than the window below it, as Typeface opens: it scrolls inside, the choices brought into view)
+      style={{ ...place, maxHeight: `calc(100vh - ${place.top + 8}px)`, overflowY: "auto" }}
       // (the words keep the keys: nothing in it takes them)
       onMouseDown={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
@@ -102,7 +104,6 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
             close();
             void runTextMenu(item.kind, target);
           }}
-          onMouseEnter={() => setFaces(false)}
           className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none disabled:text-gh-line disabled:hover:bg-transparent"
         >
           <span>{item.name}</span>
@@ -120,7 +121,6 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
             close();
             runLetterMenu(item.side, target);
           }}
-          onMouseEnter={() => setFaces(false)}
           className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none"
         >
           <span>{item.name}</span>
@@ -134,10 +134,7 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
           {items.length > 0 && letters.length === 0 && <div className="my-1 border-t border-gh-line" role="separator" />}
           <TypefaceItem
             face={target.typeface}
-            open={faces}
-            onOpen={setFaces}
             onPick={(family) => {
-              close();
               target.typeface!.set(family);
               target.after?.();
             }}
@@ -166,81 +163,81 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
   );
 }
 
-/** How wide the list of typefaces beside the menu is, in pixels. */
-const FACES_WIDTH = 240;
+/**
+ * Typeface, on words being written: one row saying the one what is selected
+ * is set in, easing open in place to pick another - those offered first,
+ * then those on this computer, in a list that scrolls - each shown in
+ * itself, the one set now in the accent colour. One picked is given at once
+ * and the row eases shut saying it; the menu stays open, to see it or to try
+ * another.
+ */
+function TypefaceItem({ face, onPick }: { face: TextTypeface; onPick: (family: string) => void }) {
+  return <TypefaceRow face={face} system={useSystemTypefaces()} onPick={onPick} />;
+}
+
+/** Typeface's row, given the typefaces on this computer (`system`). */
+export function TypefaceRow({ face, system, onPick }: { face: TextTypeface; system: readonly string[]; onPick: (family: string) => void }) {
+  // (as it was when the menu opened, and as each pick sets it)
+  const [now, setNow] = useState(() => face.now());
+  const pick = (family: string) => {
+    setNow(family);
+    onPick(family);
+  };
+  const set = typefaceChoice(now, face.suggested, pick);
+  const others = typefaceGroups(face.suggested, system).find((g) => g.title === "On this computer")?.families ?? [];
+  return (
+    <MenuChoice
+      set={set}
+      more={(shut) =>
+        others.length > 0 && (
+          <div role="group" aria-label="On this computer">
+            <div className="pl-6 pr-3 pt-2 pb-1 text-[11px] text-gh-gray">On this computer</div>
+            <SystemTypefaces
+              families={others}
+              now={now}
+              onPick={(family) => {
+                shut();
+                if (family !== now) pick(family);
+              }}
+            />
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/** How tall one typeface of this computer's list is, and how many are seen at once, the list scrolling through the rest. */
+const FACE_ROW = 32;
+const FACES_SEEN = 6;
 
 /**
- * Typeface, on words being written: the one what is selected is set in,
- * and, pointed at, a list beside the menu to pick another from - those
- * offered first, then those on this computer, each shown in itself, the one
- * set now ticked. On the side of the menu the window has room on.
+ * The typefaces on this computer, each shown in itself, in a list that scrolls: only those in view - and a few either side - are
+ * laid out, so that a computer's hundreds of typefaces, each to be read before it is drawn, never hold the row up as it opens.
  */
-function TypefaceItem({ face, open, onOpen, onPick }: { face: TextTypeface; open: boolean; onOpen: (open: boolean) => void; onPick: (family: string) => void }) {
-  const row = useRef<HTMLDivElement>(null);
-  const system = useSystemTypefaces();
-  const groups = typefaceGroups(face.suggested, system);
-  // (as it was when the menu opened: what is selected does not change under it)
-  const [now] = useState(() => face.now());
-  const [side, setSide] = useState<{ left: boolean; dy: number }>({ left: false, dy: 0 });
-  const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const r = row.current?.getBoundingClientRect();
-    const l = list.current?.getBoundingClientRect();
-    if (!r || !l) return;
-    const menu = row.current?.parentElement?.getBoundingClientRect() ?? r;
-    // (beside the menu, on the right where it fits, else on the left; and up as far as it must be to be seen whole)
-    setSide({ left: menu.right + FACES_WIDTH + 8 > window.innerWidth, dy: Math.min(0, window.innerHeight - 8 - (r.top + l.height)) });
-  }, [open]);
+export function SystemTypefaces({ families, now, onPick }: { families: readonly string[]; now: string | null; onPick: (family: string) => void }) {
+  const [top, setTop] = useState(0);
+  const first = Math.max(0, Math.floor(top / FACE_ROW) - 2);
+  const last = Math.min(families.length, Math.ceil(top / FACE_ROW) + FACES_SEEN + 2);
   return (
-    <div ref={row} className="relative" onMouseEnter={() => onOpen(true)}>
-      <button
-        role="menuitem"
-        tabIndex={-1}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => onOpen(!open)}
-        className={`w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none ${open ? "bg-gh-base" : ""}`}
-      >
-        <span>Typeface</span>
-        <span className="flex items-center gap-1 min-w-0 text-xs text-gh-gray">
-          {now && <span className="truncate max-w-[8rem]">{now}</span>}
-          <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
-        </span>
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            ref={list}
-            {...RISE}
-            role="menu"
-            aria-label="Typeface"
-            className={`absolute z-50 rounded-md border border-gh-line bg-white py-1 shadow-lg max-h-72 overflow-auto ${side.left ? "right-full mr-1" : "left-full ml-1"}`}
-            style={{ width: FACES_WIDTH, top: -5 + side.dy }}
+    <div className="overflow-y-auto" style={{ maxHeight: FACE_ROW * FACES_SEEN }} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
+      <div className="relative" style={{ height: families.length * FACE_ROW }}>
+        {families.slice(first, last).map((family, k) => (
+          <button
+            key={family}
+            role="menuitemradio"
+            aria-checked={family === now}
+            tabIndex={-1}
+            onClick={() => onPick(family)}
+            className={`absolute inset-x-0 pl-6 pr-3 flex items-center text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none ${family === now ? "text-accel-base" : "text-gh-black"}`}
+            style={{ top: (first + k) * FACE_ROW, height: FACE_ROW }}
           >
-            {groups.map((g) => (
-              <div key={g.title} role="group" aria-label={g.title}>
-                <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gh-gray">{g.title}</div>
-                {g.families.map((family) => (
-                  <button
-                    key={family}
-                    role="menuitemradio"
-                    aria-checked={family === now}
-                    tabIndex={-1}
-                    onClick={() => onPick(family)}
-                    className="w-full h-8 px-3 flex items-center justify-between gap-2 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none"
-                  >
-                    <span className="truncate" style={{ fontFamily: `'${family}'` }}>
-                      {family}
-                    </span>
-                    {family === now && <CheckIcon className="h-4 w-4 shrink-0 text-accel-base" />}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+            <span className="min-w-0 truncate" style={{ fontFamily: `'${family}'` }}>
+              {family}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
