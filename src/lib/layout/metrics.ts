@@ -758,6 +758,8 @@ type Structure = {
   ringBonds: Set<number>;
   /** The bonds that can lie on the lattice, each in the frame or not, and the step of its lattice. */
   latticeBonds: { a: number; b: number; frame: boolean; step: number; offset?: number }[];
+  /** The tips of three-membered rings fused on another ring (lib/layout/perceive `threeRingTip`). */
+  tips: Set<number>;
   frames: Set<number>[];
   inFrame: number[];
   ringNeighbours: number[][];
@@ -1006,6 +1008,27 @@ function readStructure(g: Geometry): Structure {
   );
   // (and a square-planar metal's four bonds square to the page turned 45 degrees: the X)
   const xBonds = new Set(edges.filter(([a, b]) => metalFour(a) === "x" || metalFour(b) === "x" || squareMain(a) || squareMain(b)).map(([a, b]) => pair(a, b)));
+  // (the tips of three-membered rings fused on another ring - in that ring alone, the bond between its other two in another ring
+  // too - and a pair of groups on one: drawn 90 degrees apart about straight out (lib/layout/geometry `TIP_PAIR_HALF`), each 15
+  // degrees off the lattice where straight out lies on it, and measured so)
+  const tips = new Set<number>();
+  const tipPairs = new Set<number>();
+  for (const r of rings) {
+    if (r.length !== 3) continue;
+    for (const a of r) {
+      const [u, v] = r.filter((w) => w !== a);
+      if (rings.some((q) => q !== r && q.includes(a))) continue;
+      const fused = rings.some((q) => {
+        if (q === r || !q.includes(u)) return false;
+        const i = q.indexOf(u);
+        return q[(i + 1) % q.length] === v || q[(i + q.length - 1) % q.length] === v;
+      });
+      if (!fused) continue;
+      tips.add(a);
+      const out = neighbours[a].filter((b) => !r.includes(b));
+      if (out.length === 2) for (const b of out) tipPairs.add(pair(a, b));
+    }
+  }
   const fitting = live.filter((sys) => rings.some((r) => square(r) && r.every((a) => sys.has(a))));
   const frameSize = Math.max(0, ...fitting.map((sys) => sys.size));
   const frames = fitting.filter((sys) => sys.size === frameSize);
@@ -1017,7 +1040,9 @@ function readStructure(g: Geometry): Structure {
     const frame = frames.length
       ? fitsLattice.has(k) && frames.some((sys) => sys.has(a) && sys.has(b))
       : true;
-    latticeBonds.push(xBonds.has(k) ? { a, b, frame, step: 90, offset: 45 } : { a, b, frame, step: squareBonds.has(k) ? 90 : 30 });
+    latticeBonds.push(
+      xBonds.has(k) ? { a, b, frame, step: 90, offset: 45 } : tipPairs.has(k) ? { a, b, frame, step: 30, offset: 15 } : { a, b, frame, step: squareBonds.has(k) ? 90 : 30 },
+    );
   }
   const inFrame = [...new Set(frames.flatMap((sys) => [...sys]))];
 
@@ -1124,6 +1149,7 @@ function readStructure(g: Geometry): Structure {
     macrocycles,
     ringBonds,
     latticeBonds,
+    tips,
     frames,
     inFrame,
     ringNeighbours,
@@ -1206,6 +1232,7 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
     macrocycles,
     ringBonds,
     latticeBonds,
+    tips,
     frames,
     inFrame,
     ringNeighbours,
@@ -1632,10 +1659,11 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
       .map((b) => (((dir(b) - start) % TAU) + TAU) % TAU)
       .sort((p, q) => p - q);
     // two on one ring atom close together, 60 degrees apart about straight
-    // out; otherwise splitting the room evenly
+    // out - 90 on a three-membered ring's tip; otherwise splitting the room
+    // evenly
     const ideal = (k: number) =>
       m === 2 && gap > Math.PI / 2
-        ? gap / 2 + (k === 0 ? -1 : 1) * Math.min(Math.PI / 6, gap / 4)
+        ? gap / 2 + (k === 0 ? -1 : 1) * Math.min(tips.has(a) ? Math.PI / 4 : Math.PI / 6, gap / 4)
         : (gap * (k + 1)) / (m + 1);
     rel.forEach((r, k) => {
       subSum += Math.abs(deg(r - ideal(k)));
