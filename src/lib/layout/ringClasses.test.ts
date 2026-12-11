@@ -366,12 +366,22 @@ describe("a crown and a bare ring drawn by their class", () => {
     expect(Math.min(...plain.ring.filter((a) => plain.mol.el[a] === "O").map((o) => Math.abs(direction(plain, plain.at(o)) - 90)))).toBeLessThan(1);
   });
 
-  it("keeps a cryptand's rings, which share a path, in the shapes they have", () => {
+  it("keeps a cryptand's rings, which share a path, in the shapes they have, and a crown whose double bonds no outline keeps", () => {
     const cryptand = perceive(fromSmiles("C1COCCOCCN2CCOCCOCCN1CCOCCOCC2"));
     for (const ring of cryptand.rings) {
       expect(crownByClass(cryptand, ring)).toBe(false);
       expect(outlinesByClass(cryptand, ring, cryptand.rings, [])).toBeNull();
     }
+    // (a fourteen read as a crown, its two C=C each cis along the ring: every outline of fourteen on the lattice turns one trans)
+    const twoCis = perceive(fromSmiles("C/C1=C/CN[C@H](CO)CCOC/C=C\\COC1"));
+    const ring = twoCis.rings.find((r) => r.length === 14)!;
+    expect(crownByClass(twoCis, ring)).toBe(true);
+    expect(
+      outlinesByClass(twoCis, ring, twoCis.rings, [
+        { i: 0, cis: true },
+        { i: 9, cis: true },
+      ]),
+    ).toBeNull();
   });
 
   it("draws cyclododecane in three lobes and cyclotetradecane as the preferred cross, upright, one atom alone at the top", { timeout: measured(1_000) }, () => {

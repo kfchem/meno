@@ -308,7 +308,8 @@ export function crownByClass(mol: Molecule, ring: readonly number[], rings: read
  * atoms alone, so a ring fused on a unit's C-C counts as its plain crown (benzo-15-crown-5 as 15-crown-5): where k units repeat
  * round it and the lattice has no walk that does - a unit a quarter, a fifth, a seventh of the ring, or a ring of odd size - its
  * units are evened round (`evenedOutline`), every O, N and S pointing in; else the outline is searched for on the lattice, those
- * the same at each unit among those looked at, and the best taken for its symmetry and for lying about as tall as wide.
+ * the same at each unit among those looked at, and the best taken for its symmetry and for lying about as tall as wide. Null where
+ * every outline found breaks a held wish (a double bond's cis or trans, a ring fused on a side pointing in).
  */
 function crownOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
   const n = ring.length;
@@ -331,7 +332,10 @@ function crownOutlines(mol: Molecule, ring: readonly number[], rings: readonly (
     for (const kk of [2, 3, 6]) if (k % kk === 0) pool.push(...symmetricOutlines(n, kk, costs, terms.area, 20));
     outlines = rerank(pool, terms, 1);
   }
-  return outlines.length ? outlines.map((o) => o.pts) : null;
+  // (none that breaks a held wish - a double bond's cis or trans no outline of its size on the lattice keeps: the ring then keeps the
+  // shapes it has, which are not held to the lattice)
+  const kept = outlines.filter((o) => o.cost < HELD / 2);
+  return kept.length ? kept.map((o) => o.pts) : null;
 }
 
 /** Whether a ring is bare: carbons alone, joined by single bonds, nothing on them but H, and no atom on another ring. */
