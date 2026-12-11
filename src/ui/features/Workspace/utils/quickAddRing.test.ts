@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { EditorState } from "../store/types";
-import { layRing, putDownRing, ringLaid, ringPlanned } from "./quickAddSmiles";
+import { layRing, putDownRing, ringLaid, ringPlanned, ringTyped } from "./quickAddSmiles";
 import { cleanUp } from "../chem/cleanUp";
-import { ringAtPoint, ringRadius, ringSizeTyped, type RingAim } from "./ringBySize";
-import { enterDoes, fieldRows } from "../quickAddSmiles";
+import { ringAtPoint, ringRadius, type RingAim } from "./ringBySize";
+import { enterDoes, fieldReadings, fieldRows, readingSaid } from "../quickAddSmiles";
 import { resolve } from "../chem/resolve";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 
@@ -116,19 +116,45 @@ describe("a ring's size typed in Quick Add's field, Enter pressed", () => {
     expect(st().quickAdd).toBeNull();
   });
 
-  it("shows, before Enter, the lines Enter draws: the ring's sides and, joined to an atom, its bond", async () => {
-    const { st } = editor();
-    const ids = sixDrawn(st);
+});
+
+describe("a ring's size typed in Quick Add however it opened: the same row, nothing before Enter, the same drawing", () => {
+  /** Quick Add opened as each opening opens it, nothing aimed at: two clicks on empty page (Selection2D), or Space pressed twice (hooks/useSpaceTwice), the pointer at (-20, 7). */
+  const OPENINGS: [string, (st: () => EditorState) => NonNullable<EditorState["quickAdd"]>][] = [
+    ["two clicks on empty page", (st) => (st().doubleClickOnEmpty({ at: { x: -20, y: 7 }, x: 100, y: 100, within: { width: 800, height: 600 } }), st().quickAdd!)],
+    ["Space pressed twice", (st) => opened(st, { at: { x: -20, y: 7 } })],
+  ];
+
+  it.each(OPENINGS)("opened by %s: 8 offered as cyclooctane, C8H16, the dictionary's way; nothing shown or drawn as it is typed; Enter puts the eight at the point, one step", async (_, open) => {
+    const { doc, store, st } = editor();
     await layRing(8, st().docStyle);
-    expect(ringPlanned(st(), opened(st, { at: { x: 30, y: 30 } }), 8)!.lines).toHaveLength(8);
-    expect(ringPlanned(st(), opened(st, { atom: ids[0] }), 8)!.lines).toHaveLength(9);
-    // (the typed size forgotten as Quick Add closes or opens again)
-    st().setQuickRing(8);
-    expect(st().quickRing).toBe(8);
-    st().setQuickAdd(null);
-    expect(st().quickRing).toBeNull();
-    st().setQuickRing(8);
-    expect(st().quickRing).toBeNull();
+    const asked = open(st);
+    const onRing = ringTyped(store, asked);
+    // (what the field reads, as it is typed: the store not touched - no lines, no state, no step)
+    const before = { state: st(), undo: doc.history().undoDepth };
+    const { readings, ring, refused } = fieldReadings("8", true, onRing);
+    expect(st()).toBe(before.state);
+    expect(st().model.atoms).toHaveLength(0);
+    expect(readings.map(readingSaid)).toEqual(["cyclooctane \u00b7 C8H16"]);
+    expect([ring?.size, refused]).toEqual([8, null]);
+    expect(enterDoes(fieldRows(readings, false), 0, false)).toBe("ring");
+    onRing.draw(ring!.size);
+    expect(st().quickAdd).toBeNull();
+    const { atoms, bonds } = st().model;
+    expect([atoms.length, bonds.length]).toEqual([8, 8]);
+    const mx = atoms.reduce((t, a) => t + a.x, 0) / 8;
+    const my = atoms.reduce((t, a) => t + a.y, 0) / 8;
+    expect(Math.hypot(mx + 20, my - 7)).toBeLessThan(1e-6);
+    expect(doc.history().undoDepth).toBe(before.undo + 1);
+  });
+
+  it("aimed at an atom (Space pressed twice, it selected or under the pointer): cyclooctyl, C8H15; at a bond: cyclooctane, C8H16 - the ring's own formula", () => {
+    const { store, st } = editor();
+    const ids = sixDrawn(st);
+    const said = (asked: NonNullable<EditorState["quickAdd"]>) => fieldReadings("8", true, ringTyped(store, asked)).readings.map(readingSaid);
+    expect(said(opened(st, { atom: ids[0] }))).toEqual(["cyclooctyl \u00b7 C8H15"]);
+    const bond = st().model.bonds[0];
+    expect(said(opened(st, { bond: bond.id }))).toEqual(["cyclooctane \u00b7 C8H16"]);
   });
 });
 
@@ -193,8 +219,9 @@ describe("a ring refused where an atom has no room for its bond", () => {
     const before = { atoms: st().model.atoms.length, undo: doc.history().undoDepth };
     const asked = opened(st, { atom: c });
     const plan = ringPlanned(st(), asked, 6);
-    expect(plan && "joined" in plan && plan.refused).toBe("C has no room for another bond");
-    expect(plan!.lines).toHaveLength(0);
+    expect(plan?.refused).toBe("C has no room for another bond");
+    // (offered by no name, so Enter says why rather than draws)
+    expect(fieldReadings("6", true, ringTyped(store, asked))).toMatchObject({ readings: [], refused: "C has no room for another bond" });
     expect(putDownRing(store, asked, 6)).toBe(false);
     expect(st().quickAdd).toBe(asked);
     expect(st().model.atoms).toHaveLength(before.atoms);
@@ -207,7 +234,7 @@ describe("a ring refused where an atom has no room for its bond", () => {
     const bond = st().model.bonds.find((b) => (b.a === c && b.b === end) || (b.a === end && b.b === c))!;
     const asked = opened(st, { bond: bond.id });
     const plan = ringPlanned(st(), asked, 3);
-    expect(plan && "joined" in plan && plan.refused).toBe("C has no room for another bond");
+    expect(plan?.refused).toBe("C has no room for another bond");
     expect(putDownRing(store, asked, 3)).toBe(false);
   });
 
@@ -216,17 +243,17 @@ describe("a ring refused where an atom has no room for its bond", () => {
     const [, end] = quaternary(st);
     const asked = opened(st, { atom: end });
     const plan = ringPlanned(st(), asked, 6);
-    expect(plan && "joined" in plan && plan.refused).toBeNull();
+    expect(plan?.refused).toBeNull();
     expect(putDownRing(store, asked, 6)).toBe(true);
     expect(st().model.atoms).toHaveLength(11);
   });
 });
 
 describe("Enter in Quick Add's field", () => {
-  /** What Enter does with `text` typed, nothing else chosen, a plugin looking names up or not. */
+  /** What Enter does with `text` typed, nothing else chosen, a plugin looking names up or not - a lookup offered only where no ring is read, as the field offers it. */
   const enter = (text: string, lookable: boolean) => {
-    const ring = ringSizeTyped(text);
-    return enterDoes(fieldRows(ring == null ? resolve(text, "molecule").readings : [], lookable && ring == null), 0, false, ring != null);
+    const { readings, ring } = fieldReadings(text, true, { draw: () => {} });
+    return enterDoes(fieldRows(readings, lookable && !ring), 0, false);
   };
   it("draws a ring for a whole number alone, a names plugin or not; reads 8 with SMILES after it as a SMILES, as before", () => {
     expect(enter("8", false)).toBe("ring");

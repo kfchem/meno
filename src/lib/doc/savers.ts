@@ -22,6 +22,25 @@ export function saverOf(id: string): (() => Promise<boolean>) | undefined {
 }
 
 /**
+ * What saves each tab that can be saved under a name asked for (Save As…), by the tab's id: set as `setSaver` is, so that the save
+ * icon's menu, at the top right, saves the tab in front so, as Shift+Ctrl/Cmd+S does.
+ */
+const saversAs = new Map<string, () => Promise<boolean>>();
+
+/** Sets what saves tab `id` under a name asked for; the function returned takes it away again. */
+export function setSaverAs(id: string, saveAs: () => Promise<boolean>): () => void {
+  saversAs.set(id, saveAs);
+  return () => {
+    if (saversAs.get(id) === saveAs) saversAs.delete(id);
+  };
+}
+
+/** What saves tab `id` under a name asked for, if it can be saved. */
+export function saverAsOf(id: string): (() => Promise<boolean>) | undefined {
+  return saversAs.get(id);
+}
+
+/**
  * Where each tab's workspace is saved, by the tab's id (its `savedPath`):
  * set by the tab's view as `setSaver` is, so that a workspace file opened
  * again - pasted, dropped, double-clicked, picked in Open - brings forward

@@ -7,6 +7,7 @@ import { calcMadeWith, toggledPanel } from "./quickAddPanel";
 import { registerKinds } from "../../../lib/io/kinds";
 import { MANIFESTS } from "../../../lib/plugins/known";
 import { resolve } from "./chem/resolve";
+import { fieldReadings } from "./quickAddSmiles";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer
 // draws Quick Add, and what its rows hold is read off that.
@@ -144,6 +145,21 @@ describe("what the SMILES field's text will be drawn as", () => {
     expect(html).not.toMatch(/[\u2080-\u2089]/);
   });
 
+  it("a ring's size: named with its formula on the dictionary's own chip, as DMF is - cyclooctane; joined to an atom, cyclooctyl", () => {
+    const words = (html: string) => html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
+    const ring = (toAtom: boolean) => {
+      const { readings } = fieldReadings("8", true, { toAtom, draw: none });
+      return renderToString(<DrawAs offered={readings} chosen={readings[0]} onChoose={none} />);
+    };
+    expect(words(ring(false))).toBe("cyclooctane \u00b7 C8H16");
+    expect(words(ring(true))).toBe("cyclooctyl \u00b7 C8H15");
+    expect(ring(false)).toContain('aria-label="cyclooctane \u00b7 C8H16"');
+    // (the same row and chip as a molecule the dictionary has, chosen: only what it says differs)
+    const chip = (html: string) => /^(<div [^>]*>)<button ([^>]*)>/.exec(html.replace(/ aria-label="[^"]*"/g, ""))?.slice(1);
+    expect(chip(ring(false))).toEqual(chip(drawAs("DMF")));
+    expect(chip(ring(false))).toBeDefined();
+  });
+
   it("a label that is its formula said once (PdCl2), one that is not with its formula (Et3N)", () => {
     const words = (html: string) => html.replace(/<[^>]+>/g, "").replace(/<!-- -->/g, "");
     expect(words(drawAs("pdcl2"))).toBe("PdCl2");
@@ -254,13 +270,13 @@ describe("Quick Add opened by Space pressed twice", () => {
     expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line"/);
   });
 
-  it("has each line under its field standing in what eases it: a ring's size, the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
+  it("has each line under its field standing in what eases it: the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the ring a size typed draws, the chips, the compounds found, none found, a lookup's error, where chemistry stands, an error, the name's
-    //  offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(9);
+    // (the chips - a ring's size among them, as the dictionary's molecules are - the compounds found, none found, a lookup's error, where
+    //  chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(8);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 

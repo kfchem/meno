@@ -56,11 +56,16 @@ if ($clear -lt 3) { throw "RDKit still starting five minutes after Enter" }
 Start-Sleep -Seconds 20
 Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 Rest-Pointer
-# (put down, the structure stays chosen: let go, so that its atom's own menu opens; its middle carbon, read off a shot)
+# (put down, the structure stays chosen: let go, to see it drawn; then chosen whole again by holding its middle carbon, read off
+# a shot - unrecorded, the step's words say it - so that its menu, the structure's, has 3D structure)
 Step let-go-drawing Click -At (Point 400 1300)
 Start-Sleep -Seconds 1
 Rest-Pointer
 $middle = @(699, 301)
+Suspend-Steps
+Step choose LongPress -At (Point $middle[0] $middle[1])
+Resume-Steps
+Start-Sleep -Milliseconds 600
 Step right-click RightClick -At (Point $middle[0] $middle[1])
 Step make-3d Click -At (Part MenuItem "3D structure")
 # (the chip and the 3D structure are drawn on the page, out of Accessibility's sight: the run waits three minutes, any question

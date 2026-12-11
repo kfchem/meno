@@ -7,7 +7,7 @@ import { useLeaving } from "../../theme/leaving";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon } from "@heroicons/react/24/outline";
 import { BOND_ICONS, bondIconAsLying, MENU_ICONS } from "./menuIcons";
-import type { MenuScope } from "./utils/menuScope";
+import type { MenuOf, MenuScope } from "./utils/menuScope";
 import { withRules } from "./menuRules";
 import { ICONS_WIDEST, MENU_ICON, iconLines, iconsWidth, oneLineWidth } from "./menuIconLines";
 import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, type BondKindName } from "./utils/bondKinds";
@@ -280,7 +280,6 @@ export default function PartMenu({
   onCleanUpPart,
   keyCleansPart,
   onMake3d,
-  onSelectStructure,
   bondKind,
   crossing,
   onTurnOver,
@@ -365,7 +364,6 @@ export default function PartMenu({
   keyCleansPart?: boolean;
   /** The part's structure made in 3D, or the selection's structures. */
   onMake3d: () => void;
-  onSelectStructure: () => void;
   /** The kind of the bond right-clicked - or of the bonds selected, where it is one of them - and a kind chosen for it (utils/bondKinds); `current` is null where the bond is none of them. */
   bondKind?: {
     current: BondKindName | null;
@@ -667,7 +665,7 @@ export default function PartMenu({
   stereo?: { name: string; run: () => void };
   /** The structure right-clicked is a projection (a chair the Projections tool put down: ../projections): laid out flat on the page, wedges for the depth - and, a chair that can be flipped, flipped; a ring bond of a chair that stands alone, a ring fused on it, the three ways (../projections/fuse); unset where it is none. */
   projection?: { flat: () => void; flip?: () => void; fuse?: { name: string; run: () => void }[] };
-  /** A flat six-ring right-clicked that *Draw as chair* draws (projections/fromFlat): to do it, or why it is not offered (its configuration not drawn). */
+  /** A flat six-ring right-clicked inside that *Draw as chair* draws (projections/fromFlat): to do it, or why it is not offered (its configuration not drawn). */
   asChair?: { run: () => void } | { why: string };
   /** The structure right-clicked drawn as a Fischer projection - crosses of plain bonds on the page's axes, one above another (utils/fischer): read so, on the chemist's word. Unset, where it is not so drawn. */
   fischer?: { run: () => void };
@@ -951,6 +949,104 @@ export default function PartMenu({
           ),
         },
       ]
+    : [];
+  // Which menu it is (utils/menuScope `MenuOf`, docs/EDITOR-2D.md, *What a right-click gives*): an atom's, a bond's, a ring's, a
+  // reaction arrow's, a plus sign's or words' hold only their own rows - for every one of them selected, where several of one kind
+  // are; whole structures selected, on one of them or the page beside them, the structures'; the page beside a selection of one
+  // kind, the selection's. A selection of several kinds keeps the menu it had (`mixed`), as do the kinds not named here.
+  // (none said: a thing's own - or, on the page beside a selection, the menu it gave before)
+  const fromPage = target.kind == null;
+  const menuOf: MenuOf = scope?.menu ?? (fromPage && target.selection === "here" ? "mixed" : "thing");
+  const mixed = menuOf === "mixed";
+  const ownRule = !mixed && (fromPage || target.kind === "atom" || target.kind === "bond" || target.kind === "arrow" || target.kind === "plus" || target.kind === "caption" || target.kind === "ring");
+  const structures = ownRule && menuOf === "structure" && (fromPage || target.kind === "atom" || target.kind === "bond");
+  const pageSelection = ownRule && fromPage && menuOf === "selection";
+  // (one structure, or one thing selected: "Slide around this"; several - and a selection of several kinds, as before - "these")
+  const oneStructure = scope?.count === "This structure";
+  const these = (structures ? oneStructure : pageSelection && !scope?.more) ? "this" : "these";
+  const paste: Item = { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste };
+  // an atom's own: its charge - the + and - keys do it too - the arrows from it, its colour; its label and its electron
+  const atomOwn: Item[] = [
+    { name: "Charge one up", keys: "+", run: () => onCharge(1), icon: MENU_ICONS.chargeUp },
+    { name: "Charge one down", keys: "\u2212", run: () => onCharge(-1), icon: MENU_ICONS.chargeDown },
+    // (atoms of one structure selected, less than all of it: that part cleaned up, the key on it)
+    ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
+    ...pushFrom,
+    ...linkFrom,
+    ...colour,
+    del("Delete atom", keys),
+    ...(onEditLabel ? [{ name: "Edit label", keys: "", run: onEditLabel }] : []),
+    ...labelSideItems,
+    ...(onChain ? [{ name: "Chain from here", keys: "", run: onChain }] : []),
+    { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
+    ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
+    ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
+    ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
+  ];
+  // a bond's own: its kinds first, as icons - the other ways it is drawn as a compact row under them - its colour; the arrows
+  // that leave it, listed; which of two crossing bonds is in front; a chair fused on it
+  // (the bond's own kind drawn as the bond lies - a wedge narrow where it is, a double bond's second line on its side - pressed
+  //  again, one step on in its round; each kind's key beside it only where the menu acts on that one bond)
+  const bondKinds: Item[] = bondKind
+    ? [
+        ...COMMON_BOND_KINDS.map((k): Item => ({
+          name: BOND_KIND_NAMES[k],
+          keys: bondKind.one === false ? "" : (BOND_KIND_KEYS[k] ?? ""),
+          run: () => bondKind.choose(k),
+          icon: bondKind.current === k && bondKind.lie ? bondIconAsLying(k, bondKind.lie) : BOND_ICONS[k],
+          checked: bondKind.current === k,
+        })),
+        { name: "More kinds of bond", keys: "", run: () => setMore((m) => !m), icon: BOND_ICONS.more, checked: more, keep: true },
+        ...OTHER_BOND_KINDS.map((k): Item => ({ name: BOND_KIND_NAMES[k], keys: "", run: () => bondKind.choose(k), icon: BOND_ICONS[k], checked: bondKind.current === k, compact: true })),
+      ]
+    : [];
+  const bondOwn: Item[] = [
+    ...bondKinds,
+    ...colour,
+    del("Delete bond", keys),
+    ...[...pushFrom, ...linkFrom].map((i): Item => ({ ...i, icon: undefined })),
+    ...(crossing
+      ? [
+          { name: "In front", keys: "", run: crossing.onFront, checked: crossing.front, divider: true },
+          { name: "Behind", keys: "", run: crossing.onBehind, checked: crossing.behind },
+        ]
+      : []),
+    ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
+    // (the three ways, never two: the two cis are different compounds on a ring that carries a group)
+    ...(projection?.fuse ?? []).map((f, k) => ({ name: f.name, keys: "", run: f.run, divider: k === 0 })),
+  ];
+  // whole structures' own: cleaned up, made in 3D, coloured, deleted - Paste first on the page beside them - then what is about the
+  // structure, and what is about one structure only where the menu is one's
+  const structureOwn: Item[] = [
+    ...(fromPage ? [paste] : []),
+    { name: oneStructure ? "Clean up this structure" : "Clean up these structures", keys: keyCleansPart ? "" : cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
+    { name: oneStructure ? "3D structure" : "3D structures", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
+    ...colour,
+    del(oneStructure ? "Delete structure" : "Delete"),
+    ...(oneStructure && onAddText ? [{ name: "Add text", keys: "", run: onAddText }] : []),
+    ...magnifyItems,
+    ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
+    ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo }] : []),
+    ...(oneStructure && projection
+      ? [
+          ...(projection.flip ? [{ name: "Flip chair", keys: "", run: projection.flip, divider: true }] : []),
+          { name: "Draw flat", keys: "", run: projection.flat, divider: !projection.flip },
+        ]
+      : []),
+    ...(parts?.onJoin ? [{ name: "Make one structure", keys: "", run: parts.onJoin, divider: true }] : []),
+    ...(oneStructure && parts?.onSeparate ? [{ name: "Separate", keys: "", run: parts.onSeparate, divider: !parts.onJoin }] : []),
+    ...pageMapItems,
+    ...(oneStructure && figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
+    ...(oneStructure ? stackItem : []),
+  ];
+  // (a ring's own: its colour, and drawn as a chair - or why not)
+  const chairItems: Item[] = asChair
+    ? "run" in asChair
+      ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
+      : [
+          { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
+          { name: asChair.why, keys: "", run: () => {}, disabled: true },
+        ]
     : [];
   const items: Item[] =
     target.kind === "measure3d"
@@ -1275,14 +1371,19 @@ export default function PartMenu({
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
           ]
       : target.kind === "ring"
-        ? [...colour, { name: "Select this structure", keys: "", run: onSelectStructure }]
+        ? [...colour, ...chairItems]
+      : structures
+        ? structureOwn
+      : pageSelection
+        ? [paste]
       : target.kind == null
-        ? [
-            { name: "Paste", keys: shortcut("V"), run: clipboard.onPaste, icon: MENU_ICONS.paste },
-            { name: "Select all", keys: shortcut("A"), run: clipboard.onSelectAll, icon: MENU_ICONS.selectAll },
-            ...canvas,
-          ]
+        ? [paste, { name: "Select all", keys: shortcut("A"), run: clipboard.onSelectAll, icon: MENU_ICONS.selectAll }, ...canvas]
+      : target.kind === "atom" && ownRule
+        ? atomOwn
+      : target.kind === "bond" && ownRule
+        ? bondOwn
         : [
+          // (a selection of several kinds, right-clicked on an atom or a bond of it: the menu as it was)
           // an atom's charge - the + and - keys do it too - and its radical
           ...(target.kind === "atom" && !wholeSel
             ? [
@@ -1340,17 +1441,8 @@ export default function PartMenu({
                 { name: "Draw flat", keys: "", run: projection.flat },
               ]
             : []),
-          ...(asChair
-            ? "run" in asChair
-              ? [{ name: "Draw as chair", keys: "", run: asChair.run }]
-              : [
-                  { name: "Draw as chair", keys: "", run: () => {}, disabled: true },
-                  { name: asChair.why, keys: "", run: () => {}, disabled: true },
-                ]
-            : []),
           ...partsItems,
           ...pageMapItems,
-          { name: "Select this structure", keys: "", run: onSelectStructure },
           ...(onAddText && !wholeSel ? [{ name: "Add text", keys: "", run: onAddText }] : []),
           ...(figure ? [{ name: figure.from, keys: "", run: () => {}, disabled: true, divider: true }, ...(figure.run ? [{ name: "Checked against the figure", keys: "", run: figure.run }] : [])] : []),
           ...stackItem,
@@ -1362,6 +1454,8 @@ export default function PartMenu({
   const own: Item[] = items.map((i): Item => {
     // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
     if (!scope?.more || target.kind == null || target.parts3d) return i;
+    // (several of one kind: the first line counts them, and each row keeps its plain name - Delete is just that)
+    if (ownRule) return menuOf === "kind" && i.del ? { ...i, name: "Delete" } : i;
     if (i.del) return { ...i, name: "Delete selection" };
     if (i.name === "Clean up this structure") return { ...i, name: "Clean up these structures" };
     if (i.name === "3D structure") return { ...i, name: "3D structures" };
@@ -1370,28 +1464,32 @@ export default function PartMenu({
   });
   // (the selection's own: cut and copy, after the thing's icons - on empty space, its clean up, 3D, colour and Delete beside them -
   //  and its listed items under a line; none twice)
-  const here = target.selection === "here";
+  // (by the rule: cut and copy beside what stands alone on the page - an arrow, a plus sign, words, structures - and not beside an
+  //  atom or a bond, parts of a structure, whose keys still cut and copy; the selection's listed rows only on whole structures'
+  //  menu and the selection's)
+  const here = target.selection === "here" && (!ownRule || structures || pageSelection || target.kind === "arrow" || target.kind === "plus" || target.kind === "caption");
+  const listsSelection = here && (!ownRule || structures || pageSelection);
   const ownNames = new Set(own.map((i) => i.name));
   const selIcons: Item[] = (here
     ? [
         { name: "Cut", keys: keys ? shortcut("X") : "", run: clipboard.onCut, icon: MENU_ICONS.cut },
         { name: "Copy", keys: keys ? shortcut("C") : "", run: clipboard.onCopy, icon: MENU_ICONS.copy },
-        // (on empty space: the selection's own clean up, 3D and colour)
-        ...(target.kind == null && drawing
+        // (on empty space: the selection's own clean up, 3D and colour - whole structures' are their own, before these)
+        ...(fromPage && !structures && drawing
           ? [
               { name: "Clean up these structures", keys: keyCleansPart ? "" : cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
               { name: "3D structures", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
             ]
           : []),
-        ...(target.kind == null ? colour : []),
-        ...(target.kind == null ? [{ ...del("Delete selection"), keys: deleteKey }] : []),
+        ...(fromPage && !structures ? colour : []),
+        ...(fromPage && !structures ? [{ ...del("Delete selection"), keys: deleteKey }] : []),
       ]
     : []
   ).filter((i) => !ownNames.has(i.name));
-  const selList: Item[] = here
+  const selList: Item[] = listsSelection
     ? [
-        ...partsItems,
-        ...pageMapItems,
+        ...(structures ? [] : partsItems),
+        ...(structures ? [] : pageMapItems),
         ...(drawing ? [{ name: "Copy as SMILES", keys: "", run: clipboard.onCopySmiles }] : []),
         ...(onExport ? [{ name: "Export…", keys: "", run: onExport }] : []),
         ...(onRender ? [{ name: "Render…", keys: "", run: onRender }] : []),
@@ -1401,8 +1499,8 @@ export default function PartMenu({
               { name: "Turn over top to bottom", keys: "", run: () => onTurnOver("horizontal") },
             ]
           : []),
-        ...(onSlideAround ? [{ name: "Slide around these", keys: "", run: onSlideAround, divider: true }] : []),
-        ...(onBoxAround ? [{ name: "Box around these", keys: "", run: onBoxAround, divider: !onSlideAround }] : []),
+        ...(onSlideAround ? [{ name: `Slide around ${these}`, keys: "", run: onSlideAround, divider: true }] : []),
+        ...(onBoxAround ? [{ name: `Box around ${these}`, keys: "", run: onBoxAround, divider: !onSlideAround }] : []),
         ...(onCombinePdfs ? [{ name: "Combine into one PDF", keys: "", run: onCombinePdfs, divider: true }] : []),
         ...(onJoinConformers && target.kind == null ? [{ ...joinItem(onJoinConformers), divider: true }] : []),
         ...(onUseAsInput ? [{ name: "Use as input", keys: "", run: onUseAsInput, divider: true }] : []),
@@ -1436,7 +1534,9 @@ export default function PartMenu({
       role="menu"
       data-guide="menu"
       aria-label={
-        target.selection === "here"
+        structures
+          ? "Structure"
+          : target.selection === "here" && !(ownRule && !fromPage)
           ? "Selection"
           : target.kind === "atom"
             ? "Atom"

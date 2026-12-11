@@ -2,7 +2,7 @@ import "./fonts";
 import { allylCurve } from "./allylArc";
 import { ARIAL } from "./arial";
 import { labelFont, type LabelFont } from "./labelFonts";
-import { ringSidesOf } from "./aromaticSides";
+import { doubleBondSides } from "./doubleSides";
 import {
   chargeText,
   implicitHydrogens,
@@ -4183,105 +4183,10 @@ function primitivesOf(
   // adjacency by index
   // Which side the second line of each double bond takes. Worked out for all
   // of them before any is drawn, so that a bond can meet its neighbour's line
-  // where they share an atom instead of stopping short of it.
+  // where they share an atom instead of stopping short of it - by the one rule
+  // the editor reads them by too (doubleSides, IUPAC 2008 GR-1.10).
   const doubleSides = new Map<Bond, number | undefined>();
-  // A ring's double bond goes inside the ring - an aromatic ring's into the
-  // ring that shows as aromatic by it, since fused rings share a bond and it
-  // can go into only one of them (see aromaticSides).
-  const ringSide = ringSidesOf(
-    atoms.length,
-    bonds,
-    atoms.map((a) => a.el),
-    atoms.map((a) => a.charge ?? 0),
-  );
-  // each atom's bonds, in their order, each once: what a bond's neighbours
-  // are read from, rather than from every bond in the drawing
-  const bondsAtAtom = new Map<number, Bond[]>();
-  for (const b of bonds) {
-    for (const e of b.a1 === b.a2 ? [b.a1] : [b.a1, b.a2]) {
-      const here = bondsAtAtom.get(e);
-      if (here) here.push(b);
-      else bondsAtAtom.set(e, [b]);
-    }
-  }
-  bonds.forEach((b, i) => {
-    if (b.order !== 2) return;
-    if (b.doubleMode !== undefined && b.doubleMode !== "auto") return;
-    const p1 = { x: atoms[b.a1].x, y: atoms[b.a1].y };
-    const p2 = { x: atoms[b.a2].x, y: atoms[b.a2].y };
-    const axis = vsub(p2, p1);
-    const L0 = vlen(axis);
-    const dir = L0 > 1e-9 ? vscale(axis, 1 / L0) : { x: 1, y: 0 };
-    const n = vperp(dir); // Treat +n as "left"
-    const ring = ringSide.get(i);
-    if (ring) {
-      const c = ring.reduce(
-        (acc, k) => ({ x: acc.x + atoms[k].x / ring.length, y: acc.y + atoms[k].y / ring.length }),
-        { x: 0, y: 0 },
-      );
-      const toward = vdot(vsub(c, vscale(vadd(p1, p2), 0.5)), n);
-      if (Math.abs(toward) > 1e-9) {
-        doubleSides.set(b, toward > 0 ? 1 : -1);
-        return;
-      }
-    }
-    const neigh1 = (bondsAtAtom.get(b.a1) ?? [])
-      .filter((o) => o !== b)
-      .map((o) => (o.a1 === b.a1 ? o.a2 : o.a1));
-    const neigh2 = (bondsAtAtom.get(b.a2) ?? [])
-      .filter((o) => o !== b)
-      .map((o) => (o.a1 === b.a2 ? o.a2 : o.a1));
-    // Ignore neighbours near the axis, so a small nudge does not flip the side
-    const EPS = Math.max(1e-4, L0 * (opts.doubleSideThreshold ?? 0.06));
-    let plus = 0;
-    let minus = 0;
-    for (const [from, list] of [
-      [p1, neigh1],
-      [p2, neigh2],
-    ] as [Vec2, number[]][]) {
-      for (const o of list) {
-        const v = { x: atoms[o].x - from.x, y: atoms[o].y - from.y };
-        const s = v.x * n.x + v.y * n.y;
-        if (s > EPS) plus++;
-        else if (s < -EPS) minus++;
-      }
-    }
-    let sgn: number | undefined = plus === minus ? undefined : plus > minus ? 1 : -1;
-    // A double bond into an atom it runs straight through - an allene's,
-    // a ketene's or a carbodiimide's middle - has its lines either side of
-    // the line they make, as the next one does: not one to a side, which
-    // reads as a bend.
-    const straightOn = (end: number, others: number[], along: Vec2) =>
-      others.length === 1 &&
-      vdot(vnorm({ x: atoms[others[0]].x - atoms[end].x, y: atoms[others[0]].y - atoms[end].y }), along) > Math.cos((2 * Math.PI) / 180);
-    if (straightOn(b.a1, neigh1, vscale(dir, -1)) || straightOn(b.a2, neigh2, dir)) sgn = undefined;
-    if (sgn != null) {
-      // A bond leaning in along the double bond, close beside where the
-      // second line would run, leaves no room for it. Only one leaning along
-      // it: a bond leaving backwards, however close to straight on, is
-      // nowhere near the second line.
-      const clearance = (side: number) => {
-        let worst = Math.PI;
-        for (const [from, list, along] of [
-          [p1, neigh1, dir],
-          [p2, neigh2, vscale(dir, -1)],
-        ] as [Vec2, number[], Vec2][]) {
-          for (const o of list) {
-            const v = vnorm({ x: atoms[o].x - from.x, y: atoms[o].y - from.y });
-            if ((v.x * n.x + v.y * n.y) * side <= 0) continue;
-            const cos = Math.max(-1, Math.min(1, vdot(v, along)));
-            worst = Math.min(worst, Math.acos(cos));
-          }
-        }
-        return worst;
-      };
-      const CROWDED = ((opts.doubleCrowdingDeg ?? 45) * Math.PI) / 180;
-      const here = clearance(sgn);
-      const there = clearance(-sgn);
-      if (here < CROWDED && there > here) sgn = -sgn;
-    }
-    doubleSides.set(b, sgn);
-  });
+  for (const [i, sgn] of doubleBondSides(atoms, bonds, opts)) doubleSides.set(bonds[i], sgn);
 
   // measure the labels once: the bonds are trimmed to them
   const fontWorld = toWorld(opts.fontPx, zoom, opts.units);

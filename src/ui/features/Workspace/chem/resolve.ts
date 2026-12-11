@@ -16,6 +16,12 @@
  *
  * A label typed on an atom is read by the same reader (utils/labelTyping),
  * and stays a label there: nothing here draws it out.
+ *
+ * Quick Add's field asks for ring sizes too (`rings`): a whole number alone,
+ * 3 to 20, is the cycloalkane of that many carbons, by its name and formula,
+ * as a molecule the dictionary has is - or, where the ring is joined to an
+ * atom, the cycloalkyl group. Not the dictionary's (lib/chem/abbreviations):
+ * an atom labelled 8 on the canvas is no ring.
  */
 import { abbreviationOf, abbreviationStructure, bondedAbbreviationStructure, smilesGroup, structureProblem } from "../../../../lib/chem/abbreviations";
 import { aromaticRefusal, kekuleOrders } from "../../../../lib/chem/kekulize";
@@ -37,14 +43,68 @@ export type Where = "group" | "molecule";
  */
 export type Reading =
   | { typed: string; as: "element"; el: string; charge?: number; isotope?: number; formula: string }
-  | { typed: string; as: "label" | "smiles"; label: string; group: GroupStructure; formula: string; name?: string };
+  | { typed: string; as: "label" | "smiles"; label: string; group: GroupStructure; formula: string; name?: string }
+  | { typed: string; as: "ring"; label: string; group: GroupStructure; formula: string; name: string; size: number };
 
 /** What a string reads as where it is typed, the first what that place takes it as; or, where it reads as nothing there, why. */
 export type Resolved = { readings: Reading[]; problem?: string };
 
-/** `typed` read where it is typed: its readings, the place's own first, or why there are none. */
-export function resolve(typed: string, where: Where): Resolved {
+/**
+ * `typed` read where it is typed: its readings, the place's own first, or why there are none. `rings`: a ring's size typed
+ * read as a ring too, a whole one (`"molecule"`) or a group joined by one of its atoms (`"group"`) - `ringReading`.
+ */
+export function resolve(typed: string, where: Where, rings?: Where): Resolved {
+  const ring = rings ? ringReading(typed, rings) : null;
+  if (ring) return { readings: [ring] };
   return where === "group" ? asGroup(typed) : asMolecule(typed);
+}
+
+/** The smallest ring a number typed draws, and the largest. */
+export const RING_LEAST = 3;
+export const RING_MOST = 20;
+
+/**
+ * The ring's size a text typed in Quick Add's field says (utils/ringBySize
+ * draws it): a whole number alone, from `RING_LEAST` to `RING_MOST` - in
+ * digits of either width, as an input method may type them - or null, for
+ * any other text (a SMILES that begins with a digit, a name, a number out
+ * of range), which the field reads as before.
+ */
+export function ringSizeTyped(text: string): number | null {
+  const t = text.normalize("NFKC").trim();
+  if (!/^[0-9]+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= RING_LEAST && n <= RING_MOST ? n : null;
+}
+
+/** Each size's numeral stem in a ring's name, 3 to 20 (IUPAC's: undec- for eleven, icos- for twenty). */
+const STEMS: Readonly<Record<number, string>> = {
+  3: "prop", 4: "but", 5: "pent", 6: "hex", 7: "hept", 8: "oct", 9: "non", 10: "dec", 11: "undec", 12: "dodec",
+  13: "tridec", 14: "tetradec", 15: "pentadec", 16: "hexadec", 17: "heptadec", 18: "octadec", 19: "nonadec", 20: "icos",
+};
+
+/**
+ * The name of the ring of `n` carbons a size typed draws: the cycloalkane - cyclopropane, cyclooctane, cycloicosane - or,
+ * joined to an atom by a bond of its own, the cycloalkyl group - cyclooctyl (`group`).
+ */
+export function ringName(n: number, group = false): string {
+  return `cyclo${STEMS[n]}${group ? "yl" : "ane"}`;
+}
+
+/**
+ * A ring's size typed (`ringSizeTyped`: a whole number alone, 3 to 20), read as a ring of that many
+ * carbons, single bonds: whole, the cycloalkane - cyclooctane, C8H16 - or as a group, attached by its first atom, the
+ * cycloalkyl - cyclooctyl, C8H15 (`where`). The number is its label, as a dictionary label is what is typed for it. None
+ * for any other text.
+ */
+export function ringReading(typed: string, where: Where): Extract<Reading, { as: "ring" }> | null {
+  const size = ringSizeTyped(typed);
+  if (size == null) return null;
+  const atoms = Array.from({ length: size }, () => ({ el: "C" }));
+  const bonds = atoms.map((_, i) => ({ a1: i, a2: (i + 1) % size, order: 1 }));
+  const group: GroupStructure = { atoms, bonds, attach: where === "group" ? [0] : [] };
+  const formula = where === "group" ? groupFormula(group) : structureFormula(group);
+  return { typed, as: "ring", label: String(size), group, formula, name: ringName(size, where === "group"), size };
 }
 
 /** A group's formula, its bond out counted as a bond (structureFormula counts no star): CH3 for Me. */
