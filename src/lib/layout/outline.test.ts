@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bondAngles, closeAtFour, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { bondAngles, closeAtFour, evenedOutline, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { dist } from "./geometry";
 
 // A macrocycle's outline found on the 60-degree lattice from what its atoms want (outline.ts): closed walks, one turn at each atom,
@@ -96,5 +96,42 @@ describe("an odd ring's outlines", () => {
       const n = closed.length;
       closed.forEach((p, i) => expect(dist(p, closed[(i + 1) % n])).toBeCloseTo(1, 6));
     }
+  });
+});
+
+describe("a ring evened round its units", () => {
+  it("turns each unit alike, every angle eased off 120 degrees by the same amount, its bonds all one and its atoms apart", () => {
+    // (12-crown-4's four units, 15-crown-5's five, 21-crown-7's seven, 24-crown-8's eight: a corner out, a corner out, a corner in)
+    for (const [n, k, ease] of [
+      [12, 4, 10],
+      [15, 5, 4],
+      [21, 7, 20 / 7],
+      [24, 8, 5],
+    ]) {
+      const pts = evenedOutline(n, k, [true, true, false])!;
+      expect(pts, `${n}`).toHaveLength(n);
+      expect(closedApart({ pts } as Outline), `${n}`).toBe(true);
+      bondAngles(pts).forEach((a, i) => expect(Math.abs(Math.abs(a - 120) - ease), `${n}: atom ${i}`).toBeLessThan(1e-6));
+      // (the same at each unit: turned by one unit about its middle, each atom falls on the atom one unit on)
+      const c = { x: pts.reduce((t, p) => t + p.x, 0) / n, y: pts.reduce((t, p) => t + p.y, 0) / n };
+      const t = (-2 * Math.PI) / k;
+      pts.forEach((p, i) => {
+        const q = { x: c.x + (p.x - c.x) * Math.cos(t) - (p.y - c.y) * Math.sin(t), y: c.y + (p.x - c.x) * Math.sin(t) + (p.y - c.y) * Math.cos(t) };
+        expect(dist(q, pts[(i + n / k) % n]), `${n}: atom ${i}`).toBeLessThan(1e-6);
+      });
+    }
+  });
+
+  it("is not made where an angle would leave 108 to 135 degrees, or the units do not fit the ring", () => {
+    // (9-crown-3: each angle 20 degrees off)
+    expect(evenedOutline(9, 3, [true, true, false])).toBeNull();
+    expect(evenedOutline(14, 4, [true, true, false])).toBeNull();
+  });
+
+  it("draws a ring's turns on the lattice, or nothing where the walk does not close", () => {
+    const trefoil = turnsOutline(Array.from({ length: 12 }, (_, i) => i % 4 !== 3))!;
+    expect(closedApart({ pts: trefoil } as Outline)).toBe(true);
+    bondAngles(trefoil).forEach((a) => expect(a).toBeCloseTo(120, 6));
+    expect(turnsOutline(Array.from({ length: 12 }, () => true))).toBeNull();
   });
 });
