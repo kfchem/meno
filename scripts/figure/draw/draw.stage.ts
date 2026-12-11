@@ -1,7 +1,8 @@
 /**
  * Draws the figures of a manifest (README.md): the manifest's path is in the
  * environment variable MENO_DRAW_MANIFEST; each figure is written as
- * `<name>.svg` in the manifest's "out" folder.
+ * `<name>.svg` in the manifest's "out" folder, and under its name what each
+ * of its arrows between atoms ties.
  *
  *   MENO_DRAW_MANIFEST=figures.json npm run draw-figures
  */
@@ -21,8 +22,13 @@ it("draws the manifest's figures", async () => {
   const figures = await drawFigures(manifest, (p) => readFileSync(resolve(folder, p), "utf8"));
   const out = resolve(folder, manifest.out ?? ".");
   mkdirSync(out, { recursive: true });
-  for (const f of figures) {
+  for (const [i, f] of figures.entries()) {
     writeFileSync(resolve(out, `${f.name}.svg`), f.svg);
     console.log(`${f.name}.svg -> ${out}`);
+    // (what each arrow between atoms ties, as the page's tip says it: item 2 ("1b"): pro-R H on C1 - O3)
+    for (const t of f.ties) {
+      const id = manifest.figures[i].items[t.item - 1]?.id;
+      console.log(`  item ${t.item}${id ? ` (${JSON.stringify(id)})` : ""}: ${t.words}`);
+    }
   }
 });
