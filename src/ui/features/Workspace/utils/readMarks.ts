@@ -1,0 +1,30 @@
+/**
+ * The marks of parts read from a figure that are still as they were read
+ * (docs/PDF.md, *Read from a figure*): a part changed loses its mark, and
+ * only that part. Pure, of the drawing alone, so that the workflow's flow
+ * can ask it as the canvas does (utils/figures re-exports both).
+ */
+import type { Bond, Model } from "../store/types";
+import { atomAs } from "./atomAs";
+import { ARRANGED, arrangementAs } from "./arrangement";
+
+/** A bond's order, wedge, narrow end and look: what its mark stays while. */
+export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" | "display">): string {
+  // (its narrow end by which end it is, not by id: a bond pasted is still as it was read)
+  const narrow = b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : "";
+  return `${b.order}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
+}
+
+/** What Meno said is unsure of the parts read from figures that are still as they were read: by atom id and bond id, what to say. */
+export function readMarks(model: Pick<Model, "atoms" | "bonds">): { atoms: Map<number, string>; bonds: Map<number, string> } {
+  const atoms = new Map<number, string>();
+  const bonds = new Map<number, string>();
+  // (an arrangement's mark - a square-planar centre's, "which donors are next to each other is not given" - while its neighbours lie as they did)
+  for (const a of model.atoms) {
+    if (!a.unsure) continue;
+    const now = a.unsure.as.startsWith(ARRANGED) ? arrangementAs(a, model.atoms, model.bonds) : atomAs(a, model.bonds);
+    if (a.unsure.as === now) atoms.set(a.id, a.unsure.said.join(" "));
+  }
+  for (const b of model.bonds) if (b.unsure && b.unsure.as === bondAs(b)) bonds.set(b.id, b.unsure.said.join(" "));
+  return { atoms, bonds };
+}

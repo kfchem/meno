@@ -8,7 +8,7 @@
  */
 import { readRef } from "../../../../lib/chem/reference";
 import { appendModel, type WorkspaceDocument } from "../document";
-import type { CompoundSource, Member, Model, WorkflowSet } from "../store/types";
+import type { CompoundSource, Member, Model } from "../store/types";
 import { boxOf } from "../chem/make3d";
 import { partOf } from "../chem/cleanUp";
 import { setMembers, structureMember } from "../workflow/entries";
@@ -46,8 +46,7 @@ export function compoundSetOf(doc: Pick<WorkspaceDocument, "sets">, sha256: stri
   return set?.id ?? null;
 }
 
-/** Whether a set holds a PDF's compounds: a member whose record has a source. */
-export const holdsCompounds = (set: WorkflowSet): boolean => (set.members ?? []).some((m) => "structure" in m && !!m.record?.sources?.length);
+export { holdsCompounds } from "./rowCheck";
 
 /** A structure drawn moved whole by (dx, dy): its atoms and the marks placed by hand on them. */
 function movedBy(m: Model, dx: number, dy: number): Model {
