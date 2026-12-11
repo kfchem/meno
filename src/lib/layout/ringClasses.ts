@@ -261,8 +261,11 @@ export function drawnByClass(mol: Molecule, ring: readonly number[], rings: read
  */
 export type Across = { ring: number[]; bridge: number[]; pair: [readonly number[], readonly number[]] };
 
-/** What a bridge's end pointing out of its ring costs (`acrossOutlines`): it points in, its bridge across the ring's inside. */
-const END_OUT = 20;
+/** What a bridge's end pointing out of its ring costs (`acrossOutlines`): as much as a held wish broken - it points in, its bridge across the ring's inside. */
+const END_OUT = HELD;
+
+/** How many outlines a ring with a bridge across it is offered (`acrossOutlines`): each is tried for room for its bridge, and few have it. */
+const ACROSS_OFFERED = 12;
 
 /** Weight of the square of how far, in bonds, a bridge's two ends miss the span of the bridge laid as a zigzag (`acrossOutlines`). */
 const SPAN = 1;
@@ -359,26 +362,26 @@ export function acrossOutlines(mol: Molecule, across: Across, rings: readonly (r
   const classes = ring.map((a) => classesAll[a]);
   let terms: OutlineTerms;
   if (cls === "peptide") {
-    const stiff = ring.map((a) => carbonylOut(mol, ring, a));
     const level = [...mol.residues.values()]
       .filter((r) => inRing.has(r.alpha) && ((!inRing.has(r.n) && r.previous >= 0) || (!inRing.has(r.carbonyl) && r.next >= 0)))
       .map((r) => ring.indexOf(r.alpha))
       .filter((i) => !ends.includes(i));
-    terms = { area: 1, aspect: 2, target: 0.55, symmetry: 0.5, classes, groups: groupsOf(mol, ring, near), crowd: CROWD, crowdLeast: CROWD_LEAST, tieBreak: { at: stiff, weight: CO_OUT }, stiff, level };
+    // (no outline set aside for a C=O into a pocket or for how its shape repeats: the room for the bridge chooses among them)
+    terms = { area: 1, aspect: 2, target: 0.55, symmetry: 0.5, classes, groups: groupsOf(mol, ring, near), crowd: CROWD, crowdLeast: CROWD_LEAST, level };
   } else if (cls === "crown") terms = { area: 1, aspect: 0.5, target: 1, symmetry: 2, classes };
   else return null;
   let outlines: Outline[];
   if (n % 2) {
     // (an end never bends: its bridge leaves it along its bisector)
     const hinge = hingeCostFor(mol, ring, sides);
-    outlines = oddOutlines(n, costs, (i) => (ends.includes(i) ? Infinity : hinge(i)), terms, OFFERED);
+    outlines = oddOutlines(n, costs, (i) => (ends.includes(i) ? Infinity : hinge(i)), terms, ACROSS_OFFERED);
   } else {
     const pool = latticeOutlines(n, costs, terms.area, 40);
     // (those the same at each unit, all of them, each with its ends' place costed as the search does)
     const k = rotationOrder(classes);
     const placed = (o: Outline): Outline => ({ ...o, cost: o.cost + costs.place!(end, { x: o.pts[end].x - o.pts[0].x, y: o.pts[end].y - o.pts[0].y }) });
     for (const kk of [2, 3, 6]) if (k % kk === 0) pool.push(...symmetricOutlines(n, kk, costs, terms.area, Infinity).map(placed));
-    outlines = rerank(pool, terms, OFFERED);
+    outlines = rerank(pool, terms, ACROSS_OFFERED);
   }
   const kept = outlines.filter((o) => o.cost < HELD / 2);
   return kept.length ? kept.map((o) => o.pts) : null;

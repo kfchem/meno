@@ -29,10 +29,11 @@ import {
   type Point,
 } from "./geometry";
 import { drawnRegular, keepsDoubles, macrocycleKeeping, macrocycleShapes, type RingDouble } from "./macrocycle";
-import { isMetal, key, type Molecule, type RingSystem } from "./perceive";
+import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
-import { acrossOf, acrossOutlines, type Across } from "./ringClasses";
+import { acrossOf, acrossOutlines } from "./ringClasses";
+import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
 import { outlinesByClass } from "./ringClasses";
 
@@ -132,13 +133,13 @@ export function ringSystemVariants(mol: Molecule, sys: RingSystem): number {
 /**
  * Two rings of nine or more sharing a path, drawn as one ring and a bridge
  * across its inside (`acrossOf`): for each of the ring's outlines
- * (`acrossOutlines`) where the bridge can be laid across it, the ways of
- * laying it, each the places of the ring's atoms and the bridge's
- * (`acrossLaid`). An outline whose inside is too small for the bridge is
- * opened - drawn larger, a little at a time - until it fits; easing the
- * system after brings its bonds back to length (`placeRingSystem`). Null
- * where the system is not so drawn: no such pair, or no outline the bridge
- * can be laid across. Kept for the system.
+ * (`acrossOutlines`), the ways of laying the bridge inside it on the
+ * lattice, a few of the ring's bonds drawn longer where its inside is too
+ * small (`acrossStretched`) - each the places of the ring's atoms and the
+ * bridge's. Of all the outlines, only those whose ways draw the fewest
+ * bonds longer, the best few (`ACROSS_TRIED`), each with its best few ways
+ * (`BRIDGES_TRIED`). Null where the system is not so drawn: no such pair,
+ * or no outline the bridge can be laid across. Kept for the system.
  */
 function acrossDrawn(mol: Molecule, sys: RingSystem): Map<number, Point>[][] | null {
   if (acrossKept.has(sys)) return acrossKept.get(sys)!;
@@ -146,23 +147,21 @@ function acrossDrawn(mol: Molecule, sys: RingSystem): Map<number, Point>[][] | n
   const across = acrossOf(mol, rings);
   const outlines = across && acrossOutlines(mol, across, rings, fixedDoubles(mol, across.ring));
   const cis = chainCis(mol);
-  const ways = (outlines ?? [])
-    .map((shape) => {
-      const c = centroid(shape);
-      for (const k of OPENED) {
-        const laid = acrossLaid(across!, shape.map((p) => add(c, scale(sub(p, c), k))), cis);
-        if (laid.length) return laid;
-      }
-      return [];
-    })
-    .filter((laid) => laid.length);
-  const found = ways.length ? ways : null;
+  const ways = (outlines ?? []).map((shape) => acrossStretched(mol, across!, shape, rings, cis)).filter((w) => w.length);
+  const fewest = Math.min(...ways.map((w) => w[0].longer.length));
+  const kept = ways
+    .filter((w) => w[0].longer.length === fewest)
+    .sort((p, q) => p[0].cost - q[0].cost)
+    .slice(0, ACROSS_TRIED)
+    .map((w) => w.slice(0, BRIDGES_TRIED).map((way) => way.pos));
+  const found = kept.length ? kept : null;
   acrossKept.set(sys, found);
   return found;
 }
 
-/** How much larger a ring's outline is drawn, at most, where its bridge does not fit inside it as found (`acrossDrawn`). */
-const OPENED = [1, 1.15, 1.3, 1.45, 1.6];
+/** How many of a ring's outlines, and how many ways of laying its bridge across each, are each grown, the system that reads best kept (`acrossDrawn`). */
+const ACROSS_TRIED = 3;
+const BRIDGES_TRIED = 3;
 
 const acrossKept = new WeakMap<RingSystem, Map<number, Point>[][] | null>();
 
@@ -431,192 +430,15 @@ export function placeRingSystem(
     order.forEach((d, k) => d >= 0 && p.set(d, dir(start + k * metal.step)));
     return placeRest(p, new Set());
   }
-  // (each eased: an outline opened for its bridge comes back round, and a
-  // ring fused on the bridge - amanitin's indole - is given room the
-  // lattice has none for inside a ring, its branch points held, its
-  // unbranched atoms opening; then eased as any ring system is, which
-  // brings every bond back to its length)
+  // (the ring and its bridge as laid, every angle and direction there kept and only the bonds drawn longer long: no easing, which
+  // would round the ring - what is fused on the bridge, amanitin's indole, placed on it as any fused ring is)
   if (laid.length)
     return bestOf(
       mol,
       sys,
-      laid.map((p) => {
-        const q = placeRest(p, new Set(placedRing));
-        const { shaped, misfit } = shapesOf(mol, sys, q);
-        easeRings(mol, sys, q, shaped, misfit, { ...ACROSS_EASED, spans: branchSpans(mol, sys, shaped) });
-        easeRings(mol, sys, q, shaped, misfit);
-        return q;
-      }),
+      laid.map((p) => placeRest(p, new Set(placedRing))),
     );
   return placeRest(pos, placedRing);
-}
-
-/** What a double bond given cis or trans and drawn the other way round costs a bridge laid across a ring (`acrossLaid`). */
-const BRIDGE_HELD = 1000;
-
-/** How many ways of laying a bridge across a ring are each grown, the system that reads best kept (`acrossLaid`). */
-const BRIDGES_TRIED = 3;
-
-/**
- * How a ring and the bridge across it are first eased (`placeRingSystem`): two atoms not bonded kept 1.6 apart, near the 1.73 of a
- * zigzag's second neighbours (0.85 elsewhere: only none on another); a bond's length held ten times harder than elsewhere, so the
- * ring opens round rather than its bonds giving much; and the rounds that takes. Its branch points' angles are held too
- * (`branchSpans`).
- */
-const ACROSS_EASED = { apart: 1.6, stiff: 3, rounds: 1500 };
-
-/** How hard a branch point's angle is held, eased, against a bond's length (`branchSpans`): one all of whose bonds are single, one with a double bond. */
-const HELD_SINGLE = 3;
-const HELD_DOUBLE = 0.3;
-
-/**
- * A ring and the bridge across it (`acrossOf`): the ring in `shape`, its
- * atoms in ring order, and the bridge laid inside it as a chain between its
- * two ends, which point in. The chain is grown a bond along each end's
- * bisector and on, each next bond a sixth of a turn either way, and closed
- * by the one atom a bond from both halves: on the lattice where the ends
- * stand so that it can be, its angles giving at that atom and its two
- * neighbours where not. Of all those wholly inside the ring, no atom on
- * another, the best few (`BRIDGES_TRIED`): its double bonds as given, then
- * whose angles miss 120 degrees least and that keep clearest of the ring
- * and of themselves. Each is the ring's and the bridge's places; none
- * where no chain is inside the ring.
- */
-function acrossLaid(across: Across, shape: readonly Point[], cis: ChainCis): Map<number, Point>[] {
-  const { ring, bridge } = across;
-  const n = ring.length;
-  const m = bridge.length - 1;
-  if (m < 2) return [];
-  const at = new Map(ring.map((a, i) => [a, shape[i]] as const));
-  const sixth = Math.PI / 3;
-  const ideal = (2 * Math.PI) / 3;
-  const neighboursOf = (end: number) => {
-    const k = ring.indexOf(end);
-    return [shape[(k - 1 + n) % n], shape[(k + 1) % n]];
-  };
-  // (the way into the ring from an end, along its corner's bisector)
-  const inward = (end: number): Point => {
-    const e = at.get(end)!;
-    const [u, v] = neighboursOf(end).map((p) => norm(sub(p, e)));
-    const s = add(u, v);
-    const d = len(s) > 1e-6 ? scale(norm(s), -1) : { x: -u.y, y: u.x };
-    return insidePolygon(add(e, scale(d, 0.25)), shape) ? d : scale(d, -1);
-  };
-  // (every chain of k atoms from `from`, its first bond along d, each next turned a sixth either way)
-  const grown = (from: Point, d: Point, k: number): Point[][] => {
-    let chains: { pts: Point[]; d: Point }[] = [{ pts: [], d }];
-    for (let j = 0; j < k; j++) {
-      chains = chains.flatMap(({ pts, d: dj }) => {
-        const last = pts.length ? pts[pts.length - 1] : from;
-        const turns = j === 0 ? [dj] : [rotateBy(dj, sixth), rotateBy(dj, -sixth)];
-        return turns.map((t) => ({ pts: [...pts, add(last, t)], d: t }));
-      });
-    }
-    return chains.map((c) => c.pts);
-  };
-  const angle = (p: Point, o: Point, q: Point) => {
-    const u = sub(p, o);
-    const v = sub(q, o);
-    return Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (len(u) * len(v) || 1))));
-  };
-  const a = at.get(bridge[0])!;
-  const b = at.get(bridge[m])!;
-  const found: { chain: Point[]; cost: number }[] = [];
-  for (let k1 = 0; k1 <= m - 2; k1++) {
-    const fromA = grown(a, inward(bridge[0]), k1);
-    const fromB = grown(b, inward(bridge[m]), m - 2 - k1);
-    for (const half of fromA) {
-      const x = half.length ? half[half.length - 1] : a;
-      for (const other of fromB) {
-        const y = other.length ? other[other.length - 1] : b;
-        // (the atom closing it, a bond from both)
-        for (const apex of apexOf(x, y)) {
-          const chain = [a, ...half, apex, ...[...other].reverse(), b];
-          const inner = chain.slice(1, -1);
-          if (!inner.every((p) => insidePolygon(p, shape))) continue;
-          // no atom on another: none nearer than 0.6 to an atom it is not bonded to
-          let cost = 0;
-          let apart = true;
-          inner.forEach((p, j) => {
-            for (let i = 0; i < n; i++) {
-              if ((j === 0 && shape[i] === a) || (j === inner.length - 1 && shape[i] === b)) continue;
-              const dd = dist(p, shape[i]);
-              if (dd < 0.6) apart = false;
-              else if (dd < 1.5) cost += 2 * (1.5 - dd);
-            }
-            for (let i = j + 2; i < inner.length; i++) {
-              const dd = dist(p, inner[i]);
-              if (dd < 0.6) apart = false;
-              else if (dd < 1.5) cost += 2 * (1.5 - dd);
-            }
-          });
-          if (!apart) continue;
-          // its angles, and its ends' against the ring
-          for (let j = 1; j < m; j++) cost += 10 * (angle(chain[j - 1], chain[j], chain[j + 1]) - ideal) ** 2;
-          for (const [e, next] of [
-            [a, chain[1]],
-            [b, chain[m - 1]],
-          ] as const) {
-            const end = e === a ? bridge[0] : bridge[m];
-            for (const r of neighboursOf(end)) cost += 10 * (angle(r, e, next) - ideal) ** 2;
-          }
-          // its double bonds as given
-          for (let j = 1; j + 2 <= m; j++) {
-            const wanted = cis(bridge[j - 1], bridge[j], bridge[j + 1], bridge[j + 2]);
-            if (wanted == null) continue;
-            const sideOf = (p: Point) => Math.sign(cross(sub(chain[j + 1], chain[j]), sub(p, chain[j])));
-            if ((sideOf(chain[j - 1]) === sideOf(chain[j + 2])) !== wanted) cost += BRIDGE_HELD;
-          }
-          found.push({ chain, cost });
-        }
-      }
-    }
-  }
-  // (the best few, each once: the same chain is grown from either end)
-  found.sort((p, q) => p.cost - q.cost);
-  const kept: Point[][] = [];
-  for (const { chain } of found) {
-    if (kept.some((c) => c.every((p, j) => dist(p, chain[j]) < 1e-6))) continue;
-    kept.push(chain);
-    if (kept.length === BRIDGES_TRIED) break;
-  }
-  return kept.map((chain) => {
-    const placed = new Map(at);
-    bridge.forEach((v, j) => placed.set(v, chain[j]));
-    return placed;
-  });
-}
-
-/**
- * Each branch point of a ring system - an atom with three heavy neighbours
- * or more - held at 120 degrees between each two of its bonds in the
- * system, as the distance between their far ends, with a weight
- * (`easeRings`): where an easing opens a ring round, its unbranched atoms
- * open, not those that carry a group or a bridge. An atom all of whose
- * bonds are single held hardest - three bonds near a line there read as a
- * wrong or a lost configuration - one with a double bond, a C=O's carbon,
- * least: its three bonds read the same opened a little. Not within a ring
- * held to its own shape.
- */
-function branchSpans(mol: Molecule, sys: RingSystem, shaped: readonly number[][]): [number, number, number, number][] {
-  const inSys = new Set(sys.atoms);
-  const spans: [number, number, number, number][] = [];
-  const order = (a: number, b: number) => mol.bonds[mol.bondIndex.get(key(a, b))!].order;
-  for (const a of sys.atoms) {
-    if (mol.neighbours[a].filter((b) => mol.el[b] !== "H").length < 3) continue;
-    const own = shaped.find((r) => r.includes(a));
-    const single = mol.neighbours[a].every((b) => order(a, b) === 1);
-    const near = mol.neighbours[a].filter((b) => inSys.has(b));
-    for (let i = 0; i < near.length; i++)
-      for (let j = i + 1; j < near.length; j++) {
-        const [u, v] = [near[i], near[j]];
-        if (own && own.includes(u) && own.includes(v)) continue;
-        // (a bond out of a ring held to its shape: on its bisector, (360 - the ring's angle) / 2 from each of its bonds in the ring)
-        const t = own && (own.includes(u) || own.includes(v)) ? Math.PI - (Math.PI * (own.length - 2)) / own.length / 2 : (2 * Math.PI) / 3;
-        spans.push([u, v, 2 * Math.sin(t / 2), own || single ? HELD_SINGLE : HELD_DOUBLE]);
-      }
-  }
-  return spans;
 }
 
 /**
@@ -1392,19 +1214,12 @@ function shapesOf(mol: Molecule, sys: RingSystem, pos: Map<number, Point>) {
   return { shaped, misfit };
 }
 
-/**
- * What an easing holds besides its rings' shapes (`easeRings`): how far apart two atoms not bonded are kept; a bond's weight against
- * that; how many rounds; and spans - two atoms, the distance between them held, its weight against a bond's.
- */
-type Eased = { apart?: number; stiff?: number; rounds?: number; spans?: readonly (readonly [number, number, number, number])[] };
-
 function easeRings(
   mol: Molecule,
   sys: RingSystem,
   pos: Map<number, Point>,
   shaped: number[][],
   misfit: (r: number[]) => number,
-  { apart = 0.85, stiff = 0.3, rounds = 300, spans = [] }: Eased = {},
 ): void {
   const atoms = sys.atoms;
   const bonds: [number, number][] = [];
@@ -1416,11 +1231,7 @@ function easeRings(
   // geometry put them: the chelates' rings give round them)
   const hub = metalHub(mol, sys.rings.map((i) => mol.rings[i]));
   const held = new Set(hub ? [hub.at, ...hub.orders[0].filter((d) => d >= 0)] : []);
-  // (every two atoms not bonded, in order)
-  const pairs: [number, number][] = [];
-  for (let i = 0; i < atoms.length; i++)
-    for (let j = i + 1; j < atoms.length; j++) if (!mol.neighbours[atoms[i]].includes(atoms[j])) pairs.push([atoms[i], atoms[j]]);
-  for (let it = 0; it < rounds; it++) {
+  for (let it = 0; it < 300; it++) {
     const pull = new Map<number, { x: number; y: number; w: number }>();
     const add2 = (a: number, d: Point, w: number) => {
       const m = pull.get(a) ?? { x: 0, y: 0, w: 0 };
@@ -1437,23 +1248,21 @@ function easeRings(
       const d = sub(pos.get(b)!, pos.get(a)!);
       const l = len(d) || 1e-9;
       const f = (l - 1) / l / 2;
-      add2(a, scale(d, f), stiff);
-      add2(b, scale(d, -f), stiff);
+      add2(a, scale(d, f), 0.3);
+      add2(b, scale(d, -f), 0.3);
     }
-    for (const [a, b, l0, w] of spans) {
-      const d = sub(pos.get(b)!, pos.get(a)!);
-      const l = len(d) || 1e-9;
-      const f = (l - l0) / l / 2;
-      add2(a, scale(d, f), stiff * w);
-      add2(b, scale(d, -f), stiff * w);
-    }
-    for (const [a, b] of pairs) {
-      const d = sub(pos.get(b)!, pos.get(a)!);
-      const l = len(d);
-      if (l >= apart || l < 1e-9) continue;
-      const f = (l - apart) / l / 2;
-      add2(a, scale(d, f), 1);
-      add2(b, scale(d, -f), 1);
+    for (let i = 0; i < atoms.length; i++) {
+      for (let j = i + 1; j < atoms.length; j++) {
+        const a = atoms[i];
+        const b = atoms[j];
+        if (mol.neighbours[a].includes(b)) continue;
+        const d = sub(pos.get(b)!, pos.get(a)!);
+        const l = len(d);
+        if (l >= 0.85 || l < 1e-9) continue;
+        const f = (l - 0.85) / l / 2;
+        add2(a, scale(d, f), 1);
+        add2(b, scale(d, -f), 1);
+      }
     }
     for (const [a, m] of pull) {
       if (held.has(a)) continue;
