@@ -614,7 +614,9 @@ function placePiece(
       const a = byId.get(id)!;
       const i = formOf.get(id);
       const hs = i != null ? input.atoms[i].hs : 0;
-      return { el: isElementSymbol(a.el) ? a.el : "C", hs, ...(a.charge ? { charge: a.charge } : {}) };
+      // (an atom as a reader of elements reads it: a group held under a label - a typed Pr, propyl - laid as a carbon, never as the element)
+      const el = readAs(a);
+      return { el: isElementSymbol(el) ? el : "C", hs, ...(a.charge ? { charge: a.charge } : {}) };
     }),
     bonds: fragBonds,
   };
