@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import plexSans from "../../assets/fonts/IBMPlexSans-Regular.ttf?url";
 import plexSansJp from "../../assets/fonts/IBMPlexSansJP-Regular.ttf?url";
@@ -189,6 +189,41 @@ export function useLabelFontUrl(
       (own === "ready" ? s.urls[family] : s.urls[DEFAULT_LABEL_FAMILY]) ?? null
     );
   });
+}
+
+/**
+ * The files letters set in typefaces of their own - some of a words box's,
+ * as the chemist marked them - are drawn from, by the typeface's name: one
+ * that cannot be had, from the default typeface's, as it is placed. Only
+ * those known so far: a text with letters in one not yet known is left as
+ * it was until it is, so that no letter is drawn in one typeface and then
+ * jumps to another.
+ */
+export function useRunFontUrls(
+  families: readonly string[],
+): Readonly<Record<string, string>> {
+  const key = families.join("\n");
+  useEffect(() => {
+    if (!key) return;
+    for (const family of key.split("\n")) requestTypeface(family);
+    // (what one that cannot be had is drawn in)
+    requestTypeface(DEFAULT_LABEL_FAMILY);
+  }, [key]);
+  const known = useLabelFonts((s) => {
+    if (!key) return "";
+    const out: string[] = [];
+    for (const family of key.split("\n")) {
+      const own = s.state[family];
+      if (own === undefined || own === "loading") continue;
+      const url = own === "ready" ? s.urls[family] : s.urls[DEFAULT_LABEL_FAMILY];
+      if (url) out.push(`${family}\t${url}`);
+    }
+    return out.join("\n");
+  });
+  return useMemo(
+    () => Object.fromEntries(known ? known.split("\n").map((line) => line.split("\t")) : []),
+    [known],
+  );
 }
 
 let systemFamilies: Promise<string[]> | undefined;

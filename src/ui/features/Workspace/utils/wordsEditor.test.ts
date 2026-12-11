@@ -240,6 +240,48 @@ describe("letters set otherwise, and lists, as words are written", () => {
     expect(ed.marks()).toEqual([{ from: 4, to: 6, script: "sup" }]);
   });
 
+  it("set what is selected in another typeface - one step to undo - and, nothing selected, all of them", () => {
+    const ed = writing("Ph3P, reflux, 3 h");
+    ed.face = "IBM Plex Sans";
+    expect(ed.menuFace()).toBe("IBM Plex Sans");
+    // ("reflux" alone)
+    ed.sel = { anchor: 6, head: 12 };
+    ed.setFace("Arial");
+    expect(ed.marks()).toEqual([{ from: 6, to: 12, font: "Arial" }]);
+    expect(ed.menuFace()).toBe("Arial");
+    // (what is typed after it as the letter before)
+    ed.sel = caretAt(12);
+    ed.replaceSelection("ed");
+    expect(ed.marks()).toEqual([{ from: 6, to: 14, font: "Arial" }]);
+    // (nothing selected: all of them - in more than one, none ticked)
+    expect(ed.menuFace()).toBeNull();
+    ed.undo();
+    expect(ed.text).toBe("Ph3P, reflux, 3 h");
+    ed.undo();
+    expect(ed.marks()).toEqual([]);
+    ed.redo();
+    expect(ed.marks()).toEqual([{ from: 6, to: 12, font: "Arial" }]);
+    ed.sel = caretAt(3);
+    ed.setFace("Helvetica");
+    expect(ed.marks()).toEqual([{ from: 0, to: 17, font: "Helvetica" }]);
+    expect(ed.menuFace()).toBe("Helvetica");
+    // (in the words' own typeface again: in none of their own; and set as they are already, no step)
+    ed.setFace("IBM Plex Sans");
+    expect(ed.marks()).toEqual([]);
+    ed.setFace("IBM Plex Sans");
+    ed.undo();
+    expect(ed.marks()).toEqual([{ from: 0, to: 17, font: "Helvetica" }]);
+  });
+
+  it("type in a typeface asked for before there are any letters", () => {
+    const ed = writing("");
+    ed.face = "IBM Plex Sans";
+    ed.setFace("Arial");
+    expect(ed.menuFace()).toBe("Arial");
+    for (const k of "THF") ed.replaceSelection(k);
+    expect(ed.marks()).toEqual([{ from: 0, to: 3, font: "Arial" }]);
+  });
+
   it("keep their marks through what is written as it is meant", () => {
     const ed = writing("");
     ed.smart = () => true;

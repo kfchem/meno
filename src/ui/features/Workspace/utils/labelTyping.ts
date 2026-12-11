@@ -17,6 +17,7 @@ import type { Reading } from "../../../../lib/chem/smartLabel";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { EditorState } from "../store/types";
 import { wholeStructures } from "./menuScope";
+import { atomsTaken } from "./selection";
 
 type KeyLike = { key: string; code?: string; keyCode?: number; isComposing?: boolean };
 
@@ -145,14 +146,15 @@ export function labelBegunOn(
 /**
  * Where a letter typed begins a label with the selection `st` holds and the atom under the pointer `hovered` (`labelBegunOn`):
  * whole structures are the menu's own (`wholeStructures`, utils/menuScope), more than one atom or bond selected - an atom
- * selected by itself is one atom.
+ * selected by itself is one atom. A bond selected gives its two atoms the label (utils/selection `atomsTaken`).
  */
 export function labelBegunOnSelection(
   st: Pick<EditorState, "model" | "sel" | "selAnchor">,
   hovered: number | null,
   at: { x: number; y: number } | null,
 ): { id: number; atoms?: number[] } | null {
-  const selected = st.model.atoms.filter((a) => st.sel.atoms.has(a.id));
+  const taken = atomsTaken(st.model, st.sel);
+  const selected = st.model.atoms.filter((a) => taken.has(a.id));
   const whole = st.sel.atoms.size + st.sel.bonds.size > 1 && wholeStructures(st);
   return labelBegunOn(selected, hovered, at, st.selAnchor, whole);
 }

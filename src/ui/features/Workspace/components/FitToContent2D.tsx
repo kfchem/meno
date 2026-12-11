@@ -19,7 +19,7 @@ import { viewToShow } from "../utils/viewShow";
 import { opensWith } from "./openingFit";
 import { wordsSet } from "../../../../lib/chem/captions";
 import { pdfRoom } from "../../../../lib/pdf/layout";
-import { cornersOf } from "../utils/selection";
+import { atomsTaken, cornersOf } from "../utils/selection";
 import { sheetRoom } from "../utils/textSheets";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, shapeBounds } from "../../../../lib/chem/shapes";
@@ -208,7 +208,8 @@ export default function FitToContent2D({
     // and what is drawn round a selection past what it holds - its turn handle, port and 3D button - each as large on the page at
     // any zoom, so they take the same box on the page at the zoom a fit comes to (./selectionHandles)
     const picked = store.getState().selPictures;
-    const handles = selectionHandlesBox(model, store.getState().sel.atoms, picked.size, {
+    const { sel } = store.getState();
+    const handles = selectionHandlesBox(model, sel.atoms, picked.size, {
       molecules: molecules3d,
       sel3d: store.getState().sel3d,
       style: style3d,
@@ -217,7 +218,7 @@ export default function FitToContent2D({
       pictures: pictures.filter((p) => picked.has(p.id)),
       labels: laidOut ? labelReach(laidOut, la, opts) : undefined,
       eyeHeight,
-    });
+    }, atomsTaken(model, sel));
     if (handles) {
       bounds.min = { x: Math.min(bounds.min.x, handles.x0), y: Math.min(bounds.min.y, handles.y0) };
       bounds.max = { x: Math.max(bounds.max.x, handles.x1), y: Math.max(bounds.max.y, handles.y1) };

@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { labelSetOf, placeLabel, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
-import { needsFallback, useLabelFontUrl } from "../../../fonts/typefaces";
+import { needsFallback, useLabelFontUrl, useRunFontUrls } from "../../../fonts/typefaces";
 import { labelFont } from "../../../../lib/chem/labelFonts";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { drawnInk } from "./drawnInk";
@@ -162,6 +162,16 @@ const setIn = (opts: Parameters<typeof labelSetOf>[0], family: string | undefine
   return family ? { ...set, fontFamily: family } : set;
 };
 
+/** The typefaces of their own that runs of `items` are set in - some letters of words, marked so - each once, in order. */
+function runFamilies(items: readonly TextItem[]): string[] {
+  const out = new Set<string>();
+  for (const t of items) for (const r of t.runs ?? []) if (r.family) out.add(r.family);
+  return [...out].sort();
+}
+
+/** Whether every run of `t` set in a typeface of its own has its file known among `urls`: one not yet, left as it was until it is. */
+const runsKnown = (t: TextItem, urls: Readonly<Record<string, string>>) => !t.runs?.some((r) => r.family && !urls[r.family]);
+
 export function Texts2D(props: TextsProps) {
   // (drawn a few draw calls in all where they stand still and the renderer
   // takes float textures, troika's batch needs them - not one each: a page
@@ -192,6 +202,9 @@ function EachText2D({
   // (a letter no typeface of Meno's has drawn as a white square - as the layout measured it: lib/chem/labelFonts `STAND_IN`)
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
   const font = useLabelFontUrl(family, fallback);
+  // (and the files of the typefaces some of their letters are set in, those of their own)
+  const families = useMemo(() => runFamilies(items), [items]);
+  const runFonts = useRunFontUrls(families);
   // Once the font is in, the labels fade in (TAU.quick) rather than appear:
   // each label's own opacity brought up a frame at a time, not the labels
   // drawn again - a drawing can have thousands.
@@ -272,6 +285,8 @@ function EachText2D({
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
       const was = kept.get(t);
       if (was && was.key === key) return was.label;
+      // (letters in a typeface of their own not yet read: drawn once it is, not first in another)
+      if (!runsKnown(t, runFonts)) return null;
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const label = (
         <group key={key} name={key}>
@@ -280,7 +295,7 @@ function EachText2D({
             // (an italic run - the t of t-Bu - slanted about its baseline)
             <group key={`run-${k}`} position={[run.x, run.y, 0]} matrixAutoUpdate={!run.italic} matrix={run.italic ? slanted(run.x, run.y) : undefined}>
               <Text
-                font={font}
+                font={run.family ? runFonts[run.family] : font}
                 fontSize={run.size}
                 color={run.color ?? t.color ?? labelColor}
                 fillOpacity={fill}
@@ -294,7 +309,7 @@ function EachText2D({
                       { outlineWidth: BOLD, outlineColor: run.color ?? t.color ?? labelColor, outlineOpacity: fill }
                     : {})}
               >
-                {glyphs.shown(run.text)}
+                {(run.family ? labelFont(run.family) : glyphs).shown(run.text)}
                 {/* (its own material, not `material-*` props: an outlined text's material is two - its outline's
                     and its letters' - and those props went to neither, so a bold run was drawn tone mapped, darker) */}
                 <meshBasicMaterial side={THREE.DoubleSide} transparent toneMapped={false} depthTest={false} depthWrite={false} />
@@ -307,7 +322,7 @@ function EachText2D({
       return label;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf: what each is drawn by, as the texts are
-  }, [items, opts, own, labelZoom, labelColor, font, moved, shadow, renderOrder]);
+  }, [items, opts, own, labelZoom, labelColor, font, runFonts, moved, shadow, renderOrder]);
   if (font === null) return null;
   return <group ref={group}>{labels}</group>;
 }
@@ -323,6 +338,8 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
   const family = own ?? opts.fontFamily ?? "Arial";
   const fallback = useMemo(() => needsFallback(items.map((t) => t.text)), [items]);
   const font = useLabelFontUrl(family, fallback);
+  const families = useMemo(() => runFamilies(items), [items]);
+  const runFonts = useRunFontUrls(families);
   const seen = useRef<{ font: string | null; level: number }>({ font: null, level: 0 });
   if (seen.current.font !== font) seen.current = { font, level: fade ? 0 : 1 };
   // (one batch for a typeface and the order it is drawn in; made again as either changes)
@@ -351,20 +368,31 @@ function BatchedTexts2D({ texts: items, renderOrder = 30, fade = true, onDrawn, 
       const key = keyOf ? keyOf(t, i) : `txt-${i}`;
       keep.add(key);
       if (b.has(key, t)) return;
+      // (letters in a typeface of their own not yet read: what was drawn there kept until it is, not drawn first in another)
+      if (!runsKnown(t, runFonts)) return;
       // (one coming back: from naught, or from as far as it had faded)
       if (arriving?.has(key) && !b.holds(key) && !out.current.has(key)) out.current.set(key, 0);
       const fading = out.current.get(key);
       const fontWorld = labelZoom != null ? t.fontPx / Math.max(labelZoom, 1e-6) : t.fontPx;
       const runs: BatchRun[] = placeLabel(t, fontWorld, set)
         .filter((run) => !run.mark)
-        .map((run) => ({ text: glyphs.shown(run.text), x: run.x, y: run.y, size: run.size, color: run.color ?? t.color ?? labelColor, italic: !!run.italic, bold: !!run.bold }));
+        .map((run) => ({
+          text: (run.family ? labelFont(run.family) : glyphs).shown(run.text),
+          x: run.x,
+          y: run.y,
+          size: run.size,
+          color: run.color ?? t.color ?? labelColor,
+          italic: !!run.italic,
+          bold: !!run.bold,
+          ...(run.family ? { font: runFonts[run.family] } : {}),
+        }));
       const level = Math.min(seen.current.level, opacity?.current ?? 1);
       b.set(key, t, runs, fading != null ? Math.min(level, fadedOpacity(fading)) : level);
     });
     b.keepOnly(keep);
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyOf: what each is drawn by, as the texts are
-  }, [items, opts, own, labelZoom, labelColor, batch, invalidate]);
+  }, [items, opts, own, labelZoom, labelColor, batch, runFonts, invalidate]);
   // (told once every letter is set - after the batch has set them)
   useLayoutEffect(() => {
     const b = batch;

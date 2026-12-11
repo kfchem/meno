@@ -2,7 +2,7 @@ import { hiddenInStacks } from "../../utils/stacks";
 import { EditorState, type Sel, type SelFlow } from "../types";
 import { StoreApi } from "zustand";
 import { fragmentOf } from "../../chem/cleanUp";
-import { pathBetween } from "../../utils/selection";
+import { atomsTaken, pathBetween } from "../../utils/selection";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -44,13 +44,15 @@ export function selectionIsAtom(st: Parameters<typeof selectedOf>[0], id: number
 
 /**
  * Whether a drag of the atom `id` moves the selection: the atom is in it,
- * with anything else - another atom, or a picture, a shape, words, a
- * molecule in 3D. (Until 2026-10-13 only other atoms counted: an atom
+ * or is an end of a bond in it, with anything else - another atom, or a
+ * picture, a shape, words, a molecule in 3D. (Until 2026-10-13 only other atoms counted: an atom
  * selected with a picture was dragged off alone.)
  */
-export function dragsSelection(st: Parameters<typeof selectedOf>[0], id: number): boolean {
-  if (!st.sel.atoms.has(id)) return false;
-  if (st.sel.atoms.size > 1) return true;
+export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: Pick<EditorState["model"], "bonds"> }, id: number): boolean {
+  // (an end of a bond selected is taken by its move, though not selected itself: utils/selection `atomsTaken`)
+  const taken = atomsTaken(st.model, st.sel);
+  if (!taken.has(id)) return false;
+  if (taken.size > 1) return true;
   return selectedOf({ ...st, sel: { atoms: new Set(), bonds: new Set() } }).any;
 }
 const noFlow = (): SelFlow => ({ sets: new Set(), steps: new Set() });
@@ -106,20 +108,18 @@ export function createSelectionSlice(set: SetState) {
         return { ...prev, sel: { atoms, bonds }, selAnchor: atoms.has(id) ? id : prev.selAnchor };
       }),
 
-    /** A bond added to the selection with its atoms, or taken out of it. */
+    /**
+     * A bond added to the selection, or taken out of it - the bond alone: its atoms are selected only where they are chosen too (the
+     * maintainer, 2026-12-11: docs/EDITOR-2D.md, *Selecting*). A move, a copy or a turn of it takes its two atoms (utils/selection
+     * `atomsTaken`).
+     */
     toggleBondSel: (id: number) =>
       set((prev: EditorState) => {
-        const bond = prev.model.bonds.find((b) => b.id === id);
-        if (!bond) return prev;
-        const atoms = new Set(prev.sel.atoms);
+        if (!prev.model.bonds.some((b) => b.id === id)) return prev;
         const bonds = new Set(prev.sel.bonds);
         if (bonds.has(id)) bonds.delete(id);
-        else {
-          bonds.add(id);
-          atoms.add(bond.a);
-          atoms.add(bond.b);
-        }
-        return { ...prev, sel: { atoms, bonds } };
+        else bonds.add(id);
+        return { ...prev, sel: { atoms: prev.sel.atoms, bonds } };
       }),
 
     /** Everything along the bonds from the last atom chosen to this one, added (Shift and a click). */
@@ -195,7 +195,8 @@ export function createSelectionSlice(set: SetState) {
             return prev.model.atoms.some((a) => a.id === id) ? { ...prev, ...cleared, sel: { atoms: one, bonds: new Set<number>() }, selAnchor: id } : prev;
           case "bond": {
             const b = prev.model.bonds.find((x) => x.id === id);
-            return b ? { ...prev, ...cleared, sel: { atoms: new Set([b.a, b.b]), bonds: one }, selAnchor: b.a } : prev;
+            // (the bond alone, its atoms not with it; a Shift+click's path starts from its first atom)
+            return b ? { ...prev, ...cleared, sel: { atoms: new Set<number>(), bonds: one }, selAnchor: b.a } : prev;
           }
           case "molecule3d":
             return { ...prev, ...cleared, sel3d: one };

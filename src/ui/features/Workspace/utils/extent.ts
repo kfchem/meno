@@ -26,7 +26,7 @@ import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { style3dOf } from "../style3dOf";
 import type { EditorState } from "../store/types";
 import { lookOf, poseOf, seenBounds, solidOf } from "./molecule3d";
-import { cornersOf } from "./selection";
+import { atomsTaken, cornersOf } from "./selection";
 import { sheetRoom } from "./textSheets";
 import { selectionScheme } from "./selectionScheme";
 import { boxOf } from "../presenting/slides";
@@ -50,8 +50,9 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     b.y1 = Math.max(b.y1, y1);
   };
   const opts = editorLayoutOptions(style);
-  // the structures selected, with what their labels reach
-  const atoms = st.model.atoms.filter((a) => st.sel.atoms.has(a.id));
+  // the structures selected, with what their labels reach - a bond selected by its two atoms (utils/selection `atomsTaken`)
+  const taken = atomsTaken(st.model, st.sel);
+  const atoms = st.model.atoms.filter((a) => taken.has(a.id));
   if (atoms.length) {
     const index = new Map<number, number>();
     const la: LAtom[] = atoms.map((a, i) => {
@@ -66,7 +67,7 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     take(r.min.x, r.min.y, r.max.x, r.max.y);
   }
   // the arrows, "+" signs and words among them, and those selected for themselves
-  const among = selectionScheme(st);
+  const among = selectionScheme(st, taken);
   for (const a of among.arrows) {
     const b = arrowBox(a);
     take(b.x0, b.y0, b.x1, b.y1);
@@ -136,7 +137,8 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
   const opts = editorLayoutOptions(style);
   const pad = opts.fontPx * 0.45;
   // the structures not selected: each its own, its atoms joined by their bonds
-  const free = st.model.atoms.filter((a) => !st.sel.atoms.has(a.id));
+  const moving = atomsTaken(st.model, st.sel);
+  const free = st.model.atoms.filter((a) => !moving.has(a.id));
   if (free.length) {
     const root = new Map(free.map((a) => [a.id, a.id]));
     const find = (id: number): number => {
@@ -156,7 +158,7 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
     out.push(...boxes.values());
   }
   // the arrows, "+" signs and words not among what is selected, nor selected themselves
-  const among = selectionScheme(st);
+  const among = selectionScheme(st, moving);
   const taken = (xs: readonly { id: number }[], id: number) => xs.some((x) => x.id === id);
   for (const a of st.arrows) {
     if (taken(among.arrows, a.id) || a.id === leave?.arrow) continue;

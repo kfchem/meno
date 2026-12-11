@@ -215,7 +215,7 @@ export const PART_IN_PERSPECTIVE = "This part is drawn in perspective and stays 
 /**
  * The atoms of `structure` (ids) the selection makes a part of (docs/LAYOUT-2D.md, *A part between fixed neighbours*): its selected
  * atoms and the two ends of each selected bond, widened to whole ring systems - or null where the structure is cleaned whole: where
- * one atom or one bond of it is selected (a bond with its two ends is one), none, or where the part widened takes in all of it. The
+ * one atom or one bond of it is selected (a bond alone, or with its two ends, is one), none, or where the part widened takes in all of it. The
  * rings are the core's (lib/chem/perception/facts), of the structure's own bonds.
  */
 export function partSelected(model: Model, structure: ReadonlySet<number>, atoms: Iterable<number>, bonds: Iterable<number>): number[] | null {
