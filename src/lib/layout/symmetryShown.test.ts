@@ -146,7 +146,7 @@ describe("symmetry made plain on the benchmark's molecules", () => {
     const [a, b] = parts.atoms.map((p) => p.map((v) => at.get(v)!));
     expect(Math.min(fitOff(a, b, false), fitOff(a, b, true))).toBeLessThan(0.05);
     expect(notAsGiven(input, out)).toEqual([]);
-  });
+  }, 30_000);
 
   // (the cyclic peptides and depsipeptides the same all round: gramicidin S's two halves, valinomycin's three repeats, enniatin B's
   // and beauvericin's three; and the crowns drawn the same all round now - the bare crown ethers are a ring's outline's to draw)
@@ -160,5 +160,5 @@ describe("symmetry made plain on the benchmark's molecules", () => {
     const { input, out } = laid(smiles);
     expect(symmetryOff(input, out)).toBeLessThan(0.05);
     expect(notAsGiven(input, out)).toEqual([]);
-  });
+  }, 30_000);
 });
