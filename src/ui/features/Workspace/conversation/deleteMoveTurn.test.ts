@@ -332,6 +332,9 @@ describe("the card's words for a turn's changes", () => {
     expect(changesCounted(was, moved)).toBe("Moved a structure, as one undo step.");
     const relabelled = { ...was, model: { ...was.model, atoms: was.model.atoms.map((a) => (a.id === 3 ? { ...a, el: "N" } : a)), bonds: was.model.bonds.map((b) => (b.id === 4 ? { ...b, order: 2 as const } : b)) } };
     expect(changesCounted(was, relabelled)).toBe("Changed an atom and a bond, as one undo step.");
+    // (two things done: said as two, joined as words are)
+    const movedLess = { ...moved, model: { ...moved.model, atoms: moved.model.atoms.filter((a) => a.id !== 3), bonds: moved.model.bonds.filter((b) => b.id !== 5) } };
+    expect(changesCounted(was, movedLess)).toBe("Moved a structure and removed an atom, as one undo step.");
     expect(changesCounted(was, was)).toBe("Changed the page, as one undo step.");
   });
 });

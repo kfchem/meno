@@ -20,6 +20,7 @@ import { refPageOf } from "../utils/relations";
 import { Bonds2D } from "./Bonds2D";
 import { DrawnLayoutContext, useDrawnLayout } from "./drawnLayoutContext";
 import JoinCaps2D from "./JoinCaps2D";
+import { fadeLetters } from "./labelFade";
 import { Texts2D, WholeTexts2D } from "./Labels2D";
 import Wedges2D from "./Wedges2D";
 
@@ -144,7 +145,8 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
     level.current = going ? going.from * (1 - eased(EASE_LEAVE, t)) : 1 + (FAINT - 1) * eased(EASE, t);
     // (each of its inks as strong as that: the drawing's own thinning of a line kept - components/drawnInk)
     group.current.traverse((o) => {
-      if ("fillOpacity" in o) return;
+      // (a label drawn one by one, where the renderer batches none: its letters as strong - those batched are told by `opacity`)
+      if ("fillOpacity" in o) return fadeLetters(o, level.current);
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
       if (!m || Array.isArray(m)) return;
       const was = m.userData.inkWas as { opacity: number; transparent: boolean } | undefined;
@@ -168,7 +170,7 @@ function GonePart({ shown, still }: { shown: Shown; still: Still }) {
         <JoinCaps2D />
         <Wedges2D />
         <Suspense fallback={null}>
-          <Texts2D texts={value.drawn.layout.texts} moved fade={false} opacity={level} />
+          <Texts2D texts={value.drawn.layout.texts} fade={false} opacity={level} />
           {value.words.map(({ c, items }) => (
             <group key={c.id} position={[c.x, c.y, 0]}>
               <WholeTexts2D texts={items} family={c.font} opacity={level} />

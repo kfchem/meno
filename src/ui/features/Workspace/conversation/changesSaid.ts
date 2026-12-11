@@ -198,6 +198,6 @@ export function changesCounted(was: Page, now: Page): string {
     ...(how.over ? [`turned ${counted(how.over, "structure", "structures")} over`] : []),
     ...(removed.length ? [`removed ${listed(removed)}`] : []),
   ];
-  const said = clauses.length ? clauses.join(", ") : "changed the page";
+  const said = clauses.length ? listed(clauses) : "changed the page";
   return `${said[0].toUpperCase()}${said.slice(1)}, as one undo step.`;
 }
