@@ -148,6 +148,9 @@ Listings first, and a thing in full only when asked for.
 - a substructure, by Meno's own matcher (WORKFLOWS-FOUNDATION.md, *Whether one structure holds another*). A search that stops at its limit says it could not tell, never "not found".
 - Similarity, properties, searches in 3D and SMARTS queries come in stage 2.
 
+**To ask** - where it may read:
+- `ask`: a question put to the person by one structure in scope, answered by the atom they pick in it, by the name `read` and `put_structure` give it - or none. The person picks, never the tool.
+
 **To change**
 - Place a structure, from SMILES or from Meno's plain data, inside the frame and clear of what is there; place an arrow, a plus or a text sheet.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
@@ -161,7 +164,7 @@ Listings first, and a thing in full only when asked for.
   - raw outputs and wavefunctions kept: disk use;
   - anything that picks atoms by number;
   - a switch the person has not asked about: it stays at its default.
-- **Never reachable from any tool:** running, stopping or adopting a step's jobs; letting an undo through; a plugin's set-up or download; Settings; choosing atoms; folders; opening files.
+- **Never reachable from any tool:** running, stopping or adopting a step's jobs; letting an undo through; a plugin's set-up or download; Settings; choosing atoms (`ask` puts the choice to the person); folders; opening files.
 
 ## Changes as one step, with who made them
 
@@ -273,6 +276,7 @@ with its key.
   - a thing outside the frame is *no such object*, and in nothing sent; moved in, it is read on the next call;
   - the frame moved alone leaves the page as it was, and what lies inside changes with it;
   - both searches find only what lies inside;
+  - `put_structure` names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step asks the person;
   - on a page of a conformer and transition-state search:
@@ -444,6 +448,42 @@ Each structure is read as a record's key reads it (`structureInputOf` in
 O-H...O=C, is no bond of it. So an enol drawn with its hydrogen bond is the
 compound its SMILES names, and holds no O-O bond.
 
+### A question answered by a pick
+
+`ask` (`conversation/ask`), given where the conversation may read, puts a
+question to the person by one structure in scope -
+`{"id": "structure:12", "question": "..."}`, the structure named by any of
+its atoms, as `read` takes one - and gives back the atom they pick:
+`{"atom": "atom:14", "el": "O"}`, by the name `read` and `put_structure`
+give it, or `{"atom": null}` where they pick none. Choosing atoms stays the
+person's click: no tool picks one, and `ask` only asks.
+
+- **On the page**, a card stands above the structure, its left at the
+  structure's left, saying the question and, quiet, *Pick an atom*; the
+  structure is lit as a whole structure pointed at is (LOOK.md,
+  *Highlights*). Where it is not in view, the view eases to it. The card
+  and the light come and go eased, and grow and shrink with the page.
+- **A click on one of its atoms** answers with that atom, and the card
+  goes. The click is the question's alone: nothing is selected, nothing
+  dragged, nothing opened by a double-click, and nothing of it is a step of
+  the drawing's history or a change to the file.
+- **Escape** answers none, wherever the keys are - the message box just
+  sent from, too - but while a word is being composed; a field typed in
+  hears it as well. *Stop* answers none, and the turn stops. A structure
+  taken away while it is asked about (undone, deleted) answers none.
+- **One question at a time.** Another, while one waits, is told the person
+  has a question before them already.
+- **Refused**: a structure outside the frame (`There is no such object`),
+  a thing that is not a structure, a question empty or over 300
+  characters, and a conversation that may not read. An atom picked is read
+  on the page as it is then: one moved out of the frame since is no
+  answer.
+- The turn waits on the person: their pick is its next tool answer, sent
+  with the next request.
+- **A program outside Meno** reaches `ask` through the *outside entrance*
+  plugin's pass-through once that entrance is built; until then `ask` is
+  the in-app conversation's.
+
 ### The tools that change (2026-11-05)
 
 Given only where the person has let the conversation propose changes
@@ -458,7 +498,9 @@ Given only where the person has let the conversation propose changes
   SMILES writes on an atom in brackets are checked against those the page
   counts there, as it counts them on any drawing: where they are the same
   ([PH](=O)(O)O's one H on its P(V)) the atom is drawn as any other; where
-  they are not ([NH3] on a metal) the atom keeps them as its valence;
+  they are not ([NH3] on a metal) the atom keeps them as its valence. Its
+  answer names the structure and each of its atoms, in the order the SMILES
+  writes them: what `ask` and `read` name them by;
 - `put_arrow`, `put_plus` and `put_text` likewise;
 - `add_step` adds a step, with Settings' defaults, of a kind its doer fills,
   in the frame's room, or is refused likewise;
