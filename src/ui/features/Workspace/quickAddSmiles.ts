@@ -66,16 +66,19 @@ export function fieldRows(readings: readonly Reading[], lookable: boolean): { of
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
 
-/** What Enter does in the field: draws one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "found" | "look up" | "named" | "smiles";
+/** What Enter does in the field: draws a ring of the size typed, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "ring" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
  * found by a lookup on show or not. A lookup is sent only where its row is
  * the one chosen: never by typing, and never in place of a reading - which
- * comes first, chosen till another is.
+ * comes first, chosen till another is. A ring's size typed (`ring`: the
+ * text a whole number alone, utils/ringBySize `ringSizeTyped`) draws that
+ * ring, and nothing else is offered for it.
  */
-export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean): EnterDoes {
+export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, ring = false): EnterDoes {
+  if (ring) return "ring";
   if (several) return "found";
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
@@ -115,6 +118,9 @@ export function readingParts(r: Reading): { head: string; headIsFormula: boolean
   const head = named ?? (r.as === "label" ? r.label : r.formula);
   return { head, headIsFormula: named === null, formula: r.as === "label" && !r.name && sameFormula(r.label, r.formula) ? null : r.formula };
 }
+
+/** What the SMILES field says a ring's size typed draws (utils/ringBySize `ringSizeTyped`). */
+export const ringSaid = (n: number): string => `${n}-membered ring`;
 
 /** What a reading under the SMILES field shows, as words: its name for assistive technology (`readingParts`). */
 export function readingSaid(r: Reading): string {
