@@ -151,7 +151,11 @@ source of its measures):
   (`Molecule3DView`).
 - **What a conversation changed in place**, its changes waiting to be kept:
   the selection's discs and bands, under the selection's own
-  (`ConversationLit2D`), till *Keep* or *Discard*.
+  (`ConversationLit2D`), till *Keep* or *Discard*; words it wrote, the
+  selection's shade behind them; a reaction arrow it changed, the light of
+  a selected one; an arrow between atoms or an electron arrow, the light
+  round its line it has under the pointer, without its handles - each
+  eased in and out.
 
 Never a rectangle, a ring or a colour of its own round a structure.
 

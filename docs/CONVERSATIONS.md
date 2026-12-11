@@ -181,8 +181,8 @@ or drawing rule of its own.
 | `search` | read | - |
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
-| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire` |
-| `change` | propose | `set`, `delete`, `move`, `turn` |
+| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `arrow between atoms`, `electron arrow`, `words` |
+| `change` | propose | `set`, `delete`, `move`, `turn`, `number` |
 
 A thing only the person does is refused as that - *Running is the person's
 click: ask them to run it* - never as a tool Meno does not have, where the
@@ -190,10 +190,15 @@ model could ask the person instead.
 
 **To read**
 - `list`: what lies inside, each thing as its name, its kind and a line of
-  what it is.
+  what it is - and what of it the person has selected, by name, where they
+  have selected any (`selected`). What is selected outside the frame is
+  never given, and no tool changes the selection.
 - `read`: one thing in full.
   - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write.
-  - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given.
+  - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, how they are drawn, its dashes and its colour, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given. Each atom's and bond's colour and highlight, where it has one.
+  - An arrow between atoms or an electron arrow by its own name: as its structure gives it, and where its middle lies - where words beside it go.
+  - A reaction arrow: its kind, heads and line as its menu names them, its tail and point, its words by name, and the structures at its tail and past its point.
+  - Words: what they say, where they lie, the arrow they go with or the structure they belong to, whether they are its compound's number, and their colour.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies.
   - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
   - A set: its rows that lie in scope, by name.
@@ -217,6 +222,7 @@ model could ask the person instead.
 - Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
 - Delete atoms, bonds, structures, reaction arrows, "+" signs, words and arrows between atoms (`change`'s `delete`); move structures or atoms (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
+- Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
@@ -470,8 +476,9 @@ read with its structure.
   - A molecule in 3D: its formula and atoms (up to 2000; past that, its counts alone), how many frames, its energies in hartrees, and its calculation (program, level, charge and multiplicity). Where it has imaginary frequencies, how many each frame has.
   - A text: its name and words, cut after 100,000 characters, saying so.
   - A PDF: its name and how many pages, and its compounds as Meno holds them now: each number a structure in its figures is set by, with the region of that figure and of the caption that gave the number, up to 200, saying how many more. It says whether they are from the whole PDF or the figures read so far. Nothing is read of the PDF to answer.
-  - An arrow: the words that go with it.
-  - Words on the page: their text.
+  - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*), its heads and line as its menu names them, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them.
+  - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
+  - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
   - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given.
   - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere.
 
@@ -586,9 +593,12 @@ Given only where the person has let the conversation propose changes
 - `put` a step (`"what": "step"`) adds a step, with Settings' defaults, of a
   kind its doer fills, in the frame's room, or is refused likewise;
 - `put` a wire (`"what": "wire"`) wires a set to a step, both in scope;
+- `put` an arrow between atoms, an electron arrow or words, and `change`'s
+  `number` (*Arrows, words, numbers and colours*, below);
 - `change`'s `set` sets one thing of one atom, bond or step in scope where
   it is - a step's options checked as its card checks them (*Changed in
-  place*, below).
+  place*, below) - or of a mark: a colour, an arrow's form, words written
+  anew.
 
 A tool never sets an option its plugin leaves to the person (`person` in
 its manifest), nor - until every plugin marks those - one of free text or
@@ -606,7 +616,9 @@ what was put down let a model sweep a strip of the page into its scope).
 step in the frame, named as `read` names it, and nothing else: no atom
 moves, no id changes, every other bond stays as it was. One thing at a
 time: `drawn` (with `narrow`), `order`, `label`, `charge`, `radical` or
-`options`, each on the kind of thing that has it.
+`options`, each on the kind of thing that has it - or a mark's `colour`,
+`highlight`, `kind`, `heads`, `head`, `line`, `dash` or `text` (*Arrows,
+words, numbers and colours*, below).
 
 - **A bond**, `{"command": "set", "id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}`:
   drawn as `read` says a bond is drawn - `plain`, `wedge`, `hashed wedge`,
@@ -737,14 +749,84 @@ one change set.
   its card (the model told the room there is); one that would not move or
   turn anything. The card says the first sentence only: no name, no form.
 
+### Arrows, words, numbers and colours
+
+What a chemist draws on a scheme besides its structures, a conversation
+draws through the same calls (`conversation/marks`): the person's own menu,
+card or typing ends in each. A drawn mark holds no meaning of its own: an
+arrow between atoms says nothing by itself, and Meno gives it none. What it
+means is in the chemist's words beside it, if anywhere.
+
+- **An arrow between atoms**, `{"what": "arrow between atoms", "from":
+  "atom:3", "to": "atom:11"}`: between two atoms in scope, or the H's an
+  atom's label writes where it writes them (`atom:3/h`, as `read` gives
+  them) - as the person ends one on the H of an OH. An H written nowhere is
+  drawn first: *No H is written there to end on: draw the H first*. Its
+  answer gives its name and where its middle lies. Its ends are its atoms
+  by name: moved, cleaned up or turned, it still ties them.
+- **An electron arrow**, `{"what": "electron arrow", "from": "bond:7",
+  "to": "atom:3"}`: from and to an atom, a bond, or the gap between two
+  atoms where a bond forms (`gap:3-9`), its head full, as one is first
+  drawn, or a fishhook (`"head": "fishhook"`).
+- **Words**, `{"what": "words", "text": "attack", "at": {"x": 12, "y": 8}}`:
+  near a place, at the nearest point there clear of every bond, label,
+  arrow and words; over or under a reaction arrow, as words typed by it go
+  (`"over": "arrow:2"`); under a structure as its own, as *Add text* puts
+  them (`"of": "structure:12"`); or, none of these, where there is room.
+  Always inside the frame, never under its card. Words stand apart from an
+  arrow they stand by: an arrow deleted, cut or dragged alone leaves them.
+- **Number compounds**, `{"command": "number", "id": "arrow:2"}`: the
+  scheme of the reaction arrow named - it and every arrow joined to it by a
+  compound they share - numbered in reading order, as the arrow's menu
+  numbers it: A + B, an arrow, C read 1, 2, 3. `"from"` starts at another
+  number; numbers there already are written anew in place. Refused where
+  the scheme reaches past the frame, where a number would not fit in it,
+  and where it is numbered so already.
+- **A colour**, `{"command": "set", "id": "atom:3", "colour": "#317689"}`
+  (`"none"` takes it away): of one atom, one bond, a whole structure, an
+  arrow of any kind or words, as the colour card colours them. A
+  **highlight** likewise, of an atom, a bond or a structure. The
+  workspace's style is never changed: its colours, lines and type are the
+  person's alone.
+- **An arrow's form**, by the words of its menu: a reaction arrow's
+  `kind` (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no
+  reaction*), its `heads` (*at the end*, *at both ends*; an equilibrium's
+  *half*, *full*), its `line` (*thin*, *regular*, *thick*) and `dash`; an
+  arrow between atoms' `heads` (*at both ends*, *at the first end*, *at the
+  second end*, *none*), `head` (*open*, *filled*) and `dash`; an electron
+  arrow's `head` (*full*, *fishhook*).
+- **Words written anew**, `{"command": "set", "id": "caption:4", "text":
+  "LDA, THF"}`, as the person types them in place.
+- **Refused in plain words**, and nothing changed: a name not in the frame
+  (*There is no such object*); a thing that does not take what is set on it
+  (a line on an arrow between atoms); heads an arrow of its kind does not
+  have; a colour not written as #rrggbb; anything already so. The card says
+  the first sentence only.
+- **Lit till kept or discarded.** Each arrow and words put or changed is
+  lit as a selected one is, eased in and out, with the turn's other
+  changes; *Keep* lets the light go, *Discard* takes them all back as one
+  undo step. The card counts them as what they are: *Put down an arrow
+  between atoms and words*, *Coloured an atom*, *Changed an arrow*.
+
+How it is used: the chemist asks, in a frame round ethanol and
+acetaldehyde, for an arrow from the OH oxygen to the carbonyl carbon with
+*attack* written beside it. The conversation reads the two structures,
+puts an arrow between atoms from `atom:3` to `atom:7`, and puts the words
+near the middle its answer gave. Both are lit; the card says *Put down an
+arrow between atoms and words, as one undo step*. Kept, the arrow can be
+deleted alone: the words stay. Asked to number the compounds, then to
+colour the nitrogen blue, it numbers the scheme 1, 2, 3 under its
+structures and colours the one atom, each lit till kept.
+
 ### Keep and Discard
 
 What a turn changed waits for the chemist, shown on the page and counted
 on its card:
 
 - **Lit.** What a command changed or put - a bond and its atoms set anew, a
-  structure put, moved or turned - is lit under the drawing in the
-  selection's shade as it is made (docs/LOOK.md, *Highlights*), eased in.
+  structure put, moved or turned, words, an arrow of any kind - is lit
+  under the drawing in the selection's shade as it is made (docs/LOOK.md,
+  *Highlights*), eased in.
 - **Deleted, drawn faint.** What it deleted - atoms, bonds and their
   labels, reaction arrows, "+" signs, words, arrows between atoms - stays
   drawn where it stood, faint, eased from as it stood to faint as it goes
@@ -752,7 +834,8 @@ on its card:
 - **Counted in words.** The card's waiting line counts what the turn did by
   what each thing is, never by name, never by how it was made: *Removed 3
   atoms and an arrow between atoms*, *Moved a structure*, *Turned a
-  structure over*, *Changed an atom and a bond* - then *as one undo step*
+  structure over*, *Changed an atom and a bond*, *Coloured an atom* - then
+  *as one undo step*
   (`changesSaid.ts` `changesCounted`, from the page before the turn's first
   change and after its last).
 - *Keep* lets the light and the faint drawing go, eased out; *Discard*
