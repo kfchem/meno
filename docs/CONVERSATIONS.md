@@ -142,14 +142,23 @@ Listings first, and a thing in full only when asked for.
   - A set: its rows that lie in scope, by name.
   - A step: its kind, its doer, its options, and whether its last run was done or failed.
   - Never a job's folder or files, a whole log or output (they can be large, and some programs' outputs carry their licence text), an input file, a wavefunction kept, or anything of where Meno keeps its own.
+- `look`: the picture the person sees - Export's picture of what lies
+  inside, those things selected - with each atom's name drawn beside it
+  as its number where asked (`{"names": true}`), so that a picture and a
+  reading agree. Offered where the conversation may read and its model is
+  given pictures (*Looking at the frame*, as built).
 
 **To search** - Meno's judgements, so core:
 - the same compound, by Meno's identity (`identityKey`);
 - a substructure, by Meno's own matcher (WORKFLOWS-FOUNDATION.md, *Whether one structure holds another*). A search that stops at its limit says it could not tell, never "not found".
 - Similarity, properties, searches in 3D and SMARTS queries come in stage 2.
 
+**To ask** - where it may read:
+- `ask`: a question put to the person by one structure in scope, answered by the atom they pick in it, by the name `read` and `put_structure` give it - or none. The person picks, never the tool.
+
 **To change**
 - Place a structure, from SMILES or from Meno's plain data, inside the frame and clear of what is there; place an arrow, a plus or a text sheet.
+- Change one bond or one atom of a drawing where it is (`change`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - or an atom's label, written as the person types one. Nothing else moves, and every name stays.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
@@ -161,7 +170,7 @@ Listings first, and a thing in full only when asked for.
   - raw outputs and wavefunctions kept: disk use;
   - anything that picks atoms by number;
   - a switch the person has not asked about: it stays at its default.
-- **Never reachable from any tool:** running, stopping or adopting a step's jobs; letting an undo through; a plugin's set-up or download; Settings; choosing atoms; folders; opening files.
+- **Never reachable from any tool:** running, stopping or adopting a step's jobs; letting an undo through; a plugin's set-up or download; Settings; choosing atoms (`ask` puts the choice to the person); folders; opening files.
 
 ## Changes as one step, with who made them
 
@@ -224,6 +233,10 @@ nothing, and its card says why in one line.
 
 Each conversation has two rights, shown on its card: *may read* what lies
 inside, and *may propose changes*. A conversation with neither only talks.
+Looking at what lies inside - a picture of it, `look` - is reading it:
+*may read* covers it, as it covers `read`.
+Asking the person to pick an atom of a structure inside (`ask`) is under
+*may read* too: the person picks, and nothing changes.
 A new one may read, and may not propose changes until the person turns
 that on.
 In stage 1, running is no right a conversation can have. A right to run,
@@ -244,7 +257,9 @@ turn that reaches the limit stops and says so.
   A structure read by another of its atoms is logged under its own name. It also records where it went
   (the connection and its host, or the outside program) and when. The
   words sent are in the exchange, not the log; *Clear* empties both
-  together.
+  together. A picture sent has a line of its own under its request: its
+  size in pixels and bytes, and the things it shows, by name; its bytes
+  are not among the characters.
 - The card lists it. It says plainly that what was sent cannot be recalled,
   and that a thing moved out of the frame is not sent again but is not
   unsent. Not sent again means the exchange too: a tool's answer that gave
@@ -260,7 +275,8 @@ send log. A .meno shared carries them, so *Save as* warns of that once, saying w
 the file will hold: what was said, the model's words, and where they
 were sent.
 Deleting the object deletes them. Its connection is saved by name, never
-with its key.
+with its key. A picture a look made is not saved: the send log keeps its
+line, and the conversation, opened again, tells the model to look again.
 
 ## Tests
 
@@ -273,6 +289,7 @@ with its key.
   - a thing outside the frame is *no such object*, and in nothing sent; moved in, it is read on the next call;
   - the frame moved alone leaves the page as it was, and what lies inside changes with it;
   - both searches find only what lies inside;
+  - `put_structure` names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step asks the person;
   - on a page of a conformer and transition-state search:
@@ -444,6 +461,42 @@ Each structure is read as a record's key reads it (`structureInputOf` in
 O-H...O=C, is no bond of it. So an enol drawn with its hydrogen bond is the
 compound its SMILES names, and holds no O-O bond.
 
+### A question answered by a pick
+
+`ask` (`conversation/ask`), given where the conversation may read, puts a
+question to the person by one structure in scope -
+`{"id": "structure:12", "question": "..."}`, the structure named by any of
+its atoms, as `read` takes one - and gives back the atom they pick:
+`{"atom": "atom:14", "el": "O"}`, by the name `read` and `put_structure`
+give it, or `{"atom": null}` where they pick none. Choosing atoms stays the
+person's click: no tool picks one, and `ask` only asks.
+
+- **On the page**, a card stands above the structure, its left at the
+  structure's left, saying the question and, quiet, *Pick an atom*; the
+  structure is lit as a whole structure pointed at is (LOOK.md,
+  *Highlights*). Where it is not in view, the view eases to it. The card
+  and the light come and go eased, and grow and shrink with the page.
+- **A click on one of its atoms** answers with that atom, and the card
+  goes. The click is the question's alone: nothing is selected, nothing
+  dragged, nothing opened by a double-click, and nothing of it is a step of
+  the drawing's history or a change to the file.
+- **Escape** answers none, wherever the keys are - the message box just
+  sent from, too - but while a word is being composed; a field typed in
+  hears it as well. *Stop* answers none, and the turn stops. A structure
+  taken away while it is asked about (undone, deleted) answers none.
+- **One question at a time.** Another, while one waits, is told the person
+  has a question before them already.
+- **Refused**: a structure outside the frame (`There is no such object`),
+  a thing that is not a structure, a question empty or over 300
+  characters, and a conversation that may not read. An atom picked is read
+  on the page as it is then: one moved out of the frame since is no
+  answer.
+- The turn waits on the person: their pick is its next tool answer, sent
+  with the next request.
+- **A program outside Meno** reaches `ask` through the *outside entrance*
+  plugin's pass-through once that entrance is built; until then `ask` is
+  the in-app conversation's.
+
 ### The tools that change (2026-11-05)
 
 Given only where the person has let the conversation propose changes
@@ -458,12 +511,16 @@ Given only where the person has let the conversation propose changes
   SMILES writes on an atom in brackets are checked against those the page
   counts there, as it counts them on any drawing: where they are the same
   ([PH](=O)(O)O's one H on its P(V)) the atom is drawn as any other; where
-  they are not ([NH3] on a metal) the atom keeps them as its valence;
+  they are not ([NH3] on a metal) the atom keeps them as its valence. Its
+  answer names the structure and each of its atoms, in the order the SMILES
+  writes them: what `ask` and `read` name them by;
 - `put_arrow`, `put_plus` and `put_text` likewise;
 - `add_step` adds a step, with Settings' defaults, of a kind its doer fills,
   in the frame's room, or is refused likewise;
 - `wire` wires a set to a step, both in scope;
-- `set_options` sets a step's options, checked as its card checks them.
+- `set_options` sets a step's options, checked as its card checks them;
+- `change` changes one bond or one atom of a drawing in scope where it is
+  (*Changed in place*, below).
 
 A tool never sets an option its plugin leaves to the person (`person` in
 its manifest), nor - until every plugin marks those - one of free text or
@@ -474,6 +531,46 @@ set". Every id a change tool is given must lie in scope.
 is put down past it: what a conversation sees is never something it can
 widen by what it does (found in review, 2026-11-05 - a frame grown round
 what was put down let a model sweep a strip of the page into its scope).
+
+### Changed in place
+
+`change` (`conversation/change`) changes one bond or one atom of a drawing
+in the frame, named as `read` names it, and nothing else: no atom moves,
+no id changes, every other bond stays as it was.
+
+- **A bond**, `{"id": "bond:7", "drawn": "wedge", "narrow": "atom:2"}`:
+  drawn as `read` says a bond is drawn - `plain`, `wedge`, `hashed wedge`,
+  `wavy`, `bold`, `hashed`, `dashed` - through the page's own call, as the
+  bond's menu sets its kind. Only a single bond is drawn so: a wedge, hashes
+  or a wavy line say something of a single bond's end alone. A wedge is
+  narrow at the end named, which must be one of the bond's two atoms; not
+  named, where a wedge of that kind is already narrow, else where a wedge
+  freshly drawn there is (the end with more bonds). Its answer gives the
+  bond, how it is drawn and the wedge's narrow end; `read` then gives Meno's
+  R or S.
+- **An atom**, `{"id": "atom:12", "label": "NH2"}`: its label written as one
+  the person types is - an element with its H's, charge and mass number, a
+  group Meno knows, an Rgroup - in one step, under the same rules
+  (`writeLabel`, the call a label typed in place ends in). Letters Meno
+  reads as nothing, or a formula it refuses, are refused: a tool never
+  leaves an atom's chemistry as words.
+- **Refused, saying why**, and nothing changed: a bond or atom not in scope
+  (as every tool answers one: "There is no such object"); a bond that is
+  not a plain single bond; a narrow end that is not an end of the bond, or
+  given to a line that has none; a bond or label already drawn so; the H's
+  of a label (`atom:12/h`), whose atom's label is changed instead.
+- **Lit, kept or discarded.** What one turn changed in place - a bond and
+  its two atoms, an atom - is lit under the drawing while its changes wait - the selection's discs and bands, under
+  the selection's own (docs/LOOK.md, *Highlights*) -
+  and its changes, with the turn's others, are one change set: *Keep* lets
+  the light go; *Discard* takes all of them back, and the light with them;
+  undo takes the step back as it would any.
+
+How it is used: the chemist asks, in a frame round a drawing, for the OH
+at C2 to be drawn toward them. The conversation reads the drawing, changes
+`bond:8` to a wedge narrow at `atom:1`, and says C2 now reads R. The bond
+is lit; the card shows *Keep* and *Discard*. *Discard* (or undo) brings
+the plain bond back.
 
 ### A turn (2026-11-05)
 
@@ -613,3 +710,37 @@ key as it was given, and not one the plugin writes otherwise (a `/` a JSON
 writer gives as `\/`, say); what a plugin does with the key is its
 review's to check.
 
+### Looking at the frame
+
+**What it is.** `look` gives the model the picture the person sees of
+what lies inside the frame: the picture Export makes of those things
+selected - its structures, molecules in 3D, arrows, "+" signs and words -
+drawn on Export's own path (fileActions `seenDrawingSvg`), so that, its
+names left off, its SVG is Export's, byte for byte, and then drawn as a
+PNG as a copied picture is (picture `rasterized`), at the resolution
+Settings gives copied pictures, lowered so that no side passes 1600
+pixels (conversation/look). What lies inside that Export does not draw -
+a text sheet, a PDF, a picture on the page, a set, a step - is named in
+its answer as not drawn, to be read. What lies outside the frame is never
+in it, as in every tool.
+
+**Names.** Asked with `{"names": true}`, each atom's name is drawn beside
+it as its number - 12 for `atom:12`, the name `read` gives it - in Meno's
+own colour on a white halo, placed as R and S are: clear of the bonds,
+the labels and every text already drawn (chem/marks `atomNameItems`).
+Never in a picture the person takes.
+
+**Who may.** *May read* covers it. It is offered only through a
+connection whose model is given a picture as a picture: a model plugin
+whose manifest says `pictures: true` (PLUGINS.md, *Roles*), or the
+scripted test model made so. Through any other it is no tool, and no
+picture is ever sent to it.
+
+**Sent, logged, kept.** The picture is kept with the look's answer while
+the conversation is open, sent with it on the next go, and shown, as it
+was sent, under the look's line in the exchange. The send log gives it a
+line of its own under that request: *and a picture, W by H pixels (N
+KB)*, and what it shows. Once a thing it shows leaves the frame, the
+answer is withheld, its picture with it. It is never saved with the
+file; a look read back from one is sent as "not kept with the file: look
+again".

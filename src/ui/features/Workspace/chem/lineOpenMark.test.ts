@@ -2,7 +2,7 @@
 // line's own words - the sentence a structure read from a figure notes there - whether or not the structure holds a wedge or a double bond.
 import { describe, expect, it, vi } from "vitest";
 import * as drawn from "../../../../lib/layout/drawn";
-import { BOLD_BETWEEN, BOLD_TO_LARGE, BOLD_TWO, HASHED_BETWEEN, HASHED_TO_LARGE, HASHED_TWO, lineOpenSaid } from "../../../../lib/chem/perception/stereo/from2d";
+import { BOLD_BETWEEN, BOLD_TWO, HASHED_BETWEEN, HASHED_TWO, lineOpenSaid } from "../../../../lib/chem/perception/stereo/from2d";
 import type { FigureRead } from "../../../../lib/figure/read";
 import { structureOf } from "../../../../lib/figure/structure";
 import { layout2D } from "../../../../lib/layout/engine";
@@ -56,13 +56,13 @@ describe("a centre a line leaves open, in a structure with no wedge and no doubl
     expect(marked(page("CCC(C)(O)C#N", [[2, 3, "hashed"], [2, 4, "hashed"]]))).toEqual(new Map([[2, lineOpenSaid(HASHED_TWO)]]));
   });
 
-  // (1-cyclohexylethan-1-ol: a line to the cyclohexyl, a group of two other groups, does not say which end it belongs to)
-  it("a bold bond to a cyclohexyl: marked, the words for a group of that size", () => {
-    expect(marked(page("CC(O)C1CCCCC1", [[1, 3, "bold"]])).get(1)).toBe(lineOpenSaid(BOLD_TO_LARGE));
+  // (1-(4-methylcyclohexyl)ethan-1-ol: the ring's C1 is a stereocentre, cis or trans to the methyl, so the line may be either end's)
+  it("a bold bond to a 4-methylcyclohexyl: both ends marked, the words for two stereocentres", () => {
+    expect(marked(page("CC(O)C1CCC(C)CC1", [[1, 3, "bold"]]))).toEqual(new Map([[1, lineOpenSaid(BOLD_BETWEEN)], [3, lineOpenSaid(BOLD_BETWEEN)]]));
   });
 
-  it("a hashed line to a cyclohexyl: marked, the words for a group of that size", () => {
-    expect(marked(page("CC(O)C1CCCCC1", [[1, 3, "hashed"]])).get(1)).toBe(lineOpenSaid(HASHED_TO_LARGE));
+  it("a hashed line to a 4-methylcyclohexyl: both ends marked, the words for two stereocentres", () => {
+    expect(marked(page("CC(O)C1CCC(C)CC1", [[1, 3, "hashed"]]))).toEqual(new Map([[1, lineOpenSaid(HASHED_BETWEEN)], [3, lineOpenSaid(HASHED_BETWEEN)]]));
   });
 
   // (2-methylcyclohexan-1-ol: the bold bond to the methyl, an end group, is read as the solid wedge it stands for - C1 open, nothing
@@ -88,7 +88,7 @@ describe("a centre a line leaves open, in a structure with no wedge and no doubl
 
 describe("the figure's note and the page's mark", () => {
   it("say the same sentence of one drawing", () => {
-    const m = page("CC(O)C1CCCCC1", [[1, 3, "bold"]]);
+    const m = page("CC(O)C1CCC(C)CC1", [[1, 3, "bold"]]);
     // (the same drawing as a figure read: in points, y down, the OH labelled, the bold bond bold)
     const L = 20;
     const figure: FigureRead = {
@@ -98,7 +98,7 @@ describe("the figure's note and the page's mark", () => {
       left: { letters: [] },
     };
     const noted = structureOf(figure, figureLabels).atoms[1].unsure ?? [];
-    expect(noted).toEqual([lineOpenSaid(BOLD_TO_LARGE)]);
+    expect(noted).toEqual([lineOpenSaid(BOLD_BETWEEN)]);
     const fromFigure = modelOf(figure, (x, y) => ({ sha256: "0", x, y, bond: L * 1.5 }));
     expect([unsureOf(fromFigure).said.get(fromFigure.atoms[1].id)]).toEqual(noted);
     expect([marked(m).get(1)]).toEqual(noted);
@@ -159,18 +159,37 @@ describe("a line from a stereocentre to an atom that is no place for a stereocen
     expect(readAt(m, 1)).toEqual(readAt(wedgeAt(flat, 1, 3, "down"), 1));
     expect(unsureOf(m).atoms.has(2)).toBe(false);
   });
+  // (3-methylbutan-2-ol: the isopropyl's CH has two methyls alike, so it is no stereocentre (the core's open places, nothing read) and the
+  //  line can only be C2's - read there, the CH not marked)
+  it("a bold bond from a CH(OH) to an isopropyl's CH: read at the CH(OH), nothing marked", () => {
+    const m = page("CC(O)C(C)C", [[1, 3, "bold"]]);
+    readAsWedge(m, 1, 3, "up");
+    expect(marked(m).size).toBe(0);
+  });
+  it("the same bond as a hashed line: read as away", () => {
+    const m = page("CC(O)C(C)C", [[1, 3, "hashed"]]);
+    readAsWedge(m, 1, 3, "down");
+    expect(marked(m).size).toBe(0);
+  });
+  // (1-cyclohexylethan-1-ol: the ring's C1 has its two ring arms alike, no stereocentre either)
+  it("a bold bond from a CH(OH) to a cyclohexyl's C1: read at the CH(OH), nothing marked", () => {
+    const m = page("CC(O)C1CCCCC1", [[1, 3, "bold"]]);
+    readAsWedge(m, 1, 3, "up");
+    expect(marked(m).size).toBe(0);
+  });
+  it("the same bond as a hashed line: read as away", () => {
+    const m = page("CC(O)C1CCCCC1", [[1, 3, "hashed"]]);
+    readAsWedge(m, 1, 3, "down");
+    expect(marked(m).size).toBe(0);
+  });
 });
 
-describe("a line to a place for a stereocentre, as before", () => {
-  // (3-methylbutan-2-ol: the isopropyl's CH is a place by its count of groups; whether its two methyls differ is not the line's to tell)
-  it("a bold bond to an isopropyl's CH: open, the words for a group of that size", () => {
-    expect(marked(page("CC(O)C(C)C", [[1, 3, "bold"]])).get(1)).toBe(lineOpenSaid(BOLD_TO_LARGE));
-  });
-  // (1-(methylsulfinyl)ethan-1-ol: a sulfoxide's S is a stereocentre by its lone pair, so the line may be either end's)
-  it("a bold bond from a carbon centre to a sulfoxide's S: open, the words for two stereocentres", () => {
+describe("a line to a stereocentre", () => {
+  // (1-(methylsulfinyl)ethan-1-ol: a sulfoxide's S is a stereocentre by its lone pair, so the line may be either end's - both marked)
+  it("a bold bond from a carbon centre to a sulfoxide's S: open, the words for two stereocentres at both", () => {
     const m = page("CC(O)S(C)=O", [[1, 3, "bold"]]);
     expect(drawingRead(m).read.has(1)).toBe(false);
-    expect(marked(m).get(1)).toBe(lineOpenSaid(BOLD_BETWEEN));
+    expect(marked(m)).toEqual(new Map([[1, lineOpenSaid(BOLD_BETWEEN)], [3, lineOpenSaid(BOLD_BETWEEN)]]));
   });
 });
 
@@ -184,9 +203,10 @@ describe("the figure's note and the page's mark at a centre a line leaves open: 
     // (two lines of one kind at one quaternary centre state no one configuration)
     ["two bold bonds at one atom", "CCC(C)(O)C#N", [[2, 3, "bold"], [2, 4, "bold"]], [2], lineOpenSaid(BOLD_TWO)],
     ["two hashed lines at one atom", "CCC(C)(O)C#N", [[2, 3, "hashed"], [2, 4, "hashed"]], [2], lineOpenSaid(HASHED_TWO)],
-    // (an isopropyl's CH is a place for a stereocentre by its count of groups: which end the line belongs to is not said)
-    ["a bold bond to an isopropyl", "CC(O)C(C)C", [[1, 3, "bold"]], [1], lineOpenSaid(BOLD_TO_LARGE)],
-    ["a hashed line to an isopropyl", "CC(O)C(C)C", [[1, 3, "hashed"]], [1], lineOpenSaid(HASHED_TO_LARGE)],
+    // (1-(4-methylcyclohexyl)ethan-1-ol: the ring's C1 is a stereocentre too, the line between the two states neither - the CH(OH)'s
+    //  sentence)
+    ["a bold bond to a 4-methylcyclohexyl", "CC(O)C1CCC(C)CC1", [[1, 3, "bold"]], [1], lineOpenSaid(BOLD_BETWEEN)],
+    ["a hashed line to a 4-methylcyclohexyl", "CC(O)C1CCC(C)CC1", [[1, 3, "hashed"]], [1], lineOpenSaid(HASHED_BETWEEN)],
   ];
   for (const [what, smiles, looks, at, words] of cases) {
     it(`${what}: the line's sentence in both`, () => {

@@ -36,7 +36,10 @@
  *   (ST-1.7's form, by analogy). An allene with an end whose two other
  *   groups are alike has no axis, however it is wedged - its mirror image is
  *   the molecule itself (2-methylpenta-2,3-diene's): none is read there, by
- *   the same test, and `unreadWhy` says so.
+ *   the same test, and `unreadWhy` says so. An amide's N-C(=O) bond (an
+ *   amide's, a carbamate's, a urea's, an imide's) is read as an axis only
+ *   where a wedge and hashes are both drawn at its ends, stating one sense:
+ *   one wedge alone there is about the ring or cage its N is in.
  *
  * The rules it follows (Brecher 2006, by rule number):
  * - ST-0.3: a wedge is narrow at its stereocentre, and is read there only
@@ -78,6 +81,7 @@ import { factsOf, OPEN_RING } from "../facts";
 import { settingCisTrans, type SymmetryInput } from "../symmetry";
 import { ofTheStructure } from "../graph";
 import { candidates, notCandidate } from "./candidates";
+import { openIn, type Places } from "./open";
 import { metal } from "../elements";
 
 /**
@@ -107,6 +111,39 @@ function candidateCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond
   const at = new Set(candidates(candidateGraph(atoms, bonds)).flatMap((c) => (c.kind === "centre" ? [c.at] : [])));
   return (i) => at.has(i);
 }
+
+/**
+ * Whether atom `i` of the drawing is a centre as a line's ends are read against (`linesRead`): a centre the core's open places put there
+ * with nothing read (./open `openIn`), whatever the drawing states - a candidate whose configuration would say something. Its groups are
+ * asked alike with each atom as identity writes it (`writtenEl`: a CD3 is no CH3), its hydrogens as `candidateGraph` counts them. So an
+ * isopropyl's CH, a tert-butyl's C, a cyclohexyl's C1 and norbornane's bridgeheads are none, and a sulfoxide's S, a centre by its lone
+ * pair, is one. Asked of the atom's own piece alone, and only of a piece an atom is asked of: a place is open or not by its own
+ * structure, and a drawing of many structures, some alike, is never searched whole for its symmetry.
+ */
+function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): (i: number) => boolean {
+  const g = candidateGraph(atoms, bonds);
+  const pieces = factsOf(g).pieces;
+  const pieceAt = new Map(pieces.flatMap((p, k) => p.map((i) => [i, k] as const)));
+  const asked = new Map<number, { places: Places; at: Map<number, number> }>();
+  const piece = (k: number) => {
+    const had = asked.get(k);
+    if (had) return had;
+    const at = new Map(pieces[k].map((i, j) => [i, j]));
+    const sub = { atoms: pieces[k].map((i) => g.atoms[i]), bonds: g.bonds.flatMap((b) => (at.has(b.a) && at.has(b.b) ? [{ ...b, a: at.get(b.a)!, b: at.get(b.b)! }] : [])) };
+    const made = { places: openIn(sub, { ...sub, atoms: pieces[k].map((i) => ({ ...g.atoms[i], el: writtenEl(atoms[i]) })) }), at };
+    asked.set(k, made);
+    return made;
+  };
+  return (i) => {
+    const k = pieceAt.get(i);
+    if (k == null) return false;
+    const { places, at } = piece(k);
+    return places.centre(at.get(i)!) !== null;
+  };
+}
+
+/** An atom's element as identity writes it: its mass number and unpaired electrons with it, where it has them. */
+const writtenEl = (a: DrawnAtom): string => `${a.el ?? "C"}${a.isotope ? `^${a.isotope}` : ""}${a.radical ? `.${a.radical}` : ""}`;
 
 /** A pair of atoms as one key, the lower first. */
 const key = (a: number, b: number): string => (a < b ? `${a},${b}` : `${b},${a}`);
@@ -540,28 +577,60 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     return kekule.get(b) ?? 1;
   };
   const axes: Axial[] = [];
+  // (whether a mark at end `i` of the bond to `j` can be read as the bond's axis's)
+  const axisEnd = (i: number, j: number) => {
+    const near = neighbours[i].filter((n) => n !== j);
+    const far = neighbours[j].filter((n) => n !== i);
+    if (near.length !== 2 || far.length !== 2 || atoms[i].hs || atoms[j].hs || tetra.has(i)) return false;
+    // (a wedge out of an allene's end states the allene's axis and nothing else - ST-1.6: with the far end in the page,
+    // it has the double bond in the page, which the single bond's axis would need behind it. The single bond's own axis
+    // is still read from its other end's wedges, as a hindered biaryl's is - ST-1.7, by analogy)
+    if (endsAnAllene(i)) return false;
+    // (read as an axis's, the wedge from a sulfoxide's S to its methyl
+    // turned the S over: laid out, the axis was kept and the centre not.
+    // A wedge at a pyramid of three is about the pyramid, whether or not
+    // that keeps a configuration - no axis's end)
+    // (by a Kekule structure's orders - perception/kekule `valenceOrders` - not an aromatic bond as 1.5: a 1-arylphosphole's P,
+    //  1 + 1 + 1 so, keeps its lone pair and is a pyramid, where 1.5 + 1.5 + 1 left it none and offered its P-aryl bond as an axis)
+    const orders = neighbours[i].reduce((sum, n) => sum + kekuleOrder(bondOf.get(key(i, n))!), 0);
+    return !(keepsPyramid(i) || pyramidal(atoms[i].el ?? "C", atoms[i].charge ?? 0, 3, orders, atoms[i].hs));
+  };
+  // (an amide's N-C(=O) bond - an amide's, a carbamate's, a urea's, an imide's: an N bonded to a C that carries =O)
+  const isN = (k: number) => atoms[k].el === "N";
+  const carbonyl = (k: number) => (atoms[k].el ?? "C") === "C" && neighbours[k].some((n) => atoms[n].el === "O" && kekuleOrder(bondOf.get(key(k, n))!) === 2);
+  const amideBond = (a: number, b: number) => (isN(a) && carbonyl(b)) || (isN(b) && carbonyl(a));
   bonds.forEach((bond) => {
     if (bond.order !== 1 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const ends: [number, number][] = [
       [bond.a, bond.b],
       [bond.b, bond.a],
     ];
+    // (an amide's N-C(=O) bond is drawn flat, its rotamers turning over fast: a wedge at an end of it is most often about the
+    //  ring or the cage the N is in - an N-Cbz azacage's, wedged from its N into the cage - and states no axis. A chemist who
+    //  means an amide's axis draws a wedge and hashes at its ends, so the axis is read only where both are drawn among the marks
+    //  narrow at its two ends, each stating the same sense; one mark alone, or wedges alone, or hashes alone, state none)
+    if (amideBond(bond.a, bond.b)) {
+      if (inRingUnder(bond.a, bond.b, AXIS_RING)) return;
+      const marks = ends.flatMap(([i, j]) =>
+        axisEnd(i, j) ? neighbours[i].filter((n) => n !== j && lift(i, n) !== 0).map((n) => ({ end: i, n, up: lift(i, n) as 1 | -1 })) : [],
+      );
+      if (!marks.some((m) => m.up === 1) || !marks.some((m) => m.up === -1)) return;
+      const [i, j] = marks[0].end === bond.a ? ends[0] : ends[1];
+      const refs: [number, number] = [Math.min(...neighbours[i].filter((n) => n !== j)), Math.min(...neighbours[j].filter((n) => n !== i))];
+      // (each mark read from its own end: the torsion from the far end the same, its sign the same)
+      const senses = marks.map((m) =>
+        m.end === i
+          ? drawnAxisSense((k) => atoms[k], { atoms: [i, j], refs }, m.n, m.up)
+          : drawnAxisSense((k) => atoms[k], { atoms: [j, i], refs: [refs[1], refs[0]] }, m.n, m.up),
+      );
+      const sense = senses[0];
+      if (sense && senses.every((s) => s === sense)) axes.push({ atoms: [i, j], refs, sense });
+      return;
+    }
     for (const [i, j] of ends) {
       const near = neighbours[i].filter((n) => n !== j);
       const far = neighbours[j].filter((n) => n !== i);
-      if (near.length !== 2 || far.length !== 2 || atoms[i].hs || atoms[j].hs || tetra.has(i)) continue;
-      // (a wedge out of an allene's end states the allene's axis and nothing else - ST-1.6: with the far end in the page,
-      // it has the double bond in the page, which the single bond's axis would need behind it. The single bond's own axis
-      // is still read from its other end's wedges, as a hindered biaryl's is - ST-1.7, by analogy)
-      if (endsAnAllene(i)) continue;
-      // (read as an axis's, the wedge from a sulfoxide's S to its methyl
-      // turned the S over: laid out, the axis was kept and the centre not.
-      // A wedge at a pyramid of three is about the pyramid, whether or not
-      // that keeps a configuration - no axis's end)
-      // (by a Kekule structure's orders - perception/kekule `valenceOrders` - not an aromatic bond as 1.5: a 1-arylphosphole's P,
-      //  1 + 1 + 1 so, keeps its lone pair and is a pyramid, where 1.5 + 1.5 + 1 left it none and offered its P-aryl bond as an axis)
-      const orders = neighbours[i].reduce((sum, n) => sum + kekuleOrder(bondOf.get(key(i, n))!), 0);
-      if (keepsPyramid(i) || pyramidal(atoms[i].el ?? "C", atoms[i].charge ?? 0, 3, orders, atoms[i].hs)) continue;
+      if (!axisEnd(i, j)) continue;
       const lifted = near.find((n) => lift(i, n) !== 0);
       // (an axis in a ring only where the ring is of seven atoms or more - a 2,2'-bridged biphenyl's, a BINOL phosphoric
       // acid's: in five or six the rings are held all but flat, or turn over fast - fluorene, 9,10-dihydrophenanthrene)
@@ -683,7 +752,7 @@ export function drawnGraph(
   return {
     graph: {
       atoms: atoms.map((a, i) => ({
-        el: `${a.el ?? "C"}${a.isotope ? `^${a.isotope}` : ""}${a.radical ? `.${a.radical}` : ""}`,
+        el: writtenEl(a),
         hs: a.hs,
         ...(a.charge ? { charge: a.charge } : {}),
         ...(read.tetra.has(i) ? { tetra: read.tetra.get(i)! } : {}),
@@ -1205,16 +1274,17 @@ export function lineOpenSaid(words: string): string {
  * Lines read as the wedges they stand for: hashes drawn as a line, and a hashed wedge drawn the wrong way round, as IUPAC grades them
  * (Brecher 2006, ST-0.3): acceptable, and read as "below" at the centre, only where the line runs from a stereocentre to an end group - an
  * atom with at most one other group not a hydrogen (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the centre with no
- * wedge of its own and no other such line. Beside the text, the line is read so too where its other end is no place for a stereocentre
- * whatever its size, by the core's candidates (perception/stereo/candidates): a trigonal carbon (an isopropenyl's, a vinyl's, an aryl
- * ring's, a carbonyl's), a triply bonded carbon, an amide's or an amine's N - which end the line belongs to is then not in doubt; a
- * place by its count of groups (an isopropyl's CH, a tert-butyl's C) or by its lone pair (a sulfoxide's S) is not such an end. And a bold single bond with no wedge, on the same terms, read as "above" - the solid wedge it
+ * wedge of its own and no other such line. Beside the text, the line is read so too where its other end is no stereocentre whatever its
+ * size (`lineCentres`: the core's open places, nothing read) - a trigonal carbon (an isopropenyl's, a vinyl's, an aryl ring's, a
+ * carbonyl's), a triply bonded carbon, an amide's or an amine's N, and an atom of four groups two of which are alike (an isopropyl's CH,
+ * a tert-butyl's C, a cyclohexyl's C1) - which end the line belongs to is then not in doubt; a stereocentre by its lone pair (a
+ * sulfoxide's S) is one as any other. And a bold single bond with no wedge, on the same terms, read as "above" - the solid wedge it
  * stands for (the maintainer, 2026-12-03: a notation in very common use, which ST-0.3 does not accept for drawing a configuration; Meno
  * reads it, and draws a wedge itself). Each such bond comes back as the wedge it states, narrow at the centre: one bold line and one
  * hashed line at a centre are both read, a quaternary centre with one group up and one down. A centre with a wedge narrow at it is read
  * from the wedge, the line not looked at. In every other case the line states nothing, and a centre with no wedge of its own is open,
- * saying why (`why`, by the centre): between two stereocentres (or to a place for one by its lone pair); to a group of two other
- * groups or more that is a place for a stereocentre, which end it belongs to not said; or two lines of one kind at it; or along a ring bond - a hashed one a ring's far edge in perspective, no configuration of either
+ * saying why (`why`, by the centre): between two stereocentres; to an allene's end, which end it belongs to not said; or two lines of one
+ * kind at it; or along a ring bond - a hashed one a ring's far edge in perspective, no configuration of either
  * end, nor a hashed wedge so. A bold ring bond is the near edge of a ring in perspective (ST-3.3), never a wedge: at a centre with a
  * depth the reading in perspective reads it, and nothing is said here; at one with none it states neither end. The end of a cumulated
  * double bond (an allene's) is no end group: a wedge out of it states the allene's axis. A solid wedge the wrong way round stays unread,
@@ -1223,8 +1293,8 @@ export function lineOpenSaid(words: string): string {
  * (the apex behind it, or in front), after every line to a group: a wedge narrow at that atom, or a line to a group read as one, has the
  * say there; a second line of the kind at it leaves it open in those words; one with a depth is as any ring bond's end; the apex is read
  * only from a wedge narrow at it. A bold bond of a ring of three that states nothing is marked, as a hashed one is (`boldMarked`): there
- * is no near edge there to be read. (A stereocentre here: an atom of four groups, its hydrogens counted; whether its groups differ is
- * for identity to tell.)
+ * is no near edge there to be read. (A stereocentre here: a centre the core's open places put there with nothing read, `lineCentres` -
+ * whatever the drawing states, so a line between two stereocentres states neither however the rest is drawn.)
  */
 function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { bonds: readonly DrawnBond[]; why: Map<number, string>; boldMarked: Set<number> } {
   const why = new Map<number, string>();
@@ -1255,24 +1325,15 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
     }
     return false;
   };
-  // (the core's one answer for where a stereocentre can be - perception/stereo/candidates - which `centre` narrows)
-  const place = candidateCentres(atoms, bonds);
-  const centre = lineCentres(atoms, bonds, place);
+  // (the core's one answer for where a stereocentre is - perception/stereo/open, nothing read)
+  const centre = lineCentres(atoms, bonds);
   // (its other groups not hydrogens, the bond to `from` aside)
   const others = (i: number, from: number) => around[i].filter((n) => n !== from && !isH(n)).length;
   const endGroup = (i: number, from: number) => others(i, from) <= 1 && !cumulatedEnd(i);
-  // (an end the line is read from: an end group, or an atom that is no place for a stereocentre whatever its size - a trigonal or a
-  //  triply bonded carbon, an amide's or an amine's N - so that which end the line belongs to is not in doubt; an allene's end stays none)
-  const readFrom = (i: number, from: number) => endGroup(i, from) || (!place(i) && !cumulatedEnd(i));
+  // (an end the line is read from: an end group, or an atom that is no stereocentre whatever its size - a trigonal or a triply bonded
+  //  carbon, an amide's or an amine's N, an isopropyl's CH - so that which end the line belongs to is not in doubt; an allene's end stays none)
+  const readFrom = (i: number, from: number) => endGroup(i, from) || (!centre(i) && !cumulatedEnd(i));
   const wedged = (i: number) => bonds.some((b) => b.wedge && b.wedge.narrow === i && (b.a === i || b.b === i));
-  // (for the words alone - the centre is open either way: whether the far end looks a stereocentre, its four groups unlike by what each
-  // first atom is - an isopropyl's CH, its two methyls alike, does not)
-  const stereocentreLike = (i: number) => {
-    if (!centre(i)) return false;
-    const marks = around[i].map((n) => `${atoms[n].el ?? "C"}:${atoms[n].hs}:${around[n].length}`);
-    if (atoms[i].hs) marks.push("H");
-    return new Set(marks).size === 4;
-  };
   const out = [...bonds];
   // (a centre's words, whatever order its bonds are listed in: a line along a ring bond's first - the centre is open either way)
   const say = (c: number, words: string) => {
@@ -1322,9 +1383,9 @@ function linesRead(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): { 
         out[k] = { ...b, hashed: undefined, bold: undefined, wedge: { narrow: c, stereo: kind.stereo } };
         continue;
       }
-      // (else a place for a stereocentre at the far end: between two, where its groups look unlike or it is one by its lone pair - a
-      //  sulfoxide's S, a phosphine's P; else to a group of this size, whether its groups differ not this reading's to tell)
-      if (!readFrom(far, c)) say(c, stereocentreLike(far) || (place(far) && !centre(far)) ? kind.between : kind.large);
+      // (else a stereocentre at the far end - by its lone pair too, a sulfoxide's S - the line between two; else an allene's end, which
+      //  end the line belongs to not said)
+      if (!readFrom(far, c)) say(c, centre(far) ? kind.between : kind.large);
     }
   });
   // (a three-membered ring's pair, after every line to a group: each carbon a centre read from its bond to the apex - the apex behind
@@ -1433,13 +1494,6 @@ function threeRings(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): T
  */
 export function threeRingPairs(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[]): [number, number][] {
   return threeRings(atoms, structureOf(bonds).bonds).flatMap((r) => (r.pair && r.x != null ? r.carbons.map(([c]): [number, number] => [c, r.x!]) : []));
-}
-
-/** Whether atom `i` is a centre as `linesRead` takes one: four groups, its hydrogens counted, at most one of them an H, where the core's candidates put a centre. */
-function lineCentres(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], candidate = candidateCentres(atoms, bonds)): (i: number) => boolean {
-  const degree = atoms.map(() => 0);
-  for (const b of bonds) if (b.a !== b.b) [b.a, b.b].forEach((i) => degree[i]++);
-  return (i) => degree[i] + atoms[i].hs === 4 && atoms[i].hs <= 1 && candidate(i);
 }
 
 /** The smallest ring a drawn axis may be in: seven atoms. */

@@ -10,7 +10,11 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "put_structure", args: { smiles: "CCOC(C)=O" } })).toBe("Put down CCOC(C)=O");
     expect(callSaid({ tool: "put_arrow" })).toBe("Put down an arrow");
     expect(callSaid({ tool: "run" })).toBe("Asked for something Meno does not do");
-    for (const t of ["list", "read", "search", "put_structure", "put_arrow", "put_plus", "put_text", "add_step", "wire", "set_options"]) expect(callSaid({ tool: t, args: { id: "step:3" } })).not.toMatch(/_|:\d/);
+    expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "hashed wedge", narrow: "atom:1" } })).toBe("Drew a bond as a hashed wedge");
+    expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "plain" } })).toBe("Drew a bond as a plain line");
+    expect(callSaid({ tool: "change", args: { id: "atom:3", label: "NH2" } })).toBe("Labelled an atom NH2");
+    expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "toString" } })).toBe("Changed a drawing where it is");
+    for (const t of ["list", "read", "search", "put_structure", "put_arrow", "put_plus", "put_text", "add_step", "wire", "set_options", "change"]) expect(callSaid({ tool: t, args: { id: "step:3" } })).not.toMatch(/_|:\d/);
   });
 });
 

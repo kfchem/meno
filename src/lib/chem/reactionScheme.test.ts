@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "./acs";
-import { arrowEnds, arrowPoints, compoundsInReadingOrder, drawnArrowPoint, inReadingOrder, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, stepNumbered, stepSides, wordsLine } from "./reactionScheme";
+import { arrowEnds, arrowPoints, compoundNumberTyped, compoundsInReadingOrder, drawnArrowPoint, inReadingOrder, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, stepNumbered, stepSides, wordsLine } from "./reactionScheme";
 import { ACS_1996, bondFraction } from "./style";
 
 const L = NOMINAL_BOND_LENGTH;
@@ -294,5 +294,13 @@ describe("whether an arrow's compounds are numbered", () => {
 
   it("are not for resonance forms' two-headed arrow, nor a line with no head", () => {
     expect([{ heads: 2 as const }, { heads: 0 as const }].map(stepNumbered)).toEqual([false, false]);
+  });
+});
+
+describe("a compound's number as typed", () => {
+  it("is a whole number, 1 or more, in digits alone - spaces round it aside; nothing else is one", () => {
+    expect(["1", "5", " 12 ", "007"].map(compoundNumberTyped)).toEqual([1, 5, 12, 7]);
+    expect(["0", "2.5", "5a", "-3", "+4", "1e3", "", "  "].map(compoundNumberTyped)).toEqual(Array(8).fill(null));
+    expect(compoundNumberTyped("99999999999999999999")).toBeNull();
   });
 });

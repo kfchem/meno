@@ -88,10 +88,19 @@ describe("the edges of an allene's end and a ring's bond (found in review)", () 
   });
 
   it("a ring atom with a hashed line along a ring bond and another to its OH: open, the words those of the ring bond", () => {
-    // (cyclopentane C1 with an OH on a hashed line, and the bond C1-C2 hashed: both lines at C1)
+    // (3-methylcyclopentan-1-ol's C1 - a stereocentre, as C3 is: a cyclopentanol's C1 is none - with its OH on a hashed line, and the
+    //  bond C1-C2 hashed: both lines at C1)
     const ring = Array.from({ length: 5 }, (_, k) => ({ x: Math.cos((2 * Math.PI * k) / 5), y: Math.sin((2 * Math.PI * k) / 5) }));
-    const atoms: DrawnAtom[] = [{ ...ring[0], el: "C", hs: 1 }, ...ring.slice(1).map((p): DrawnAtom => ({ ...p, el: "C", hs: 2 })), { x: ring[0].x * 2, y: ring[0].y * 2, el: "O", hs: 1 }];
-    const ringBonds: DrawnBond[] = ring.map((_, k): DrawnBond => ({ a: k, b: (k + 1) % 5, order: 1, ...(k === 0 ? { hashed: true } : {}) }));
+    const atoms: DrawnAtom[] = [
+      { ...ring[0], el: "C", hs: 1 },
+      ...ring.slice(1).map((p, k): DrawnAtom => ({ ...p, el: "C", hs: k === 1 ? 1 : 2 })),
+      { x: ring[0].x * 2, y: ring[0].y * 2, el: "O", hs: 1 },
+      { x: ring[2].x * 2, y: ring[2].y * 2, el: "C", hs: 3 },
+    ];
+    const ringBonds: DrawnBond[] = [
+      ...ring.map((_, k): DrawnBond => ({ a: k, b: (k + 1) % 5, order: 1, ...(k === 0 ? { hashed: true } : {}) })),
+      { a: 2, b: 6, order: 1 },
+    ];
     const toOH: DrawnBond = { a: 0, b: 5, order: 1, hashed: true };
     // (its words the ring bond's, whichever of the two lines is looked at first)
     expect(unreadWhy(atoms, [toOH, ...ringBonds], 0)).toBe(HASHED_RING);

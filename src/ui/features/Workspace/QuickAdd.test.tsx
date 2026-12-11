@@ -254,12 +254,13 @@ describe("Quick Add opened by Space pressed twice", () => {
     expect(quick).toMatch(/<div class="-mx-1 px-1 overflow-hidden" inert=""><form class="mt-1 pt-1 pb-0.5 border-t border-gh-line"/);
   });
 
-  it("has each line under its field standing in what eases it: the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
+  it("has each line under its field standing in what eases it: a ring's size, the chips, the compounds found, what a lookup or a reading said, where chemistry stands, the offer", () => {
     const html = typed();
     const after = /<form [^>]*><input [^>]*\/>(.*)<\/form>/.exec(html)?.[1] ?? "";
     const lines = [...after.matchAll(/<div class="grid transition-\[grid-template-rows,opacity\] duration-200 ease-meno motion-reduce:transition-none" style="grid-template-rows:0fr;opacity:0"><div class="min-h-0 overflow-hidden" inert="" aria-hidden="true"><\/div><\/div>/g)];
-    // (the chips, the compounds found, none found, a lookup's error, where chemistry stands, an error, the name's offer, a plugin's offer - and nothing else)
-    expect(lines).toHaveLength(8);
+    // (the ring a size typed draws, the chips, the compounds found, none found, a lookup's error, where chemistry stands, an error, the name's
+    //  offer, a plugin's offer - and nothing else)
+    expect(lines).toHaveLength(9);
     expect(lines.map((m) => m[0]).join("")).toBe(after);
   });
 

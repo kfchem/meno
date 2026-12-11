@@ -34,6 +34,7 @@ import {
   StrokeStart2D,
   ExtendPreview2D,
   ClickBondPreview2D,
+  RingPreview2D,
   HoldProgress2D,
   ChainGuide2D,
   MovePreview2D,
@@ -221,8 +222,10 @@ import { guideNotice } from "../../../lib/guide/guide";
 import { selectionFrame } from "./workflow/selectionSet";
 import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
+import AskCard2D from "./components/AskCard2D";
 import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
+import ConversationLit2D from "./components/ConversationLit2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
@@ -249,7 +252,7 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { namedDrawn, putDownFound, putDownSmiles } from "./utils/quickAddSmiles";
+import { namedDrawn, putDownFound, putDownRing, putDownSmiles, ringPlanned } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -310,7 +313,7 @@ import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { selectedBox } from "./utils/extent";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
-import { schemeArrows } from "./utils/compoundNumbers";
+import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 
@@ -2298,6 +2301,17 @@ function WorkspaceContent({
             steps={offeredSteps(store.getState(), quickAdd.wire)}
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
+            // (a ring's size typed in its field: shown where it goes, and drawn there on Enter, one step - utils/ringBySize)
+            onRing={{
+              shown: (n) => store.getState().setQuickRing(n),
+              draw: (n) => void putDownRing(store, quickAdd, n),
+              refused: (n) => {
+                // (only a ring joined to what is drawn may be refused: one of its own is not worked out at each keystroke for it)
+                if (!quickAdd.ring || "at" in quickAdd.ring) return null;
+                const plan = ringPlanned(store.getState(), quickAdd, n);
+                return plan && "joined" in plan ? plan.refused : null;
+              },
+            }}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;
@@ -3195,7 +3209,8 @@ function WorkspaceContent({
               // (its scheme's compounds numbered: the arrows selected with it, or those joined to it by a compound - utils/compoundNumbers)
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);
-                return scheme.length ? { onNumberCompounds: () => store.getState().numberCompounds(scheme) } : {};
+                // (from the number they start at now: the lowest of its numbers, or 1)
+                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => store.getState().numberCompounds(scheme, from) } } : {};
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
@@ -3434,8 +3449,12 @@ function WorkspaceContent({
           <ChemMarks2D marks={marks} unsure={unsure} read={readUnsure} />
           {/* charges, each taken hold of on its own ink and moved by hand */}
           <ChargeHolds2D />
+          {/* a question a conversation has put to the person: its card by the structure, lit, till they pick an atom of it */}
+          <AskCard2D />
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
+          {/* what a conversation changed in place, lit till its changes are kept or discarded */}
+          <ConversationLit2D />
           {/* stereo drawn without a configuration, while Meno asks about it */}
           <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}
@@ -3445,6 +3464,7 @@ function WorkspaceContent({
           {/* Hover overlay */}
           <ExtendPreview2D />
           <ClickBondPreview2D />
+          <RingPreview2D />
           {/* The 120-degree arc while a bond snaps to it */}
           <SnapArc2D />
           {/* A projection's free position, named while a group is led to it */}

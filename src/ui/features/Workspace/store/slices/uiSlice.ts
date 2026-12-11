@@ -91,6 +91,114 @@ export function createUiSlice(
         labelEdit: { ...prev.labelEdit, value },
       })),
 
+    /**
+     * A label written on atoms `ids` - the first the one it is written on, the rest those a
+     * label begun on a selection writes it on too - as one step, read as a label typed is read
+     * (utils/labelTyping `readLabel`): an element with its H's, charge and mass number, a group,
+     * an Rgroup, else words. `typed` is what was typed where it reads as something else;
+     * `untouched`, a carbon opened from the menu and kept as it was. True where it changed anything.
+     */
+    writeLabel: (on: readonly number[], value: string, how?: { typed?: string; untouched?: boolean }) => {
+      const ids = [...on];
+      const id = ids[0];
+      const typed = how?.typed;
+      const atom = get().model.atoms.find((a) => a.id === id);
+      if (id == null || !value || !atom) return false;
+      const read = readLabel(value, isElementSymbol);
+      const named = read.kind === "element" && isElementSymbol(value) && abbreviationOf(value);
+      // (a carbon typed - C alone, or with its H: how many were typed - written out: a bare C would say it has none, IUPAC
+      // GR-2.1.1)
+      const typedC = read.kind === "element" && read.el === "C" ? /^\d*C(H(\d*))?/.exec(value) : null;
+      const typedH = typedC?.[1] ? typedC : null;
+      // (not the C a corner opens with from the menu, kept as it was with nothing typed: that carbon stays as it is drawn - one
+      //  opened so is never one begun by a letter typed, `grow`)
+      const untouched = !!how?.untouched;
+      const written = !!typedC && (!untouched || !!atom.shown);
+      // (what of a charge and a mass number was typed: none typed, a carbon written out over a carbon keeps its own)
+      const signTyped = /[+\-−]/.test(value);
+      const massTyped = /^\d/.test(value);
+      const keepsCarbon = (at: Atom) => written && at.el === "C";
+      const chem = (d: WorkspaceDocument, at: Atom) =>
+        named
+          ? { el: value, abbrev: ops.groupHeldAt(d, at.id, value) }
+          : read.kind === "charge"
+          ? { ...at, charge: read.charge }
+          : read.kind === "element"
+            ? {
+                el: read.el,
+                // (a carbon written out over a carbon keeps its charge and its mass number, as it keeps an unpaired electron: CH over
+                //  the 2-propyl cation's carbon is that cation's CH+ - another is given by typing it, CH2-, 13CH3)
+                charge: keepsCarbon(at) && !signTyped ? at.charge : read.charge,
+                isotope: keepsCarbon(at) && !massTyped ? at.isotope : read.isotope,
+                // (an unpaired electron stays with its element)
+                radical: read.el === at.el ? at.radical : undefined,
+                // (a carbon typed - C, CH2, H2C, CH3 - written out with its hydrogens, not a bare vertex)
+                ...(written ? { shown: true as const } : {}),
+              }
+            : // R1, R2: an Rgroup, drawn R¹ (IUPAC GR-9.1)
+              /^R\d+$/.test(read.el)
+              ? { el: "R#", rgroups: [Number.parseInt(read.el.slice(1), 10)] }
+              : { el: read.el };
+      // (what was typed, where it is read as something else: to be had back from the atom's menu)
+      const as = typed != null && typed.normalize("NFKC").trim() !== value ? typed.normalize("NFKC").trim() : undefined;
+      // (what each atom was, where it was an element or a group: its symbol or its label)
+      const before = new Map(
+        ids.flatMap((i) => {
+          const a = get().model.atoms.find((x) => x.id === i);
+          return a && !readsAsNothing(a.el) ? [[i, a.el] as const] : [];
+        }),
+      );
+      const changed = doc.edit(ids.length > 1 ? `change ${ids.length} atoms to ${value}` : value ? `change atom to ${value}` : "change atom", (d) => {
+        const labelled = ids.reduce((acc, i) => {
+          const at = acc.model.atoms.find((a) => a.id === i);
+          return at ? ops.setAtomChemistry(acc, i, chem(acc, at), as) : acc;
+        }, d);
+        // (the labels inside the Haworth ring an atom labelled belongs to, set clear of each other and of the ring's bonds, in the
+        //  same step: projections/haworthLabels)
+        const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style)), new Set(ids));
+        // (and each label's bond inside the ring stops close to it, so that its stem shows as the figures draw it)
+        const close = haworthStemsClose(labelled.model);
+        return steps.length || close.length ? ops.placeAtoms(labelled, steps, close) : labelled;
+      });
+      // (the H typed are not what its bonds give - CH2 on a carbon of three bonds - said: it is drawn with its bonds' own, the
+      // compound as drawn; a label never changes it)
+      if (changed && typedH) {
+        const typedCount = typedH[2] ? Number(typedH[2]) : 1;
+        const model = get().model;
+        const off = ids.flatMap((i) => {
+          const a = model.atoms.find((x) => x.id === i);
+          if (!a) return [];
+          const has = carbonHydrogens(model, a);
+          return has === typedCount ? [] : [has];
+        });
+        if (off.length) {
+          const has = off[0];
+          useNotices.getState().show({
+            id: "carbon-written-hydrogens",
+            title: "Hydrogens as the bonds give them",
+            text: `${value} was typed on a carbon whose bonds leave it ${HYDROGENS[has] ?? `${has} H`}: it is drawn ${has === 0 ? "C" : has === 1 ? "CH" : `CH${has}`}, as its bonds have it.`,
+          });
+        }
+      }
+      // (letters that read as nothing - CH2CH2 - are kept as typed, as words: typed over an atom that was an element or a group, the
+      // structure has lost it, and that is said, never left silent)
+      // (a formula a reader refused - MoO2NO3, H2MnO4, CrO5 - kept as words, and said: not read as written, and how to have its
+      // structure. What it would have been read as, and the rule, are the docs' (CTFILE), not the notice's)
+      if (changed && read.kind === "text" && labelRefused(value)) {
+        useNotices.getState().show({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
+      } else if (changed && read.kind === "text" && !named && readsAsNothing(value)) {
+        const lost = ids.map((i) => before.get(i)).find((was) => was != null);
+        if (lost) {
+          useNotices.getState().show({
+            id: "label-read-as-nothing",
+            title: "Kept as words",
+            text: `${value} is not an element or a group Meno reads, so it is kept as words, and this atom is no longer ${lost === "C" ? "a carbon" : lost}. Undo brings the ${lost === "C" ? "carbon" : lost} back.`,
+          });
+        }
+      }
+      return changed;
+    },
+
     commitLabelEdit: (typed?: string, byEnter?: boolean) => {
       const { labelEdit } = get();
       if (!labelEdit.active || labelEdit.atomId == null) return;
@@ -103,104 +211,12 @@ export function createUiSlice(
       // Ts, Fm, At - is the group (the maintainer, 2026-10-10), holding it;
       // anything else is a label as typed.
       const atom = get().model.atoms.find((a) => a.id === id);
-      let changed = false;
-      if (value && atom) {
-        const read = readLabel(value, isElementSymbol);
-        const named = read.kind === "element" && isElementSymbol(value) && abbreviationOf(value);
-        // (a carbon typed - C alone, or with its H: how many were typed - written out: a bare C would say it has none, Brecher
-        // 2008 GR-2.1.1)
-        const typedC = read.kind === "element" && read.el === "C" ? /^\d*C(H(\d*))?/.exec(value) : null;
-        const typedH = typedC?.[1] ? typedC : null;
-        // (not the C a corner opens with from the menu, kept as it was with nothing typed: that carbon stays as it is drawn - one
-        //  opened so is never one begun by a letter typed, `grow`)
-        const untouched = !!labelEdit.selectAll && value === labelEdit.opened?.value;
-        const written = !!typedC && (!untouched || !!atom.shown);
-        // (what of a charge and a mass number was typed: none typed, a carbon written out over a carbon keeps its own)
-        const signTyped = /[+\-−]/.test(value);
-        const massTyped = /^\d/.test(value);
-        const keepsCarbon = (at: Atom) => written && at.el === "C";
-        const chem = (d: WorkspaceDocument, at: Atom) =>
-          named
-            ? { el: value, abbrev: ops.groupHeldAt(d, at.id, value) }
-            : read.kind === "charge"
-            ? { ...at, charge: read.charge }
-            : read.kind === "element"
-              ? {
-                  el: read.el,
-                  // (a carbon written out over a carbon keeps its charge and its mass number, as it keeps an unpaired electron: CH over
-                  //  the 2-propyl cation's carbon is that cation's CH+ - another is given by typing it, CH2-, 13CH3)
-                  charge: keepsCarbon(at) && !signTyped ? at.charge : read.charge,
-                  isotope: keepsCarbon(at) && !massTyped ? at.isotope : read.isotope,
-                  // (an unpaired electron stays with its element)
-                  radical: read.el === at.el ? at.radical : undefined,
-                  // (a carbon typed - C, CH2, H2C, CH3 - written out with its hydrogens, not a bare vertex)
-                  ...(written ? { shown: true as const } : {}),
-                }
-              : // R1, R2: an Rgroup, drawn R¹ (IUPAC GR-9.1)
-                /^R\d+$/.test(read.el)
-                ? { el: "R#", rgroups: [Number.parseInt(read.el.slice(1), 10)] }
-                : { el: read.el };
-        // (what was typed, where it is read as something else: to be had back from the atom's menu)
-        const as = typed != null && typed.normalize("NFKC").trim() !== value ? typed.normalize("NFKC").trim() : undefined;
-        // (written on the atoms the edit was begun on, in the one step - those decided as it began, `atoms`, shown on each while it
-        // was typed (utils/labelTyping `labelBegunOn`, the menu's *Edit label*); else on the one atom alone, whatever is selected)
-        const ids = labelEdit.atoms && labelEdit.atoms.length > 1 ? [id, ...labelEdit.atoms.filter((x) => x !== id)] : [id];
-        // (what each atom was, where it was an element or a group: its symbol or its label)
-        const before = new Map(
-          ids.flatMap((i) => {
-            const a = get().model.atoms.find((x) => x.id === i);
-            return a && !readsAsNothing(a.el) ? [[i, a.el] as const] : [];
-          }),
-        );
-        changed = doc.edit(ids.length > 1 ? `change ${ids.length} atoms to ${value}` : value ? `change atom to ${value}` : "change atom", (d) => {
-          const labelled = ids.reduce((acc, i) => {
-            const at = acc.model.atoms.find((a) => a.id === i);
-            return at ? ops.setAtomChemistry(acc, i, chem(acc, at), as) : acc;
-          }, d);
-          // (the labels inside the Haworth ring an atom labelled belongs to, set clear of each other and of the ring's bonds, in the
-          //  same step: projections/haworthLabels)
-          const steps = haworthLabelsStepped(labelled.model, editorLayoutOptions(styleOf(labelled.style)), new Set(ids));
-          // (and each label's bond inside the ring stops close to it, so that its stem shows as the figures draw it)
-          const close = haworthStemsClose(labelled.model);
-          return steps.length || close.length ? ops.placeAtoms(labelled, steps, close) : labelled;
-        });
-        // (the H typed are not what its bonds give - CH2 on a carbon of three bonds - said: it is drawn with its bonds' own, the
-        // compound as drawn; a label never changes it)
-        if (changed && typedH) {
-          const typedCount = typedH[2] ? Number(typedH[2]) : 1;
-          const model = get().model;
-          const off = ids.flatMap((i) => {
-            const a = model.atoms.find((x) => x.id === i);
-            if (!a) return [];
-            const has = carbonHydrogens(model, a);
-            return has === typedCount ? [] : [has];
-          });
-          if (off.length) {
-            const has = off[0];
-            useNotices.getState().show({
-              id: "carbon-written-hydrogens",
-              title: "Hydrogens as the bonds give them",
-              text: `${value} was typed on a carbon whose bonds leave it ${HYDROGENS[has] ?? `${has} H`}: it is drawn ${has === 0 ? "C" : has === 1 ? "CH" : `CH${has}`}, as its bonds have it.`,
-            });
-          }
-        }
-        // (letters that read as nothing - CH2CH2 - are kept as typed, as words: typed over an atom that was an element or a group, the
-        // structure has lost it, and that is said, never left silent)
-        // (a formula a reader refused - MoO2NO3, H2MnO4, CrO5 - kept as words, and said: not read as written, and how to have its
-        // structure. What it would have been read as, and the rule, are the docs' (CTFILE), not the notice's)
-        if (changed && read.kind === "text" && labelRefused(value)) {
-          useNotices.getState().show({ id: "label-refused", title: "Not read", text: `${value} is not read as written. Draw it to give it its structure; the label is kept as words.` });
-        } else if (changed && read.kind === "text" && !named && readsAsNothing(value)) {
-          const lost = ids.map((i) => before.get(i)).find((was) => was != null);
-          if (lost) {
-            useNotices.getState().show({
-              id: "label-read-as-nothing",
-              title: "Kept as words",
-              text: `${value} is not an element or a group Meno reads, so it is kept as words, and this atom is no longer ${lost === "C" ? "a carbon" : lost}. Undo brings the ${lost === "C" ? "carbon" : lost} back.`,
-            });
-          }
-        }
-      }
+      // (written on the atoms the edit was begun on, in the one step - those decided as it began, `atoms`, shown on each while it
+      // was typed (utils/labelTyping `labelBegunOn`, the menu's *Edit label*); else on the one atom alone, whatever is selected)
+      const ids = labelEdit.atoms && labelEdit.atoms.length > 1 ? [id, ...labelEdit.atoms.filter((x) => x !== id)] : [id];
+      // (not the C a corner opens with from the menu, kept as it was with nothing typed: that carbon stays as it is drawn)
+      const untouched = !!labelEdit.selectAll && value === labelEdit.opened?.value;
+      const changed = !!value && !!atom && get().writeLabel(ids, value, { typed, untouched });
       set((prev: EditorState) => ({
         ...prev,
         labelEdit: { active: false, atomId: null, value: "" },

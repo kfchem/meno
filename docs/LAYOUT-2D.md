@@ -222,11 +222,56 @@ they hang from.
   of that side pointing out, and a double bond keeps its cis or trans. An
   odd ring is drawn one atom shorter on the lattice and closed by bending
   at four atoms, a proline's N or alpha carbon first, then a bare atom,
-  then a C=O's carbon, the rest at 120 degrees. The three best outlines
-  are each grown and the drawing that reads best kept. A ring that shares
+  then a C=O's carbon, the rest at 120 degrees. The four go wherever they
+  leave the fewest of the ring's bonds off the grid, each run between two
+  of them set back on it as far as it can be: often a short stretch eased
+  together, not four bends spread round the ring that turn most of it
+  off. Four bends can never all lie within 108 to 135 degrees on an odd
+  ring - they share the 60 degrees the one atom left out owes, and only
+  four at 135 add up, which do not close - so one or two lie a few degrees
+  outside, never more than eight where a closure can keep them so near.
+  Where the outlines offered include one that four bends close only
+  pressed to that limit, a bend of 100 degrees, each lattice ring offered
+  is closed at five atoms instead wherever five keep every angle within
+  108 to 135 - five can share what the atom left out owes, each turning
+  45 to 72 degrees - and the pressed one is left out where another keeps
+  the ring's groups and C=O pointing out as well (microcystin-LR: five
+  bends, from 127 to 135 degrees). Rings that four bends close short of
+  that keep their four, and so does one whose five bends would turn a
+  group into the ring (teixobactin: two of its C=O).
+  An atom a tail leaves from is kept off the bends, its ring bonds on the
+  lattice, and outlines that send the tail out sideways, not up or down,
+  are offered first. The three best outlines are each grown and the
+  drawing that reads best kept. A ring that shares
   three atoms or more with another of nine or more (alpha-amanitin's,
   romidepsin's) keeps the shapes it has and the steps every ring has, as
   do crowns, macrolides and the rest.
+- **Symmetry made plain**: a molecule symmetric in its structure is drawn
+  so that its symmetry shows, by one general rule and no templates
+  (`engine.ts` `symmetryShown`, `symmetryCopied`). Two parts alike - the
+  far sides of two single bonds outside any ring, eight heavy atoms or
+  more each, the same atoms, bonds and configurations, each no more than
+  half the molecule: actinomycin D's two lactones, the two aryls on
+  an NHC - are drawn as each other's mirror image in the line halfway
+  between the bonds they hang by, where the rest is drawn symmetric about
+  that line; or as each other's copy turned half round that point, where
+  the rest is drawn so. Each part in turn is drawn again as the other's
+  image, a bond on its way to its first ring turned over or drawn longer
+  as untangling may, and the one that clears the rest best kept; the
+  drawing is then turned with that line upright, the parts above, unless
+  turning puts a label on something. A large ring (twelve or more) the
+  same all round - gramicidin S's two halves, valinomycin's, enniatin B's
+  and beauvericin's three repeats - whose ring is already drawn the same
+  at each turn or mirror the molecule allows has the groups hung on it
+  drawn the same at each repeat, copied from the one drawn best. None of
+  this is taken where it would cross more bonds, bring more atoms near
+  each other, open an atom's bonds to more than 150 degrees or fold them,
+  add a fault, crowd a label, or turn a double bond's cis or trans; the
+  wedges are chosen afresh from each centre's configuration, so a
+  mirrored part's are its mirror image's. A ring of sugars (a
+  cyclodextrin) keeps the sugar rule, and a part drawn by a rule of its
+  own - a cage, a chair, a pi system on a metal - stands as that rule puts
+  it.
 - **Rings of rings**: a macrocycle that is rings strung together and
   nothing else - a porphyrin's pyrroles, a cyclodextrin's glucoses, each
   linked to the next by an atom or two - is set round a circle, each ring
@@ -878,8 +923,8 @@ ring holds it only where it already lies on the lattice, each of its bonds
 within half a degree of it. One whose ring is drawn by its class
 (section 2, *A macrocycle by its class*) is turned by its tail's bonds
 alone - its main chain's longest stretch on no ring - since an odd ring is
-closed off the lattice along two of its runs and the tail may leave it
-from one that is on. One with no tail is turned a multiple of 30 degrees
+closed off the lattice along some of its runs and the tail leaves it from
+one that is on. One with no tail is turned a multiple of 30 degrees
 to lay its ring's long axis level (`engine.ts` `ringLevelled`), its bonds
 staying on the lattice. The tail is laid on from the ring along the
 line the ring sends it, so a ring off the lattice would hold the tail off
@@ -1455,6 +1500,40 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   no other: at a ring atom with no H to draw whose every bond out of the
   rings goes to another centre, a ring bond rather than the bond between
   the two centres (IUPAC 2006 ST-0.2, ST-0.5), and at a spiro atom (below).
+- Which atoms are centres is the core's answer to which places are open
+  (docs/CIP.md, *Open places*; `stereo.ts` asks it of the structure with
+  every configuration read, of each piece alone - a salt's ions, a page of
+  structures side by side - since the core's search for places alike goes
+  over the whole graph it is given, and copies of one symmetric structure
+  made it far slower than each piece alone): a centre is a place, open or
+  stated - a neighbour with no configuration read that could carry one is
+  a centre to the centres beside it, a configuration read where it says
+  nothing is not. So too whether a centre's H must be drawn: at a ring atom with
+  every bond in a ring, it must.
+- The bonds a centre's mark may go on, most wanted first: a bond to an end
+  atom that is not a centre (a methyl, an OH, an NH2); a chain's first
+  bond; a bond to an acyl carbon - a C=O's carbon - only after those, so
+  that a centre beside an ester or an amide carbonyl is marked on its other
+  chain (aspartame's, salinomycin's), and at a ring atom with an H after the
+  H too (below); a drawn H; a bond to another centre;
+  a bond along a peptide's main chain (below); and last a ring bond - to a
+  saturated atom before one with a double bond or in an aromatic ring, and
+  to another centre last of all: galantamine's quaternary carbon, all four
+  of its bonds in rings, is marked on its bond to its CH2, not to its aryl
+  or its alkene carbon (ST-1.3.1, ST-0.5). Of two bonds as wanted, the one
+  drawn nearest the bisector of the centre's other bonds (ST-1.2.1), and of
+  bonds alike there the structure's own order (`ranks.ts`), its canonical
+  ranks those of the centre's own piece, asked alone as above - never the
+  order the atoms came in.
+- A ring atom with an H whose one bond out of its rings that may carry the
+  mark goes to an acyl carbon - yohimbine's C16 beside its ester,
+  proline's alpha carbon beside its acid - has its H drawn to carry the
+  mark, and that bond stays plain (the maintainer's ruling). Only where the
+  H has room: with less than half a bond's, hemmed in by the labels beside
+  it - amphotericin B's C16 between its OH and its acid - that bond carries
+  the mark, and nothing is crowded for it. With no H to draw - a decalin's
+  fusion carbon with an ester - that bond carries it, before any ring
+  bond; at a centre in no ring it comes before the H, as above.
 - A peptide's main chain carries no mark (`stereo.ts` `placeStereo`): at
   an alpha carbon the mark goes on the bond that leaves the chain - the
   side chain's first bond, or at an end of the chain a hanging NH2 or
@@ -1517,7 +1596,14 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   way.
 - A ring atom's two groups - erythromycin's OH and methyl on one carbon -
   each show which face they are on: the one in front on a wedge, the other
-  behind on hashes.
+  behind on hashes. Only two simple groups (the maintainer's ruling): where
+  one of them is a ring's atom or itself a centre - salinomycin's and
+  monensin's methyls beside the next ring - that one keeps a plain bond and
+  the other alone is marked, never a wedge from one centre to the next
+  (ST-1.3.1, ST-0.5). For that, a group that is a ring's atom is taken as
+  late as one that is a centre, so the one mark goes to the small group
+  whatever it is - vinblastine's C16' on its ester, not on its bond to the
+  other half.
 - Double bonds are drawn as they are: a cis double bond with its
   substituents on one side.
 - A wedge says what a reader reads it as - and RDKit, which is how that is

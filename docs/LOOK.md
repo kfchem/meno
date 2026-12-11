@@ -139,12 +139,16 @@ source of its measures):
   along each bond (1.1 times the disc's radius), in `SELECTION_SHADE`
   (the highlight at 0.45 of its strength, opaque, so that where discs
   and bands meet it is no darker), under the drawing.
-- **A whole structure pointed at** (a PDF's): the selection's discs and
-  bands at half its strength; picked and pointed at, 1.3 times.
+- **A whole structure pointed at** (a PDF's, or one a conversation asks
+  the person about, `AskCard2D`): the selection's discs and bands at half
+  its strength; picked and pointed at, 1.3 times.
 - **Text**: `highlight` at 0.3 behind the letters; found, `found` at 0.3
   (0.6 for the one shown).
 - **3D**: an outline blended from white towards `highlight`
   (`Molecule3DView`).
+- **What a conversation changed in place**, its changes waiting to be kept:
+  the selection's discs and bands, under the selection's own
+  (`ConversationLit2D`), till *Keep* or *Discard*.
 
 Never a rectangle, a ring or a colour of its own round a structure.
 

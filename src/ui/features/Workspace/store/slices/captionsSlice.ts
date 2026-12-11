@@ -41,7 +41,9 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
         if (w && w.n === words.n && w.arrow === words.arrow && w.x === words.x && w.y === words.y && w.halfW === words.halfW && w.halfH === words.halfH) return prev;
         return { ...prev, wordsWriting: words };
       }),
-    setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q }),
+    // (opened, closed or opened again: its field empty, so no ring shown)
+    setQuickAdd: (q: EditorState["quickAdd"]) => set({ quickAdd: q, quickRing: null }),
+    setQuickRing: (n: number | null) => set((prev: EditorState) => (prev.quickRing === n || (n != null && !prev.quickAdd) ? prev : { ...prev, quickRing: n })),
     addCaption: (text: string, x: number, y: number, arrow?: number, from?: WordsFrom, width?: number, align?: Caption["align"], more?: { size?: number; font?: string; marks?: WordsMark[]; shape?: number; of?: Caption["of"]; branch?: Caption["branch"] }) => {
       const id = doc.getState().nextCaptionId ?? 1;
       doc.edit("add text", (d) =>
@@ -103,9 +105,9 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     freeCaption: (id: number) => {
       doc.edit("detach text", (d) => ops.updateCaption(d, id, { of: null }));
     },
-    // (a scheme's compounds numbered in reading order, as words under each that belong to it - one step: utils/compoundNumbers)
-    numberCompounds: (arrows: readonly number[]) => {
-      doc.edit("number compounds", (d) => compoundsNumbered(d, arrows));
+    // (a scheme's compounds numbered in reading order from the number asked, as words under each that belong to it - one step: utils/compoundNumbers)
+    numberCompounds: (arrows: readonly number[], from = 1) => {
+      doc.edit("number compounds", (d) => compoundsNumbered(d, arrows, from));
     },
     removeCaption: (id: number) => {
       if (doc.edit("delete text", (d) => ops.removeCaption(d, id)))

@@ -86,7 +86,7 @@ describe("a turn of a conversation", () => {
 
   it("gives a conversation that may not propose no tool to change, and refuses one asked for", async () => {
     const { turn, said, doc } = page();
-    expect(toolsFor(doc.getState().conversations![0]).map((t) => t.name)).toEqual(["list", "read", "search"]);
+    expect(toolsFor(doc.getState().conversations![0]).map((t) => t.name)).toEqual(["list", "read", "search", "ask"]);
     const atoms = doc.getState().model.atoms.length;
     await turn("Draw ethanol.", [{ text: "", calls: [{ tool: "put_structure", args: { smiles: "CCO" } }] }, { text: "I may not." }]).done;
     expect(said()[2]).toMatchObject({ ok: false, answer: "This conversation may not propose changes: the person has not let it" });
