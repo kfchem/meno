@@ -695,6 +695,43 @@ export type Relayout = {
 };
 
 /**
+ * The double bonds whose second line is on a side the chemist picked ("left" or "right": the bond's own sides, from its first atom
+ * to its second) and whose neighbours, laid out anew (`to`: the atoms moved), lie the other way round about the bond - more of them
+ * now on the other side of it than on the side they were - by id: that side, kept as it was beside its neighbours, is the bond's
+ * other side now.
+ */
+export function pickedSidesTurned(before: Model, atoms: readonly Atom[], bonds: readonly Bond[], to: ReadonlyMap<number, unknown>): Set<number> {
+  const out = new Set<number>();
+  const picked = bonds.filter((b) => b.order === 2 && (b.doubleMode === "left" || b.doubleMode === "right") && to.has(b.a) && to.has(b.b));
+  if (!picked.length) return out;
+  const was = new Map(before.atoms.map((a) => [a.id, a]));
+  const now = new Map(atoms.map((a) => [a.id, a]));
+  // (which side of the bond `p`-`q` an atom `r` is on: + to the left, - to the right, 0 on its line)
+  const side = (p: { x: number; y: number }, q: { x: number; y: number }, r: { x: number; y: number }) => {
+    const [dx, dy] = [q.x - p.x, q.y - p.y];
+    const s = dx * (r.y - p.y) - dy * (r.x - p.x);
+    return Math.abs(s) <= 1e-6 * (dx * dx + dy * dy) ? 0 : Math.sign(s);
+  };
+  for (const b of picked) {
+    let kept = 0;
+    let other = 0;
+    for (const o of bonds) {
+      if (o === b || o.a === o.b) continue;
+      const far = o.a === b.a || o.a === b.b ? o.b : o.b === b.a || o.b === b.b ? o.a : null;
+      if (far == null || far === b.a || far === b.b) continue;
+      const [p0, q0, r0, p1, q1, r1] = [was.get(b.a), was.get(b.b), was.get(far), now.get(b.a), now.get(b.b), now.get(far)];
+      if (!p0 || !q0 || !r0 || !p1 || !q1 || !r1) continue;
+      const [s0, s1] = [side(p0, q0, r0), side(p1, q1, r1)];
+      if (!s0 || !s1) continue;
+      if (s0 === s1) kept++;
+      else other++;
+    }
+    if (other > kept) out.add(b.id);
+  }
+  return out;
+}
+
+/**
  * A new layout for some of the structure - a clean-up - in one edit: atoms
  * moved, wedges changed, H atoms added and taken away where the new layout
  * needs them. Nothing that would not change is touched.
@@ -744,6 +781,15 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     const narrow = stereo === p.stereo ? p.narrow : b.narrow;
     return [{ ...rest, stereo, ...(narrow != null ? { narrow } : {}), ...(display ? { display } : {}) }];
   });
+  // (a double bond's second line on the side the chemist picked, kept beside the neighbours it was beside where the new layout
+  //  lies the other way round about the bond: docs/LAYOUT-2D.md, *A double bond's second line*)
+  const turned = pickedSidesTurned(doc.model, atoms, bonds, to);
+  if (turned.size) {
+    changed = true;
+    bonds.forEach((b, i) => {
+      if (turned.has(b.id)) bonds[i] = { ...b, doubleMode: b.doubleMode === "left" ? "right" : "left" };
+    });
+  }
   if (!changed) return doc;
   // (a square-planar centre laid out with no arrangement given: marked "which donors are next to each other is not given", while
   // its neighbours lie round it as they do now - docs/LAYOUT-2D.md, *A metal with four bonds*)
