@@ -36,8 +36,8 @@ While a PDF is on the page, right-click empty space and choose *Find in PDF…* 
 Structures drawn in a PDF with lines and letters, as journals draw them, are read by Meno itself, with no plugin.
 
 - In the reading column, point at a structure: it lights up. Drag it onto the page, and it is put down there as a structure to edit like any you draw.
-- Or click structures to choose them (⌘ or Shift and a click for more), right-click, and choose *Put on the page* to put them beside the PDF, or *Copy*.
-- Select words in the column and drag them onto the page: they become text there, and *Show in the PDF*, on the text's right-click menu, goes back to where they came from.
+- Or click structures to choose them (⌘ or Shift and a click for more), right-click, and choose *Put structures on the page* to put them beside the PDF, or *Copy structures*.
+- Select words in the column and drag them onto the page: they become text there, and *Show in the PDF*, on the text's right-click menu, goes back to where they came from. To copy them instead, press ⌘C (Ctrl+C on Windows), or right-click and choose *Copy words*.
 
 A structure read from a figure says where it came from as the pointer rests on it. While Meno is unsure of some of it, a note stands beside it, "Read from a figure: check it", with how many parts are unsure. Compare it with the figure; when it is right, right-click one of its atoms or bonds, or the note, and choose *Checked against the figure*.
 
@@ -55,7 +55,7 @@ The card comes in the reading column, and on a PDF shown full size on the page o
 ## Figures as pictures {#figures}
 
 - In the reading column, drag across a figure, or where there are no words, to draw a box; a click in a figure takes the whole figure. On a PDF shown full size on the page, zoom in, then press and hold and drag.
-- Drag the box onto the page for a picture of it, or right-click it for *Put on the page*, *Copy picture* and *Read as structure*.
+- Drag the box onto the page for a picture of it, or right-click it for *Copy picture*, *Put picture on the page* and *Read as structure*.
 - *Read as structure* puts the structure in the box beside the PDF. Meno reads it itself, whether the figure is drawn with lines or is a picture - a scan, or a figure saved as an image. A picture on the page has *Read as structure* on its right-click menu too.
 - Where Meno reads nothing, it says why. If a plugin that reads structures from pictures has been added ([Plugins](plugins#roles)), *Read with* and the plugin's name is offered then, and the plugin reads the picture only when that is chosen.
 
@@ -75,7 +75,7 @@ Meno never changes a PDF it was given: each of these makes a new one, put beside
 ## Printing {#printing}
 
 - With a PDF in the reading column, press ⌘P (Ctrl+P on Windows), press the printer button at the top of the column, or right-click the PDF and choose *Print…*. The system's own print dialog opens; where to print, how many copies and which pages are chosen there, and *Save as PDF* in it makes a file of every page.
-- A PDF whose author does not allow printing cannot be printed: the printer button is greyed and its tip says "Its author does not allow printing."
+- A PDF whose author does not allow printing cannot be printed: the printer button is greyed and its tip says "Its author does not allow printing." *Print…* on its right-click menu is greyed for the same reason - a PDF can say whether it may be printed, and Meno keeps to what it says.
 - On a Mac, the first print asks to find devices on your local network. That is the system looking for printers: printing to a PDF file works whichever answer is given.
 
 ## Kept in the workspace {#kept}

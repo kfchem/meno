@@ -48,13 +48,13 @@ describe("a text box's size, line spacing and typeface, in its menu", () => {
 
   it("open, offer their choices and a size or spacing typed - the field holding the words' own - or a typeface found by name", () => {
     const size = rows({ size: 11 }, "Size");
-    expect([...size.matchAll(/role="menuitemradio"[^>]*><span>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["8 pt", "10 pt", "12 pt", "14 pt", "18 pt", "24 pt"]);
+    expect([...size.matchAll(/role="menuitemradio"[^>]*><span[^>]*>([^<]+)<\/span>/g)].map((m) => m[1])).toEqual(["8 pt", "10 pt", "12 pt", "14 pt", "18 pt", "24 pt"]);
     expect(size).toMatch(/aria-label="Other size in points"[^>]*value="11"/);
     const spacing = rows({ lines: 1.15 }, "Line spacing");
-    expect(spacing).toMatch(/aria-checked="true"[^>]*><span>1.15<\/span>/);
+    expect(spacing).toMatch(/aria-checked="true"[^>]*><span[^>]*>1.15<\/span>/);
     expect(spacing).toMatch(/aria-label="Other line spacing"[^>]*value="1.15"/);
     const face = rows({}, "Typeface");
-    expect(face).toMatch(/aria-checked="true"[^>]*><span style="font-family:&#x27;Arial&#x27;">Arial<\/span>/);
+    expect(face).toMatch(/aria-checked="true"[^>]*><span[^>]*style="font-family:&#x27;Arial&#x27;">Arial<\/span>/);
     expect(face).toContain('aria-label="Find a typeface"');
   });
 });

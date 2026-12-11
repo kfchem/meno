@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { menuScope, pageScope, reachedOf, structuresSelected, wholeStructures } from "./menuScope";
+import { menuScope, pageScope, reachedOf, structuresSelected, unselectedScope, wholeStructures } from "./menuScope";
 
 // A right-click menu's first line: what it acts on (docs/EDITOR-2D.md, *Selecting*).
 
@@ -209,6 +209,12 @@ describe("a right-click on a thing not selected", () => {
     expect([[...st().sel.atoms], [...st().sel.bonds]]).toEqual([[], [cd]]);
     // (a Shift+click's path still starts from the bond's first atom)
     expect(st().selAnchor).toBe(c);
+  });
+});
+
+describe("the menu of a thing that is never selected", () => {
+  it("says the thing, one of its kind, and nothing selected - a conversation right-clicked on its frame", () => {
+    expect(unselectedScope("conversation")).toEqual({ menu: "thing", thing: "This conversation", count: "This conversation", more: false, ofKind: "1 conversation", whole: false });
   });
 });
 

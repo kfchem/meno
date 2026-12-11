@@ -104,6 +104,12 @@ The same holds for the exchange as it is saved and opened again.
   and Meno holds it to - *Stays on this computer* for Meno's scripted
   test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
   out of it, or a computer.
+- **Its tab or its line, right-clicked, gives its own menu**, its first
+  line *This conversation*: *Read*, which reads it in the column as a click
+  on its tab does, and *Delete conversation*, which takes it away with what
+  was said, as Delete with the pointer on its tab does - greyed while it
+  talks. Inside the frame is the page, and a right-click there gives the
+  page's menu (`PartMenu` kind `conversation`; docs/EDITOR-2D.md).
 - **Each conversation is apart.** Two frames never share what was said or
   sent.
 - **A conversation of the whole page** is a flag on its card, not a frame

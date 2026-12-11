@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
-import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice, wordsFontChoices } from "./menuChoices";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice, wordsFontChoices } from "./menuChoices";
+import { MagnificationChoices } from "./components/MagnifiedMark";
+import { SystemTypefaces, TypefaceRow } from "../TextEditor/TextMenuHost";
+import { typefaceChoice } from "../TextEditor/textMenu";
 
 // Each set of choices in a right-click menu, one row (docs/EDITOR-2D.md, *What a right-click gives*): the row says what the
 // thing has now, the one on among its choices is that, and a choice picked sets that and nothing else.
@@ -142,6 +145,80 @@ describe("one-row sets of the other menus", () => {
   });
 });
 
+describe("a slide's shape", () => {
+  it("is the one it has, and the other picked changes it", () => {
+    const onShape = vi.fn();
+    expect(read(slideShapeChoice({ standard: false, onShape }))).toEqual({ now: "16:9", on: ["16:9"], names: ["16:9", "4:3"] });
+    const standard = slideShapeChoice({ standard: true, onShape });
+    expect(read(standard)).toEqual({ now: "4:3", on: ["4:3"], names: ["16:9", "4:3"] });
+    pick(standard, "16:9");
+    expect(onShape.mock.calls).toEqual([[]]);
+  });
+});
+
+describe("the magnification mark's choices", () => {
+  /** The choices shown, the one on in the accent colour. */
+  const shown = (html: string) => [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)" class="([^"]*)"><span[^>]*>([^<]+)<\/span>/g)].map((m) => ({ name: m[3], on: m[1] === "true", accent: m[2].includes("text-accel-base") }));
+
+  it("shut until the mark is pressed; open, eased in under it, the one shown now in the accent colour - 100 % among them", () => {
+    expect(renderToString(<MagnificationChoices k={1.5} open={false} shut={none} onSet={none} />)).toBe("");
+    const html = renderToString(<MagnificationChoices k={1.5} open shut={none} onSet={none} />);
+    expect(html).toMatch(/role="group" aria-label="Magnification"/);
+    expect(shown(html).map((c) => c.name)).toEqual(["50 %", "75 %", "100 %", "125 %", "150 %", "200 %", "300 %"]);
+    expect(shown(html).filter((c) => c.on)).toEqual([{ name: "150 %", on: true, accent: true }]);
+    expect(shown(html).filter((c) => c.accent)).toHaveLength(1);
+    expect(html).not.toContain("Back to");
+  });
+});
+
+describe("the Typeface row of the text menu", () => {
+  it("says the typeface the words have - Mixed where more than one - each suggested one in itself, a pick setting it alone", () => {
+    const onPick = vi.fn();
+    const set = typefaceChoice("Arial", ["IBM Plex Sans", "Arial", "Arial"], onPick);
+    expect(read(set)).toEqual({ now: "Arial", on: ["Arial"], names: ["IBM Plex Sans", "Arial"] });
+    expect(set.options.map((o) => o.face)).toEqual(["IBM Plex Sans", "Arial"]);
+    pick(set, "IBM Plex Sans");
+    expect(onPick.mock.calls).toEqual([["IBM Plex Sans"]]);
+    expect(read(typefaceChoice(null, ["Arial"], none))).toEqual({ now: "Mixed", on: [], names: ["Arial"] });
+  });
+
+  it("is one row, shut as the menu opens; open, the suggested ones eased in under it, then this computer's - never a list to its side", () => {
+    const face = { now: () => "Arial", suggested: ["IBM Plex Sans", "Arial"], set: none };
+    const shut = renderToString(<TypefaceRow face={face} system={["Georgia"]} onPick={none} />);
+    expect(shut).toMatch(/aria-expanded="false" aria-label="Typeface: Arial" data-choice="Typeface"/);
+    expect(shut).not.toContain('role="menuitemradio"');
+    const open = renderToString(
+      <ChoicesOpen value={{ open: "Typeface", setOpen: none }}>
+        <TypefaceRow face={face} system={["Georgia", "arial"]} onPick={none} />
+      </ChoicesOpen>,
+    );
+    const names = [...open.matchAll(/role="menuitemradio" aria-checked="(true|false)"[^>]*><span[^>]*>([^<]+)<\/span>/g)].map((m) => `${m[2]}${m[1] === "true" ? " (on)" : ""}`);
+    expect(names).toEqual(["IBM Plex Sans", "Arial (on)", "Georgia"]);
+    expect(open).toMatch(/role="group" aria-label="On this computer"/);
+    // (outside the app, no typefaces of this computer: no heading for them)
+    const alone = renderToString(
+      <ChoicesOpen value={{ open: "Typeface", setOpen: none }}>
+        <TypefaceRow face={face} system={[]} onPick={none} />
+      </ChoicesOpen>,
+    );
+    expect(alone).not.toContain("On this computer");
+  });
+
+  it("lays out only the typefaces of this computer in view, however many there are, each in itself - the rest scrolled to", () => {
+    const families = Array.from({ length: 400 }, (_, k) => `Face ${k}`);
+    const html = renderToString(<SystemTypefaces families={families} now="Face 1" onPick={none} />);
+    const shown = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)"[^>]*><span[^>]*font-family:&#x27;([^&]+)&#x27;[^>]*>([^<]+)<\/span>/g)].map((m) => ({ face: m[2], name: m[3], on: m[1] === "true" }));
+    expect(shown.length).toBeGreaterThanOrEqual(6);
+    expect(shown.length).toBeLessThanOrEqual(10);
+    expect(shown.map((f) => f.name)).toEqual(families.slice(0, shown.length));
+    expect(shown.every((f) => f.face === f.name)).toBe(true);
+    expect(shown.filter((f) => f.on).map((f) => f.name)).toEqual(["Face 1"]);
+    // (the list as tall as all of them, to scroll through; six seen at once)
+    expect(html).toContain("height:12800px");
+    expect(html).toContain("max-height:192px");
+  });
+});
+
 describe("words' size, line spacing and typeface", () => {
   it("say what the words have - a size typed among none of the choices said as it is - and each choice sets that alone", () => {
     const s = { onSize: vi.fn(), onLines: vi.fn(), onFont: vi.fn() };
@@ -184,12 +261,15 @@ describe("a set of choices as one row", () => {
       </ChoicesOpen>,
     );
     expect(html).toMatch(/aria-expanded="true"/);
-    const shown = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)" class="([^"]*)"><span>([^<]+)<\/span>/g)].map((m) => ({ name: m[3], on: m[1] === "true", accent: m[2].includes("text-accel-base") }));
+    const shown = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)" class="([^"]*)"><span[^>]*>([^<]+)<\/span>/g)].map((m) => ({ name: m[3], on: m[1] === "true", accent: m[2].includes("text-accel-base") }));
     expect(shown).toEqual([
       { name: "Thin", on: false, accent: false },
       { name: "Regular", on: true, accent: true },
       { name: "Thick", on: false, accent: false },
     ]);
     expect(html).not.toContain('aria-label="Chosen"');
+    // (as wide as the menu, never widening it as it opens: a long choice cut short)
+    expect(html).toMatch(/role="group" aria-label="Line" class="[^"]*\bw-0 min-w-full\b/);
+    expect(html).toMatch(/role="menuitemradio" aria-checked="false" class="[^"]*"><span class="min-w-0 truncate">Thin<\/span>/);
   });
 });
