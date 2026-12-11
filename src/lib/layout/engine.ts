@@ -32,7 +32,8 @@ import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogen
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
+import { junctionsEased } from "./junctions";
+import { bridgedRings, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
@@ -691,6 +692,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     return views ? views.length : e ? etaSpins(mol, e) : u ? unitVariants(mol, u) : ringSystemVariants(mol, mol.systems[i]);
   };
   const variantsOf = (i: number) => shapesOf(i) + (alsoFromSmallRings(i) ? 1 : 0);
+  const easedShapes = new Map<string, Map<number, Point>>();
   const setVariant = (i: number, v: number) => {
     const views = cageViews.get(i);
     if (views) {
@@ -714,8 +716,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       // (the shape more of a macrocycle bridged across small rings: drawn
       // from them - placed as its shapes are, a 2,5-bridged
       // tetrahydropyran's chain lay on its ring O)
-      if (v === shapesOf(i)) return void local.set(i, alsoFromSmallRings(i)!);
-      return void local.set(i, hub ? layoutFlat(mol, sys, v).pos : placeRingSystem(mol, sys, v));
+      // (each with a junction opened too wide eased, as layoutFlat eases its own: junctions.ts - once a shape)
+      const shape = `${i},${v}`;
+      if (!hub && !easedShapes.has(shape))
+        easedShapes.set(shape, junctionsEased(mol, sys, v === shapesOf(i) ? alsoFromSmallRings(i)! : placeRingSystem(mol, sys, v)));
+      return void local.set(i, hub ? layoutFlat(mol, sys, v).pos : easedShapes.get(shape)!);
     }
     const laid = u ? placeUnit(mol, u, v, u.chelate && layoutFlat(mol, u.chelate).pos) : placeEta(mol, e!, v);
     local.set(i, laid.pos);
@@ -2092,11 +2097,6 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
   });
 }
 
-/** Whether two of these rings share three atoms or more: a ring bridged across another, whatever their sizes. */
-function bridgedRings(rings: readonly (readonly number[])[]): boolean {
-  return rings.some((r, j) => rings.some((q, k) => k > j && q.filter((a) => r.includes(a)).length >= 3));
-}
-
 export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): SystemLayout {
   // (as laid out already in choosing its rings)
   const kept = variant == null ? keptFlat(mol, sys) : null;
@@ -2149,7 +2149,10 @@ export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): Sy
       if (across && flatCost(mol, sys, across.pos, across.depth) < least) return across;
     }
   }
-  return { pos: flat };
+  // and a junction left opened too wide where a large ring or a bridge runs
+  // through it, eased by the least move of it and the bare atoms beside it
+  // (junctions.ts)
+  return { pos: junctionsEased(mol, sys, flat) };
 }
 
 /**

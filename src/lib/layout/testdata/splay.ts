@@ -82,8 +82,9 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Phorbol: { C4: [180, "regular"] },
   "Withaferin A": { C20: [180, "regular"] },
   // known: where a large ring or many rings meet
+  // (strychnine's N2 kept as drawn: drawn in to a Y, its bond to its CH would be about 0.6 of a bond)
   Strychnine: { N2: [172, "junction"] },
-  Vinblastine: { C4: [178, "junction"], N11: [180, "junction"] },
+  // (cytochalasin D's C27 left: its eleven-membered ring, placed first, crushes its lactam - the large ring's outline, not the junction)
   "Cytochalasin D": { C27: [162, "junction"] },
   // known: two six-membered rings sharing two bonds
   Sparteine: { C5: [180, "bridgehead"], C7: [180, "bridgehead"] },

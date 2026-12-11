@@ -60,6 +60,11 @@ export function isMacrocycle(mol: Molecule, ring: readonly number[]): boolean {
   return !regular;
 }
 
+/** Whether two of these rings share three atoms or more: a ring bridged across another, whatever their sizes. */
+export function bridgedRings(rings: readonly (readonly number[])[]): boolean {
+  return rings.some((r, j) => rings.some((q, k) => k > j && q.filter((a) => r.includes(a)).length >= 3));
+}
+
 /** The circumradius of a regular polygon of `n` sides of length 1. */
 const radius = (n: number) => 1 / (2 * Math.sin(Math.PI / n));
 

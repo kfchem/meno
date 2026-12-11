@@ -389,6 +389,34 @@ they hang from.
   it keeps the macrocycle's double bonds as given. Placed as it was, a
   2,5-bridged tetrahydropyran's chain lay on the ring's O, its bond over
   C2-O, and the wedge went onto that hidden bond (2026-10-29).
+- **Junctions drawn in**: where a large ring or a bridge runs through an
+  atom small rings hold, what can be left at the atom where they meet is a
+  T - two of its bonds nearly in line, the third between them - which reads
+  as one bond running on and a branch, not as three rings meeting. An atom
+  with three ring bonds, single, two of them more than 150 degrees apart,
+  in a system with a ring of nine or more or two rings bridged across each
+  other (none of its large rings drawn by its class), is drawn in, after the
+  system is placed: it moves toward the neighbour across its widest gap,
+  with the bare ring atoms beside it (two bonds each, single, nothing
+  hanging from them, two along each path at most), by the least move that
+  brings every pair of its bonds to 150 degrees or less (`junctions.ts`).
+  The move is made only where it keeps the junction's bonds between 0.8
+  and 1.3 of a bond and every other bond moved there or no further out
+  than it was; puts no two atoms nearer than 0.75 of a bond and adds no
+  crossing; bends no bare atom sharper than a right angle; keeps each angle
+  of a small ring within 10 degrees of regular, or no further off where it
+  was drawn off (a bridge drawn inside its ring); and opens no other atom
+  past 150 degrees or past what it was. Where no such move exists the atom
+  is left as it is: strychnine's N2, whose Y would shorten its bond to its
+  CH to about 0.6 of a bond; ingenol's C8, at 154 degrees, drawn in only by
+  opening C4 of its three-membered ring past the 171 it stands at;
+  cytochalasin D's C27, at 162, whose five-membered lactam its
+  eleven-membered ring, placed first, leaves with bonds a quarter of a bond
+  long - the large ring's outline, not the junction, to be mended. Not
+  drawn in: an atom of a three-membered ring, and a bridgehead of two
+  six-membered rings sharing two bonds (two hexagons so fused: 120 and 60).
+  Vinblastine's C4 and N11, at 178 and 180 degrees where its nine-membered
+  ring runs through its piperidine, come to 150 or less.
 - **Cages**: a system whose rings are all bridged, each sharing three atoms
   or more with another (norbornane, camphor, tropane, quinuclidine,
   adamantane), or a polyhedron (cubane), is drawn in perspective, as the
