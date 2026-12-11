@@ -21,7 +21,6 @@ describe("the icons of a right-click menu", () => {
         onDelete={none}
         onCleanUp={none}
         onMake3d={none}
-        onSelectStructure={none}
         onTurnOver={none}
         onCharge={none}
         onRadical={none}

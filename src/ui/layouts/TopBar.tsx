@@ -2,9 +2,9 @@ import { PlusIcon, Cog6ToothIcon } from "@heroicons/react/24/outline";
 import clsx from "clsx";
 import { useRef, type MouseEvent } from "react";
 import { TabKind } from "../../lib/core";
-import { IS_MAC, shortcutLabel } from "../../lib/doc/shortcuts";
+import { IS_MAC } from "../../lib/doc/shortcuts";
 import OfflineToggle from "../network/OfflineToggle";
-import SaveIcon from "./SaveIcon";
+import SaveButton from "./SaveButton";
 import UndoButton from "./UndoButton";
 import type { UndoDoc } from "./undoHistory";
 import { TabStrip, type TabMeta } from "./Tabs";
@@ -24,6 +24,8 @@ export type TabsController = {
   openFiles: () => void;
   /** The tab in front saved (Save), where it can be: a workspace. */
   save?: () => void;
+  /** The tab in front saved under a name asked for (Save As…), where it can be: a workspace. */
+  saveAs?: () => void;
   /** The tab in front's document, where it keeps one: what Undo takes a step back in, and whose history it holds. */
   doc?: UndoDoc;
 };
@@ -35,8 +37,8 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  * under them, "+" for a new workspace right after the last of them (going
  * along as they come and go), and at the right, evenly spaced, online or
  * offline, Undo - a step back in the tab in front, its history held under
- * it (UndoButton) - Save - the tab in front, where it is a workspace -
- * Settings, and
+ * it (UndoButton) - Save - the tab in front, where it is a workspace; held
+ * or right-clicked, Save, Save As… and Open… (SaveButton) - Settings, and
  * the window's buttons -
  * on a Mac the system's own, at the left, on a window with the system's
  * rounded corners and shadow (tauri.macos.conf.json); elsewhere Meno's, at
@@ -45,7 +47,7 @@ const stop = (e: MouseEvent) => e.stopPropagation();
  * commands are on the right-click menu on empty space, and keys.)
  */
 export default function TopBar({ ctl, mac = IS_MAC }: { ctl: TabsController; mac?: boolean }) {
-  const { tabOrder, tabsById, activeId, reorder, select, close, add, openByKind, save, doc } = ctl;
+  const { tabOrder, tabsById, activeId, reorder, select, close, add, openByKind, openFiles, save, saveAs, doc } = ctl;
   // ("+": moved along by the room a tab takes at once, eased there)
   const plus = useRef<HTMLButtonElement>(null);
   useMovedAlong(plus, tabOrder.length);
@@ -87,17 +89,7 @@ export default function TopBar({ ctl, mac = IS_MAC }: { ctl: TabsController; mac
       <div className={clsx("h-full flex items-center gap-1", mac && "pr-2")}>
         <OfflineToggle />
         <UndoButton doc={doc} />
-        <button
-          aria-label="Save"
-          data-guide="save"
-          title={`Save (${shortcutLabel("S")})`}
-          disabled={!save}
-          onMouseDown={stop}
-          onClick={save}
-          className="h-7 w-7 rounded-md flex items-center justify-center text-gh-gray transition-[color,background-color,opacity] duration-150 ease-meno hover:bg-gray-200 hover:text-gh-black disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gh-gray"
-        >
-          <SaveIcon className="h-4.5 w-4.5" />
-        </button>
+        <SaveButton save={save} saveAs={saveAs} open={openFiles} />
         <button
           aria-label="Settings"
           data-guide="settings"

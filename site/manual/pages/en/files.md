@@ -7,7 +7,7 @@ How Meno keeps your work in one file, opens other files, writes structures out i
 Everything on a workspace's page is kept in one file, a .meno: its drawings and molecules, its texts, PDFs and pictures, the calculations' outputs its molecules were read from, and what a workflow's calculations wrote.
 
 - *Save* is the button at the top of the window (⌘S on a Mac, Ctrl+S on Windows). A workspace saved before goes back to its file; one never saved asks where first, and its tab then takes the file's name.
-- *Save As…*, on the right-click menu of empty space (⇧⌘S, or Ctrl+Shift+S), saves it as a new file.
+- *Save As…* (⇧⌘S, or Ctrl+Shift+S) saves it as a new file. Press and hold the *Save* button, or right-click it, for a menu of *Save*, *Save As…* and *Open…*.
 - *Open…*, on the same menu (⌘O, or Ctrl+O), opens a .meno in a tab of its own, or brings its tab forward if it is open already. A .meno double-clicked in Finder or File Explorer, or dropped on the window, opens the same way.
 - *New workspace*, the + beside the tabs, opens an empty one, and *Close tab*, the × on a tab, closes one. A dot on a tab means changes not saved: Meno asks before such a tab or the window closes - *Save*, *Close without saving*, or *Cancel*.
 

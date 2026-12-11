@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
-import { menuScope, reachedOf, wholeStructures } from "./menuScope";
+import { menuScope, pageScope, reachedOf, structuresSelected, wholeStructures } from "./menuScope";
 
 // A right-click menu's first line: what it acts on (docs/EDITOR-2D.md, *Selecting*).
 
@@ -21,30 +21,108 @@ describe("a right-click menu's first line", () => {
   it("says the one thing where it is selected alone: an atom, a bond", () => {
     const { st, a, ab } = page();
     st().selectAlone("atom", a);
-    expect(menuScope(st(), "atom", a)).toEqual({ thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false });
+    expect(menuScope(st(), "atom", a)).toEqual({ menu: "thing", thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false });
     st().selectAlone("bond", ab);
-    expect(menuScope(st(), "bond", ab)).toEqual({ thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false });
+    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "thing", thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false });
   });
 
   it("counts the selection by kind where it holds more: 3 atoms; 4 atoms, 2 bonds", () => {
     const { st, a, b, c, ab, bc } = page();
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set() });
-    expect(menuScope(st(), "atom", b)).toEqual({ thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false });
+    expect(menuScope(st(), "atom", b)).toEqual({ menu: "kind", thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false });
     st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab, bc]) });
-    expect(menuScope(st(), "bond", ab)).toMatchObject({ count: "3 atoms, 2 bonds", more: true });
+    expect(menuScope(st(), "bond", ab)).toMatchObject({ menu: "mixed", count: "3 atoms, 2 bonds", more: true });
+  });
+});
+
+describe("which menu a right-click gives (docs/EDITOR-2D.md, *What a right-click gives*)", () => {
+  it("is the thing's own selected alone; its kind's, acting on all, where several of one kind are selected and nothing else", () => {
+    const { st, a, b, c, ab, bc } = page();
+    const arrows = [st().addArrow(10, 0), st().addArrow(10, 5)];
+    const plus = st().addPlus(20, 0);
+    const words = [st().addCaption("one", 30, 0), st().addCaption("two", 30, 5)];
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set() });
+    expect(menuScope(st(), "atom", a)).toEqual({ menu: "kind", thing: "This atom", count: "2 atoms", more: true, ofKind: "2 atoms", whole: false });
+    st().setSel({ atoms: new Set(), bonds: new Set() });
+    st().selectArrows(arrows);
+    expect(menuScope(st(), "arrow", arrows[0])).toMatchObject({ menu: "kind", count: "2 arrows" });
+    st().selectPluses([plus], true);
+    // (an arrow and a plus sign: two kinds - the menu as it was)
+    expect(menuScope(st(), "arrow", arrows[0])).toMatchObject({ menu: "mixed", count: "2 arrows, 1 plus sign" });
+    st().setSel({ atoms: new Set(), bonds: new Set() });
+    st().selectArrows([]);
+    st().selectPluses([]);
+    st().selectCaptions(words);
+    expect(menuScope(st(), "caption", words[1])).toMatchObject({ menu: "kind", count: "2 texts" });
+    // (several bonds - and so their atoms - are of two kinds: the menu as it was)
+    st().selectCaptions([]);
+    st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab, bc]) });
+    expect(menuScope(st(), "bond", bc).menu).toBe("mixed");
+  });
+
+  it("is the structure's on an atom or a bond of whole structures selected: 'This structure', '2 structures'", () => {
+    const { st, a, b, c, d, ab, bc, cd } = page();
+    st().setSel({ atoms: new Set([a, b, c, d]), bonds: new Set([ab, bc, cd]) });
+    expect(menuScope(st(), "atom", b)).toEqual({ menu: "structure", thing: "This structure", count: "This structure", more: true, ofKind: "4 atoms", whole: true });
+    expect(menuScope(st(), "bond", cd)).toMatchObject({ menu: "structure", count: "This structure" });
+    // (a second structure, whole too)
+    const e = st().addAtom(10, 0, "O");
+    st().setSel({ atoms: new Set([a, b, c, d, e]), bonds: new Set([ab, bc, cd]) });
+    expect(menuScope(st(), "atom", e)).toMatchObject({ menu: "structure", count: "2 structures" });
+  });
+});
+
+describe("whole structures, counted", () => {
+  it("are none where the selection holds part of one, or anything but them and words that are theirs", () => {
+    const { st, a, b, c, d, ab, bc, cd } = page();
+    const all = { atoms: new Set([a, b, c, d]), bonds: new Set([ab, bc, cd]) };
+    st().setSel(all);
+    expect(structuresSelected(st())).toBe(1);
+    st().setSel({ atoms: new Set([a, b, c]), bonds: new Set([ab, bc]) });
+    expect(structuresSelected(st())).toBe(0);
+    // (words of the structure, selected with it: still the structure)
+    const theirs = st().addCaption("1", 0, -2, undefined, undefined, undefined, undefined, { of: { atom: a } });
+    st().setSel(all);
+    st().selectCaptions([theirs]);
+    expect(structuresSelected(st())).toBe(1);
+    // (free words, or an arrow, beside it: not)
+    const free = st().addCaption("heat", 5, 5);
+    st().selectCaptions([theirs, free]);
+    expect(structuresSelected(st())).toBe(0);
+    st().selectCaptions([]);
+    st().selectArrows([st().addArrow(10, 0)]);
+    expect(structuresSelected(st())).toBe(0);
+  });
+});
+
+describe("the page's menu beside a selection", () => {
+  it("is whole structures' where it is they; the selection's where it is of one kind - 'this' for one - and as before where of several", () => {
+    const { st, a, b, c, d, ab, bc, cd } = page();
+    st().setSel({ atoms: new Set(), bonds: new Set() });
+    expect(pageScope(st())).toBeNull();
+    st().setSel({ atoms: new Set([a, b, c, d]), bonds: new Set([ab, bc, cd]) });
+    expect(pageScope(st())).toEqual({ menu: "structure", thing: "This structure", count: "This structure", more: true, ofKind: "", whole: true });
+    st().setSel({ atoms: new Set([a, b]), bonds: new Set() });
+    expect(pageScope(st())).toEqual({ menu: "selection", thing: "2 atoms", count: "2 atoms", more: true, ofKind: "", whole: false });
+    st().setSel({ atoms: new Set(), bonds: new Set() });
+    st().selectArrows([st().addArrow(10, 0)]);
+    expect(pageScope(st())).toMatchObject({ menu: "selection", count: "1 arrow", more: false });
+    st().setSel({ atoms: new Set([a]), bonds: new Set() });
+    expect(pageScope(st())).toMatchObject({ menu: "mixed", count: "1 atom, 1 arrow", more: true });
   });
 
   it("says a bond selected alone as the bond, several as their count, and a bond with its two atoms chosen as both", () => {
     const { st, a, b, ab, bc, cd } = page();
     // (Cmd/Ctrl-clicks on bonds: the bonds alone)
     st().toggleBondSel(ab);
-    expect(menuScope(st(), "bond", ab)).toEqual({ thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false });
+    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "thing", thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false });
     st().toggleBondSel(bc);
     st().toggleBondSel(cd);
-    expect(menuScope(st(), "bond", bc)).toEqual({ thing: "This bond", count: "3 bonds", more: true, ofKind: "3 bonds", whole: false });
+    // (several bonds alone: the menu of a selection as before - bonds are not among the kinds whose several share their own menu)
+    expect(menuScope(st(), "bond", bc)).toEqual({ menu: "mixed", thing: "This bond", count: "3 bonds", more: true, ofKind: "3 bonds", whole: false });
     // (the bond and its two atoms, each chosen)
     st().setSel({ atoms: new Set([a, b]), bonds: new Set([ab]) });
-    expect(menuScope(st(), "bond", ab)).toEqual({ thing: "This bond", count: "2 atoms, 1 bond", more: true, ofKind: "1 bond", whole: false });
+    expect(menuScope(st(), "bond", ab)).toEqual({ menu: "mixed", thing: "This bond", count: "2 atoms, 1 bond", more: true, ofKind: "1 bond", whole: false });
   });
 });
 
