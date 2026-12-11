@@ -3665,10 +3665,19 @@ each as it is given it, whole, or says it cannot be made in 3D (PLUGINS.md,
 `stereoisomers`). One with an AND or OR group is made in its halves, as
 the toolkit turns them (below); one whose cage Meno does not count (a
 bridgehead left open) is made as the toolkit enumerates it, as before.
-An axis's or a cumulated run's configuration is never given to the plugin:
-its toolkit embeds such a structure either way, and Meno chooses among the
-embeddings it makes by their sense - those that turn the axis, or set the
-run cis or trans, as asked are kept, the rest set aside and said ("3 of 10
+An axis's or a cumulated run's configuration is never given to the plugin
+in a stereoisomer's: the axes the drawing states, as Meno reads them from
+its wedges (perception/stereo/from2d) - a biaryl's - go beside the
+structure, by the block's atoms (`axes`, chem/menoIsomers `axesSent`), the
+same for each stereoisomer asked, and are the only axes the plugin holds as
+it embeds. It lets go of any other its toolkit reads from the block's
+wedges, so that a wedge Meno reads as stating no axis holds none in 3D;
+and from a Meno that sends none, none is held. A mirror image or a
+part asked of alone goes with its own (chem/make3d `axesBeside`). An
+allene's axis and an odd cumulene's cis or trans the toolkit embeds either
+way, and Meno chooses among the embeddings it makes by their sense - those
+that turn the axis, or set the run cis or trans, as asked are kept (an
+axis held comes back so), the rest set aside and said ("3 of 10
 embedded with the other configuration at its axis or run: set aside");
 where none comes back so, that stereoisomer cannot be made in 3D, and that
 is said. A centre is kept among the embeddings by its sense only where it

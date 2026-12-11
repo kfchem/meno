@@ -11,6 +11,7 @@
 import type { OptionValues } from "../options";
 import type { SmilesRead } from "../chem/smilesWhy";
 import type { IsomerConfiguration, IsomersMade, StereoElement } from "../chem/stereoOpen";
+import type { ConfiguredAxis } from "../chem/perception/stereo/configuration";
 import type { MetalHolds } from "../chem/metalHolds";
 import { counter, isQueue, type Queue, type Watch } from "../calc/client";
 
@@ -57,12 +58,14 @@ export type ChemRequests = {
    * the C=N bonds `notEnumerated` passed by; at most `most`, refused whole
    * past it where `whole`; within `withinMs`. Each made: its configuration of
    * the `open` elements, its SMILES, and with `drawings` a drawing of it.
+   * `axes`: those the drawing states, as `conformers` takes them.
    */
   stereoisomers: {
     args: {
       molblocks: string[];
       open: { atoms: number[]; bonds: number[] };
       configured?: IsomerConfiguration;
+      axes?: ConfiguredAxis[];
       notEnumerated: number[];
       most: number;
       whole?: boolean;
@@ -95,9 +98,13 @@ export type ChemRequests = {
      * tries, where the search is asked in rounds (chem/conformerRounds) -
      * each draw another set, the same draw and options the same set; sent
      * only to a plugin whose role says it takes draws (lib/plugins/manifest
-     * `draws`).
+     * `draws`). `axes`: the axes the drawing states, as Meno reads them
+     * from its wedges (chem/menoIsomers `axesSent`: a biaryl's, an
+     * allene's), each stereoisomer's alike - the only ones the plugin
+     * holds, none of its toolkit's own reading of a wedge; none sent where
+     * it states none.
      */
-    args: { molblock: string; isomers?: IsomerConfiguration[]; count?: number; draw?: number; holds?: MetalHolds; options?: OptionValues };
+    args: { molblock: string; isomers?: IsomerConfiguration[]; axes?: ConfiguredAxis[]; count?: number; draw?: number; holds?: MetalHolds; options?: OptionValues };
     result: { isomers: Omit<Conformers, "chosen">[] };
   };
   /**

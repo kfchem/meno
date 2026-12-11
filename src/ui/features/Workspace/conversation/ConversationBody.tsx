@@ -8,7 +8,7 @@ import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
 import Fold from "./Fold";
-import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, type ExchangeRow } from "./said";
+import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
 
 /** One row of the exchange: words as words, never drawn as a page; a call with what came of it on its line, what it found folded below in Meno's words - the call as it went, copied as JSON on asking. */
@@ -29,6 +29,16 @@ function Row({ r }: { r: ExchangeRow }) {
               {row}
             </span>
           ))}
+          {/* (what a look saw: the picture it was given, as it was given it) */}
+          {r.answer?.picture && (
+            <img
+              src={`data:${r.answer.picture.type};base64,${r.answer.picture.data}`}
+              alt="The picture it was given"
+              width={r.answer.picture.width}
+              height={r.answer.picture.height}
+              className="mt-1 max-w-full h-auto rounded border border-gh-line bg-white"
+            />
+          )}
           <button type="button" onClick={() => void writeClipboard([{ flavor: "text", text: callJson(r.call, r.answer) }]).catch(() => {})} className="self-start mt-0.5 text-gh-gray hover:text-gh-black transition-colors duration-150 ease-meno">
             Copy as JSON
           </button>
@@ -169,9 +179,17 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
         <div className="mt-1 flex flex-col gap-1">
           <span>What is sent cannot be recalled. A thing moved out of the frame is not sent again, but what went is gone.</span>
           {c.sent.map((s, k) => (
-            <span key={k} className="tabular-nums">
-              {new Date(s.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · {s.chars} characters to {s.to}
-              {s.things.length ? ` · ${s.things.map((t) => t.id).join(", ")}` : ""}
+            <span key={k} className="tabular-nums flex flex-col">
+              <span>
+                {new Date(s.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · {s.chars} characters to {s.to}
+                {s.things.length ? ` · ${s.things.map((t) => t.id).join(", ")}` : ""}
+              </span>
+              {/* (and each picture it carried, a line of its own) */}
+              {(s.pictures ?? []).map((p, j) => (
+                <span key={j} className="pl-3">
+                  {pictureSentLine(p)}
+                </span>
+              ))}
             </span>
           ))}
           <button onClick={() => clear(c.id)} disabled={running} className="self-start mt-1 h-7 px-2.5 rounded-md border border-gh-line text-xs text-gh-black hover:bg-gh-base disabled:opacity-50">

@@ -146,6 +146,9 @@ source of its measures):
   (0.6 for the one shown).
 - **3D**: an outline blended from white towards `highlight`
   (`Molecule3DView`).
+- **What a conversation changed in place**, its changes waiting to be kept:
+  the selection's discs and bands, under the selection's own
+  (`ConversationLit2D`), till *Keep* or *Discard*.
 
 Never a rectangle, a ring or a colour of its own round a structure.
 

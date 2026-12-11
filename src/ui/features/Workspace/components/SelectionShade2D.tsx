@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { TAU, follow } from "../../../theme/motion";
-import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
+import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
 import type { Model } from "../store/types";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
 
@@ -47,6 +47,7 @@ export default function SelectionShade2D({
   color,
   bonds,
   click,
+  depth = SELECTION_DEPTH,
 }: {
   shown: Model;
   atoms: ReadonlySet<number>;
@@ -55,6 +56,8 @@ export default function SelectionShade2D({
   color?: string;
   /** The atom a click selected last (the store's `clickShade`): its shade spreading, or drawing back. */
   click?: { atomId: number; at: number; fresh: boolean; back: boolean } | null;
+  /** Where its discs and bands lie, where it is another's: under the selection's (`SELECTION_DEPTH`), over a ring's fill (-0.05). */
+  depth?: { disc: number; band: number };
 }) {
   const clicked = useRef(click);
   clicked.current = click;
@@ -110,12 +113,12 @@ export default function SelectionShade2D({
       const f = s && s.key === k ? s.f : null;
       tint.copy(white).lerp(own, f != null ? 1 : e.level);
       if (e.atom) {
-        m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, -0.04) : place.makeTranslation(e.atom.x, e.atom.y, -0.04));
+        m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeTranslation(e.atom.x, e.atom.y, depth.disc));
         m.discs.setColorAt(i++, tint);
       } else if (e.bond) {
         const { p, q } = e.bond;
         turn.setFromAxisAngle(upright, Math.atan2(q.y - p.y, q.x - p.x));
-        spot.set((p.x + q.x) / 2, (p.y + q.y) / 2, -0.045);
+        spot.set((p.x + q.x) / 2, (p.y + q.y) / 2, depth.band);
         size.set(Math.hypot(q.x - p.x, q.y - p.y), r * BAND_OF_DISC, 1);
         m.bands.setMatrixAt(j, place.compose(spot, turn, size));
         m.bands.setColorAt(j++, tint);

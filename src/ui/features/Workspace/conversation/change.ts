@@ -2,8 +2,9 @@
  * A conversation's tools that change the page (docs/CONVERSATIONS.md,
  * *Meno's tools*, *To change*): what it puts down, inside its frame and
  * clear of what is there - a structure from SMILES, by Meno's own reader and
- * layout engine; an arrow; a plus; a text sheet - and a workflow's steps,
- * built through the page's own calls, under the page's own rules. Each is
+ * layout engine; an arrow; a plus; a text sheet - a workflow's steps,
+ * built through the page's own calls, under the page's own rules - and one
+ * bond or atom of a drawing changed where it is (`change`). Each is
  * the page's own call, never a gesture replayed; the turn's change set makes
  * all of them one step, said to be the conversation's (conversation/turn).
  *
@@ -22,19 +23,28 @@ import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { byOf, kindsOf, optionsFor } from "../workflow/doers";
 import { KINDS, type StepKind } from "../workflow/kinds";
-import { inScope, nameRead, placingFrameOf, seenId, type Scope } from "./scope";
+import { inScope, nameRead, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { centredAt } from "../utils/copyPaste";
 import { refText } from "../../../../lib/chem/reference";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
+import { readRef, refText } from "../../../../lib/chem/reference";
+import { readsAsNothing, labelRefused } from "../../../../lib/chem/abbreviations";
+import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
+import { readLabel } from "../utils/labelTyping";
+import { degrees, narrowEnd } from "../chem/drawing";
 
-/** What a change tool answers: done, with what it made, or why not. */
-export type Changed = { ok: true; value: unknown } | { ok: false; why: string };
+/** The atoms and bonds of a drawing a change made in place: lit on the page till it is kept or discarded. */
+export type Lit = { atoms: number[]; bonds: number[] };
+
+/** What a change tool answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
+export type Changed = { ok: true; value: unknown; lit?: Lit } | { ok: false; why: string };
 
 /** The page's own calls a change tool makes. */
-export type PageCalls = Pick<EditorState, "pasteModel" | "addArrow" | "addPlus" | "addTexts" | "addStep" | "connect" | "updateStep" | "clearSel">;
+export type PageCalls = Pick<EditorState, "pasteModel" | "addArrow" | "addPlus" | "addTexts" | "addStep" | "connect" | "updateStep" | "clearSel" | "updateBond" | "writeLabel">;
 
 const MARGIN = 1.5;
 
@@ -188,7 +198,77 @@ export const CHANGE_TOOLS = {
   add_step: 'A workflow step put down inside the frame, with Settings\' defaults: {"kind", "by"} - a kind of step, and who does it.',
   wire: 'A wire from a set to a step: {"from": "set:3", "to": "step:7", "port"?}.',
   set_options: 'A step\'s options, checked as its card checks them: {"step": "step:7", "options": {...}}. Some are left to the person.',
+  change: [
+    "One bond or one atom of a drawing in the frame changed where it is; no other atom moves, and every name stays.",
+    'A single bond drawn anew: {"id": "bond:7", "drawn": "plain" | "wedge" | "hashed wedge" | "wavy" | "bold" | "hashed" | "dashed", "narrow"?: "atom:2"} - a wedge narrow at the end named.',
+    'An atom\'s label, as the person types one: {"id": "atom:12", "label": "OH"}.',
+  ].join(" "),
 } as const;
+
+/** How a single bond may be drawn, in the words `read` gives (conversation/tools `drawnAs`; a plain line none): the kind each makes. */
+const DRAWN_KINDS: Readonly<Record<string, BondKindName>> = { plain: "single", wedge: "wedge", "hashed wedge": "hashed-wedge", wavy: "wavy", bold: "bold", hashed: "hashed", dashed: "dashed" };
+
+/** What a thing not in scope is answered, as every tool answers it. */
+const NO_SUCH = "There is no such object";
+
+/**
+ * One bond or one atom of a drawing in scope changed in place (`change`):
+ * through the page's own calls - a bond's kind as its menu sets it, a label
+ * as one typed is written - so that nothing else is touched: no atom moves,
+ * no id changes. A bond is drawn anew only where it is a single bond (a
+ * wedge, hashes or a wavy line say something of a single bond's end alone);
+ * a label only where it reads as an element or a group, never kept as
+ * words. What it changed is lit (`lit`) till the turn's change set is kept
+ * or discarded.
+ */
+function changeInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, args: Record<string, unknown>): Changed {
+  const asked = typeof args.id === "string" ? readRef(args.id) : null;
+  if (!asked) return { ok: false, why: 'Name what to change: {"id": "bond:7", "drawn": "wedge"} or {"id": "atom:12", "label": "OH"}' };
+  if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
+  const r = asked.ref;
+  const page = d();
+  const s = inScope(page, scope);
+  const held = (atom: number) => structureHolding(s, atom) !== undefined;
+  if ("bond" in r) {
+    const bond = page.model.bonds.find((b) => b.id === r.bond);
+    if (!bond || !held(bond.a) || !held(bond.b)) return { ok: false, why: NO_SUCH };
+    const name = refText({ bond: bond.id });
+    const drawn = typeof args.drawn === "string" && Object.prototype.hasOwnProperty.call(DRAWN_KINDS, args.drawn) ? args.drawn : null;
+    if (!drawn) return { ok: false, why: `Say how ${name} is drawn: "drawn" is one of ${Object.keys(DRAWN_KINDS).map((k) => `"${k}"`).join(", ")}` };
+    if (bond.order !== 1 || bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
+    const kind = DRAWN_KINDS[drawn];
+    const wedge = kind === "wedge" || kind === "hashed-wedge";
+    let patch = bondKindPatchOn(kind, bond, page.model.bonds);
+    if (args.narrow !== undefined) {
+      if (!wedge) return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
+      const end = typeof args.narrow === "string" ? readRef(args.narrow) : null;
+      const at = end && "ref" in end && "atom" in end.ref && !end.ref.h ? end.ref.atom : null;
+      if (at !== bond.a && at !== bond.b) return { ok: false, why: `"narrow" is an end of ${name}: ${refText({ atom: bond.a })} or ${refText({ atom: bond.b })}` };
+      patch = { ...patch, narrow: at };
+      // (a wedge of the kind asked, its end not named: narrow where it is now - drawn as it was)
+    } else if (wedge && bondKindOf(bond) === kind) patch = { ...patch, narrow: narrowEnd(bond, degrees(page.model.bonds)) };
+    if (patchChangesNothing(bond, patch)) return { ok: false, why: `${name} is drawn so already: nothing was changed` };
+    calls.updateBond(bond.id, patch);
+    // (lit, the bond and its two atoms: a wedge's own ink covers much of its band, its atoms' discs show where it is)
+    const now = d().model.bonds.find((b) => b.id === bond.id);
+    if (!now || patchChangesNothing(bond, now)) return { ok: false, why: "It could not be changed" };
+    return { ok: true, value: { id: name, drawn, ...(wedge ? { narrow: refText({ atom: narrowEnd(now, degrees(d().model.bonds)) }) } : {}) }, lit: { atoms: [bond.a, bond.b], bonds: [bond.id] } };
+  }
+  if ("atom" in r) {
+    if (r.h) return { ok: false, why: `${refText(r)} names the H's written in a label: change the atom's label, {"id": "${refText({ atom: r.atom })}", "label"}` };
+    const atom = page.model.atoms.find((a) => a.id === r.atom);
+    if (!atom || !held(atom.id)) return { ok: false, why: NO_SUCH };
+    const name = refText({ atom: atom.id });
+    const label = typeof args.label === "string" && args.label.length <= 40 ? args.label.normalize("NFKC").trim() : "";
+    if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"id": "${name}", "label": "OH"}` };
+    // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
+    if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
+      return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
+    if (!calls.writeLabel([atom.id], label)) return { ok: false, why: `${name} is labelled so already: nothing was changed` };
+    return { ok: true, value: { id: name, label }, lit: { atoms: [atom.id], bonds: [] } };
+  }
+  return { ok: false, why: `Only a bond or an atom is changed in place: {"id": "bond:7"} or {"id": "atom:12"}, as read names them` };
+}
 
 /**
  * A change tool called: on the page as it is now, within `scope`, through
@@ -300,6 +380,8 @@ export function changeTool(
       calls.updateStep(step.id, { options: { ...step.options, ...checked.values } });
       return { ok: true, value: { options: d().steps!.find((x) => x.id === named.id)?.options ?? {} } };
     }
+    case "change":
+      return changeInPlace(d, calls, scope, args);
     default:
       return { ok: false, why: `There is no tool called ${JSON.stringify(String(tool).slice(0, 40))}` };
   }
