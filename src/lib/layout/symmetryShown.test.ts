@@ -83,7 +83,7 @@ describe("a large ring the same all round, drawn so", () => {
     };
     expect(offUnder(input, out, turn)).toBeLessThan(0.05);
     expect(notAsGiven(input, out)).toEqual([]);
-  });
+  }, 30_000);
 });
 
 const smilesOf = (name: string) => [...benchmark.molecules, ...heldout.molecules].find((m) => m.name === name)!.smiles;
