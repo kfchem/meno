@@ -226,14 +226,22 @@ describe("a cyclic peptide drawn by its class", () => {
     }
   });
 
-  it("closes an odd ring bending at four atoms at most, the rest at 120 degrees", { timeout: measured(10_000) }, () => {
+  it("closes an odd ring bending at four atoms, or at five each within 108 to 135 where four close it only pressed, the rest at 120", { timeout: measured(10_000) }, () => {
+    // (microcystin-LR's four bends close only with one pressed to 100 degrees: a fifth eases them; teixobactin's are as pressed, but
+    // its five would turn two C=O into the ring, so it keeps four)
+    const five = ["Microcystin-LR"];
     for (const name of ["Ciclosporin", "Bacitracin A", "Polymyxin B1", "Teixobactin", "Microcystin-LR", "Daptomycin"]) {
       const d = drawn(name);
       const odd = peptideRings(d.mol).filter((r) => r.length % 2);
       expect(odd.length, name).toBeGreaterThan(0);
       for (const ring of odd) {
-        const bent = ring.filter((a, k) => Math.abs(angleAt(d, a, ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length]) - 120) > 1);
-        expect(bent.length, `${name}: ${bent.join(",")}`).toBeLessThanOrEqual(4);
+        const angles = ring.map((a, k) => angleAt(d, a, ring[(k + ring.length - 1) % ring.length], ring[(k + 1) % ring.length]));
+        const bent = angles.filter((a) => Math.abs(a - 120) > 1);
+        if (!five.includes(name)) expect(bent.length, `${name}: ${bent.join(",")}`).toBeLessThanOrEqual(4);
+        else {
+          expect(bent.length, `${name}: ${bent.join(",")}`).toBe(5);
+          bent.forEach((a) => expect(a >= 107.5 && a <= 135.5, `${name}: ${a}`).toBe(true));
+        }
       }
     }
   });

@@ -477,7 +477,7 @@ function drawingOf(input: LayoutInput, mol: Molecule, pos: Map<number, Point>, k
   });
   const keptWedges = kept.wedges.map((w) => (flipped.has(w.from) ? { ...w, stereo: w.stereo === "up" ? ("down" as const) : ("up" as const) } : w));
   // (by the one chooser the whole structure's layout uses, knowing what the rest shows: its centres there, and their wedges and H's)
-  const placed = placeStereo(mol, pos, tetra, new Set(), { centres: wedged, stereo: { wedges: keptWedges, hydrogens } });
+  const placed = placeStereo(mol, pos, tetra, new Set(), { stereo: { wedges: keptWedges, hydrogens } });
   const wedges: Wedge[] = [...keptWedges, ...placed.wedges];
   return {
     x: Array.from({ length: n }, (_, a) => pos.get(a)!.x),

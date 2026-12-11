@@ -311,7 +311,7 @@ import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { selectedBox } from "./utils/extent";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
-import { schemeArrows } from "./utils/compoundNumbers";
+import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 
@@ -3190,7 +3190,8 @@ function WorkspaceContent({
               // (its scheme's compounds numbered: the arrows selected with it, or those joined to it by a compound - utils/compoundNumbers)
               ...((() => {
                 const scheme = schemeArrows(st, a.id, st.selArrows);
-                return scheme.length ? { onNumberCompounds: () => store.getState().numberCompounds(scheme) } : {};
+                // (from the number they start at now: the lowest of its numbers, or 1)
+                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => store.getState().numberCompounds(scheme, from) } } : {};
               })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {

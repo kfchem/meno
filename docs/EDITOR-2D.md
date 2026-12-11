@@ -538,7 +538,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Writing by hand | colour; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it); arrow style |
+| An arrow | colour; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
 | A catalytic cycle | colour; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, how far its arrows stop short of what is on it (close, a little apart, apart, well apart; the one it is ticked), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A set, a "+", a wire | Delete | save as procedure (a set) |
@@ -3035,13 +3035,21 @@ All hover-based, as above.
     molecule. Nothing is said as it is added, moved or freed.
   - **Numbering a scheme's compounds** (`utils/compoundNumbers`,
     `lib/chem/reactionScheme`): a reaction arrow's menu has *Number
-    compounds*, where the scheme it is in has compounds by its arrows. It
-    numbers the compounds of that scheme - the arrow and those joined to
-    it, one after another, by a compound they share, one step's product
-    the next one's reactant; with other arrows selected with it, the
-    arrows selected - 1, 2, 3 in reading order: the steps by their
-    arrows' middles, in rows top to bottom (a row half a bond high), each
-    row left to right; each step's reactants before its products; on a
+    compounds*, where the scheme it is in has compounds by its arrows.
+    Pressed, it opens a field under it, eased in as *Magnification*'s row
+    is: *Start at*, holding the number the scheme's numbers start at now
+    and selected, so that a number typed takes its place. Enter numbers
+    the compounds from it; Escape closes the menu and nothing is
+    numbered; pressed again, the field folds away. A whole number, 1 or
+    more, is given with Enter as a size typed in a text box's menu is;
+    anything else - 0, 2.5, 5a - outlines the field and Enter does
+    nothing. It numbers the compounds of that scheme - the arrow and
+    those joined to it, one after another, by a compound they share, one
+    step's product the next one's reactant; with other arrows selected
+    with it, the arrows selected - from that number on in reading order
+    (1, 2, 3 from 1; 5, 6, 7 from 5): the steps by their arrows' middles,
+    in rows top to bottom (a row half a bond high), each row left to
+    right; each step's reactants before its products; on a
     side, in reading order. A step's compounds are read from where they
     lie, each time it is asked - nothing is kept on an arrow: on each
     side, the structure nearest that end of the arrow - its tail, its
@@ -3064,8 +3072,14 @@ All hover-based, as above.
     changes: they are moved, deleted, copied, pasted and saved with their
     structures as any text that belongs to one; an arrow deleted alone
     leaves them; freed from its structure, a number is ordinary text, and
-    the next *Number compounds* puts a new one under it. Each scheme is
-    numbered from 1.
+    the next *Number compounds* puts a new one under it. What a scheme
+    starts at is read off its numbers each time, as its compounds are,
+    and kept nowhere else (`numberedFrom`): the lowest whole number among
+    the numbers under its compounds - 5 after 5, 6, 7, and still 5 with a
+    compound added before them as yet without one - and 1 where it has
+    none. So it is kept as the numbers are, saved with them, and a
+    scheme numbered from 5 is offered 5 when asked again; asked from 1,
+    its numbers are written anew where they stand, 1, 2, 3.
   - Written in place, from Quick Add; written anew as words are anywhere
     (the maintainer, 2026-10-10): a click on them puts the caret there, a drag on them
     selects letters from where it pressed, a second click selects a word
