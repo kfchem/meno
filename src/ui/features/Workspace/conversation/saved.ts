@@ -6,7 +6,7 @@
  */
 import { leftOut } from "../utils/readNotes";
 import { framedForCard } from "../pageGl/conversationCard";
-import type { Conversation, Rights, Said, Sent, ToolCall } from "./types";
+import type { Conversation, Rights, Said, Sent, SentPicture, ToolCall } from "./types";
 
 const MOST_TEXT = 1_000_000;
 /** How many things said a conversation keeps at most, as saved, and how long a tool's answer may be, written out. */
@@ -50,11 +50,30 @@ function saidOf(v: unknown): Said | null {
   return null;
 }
 
+/**
+ * A row of what was said as a file keeps it: without what a model's plugin keeps of a reply - its own, for while the conversation
+ * is open - and without the picture a look made, which is made again by looking again (turn `LOOK_AGAIN`).
+ */
+export function savedSaid(s: Said): Said {
+  if (s.by === "model" && "keep" in s) return (({ keep: _keep, ...rest }) => rest)(s);
+  if (s.by === "tool" && "picture" in s) return (({ picture: _picture, ...rest }) => rest)(s);
+  return s;
+}
+
+/** A picture as the send log keeps it: its size, in pixels and bytes, and the things it showed, by their ids. */
+const pictureSent = (v: unknown): v is SentPicture => {
+  const p = v as Partial<SentPicture> | null;
+  return !!p && num(p.width) && num(p.height) && num(p.bytes) && Array.isArray(p.of) && p.of.length <= MOST_SAID && p.of.every((t) => text(t, 40));
+};
+
 function sentOf(v: unknown): Sent | null {
   const s = v as Partial<Sent> | null;
   if (!s || !num(s.at) || !text(s.to, 200) || !num(s.chars) || !Array.isArray(s.things)) return null;
   const things = s.things.filter((t): t is { id: string; chars: number } => text(t?.id, 40) && num(t?.chars));
-  return things.length === s.things.length ? { at: s.at, to: s.to, things, chars: s.chars } : null;
+  // (the pictures sent, each by its size and what it showed: none, none said)
+  const pictures = s.pictures == null ? [] : Array.isArray(s.pictures) && s.pictures.length <= MOST_SAID ? s.pictures.filter(pictureSent) : null;
+  if (things.length !== s.things.length || !pictures || pictures.length !== (s.pictures?.length ?? 0)) return null;
+  return { at: s.at, to: s.to, things, ...(pictures.length ? { pictures } : {}), chars: s.chars };
 }
 
 /** The conversations a file holds, each as saved - those not as Meno writes them left out, and said (`left`). */

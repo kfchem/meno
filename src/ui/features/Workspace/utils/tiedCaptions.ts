@@ -201,7 +201,7 @@ export function tiedCaptionsSettled<T extends Page>(next: T, before: Page | unde
       if (there) out.push(c);
       else {
         changed = true;
-        const { of: _of, ...free } = c;
+        const { of: _of, number: _number, ...free } = c;
         out.push(free);
       }
       continue;
@@ -294,10 +294,11 @@ export function tiedAmong(page: Page, ids: ReadonlySet<number>): Caption[] {
   return tied.filter((c) => [...structureOf(page.model.bonds, (c.of as { atom: number }).atom, by)].every((a) => ids.has(a)));
 }
 
-/** `of` as the pasted things are numbered: a drawing's atom by `atom`, a molecule in 3D by `molecule` - free where what it named did not come along. */
+/** `of` as the pasted things are numbered: a drawing's atom by `atom`, a molecule in 3D by `molecule` - free where what it named did not come along, and then no compound's number. */
 export function tieRenumbered(c: Caption, atom: (id: number) => number | undefined, molecule: (id: number) => number | undefined): Caption {
   if (!c.of) return c;
   const to = "atom" in c.of ? atom(c.of.atom) : molecule(c.of.molecule);
-  const { of, ...free } = c;
-  return to == null ? free : { ...free, of: "atom" in of ? { atom: to } : { molecule: to } };
+  const { of, number, ...free } = c;
+  // (a compound's number goes on being its number on the pasted structure; free, words only)
+  return to == null ? free : { ...free, of: "atom" in of ? { atom: to } : { molecule: to }, ...(number && "atom" in of ? { number } : {}) };
 }

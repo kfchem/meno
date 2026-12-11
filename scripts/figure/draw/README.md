@@ -2,9 +2,9 @@
 
 A development script, beside the round trip's: it draws a figure - several
 structures in a row or a grid, a caption under each, a reaction arrow with
-words over and under it, atoms and bonds highlighted - as SVG, with Meno's own
-drawing code and without the app. The use is a report's figures and tables of
-structures.
+words over and under it, atoms and bonds highlighted, arrows between atoms and
+electron-pushing arrows - as SVG, with Meno's own drawing code and without the
+app. The use is a report's figures and tables of structures.
 
 It is not part of the app, and its input is not a promised interface: **the
 manifest's fields may change** from one version of Meno to the next.
@@ -19,9 +19,10 @@ The path is taken from where the line is typed; the run ends with status 0
 where it went well, otherwise not 0, with the reason written. The environment
 variable `MENO_DRAW_MANIFEST` still works where no path is given. It runs under Vitest, as the round trip's stages do, so that the
 app's modules load as they do in its tests. Each figure is written as
-`<name>.svg` in the manifest's `out` folder. As in Export, each SVG carries the
-letters it uses of the typefaces Meno ships (IBM Plex Sans), so it looks the
-same on a computer without them.
+`<name>.svg` in the manifest's `out` folder, and the run writes under its name
+what each of its arrows between atoms ties (*Arrows tied to atoms*, below). As
+in Export, each SVG carries the letters it uses of the typefaces Meno ships
+(IBM Plex Sans), so it looks the same on a computer without them.
 
 ## The manifest
 
@@ -36,6 +37,13 @@ same on a computer without them.
             { "file": "1a.mol", "id": "1a", "value": "85 %" },
             { "file": "1b.mol", "id": "1b", "value": "72 %", "highlight": { "atoms": [4], "bonds": [3], "color": "#ffd400" } },
             { "file": "1c.sdf", "id": "1c", "record": 2, "keepLayout": true }
+          ]
+        },
+        {
+          "name": "figure-3",
+          "items": [
+            { "file": "3.mol", "id": "3", "keepLayout": true, "links": [{ "from": 4, "to": 3 }, { "from": { "atom": 6, "h": true }, "to": 1, "heads": "to" }] },
+            { "file": "4.mol", "id": "4", "electrons": [{ "from": 1, "to": { "gap": [1, 2] } }, { "from": { "bond": 1 }, "to": 3 }] }
           ]
         },
         {
@@ -60,13 +68,61 @@ Paths are from the manifest's folder.
   in one row.
 - An item: `file` (.mol, .sdf or .rxn), `id` and `value` (the caption's first and
   second line, centred under the structure), `record` (an .sdf file's record, from
-  1; the first unless said), `keepLayout`, `highlight` and `arrowAfter`.
+  1; the first unless said), `keepLayout`, `highlight`, `arrowAfter`, `links` and
+  `electrons`.
 - `highlight`: `atoms` and `bonds`, by number from 1 in the file's order (a MOL
   file's atom block and bond block; in an .rxn file, its molecules one after the
   other), and `color` (#rrggbb; yellow where not given).
 - `arrowAfter`: an arrow from this item to the next one of a row, with its words
   `over` and `under` it. The arrow is as long as its words need. Arrows are for
   rows: an item of a grid, or the last item of a row, cannot have one.
+
+### Arrows tied to atoms
+
+An item's `links` and `electrons` are arrows tied to its own atoms, as Meno's
+page has them (docs/REFERENCES.md, *Relations*), each `{ "from": end, "to": end }`
+with what is chosen of it. An end is named by number from 1 in the file's
+order, as a highlight's atoms and bonds are:
+
+- an atom: its number, or `{ "atom": n }`. A drawn H is an atom of the file,
+  so which of two H's an arrow ends on is the one drawn with that number;
+- the H's written in an atom's label - the H of OH, NH2 - as `{ "atom": n, "h": true }`,
+  on a label that writes one;
+- a bond, `{ "bond": n }`;
+- the gap between two atoms where a bond forms, `{ "gap": [a, b] }`.
+
+`links` are arrows between atoms: from one atom, or the H's written in its
+label, to another (never a bond or a gap). What may be chosen: `heads` - `both`
+unless set, or `from`, `to`, `none`; `head` - `open` unless set, or `filled`;
+`dash` - `true` for a dashed line; `side` - `left` or `right` of the line from
+`from` to `to`, where its arc stands (unset, as Meno lays it); and `color`
+(#rrggbb; unset, the bonds' ink).
+
+`electrons` are electron-pushing arrows: from where electrons leave - an atom's
+lone pair, or a bond - to where they go - an atom, a bond or a gap (never the
+H's written in a label). What may be chosen: `half` - `true` for one electron,
+a half head - and `color`.
+
+Each is laid and drawn by the code the canvas lays and draws the same arrow
+by, so the figure's arrow is the one the page shows for the same drawing with
+the same arrow drawn on it. An arrow between atoms that a MOL or SD file holds
+(Meno writes one as data on its two atoms) is drawn too, before the
+manifest's, as opening the file in Meno shows it.
+
+For each arrow between atoms, the run writes what it ties in the words the
+page's tip says of it: each end by its atom's number in its structure - a
+one-structure file's own numbering - and, of a drawn H that is one of two
+plain H's on its atom, which it is, pro-R or pro-S, read from the wedges as
+the page reads it (docs/REFERENCES.md, *What a reference names*). Two H's
+drawn flat are not told apart:
+
+    figure-3.svg -> /path/to/figures
+      item 1 ("3"): pro-R H on C1 - O3
+      item 1 ("3"): H on O6 - C1
+
+Two H's on one atom drawn on a wedge and a hash are drawn with `keepLayout`:
+Meno's own layout lays out no drawing whose wedge says nothing it can keep,
+and the run stops and says so.
 
 ## What it does
 
@@ -80,10 +136,16 @@ Paths are from the manifest's folder.
 - The items of a grid stand in cells as wide as the widest item and as tall as the
   tallest; the captions all lie at the one level under a row's structures, each
   centred on its own.
+- An item's size is its structure's with its arrows tied to atoms: an arc laid
+  outside the skeleton keeps clear of the next item and of the caption.
 - A figure with a mistake - a missing file, an atom or bond number the file does
-  not have, an unknown style, a file that is not a flat structure - stops the
-  run with a message naming the figure and the item. Nothing is skipped without
-  saying so.
+  not have, an unknown style, a file that is not a flat structure, an arrow's
+  end its kind does not take - stops the run with a message naming the figure
+  and the item, and for an arrow which one and which end:
+
+      figure "f", item 2 ("1b"): arrow 1 of "links", its "to": atom 9 is not in the file, which has 5 (numbered from 1).
+
+  Nothing is skipped without saying so.
 
 ## What it does not do
 
@@ -101,4 +163,6 @@ by Meno's own measure of the text.
 
 `npx vitest run scripts/figure/draw` (they are part of the whole run). Their
 answers are worked by hand, in their comments, from small molfiles typed in
-`fixtures.ts`.
+`fixtures.ts`. Those of arrows tied to atoms (`arrows.test.ts`) also lay the
+same arrow on the same file opened on a page, by the page's own calls, and
+find the canvas's lines and heads in the SVG.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addLink, appendModel, deleteParts, emptyWorkspaceDocument, relayout, removePush, replaceModel, turnPushesOver, updateLink, type WorkspaceDocument } from "../document";
 import type { Model } from "../store/types";
 import { partToCopy, readRecord, recordText } from "./copyPaste";
-import { linkShapes, linkTargetAt, linkWords } from "./links";
+import { drawnHydrogenEnds, linkShapes, linkTargetAt, linkWords } from "./links";
 import { linkFromMenu } from "./menuTarget";
 import { labelSetOf, layoutMolecule } from "../../../../lib/chem/layout2d";
 import { linkOutlines, pointAt } from "../../../../lib/chem/pushArrow";
@@ -162,6 +162,21 @@ describe("arrows between atoms as the drawing lays them", () => {
   it("says what it ties: each end by its element and its place in its structure, an H by the atom it is on", () => {
     expect(linkWords(link(1, { atom: 5 }, { atom: 3 }), atoms, model.bonds)).toBe("H on C1 - C3");
     expect(linkWords(link(1, { atom: 4, h: true }, { atom: 2 }), atoms, model.bonds)).toBe("H on O4 - C2");
+  });
+
+  it("says of a drawn H which of the two on its atom it is, where that is said, and of no other end", () => {
+    const said = new Map([[5, "pro-R" as const]]);
+    expect(linkWords(link(1, { atom: 5 }, { atom: 3 }), atoms, model.bonds, said)).toBe("pro-R H on C1 - C3");
+    expect(linkWords(link(1, { atom: 3 }, { atom: 5 }), atoms, model.bonds, new Map([[5, "pro-s" as const]]))).toBe("C3 - pro-s H on C1");
+    expect(linkWords(link(1, { atom: 5 }, { atom: 3 }), atoms, model.bonds, new Map())).toBe("H on C1 - C3");
+    expect(linkWords(link(1, { atom: 4, h: true }, { atom: 2 }), atoms, model.bonds, new Map([[4, "pro-R" as const]]))).toBe("H on O4 - C2");
+  });
+
+  it("finds the drawn H's arrows between atoms end on - never an H written in a label, nor an electron-pushing arrow's end", () => {
+    const relations: Relation[] = [link(1, { atom: 5 }, { atom: 3 }), link(2, { atom: 4, h: true }, { atom: 5 }), { id: 3, kind: "electrons", ends: [{ atom: 1 }, { atom: 5 }] }];
+    expect(drawnHydrogenEnds(relations, model.atoms)).toEqual([5]);
+    expect(drawnHydrogenEnds([link(1, { atom: 4, h: true }, { atom: 2 })], model.atoms)).toEqual([]);
+    expect(drawnHydrogenEnds([], model.atoms)).toEqual([]);
   });
 
   it("is begun from an atom's menu at the atom, and from a bond's at its drawn H, else at its atom nearer the click", () => {

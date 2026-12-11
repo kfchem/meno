@@ -20,7 +20,7 @@ import { identityKey, type IdentityInput } from "../../../../lib/chem/identity";
 import { isMetal } from "../../../../lib/layout/perceive";
 import { hydrogenCounts } from "../../../../lib/chem/perception/hydrogens";
 import { halvesOf, onBondSaid, type Half } from "./groupHalves";
-import { blocksRead, countOf, decidingAwaited, isomersByMeno, leftByMeno, type BlocksRead } from "./menoIsomers";
+import { axesSent, blocksRead, countOf, decidingAwaited, isomersByMeno, leftByMeno, type BlocksRead } from "./menoIsomers";
 import { withConfiguration } from "./pageMirror";
 
 /**
@@ -129,6 +129,8 @@ export async function stereoisomersOf(chem: ChemClient, molblocks: readonly stri
       molblocks: [...molblocks],
       open: readBack(open),
       configured: sentOf(open.configured),
+      // (the axes the drawing states, the only ones held as each is tried in 3D - chem/menoIsomers `axesSent`)
+      ...axesSent(open.read),
       notEnumerated: open.drawn.notEnumerated,
       most: asked.most,
       inThreeD: true,

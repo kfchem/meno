@@ -223,6 +223,7 @@ import { offeredSteps } from "./workflow/offered";
 import { GAP, PORT_DOWN } from "./workflow/look";
 import OpenStereo2D from "./components/OpenStereo2D";
 import LinkedHover2D from "./components/LinkedHover2D";
+import ConversationLit2D from "./components/ConversationLit2D";
 import Ask3D from "./Ask3D";
 import Cycles2D from "./components/Cycles2D";
 import { arrowsNear, cyclePointed, cycleThings, endsAt, turnCycle } from "./utils/cycles";
@@ -310,6 +311,7 @@ import PresentLayer from "./presenting/PresentLayer";
 import { isStandard, reshaped, slideAround, slideInView, slideOfView, STANDARD, WIDE } from "./presenting/slides";
 import { selectedBox } from "./utils/extent";
 import { drawnStructureBox, framesChipRoom, tiedCaptionOf } from "./utils/tiedCaptions";
+import { numberedFrom, schemeArrows } from "./utils/compoundNumbers";
 import type { CaptionOf } from "./store/types";
 import { shownWith } from "./utils/viewShow";
 
@@ -3185,6 +3187,12 @@ function WorkspaceContent({
               weight: a.weight ?? "regular",
               setWeight: (weight: ArrowWeight | "regular") => set({ weight }),
               ...(a.corners?.length ? { onStraighten: () => set({ corners: null }) } : {}),
+              // (its scheme's compounds numbered: the arrows selected with it, or those joined to it by a compound - utils/compoundNumbers)
+              ...((() => {
+                const scheme = schemeArrows(st, a.id, st.selArrows);
+                // (from the number they start at now: the lowest of its numbers, or 1)
+                return scheme.length ? { numberCompounds: { from: numberedFrom(st, scheme), run: (from: number) => store.getState().numberCompounds(scheme, from) } } : {};
+              })()),
               // (an arrow that means a reaction, with one drawn on either side: its atom map - and one made before it came to mean none, said so and taken off)
               ...((() => {
                 const sides = reactionOf(st.model, a, st.pluses);
@@ -3424,6 +3432,8 @@ function WorkspaceContent({
           <ChargeHolds2D />
           {/* the atom a molecule in 3D under the pointer was made from */}
           <LinkedHover2D />
+          {/* what a conversation changed in place, lit till its changes are kept or discarded */}
+          <ConversationLit2D />
           {/* stereo drawn without a configuration, while Meno asks about it */}
           <OpenStereo2D atoms={chemAbout.length > 0 && noticePointed ? [...(ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS), ...chemAbout] : (ask3d?.open.flatMap((o) => o.atoms) ?? NO_IDS)} bonds={ask3d?.open.flatMap((o) => o.bonds) ?? NO_IDS} />
           {/* Label editor */}

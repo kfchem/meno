@@ -40,9 +40,9 @@ export function wordsUnderWay(s: EditorState): boolean {
  * go, and any flag it leaves cleared - or every undo after would be taken
  * for it. The window left, a press still held is then ended where it was
  * last seen (`release`: `releaseHeldPresses`), so that no drag goes on
- * listening for a button that comes up in another window: a box selects
- * what it held, and nothing follows the pointer when it comes back. What it
- * gives takes the listening away.
+ * listening for a button that comes up in another window: a box let go by
+ * its Escape selects nothing, and nothing follows the pointer when it comes
+ * back. What it gives takes the listening away.
  */
 export function letLostGesturesGo(target: EventTarget, get: () => EditorState, escape: () => void, release: () => void = releaseHeldPresses): () => void {
   const lose = (e: Event) => {

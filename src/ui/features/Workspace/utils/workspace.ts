@@ -12,7 +12,7 @@
  */
 import type { Conversation } from "../conversation/types";
 import { tieRenumbered } from "./tiedCaptions";
-import { readConversations } from "../conversation/saved";
+import { readConversations, savedSaid } from "../conversation/saved";
 import { carriedDrawing, hiddenInStacks } from "./stacks";
 import { acceptStyleChoice } from "../../../../lib/chem/styleFields";
 import { fillsAmong } from "./rings";
@@ -218,8 +218,9 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       // (atom maps between structures, each as it was made: chem/structureMaps)
       ...(state.structureMaps?.length ? { structureMaps: state.structureMaps.map(({ map }) => ({ map })) } : {}),
       // (conversations, what was said and sent with them: saved by default - conversation/saved)
-      // (what a model's plugin keeps of a reply, not: it is its own, for while the conversation is open)
-      ...(state.conversations?.length ? { conversations: state.conversations.map(({ id: _id, ...c }) => ({ ...c, said: c.said.map((s) => (s.by === "model" && "keep" in s ? (({ keep: _keep, ...rest }) => rest)(s) : s)) })) } : {}),
+      // (what a model's plugin keeps of a reply, not: it is its own, for while the conversation is open; nor a picture a look made -
+      //  it is made again by looking again)
+      ...(state.conversations?.length ? { conversations: state.conversations.map(({ id: _id, ...c }) => ({ ...c, said: c.said.map(savedSaid) })) } : {}),
     }) + "\n"
   );
 }

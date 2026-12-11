@@ -246,6 +246,12 @@ group of each, and whether the two are on one side (`Cumulated`).
   a worker, the last structures' answers kept. A unit asked for with none
   says why while the pointer is on it (*No label, and why*); a Z or E that
   turns in the mirror image says so.
+- **Which of two H's** (lib/chem/hydrogenSaid, Workspace/chem/
+  hydrogensSaid): a drawn H that one of the page's arrows between atoms
+  ends on, one of two plain H's on its atom, is raised to deuterium and
+  its atom asked for its R or S as on the drawing, in the same worker - D
+  ranking above H and below the atom's other groups. R makes it the pro-R
+  H, S the pro-S, r and s pro-r and pro-s; no descriptor, nothing.
 - **On a molecule in 3D** (lib/chem/cip/in3d): the units are the
   drawing's - Meno's candidates (lib/chem/perception/stereo/candidates) of
   the molecule with its plain hydrogens counted on the atoms they are on -

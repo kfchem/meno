@@ -36,7 +36,10 @@
  *   (ST-1.7's form, by analogy). An allene with an end whose two other
  *   groups are alike has no axis, however it is wedged - its mirror image is
  *   the molecule itself (2-methylpenta-2,3-diene's): none is read there, by
- *   the same test, and `unreadWhy` says so.
+ *   the same test, and `unreadWhy` says so. An amide's N-C(=O) bond (an
+ *   amide's, a carbamate's, a urea's, an imide's) is read as an axis only
+ *   where a wedge and hashes are both drawn at its ends, stating one sense:
+ *   one wedge alone there is about the ring or cage its N is in.
  *
  * The rules it follows (Brecher 2006, by rule number):
  * - ST-0.3: a wedge is narrow at its stereocentre, and is read there only
@@ -574,28 +577,60 @@ function readStereoOf(atoms: readonly DrawnAtom[], bonds: readonly DrawnBond[], 
     return kekule.get(b) ?? 1;
   };
   const axes: Axial[] = [];
+  // (whether a mark at end `i` of the bond to `j` can be read as the bond's axis's)
+  const axisEnd = (i: number, j: number) => {
+    const near = neighbours[i].filter((n) => n !== j);
+    const far = neighbours[j].filter((n) => n !== i);
+    if (near.length !== 2 || far.length !== 2 || atoms[i].hs || atoms[j].hs || tetra.has(i)) return false;
+    // (a wedge out of an allene's end states the allene's axis and nothing else - ST-1.6: with the far end in the page,
+    // it has the double bond in the page, which the single bond's axis would need behind it. The single bond's own axis
+    // is still read from its other end's wedges, as a hindered biaryl's is - ST-1.7, by analogy)
+    if (endsAnAllene(i)) return false;
+    // (read as an axis's, the wedge from a sulfoxide's S to its methyl
+    // turned the S over: laid out, the axis was kept and the centre not.
+    // A wedge at a pyramid of three is about the pyramid, whether or not
+    // that keeps a configuration - no axis's end)
+    // (by a Kekule structure's orders - perception/kekule `valenceOrders` - not an aromatic bond as 1.5: a 1-arylphosphole's P,
+    //  1 + 1 + 1 so, keeps its lone pair and is a pyramid, where 1.5 + 1.5 + 1 left it none and offered its P-aryl bond as an axis)
+    const orders = neighbours[i].reduce((sum, n) => sum + kekuleOrder(bondOf.get(key(i, n))!), 0);
+    return !(keepsPyramid(i) || pyramidal(atoms[i].el ?? "C", atoms[i].charge ?? 0, 3, orders, atoms[i].hs));
+  };
+  // (an amide's N-C(=O) bond - an amide's, a carbamate's, a urea's, an imide's: an N bonded to a C that carries =O)
+  const isN = (k: number) => atoms[k].el === "N";
+  const carbonyl = (k: number) => (atoms[k].el ?? "C") === "C" && neighbours[k].some((n) => atoms[n].el === "O" && kekuleOrder(bondOf.get(key(k, n))!) === 2);
+  const amideBond = (a: number, b: number) => (isN(a) && carbonyl(b)) || (isN(b) && carbonyl(a));
   bonds.forEach((bond) => {
     if (bond.order !== 1 || bondOf.get(key(bond.a, bond.b)) !== bond) return;
     const ends: [number, number][] = [
       [bond.a, bond.b],
       [bond.b, bond.a],
     ];
+    // (an amide's N-C(=O) bond is drawn flat, its rotamers turning over fast: a wedge at an end of it is most often about the
+    //  ring or the cage the N is in - an N-Cbz azacage's, wedged from its N into the cage - and states no axis. A chemist who
+    //  means an amide's axis draws a wedge and hashes at its ends, so the axis is read only where both are drawn among the marks
+    //  narrow at its two ends, each stating the same sense; one mark alone, or wedges alone, or hashes alone, state none)
+    if (amideBond(bond.a, bond.b)) {
+      if (inRingUnder(bond.a, bond.b, AXIS_RING)) return;
+      const marks = ends.flatMap(([i, j]) =>
+        axisEnd(i, j) ? neighbours[i].filter((n) => n !== j && lift(i, n) !== 0).map((n) => ({ end: i, n, up: lift(i, n) as 1 | -1 })) : [],
+      );
+      if (!marks.some((m) => m.up === 1) || !marks.some((m) => m.up === -1)) return;
+      const [i, j] = marks[0].end === bond.a ? ends[0] : ends[1];
+      const refs: [number, number] = [Math.min(...neighbours[i].filter((n) => n !== j)), Math.min(...neighbours[j].filter((n) => n !== i))];
+      // (each mark read from its own end: the torsion from the far end the same, its sign the same)
+      const senses = marks.map((m) =>
+        m.end === i
+          ? drawnAxisSense((k) => atoms[k], { atoms: [i, j], refs }, m.n, m.up)
+          : drawnAxisSense((k) => atoms[k], { atoms: [j, i], refs: [refs[1], refs[0]] }, m.n, m.up),
+      );
+      const sense = senses[0];
+      if (sense && senses.every((s) => s === sense)) axes.push({ atoms: [i, j], refs, sense });
+      return;
+    }
     for (const [i, j] of ends) {
       const near = neighbours[i].filter((n) => n !== j);
       const far = neighbours[j].filter((n) => n !== i);
-      if (near.length !== 2 || far.length !== 2 || atoms[i].hs || atoms[j].hs || tetra.has(i)) continue;
-      // (a wedge out of an allene's end states the allene's axis and nothing else - ST-1.6: with the far end in the page,
-      // it has the double bond in the page, which the single bond's axis would need behind it. The single bond's own axis
-      // is still read from its other end's wedges, as a hindered biaryl's is - ST-1.7, by analogy)
-      if (endsAnAllene(i)) continue;
-      // (read as an axis's, the wedge from a sulfoxide's S to its methyl
-      // turned the S over: laid out, the axis was kept and the centre not.
-      // A wedge at a pyramid of three is about the pyramid, whether or not
-      // that keeps a configuration - no axis's end)
-      // (by a Kekule structure's orders - perception/kekule `valenceOrders` - not an aromatic bond as 1.5: a 1-arylphosphole's P,
-      //  1 + 1 + 1 so, keeps its lone pair and is a pyramid, where 1.5 + 1.5 + 1 left it none and offered its P-aryl bond as an axis)
-      const orders = neighbours[i].reduce((sum, n) => sum + kekuleOrder(bondOf.get(key(i, n))!), 0);
-      if (keepsPyramid(i) || pyramidal(atoms[i].el ?? "C", atoms[i].charge ?? 0, 3, orders, atoms[i].hs)) continue;
+      if (!axisEnd(i, j)) continue;
       const lifted = near.find((n) => lift(i, n) !== 0);
       // (an axis in a ring only where the ring is of seven atoms or more - a 2,2'-bridged biphenyl's, a BINOL phosphoric
       // acid's: in five or six the rings are held all but flat, or turn over fast - fluorene, 9,10-dihydrophenanthrene)

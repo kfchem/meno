@@ -299,6 +299,13 @@ export type Caption = {
    */
   of?: CaptionOf;
   /**
+   * Belonging to a drawing's structure, they are its compound's number, as
+   * *Number compounds* writes it (docs/EDITOR-2D.md, *Numbering a scheme's
+   * compounds*): written again by it, never kept in step. Free, they are
+   * words only.
+   */
+  number?: true;
+  /**
    * The cycle's arrow coming in or going out they are the words of
    * (docs/EDITOR-2D.md, *Catalytic cycles*): by the cycle, where the arrow
    * joins it and which way it goes, in or out - carried round, turned and copied with it, however long
@@ -1925,6 +1932,13 @@ export type EditorState = {
   removeCaption: (id: number) => void;
   /** The words `id` made free of the structure they belong to: free words, where they are - one step. */
   freeCaption: (id: number) => void;
+  /**
+   * The compounds of the scheme of the arrows `arrows` numbered in reading
+   * order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
+   * words under its structure belonging to it (utils/compoundNumbers) - one
+   * step; nothing where there is none.
+   */
+  numberCompounds: (arrows: readonly number[], from?: number) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */
@@ -2584,6 +2598,11 @@ export type EditorState = {
   setLabelEditValue: (value: string) => void;
   /** The label written kept; `typed`, what was typed for it, where it is read as something else; `byEnter`, where Enter kept it. */
   commitLabelEdit: (typed?: string, byEnter?: boolean) => void;
+  /**
+   * A label written on atoms, as one step, read as a label typed is read: on `ids` (the first, the
+   * one it is written on), whatever is being typed or selected. True where it changed anything.
+   */
+  writeLabel: (ids: readonly number[], value: string, how?: { typed?: string; untouched?: boolean }) => boolean;
   /** A key pressed after a label kept by Enter: an Enter draws it out, any other key leaves it as it is. Whether there was one to answer. */
   keyAfterLabel: (enter: boolean) => boolean;
   /** A label kept by Enter no longer to be drawn out by the next: something done in between. */

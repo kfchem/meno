@@ -1,4 +1,5 @@
 import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
 import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
 import { AnimatePresence, motion } from "motion/react";
 import { RISE } from "../../theme/motion";
@@ -16,7 +17,7 @@ import { NOT_ALLOWED } from "../../../lib/pdf/print";
 import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
 import { LABEL_SIDE_NAMES } from "./utils/labelSide";
 import type { LabelSide } from "../../../lib/layout/names";
-import { arrowMovesMenu, wheelClosesMenu } from "./utils/menuKeys";
+import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
 import type { ChipCopy, CopyLine } from "./store/types";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
@@ -230,6 +231,37 @@ function ScopeLine({ text }: { text: string }) {
     <div role="note" className="px-3 pt-0.5 pb-1 text-[11px] leading-4 text-gh-gray whitespace-nowrap">
       {text}
     </div>
+  );
+}
+
+/**
+ * The number a scheme's compounds start at, typed (docs/EDITOR-2D.md,
+ * *Numbering a scheme's compounds*): the number they start at now, there
+ * and selected as it opens, so that one typed takes its place; Enter
+ * numbers them from it - a whole number, 1 or more, else the field says
+ * it is wrong and Enter does nothing - and Escape closes the menu,
+ * nothing numbered.
+ */
+function StartAt({ from, onNumber }: { from: number; onNumber: (from: number) => void }) {
+  const [typed, setTyped] = useState(() => String(from));
+  const ok = compoundNumberTyped(typed) != null;
+  return (
+    <>
+      <span className="text-xs text-gh-gray">Start at</span>
+      <input
+        aria-label="Start at"
+        inputMode="numeric"
+        autoFocus
+        onFocus={(e) => e.currentTarget.select()}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={(e) => {
+          const given = enterGives(e.key, typed, compoundNumberTyped);
+          if (given != null) onNumber(given);
+        }}
+        className={`w-14 h-7 rounded-md border px-2 text-xs text-right text-gh-black tabular-nums outline-none transition-colors duration-150 ease-meno ${ok ? "border-gh-line focus:border-accel-base" : "border-accel-accent"}`}
+      />
+    </>
   );
 }
 
@@ -523,6 +555,12 @@ export default function PartMenu({
     setWeight: (weight: ArrowWeight | "regular") => void;
     onStraighten?: () => void;
     /**
+     * Its scheme's compounds numbered in reading order, under each (docs/EDITOR-2D.md, *Numbering a scheme's compounds*): the
+     * number they start at now - the lowest of the scheme's numbers, or 1 - and numbered from the one given; where a compound is
+     * drawn by it.
+     */
+    numberCompounds?: { from: number; run: (from: number) => void };
+    /**
      * Its reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
      * how it stands - none made, made of a drawing changed since, made with
      * atoms that do not all map, or ready - whether it is shown, how many
@@ -665,6 +703,8 @@ export default function PartMenu({
   // the magnifications offered, as "Magnification" is pressed
   const [magnifying, setMagnifying] = useState(false);
   const [siding, setSiding] = useState(false);
+  // (the first number of a scheme's compounds, in a field under "Number compounds" as it is pressed)
+  const [numbering, setNumbering] = useState(false);
   // opened at its point on the page, up and to the right; the view eases along where it would lie past the canvas (useMenuAt)
   useMenuAt(ref, target, anchor);
   // (going, chosen from or closed: it does nothing more as it fades - theme/leaving)
@@ -996,6 +1036,41 @@ export default function PartMenu({
                   // (one of a drawing changed since, still shown: taken off it)
                   ...(arrow.atomMap.standing === "changed" && arrow.atomMap.shown ? [{ name: "Hide atom map", keys: "", run: () => arrow.atomMap!.onShow(false) }] : []),
                 ]
+            : []),
+          // (its scheme's compounds numbered in reading order: where one is drawn by it - from the number in a field under it, as it
+          //  is pressed, given with Enter, as a size typed in the words' menu is)
+          ...(arrow?.numberCompounds
+            ? [
+                {
+                  name: "Number compounds",
+                  keys: "",
+                  run: () => setNumbering((m) => !m),
+                  keep: true,
+                  divider: true,
+                  after: (
+                    <AnimatePresence initial={false}>
+                      {numbering && (
+                        <motion.div
+                          key="numbered-from"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: ROW2 + 4, opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+                          className="flex items-center gap-2 px-3 overflow-hidden"
+                        >
+                          <StartAt
+                            from={arrow.numberCompounds.from}
+                            onNumber={(from) => {
+                              onClose();
+                              arrow.numberCompounds!.run(from);
+                            }}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  ),
+                },
+              ]
             : []),
           { name: "Arrow style…", keys: "", run: onArrowStyle, divider: true },
         ]

@@ -1,0 +1,962 @@
+/**
+ * A macrocycle's outline found from what each of its atoms wants (`ringClasses`): every closed walk on the 60-degree lattice,
+ * one turn at each atom, that keeps the ring's atoms apart, weighed by what each atom carries - a group wants a corner pointing
+ * out - and by how open the ring lies; the cheapest few, and those that keep the ring's own symmetry, reread for how they lie
+ * and offered to the engine, which grows each and keeps the drawing that reads best.
+ *
+ * The walk is clockwise: a corner pointing out is a right turn, one pointing in a left. Corners pointing out outnumber those
+ * pointing in by six; nothing limits where either goes, so dents and any number of corners come out of the search, not from a
+ * list of shapes. Positions are kept as whole steps along two of the lattice's bond directions (30 and 150 degrees), so a walk
+ * is closed and self-avoiding exactly.
+ *
+ * An odd ring cannot close on the lattice: it is found one larger, with a free atom between two atoms that may bend, that atom
+ * taken out, and the ring closed again by bending at four atoms only (`oddOutlines`), placed where they leave the fewest of
+ * its bonds off the grid, each as near 108 to 135 degrees as an odd ring allows (Brecher 2008, GR-3.3.2: best at 120 degrees,
+ * still fine to 135) - or at five, every angle within, where four close it only pressed to the narrowest they may.
+ */
+import { cross, sub, type Point } from "./geometry";
+
+/** What a walk costs: each atom's turn (`convex`: a corner pointing out), and each two neighbours' turns together (atom `i` and `i + 1`). */
+export type OutlineCosts = {
+  atom: (i: number, convex: boolean) => number;
+  pair: (i: number, convexHere: boolean, convexNext: boolean) => number;
+};
+
+/** An outline: the ring's atoms in order, clockwise, bond 1; which of them are corners pointing out; and its cost. */
+export type Outline = { pts: Point[]; convex: boolean[]; cost: number };
+
+/** How an outline is reread once found (`rerank`): its open area, its height for its width, the ring's symmetry kept. */
+export type OutlineTerms = {
+  /** Weight of the open area (area over a circle's of the same perimeter), taken off. */
+  area: number;
+  /** Weight of (h/w - target)^2, and the target. */
+  aspect: number;
+  target: number;
+  /** Taken off for keeping all of the ring's symmetry, in part for part of it. */
+  symmetry: number;
+  /** The ring's atoms' classes, in ring order (atoms alike in the molecule alike here). */
+  classes: readonly number[];
+  /** Each ring atom's groups out of the ring, by their size in heavy atoms (0: none), for how near two groups pointing out come. */
+  groups?: readonly number[];
+  /** Two groups counted in `crowding` only where one of them has this many heavy atoms or more. */
+  crowdLeast?: number;
+  /** Weight of that (`crowding`). */
+  crowd?: number;
+  /**
+   * A tie-break already in the outlines' costs (a peptide's C=O pointing in): the atoms that carry one, and what each costs pointing
+   * in. The shape's own symmetry outranks it (`rerank`).
+   */
+  tieBreak?: { at: readonly boolean[]; weight: number };
+  /** The ring atoms whose group cannot turn off their bisector, a C=O: an outline where one points into a pocket is set aside (`pocketed`). */
+  stiff?: readonly boolean[];
+  /**
+   * An odd ring's atoms whose bonds should stay on the lattice where it is closed (`oddOutlines`): where a peptide's main chain leaves
+   * the ring as a tail, laid level from there.
+   */
+  level?: readonly number[];
+};
+
+/**
+ * How near the groups pointing out of an outline come to each other: each laid along its atom's outward bisector, its first atom a
+ * bond out and, for a group of three atoms or more, its second two; every two of them nearer than 1.9 bonds cost the square of how
+ * much nearer, by their sizes (up to 4) multiplied - and only where one of the two has `least` heavy atoms or more (two isopropyls
+ * side by side are let be; a long chain beside one is not: ciclosporin's MeBmt by a Val). A group at a corner pointing in is not
+ * counted here (its atom's own cost). On the lattice, two corners pointing out side by side keep their groups 2 apart: nothing.
+ */
+export function crowding(pts: readonly Point[], groups: readonly number[], least = 0): number {
+  const n = pts.length;
+  const tips: { i: number; p: Point; w: number; g: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const g = groups[i] ?? 0;
+    if (!g) continue;
+    const b = pts[i];
+    const out = outward(pts, i);
+    // (a corner pointing out only: the walk is clockwise, so the turn there is to the right)
+    if (!out || cross(sub(b, pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], b)) > 0) continue;
+    const w = Math.min(g, 4);
+    tips.push({ i, p: { x: b.x + out.x, y: b.y + out.y }, w, g });
+    if (g >= 3) tips.push({ i, p: { x: b.x + 2 * out.x, y: b.y + 2 * out.y }, w, g });
+  }
+  let cost = 0;
+  for (let s = 0; s < tips.length; s++)
+    for (let t = s + 1; t < tips.length; t++) {
+      if (tips[s].i === tips[t].i || Math.max(tips[s].g, tips[t].g) < least) continue;
+      const d = Math.hypot(tips[s].p.x - tips[t].p.x, tips[s].p.y - tips[t].p.y);
+      if (d < 1.9) cost += tips[s].w * tips[t].w * (1.9 - d) ** 2;
+    }
+  return cost;
+}
+
+/** The unit way out of ring atom `i` along the bisector of the angle its two ring bonds make, away from both; null where they lie straight. */
+function outward(pts: readonly Point[], i: number): Point | null {
+  const n = pts.length;
+  const b = pts[i];
+  const u = sub(pts[(i - 1 + n) % n], b);
+  const v = sub(pts[(i + 1) % n], b);
+  const lu = Math.hypot(u.x, u.y);
+  const lv = Math.hypot(v.x, v.y);
+  const dx = -(u.x / lu + v.x / lv);
+  const dy = -(u.y / lu + v.y / lv);
+  const l = Math.hypot(dx, dy);
+  return l < 1e-9 ? null : { x: dx / l, y: dy / l };
+}
+
+/** The lattice's six steps, as whole steps along its 30- and 150-degree bond directions, in turn counterclockwise. */
+const STEP: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+];
+const H = Math.sqrt(3) / 2;
+const mod6 = (d: number) => ((d % 6) + 6) % 6;
+const toPoint = (p: number, q: number): Point => ({ x: H * (p - q), y: 0.5 * (p + q) });
+/** How many steps apart two lattice points are at least. */
+const triDist = (p: number, q: number) => (p * q >= 0 ? Math.max(Math.abs(p), Math.abs(q)) : Math.abs(p) + Math.abs(q));
+
+/** How far the walk's direction may wander from where it starts, in steps of 60 degrees: a dent turns back, a spiral is never wanted. */
+const D_MIN = -13;
+const D_MAX = 7;
+
+/** How many partial walks are looked at, at most, before giving up on more outlines. */
+const POPS = 120000;
+
+/** A partial walk: atom `i` reached at (p, q) along direction D by turn t (t0 the first atom's turn), cost g so far, g + cost to close f. */
+type Node = {
+  i: number;
+  p: number;
+  q: number;
+  D: number;
+  t: number;
+  t0: number;
+  g: number;
+  f: number;
+  up: Node | null;
+};
+
+/** A binary heap of partial walks by f, least first. */
+class Heap {
+  private a: Node[] = [];
+  get size() {
+    return this.a.length;
+  }
+  push(x: Node) {
+    const a = this.a;
+    a.push(x);
+    let i = a.length - 1;
+    while (i > 0) {
+      const j = (i - 1) >> 1;
+      if (a[j].f <= a[i].f) break;
+      [a[i], a[j]] = [a[j], a[i]];
+      i = j;
+    }
+  }
+  pop(): Node | undefined {
+    const a = this.a;
+    if (!a.length) return undefined;
+    const top = a[0];
+    const last = a.pop()!;
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < a.length && a[l].f < a[m].f) m = l;
+        if (r < a.length && a[r].f < a[m].f) m = r;
+        if (m === i) break;
+        [a[i], a[m]] = [a[m], a[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+/**
+ * The `count` cheapest closed walks of `n` atoms on the lattice that keep apart, cheapest first: each atom's and pair's cost, less
+ * `area` for each unit of open area (shoelace, so it is summed bond by bond). The cost to close from any point is found first by
+ * dynamic programming with atoms allowed to meet (exact otherwise); the walks are then grown cheapest first with that as the cost
+ * still to come, so the first that close are the cheapest that keep apart. No two atoms not bonded stand a bond apart.
+ */
+export function latticeOutlines(n: number, costs: OutlineCosts, area: number, count: number): Outline[] {
+  const areaW = area / ((n * n) / (4 * Math.PI));
+  const bondCost = (p1: number, q1: number, p2: number, q2: number) => (areaW * (p1 * q2 - q1 * p2) * H) / 2;
+  const memo = new Map<number, number>();
+  const go = (t0: number, i: number, p: number, q: number, D: number, tPrev: number): number => {
+    const key = (((((t0 > 0 ? 1 : 0) * 128 + i) * 128 + p + 64) * 128 + q + 64) * 32 + D + 16) * 2 + (tPrev > 0 ? 1 : 0);
+    const had = memo.get(key);
+    if (had !== undefined) return had;
+    let best = Infinity;
+    for (const t of [-1, 1]) {
+      const D2 = D + t;
+      const [dp, dq] = STEP[mod6(D2)];
+      const p2 = p + dp;
+      const q2 = q + dq;
+      const c = costs.atom(i, t < 0) + costs.pair(i - 1, tPrev < 0, t < 0) + bondCost(p, q, p2, q2);
+      if (i === n - 1) {
+        if (p2 !== 0 || q2 !== 0 || D2 !== -6 - t0) continue;
+        best = Math.min(best, c + costs.atom(0, t0 < 0) + costs.pair(n - 1, t < 0, t0 < 0));
+      } else {
+        if (!reachable(n, i, p2, q2, D2, t0)) continue;
+        best = Math.min(best, c + go(t0, i + 1, p2, q2, D2, t));
+      }
+    }
+    memo.set(key, best);
+    return best;
+  };
+  const heap = new Heap();
+  const root: Node = { i: 0, p: 0, q: 0, D: 0, t: 0, t0: 0, g: 0, f: 0, up: null };
+  for (const t0 of [-1, 1]) {
+    const h = go(t0, 1, 1, 0, 0, t0);
+    if (h < Infinity) heap.push({ i: 1, p: 1, q: 0, D: 0, t: t0, t0, g: 0, f: h, up: root });
+  }
+  const out: Outline[] = [];
+  let pops = 0;
+  while (out.length < count && heap.size && pops++ < POPS) {
+    const u = heap.pop()!;
+    if (u.i === n) {
+      out.push(outlineOf(u, n));
+      continue;
+    }
+    for (const t of [-1, 1]) {
+      const D2 = u.D + t;
+      const [dp, dq] = STEP[mod6(D2)];
+      const p2 = u.p + dp;
+      const q2 = u.q + dq;
+      const c = costs.atom(u.i, t < 0) + costs.pair(u.i - 1, u.t < 0, t < 0) + bondCost(u.p, u.q, p2, q2);
+      if (u.i === n - 1) {
+        if (p2 !== 0 || q2 !== 0 || D2 !== -6 - u.t0) continue;
+        const g = u.g + c + costs.atom(0, u.t0 < 0) + costs.pair(n - 1, t < 0, u.t0 < 0);
+        heap.push({ i: n, p: 0, q: 0, D: D2, t, t0: u.t0, g, f: g, up: u });
+        continue;
+      }
+      if (!reachable(n, u.i, p2, q2, D2, u.t0)) continue;
+      if (!clear(u, p2, q2, u.i + 1 === n - 1)) continue;
+      const h = go(u.t0, u.i + 1, p2, q2, D2, t);
+      if (h === Infinity) continue;
+      const g = u.g + c;
+      heap.push({ i: u.i + 1, p: p2, q: q2, D: D2, t, t0: u.t0, g, f: g + h, up: u });
+    }
+  }
+  return out;
+}
+
+/** Whether, from atom `i + 1` at (p, q) with the bond into it along D, the walk can still close in the bonds left. */
+function reachable(n: number, i: number, p: number, q: number, D: number, t0: number): boolean {
+  if (D < D_MIN || D > D_MAX) return false;
+  const left = n - 1 - i;
+  if (triDist(p, q) > left) return false;
+  const need = -6 - t0 - D;
+  return Math.abs(need) <= left && ((need - left) & 1) === 0;
+}
+
+/** Whether a new atom at (p, q), bonded to `u`'s atom, meets no atom placed and stands a bond from none but its own (and atom 0, where it is the last). */
+function clear(u: Node, p: number, q: number, last: boolean): boolean {
+  for (let v: Node | null = u; v; v = v.up) {
+    const dp = v.p - p;
+    const dq = v.q - q;
+    if (!dp && !dq) return false;
+    if (v === u || (last && v.i === 0)) continue;
+    if (Math.abs(dp) <= 1 && Math.abs(dq) <= 1 && dp !== -dq) return false;
+  }
+  return true;
+}
+
+function outlineOf(done: Node, n: number): Outline {
+  const pts: Point[] = new Array(n);
+  const convex: boolean[] = new Array(n);
+  convex[0] = done.t0 < 0;
+  let v = done.up;
+  let child = done;
+  while (v) {
+    pts[v.i] = toPoint(v.p, v.q);
+    if (v.i > 0) convex[v.i] = child.t < 0;
+    child = v;
+    v = v.up;
+  }
+  return { pts, convex, cost: done.g };
+}
+
+/** The walk a sequence of turns makes from the origin along 30 degrees (true: a corner pointing out), as lattice steps; null where it meets itself, touches itself or does not close. */
+function latticeWalk(convex: readonly boolean[]): { p: number; q: number }[] | null {
+  const n = convex.length;
+  const at: { p: number; q: number }[] = [];
+  const seen = new Set<number>();
+  let p = 0;
+  let q = 0;
+  let D = 0;
+  for (let i = 0; i < n; i++) {
+    const key = (p + 128) * 512 + q + 128;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    at.push({ p, q });
+    const [dp, dq] = STEP[mod6(D)];
+    p += dp;
+    q += dq;
+    D += convex[(i + 1) % n] ? -1 : 1;
+  }
+  if (p !== 0 || q !== 0) return null;
+  // (no two atoms not bonded a bond apart)
+  const index = new Map<number, number>();
+  at.forEach((a, i) => index.set((a.p + 128) * 512 + a.q + 128, i));
+  for (let i = 0; i < n; i++) {
+    for (const [dp, dq] of STEP) {
+      const j = index.get((at[i].p + dp + 128) * 512 + at[i].q + dq + 128);
+      if (j == null) continue;
+      if (j !== (i + 1) % n && j !== (i - 1 + n) % n) return null;
+    }
+  }
+  return at;
+}
+
+/**
+ * The outlines of a ring that a turn of `n / k` atoms takes onto themselves: each walk whose turns repeat every `n / k` atoms, k of 2,
+ * 3 or 6 (a turn of 360 / k degrees each unit, on the lattice). Each unit's turns are looked through whole (up to 18 atoms a unit);
+ * the cheapest `count` that close apart. The search for the cheapest (`latticeOutlines`) can miss these when cheaper walks that are
+ * not symmetric come first.
+ */
+export function symmetricOutlines(n: number, k: number, costs: OutlineCosts, area: number, count: number): Outline[] {
+  if (n % k || 6 % k) return [];
+  const m = n / k;
+  if (m > 18) return [];
+  const convexCount = (m + 6 / k) / 2;
+  if (!Number.isInteger(convexCount)) return [];
+  const areaW = area / ((n * n) / (4 * Math.PI));
+  const found: Outline[] = [];
+  const unit = new Array<boolean>(m).fill(false);
+  const rec = (from: number, left: number) => {
+    if (!left) {
+      const convex = Array.from({ length: n }, (_, i) => unit[i % m]);
+      let cost = 0;
+      for (let i = 0; i < n; i++) cost += costs.atom(i, convex[i]) + costs.pair(i, convex[i], convex[(i + 1) % n]);
+      if (!(cost < Infinity)) return;
+      const at = latticeWalk(convex);
+      if (!at) return;
+      let a = 0;
+      for (let i = 0; i < n; i++) {
+        const u = at[i];
+        const v = at[(i + 1) % n];
+        a += ((u.p * v.q - u.q * v.p) * H) / 2;
+      }
+      found.push({ pts: at.map((u) => toPoint(u.p, u.q)), convex, cost: cost + areaW * a });
+      return;
+    }
+    for (let i = from; i <= m - left; i++) {
+      unit[i] = true;
+      rec(i + 1, left - 1);
+      unit[i] = false;
+    }
+  };
+  rec(0, convexCount);
+  return found.sort((p, q) => p.cost - q.cost).slice(0, count);
+}
+
+/**
+ * How many of an outline's C=O's (`at`) point into a pocket: the O, a bond out along its carbon's bisector, less than 1.2 bonds from a
+ * ring atom not its own. Five atoms round three sides of a hexagon leave its sixth corner empty inside the ring, and both ends point
+ * at it (oxytocin's Cys C=O, at the Ile N): drawn so, the O lies a bond from that atom, and it cannot be turned aside without
+ * slanting the C=O.
+ */
+export function pocketed(pts: readonly Point[], at: readonly boolean[]): number {
+  let hits = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (!at[i]) continue;
+    const out = outward(pts, i);
+    if (!out) continue;
+    const tip = { x: pts[i].x + out.x, y: pts[i].y + out.y };
+    if (pts.some((p, j) => j !== i && Math.hypot(p.x - tip.x, p.y - tip.y) < 1.2)) hits++;
+  }
+  return hits;
+}
+
+/** Outlines with how they read (`rerank`): cost, height for width against the aim, less the symmetry kept, plus crowding. */
+function scored(outlines: readonly Outline[], terms: OutlineTerms): { o: Outline; score: number }[] {
+  const ops = symmetryOps(terms.classes);
+  return outlines
+    .map((o) => {
+      const hw = heightForWidth(o.pts);
+      const kept = ops.filter((op) => o.convex.every((c, i) => c === o.convex[op(i)])).length;
+      const sym = ops.length ? (terms.symmetry * kept) / ops.length : 0;
+      const crowd = terms.groups && terms.crowd ? terms.crowd * crowding(o.pts, terms.groups, terms.crowdLeast) : 0;
+      return { o, score: o.cost + terms.aspect * (hw - terms.target) ** 2 - sym + crowd };
+    })
+    .sort((p, q) => p.score - q.score);
+}
+
+/** How many turns of the ring (the whole turn included) bring an outline's corners onto corners. */
+function cornerOrder(o: Outline): number {
+  let k = 1;
+  for (let s = 1; s < o.convex.length; s++) if (o.convex.every((c, i) => c === o.convex[(i + s) % o.convex.length])) k++;
+  return k;
+}
+
+/**
+ * Outlines reread for how they lie - open, as high for their width as wanted, as symmetric as the ring, groups pointing out not
+ * crowding each other (`scored`) - and the best `count`, all different, each centred and turned the way it lies widest.
+ *
+ * - On a ring of even size, an outline with a C=O pointing into a pocket (`pocketed`) is set aside where another has fewer, of those
+ *   that keep every held wish as well as the best does (a ring fused on a side, a double bond's cis or trans: each 1000 broken) - so
+ *   no C=O is bought with a proline laid across a zigzag, where its ring has no side to stand on (actinomycin D).
+ * - A tie-break (`tieBreak`) chooses only among the outlines whose shape repeats round the ring as often as the best one's without
+ *   it: enniatin B's six residues drawn alike, every C=O in, before three of them out.
+ */
+export function rerank(outlines: Outline[], terms: OutlineTerms, count: number): Outline[] {
+  const n = terms.classes.length;
+  let pool = scored(outlines, terms);
+  const stiff = terms.stiff;
+  if (stiff && n % 2 === 0 && pool.length) {
+    const held = (p: (typeof pool)[number]) => Math.floor(p.o.cost / 1000);
+    const pockets = (p: (typeof pool)[number]) => pocketed(p.o.pts, stiff);
+    const fewest = Math.min(...pool.map(held));
+    const least = Math.min(...pool.filter((p) => held(p) === fewest).map(pockets));
+    if (pool.some((p) => held(p) === fewest && pockets(p) > least)) pool = pool.filter((p) => held(p) === fewest && pockets(p) === least);
+  }
+  const tie = terms.tieBreak;
+  if (tie && tie.weight && pool.length) {
+    const plain = (p: (typeof pool)[number]) => p.score - tie.weight * p.o.convex.filter((c, i) => tie.at[i] && !c).length;
+    const need = cornerOrder(pool.reduce((b, p) => (plain(p) < plain(b) - 1e-9 ? p : b)).o);
+    pool = pool.filter((p) => cornerOrder(p.o) >= need);
+  }
+  const seen = new Set<string>();
+  const out: Outline[] = [];
+  for (const { o, score } of pool) {
+    // (two outlines alike in their turns are one - but an odd ring's are each closed their own way)
+    const key = o.convex.map((c) => (c ? "+" : "-")).join("") + (n % 2 ? o.pts.map((p) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)}`).join(";") : "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ pts: centredWidest(o.pts), convex: o.convex, cost: score });
+    if (out.length === count) break;
+  }
+  return out;
+}
+
+/** The maps of a ring's places onto themselves that keep each atom's class: turns, and mirrors. */
+export function symmetryOps(classes: readonly number[]): ((i: number) => number)[] {
+  const n = classes.length;
+  const ops: ((i: number) => number)[] = [];
+  for (let s = 1; s < n; s++) {
+    if (classes.every((c, i) => c === classes[(i + s) % n])) ops.push((i) => (i + s) % n);
+  }
+  for (let r = 0; r < n; r++) {
+    if (classes.every((c, i) => c === classes[(((r - i) % n) + n) % n])) ops.push((i) => (((r - i) % n) + n) % n);
+  }
+  return ops;
+}
+
+/** The order of the smallest turn a ring's classes repeat under, of those that divide its size: k units alike, 1 for none. */
+export function rotationOrder(classes: readonly number[]): number {
+  const n = classes.length;
+  for (let s = 1; s < n; s++) {
+    if (n % s) continue;
+    if (classes.every((c, i) => c === classes[(i + s) % n])) return n / s;
+  }
+  return 1;
+}
+
+/** An outline's height for its width, the way it lies widest of the lattice's three. */
+export function heightForWidth(ps: readonly Point[]): number {
+  let best = Infinity;
+  for (const turn of [0, 60, 120]) {
+    const t = (turn * Math.PI) / 180;
+    const xs = ps.map((p) => p.x * Math.cos(t) - p.y * Math.sin(t));
+    const ys = ps.map((p) => p.x * Math.sin(t) + p.y * Math.cos(t));
+    best = Math.min(best, (Math.max(...ys) - Math.min(...ys)) / Math.max(1e-9, Math.max(...xs) - Math.min(...xs)));
+  }
+  return best;
+}
+
+function centredWidest(ps: readonly Point[]): Point[] {
+  let best: Point[] = [...ps];
+  let bestRatio = Infinity;
+  for (const turn of [0, 60, 120]) {
+    const t = (turn * Math.PI) / 180;
+    const q = ps.map((p) => ({ x: p.x * Math.cos(t) - p.y * Math.sin(t), y: p.x * Math.sin(t) + p.y * Math.cos(t) }));
+    const xs = q.map((p) => p.x);
+    const ys = q.map((p) => p.y);
+    const ratio = (Math.max(...ys) - Math.min(...ys)) / Math.max(1e-9, Math.max(...xs) - Math.min(...xs));
+    if (ratio < bestRatio - 1e-9) {
+      bestRatio = ratio;
+      best = q;
+    }
+  }
+  const xs = best.map((p) => p.x);
+  const ys = best.map((p) => p.y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return best.map((p) => ({ x: p.x - cx, y: p.y - cy }));
+}
+
+/** The angle at each atom of a ring, in degrees, 0 to 180 (the smaller angle between its two ring bonds). */
+export function bondAngles(ps: readonly Point[]): number[] {
+  const n = ps.length;
+  return ps.map((p, i) => {
+    const u = sub(ps[(i - 1 + n) % n], p);
+    const v = sub(ps[(i + 1) % n], p);
+    return (Math.abs(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI;
+  });
+}
+
+/**
+ * The angles a ring closed off the lattice bends its hinges within, where it can (Brecher 2008, GR-3.3.2: best at 120 degrees,
+ * still fine to 135).
+ */
+const HINGE_LEAST = 108;
+const HINGE_MOST = 135;
+
+/**
+ * A ring closed again where an atom was taken out of a lattice ring one larger, bending only at four atoms: `a` and `b` (the two the
+ * atom stood between, a bond and a half apart in `pts`) and `h3`, `h4` further round, in that order. The ring is four rigid pieces -
+ * the new bond a-b, and the lattice runs b..h3, h3..h4, h4..a - joined at those four: a four-bar linkage, one way free, so it is
+ * closed exactly. The run h4..a stays where it is; b is turned round a, and h3 found from b and h4; of all the ways round, the one
+ * that keeps the four angles nearest 120 degrees and within 108 to 135, none of h3 and h4 turned the other way. Null where none
+ * closes, or where it brings two atoms not bonded nearer than 0.75.
+ */
+export function closeAtFour(pts: readonly Point[], a: number, b: number, h3: number, h4: number): Point[] | null {
+  const n = pts.length;
+  const fwd = (i: number, j: number) => {
+    const out = [i];
+    for (let k = i; k !== j; ) {
+      k = (k + 1) % n;
+      out.push(k);
+    }
+    return out;
+  };
+  const A = pts[a];
+  const H4 = pts[h4];
+  const L1 = Math.hypot(pts[h3].x - pts[b].x, pts[h3].y - pts[b].y);
+  const L2 = Math.hypot(pts[h4].x - pts[h3].x, pts[h4].y - pts[h3].y);
+  const side0 = Math.sign(cross(sub(H4, pts[b]), sub(pts[h3], pts[b])));
+  const turn0 = (i: number) => Math.sign(cross(sub(pts[i], pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], pts[i])));
+  // (the way h3 and h4 turned in the lattice ring; a's and b's are new, the bond a-b new)
+  const want = new Map([h3, h4].map((h) => [h, turn0(h)]));
+  const mover = (from0: Point, to0: Point, from: Point, to: Point) => {
+    const t = Math.atan2(to.y - from.y, to.x - from.x) - Math.atan2(to0.y - from0.y, to0.x - from0.x);
+    const [c, s] = [Math.cos(t), Math.sin(t)];
+    return (p: Point): Point => ({ x: from.x + c * (p.x - from0.x) - s * (p.y - from0.y), y: from.y + s * (p.x - from0.x) + c * (p.y - from0.y) });
+  };
+  const angleAt = (prev: Point, at: Point, next: Point) => {
+    const u = sub(prev, at);
+    const v = sub(next, at);
+    return { angle: (Math.abs(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI, turn: Math.sign(cross(sub(at, prev), sub(next, at))) };
+  };
+  const place = (phi: number) => {
+    const B = { x: A.x + Math.cos(phi), y: A.y + Math.sin(phi) };
+    const d = Math.hypot(H4.x - B.x, H4.y - B.y);
+    if (d > L1 + L2 - 1e-9 || d < Math.abs(L1 - L2) + 1e-9) return null;
+    const along = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+    const off = Math.sqrt(Math.max(0, L1 * L1 - along * along));
+    const ux = (H4.x - B.x) / d;
+    const uy = (H4.y - B.y) / d;
+    const H3 = { x: B.x + ux * along - uy * off * side0, y: B.y + uy * along + ux * off * side0 };
+    const m1 = mover(pts[b], pts[h3], B, H3);
+    const m2 = mover(pts[h3], pts[h4], H3, H4);
+    return { B, H3, m1, m2 };
+  };
+  const cost = (phi: number): number => {
+    const p = place(phi);
+    if (!p) return Infinity;
+    const { B, H3, m1, m2 } = p;
+    const at = [
+      angleAt(pts[(a - 1 + n) % n], A, B),
+      angleAt(A, B, m1(pts[(b + 1) % n])),
+      angleAt(m1(pts[(h3 - 1 + n) % n]), H3, m2(pts[(h3 + 1) % n])),
+      angleAt(m2(pts[(h4 - 1 + n) % n]), H4, pts[(h4 + 1) % n]),
+    ];
+    let c = 0;
+    at.forEach(({ angle }) => {
+      c += ((angle - 120) / 10) ** 2;
+      if (angle < HINGE_LEAST) c += 10 * (HINGE_LEAST - angle);
+      if (angle > HINGE_MOST) c += 10 * (angle - HINGE_MOST);
+    });
+    if (at[2].turn !== want.get(h3) || at[3].turn !== want.get(h4)) c += 1000;
+    return c;
+  };
+  // (every 3 degrees round, then the best to a quarter of a degree)
+  let best = 0;
+  let bestCost = Infinity;
+  for (let k = 0; k < 120; k++) {
+    const phi = (k * Math.PI) / 60;
+    const c = cost(phi);
+    if (c < bestCost) [best, bestCost] = [phi, c];
+  }
+  if (bestCost === Infinity) return null;
+  for (let k = -12; k <= 12; k++) {
+    const phi = best + (k * Math.PI) / 720;
+    const c = cost(phi);
+    if (c < bestCost) [best, bestCost] = [phi, c];
+  }
+  if (bestCost >= 1000) return null;
+  const { B, H3, m1, m2 } = place(best)!;
+  const out = pts.map((p) => ({ ...p }));
+  for (const i of fwd(b, h3)) out[i] = m1(pts[i]);
+  for (const i of fwd(h3, h4)) out[i] = m2(pts[i]);
+  out[b] = B;
+  out[h3] = H3;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      if (Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < 0.75) return null;
+    }
+  }
+  return out;
+}
+
+/**
+ * A ring closed as `closeAtFour` closes it, bending at five atoms: `a`, `b`, and `h3`, `h4`, `h5` further round, in that order. The
+ * ring is five rigid pieces joined at those five - two ways free: the way b is turned round a, and the way the run b..h3 is turned
+ * round b; h4 then found from h3 and h5. The run h5..a stays where it is. Of all the ways round, the one that keeps the five angles
+ * nearest 120 degrees and within 108 to 135, none of h3, h4 and h5 turned the other way. Null where none closes, or where it brings
+ * two atoms not bonded nearer than 0.75.
+ */
+export function closeAtFive(pts: readonly Point[], a: number, b: number, h3: number, h4: number, h5: number): Point[] | null {
+  const n = pts.length;
+  const fwd = (i: number, j: number) => {
+    const out = [i];
+    for (let k = i; k !== j; ) {
+      k = (k + 1) % n;
+      out.push(k);
+    }
+    return out;
+  };
+  const A = pts[a];
+  const H5 = pts[h5];
+  const L1 = Math.hypot(pts[h3].x - pts[b].x, pts[h3].y - pts[b].y);
+  const L2 = Math.hypot(pts[h4].x - pts[h3].x, pts[h4].y - pts[h3].y);
+  const L3 = Math.hypot(pts[h5].x - pts[h4].x, pts[h5].y - pts[h4].y);
+  const side0 = Math.sign(cross(sub(H5, pts[h3]), sub(pts[h4], pts[h3])));
+  const turn0 = (i: number) => Math.sign(cross(sub(pts[i], pts[(i - 1 + n) % n]), sub(pts[(i + 1) % n], pts[i])));
+  const want = [h3, h4, h5].map(turn0);
+  const mover = (from0: Point, to0: Point, from: Point, to: Point) => {
+    const t = Math.atan2(to.y - from.y, to.x - from.x) - Math.atan2(to0.y - from0.y, to0.x - from0.x);
+    const [c, s] = [Math.cos(t), Math.sin(t)];
+    return (p: Point): Point => ({ x: from.x + c * (p.x - from0.x) - s * (p.y - from0.y), y: from.y + s * (p.x - from0.x) + c * (p.y - from0.y) });
+  };
+  const angleAt = (prev: Point, at: Point, next: Point) => {
+    const u = sub(prev, at);
+    const v = sub(next, at);
+    return { angle: (Math.abs(Math.atan2(cross(u, v), u.x * v.x + u.y * v.y)) * 180) / Math.PI, turn: Math.sign(cross(sub(at, prev), sub(next, at))) };
+  };
+  const place = (phi: number, psi: number) => {
+    const B = { x: A.x + Math.cos(phi), y: A.y + Math.sin(phi) };
+    const H3 = { x: B.x + L1 * Math.cos(psi), y: B.y + L1 * Math.sin(psi) };
+    const d = Math.hypot(H5.x - H3.x, H5.y - H3.y);
+    if (d > L2 + L3 - 1e-9 || d < Math.abs(L2 - L3) + 1e-9) return null;
+    const along = (L2 * L2 - L3 * L3 + d * d) / (2 * d);
+    const off = Math.sqrt(Math.max(0, L2 * L2 - along * along));
+    const ux = (H5.x - H3.x) / d;
+    const uy = (H5.y - H3.y) / d;
+    const H4 = { x: H3.x + ux * along - uy * off * side0, y: H3.y + uy * along + ux * off * side0 };
+    return { B, H3, H4, m1: mover(pts[b], pts[h3], B, H3), m2: mover(pts[h3], pts[h4], H3, H4), m3: mover(pts[h4], pts[h5], H4, H5) };
+  };
+  const cost = (phi: number, psi: number): number => {
+    const p = place(phi, psi);
+    if (!p) return Infinity;
+    const { B, H3, H4, m1, m2, m3 } = p;
+    const at = [
+      angleAt(pts[(a - 1 + n) % n], A, B),
+      angleAt(A, B, m1(pts[(b + 1) % n])),
+      angleAt(m1(pts[(h3 - 1 + n) % n]), H3, m2(pts[(h3 + 1) % n])),
+      angleAt(m2(pts[(h4 - 1 + n) % n]), H4, m3(pts[(h4 + 1) % n])),
+      angleAt(m3(pts[(h5 - 1 + n) % n]), H5, pts[(h5 + 1) % n]),
+    ];
+    let c = 0;
+    at.forEach(({ angle }) => {
+      c += ((angle - 120) / 10) ** 2;
+      if (angle < HINGE_LEAST) c += 100 * (HINGE_LEAST - angle);
+      if (angle > HINGE_MOST) c += 100 * (angle - HINGE_MOST);
+    });
+    if (at[2].turn !== want[0] || at[3].turn !== want[1] || at[4].turn !== want[2]) c += 10000;
+    return c;
+  };
+  // (every 10 degrees up to 50 either way of where b and the run b..h3 point now; then from the best, a step at a time any way that
+  // costs less, the step halved from 5 degrees to a third of one)
+  const rad = Math.PI / 180;
+  const [phi0, psi0] = [Math.atan2(pts[b].y - A.y, pts[b].x - A.x), Math.atan2(pts[h3].y - pts[b].y, pts[h3].x - pts[b].x)];
+  let best = [phi0, psi0];
+  let bestCost = Infinity;
+  for (let i = -5; i <= 5; i++) {
+    for (let j = -5; j <= 5; j++) {
+      const c = cost(phi0 + 10 * i * rad, psi0 + 10 * j * rad);
+      if (c < bestCost) [best, bestCost] = [[phi0 + 10 * i * rad, psi0 + 10 * j * rad], c];
+    }
+  }
+  if (bestCost === Infinity) return null;
+  for (let step = 5; step > 0.3; step /= 2) {
+    for (let moved = true; moved; ) {
+      moved = false;
+      const [phi, psi] = best;
+      for (const [i, j] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1],
+      ]) {
+        const c = cost(phi + i * step * rad, psi + j * step * rad);
+        if (c < bestCost) [best, bestCost, moved] = [[phi + i * step * rad, psi + j * step * rad], c, true];
+      }
+    }
+  }
+  if (bestCost >= 10000) return null;
+  const { B, H3, H4, m1, m2, m3 } = place(best[0], best[1])!;
+  const out = pts.map((p) => ({ ...p }));
+  for (const i of fwd(b, h3)) out[i] = m1(pts[i]);
+  for (const i of fwd(h3, h4)) out[i] = m2(pts[i]);
+  for (const i of fwd(h4, h5)) out[i] = m3(pts[i]);
+  out[b] = B;
+  out[h3] = H3;
+  out[h4] = H4;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      if (Math.hypot(out[i].x - out[j].x, out[i].y - out[j].y) < 0.75) return null;
+    }
+  }
+  return out;
+}
+
+/** What a closure costs for each ring bond it leaves off the lattice, and for each degree a bend lies outside 108 to 135. */
+const OFF_GRID = 1.5;
+const OUTSIDE = 1;
+/** How far past 108 to 135 a bend may go where some closure keeps all four bends so near (an odd ring cannot keep all four within). */
+const BEYOND = 8;
+/** How near, in degrees, a bond lies to the grid to count as on it. */
+const ON_GRID = 1.5;
+/**
+ * A closure whose narrowest bend lies within a degree of the narrowest one may (108 - `BEYOND`) is one four bends close only pressed
+ * to their limit; a ring offered one is eased by a fifth bend, where five keep every angle within 108 to 135.
+ */
+const PRESSED = HINGE_LEAST - BEYOND + 1;
+/** How near 108 to 135, in degrees, five bends count as within it (their closure is found to about a third of a degree). */
+const WITHIN = 0.5;
+/** Closures that must bend at least this many degrees outside 108 to 135 in all are not tried. */
+const OUTSIDE_TRIED = 8;
+
+/**
+ * How many degrees, in all, the bends must lie outside 108 to 135 when their turns (+ a corner pointing out) sum to `sum`: the two
+ * bends next to the gap may turn either way, the others (`held`: pointing out or not) keep their way. Each bend within the window
+ * turns 45 to 72 degrees, so of the sums four bends of an odd ring need (odd multiples of 60) they reach only 180, four alike all at
+ * 135 - and four at exactly 135 never close with bonds all of one length, so an odd ring bends at least one of four a little outside.
+ * Five need an even multiple of 60, which five within the window reach in many ways (four pointing out and one in: 120 or 240).
+ */
+function outsideAtLeast(sum: number, ...held: boolean[]): number {
+  let least = Infinity;
+  for (const ab of [
+    [true, true],
+    [true, false],
+    [false, false],
+  ]) {
+    const out = [...ab, ...held].filter((c) => c).length;
+    const inn = 2 + held.length - out;
+    const lo = out * 45 - inn * 72;
+    const hi = out * 72 - inn * 45;
+    least = Math.min(least, Math.max(0, lo - sum, sum - hi));
+  }
+  return least;
+}
+
+/**
+ * A closed ring turned so that most of its bonds lie on the 30-degree grid: the four rigid runs of a closure are each turned their
+ * own way, and the largest set of them whose turns differ by whole steps of 30 degrees is set back on the grid - the bonds round
+ * `level`'s atoms (where a tail leaves) back on the lattice's own directions (30 + 60k degrees, so that a zigzag laid on from there
+ * runs level), else the most of them. `onGrid[i]`: bond i to i + 1 is on the grid; `onLattice[i]`: on the lattice's directions.
+ */
+function squaredToGrid(ps: readonly Point[], level: readonly number[]): { pts: Point[]; onGrid: boolean[]; onLattice: boolean[] } {
+  const n = ps.length;
+  // (how far each bond is turned from the lattice's directions, 30 + 60k: -30 to 30)
+  const off = ps.map((p, i) => {
+    const d = (Math.atan2(ps[(i + 1) % n].y - p.y, ps[(i + 1) % n].x - p.x) * 180) / Math.PI;
+    return ((((d - 30) % 60) + 90) % 60) - 30;
+  });
+  const alike = (u: number, v: number, step: number) => Math.abs(((((u - v) % step) + step + step / 2) % step) - step / 2) < ON_GRID;
+  let most = -1;
+  let kind = 0;
+  for (const u of off) {
+    const k = off.filter((v) => alike(u, v, 30)).length;
+    if (k > most) [most, kind] = [k, u];
+  }
+  const inKind = (j: number) => alike(off[j], kind, 30);
+  const atLevel = level.flatMap((i) => [i, (i - 1 + n) % n]).filter(inKind);
+  const pool = atLevel.length ? atLevel : off.map((_, j) => j).filter(inKind);
+  let turnBy = off[pool[0]];
+  let mostAlike = -1;
+  for (const j of pool) {
+    const k = pool.filter((m) => alike(off[m], off[j], 60)).length;
+    if (k > mostAlike) [mostAlike, turnBy] = [k, off[j]];
+  }
+  const [c, s] = [Math.cos((-turnBy * Math.PI) / 180), Math.sin((-turnBy * Math.PI) / 180)];
+  return {
+    pts: ps.map((p) => ({ x: c * p.x - s * p.y, y: s * p.x + c * p.y })),
+    onGrid: off.map((v) => alike(v, turnBy, 30)),
+    onLattice: off.map((v) => alike(v, turnBy, 60)),
+  };
+}
+
+/**
+ * Outlines of an odd ring (`n` atoms): a lattice ring of n + 1 with a free atom put in after the ring's atom `gap`, that atom taken
+ * out, and the ring closed bending at four atoms (`closeAtFour`) - `gap`, the next, and any two more further round that `hingeCost`
+ * allows (a proline's N and alpha carbon, a bare atom, a C=O's carbon; never a substituted alpha carbon). Of the ways to close each
+ * lattice ring, the one taken leaves the fewest of the ring's bonds off the grid once its four rigid runs are set so that the most of
+ * them lie on it (`squaredToGrid`), the hinges' cost, how far they bend from 120 degrees and how far outside 108 to 135 added - four
+ * bends can never all lie within (`outsideAtLeast`), so where some closure keeps each within `BEYOND` degrees of it, only such are
+ * taken. Never across a bond whose two turns are held together (a double bond's cis or trans); a gap across a ring fused on keeps
+ * both its atoms pointing out. Each closure tried on the few cheapest lattice rings at each of up to three gaps; the closures reread
+ * as `rerank` does. Where some closures keep each atom of `terms.level` off the hinges with both its ring bonds on the lattice's own
+ * directions, only those are offered: a tail laid on from such an atom lies on the lattice too; and of those, set widest, the ones
+ * whose tail leaves sideways first. Where those offered include one whose four bends close it only pressed (`PRESSED`), each
+ * lattice ring offered is closed at five atoms instead (`closeAtFive`) wherever five keep every angle within 108 to 135 and a
+ * tail's atom where four kept it, and one still pressed is left out where another offered, not pressed, points the ring's groups
+ * out as well. Rings four bends close short of that keep their four, and so does one whose five would turn a group in.
+ */
+export function oddOutlines(n: number, costs: OutlineCosts, hingeCost: (i: number) => number, terms: OutlineTerms, count: number): Outline[] {
+  // (a bond whose turns are free; held pointing out at both ends - a ring fused on it; or held otherwise)
+  const held = (i: number) => {
+    const m = [false, true].map((h) => [false, true].map((x) => costs.pair(i, h, x) >= 1000));
+    if (!m[0][0] && !m[0][1] && !m[1][0] && !m[1][1]) return "free";
+    if (m[0][0] && m[0][1] && m[1][0] && !m[1][1]) return "out";
+    return "held";
+  };
+  const gapCost = (i: number) => hingeCost(i) + hingeCost((i + 1) % n);
+  const gaps: number[] = [];
+  for (let i = 0; i < n; i++) if (gapCost(i) < Infinity && held(i) !== "held") gaps.push(i);
+  gaps.sort((p, q) => gapCost(p) - gapCost(q) || p - q);
+  // (a few gaps, apart from each other)
+  const chosen: number[] = [];
+  for (const g of gaps) {
+    if (chosen.length === 3) break;
+    if (chosen.some((c) => Math.min((g - c + n) % n, (c - g + n) % n) < 3)) continue;
+    chosen.push(g);
+  }
+  type Closure = Outline & { level: boolean; within: boolean; narrowest: number };
+  const rank = (x: Closure) => 2 * Number(x.level) + Number(x.within);
+  const better = (x: Closure, than: Closure | null) => !than || rank(x) > rank(than) || (rank(x) === rank(than) && x.cost < than.cost);
+  // (each atom's turn in a lattice ring, +60 a corner pointing out: the bends taken turn by what theirs and the free atom's sum to)
+  const turn = (c: boolean) => (c ? 60 : -60);
+  // (each lattice ring tried: with the free atom taken out, the two atoms it stood between, and their turns and its)
+  const tries: { o: Outline; pts: Point[]; convex: boolean[]; a: number; b: number; owed: number }[] = [];
+  for (const gap of chosen) {
+    // the ring one larger: atoms 0..gap, the free one, gap+1..n-1
+    const orig = (j: number) => (j <= gap ? j : j === gap + 1 ? -1 : j - 1);
+    const pinned = held(gap) === "out";
+    const big: OutlineCosts = {
+      atom: (j, c) => (orig(j) < 0 ? 0 : costs.atom(orig(j), c) + (pinned && !c && (orig(j) === gap || orig(j) === (gap + 1) % n) ? 1000 : 0)),
+      pair: (j, p, q) => {
+        const x = orig(j);
+        const y = orig((j + 1) % (n + 1));
+        return x < 0 || y < 0 ? 0 : costs.pair(x, p, q);
+      },
+    };
+    const lattice = scored(latticeOutlines(n + 1, big, terms.area, 12), { ...terms, classes: [...terms.classes.slice(0, gap + 1), -1, ...terms.classes.slice(gap + 1)] })
+      .slice(0, 4)
+      .map(({ o }) => o);
+    for (const o of lattice) {
+      const convex = o.convex.filter((_, j) => orig(j) >= 0);
+      const [a, b] = [gap, (gap + 1) % n];
+      tries.push({ o, pts: o.pts.filter((_, j) => orig(j) >= 0), convex, a, b, owed: turn(o.convex[gap + 1]) + turn(convex[a]) + turn(convex[b]) });
+    }
+  }
+  const judged = ({ o, convex }: (typeof tries)[number], closed: Point[], hinges: number[]): Closure => {
+    const angles = bondAngles(closed);
+    let bent = 0;
+    let outside = 0;
+    for (const i of hinges) {
+      bent += ((angles[i] - 120) / 10) ** 2;
+      outside += Math.max(0, HINGE_LEAST - angles[i], angles[i] - HINGE_MOST);
+    }
+    const { pts: squared, onGrid, onLattice } = squaredToGrid(closed, terms.level ?? []);
+    const offGrid = onGrid.filter((x) => !x).length;
+    return {
+      pts: squared,
+      convex,
+      cost: o.cost + hinges.reduce((s, i) => s + hingeCost(i), 0) + 0.3 * bent + OFF_GRID * offGrid + OUTSIDE * outside,
+      // (an atom where a tail leaves keeps both its ring bonds on the lattice, so the tail laid on from it lies on the lattice too)
+      level: (terms.level ?? []).every((i) => !hinges.includes(i) && onLattice[i] && onLattice[(i - 1 + n) % n]),
+      within: hinges.every((i) => angles[i] >= HINGE_LEAST - BEYOND && angles[i] <= HINGE_MOST + BEYOND),
+      narrowest: Math.min(...hinges.map((i) => angles[i])),
+    };
+  };
+  // (the hinges that may bend, in order from just past b round to just before a)
+  const bendable = (t: (typeof tries)[number]) => {
+    const out: number[] = [];
+    for (let j = (t.b + 1) % n; j !== t.a; j = (j + 1) % n) if (hingeCost(j) < Infinity) out.push(j);
+    return out;
+  };
+  const byFour = (t: (typeof tries)[number]): Closure | null => {
+    const { pts, convex, a, b, owed } = t;
+    const may = bendable(t);
+    let best: Closure | null = null;
+    for (let i = 0; i < may.length; i++) {
+      for (let j = i + 1; j < may.length; j++) {
+        const [h3, h4] = [may[i], may[j]];
+        if (outsideAtLeast(owed + turn(convex[h3]) + turn(convex[h4]), convex[h3], convex[h4]) > OUTSIDE_TRIED) continue;
+        const closed = closeAtFour(pts, a, b, h3, h4);
+        if (!closed) continue;
+        const tried = judged(t, closed, [a, b, h3, h4]);
+        if (better(tried, best)) best = tried;
+      }
+    }
+    return best;
+  };
+  // (five bends, every angle within 108 to 135, a tail's atom kept on the lattice where four kept it; the cheapest hinges tried
+  // first, and none once what they alone cost is as much as a closure found that is level and within)
+  const byFive = (t: (typeof tries)[number], four: Closure): Closure | null => {
+    const { o, pts, convex, a, b, owed } = t;
+    const may = bendable(t);
+    const triples: { h: [number, number, number]; least: number }[] = [];
+    for (let i = 0; i < may.length; i++) {
+      for (let j = i + 1; j < may.length; j++) {
+        for (let k = j + 1; k < may.length; k++) {
+          const h: [number, number, number] = [may[i], may[j], may[k]];
+          if (outsideAtLeast(owed + h.reduce((s, x) => s + turn(convex[x]), 0), ...h.map((x) => convex[x])) > 0) continue;
+          triples.push({ h, least: o.cost + [a, b, ...h].reduce((s, x) => s + hingeCost(x), 0) });
+        }
+      }
+    }
+    triples.sort((p, q) => p.least - q.least);
+    let best: Closure | null = null;
+    for (const { h, least } of triples) {
+      if (best && best.level && best.within && least >= best.cost) break;
+      const closed = closeAtFive(pts, a, b, ...h);
+      if (!closed) continue;
+      const angles = bondAngles(closed);
+      if ([a, b, ...h].some((x) => angles[x] < HINGE_LEAST - WITHIN || angles[x] > HINGE_MOST + WITHIN)) continue;
+      const tried = judged(t, closed, [a, b, ...h]);
+      if ((tried.level || !four.level) && better(tried, best)) best = tried;
+    }
+    return best;
+  };
+  const offered = (out: Closure[]): Outline[] => {
+    const levelled = out.filter((o) => o.level);
+    const pool = levelled.length ? levelled : out;
+    const kept = pool.some((o) => o.within) ? pool.filter((o) => o.within) : pool;
+    // (and of those, set widest, the ones a tail leaves sideways first - its first bond within 30 degrees of level - so that the zigzag
+    // laid on from it runs level beside the ring, not up or down from it)
+    const ranked = rerank(kept.map(({ pts, convex, cost }) => ({ pts, convex, cost })), terms, kept.length);
+    const sideways = (o: Outline) =>
+      (terms.level ?? []).every((i) => {
+        const [p, q, r] = [o.pts[(i - 1 + n) % n], o.pts[i], o.pts[(i + 1) % n]];
+        const away = { x: 2 * q.x - p.x - r.x, y: 2 * q.y - p.y - r.y };
+        return Math.abs(away.y) <= Math.hypot(away.x, away.y) * Math.sin(Math.PI / 6) + 1e-6;
+      });
+    return [...ranked.filter(sideways), ...ranked.filter((o) => !sideways(o))].slice(0, count);
+  };
+  const four = tries.map(byFour);
+  const first = offered(four.filter((c): c is Closure => c !== null));
+  if (!first.some((o) => Math.min(...bondAngles(o.pts)) < PRESSED)) return first;
+  // (a ring offered a closure that four bends close only pressed to the narrowest they may: each lattice ring offered - no other,
+  // so the atoms that point out stay those four bends chose - closed by five bends instead where five keep every angle within 108
+  // to 135; and one still pressed left out where another offered, not pressed, points the ring's groups out as well - what its
+  // atoms cost pointing the way they do no more - so that easing a bend never turns a group or a C=O's O into the ring)
+  const picked = first.map((o) => tries.findIndex((t) => t.convex === o.convex));
+  const five = picked.map((k) => byFive(tries[k], four[k]!) ?? four[k]!);
+  const pointed = (c: Closure) => c.convex.reduce((s, x, i) => s + costs.atom(i, x), 0);
+  const eased = five.filter((c) => c.narrowest >= PRESSED || !five.some((d) => d.narrowest >= PRESSED && pointed(d) <= pointed(c) + 1e-9));
+  return offered(eased);
+}
