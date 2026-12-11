@@ -2666,8 +2666,9 @@ mention a number, and the card.
 
 Every compound a PDF numbers, in one set beside it: a row for each
 structure, with all its numbers and every place the PDF draws it - to
-check, to copy out, or to wire into a step (*Conformers*, *Duplicates*) as
-any set of structures is.
+check, to copy out, or to wire into a step (*Conformers*, *Duplicates*):
+the rows read with certainty from the set's own port, those to check
+from its *To check*.
 
 **How a chemist uses it.**
 
@@ -2710,6 +2711,17 @@ any set of structures is.
   clipboard as text, in the table's order, a line each under a line naming
   the columns: number, SMILES and page ("1, 1'", "CCO", "3, 7"), tabs
   between.
+- **Wiring it on.** The set gives from two ports on its right side: its
+  own, half way down, gives the rows that need no check, and *To check*,
+  a port's step below and named so, the rows with the warning sign - by
+  the one rule the sign goes by (utils/rowCheck). Of forty compounds,
+  three unsure, the three come out of *To check* and the thirty-seven go
+  on. A row answered goes from *To check* to the set's own port at once,
+  and only that row: an edit of its unsure part - the chemist's, or a
+  conversation's kept (*Discard* leaves it in *To check*) - or
+  *Checked against the figure*, which answers it whole, its number's
+  doubt too. The steps wired on say *Changed · run again*.
+  docs/WORKFLOWS.md, *A set that sets aside what is unsure*.
 - **Undoing it.** Making the set is one step: *Undo* takes it away,
   rows and all; *Redo* brings it back filled. What the reading finds is
   learnt of the PDF, not done by the chemist, and comes in as a step's
@@ -2753,7 +2765,9 @@ numbers, which now says when it grows, how far through its pages it is,
 and which figures were pictures), `utils/compoundSet` (the rows, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
-`workflow/CompoundSetTableBody` (the table). The known answers are read
+`workflow/CompoundSetTableBody` (the table), `utils/rowCheck` (which
+rows are to check, for the table's sign and the *To check* port alike;
+the ports' rows: flow `wiredMembers`). The known answers are read
 from a PDF made of Meno's own drawings by the figure script
 (scripts/figure), printed with its words kept as words, and read by the
 app's PDF reader (`utils/compoundSetPdf.test.ts`).

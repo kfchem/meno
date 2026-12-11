@@ -28,7 +28,7 @@ import { sameStereo } from "../chem/engineLayout";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { implicitHydrogens } from "../../../../lib/chem/molecule";
 import { atomAs } from "./atomAs";
-import { ARRANGED, arrangementAs } from "./arrangement";
+import { bondAs } from "./readMarks";
 import { overBondedDrawn } from "../../../../lib/chem/molWriter";
 import { structuresOf } from "../../../../lib/chem/magnified2d";
 import { ELEMENTS } from "../../../../lib/chem/elements";
@@ -75,25 +75,7 @@ export const figureLabels: LabelReader = (label) => {
 setAtomLabel((text) => !/^[+\-−]*$/.test(text) && readDrawnLabel(text, figureLabels).read);
 
 export { atomAs } from "./atomAs";
-export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" | "display">): string {
-  // (its narrow end by which end it is, not by id: a bond pasted is still as it was read)
-  const narrow = b.narrow === b.a ? "a" : b.narrow === b.b ? "b" : "";
-  return `${b.order}|${b.stereo ?? "none"}|${narrow}|${b.display ?? ""}`;
-}
-
-/** What Meno said is unsure of the parts read from figures that are still as they were read: by atom id and bond id, what to say. */
-export function readMarks(model: Model): { atoms: Map<number, string>; bonds: Map<number, string> } {
-  const atoms = new Map<number, string>();
-  const bonds = new Map<number, string>();
-  // (an arrangement's mark - a square-planar centre's, "which donors are next to each other is not given" - while its neighbours lie as they did)
-  for (const a of model.atoms) {
-    if (!a.unsure) continue;
-    const now = a.unsure.as.startsWith(ARRANGED) ? arrangementAs(a, model.atoms, model.bonds) : atomAs(a, model.bonds);
-    if (a.unsure.as === now) atoms.set(a.id, a.unsure.said.join(" "));
-  }
-  for (const b of model.bonds) if (b.unsure && b.unsure.as === bondAs(b)) bonds.set(b.id, b.unsure.said.join(" "));
-  return { atoms, bonds };
-}
+export { bondAs, readMarks } from "./readMarks";
 
 /**
  * The quarter a figure is turned by, its words all outlines: a quarter

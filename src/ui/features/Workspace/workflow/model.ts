@@ -12,7 +12,7 @@ import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
 import { inside, lyingIn, membersOf, placesOf, readingOrder, setMembers, memberRecord, recordOn, structureMember, type Frame } from "./entries";
 import { CHART_PX, NAME_DOWN, PX, SET_PAD, SET_TOP, TABLE_PX, tableBodyPx } from "./look";
-import { canWire, resultOf, wireRefusal, wiresInto } from "./flow";
+import { canWire, resultOf, sameEnd, wireRefusal, wiresInto } from "./flow";
 import { cardHighOf, exitsOf, ONE_INPUT, type StepKind } from "./kinds";
 import { byOf, inputsFor } from "./doers";
 import { CARD_H, CARD_W, GAP, BETWEEN } from "./look";
@@ -357,8 +357,10 @@ export function removeStep(doc: WorkspaceDocument, id: number): WorkspaceDocumen
  * `doc` with a wire from `from` into the step `to`, beside any it has there
  * already - several wires into one input give it what each set holds, in
  * the order they lie on the page (flow `inputOf`) - where it may go there
- * (flow `canWire`). The same set wired in again changes nothing; one wire
- * takes another's place only as the chemist takes that one out.
+ * (flow `canWire`). The same port wired in again changes nothing - a set
+ * of a PDF's compounds' own port and its *To check* are two (flow
+ * `wiredMembers`); one wire takes another's place only as the chemist
+ * takes that one out.
  */
 export function connect(doc: WorkspaceDocument, from: WireEnd, to: number, into?: string): WorkspaceDocument {
   // (no input named: the first of the step's that takes what comes)
@@ -367,9 +369,9 @@ export function connect(doc: WorkspaceDocument, from: WireEnd, to: number, into?
   if (inputs && !inputs.length) return doc;
   const port = into ?? (inputs ? (inputs.find((p) => canWire(doc, from, to, p.id))?.id ?? inputs[0].id) : ONE_INPUT);
   if (!canWire(doc, from, to, port)) return doc;
-  if (wiresInto(doc, to, port).some((w) => w.from.set === from.set)) return doc;
+  if (wiresInto(doc, to, port).some((w) => sameEnd(w.from, from))) return doc;
   const id = idOf(doc);
-  return { ...doc, nextWorkflowId: id + 1, wires: [...(doc.wires ?? []), { id, from, to: { step: to, port } }] };
+  return { ...doc, nextWorkflowId: id + 1, wires: [...(doc.wires ?? []), { id, from: { set: from.set, ...(from.exit ? { exit: from.exit } : {}) }, to: { step: to, port } }] };
 }
 
 export function removeWire(doc: WorkspaceDocument, id: number): WorkspaceDocument {
@@ -408,7 +410,7 @@ export function repeatMade(doc: WorkspaceDocument, ids: readonly number[]): { do
     return inputsFor(s.kind, byOf(s))[0]?.id ?? ONE_INPUT;
   };
   const comingIn = wires.filter((w) => held.has(w.to.step) && !insideSet(w.from.set) && w.to.port === firstOf(w.to.step));
-  if (new Set(comingIn.map((w) => w.from.set)).size > 1) return { why: "More than one set comes into these steps: a Repeat takes one, by its In" };
+  if (new Set(comingIn.map((w) => `${w.from.set}:${w.from.exit ?? ""}`)).size > 1) return { why: "More than one set comes into these steps: a Repeat takes one, by its In" };
   const goingOut = wires.filter((w) => !held.has(w.to.step) && insideSet(w.from.set));
   // (its card above theirs, at the frame's top left - never out to their left, where what comes in to them stands - and its frame
   //  round all of them, no wider than they are and a gap: the page's y runs up, a card's top its y, its foot below it)
@@ -424,8 +426,8 @@ export function repeatMade(doc: WorkspaceDocument, ids: readonly number[]): { do
   let d = addStep(doc, "repeat", x0, top, undefined, "meno");
   d = { ...d, steps: d.steps!.map((s) => (s.id === id ? { ...s, frame: { w: x1 - x0, h: Math.max(top - foot, cardHighOf("repeat") + 2 * GAP) }, holds: inner.map((x) => x.id) } : s)) };
   // (what comes in must go into its In: a set In does not take is said, never dropped)
-  if (comingIn.length && !canWire(d, { set: comingIn[0].from.set }, id, "in")) {
-    return { why: `What comes into these steps cannot go into a Repeat: ${wireRefusal(d, { set: comingIn[0].from.set }, id, "in") ?? "In does not take it"}` };
+  if (comingIn.length && !canWire(d, comingIn[0].from, id, "in")) {
+    return { why: `What comes into these steps cannot go into a Repeat: ${wireRefusal(d, comingIn[0].from, id, "in") ?? "In does not take it"}` };
   }
   const exit = (e: string) => d.sets!.find((b) => b.made?.step === id && b.made.exit === e)!.id;
   // (its Out outside its frame, to the right of it, level with its card - never across its edge, found in the GUI check)
@@ -433,7 +435,7 @@ export function repeatMade(doc: WorkspaceDocument, ids: readonly number[]): { do
   d = resizeSet(d, out.id, placeBelow(d, x1 + GAP, top, out.x1 - out.x0, out.y1 - out.y0, { set: out.id }));
   // (what crossed its edge taken away, then routed through it)
   for (const w of [...comingIn, ...goingOut]) d = removeWire(d, w.id);
-  if (comingIn.length) d = connect(d, { set: comingIn[0].from.set }, id, "in");
+  if (comingIn.length) d = connect(d, comingIn[0].from, id, "in");
   for (const w of comingIn) d = connect(d, { set: exit("out") }, w.to.step, w.to.port);
   for (const set of new Set(goingOut.map((w) => w.from.set))) d = connect(d, { set }, id, "done");
   for (const w of goingOut) d = connect(d, { set: exit("reached") }, w.to.step, w.to.port);

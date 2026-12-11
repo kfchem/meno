@@ -169,6 +169,18 @@ type Side = { x0: number; x1: number; y0: number; y1: number };
 export const setGives = (b: Side): Pt => ({ x: b.x1, y: (b.y0 + b.y1) / 2 });
 export const setTakes = (b: Side): Pt => ({ x: b.x0, y: (b.y0 + b.y1) / 2 });
 /**
+ * Where a set of a PDF's compounds gives its rows to check (flow
+ * `TO_CHECK`): a second port on its right side, a port's step below its own
+ * (`setGives`), as a step's exits stand down its card - a set too low for
+ * that, half way from its own to its foot (the page's y runs up).
+ */
+export const checkGives = (b: Side): Pt => {
+  const mid = (b.y0 + b.y1) / 2;
+  return { x: b.x1, y: Math.max(mid - PORT_STEP, (b.y0 + mid) / 2) };
+};
+/** Where a wire from a set starts on its frame: its own port, or its *To check* (`checkGives`). */
+export const givesAt = (b: Side, exit?: "check"): Pt => (exit ? checkGives(b) : setGives(b));
+/**
  * Where a step's `k`th input takes, from 0; and where its `k`th exit gives
  * (kinds `exitPlace`): each exit a port of its own down the card's right
  * side, as its inputs are down its left - the line to that exit's set

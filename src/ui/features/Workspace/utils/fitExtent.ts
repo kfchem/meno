@@ -13,7 +13,7 @@
 import type { Wire, WorkflowSet, WorkflowStep } from "../store/types";
 import { PAGE_PX } from "./pageScale";
 import { inputsOf } from "../workflow/kinds";
-import { setGives, stepTakes, wireCurve } from "../workflow/look";
+import { givesAt, stepTakes, wireCurve } from "../workflow/look";
 import { CHIP } from "../pageGl/chips";
 import { FRAMES_CHIP_GAP, NOTES_MARK_GAP_PX, NOTES_MARK_PX } from "./molecule3d";
 
@@ -38,7 +38,7 @@ export function wiresExtent(sets: readonly Pick<WorkflowSet, "id" | "x0" | "x1" 
     const s = steps.find((x) => x.id === w.to.step);
     if (!b || !s) continue;
     const k = Math.max(0, inputsOf(s.kind).findIndex((p) => p.id === w.to.port));
-    for (const p of wireCurve(setGives(b), stepTakes(s, k), ALONG)) box = joined(box, { x0: p.x, y0: p.y, x1: p.x, y1: p.y });
+    for (const p of wireCurve(givesAt(b, w.from.exit), stepTakes(s, k), ALONG)) box = joined(box, { x0: p.x, y0: p.y, x1: p.x, y1: p.y });
   }
   return box;
 }

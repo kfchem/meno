@@ -1171,8 +1171,12 @@ export type WorkflowStep = {
   /** A Repeat's steps: those whose cards' middles lie inside its frame, in reading order (workflow/model `repeatsSettled`). */
   holds?: number[];
 };
-/** Where a wire starts: a set - a step's exits are sets of their own, and each exit's port on its card is its set's (look `stepGives`). */
-export type WireEnd = { set: number };
+/**
+ * Where a wire starts: a set - a step's exits are sets of their own, and each exit's port on its card is its set's (look `stepGives`).
+ * A set of a PDF's compounds gives from two ports: its own, the rows that need no check, and *To check* (`exit: "check"`), the rows that
+ * do (workflow/flow `wiredMembers`); a wire from any other set has no `exit`.
+ */
+export type WireEnd = { set: number; exit?: "check" };
 /** Where a wire ends: a step, and which of its inputs. */
 export type WireTo = { step: number; port: string };
 /** A wire, from the set that gives to the input that takes it. */

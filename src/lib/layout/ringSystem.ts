@@ -35,7 +35,7 @@ import { flatCost } from "./cage";
 import { acrossOf, acrossOutlines } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
-import { outlinesByClass } from "./ringClasses";
+import { oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
 
 /** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
 export const MACROCYCLE = 9;
@@ -189,18 +189,23 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
  * C=O and a methyl there (tacrolimus's). Each grown, the drawing that
  * reads best kept. A cyclic peptide is tried in its class's outlines
  * instead, found for its own atoms, which stand round each in ring order
- * (`outlinesByClass`).
+ * (`outlinesByClass`); an odd macrolide in its own outlines too, after the
+ * shapes, each with its lactone at the lower left (`oddMacrolideOutlines`).
  */
 export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): { shape: Point[]; at: (i: number) => number }[] {
-  const byClass = outlinesByClass(mol, ring, rings, fixedDoubles(mol, ring));
+  const fixed = fixedDoubles(mol, ring);
+  const byClass = outlinesByClass(mol, ring, rings, fixed);
   if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
-  return shapesFor(mol, ring).flatMap((shape) => {
+  const n = ring.length;
+  const shapes = shapesFor(mol, ring).flatMap((shape) => {
     const byGroup = macrocycleFit(mol, ring, shape, rings, 0.5);
     const byAtom = macrocycleFit(mol, ring, shape, rings, 1);
     const fits = byGroup.shift === byAtom.shift && byGroup.way === byAtom.way ? [byGroup] : [byGroup, byAtom];
-    const n = ring.length;
     return fits.map(({ shift, way }) => ({ shape, at: (i: number) => (((shift + way * i) % n) + n) % n }));
   });
+  const lactone = macrolactone(mol, ring, rings);
+  const beside = (oddMacrolideOutlines(mol, ring, rings, fixed) ?? []).map((shape) => ({ shape: lactone ? lactoneLowerLeft(shape, lactone) : shape, at: (i: number) => i }));
+  return [...shapes, ...beside];
 }
 
 /**
@@ -940,17 +945,47 @@ function macrocycleFit(
       for (const i of pointOut) {
         if (inward[(((shift + way * i) % n) + n) % n]) cost += 20;
       }
-      if (lactone) {
-        const c1 = at(shift, way, lactone.c1);
-        const c2 = at(shift, way, lactone.c2);
-        if (c1.x > -0.5) cost += 2;
-        if (c1.y > -0.5) cost += 2;
-        if (cross(c1, c2) < 0) cost += 4;
-      }
+      if (lactone) cost += lactoneAway(at(shift, way, lactone.c1), at(shift, way, lactone.c2));
       if (cost < bestCost - 1e-9) {
         bestCost = cost;
         best = { shift, way };
       }
+    }
+  }
+  return best;
+}
+
+/**
+ * How far a macrolide's lactone lies from the lower left of its ring, the
+ * ring centred: its carbonyl carbon `c1` right of or above the ring's middle
+ * (by half a bond) 2 each, and the ring running from it to C2, `c2`,
+ * clockwise 4 - numbered counterclockwise, C2 lies to its right along the
+ * bottom.
+ */
+function lactoneAway(c1: Point, c2: Point): number {
+  return (c1.x > -0.5 ? 2 : 0) + (c1.y > -0.5 ? 2 : 0) + (cross(c1, c2) < 0 ? 4 : 0);
+}
+
+/**
+ * A macrolide's outline (`oddMacrolideOutlines`), centred: as it lies,
+ * turned half round, or mirrored across either axis - each as wide as it
+ * was - whichever first sets its lactone at the lower left best
+ * (`lactoneAway`).
+ */
+function lactoneLowerLeft(shape: Point[], lactone: { c1: number; c2: number }): Point[] {
+  let best = shape;
+  let bestCost = Infinity;
+  for (const [sx, sy] of [
+    [1, 1],
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+  ]) {
+    const turned = shape.map((p) => ({ x: sx * p.x, y: sy * p.y }));
+    const cost = lactoneAway(turned[lactone.c1], turned[lactone.c2]);
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = turned;
     }
   }
   return best;

@@ -18,7 +18,7 @@ import { calcProperties, compoundLetter, entryOfSet, holdsOf, numberShown, setMe
 import { chipWide, hasChip } from "./selectionSet";
 export { chipWide };
 import { isHeld } from "./onPage";
-import { allWiresInto, emptyNow, findSet, givesOf, inputKey, inputOf, landing, moleculesSeen, repeatHolding, resultOf, sourcesInto, stateOf, stepOf, stepsBefore, tableInto, tableWired, tablesJoined, wiresInto } from "./flow";
+import { allWiresInto, emptyAt, findSet, givesOf, inputKey, inputOf, landing, moleculesSeen, repeatHolding, resultOf, setsAside, sourcesInto, stateOf, stepOf, stepsBefore, tableInto, tableWired, tablesJoined, wiresInto } from "./flow";
 import { chartOfTable, chartSaid, type ChartValue } from "../../../../lib/chart";
 import { diagramOf, diagramSaid, levelNamer, propertiesTyped, type DiagramValue, type RowCompound } from "../../../../lib/energyDiagram";
 import { asideExit, comeTogether, exitsOf, inputsOf, kindInfo, modeRead, laterPortsNeed, MENO_DOES, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, restHolds, type Holds3D, type SetHolds, type SetKind, type StepKind, type StepPort, type ValueKind, isSetKind } from "./kinds";
@@ -193,7 +193,7 @@ export function withWiresSaid(doc: WorkspaceDocument, step: WorkflowStep, said: 
   const notes = ports.flatMap((port) => {
     const sources = sourcesInto(doc, step.id, ports.length > 1 ? port.id : undefined);
     if (sources.length < 2) return [];
-    const empty = sources.filter(({ set }) => emptyNow(doc, set)).length;
+    const empty = sources.filter(({ wire }) => emptyAt(doc, wire.from)).length;
     return empty ? [`${ports.length > 1 ? `${port.name}: ` : ""}${sources.length} wires, ${empty} empty`] : [];
   });
   return notes.length ? `${said} \u00b7 ${notes.join(" \u00b7 ")}` : said;
@@ -234,8 +234,8 @@ export function emptyIn(doc: WorkspaceDocument, step: WorkflowStep, by: string):
       full++;
       continue;
     }
-    // (every set wired in empty: each a step's, run ok this time)
-    if (sources.some(({ set }) => !set.made || stepOf(doc, set.made.step)?.ran?.ok !== true)) return null;
+    // (every set wired in empty: each a step's, run ok this time - or a PDF's compounds' port, every row of it gone the other way)
+    if (sources.some(({ set }) => (set.made ? stepOf(doc, set.made.step)?.ran?.ok !== true : !setsAside(set)))) return null;
     empty.push(port.name);
   }
   if (!empty.length || (step.kind === "merge" && full) || step.kind === "fewer-side") return null;
@@ -287,7 +287,7 @@ function severalWhyNot(doc: WorkspaceDocument, step: number, kind: StepKind, por
   // (an empty set adds nothing, of no kind)
   const sources = sourcesInto(doc, step, port?.id);
   if (sources.length < 2) return null;
-  const gives = sources.map(({ wire, set }) => (emptyNow(doc, set) ? null : givesOf(doc, wire.from)));
+  const gives = sources.map(({ wire }) => (emptyAt(doc, wire.from) ? null : givesOf(doc, wire.from)));
   if (gives.includes("number")) return `${port ? port.name : "It"} takes one number: ${sources.length} are wired into it`;
   const k = gives.findIndex((g) => g != null);
   const j = gives.findIndex((g) => g != null && !comeTogether(kind, port?.id ?? ONE_INPUT, g, gives[k]!));
@@ -357,15 +357,14 @@ export function whyNot(doc: WorkspaceDocument, step: WorkflowStep, by: string): 
   //  is never passed as if it were not there, nor as if it gave something)
   // (Merge's two of one kind: an empty set adds nothing, of no kind - a branch that gave nothing this time, as the way not taken after
   //  *Pass the side with fewer* is, is never set against the other as a kind: docs/WORKFLOWS.md, *An empty set*)
-  const firstEmpty = step.kind === "merge" && sourcesInto(doc, step.id, first?.id).every(({ set }) => emptyNow(doc, set));
+  const firstEmpty = step.kind === "merge" && sourcesInto(doc, step.id, first?.id).every(({ wire }) => emptyAt(doc, wire.from));
   for (const port of ports.slice(1)) {
     for (const wire of wiresInto(doc, step.id, port.id)) {
       const gives = givesOf(doc, wire.from);
       if (!gives) return `Nothing comes into ${port.name}`;
       if (!isValueKind(gives) || !takenBy(port.takes, gives)) return `${port.name} takes ${port.takes.map((s) => SET_NAMES[s]).join(" or ")}`;
       if (port.id === RESTRAINTS_INPUT.id && gives !== "table") return "Restraints takes a table of restraints, not molecules";
-      const given = findSet(doc, wire.from.set);
-      if (step.kind === "merge" && gives !== holds && !firstEmpty && !(given && emptyNow(doc, given)))
+      if (step.kind === "merge" && gives !== holds && !firstEmpty && !emptyAt(doc, wire.from))
         return `${ports[0].name} holds ${SET_NAMES[holds]} and ${port.name} ${SET_NAMES[gives]}: Merge makes one set of two of one kind`;
     }
   }

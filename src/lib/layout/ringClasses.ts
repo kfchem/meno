@@ -15,6 +15,7 @@
  * preferred outline for its size (`bareOutline`).
  *
  * Any other ring keeps the shapes it has (`macrocycleShapes`).
+ * An odd macrolide with no other ring on two of its atoms is offered outlines of its own beside them, its groups out (`oddMacrolideOutlines`).
  */
 import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
@@ -26,7 +27,8 @@ export type RingClass = "peptide" | "crown" | "macrolide" | "other";
 
 /**
  * How many outlines a peptide ring is offered in, each grown by the engine and the drawing that reads best kept. Three: one alone
- * leaves gramicidin S, polymyxin B1 and daptomycin a worse drawing (each takes its second or third outline).
+ * leaves gramicidin S, polymyxin B1 and daptomycin a worse drawing (each takes its second or third outline). An odd macrolide is
+ * offered as many at most, beside the shapes it has (`oddMacrolideOutlines`).
  */
 const OFFERED = 3;
 
@@ -216,6 +218,92 @@ function groupsOf(mol: Molecule, ring: readonly number[], rings: readonly (reado
   return ring.map((a) =>
     mol.neighbours[a].filter((b) => !inRing.has(b) && !fused.has(b) && mol.el[b] !== "H" && !isMetal(mol.el[b])).reduce((s, b) => s + sideSize(mol, inRing, a, b, 6), 0),
   );
+}
+
+/**
+ * What each atom of an odd macrolide's ring costs pointing into it: its groups their heavy atoms (to 12), a C=O one - as many
+ * substituents outside as can be (Brecher 2008, GR-3.3.2 (3), GR-4.2.7) - and its lactone's C=O never, nor a double bond given cis or
+ * trans broken. Nothing is fused on it (`oddMacrolideOutlines`).
+ */
+function oddMacrolideCosts(mol: Molecule, ring: readonly number[], fixed: readonly RingDouble[]): OutlineCosts {
+  const inRing = new Set(ring);
+  const out = ring.map((a) =>
+    mol.neighbours[a]
+      .filter((b) => !inRing.has(b) && mol.el[b] !== "H" && !isMetal(mol.el[b]))
+      .reduce((s, b) => s + (bondOrder(mol, a, b) === 2 && mol.neighbours[b].length === 1 && (mol.el[b] === "O" || mol.el[b] === "S") ? 1 : sideSize(mol, inRing, a, b, GROUP_MOST)), 0),
+  );
+  // (its lactone's C=O never in: the lactone stands at the ring's lower left, its C=O pointing out of it)
+  const n = ring.length;
+  ring.forEach((c, i) => {
+    if (carbonyl(mol, ring, c) && (mol.el[ring[(i + 1) % n]] === "O" || mol.el[ring[(i - 1 + n) % n]] === "O")) out[i] += HELD;
+  });
+  const fixedAt = new Map(fixed.map((d) => [d.i, d.cis]));
+  return {
+    atom: (i, convex) => (convex ? 0 : out[i]),
+    pair: (i, here, next) => {
+      const cis = fixedAt.get(i);
+      return cis != null && (here === next) !== cis ? HELD : 0;
+    },
+  };
+}
+
+/** Each atom of a closed ring's outline, whether it is a corner pointing out of the ring. */
+function turnsOf(pts: readonly Point[]): boolean[] {
+  const n = pts.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y;
+  return pts.map((q, i) => {
+    const [p, r] = [pts[(i - 1 + n) % n], pts[(i + 1) % n]];
+    return Math.sign((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x)) === Math.sign(area);
+  });
+}
+
+const oddMacrolideCache = new WeakMap<Molecule, Map<string, Point[][] | null>>();
+
+/**
+ * The outlines an odd macrolide is offered in beside the shapes it has (`macrocycleVariants`), each its atoms in ring order, centred:
+ * found on the lattice as a peptide's odd ring is (`oddOutlines`: one atom larger, closed bending at four atoms, or five where four
+ * are pressed), its groups and C=O pointing out where they can, and the best three, each grown with the shapes and the drawing that
+ * reads best kept - the shapes' places, with groups in among them, can still win. Null for any other ring: an even macrolide keeps
+ * the shapes it has (erythromycin's groups in, by the maintainer's convention), and so does one with another ring on two of its atoms
+ * or more (brefeldin A's cyclopentane, tacrolimus's and sirolimus's pyrans: the shapes there already turn as that ring wants). Kept
+ * for the molecule and ring.
+ */
+export function oddMacrolideOutlines(mol: Molecule, ring: readonly number[], rings: readonly (readonly number[])[], fixed: readonly RingDouble[]): Point[][] | null {
+  let known = oddMacrolideCache.get(mol);
+  if (!known) oddMacrolideCache.set(mol, (known = new Map()));
+  const key = ring.join(",");
+  if (known.has(key)) return known.get(key)!;
+  const n = ring.length;
+  const inRing = new Set(ring);
+  const same = (r: readonly number[]) => r.length === n && r.every((a) => inRing.has(a));
+  const alone = rings.every((r) => same(r) || r.filter((a) => inRing.has(a)).length < 2);
+  let found: Point[][] | null = null;
+  if (n % 2 && alone && ringClass(mol, ring) === "macrolide") {
+    const classesAll = atomClasses(mol);
+    // (lying wide, about half as tall as wide, held to that more than a peptide is; its symmetry counted little)
+    const terms: OutlineTerms = {
+      area: 1,
+      aspect: 4,
+      target: 0.55,
+      symmetry: 0.1,
+      classes: ring.map((a) => classesAll[a]),
+      groups: groupsOf(mol, ring, rings),
+      crowd: CROWD,
+      crowdLeast: CROWD_LEAST,
+    };
+    const costs = oddMacrolideCosts(mol, ring, fixed);
+    // (each costed again by its turns as closed - the two atoms either side of the one taken out may bend either way - and none offered
+    // that turns its lactone's C=O in or breaks a double bond's cis or trans: the shapes keep those)
+    const held = (pts: readonly Point[]) => {
+      const convex = turnsOf(pts);
+      return convex.some((c, i) => costs.atom(i, c) + costs.pair(i, c, convex[(i + 1) % n]) >= HELD);
+    };
+    const outlines = oddOutlines(n, costs, hingeCostFor(mol, ring, rings), terms, OFFERED).filter((o) => !held(o.pts));
+    found = outlines.length ? outlines.map((o) => o.pts) : null;
+  }
+  known.set(key, found);
+  return found;
 }
 
 const cache = new WeakMap<Molecule, Map<string, Point[][] | null>>();
