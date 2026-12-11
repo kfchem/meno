@@ -45,9 +45,10 @@ import { etaBound } from "./etaBound";
 import { factor } from "../../../../lib/units";
 import { shownConformers } from "./shownConformers";
 import { isomersToMake, withChosen, withOwnCip, type OpenStereo, type ToMake } from "./openStereo";
+import { axesSent, blocksRead, type BlocksRead } from "./menoIsomers";
 import { bySense, hasConfiguration, madeAs, mirroredConfiguration, mirroredPart, notKept, reflectedConformers } from "./pageMirror";
 import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
-import { groupName, sentOf } from "../../../../lib/chem/perception/stereo/configuration";
+import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/perception/stereo/configuration";
 import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metalHolds";
 import { partsOf, partsSideBySide } from "./partsApart";
 
@@ -762,6 +763,22 @@ export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: 
 }
 
 /**
+ * What goes beside each block a structure's conformers are asked of: the
+ * axes it states, as Meno reads them from its wedges (chem/menoIsomers
+ * `axesSent`) - the drawing's, read already (`read`), or another block's,
+ * its mirror image's or a part's, read once - which the plugin holds, and
+ * no axis of its own toolkit's reading of a wedge (docs/WORKFLOWS.md,
+ * *Stereoisomers is Meno's*).
+ */
+export function axesBeside(molblock: string, read: BlocksRead | null): (asked: string) => { axes?: ConfiguredAxis[] } {
+  const kept = new Map([[molblock, axesSent(read)]]);
+  return (asked) => {
+    if (!kept.has(asked)) kept.set(asked, axesSent(blocksRead([asked])));
+    return kept.get(asked)!;
+  };
+}
+
+/**
  * Each stereoisomer asked for, its conformers made for the page - which
  * ones, Meno's (chem/openStereo `isomersToMake`, asked of `stereo`, the
  * plugin that finds stereoisomers): the first, or each - `count` tried
@@ -776,7 +793,9 @@ export function notKeptRows(c: Pick<Conformers, "frames">, part: Model, isomer: 
  * aside are. Asked in `rounds`, each stereoisomer is asked for alone, in
  * rounds until they bring no new conformer (chem/conformerRounds), all of
  * them within the time a search takes at most (`SEARCH_BUDGET_MS`), and how
- * each ended is said with how it was made.
+ * each ended is said with how it was made. The axes the block asked of
+ * states, as Meno reads them, go beside it (`axesBeside`): the only ones
+ * the plugin holds.
  */
 export async function conformersOf(
   chem: ChemClient,
@@ -800,14 +819,16 @@ export async function conformersOf(
     if (!holdsOf.has(molblock)) holdsOf.set(molblock, metalHoldsOf(molblock));
     return holdsOf.get(molblock)!;
   };
+  // (the axes each block asked of states - the drawing's or its mirror image's - sent beside it: the only ones the plugin holds)
+  const axesOf = axesBeside(block.molblock, made.open.read);
   const once = async (molblock: string, isomers: Configuration[]) => {
     const holds = held(molblock);
-    if (!rounds) return (await chem.request("conformers", { molblock, isomers: isomers.map(sentOf), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
+    if (!rounds) return (await chem.request("conformers", { molblock, isomers: isomers.map(sentOf), ...axesOf(molblock), ...tries, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
     // (in rounds: each alone, as many as it needs, in what is left of the time the search takes at most - its first round always)
     const out: Omit<Conformers, "chosen">[] = [];
     for (const iso of isomers) {
       const ask = async (n: number, draw: number) => {
-        const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
+        const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], ...axesOf(molblock), count: n, draw, ...(holds ? { holds } : {}), options: sent }, CONFORMERS_MS)).isomers;
         if (!c) throw new Error("the search gave nothing for a round");
         return c as Conformers;
       };
@@ -965,6 +986,8 @@ export async function conformersGrowing(
   const sent = { ...options, threads: pageThreadsOf(settings.calculations) };
   const holds = metalHoldsOf(block.molblock);
   const checks = madeChecksOf(block.molblock, holds);
+  // (the axes each block asked of states, sent beside it - chem/menoIsomers `axesSent`)
+  const axesOf = axesBeside(block.molblock, made.open.read);
   // (a structure of several parts: each part searched alone - chem/partsAlone)
   const parts = partsAlone(block.part, block);
   // (each search, and its judge, which makes what the page shows of it)
@@ -977,7 +1000,7 @@ export async function conformersGrowing(
     const ask = async (n: number, draw: number) => {
       // (a round after the first gives way to what another 3D structure asks before its first picture - its stereoisomers, its first
       //  look or round - and is asked again after: the same draw, so the same set - lib/plugins/queue)
-      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
+      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(iso)], ...axesOf(molblock), count: n, draw, ...(asked ? { holds: asked } : {}), options: sent }, { ms: CONFORMERS_MS, yields: draw > 0 })).isomers;
       if (!c) throw new Error("the search gave nothing for a round");
       return c as Conformers;
     };
@@ -1061,7 +1084,7 @@ export async function conformersGrowing(
   const lookAt = async (i: number, iso: Configuration): Promise<{ whole: Conformers; onto?: readonly number[] }> => {
     const ask = async (molblock: string, of: Configuration) => {
       const asked = metalHoldsOf(molblock);
-      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(of)], count: k, draw: 0, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
+      const [c] = (await chem.request("conformers", { molblock, isomers: [sentOf(of)], ...axesOf(molblock), count: k, draw: 0, ...(asked ? { holds: asked } : {}), options: sent }, CONFORMERS_MS)).isomers;
       if (!c) throw new Error("the search gave nothing for its first look");
       return c as Conformers;
     };

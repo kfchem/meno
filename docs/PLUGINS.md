@@ -739,6 +739,22 @@ What Blender and NCI bring fits this spec as it is; the rest comes with them:
   by its own copy of these rules, which gives the same holds but at a d10
   metal and a metal's hydrides (below), and drops those under a floor
   itself. Its copy goes when it takes Meno's.
+- **Which axes are held in 3D is Meno's.** The axes a drawing states, as
+  Meno reads them from its wedges (perception/stereo/from2d) - a biaryl's -
+  go with `conformers` and `stereoisomers` as `axes`, beside the structure,
+  never in a stereoisomer's configuration: each by the block's atoms
+  (from 0), the two `atoms` it turns about, a neighbour of each (`refs`)
+  and its `sense`, the sign of the torsion refs[0]-atoms[0]-atoms[1]-refs[1]
+  (perception/stereo/configuration `ConfiguredAxis`); none is sent where the
+  drawing states none, and a mirror image or a part asked of alone goes
+  with its own (chem/make3d `axesBeside`). A plugin that fills the role
+  holds those as given, and no other axis its toolkit reads from the
+  block's wedges; given none - by a Meno that sends none - it holds none.
+  An allene's axis, its ends not bonded, is not held, and is chosen among
+  the embeddings by its sense, as before (WORKFLOWS.md, *Stereoisomers is
+  Meno's*). The RDKit plugin holds Meno's axes from its version after
+  0.1.26 (`axes_given`); before, it held each axis RDKit read from the
+  block's wedges.
 - **A metal's ligands are kept apart, where that is sound.** While a
   metal complex is embedded and optimised, two atoms bonded to its metal,
   of different ligands, are held at least a floor's angle apart, so that
@@ -1210,18 +1226,19 @@ The same for every plugin and for Meno's own parts:
     enumerated and which open double bonds are cumulated are Meno's:
     lib/chem/stereoOpen. Meno no longer asks it: what is open is read by
     Meno's candidates, chem/menoIsomers);
-    `stereoisomers {molblocks, open, configured?, notEnumerated, most,
+    `stereoisomers {molblocks, open, configured?, axes?, notEnumerated, most,
     whole?, withinMs?, inThreeD, drawings?}` (the stereoisomers of what is
     unassigned once `configured` is made - each tried in 3D, with
-    `inThreeD` - the C=N bonds `notEnumerated` held while the rest are
+    `inThreeD`, holding `axes` as `conformers` does - the C=N bonds `notEnumerated` held while the rest are
     given and let go again; at most `most`, or, `whole`, `tooMany` past it
     with the toolkit's `bound`; `tooLong` past `withinMs`; else each its
     configuration of the `open` elements, its SMILES and, with `drawings`,
     a drawing of it - or why it cannot be one - and `free` where none
-    holds in 3D); `conformers {molblock, isomers?, count,
+    holds in 3D); `conformers {molblock, isomers?, axes?, count,
     draw?, holds?, options}` (structures in 3D and their conformers - of
     each configuration `isomers` gives, which Meno chose, or of the
-    structure as drawn; a metal complex held as `holds` says, lib/chem/
+    structure as drawn; its axes held as `axes` gives, and no others (below);
+    a metal complex held as `holds` says, lib/chem/
     metalHolds - `count`
     tried - Meno's number, where the role says `tries`; `draw`, which
     set of tries, where it also says `draws` - with the role's
