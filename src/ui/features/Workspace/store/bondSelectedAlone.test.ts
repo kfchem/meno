@@ -103,10 +103,10 @@ describe("a bond chosen by itself", () => {
     expect([[...st().sel.atoms].sort(), [...st().sel.bonds].sort()]).toEqual([[2, 3, 4], [12, 13]]);
   });
 
-  it("is shaded alone: one band, no disc at either atom", () => {
+  it("is shaded alone: in its highlight's shape (components/shadeAlone.test), no disc at either atom", () => {
     const { st } = page(BUTANE);
     st().toggleBondSel(12);
-    expect([...selectedParts(st().model, st().sel.atoms, st().sel.bonds).keys()]).toEqual(["b12"]);
+    expect([...selectedParts(st().model, st().sel.atoms, st().sel.bonds).entries()]).toEqual([["b12~alone", { bond: { p: { x: 1.3, y: 0.75 }, q: { x: 2.6, y: 0 }, alone: 12 } }]]);
   });
 
   it("comes with its atoms only where they are chosen too: by a box, or Cmd/Ctrl-clicks on each", () => {

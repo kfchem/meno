@@ -427,10 +427,12 @@ describe("an η3-allyl, drawn as its chain with a delocalisation curve just insi
   it("is shaded as selected with its arc, in four pieces from one end carbon to the other", () => {
     const { model } = allylPd();
     const [b] = etaOf(model);
-    const parts = selectedParts(model, new Set(), new Set([b.id]));
+    const parts = selectedParts(model, new Set([b.a, b.b]), new Set([b.id]));
     const pieces = [...parts.entries()].filter(([k]) => k.startsWith(`b${b.id}~`)).map(([, v]) => v.bond!);
     expect(pieces).toHaveLength(4);
     for (let k = 1; k < 4; k++) expect(pieces[k].p).toEqual(pieces[k - 1].q);
+    // (selected without its atoms: one shade, its highlight's shape, the curve in it - components/hoverBand `bondBand`)
+    expect([...selectedParts(model, new Set(), new Set([b.id])).keys()]).toEqual([`b${b.id}~alone`]);
   });
 
   it("in the chloride dimer, each allyl posed with its middle carbon away from its own palladium, its curve inside it", async () => {
