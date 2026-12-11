@@ -446,7 +446,8 @@ they hang from.
   as one bond running on and a branch, not as three rings meeting. An atom
   with three ring bonds, single, two of them more than 150 degrees apart,
   in a system with a ring of nine or more or two rings bridged across each
-  other (none of its large rings drawn by its class), is drawn in, after the
+  other (none of its large rings drawn by its class, nor as a ring with a
+  bridge across its inside), is drawn in, after the
   system is placed: it moves toward the neighbour across its widest gap,
   with the bare ring atoms beside it (two bonds each, single, nothing
   hanging from them, two along each path at most), by the least move that

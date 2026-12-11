@@ -24,7 +24,8 @@
  *
  * Only in a system with a ring of nine or more, or two rings bridged across
  * each other, and none of its large rings drawn by its class (a macrolide, a
- * cyclic peptide, a crown: their outlines are their own). Not eased: an atom
+ * cyclic peptide, a crown: their outlines are their own), nor drawn as one
+ * ring with a bridge across its inside (`drawnAcross`). Not eased: an atom
  * of a three-membered ring (a regular triangle fused on a regular ring gives
  * the sum of their angles, by construction), and a bridgehead of two
  * six-membered rings sharing two bonds (two hexagons fused so: 120 and 60).
@@ -34,7 +35,7 @@ import type { Molecule, RingSystem } from "./perceive";
 import { orderOf } from "./perceive";
 import { byStructure } from "./ranks";
 import { ringClass } from "./ringClasses";
-import { bridgedRings } from "./ringSystem";
+import { bridgedRings, drawnAcross } from "./ringSystem";
 import { cross, dist, segmentsCross, sub, type Point } from "./geometry";
 
 /** The widest two bonds of a junction may be drawn apart, in radians: 150 degrees. */
@@ -119,10 +120,13 @@ function hexagonsBridgehead(mol: Molecule, sys: RingSystem, a: number): boolean 
   return false;
 }
 
-/** Whether a system's junctions are this step's (the header): a ring of nine or more, or two bridged, none of nine or more drawn by its class. */
+/**
+ * Whether a system's junctions are this step's (the header): a ring of nine or more, or two bridged, none of nine or more drawn by
+ * its class, and not a ring drawn with a bridge across its inside (`drawnAcross`: its angles and directions stay as laid).
+ */
 function ownsJunctions(mol: Molecule, sys: RingSystem): boolean {
   const rings = sys.rings.map((r) => mol.rings[r]);
-  if (rings.some((r) => r.length >= 9 && ringClass(mol, r) !== "other")) return false;
+  if (rings.some((r) => r.length >= 9 && ringClass(mol, r) !== "other") || drawnAcross(mol, sys)) return false;
   return rings.some((r) => r.length >= 9) || bridgedRings(rings);
 }
 
