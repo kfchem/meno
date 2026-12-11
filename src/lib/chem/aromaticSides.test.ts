@@ -90,8 +90,8 @@ describe("aromaticRingSides", () => {
 });
 
 describe("ringSides", () => {
-  it("puts any ring's double bond inside its smallest ring", () => {
-    // cyclohexene 0-5 with its double bond 0=1, fused to a cyclopentane on
+  it("puts any ring's double bond inside its ring - one two rings share, the ring with more other double bonds, else a six-membered one (IUPAC 2008, GR-1.10.4)", () => {
+    // cyclohexene 0-5 with its double bond 0=1, fused to a cyclobutane on
     // 1-2: the double bond is in the six-membered ring only
     const bonds = [
       bond(0, 1, 2), bond(1, 2), bond(2, 3), bond(3, 4), bond(4, 5), bond(5, 0),
@@ -99,12 +99,44 @@ describe("ringSides", () => {
     ];
     const m = ringSides(8, bonds, Array(8).fill("C"));
     expect(into(m, 0)).toEqual([0, 1, 2, 3, 4, 5]);
-    // a double bond shared by a four- and a six-membered ring: the four
+    // a double bond shared by a four- and a six-membered ring, neither with
+    // another double bond: the six
     const shared = [
       bond(0, 1), bond(1, 2), bond(2, 3), bond(3, 4), bond(4, 5), bond(5, 0, 2),
       bond(5, 6), bond(6, 7), bond(7, 0),
     ];
-    expect(into(ringSides(8, shared, Array(8).fill("C")), 5)).toEqual([0, 5, 6, 7]);
+    expect(into(ringSides(8, shared, Array(8).fill("C")), 5)).toEqual([0, 1, 2, 3, 4, 5]);
+    // the four with another double bond of its own: the four
+    const four = shared.map((b) => (b.a1 === 6 && b.a2 === 7 ? bond(6, 7, 2) : b));
+    expect(into(ringSides(8, four, Array(8).fill("C")), 5)).toEqual([0, 5, 6, 7]);
+    // the six with one more: the six again
+    const six = four.map((b) => (b.a1 === 2 && b.a2 === 3 ? bond(2, 3, 2) : b));
+    expect(into(ringSides(8, six, Array(8).fill("C")), 5)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it("counts a fused benzene's bond as a double bond, whichever form it is written in: an indole's C2=C3 shared with a saturated six-ring goes into the five", () => {
+    // (indole: N1 0, C2 1, C3 2, C3a 3, C4-C7 4-7, C7a 8; C2 and C3 also in a saturated six-ring 1, 12, 11, 10, 9, 2 - a
+    //  tetrahydro-beta-carboline's)
+    const ring6 = [bond(1, 12), bond(12, 11), bond(11, 10), bond(10, 9), bond(9, 2)];
+    const indole = (c3aC7a: number, c3aC4: number) => [
+      bond(0, 1), bond(1, 2, 2), bond(2, 3), bond(3, 8, c3aC7a), bond(8, 0),
+      bond(3, 4, c3aC4), bond(4, 5, c3aC7a), bond(5, 6, c3aC4), bond(6, 7, c3aC7a), bond(7, 8, c3aC4),
+      ...ring6,
+    ];
+    const els = ["N", ...Array(12).fill("C")];
+    // (the C3a=C7a form: the five aromatic as drawn)
+    expect(into(ringSides(13, indole(2, 1), els), 1)).toEqual([0, 1, 2, 3, 8]);
+    // (the other form: the five's C3a-C7a single, a bond of the benzene - counted as a double bond all the same)
+    expect(into(ringSides(13, indole(1, 2), els), 1)).toEqual([0, 1, 2, 3, 8]);
+  });
+
+  it("leaves a bond a large ring shares with a small one in the small one, however many double bonds the large has - a porphyrin's C=N in its pyrrole", () => {
+    // (a five-ring N0, C1=C2, C3, C4 with N0=C4, fused at N0=C4 to a ten-ring 0, 4, 5 ... 12 with three more double bonds)
+    const bonds = [
+      bond(0, 1), bond(1, 2, 2), bond(2, 3), bond(3, 4), bond(4, 0, 2),
+      bond(4, 5), bond(5, 6, 2), bond(6, 7), bond(7, 8, 2), bond(8, 9), bond(9, 10, 2), bond(10, 11), bond(11, 12), bond(12, 0),
+    ];
+    expect(into(ringSides(13, bonds, ["N", ...Array(12).fill("C")]), 4)).toEqual([0, 1, 2, 3, 4]);
   });
 
   it("leaves a double bond out of a ring alone", () => {
@@ -113,16 +145,17 @@ describe("ringSides", () => {
   });
 
   it("counts a five-ring's left-over atom by Meno's aromatic rule, its charge too: an N with a + charge gives no lone pair, a C- gives one", () => {
-    // (a five-ring - its left-over atom 0, C1=C2, C3=C4 - fused at C3=C4 to a four-ring C3, C4, C6, C5: as aromatic, the shared
-    //  double bond goes into the five-ring; not aromatic, into the smaller ring, the four)
-    const bonds = [bond(0, 1), bond(1, 2, 2), bond(2, 3), bond(3, 4, 2), bond(4, 0), bond(3, 5), bond(5, 6), bond(6, 4)];
+    // (a five-ring - its left-over atom 0, C1=C2, C3=C4 - fused at C3=C4 to a six-ring C3, C4, C5, C6, C7, C8 with one more
+    //  double bond, C5=C6: as aromatic, the shared double bond goes into the five-ring; not aromatic, the rings with as many
+    //  other double bonds, into the six-ring)
+    const bonds = [bond(0, 1), bond(1, 2, 2), bond(2, 3), bond(3, 4, 2), bond(4, 0), bond(4, 5), bond(5, 6, 2), bond(6, 7), bond(7, 8), bond(8, 3)];
     const five = [0, 1, 2, 3, 4];
-    const four = [3, 4, 5, 6];
-    const at = (el: string, charge: number) => into(ringSides(7, bonds, [el, "C", "C", "C", "C", "C", "C"], [charge, 0, 0, 0, 0, 0, 0]), 3);
+    const six = [3, 4, 5, 6, 7, 8];
+    const at = (el: string, charge: number) => into(ringSides(9, bonds, [el, ...Array(8).fill("C")], [charge, ...Array(8).fill(0)]), 3);
     expect(at("N", 0)).toEqual(five);
-    expect(at("N", 1)).toEqual(four);
-    expect(at("O", 1)).toEqual(four);
+    expect(at("N", 1)).toEqual(six);
+    expect(at("O", 1)).toEqual(six);
     expect(at("C", -1)).toEqual(five);
-    expect(at("C", 0)).toEqual(four);
+    expect(at("C", 0)).toEqual(six);
   });
 });

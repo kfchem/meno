@@ -431,8 +431,12 @@ take the bond alone - a carbon end left with no bond goes with it, as a
 carbon on its own is nothing drawn (`deleteParts`) - Cut copying the bond
 with its two atoms, as a bond is nothing without them. A colour goes to
 the bond alone (`atomsTaken`, utils/selection). A double-click on a bond
-makes it double and, on a double bond, moves its
-second line - its own side, the middle, the other side - its first click
+makes it double, its second line on the side Meno chooses for it
+(docs/LAYOUT-2D.md, *A double bond's second line*), and, on a double bond,
+moves its second line one step round - its own side, the middle, the other
+side, and its own side again; one Meno draws centred, a C=O, goes the
+middle, the left, the right - so three bring it back where it was, each one
+undo step (`doubleClickPatch`) - its first click
 turning nothing; a slower one, its second click within a double-click's time
 of the first but after the first had turned the bond, takes that turn back
 and makes the bond double from what it was, as one step. A click is never
@@ -441,7 +445,13 @@ but on its bond, or as a drag begins (`turnTakenBack`, `flushesClick`, the
 maintainer, 2026-11-17). A bond's kind is otherwise set by
 the bond keys (*Bond keys*, below) and by its right-click menu, which
 chooses its kind outright (2026-10-14), for every bond selected at once, as
-one step. In the menu's row of kinds, the icon of the kind the bond already
+one step. A bond made double from another kind - by a key, a double-click,
+the menu, a double bond drawn or Quick Add - is drawn on the side Meno
+chooses, never on one picked while it was double before. A side the chemist
+picked stays theirs: Clean-up keeps it beside the groups it was beside,
+turning it to the bond's other side where the new drawing has turned the
+bond over (`document.ts` `pickedSidesTurned`); a side Meno chooses is chosen
+again, by the same rule, for the new drawing. In the menu's row of kinds, the icon of the kind the bond already
 has is drawn as the bond lies - a wedge narrow at the end it is narrow at,
 its left or upper atom at the icon's left; a double bond's second line on
 its side, shorter - and pressed again goes one step on in that kind's
@@ -483,9 +493,10 @@ and 3 set its kind, and a key pressed again goes on round:
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
   a click on a bond goes this round too).
-- **2** makes a bond double; on a double bond it moves the second line to
-  the next side as a double-click does - its own side, the middle, the
-  other side (`doubleClickPatch`, shared with the double-click).
+- **2** makes a bond double, on the side Meno chooses; on a double bond it
+  moves the second line to the next side as a double-click does - its own
+  side, the middle, the other side, and its own again, three presses round,
+  each one undo step (`doubleClickPatch`, shared with the double-click).
 - **3** makes it triple.
 
 A key changes the one bond under the pointer and no other, selected or not,

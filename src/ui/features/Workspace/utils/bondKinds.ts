@@ -8,6 +8,7 @@
  */
 import type { Bond } from "../store/types";
 import { degrees, narrowEnd } from "../chem/drawing";
+import { doubleBondSides } from "../../../../lib/chem/doubleSides";
 
 export type BondKindName = "single" | "double" | "triple" | "wedge" | "hashed-wedge" | "wavy" | "bold" | "hashed" | "dashed" | "dative";
 
@@ -95,61 +96,45 @@ export function singleRoundPatch(b: Pick<Bond, "a" | "b" | "stereo" | "display" 
   return { stereo: "none", narrow: narrowNow === b.a ? b.b : b.a };
 }
 
-type At = { id: number; x: number; y: number };
+type At = { id: number; x: number; y: number; el?: string; charge?: number; hs?: number };
 type Link = { id: number; a: number; b: number };
 type Side = NonNullable<Bond["doubleMode"]>;
+type Look = "left" | "center" | "right";
 
 /**
- * The side a double bond is drawn on by itself (`doubleMode` "auto"): towards the side more of its neighbours stand on,
- * left or right of it from its first atom to its second; in the middle where as many stand on each.
+ * The side a double bond is drawn on by itself (`doubleMode` "auto"), left or right of it from its first atom to its second, or
+ * in the middle: the drawing's own rule (lib/chem/doubleSides, IUPAC 2008 GR-1.10), read over the bonds given.
  */
-export function doubleSideAuto(b: Link, atoms: readonly At[], bonds: readonly Link[]): "left" | "center" | "right" {
-  const a1 = atoms.find((a) => a.id === b.a);
-  const a2 = atoms.find((a) => a.id === b.b);
-  if (!a1 || !a2) return "center";
-  const dx = a2.x - a1.x,
-    dy = a2.y - a1.y;
-  const L0 = Math.hypot(dx, dy);
-  const nx = L0 > 1e-9 ? -dy / L0 : 0,
-    ny = L0 > 1e-9 ? dx / L0 : 1;
-  const EPS = Math.max(1e-4, L0 * 0.06);
-  let plus = 0,
-    minus = 0;
-  for (const bb of bonds) {
-    if (bb.id === b.id) continue;
-    for (const end of [a1, a2]) {
-      if (bb.a !== end.id && bb.b !== end.id) continue;
-      const other = bb.a === end.id ? bb.b : bb.a;
-      if (other === a1.id || other === a2.id) continue;
-      const p = atoms.find((x) => x.id === other);
-      if (!p) continue;
-      const s = (p.x - end.x) * nx + (p.y - end.y) * ny;
-      if (s > EPS) plus++;
-      else if (s < -EPS) minus++;
-    }
-  }
-  if (plus === minus) return "center";
-  return plus > minus ? "left" : "right";
+export function doubleSideAuto(b: Link, atoms: readonly At[], bonds: readonly (Link & { order?: number })[]): Look {
+  const index = new Map(atoms.map((a, i) => [a.id, i]));
+  if (!index.has(b.a) || !index.has(b.b)) return "center";
+  // (the bonds in their order, as the drawing takes them: the one asked about - written as it is asked, and after the rest where
+  //  they do not hold it - as a double bond whose side Meno chooses, every other as it is, its own side not asked for)
+  const drawn = bonds.filter((x) => index.has(x.a) && index.has(x.b));
+  if (!drawn.some((x) => x.id === b.id)) drawn.push(b);
+  const sides = doubleBondSides(
+    atoms.map((a) => ({ x: a.x, y: a.y, el: a.el ?? "C", ...(a.charge ? { charge: a.charge } : {}), ...(a.hs != null ? { hs: a.hs } : {}) })),
+    drawn.map((x) => (x.id === b.id ? { a1: index.get(b.a)!, a2: index.get(b.b)!, order: 2, doubleMode: "auto" as const } : { a1: index.get(x.a)!, a2: index.get(x.b)!, order: x.order ?? 1, doubleMode: "center" as const })),
+  );
+  const sgn = sides.get(drawn.findIndex((x) => x.id === b.id));
+  return sgn == null ? "center" : sgn > 0 ? "left" : "right";
 }
 
 /**
- * What a double-click makes of a bond, the cycle drawing wants: one that is not double becomes a plain double drawn on its
- * own side; a double one is drawn on the next side that looks different - its own side first, then the middle, then the
- * other side - never one that looks as it does now.
+ * What a double-click makes of a bond, the cycle drawing wants: one that is not double becomes a double drawn on its own side,
+ * the side Meno chooses; a double one goes one step round its sides - its own side, the middle, the other side, and its own
+ * again (one in the middle by itself: the middle, the left, the right) - so that three steps bring it back, the middle always
+ * among them, each a look it has not now.
  */
-export function doubleClickPatch(b: Link & Pick<Bond, "order" | "doubleMode">, atoms: readonly At[], bonds: readonly Link[]): Partial<Bond> {
+export function doubleClickPatch(b: Link & Pick<Bond, "order" | "doubleMode">, atoms: readonly At[], bonds: readonly (Link & { order?: number })[]): Partial<Bond> {
   if (b.order !== 2) return { order: 2, doubleMode: "auto", stereo: "none", display: undefined, dative: undefined };
   const dm: Side = b.doubleMode ?? "auto";
-  const auto = doubleSideAuto(b, atoms, bonds);
-  const now = dm === "auto" ? auto : dm;
-  // (from each side it can be drawn on, in the order a double-click takes them)
-  const order: Record<"left" | "center" | "right", Record<Side, Side[]>> = {
-    left: { auto: ["center", "right", "left"], left: ["center", "right", "auto"], center: ["right", "auto", "left"], right: ["auto", "left", "center"] },
-    right: { auto: ["center", "left", "right"], right: ["center", "left", "auto"], center: ["left", "auto", "right"], left: ["auto", "right", "center"] },
-    center: { auto: ["left", "right", "center"], center: ["right", "left", "auto"], left: ["right", "auto", "center"], right: ["left", "auto", "center"] },
-  };
-  const next = order[auto][dm].find((c) => (c === "auto" ? auto : c) !== now) ?? (dm === "right" ? "left" : "right");
-  return { doubleMode: next };
+  const own = doubleSideAuto(b, atoms, bonds);
+  const now: Look = dm === "auto" ? own : dm;
+  // (its own side, the middle, the other side - centred by itself: the middle, the left, the right)
+  const looks: Look[] = own === "center" ? ["center", "left", "right"] : [own, "center", own === "left" ? "right" : "left"];
+  const next = looks[(looks.indexOf(now) + 1) % looks.length];
+  return { doubleMode: next === own ? "auto" : next };
 }
 
 /** The keys that set a bond's kind, with the pointer on it (docs/EDITOR-2D.md, *Bond keys*). */
@@ -174,8 +159,10 @@ export function bondKeyPatch(key: BondKey, b: Link & Pick<Bond, "order" | "doubl
  * narrow at its other end, a wedge turned about from its menu). Only the click's round, and the wedge's own icon pressed again
  * (`bondKindStepPatch`), turn a wedge's narrow end.
  */
-export function bondKindPatchOn(kind: BondKindName, b: Pick<Bond, "a" | "b">, bonds: readonly Link[]): Partial<Bond> {
+export function bondKindPatchOn(kind: BondKindName, b: Pick<Bond, "a" | "b"> & { order?: Bond["order"] }, bonds: readonly Link[]): Partial<Bond> {
   const patch = bondKindPatch(kind);
+  // (a bond made double: drawn on the side Meno chooses, whatever side it had when it was double before)
+  if (kind === "double") return b.order === 2 ? patch : { ...patch, doubleMode: "auto" };
   if (kind !== "wedge" && kind !== "hashed-wedge") return patch;
   return { ...patch, narrow: narrowEnd({ a: b.a, b: b.b }, degrees(bonds)) };
 }
