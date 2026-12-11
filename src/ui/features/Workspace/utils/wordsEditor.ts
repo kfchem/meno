@@ -21,7 +21,7 @@
  * list's lines go on, and in or out a level (docs/EDITOR-2D.md,
  * *Text*).
  */
-import { captionPlaceAt, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
+import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
 import { applyEdit, caretAt, isCaret, letterStep, lineAround, Lines, mapThrough, paragraphStep, selected, selFrom, selTo, wordAround, wordStep, type Edit, type Sel } from "../../../../lib/text/editing";
 import type { Command, Unit } from "../../../../lib/text/keys";
 import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
@@ -97,6 +97,8 @@ export class WordsEditor implements FieldHost {
   styles: (WordsStyle | undefined)[];
   /** How what is typed next at the caret is set, as just asked for there - none once the caret moves. */
   pending: WordsStyle | null = null;
+  /** The typeface the words are set in as a whole - their own, or the drawing's: what a letter of none of its own shows in. */
+  face = "";
 
   constructor(text: string, marks?: readonly WordsMark[]) {
     this.lines = new Lines(text);
@@ -271,6 +273,37 @@ export class WordsEditor implements FieldHost {
       return;
     }
     this.restyleLetters(at.from, at.to, toggled(this.styles.slice(at.from, at.to), side));
+  }
+
+  /**
+   * The typeface the letters their menu sets (`menuLetters`) show in - each
+   * its own, or the words' - or null where they show in more than one. A
+   * line's end shows in none. There being no letters, what is typed next.
+   */
+  menuFace(): string | null {
+    const at = this.menuLetters();
+    if (!at) return this.pending?.font ?? this.face;
+    const shown: (WordsStyle | undefined)[] = [];
+    for (let i = at.from; i < at.to; i++) if (this.text[i] !== "\n") shown.push(this.styles[i]);
+    return shown.length ? faceOf(shown, this.face) : this.face;
+  }
+  /**
+   * The letters their menu sets (`menuLetters`) set in `family` - a step of
+   * its own to undo, what is selected kept; none where they are already. In
+   * the words' own typeface, in none of their own. There being no letters,
+   * what is typed next.
+   */
+  setFace(family: string): void {
+    const font = family === this.face ? null : family;
+    const at = this.menuLetters();
+    if (!at) {
+      this.pending = restyled(this.pending ?? undefined, { font }) ?? {};
+      this.stirred = performance.now();
+      this.onChange();
+      return;
+    }
+    if (this.styles.slice(at.from, at.to).every((s) => (s?.font ?? null) === font)) return;
+    this.restyleLetters(at.from, at.to, { font });
   }
 
   /** The typed lines the selection - or the caret - is on: where each begins. */

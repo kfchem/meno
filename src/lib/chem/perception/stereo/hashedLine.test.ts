@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HASHED_BETWEEN, HASHED_TO_LARGE, HASHED_TWO, readStereo, unreadWhy, unsureStereo, type DrawnAtom, type DrawnBond } from "./from2d";
+import { HASHED_BETWEEN, HASHED_TWO, readStereo, unreadWhy, unsureStereo, type DrawnAtom, type DrawnBond } from "./from2d";
 
 /**
  * A centre C (atom 0) at the page's middle with three groups drawn plain - `left` up-left, `right` up-right, and the line's group down -
@@ -48,16 +48,26 @@ describe("a hashed line, read as IUPAC grades it", () => {
     }
   });
 
-  it("to a group of two other groups or more - an isopropyl, a tert-butyl - is read as nothing: open, saying which end is not said", () => {
-    // (an isopropyl, its CH with its H, and a tert-butyl: each a place for a stereocentre by its count of groups, whether its groups
-    //  differ not the line's to tell)
+  it("to a group of two other groups or more that is no stereocentre - an isopropyl, a tert-butyl - is read as the hashed wedge, nothing left open", () => {
+    // (an isopropyl, its CH with its H, and a tert-butyl: two of their groups alike, so no stereocentre (the core's open places, nothing
+    //  read) - the line can only be the centre's, C3 of 2,3-dimethylpentane and of 2,2,3-trimethylpentane)
     for (const down of [["C", "C", "C"], ["C", "C", "C", "C"]]) {
       const d = centre(down, "line");
-      if (down.length === 3) d.atoms[4] = { ...d.atoms[4], hs: 1 };
-      expect(tetra(d), down.join("")).toBeUndefined();
-      expect(unreadWhy(d.atoms, d.bonds, 0)).toBe(HASHED_TO_LARGE);
-      expect(unsureStereo(d.atoms, d.bonds).atoms).toContain(0);
+      const asWedge = centre(down, "wedge");
+      if (down.length === 3) [d, asWedge].forEach((x) => (x.atoms[4] = { ...x.atoms[4], hs: 1 }));
+      expect(tetra(asWedge), down.join("")).toBeDefined();
+      expect(tetra(d), down.join("")).toEqual(tetra(asWedge));
+      expect(unsureStereo(d.atoms, d.bonds).atoms).toEqual([]);
     }
+  });
+
+  it("to a group of two other groups that is a stereocentre - a CH(OH)CH3 - is read as nothing: both open, the words for two stereocentres", () => {
+    const d = centre(["C", "O", "C"], "line");
+    d.atoms[4] = { ...d.atoms[4], hs: 1 };
+    expect(tetra(d)).toBeUndefined();
+    expect(unreadWhy(d.atoms, d.bonds, 0)).toBe(HASHED_BETWEEN);
+    expect(unreadWhy(d.atoms, d.bonds, 4)).toBe(HASHED_BETWEEN);
+    expect([...unsureStereo(d.atoms, d.bonds).atoms].sort((p, q) => p - q)).toEqual([0, 4]);
   });
 
   it("a hashed wedge the wrong way round to an OH is read as the right way round; a solid wedge so stays unread", () => {

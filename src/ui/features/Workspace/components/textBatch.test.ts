@@ -49,6 +49,15 @@ describe("texts drawn as a batch", () => {
     expect(b.sizes().members).toBe(0);
   });
 
+  it("draws a run from a font file of its own where it has one, the batch's elsewhere - changed in place too", () => {
+    const b = new TextBatch("plex.ttf", 30);
+    b.set("w", {}, [run("Ph3P, "), run("reflux", { font: "arial.ttf" })], 1);
+    expect([...b.members()].map((t) => t.font)).toEqual(["plex.ttf", "arial.ttf"]);
+    b.set("w", {}, [run("Ph3P, ", { font: "arial.ttf" }), run("reflux")], 1);
+    expect([...b.members()].map((t) => t.font)).toEqual(["arial.ttf", "plex.ttf"]);
+    b.dispose();
+  });
+
   it("places each run by its own matrix: where it starts, and an italic one leaning about its baseline", () => {
     const b = new TextBatch("font.ttf", 30);
     b.set("a", {}, [run("t", { x: 3, y: 4, italic: true }), run("Bu", { x: 3.3, y: 4 })], 1);

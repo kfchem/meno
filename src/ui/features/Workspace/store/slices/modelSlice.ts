@@ -31,7 +31,7 @@ import type { ImportedScheme, WorkspaceDocument } from "../../document";
 import type { ArrowLook } from "../../../../../lib/chem/reactionArrow";
 import { ARROW_LENGTH_BONDS } from "../../../../../lib/chem/reactionScheme";
 import { EditorState, Atom, Bond, Arrow, Model, Drawn, type ArrowAtomMap, type ArrowFormPatch, type MarkAt } from "../types";
-import { marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
+import { atomsTaken, marksAtOf, turnedOver, turnedOverArrows } from "../../utils/selection";
 import { turnedOverRest, turnOverMiddle } from "../../utils/turnOver";
 import { oneAtomOrBond } from "../../utils/menuScope";
 import { fragmentOf } from "../../chem/cleanUp";
@@ -290,12 +290,14 @@ export const createModelSlice = (
 
   turnSelectionOver: (axis: "vertical" | "horizontal") => {
     const { sel, model } = get();
-    if (!sel.atoms.size) return;
-    // (one atom, or one bond with its two atoms: the whole structure it is in turned over, about that structure's middle - the selection
-    //  kept as it is. Turned alone, an atom would not move and a bond would only swap its two atoms)
+    // (a bond selected turns its two atoms: utils/selection `atomsTaken`)
+    const taken = atomsTaken(model, sel);
+    if (!taken.size) return;
+    // (one atom, or one bond - alone, or with its two atoms: the whole structure it is in turned over, about that structure's middle -
+    //  the selection kept as it is. Turned alone, an atom would not move and a bond would only swap its two atoms)
     const one = oneAtomOrBond(get());
-    const turning = one == null ? sel.atoms : fragmentOf(model, one);
-    const st = one == null ? get() : { ...get(), sel: { atoms: turning, bonds: new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } };
+    const turning = one == null ? taken : fragmentOf(model, one);
+    const st = { ...get(), sel: { atoms: turning, bonds: one == null ? sel.bonds : new Set(model.bonds.filter((b) => turning.has(b.a)).map((b) => b.id)) } };
     // (marks put by hand turned over with them)
     const markAts = marksAtOf(model, turning, (p) => (axis === "vertical" ? { x: -p.x, y: p.y } : { x: p.x, y: -p.y }));
     // (the arrows, "+" signs and words among them, and those selected for themselves, too - the words' places, their letters upright - as a drag takes them)

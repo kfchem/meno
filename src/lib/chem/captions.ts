@@ -163,16 +163,21 @@ function formulaUnits(units: readonly string[]): boolean {
 /**
  * How some of a caption's letters are set otherwise than the rest, as the
  * chemist marked them: bold, in italics, in a colour, raised or lowered
- * (docs/EDITOR-2D.md, *Text*). A formula's counts stay low, and its
+ * (docs/EDITOR-2D.md, *Text*), or in a typeface of their own (`font`, by
+ * its name; none, the words' own). A formula's counts stay low, and its
  * prefixes in italics, whatever is marked.
  */
-export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub" };
+export type WordsStyle = { bold?: true; italic?: true; color?: string; script?: "sup" | "sub"; font?: string };
 /** Letters `[from, to)` of a caption's text set as `WordsStyle` says: a caption's marks, apart and in order. */
 export type WordsMark = WordsStyle & { from: number; to: number };
 
 const sameStyle = (a: WordsStyle | undefined, b: WordsStyle | undefined) =>
-  !!a?.bold === !!b?.bold && !!a?.italic === !!b?.italic && (a?.color ?? null) === (b?.color ?? null) && (a?.script ?? null) === (b?.script ?? null);
-const isPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script);
+  !!a?.bold === !!b?.bold &&
+  !!a?.italic === !!b?.italic &&
+  (a?.color ?? null) === (b?.color ?? null) &&
+  (a?.script ?? null) === (b?.script ?? null) &&
+  (a?.font ?? null) === (b?.font ?? null);
+const isPlain = (s: WordsStyle | undefined) => !s || (!s.bold && !s.italic && !s.color && !s.script && !s.font);
 
 /** Each letter's style, by its place in a text `length` letters long, as `marks` mark them. */
 export function stylesOf(length: number, marks: readonly WordsMark[] | undefined): (WordsStyle | undefined)[] {
@@ -192,13 +197,22 @@ export function marksOf(styles: readonly (WordsStyle | undefined)[]): WordsMark[
     if (isPlain(st)) continue;
     const last = out[out.length - 1];
     if (last && last.to === i && sameStyle(last, st)) last.to = i + 1;
-    else out.push({ from: i, to: i + 1, ...(st!.bold ? { bold: true } : {}), ...(st!.italic ? { italic: true } : {}), ...(st!.color ? { color: st!.color } : {}), ...(st!.script ? { script: st!.script } : {}) });
+    else
+      out.push({
+        from: i,
+        to: i + 1,
+        ...(st!.bold ? { bold: true } : {}),
+        ...(st!.italic ? { italic: true } : {}),
+        ...(st!.color ? { color: st!.color } : {}),
+        ...(st!.script ? { script: st!.script } : {}),
+        ...(st!.font ? { font: st!.font } : {}),
+      });
   }
   return out;
 }
 
-/** A style with one of its sides turned on or off - or, `color` null, its colour taken off. */
-export type Restyle = { bold?: boolean; italic?: boolean; script?: "sup" | "sub" | null; color?: string | null };
+/** A style with one of its sides turned on or off - or, `color` or `font` null, its colour or its own typeface taken off. */
+export type Restyle = { bold?: boolean; italic?: boolean; script?: "sup" | "sub" | null; color?: string | null; font?: string | null };
 
 /** `s` restyled as `r` says, none where nothing is left of it. */
 export function restyled(s: WordsStyle | undefined, r: Restyle): WordsStyle | undefined {
@@ -219,7 +233,49 @@ export function restyled(s: WordsStyle | undefined, r: Restyle): WordsStyle | un
     if (r.color) out.color = r.color;
     else delete out.color;
   }
+  if (r.font !== undefined) {
+    if (r.font) out.font = r.font;
+    else delete out.font;
+  }
   return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * The typeface letters set as `styles` are show in, words set in `face`:
+ * each its own, or the words' - one for them all, or null where they are
+ * set in more than one (or there are none).
+ */
+export function faceOf(styles: readonly (WordsStyle | undefined)[], face: string): string | null {
+  let one: string | null = null;
+  for (const s of styles) {
+    const f = s?.font ?? face;
+    if (one === null) one = f;
+    else if (f !== one) return null;
+  }
+  return one;
+}
+
+/**
+ * Words whose every letter is set in one typeface of its own, `font`,
+ * set in it as a whole instead: that typeface the words' (`font`), and
+ * the letters' marks without it. Words in more than one, or in none of
+ * their letters' own, as they are. What words keep when the chemist is
+ * done with them, so that a typeface chosen for all their letters is the
+ * words' own, as one chosen for the whole box is.
+ */
+export function oneFace(text: string, styles: readonly (WordsStyle | undefined)[]): { font: string; styles: (WordsStyle | undefined)[] } | null {
+  let one: string | undefined;
+  let any = false;
+  for (let i = 0; i < text.length; i++) {
+    // (a line's end shows in no typeface)
+    if (text[i] === "\n") continue;
+    const f = styles[i]?.font;
+    if (!f || (one !== undefined && f !== one)) return null;
+    one = f;
+    any = true;
+  }
+  if (!any || !one) return null;
+  return { font: one, styles: styles.map((s) => restyled(s, { font: null })) };
 }
 
 /**
@@ -249,6 +305,7 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
       !!last.italic === !!r.italic &&
       !!last.bold === !!r.bold &&
       (last.color ?? null) === (r.color ?? null) &&
+      (last.family ?? null) === (r.family ?? null) &&
       !last.mark &&
       !r.mark
     )
@@ -287,6 +344,7 @@ export function captionRuns(line: string, styles?: readonly (WordsStyle | undefi
         ...(st?.italic ? { italic: true } : {}),
         ...(st?.bold ? { bold: true } : {}),
         ...(st?.color ? { color: st.color } : {}),
+        ...(st?.font ? { family: st.font } : {}),
       });
       k = j;
     }

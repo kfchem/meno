@@ -1050,8 +1050,11 @@ work.meno (zip)
   keep where they came from (`captions[].from`: the PDF's SHA-256 and two
   places in it; docs/PDF.md, step 3), and words given a size of their own
   or letters marked keep them (`captions[].size`, in points, and
-  `captions[].marks`: ranges of their letters, each bold, italic, a colour
-  or raised or lowered; docs/EDITOR-2D.md, *Text*). Words of a catalytic
+  `captions[].marks`: ranges of their letters, each bold, italic, a colour,
+  raised or lowered, or in a typeface of its own, by its name (`font`, read
+  only where it is a name a typeface can have, as `captions[].font` is);
+  docs/EDITOR-2D.md, *Text*). A file from before a typeface could be marked
+  reads as it is: it has none. Words of a catalytic
   cycle's arrow coming in or going out name it (`captions[].branch`: the
   cycle's `id`, the angle `at` where the arrow joins the circle, and its
   `way`, `in` or `out`; docs/EDITOR-2D.md, *Catalytic cycles*); one naming
