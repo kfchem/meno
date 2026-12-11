@@ -1,12 +1,14 @@
 /**
  * A drag on the page whose button comes up where the page never hears it -
  * outside the window - ends as if let go where it was last seen held, once
- * the pointer is found with no button down, or the window is left: a box
- * selects what it held then, a pan and a selection dragged stay where they
- * were taken, and the view never moves after it (store/gesture
- * `watchReleases`, `letLostGesturesGo`). The page's own pan and box -
- * PanZoom2D and Selection2D, with all their listeners - on a window and a
- * canvas as a browser sends pointers to them (test/pointerPage).
+ * the pointer is found with no button down: a box selects what it held
+ * then, a pan and a selection dragged stay where they were taken, and the
+ * view never moves after it (store/gesture `watchReleases`). The window
+ * left, a drag is let go by its own Escape first (`letLostGesturesGo`): a
+ * box selects nothing, as Escape in the middle of it lets it go. The page's
+ * own pan and box - PanZoom2D and Selection2D, with all their listeners -
+ * on a window and a canvas as a browser sends pointers to them
+ * (test/pointerPage).
  */
 import { afterEach, describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -213,17 +215,83 @@ describe("a pan let go outside the window", () => {
   });
 });
 
-describe("a drag let go as the window is left", () => {
-  it("ends a box there, with what it held selected; the button still down, nothing follows the pointer after it", async () => {
+describe("a box let go by Escape in the middle of it", () => {
+  it("selects nothing as the button comes up, and what was selected before stays selected", async () => {
     const { win, canvas, st, ids, send, boxTo, view, selected } = await page();
+    // (one atom of the ring selected before; the box held over all six)
+    await act(() => st().setSel({ atoms: new Set([ids[0]]), bonds: new Set() }, ids[0]));
+    await boxTo(340, 240);
+    expect(st().boxSelect.active).toBe(true);
+    await act(() => void win.dispatchEvent(pageEvent("keydown", { key: "Escape", code: "Escape" })));
+    // (gone from view at once, the button still down)
+    expect(st().boxSelect.active).toBe(false);
+    expect(selected()).toEqual([ids[0]]);
+    // (the button still down, the pointer led on: no box again, and no view moved - the drag is still the box's)
+    await send("pointermove", canvas, 200, 150);
+    await send("pointermove", canvas, 150, 100);
+    expect(st().boxSelect.active).toBe(false);
+    expect(await view()).toEqual({ x: 0, y: 0 });
+    await send("pointerup", canvas, 150, 100, { buttons: 0 });
+    expect(st().panHold.active).toBe(false);
+    expect(selected()).toEqual([ids[0]]);
+    expect(await view()).toEqual({ x: 0, y: 0 });
+  });
+
+  it("keeps the Escape its own: the page does not hear it, which would let the selection go - and, the box ended, hears the next", async () => {
+    const { app, canvas, st, ids, send, boxTo, selected } = await page();
+    await act(() => st().setSel({ atoms: new Set([ids[0]]), bonds: new Set() }, ids[0]));
+    let heard = 0;
+    app.addEventListener("keydown", () => heard++);
+    await boxTo(340, 240);
+    const esc = pageEvent("keydown", { key: "Escape", code: "Escape" });
+    await act(() => void app.dispatchEvent(esc));
+    expect(esc.defaultPrevented).toBe(true);
+    expect(heard).toBe(0);
+    expect(selected()).toEqual([ids[0]]);
+    await send("pointerup", canvas, 340, 240, { buttons: 0 });
+    await act(() => void app.dispatchEvent(pageEvent("keydown", { key: "Escape", code: "Escape" })));
+    expect(heard).toBe(1);
+  });
+
+  it("adds nothing, begun with Ctrl or Cmd to add to the selection; a lasso likewise", async () => {
+    const { win, canvas, st, ids, send, selected } = await page();
+    await act(() => st().setSel({ atoms: new Set([ids[0]]), bonds: new Set() }, ids[0]));
+    for (const fields of [{ ctrlKey: true, metaKey: true }, { ctrlKey: true, metaKey: true, altKey: true }]) {
+      await send("pointerdown", canvas, 600, 450, fields);
+      await send("pointermove", canvas, 500, 380, fields);
+      await send("pointermove", canvas, 340, 240, fields);
+      await send("pointermove", canvas, 200, 400, fields);
+      expect(st().boxSelect.active).toBe(true);
+      await act(() => void win.dispatchEvent(pageEvent("keydown", { key: "Escape", code: "Escape" })));
+      await send("pointerup", canvas, 200, 400, { ...fields, buttons: 0 });
+      expect(st().boxSelect.active).toBe(false);
+      expect(selected()).toEqual([ids[0]]);
+    }
+  });
+
+  it("is not let go by any other key", async () => {
+    const { win, canvas, st, ids, send, boxTo, selected } = await page();
+    await boxTo(340, 240);
+    await act(() => void win.dispatchEvent(pageEvent("keydown", { key: "Shift", code: "ShiftLeft" })));
+    expect(st().boxSelect.active).toBe(true);
+    await send("pointerup", canvas, 340, 240, { buttons: 0 });
+    expect(selected()).toEqual(ids);
+  });
+});
+
+describe("a drag let go as the window is left", () => {
+  it("lets a box go there, as its own Escape does: nothing selected, what was selected before kept; the button still down, nothing follows the pointer after it", async () => {
+    const { win, canvas, st, ids, send, boxTo, view, selected } = await page();
+    await act(() => st().setSel({ atoms: new Set([ids[0]]), bonds: new Set() }, ids[0]));
     await boxTo(340, 240);
     await act(() => void win.dispatchEvent(pageEvent("blur", { bubbles: false })));
     expect(st().boxSelect.active).toBe(false);
-    expect(selected()).toEqual(ids);
+    expect(st().panHold.active).toBe(false);
+    expect(selected()).toEqual([ids[0]]);
     await send("pointermove", canvas, 700, 100);
     await send("pointermove", canvas, 720, 120);
     expect(st().boxSelect.active).toBe(false);
-    expect(selected()).toEqual(ids);
+    expect(selected()).toEqual([ids[0]]);
     expect(await view()).toEqual({ x: 0, y: 0 });
   });
 
