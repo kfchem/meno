@@ -1649,10 +1649,9 @@ object is shown.
 
 **How it is set (proposed).**
 - In the right-click menu of a structure, a molecule in 3D, or a selection
-  holding some: *Magnification* (saying how large it is shown now), which
-  opens a row of 50 %, 75 %, 125 %, 150 %, 200 % and 300 %; and *Back to
-  100 %* where it is not at 100 %. A selection's objects each take it,
-  about their own centres.
+  holding some: *Magnification*, one row saying how large it is shown
+  now, which eases open to 50 %, 75 %, 100 %, 125 %, 150 %, 200 % and
+  300 %. A selection's objects each take it, about their own centres.
 - While one is not at 100 %, a small mark at its top right - *150 %* -
   shows on hover, while it is selected and while the mark is in use; a
   press on it opens the same choices and *Back to 100 %*, and a drag along
@@ -2327,7 +2326,8 @@ as R and S are, cannot be told from its neighbours'.
   the molecule's own order - as calculations number them, and as files
   are written and read. *Atom map* shows each atom's atom-map number,
   where a reaction's map gives it one (docs/ATOM-MAPPING.md). Where a molecule
-  showing numbers has both, the menu offers both, the one shown ticked.
+  showing numbers has both, the menu offers both on one row, *Numbers*,
+  which says the one shown.
   More kinds go in one list (`ATOM_NUMBER_KINDS`, utils/atomNumbers).
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and

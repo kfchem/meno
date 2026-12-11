@@ -549,29 +549,48 @@ which looks like no other part of Meno and was not shown in every view).
 
 | Right-clicked | Icons | Listed |
 |---|---|---|
-| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (a row eased in under it: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
-| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, in front or behind (two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
+| An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
+| A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), use as input, save as abbreviation |
-| An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from the charge or from a lone pair (from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
+| Atoms and bonds selected, part of a structure, and one of them right-clicked | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row) |
+| An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
+| An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
 | The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | make one structure, an atom map, copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not) |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D, selected whole or right-clicked off its atoms and bonds | cut, copy, the other look, turn once; Delete | add text (where it has none of its own), R/S and atom numbers of it, all its conformers (or frames), lay out as a grid or stack again (one of a stack), its lists, its output, reset orientation, turn like its drawing, make it again, draw its formula; bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens; render |
 | An atom or a bond of a molecule in 3D | the molecule's: cut molecule, copy molecule, the other look, turn once; Delete molecule | measure what is selected, set its distance, angle or torsion angle; R/S and atom numbers of what is selected; select this molecule; then the molecule's own rows, as above, acting on it alone |
-| Words on the page, and a compound number | edit, size, bold, italic, bullets, colour, cut, copy; Delete | free from its structure (text that belongs to one), align left, centre, right, justify; superscript, subscript; as wide as its words, show in the PDF |
+| Words on the page, and a compound number | edit, bold, italic, bullets, colour, cut, copy; Delete | size, line spacing, typeface, align - left, centre, right or justify (each one row); free from its structure (text that belongs to one), as wide as its words, show in the PDF |
 | A PDF | read, previous page, next page (its pages stacked), an icon or full size; Delete | copy (words chosen on it), put on the page, copy picture, read as structure (a box drawn on it), spread or gather pages, put pages in rows (spread, some in places of their own), write on it |
 | A text's sheet | read, an icon or full size; Delete | |
 | A picture | copy picture (not a film); Delete | show in the PDF (one cut out of a PDF), read as structure (not a film), play or pause (a film), save picture or save film |
-| A shape | colour; Delete | corners (a rectangle), line as bonds, 1 pt or 2 pt line, dashed line, bring to front, send to back |
+| A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), bring to front, send to back |
 | Writing by hand | colour; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it; Delete | 16:9 or 4:3, select what is on it |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
-| An arrow | colour, cut, copy; Delete | reaction arrow, equilibrium, retrosynthetic or no reaction (the one it is ticked); a head at the end or heads at both ends (an equilibrium: half or full heads; a retrosynthetic: neither); dashed line; straighten (where it turns); thin, regular or thick line; atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
-| A catalytic cycle | colour; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, how far its arrows stop short of what is on it (close, a little apart, apart, well apart; the one it is ticked), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
+| An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
+| A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
 | A measurement | Delete | set its distance, angle or torsion angle |
 | A "+" | cut, copy; Delete | |
 | A set, a wire | Delete | save as procedure (a set) |
+
+Where one of several is chosen - an arrow's kind, heads and line, words'
+size, line spacing, typeface and alignment, a shape's line, a cycle's
+gap, a crossing, a magnification, a label's side, a number's kind - it
+is one row: its name, and the one it has now beside it. Pressed, the row
+eases open in place, the menu growing under it, to show the others, the
+one it has in the accent colour, never ticked; a pick sets it as one step
+and the row eases shut, the menu kept open with the row saying the new
+one (a menu about the drawing - an atom's, a bond's, a ring's, a
+selection's with the drawing in it - closes on any change to the drawing,
+as before). One row is open at a time: another pressed, the first eases
+shut. Words' size and line spacing take a number typed under their
+choices, and their typeface a name searched among those on this computer
+(the maintainer: every set of choices as an accordion; never a ticked
+list or a row of buttons; `MenuChoice`).
+Rows that appear or go as the thing changes - an equilibrium's half or
+full heads - ease in and out too.
 
 The icon that turns a molecule in 3D to its other look - the second 3D
 style, one step from the right-click menu as from a double-click
@@ -592,8 +611,9 @@ one atom or bond - an atom or a bond in them gives the structures' menu, which a
 them as a whole: what sets one atom's or one bond's own (charge, kind and
 order, label, an unpaired electron, a chain from it, an electron-pushing
 arrow from it, which bond is in front) is not on it, as nobody means to give every
-bond of a molecule a double bond; one atom, one bond, or part of a structure
-selected keeps its menu as above (`structuresSelected`, utils/menuScope). What Quick Add puts down - an arrow, a "+",
+bond of a molecule a double bond; one atom or one bond selected keeps its
+menu as above, and part of a structure - atoms and bonds - gives their
+menus combined (*What a right-click gives*, below) (`structuresSelected`, utils/menuScope). What Quick Add puts down - an arrow, a "+",
 words - is no longer on the menus on empty space; and what concerns the
 whole workspace is done by selecting all of it first.
 
@@ -1410,9 +1430,8 @@ interface does under the press, its wider shadow drawn in to half.
     molecule by itself. Its first line: "This atom", "4 atoms", "This
     bond". On the molecule selected whole, or off its atoms and bonds,
     the menu is the molecule's, the molecule selected.
-  - On a thing selected with things of other kinds, or a bond with more
-    bonds, its menu is the same, and its first
-    line counts the selection by kind ("3 atoms, 2 bonds"; "3 bonds" for
+  - On a thing selected with things of other kinds, its menu is the same, and its first
+    line counts the selection by kind ("3 atoms, 2 arrows"; "3 bonds" for
     bonds selected alone; "2 atoms, 1 bond" for a bond and its two atoms
     chosen, a bond selected alone being "This bond"). Its kind's own
     items reach every selected thing of that kind, one step: an atom's
@@ -1443,20 +1462,32 @@ interface does under the press, its wider shadow drawn in to half.
   `MenuOf`, utils/menuScope). A menu holds only rows that act on what its
   first line names.
   - An atom, a bond, a ring (right-clicked inside it), a reaction arrow, a
-    "+", words and a compound number, each selected alone: its own rows
+    "+", words and a compound number, a shape and a catalytic cycle, each
+    selected alone: its own rows
     only (the table above). Nothing of its structure's - clean up, 3D, add
     text, Fischer, a chair flipped or drawn flat, separate, a stack, an
     atom map - and nothing of the selection's - *Export…*, *Copy as
     SMILES*, turning over, *Slide around*, *Box around*, *Use as input*,
     *Save as abbreviation…*. A ring's menu is its own whatever is selected
-    elsewhere, *Draw as chair* on it. An arrow, a "+" and words, which
-    stand alone on the page, have *Cut* and *Copy*; an atom and a bond,
+    elsewhere, *Draw as chair* on it. An arrow, a "+", words, a shape and
+    a cycle, which stand alone on the page, have *Cut* and *Copy*; an atom and a bond,
     parts of a structure, do not, and Ctrl/⌘+X and C still cut and copy
     them.
-  - Several of one kind selected - atoms, arrows, "+" signs or words, and
-    nothing else - and one of them right-clicked: that kind's menu, acting
-    on every one of them as one step, its first line counting them ("3
-    atoms"), its rows under their plain names (*Charge one up*, *Delete*).
+  - Several of one kind selected - atoms, bonds, arrows, "+" signs, words
+    (compound numbers among them), shapes or cycles, and nothing else - and
+    one of them right-clicked: that kind's menu, acting on every one of
+    them as one step, its first line counting them ("3 atoms", "2 bonds";
+    "2 numbers" where all the words are compound numbers), its rows under
+    their plain names (*Charge one up*, *Delete*).
+  - Atoms and bonds selected, and nothing else - part of a structure, not
+    the whole of it - and one of them right-clicked: one menu combining
+    theirs, acting on all of them as one step, its first line counting them
+    ("1 atom, 2 bonds"): the atoms' charge one up and one down and their
+    unpaired electron (set on all, or taken from all where all have one),
+    the bonds' kind (the first selected bond's shown as it), *Clean up this
+    part*, colour, *Delete* and magnification. What is about one atom or
+    one bond - a label, a chain or an arrow from it, a crossing - is not
+    on it (`MenuOf` "parts", utils/menuScope).
   - Whole structures selected - by a long press on an atom or a bond, a
     box, a lasso or Select all; their own words with them - and an atom or
     a bond of them right-clicked, or a ring of them, or the page beside
@@ -1469,10 +1500,10 @@ interface does under the press, its wider shadow drawn in to half.
     *these* for several. The page's own rows (*Select all*, *New text*,
     fitting, the texts, styles) come after a click on the page, which
     lets the selection go, and by their keys.
-  - A selection of several kinds - an arrow with structures, part of a
-    structure with its bonds - keeps the menu it gave before (above), as
-    do the menus of the kinds not named here: a shape, a picture, a PDF, a
-    slide, a text's sheet, writing by hand, a catalytic cycle, a molecule
+  - A selection of several kinds - an arrow with structures, words with
+    atoms - keeps the menu it gave before (above), as
+    do the menus of the kinds not named here: a picture, a PDF, a
+    slide, a text's sheet, writing by hand, a molecule
     in 3D.
   - *Open…* and *Save As…* are not on the page's menu: they are on the
     save icon's, at the top right, with *Save* (*Saving*, docs/WORKSPACE.md).
@@ -1856,14 +1887,14 @@ Both go together, because both touch every layer.
     chemist asks (`lib/figure/structure.ts`).
 - **A bond in front of another.** Where two bonds of one structure drawn
   by hand cross, the chemist says which is in front: a right-click on
-  either bond, near the crossing, offers *In front* and *Behind*, said of
-  the bond clicked. The bond behind is drawn with a gap where it passes
+  either bond, near the crossing, offers one row, *Crossing*, which eases
+  open to *In front*, *Behind* and *No gap*, said of the bond clicked. The bond behind is drawn with a gap where it passes
   the other (IUPAC 2006 ST-3.1: the front-to-back order of crossing bonds
   shown by a small discontinuity in the one behind), the gap easing open
-  and closed as the page's changes do. The item that holds is shown as
-  chosen, said of the bond clicked: on the bond behind, *Behind*; on the
-  one in front, *In front* (`chem/crossings.ts` `crossingMenu`). Choosing
-  it again takes the mark away, and the other item turns it round. Each is one step, undone and done again ("Bond in front",
+  and closed as the page's changes do. The row says the one that holds,
+  said of the bond clicked: on the bond behind, *Behind*; on the
+  one in front, *In front*; with no mark, *No gap* (`chem/crossings.ts` `crossingMenu`). *No gap*
+  takes the mark away, and the other of the two turns it round. Each is one step, undone and done again ("Bond in front",
   "Bond behind").
   - It is kept on the bond behind, by the other bond's id
     (`Bond.behind`), never both ways round, and nothing silent ever says
@@ -1879,14 +1910,14 @@ Both go together, because both touch every layer.
     structure over exchanges front and behind, as a depth would.
   - Where all four atoms of the two bonds carry a depth (a cage as
     Clean-up draws it, a tool's projection), the depth says which bond is
-    behind, and neither item is offered. An edit that gives all four a
+    behind, and the row is not offered. An edit that gives all four a
     depth takes the mark away in its own step, and it does not come back
     if the depth goes. Where only some of the four carry a depth, the
-    mark says it, and the items are offered (`chem/crossings.ts`; the
+    mark says it, and the row is offered (`chem/crossings.ts`; the
     order in `lib/chem/layout2d.ts` `brokenBehind`: the depth, then the
     mark, else neither broken).
   - It is a look: the drawing says no configuration by it alone.
-  - One crossing at a time: the items act on the bond clicked, not on a
+  - One crossing at a time: its choices act on the bond clicked, not on a
     selection.
 - **Rounding is all or nothing.** When ends and joins are round, every end is
   round - double and triple bonds included, which today are not. When they
@@ -2790,7 +2821,7 @@ All hover-based, as above.
       from the label, with no lone pair's dots, wherever the charge is
       written or was put by hand (the maintainer, 2026-10-11, as their
       handwriting does at an oxyanion); where the atom has a lone pair, its
-      menu sets it to leave from that instead, *From a lone pair*, its dots
+      menu sets it to leave from that instead (*From*: *A lone pair*), its dots
       then shown or left off. A fishhook from an atom with a radical leaves
       from the radical's dot. A neutral atom's arrow leaves a lone pair
       where it has one, as before;
@@ -2903,9 +2934,9 @@ All hover-based, as above.
     pro-s), as R and S are read on the page (docs/CIP.md). Two H's both
     drawn flat say nothing of which is which, and the tip says only *H on
     C1*; an H written in a label is never one of the two. The tip waits for
-    the answer rather than changing as it comes. Its menu: *Heads at both ends* (as it is
-    drawn), *Head at the first end*, *Head at the second end*, *No heads*;
-    *Open heads* or *Filled heads*; *Dashed*; *Colour…*; *Delete arrow*.
+    the answer rather than changing as it comes. Its menu: *Heads* - *At both ends* (as it is
+    drawn), *At the first end*, *At the second end* or *None*; *Head* -
+    *Open* or *Filled* (each one row); *Dashed*; *Colour…*; *Delete arrow*.
     Its ends are dragged onto another atom as an electron-pushing arrow's
     are; an atom deleted takes the arrows on it in the same step, and undo
     brings both back.
@@ -3010,7 +3041,7 @@ All hover-based, as above.
 - **Arrows** (the maintainer, 2026-10-12: one arrow, a reaction's and any
   other - a presentation's shapes draw it too): the reaction arrow, with
   what else it can be (`lib/chem/reactionArrow` `ArrowForm`, `arrowPieces`).
-  - **Kinds**, ticked in its menu: a reaction's; an equilibrium's - two
+  - **Kinds**, on its menu's *Kind* row: a reaction's; an equilibrium's - two
     lines, a half head on the outer side of each, pointing either way, or
     full heads; a retrosynthetic arrow - two lines and an open head across
     them; and a reaction that does not go, crossed out at its middle.
@@ -3348,7 +3379,7 @@ All hover-based, as above.
       count (Au25-, set Au₂⁵⁻); names of cells and proteins written as
       formulae are (CD4, PC3), set so; O2- and S2-, set as superoxide and
       disulfide (O₂⁻, S₂⁻) - an oxide's or a sulfide's charge is set by
-      selecting the 2 and *Superscript*. *Superscript* and
+      selecting the 2, as the words are written, and *Superscript*. *Superscript* and
       *Subscript* raise and lower letters, but nothing yet sets a count
       back on the line.
 
@@ -3423,36 +3454,40 @@ All hover-based, as above.
     stay where they are, centred on their letters. Kept, they are kept
     without those, nor blank lines before or after (`keptWords`): what is
     kept is what was drawn, and nothing moves.
-  - Their lines lie as their menu says (the maintainer, 2026-10-09): *Align
-    left*, *Align centre* (as they come), *Align right*, or *Justify* -
+  - Their lines lie as their menu's *Align* row says (the maintainer, 2026-10-09): *Left*,
+    *Centre* (as they come), *Right*, or *Justify* -
     spread to both edges, but for the last line of each line typed, which
-    lies to the left - the one chosen marked. In the width they were made,
+    lies to the left - the one chosen said on the row. In the width they were made,
     or the widest line's. Saved, copied and drawn so.
   - **Text boxes** (the maintainer, 2026-10-11: words for a research talk,
     in place of a slide program's): words on the page with a size of
     their own, letters marked, and lists.
     - *A size of their own*, in points as the drawing's labels are, in
       their menu itself, under its icons, with their line spacing and
-      typeface (the maintainer's ruling: no card to open first): *8*,
-      *10*, *12*, *14*, *18* and *24* - points alone, no names by purpose -
-      the size they are set at lit, and any other typed in the field
-      beside them, 4 to 288 points, given with Enter; the menu stays open
-      while sizes are tried (`WordsFont`). While they are
+      typeface (the maintainer's ruling: no card to open first): one row,
+      *Size*, saying the size they have, which eases open to *8*,
+      *10*, *12*, *14*, *18* and *24* pt - points alone, no names by purpose -
+      the size they are set at in the accent colour, and any other typed in
+      the *Other* field under them, 4 to 288 points, given with Enter; the
+      row shuts on a size picked and the menu stays open while sizes are
+      tried (`WordsFont`). While they are
       written, Ctrl/Cmd+Shift+> and < take them a size up or down (6, 7,
       8 ... 28, 32, 36, 44 ... 96). One undo step; saved, copied and drawn
       so in pictures (SVG, EMF and PNG). Without one, they are the labels'
       size, as the drawing style says.
     - *Line spacing of their own* (the maintainer, 2026-10-27), in the same
-      menu: *1* (single, as words have had: 1.25 ems baseline to
-      baseline), *1.15*, *1.5* and *2*, the one they have lit, or any
-      other typed, 0.5 to 4 times single, given with Enter. Their lines
+      menu, on its row, *Line spacing*: *1* (single, as words have had: 1.25 ems baseline to
+      baseline), *1.15*, *1.5* and *2*, the one they have in the accent
+      colour, or any other typed under them, 0.5 to 4 times single, given with Enter. Their lines
       move apart or together eased, and so on an undo; a box given a
       width keeps its top. One undo step; saved, copied and drawn so in
       pictures.
     - *A typeface of their own* (the maintainer, 2026-10-27), in the same
-      menu, picked as the drawing style's is (the same list: those that
-      come with Meno and stand for a journal's, then every one on this
-      computer, each shown in itself). It is theirs over the drawing
+      menu, on its row, *Typeface*: the drawing's first, then those that
+      come with Meno and stand for a journal's, each shown in itself, and a
+      field, *Find a typeface*, listing those on this computer whose names
+      hold what is typed (forty at most; Enter takes the first). One that
+      cannot be had on this computer is said under the row. It is theirs over the drawing
       style's: the style changed, they keep it. The drawing's typeface,
       first in the list, picked again, they follow the style once more.
       Given once its letters are read, so that they are not drawn in

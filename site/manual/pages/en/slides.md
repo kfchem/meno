@@ -34,23 +34,23 @@ A film rendered with its *Background* set to *Transparent* lies on the slide wit
 - Chemical formulas set themselves as they are typed: the numbers of K2CO3 go down, the plus of NH4+ goes up, and the t of t-BuOK slants.
 - Typed shorthand becomes what it means, such as 60dc for 60 °C, while Settings, *General*, *Write words on the page as they are meant* is on.
 - Words put down beside an arrow stand above or below it, and the arrow grows to fit them.
-- Right-click words for *Edit text*, *Bold*, *Italic*, *Bullets*, *Colour…*, *Align left*, *Align centre*, *Align right*, *Justify*, *Superscript* and *Subscript*. Under the menu's icons are their size in points - 8, 10, 12, 14, 18 or 24, or any from 4 to 288, typed and given with Enter - their line spacing - 1, 1.15, 1.5 or 2, or any from 0.5 to 4 - and their typeface. Each is given at once, and the menu stays open to try another.
+- Right-click words for *Edit text*, *Bold*, *Italic*, *Bullets* and *Colour…*. Under the menu's icons are *Size* - 8, 10, 12, 14, 18 or 24 points, or any from 4 to 288, typed beside *Other* and given with Enter - *Line spacing* - 1, 1.15, 1.5 or 2, or any from 0.5 to 4 - *Typeface*, with a field to find one on this computer, and *Align* - *Left*, *Centre*, *Right* or *Justify*. Each is one row saying what the words have now; click it and its choices open under it. A choice is given at once, the row closes, and the menu stays open to try another. *Superscript* and *Subscript* are on the menu of words as they are written.
 
 A structure's name or number goes under it with *Add text*, on the right-click menu of the structure chosen whole, or of a molecule in 3D; once the structure has its words, the menu no longer offers it. Those words belong to the structure: they move, turn, copy and are deleted with it. *Free from its structure*, on the words' right-click menu, lets them go.
 
 ## Arrows and cycles {#arrows}
 
-*Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow to choose its kind - *Reaction arrow*, *Equilibrium*, *Retrosynthetic* or *No reaction* - its heads, *Dashed line*, its thickness (*Thin line*, *Regular line*, *Thick line*), and *Arrow style…* for every arrow's look.
+*Arrow* puts one down with a click, or draws it with a drag. Right-click an arrow for *Kind* - *Reaction arrow*, *Equilibrium*, *Retrosynthetic* or *No reaction* - *Heads*, *Line* - *Thin*, *Regular* or *Thick* - *Dashed line*, and *Arrow style…* for every arrow's look. *Kind*, *Heads* and *Line* each say what the arrow has now; click one and its choices open under it.
 
 *Scheme*, in what a double-click on empty space offers, opens *Plus*, *Electron-pushing arrow*, *Catalytic cycle* and *Slide*. *Plus* puts a "+" where you double-clicked. For an *Electron-pushing arrow*, click the atom or bond it leaves; the arrow then follows the pointer with the button up. Click the atom or bond it goes to, or the gap between two atoms where a bond forms, to put it down. A click on nothing, or Escape, lets it go.
 
-A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with words on it. Right-click its line for *Arrow coming in* and *Arrow going out* - type their words at once - *Turn clockwise* or *Turn anticlockwise*, and how far its arrows stop short of the words on it, from *Arrows close* to *Arrows well apart*.
+A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with words on it. Right-click its line for *Arrow coming in* and *Arrow going out* - type their words at once - *Turn clockwise* or *Turn anticlockwise*, and *Arrows*, how far its arrows stop short of the words on it, from *Close* to *Well apart*.
 
 ## Shapes and writing by hand {#shapes}
 
 *Marks on the page*, in what a double-click on empty space offers, opens a row of *Rectangle*, *Ellipse*, *Line* and *Pen*. Press a shape and drag, or click it, lead it with the button up, and click. Shift makes a square or a circle, or keeps a line to steps of 15°.
 
-- Right-click a shape for *Corners…* (a rectangle's), its line - *Line as bonds*, *1 pt line*, *2 pt line*, *Dashed line* - and *Bring to front* or *Send to back*.
+- Right-click a shape for *Line* - *As bonds*, *1 pt* or *2 pt* - *Dashed line*, *Corners…* (a rectangle's), and *Bring to front* or *Send to back*.
 - *Box around these* (or *this*), on the right-click menu of what is chosen, draws a rectangle round it.
 - *Pen*, at the end of that row, opens the pen's card: *Pen*, *Marker* and *Eraser*, with their colours and widths. *Done*, or Escape, ends it; *Delete writing*, on writing's right-click menu, takes it away.
 

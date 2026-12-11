@@ -53,7 +53,7 @@
 - 結合にポインターを合わせて1、2、3を押すと、単結合、二重結合、三重結合になります。単結合で1をもう一度押すと実線のくさび形結合、さらに押すと破線のくさび形結合、もう一度押すと通常の実線結合に戻ります。このとき、次に付けるくさび形結合は細い端が反対側の原子になります。二重結合で2をもう一度押すと、2本目の線の位置が移ります。キーで変わるのは、ポインターの下にある結合だけです。
 - 結合をダブルクリックすると二重結合に、トリプルクリックすると三重結合になります。二重結合をダブルクリックすると、2本目の線の位置が移ります。
 - 結合をクリックすると、種類が切り替わります。二重結合や三重結合は単結合になり、単結合は、くさび形結合、破線のくさび形結合、実線結合の順に切り替わり、その次のくさび形結合は細い端が反対側の原子になります。
-- 構造式の中で2本の結合が交差しているときは、交差の近くでどちらかを右クリックし、「In front」か「Behind」を選びます。奥になった結合は、もう一方と交差する部分が途切れて描かれます。同じ項目をもう一度選ぶと、途切れがなくなります。
+- 構造式の中で2本の結合が交差しているときは、交差の近くでどちらかを右クリックし、「Crossing」をクリックして「In front」か「Behind」を選びます。奥になった結合は、もう一方と交差する部分が途切れて描かれます。「No gap」を選ぶと、途切れがなくなります。
 
 ## 鎖と環 {#chains}
 
@@ -94,10 +94,10 @@
 
 ## 右クリックメニュー：原子と結合の操作 {#menus}
 
-原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。種類の異なる対象を選択している場合（「3 atoms, 2 bonds」など）は、それ専用のメニューになります。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
+原子や結合を右クリックすると、その原子や結合に対する操作のメニューが開きます。上にアイコンの列、その下に項目の一覧が並びます。アイコンにポインターを合わせると、その名前が表示されます。メニューには、最初の行に表示される対象に対する操作だけが並びます。右クリックした原子や結合は選択された状態になり、最初の行には、1つなら「This atom」、複数の原子を選択した中の1つを右クリックした場合は「3 atoms」のように表示されます。このときのメニューは原子のメニューで、選択したそれぞれの原子に対して操作します。複数の結合を選択した場合も同じように結合のメニューになります（「2 bonds」）。構造式の一部の原子と結合を一緒に選択した場合（「1 atom, 2 bonds」など）は、そのすべてに対して操作する1つのメニューになり、「Charge one up」「Charge one down」、結合の種類、「Clean up this part」「Colour…」「Delete」「Unpaired electron」「Magnification」が並びます。構造式全体を選択している場合は、構造式のメニューになり、「This structure」や「3 structures」と表示されます。それ以外の種類の異なる対象を選択している場合（「3 atoms, 2 arrows」など）は、それ専用のメニューになります。「Label side」のように複数の中から1つを選ぶ項目は、いま選ばれているものを示す1行で表示されます。クリックするとその下に選択肢が開き、1つを選ぶと閉じます。切り取りとコピーは⌘Xと⌘C（WindowsではCtrl+XとCtrl+C）で行うか、選択範囲のメニューから選びます。
 
 - 原子：アイコンは「Charge one up」「Charge one down」「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」「Colour…」「Delete atom」です。一覧には「Edit label」「Label side」（ラベルを書く側を選べる場合）「Chain from here」（その原子にまだ結合を追加できる場合）「Unpaired electron」と、立体中心になりうる原子では「Show R/S」があります。
-- 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「In front」「Behind」があります。
+- 結合：アイコンは、結合の種類を表す「Single bond」「Double bond」「Triple bond」「Wedge」「Hashed wedge」と、それに続く「More kinds of bond」です。結合の現在の種類のアイコンは、結合の向きどおりに描かれています。このアイコンをもう一度選ぶと、くさび形結合の細い端が反対側の原子に移り、二重結合は2本目の線の位置が移ります。複数の結合を選択している場合は、選んだ種類がすべての結合に設定されます。「More kinds of bond」を選ぶと2段目が開き、「Wavy bond」「Bold bond」「Bold dashed bond」「Dashed bond」「Dative bond」が並びます。最後のアイコンは「Colour…」と「Delete bond」です。一覧には「Electron-pushing arrow」「Fishhook arrow」「Arrow between atoms」と、ほかの結合と交差する結合では「Crossing」（「In front」「Behind」「No gap」）があります。
 - 環の内側：「Colour…」と、いす形に描き直せる環では「Draw as chair」があります（[いす形](#projections)）。
 - 全体を選択した構造式（長押しするか、四角形の範囲選択で囲みます）：アイコンは「Clean up this structure」「3D structure」「Colour…」「Cut」「Copy」「Delete structure」です。一覧には「Add text」「Magnification」「Copy as SMILES」「Export…」「Turn over left to right」「Turn over top to bottom」「Slide around this」「Box around this」「Save as abbreviation…」と、「Flip chair」など、その構造式に応じた項目があります。構造式の横の空白部分を右クリックしても同じメニューが開き、最初に「Paste」が並びます。
 
@@ -110,7 +110,7 @@
 3. マウスボタンを押さずにポインターを動かします。矢印がポインターについていき、ポインターの下にある原子や結合、または結合が生じる2つの原子の間を指します。
 4. そこでクリックすると、矢印が配置されます。または、手順2で原子か結合を押したまま行き先までドラッグし、そこでボタンを離しても配置できます。
 
-空白部分をクリックするかEscapeを押すと、描きかけの矢印は破棄されます。矢印は原子に付いているので、原子を移動したり整えたりしても一緒に動きます。矢印の線をドラッグすると曲げられます。右クリックすると「Full head」「Fishhook (half head)」「Colour…」「Delete arrow」があり、手で曲げた矢印には「Bend as Meno does」も表示されます。負電荷から出る矢印には「From the charge」と「From a lone pair」があります。反応矢印については、[スライドと注釈](slides#arrows)のページで説明しています。
+空白部分をクリックするかEscapeを押すと、描きかけの矢印は破棄されます。矢印は原子に付いているので、原子を移動したり整えたりしても一緒に動きます。矢印の線をドラッグすると曲げられます。右クリックすると「Full head」「Fishhook (half head)」「Colour…」「Delete arrow」があり、手で曲げた矢印には「Bend as Meno does」も表示されます。負電荷から出る矢印には「From」（「The charge」か「A lone pair」）があります。反応矢印については、[スライドと注釈](slides#arrows)のページで説明しています。
 
 ## 操作対象を選択する {#selecting}
 
