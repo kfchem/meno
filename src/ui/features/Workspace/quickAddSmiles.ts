@@ -2,7 +2,8 @@
 import { NoPlugin, type ChemState } from "../../../lib/roles/worker";
 import type { RoleId } from "../../../lib/plugins/roles";
 import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstSetUp";
-import { resolve, sameFormula, type Reading, type Where } from "./chem/resolve";
+import { groupFormula, resolve, ringReading, sameFormula, type Reading } from "./chem/resolve";
+import { structureFormula, type GroupStructure } from "../../../lib/chem/ligands";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
 import type { NameFound, NamedStructure } from "./chem/nameLookup";
 
@@ -57,56 +58,94 @@ export function offerDone<F>(needs: RoleId, found: F | null, typed: string, read
 
 /**
  * The rows offered under the field: each reading of the text - offered only
- * where the dictionary has it, or it is a ring's size (chem/resolve
- * `ringReading`), or where a lookup is offered beside them - and
+ * where the dictionary has it, or the text is a group typed (`group`, put
+ * where the field is aimed: `fieldReadings`), or where a lookup is offered
+ * beside them - and
  * the lookup, last, where a plugin looks names up and the field is not
  * empty: first only where nothing else reads (docs/EDITOR-2D.md, *Quick Add*).
  */
-export function fieldRows(readings: readonly Reading[], lookable: boolean): { offered: readonly Reading[]; lookup: boolean; rows: number } {
-  const offered = readings.some((r) => r.as === "label" || r.as === "ring") || lookable ? readings : [];
+export function fieldRows(readings: readonly Reading[], lookable: boolean, group: Reading | null = null): { offered: readonly Reading[]; lookup: boolean; rows: number } {
+  const offered = readings.some((r) => r === group || r.as === "label" || r.as === "ring") || lookable ? readings : [];
   return { offered, lookup: lookable, rows: offered.length + (lookable ? 1 : 0) };
 }
 
 /**
- * A ring's size typed in the SMILES field (utils/ringBySize): offered under it as the dictionary's molecules are, by its name and
- * formula (chem/resolve `ringReading`) - a cycloalkyl where it is joined to an atom (`toAtom`) - and drawn on Enter, nothing before;
- * unless it is refused (`refused`: why, said in the field as a SMILES it cannot read is, and nothing drawn). The same for Quick Add
- * however it is opened - two clicks on empty page, or Space pressed twice (utils/quickAddSmiles `ringTyped`).
+ * What Quick Add's field does with a group typed in it - a ring's size, a group the dictionary has (Ph, OMe, Boc, CO2Et), an
+ * element's symbol, a SMILES with its "*" - read by the same reader (chem/resolve) and put where the field is aimed (`on`,
+ * utils/fieldAim): joined to an atom by a bond of its own; a ring fused on a bond; drawn whole at a point. Drawn on Enter, nothing
+ * before (`draw`); unless it is refused (`refused`: why, said in its chip, and nothing drawn). The same for Quick Add however it is
+ * opened - two clicks on empty page, or Space pressed twice (utils/quickAddSmiles `groupTyped`).
  */
-export type RingTyped = { toAtom?: boolean; draw: (n: number) => void; refused?: (n: number) => string | null };
+export type GroupTyped = { on: "atom" | "bond" | "point"; draw: (r: Reading) => void; refused?: (r: Reading) => string | null };
+
+/** A group typed that cannot be put where the field is aimed: what it is, as its chip names it (`head`, a label in a formula's type where it is one), and why not (`why`). */
+export type Refused = { head: string; headIsFormula: boolean; why: string };
 
 /**
  * What the SMILES field's text reads as (chem/resolve): the readings offered under it (`fieldRows`) - the dictionary's, where it takes
- * names (`named`), and a ring's size, where it takes one (`rings`), read by the same reader and offered as a molecule the dictionary has
- * is: no SMILES, no name, then. The ring typed (`ring`), and why it is refused (`refused`): none offered then, and Enter says why. Read
- * as it is typed, and nothing more: nothing is shown on the page before Enter.
+ * names (`named`), and a group, where it takes one (`typed`), read by the same reader. The group typed (`group`), drawn by `typed`'s
+ * `draw` - on an atom, the first reading, the rest what else the text could be, drawn on their own; on a bond or at a point, a ring,
+ * or else a group only where nothing else reads: a SMILES or a molecule the dictionary has is drawn on its own, as before. Refused
+ * (`refused`): no reading offered, its chip says why, and Enter draws nothing - as for a SMILES with a "*" that cannot be read. Read as
+ * it is typed, and nothing more: nothing is shown on the page before Enter.
  */
-export function fieldReadings(text: string, named: boolean, rings?: RingTyped): { readings: readonly Reading[]; ring: Extract<Reading, { as: "ring" }> | null; refused: string | null } {
-  const where: Where | undefined = rings ? (rings.toAtom ? "group" : "molecule") : undefined;
-  if (!named && !where) return { readings: [], ring: null, refused: null };
-  const read = resolve(text, "molecule", where).readings;
-  const ring = read.find((r): r is Extract<Reading, { as: "ring" }> => r.as === "ring") ?? null;
-  if (!ring) return { readings: named ? read : [], ring: null, refused: null };
-  const refused = rings?.refused?.(ring.size) ?? null;
-  return { readings: refused ? [] : read, ring, refused };
+export function fieldReadings(text: string, named: boolean, typed?: GroupTyped): { readings: readonly Reading[]; group: Reading | null; refused: Refused | null } {
+  const molecules = named ? resolve(text, "molecule").readings : [];
+  const read = typed && text.trim() ? groupOn(text, typed.on, molecules.length > 0) : null;
+  if (!read || !typed) return { readings: molecules, group: null, refused: null };
+  if ("problem" in read) return { readings: [], group: null, refused: { head: "SMILES", headIsFormula: false, why: read.problem } };
+  const why = typed.refused?.(read) ?? null;
+  if (why) {
+    const { head, headIsFormula } = readingParts(read);
+    return { readings: [], group: read, refused: { head, headIsFormula, why } };
+  }
+  return { readings: typed.on === "atom" && read.as !== "ring" ? [read, ...molecules] : [read], group: read, refused: null };
 }
 
-/** What Enter does in the field: draws the ring a size typed reads as, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
-export type EnterDoes = "ring" | "found" | "look up" | "named" | "smiles";
+/**
+ * The group a text typed in Quick Add's field is, as it is put `on` what the field is aimed at (`fieldReadings`): a ring's size, the
+ * cycloalkyl on an atom, the cycloalkane fused on a bond or on its own (chem/resolve `ringReading`); else, on an atom, a group read as
+ * an R group is (chem/resolve, `"group"`) - an element's symbol the atom it names, joined by one bond (C, methyl; Cl) - and on a bond or
+ * at a point, the same but an element's symbol, only where the text reads as no molecule (`others`): at a point, drawn whole, an H where its bond out was
+ * (Ph, benzene), by its label and formula - a group's name is not the molecule's. Why a SMILES with a "*" cannot be read, wherever
+ * it is typed (`problem`); none for any other text.
+ */
+function groupOn(text: string, on: GroupTyped["on"], others: boolean): Reading | { problem: string } | null {
+  const ring = ringReading(text, on === "atom" ? "group" : "molecule");
+  if (ring) return ring;
+  const { readings, problem } = resolve(text, "group");
+  const [r] = readings;
+  if (!r) return text.normalize("NFKC").includes("*") ? { problem: problem! } : null;
+  // (an element's symbol is a group only on an atom - C, methyl; alone it is a SMILES, read as before)
+  if (on !== "atom" && (others || r.as === "element")) return null;
+  const g = r.as === "element" ? elementGroup(r) : r;
+  if (on !== "point" || g.as === "ring") return g;
+  const whole: GroupStructure = { ...g.group, attach: [] };
+  return { typed: g.typed, as: g.as, label: g.label, group: whole, formula: structureFormula(whole) };
+}
+
+/** An element's symbol read as a group: that element's one atom, joined by its one bond - labelled as typed (OH), its formula a group's (C, CH3). */
+function elementGroup(r: Extract<Reading, { as: "element" }>): Exclude<Reading, { as: "element" | "ring" }> {
+  const group: GroupStructure = { atoms: [{ el: r.el, ...(r.charge ? { charge: r.charge } : {}), ...(r.isotope ? { isotope: r.isotope } : {}) }], bonds: [], attach: [0] };
+  return { typed: r.typed, as: "label", label: r.typed.normalize("NFKC").trim(), group, formula: groupFormula(group) };
+}
+
+/** What Enter does in the field: draws the group typed, one of several found, looks the text up, draws the dictionary's molecule, or reads the text as a SMILES. */
+export type EnterDoes = "group" | "found" | "look up" | "named" | "smiles";
 
 /**
  * What Enter does, with the row `choice` chosen among `rows`, and several
  * found by a lookup on show or not. A lookup is sent only where its row is
  * the one chosen: never by typing, and never in place of a reading - which
- * comes first, chosen till another is. A ring's size chosen (chem/resolve
- * `ringReading`) draws that ring.
+ * comes first, chosen till another is. The group typed chosen (`group`,
+ * `fieldReadings`) draws it where the field is aimed.
  */
-export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean): EnterDoes {
+export function enterDoes(rows: ReturnType<typeof fieldRows>, choice: number, several: boolean, group: Reading | null = null): EnterDoes {
   if (several) return "found";
   const at = Math.min(choice, Math.max(0, rows.rows - 1));
   if (rows.lookup && at === rows.offered.length) return "look up";
-  const as = rows.offered[at]?.as;
-  return as === "ring" ? "ring" : as === "label" ? "named" : "smiles";
+  const r = rows.offered[at];
+  return r && r === group ? "group" : r?.as === "label" ? "named" : "smiles";
 }
 
 /**

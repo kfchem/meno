@@ -24,7 +24,8 @@ import type { Cycle, CycleBranch, WordsBeyond } from "../../../../lib/chem/cycle
 export type { Cycle } from "../../../../lib/chem/cycle";
 import type { InkPen, InkStroke } from "../../../../lib/chem/ink";
 import type { EditorAtom } from "../../../../utils/importers";
-import type { RingAim } from "../utils/ringBySize";
+import type { FieldAim } from "../utils/fieldAim";
+import type { GroupStructure } from "../../../../lib/chem/ligands";
 import type { Stroke, StrokeNode } from "../utils/stroke";
 import type { StyleChoice } from "../../../../lib/chem/style";
 import type { Workspace3D } from "../../../../lib/chem/workspaceStyle3d";
@@ -1969,8 +1970,8 @@ export type EditorState = {
     wire?: WireEnd;
     /** Opened by Space pressed twice: its field alone, standing about (`x`, `y`), the middle of the view (hooks/useSpaceTwice). */
     typed?: true;
-    /** Opened by Space pressed twice: what a ring's size typed in its field is put on - the atom or bond under the pointer or selected, or the pointer's point (utils/ringBySize `ringAimOf`); none, where Quick Add puts what it draws. */
-    ring?: RingAim;
+    /** Opened by Space pressed twice: what a group or a ring typed in its field is put on - the atom or bond selected or under the pointer, or the pointer's point (utils/fieldAim `fieldAimOf`); none, where Quick Add puts what it draws. */
+    aim?: FieldAim;
   } | null;
   setQuickAdd: (q: EditorState["quickAdd"]) => void;
   /**
@@ -2368,6 +2369,8 @@ export type EditorState = {
   placeSolid: (moves: { id: number; x: number; y: number; z?: number }[], name: string) => void;
   /** Atoms with their depth, and bonds to them or from them to atoms already there, added together - a ring fused on a chair (../projections/fuse) - as one undo step. */
   addSolid: (atoms: Omit<Atom, "id">[], bonds: { a: { id: number } | { new: number }; b: { id: number } | { new: number } }[], name: string) => void;
+  /** A group joined to an atom by a new bond and drawn out as its atoms and bonds - typed in Quick Add's field with the atom selected (../document `joinGroup`) - as one undo step (`GROUP_STEP`), at true size. */
+  joinGroup: (atomId: number, group: GroupStructure) => void;
   /** A move's end: a mark between two bonds it has left apart - one with an atom among `atoms`, those it moved - taken away, in the move's own step (chem/crossings `crossingsApart`). */
   settleMove: (gesture: string, atoms: Iterable<number>) => void;
   /** A move or a turn made with moveAtoms (`gesture`) let go of by Escape: taken back, nothing left to redo. */

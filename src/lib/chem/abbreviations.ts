@@ -910,9 +910,14 @@ function groupStructure(label: string): GroupStructure | null {
  */
 const BONDED: ReadonlyMap<string, Abbreviation> = new Map([["NCS", { label: "NCS", smiles: "*N=C=S", name: "isothiocyanato" }]]);
 
+/** The abbreviation a label is where it is bonded (`BONDED`): NCS, isothiocyanato. None where it reads the same bonded or alone. */
+export function bondedAbbreviationOf(label: string): Abbreviation | undefined {
+  return BONDED.get(label.trim());
+}
+
 /** The structure a label stands for where it is bonded (`BONDED`), or null where it reads the same bonded or alone. */
 export function bondedAbbreviationStructure(label: string): GroupStructure | null {
-  const a = BONDED.get(label.trim());
+  const a = bondedAbbreviationOf(label);
   return a ? smilesGroup(a.smiles) : null;
 }
 

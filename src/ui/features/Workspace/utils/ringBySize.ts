@@ -48,14 +48,14 @@ export type RingJoined = {
 };
 
 /**
- * Why a ring is not joined to `drawing` as `made` would join it, or null where it may be: an atom drawn
- * already that a new bond of the ring goes to has no room for it - a carbon of four bonds, an O of two: an
+ * Why a ring or a group is not joined to `drawing` as `made` would join it, or null where it may be: an atom
+ * drawn already that a new bond of it goes to has no room for it - a carbon of four bonds, an O of two: an
  * element whose usual valence its bonds fill, with no H left for each new bond to take the place of
  * (lib/chem/perception/hydrogens `canTakeBond`), or a label that is no element's symbol (an
  * abbreviation, an R) with a bond already. An element whose bonds are not counted so - a metal - takes
  * any. Said in the field, as a SMILES it cannot read is.
  */
-export function ringRefused(drawing: Drawing, made: RingJoined): string | null {
+export function joinRefused(drawing: Drawing, made: RingJoined): string | null {
   const added = new Map<number, number>();
   for (const b of made.bonds) for (const end of [b.a, b.b]) if ("id" in end) added.set(end.id, (added.get(end.id) ?? 0) + 1);
   for (const [id, more] of added) {
@@ -210,17 +210,18 @@ export function ringOnBond(drawing: Drawing, bondId: number, n: number, pointer?
 }
 
 /**
- * A regular ring of `n` joined to atom `atomId` by a new bond, a bond long,
- * where a bond out of the atom goes where there is room: out of an atom of
- * a ring, into the widest room its rings leave, on its bisector, as Clean-up
- * places a ring atom's group (./ringsByHand `roomOutsideRings`); else along
- * the middle of the widest room its bonds leave round it - straight on from
- * a lone bond; from an atom with none, up and to the right at 30 degrees, as
- * a bond from empty space is drawn. Where two rooms are as wide, the one
- * whose middle points higher. The ring hangs from the new bond's end, its
- * middle straight on along the bond. Null where there is no such atom.
+ * Where a new bond out of atom `atomId` goes, where there is room (`way`,
+ * its angle), and how long it is (`side`, a bond as the atom's structure is
+ * drawn): out of an atom of a ring, into the widest room its rings leave, on
+ * its bisector, as Clean-up places a ring atom's group (./ringsByHand
+ * `roomOutsideRings`); else along the middle of the widest room its bonds
+ * leave round it - straight on from a lone bond; from an atom with none, up
+ * and to the right at 30 degrees, as a bond from empty space is drawn. Where
+ * two rooms are as wide, the one whose middle points higher. What a ring or a
+ * group typed in Quick Add's field is joined to an atom by
+ * (utils/quickAddSmiles). Null where there is no such atom.
  */
-export function ringOnAtom(drawing: Drawing, atomId: number, n: number): RingJoined | null {
+export function bondOutOf(drawing: Drawing, atomId: number): { way: number; side: number } | null {
   const x = drawing.atoms.find((a) => a.id === atomId);
   if (!x) return null;
   const at = new Map(drawing.atoms.map((a) => [a.id, a]));
@@ -242,7 +243,20 @@ export function ringOnAtom(drawing: Drawing, atomId: number, n: number): RingJoi
     }
     way = best.mid;
   }
-  const side = bondLengthFrom(drawing.atoms, atomId);
+  return { way, side: bondLengthFrom(drawing.atoms, atomId) };
+}
+
+/**
+ * A regular ring of `n` joined to atom `atomId` by a new bond, a bond long,
+ * where a bond out of the atom goes where there is room (`bondOutOf`). The
+ * ring hangs from the new bond's end, its middle straight on along the bond.
+ * Null where there is no such atom.
+ */
+export function ringOnAtom(drawing: Drawing, atomId: number, n: number): RingJoined | null {
+  const x = drawing.atoms.find((a) => a.id === atomId);
+  const out = bondOutOf(drawing, atomId);
+  if (!x || !out) return null;
+  const { way, side } = out;
   const r = ringRadius(n, side);
   const u = { x: Math.cos(way), y: Math.sin(way) };
   const first = { x: x.x + side * u.x, y: x.y + side * u.y };
@@ -253,33 +267,4 @@ export function ringOnAtom(drawing: Drawing, atomId: number, n: number): RingJoi
   });
   corners[0] = first;
   return joined(drawing, corners, new Map(), side, { atom: atomId, corner: 0 });
-}
-
-/**
- * What a ring typed in Quick Add's field is put on, read as the field opens:
- * the one bond selected alone - the maintainer's rule: a bond selected, Space
- * twice, the number, Enter, and the ring is fused on that bond - or the one
- * atom selected alone; else the bond or atom under the pointer; else the
- * point on the page the pointer is at (`pointer`) - none, where it is not
- * over the page, and the ring goes where Quick Add puts what it draws.
- */
-export type RingAim = { atom: number } | { bond: number; pointer?: Pt } | { at: Pt };
-
-export function ringAimOf(
-  st: { hovered: { atomId: number | null; bondId: number | null }; sel: { atoms: ReadonlySet<number>; bonds: ReadonlySet<number> }; model: Drawing },
-  pointer: Pt | null,
-): RingAim | undefined {
-  const { atoms, bonds } = st.sel;
-  if (bonds.size === 1) {
-    const b = st.model.bonds.find((x) => bonds.has(x.id));
-    if (b && [...atoms].every((id) => id === b.a || id === b.b)) return { bond: b.id };
-  }
-  if (atoms.size === 1 && bonds.size === 0) {
-    const [id] = atoms;
-    if (st.model.atoms.some((a) => a.id === id)) return { atom: id };
-  }
-  const { atomId, bondId } = st.hovered;
-  if (atomId != null && st.model.atoms.some((a) => a.id === atomId)) return { atom: atomId };
-  if (bondId != null && st.model.bonds.some((b) => b.id === bondId)) return pointer ? { bond: bondId, pointer } : { bond: bondId };
-  return pointer ? { at: pointer } : undefined;
 }

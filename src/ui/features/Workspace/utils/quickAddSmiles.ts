@@ -2,14 +2,17 @@ import type { EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
 import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
-import { emptyWorkspaceDocument, expandAbbreviation, relayout } from "../document";
+import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP, relayout } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { ringAtPoint, ringOnAtom, ringOnBond, ringRefused, type RingJoined } from "./ringBySize";
+import { joinRefused, ringAtPoint, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
 import { layOut } from "../chem/layOut";
 import { layoutJob, relayoutFrom } from "../chem/engineLayout";
-import type { RingTyped } from "../quickAddSmiles";
+import type { GroupTyped } from "../quickAddSmiles";
+import type { Reading } from "../chem/resolve";
+import type { GroupStructure } from "../../../../lib/chem/ligands";
+import type { FieldAim } from "./fieldAim";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -155,76 +158,100 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
-/**
- * What a ring of `n` typed in Quick Add's field (`asked`, the Quick Add it
- * is typed in) adds to the drawing where it is aimed at a bond or an atom
- * as the field opened (./ringBySize `ringAimOf`): fused on the bond, or
- * joined to the atom (`joined`); and why it is refused, where an atom it
- * would bond to has no room (`refused` - ./ringBySize `ringRefused`). Null
- * where the atom or bond aimed at has gone, and for a ring aimed at a point:
- * one of its own (`putDownRing`).
- */
-export type RingPlanned = { joined: RingJoined; refused: string | null };
+/** What Quick Add's field is aimed at (./fieldAim): as Space pressed twice found it, else the point Quick Add was opened at. */
+function aimOf(asked: NonNullable<EditorState["quickAdd"]>): FieldAim {
+  return asked.aim ?? { at: asked.at };
+}
 
-export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, n: number): RingPlanned | null {
-  const aim = asked.ring ?? { at: asked.at };
+/** Why a group put on a bond is refused, where it is not a ring. */
+export const ONLY_RINGS_FUSE = "only a ring is fused on a bond";
+
+/**
+ * A ring of `n` joined to what Quick Add's field is aimed at (`aim`): fused on the bond, or joined to the atom by a bond of its own
+ * (./ringBySize). Null at a point, and where the atom or bond has gone.
+ */
+function ringJoined(st: EditorState, aim: FieldAim, n: number): RingJoined | null {
   if ("at" in aim) return null;
-  const joined = "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
-  return joined ? { joined, refused: ringRefused(st.model, joined) } : null;
+  return "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
 }
 
 /**
- * A ring of `n` typed in Quick Add's field drawn (`ringPlanned`), as one
- * step to undo - unless that Quick Add has gone, as a SMILES read is
- * (`putDownSmiles`), or it is refused: then nothing is drawn, and the field
- * stays, saying why (`ringPlanned`'s `refused`). Put down on its own, it is
- * selected, as a SMILES read is, and brought into view where it went
- * further off - as soon as it is laid out (`layRing`), Quick Add closed at
- * once. Whether it was drawn, or will be.
+ * Why the group `r` typed in Quick Add's field (`asked`, the Quick Add it is typed in) is not put where the field is aimed (./fieldAim),
+ * or null where it is: on a bond, anything but a ring (`ONLY_RINGS_FUSE`); on an atom, or a ring on a bond, an atom drawn already that
+ * a new bond of it goes to with no room for it (./ringBySize `joinRefused`). Nothing is refused at a point: it is drawn on its own.
  */
-export function putDownRing(store: { getState(): EditorState }, asked: EditorState["quickAdd"], n: number): boolean {
+export function groupRefused(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, r: Reading): string | null {
+  const aim = aimOf(asked);
+  if ("at" in aim) return null;
+  if (r.as === "ring") {
+    const joined = ringJoined(st, aim, r.size);
+    return joined ? joinRefused(st.model, joined) : null;
+  }
+  if ("bond" in aim) return ONLY_RINGS_FUSE;
+  if (!st.model.atoms.some((a) => a.id === aim.atom)) return null;
+  return joinRefused(st.model, { atoms: [{ x: 0, y: 0 }], bonds: [{ a: { id: aim.atom }, b: { new: 0 } }] });
+}
+
+/**
+ * The group `r` typed in Quick Add's field drawn where the field is aimed (./fieldAim), as one step to undo, whatever it is - a ring's
+ * size, a group the dictionary has, an element's symbol, a SMILES with its "*": on an atom, joined to it by a new bond where there is
+ * room (./ringBySize `bondOutOf`), a ring as a cycloalkyl in its own shape (`ringOnAtom`), any other group drawn out as its atoms and
+ * bonds as an abbreviation is (store `joinGroup`); a ring on a bond, fused on it (`ringOnBond`); at a point, on its own - a ring laid
+ * out as Clean-up lays it (`layRing`), any other drawn whole (`namedDrawn`) - selected, and brought into view where it went further
+ * off, as a SMILES read is. Unless that Quick Add has gone, as a SMILES read is (`putDownSmiles`), or it is refused: then nothing is
+ * drawn, and the field stays, its chip saying why (`groupRefused`). Whether it was drawn, or will be.
+ */
+export function putDownGroup(store: { getState(): EditorState }, asked: EditorState["quickAdd"], r: Reading): boolean {
   const st = store.getState();
-  if (!asked || st.quickAdd !== asked) return false;
-  const aim = asked.ring ?? { at: asked.at };
+  if (!asked || st.quickAdd !== asked || r.as === "element") return false;
+  const aim = aimOf(asked);
   if ("at" in aim) {
-    // (laid out as Clean-up lays it out: put down as soon as it is, where it was not yet - Quick Add closed all the same)
     st.setQuickAdd(null);
     // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)
     const put = (drawn: Model) => {
       const now = store.getState();
       const { placed, shown } = placeFor(now, aim.at, drawn);
-      now.pasteModel(placed, RING_STEP);
+      now.pasteModel(placed, r.as === "ring" ? RING_STEP : GROUP_STEP);
       if (shown) now.requestShow(shown);
     };
-    const laid = ringLaid(n, st.docStyle);
-    if (laid) put(laid);
-    else void layRing(n, st.docStyle).then(put);
+    if (r.as !== "ring") put(namedDrawn(r.label, r.group));
+    else {
+      // (laid out as Clean-up lays it out: put down as soon as it is, where it was not yet - Quick Add closed all the same)
+      const laid = ringLaid(r.size, st.docStyle);
+      if (laid) put(laid);
+      else void layRing(r.size, st.docStyle).then(put);
+    }
     return true;
   }
-  const plan = ringPlanned(st, asked, n);
-  if (plan?.refused) return false;
+  if (groupRefused(st, asked, r)) return false;
   st.setQuickAdd(null);
-  if (!plan) return false;
-  st.addSolid(plan.joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), plan.joined.bonds, RING_STEP);
+  if (r.as !== "ring") {
+    if (!("atom" in aim) || !st.model.atoms.some((a) => a.id === aim.atom)) return false;
+    st.joinGroup(aim.atom, r.group);
+    return true;
+  }
+  const joined = ringJoined(st, aim, r.size);
+  if (!joined) return false;
+  st.addSolid(joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), joined.bonds, RING_STEP);
   return true;
 }
 
 /**
- * What Quick Add's field does with a ring's size typed in it (../quickAddSmiles `RingTyped`), for the Quick Add it is typed in (`asked`):
- * named as joined to an atom where it is aimed at one, refused where an atom it would bond to has no room (`ringPlanned`), and drawn on
- * Enter (`putDownRing`). One for Quick Add however it opened - two clicks on empty page (where it was opened), or Space pressed twice
- * (where it is aimed: ./ringBySize `ringAimOf`).
+ * What Quick Add's field does with a group typed in it (../quickAddSmiles `GroupTyped`), for the Quick Add it is typed in (`asked`):
+ * read as it goes where the field is aimed - an atom, a bond or a point (./fieldAim) - refused where it cannot go there
+ * (`groupRefused`), and drawn on Enter (`putDownGroup`). One for Quick Add however it opened - two clicks on empty page (at that
+ * point), or Space pressed twice (where it is aimed: ./fieldAim `fieldAimOf`).
  */
-export function ringTyped(store: { getState(): EditorState }, asked: NonNullable<EditorState["quickAdd"]>): RingTyped {
+export function groupTyped(store: { getState(): EditorState }, asked: NonNullable<EditorState["quickAdd"]>): GroupTyped {
+  const aim = aimOf(asked);
   return {
-    toAtom: !!asked.ring && "atom" in asked.ring,
-    draw: (n) => void putDownRing(store, asked, n),
-    // (only a ring joined to what is drawn may be refused: one of its own has none)
-    refused: (n) => ringPlanned(store.getState(), asked, n)?.refused ?? null,
+    on: "atom" in aim ? "atom" : "bond" in aim ? "bond" : "point",
+    draw: (r) => void putDownGroup(store, asked, r),
+    refused: (r) => groupRefused(store.getState(), asked, r),
   };
 }
 
-/** The name of a ring's step to undo. */
+/** The name of the step to undo a ring typed makes (any other group's: ../document `GROUP_STEP`). */
 export const RING_STEP = "draw ring";
 
 /**
@@ -232,9 +259,11 @@ export const RING_STEP = "draw ring";
  * the dictionary's (chem/resolve, a `"label"` reading of a molecule: DMF,
  * Et3N, PdCl2) - drawn as the canvas draws its label out: one atom so
  * labelled, drawn out where it is (`expandAbbreviation`), one function for
- * both. No plugin is asked: the dictionary has its structure.
+ * both. Given its `group`, that structure drawn out so: a group typed put
+ * down on its own, whole (`putDownGroup`). No plugin is asked: the
+ * dictionary has its structure.
  */
-export function namedDrawn(label: string): Model {
+export function namedDrawn(label: string, group?: GroupStructure): Model {
   const doc = { ...emptyWorkspaceDocument(), model: { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: label }], bonds: [] }, nextId: 2 };
-  return expandAbbreviation(doc, 1).model;
+  return expandAbbreviation(doc, 1, group).model;
 }
