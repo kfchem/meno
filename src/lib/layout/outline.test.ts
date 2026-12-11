@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bondAngles, closeAtFour, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
+import { bondAngles, closeAtFive, closeAtFour, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { dist } from "./geometry";
 
 // A macrocycle's outline found on the 60-degree lattice from what its atoms want (outline.ts): closed walks, one turn at each atom,
-// its atoms kept apart; an odd ring closed again bending at four atoms.
+// its atoms kept apart; an odd ring closed again bending at four atoms, or at five where four close it only pressed.
 
 const free: OutlineCosts = { atom: () => 0, pair: () => 0 };
 
@@ -62,7 +62,7 @@ describe("an even ring's outlines on the lattice", () => {
 });
 
 describe("an odd ring's outlines", () => {
-  it("bend at four atoms only, the rest at 120, its bonds all one", () => {
+  it("bend at four atoms, or five all within 108 to 135, the rest at 120, its bonds all one", () => {
     for (const n of [13, 23, 25, 31]) {
       const found = oddOutlines(n, free, () => 1, alike(n), 3);
       expect(found.length, `${n}`).toBeGreaterThan(0);
@@ -71,13 +71,14 @@ describe("an odd ring's outlines", () => {
         expect(closedApart(o), `${n}`).toBe(true);
         const angles = bondAngles(o.pts);
         const bent = angles.filter((a) => Math.abs(a - 120) > 1e-6);
-        // (how far each bends is weighed, not barred: outside 108 to 135 degrees it costs more)
-        expect(bent.length, `${n}`).toBeLessThanOrEqual(4);
+        // (how far each of four bends is weighed, not barred: outside 108 to 135 degrees it costs more; five are taken only within)
+        expect(bent.length, `${n}`).toBeLessThanOrEqual(5);
+        if (bent.length === 5) bent.forEach((a) => expect(a >= 107.5 && a <= 135.5, `${n}: ${a}`).toBe(true));
       }
     }
   });
 
-  it("are closed where most of their bonds stay on the 30-degree grid, each bend near 108 to 135 but never all four within", () => {
+  it("are closed where most of their bonds stay on the 30-degree grid, each bend near 108 to 135 but never all of four within", () => {
     const onGrid = (o: Outline, i: number) => {
       const [p, q] = [o.pts[i], o.pts[(i + 1) % o.pts.length]];
       const d = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
@@ -88,7 +89,7 @@ describe("an odd ring's outlines", () => {
         expect(o.pts.filter((_, i) => !onGrid(o, i)).length, `${n}`).toBeLessThan(n / 2);
         const bent = bondAngles(o.pts).filter((a) => Math.abs(a - 120) > 1e-6);
         // (an odd ring's four bends turn by 60 degrees more or less than a lattice ring's: all within 108 to 135 they never close)
-        expect(bent.some((a) => a < 108 - 1e-6 || a > 135 + 1e-6), `${n}`).toBe(true);
+        if (bent.length <= 4) expect(bent.some((a) => a < 108 - 1e-6 || a > 135 + 1e-6), `${n}`).toBe(true);
         bent.forEach((a) => expect(a, `${n}`).toBeGreaterThanOrEqual(100 - 1e-6));
         bent.forEach((a) => expect(a, `${n}`).toBeLessThanOrEqual(143 + 1e-6));
       }
@@ -135,5 +136,22 @@ describe("an odd ring's outlines", () => {
       const n = closed.length;
       closed.forEach((p, i) => expect(dist(p, closed[(i + 1) % n])).toBeCloseTo(1, 6));
     }
+  });
+
+  it("closes a lattice ring with an atom taken out by five bends, each within 108 to 135, where four bend one outside", () => {
+    const [ring] = latticeOutlines(14, free, 1, 1);
+    const left = ring.pts.slice(1);
+    const n = left.length;
+    const four = closeAtFour(left, n - 1, 0, 1, 5);
+    expect(four).not.toBeNull();
+    expect(bondAngles(four!).some((a) => a < 108 - 1e-6 || a > 135 + 1e-6)).toBe(true);
+    const closed = closeAtFive(left, n - 1, 0, 1, 5, 11);
+    expect(closed).not.toBeNull();
+    expect(closedApart({ pts: closed!, convex: [], cost: 0 })).toBe(true);
+    const angles = bondAngles(closed!);
+    angles.forEach((a, i) => {
+      if ([n - 1, 0, 1, 5, 11].includes(i)) expect(a >= 107.5 && a <= 135.5, `atom ${i}: ${a}`).toBe(true);
+      else expect(a, `atom ${i}`).toBeCloseTo(120, 6);
+    });
   });
 });
