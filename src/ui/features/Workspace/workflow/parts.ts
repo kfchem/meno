@@ -104,7 +104,7 @@ export function appendParts(doc: WorkspaceDocument, parts: FlowParts, dx = 0, dy
   const wires = parts.wires.flatMap((w): Wire[] => {
     const from = setId.get(w.from.set);
     const to = stepId.get(w.to.step);
-    return from != null && to != null ? [{ id: next++, from: { set: from }, to: { step: to, port: w.to.port } }] : [];
+    return from != null && to != null ? [{ id: next++, from: { set: from, ...(w.from.exit ? { exit: w.from.exit } : {}) }, to: { step: to, port: w.to.port } }] : [];
   });
   let out: WorkspaceDocument = {
     ...doc,

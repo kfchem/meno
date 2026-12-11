@@ -383,9 +383,10 @@ function readStep(v: unknown): WorkflowStep | null {
   };
 }
 
+/** Where a wire starts, as saved: a set, and *To check* where it is that port of a PDF's compounds' set - a wire saved before there was one, or naming an exit no set has, from the set's own port. */
 function readEnd(v: unknown): WireEnd | null {
-  const e = v as { set?: unknown } | null;
-  return e && isId(e.set) ? { set: e.set } : null;
+  const e = v as { set?: unknown; exit?: unknown } | null;
+  return e && isId(e.set) ? { set: e.set, ...(e.exit === "check" ? { exit: "check" as const } : {}) } : null;
 }
 
 function readTo(v: unknown): WireTo | null {

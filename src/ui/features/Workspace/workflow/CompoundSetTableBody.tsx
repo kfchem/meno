@@ -10,9 +10,9 @@ import { drawingSvg } from "../fileActions";
 import { partOf } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
-import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied, toCheck } from "../utils/compoundSet";
+import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied } from "../utils/compoundSet";
 import { fillOf, useCompoundFills } from "../utils/compoundFills";
-import { figureNoteShown, figureNotesOf } from "../utils/figureNotes";
+import { rowCheck } from "../utils/rowCheck";
 import { lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
 import { drawingKey, setMembers } from "./entries";
@@ -107,8 +107,8 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
     return held.structures.map((ids, at) => {
       const part = partOf(model, new Set(ids));
       const sources = held.records[at]?.sources ?? [];
-      const unsure = figureNotesOf(part).some(figureNoteShown);
-      return { at, ids, part, key: drawingKey(model, ids), sources, smiles: drawnSmiles(part), check: toCheck(sources, unsure) };
+      // (to check by the rule the set's To check exit goes by: the sign marks the rows it gives)
+      return { at, ids, part, key: drawingKey(model, ids), sources, smiles: drawnSmiles(part), check: rowCheck(model, ids, sources) };
     });
   }, [store, model, set]);
   // (in the order of a column, as its name was last pressed - by number as it opens)

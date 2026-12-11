@@ -14,6 +14,7 @@ import type { Region } from "./hits";
 import type { Ring } from "./shapes";
 import type { PageText } from "./texts";
 import type { Control } from "./units";
+import type { WireEnd } from "../store/types";
 
 /** A port where it stands on the page; what it is on, how tall (page px); what it is called - for the page's tip and a screen reader, which say it from part 9 of drawing the page by WebGL: nothing reads it yet; whether it takes the pointer. */
 export type PortAt = { key: string; x: number; y: number; ofPx?: number; label: string; noHits?: true };
@@ -62,13 +63,16 @@ export function portCount(p: PortAt, count: number, tone: number, opacity = 1): 
 /** What the page's tip says of an input several wires come into, pointed at: each set wired in, numbered in the order its entries are taken (flow `wiresInto`) - "1 Round 1 · 2 Round 2". */
 export const sourcesSaid = (names: readonly string[]): string => names.map((n, k) => `${k + 1} ${n}`).join(" \u00b7 ");
 
-/** What a port's key says it is: a step's input, one of its exits, a set's giving, the selection's. */
-export function portOfKey(key: string): { take: { step: number; port: string } } | { exit: { step: number; exit: string } } | { give: { set: number } } | { selection: true } | null {
+/** A set's port's key: its own (`port:give:3`), or its *To check* (`port:give:3:check`, flow `TO_CHECK`). */
+export const giveKey = (end: WireEnd): string => `port:give:${end.set}${end.exit ? `:${end.exit}` : ""}`;
+
+/** What a port's key says it is: a step's input, one of its exits, a set's giving - its own port, or its *To check* - the selection's. */
+export function portOfKey(key: string): { take: { step: number; port: string } } | { exit: { step: number; exit: string } } | { give: WireEnd } | { selection: true } | null {
   const [head, side, a, ...rest] = key.split(":");
   if (head !== "port") return null;
   if (side === "take" && a != null && rest.length) return { take: { step: Number(a), port: rest.join(":") } };
   if (side === "exit" && a != null && rest.length) return { exit: { step: Number(a), exit: rest.join(":") } };
-  if (side === "give" && a != null) return { give: { set: Number(a) } };
+  if (side === "give" && a != null) return { give: { set: Number(a), ...(rest[0] === "check" ? { exit: "check" as const } : {}) } };
   if (side === "selection") return { selection: true };
   return null;
 }
@@ -83,7 +87,7 @@ export function dropOn(
   key: string | null,
   html: { take?: string | null; give?: string | null },
   setOfExit: (exit: { step: number; exit: string }) => number | undefined,
-): { take: { step: number; port: string } } | { give: { set: number } } | null {
+): { take: { step: number; port: string } } | { give: WireEnd } | null {
   const of = key ? portOfKey(key) : null;
   if (of && "take" in of) return { take: of.take };
   if (of && "give" in of) return { give: of.give };

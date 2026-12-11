@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { onLayer, PX, shuttingCard } from "./look";
+import { checkGives, givesAt, onLayer, PORT_STEP, PX, setGives, shuttingCard } from "./look";
 
 describe("a part on the workflow's layer", () => {
   it("lies at its place on the page, its pixels the page's", () => {
@@ -39,5 +39,19 @@ describe("a step's card shut", () => {
     vi.advanceTimersByTime(200);
     expect(said[said.length - 1]).toBeNull();
     vi.useRealTimers();
+  });
+});
+
+describe("a set of a PDF's compounds' two ports", () => {
+  it("gives its own half way down its right side, and To check a port's step below it - a set too low for that, half way to its foot", () => {
+    const tall = { x0: 0, x1: 100, y0: -300, y1: 0 };
+    expect(givesAt(tall)).toEqual(setGives(tall));
+    expect(givesAt(tall)).toEqual({ x: 100, y: -150 });
+    expect(givesAt(tall, "check")).toEqual(checkGives(tall));
+    expect(checkGives(tall)).toEqual({ x: 100, y: -150 - PORT_STEP });
+    // (the page's y runs up: below its own port, inside its frame)
+    const low = { x0: 0, x1: 100, y0: -PORT_STEP, y1: 0 };
+    expect(checkGives(low)).toEqual({ x: 100, y: -0.75 * PORT_STEP });
+    expect(checkGives(low).y).toBeGreaterThan(low.y0);
   });
 });

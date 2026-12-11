@@ -55,6 +55,16 @@ export function exitNames(steps: readonly Pick<WorkflowStep, "id" | "x" | "y" | 
   });
 }
 
+/**
+ * The name of a set's *To check* port (flow `TO_CHECK_NAME`), as an exit's
+ * is beside its port: outside the set's right side, just above the port -
+ * between the wire its own port gives level and the one *To check* gives -
+ * in the same quiet words. Its own port has none: the set's frame names it.
+ */
+export function checkName(set: number, port: { x: number; y: number }, name: string): PageText {
+  return { key: `check:${set}`, x: port.x + EXIT_NAME_OUT * PX, y: port.y + EXIT_NAME_RISE * PX, anchor: "start", baseline: "middle", text: name, sizePx: EXIT_NAME_PX, color: COLORS.quiet };
+}
+
 /** How far out from its port a held exit's chip begins, in page px. */
 export const EXIT_CHIP_OUT = 8;
 

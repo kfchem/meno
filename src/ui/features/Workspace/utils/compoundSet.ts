@@ -213,12 +213,8 @@ export function pagesSaid(pages: readonly number[]): string {
   return `p. ${pages[0]}${pages.length > 1 ? ` · also ${pages.slice(1).map((p) => `p. ${p}`).join(", ")}` : ""}`;
 }
 
-/** Why a row is to be checked, in words, where it is: a number set under another structure too, or a part of its drawing Meno is unsure of. */
-export function toCheck(sources: readonly CompoundSource[], drawingUnsure: boolean): string | null {
-  const said = [...new Set(sources.flatMap((s) => (s.unsure ? [s.unsure] : [])))];
-  if (drawingUnsure) said.push("parts of its drawing were not read with certainty");
-  return said.length ? said.join("; ") : null;
-}
+// (why a row is to be checked: utils/rowCheck, the one rule the table and the set's To check exit go by)
+export { toCheck } from "./rowCheck";
 
 /** Rows copied as text (tab between columns, a line each): their numbers, their SMILES and their pages, under a line naming each. */
 export function rowsCopied(rows: readonly { numbers: readonly string[]; smiles: string; pages: readonly number[] }[]): string {

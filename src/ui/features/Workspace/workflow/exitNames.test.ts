@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COLORS } from "../../../theme/colors";
 import { DURATION } from "../../../theme/motion";
-import { exitChip, exitNames, EXIT_CHIP_OUT, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE } from "./exitNames";
+import { checkName, exitChip, exitNames, EXIT_CHIP_OUT, EXIT_NAME_OUT, EXIT_NAME_PX, EXIT_NAME_RISE } from "./exitNames";
 import { pagePx } from "../pageGl/units";
 import { CARD_W, GAP, PORT_STEP, portDown, PX } from "./look";
 
@@ -83,5 +83,13 @@ describe("what a held exit's set holds, said beside its port as the pointer is o
     expect(layer).toMatch(/b\?\.made && \(b\.collection\?\.length \|\| b\.drawnCollection\?\.length\) && !onPage\.some\(\(x\) => x\.id === b\.id\) \? b : undefined/);
     expect(layer).toMatch(/steps\.filter\(\(s\) => s\.id !== saying\?\.made\?\.step\)/);
     expect(layer).toMatch(/exitChip\(`exit-chip:\$\{saying\.id\}`, info\.name, `\$\{info\.summary\.count\} \$\{info\.summary\.nouns\}`, p\)/);
+  });
+});
+
+describe("the name of a PDF's compounds' set's To check port", () => {
+  it("stands as an exit's name does: out from the set's right side, just above its port - nearer it than its own port above - in the same quiet words", () => {
+    const port = { x: 100, y: -150 - PORT_STEP };
+    expect(checkName(4, port, "To check")).toEqual({ key: "check:4", x: 100 + EXIT_NAME_OUT * PX, y: port.y + EXIT_NAME_RISE * PX, anchor: "start", baseline: "middle", text: "To check", sizePx: EXIT_NAME_PX, color: COLORS.quiet });
+    expect(EXIT_NAME_RISE * PX).toBeLessThan(PORT_STEP / 2);
   });
 });

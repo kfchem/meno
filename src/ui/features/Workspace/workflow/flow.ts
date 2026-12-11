@@ -13,6 +13,7 @@ import { moleculesAsTable, WHAT_COLUMN, type ConstitutionOf, type Table } from "
 import { levelOf } from "../../../../lib/calc/output";
 import { comeTogether, exitOf, ONE_INPUT, readsAsTable, RESTRAINTS_INPUT, severalInputs, takenBy, takesNothing, type SetHolds, type SetKind, type ValueKind, isSetKind } from "./kinds";
 import { byOf, doerStamp, inputsFor, presetsStamp, setName, stepValues, takesBy, takesNothingBy } from "./doers";
+import { holdsCompounds, rowCheck } from "../utils/rowCheck";
 
 export type Flow = Pick<WorkspaceDocument, "model" | "molecules3d" | "sets" | "steps" | "wires" | "pictures"> & Partial<Pick<WorkspaceDocument, "arrows" | "pluses">>;
 
@@ -61,14 +62,71 @@ export function emptyNow(doc: Flow, set: WorkflowSet): boolean {
   return !m.structures.length && !m.molecules.length && !set.collection?.length && !set.drawnCollection?.length;
 }
 
+/** The exit of a set of a PDF's compounds that gives the rows to check (`WireEnd`), and the name its port goes by on the page. */
+export const TO_CHECK = "check" as const;
+export const TO_CHECK_NAME = "To check";
+
+/**
+ * Whether a set gives from two ports - its own, and *To check*: a
+ * chemist's set of a PDF's compounds (utils/rowCheck `holdsCompounds`), as
+ * a step gives from an exit for each way its entries go. A step's exits
+ * are each one already.
+ */
+export const setsAside = (set: WorkflowSet): boolean => !set.made && holdsCompounds(set);
+
+/**
+ * What a wire from `end` gives of the set `set`: its members (entries
+ * `setMembers`) - of a set of a PDF's compounds (`setsAside`), from its own
+ * port only the rows that need no check, and from *To check* only those
+ * that do, by the rule its table's sign goes by (utils/rowCheck
+ * `rowCheck`), each in the set's order. A row answered - edited, a
+ * conversation's change kept, or said checked against the figure - goes
+ * from the one to the other at once, as the sign goes. From *To check* of
+ * any other set: nothing.
+ */
+export function wiredMembers(doc: Flow, end: WireEnd, set: WorkflowSet): ReturnType<typeof setMembers> {
+  const check = end.exit === TO_CHECK;
+  if (!setsAside(set)) return check ? { structures: [], records: [], molecules: [], pictures: [] } : setMembers(doc, set);
+  const all = setMembers(doc, set);
+  const keep = all.structures.map((ids, k) => (rowCheck(doc.model, ids, all.records[k]?.sources ?? []) != null) === check);
+  return {
+    structures: all.structures.filter((_, k) => keep[k]),
+    records: all.records.filter((_, k) => keep[k]),
+    // (anything else put in the set - a molecule in 3D - goes with what needs no check)
+    molecules: check ? [] : all.molecules,
+    pictures: check ? [] : all.pictures,
+  };
+}
+
+/**
+ * Whether what a wire from `end` gives holds no entries now (`emptyNow`): of
+ * a set of a PDF's compounds, the rows its port gives (`wiredMembers`) -
+ * *To check* with every row answered is empty, as is its own port with
+ * every row to check.
+ */
+export function emptyAt(doc: Flow, end: WireEnd): boolean {
+  const set = findSet(doc, end.set);
+  if (!set) return false;
+  if (!end.exit && !setsAside(set)) return emptyNow(doc, set);
+  const m = wiredMembers(doc, end, set);
+  return !m.structures.length && !m.molecules.length;
+}
+
+/** Whether two wires start at one port: the same set, and the same exit of it. */
+export const sameEnd = (a: WireEnd, b: WireEnd): boolean => a.set === b.set && (a.exit ?? null) === (b.exit ?? null);
+
 /** The property each entry that comes into an input of several wires carries: the set it came from, by name (`inputOf`). */
 export const CAME_FROM = "came from";
 
-/** The sets wired into one of a step's inputs (`wiresInto`), in order, each with the name it goes by on the page (doers `setName`). */
+/**
+ * The sets wired into one of a step's inputs (`wiresInto`), in order, each
+ * with the name it goes by on the page (doers `setName`) - from a set's *To
+ * check*, that port's name, as a step's later exits go by theirs.
+ */
 export function sourcesInto(doc: Flow, step: number, port?: string): { wire: Wire; set: WorkflowSet; name: string }[] {
   return wiresInto(doc, step, port).flatMap((wire) => {
     const set = findSet(doc, wire.from.set);
-    return set ? [{ wire, set, name: setName(set, doc.steps ?? []) }] : [];
+    return set ? [{ wire, set, name: wire.from.exit === TO_CHECK ? TO_CHECK_NAME : setName(set, doc.steps ?? []) }] : [];
   });
 }
 
@@ -229,8 +287,8 @@ export function wireRefusal(doc: Flow, from: WireEnd, to: number, port: string =
   }
   // (several wires into one input: what they give one kind, as one set's entries are - molecules and conformer sets together where it
   //  reads them as a table - and a number, one alone; an empty set adds nothing, of no kind)
-  const others = wiresInto(doc, to, port).filter((w) => w.from.set !== from.set && !emptyNow(doc, findSet(doc, w.from.set)!));
-  if (!others.length || emptyNow(doc, set)) return null;
+  const others = wiresInto(doc, to, port).filter((w) => !sameEnd(w.from, from) && !emptyAt(doc, w.from));
+  if (!others.length || emptyAt(doc, from)) return null;
   if (holds === "number") return "It takes one number: one is wired into it already";
   const there = others.map((w) => givesOf(doc, w.from)).find((g): g is ValueKind => g != null && !comeTogether(step.kind, port, g, holds) && g in SET_WORDS);
   return there ? `It gives ${SET_WORDS[holds]}, and what is wired into it already ${SET_WORDS[there]}: an input takes one kind` : null;
@@ -262,25 +320,28 @@ export function inputOf(
   // (a table, a number, a chart - no entries to give a step that works on them)
   if (!isSetKind(holds)) return null;
   if (sources.length === 1) {
-    const set = sources[0].set;
-    const { structures, records } = setMembers(doc, set);
+    const { set, wire } = sources[0];
+    const { structures, records } = wiredMembers(doc, wire.from, set);
     // (a drawn reaction in its frame: each structure's role and reaction, worked out as it is drawn now)
-    return { holds, molecules: setMolecules(doc, set), structures, records: recordsWithRoles(doc, set, structures, records), ...(set.drawnCollection ? { held: set.drawnCollection } : {}) };
+    return { holds, molecules: wiredMolecules(doc, wire.from, set), structures, records: recordsWithRoles(doc, set, structures, records), ...(set.drawnCollection && !wire.from.exit ? { held: set.drawnCollection } : {}) };
   }
   const molecules: Molecule3D[] = [];
   const structures: number[][] = [];
   const records: (DrawnRecord | undefined)[] = [];
   const held: DrawnModel[] = [];
-  for (const { set, name } of sources) {
+  for (const { set, name, wire } of sources) {
     const came = cameFrom(name);
-    const members = setMembers(doc, set);
-    molecules.push(...setMolecules(doc, set).map((m) => moleculeFrom(m, name)));
+    const members = wiredMembers(doc, wire.from, set);
+    molecules.push(...wiredMolecules(doc, wire.from, set).map((m) => moleculeFrom(m, name)));
     structures.push(...members.structures);
     records.push(...recordsWithRoles(doc, set, members.structures, members.records).map((r) => ({ ...r, properties: { ...r?.properties, [CAME_FROM]: came } })));
-    held.push(...(set.drawnCollection ?? []).map((m) => ({ ...m, record: { ...m.record, properties: { ...m.record?.properties, [CAME_FROM]: came } } })));
+    if (!wire.from.exit) held.push(...(set.drawnCollection ?? []).map((m) => ({ ...m, record: { ...m.record, properties: { ...m.record?.properties, [CAME_FROM]: came } } })));
   }
   return { holds, molecules, structures, records, ...(held.length ? { held } : {}) };
 }
+
+/** The molecules in 3D a wire from `end` gives of `set` (entries `setMolecules`): none from a set's *To check*, which gives rows drawn alone. */
+const wiredMolecules = (doc: Flow, end: WireEnd, set: WorkflowSet): Molecule3D[] => (end.exit === TO_CHECK ? [] : setMolecules(doc, set));
 
 /** An entry's `CAME_FROM`: the name of the set it came from, a label that rides any change to it. */
 const cameFrom = (name: string): Property => ({ value: name, unit: "none", label: true, status: "computed" });

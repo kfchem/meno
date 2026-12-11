@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COLORS } from "../../../theme/colors";
 import { CURSORS } from "../../../theme/cursors";
-import { dropOn, portColours, portControl, portCount, portOfKey, portParts, sourcesSaid } from "./ports";
+import { dropOn, giveKey, portColours, portControl, portCount, portOfKey, portParts, sourcesSaid } from "./ports";
 import { controlSize } from "./units";
 
 describe("a workflow's port as WebGL draws it", () => {
@@ -31,6 +31,11 @@ describe("a workflow's port as WebGL draws it", () => {
     // (a port's id may hold a colon)
     expect(portOfKey("port:take:12:a:b")).toEqual({ take: { step: 12, port: "a:b" } });
     expect(portOfKey("port:give:4")).toEqual({ give: { set: 4 } });
+    // (a PDF's compounds' set's To check, and its key)
+    expect(portOfKey("port:give:4:check")).toEqual({ give: { set: 4, exit: "check" } });
+    expect(portOfKey("port:give:4:other")).toEqual({ give: { set: 4 } });
+    expect(giveKey({ set: 4 })).toBe("port:give:4");
+    expect(giveKey({ set: 4, exit: "check" })).toBe("port:give:4:check");
     expect(portOfKey("port:exit:12:kept")).toEqual({ exit: { step: 12, exit: "kept" } });
     expect(portOfKey("port:selection")).toEqual({ selection: true });
     expect(portOfKey("step:4")).toBeNull();
@@ -42,6 +47,7 @@ describe("where a wire let go lands", () => {
   it("is a port the page's WebGL draws, found by its shape - an exit's taken as its set's giving", () => {
     expect(dropOn("port:take:12:a:b", {}, exitSet)).toEqual({ take: { step: 12, port: "a:b" } });
     expect(dropOn("port:give:3", {}, exitSet)).toEqual({ give: { set: 3 } });
+    expect(dropOn("port:give:3:check", {}, exitSet)).toEqual({ give: { set: 3, exit: "check" } });
     expect(dropOn("port:exit:4:kept", {}, exitSet)).toEqual({ give: { set: 9 } });
     // (it wins over what lies under it in the page's HTML)
     expect(dropOn("port:give:3", { take: "5:mols" }, exitSet)).toEqual({ give: { set: 3 } });
