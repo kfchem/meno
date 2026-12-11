@@ -8,12 +8,13 @@
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { bondLengthFrom } from "./magnified";
 import { ringGraph, roomOutsideRings } from "./ringsByHand";
-import { implicitHydrogens, valenceOrder, type Radical } from "../../../../lib/chem/perception/hydrogens";
+import { canTakeBond, valenceOrder, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
+import { readAs } from "../chem/drawing";
 
 type Pt = { x: number; y: number };
 type Drawing = {
-  atoms: readonly { id: number; x: number; y: number; magnified?: number; el?: string; charge?: number; radical?: Radical }[];
+  atoms: readonly { id: number; x: number; y: number; magnified?: number; el?: string; abbrev?: unknown; charge?: number; radical?: Radical }[];
   bonds: readonly { id: number; a: number; b: number; order?: number; dative?: boolean; coordination?: boolean; hydrogen?: boolean }[];
 };
 
@@ -75,7 +76,7 @@ export type RingJoined = {
  * Why a ring is not joined to `drawing` as `made` would join it, or null where it may be: an atom drawn
  * already that a new bond of the ring goes to has no room for it - a carbon of four bonds, an O of two: an
  * element whose usual valence its bonds fill, with no H left for each new bond to take the place of
- * (lib/chem/perception/hydrogens `implicitHydrogens`), or a label that is no element's symbol (an
+ * (lib/chem/perception/hydrogens `canTakeBond`), or a label that is no element's symbol (an
  * abbreviation, an R) with a bond already. An element whose bonds are not counted so - a metal - takes
  * any. Said in the field, as a SMILES it cannot read is.
  */
@@ -85,14 +86,16 @@ export function ringRefused(drawing: Drawing, made: RingJoined): string | null {
   for (const [id, more] of added) {
     const x = drawing.atoms.find((a) => a.id === id);
     if (!x?.el) continue;
+    // (the atom as a reader of elements takes it: a group held under an element's symbol - a typed Pr, propyl - is that group)
+    const atom = x as { el: string; abbrev?: unknown };
     const mine = drawing.bonds.filter((b) => b.a === id || b.b === id);
-    if (!isElementSymbol(x.el)) {
+    if (!isElementSymbol(readAs(atom))) {
       if (mine.length) return `${x.el} has no room for another bond`;
       continue;
     }
-    if (implicitHydrogens(x.el, 0) === 0) continue;
     const sum = mine.reduce((t, b) => t + valenceOrder({ order: b.order ?? 1, dative: b.dative, coordination: b.coordination, hydrogen: b.hydrogen }, x.el), 0);
-    if (implicitHydrogens(x.el, sum, x.charge ?? 0, x.radical) < more) return `${x.el} has no room for another bond`;
+    // (each new bond but the last taken as had: the last must still find room)
+    if (!canTakeBond(readAs(atom), sum + more - 1, x.charge ?? 0, x.radical)) return `${x.el} has no room for another bond`;
   }
   return null;
 }
