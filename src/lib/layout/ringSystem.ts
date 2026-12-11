@@ -163,6 +163,16 @@ function acrossDrawn(mol: Molecule, sys: RingSystem): Map<number, Point>[][] | n
   return found;
 }
 
+/**
+ * Whether a ring system is drawn as one ring and a bridge across its inside (`acrossDrawn`), as `placeRingSystem` draws it. Then
+ * only the ring's bonds chosen for room are drawn longer: nothing set after draws any other bond of its piece longer or shorter, a
+ * group in the way only turned (`untangle`, `roomForHydrogens`).
+ */
+export function drawnAcross(mol: Molecule, sys: RingSystem): boolean {
+  const rings = sys.rings.map((i) => mol.rings[i]);
+  return !hubOf(mol, rings) && acrossDrawn(mol, sys) !== null;
+}
+
 /** How many of a ring's outlines, and how many ways of laying its bridge across each, are each grown, the system that reads best kept (`acrossDrawn`). */
 const ACROSS_TRIED = 3;
 const BRIDGES_TRIED = 3;

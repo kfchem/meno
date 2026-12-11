@@ -215,6 +215,29 @@ describe("a ring and the bridge across it, drawn", () => {
     },
   );
 
+  it("draws every bond one bond long but the ring's bonds chosen for room: side chains and C=O included", { timeout: measured(4_000) }, () => {
+    // (each bond between heavy atoms off one bond by more than 2%: exactly the ring's bonds drawn longer, as many as chosen; none of a
+    // side chain, a C=O or the bridge - a group in the way turned, its bond kept: alpha-amanitin's Hyp C=O and its dihydroxyisoleucine's
+    // CH-C(OH) and C-CH2OH among them; on main alpha-amanitin's C20=O21 and C43=O44, phalloidin's C0-C1 and C2=O3, and romidepsin's
+    // C27=O28 were drawn shorter or longer)
+    for (const [name, longer] of [
+      ["alpha-Amanitin", 4],
+      ["Phalloidin", 4],
+      ["Romidepsin", 3],
+      ["Cryptand [2.2.2]", 2],
+    ] as const) {
+      const d = drawn(name);
+      const { ring } = acrossIn(d.mol)!;
+      const n = ring.length;
+      const length = (a: number, b: number) => Math.hypot(d.out.x[a] - d.out.x[b], d.out.y[a] - d.out.y[b]) / d.bond;
+      const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+      const chosen = ring.flatMap((a, k) => (length(a, ring[(k + 1) % n]) >= 1.5 ? [key(a, ring[(k + 1) % n])] : []));
+      expect(chosen, name).toHaveLength(longer);
+      const off = d.mol.bonds.filter((b) => d.mol.el[b.a] !== "H" && d.mol.el[b.b] !== "H" && Math.abs(length(b.a, b.b) - 1) > 0.02).map((b) => key(b.a, b.b));
+      expect(off.sort(), name).toEqual(chosen.sort());
+    }
+  });
+
   it("opens no branch point past 150 degrees between two of its bonds: alpha-amanitin's C12 and C19, romidepsin's C10 among them", { timeout: measured(4_000) }, () => {
     // (an atom of single bonds only and three heavy neighbours; on main alpha-amanitin's C12 and C19, phalloidin's C1, C5, N21 and its
     // chain's C52, and romidepsin's C10 were opened to 160-180)

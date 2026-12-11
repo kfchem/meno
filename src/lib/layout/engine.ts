@@ -32,7 +32,7 @@ import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogen
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
-import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
+import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
@@ -875,6 +875,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     const here = new Set(piece);
     const flipsHere = flips.filter(([a]) => here.has(a));
     const swapsHere = swaps.filter(([a]) => here.has(a));
+    // (each shape judged as it will be drawn: with a ring drawn with a bridge across it, no bond drawn longer - `drawnAcross`)
+    const lengthsHeld = mol.systems.some((s) => here.has(s.atoms[0]) && drawnAcross(mol, s));
     // (a system drawn by its forms: its drawings ranked by the whole drawing with what hangs from it - what it misreads, its faults
     // (cageForms `formFaults`), its crossings - then by how near it lies to the solid)
     const ranked: { v: number; misread: number; faults: number; crossings: number; cost: number; restUp: boolean }[] = [];
@@ -921,7 +923,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
         // camphor as it is always drawn, not the other way round)
         // (views as good by the system's own measure go to what hangs from them)
         const views = cageViews.get(i);
-        const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair);
+        const done = untangle(mol, piece, better.pos, better.score, score, fixed, onChair, lengthsHeld, lengthsHeld);
         const rule = views?.[v].rule;
         if (rule) {
           const pos = restOfGroups(i, piece, done.pos, flipsHere, rule);
@@ -1000,8 +1002,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     // (a cyclic peptide's piece is squared by its tail's bonds, where it has one and its ring is drawn by its class: such a ring, odd,
     // is closed off the lattice along two of its runs, and the tail leaves it from the one on - `squareUp`)
     const squareBy = chainHere && onMacrocycle && peptideRingOf(mol, piece) ? tailBonds(mol, chainHere.chain) : !!chainHere;
-    // (on a cyclic peptide, no branch point opened flat or folded where it was not: `untangle`)
-    const branchesHeld = peptideRings(mol, piece).length > 0;
+    // (with a ring drawn with a bridge across it, no bond drawn longer or shorter after: only the ring's bonds chosen for room are
+    // long - `drawnAcross`; a group in the way turned, its bond kept, as a C=O or a side chain's)
+    const lengthsHeld = mol.systems.some((s) => here.has(s.atoms[0]) && drawnAcross(mol, s));
+    // (on a cyclic peptide, or with such a ring, no branch point opened flat or folded where it was not: `untangle`)
+    const branchesHeld = peptideRings(mol, piece).length > 0 || lengthsHeld;
     const inner = new Set(level ? level.chain.filter((a) => !level.free.includes(a)) : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
     const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v));
@@ -1131,7 +1136,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     const set = finalists
       .map((cand) => {
         const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds);
-        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld);
+        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, lengthsHeld);
         return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored };
       })
       .sort(bestFirst(mol, piece));
@@ -1177,7 +1182,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const landing = landingIn(mol, piece, solid, cand.m.readings);
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
-      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, finished, landing, true, chaired).pos;
+      const roomy = roomForHydrogens(mol, piece, drafted, scoreRoom(drafted), scoreRoom, holds, (c) => solid[c] && mol.tetra.has(c), shows, cand.m.readings, cand.m.flaws, finished, landing, true, chaired, lengthsHeld).pos;
       // (a tert-butyl or a CF3 settled last, its bonds kept clear of an H's ink)
       let settled = settleFans(mol, piece, roomy, scoreFan(roomy), scoreFan, holds).pos;
       // (and the rest of each group off a system drawn by its forms set clear last)
@@ -3261,7 +3266,8 @@ function toSegment(h: Point, p: Point, q: Point): number {
  * tries every such move from the drawing as it stands and takes the best
  * (`bestMove`). With `branchesHeld` (a cyclic peptide's piece), no turn
  * opens a branch point (in no ring smaller than nine) flat or folds it
- * (`openedFlat`) where it was not so.
+ * (`openedFlat`) where it was not so. With `lengthsHeld` (a piece with a
+ * ring drawn with a bridge across it), no bond is stretched: only turned.
  */
 export function untangle(
   mol: Molecule,
@@ -3273,9 +3279,14 @@ export function untangle(
   /** Atoms held where they are, a bond to them not stretched either: a group on a sugar's chair, on the chair's place for it. */
   held: ReadonlySet<number> = new Set(),
   branchesHeld = false,
+  /** Whether no bond is drawn longer: the piece holds a ring drawn with a bridge across it (`drawnAcross`). */
+  lengthsHeld = false,
 ): { pos: Grown; score: number } {
+  // (with no bond stretched, a pair of heavy atoms nearer than 0.75 bond weighs the more the nearer it lies - `nearShortfall`: a turn
+  // that clears it is taken where a stretch would have cleared it - alpha-amanitin's methyl off its proline)
+  const judge = lengthsHeld ? (p: Grown) => score(p) + NEAR_HELD * nearShortfall(mol, piece, p) : score;
   let pos = start;
-  let current = startScore;
+  let current = lengthsHeld ? judge(start) : startScore;
   const acyclic = [...mol.bondIndex.entries()]
     .filter(([k, i]) => !mol.ringBonds.has(k) && mol.bonds[i].order === 1)
     .map(([k]) => k.split(",").map(Number) as [number, number])
@@ -3340,14 +3351,14 @@ export function untangle(
         // many rounds stretch it)
         const own = isMetal(mol.el[from]) !== isMetal(mol.el[to]) && mol.el[from] !== "*" && mol.el[to] !== "*" ? METAL_BOND : 1;
         const now = dist(pos.get(from)!, pos.get(to)!);
-        for (const by of side.some((v) => held.has(v)) ? [] : UNTANGLE_STRETCHES) {
+        for (const by of lengthsHeld || side.some((v) => held.has(v)) ? [] : UNTANGLE_STRETCHES) {
           if (now + by > own + UNTANGLE_STRETCHES[UNTANGLE_STRETCHES.length - 1] + 1e-6) continue;
           moves.push([{ kind: 1, atoms: [from, to], step: by }, (p) => stretchSide(p, side, p.get(from)!, p.get(to)!, by)]);
         }
         for (const [key, move] of moves) {
           const trial = new Map(pos);
           move(trial);
-          const s = score(trial);
+          const s = judge(trial);
           if (s < current - 1e-6) best.offer(trial, s, key);
         }
       }
@@ -3358,8 +3369,12 @@ export function untangle(
     current = found.score;
     if (crossingsOf(bonds, pos) <= crossed) safe = { pos, score: current };
   }
-  return crossingsOf(bonds, pos) > crossed ? safe : { pos, score: current };
+  const kept = crossingsOf(bonds, pos) > crossed ? safe : { pos, score: current };
+  return lengthsHeld ? { pos: kept.pos, score: score(kept.pos) } : kept;
 }
+
+/** What a pair of heavy atoms drawn one on the other weighs while `untangle` holds every bond's length, as in the score (`SCORE_WEIGHTS.overlaps`); a pair nearer than 0.75 bond, its share (`nearShortfall`). */
+const NEAR_HELD = 10;
 
 /** How far apart, at most, two bonds of a saturated branch point are drawn by a move (`openedFlat`). */
 const FLAT_OPEN = rad(150) + 1e-6;
@@ -3446,7 +3461,9 @@ function namesInTheWay(mol: Molecule, piece: number[], p: Grown): Map<number, nu
  * it; the H is never moved under the symbol to make room. A name's letters
  * (OTBS, NHBz) are given room the same way. A move that crosses bonds is
  * not taken. Each round tries every move for every H in the way, from the
- * drawing as it stands, and takes the best (`bestMove`).
+ * drawing as it stands, and takes the best (`bestMove`). With
+ * `lengthsHeld` (a piece with a ring drawn with a bridge across it), a
+ * bond is only turned, never drawn longer or shorter.
  */
 export function roomForHydrogens(
   mol: Molecule,
@@ -3472,6 +3489,8 @@ export function roomForHydrogens(
   meets = true,
   /** Whether the piece has a sugar drawn as a chair, which a label left in the way draws flat (`chairsPlaced`, its faults). */
   chaired = false,
+  /** Whether every bond keeps its length, moves only turning: the piece holds a ring drawn with a bridge across it (`drawnAcross`). */
+  lengthsHeld = false,
 ): { pos: Grown; score: number } {
   const here = new Set(piece);
   const bonds = [...mol.bondIndex.keys()]
@@ -3554,7 +3573,7 @@ export function roomForHydrogens(
   // the small moves of an atom, or of a branch hung from a bond - larger
   // for a name, whose letters reach further
   const turns = (wide: boolean) => [0, 10, -10, 20, -20, 30, -30, ...(wide ? [45, -45, 60, -60] : [])];
-  const stretches = [0, -0.15, 0.15, 0.3, 0.45];
+  const stretches = lengthsHeld ? [0] : [0, -0.15, 0.15, 0.3, 0.45];
   // the best of every move for every H in the way, from the drawing as it
   // stands, a round at a time (`bestMove`)
   const order = byMove(mol);
@@ -3781,7 +3800,7 @@ export function roomForHydrogens(
   // sends its other NH onto a phenyl the next move clears; gramicidin S's H2N, cleared of its neighbour's H, would leave its 2 on a
   // hashed bond)
   if (!meets || !landing || !met) return { pos, score: current };
-  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false, chaired);
+  const without = roomForHydrogens(mol, piece, start, startScore, score, fixed, centre, shows, readings, flaws, finished, landing, false, chaired, lengthsHeld);
   const landed = landing(without.pos);
   for (const k of landing(pos)) if (!landed.has(k)) return without;
   return { pos, score: current };
@@ -3980,6 +3999,18 @@ function sideRingsSquare(mol: Molecule, piece: number[], start: Grown, startScor
     }
   }
   return { pos, score: current };
+}
+
+/** How much nearer than 0.75 bond the pairs of a piece's heavy atoms, not bonded, lie, in all, each as a share of 0.75: a pair on each other counts one. */
+function nearShortfall(mol: Molecule, piece: readonly number[], p: Grown): number {
+  const heavy = piece.filter((a) => mol.el[a] !== "H");
+  let k = 0;
+  for (let i = 0; i < heavy.length; i++)
+    for (let j = i + 1; j < heavy.length; j++) {
+      const [u, v] = [heavy[i], heavy[j]];
+      if (!mol.neighbours[u].includes(v)) k += Math.max(0, 1 - dist(p.get(u)!, p.get(v)!) / 0.75);
+    }
+  return k;
 }
 
 /** How many pairs of a piece's heavy atoms, not bonded, lie nearer than 0.75 bond. */

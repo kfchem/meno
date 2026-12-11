@@ -128,7 +128,9 @@ they hang from.
 ## 2. Shape
 
 - **Bonds**: one length throughout. A bond is stretched only as the last
-  way out of a clash (section 5).
+  way out of a clash (section 5), and never in a molecule with two large
+  rings drawn as one ring and a bridge across it, but for the ring's own
+  bonds chosen for room (below).
 - **Rings of three to eight**: regular polygons; a four-membered ring a
   square with its sides level and upright (a beta-lactam, an oxetane).
   An eight-membered ring is the one of these that can hold a trans double
@@ -426,9 +428,15 @@ they hang from.
   ways of laying the bridge across each, and the drawing that reads best
   is kept. Nothing eases the system after: what is fused on the bridge is
   drawn on it as any fused ring is, and every angle and direction of the
-  ring and the bridge stays as laid. Measured: alpha-amanitin and
-  phalloidin draw four of the ring's bonds longer, romidepsin three, the
-  cryptand two.
+  ring and the bridge stays as laid. Every other bond of the molecule is
+  one bond long, side chains and C=O included: a group in the way after is
+  only turned, never cleared by a bond drawn longer or shorter (`untangle`,
+  `roomForHydrogens`, by `ringSystem.ts` `drawnAcross`), a pair of atoms
+  nearer than 0.75 of a bond weighing the more in which turn is taken the
+  nearer it lies, and no branch point turned open past 150 degrees.
+  Measured: alpha-amanitin and phalloidin draw four of the ring's bonds
+  longer, romidepsin three, the cryptand two, and no other bond off one
+  bond by more than 2%.
   Two large rings sharing one atom or two (spiro, or fused on a bond), and
   a pair one of which a smaller ring runs through (vancomycin's, strung
   through its benzenes), are not read so.
