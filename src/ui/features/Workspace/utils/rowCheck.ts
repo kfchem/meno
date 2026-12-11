@@ -18,14 +18,18 @@ export function toCheck(sources: readonly CompoundSource[], drawingUnsure: boole
   return said.length ? said.join("; ") : null;
 }
 
-/** The marks still standing in a drawing (`readMarks`), worked out once for each drawing - one changed is a new one. */
-const marked = new WeakMap<Model["atoms"], { bonds: Model["bonds"]; marks: ReturnType<typeof readMarks> }>();
-function marksOf(model: Pick<Model, "atoms" | "bonds">): ReturnType<typeof readMarks> {
-  const was = marked.get(model.atoms);
-  if (was && was.bonds === model.bonds) return was.marks;
-  const marks = readMarks(model);
-  marked.set(model.atoms, { bonds: model.bonds, marks });
-  return marks;
+/** A drawing's atoms by id, its bonds by id, and the marks still standing in it (`readMarks`, worked out only where asked), once for each drawing - one changed is a new one. */
+type Indexed = { bonds: Model["bonds"]; atomOf: Map<number, Model["atoms"][number]>; bondOf: Map<number, Model["bonds"][number]>; marks?: ReturnType<typeof readMarks> };
+const indexed = new WeakMap<Model["atoms"], Indexed>();
+function indexOf(model: Pick<Model, "atoms" | "bonds">): Indexed {
+  const was = indexed.get(model.atoms);
+  if (was && was.bonds === model.bonds) return was;
+  const made: Indexed = { bonds: model.bonds, atomOf: new Map(model.atoms.map((a) => [a.id, a])), bondOf: new Map(model.bonds.map((b) => [b.id, b])) };
+  indexed.set(model.atoms, made);
+  return made;
+}
+function marksOf(model: Pick<Model, "atoms" | "bonds">, at: Indexed): ReturnType<typeof readMarks> {
+  return (at.marks ??= readMarks(model));
 }
 
 /**
@@ -43,11 +47,13 @@ function marksOf(model: Pick<Model, "atoms" | "bonds">): ReturnType<typeof readM
  *   chemist has looked at it against the page.
  */
 export function rowCheck(model: Pick<Model, "atoms" | "bonds">, ids: readonly number[], sources: readonly CompoundSource[]): string | null {
-  const own = new Set(ids);
+  // (its own atoms alone, looked up: a page of many rows asks this of each, as the page changes - never a walk over the whole drawing a row)
+  const at = indexOf(model);
   let read = 0;
   const open = new Set<number>();
-  for (const a of model.atoms) {
-    if (!a.seen || !own.has(a.id)) continue;
+  for (const id of ids) {
+    const a = at.atomOf.get(id);
+    if (!a?.seen) continue;
     read++;
     if (!a.seen.checked) open.add(a.id);
   }
@@ -55,8 +61,14 @@ export function rowCheck(model: Pick<Model, "atoms" | "bonds">, ids: readonly nu
   if (read && !open.size) return null;
   let unsure = false;
   if (open.size) {
-    const marks = marksOf(model);
-    unsure = [...open].some((id) => marks.atoms.has(id)) || model.bonds.some((b) => own.has(b.a) && (open.has(b.a) || open.has(b.b)) && marks.bonds.has(b.id));
+    const marks = marksOf(model, at);
+    const own = new Set(ids);
+    unsure =
+      [...open].some((id) => marks.atoms.has(id)) ||
+      [...marks.bonds.keys()].some((id) => {
+        const b = at.bondOf.get(id);
+        return !!b && own.has(b.a) && (open.has(b.a) || open.has(b.b));
+      });
   }
   return toCheck(sources, unsure);
 }
