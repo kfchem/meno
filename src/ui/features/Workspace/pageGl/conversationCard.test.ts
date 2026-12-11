@@ -39,9 +39,9 @@ describe("a conversation's words as the card's blocks", () => {
   it("is the exchange as blocks - question, reply, a call with what came of it, Meno's word - then that it works, then the changes waiting", () => {
     const said: Said[] = [
       { by: "person", text: "Optimise these", at: 1 },
-      { by: "model", text: "Done.\n- A", calls: [{ tool: "list" }, { tool: "put_plus" }], at: 2 },
+      { by: "model", text: "Done.\n- A", calls: [{ tool: "list" }, { tool: "put", args: { what: "plus" } }], at: 2 },
       { by: "tool", tool: "list", answer: { things: [{ id: "structure:1" }, { id: "structure:2" }] }, ok: true, at: 3 },
-      { by: "tool", tool: "put_plus", answer: "No room", ok: false, at: 4 },
+      { by: "tool", tool: "put", answer: "No room", ok: false, at: 4 },
       { by: "meno", text: "Stopped at its limit", at: 5 },
     ];
     expect(cardBlocks(said)).toEqual<CardBlock[]>([

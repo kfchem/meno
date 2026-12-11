@@ -199,7 +199,7 @@ describe("a conversation's change to a row of a PDF's compounds", () => {
     setConnectionMaker(() => scriptedModel(replies(o)));
     return { ...p, doc, store, id };
   }
-  const relabel = (o: number): ModelReply[] => [{ text: "", calls: [{ tool: "change", args: { id: `atom:${o}`, label: "N" } }] }, { text: "Done." }];
+  const relabel = (o: number): ModelReply[] => [{ text: "", calls: [{ tool: "change", args: { command: "set", id: `atom:${o}`, label: "N" } }] }, { text: "Done." }];
 
   it("kept, moves its row out of To check as the chemist's own edit does - and only that row", async () => {
     const t = talking(relabel);
