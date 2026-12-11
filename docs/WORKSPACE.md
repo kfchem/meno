@@ -476,9 +476,11 @@ Taken on 2026-10-04:
   Copy with nothing selected, Paste with no text on the clipboard, Cut and
   Paste on a Markdown text read (`textMenu`, TextEditor). On words being
   written on the page, Bold, Italic, Superscript and Subscript besides, for
-  the letters selected - or, nothing selected, all of them (docs/EDITOR-2D.md,
-  *Text*). Where nothing is selected, the caret goes where the right-click
-  was first. The words keep
+  the letters selected - or, nothing selected, all of them - and under them
+  *Typeface* (the maintainer, 2026-12-11): pointed at, a list beside the
+  menu of the typefaces to set those letters in, scrolled in place
+  (docs/EDITOR-2D.md, *Text*). Where nothing is selected, the caret goes
+  where the right-click was first. The words keep
   the keys while it is open: Escape closes it alone, and a press elsewhere
   only closes it.
 - **Closing the last tab quits Meno.**

@@ -4,7 +4,8 @@ import heldout from "../../../scripts/layout/heldout.json";
 import { measured } from "../../testing/timeouts";
 import { forgetLaidOut, layout2D, type Layout2D } from "./engine";
 import { perceive, type Molecule } from "./perceive";
-import { drawnByClass, outlinesByClass, ringClass } from "./ringClasses";
+import { notAsGiven } from "./readBack";
+import { bareOutline, crownByClass, drawnByClass, outlinesByClass, ringClass } from "./ringClasses";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A macrocycle read by its class, and a cyclic peptide's ring drawn from its class's outlines (ringClasses.ts, outline.ts): what the
@@ -126,7 +127,8 @@ describe("a macrocycle's class", () => {
     expect(offered.length).toBeLessThanOrEqual(3);
     offered.forEach((o) => expect(o).toHaveLength(gramicidin.ring.length));
     expect(drawnByClass(gramicidin.mol, gramicidin.ring)).toBe(true);
-    // (romidepsin's and alpha-amanitin's large rings share a path: each keeps the shapes it has, and the steps every ring has)
+    // (romidepsin's and alpha-amanitin's large rings share a path: neither is drawn by its class alone - the two are one ring and a
+    // bridge, ringAcross.test.ts)
     for (const name of ["Romidepsin", "alpha-Amanitin"]) {
       const mol = perceive(fromSmiles(smilesOf(name)));
       const shared = mol.rings.filter((r) => r.length >= 9 && mol.rings.some((q) => q !== r && q.length >= 9 && q.filter((a) => r.includes(a)).length >= 3));
@@ -273,6 +275,145 @@ describe("a cyclic peptide drawn by its class", () => {
     for (const b of d.mol.bonds) {
       if (!tyrAtoms.has(b.a) || !tyrAtoms.has(b.b) || d.mol.el[b.a] === "H" || d.mol.el[b.b] === "H") continue;
       expect(toSegment(p, d.at(b.a), d.at(b.b)) / d.bond, `bond ${b.a}-${b.b}`).toBeGreaterThan(1.5);
+    }
+  });
+});
+
+describe("a crown and a bare ring drawn by their class", () => {
+  /** A SMILES as the engine draws it, with its perceived molecule, its largest ring and its bond length. */
+  const drawnSmiles = (smiles: string) => {
+    forgetLaidOut();
+    const input = fromSmiles(smiles);
+    const out = layout2D(input);
+    const mol = perceive(input);
+    const ring = mol.rings.filter((r) => r.length >= 9).sort((p, q) => q.length - p.length)[0];
+    const at = (a: number) => ({ x: out.x[a], y: out.y[a] });
+    const bond = Math.hypot(out.x[ring[1]] - out.x[ring[0]], out.y[ring[1]] - out.y[ring[0]]);
+    return { input, out, mol, ring, pts: ring.map(at), at, bond };
+  };
+  /** Whether each atom of a ring is a corner pointing out (else in), as the ring lies. */
+  const convexOf = (pts: readonly Point[]) => {
+    const n = pts.length;
+    const area = pts.reduce((t, p, i) => t + p.x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * p.y, 0);
+    return pts.map((p, i) => {
+      const [a, b] = [pts[(i + n - 1) % n], pts[(i + 1) % n]];
+      return Math.sign((p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x)) === Math.sign(area);
+    });
+  };
+  /** Whether a cyclic sequence is some turn of another. */
+  const sameRound = (a: readonly boolean[], b: readonly boolean[]) => a.length === b.length && a.some((_, s) => a.every((_, i) => a[(i + s) % a.length] === b[i]));
+  /** The least root-mean-square distance, in bonds, from points to their images (`image`) after the best turn, with or without a mirror. */
+  const offSymmetry = (pts: readonly Point[], image: (i: number) => number, bond: number) => {
+    const c = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length };
+    const ps = pts.map((p) => ({ x: p.x - c.x, y: p.y - c.y }));
+    return Math.min(
+      ...[1, -1].map((m) => {
+        const from = ps.map((p) => ({ x: m * p.x, y: p.y }));
+        const to = ps.map((_, i) => ps[image(i)]);
+        const t = Math.atan2(
+          from.reduce((s, p, i) => s + p.x * to[i].y - p.y * to[i].x, 0),
+          from.reduce((s, p, i) => s + p.x * to[i].x + p.y * to[i].y, 0),
+        );
+        const sq = from.reduce((s, p, i) => s + (p.x * Math.cos(t) - p.y * Math.sin(t) - to[i].x) ** 2 + (p.x * Math.sin(t) + p.y * Math.cos(t) - to[i].y) ** 2, 0);
+        return Math.sqrt(sq / pts.length) / bond;
+      }),
+    );
+  };
+
+  const CROWNS: [string, string][] = [
+    ["12-crown-4", "C1COCCOCCOCCO1"],
+    ["15-crown-5", "C1COCCOCCOCCOCCO1"],
+    ["18-crown-6", "C1COCCOCCOCCOCCOCCO1"],
+    ["21-crown-7", "C1COCCOCCOCCOCCOCCOCCO1"],
+    ["24-crown-8", "C1COCCOCCOCCOCCOCCOCCOCCO1"],
+    ["benzo-15-crown-5", "c1ccc2c(c1)OCCOCCOCCOCCO2"],
+    ["dibenzo-18-crown-6", "C1COCCOc2ccccc2OCCOCCOc2ccccc2O1"],
+    ["1-aza-18-crown-6", "C1CNCCOCCOCCOCCOCCO1"],
+    ["1,10-diaza-18-crown-6", "C1COCCNCCOCCOCCNCCO1"],
+  ];
+
+  it(
+    "draws each crown the same about every symmetry of its ring, to 0.05 bond, every O and N pointing in",
+    { timeout: measured(3_000) },
+    () => {
+      for (const [name, smiles] of CROWNS) {
+        const d = drawnSmiles(smiles);
+        const n = d.ring.length;
+        expect(notAsGiven(d.input, d.out), name).toEqual([]);
+        const convex = convexOf(d.pts);
+        d.ring.forEach((a, i) => d.mol.el[a] !== "C" && expect(convex[i], `${name}: ${d.mol.el[a]} ${a}`).toBe(false));
+        // (every turn and mirror of the ring that keeps each atom's element, and whether it is on another ring)
+        const label = (i: number) => `${d.mol.el[d.ring[i]]}${d.mol.ringsOf[d.ring[i]].length}`;
+        let symmetries = 0;
+        for (const way of [1, -1])
+          for (let s = 0; s < n; s++) {
+            const image = (i: number) => (((s + way * i) % n) + n) % n;
+            if ((way === 1 && s === 0) || !d.ring.every((_, i) => label(i) === label(image(i)))) continue;
+            symmetries++;
+            expect(offSymmetry(d.pts, image, d.bond), `${name}: ${way === 1 ? "turned" : "mirrored"} by ${s}`).toBeLessThan(0.05);
+          }
+        expect(symmetries, name).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it("offers a crown one outline, stood on a mirror line: a fused benzene at the left, an aza crown's N at the bottom, else an O at the top", { timeout: measured(2_000) }, () => {
+    const crown = perceive(fromSmiles("C1COCCOCCOCCOCCOCCO1"));
+    expect(outlinesByClass(crown, crown.rings[0], crown.rings, [])).toHaveLength(1);
+    const centre = (ps: readonly Point[]) => ({ x: ps.reduce((t, p) => t + p.x, 0) / ps.length, y: ps.reduce((t, p) => t + p.y, 0) / ps.length });
+    const direction = (d: ReturnType<typeof drawnSmiles>, p: Point) => {
+      const c = centre(d.pts);
+      return (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI;
+    };
+    const benzo = drawnSmiles(CROWNS[5][1]);
+    const benzene = benzo.mol.rings.find((r) => r.length === 6)!;
+    expect(Math.abs(Math.abs(direction(benzo, centre(benzene.map(benzo.at)))) - 180)).toBeLessThan(1);
+    const aza = drawnSmiles(CROWNS[7][1]);
+    const n = aza.ring.find((a) => aza.mol.el[a] === "N")!;
+    expect(Math.abs(direction(aza, aza.at(n)) + 90)).toBeLessThan(1);
+    const plain = drawnSmiles(CROWNS[2][1]);
+    expect(Math.min(...plain.ring.filter((a) => plain.mol.el[a] === "O").map((o) => Math.abs(direction(plain, plain.at(o)) - 90)))).toBeLessThan(1);
+  });
+
+  it("draws none of a cryptand's rings as a crown alone, and no crown whose double bonds no outline keeps", () => {
+    // (the cryptand's rings share a path: it is drawn as one ring and a bridge, ringAcross.test.ts)
+    const cryptand = perceive(fromSmiles("C1COCCOCCN2CCOCCOCCN1CCOCCOCC2"));
+    for (const ring of cryptand.rings) {
+      expect(crownByClass(cryptand, ring)).toBe(false);
+      expect(outlinesByClass(cryptand, ring, cryptand.rings, [])).toBeNull();
+    }
+    // (a fourteen read as a crown, its two C=C each cis along the ring: every outline of fourteen on the lattice turns one trans)
+    const twoCis = perceive(fromSmiles("C/C1=C/CN[C@H](CO)CCOC/C=C\\COC1"));
+    const ring = twoCis.rings.find((r) => r.length === 14)!;
+    expect(crownByClass(twoCis, ring)).toBe(true);
+    expect(
+      outlinesByClass(twoCis, ring, twoCis.rings, [
+        { i: 0, cis: true },
+        { i: 9, cis: true },
+      ]),
+    ).toBeNull();
+  });
+
+  it("draws cyclododecane in three lobes and cyclotetradecane as the preferred cross, upright, one atom alone at the top", { timeout: measured(1_000) }, () => {
+    for (const [smiles, unit, tall] of [
+      ["C1CCCCCCCCCCC1", [true, true, true, false], 0.95],
+      ["C1CCCCCCCCCCCCC1", [true, true, false, true, true, false, true], 1.4],
+    ] as const) {
+      const d = drawnSmiles(smiles);
+      const n = d.ring.length;
+      expect(sameRound(convexOf(d.pts), Array.from({ length: n }, (_, i) => unit[i % unit.length])), smiles).toBe(true);
+      const ys = d.pts.map((p) => p.y);
+      const xs = d.pts.map((p) => p.x);
+      const top = Math.max(...ys);
+      expect(ys.filter((y) => y > top - 0.1 * d.bond), smiles).toHaveLength(1);
+      expect((top - Math.min(...ys)) / (Math.max(...xs) - Math.min(...xs)), smiles).toBeGreaterThan(tall);
+    }
+    // (a ring of twelve carrying anything but H, and a bare ring of another size, keep the shapes they have)
+    expect(bareOutline(16)).toBeNull();
+    for (const smiles of ["CC1CCCCCCCCCCC1", "C1CCCCCCCCCCCCCCC1", "C1=CCCCCCCCCCC1"]) {
+      const mol = perceive(fromSmiles(smiles));
+      const ring = mol.rings.find((r) => r.length >= 9)!;
+      expect(outlinesByClass(mol, ring, mol.rings, []), smiles).toBeNull();
     }
   });
 });

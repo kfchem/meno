@@ -365,6 +365,48 @@ export function symmetricOutlines(n: number, k: number, costs: OutlineCosts, are
 }
 
 /**
+ * The outline a ring's turns make on the lattice (`convex`, true a corner pointing out), its atoms in order, clockwise, bond 1, centred
+ * and not turned; null where the walk does not close or meets itself.
+ */
+export function turnsOutline(convex: readonly boolean[]): Point[] | null {
+  const at = latticeWalk(convex);
+  return at ? centred(at.map((u) => toPoint(u.p, u.q))) : null;
+}
+
+/**
+ * A ring of `k` alike units whose turns no lattice walk repeats - 12-crown-4's four, 15-crown-5's five: each unit's turns as on the
+ * lattice (`unit`, true a corner pointing out), every atom's turn eased by the same small angle so that each unit turns 360 / k degrees
+ * and the ring closes on itself, the same at each unit. Every angle then lies that ease off 120 degrees, the corners pointing out one
+ * way and those pointing in the other. Its atoms in order, clockwise, bond 1, centred; null where an angle would leave the range a ring
+ * closed off the lattice keeps to, 108 to 135 degrees (`HINGE_LEAST`, `HINGE_MOST`).
+ */
+export function evenedOutline(n: number, k: number, unit: readonly boolean[]): Point[] | null {
+  const m = n / k;
+  if (!Number.isInteger(m) || unit.length !== m || k < 3) return null;
+  const lattice = unit.reduce((s, c) => s + (c ? -60 : 60), 0);
+  const ease = (-360 / k - lattice) / m;
+  if (120 - Math.abs(ease) < HINGE_LEAST || 120 + Math.abs(ease) > HINGE_MOST) return null;
+  const pts: Point[] = [];
+  let [x, y, t] = [0, 0, 30];
+  for (let i = 0; i < n; i++) {
+    pts.push({ x, y });
+    x += Math.cos((t * Math.PI) / 180);
+    y += Math.sin((t * Math.PI) / 180);
+    t += (unit[(i + 1) % m] ? -60 : 60) + ease;
+  }
+  return centred(pts);
+}
+
+/** Points moved so the middle of their extent is at the origin. */
+function centred(ps: readonly Point[]): Point[] {
+  const xs = ps.map((p) => p.x);
+  const ys = ps.map((p) => p.y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return ps.map((p) => ({ x: p.x - cx, y: p.y - cy }));
+}
+
+/**
  * How many of an outline's C=O's (`at`) point into a pocket: the O, a bond out along its carbon's bisector, less than 1.2 bonds from a
  * ring atom not its own. Five atoms round three sides of a hexagon leave its sixth corner empty inside the ring, and both ends point
  * at it (oxytocin's Cys C=O, at the Ile N): drawn so, the O lies a bond from that atom, and it cannot be turned aside without

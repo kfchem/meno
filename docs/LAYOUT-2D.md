@@ -245,8 +245,29 @@ they hang from.
   drawing that reads best kept. Two rings of nine or more sharing a path
   are drawn as one ring and a bridge (*Two large rings sharing a path*,
   below); any other ring sharing three atoms or more with another of nine
-  or more keeps the shapes it has and the steps every ring has, as
-  do crowns, macrolides and the rest.
+  or more keeps the shapes it has and the steps every ring has, as do
+  macrolides and the rest but those below.
+- **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
+  or S or more on its ring, each bare and three bonds or more from the
+  next) is drawn from one outline, its units read by those atoms alone:
+  every O, N and S points into the ring, and the ring is the same at each
+  unit. Where a unit is a sixth, a third or a half of the ring it lies on
+  the lattice (18-crown-6, its six O at the six inner corners); where no
+  lattice walk repeats so - 12-crown-4's four units, 15-crown-5's five,
+  21-crown-7's seven, 24-crown-8's eight - each unit keeps its corners
+  and every angle is eased off 120 degrees by the same few degrees, so
+  that each unit turns alike and the ring closes on itself (never past
+  108 or 135 degrees). A ring fused on a unit's C-C counts as part of the
+  plain crown (benzo-15-crown-5 as 15-crown-5). The crown is then stood
+  on a mirror line: a ring fused on its side at the left
+  (benzo-15-crown-5's benzene; dibenzo-18-crown-6's, left and right),
+  else the rarer of its O, N and S at the bottom (an aza crown's N), else
+  an O at the top. A cryptand is drawn as one ring with a bridge across
+  it (*Two large rings sharing a path*, below). A bare ring of twelve or
+  fourteen carbons - single bonds, nothing on it but H, on no other
+  ring - takes the preferred outline for its size, stood upright with one
+  atom alone at the top: twelve in three lobes, fourteen a cross of two
+  halves alike. Bare rings of other sizes keep the shapes they have.
 - **Symmetry made plain**: a molecule symmetric in its structure is drawn
   so that its symmetry shows, by one general rule and no templates
   (`engine.ts` `symmetryShown`, `symmetryCopied`). Two parts alike - the

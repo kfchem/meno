@@ -416,8 +416,22 @@ maintainer, 2026-11-17, giving back the click of 2026-09-27; from
 2026-11-14 to 2026-11-17 a click selected the bond and changed nothing). A
 bond is selected by Cmd or Ctrl and a click, which adds it or takes it
 out, by a right-click, which selects what it is on as it opens its menu,
-by the box and by the lasso; Shift and a click are as before. A
-double-click on a bond makes it double and, on a double bond, moves its
+by the box and by the lasso; Shift and a click are as before. A bond
+chosen by itself - by Cmd or Ctrl and a click, or by a right-click - is
+selected alone, without its two atoms, and shaded alone - its band as
+any bond's, ending round at its atoms (LOOK.md) - (the maintainer,
+2026-12-11; until then its atoms were selected with it): atoms and bonds
+are both selected only where both were chosen - by the box, the lasso,
+Shift and a click, select all, or Cmd or Ctrl and a click on each. What is
+done to a bond in space is done to its two atoms: dragged, turned, turned
+over, copied, dragged as a copy or cleaned up, a bond selected takes them
+with it, a drag from one of them moves the selection, and a letter typed
+goes to them (*Labels typed in place*). Delete, the menu's Delete and Cut
+take the bond alone - a carbon end left with no bond goes with it, as a
+carbon on its own is nothing drawn (`deleteParts`) - Cut copying the bond
+with its two atoms, as a bond is nothing without them. A colour goes to
+the bond alone (`atomsTaken`, utils/selection). A double-click on a bond
+makes it double and, on a double bond, moves its
 second line - its own side, the middle, the other side - its first click
 turning nothing; a slower one, its second click within a double-click's time
 of the first but after the first had turned the bond, takes that turn back
@@ -574,8 +588,8 @@ under the table):
 
 | | Windows | macOS |
 |---|---|---|
-| Add or take out one atom or bond | Ctrl+click | ⌘+click |
-| Everything along the bonds from the last atom chosen to this one | Shift+click | Shift+click |
+| Add or take out one atom or bond - a bond alone, without its atoms (an atom taken out takes its bonds with it) | Ctrl+click | ⌘+click |
+| Everything along the bonds from the last atom chosen to this one, atoms and bonds | Shift+click | Shift+click |
 | A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down | Ctrl+drag from the thing | Option+drag from the thing |
 | A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
 | A box: what it holds - Esc during the drag lets it go, nothing selected by it and what was selected before kept | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
@@ -1371,7 +1385,9 @@ interface does under the press, its wider shadow drawn in to half.
     bond". On the molecule selected whole, or off its atoms and bonds,
     the menu is the molecule's, the molecule selected.
   - On a thing selected with more, its menu is the same, and its first
-    line counts the selection by kind ("3 atoms, 2 bonds"). Its kind's own
+    line counts the selection by kind ("3 atoms, 2 bonds"; "3 bonds" for
+    bonds selected alone; "2 atoms, 1 bond" for a bond and its two atoms
+    chosen, a bond selected alone being "This bond"). Its kind's own
     items reach every selected thing of that kind, one step: an atom's
     charge and unpaired electron (*Charge one up on 3 atoms*), a bond's
     kind, a shape's line and its place among the shapes, an arrow's kind,
@@ -1410,9 +1426,10 @@ interface does under the press, its wider shadow drawn in to half.
   moved. Where neither can (the places it is left in state nothing
   readable), and for a double bond or an axis turned in part, the move is
   as it is and the note says what changed. Turn over on
-  one atom, or on one bond (its menu), turns over the whole structure it
-  is in, about that structure's middle, the selection kept as it was: an
-  atom alone would not move, a bond alone would only swap its two atoms.
+  one atom, or on one bond (its menu) - selected alone, or with its two
+  atoms - turns over the whole structure it is in, about that structure's
+  middle, the selection kept as it was: an atom alone would not move, a
+  bond alone would only swap its two atoms.
 - Turned over, a selection is mirrored about the middle of all it moves,
   which so stays where it was. Pictures, texts, PDFs, slides, shapes
   and molecules in 3D selected with it go to their mirrored places, each
@@ -1984,8 +2001,9 @@ All hover-based, as above.
     every atom selected, the field opened on that atom. Atoms alone take
     it - bonds, words or a picture selected with them have none - and the
     keys that already mean something - Delete, + and -, the bond keys - mean
-    it still. A bond selected brings its two atoms into the selection, so a
-    letter typed with bonds selected goes to their atoms.
+    it still. A bond selected alone is not its atoms selected (*Selecting*),
+    but a letter typed with bonds selected goes to their two atoms
+    (utils/selection `atomsTaken`).
   - A space typed is seen (2026-10-19: spaces typed were not, and piled
     up unseen): one between letters is set as typed, a run of them as
     wide as it is - a label may be a reagent's name, Grubbs II - and
@@ -2256,7 +2274,8 @@ All hover-based, as above.
     cleans the whole; the key is shown only on the entry it runs - with
     part of a structure selected, not on the entries that clean whole
     structures. Nothing selected, the whole structure, or
-    one atom or one bond of it (a bond with its two ends is one): the whole
+    one atom or one bond of it (a bond selected alone, or with its two
+    ends, is one): the whole
     structure, as before. Of several structures, one wholly selected is
     cleaned whole and one partly selected by its part, in one undo step.
     Where the part cannot be cleaned alone nothing moves and one line says
@@ -2883,7 +2902,8 @@ All hover-based, as above.
   for; a ring is filled only while it is drawn (until 2026-10-13 a ring
   undone away under an open card took a fill, an invisible step, and the
   next ring drawn with its atoms' ids came up filled). A selection's colour goes to its atoms and the bonds
-  selected among them; a bond keeps its own colour, its atoms theirs.
+  selected among them - to a bond selected alone, the bond alone, not its
+  atoms; a bond keeps its own colour, its atoms theirs.
   R, S, E and Z are never coloured (2026-10-05), nor is anything Meno
   marks on its own. A colour goes with its part as it moves, is turned
   and is cleaned up; it is saved with the workspace, carried by a copy -
@@ -3376,6 +3396,26 @@ All hover-based, as above.
       in pictures (SVG by its name - and, for IBM Plex Sans, with the
       letters it uses; PNG by its name; EMF with its own font records), laid out by the typeface's own widths. One that cannot be
       had on a computer is drawn there in IBM Plex Sans, as a style's is.
+      Picked here, every letter of them is in it, those given one of their
+      own (below) too.
+    - *Some of their letters in a typeface of their own* (the maintainer,
+      2026-12-11): while they are written, the right-click menu's
+      *Typeface*, under *Subscript* (*Letters marked*, below), shows the
+      one what is selected is in (none where it is in
+      more than one) and, pointed at, lists beside it the typefaces to pick
+      from - the drawing's, the words' own, those that come with Meno or
+      that most computers have, then every one on this computer, each shown
+      in itself, the one they are in ticked. Picked, what is selected is
+      set in it; nothing selected, all their letters are; none yet, what is
+      typed first. Given once its letters are read, as above. One undo
+      step, and a letter typed after one is set as it is. A letter in the
+      words' own typeface has none of its own. Kept with all their letters
+      in one typeface of their own, that one is the words' own, as if
+      picked for them all. The typeface is kept as a mark of the letters,
+      as bold is (below): saved, copied, and written so in pictures - SVG
+      naming it on those letters alone, EMF in a font record of its own -
+      laid out by its own widths. One that cannot be had on a computer is
+      drawn there in IBM Plex Sans.
     - *Letters marked*: bold, italic, a colour, raised or lowered (kcal
       mol⁻¹, ΔG‡, r²SCAN). While they are written, Ctrl/Cmd+B and +I set
       what is selected bold or in italics, Ctrl/Cmd with + raises it and

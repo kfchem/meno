@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, keptWords, LIST_INDENT, listItem, marksOf, MIDDLE_SHARE, onArrowMiddle, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
-import { ACS_LABEL_SET, labelBox, placeLabel, runsWidth } from "./layout2d";
+import { ARROW_CLEAR, ARROW_PAST_WORDS, arrowsWithWords, inArrowReach, captionLines, captionPlace, captionPlaceAt, captionPlaces, captionRuns, captionSet, captionWords, CAPTION_LINE, faceOf, keptWords, LIST_INDENT, listItem, marksAll, marksOf, MIDDLE_SHARE, oneFace, onArrowMiddle, restyled, stylesOf, withWordsNeed, wordsNeed, wordSpace } from "./captions";
+import { ACS_LABEL_SET, labelBox, placeLabel, runsPlaces, runsWidth } from "./layout2d";
+import { advanceIn } from "./labelFonts";
+import { ARIAL } from "./arial";
+import { IBM_PLEX_SANS } from "./fonts/ibmPlexSans";
 
 const shown = (line: string) =>
   captionRuns(line)
@@ -648,5 +651,88 @@ describe("words within an arrow's reach", () => {
 describe("a word space", () => {
   it("is the label font's own space: Arial's, 569 of its 2048 units to the em", () => {
     expect(wordSpace(10, ACS_LABEL_SET)).toBeCloseTo((569 / 2048) * 10, 3);
+  });
+});
+
+describe("letters set in a typeface of their own (docs/EDITOR-2D.md, Text)", () => {
+  const plex = { ...ACS_LABEL_SET, fontFamily: "IBM Plex Sans" };
+  const arial = { font: "Arial" };
+  // ("Ph3P, reflux, 3 h": "reflux" in Arial, the rest in the words')
+  const text = "Ph3P, reflux, 3 h";
+  const styles = stylesOf(text.length, [{ from: 6, to: 12, font: "Arial" }]);
+
+  it("are kept as marks, a run of letters in one typeface one mark, cut where the typeface changes", () => {
+    expect(marksOf(styles)).toEqual([{ from: 6, to: 12, font: "Arial" }]);
+    // (two marks side by side in one typeface: one; in two, two - and a typeface with bold, one mark)
+    expect(marksOf(stylesOf(6, [{ from: 0, to: 2, font: "Arial" }, { from: 2, to: 4, font: "Arial" }]))).toEqual([{ from: 0, to: 4, font: "Arial" }]);
+    expect(marksOf(stylesOf(6, [{ from: 0, to: 2, font: "Arial" }, { from: 2, to: 4, font: "Helvetica" }]))).toEqual([
+      { from: 0, to: 2, font: "Arial" },
+      { from: 2, to: 4, font: "Helvetica" },
+    ]);
+    expect(marksOf(stylesOf(4, [{ from: 0, to: 4, font: "Arial" }, { from: 1, to: 3, bold: true }]))).toEqual([
+      { from: 0, to: 1, font: "Arial" },
+      { from: 1, to: 3, font: "Arial", bold: true },
+      { from: 3, to: 4, font: "Arial" },
+    ]);
+    // (taken off: plain again; and off every letter of words at once)
+    expect(restyled(arial, { font: null })).toBeUndefined();
+    expect(restyled({ bold: true, font: "Arial" }, { font: null })).toEqual({ bold: true });
+    expect(marksAll("abcd", [{ from: 0, to: 2, font: "Arial", italic: true }, { from: 2, to: 4, font: "Helvetica" }], { font: null })).toEqual([{ from: 0, to: 2, italic: true }]);
+  });
+
+  it("are set as runs of their own, cut where the typeface changes and joined where it does not", () => {
+    const runs = captionRuns(text, styles);
+    // (a formula's count low as ever; "reflux" one run in Arial, what is either side of it in none of its own)
+    expect(runs.map((r) => r.text).join("")).toBe(text);
+    expect(runs.filter((r) => r.family)).toEqual([{ text: "reflux", family: "Arial" }]);
+    expect(runs.find((r) => r.text === "3" && r.sub)).toBeTruthy();
+    expect(runs[runs.length - 1]).toEqual({ text: ", 3 h" });
+    // (a formula's letters in it: its count still low, in it too)
+    const k = captionRuns("K2CO3", stylesOf(5, [{ from: 0, to: 5, font: "Arial" }]));
+    expect(k).toEqual([
+      { text: "K", family: "Arial" },
+      { text: "2", sub: true, family: "Arial" },
+      { text: "CO", family: "Arial" },
+      { text: "3", sub: true, family: "Arial" },
+    ]);
+  });
+
+  it("are measured and placed in their own typeface: its advances, not the words'", () => {
+    const own = runsWidth([{ text: "reflux", family: "Arial" }], 10, plex);
+    const arialWidth = [..."reflux"].reduce((w, ch) => w + advanceIn(ARIAL, ch) * 10, 0);
+    const plexWidth = [..."reflux"].reduce((w, ch) => w + advanceIn(IBM_PLEX_SANS, ch) * 10, 0);
+    expect(own).toBeCloseTo(arialWidth, 9);
+    expect(runsWidth([{ text: "reflux" }], 10, plex)).toBeCloseTo(plexWidth, 9);
+    expect(Math.abs(arialWidth - plexWidth)).toBeGreaterThan(0.1);
+    // (each place within it by its advances too)
+    const places = runsPlaces([{ text: "ab" }, { text: "cd", family: "Arial" }], 10, plex);
+    expect(places[3] - places[2]).toBeCloseTo(advanceIn(ARIAL, "c") * 10, 9);
+    expect(places[1] - places[0]).toBeCloseTo(advanceIn(IBM_PLEX_SANS, "a") * 10, 9);
+    // (set: the run carries its typeface, and the next starts where it ends)
+    const set = captionSet(text, 0, 0, 10, plex, undefined, "left", marksOf(styles));
+    const placed = placeLabel(set.items[0], 10, plex);
+    const at = placed.findIndex((r) => r.family === "Arial");
+    expect(placed[at].text).toBe("reflux");
+    expect(placed[at + 1].x - placed[at].x).toBeCloseTo(arialWidth, 9);
+  });
+
+  it("show in one typeface, or in more than one - each its own, or the words'", () => {
+    expect(faceOf(styles.slice(6, 12), "IBM Plex Sans")).toBe("Arial");
+    expect(faceOf(styles.slice(0, 6), "IBM Plex Sans")).toBe("IBM Plex Sans");
+    expect(faceOf(styles, "IBM Plex Sans")).toBeNull();
+    expect(faceOf([], "IBM Plex Sans")).toBeNull();
+  });
+
+  it("all in one typeface of their own: the words' own typeface instead, their marks without it", () => {
+    const all = stylesOf(8, [{ from: 0, to: 8, font: "Arial" }, { from: 0, to: 2, bold: true }]);
+    expect(oneFace("dG\nkcal!", all)).toEqual({ font: "Arial", styles: [{ bold: true }, { bold: true }, undefined, undefined, undefined, undefined, undefined, undefined] });
+    // (a line's end in none, as words are kept: still one)
+    const broken = stylesOf(5, [{ from: 0, to: 2, font: "Arial" }, { from: 3, to: 5, font: "Arial" }]);
+    expect(oneFace("ab\ncd", broken)?.font).toBe("Arial");
+    // (in more than one, or some in none of their own, or none at all: as they are)
+    expect(oneFace(text, styles)).toBeNull();
+    expect(oneFace("ab", stylesOf(2, [{ from: 0, to: 1, font: "Arial" }, { from: 1, to: 2, font: "Helvetica" }]))).toBeNull();
+    expect(oneFace("ab", [undefined, undefined])).toBeNull();
+    expect(oneFace("", [])).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { drawnOf } from "../fileActions";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { partToCopy } from "./copyPaste";
-import { bondsAmong } from "./selection";
+import { atomsTaken, bondsAmong } from "./selection";
 import { tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
 import { setMembers } from "../workflow/entries";
@@ -15,8 +15,10 @@ import { partsOf } from "../workflow/parts";
  * for a cut. Copy takes it to the clipboard; a drag with the copy key held (`copiesOnDrag`) puts it down at
  * once, where it was, to be dragged.
  * (`only`: one molecule in 3D, alone - what its own menu was opened on)
+ * (`cut`: what a cut takes away, where that is less than the part - a bond selected alone goes alone, as Delete takes it: its two
+ *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*)
  */
-export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[] } | null {
+export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null {
   const { model, hovered, hovered3d, molecules3d, selFlow } = state;
   // (a set selected takes what it holds along, selected or not - as it does when dragged)
   const held = only != null ? [] : state.sets.filter((b) => selFlow.sets.has(b.id)).map((b) => setMembers(state, b));
@@ -50,6 +52,8 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const around =
     hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null;
   const drawn = only != null ? null : partToCopy(drawnOf(state), sel, flow || others ? null : around);
+  // (the atoms the part holds only as the ends of a bond selected alone: copied, not cut)
+  const ends = drawn ? new Set([...atomsTaken(model, sel)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
   const nothingSelected = !sel.atoms.size && !sel.bonds.size && !sel3d.size && !flow && !others;
   const ids3d =
     only != null ? [only] : sel3d.size ? [...sel3d] : nothingSelected && hovered3d && !drawn ? [hovered3d.id] : [];
@@ -63,24 +67,24 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   // (each arrow and "+" once: among the atoms, or selected for itself)
   const allArrows = [...(drawn?.arrows ?? []), ...lone.filter((a) => !drawn?.arrows?.some((x) => x.id === a.id))];
   const allPluses = [...(drawn?.pluses ?? []), ...lonePluses.filter((p) => !drawn?.pluses?.some((x) => x.id === p.id))];
-  return {
-    part: {
-      ...(drawn ?? { atoms: [], bonds: [] }),
-      ...(allArrows.length ? { arrows: allArrows } : {}),
-      ...(allPluses.length ? { pluses: allPluses } : {}),
-      ...(allWords.length ? { captions: allWords } : {}),
-      ...(carried.length ? { molecules3d: carried } : {}),
-      ...(flow ? { flow } : {}),
-      ...(pictures.length ? { pictures } : {}),
-      ...(pdfs.length ? { pdfs } : {}),
-      ...(sheets.length ? { sheets } : {}),
-      ...(slides.length ? { slides } : {}),
-      ...(shapes.length ? { shapes } : {}),
-      ...(inks.length ? { inks } : {}),
-      ...(cycles.length ? { cycles } : {}),
-    },
-    ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id),
+  const part: Drawn = {
+    ...(drawn ?? { atoms: [], bonds: [] }),
+    ...(allArrows.length ? { arrows: allArrows } : {}),
+    ...(allPluses.length ? { pluses: allPluses } : {}),
+    ...(allWords.length ? { captions: allWords } : {}),
+    ...(carried.length ? { molecules3d: carried } : {}),
+    ...(flow ? { flow } : {}),
+    ...(pictures.length ? { pictures } : {}),
+    ...(pdfs.length ? { pdfs } : {}),
+    ...(sheets.length ? { sheets } : {}),
+    ...(slides.length ? { slides } : {}),
+    ...(shapes.length ? { shapes } : {}),
+    ...(inks.length ? { inks } : {}),
+    ...(cycles.length ? { cycles } : {}),
   };
+  // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom)
+  const cut = ends.size ? { ...part, atoms: part.atoms.filter((a) => !ends.has(a.id)), bonds: part.bonds.filter((b) => sel.bonds.has(b.id) || !ends.has(b.a) || !ends.has(b.b)) } : undefined;
+  return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
 }
 
 /**

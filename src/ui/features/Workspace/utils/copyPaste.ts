@@ -15,6 +15,7 @@ import { relationAtoms, relationRead } from "../../../../lib/chem/relation";
 import { withLinkGroups } from "../../../../lib/chem/linkSgroups";
 import { currentForm, inCurrentForm, RECORD } from "../../../../lib/fileForms";
 import { fillsAmong } from "./rings";
+import { atomsTaken } from "./selection";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { PICTURE_MEDIA, type PictureMedia } from "../../../../lib/picture/image";
 import { isMatte } from "../../../../lib/picture/matte";
@@ -52,7 +53,8 @@ import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 type Pt = { x: number; y: number };
 
 /**
- * What a copy takes: the selected atoms and every bond among them, with
+ * What a copy takes: the selected atoms - and the two ends of each bond
+ * selected - and every bond among them, with
  * the arrows and "+" signs drawn among them - within half a bond of the box
  * round them - or, with nothing selected, the whole structure `around` an
  * atom (the one under the pointer). Null when that is nothing.
@@ -61,8 +63,10 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
   const model = { atoms: drawn.atoms, bonds: drawn.bonds };
   // (the atoms drawn, by id: each selected looked up, not sought among them all)
   const drawnAtoms = new Set(model.atoms.map((a) => a.id));
-  const atoms = sel.atoms.size
-    ? new Set([...sel.atoms].filter((id) => drawnAtoms.has(id)))
+  // (a bond selected by its two atoms, and the bond between them: utils/selection `atomsTaken`)
+  const chosen = atomsTaken(model, sel);
+  const atoms = chosen.size
+    ? new Set([...chosen].filter((id) => drawnAtoms.has(id)))
     : around != null && drawnAtoms.has(around)
       ? fragmentOf(model, around)
       : new Set<number>();
@@ -72,7 +76,7 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
   const fills = fillsAmong(drawn.ringFills, atoms);
   const part = { ...partOf(model, atoms), ...(relations.length ? { relations } : {}), ...(Object.keys(fills).length ? { ringFills: fills } : {}) };
   // (words that belong to it go with it, however far from it: utils/tiedCaptions)
-  if (!sel.atoms.size) {
+  if (!chosen.size) {
     const tied = tiedAmong({ model: drawn, captions: drawn.captions }, atoms);
     return tied.length ? { ...part, captions: tied } : part;
   }
@@ -617,7 +621,7 @@ function readShape(raw: unknown, pointPx: number): Shape | null {
   };
 }
 
-/** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered - apart and in order. */
+/** Marks on a caption's letters as they read: within its `length` letters, each saying what it sets - bold, italics, a colour, raised or lowered, a typeface of their own - apart and in order. */
 function marksRead(v: unknown, length: number): WordsMark[] {
   if (!Array.isArray(v)) return [];
   const read = (v as Partial<WordsMark>[]).flatMap((m): WordsMark[] => {
@@ -627,6 +631,7 @@ function marksRead(v: unknown, length: number): WordsMark[] {
       ...(m.italic === true ? { italic: true as const } : {}),
       ...(isColour(m.color) ? { color: m.color } : {}),
       ...(m.script === "sup" || m.script === "sub" ? { script: m.script } : {}),
+      ...(typeof m.font === "string" && isTypefaceName(m.font) ? { font: m.font } : {}),
     };
     return Object.keys(style).length ? [{ from: m.from!, to: m.to!, ...style }] : [];
   });
