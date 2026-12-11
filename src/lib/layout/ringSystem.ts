@@ -29,6 +29,7 @@ import {
   type Point,
 } from "./geometry";
 import { drawnRegular, keepsDoubles, macrocycleKeeping, macrocycleShapes, type RingDouble } from "./macrocycle";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
@@ -83,7 +84,7 @@ function squareStart(n: number): number {
  */
 function hubOf(mol: Molecule, rings: number[][]): number[] | null {
   const macro = rings.filter((r) => isMacrocycle(mol, r));
-  const runsThrough = (r: number[]) => macro.filter((m) => r.filter((a) => m.includes(a)).length >= 3).length;
+  const runsThrough = (r: number[]) => macro.filter((m) => sharesThreeAtoms(r, m)).length;
   if (macro.length === 1) return blockHub(mol, rings, macro[0]);
   if (macro.length < 2) return null;
   const hubs = rings.filter((r) => r.length === 6 && runsThrough(r) >= 2);
@@ -111,7 +112,7 @@ function blockHub(mol: Molecule, rings: number[][], macro: number[]): number[] |
   const small = rings.filter((r) => r.length < MACROCYCLE);
   const fused = (r: number[]) => small.filter((q) => q !== r && q.filter((a) => r.includes(a)).length === 2).length;
   const shared = (r: number[]) => r.filter((a) => macro.includes(a)).length;
-  const hubs = small.filter((r) => r.length === 6 && shared(r) >= 3 && fused(r) >= 1);
+  const hubs = small.filter((r) => r.length === 6 && sharesThreeAtoms(r, macro) && fused(r) >= 1);
   // (the one the macrocycle shares the most atoms with, then the most
   // fused, then by its atoms: rings tied in how fused they are went to the
   // one listed first)
@@ -284,7 +285,7 @@ export function placeRingSystem(
   // before others: it stays regular, and the larger ring arcs round from it,
   // the bridge inside - taxol's A ring, and its eight-membered B
   const bridgedFrom = (r: number[]) =>
-    rings.some((q) => q !== r && q.length > r.length && q.filter((a) => r.includes(a)).length >= 3) ? 1 : 0;
+    rings.some((q) => q !== r && q.length > r.length && sharesThreeAtoms(q, r)) ? 1 : 0;
   // (by structure: the ring with the most bonds out of the system - the
   // one the rest hangs from - then by its atoms)
   const inSys = new Set(sys.atoms);
@@ -331,7 +332,7 @@ export function placeRingSystem(
   // (sirolimus's pyran) is still a chain closed on itself, never round
   const through = new Set(
     rings
-      .filter((r) => r !== first && r.filter((a) => first.includes(a)).length >= 3)
+      .filter((r) => r !== first && sharesThreeAtoms(r, first))
       .flatMap((r) => r.filter((a) => first.includes(a))),
   );
   const macroFirst = isMacrocycle(mol, first);
@@ -1249,7 +1250,7 @@ function shapesOf(mol: Molecule, sys: RingSystem, pos: Map<number, Point>) {
       rings.some(
         (q) =>
           q !== r &&
-          q.filter((a) => r.includes(a)).length >= 3 &&
+          sharesThreeAtoms(q, r) &&
           (q.length < r.length || (q.length === r.length && fused(q) > fused(r))),
       ),
     ),

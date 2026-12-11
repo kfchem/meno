@@ -15,14 +15,14 @@ import {
   type Vec3,
 } from "../chem/perception/stereo/from2d";
 import type { Tetrahedral } from "../chem/perception/stereo/types";
-import { isCage, solidOf } from "./cage";
+import { solidOf } from "./cage";
+import { bridgedRings, isCage } from "../chem/perception/cages";
 import { key, perceive, type LayoutInput } from "./perceive";
 import { symmetryOrbits } from "./canonical";
 import { huckelBonds } from "../chem/huckel";
 import { movingCN } from "../chem/stereoOpen";
 import { factsOf, OPEN_RING } from "../chem/perception/facts";
 import { runsOf } from "../chem/perception/stereo/runs";
-import { sharesThreeAtoms } from "../chem/perception/rings";
 import { withRecognisedDepth } from "../chem/perception/projection/depth";
 import { cageViews } from "./recognised";
 import { placeStereo, type Stereo, type Wedge } from "./stereo";
@@ -81,7 +81,7 @@ function cageFits(
     // (the engine's solid is the right one for a bridged system or a cage, wrong for chairs fused - a decalin's is a chair and a twist-boat - and no
     //  use for a single ring, a Haworth ring drawn flat: every other system with depth is read from its own ring bonds as drawn, which says nothing of
     //  which solid was drawn. A system both bridged and carrying fused chairs is read through the fit: no tool makes one)
-    if (!isCage(mol, sys) && !bridged(mol.rings, sys.rings)) continue;
+    if (!isCage(mol, sys) && !bridgedRings(sys.rings.map((r) => mol.rings[r]))) continue;
     const solid = solidOf(mol, sys);
     const from = sys.atoms.map((a) => solid.get(a)!);
     const to = sys.atoms.map((a): Vec3 => [atoms[a].x, atoms[a].y, atoms[a].z!]);
@@ -100,11 +100,6 @@ function cageFits(
     for (const a of sys.atoms) out.set(a, fit);
   }
   return out;
-}
-
-/** Whether two rings of a system share three atoms or more: it is bridged (perception/rings `sharesThreeAtoms`). */
-function bridged(rings: readonly (readonly number[])[], of: readonly number[]): boolean {
-  return of.some((r, i) => of.some((q, j) => j > i && sharesThreeAtoms(rings[r], rings[q])));
 }
 
 /**

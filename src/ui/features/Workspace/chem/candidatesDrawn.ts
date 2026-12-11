@@ -8,14 +8,14 @@
  * (chem/identityOf `identityInputOf`), its plain hydrogens counted on their atoms. Each place is asked only when it is asked
  * of, once; a centre two of whose groups are alike (lib/chem/identity `groupsAlike`, the one test) sets nothing with no identity
  * asked, and the rest are asked of identity off the drawing thread (chem/identityOff): one not yet answered is offered by its shape, so the menu opens at once.
- * A cage's atom (lib/chem/perception/stereo/units `cageAtoms`) is offered where the CIP labels it as drawn, whatever identity's
+ * A cage's atom (lib/chem/perception/cages `cageAtoms`) is offered where the CIP labels it as drawn, whatever identity's
  * turning says: camphor's bridgeheads, not quinuclidin-3-ol's C4 nor a bridgehead with no configuration drawn.
  */
 import { groupsAlike, waysAt, type IdentityInput, type Place as IdentityPlace } from "../../../../lib/chem/identity";
 import type { AlikeTest } from "../../../../lib/chem/perception/stereo/alike";
 import { identityKnown } from "./identityOff";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
-import { cageAtoms } from "../../../../lib/chem/perception/stereo/units";
+import { cageAtoms } from "../../../../lib/chem/perception/cages";
 import { hydrogensFolded, plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import type { Model } from "../store/types";
 import { identityInputOf } from "./identityOf";

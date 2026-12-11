@@ -16,9 +16,10 @@
  */
 import { segmentsCross, type Point } from "./geometry";
 import type { Molecule, RingSystem } from "./perceive";
+import { WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 
-/** The fewest atoms a system is drawn so with: those of twenty or fewer are drawn as the cage they are (engine `layoutSystem`). */
-export const SCHLEGEL_FEWEST = 21;
+/** The fewest atoms a system is drawn so with: those of `WHOLE_SOLID_MOST_ATOMS` (twenty) or fewer are drawn as the cage they are (engine `layoutSystem`). */
+export const SCHLEGEL_FEWEST = WHOLE_SOLID_MOST_ATOMS + 1;
 
 /** A ring system's faces, where it is drawn as its Schlegel diagram: a closed surface of `SCHLEGEL_FEWEST` atoms or more (`closedFaces`); null otherwise. */
 export function schlegelFaces(mol: Molecule, sys: RingSystem): number[][] | null {

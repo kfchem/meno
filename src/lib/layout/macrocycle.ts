@@ -13,6 +13,7 @@
  * until its bonds are even again.
  */
 import { cross, dir, rad, sub, type Point } from "./geometry";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 
 const cache = new Map<number, Point[][]>();
 
@@ -110,7 +111,7 @@ export function drawnRegular(ring: readonly number[], rings: readonly (readonly 
   if (n < 9 || !given.length || given.some((d) => !d.cis)) return false;
   const inRing = new Set(ring);
   const others = rings.filter((q) => q.length !== n || q.some((a) => !inRing.has(a)));
-  if (others.some((q) => q.filter((a) => inRing.has(a)).length >= 3)) return false;
+  if (others.some((q) => sharesThreeAtoms(q, ring))) return false;
   const fused: RingDouble[] = [];
   for (let i = 0; i < n; i++) {
     const [a, b] = [ring[i], ring[(i + 1) % n]];

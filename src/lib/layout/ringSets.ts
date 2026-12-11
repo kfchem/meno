@@ -16,7 +16,9 @@
  * atoms: the canonical rank, last.
  */
 
-import { flatCost, isCage, smallestSets } from "./cage";
+import { flatCost } from "./cage";
+import { isCage, smallestSets } from "../chem/perception/cages";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import type { Point } from "./geometry";
 import type { Molecule, RingSystem } from "./perceive";
 import { misshapen, narrowGap } from "./ringSystem";
@@ -41,9 +43,8 @@ export function ringSetsToTry(mol: Molecule, sys: RingSystem): number[][][] {
     set.forEach((r, j) =>
       set.forEach((q, k) => {
         if (k <= j) return;
-        const s = q.filter((a) => r.includes(a)).length;
-        shared += s;
-        if (s >= 3) bridged++;
+        shared += q.filter((a) => r.includes(a)).length;
+        if (sharesThreeAtoms(q, r)) bridged++;
       }),
     );
     return { bridged, shared };

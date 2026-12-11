@@ -4,7 +4,8 @@
  * its best, the same from the other side, those tied with it, and the next few. The reading is the core's; these views are the engine's.
  */
 import type { CageViewsOf, ViewPoint } from "../chem/perception/projection/depth";
-import { CAGE_MOST_ATOMS, everyCageView, isCage, type projectCage, type CageView } from "./cage";
+import { everyCageView, type projectCage, type CageView } from "./cage";
+import { CAGE_MOST_ATOMS, isCage } from "../chem/perception/cages";
 import { perceive, type Molecule } from "./perceive";
 import { ofTheStructure } from "../chem/perception/graph";
 
@@ -15,7 +16,7 @@ export const cageViews: CageViewsOf = (atoms, drawn) => {
   const given = () => ({ atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })), bonds: drawn.filter(ofTheStructure).map(({ a, b, order }) => ({ a, b, order })) });
   const perceived = () => (mol ??= perceive(given()));
   return (system) => {
-    // (no cage is larger than the engine takes one to be - its own test, `isCage` - and a bridged system so large has no views of its own)
+    // (no cage is larger than a cage is - the core's answer, `isCage` - and a bridged system so large has no views of its own)
     if (system.length > CAGE_MOST_ATOMS) return { cage: false, views: () => [] };
     // (the engine's ring system holding these atoms - its own ring set; it may hold more, a metal's star atoms round a ring bound to it)
     const m = perceived();
