@@ -7,7 +7,10 @@
  * one that does not apply now is shown, but cannot be pressed (the
  * maintainer, 2026-10-13). On a text in the column, 3D structures besides,
  * where what is selected - or, nothing selected, the whole text - holds
- * coordinates (lib/io/coordinates). The menu itself is TextMenuHost.tsx.
+ * coordinates (lib/io/coordinates). On words being written on the page,
+ * Bold, Italic, Superscript and Subscript besides, as their keys set what is
+ * selected - or, nothing selected, all the letters, as the menu of words
+ * not being written does (`letters`). The menu itself is TextMenuHost.tsx.
  */
 import { create } from "zustand";
 import { IS_MAC } from "../../../lib/doc/shortcuts";
@@ -31,14 +34,28 @@ export type TextMenuTarget = {
   after?: () => void;
   /** A text's in the column: the whole of it, and its name - what coordinates in it are read from where nothing is selected. */
   text?: { whole: () => string; name: string };
+  /**
+   * Words on the page being written: how their letters are set - the letters
+   * selected, or, none selected, all of them (Workspace utils/wordsEditor
+   * `menuToggle`) - and whether all of those are so already.
+   */
+  letters?: { has: (side: LetterSide) => boolean; toggle: (side: LetterSide) => void };
 };
+
+/** A side of how letters are set: bold, in italics, raised or lowered. */
+export type LetterSide = "bold" | "italic" | "sup" | "sub";
 
 export type TextMenuKind = "cut" | "copy" | "paste" | "selectAll";
 export type TextMenuItem = { kind: TextMenuKind; name: string; keys: string; enabled: boolean };
+export type LetterMenuItem = { side: LetterSide; name: string; keys: string; checked: boolean };
 
 const KINDS: readonly TextMenuKind[] = ["cut", "copy", "paste", "selectAll"];
 const NAME: Record<TextMenuKind, string> = { cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select All" };
 const KEY: Record<TextMenuKind, string> = { cut: "X", copy: "C", paste: "V", selectAll: "A" };
+const SIDES: readonly LetterSide[] = ["bold", "italic", "sup", "sub"];
+const SIDE_NAME: Record<LetterSide, string> = { bold: "Bold", italic: "Italic", sup: "Superscript", sub: "Subscript" };
+// (named by what the keys give, + and =, as the words' own menu names them: CaptionTyping2D takes them wherever a keyboard has them)
+const SIDE_KEY: Record<LetterSide, string> = { bold: "B", italic: "I", sup: "+", sub: "=" };
 
 /**
  * The menu's items, with their keys, each enabled where it applies: Cut and
@@ -54,6 +71,19 @@ export function textMenuItems(t: TextMenuTarget, clipboardText: boolean, mac = I
     selectAll: t.hasText(),
   };
   return KINDS.map((kind) => ({ kind, name: NAME[kind], keys: mac ? `⌘${KEY[kind]}` : `Ctrl+${KEY[kind]}`, enabled: enabled[kind] }));
+}
+
+/** How the letters are set, for words that say so (`letters`): Bold, Italic, Superscript and Subscript, with their keys, each ticked where all its letters are so. None for other words. */
+export function letterMenuItems(t: TextMenuTarget, mac = IS_MAC): LetterMenuItem[] {
+  const letters = t.letters;
+  if (!letters) return [];
+  return SIDES.map((side) => ({ side, name: SIDE_NAME[side], keys: mac ? `⌘${SIDE_KEY[side]}` : `Ctrl+${SIDE_KEY[side]}`, checked: letters.has(side) }));
+}
+
+/** What a letters' item does: as its key does to what is selected - or, nothing selected, to all the letters. */
+export function runLetterMenu(side: LetterSide, t: TextMenuTarget): void {
+  t.letters?.toggle(side);
+  t.after?.();
 }
 
 /** What an item does, through the clipboard, as its key does it. */
@@ -90,6 +120,11 @@ export function fieldTarget(ed: FieldHost, field: () => TypingField | null): Tex
       ed.onChange();
     },
   };
+}
+
+/** Words on the page being written: a field's four items, and how their letters are set besides - those selected, or, none, all of them. */
+export function wordsTarget(ed: FieldHost & { menuHas(side: LetterSide): boolean; menuToggle(side: LetterSide): void }, field: () => TypingField | null): TextMenuTarget {
+  return { ...fieldTarget(ed, field), letters: { has: (side) => ed.menuHas(side), toggle: (side) => ed.menuToggle(side) } };
 }
 
 /** The structures the coordinates in a column's text hold - what is selected, or the whole of it - none where there are none or no text's, or where it is a calculation's output (`outputIn`), read by its reader instead. */

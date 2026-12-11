@@ -5,6 +5,7 @@ import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { Caption, EditorState, WordsFrom } from "../types";
 import { marksAll, stylesOf, toggled, type WordsMark } from "../../../../../lib/chem/captions";
+import { compoundsNumbered } from "../../utils/compoundNumbers";
 
 type SetState = StoreApi<EditorState>["setState"];
 
@@ -100,6 +101,10 @@ export function createCaptionsSlice(doc: DocumentStore<WorkspaceDocument>, set: 
     },
     freeCaption: (id: number) => {
       doc.edit("detach text", (d) => ops.updateCaption(d, id, { of: null }));
+    },
+    // (a scheme's compounds numbered in reading order, as words under each that belong to it - one step: utils/compoundNumbers)
+    numberCompounds: (arrows: readonly number[]) => {
+      doc.edit("number compounds", (d) => compoundsNumbered(d, arrows));
     },
     removeCaption: (id: number) => {
       if (doc.edit("delete text", (d) => ops.removeCaption(d, id)))

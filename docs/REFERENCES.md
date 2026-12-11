@@ -70,6 +70,16 @@ earlier builds*).
   its own, with its own id. Which of two H's is never a second kind of
   reference. The H's written in a label are named as the label's
   (`atom:12/h`), not one by one.
+- **Which of two H's a drawn H is** is read, never kept: where a drawn H is
+  one of two plain H's on its atom, it is the pro-R H if, raised to
+  deuterium, it makes the atom R, and the pro-S H if S (pro-r and pro-s
+  where the atom is r or s) - K. R. Hanson, J. Am. Chem. Soc. 1966, 88,
+  2731-2742; G. P. Moss, Pure Appl. Chem. 1996, 68, 2193-2222, the entry
+  *prochirality*. The structure is read as the page's R and S are, with
+  the one H raised and what it keeps of the atom read again from its
+  marks, by the same CIP (lib/chem/hydrogenSaid; Workspace/chem/
+  hydrogensSaid). Two H's drawn flat are not told apart, and nothing is
+  said. An arrow between atoms ending on such an H says it in its tip.
 - **A ring and its two faces.** A ring is its atoms, ascending - the key a
   ring's colour fill goes by. A face is the same atoms in order round the
   ring, from the lowest id: the face from which that order runs
