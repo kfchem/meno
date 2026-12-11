@@ -85,3 +85,37 @@ describe("keeping bonds apart", () => {
     expect(deg(b.angle)).toBeCloseTo(30, 6);
   });
 });
+
+describe("snapBond to a corner of a small ring fused on a ring's bond", () => {
+  const at = (d: number, r = 1) => ({ x: r * Math.cos((d * Math.PI) / 180), y: r * Math.sin((d * Math.PI) / 180) });
+  const tip = { x: 0, y: 0 };
+  // (a ring atom: its ring bonds at -15 and 120 degrees; the apex of the triangle on the bond at -15, outside, at -75)
+  const ringBonds = [at(-15), at(120)];
+  const apex = at(-75);
+
+  it("goes exactly to the corner when the pointer is near its way, off the grid and short of it", () => {
+    const b = snapBond(tip, ringBonds, at(-65, 0.8), 1, undefined, [apex]);
+    expect(b.corner).toBe(true);
+    expect(b.end.x).toBeCloseTo(apex.x, 9);
+    expect(b.end.y).toBeCloseTo(apex.y, 9);
+    expect(deg(b.angle)).toBeCloseTo(285, 6);
+  });
+
+  it("keeps to the grid when the pointer is farther than 15 degrees from it", () => {
+    const b = snapBond(tip, ringBonds, at(-95), 1, undefined, [apex]);
+    expect(b.corner).toBeUndefined();
+    expect(deg(b.angle)).toBeCloseTo(270, 6);
+  });
+
+  it("leaves 120 degrees to a bond where the pointer is nearer that than the corner", () => {
+    // (a bond to the left: 120 degrees from it is 60; a corner at 75; the pointer at 63)
+    const b = snapBond(tip, [at(180)], at(63), 1, undefined, [at(75)]);
+    expect(b.corner).toBeUndefined();
+    expect(deg(b.angle)).toBeCloseTo(60, 6);
+  });
+
+  it("takes no corner crowding a bond already there", () => {
+    const b = snapBond(tip, [at(0)], at(30), 1, undefined, [at(30)]);
+    expect(b.corner).toBeUndefined();
+  });
+});

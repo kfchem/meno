@@ -299,6 +299,13 @@ export type Caption = {
    */
   of?: CaptionOf;
   /**
+   * Belonging to a drawing's structure, they are its compound's number, as
+   * *Number compounds* writes it (docs/EDITOR-2D.md, *Numbering a scheme's
+   * compounds*): written again by it, never kept in step. Free, they are
+   * words only.
+   */
+  number?: true;
+  /**
    * The cycle's arrow coming in or going out they are the words of
    * (docs/EDITOR-2D.md, *Catalytic cycles*): by the cycle, where the arrow
    * joins it and which way it goes, in or out - carried round, turned and copied with it, however long
@@ -1925,6 +1932,12 @@ export type EditorState = {
   removeCaption: (id: number) => void;
   /** The words `id` made free of the structure they belong to: free words, where they are - one step. */
   freeCaption: (id: number) => void;
+  /**
+   * The compounds of the scheme of the arrows `arrows` numbered 1, 2, 3 in
+   * reading order, each number words under its structure belonging to it
+   * (utils/compoundNumbers) - one step; nothing where there is none.
+   */
+  numberCompounds: (arrows: readonly number[]) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */

@@ -474,8 +474,11 @@ Taken on 2026-10-04:
   Meno's, as the canvas's look: Cut, Copy, Paste and Select All, with their
   keys, each that does not apply now shown but not to be pressed - Cut and
   Copy with nothing selected, Paste with no text on the clipboard, Cut and
-  Paste on a Markdown text read (`textMenu`, TextEditor). Where nothing is
-  selected, the caret goes where the right-click was first. The words keep
+  Paste on a Markdown text read (`textMenu`, TextEditor). On words being
+  written on the page, Bold, Italic, Superscript and Subscript besides, for
+  the letters selected - or, nothing selected, all of them (docs/EDITOR-2D.md,
+  *Text*). Where nothing is selected, the caret goes where the right-click
+  was first. The words keep
   the keys while it is open: Escape closes it alone, and a press elsewhere
   only closes it.
 - **Closing the last tab quits Meno.**

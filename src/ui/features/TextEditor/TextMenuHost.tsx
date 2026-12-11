@@ -8,9 +8,10 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { CheckIcon } from "@heroicons/react/24/outline";
 import { RISE } from "../../theme/motion";
 import { swallowPress } from "../Workspace/utils/press";
-import { clipboardHasText, outputIn, runTextMenu, structuresIn, textMenuItems, useTextMenu } from "./textMenu";
+import { clipboardHasText, letterMenuItems, outputIn, runLetterMenu, runTextMenu, structuresIn, textMenuItems, useTextMenu } from "./textMenu";
 
 export default function TextMenuHost() {
   const at = useTextMenu((s) => s.at);
@@ -61,6 +62,8 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
     };
   }, [close]);
   const items = textMenuItems(target, pasteable);
+  // (how the letters are set, on words being written on the page: as they are as it opens)
+  const [letters] = useState(() => letterMenuItems(target));
   // (3D Structures, on a column's text holding coordinates, where the workspace takes them)
   const take = useTextMenu((s) => s.structures);
   const [found] = useState(() => (take ? structuresIn(target) : []));
@@ -93,6 +96,24 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
         >
           <span>{item.name}</span>
           <kbd className={`font-sans text-xs ${item.enabled ? "text-gh-gray" : "text-gh-line"}`}>{item.keys}</kbd>
+        </button>
+      ))}
+      {letters.length > 0 && <div className="my-1 border-t border-gh-line" role="separator" />}
+      {letters.map((item) => (
+        <button
+          key={item.side}
+          role="menuitemcheckbox"
+          aria-checked={item.checked}
+          tabIndex={-1}
+          onClick={() => {
+            close();
+            runLetterMenu(item.side, target);
+          }}
+          className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none"
+        >
+          <span>{item.name}</span>
+          {/* (ticked where all its letters are so, as the words' own menu ticks: the keys shown otherwise) */}
+          {item.checked ? <CheckIcon aria-label="Chosen" className="h-4 w-4 text-gh-gray" /> : <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>}
         </button>
       ))}
       {((take && found.length > 0) || (takeOutput && output != null)) && target.text && (
