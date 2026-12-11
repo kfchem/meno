@@ -21,7 +21,7 @@
  * list's lines go on, and in or out a level (docs/EDITOR-2D.md,
  * *Text*).
  */
-import { captionPlaceAt, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
+import { captionPlaceAt, faceOf, listItem, marksOf, restyled, stylesOf, toggled, type CaptionPlaces, type Restyle, type WordsMark, type WordsStyle } from "../../../../lib/chem/captions";
 import { applyEdit, caretAt, isCaret, letterStep, lineAround, Lines, mapThrough, paragraphStep, selected, selFrom, selTo, wordAround, wordStep, type Edit, type Sel } from "../../../../lib/text/editing";
 import type { Command, Unit } from "../../../../lib/text/keys";
 import { typedChanges, wordEnded, type Change } from "../../../../lib/text/smartWords";
@@ -96,6 +96,8 @@ export class WordsEditor implements FieldHost {
   styles: (WordsStyle | undefined)[];
   /** How what is typed next at the caret is set, as just asked for there - none once the caret moves. */
   pending: WordsStyle | null = null;
+  /** The typeface the words are set in as a whole - their own, or the drawing's: what a letter of none of its own shows in. */
+  face = "";
 
   constructor(text: string, marks?: readonly WordsMark[]) {
     this.lines = new Lines(text);
@@ -226,6 +228,54 @@ export class WordsEditor implements FieldHost {
     this.redone = [];
     this.lastTyped = null;
     this.styles = this.styles.map((s, i) => (i >= from && i < to ? restyled(s, r) : s));
+    this.moved(this.sel, true);
+  }
+
+  /**
+   * The letters a typeface chosen from the menu sets, from and to: what is
+   * selected, or, nothing selected, all of them - none, there being none:
+   * then what is typed next.
+   */
+  private faceRange(): [number, number] {
+    const from = selFrom(this.sel);
+    const to = selTo(this.sel);
+    return from < to ? [from, to] : [0, this.text.length];
+  }
+
+  /**
+   * The typeface the letters the menu sets (`faceRange`) show in - each its
+   * own, or the words' - or null where they show in more than one. A line's
+   * end shows in none. There being no letters, what is typed next.
+   */
+  menuFace(): string | null {
+    const [from, to] = this.faceRange();
+    if (from === to) return this.pending?.font ?? this.face;
+    const shown: (WordsStyle | undefined)[] = [];
+    for (let i = from; i < to; i++) if (this.text[i] !== "\n") shown.push(this.styles[i]);
+    return shown.length ? faceOf(shown, this.face) : this.face;
+  }
+
+  /**
+   * The letters the menu sets (`faceRange`) set in `family` - a step of its
+   * own to undo; none where they are already. In the words' own typeface,
+   * in none of their own. There being no letters, what is typed next.
+   */
+  setFace(family: string): void {
+    const font = family === this.face ? null : family;
+    const [from, to] = this.faceRange();
+    if (from === to) {
+      this.pending = restyled(this.pending ?? undefined, { font }) ?? {};
+      this.stirred = performance.now();
+      this.onChange();
+      return;
+    }
+    const was = this.styles;
+    const next = was.map((s, i) => (i >= from && i < to ? restyled(s, { font }) : s));
+    if (next.every((s, i) => (s?.font ?? null) === (was[i]?.font ?? null))) return;
+    this.undone.push(this.asNow());
+    this.redone = [];
+    this.lastTyped = null;
+    this.styles = next;
     this.moved(this.sel, true);
   }
 

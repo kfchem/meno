@@ -477,7 +477,10 @@ Taken on 2026-10-04:
   Paste on a Markdown text read (`textMenu`, TextEditor). Where nothing is
   selected, the caret goes where the right-click was first. The words keep
   the keys while it is open: Escape closes it alone, and a press elsewhere
-  only closes it.
+  only closes it. On words being written on the page, *Typeface* besides
+  (the maintainer, 2026-12-11): pointed at, a list beside the menu of the
+  typefaces to set what is selected - or, nothing selected, all of them -
+  in, scrolled in place (docs/EDITOR-2D.md, *Text*).
 - **Closing the last tab quits Meno.**
 
 Taken on 2026-10-07:

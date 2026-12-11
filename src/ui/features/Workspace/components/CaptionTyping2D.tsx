@@ -33,7 +33,11 @@
 import * as THREE from "three";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marksOf, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet } from "../../../../lib/chem/captions";
+import { CAPTION_LINE, captionPlace, captionPlaces, captionSet, keptWords, marksOf, oneFace, WORDS_STEPS, wordsFontPx, wordsLabelSet, wordsLineEms, wordsSet } from "../../../../lib/chem/captions";
+import { LABEL_TYPEFACES } from "../../../../lib/chem/styleFields";
+import { typefaceRead } from "../../../fonts/typefaces";
+import { faceFor } from "../utils/wordsFont";
+import type { TextTypeface } from "../../TextEditor/textMenu";
 import { IS_MAC, plusOrEquals } from "../../../../lib/doc/shortcuts";
 import { fontStack, labelSetOf, sameTexts, type TextItem } from "../../../../lib/chem/layout2d";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -102,6 +106,9 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
   // (in their own typeface, their lines as far apart as their own spacing - or the labels' and single)
   const ownSet = useMemo(() => wordsLabelSet(caption ?? {}, set), [caption, set]);
   const lineEms = wordsLineEms(caption ?? {});
+  // (the typeface they are set in as a whole, and the drawing's: what letters of none of their own show in, and what is none of the words' own)
+  const drawing = set.fontFamily ?? "Arial";
+  ed.face = ownSet.fontFamily ?? drawing;
   // (a box given a width, not over an arrow, keeps its top as it grows: where its top was as it opened)
   const [top] = useState(() => (caption?.width && caption.arrow == null ? caption.y + wordsSet(caption, opts, labelSetOf(opts)).halfH : null));
   const cam = camera as THREE.OrthographicCamera;
@@ -170,12 +177,16 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     // (without the spaces hung at its lines' ends - nothing drawn moves - nor blank lines around it; the letters' marks with what is kept)
     const words = keptWords(ed.text, ed.styles);
     const text = words.text;
-    const kept = marksOf(words.styles);
+    // (every letter set in one typeface of their own: the words' own instead, as one chosen for them all is - none, the drawing's)
+    const one = oneFace(text, words.styles);
+    const face = one ? faceFor(one.font, drawing) : undefined;
+    const kept = marksOf(one ? one.styles : words.styles);
+    const keptSet = one ? wordsLabelSet({ font: face ?? undefined }, set) : ownSet;
     // (the caption they are now - none, new ones let go or any written away)
     let still: number | null = edit.id;
     if (keep) {
       const half = (t: string) => {
-        const r = captionSet(t, 0, 0, fs, ownSet, caption?.width, caption?.align, kept, lineEms);
+        const r = captionSet(t, 0, 0, fs, keptSet, caption?.width, caption?.align, kept, lineEms);
         return { w: r.halfW, h: r.halfH };
       };
       const others = s.captions
@@ -193,17 +204,17 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
             : captionPlace(edit.at, half(text), edit.of ? [] : arrowsBeside(s, opts, set, edit.id), opts.fontPx, others);
           // (typed at a new arrow, its words; typed where an arrow with none sets its words, that arrow's: `branchTyped`)
           const branch = edit.of || placed.arrow != null ? null : branchTyped(s.cycles, s.captions, edit.branch, placed, half(text));
-          still = s.addCaption(text, placed.x, placed.y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
+          still = s.addCaption(text, placed.x, placed.y, placed.arrow, undefined, undefined, undefined, { size: own, marks: kept, ...(face ? { font: face } : {}), ...(edit.of ? { of: edit.of } : branch ? { branch } : {}) });
         }
       } else if (!text.trim()) {
         s.removeCaption(edit.id);
         still = null;
-      } else if (caption && (text !== caption.text || !sameMarks || own !== caption.size)) {
+      } else if (caption && (text !== caption.text || !sameMarks || own !== caption.size || (face !== undefined && face !== (caption.font ?? null)))) {
         // (over an arrow: kept clear of it as it grows or shrinks; a box, its top where it was)
         const arrow = caption.arrow != null ? arrowsBeside(s, opts, set, edit.id).find((a) => a.id === caption.arrow) : undefined;
         const placed = arrow ? captionPlace({ x: caption.x, y: caption.y }, half(text), [arrow], opts.fontPx, others) : null;
         const y = tied ? writtenPlace(tied, half(text)) : byArrow ? byArrow(half(text)) : top != null ? { y: top - half(text).h } : {};
-        s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
+        s.updateCaption(edit.id, { text, marks: kept, size: own ?? null, ...(face !== undefined ? { font: face } : {}), ...(placed ? { x: placed.x, y: placed.y, arrow: placed.arrow ?? null } : y) });
       }
     }
     s.leaveCaptionEdit(n, still);
@@ -295,9 +306,17 @@ function Writing({ edit, caption, left = false }: { edit: Edit; caption?: Captio
     return () => window.clearTimeout(t);
   }, [left, n, store]);
 
+  // (the typeface of what is selected - or of all of them - in their menu: set in another once its letters are read, not drawn first in some other)
+  const typeface = useRef<TextTypeface | null>(null);
+  typeface.current = {
+    now: () => ed.menuFace(),
+    suggested: [drawing, ed.face, ...LABEL_TYPEFACES],
+    set: (family) => void typefaceRead(family).then(() => ed.setFace(family)),
+  };
+
   // drawn again as the words change and the view moves; a press among them theirs
   const caretRef = useWriting(ed, field, () => setTick((t) => t + 1));
-  usePressAmong({ ed, field, among, world, seed: edit.press, off: left });
+  usePressAmong({ ed, field, among, world, seed: edit.press, off: left, typeface });
 
   // (lit as they open, and no longer as they are kept or let go)
   const light = useRef<THREE.MeshBasicMaterial>(null);
