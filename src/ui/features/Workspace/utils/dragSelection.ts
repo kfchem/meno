@@ -6,6 +6,7 @@ import { shapePlace } from "../document";
 import { strokeMoved } from "../../../../lib/chem/ink";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
+import { atomsTaken } from "./selection";
 
 type Pt = { x: number; y: number };
 
@@ -47,7 +48,8 @@ export function dragSelection(
   const cycles = st.cycles.filter((c) => st.selCycles.has(c.id));
   const things = cycles.length ? cycleThings(st.model, st.captions, styleOf(st.docStyle), cycles) : [];
   const onCycles = cycles.map((c) => carriedByCycle(c, things));
-  const takenAtoms = new Set([...st.sel.atoms, ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
+  // (a bond selected takes its two atoms: utils/selection `atomsTaken`)
+  const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
   const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)

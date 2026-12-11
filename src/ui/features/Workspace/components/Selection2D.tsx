@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
-import { arrowsIn, inBox, inLasso, marksAtOf, molecules3dIn, turnStops, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
+import { arrowsIn, atomsTaken, inBox, inLasso, marksAtOf, molecules3dIn, turnStops, turned, turnedArrows, turnedBy, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -316,11 +316,13 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const atoms = model.atoms.filter((a) => wanted.has(a.id)).map((a) => ({ ...a, x: at.get(a.id)?.x ?? a.x, y: at.get(a.id)?.y ?? a.y }));
     return { atoms, bonds };
   }, [model, drawn.atoms, sel.atoms, sel.bonds]);
+  // (the atoms a turn takes: those selected, and the two ends of each bond selected - utils/selection `atomsTaken`)
+  const taken = useMemo(() => atomsTaken(shownModel, sel), [shownModel, sel]);
   const extent = useMemo(
-    () => held ?? selectionExtent(shownModel, sel.atoms, molecules3d, sel3d, turns3d, frames3d, style3d, eyeOf(camera)?.z, picked),
-    [held, shownModel, sel.atoms, molecules3d, sel3d, turns3d, frames3d, style3d, camera, picked],
+    () => held ?? selectionExtent(shownModel, taken, molecules3d, sel3d, turns3d, frames3d, style3d, eyeOf(camera)?.z, picked),
+    [held, shownModel, taken, molecules3d, sel3d, turns3d, frames3d, style3d, camera, picked],
   );
-  const turnable = extent != null && (sel.atoms.size > 1 || sel3d.size > 0 || picked.length > 0);
+  const turnable = extent != null && (taken.size > 1 || sel3d.size > 0 || picked.length > 0);
   const handleAt = turnable ? handleOf(extent!) : null;
   // (where it stands: by the selection, but kept inside what is seen of the page - never under the tab bar or the column)
   const handleKept = (at: { x: number; y: number }, zoom?: number) => {
@@ -339,17 +341,18 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const st = store.getState();
     const molecules = st.molecules3d.filter((m) => st.sel3d.has(m.id));
     const pics = st.pictures.filter((p) => st.selPictures.has(p.id));
+    const turning = atomsTaken(st.model, st.sel);
     // molecules alone, or with Shift: turned in 3D, as a drag on one turns it
-    if (molecules.length && (e.shiftKey || (!st.sel.atoms.size && !pics.length))) {
+    if (molecules.length && (e.shiftKey || (!turning.size && !pics.length))) {
       turnInSpace(e, molecules, e.shiftKey);
       return;
     }
-    const about = selectionExtent(st.model, st.sel.atoms, st.molecules3d, st.sel3d, st.turns3d, st.frames3d, style3dOf(store.getState()), eyeOf(camera)?.z, pics)?.mid;
+    const about = selectionExtent(st.model, turning, st.molecules3d, st.sel3d, st.turns3d, st.frames3d, style3dOf(store.getState()), eyeOf(camera)?.z, pics)?.mid;
     if (!about) return;
-    const from = st.model.atoms.filter((a) => st.sel.atoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
+    const from = st.model.atoms.filter((a) => turning.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
     // (marks put by hand turned with it: from where they were as the turn began)
     const model0 = st.model;
-    const marksAt = (angle: number) => marksAtOf(model0, st.sel.atoms, turnedBy(angle));
+    const marksAt = (angle: number) => marksAtOf(model0, turning, turnedBy(angle));
     // (pictures carried round, and turned as far; texts' sheets and PDFs carried round by their middles, upright)
     const picturesAt = (angle: number) => turned(pics, about, angle).map((q, i) => ({ ...q, turn: (pics[i].turn ?? 0) + angle }));
     const sheets = st.texts.flatMap((t) => {
@@ -370,7 +373,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const cycles = st.cycles.filter((c) => st.selCycles.has(c.id));
     const cyclesAt = (angle: number) => cycles.map((c) => ({ id: c.id, ccw: c.ccw, ...cycleTurned(c, about, angle) }));
     // (the arrows, "+" signs and words among it, and those selected for themselves, carried round too - the words' places, their letters upright - as a drag takes them)
-    const among = selectionScheme(st);
+    const among = selectionScheme(st, turning);
     const words = among.captions;
     // (and the words over an arrow carried that are not in it themselves left where they stand: an arrow and its words are two things)
     const left = wordsLeft(st.captions, among.arrows, words);
@@ -380,9 +383,9 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const a0 = Math.atan2(p0.y - about.y, p0.x - about.x);
     const gesture = `turn-${performance.now()}`;
     // (a ring in perspective with no depth: its depth stored as the turn begins, so the turn keeps the compound - chem/depthHeld)
-    if (st.sel.atoms.size) store.getState().holdRecognisedDepth(st.sel.atoms, gesture);
+    if (turning.size) store.getState().holdRecognisedDepth(turning, gesture);
     // (the steps are the drawing's own: from the direction of a bond of it; and it stops where any bond of it stands upright or level)
-    const stops = turnStops(st.model, st.sel.atoms);
+    const stops = turnStops(st.model, turning);
     let pause: number | null = null;
     let frame: number | null = null;
     let last = p0;
@@ -489,7 +492,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const from = molecules.map(turningOf(st.turns3d, style3dOf(store.getState())));
     const turnsBefore = Object.fromEntries(molecules.map((m) => [m.id, st.turns3d[m.id]]));
     const inPlace = each || from.length === 1;
-    const place = selectionExtent(st.model, st.sel.atoms, st.molecules3d, st.sel3d, st.turns3d, st.frames3d, style3dOf(store.getState()), eyeOf(camera)?.z);
+    const place = selectionExtent(st.model, atomsTaken(st.model, st.sel), st.molecules3d, st.sel3d, st.turns3d, st.frames3d, style3dOf(store.getState()), eyeOf(camera)?.z);
     if (!place) return;
     const about = place.mid;
     let went = false;

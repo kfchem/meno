@@ -90,7 +90,7 @@ export function useClipboardActions(
   // selected, or with nothing selected the one under the pointer - as they
   // are shown; and those molecules' ids, for a cut.
   // (`only`: one molecule in 3D, alone - what its own menu was opened on)
-  const part = useCallback((only?: number): { part: Drawn; ids3d: number[] } | null => {
+  const part = useCallback((only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null => {
     return partTaken(store.getState(), only);
   }, [store]);
 
@@ -159,7 +159,8 @@ export function useClipboardActions(
     if (!(await copy(only))) return;
     // what was copied is what goes: the selection, or the structure, and
     // the arrows and pluses that went with it, and the molecules in 3D
-    const left = store.getState().deleteDrawn(taken.part, taken.ids3d);
+    // (a bond selected alone goes alone, as Delete takes it: its two atoms, copied with it, stay - utils/partTaken `cut`)
+    const left = store.getState().deleteDrawn(taken.cut ?? taken.part, taken.ids3d);
     // (a set that holds its molecules itself, on no page, which the copy does not carry: left where it was, and said)
     if (left) onError(leftByCut(left));
   }, [busy, part, copy, store, onError]);

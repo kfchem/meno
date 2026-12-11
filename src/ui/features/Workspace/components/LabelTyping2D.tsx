@@ -92,7 +92,7 @@ export default function LabelTyping2D() {
       const t = e.target as HTMLElement | null;
       if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.dataset.textField != null)) return;
       const s = store.getState();
-      if (!s.sel.atoms.size && hoveredAtom == null) return;
+      if (!s.sel.atoms.size && !s.sel.bonds.size && hoveredAtom == null) return;
       const ch = labelKey(e);
       if (!ch) return;
       // (the pointer where it is on the page: which of the selected atoms takes the caret - utils/labelTyping `labelBegunOn`)
