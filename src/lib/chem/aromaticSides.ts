@@ -154,8 +154,9 @@ export function aromaticRingSides(
 /**
  * For every double bond in a ring, the ring its second line goes into: an
  * aromatic ring's as `aromaticRingSides` has it, and any other inside the
- * smallest ring it is in - between two as small, the one with more double
- * bonds of its own. A ring's double bond is drawn inside the ring, however
+ * ring it is in - one shared by rings (a fusion bond), the ring with more
+ * other double bonds; between rings with as many, a six-membered one, then
+ * the smaller (IUPAC 2008, GR-1.10.4). A ring's double bond is drawn inside the ring, however
  * the atoms round it happen to lie: a bridged system's bond, taxol's, is
  * not left outside it by the bonds of the bridge.
  */
@@ -189,10 +190,12 @@ export function ringSides(
     if (b.order !== 2 || out.has(e)) return;
     let best = -1;
     (ringsOf.get(e) ?? []).forEach((r) => {
+      // (more double bonds of its own first; then a six-membered ring; then the smaller)
+      const six = (k: number) => (rings[k].length === 6 ? 1 : 0);
       if (
         best < 0 ||
-        rings[r].length < rings[best].length ||
-        (rings[r].length === rings[best].length && doublesIn[r] > doublesIn[best])
+        doublesIn[r] > doublesIn[best] ||
+        (doublesIn[r] === doublesIn[best] && (six(r) > six(best) || (six(r) === six(best) && rings[r].length < rings[best].length)))
       ) {
         best = r;
       }
