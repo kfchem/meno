@@ -56,10 +56,10 @@ export type CardBlock =
   | { kind: "tool"; text: string; failed: boolean }
   | { kind: "note"; text: string }
   /** The changes waiting; `notes`, what is to be said of them in the attention colour - the steps they make run again, why Discard left them. */
-  | { kind: "changes"; notes?: string[] };
+  | { kind: "changes"; said?: string; notes?: string[] };
 
 /** What else the card says besides what was said: that the model is working, and that it changed the page, its changes waiting to be kept or discarded. */
-export type CardState = { running?: boolean; heard?: string; changed?: boolean; notes?: string[] };
+export type CardState = { running?: boolean; heard?: string; changed?: boolean; changes?: string; notes?: string[] };
 
 /** How much of a reply coming in a card shows, at most, in characters: its latest - the whole of it once it has come. */
 export const HEARD_SHOWN = 4000;
@@ -153,7 +153,7 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
   // (a reply coming in: its words so far, as it will be laid once whole - then that it is working)
   if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard)));
   if (state.running) blocks.push({ kind: "note", text: "Talking…" });
-  if (state.changed) blocks.push({ kind: "changes", ...(state.notes?.length ? { notes: state.notes } : {}) });
+  if (state.changed) blocks.push({ kind: "changes", ...(state.changes ? { said: state.changes } : {}), ...(state.notes?.length ? { notes: state.notes } : {}) });
   return blocks;
 }
 
@@ -174,7 +174,7 @@ const TEXT_TONE = { reply: COLORS.ink, tool: COLORS.quiet, failed: COLORS.attent
 /** Spans as runs of one colour, code in Plex Mono. */
 const runsOf = (spans: readonly Span[], color: string): Run[] => spans.map((s) => ({ text: s.text, color, ...(s.code ? { mono: true as const } : {}) }));
 
-/** The changes bar's words, and its chips: Keep, then Discard. */
+/** The changes bar's words where nothing counts what they did (conversation/changesSaid `changesCounted`), and its chips: Keep, then Discard. */
 export const CHANGED_SAID = "It changed the page, as one undo step.";
 export const CHIPS = [
   { key: "keep", text: "Keep" },
@@ -227,7 +227,7 @@ export function cardLayout(blocks: readonly CardBlock[], widthPx: number = CARD.
       wrapped.forEach((l, k) => put(l.runs, CARD.side, y + k * CARD.quietLine, CARD.quietSize, CARD.quietLine, l.width));
       y += wrapped.length * CARD.quietLine;
     } else {
-      const wrapped = wrapRuns([{ text: CHANGED_SAID, color: COLORS.ink }], CARD.quietSize, inner);
+      const wrapped = wrapRuns([{ text: b.said ?? CHANGED_SAID, color: COLORS.ink }], CARD.quietSize, inner);
       wrapped.forEach((l, k) => put(l.runs, CARD.side, y + k * CARD.quietLine, CARD.quietSize, CARD.quietLine, l.width));
       y += wrapped.length * CARD.quietLine + CARD.chip.gap;
       let x = CARD.side;

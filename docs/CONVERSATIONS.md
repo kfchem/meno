@@ -176,7 +176,7 @@ or drawing rule of its own.
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
 | `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire` |
-| `change` | propose | `set` |
+| `change` | propose | `set`, `delete`, `move`, `turn` |
 
 A thing only the person does is refused as that - *Running is the person's
 click: ask them to run it* - never as a tool Meno does not have, where the
@@ -187,6 +187,7 @@ model could ask the person instead.
   what it is.
 - `read`: one thing in full.
   - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write.
+  - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies.
   - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
   - A set: its rows that lie in scope, by name.
@@ -208,6 +209,7 @@ model could ask the person instead.
 
 **To change**
 - Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
+- Delete atoms, bonds, structures, reaction arrows, "+" signs, words and arrows between atoms (`change`'s `delete`); move structures or atoms (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
   - A step's kind is changed only among those its doer fills.
@@ -677,6 +679,89 @@ is lit; the card shows *Keep* and *Discard*. *Discard* (or undo) brings
 the plain bond back. Asked for the alkene saturated, it makes `bond:10`
 single, and says the C=C is gone; asked for it back, it makes it double,
 and says it reads E, as it is drawn.
+
+### To delete, move and turn
+
+`change`'s `delete`, `move` and `turn` (`conversation/deleteMoveTurn`) act
+on what lies in the frame, named as `list` and `read` name it, each through
+the call the person's own key, drag or menu ends in - with nothing else
+selected, and the person's selection never touched. Each is in the turn's
+one change set.
+
+- **Delete**, `{"command": "delete", "ids": ["atom:3", "arrow:2"]}`: atoms,
+  bonds and whole structures of a drawing, reaction arrows, "+" signs,
+  words, and arrows between atoms or electron arrows (`relation:5`), as the
+  Delete key takes them. The page's own rules go on as for the person:
+  - a carbon left with no bond goes too (`alsoDeleted`);
+  - an arrow between atoms or an electron arrow whose end goes, goes with
+    it, in the same change set;
+  - a structure's words and its compound number go with it; where part of
+    it is left, they stay, on another of its atoms (`retied`);
+  - a reaction arrow deleted leaves its words standing; an arrow between
+    atoms deleted leaves its atoms.
+  Its answer names what it took (`deleted`), what went with it (`removed`:
+  each arrow by its name, kind and ends; words and numbers by their name,
+  their words and what they were tied to), what is left of each structure
+  it took from by its name now - one whose naming atom went renamed, one
+  split each piece (`left`) - and what reads otherwise in what is left. A
+  relation or words reaching outside the frame are said to have gone, and
+  nothing of the outside named. A deleted name is never given again.
+- **Move**, `{"command": "move", "ids": ["structure:12"], "by": {"x": 4,
+  "y": 0}}`: structures, atoms or bonds moved together by how far, as a
+  drag moves them selected - or atoms each put at its own place,
+  `{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}`, as
+  `read` gives places. To place things, never to tidy a structure: that is
+  Clean-up's, the person's. A structure's words and number go with it, and
+  arrows between atoms are laid again. Its answer says what reads otherwise
+  now: a centre a substituent was moved across reads the other way
+  (`centres`: C2 now S), a drawn H the other of its pair (`hydrogens`).
+- **Turn**, `{"command": "turn", "id": "structure:12", "angle": 90}`: one
+  structure, named by itself or any of its atoms, turned about its middle
+  by an angle in degrees, anticlockwise as the page is seen, as its turn
+  handle turns it - or turned over, `"over": "left to right"` or `"top to
+  bottom"`, as the menu's *Turn over* does. Every configuration is kept, R
+  and S, E and Z, which H a drawn H is; an arrow between atoms goes along,
+  turned over with it, its side mirrored.
+- **Refused in plain words**, and nothing changed: a name not in the frame
+  ("There is no such object" - the model told which); the H's of a label
+  (`atom:12/h`), written anew by `set` instead; a part of a drawing that is
+  no thing (a ring, a gap); a kind of thing not deleted or moved from here
+  (a molecule in 3D, a picture, a text, a PDF, a set, a step - the
+  person's); a move or a turn that would reach outside the frame or under
+  its card (the model told the room there is); one that would not move or
+  turn anything. The card says the first sentence only: no name, no form.
+
+### Keep and Discard
+
+What a turn changed waits for the chemist, shown on the page and counted
+on its card:
+
+- **Lit.** What a command changed or put - a bond and its atoms set anew, a
+  structure put, moved or turned - is lit under the drawing in the
+  selection's shade as it is made (docs/LOOK.md, *Highlights*), eased in.
+- **Deleted, drawn faint.** What it deleted - atoms, bonds and their
+  labels, reaction arrows, "+" signs, words, arrows between atoms - stays
+  drawn where it stood, faint, eased from as it stood to faint as it goes
+  (`components/ConversationGone2D`). Nothing of it is taken hold of.
+- **Counted in words.** The card's waiting line counts what the turn did by
+  what each thing is, never by name, never by how it was made: *Removed 3
+  atoms and an arrow between atoms*, *Moved a structure*, *Turned a
+  structure over*, *Changed an atom and a bond* - then *as one undo step*
+  (`changesSaid.ts` `changesCounted`, from the page before the turn's first
+  change and after its last).
+- *Keep* lets the light and the faint drawing go, eased out; *Discard*
+  takes every change back - each thing deleted back by its own name, an
+  arrow between atoms with it - and they go with it. Kept, one undo does the
+  same. Talking, lit and drawn faint are the view's, never saved.
+
+How it is used: the chemist asks, in a frame round cyclohexane with two
+H's drawn and an arrow between them, for one H to go. The conversation
+deletes `atom:13`; the H and the arrow stay drawn, faint, and the card says
+*Removed an atom and an arrow between atoms, as one undo step*, with *Keep*
+and *Discard*. *Keep* lets the faint drawing fade; *Discard* brings the H
+and the arrow back as they were, by the same names. Asked for the
+structure turned a quarter turn, it turns it, lit, and says nothing reads
+otherwise: C2 is R as before.
 
 ### A turn (2026-11-05)
 

@@ -40,6 +40,10 @@ import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks
 import { labelTextOf } from "../utils/labelTyping";
 import { indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, structureHolding, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
+import { linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
+import { refPageOf } from "../utils/relations";
+import { drawnHydrogenEnds } from "../utils/links";
+import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
 
 /** A tool's answer: what it found, or why not, in plain words. */
 export type ToolAnswer = { ok: true; value: unknown } | { ok: false; why: string };
@@ -127,7 +131,7 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
  * in the order it writes them and what of the drawing it does not write.
  */
-export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[]) {
+export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[], s?: InScope) {
   const drawn = structureModel(d, ids);
   const written = drawnWritten(drawn);
   const opts = editorLayoutOptions(styleOf(d.style));
@@ -190,6 +194,45 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
       };
     }),
     ...(notInSmiles.length ? { notInSmiles } : {}),
+    ...relationsRead(d, s, ids, drawn),
+  };
+}
+
+/** A relation's kind, in the page's own words. */
+export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link: "arrow between atoms", electrons: "electron arrow" };
+
+/** Which ends of an arrow between atoms have a head, in words: none where both do, as an arrow between atoms is first drawn. */
+function headsSaid(r: Relation): { heads?: string } {
+  if (r.kind !== "link") return {};
+  const [first, second] = linkHeads(r);
+  return first && second ? {} : { heads: first ? "at its first end only" : second ? "at its second end only" : "none" };
+}
+
+/**
+ * The relations a structure's atoms are an end of (docs/CONVERSATIONS.md, *What read gives*), where the scope `s` sees them - each
+ * of whose ends lies in a structure in scope: one with an end outside is not given, and nothing of the outside atom is said. Each by
+ * its name, its kind in the page's words, its two ends by name, which ends of an arrow between atoms have a head, and - for a drawn H
+ * an arrow between atoms ends on - which of the two H's on its atom it is, where Meno's CIP says so (chem/hydrogensSaid), as the
+ * arrow's tip on the page says it. None given without a scope.
+ */
+function relationsRead(d: WorkspaceDocument, s: InScope | undefined, ids: readonly number[], drawn: Model): { relations?: unknown[] } {
+  if (!s || !d.relations?.length) return {};
+  const mine = new Set(ids);
+  const page = refPageOf(d.model);
+  const seen = (r: Relation) => {
+    const on = relationAtoms(r, page);
+    return !!on && on.some((a) => mine.has(a)) && on.every((a) => structureHolding(s, a) !== undefined);
+  };
+  const relations = d.relations.filter(seen);
+  if (!relations.length) return {};
+  const hs = drawnHydrogenEnds(relations, drawn.atoms);
+  const jobs = hs.length ? hydrogenJobsOf(drawn, hs) : [];
+  const said = jobs.length ? hydrogensSaidFrom(jobs, jobs.map((j) => cipAnswersOf(j.job))) : new Map<number, string>();
+  return {
+    relations: relations.map((r) => {
+      const which = r.kind !== "link" ? [] : r.ends.flatMap((e) => ("atom" in e && !e.h && said.has(e.atom) ? [[refText({ atom: e.atom }), said.get(e.atom)!] as const] : []));
+      return { ref: refText({ thing: "relation", id: r.id }), kind: RELATION_KIND[r.kind], ends: r.ends.map(refText), ...headsSaid(r), ...(which.length ? { which: Object.fromEntries(which) } : {}) };
+    }),
   };
 }
 
@@ -222,7 +265,7 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
   const ref = refText({ thing: kind, id });
   switch (kind) {
     case "structure":
-      return structureRead(d, id, s.structureAtoms.get(id)!);
+      return structureRead(d, id, s.structureAtoms.get(id)!, s);
     case "molecule": {
       const m = d.molecules3d!.find((x) => x.id === id)!;
       const whole = m.atoms.length <= ATOMS_MOST;

@@ -1,0 +1,201 @@
+import * as THREE from "three";
+import { Suspense, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { wordsSet } from "../../../../lib/chem/captions";
+import { labelSetOf } from "../../../../lib/chem/layout2d";
+import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { linkOutlines, pushMeasures, pushOutlines } from "../../../../lib/chem/pushArrow";
+import { schemePieces } from "../../../../lib/chem/reactionScheme";
+import { linkHeads, relationAtoms } from "../../../../lib/chem/relation";
+import { linkMeasures } from "../../../../lib/chem/relationArrow";
+import { DURATION, EASE, EASE_LEAVE, eased } from "../../../theme/motion";
+import type { Gone } from "../conversation/changesSaid";
+import { layoutAtomOf, layoutBonds } from "../layoutOptions";
+import { useEditor } from "../store";
+import { useDrawingStyle } from "../useDrawingStyle";
+import { linkShapes } from "../utils/links";
+import { pushShapes } from "../utils/pushes";
+import { refPageOf } from "../utils/relations";
+import { Bonds2D } from "./Bonds2D";
+import { DrawnLayoutContext, useDrawnLayout } from "./drawnLayoutContext";
+import JoinCaps2D from "./JoinCaps2D";
+import { fadeLetters } from "./labelFade";
+import { Texts2D, WholeTexts2D } from "./Labels2D";
+import Wedges2D from "./Wedges2D";
+
+/** How strongly what a conversation deleted is drawn while it waits: faint against what stands, never mistaken for it. */
+export const FAINT = 0.28;
+
+/** Under the drawing, over the light of what a conversation changed (ConversationLit2D). */
+const FAINT_DEPTH = -0.02;
+
+/** A conversation's gone part, drawn: what it is; since when it came; whether it is going, and since when. */
+type Shown = { gone: Gone; came: number; out?: number };
+
+/**
+ * What a conversation deleted, drawn faint where it stood - its atoms, bonds and labels, its arrows, "+" signs, words and arrows between
+ * atoms - till its changes are kept or discarded (docs/CONVERSATIONS.md, *Keep and Discard*): eased from as it stood to faint as it goes,
+ * and out of view once kept. Discarded, it is back on the page, and this goes with it. What the person put back since - an undo - is not
+ * drawn twice. Nothing of it is taken hold of: a picture only.
+ */
+export default function ConversationGone2D() {
+  const talking = useEditor((s) => s.talking);
+  const model = useEditor((s) => s.model);
+  const relations = useEditor((s) => s.relations);
+  const arrows = useEditor((s) => s.arrows);
+  const pluses = useEditor((s) => s.pluses);
+  const captions = useEditor((s) => s.captions);
+  const shown = useRef(new Map<number, Shown>());
+  const now = performance.now();
+  // (each conversation's: come as it deletes, kept a while as it goes once kept or discarded)
+  const list = shown.current;
+  for (const [key, t] of Object.entries(talking)) {
+    const id = Number(key);
+    const had = list.get(id);
+    if (t?.gone) list.set(id, had && had.out == null ? (had.gone === t.gone ? had : { ...had, gone: t.gone }) : { gone: t.gone, came: now });
+  }
+  for (const [id, s] of list) if (!talking[id]?.gone && s.out == null) list.set(id, { ...s, out: now });
+  for (const [id, s] of list) if (s.out != null && now - s.out > DURATION.base * 1000) list.delete(id);
+  // (what of it is still gone from the page: what came back - an undo, Discard - is the page's to draw)
+  const still = useMemo(() => {
+    const has = <T extends { id: number }>(xs: readonly T[] | undefined) => new Set((xs ?? []).map((x) => x.id));
+    return { atoms: has(model.atoms), bonds: has(model.bonds), relations: has(relations), arrows: has(arrows), pluses: has(pluses), captions: has(captions) };
+  }, [model, relations, arrows, pluses, captions]);
+  return (
+    <>
+      {[...list].map(([id, s]) => (
+        <GonePart key={`${id}-${s.came}`} shown={s} still={still} />
+      ))}
+    </>
+  );
+}
+
+type Still = { atoms: Set<number>; bonds: Set<number>; relations: Set<number>; arrows: Set<number>; pluses: Set<number>; captions: Set<number> };
+
+/** One conversation's gone part, laid as it stood - each label as the whole structure drew it - and drawn faint. */
+function GonePart({ shown, still }: { shown: Shown; still: Still }) {
+  const { opts, laidAt } = useDrawnLayout();
+  const style = useDrawingStyle();
+  const invalidate = useThree((s) => s.invalidate);
+  const { gone } = shown;
+  // (what of it is still gone, by id: laid again only as that changes - not as the page does)
+  const leftNow = {
+    atoms: gone.atoms.filter((a) => !still.atoms.has(a)),
+    bonds: gone.bonds.filter((b) => !still.bonds.has(b)),
+    relations: gone.relations.filter((r) => !still.relations.has(r)),
+    arrows: gone.arrows.filter((a) => !still.arrows.has(a)),
+    pluses: gone.pluses.filter((p) => !still.pluses.has(p)),
+    captions: gone.captions.filter((c) => !still.captions.has(c)),
+  };
+  const leftKey = JSON.stringify(leftNow);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- leftKey: what is left, the same while it is
+  const left = useMemo(() => leftNow, [leftKey]);
+  const value = useMemo(() => {
+    const was = gone.was;
+    const atoms = new Set(left.atoms);
+    const bonds = new Set(left.bonds);
+    const goneRelations = (was.relations ?? []).filter((r) => left.relations.includes(r.id));
+    // (the structures it took from, whole as they stood: what its labels and its arrows between atoms are laid on)
+    const at = refPageOf(was.model);
+    const ends = new Set([...was.model.bonds.filter((b) => bonds.has(b.id)).flatMap((b) => [b.a, b.b]), ...goneRelations.flatMap((r) => relationAtoms(r, at) ?? [])]);
+    const touched = structureOf(was.model, new Set([...atoms, ...ends]));
+    const wholeAtoms = was.model.atoms.filter((a) => touched.has(a.id)).map((a) => layoutAtomOf(a));
+    const wholeIndex = new Map(wholeAtoms.map((a, i) => [a.id, i]));
+    const wholeBonds = layoutBonds(was.model.bonds.filter((b) => touched.has(b.a) && touched.has(b.b)), wholeIndex);
+    const whole = layoutByStructure(wholeAtoms, wholeBonds, opts, laidAt, structureLayouts());
+    // (what is drawn: the bonds that went, between the atoms they joined)
+    const drawnAtoms = was.model.atoms.filter((a) => atoms.has(a.id) || ends.has(a.id)).map((a) => layoutAtomOf(a));
+    const index = new Map(drawnAtoms.map((a, i) => [a.id, i]));
+    const drawnBonds = layoutBonds(was.model.bonds.filter((b) => bonds.has(b.id)), index);
+    const layout = layoutByStructure(drawnAtoms, drawnBonds, opts, laidAt, structureLayouts());
+    // (the labels of the atoms that went, as the whole drew them; its charges and dots with them)
+    const texts = whole.texts.filter((t) => {
+      const i = t.atom ?? t.markOf;
+      return i != null && atoms.has(wholeAtoms[i]?.id);
+    });
+    // (its arrows and "+" signs, and its arrows between atoms - laid on the whole as they stood)
+    const scheme = schemePieces({ arrows: was.arrows.filter((a) => left.arrows.includes(a.id)), pluses: was.pluses.filter((p) => left.pluses.includes(p.id)) }, style, NOMINAL_BOND_LENGTH);
+    const lm = linkMeasures(style, NOMINAL_BOND_LENGTH);
+    const pm = pushMeasures(style, NOMINAL_BOND_LENGTH);
+    const links = linkShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, lm).map((x) => ({
+      outlines: linkOutlines(x.shape, linkHeads(x.push), x.push.shape?.head === "filled" ? "full" : "open", !!x.push.shape?.dash, lm),
+      color: x.push.color ?? style.linkArrowColor,
+    }));
+    const pushes = pushShapes(goneRelations, wholeAtoms, was.model.bonds, whole, opts, opts.fontPx, pm).map((x) => ({ outlines: pushOutlines(x.shape, !!x.push.shape?.half, pm), color: x.push.color }));
+    const polys = [
+      ...layout.polys,
+      ...scheme.map((p) => ({ points: p.points, ...(p.color ? { color: p.color } : {}) })),
+      ...[...links, ...pushes].flatMap((x) => x.outlines.map((points) => ({ points, ...(x.color ? { color: x.color } : {}) }))),
+    ];
+    // (its words, each set as the page sets it)
+    const set = labelSetOf(opts);
+    const words = (was.captions ?? []).filter((c) => left.captions.includes(c.id)).map((c) => ({ c, items: wordsSet(c, opts, set, { x: 0, y: 0 }).items }));
+    return { drawn: { atoms: drawnAtoms, bonds: drawnBonds, opts, layout: { ...layout, texts, polys }, laidAt }, words };
+  }, [gone, left, opts, laidAt, style]);
+  const group = useRef<THREE.Group>(null!);
+  const level = useRef(1);
+  // (as it went: from as it stood to faint; once kept, out of view from as faint as it was - eased, as all that comes and goes)
+  const leaving = useRef<{ at: number; from: number } | null>(null);
+  useFrame(() => {
+    const now = performance.now();
+    if (shown.out != null && leaving.current?.at !== shown.out) leaving.current = { at: shown.out, from: level.current };
+    const going = leaving.current;
+    const t = Math.min(1, (now - (going ? going.at : shown.came)) / (DURATION.base * 1000));
+    level.current = going ? going.from * (1 - eased(EASE_LEAVE, t)) : 1 + (FAINT - 1) * eased(EASE, t);
+    // (each of its inks as strong as that: the drawing's own thinning of a line kept - components/drawnInk)
+    group.current.traverse((o) => {
+      // (a label drawn one by one, where the renderer batches none: its letters as strong - those batched are told by `opacity`)
+      if ("fillOpacity" in o) return fadeLetters(o, level.current);
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (!m || Array.isArray(m)) return;
+      const was = m.userData.inkWas as { opacity: number; transparent: boolean } | undefined;
+      if (was) {
+        was.opacity = level.current;
+        was.transparent = true;
+      }
+      if (!m.transparent) {
+        m.transparent = true;
+        m.needsUpdate = true;
+      }
+      m.opacity = level.current;
+    });
+    group.current.visible = level.current > 1e-3;
+    if (t < 1) invalidate();
+  });
+  return (
+    <group ref={group} position={[0, 0, FAINT_DEPTH]}>
+      <DrawnLayoutContext.Provider value={value.drawn}>
+        <Bonds2D />
+        <JoinCaps2D />
+        <Wedges2D />
+        <Suspense fallback={null}>
+          <Texts2D texts={value.drawn.layout.texts} fade={false} opacity={level} />
+          {value.words.map(({ c, items }) => (
+            <group key={c.id} position={[c.x, c.y, 0]}>
+              <WholeTexts2D texts={items} family={c.font} opacity={level} />
+            </group>
+          ))}
+        </Suspense>
+      </DrawnLayoutContext.Provider>
+    </group>
+  );
+}
+
+/** The atoms of the structures holding any of `atoms`, whole: bonded one way or another. */
+function structureOf(model: Gone["was"]["model"], atoms: ReadonlySet<number>): Set<number> {
+  const next = new Map<number, number[]>();
+  for (const b of model.bonds) {
+    next.set(b.a, [...(next.get(b.a) ?? []), b.b]);
+    next.set(b.b, [...(next.get(b.b) ?? []), b.a]);
+  }
+  const out = new Set(atoms);
+  const todo = [...atoms];
+  while (todo.length)
+    for (const n of next.get(todo.pop()!) ?? [])
+      if (!out.has(n)) {
+        out.add(n);
+        todo.push(n);
+      }
+  return out;
+}

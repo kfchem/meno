@@ -32,6 +32,8 @@ import { drawnRegular, keepsDoubles, macrocycleKeeping, macrocycleShapes, type R
 import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
+import { acrossOf, acrossOutlines } from "./ringClasses";
+import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
 import { oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
 
@@ -128,8 +130,59 @@ export function ringSystemVariants(mol: Molecule, sys: RingSystem): number {
   // (a metal two chelates or more close at: each way of setting them round it)
   if (!macro.length) return metalHub(mol, rings)?.orders.length ?? 1;
   if (hubOf(mol, rings)) return 1;
+  const across = acrossDrawn(mol, sys);
+  if (across) return across.length;
   return Math.max(...macro.filter((r) => r.length === big).map((r) => macrocycleVariants(mol, r, rings).length));
 }
+
+/**
+ * Two rings of nine or more sharing a path, drawn as one ring and a bridge
+ * across its inside (`acrossOf`): for each of the ring's outlines
+ * (`acrossOutlines`), the ways of laying the bridge inside it on the
+ * lattice, a few of the ring's bonds drawn longer where its inside is too
+ * small (`acrossStretched`) - each the places of the ring's atoms and the
+ * bridge's; the ring's groups pointing in kept clear of everything where
+ * any outline has room for that, else of the bridge alone. Of all the outlines, only those whose ways draw the fewest
+ * bonds longer, the best few (`ACROSS_TRIED`), each with its best few ways
+ * (`BRIDGES_TRIED`). Null where the system is not so drawn: no such pair,
+ * or no outline the bridge can be laid across. Kept for the system.
+ */
+function acrossDrawn(mol: Molecule, sys: RingSystem): Map<number, Point>[][] | null {
+  if (acrossKept.has(sys)) return acrossKept.get(sys)!;
+  const rings = sys.rings.map((i) => mol.rings[i]);
+  const across = acrossOf(mol, rings);
+  const outlines = across && acrossOutlines(mol, across, rings, fixedDoubles(mol, across.ring));
+  const cis = chainCis(mol);
+  // (with the ring's groups pointing in clear of all; where no outline has room for that, clear of the bridge alone)
+  const waysIn = (groupsClear: boolean) => (outlines ?? []).map((shape) => acrossStretched(mol, across!, shape, rings, cis, groupsClear)).filter((w) => w.length);
+  const clear = waysIn(true);
+  const ways = clear.length ? clear : waysIn(false);
+  const fewest = Math.min(...ways.map((w) => w[0].longer.length));
+  const kept = ways
+    .filter((w) => w[0].longer.length === fewest)
+    .sort((p, q) => p[0].cost - q[0].cost)
+    .slice(0, ACROSS_TRIED)
+    .map((w) => w.slice(0, BRIDGES_TRIED).map((way) => way.pos));
+  const found = kept.length ? kept : null;
+  acrossKept.set(sys, found);
+  return found;
+}
+
+/**
+ * Whether a ring system is drawn as one ring and a bridge across its inside (`acrossDrawn`), as `placeRingSystem` draws it. Then
+ * only the ring's bonds chosen for room are drawn longer: nothing set after draws any other bond of its piece longer or shorter, a
+ * group in the way only turned (`untangle`, `roomForHydrogens`).
+ */
+export function drawnAcross(mol: Molecule, sys: RingSystem): boolean {
+  const rings = sys.rings.map((i) => mol.rings[i]);
+  return !hubOf(mol, rings) && acrossDrawn(mol, sys) !== null;
+}
+
+/** How many of a ring's outlines, and how many ways of laying its bridge across each, are each grown, the system that reads best kept (`acrossDrawn`). */
+const ACROSS_TRIED = 3;
+const BRIDGES_TRIED = 3;
+
+const acrossKept = new WeakMap<RingSystem, Map<number, Point>[][] | null>();
 
 /**
  * The shapes a macrocycle is tried in: those offered for its size - or,
@@ -260,11 +313,13 @@ export function placeRingSystem(
   const ordered = [...rings].sort((p, q) => byOrder(p, q) || byKey(p, q));
   // (or the ring asked for: a bridged system is tried from each)
   const hub = start != null ? null : hubOf(mol, rings);
+  // (or two large rings sharing a path: one ring and a bridge across it, below)
+  const across = start != null || hub ? null : acrossDrawn(mol, sys);
   // (or a metal that two chelates or more close at: from the metal, below)
-  const metal = start != null || hub ? null : metalHub(mol, rings);
+  const metal = start != null || hub || across ? null : metalHub(mol, rings);
   // rings alike in all that each tried first, the system that reads best
   // kept: which was listed first is no reason
-  if (start == null && !hub && !metal) {
+  if (start == null && !hub && !metal && !across) {
     const tied = ordered.filter((r) => !isMacrocycle(mol, r) && byOrder(r, ordered[0]) === 0);
     if (tied.length > 1) {
       const layouts = tied
@@ -285,8 +340,15 @@ export function placeRingSystem(
       .flatMap((r) => r.filter((a) => first.includes(a))),
   );
   const macroFirst = isMacrocycle(mol, first);
-  const shapes = macroFirst ? macrocycleVariants(mol, first, rings) : [];
-  if (macroFirst && through.size >= 0.4 * first.length && shortLinks(first, through)) {
+  // (the ring in its outline and the bridge across it: both rings of the
+  // pair down at once, the rest fused on them after - each way of laying
+  // the bridge grown, below)
+  const laid = across ? across[variant % across.length].map((p) => new Map(p)) : [];
+  const shapes = macroFirst && !laid.length ? macrocycleVariants(mol, first, rings) : [];
+  if (laid.length) {
+    // (both rings of the pair: their atoms are all placed)
+    rings.forEach((r, i) => r.every((a) => laid[0].has(a)) && placedRing.add(i));
+  } else if (macroFirst && through.size >= 0.4 * first.length && shortLinks(first, through)) {
     // (run along the side of each ring that carries the fewest groups,
     // where two sides are as long: the groups on that side face into the
     // ring of rings)
@@ -392,6 +454,14 @@ export function placeRingSystem(
     order.forEach((d, k) => d >= 0 && p.set(d, dir(start + k * metal.step)));
     return placeRest(p, new Set());
   }
+  // (the ring and its bridge as laid, every angle and direction there kept and only the bonds drawn longer long: no easing, which
+  // would round the ring - what is fused on the bridge, amanitin's indole, placed on it as any fused ring is)
+  if (laid.length)
+    return bestOf(
+      mol,
+      sys,
+      laid.map((p) => placeRest(p, new Set(placedRing))),
+    );
   return placeRest(pos, placedRing);
 }
 

@@ -128,7 +128,9 @@ they hang from.
 ## 2. Shape
 
 - **Bonds**: one length throughout. A bond is stretched only as the last
-  way out of a clash (section 5).
+  way out of a clash (section 5), and never in a molecule with two large
+  rings drawn as one ring and a bridge across it, but for the ring's own
+  bonds chosen for room (below).
 - **Rings of three to eight**: regular polygons; a four-membered ring a
   square with its sides level and upright (a beta-lactam, an oxetane).
   An eight-membered ring is the one of these that can hold a trans double
@@ -259,10 +261,11 @@ they hang from.
   An atom a tail leaves from is kept off the bends, its ring bonds on the
   lattice, and outlines that send the tail out sideways, not up or down,
   are offered first. The three best outlines are each grown and the
-  drawing that reads best kept. A ring that shares
-  three atoms or more with another of nine or more (alpha-amanitin's,
-  romidepsin's) keeps the shapes it has and the steps every ring has, as
-  do macrolides and the rest but those below.
+  drawing that reads best kept. Two rings of nine or more sharing a path
+  are drawn as one ring and a bridge (*Two large rings sharing a path*,
+  below); any other ring sharing three atoms or more with another of nine
+  or more keeps the shapes it has and the steps every ring has, as do
+  macrolides and the rest but those below.
 - **A crown, and a bare ring of twelve or fourteen**: a crown (three O, N
   or S or more on its ring, each bare and three bonds or more from the
   next) is drawn from one outline, its units read by those atoms alone:
@@ -278,12 +281,12 @@ they hang from.
   on a mirror line: a ring fused on its side at the left
   (benzo-15-crown-5's benzene; dibenzo-18-crown-6's, left and right),
   else the rarer of its O, N and S at the bottom (an aza crown's N), else
-  an O at the top. A cryptand's rings, which share a path, keep the
-  shapes they have. A bare ring of twelve or fourteen carbons - single
-  bonds, nothing on it but H, on no other ring - takes the preferred
-  outline for its size, stood upright with one atom alone at the top:
-  twelve in three lobes, fourteen a cross of two halves alike. Bare rings
-  of other sizes keep the shapes they have.
+  an O at the top. A cryptand is drawn as one ring with a bridge across
+  it (*Two large rings sharing a path*, below). A bare ring of twelve or
+  fourteen carbons - single bonds, nothing on it but H, on no other
+  ring - takes the preferred outline for its size, stood upright with one
+  atom alone at the top: twelve in three lobes, fourteen a cross of two
+  halves alike. Bare rings of other sizes keep the shapes they have.
 - **Symmetry made plain**: a molecule symmetric in its structure is drawn
   so that its symmetry shows, by one general rule and no templates
   (`engine.ts` `symmetryShown`, `symmetryCopied`). Two parts alike - the
@@ -389,6 +392,54 @@ they hang from.
   it keeps the macrocycle's double bonds as given. Placed as it was, a
   2,5-bridged tetrahydropyran's chain lay on the ring's O, its bond over
   C2-O, and the wedge went onto that hidden bond (2026-10-29).
+- **Two large rings sharing a path** - alpha-amanitin's and phalloidin's
+  two rings sharing the Trp-Cys link, romidepsin's depsipeptide and its
+  S-S chain, cryptand [2.2.2]'s three chains from N to N: of the three
+  paths between the two atoms where the rings part, any two close a cycle
+  and the third bridges it. The cycle drawn as the ring is the one its
+  class reads best - a cyclic peptide's with the most residues on it, else
+  a crown's, the bridge's atoms counted as the ring's own (the cryptand's
+  N are then bare) - and the bridge is drawn across its inside, as such
+  molecules are drawn (`ringClasses.ts` `acrossOf`). The ring's outline is
+  found as its class finds one (*A macrocycle by its class*), with two
+  costs more: the bridge's two ends point into the ring - an outline with
+  an end pointing out is not kept - and stand about as far apart as the
+  bridge reaches laid as a zigzag (`acrossOutlines`). The ring stays on
+  the lattice as found: every angle 120 degrees but an odd ring's own
+  bends. The bridge is laid inside it on the lattice too, a chain grown
+  from both ends, each bond a sixth of a turn from the last, its double
+  bonds as given; where the two rings the bridge parts the ring into are
+  odd, its halves cannot meet on the lattice, and the atom where they meet
+  and its two neighbours bend, about 20 degrees each
+  (`ringAcross.ts` `acrossStretched`). Where the ring's inside is too
+  small - for the bridge, a ring fused on it (alpha-amanitin's indole) or
+  a group pointing in - room is made by drawing the fewest of the ring's
+  bonds longer, each straight on along its own direction, never by bending
+  the ring: the bonds either side of the bridge's far end, one pointing
+  the way it must move or two that sum to it, close the ring onto it; and
+  two bonds on one side of the bridge, pointing opposite ways and drawn
+  longer alike, move the run of the ring between them clear - each by the
+  least that does it, bonds with no group on them first, and none a
+  smaller ring is fused on (a proline's). A group of the ring pointing in
+  is kept clear of the ring's other atoms and of other such groups as
+  well where any outline has room for that, else of the bridge alone. Of
+  the ring's outlines, those that draw the fewest bonds longer, then by
+  the least in all, crowd least and point fewest C=O in, are tried, three
+  ways of laying the bridge across each, and the drawing that reads best
+  is kept. Nothing eases the system after: what is fused on the bridge is
+  drawn on it as any fused ring is, and every angle and direction of the
+  ring and the bridge stays as laid. Every other bond of the molecule is
+  one bond long, side chains and C=O included: a group in the way after is
+  only turned, never cleared by a bond drawn longer or shorter (`untangle`,
+  `roomForHydrogens`, by `ringSystem.ts` `drawnAcross`), a pair of atoms
+  nearer than 0.75 of a bond weighing the more in which turn is taken the
+  nearer it lies, and no branch point turned open past 150 degrees.
+  Measured: alpha-amanitin and phalloidin draw four of the ring's bonds
+  longer, romidepsin three, the cryptand two, and no other bond off one
+  bond by more than 2%.
+  Two large rings sharing one atom or two (spiro, or fused on a bond), and
+  a pair one of which a smaller ring runs through (vancomycin's, strung
+  through its benzenes), are not read so.
 - **Junctions drawn in**: where a large ring or a bridge runs through an
   atom small rings hold, what can be left at the atom where they meet is a
   T - two of its bonds nearly in line, the third between them - which reads
