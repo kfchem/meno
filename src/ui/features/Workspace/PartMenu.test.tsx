@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import PartMenu, { type MenuTarget } from "./PartMenu";
+import type { MenuScope } from "./utils/menuScope";
 import { BOND_ICONS, bondIconAsLying } from "./menuIcons";
-import { ICONS_WIDEST, MENU_ICONS_MOST, iconsWidth } from "./menuIconLines";
+import { ICONS_WIDEST, MENU_ICONS_MOST } from "./menuIconLines";
 
 // Vitest runs in Node, with no page to mount on: the server's renderer
 // draws the menu, and what it lists is read off that.
@@ -39,7 +40,6 @@ function menu(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]> = {}
       onDelete={none}
       onCleanUp={none}
       onMake3d={none}
-      onSelectStructure={none}
       onTurnOver={none}
       onCharge={none}
       onRadical={none}
@@ -71,6 +71,18 @@ function menu(t: MenuTarget, extra: Partial<Parameters<typeof PartMenu>[0]> = {}
   return { icons, selIcons, rows, listed, lines, html };
 }
 
+/** What the selection's menu lists for a drawing, after a structure's own rows: none of a thing's own menu. */
+const SELECTION_ROWS = ["Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"];
+
+/** The menu of whole structures selected - "This structure", "2 structures" - right-clicked on an atom (or a bond) of them. */
+function onStructure(extra: Partial<Parameters<typeof PartMenu>[0]> = {}, count = "This structure", kind: "atom" | "bond" = "atom") {
+  const scope = { menu: "structure" as const, thing: "This structure", count, more: true, ofKind: "6 atoms", whole: true };
+  return menu(target({ kind, id: 1, selection: "here", drawing: true }), { scope, ...extra });
+}
+
+/** An atom right-clicked in a selection of several kinds - atoms and bonds, less than whole structures: the menu as it was. */
+const mixedScope = { menu: "mixed" as const, thing: "This atom", count: "3 atoms, 2 bonds", more: true, ofKind: "3 atoms", whole: false };
+
 describe("a bond's menu", () => {
   it("marks which of two crossing bonds is in front as it holds: the held item shown as chosen, the other not", () => {
     const chosen = (front: boolean, behind: boolean) => {
@@ -97,7 +109,8 @@ describe("a bond's menu", () => {
     expect(size(open, "Dashed bond")).toBe(size(open, "Single bond"));
     expect(size(open, "Wavy bond")).toBe("width:36px;height:36px");
     expect(other).not.toContain("scale-90");
-    expect(m.listed).toEqual(["Clean up this structure", "3D structure", "Select this structure"]);
+    // (nothing listed but its own: no structure's rows, no Select this structure)
+    expect(m.listed).toEqual([]);
     // (the current kind marked)
     expect(m.html).toMatch(/aria-label="Double bond" aria-pressed="true"/);
     expect(m.html).toMatch(/aria-label="Single bond" aria-pressed="false"/);
@@ -134,13 +147,13 @@ describe("a bond's kinds in its menu", () => {
 
 describe("the right-click menu", () => {
   it("lists Chain from here for an atom that can take another bond - and not for a bond, or an atom that cannot", () => {
-    expect(menu(target({ kind: "atom", id: 1 }), { onChain: none }).listed).toEqual(["Chain from here", "Unpaired electron", "Select this structure"]);
+    expect(menu(target({ kind: "atom", id: 1 }), { onChain: none }).listed).toEqual(["Chain from here", "Unpaired electron"]);
     expect(menu(target({ kind: "atom", id: 1 })).listed).not.toContain("Chain from here");
     expect(menu(target({ kind: "bond", id: 2 }), { onChain: none }).listed).not.toContain("Chain from here");
   });
 
   it("lists Edit label first among an atom's entries", () => {
-    expect(menu(target({ kind: "atom", id: 1 }), { onEditLabel: none, onChain: none }).listed).toEqual(["Edit label", "Chain from here", "Unpaired electron", "Select this structure"]);
+    expect(menu(target({ kind: "atom", id: 1 }), { onEditLabel: none, onChain: none }).listed).toEqual(["Edit label", "Chain from here", "Unpaired electron"]);
     expect(menu(target({ kind: "bond", id: 2 }), { onEditLabel: none }).listed).not.toContain("Edit label");
   });
 
@@ -152,105 +165,122 @@ describe("the right-click menu", () => {
     expect(menu(target({ selection: "here", drawing: true }), { onEditLabel: none }).listed).not.toContain("Edit label");
   });
 
-  it("shows Clean up this part next after Clean up this structure where part of the structure is selected, the key on it alone", () => {
-    const m = menu(target({ kind: "atom", id: 1, selection: "here" }), { onCleanUpPart: none });
-    const names = [...m.icons, ...m.listed];
-    expect(names.indexOf("Clean up this part")).toBe(names.indexOf("Clean up this structure") + 1);
-    // (the key cleans the part: shown beside it, and not beside the structure's)
+  it("shows Clean up this part among the atoms' icons where part of a structure is selected, the key on it", () => {
+    const scope = { menu: "kind" as const, thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false };
+    const m = menu(target({ kind: "atom", id: 1, selection: "here" }), { onCleanUpPart: none, scope });
+    expect(m.icons).toEqual(["Charge one up", "Charge one down", "Clean up this part", "Delete"]);
+    // (the key cleans the part: shown beside it)
     const key = (name: string) => new RegExp(`aria-label="${name}"[^>]*data-tip="${name} \\(`).test(m.html);
-    expect([key("Clean up this part"), key("Clean up this structure")]).toEqual([true, false]);
+    expect(key("Clean up this part")).toBe(true);
     expect([...menu(target({ kind: "atom", id: 1 })).icons, ...menu(target({ kind: "atom", id: 1 })).listed]).not.toContain("Clean up this part");
     // (on empty space, the selection's own entry cleans whole structures: the key on it only where the key does that too)
     const tip = (html: string) => /aria-label="Clean up these structures"[^>]*data-tip="Clean up these structures \(/.test(html);
     expect(tip(menu(target({ selection: "here", drawing: true })).html)).toBe(true);
     expect(tip(menu(target({ selection: "here", drawing: true }), { keyCleansPart: true }).html)).toBe(false);
-    expect(key("Clean up this structure")).toBe(false);
   });
 
-  it("puts what is done most to an atom first, as icons, Delete at the end, and lists the rest", () => {
+  it("puts what is done most to an atom first, as icons, Delete at the end, and lists the rest - its own, nothing of its structure", () => {
     expect(menu(target({ kind: "atom", id: 1 }))).toMatchObject({
-      icons: ["Charge one up", "Charge one down", "Clean up this structure", "3D structure", "Delete atom"],
-      listed: ["Unpaired electron", "Select this structure"],
+      icons: ["Charge one up", "Charge one down", "Delete atom"],
+      listed: ["Unpaired electron"],
     });
-    expect(menu(target({ kind: "bond", id: 2 })).icons).toEqual(["Clean up this structure", "3D structure", "Delete bond"]);
+    expect(menu(target({ kind: "bond", id: 2 })).icons).toEqual(["Delete bond"]);
     // (a label read as something else than was typed: had back as typed, beside what else concerns the label)
     expect(menu(target({ kind: "atom", id: 1 }), { onExpand: none, asTyped: { typed: "obz", run: none } }).listed).toEqual([
       "Unpaired electron",
       "Expand abbreviation",
       "As typed: obz",
-      "Select this structure",
     ]);
   });
 
-  it("on empty space with a selection, is the page's menu - Paste, Select all - with the selection's own under it: cut, copy, clean-up, 3D, Delete, and Export among the rest", () => {
+  it("on empty space beside a selection of one kind, is the selection's menu with Paste first - nothing of the page's own", () => {
     const here = target({ selection: "here", drawing: true });
-    const { icons, selIcons, listed, lines } = menu(here, { onExport: none, scope: { thing: "3 atoms", count: "3 atoms", more: true, ofKind: "", whole: false } });
-    expect(icons).toEqual(["Paste", "Select all"]);
-    expect(selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
-    expect(listed).toEqual(["Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"]);
-    expect(lines).toEqual(["3 atoms"]);
+    const scope = { menu: "selection" as const, thing: "3 atoms", count: "3 atoms", more: true, ofKind: "", whole: false };
+    const m = menu(here, { onExport: none, onSlideAround: none, onBoxAround: none, canvas: [{ name: "Fit to content", keys: "", run: none }], scope });
+    expect(m.lines).toEqual(["3 atoms"]);
+    expect(m.icons).toEqual(["Paste"]);
+    expect(m.selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
+    expect(m.listed).toEqual(["Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Save as abbreviation…"]);
+    expect(m.html).toContain('aria-label="Selection"');
+    // (one arrow selected: "this"; nothing drawn, nothing of a drawing's)
+    const one = menu(target({ selection: "here", drawing: false }), { onExport: none, onSlideAround: none, onBoxAround: none, scope: { ...scope, thing: "1 arrow", count: "1 arrow", more: false } });
+    expect([one.icons, one.selIcons, one.listed]).toEqual([["Paste"], ["Cut", "Copy", "Delete selection"], ["Export…", "Slide around this", "Box around this"]]);
     // (opened on an atom of it: the atom's menu, no paste there)
     expect(menu({ ...here, kind: "atom", id: 1 }).icons).not.toContain("Paste");
   });
 
-  it("offers an atom map between the structures selected on the one right-clicked - and, on a structure in maps, what they do", () => {
-    const here = { ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1 };
-    expect(menu(here, { pageMap: { onMake: none } }).listed).toEqual(["Unpaired electron", "Atom map", "Select this structure", "Copy as SMILES", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"]);
+  it("on empty space beside a selection of several kinds, is the menu it was: the page's - Paste, Select all, its commands - and the selection's under it", () => {
+    const here = target({ selection: "here", drawing: true });
+    const scope = { menu: "mixed" as const, thing: "3 atoms, 1 arrow", count: "3 atoms, 1 arrow", more: true, ofKind: "", whole: false };
+    const m = menu(here, { onExport: none, canvas: [{ name: "Fit to content", keys: "", run: none }], scope });
+    expect(m.icons).toEqual(["Paste", "Select all"]);
+    expect(m.selIcons).toEqual(["Cut", "Copy", "Clean up these structures", "3D structures", "Delete selection"]);
+    expect(m.listed).toEqual(["Fit to content", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Save as abbreviation…"]);
+  });
+
+  it("offers an atom map on whole structures selected - made between two, or, on a structure in maps, what they do - and never on an atom", () => {
+    expect(onStructure({ pageMap: { onMake: none } }, "2 structures").listed).toEqual(["Atom map", ...SELECTION_ROWS]);
     const held = { standing: "ready" as const, shown: true, maps: 3, chosen: 0, onShow: none, onOther: none, onExport: none };
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held } }).listed).toEqual(["Unpaired electron", "Hide atom map", "Other map", "Export reaction in 3D…", "Select this structure"]);
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held: { ...held, shown: false, maps: 1 } } }).listed).toEqual(["Unpaired electron", "Show atom map", "Export reaction in 3D…", "Select this structure"]);
+    expect(onStructure({ pageMap: { held } }).listed).toEqual(["Hide atom map", "Other map", "Export reaction in 3D…", ...SELECTION_ROWS]);
+    expect(onStructure({ pageMap: { held: { ...held, shown: false, maps: 1 } } }).listed).toEqual(["Show atom map", "Export reaction in 3D…", ...SELECTION_ROWS]);
     // (partial: shown, the atoms not paired named, its export said to need them all; of a structure edited since: said, and made again)
-    expect(menu(target({ kind: "bond", id: 2 }), { pageMap: { held: { ...held, standing: "incomplete", maps: 1, unpaired: "Not mapped: O of Before" } } }).listed).toEqual([
+    expect(onStructure({ pageMap: { held: { ...held, standing: "incomplete", maps: 1, unpaired: "Not mapped: O of Before" } } }, "This structure", "bond").listed).toEqual([
       "Hide atom map",
       "Not mapped: O of Before",
       "Export reaction in 3D… (needs every atom mapped)",
-      "Select this structure",
+      ...SELECTION_ROWS,
     ]);
-    expect(menu(target({ kind: "bond", id: 2 }), { pageMap: { held: { ...held, standing: "changed", onAgain: none } } }).listed).toEqual(["Atom map of the structure before its edit", "Map again", "Select this structure"]);
+    expect(onStructure({ pageMap: { held: { ...held, standing: "changed", onAgain: none } } }).listed).toEqual(["Atom map of the structure before its edit", "Map again", ...SELECTION_ROWS]);
+    // (an atom's menu, or a bond's: their own rows only - the map is the structure's, and its arrow's)
+    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held } }).listed).toEqual(["Unpaired electron"]);
+    expect(menu(target({ kind: "bond", id: 2 }), { pageMap: { onMake: none, held } }).listed).toEqual([]);
   });
 
   it("offers a map's conformers paired, the line saying how many", () => {
     const held = { standing: "ready" as const, shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onExport: none, conformers: ["Conformers: 6 × 3 = 18 pairs"], pair: { name: "Pair conformers: 6 × 3 = 18 pairs", run: none } };
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held } }).listed).toEqual(["Unpaired electron", "Hide atom map", "Export reaction in 3D…", "Conformers: 6 × 3 = 18 pairs", "Pair conformers: 6 × 3 = 18 pairs", "Select this structure"]);
+    expect(onStructure({ pageMap: { held } }).listed).toEqual(["Hide atom map", "Export reaction in 3D…", "Conformers: 6 × 3 = 18 pairs", "Pair conformers: 6 × 3 = 18 pairs", ...SELECTION_ROWS]);
     // (paired: its export says how many it writes, and no pairing offered again)
     const { pair: _pair, ...paired } = { ...held, paired: 18 };
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held: paired } }).listed).toEqual(["Unpaired electron", "Hide atom map", "Export reaction in 3D… (18 pairs of conformers)", "Conformers: 6 × 3 = 18 pairs", "Select this structure"]);
+    expect(onStructure({ pageMap: { held: paired } }).listed).toEqual(["Hide atom map", "Export reaction in 3D… (18 pairs of conformers)", "Conformers: 6 × 3 = 18 pairs", ...SELECTION_ROWS]);
   });
 
   it("offers a complete map renumbered, and says a partial one needs every atom mapped", () => {
     const held = { standing: "ready" as const, shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onRenumber: none, onExport: none };
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held } }).listed).toEqual(["Unpaired electron", "Hide atom map", "Renumber atoms", "Export reaction in 3D…", "Select this structure"]);
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held: { ...held, standing: "incomplete" } } }).listed).toContain("Renumber atoms (needs every atom mapped)");
+    expect(onStructure({ pageMap: { held } }).listed).toEqual(["Hide atom map", "Renumber atoms", "Export reaction in 3D…", ...SELECTION_ROWS]);
+    expect(onStructure({ pageMap: { held: { ...held, standing: "incomplete" } } }).listed).toContain("Renumber atoms (needs every atom mapped)");
   });
 
   it("says under Renumber atoms, once renumbered, whether IUPAC's rules decided every number", () => {
     const held = { standing: "ready" as const, shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onRenumber: none, onExport: none };
     const noteAfter = (html: string) => html.match(/<span>Renumber atoms<\/span>.*?<\/button><div[^>]*>([^<]+)<\/div>/)?.[1];
-    expect(noteAfter(menu(target({ kind: "atom", id: 1 }), { pageMap: { held: { ...held, numbering: "IUPAC numbering" } } }).html)).toBe("IUPAC numbering");
-    expect(noteAfter(menu(target({ kind: "atom", id: 1 }), { pageMap: { held } }).html)).toBeUndefined();
+    expect(noteAfter(onStructure({ pageMap: { held: { ...held, numbering: "IUPAC numbering" } } }).html)).toBe("IUPAC numbering");
+    expect(noteAfter(onStructure({ pageMap: { held } }).html)).toBeUndefined();
   });
 
   it("says on a mapped structure how many conformer pairs its sides make, and those not numbered", () => {
     const held = { standing: "ready" as const, shown: true, maps: 1, chosen: 0, onShow: none, onOther: none, onExport: none, conformers: ["Conformers: 6 × 3 = 18 pairs", "Not numbered: 1 of 6 conformers of Before"] };
-    expect(menu(target({ kind: "atom", id: 1 }), { pageMap: { held } }).listed).toEqual(["Unpaired electron", "Hide atom map", "Export reaction in 3D…", "Conformers: 6 × 3 = 18 pairs", "Not numbered: 1 of 6 conformers of Before", "Select this structure"]);
+    expect(onStructure({ pageMap: { held } }).listed).toEqual(["Hide atom map", "Export reaction in 3D…", "Conformers: 6 × 3 = 18 pairs", "Not numbered: 1 of 6 conformers of Before", ...SELECTION_ROWS]);
   });
 
-  it("offers the structures selected made one, and one of several parts taken apart", () => {
-    const here = { ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1 };
-    expect(menu(here, { parts: { onJoin: none } }).listed).toContain("Make one structure");
-    expect(menu(target({ kind: "atom", id: 1 }), { parts: { onSeparate: none } }).listed).toEqual(["Unpaired electron", "Separate", "Select this structure"]);
+  it("offers the structures selected made one, and one of several parts taken apart - on their menu, not an atom's", () => {
+    expect(onStructure({ parts: { onJoin: none } }, "2 structures").listed).toEqual(["Make one structure", ...SELECTION_ROWS]);
+    expect(onStructure({ parts: { onSeparate: none } }).listed).toEqual(["Separate", ...SELECTION_ROWS]);
+    expect(menu(target({ kind: "atom", id: 1 }), { parts: { onSeparate: none } }).listed).toEqual(["Unpaired electron"]);
+    // (a selection of several kinds: as before)
+    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { scope: mixedScope, parts: { onJoin: none } }).listed).toContain("Make one structure");
   });
 
-  it("offers a record of a stack of drawings its stack laid out as a grid - or, laid out, stacked again", () => {
-    expect(menu(target({ kind: "atom", id: 1 }), { records: { spread: false, run: none } }).listed).toEqual(["Unpaired electron", "Select this structure", "Lay out as a grid"]);
-    expect(menu(target({ kind: "bond", id: 2 }), { records: { spread: true, run: none } }).listed).toEqual(["Select this structure", "Stack again"]);
-    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { records: { spread: false, run: none } }).listed).toContain("Lay out as a grid");
+  it("offers a record of a stack of drawings its stack laid out as a grid - or, laid out, stacked again - on the structure's menu", () => {
+    expect(onStructure({ records: { spread: false, run: none } }).listed).toEqual(["Lay out as a grid", ...SELECTION_ROWS]);
+    expect(onStructure({ records: { spread: true, run: none } }, "This structure", "bond").listed).toEqual(["Stack again", ...SELECTION_ROWS]);
+    expect(menu(target({ kind: "atom", id: 1 }), { records: { spread: false, run: none } }).listed).toEqual(["Unpaired electron"]);
+    expect(menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { scope: mixedScope, records: { spread: false, run: none } }).listed).toContain("Lay out as a grid");
   });
 
   it("offers on empty space Paste and Select all, and what the workspace does as a whole - nothing Quick Add puts down", () => {
-    const { icons, listed } = menu(target({}), { canvas: [{ name: "Open…", keys: "", run: none }, { name: "Fit to content", keys: "", run: none, divider: true }] });
+    const { icons, listed } = menu(target({}), { canvas: [{ name: "New text", keys: "", run: none }, { name: "Fit to content", keys: "", run: none, divider: true }] });
     expect(icons).toEqual(["Paste", "Select all"]);
-    expect(listed).toEqual(["Open…", "Fit to content"]);
+    expect(listed).toEqual(["New text", "Fit to content"]);
   });
 
   it("keeps a PDF's page icons in their places, the way on that is not there shown but not to be pressed", () => {
@@ -391,7 +421,7 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     const t = target({ kind: "molecule3d", id: 1, parts3d: true, atom: 2 });
     const four = menu(t, {
       molecule3d: molecule3d({ chosen: 4 }),
-      scope: { thing: "This atom", count: "4 atoms", more: true, ofKind: "4 atoms", whole: false },
+      scope: { menu: "mixed", thing: "This atom", count: "4 atoms", more: true, ofKind: "4 atoms", whole: false },
       stereo: { name: "Show R/S of 2 atoms", run: none },
       numbers: { items: [{ name: "Show atom numbers", run: none }], kinds: [] },
       onAddText: none,
@@ -403,12 +433,12 @@ describe("the menu of a molecule in 3D, and of a measurement on one", () => {
     expect(four.listed).toEqual(["Measure torsion angle", "Show R/S of 2 atoms", "Show atom numbers", "Select this molecule", "Add text", "Reset orientation"]);
     expect(four.html).toContain('aria-label="Selection"');
     // (one atom: said so, nothing to measure)
-    const one = menu(t, { molecule3d: molecule3d({ chosen: 0 }), scope: { thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false } });
+    const one = menu(t, { molecule3d: molecule3d({ chosen: 0 }), scope: { menu: "mixed", thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false } });
     expect(one.lines).toEqual(["This atom"]);
     expect(one.listed).toEqual(["Select this molecule", "Reset orientation"]);
     expect(one.html).toContain('aria-label="Atom"');
     // (a bond alone: its length)
-    const bond = menu(target({ kind: "molecule3d", id: 1, parts3d: true, bond: 0 }), { molecule3d: molecule3d({ chosen: 2 }), scope: { thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false } });
+    const bond = menu(target({ kind: "molecule3d", id: 1, parts3d: true, bond: 0 }), { molecule3d: molecule3d({ chosen: 2 }), scope: { menu: "mixed", thing: "This bond", count: "This bond", more: false, ofKind: "1 bond", whole: false } });
     expect(bond.lines).toEqual(["This bond"]);
     expect(bond.listed[0]).toBe("Measure distance");
     expect(bond.html).toContain('aria-label="Bond"');
@@ -534,34 +564,46 @@ describe("an arrow's menu and its scheme's numbers", () => {
 });
 
 describe("the right-click's one rule (docs/EDITOR-2D.md, *Selecting*)", () => {
-  const atomHere = (scope: { thing: string; count: string; more: boolean; ofKind: string; whole: boolean }) => ({ ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1, scope });
+  const atomHere = (scope: MenuScope) => ({ ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1, scope });
 
-  it("on an atom selected alone - as a right-click on it leaves it - is the atom's menu, 'This atom', with cut and copy after its icons on one line, the menu as wide as the eight need", () => {
-    const t = atomHere({ thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false });
-    const m = menu(t, { scope: t.scope, onColour: none });
+  it("on an atom selected alone - as a right-click on it leaves it - is the atom's menu, 'This atom': its own icons, no cut or copy - a part of a structure, its keys do that - and nothing of the selection's", () => {
+    const t = atomHere({ menu: "thing", thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false });
+    const m = menu(t, { scope: t.scope, onColour: none, onExport: none, onSlideAround: none, onBoxAround: none });
     expect(m.lines).toEqual(["This atom"]);
-    expect(m.icons).toEqual(["Charge one up", "Charge one down", "Clean up this structure", "3D structure", "Colour…", "Delete atom"]);
-    expect(m.selIcons).toEqual(["Cut", "Copy"]);
-    expect(m.rows).toEqual([["Charge one up", "Charge one down", "Clean up this structure", "3D structure", "Colour…", "Cut", "Copy", "Delete atom"]]);
-    // (eight icons, a gap between kinds, the icons' margins and the border: wider than the 240 px it least was)
-    expect(m.html).toContain(`min-width:${iconsWidth(8, 1) + 10}px`);
-    expect(m.listed).toContain("Copy as SMILES");
+    expect(m.icons).toEqual(["Charge one up", "Charge one down", "Colour…", "Delete atom"]);
+    expect(m.selIcons).toEqual([]);
+    expect(m.listed).toEqual(["Unpaired electron"]);
+    expect(m.html).toContain('aria-label="Atom"');
+    expect(m.html).toContain("min-width:240px");
   });
 
-  it("on an atom selected with others is still the atom's menu, every icon in its place, its own items named for the atoms they reach and the first line counting them", () => {
-    const t = atomHere({ thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false });
-    const m = menu(t, { scope: t.scope, onColour: none });
+  it("on an atom selected with others of its kind alone is the atom's menu acting on all of them: plain names, the first line counting them, Delete just that", () => {
+    const t = atomHere({ menu: "kind", thing: "This atom", count: "3 atoms", more: true, ofKind: "3 atoms", whole: false });
+    const m = menu(t, { scope: t.scope, onColour: none, onExport: none });
     expect(m.lines).toEqual(["3 atoms"]);
+    expect(m.icons).toEqual(["Charge one up", "Charge one down", "Colour…", "Delete"]);
+    expect(m.selIcons).toEqual([]);
+    expect(m.listed).toEqual(["Unpaired electron"]);
+    // (and its key, + : it acts on them all as the item does)
+    expect(m.html).toContain('data-tip="Charge one up (+)"');
+    expect(m.html).toContain('aria-label="Atom"');
+  });
+
+  it("on an atom selected with things of other kinds is the menu it was: its own items named for the atoms they reach, the selection's beside them", () => {
+    const t = atomHere(mixedScope);
+    const m = menu(t, { scope: t.scope, onColour: none });
+    expect(m.lines).toEqual(["3 atoms, 2 bonds"]);
     expect(m.icons).toEqual(["Charge one up on 3 atoms", "Charge one down on 3 atoms", "Clean up these structures", "3D structures", "Colour…", "Delete selection"]);
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
     expect(m.listed).toContain("Unpaired electron on 3 atoms");
-    // (and its key, + : it acts on the selection as the item does)
+    expect(m.listed).toContain("Copy as SMILES");
+    expect(m.listed).not.toContain("Select this structure");
     expect(m.html).toContain('data-tip="Charge one up on 3 atoms (+)"');
   });
 
   it("on a shape selected with more is the shape's menu under one line counting the selection: its own items reaching the shapes selected, Delete the selection", () => {
     const shape = { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none };
-    const scope = { thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false };
+    const scope = { menu: "mixed" as const, thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false };
     const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope, shape, onColour: none });
     expect(m.lines).toEqual(["2 atoms, 1 shape"]);
     expect(m.icons).toEqual(["Colour…", "Delete selection"]);
@@ -573,64 +615,143 @@ describe("the right-click's one rule (docs/EDITOR-2D.md, *Selecting*)", () => {
 });
 
 describe("a structure drawn as a Fischer projection", () => {
-  it("is offered Read as Fischer projection where it is so drawn, and not where it is not", () => {
-    expect(menu(target({ kind: "atom", id: 1 }), { fischer: { run: none } }).listed).toContain("Read as Fischer projection");
-    expect(menu(target({ kind: "atom", id: 1 })).listed).not.toContain("Read as Fischer projection");
+  it("is offered Read as Fischer projection where it is so drawn, and not where it is not - on the structure's menu", () => {
+    expect(onStructure({ fischer: { run: none } }).listed).toEqual(["Read as Fischer projection", ...SELECTION_ROWS]);
+    expect(onStructure().listed).not.toContain("Read as Fischer projection");
+    expect(menu(target({ kind: "atom", id: 1 }), { fischer: { run: none } }).listed).not.toContain("Read as Fischer projection");
   });
 });
 
 describe("a menu's icons on one line", () => {
-  it("holds the fullest menu found - an atom selected, with its arrows - on one line, the menu as wide as they need", () => {
-    const t = { ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1, scope: { thing: "This atom", count: "This atom", more: false, ofKind: "1 atom", whole: false } };
+  it("holds the fullest menu found - an atom selected with things of other kinds, with its arrows - on one line, the menu as wide as they need", () => {
+    const t = { ...target({ selection: "here", drawing: true }), kind: "atom" as const, id: 1, scope: mixedScope };
     const m = menu(t, { scope: t.scope, onColour: none, onPush: none });
     expect(m.rows).toHaveLength(1);
     expect(m.rows[0]).toHaveLength(MENU_ICONS_MOST);
-    expect(m.rows[0][MENU_ICONS_MOST - 1]).toBe("Delete atom");
+    expect(m.rows[0][MENU_ICONS_MOST - 1]).toBe("Delete selection");
     expect(m.html).toContain(`min-width:${ICONS_WIDEST + 10}px`);
   });
 
   it("keeps a menu of few icons at its least width, 240 px", () => {
-    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope: { thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false }, onColour: none, shape: { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none } });
+    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "shape", id: 1 }, { scope: { menu: "mixed", thing: "This shape", count: "2 atoms, 1 shape", more: true, ofKind: "1 shape", whole: false }, onColour: none, shape: { onCorners: none, width: 2, onWidth: none, dash: false, onDash: none, onFront: none, onBack: none } });
     expect(m.html).toContain("min-width:240px");
   });
 });
 
-describe("the menu of whole structures selected", () => {
-  const whole = { thing: "This atom", count: "3 atoms, 2 bonds", more: true, ofKind: "3 atoms", whole: true };
-  const boundHere = (kind: "atom" | "bond") => ({ ...target({ selection: "here", drawing: true }), kind, id: 1, scope: whole });
-  const sets = ["Charge one up", "Charge one down", "Charge one up on 3 atoms", "Edit label", "Chain from here", "Unpaired electron", "Unpaired electron on 3 atoms", "Single bond", "Double bond", "Triple bond", "Wedge", "Hashed wedge", "More kinds of bond", "In front", "Behind", "Electron-pushing arrow", "Fishhook arrow"];
-  const extra = { scope: whole, onColour: none, onEditLabel: none, onChain: none, onPush: none, bondKind: { current: "single" as const, choose: none }, crossing: { front: false, behind: false, onFront: none, onBehind: none } };
+describe("the menu of whole structures selected (docs/EDITOR-2D.md, *What a right-click gives*)", () => {
+  const sets = ["Charge one up", "Charge one down", "Edit label", "Chain from here", "Unpaired electron", "Single bond", "Double bond", "Triple bond", "Wedge", "Hashed wedge", "More kinds of bond", "In front", "Behind", "Electron-pushing arrow", "Fishhook arrow", "Arrow between atoms"];
+  const extra = { onColour: none, onEditLabel: none, onChain: none, onPush: none, onLink: none, bondKind: { current: "single" as const, choose: none }, crossing: { front: false, behind: false, onFront: none, onBehind: none } };
+  const all = { onAddText: none, onExport: none, onSlideAround: none, onBoxAround: none, onUseAsInput: none };
 
-  it("on an atom of them lists nothing that sets an atom's property, and keeps what acts on the structures as a whole", () => {
-    const m = menu(boundHere("atom"), extra);
-    for (const name of sets) {
-      expect(m.icons).not.toContain(name);
-      expect(m.listed).not.toContain(name);
-    }
-    expect(m.icons).toEqual(["Clean up these structures", "3D structures", "Colour…", "Delete selection"]);
+  it("on an atom of one is the structure's, 'This structure': its icons, then cut and copy, Delete at the end - and its rows, then the selection's", () => {
+    const m = onStructure({ ...extra, ...all });
+    expect(m.lines).toEqual(["This structure"]);
+    expect(m.rows).toEqual([["Clean up this structure", "3D structure", "Colour…", "Cut", "Copy", "Delete structure"]]);
     expect(m.selIcons).toEqual(["Cut", "Copy"]);
-    // (six icons fit the menu's least width: one line, cut and copy a small gap after the structures' own, Delete at its right end)
-    expect(m.rows).toEqual([["Clean up these structures", "3D structures", "Colour…", "Cut", "Copy", "Delete selection"]]);
-    expect(m.html).toMatch(/class="ml-1 meno-press[^"]*"[^>]*>/);
-    expect(m.listed).toContain("Select this structure");
-    expect(m.listed).toContain("Copy as SMILES");
-    expect(m.listed).toContain("Turn over left to right");
+    expect(m.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…"]);
+    expect(m.html).toContain('aria-label="Structure"');
+    for (const name of sets) expect([...m.icons, ...m.listed]).not.toContain(name);
   });
 
-  it("on a bond of them lists nothing that sets a bond's kind or order", () => {
-    const m = menu(boundHere("bond"), extra);
-    for (const name of sets) {
-      expect(m.icons).not.toContain(name);
-      expect(m.listed).not.toContain(name);
-    }
-    expect(m.icons).toEqual(["Clean up these structures", "3D structures", "Colour…", "Delete selection"]);
+  it("on a bond of one is the same menu, nothing of the bond's", () => {
+    const atom = onStructure({ ...extra, ...all });
+    const bond = onStructure({ ...extra, ...all }, "This structure", "bond");
+    expect([bond.rows, bond.listed]).toEqual([atom.rows, atom.listed]);
   });
 
-  it("is the same menu as before where the selection is not whole structures", () => {
-    const m = menu(boundHere("atom"), { ...extra, scope: { ...whole, whole: false } });
-    expect(m.icons).toEqual(["Charge one up on 3 atoms", "Charge one down on 3 atoms", "Clean up these structures", "3D structures", "Electron-pushing arrow", "Fishhook arrow", "Colour…", "Delete selection"]);
+  it("of two is theirs, '2 structures', each row named for them; the rows about one structure left out", () => {
+    const m = onStructure({ ...extra, ...all, fischer: { run: none }, parts: { onJoin: none, onSeparate: none }, records: { spread: false, run: none } }, "2 structures");
+    expect(m.lines).toEqual(["2 structures"]);
+    expect(m.rows).toEqual([["Clean up these structures", "3D structures", "Colour…", "Cut", "Copy", "Delete"]]);
+    expect(m.listed).toEqual(["Make one structure", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around these", "Box around these", "Use as input", "Save as abbreviation…"]);
+  });
+
+  it("on the page beside them is the same menu, Paste first - nothing of the page's own", () => {
+    const scope = { menu: "structure" as const, thing: "This structure", count: "This structure", more: true, ofKind: "", whole: true };
+    const page = menu(target({ selection: "here", drawing: true }), { ...all, scope, canvas: [{ name: "Fit to content", keys: "", run: none }] });
+    expect(page.lines).toEqual(["This structure"]);
+    expect(page.rows).toEqual([["Paste", "Clean up this structure", "3D structure", "Cut", "Copy", "Delete structure"]]);
+    expect(page.listed).toEqual(["Add text", "Copy as SMILES", "Export…", "Turn over left to right", "Turn over top to bottom", "Slide around this", "Box around this", "Use as input", "Save as abbreviation…"]);
+    expect(page.html).toContain('aria-label="Structure"');
+  });
+
+  it("is the same menu as before where the selection is of several kinds", () => {
+    const m = menu({ ...target({ selection: "here", drawing: true }), kind: "atom", id: 1 }, { ...extra, scope: mixedScope });
+    expect(m.icons).toEqual(["Charge one up on 3 atoms", "Charge one down on 3 atoms", "Clean up these structures", "3D structures", "Electron-pushing arrow", "Fishhook arrow", "Arrow between atoms", "Colour…", "Delete selection"]);
     expect(m.listed).toContain("Edit label");
     expect(m.listed).toContain("Chain from here");
+  });
+});
+
+describe("a thing's menu holds only its own rows (docs/EDITOR-2D.md, *What a right-click gives*)", () => {
+  // (what the selection's menu offers, given each time: none of it may show on a thing's own menu)
+  const selection = { onExport: none, onSlideAround: none, onBoxAround: none, onUseAsInput: none, onAddText: none };
+  // (one thing right-clicked, selected alone by it: its menu, its first line naming it)
+  const one = (kind: MenuTarget["kind"], thing: string) => [target({ kind, id: 1, selection: "here", drawing: false }), { scope: { menu: "thing" as const, thing, count: thing, more: false, ofKind: "", whole: false } }] as const;
+
+  it("an atom: charges, the arrows from it, colour, Delete; its label, chain and electron listed", () => {
+    const m = menu(target({ kind: "atom", id: 1 }), { ...selection, onColour: none, onEditLabel: none, onChain: none, onPush: none, onLink: none, onCleanUpPart: undefined });
+    expect(m.icons).toEqual(["Charge one up", "Charge one down", "Electron-pushing arrow", "Fishhook arrow", "Arrow between atoms", "Colour…", "Delete atom"]);
+    expect(m.selIcons).toEqual([]);
+    expect(m.listed).toEqual(["Edit label", "Chain from here", "Unpaired electron"]);
+    expect(m.html).toContain('aria-label="Atom"');
+  });
+
+  it("an atom whose label is read as other than typed: its full valence takes Chain from here away, As typed is its own", () => {
+    const m = menu(target({ kind: "atom", id: 1 }), { ...selection, onColour: none, onEditLabel: none, onPush: none, onLink: none, asTyped: { typed: "o", run: none } });
+    expect(m.icons).toEqual(["Charge one up", "Charge one down", "Electron-pushing arrow", "Fishhook arrow", "Arrow between atoms", "Colour…", "Delete atom"]);
+    expect(m.listed).toEqual(["Edit label", "Unpaired electron", "As typed: o"]);
+  });
+
+  it("a bond: its kinds, colour, Delete; the arrows from it listed; in front or behind where it crosses another", () => {
+    const bondKind = { current: "single" as const, choose: none };
+    const m = menu(target({ kind: "bond", id: 2 }), { ...selection, onColour: none, onPush: none, onLink: none, bondKind });
+    expect(m.icons).toEqual(["Single bond", "Double bond", "Triple bond", "Wedge", "Hashed wedge", "More kinds of bond", "Colour…", "Delete bond"]);
+    expect(m.selIcons).toEqual([]);
+    expect(m.listed).toEqual(["Electron-pushing arrow", "Fishhook arrow", "Arrow between atoms"]);
+    expect(m.html).toContain('aria-label="Bond"');
+    const crossing = menu(target({ kind: "bond", id: 2 }), { ...selection, onColour: none, onPush: none, onLink: none, bondKind, crossing: { front: false, behind: true, onFront: none, onBehind: none } });
+    expect(crossing.listed).toEqual(["Electron-pushing arrow", "Fishhook arrow", "Arrow between atoms", "In front", "Behind"]);
+  });
+
+  it("a ring: its colour, and drawn as a chair - or why not - whatever is selected elsewhere", () => {
+    for (const selected of ["none", "elsewhere"] as const) {
+      const ring = { ...target({ kind: "ring", id: 1, selection: selected }), ring: "1-2-3-4-5-6" };
+      const m = menu(ring, { ...selection, onColour: none, asChair: { run: none } });
+      expect([m.icons, m.selIcons, m.listed]).toEqual([["Colour…"], [], ["Draw as chair"]]);
+      expect(menu(ring, { ...selection, onColour: none, asChair: { why: "A ring of six with a group on it" } }).listed).toEqual(["Draw as chair", "A ring of six with a group on it"]);
+      expect(menu(ring, { ...selection, onColour: none }).listed).toEqual([]);
+    }
+  });
+
+  it("a reaction arrow: its own rows, cut and copy beside them - no Export, no Slide or Box around", () => {
+    const arrow = { kind: null, setKind: none, heads: 1, setHeads: none, full: false, setFull: none, dash: false, setDash: none, weight: "regular", setWeight: none } as never;
+    const [at, own] = one("arrow", "This arrow");
+    const m = menu(at, { ...selection, ...own, onColour: none, arrow });
+    expect(m.lines).toEqual(["This arrow"]);
+    expect(m.rows).toEqual([["Colour…", "Cut", "Copy", "Delete arrow"]]);
+    expect(m.listed).toEqual(["Reaction arrow", "Equilibrium", "Retrosynthetic", "No reaction", "Head at the end", "Heads at both ends", "Dashed line", "Thin line", "Regular line", "Thick line", "Arrow style…"]);
+    // (several arrows: the same menu, for them all)
+    const two = menu(at, { ...selection, onColour: none, arrow, scope: { menu: "kind", thing: "This arrow", count: "2 arrows", more: true, ofKind: "2 arrows", whole: false } });
+    expect([two.lines, two.rows, two.listed]).toEqual([["2 arrows"], [["Colour…", "Cut", "Copy", "Delete"]], m.listed]);
+    expect(two.html).toContain('aria-label="Arrow"');
+  });
+
+  it("a plus sign: cut, copy, Delete - nothing listed", () => {
+    const [at, own] = one("plus", "This plus sign");
+    const m = menu(at, { ...selection, ...own });
+    expect([m.lines, m.rows, m.listed]).toEqual([["This plus sign"], [["Cut", "Copy", "Delete plus"]], []]);
+    expect(m.html).toContain('aria-label="Plus"');
+  });
+
+  it("words, and a compound number - words too: their own rows, cut and copy beside them - no Export, no Slide or Box around", () => {
+    const words = { font: <div aria-label="Font rows">rows</div>, bold: false, italic: false, list: false, onBold: none, onItalic: none, onList: none, onSup: none, onSub: none };
+    const [at, own] = one("caption", "This text");
+    const m = menu(at, { ...selection, ...own, onColour: none, words, captionAlign: { now: "left", set: none } });
+    expect(m.lines).toEqual(["This text"]);
+    expect(m.rows).toEqual([["Edit text", "Bold", "Italic", "Bullets", "Colour…", "Cut", "Copy", "Delete text"]]);
+    expect(m.listed).toEqual(["Align left", "Align centre", "Align right", "Justify", "Superscript", "Subscript"]);
+    expect(m.html).toContain('aria-label="Text"');
   });
 });
 

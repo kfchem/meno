@@ -126,7 +126,6 @@ import { ringAt, ringsAmong, ringsOf } from "./utils/rings";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
-import { askToOpen } from "../../layouts/commands";
 import { bondsAt, chosenPath, frameOf, lookOf, notesOf, poseOf, seenBounds, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor } from "./utils/edit3d";
@@ -168,7 +167,7 @@ import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
-import { setSavedPathOf, setSaver } from "../../../lib/doc/savers";
+import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
@@ -258,7 +257,7 @@ import { chairOffered, projectionOffered } from "./projections/ringMenu";
 import { addedName, notDrawnWhy } from "./chem/nameLookup";
 import { addedBox } from "./store/slices/modelSlice";
 import type { SelectableKind } from "./store/slices/selectionSlice";
-import { isScopedKind, menuScope, partsScope, reachedOf, selectionCount } from "./utils/menuScope";
+import { isScopedKind, menuScope, pageScope, partsScope, reachedOf, structuresSelected } from "./utils/menuScope";
 import { menuOn3d, wholeOn3d } from "./utils/menuOn3d";
 import { viewPanning } from "./components/viewGoal";
 import { gestureUnderWay, letLostGesturesGo, wordsUnderWay } from "./store/gesture";
@@ -412,8 +411,6 @@ function WorkspaceContent({
 
   const onCreated = useCanvasSetup(camRef, domRef);
 
-  // (Save As on the menu, and Export: Save itself, and Ctrl/Cmd+S, are the tab's - TabFiles)
-  const { saveAs } = files;
   // the plugins that fill the chemistry roles: their marks on the structure
   // and R/S on request; and clean-up, by Meno's own layout engine (chem/cleanUp)
   const store = useEditorStore();
@@ -1417,14 +1414,25 @@ function WorkspaceContent({
   };
   // (a record of a stack of drawings out of sight is still the drawing it was made from: utils/stacks)
   const menuLink = menuMolecule ? linkOf(menuMolecule, store.getState().fullModel) : null;
+  // (the one structure a menu is about, by an atom of it: the atom's or the bond's right-clicked; on the page beside it, the one
+  //  structure selected whole - docs/EDITOR-2D.md, *What a right-click gives*)
+  const structureOfMenu = (m: MenuTarget | null): number | null => {
+    if (!m) return null;
+    if ((m.kind === "atom" || m.kind === "bond") && m.id != null) return structureAt(m.kind, m.id);
+    if (m.kind != null || m.selection !== "here") return null;
+    const st = store.getState();
+    return structuresSelected(st) === 1 ? ([...st.sel.atoms][0] ?? null) : null;
+  };
   // a record of a stack of drawings right-clicked: its stack laid out as a grid, or stacked again
-  const menuAtom = menu && (menu.kind === "atom" || menu.kind === "bond") && menu.id != null ? structureAt(menu.kind, menu.id) : null;
-  // (a flat six-ring right-clicked: drawn as a chair - or why not - worked out once for the menu opened on this drawing, not each time it is drawn)
+  const menuAtom = structureOfMenu(menu);
+  // (a flat six-ring right-clicked inside: drawn as a chair - or why not - worked out once for the menu opened on this drawing, not
+  //  each time it is drawn; from one of its atoms, which no other six-ring holds where the tool draws it - projections/fromFlat)
   const chairAtMenu = useMemo(() => {
-    if (!menu || (menu.kind !== "atom" && menu.kind !== "bond") || menu.id == null) return null;
-    const at = structureAt(menu.kind, menu.id);
-    return at == null ? null : chairOffered(model, { kind: menu.kind, id: menu.id, at });
-  }, [menu, model, structureAt]);
+    if (menu?.kind !== "ring" || !menu.ring) return null;
+    const ids = ringsOf(model).find((r) => r.key === menu.ring)?.ids;
+    if (!ids || ids.length !== 6) return null;
+    return chairOffered(model, { kind: "atom", id: ids[0], at: ids[0] });
+  }, [menu, model]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
     menuStack && recordsOf(store.getState().fullModel, menuStack.id).length > 1
@@ -1504,7 +1512,8 @@ function WorkspaceContent({
           : {}),
         onCut: () => void clip.cut(menuMolecule.id),
         onCopy: () => void clip.copy(menuMolecule.id),
-        // (from an atom's or a bond's menu: the molecule selected whole, its atoms let go - as *Select this structure* in 2D)
+        // (from an atom's or a bond's menu: the molecule selected whole, its atoms let go - as a long press selects a structure in
+        //  2D)
         onSelectWhole: () => store.getState().selectAlone("molecule3d", menuMolecule.id),
         ...(menuLink === "live" || menuLink === "changed" ? { onTurnLikeDrawing: () => turnLikeDrawing(menuMolecule.id) } : {}),
         ...(menuLink === "changed" ? { onRemake: () => remake3d(menuMolecule.id) } : {}),
@@ -1770,14 +1779,18 @@ function WorkspaceContent({
       return;
     }
     const { drawing, any: selected } = selectedOf(store.getState());
-    // inside a ring, with nothing selected: the ring's own menu (its colour)
-    if (!selected) {
-      const m = store.getState().model;
-      const ring = ringAt(m, place.at);
-      if (ring) {
-        open({ kind: "ring", id: Number(ring.split("-")[0]), ring, selection: "none", ...place });
-        return;
-      }
+    // inside a ring: the ring's own menu (its colour, drawn as a chair), whatever is selected elsewhere; inside a ring of whole
+    // structures selected, theirs - as on an atom of it; of a selection of several kinds, the selection's beside it, as before
+    const m = store.getState().model;
+    const ring = ringAt(m, place.at);
+    const ringIds = ring ? (ringsOf(m).find((r) => r.key === ring)?.ids ?? []) : [];
+    if (ring && ringIds.length && !ringIds.every((a) => sel.atoms.has(a))) {
+      open({ kind: "ring", id: Number(ring.split("-")[0]), ring, selection: selected ? "elsewhere" : "none", ...place });
+      return;
+    }
+    if (ring && ringIds.length && menuScope(store.getState(), "atom", ringIds[0]).menu === "structure") {
+      open({ kind: "atom", id: ringIds[0], selection: "here", drawing, ...place });
+      return;
     }
     open({ kind: null, id: null, selection: selected ? "here" : "none", drawing, ...place });
   };
@@ -1936,9 +1949,7 @@ function WorkspaceContent({
     // (a tab's own workspace: not one in a document's object, which keeps its own)
     ...(ownTab
       ? [
-          { name: "Open…", keys: shortcutLabel("O"), run: askToOpen },
-          { name: "Save As…", keys: shortcutLabel("S", true), run: () => void saveAs() },
-          // (a text of its own, in the column of texts)
+          // (a text of its own, in the column of texts - Open… and Save As… are the save icon's, at the top right: layouts/SaveButton)
           ...(officeId == null ? [{ name: "New text", keys: "", run: () => store.getState().newText(at) }] : []),
         ]
       : []),
@@ -2536,8 +2547,8 @@ function WorkspaceContent({
             if (menu.parts3d) return partsScope(st.chosen3d);
             if (menu.selection !== "here") return undefined;
             if (menu.kind != null && menu.id != null && isScopedKind(menu.kind)) return menuScope(st, menu.kind, menu.id);
-            const all = selectionCount(st);
-            return all ? { thing: all, count: all, more: true, ofKind: "", whole: false } : undefined;
+            // (on the page beside the selection: whole structures', the selection's, or - of several kinds - as before)
+            return pageScope(st) ?? undefined;
           })()}
 
           molecule3d={menu3d}
@@ -2734,7 +2745,7 @@ function WorkspaceContent({
           onAddText={(() => {
             // (text under the structure right-clicked, belonging to it, the caret in it - none where it has its text already: utils/tiedCaptions)
             const st = store.getState();
-            const at = menu.kind === "molecule3d" ? null : menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
+            const at = menu.kind === "molecule3d" ? null : structureOfMenu(menu);
             const of: CaptionOf | null = menu.kind === "molecule3d" && menu.id != null ? { molecule: menu.id as number } : at != null ? { atom: at } : null;
             if (!of || tiedCaptionOf(st, of)) return undefined;
             return () => {
@@ -2995,10 +3006,6 @@ function WorkspaceContent({
             const around = menu.selection === "here" ? store.getState().sel.atoms : structureAt(menu.kind, menu.id);
             if (around != null) void make3d(typeof around === "number" ? [around] : around);
           }}
-          onSelectStructure={() => {
-            const at = structureAt(menu.kind, menu.id);
-            if (at != null) store.getState().selectStructure(at);
-          }}
           asChair={(() => {
             const made = chairAtMenu;
             if (!made) return undefined;
@@ -3012,10 +3019,9 @@ function WorkspaceContent({
           })()}
           projection={(() => {
             // (a chair the Projections tool put down: laid out flat, wedges for its depth - and flipped, where it can be)
-            if (menu.kind !== "atom" && menu.kind !== "bond") return undefined;
-            const at = structureAt(menu.kind, menu.id);
+            const at = structureOfMenu(menu);
             if (at == null) return undefined;
-            const offered = projectionOffered(store.getState().model, { kind: menu.kind, id: menu.id, at });
+            const offered = projectionOffered(store.getState().model, menu.kind === "bond" ? { kind: "bond", id: menu.id, at } : { kind: "atom", id: menu.kind === "atom" ? menu.id : at, at });
             if (!offered) return undefined;
             const { flip, fuseOn: bondId } = offered;
             return {
@@ -3046,7 +3052,7 @@ function WorkspaceContent({
           })()}
           figure={(() => {
             // (its structure read from a figure: where it came from - and, not yet said to be checked, saying so, one step)
-            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
+            const at = structureOfMenu(menu);
             if (at == null) return undefined;
             const st = store.getState();
             const atoms = fragmentOf(st.model, at);
@@ -3058,8 +3064,7 @@ function WorkspaceContent({
           stereo={stereoAtMenu ? { name: stereoAtMenu.name, run: () => showStereo(stereoAtMenu) } : undefined}
           fischer={(() => {
             // (the structure right-clicked drawn as a Fischer projection: read so, on the chemist's word - one step)
-            if (menu.kind !== "atom" && menu.kind !== "bond") return undefined;
-            const at = structureAt(menu.kind, menu.id);
+            const at = structureOfMenu(menu);
             return at != null && fischerCentres(store.getState().model, at).length ? { run: () => void store.getState().readFischer(at) } : undefined;
           })()}
           numbers={(() => {
@@ -3218,7 +3223,7 @@ function WorkspaceContent({
           parts={(() => {
             // (one structure of several parts: the structures selected made one; the one right-clicked, of several parts, taken apart - utils/joinedParts)
             const st = store.getState();
-            const at = menu.kind === "atom" || menu.kind === "bond" ? structureAt(menu.kind, menu.id) : null;
+            const at = structureOfMenu(menu);
             const picked = menu.selection === "here" ? st.sel.atoms : new Set<number>();
             const { join: joinable, separate: joined } = partsOffered(st.model, picked, at);
             if (!joinable && !joined) return undefined;
@@ -3578,6 +3583,8 @@ function TabFiles({
   const { save, saveAs } = files;
   // (a tab's own canvas can be saved as its tab is closed)
   useEffect(() => (ownTab ? setSaver(tabId, save) : undefined), [ownTab, tabId, save]);
+  // (and saved under a name asked for, from the save icon's menu at the top right)
+  useEffect(() => (ownTab ? setSaverAs(tabId, saveAs) : undefined), [ownTab, tabId, saveAs]);
   const store = useEditorStore();
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);

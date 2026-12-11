@@ -35,8 +35,8 @@ import { anyUnsavedTab, tellUnsavedWork } from "./lib/doc/unsavedWork";
 import { editFromMenu, editMenuState, fieldStep, tellEditMenu, watchEditMenu } from "./lib/doc/editMenu";
 import { takeSteps } from "./lib/doc/takeSteps";
 import { chosenFromMenu } from "./ui/features/Workspace/components/pressHeld";
-import { openEachOnce, saverOf, setTabsListed } from "./lib/doc/savers";
-import { useFilesAsked, useOpenAsked } from "./ui/layouts/commands";
+import { openEachOnce, saverAsOf, saverOf, setTabsListed } from "./lib/doc/savers";
+import { useFilesAsked } from "./ui/layouts/commands";
 import { isBlankDocument, type WorkspaceDocument } from "./ui/features/Workspace/document";
 import { workspaceProblem } from "./ui/features/Workspace/utils/workspace";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -841,7 +841,7 @@ export default function App() {
     doc: state.activeId && state.tabsById[state.activeId] ? getDocument(state.tabsById[state.activeId]) : undefined,
     // (the workspace in front, as Ctrl/Cmd+S saves it)
     ...(state.activeId && state.tabsById[state.activeId]?.content.kind === "workspace"
-      ? { save: () => void saverOf(state.activeId!)?.() }
+      ? { save: () => void saverOf(state.activeId!)?.(), saveAs: () => void saverAsOf(state.activeId!)?.() }
       : {}),
     openByKind: async (kind: TabKind, opts?: { label?: string }) => {
       // There is one Settings tab: asking again brings it to the front. (Opened, it is the user's first action, where nothing came before it: lib/firstAction.)
@@ -870,8 +870,6 @@ export default function App() {
   const ctlNow = useRef(ctl);
   ctlNow.current = ctl;
   useEffect(() => useSettingsAsked.subscribe(() => void ctlNow.current.openByKind?.("settings", { label: "Settings" })), []);
-  // (Open… asked for from inside a view - the menu on empty space - as Ctrl/Cmd+O)
-  useEffect(() => useOpenAsked.subscribe(() => void pickRef.current()), []);
   // (files asked to be opened from inside a view - a workspace file dropped onto a canvas - as Open opens them)
   const openFilesRef = useRef(openFiles);
   openFilesRef.current = openFiles;
