@@ -9,6 +9,7 @@ import { selectedOf } from "../store/slices/selectionSlice";
 import { ringAtPoint, ringOnAtom, ringOnBond, ringRefused, type RingJoined } from "./ringBySize";
 import { layOut } from "../chem/layOut";
 import { layoutJob, relayoutFrom } from "../chem/engineLayout";
+import type { RingTyped } from "../quickAddSmiles";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -154,41 +155,22 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
   return laying;
 }
 
-/** A ring on its own (`drawn`) put down as a SMILES read is (`placeFor`), and the lines of its sides. */
-function ringPlaced(st: EditorState, at: Pt, drawn: Model) {
-  const { placed, shown } = placeFor(st, at, drawn);
-  const by = new Map(placed.atoms.map((a) => [a.id, a]));
-  return { placed, shown, lines: placed.bonds.map((b): [Pt, Pt] => [by.get(b.a)!, by.get(b.b)!]) };
-}
-
 /**
  * What a ring of `n` typed in Quick Add's field (`asked`, the Quick Add it
- * is typed in) draws, where it is aimed as the field opened (./ringBySize
- * `ringAimOf`): fused on a bond or joined to an atom (`joined`), or a ring
- * of its own put down as a SMILES read is - at the point aimed at, else
- * where Quick Add puts what it draws, never over what is there (`placed`,
- * and the box it went to where that is not the point). `lines`: its sides,
- * and the bond joining it - the preview's (components/RingPreview2D), none
- * where it is refused (`refused`: why, where an atom it would bond to has no
- * room - ./ringBySize `ringRefused`). Null where the atom or bond aimed at
- * has gone, and for a ring on its own not yet laid out (`layRing`).
+ * is typed in) adds to the drawing where it is aimed at a bond or an atom
+ * as the field opened (./ringBySize `ringAimOf`): fused on the bond, or
+ * joined to the atom (`joined`); and why it is refused, where an atom it
+ * would bond to has no room (`refused` - ./ringBySize `ringRefused`). Null
+ * where the atom or bond aimed at has gone, and for a ring aimed at a point:
+ * one of its own (`putDownRing`).
  */
-export type RingPlanned =
-  | { joined: RingJoined; refused: string | null; lines: [Pt, Pt][] }
-  | { placed: Model; shown: { x0: number; y0: number; x1: number; y1: number } | null; lines: [Pt, Pt][] };
-
-type Pt = { x: number; y: number };
+export type RingPlanned = { joined: RingJoined; refused: string | null };
 
 export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["quickAdd"]>, n: number): RingPlanned | null {
   const aim = asked.ring ?? { at: asked.at };
-  if ("bond" in aim || "atom" in aim) {
-    const joined = "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
-    if (!joined) return null;
-    const refused = ringRefused(st.model, joined);
-    return { joined, refused, lines: refused ? [] : joined.lines };
-  }
-  const drawn = ringLaid(n, st.docStyle);
-  return drawn ? ringPlaced(st, aim.at, drawn) : null;
+  if ("at" in aim) return null;
+  const joined = "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
+  return joined ? { joined, refused: ringRefused(st.model, joined) } : null;
 }
 
 /**
@@ -207,9 +189,10 @@ export function putDownRing(store: { getState(): EditorState }, asked: EditorSta
   if ("at" in aim) {
     // (laid out as Clean-up lays it out: put down as soon as it is, where it was not yet - Quick Add closed all the same)
     st.setQuickAdd(null);
+    // (put down as a SMILES read is: at the point aimed at, else where Quick Add puts what it draws, never over what is there)
     const put = (drawn: Model) => {
       const now = store.getState();
-      const { placed, shown } = ringPlaced(now, aim.at, drawn);
+      const { placed, shown } = placeFor(now, aim.at, drawn);
       now.pasteModel(placed, RING_STEP);
       if (shown) now.requestShow(shown);
     };
@@ -219,11 +202,26 @@ export function putDownRing(store: { getState(): EditorState }, asked: EditorSta
     return true;
   }
   const plan = ringPlanned(st, asked, n);
-  if (plan && "joined" in plan && plan.refused) return false;
+  if (plan?.refused) return false;
   st.setQuickAdd(null);
-  if (!plan || !("joined" in plan)) return false;
+  if (!plan) return false;
   st.addSolid(plan.joined.atoms.map((p) => ({ x: p.x, y: p.y, r: 0.9, el: "C" })), plan.joined.bonds, RING_STEP);
   return true;
+}
+
+/**
+ * What Quick Add's field does with a ring's size typed in it (../quickAddSmiles `RingTyped`), for the Quick Add it is typed in (`asked`):
+ * named as joined to an atom where it is aimed at one, refused where an atom it would bond to has no room (`ringPlanned`), and drawn on
+ * Enter (`putDownRing`). One for Quick Add however it opened - two clicks on empty page (where it was opened), or Space pressed twice
+ * (where it is aimed: ./ringBySize `ringAimOf`).
+ */
+export function ringTyped(store: { getState(): EditorState }, asked: NonNullable<EditorState["quickAdd"]>): RingTyped {
+  return {
+    toAtom: !!asked.ring && "atom" in asked.ring,
+    draw: (n) => void putDownRing(store, asked, n),
+    // (only a ring joined to what is drawn may be refused: one of its own has none)
+    refused: (n) => ringPlanned(store.getState(), asked, n)?.refused ?? null,
+  };
 }
 
 /** The name of a ring's step to undo. */

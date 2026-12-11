@@ -682,7 +682,13 @@ abbreviation; a ring's size has none, so it is typed as a number. In
 Quick Add's field, a whole number alone from 3 to 20 (`RING_LEAST`,
 `RING_MOST`) draws a ring of that many carbons, single bonds, as one undo
 step (utils/ringBySize). It is no key and no template: the field is opened
-as ever, and nothing is drawn before Enter.
+as ever, and nothing is drawn before Enter. The number is read by the
+reader that reads the field's text for the dictionary's molecules
+(chem/resolve `ringReading`): a ring's size is an entry of the field's own,
+its name, its formula and the number typed for it, offered and chosen as
+the dictionary's molecules are. It is not in the dictionary
+(lib/chem/abbreviations), which reads the labels on the drawing too: an
+atom labelled 8 is no ring.
 **The field adds the ring to what is selected:**
 
 - **With a bond selected, Space twice, the number, Enter: the ring is fused
@@ -726,17 +732,22 @@ as ever, and nothing is drawn before Enter.
   soon as it is. It is never put over what is on the page, as nothing from
   the field is, and it is selected, as a SMILES drawn is. Where the pointer
   is not on the page, it goes where the field puts what it draws.
-- Before Enter, the field says what Enter draws - *8-membered ring* - as it
-  says what a text is drawn as, and thin lines in the highlight's colour
-  show the ring where Enter puts it: its sides, and the bond joining it to an
-  atom, easing in, and out as the text becomes something else or the field
-  closes (components/RingPreview2D). They are worked out once for each size
-  typed, never at a frame.
+- Before Enter, the field names the ring under it as it names a molecule the
+  dictionary has - its name and its formula, on the same chip, in the same
+  row (QuickAdd `DrawAs`): *cyclooctane · C8H16* with nothing selected or a
+  bond, *cyclooctyl · C8H15* with an atom, the ring then a group joined by a
+  bond of its own - IUPAC's names, cyclopropane to cycloicosane (undec- for
+  eleven, icos- for twenty). Fused on a bond, it still says the ring's own
+  name and formula, not what the drawing becomes. Nothing is shown on the
+  page before Enter, as nothing is for a SMILES or a label (the
+  maintainer): the ring comes with Enter.
 - Any other text is read as before: a number out of range, a SMILES that
   begins with a digit (*8C*), a name. Digits of either width are read alike,
   as an input method may type them. Quick Add opened by a double-click on
   empty space takes a ring's size in its field too, put down where the
-  double-click was.
+  double-click was: named the same, nothing shown before Enter, and drawn
+  by the same code (utils/quickAddSmiles `ringTyped`), however Quick Add
+  was opened.
 
 **Quick Add** (the maintainer, 2026-10-08). A double-click on empty space
 opens, up and to the right of it, what can be put down there, each an
