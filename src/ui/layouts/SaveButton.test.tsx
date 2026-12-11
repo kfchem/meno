@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import SaveButton, { SaveMenu, saveMenuRows } from "./SaveButton";
+import SaveButton, { SaveMenu } from "./SaveButton";
+import { saveMenuRows } from "./saveMenu";
 import TopBar from "./TopBar";
 
 const none = () => {};
