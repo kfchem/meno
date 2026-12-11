@@ -1649,15 +1649,20 @@ Both go together, because both touch every layer.
   (an H, a halogen, OH, NH2, a methyl, an ethyl, an ethoxy, a CHO) - the
   centre with no wedge of its own and no other such line
   (`perception/stereo/from2d` `linesRead`). Beside the text, the line is
-  read so too where its other end is no place for a stereocentre whatever
-  its size, as the core's candidates have it: a trigonal carbon (an
-  isopropenyl's, a vinyl's, an aryl ring's, a carbonyl's or a carboxyl's),
-  a triply bonded carbon, an amide's or an amine's N - which end the line
-  belongs to is then not in doubt (the maintainer, 2026-12-03: a bold bar
-  or a row of hashes from a ring stereocentre to an isopropenyl, a phenyl
-  or an acyl group is among the commonest uses of the notation). A place
-  by its count of groups (an isopropyl's CH, a tert-butyl's C) is not such
-  an end, whether or not its groups differ. A bold bond with no wedge (the
+  read so too where its other end is no stereocentre whatever its size,
+  as the core's open places have it with nothing read (docs/CIP.md, *Open
+  places*): a trigonal carbon (an isopropenyl's, a vinyl's, an aryl ring's,
+  a carbonyl's or a carboxyl's), a triply bonded carbon, an amide's or an
+  amine's N, and an atom two of whose groups are alike (an isopropyl's CH,
+  a tert-butyl's C, a cyclohexyl's C1, norbornane's bridgeheads, a
+  sulfone's S) - which end the line belongs to is then not in doubt (the
+  maintainer, 2026-12-03: a bold bar or a row of hashes from a ring
+  stereocentre to an isopropenyl, a phenyl or an acyl group is among the
+  commonest uses of the notation). Which ends are stereocentres is the
+  structure's alone, whatever the drawing states: a 4-methylcyclohexyl's
+  C1 is one (cis or trans to the methyl), so a line to it states neither
+  end; a sulfoxide's S is one by its lone pair, so a line from it to an
+  end group is read at it. A bold bond with no wedge (the
   bold bond) is read on the same terms as "above", the solid wedge it
   stands for (the maintainer, 2026-12-03: a notation in very common use).
   This is a departure in what Meno reads: ST-0.3 does not accept the
@@ -1667,15 +1672,14 @@ Both go together, because both touch every layer.
   centre with a wedge narrow at it is read from the wedge, the line not
   looked at. Otherwise the line states nothing, and a centre with no
   wedge of its own is open, saying why: "a hashed line between two
-  stereocentres states neither", "a hashed line to a group of this size
-  does not say which end it belongs to" (an isopropyl, a tert-butyl; to a
-  sulfoxide's S, a place by its lone pair, the "between" words),
-  or "two hashed lines at one atom" - and for a bold line "a bold bond
-  between two stereocentres states neither", "a bold bond to a group of
-  this size does not say which end it belongs to", "two bold bonds at one
-  atom". On the canvas such a centre is marked with the dashed ring, its
-  words the sentence a figure's note gives for the same line ("A bold bond
-  to a group of this size does not say which end it belongs to: none is
+  stereocentres states neither" (both ends open), "a hashed line to a
+  group of this size does not say which end it belongs to" (to an
+  allene's end), or "two hashed lines at one atom" - and for a bold line
+  "a bold bond between two stereocentres states neither", "a bold bond to
+  a group of this size does not say which end it belongs to", "two bold
+  bonds at one atom". On the canvas such a centre is marked with the
+  dashed ring, its words the sentence a figure's note gives for the same
+  line ("A bold bond between two stereocentres states neither: none is
   read here."; `lineOpenSaid`), whether or not the structure holds a wedge
   or a double bond elsewhere. A hashed line along a ring bond - a ring's far edge in
   perspective - states nothing ("a hashed line along a ring bond states
