@@ -937,11 +937,14 @@ they hang from.
   daunosamine, its glycosidic O left straight on from a ring bond); a
   chain turned about its ring atom to clear the rest (okadaic acid's C29);
   an OH turned to clear a label (ouabain's C10, now left at 150 degrees,
-  the CH2OH beside it drawn longer instead). Untangling holds such an
-  atom only where it would end opened: it may open one on the way where
-  the last step sets it back on its bisector (kainic acid's C7), so the
-  drawing is made without the hold there, and made again with it where an
-  atom untangling opened is still opened at the end, that drawing kept
+  the CH2OH beside it drawn longer instead). Rejoining and untangling
+  hold such an atom only where it would end opened: they may open one on
+  the way where a later step sets it back (kainic acid's C7; a sugar's
+  anomeric carbon, its root then set on its bisector), so the drawing is
+  made without the hold there, and made again with it where an atom they
+  opened is still opened at the end - each piece from the same finalist
+  as before, so that the drawing faces the way it did (held, okadaic
+  acid's other finalist read best, turned over) - and that drawing kept
   where it reads as given with no more faults. An atom already so before
   a step is left as it is - as placed, a group leaned out of a narrow gap
   may stand so (ginkgolide B's C16 and C22) - and a move that opens one is
