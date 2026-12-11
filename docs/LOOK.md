@@ -143,8 +143,9 @@ source of its measures):
   come in (`hoverBand` `bondBand`: round ends, a double bond's second
   line and a wedge's broad end inside it), in `SELECTION_SHADE`, coming
   and going as the selection's discs do (the maintainer, 2026-12-11).
-- **A whole structure pointed at** (a PDF's): the selection's discs and
-  bands at half its strength; picked and pointed at, 1.3 times.
+- **A whole structure pointed at** (a PDF's, or one a conversation asks
+  the person about, `AskCard2D`): the selection's discs and bands at half
+  its strength; picked and pointed at, 1.3 times.
 - **Text**: `highlight` at 0.3 behind the letters; found, `found` at 0.3
   (0.6 for the one shown).
 - **3D**: an outline blended from white towards `highlight`

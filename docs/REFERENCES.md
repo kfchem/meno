@@ -43,7 +43,11 @@ kind says only how its ends are taken and how it is drawn.
   atoms*).
 
 The curve itself is never kept: Meno lays it by its rule each time it is
-drawn, in pictures and Office objects as on the page.
+drawn, in pictures and Office objects as on the page. The figure script
+(scripts/figure/draw/README.md, *Arrows tied to atoms*) takes both kinds
+from its manifest, each end named by its number in the file it draws - an
+address turned into a reference as the file is read - and lays them by the
+same code.
 
 Every edit keeps a relation's ends by the references' own rules (*Through
 an edit*), and the page and a copy read them from the file by the same

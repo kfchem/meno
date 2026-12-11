@@ -126,8 +126,9 @@ export function wedgesForFlat(atoms: readonly DrawnAtom[], bonds: readonly Drawn
   const wedged = new Set(bonds.flatMap((b) => (b.wedge ? [b.wedge.narrow] : [])));
   const shown = new Map([...tetra].filter(([c]) => seen[c].z != null && !wedged.has(c)));
   if (!shown.size) return { wedges: [], hydrogens: [] };
+  // (with every configuration read: which atoms are centres to their neighbours is the core's, of the structure as read)
   const mol = perceive({
-    atoms: atoms.map((a) => ({ el: a.el ?? "C", hs: a.hs })),
+    atoms: atoms.map((a, i) => ({ el: a.el ?? "C", hs: a.hs, ...(tetra.has(i) ? { tetra: tetra.get(i) } : {}) })),
     bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
   });
   // (placed as the engine places them, at its bond length of 1)

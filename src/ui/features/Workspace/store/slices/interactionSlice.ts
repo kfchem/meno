@@ -290,6 +290,7 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         pushDraw: null,
         wordsWriting: null,
         quickAdd: null,
+        quickRing: null,
         workflowMenu: null,
         pdfWords: null,
         pdfPicture: null,
