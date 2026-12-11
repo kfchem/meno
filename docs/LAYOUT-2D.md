@@ -1878,6 +1878,60 @@ round, as elements either).
   atoms (a ring's is there already; a C=C's, cod's, is not), so a complex
   expanded and then cleaned up does not move.
 
+## A double bond's second line
+
+Which side of a double bond its second line goes on is the drawing's to
+choose, not the layout's. It is chosen afresh at every draw from where
+the atoms are, for each double bond whose side the chemist has not picked
+(`doubleMode` "auto"). One function does it (`lib/chem/doubleSides`
+`doubleBondSides`), read by the drawing (`lib/chem/layout2d`) and by the
+editor (`Workspace/utils/bondKinds` `doubleSideAuto`). So a bond drawn by
+hand, the same bond after Clean-up, and the first step of its round
+(docs/EDITOR-2D.md) all follow one rule. That rule is IUPAC 2008, GR-1.10:
+
+- **In a ring, inside it**: into its ring, or an aromatic ring's into the
+  ring its aromatic system puts it in (`aromaticSides`). A bond two rings
+  share, a fusion bond, goes into the ring with more other double bonds.
+  Where both have as many, it goes into a six-membered ring, then into the
+  smaller ring (GR-1.10.4). So a fusion bond of a naphthalene skeleton goes
+  toward the ring holding the other double bond, and hydrindene's toward
+  its six-ring on a tie. A ring's trans double bond, cyclooctene's, goes
+  toward the ring's centre (GR-1.10.3).
+- **More groups on one side** of the line through its two atoms: that side
+  (GR-1.10.1). Propene's goes toward its methyl, 2-methylbut-2-ene's
+  toward its two methyls, and a (Z) bond's toward its two groups.
+- **Groups at one end only**: centred, the two lines joining the bonds
+  beside them (GR-1.10.2). This covers a ketone's or an acid's C=O and
+  isobutylene's C=CH2.
+- **As many on each side, at both ends**: a trans bond with one group at
+  each end, or four groups with two on each side. Outside a ring, GR-1.10.3
+  leaves the side to the author, and Meno chooses it:
+  - toward the larger group, counting the heavy atoms of each group's
+    branch, so (E)-pent-2-ene's goes toward its ethyl
+    (2,3-dimethylpent-2-ene's likewise);
+  - centred only where each end's two groups are the same, as in
+    2,3-dimethylbut-2-ene (GR-1.10.4);
+  - where the two sides weigh the same, on the lower side on the page,
+    and on the right of a bond standing upright.
+
+  So a zigzag chain drawn by hand, (E)-but-2-ene's or hex-3-ene's, has its
+  second line offset below the chain, not centred.
+- A double bond that runs straight on into the next, as an allene's or a
+  ketene's does, is centred. Where a bond leans in along the double bond on
+  the side chosen, within 45 degrees of it (the style's), it leaves the
+  second line no room. The line then goes to the other side if that side
+  is roomier, as before.
+
+An offset second line is drawn shorter at both ends. A centred pair joins
+the bonds beside it. Neither is changed here.
+
+A side the chemist picked - by a double-click, the key 2, or the bond's
+menu - is kept. Clean-up keeps it beside the groups it was beside: where
+the new drawing has turned the bond over, so that more of the neighbours
+beside it have crossed to its other side than have stayed, the picked
+side is turned too, left for right (`Workspace/document.ts`
+`pickedSidesTurned`). A picked middle stays the middle.
+
 ## A structure from a plugin
 
 A structure a plugin hands Meno - a SMILES it read, a stereoisomer it
