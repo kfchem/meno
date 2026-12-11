@@ -158,7 +158,7 @@ Listings first, and a thing in full only when asked for.
 
 **To change**
 - Place a structure, from SMILES or from Meno's plain data, inside the frame and clear of what is there; place an arrow, a plus or a text sheet.
-- Change one bond or one atom of a drawing where it is (`change`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - or an atom's label, written as the person types one. Nothing else moves, and every name stays.
+- Change one bond or one atom of a drawing where it is (`change`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), or an atom's label, written as the person types one. Nothing else moves, and every name stays.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
@@ -548,6 +548,27 @@ no id changes, every other bond stays as it was.
   freshly drawn there is (the end with more bonds). Its answer gives the
   bond, how it is drawn and the wedge's narrow end; `read` then gives Meno's
   R or S.
+- **A bond's order**, `{"id": "bond:7", "order": "double"}` - `single`,
+  `double` or `triple` (or 1, 2, 3) - set through the page's own call, as
+  the bond's menu sets it; the bond keeps its id and its atoms. The H's of
+  its atoms follow, as they do for any bond drawn: a label that shows them
+  reads anew, and the answer gives each of the bond's atoms whose label
+  reads otherwise now (`labels`: OH made O at a C=O). A double bond made
+  gives its E or Z as `read` does, from how the drawing lies - or `none`,
+  where Meno reads neither (in a small ring, or at an end with two of the
+  same) - so that a wedge or a label can follow. Meno draws no aromatic
+  bond of its own: an aromatic ring is drawn in single and double bonds. It
+  is refused, and nothing changed:
+  - where the page's edit would move an atom - a projection's group drawn
+    straight on, made linear - not in place;
+  - where an atom would have more bonds than Meno reads it taking, as the
+    page's ring says it (*Too many bonds: a valence of 5, where carbon takes
+    at most 4.*) - an atom already over is judged only where it would be
+    more so;
+  - at an atom that stands for a group (OMe, CO2H, R): its H's are written
+    in its label, and its bond keeps the order the label is written for;
+    its label is written anew first;
+  - with a way it is `drawn` in the same call: one at a time.
 - **An atom**, `{"id": "atom:12", "label": "NH2"}`: its label written as one
   the person types is - an element with its H's, charge and mass number, a
   group Meno knows, an Rgroup - in one step, under the same rules
@@ -555,22 +576,25 @@ no id changes, every other bond stays as it was.
   reads as nothing, or a formula it refuses, are refused: a tool never
   leaves an atom's chemistry as words.
 - **Refused, saying why**, and nothing changed: a bond or atom not in scope
-  (as every tool answers one: "There is no such object"); a bond that is
-  not a plain single bond; a narrow end that is not an end of the bond, or
-  given to a line that has none; a bond or label already drawn so; the H's
-  of a label (`atom:12/h`), whose atom's label is changed instead.
+  (as every tool answers one: "There is no such object"); a way drawn for a
+  bond that is not a plain single bond (a double or triple one is made
+  single first); a narrow end that is not an end of the bond, or given to a
+  line that has none; a bond or label already drawn so; the H's of a label
+  (`atom:12/h`), whose atom's label is changed instead.
 - **Lit, kept or discarded.** What one turn changed in place - a bond and
-  its two atoms, an atom - is lit under the drawing while its changes wait - the selection's discs and bands, under
-  the selection's own (docs/LOOK.md, *Highlights*) -
-  and its changes, with the turn's others, are one change set: *Keep* lets
-  the light go; *Discard* takes all of them back, and the light with them;
-  undo takes the step back as it would any.
+  its two atoms, an atom - is lit under the drawing while its changes
+  wait - the selection's discs and bands, under the selection's own
+  (docs/LOOK.md, *Highlights*) - and its changes, with the turn's others,
+  are one change set: *Keep* lets the light go; *Discard* takes all of them
+  back, and the light with them; undo takes the step back as it would any.
 
 How it is used: the chemist asks, in a frame round a drawing, for the OH
 at C2 to be drawn toward them. The conversation reads the drawing, changes
 `bond:8` to a wedge narrow at `atom:1`, and says C2 now reads R. The bond
 is lit; the card shows *Keep* and *Discard*. *Discard* (or undo) brings
-the plain bond back.
+the plain bond back. Asked for the alkene saturated, it makes `bond:10`
+single, and says the C=C is gone; asked for it back, it makes it double,
+and says it reads E, as it is drawn.
 
 ### A turn (2026-11-05)
 
