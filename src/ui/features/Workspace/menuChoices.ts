@@ -1,0 +1,211 @@
+import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
+import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
+import type { LabelSide } from "../../../lib/layout/names";
+import { WORDS_SIZE_CHIPS, WORDS_SPACINGS } from "../../../lib/chem/captions";
+import { LABEL_TYPEFACES } from "../../../lib/chem/styleFields";
+import type { ChoiceOption, ChoiceSet } from "./MenuChoice";
+import { LABEL_SIDE_NAMES } from "./utils/labelSide";
+import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
+import { faceFor, spacingFor } from "./utils/wordsFont";
+
+// Each set of choices of which one is on, in a right-click menu, as one row (MenuChoice): what the thing has now, and each
+// choice setting that and nothing else (docs/EDITOR-2D.md, *What a right-click gives*).
+
+/** The choice the thing has now, said: the option on - or, none on, `otherwise`. */
+export function nowOf(options: readonly ChoiceOption[], otherwise: string): string {
+  return options.find((o) => o.on)?.name ?? otherwise;
+}
+
+/** A number as a menu says it: to two places, no trailing zeros. */
+const ROUND = (v: number) => String(Math.round(v * 100) / 100);
+
+/** A reaction arrow's: what it is, its heads - one or two; an equilibrium's half or full; none to choose for a retrosynthetic arrow - and how heavy its line is. */
+export function arrowChoices(arrow: {
+  kind: ArrowKind | null;
+  setKind: (kind: ArrowKind | null) => void;
+  heads: 1 | 2;
+  setHeads: (heads: 1 | 2) => void;
+  full: boolean;
+  setFull: (full: boolean) => void;
+  weight: ArrowWeight | "regular";
+  setWeight: (weight: ArrowWeight | "regular") => void;
+}): ChoiceSet[] {
+  const kinds = (
+    [
+      [null, "Reaction arrow"],
+      ["equilibrium", "Equilibrium"],
+      ["retrosynthetic", "Retrosynthetic"],
+      ["noReaction", "No reaction"],
+    ] as const
+  ).map(([k, name]) => ({ name, on: arrow.kind === k, pick: () => arrow.setKind(k) }));
+  const heads =
+    arrow.kind === "equilibrium"
+      ? [
+          { name: "Half", on: !arrow.full, pick: () => arrow.setFull(false) },
+          { name: "Full", on: arrow.full, pick: () => arrow.setFull(true) },
+        ]
+      : arrow.kind === "retrosynthetic"
+        ? []
+        : [
+            { name: "At the end", on: arrow.heads === 1, pick: () => arrow.setHeads(1) },
+            { name: "At both ends", on: arrow.heads === 2, pick: () => arrow.setHeads(2) },
+          ];
+  const weights = (
+    [
+      ["thin", "Thin"],
+      ["regular", "Regular"],
+      ["thick", "Thick"],
+    ] as const
+  ).map(([w, name]) => ({ name, on: arrow.weight === w, pick: () => arrow.setWeight(w) }));
+  return [
+    { name: "Kind", now: nowOf(kinds, "Reaction arrow"), options: kinds },
+    ...(heads.length ? [{ name: "Heads", now: nowOf(heads, ""), options: heads }] : []),
+    { name: "Line", now: nowOf(weights, "Regular"), options: weights },
+  ];
+}
+
+/** An arrow between atoms': at which ends it has heads, and how they are drawn. */
+export function linkChoices(link: {
+  heads: readonly [boolean, boolean];
+  setHeads: (heads: readonly [boolean, boolean]) => void;
+  filled: boolean;
+  setFilled: (filled: boolean) => void;
+}): ChoiceSet[] {
+  const [first, second] = link.heads;
+  const ends = (
+    [
+      [[true, true], "At both ends"],
+      [[true, false], "At the first end"],
+      [[false, true], "At the second end"],
+      [[false, false], "None"],
+    ] as const
+  ).map(([h, name]) => ({ name, on: h[0] === first && h[1] === second, pick: () => link.setHeads(h) }));
+  const look = [
+    { name: "Open", on: !link.filled, pick: () => link.setFilled(false) },
+    { name: "Filled", on: link.filled, pick: () => link.setFilled(true) },
+  ];
+  return [
+    { name: "Heads", now: nowOf(ends, ""), options: ends },
+    { name: "Head", now: nowOf(look, ""), options: look },
+  ];
+}
+
+/** An electron-pushing arrow from an atom with a negative charge: whether it leaves from the charge's mark or from a lone pair. */
+export function pushSourceChoice(source: { fromPair: boolean; set: (fromPair: boolean) => void }): ChoiceSet {
+  const options = [
+    { name: "The charge", on: !source.fromPair, pick: () => source.set(false) },
+    { name: "A lone pair", on: source.fromPair, pick: () => source.set(true) },
+  ];
+  return { name: "From", now: nowOf(options, ""), options };
+}
+
+type Align = "left" | "center" | "right" | "justify";
+
+/** How words' lines lie. */
+export function alignChoice(align: { now: Align; set: (align: Align) => void }): ChoiceSet {
+  const options = (
+    [
+      ["left", "Left"],
+      ["center", "Centre"],
+      ["right", "Right"],
+      ["justify", "Justify"],
+    ] as const
+  ).map(([a, name]) => ({ name, on: align.now === a, pick: () => align.set(a) }));
+  return { name: "Align", now: nowOf(options, ""), options };
+}
+
+/** A shape's line: as wide as the drawing's bonds, or a width of its own in points. */
+export function shapeLineChoice(shape: { width: number | null; onWidth: (width: number | null) => void }): ChoiceSet {
+  const options = [
+    { name: "As bonds", on: shape.width == null, pick: () => shape.onWidth(null) },
+    ...SHAPE_WIDTHS_PT.map((w) => ({ name: `${w} pt`, on: shape.width === w, pick: () => shape.onWidth(w) })),
+  ];
+  return { name: "Line", now: nowOf(options, shape.width == null ? "As bonds" : `${shape.width} pt`), options };
+}
+
+/** The gaps a cycle's arrows can keep from what is on it, in bonds, as its menu offers them. */
+export const CYCLE_GAPS: readonly (readonly [number, string])[] = [
+  [0.25, "Close"],
+  [0.5, "A little apart"],
+  [0.75, "Apart"],
+  [1, "Well apart"],
+];
+
+/** How far a catalytic cycle's arrows stop short of what is on it. */
+export function cycleGapChoice(cycle: { gap: number; setGap: (gap: number) => void }): ChoiceSet {
+  const options = CYCLE_GAPS.map(([gap, name]) => ({ name, on: Math.abs(cycle.gap - gap) < 1e-6, pick: () => cycle.setGap(gap) }));
+  return { name: "Arrows", now: nowOf(options, ""), options };
+}
+
+/** How large what was right-clicked is shown, its true size among the choices (docs/WORKSPACE.md, *Magnified display*). */
+export function magnifyChoice(magnify: { now: number; set: (k: number) => void }): ChoiceSet {
+  const options = [...MAGNIFICATIONS, 1]
+    .sort((a, b) => a - b)
+    .map((k) => ({ name: magnificationText(k), on: Math.abs(magnify.now - k) < 1e-6, pick: () => magnify.set(k) }));
+  return { name: "Magnification", now: magnificationText(magnify.now), options };
+}
+
+/** The side an atom's label runs to: Automatic, or one of the sides it can be drawn to. */
+export function labelSideChoice(labelSide: { now: LabelSide | null; sides: readonly LabelSide[]; set: (side: LabelSide | null) => void }): ChoiceSet {
+  const options = [null, ...labelSide.sides].map((side) => ({
+    name: side ? LABEL_SIDE_NAMES[side] : "Automatic",
+    on: labelSide.now === side,
+    pick: () => labelSide.set(side),
+  }));
+  return { name: "Label side", now: nowOf(options, "Automatic"), options };
+}
+
+/**
+ * Where the bond right-clicked crosses another: in front of it, behind it - the bond behind drawn with a gap - or neither said,
+ * no gap. The one that holds chosen again takes the mark away: so "No gap" is that.
+ */
+export function crossingChoice(crossing: { front: boolean; behind: boolean; onFront: () => void; onBehind: () => void }): ChoiceSet {
+  const none = () => (crossing.front ? crossing.onFront() : crossing.behind ? crossing.onBehind() : undefined);
+  const options = [
+    { name: "In front", on: crossing.front, pick: crossing.onFront },
+    { name: "Behind", on: crossing.behind, pick: crossing.onBehind },
+    { name: "No gap", on: !crossing.front && !crossing.behind, pick: none },
+  ];
+  return { name: "Crossing", now: nowOf(options, "No gap"), options };
+}
+
+/** The kind of atom number shown on molecules in 3D, where they show numbers and could show another kind. */
+export function numberKindChoice(kinds: readonly { name: string; checked: boolean; run: () => void }[]): ChoiceSet {
+  const options = kinds.map((k) => ({ name: k.name, on: k.checked, pick: k.run }));
+  return { name: "Numbers", now: nowOf(options, "Mixed"), options };
+}
+
+/**
+ * Words' size, line spacing and typeface as sets of choices (docs/EDITOR-2D.md, *Text*): their size in points - 8, 10, 12, 14,
+ * 18 or 24, or one typed - how far apart their lines are - 1, 1.15, 1.5 or 2, or one typed - and their typeface: the drawing's,
+ * those the journals' styles use, or one on this computer found by name. Each says what the words have now.
+ */
+export function wordsFontChoices(words: {
+  /** Their size, in points: their own, or the labels'. */
+  pt: number;
+  /** Their line spacing: 1, single. */
+  lines: number;
+  /** Their own typeface; null, the drawing's. */
+  family: string | null;
+  /** The drawing's typeface. */
+  drawing: string;
+  onSize: (pt: number) => void;
+  onLines: (lines: number | null) => void;
+  onFont: (family: string | null) => void;
+}): ChoiceSet[] {
+  const sizes = WORDS_SIZE_CHIPS.map((v) => ({ name: `${v} pt`, on: Math.abs(words.pt - v) < 1e-6, pick: () => words.onSize(v) }));
+  const spacings = WORDS_SPACINGS.map((v) => ({ name: ROUND(v), on: Math.abs(words.lines - v) < 1e-6, pick: () => words.onLines(spacingFor(v)) }));
+  const face = words.family ?? words.drawing;
+  // (the drawing's first: picked, the words follow the drawing's typeface again)
+  const faces = [words.drawing, ...LABEL_TYPEFACES.filter((f) => f !== words.drawing)].map((f) => ({
+    name: f,
+    on: f === face,
+    pick: () => words.onFont(faceFor(f, words.drawing)),
+    face: f,
+  }));
+  return [
+    { name: "Size", now: nowOf(sizes, `${ROUND(words.pt)} pt`), options: sizes },
+    { name: "Line spacing", now: nowOf(spacings, ROUND(words.lines)), options: spacings },
+    { name: "Typeface", now: face, options: faces },
+  ];
+}

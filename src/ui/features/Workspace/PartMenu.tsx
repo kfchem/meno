@@ -1,10 +1,9 @@
 import type { ArrowKind, ArrowWeight } from "../../../lib/chem/reactionArrow";
 import { compoundNumberTyped } from "../../../lib/chem/reactionScheme";
-import { SHAPE_WIDTHS_PT } from "../../../lib/chem/shapes";
 import { AnimatePresence, motion } from "motion/react";
 import { RISE } from "../../theme/motion";
 import { useLeaving } from "../../theme/leaving";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon } from "@heroicons/react/24/outline";
 import { BOND_ICONS, bondIconAsLying, MENU_ICONS } from "./menuIcons";
 import type { MenuOf, MenuScope } from "./utils/menuScope";
@@ -14,8 +13,8 @@ import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, t
 import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
 import { NOT_ALLOWED } from "../../../lib/pdf/print";
-import { MAGNIFICATIONS, magnificationText } from "./utils/magnified";
-import { LABEL_SIDE_NAMES } from "./utils/labelSide";
+import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
@@ -89,6 +88,8 @@ const ROW = MENU_ICON;
 const ICONS_PAD = 4;
 /** A compact row under the icons: a molecule in 3D's magnifications. (The other kinds of bond, under the first row, are as large as it.) */
 const ROW2 = 28;
+/** How a row comes into the menu or leaves it while it is open: as a set of choices eases open. */
+const ROW_EASE = { duration: 0.18, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /** What the clipboard's items in the menu do. */
 export type MenuClipboard = {
@@ -104,15 +105,12 @@ export type MenuClipboard = {
  * the right end of them); without, in the list under them, a rule above it
  * where `divider` says.
  */
-/** The gaps a cycle's arrows can keep from what is on it, in bonds, as its menu offers them. */
-const CYCLE_GAPS: readonly (readonly [number, string])[] = [
-  [0.25, "Arrows close"],
-  [0.5, "Arrows a little apart"],
-  [0.75, "Arrows apart"],
-  [1, "Arrows well apart"],
-];
+// (`choice`: a set of choices of which one is on, the row it is - MenuChoice - its `run` unused; `more`, what its open row holds
+//  after the choices)
+type Item = { name: string; keys: string; run: () => void; note?: string; divider?: boolean; checked?: boolean; icon?: ReactNode; del?: boolean; disabled?: boolean; press?: (e: React.PointerEvent) => void; compact?: boolean; keep?: boolean; after?: ReactNode; choice?: ChoiceSet; more?: (shut: () => void) => ReactNode };
 
-type Item = { name: string; keys: string; run: () => void; note?: string; divider?: boolean; checked?: boolean; icon?: ReactNode; del?: boolean; disabled?: boolean; press?: (e: React.PointerEvent) => void; compact?: boolean; keep?: boolean; after?: ReactNode };
+/** A set of choices as a menu's item: one row, named as the set is. */
+const choiceItem = (set: ChoiceSet, extra?: Partial<Item>): Item => ({ name: set.name, keys: "", run: () => {}, keep: true, choice: set, ...extra });
 
 /** What the workspace does as a whole, offered on empty space: a rule above it where `divider` says. */
 /** A command of the canvas's menu - with a note under it, where it says what pressing it drops. */
@@ -410,9 +408,10 @@ export default function PartMenu({
   /**
    * What the words right-clicked can do besides (docs/EDITOR-2D.md,
    * *Text*): a size, line spacing and typeface of their own, under the
-   * menu's icons (`WordsFont`); all their letters bold, in italics, raised
-   * or lowered - ticked where all are already; their lines a list, or plain
-   * again.
+   * menu's icons (`WordsFont`); all their letters bold or in italics -
+   * pressed in where all are already; their lines a list, or plain again.
+   * (Raised and lowered letters are the keys' and the menu's of words being
+   * written.)
    */
   words?: {
     /** Their size, line spacing and typeface (`WordsFont`), placed under the icons. */
@@ -423,8 +422,6 @@ export default function PartMenu({
     onBold: () => void;
     onItalic: () => void;
     onList: () => void;
-    onSup: () => void;
-    onSub: () => void;
   };
   /** A workflow's step right-clicked: run, or opened to its options. */
   onRunStep: () => void;
@@ -698,9 +695,8 @@ export default function PartMenu({
   });
   // a bond's second row of kinds: shown at once where the bond is one of them, else as "more" is pressed
   const [more, setMore] = useState(() => !!bondKind?.current && OTHER_BOND_KINDS.includes(bondKind.current));
-  // the magnifications offered, as "Magnification" is pressed
-  const [magnifying, setMagnifying] = useState(false);
-  const [siding, setSiding] = useState(false);
+  // (which of its sets of choices is open, by name: one at a time - MenuChoice)
+  const [choosing, setChoosing] = useState<string | null>(null);
   // (the first number of a scheme's compounds, in a field under "Number compounds" as it is pressed)
   const [numbering, setNumbering] = useState(false);
   // opened at its point on the page, up and to the right; the view eases along where it would lie past the canvas (useMenuAt)
@@ -800,7 +796,7 @@ export default function PartMenu({
     ...(numbers
       ? [
           ...numbers.items.map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
-          ...numbers.kinds.map((k) => ({ name: k.name, keys: "", run: k.run, checked: k.checked })),
+          ...(numbers.kinds.length ? [choiceItem(numberKindChoice(numbers.kinds))] : []),
         ]
       : []),
   ];
@@ -864,101 +860,24 @@ export default function PartMenu({
   const moleculeList: Item[] = [...measureItems, ...moleculeOwn];
   // What each target's menu has: the frequent, as icons along its top -
   // Delete at its right end, always - and the rest listed under them.
-  // (shown larger or smaller: the magnifications, in a row under "Magnification" as it is pressed, and back to its true size)
-  const magnifyItems: Item[] = magnify
-    ? [
-        {
-          name: "Magnification",
-          keys: magnificationText(magnify.now),
-          run: () => setMagnifying((m) => !m),
-          keep: true,
-          divider: true,
-          after: (
-            <AnimatePresence initial={false}>
-              {magnifying && (
-                <motion.div
-                  key="magnifications"
-                  role="group"
-                  aria-label="Magnifications"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: ROW2 + 4, opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                  className="flex items-center gap-0.5 px-2 overflow-hidden"
-                >
-                  {MAGNIFICATIONS.map((k) => (
-                    <button
-                      key={k}
-                      role="menuitem"
-                      aria-pressed={Math.abs(magnify.now - k) < 1e-6}
-                      onClick={() => {
-                        onClose();
-                        magnify.set(k);
-                      }}
-                      className={`shrink-0 h-7 px-1.5 rounded-md text-xs tabular-nums outline-none transition-colors duration-150 ease-meno ${Math.abs(magnify.now - k) < 1e-6 ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
-                    >
-                      {magnificationText(k)}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          ),
-        },
-        ...(magnify.now !== 1 ? [{ name: "Back to 100 %", keys: "", run: () => magnify.set(1) }] : []),
-      ]
-    : [];
-  // (the side an atom's label runs to: the sides, in a row under "Label side" as it is pressed, the one set pressed in)
-  const labelSideItems: Item[] = labelSide
-    ? [
-        {
-          name: "Label side",
-          keys: labelSide.now ? LABEL_SIDE_NAMES[labelSide.now] : "Automatic",
-          run: () => setSiding((m) => !m),
-          keep: true,
-          after: (
-            <AnimatePresence initial={false}>
-              {siding && (
-                <motion.div
-                  key="label-sides"
-                  role="group"
-                  aria-label="Label sides"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: ROW2 + 4, opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
-                  className="flex items-center gap-0.5 px-2 overflow-hidden"
-                >
-                  {[null, ...labelSide.sides].map((side) => (
-                    <button
-                      key={side ?? "automatic"}
-                      role="menuitem"
-                      aria-pressed={labelSide.now === side}
-                      onClick={() => {
-                        onClose();
-                        labelSide.set(side);
-                      }}
-                      className={`shrink-0 h-7 px-1.5 rounded-md text-xs outline-none transition-colors duration-150 ease-meno ${labelSide.now === side ? "bg-gh-base text-gh-black" : "text-gh-black hover:bg-gh-base focus:bg-gh-base"}`}
-                    >
-                      {side ? LABEL_SIDE_NAMES[side] : "Automatic"}
-                    </button>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          ),
-        },
-      ]
-    : [];
+  // (shown larger or smaller: one row, its magnifications easing open under it - its true size among them)
+  const magnifyItems: Item[] = magnify ? [choiceItem(magnifyChoice(magnify), { divider: true })] : [];
+  // (the side an atom's label runs to: one row, the sides easing open under it)
+  const labelSideItems: Item[] = labelSide ? [choiceItem(labelSideChoice(labelSide))] : [];
   // Which menu it is (utils/menuScope `MenuOf`, docs/EDITOR-2D.md, *What a right-click gives*): an atom's, a bond's, a ring's, a
-  // reaction arrow's, a plus sign's or words' hold only their own rows - for every one of them selected, where several of one kind
-  // are; whole structures selected, on one of them or the page beside them, the structures'; the page beside a selection of one
-  // kind, the selection's. A selection of several kinds keeps the menu it had (`mixed`), as do the kinds not named here.
+  // reaction arrow's, a plus sign's, words', a shape's or a catalytic cycle's hold only their own rows - for every one of them
+  // selected, where several of one kind are; atoms and bonds selected, less than whole structures, theirs together (`parts`);
+  // whole structures selected, on one of them or the page beside them, the structures'; the page beside a selection of one kind,
+  // or of atoms and bonds, the selection's. A selection of other kinds together keeps the menu it had (`mixed`), as do the kinds
+  // not named here.
   // (none said: a thing's own - or, on the page beside a selection, the menu it gave before)
   const fromPage = target.kind == null;
   const menuOf: MenuOf = scope?.menu ?? (fromPage && target.selection === "here" ? "mixed" : "thing");
   const mixed = menuOf === "mixed";
-  const ownRule = !mixed && (fromPage || target.kind === "atom" || target.kind === "bond" || target.kind === "arrow" || target.kind === "plus" || target.kind === "caption" || target.kind === "ring");
+  // (things that stand alone on the page: cut and copy beside their own icons, where they are selected)
+  const alone = target.kind === "arrow" || target.kind === "plus" || target.kind === "caption" || target.kind === "shape" || target.kind === "cycle";
+  const ownRule = !mixed && (fromPage || target.kind === "atom" || target.kind === "bond" || target.kind === "ring" || alone);
+  const atomsAndBonds = ownRule && menuOf === "parts" && (target.kind === "atom" || target.kind === "bond");
   const structures = ownRule && menuOf === "structure" && (fromPage || target.kind === "atom" || target.kind === "bond");
   const pageSelection = ownRule && fromPage && menuOf === "selection";
   // (one structure, or one thing selected: "Slide around this"; several - and a selection of several kinds, as before - "these")
@@ -1005,15 +924,23 @@ export default function PartMenu({
     ...colour,
     del("Delete bond", keys),
     ...[...pushFrom, ...linkFrom].map((i): Item => ({ ...i, icon: undefined })),
-    ...(crossing
-      ? [
-          { name: "In front", keys: "", run: crossing.onFront, checked: crossing.front, divider: true },
-          { name: "Behind", keys: "", run: crossing.onBehind, checked: crossing.behind },
-        ]
-      : []),
+    ...(crossing ? [choiceItem(crossingChoice(crossing), { divider: true })] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     // (the three ways, never two: the two cis are different compounds on a ring that carries a group)
     ...(projection?.fuse ?? []).map((f, k) => ({ name: f.name, keys: "", run: f.run, divider: k === 0 })),
+  ];
+  // atoms and bonds selected together, less than whole structures: what an atom's rows and a bond's do to every one of them -
+  // the atoms' charges and unpaired electrons, the bonds' kind - their part cleaned up, their colour, Delete, how large they are
+  // shown; what is about the one atom or bond right-clicked (an arrow from it, its label, the bonds crossing) is not here
+  const partsOwn: Item[] = [
+    { name: "Charge one up", keys: "+", run: () => onCharge(1), icon: MENU_ICONS.chargeUp },
+    { name: "Charge one down", keys: "\u2212", run: () => onCharge(-1), icon: MENU_ICONS.chargeDown },
+    ...bondKinds,
+    ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
+    ...colour,
+    del("Delete", keys),
+    { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
+    ...magnifyItems,
   ];
   // whole structures' own: cleaned up, made in 3D, coloured, deleted - Paste first on the page beside them - then what is about the
   // structure, and what is about one structure only where the menu is one's
@@ -1084,37 +1011,12 @@ export default function PartMenu({
       ? [
           ...colour,
           del("Delete arrow"),
-          // (what it is, ticked as it is: its kind; its heads; dashed or not; straight again; its line's weight)
+          // (what it is - its kind, its heads, its line's weight - each one row the choices ease open under; dashed or not; straight again)
           ...(arrow
             ? [
-                ...(
-                  [
-                    [null, "Reaction arrow"],
-                    ["equilibrium", "Equilibrium"],
-                    ["retrosynthetic", "Retrosynthetic"],
-                    ["noReaction", "No reaction"],
-                  ] as const
-                ).map(([k, name]) => ({ name, keys: "", run: () => arrow.setKind(k), checked: arrow.kind === k })),
-                ...(arrow.kind === "equilibrium"
-                  ? [
-                      { name: "Half heads", keys: "", run: () => arrow.setFull(false), checked: !arrow.full, divider: true },
-                      { name: "Full heads", keys: "", run: () => arrow.setFull(true), checked: arrow.full },
-                    ]
-                  : arrow.kind === "retrosynthetic"
-                    ? []
-                    : [
-                        { name: "Head at the end", keys: "", run: () => arrow.setHeads(1), checked: arrow.heads === 1, divider: true },
-                        { name: "Heads at both ends", keys: "", run: () => arrow.setHeads(2), checked: arrow.heads === 2 },
-                      ]),
-                { name: "Dashed line", keys: "", run: () => arrow.setDash(!arrow.dash), checked: arrow.dash, divider: true },
+                ...arrowChoices(arrow).map((set) => choiceItem(set)),
+                { name: "Dashed line", keys: "", run: () => arrow.setDash(!arrow.dash), checked: arrow.dash, keep: true },
                 ...(arrow.onStraighten ? [{ name: "Straighten", keys: "", run: arrow.onStraighten }] : []),
-                ...(
-                  [
-                    ["thin", "Thin line"],
-                    ["regular", "Regular line"],
-                    ["thick", "Thick line"],
-                  ] as const
-                ).map(([w, name], i) => ({ name, keys: "", run: () => arrow.setWeight(w), checked: arrow.weight === w, divider: i === 0 })),
               ]
             : []),
           // (its reaction's atom map: made; shown or hidden, another taken, written in 3D - or said to be incomplete)
@@ -1175,7 +1077,6 @@ export default function PartMenu({
       : target.kind === "caption"
       ? [
           { name: "Edit text", keys: "", run: onEditText, icon: MENU_ICONS.edit },
-          ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText }] : []),
           ...(words
             ? [
                 { name: "Bold", keys: shortcut("B"), run: words.onBold, icon: MENU_ICONS.bold, checked: words.bold },
@@ -1185,26 +1086,12 @@ export default function PartMenu({
             : []),
           ...colour,
           del("Delete text"),
-          // (how its lines lie: listed, ticked as they lie now)
-          ...(captionAlign
-            ? (
-                [
-                  ["left", "Align left"],
-                  ["center", "Align centre"],
-                  ["right", "Align right"],
-                  ["justify", "Justify"],
-                ] as const
-              ).map(([align, name]) => ({ name, keys: "", run: () => captionAlign.set(align), checked: captionAlign.now === align }))
-            : []),
-          ...(words
-            ? [
-                // (named by what the keys give, + and =, not where they lie: Shift and = on most keyboards, Shift and ; and Shift and - on a Japanese one)
-                { name: "Superscript", keys: shortcut("+"), run: words.onSup, divider: true },
-                { name: "Subscript", keys: shortcut("="), run: words.onSub },
-              ]
-            : []),
-          ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords, divider: true }] : []),
-          ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource, divider: !onFitWords }] : []),
+          // (how its lines lie: one row, after its size, line spacing and typeface - `font`, drawn before the list - the ways easing
+          //  open under it; raised and lowered letters are the keys' and the menu's of words being written)
+          ...(captionAlign ? [choiceItem(alignChoice(captionAlign))] : []),
+          ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText, divider: true }] : []),
+          ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords, divider: !onFreeText }] : []),
+          ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource, divider: !onFreeText && !onFitWords }] : []),
         ]
       : target.kind === "pdf"
       ? [
@@ -1281,11 +1168,11 @@ export default function PartMenu({
       ? [
           ...colour,
           del("Delete shape"),
-          // (a rectangle's corners; its line's width - as the bonds', as one is made, or its own - ticked as it is; dashed or not)
+          // (its line's width - as the bonds', as one is made, or its own - one row the widths ease open under; dashed or not; a
+          //  rectangle's corners; its place among the shapes)
+          choiceItem(shapeLineChoice(shape)),
+          { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash, keep: true },
           ...(shape.onCorners ? [{ name: "Corners…", keys: "", run: shape.onCorners }] : []),
-          { name: "Line as bonds", keys: "", run: () => shape.onWidth(null), checked: shape.width == null },
-          ...SHAPE_WIDTHS_PT.map((w) => ({ name: `${w} pt line`, keys: "", run: () => shape.onWidth(w), checked: shape.width === w })),
-          { name: "Dashed line", keys: "", run: shape.onDash, checked: shape.dash },
           { name: "Bring to front", keys: "", run: shape.onFront, divider: true },
           { name: "Send to back", keys: "", run: shape.onBack },
         ]
@@ -1299,8 +1186,8 @@ export default function PartMenu({
           cycle.outHere ? { name: "Arrow going out (one is here)", keys: "", run: () => {}, disabled: true } : { name: "Arrow going out", keys: "", run: cycle.onOut },
           ...(cycle.onRemoveArrow ? [{ name: "Remove this arrow", keys: "", run: cycle.onRemoveArrow }] : []),
           { name: cycle.ccw ? "Turn clockwise" : "Turn anticlockwise", keys: "", run: cycle.onTurn, divider: true },
-          // (how far its arrows stop short of what is on it, ticked as it is)
-          ...CYCLE_GAPS.map(([gap, name], i) => ({ name, keys: "", run: () => cycle.setGap(gap), checked: Math.abs(cycle.gap - gap) < 1e-6, ...(i === 0 ? { divider: true } : {}) })),
+          // (how far its arrows stop short of what is on it: one row, the gaps easing open under it)
+          choiceItem(cycleGapChoice(cycle), { divider: true }),
           // (ends set by hand given back the cycle's gap: the arrow's right-clicked, or all)
           ...(cycle.onResetEnd ? [{ name: "Reset this arrow's gap", keys: "", run: cycle.onResetEnd, divider: true }] : []),
           ...(cycle.onResetAll ? [{ name: "Reset all arrow gaps", keys: "", run: cycle.onResetAll, ...(cycle.onResetEnd ? {} : { divider: true }) }] : []),
@@ -1344,13 +1231,9 @@ export default function PartMenu({
         ]
       : target.kind === "push" && link
         ? [
-            { name: "Heads at both ends", keys: "", run: () => link.setHeads([true, true]), checked: link.heads[0] && link.heads[1] },
-            { name: "Head at the first end", keys: "", run: () => link.setHeads([true, false]), checked: link.heads[0] && !link.heads[1] },
-            { name: "Head at the second end", keys: "", run: () => link.setHeads([false, true]), checked: !link.heads[0] && link.heads[1] },
-            { name: "No heads", keys: "", run: () => link.setHeads([false, false]), checked: !link.heads[0] && !link.heads[1] },
-            { name: "Open heads", keys: "", run: () => link.setFilled(false), checked: !link.filled, divider: true },
-            { name: "Filled heads", keys: "", run: () => link.setFilled(true), checked: link.filled },
-            { name: "Dashed", keys: "", run: () => link.setDash(!link.dash), checked: link.dash, divider: true },
+            // (where its heads are and how they are drawn: each one row the choices ease open under; dashed or not)
+            ...linkChoices(link).map((set) => choiceItem(set)),
+            { name: "Dashed", keys: "", run: () => link.setDash(!link.dash), checked: link.dash, keep: true },
             ...colour,
             del("Delete arrow", keys),
             ...(link.onUnside ? [{ name: "Lay as Meno does", keys: "", run: link.onUnside, divider: true }] : []),
@@ -1361,13 +1244,8 @@ export default function PartMenu({
             { name: "Fishhook (half head)", keys: "", run: () => push.setHalf(true), icon: MENU_ICONS.fishhook, checked: push.half },
             ...colour,
             del("Delete arrow", keys),
-            ...(push.source
-              ? [
-                  { name: "From the charge", keys: "", run: () => push.source!.set(false), checked: !push.source.fromPair, divider: true },
-                  { name: "From a lone pair", keys: "", run: () => push.source!.set(true), checked: push.source.fromPair },
-                ]
-              : []),
-            ...(push.pair ? [{ name: "Lone pair", keys: "", run: () => push.pair!.set(!push.pair!.shown), checked: push.pair.shown }] : []),
+            ...(push.source ? [choiceItem(pushSourceChoice(push.source))] : []),
+            ...(push.pair ? [{ name: "Lone pair", keys: "", run: () => push.pair!.set(!push.pair!.shown), checked: push.pair.shown, keep: true }] : []),
             ...(push.onUnbend ? [{ name: "Bend as Meno does", keys: "", run: push.onUnbend }] : []),
           ]
       : target.kind === "ring"
@@ -1378,6 +1256,8 @@ export default function PartMenu({
         ? [paste]
       : target.kind == null
         ? [paste, { name: "Select all", keys: shortcut("A"), run: clipboard.onSelectAll, icon: MENU_ICONS.selectAll }, ...canvas]
+      : atomsAndBonds
+        ? partsOwn
       : target.kind === "atom" && ownRule
         ? atomOwn
       : target.kind === "bond" && ownRule
@@ -1416,12 +1296,7 @@ export default function PartMenu({
             ...colour,
           ].map((i): Item => (target.kind === "bond" && bondKind && !wholeSel ? { ...i, icon: undefined } : i)),
           del(target.kind === "atom" ? "Delete atom" : "Delete bond", keys),
-          ...(target.kind === "bond" && crossing && !wholeSel
-            ? [
-                { name: "In front", keys: "", run: crossing.onFront, checked: crossing.front, divider: true },
-                { name: "Behind", keys: "", run: crossing.onBehind, checked: crossing.behind },
-              ]
-            : []),
+          ...(target.kind === "bond" && crossing && !wholeSel ? [choiceItem(crossingChoice(crossing), { divider: true })] : []),
           ...(target.kind === "atom" && !wholeSel
             ? [
                 ...(onEditLabel ? [{ name: "Edit label", keys: "", run: onEditLabel }] : []),
@@ -1455,7 +1330,7 @@ export default function PartMenu({
     // (and an atom's or a bond's of a molecule in 3D: its own rows the molecule's, acting on it alone)
     if (!scope?.more || target.kind == null || target.parts3d) return i;
     // (several of one kind: the first line counts them, and each row keeps its plain name - Delete is just that)
-    if (ownRule) return menuOf === "kind" && i.del ? { ...i, name: "Delete" } : i;
+    if (ownRule) return (menuOf === "kind" || atomsAndBonds) && i.del ? { ...i, name: "Delete" } : i;
     if (i.del) return { ...i, name: "Delete selection" };
     if (i.name === "Clean up this structure") return { ...i, name: "Clean up these structures" };
     if (i.name === "3D structure") return { ...i, name: "3D structures" };
@@ -1467,7 +1342,7 @@ export default function PartMenu({
   // (by the rule: cut and copy beside what stands alone on the page - an arrow, a plus sign, words, structures - and not beside an
   //  atom or a bond, parts of a structure, whose keys still cut and copy; the selection's listed rows only on whole structures'
   //  menu and the selection's)
-  const here = target.selection === "here" && (!ownRule || structures || pageSelection || target.kind === "arrow" || target.kind === "plus" || target.kind === "caption");
+  const here = target.selection === "here" && (!ownRule || structures || pageSelection || alone);
   const listsSelection = here && (!ownRule || structures || pageSelection);
   const ownNames = new Set(own.map((i) => i.name));
   const selIcons: Item[] = (here
@@ -1527,6 +1402,7 @@ export default function PartMenu({
     item.run();
   };
   return (
+    <ChoicesOpen value={{ open: choosing, setOpen: setChoosing }}>
     <motion.div
       ref={ref}
       {...RISE}
@@ -1667,8 +1543,8 @@ export default function PartMenu({
         </div>
       )}
       {font && (
-        // (over the items after it: the typefaces' list opens across them)
-        <div role="group" aria-label="Font" className="relative z-10 pb-1 mb-1 border-b border-gh-line">
+        // (its size, line spacing and typeface: each one row, as its alignment after them is)
+        <div role="group" aria-label="Font">
           {font}
         </div>
       )}
@@ -1707,38 +1583,58 @@ export default function PartMenu({
         </motion.div>
       )}
       </AnimatePresence>
-      {list.map((item) => [
-        item.divider && <div key={`${item.name}-divider`} role="separator" className="my-1 border-t border-gh-line" />,
-        <button
-          key={item.name}
-          role="menuitem"
-          // (one begun by its press is not begun again by its click - but by a key, it is)
-          onClick={item.press ? (e) => e.detail === 0 && run(item)() : run(item)}
-          onPointerDown={
-            item.press
-              ? (e) => {
-                  if (e.button !== 0) return;
-                  // (a drag from it, let go where it is put down: begun at once, the menu gone)
-                  e.preventDefault();
-                  onClose();
-                  item.press!(e);
+      {/* (the rows: one come or gone while the menu is open - a set of choices that changes with another - eases in or out) */}
+      <AnimatePresence initial={false}>
+        {list.map((item) => (
+          <motion.div
+            key={item.name}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={ROW_EASE}
+            className="overflow-hidden"
+          >
+            {item.divider && <div role="separator" className="my-1 border-t border-gh-line" />}
+            {item.choice ? (
+              <MenuChoice set={item.choice} more={item.more} />
+            ) : (
+              <button
+                role="menuitem"
+                // (one begun by its press is not begun again by its click - but by a key, it is)
+                onClick={item.press ? (e) => e.detail === 0 && run(item)() : run(item)}
+                onPointerDown={
+                  item.press
+                    ? (e) => {
+                        if (e.button !== 0) return;
+                        // (a drag from it, let go where it is put down: begun at once, the menu gone)
+                        e.preventDefault();
+                        onClose();
+                        item.press!(e);
+                      }
+                    : undefined
                 }
-              : undefined
-          }
-          // (one that says how something stands, not done: shown, not taken)
-          disabled={item.disabled}
-          className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none disabled:text-gh-gray disabled:hover:bg-transparent"
-        >
-          <span>{item.name}</span>
-          {item.checked ? <CheckIcon aria-label="Chosen" className="h-4 w-4 text-gh-gray" /> : <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>}
-        </button>,
-        item.note && (
-          <div key={`${item.name}-note`} className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal" style={{ width: 0, minWidth: "100%" }}>
-            {item.note}
-          </div>
-        ),
-        item.after && <Fragment key={`${item.name}-after`}>{item.after}</Fragment>,
-      ])}
+                // (one that says how something stands, not done: shown, not taken)
+                disabled={item.disabled}
+                className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none disabled:text-gh-gray disabled:hover:bg-transparent"
+              >
+                <span>{item.name}</span>
+                {/* (a row that is on or off: its tick easing in and out as it is turned) */}
+                {item.checked != null && !item.keys ? (
+                  <CheckIcon aria-label={item.checked ? "Chosen" : undefined} aria-hidden={!item.checked} className={`h-4 w-4 text-gh-gray transition-opacity duration-150 ease-meno ${item.checked ? "opacity-100" : "opacity-0"}`} />
+                ) : (
+                  <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
+                )}
+              </button>
+            )}
+            {item.note && (
+              <div className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal" style={{ width: 0, minWidth: "100%" }}>
+                {item.note}
+              </div>
+            )}
+            {item.after}
+          </motion.div>
+        ))}
+      </AnimatePresence>
       {/* the selection's listed items, after a rule */}
       {selRules.map((item, k) => [
         (item.divider || (k === 0 && list.length > 0)) && <div key={`${item.name}-sel-divider`} role="separator" className="my-1 border-t border-gh-line" />,
@@ -1754,5 +1650,6 @@ export default function PartMenu({
         </button>,
       ])}
     </motion.div>
+    </ChoicesOpen>
   );
 }
