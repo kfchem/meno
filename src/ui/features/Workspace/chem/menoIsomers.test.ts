@@ -7,7 +7,8 @@ import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { NOT_COUNTED_JOINED } from "../../../../lib/chem/isomers";
 import { v2000 } from "../../../../lib/chem/testdata/v2000";
 import type { ChemClient } from "../../../../lib/roles/client";
-import { asGiven, blocksRead, isomersByMeno, leftByMeno } from "./menoIsomers";
+import { asGiven, axesSent, blocksRead, isomersByMeno, leftByMeno } from "./menoIsomers";
+import { azahomocubaneCbz, biarylWedged } from "./testdata/axesDrawn";
 import { drawnFromSmiles } from "./testdata/identityCases";
 import { isomersOf } from "../../../../lib/chem/isomers";
 
@@ -123,5 +124,30 @@ describe("Meno's stereoisomers, each made whole", () => {
     expect(made.made.isomers.map((i) => i.configured.axes?.map((x) => [x.atoms, x.sense]))).toEqual(expect.arrayContaining([[[[2, 4], 1]], [[[2, 4], -1]]]));
     // (the plugin given the centre alone, each time)
     expect(asked.every((a) => !("axes" in a.configured))).toBe(true);
+  });
+});
+
+describe("the axes a drawing states, sent beside it to the plugin that makes it in 3D", () => {
+  it("is a biaryl's, wedged, by the block's places - its sense as drawn, hashed the other", () => {
+    // (hand-derived, testdata/axesDrawn `biarylWedged`: the torsion C2-C1-C1'-C2' negative wedged, positive hashed)
+    expect(axesSent(blocksRead([biarylWedged(1)]))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: -1 }] });
+    expect(axesSent(blocksRead([biarylWedged(6)]))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: 1 }] });
+  });
+
+  it("is none where the drawing states none - and nothing is sent", () => {
+    expect(axesSent(blocksRead([block("CC(O)CC")]))).toEqual({});
+    // (N-Cbz-9-azahomocubane wedged from its N into the cage: the wedge is the cage's, and the carbamate's N-C(=O) no axis)
+    expect(axesSent(blocksRead([azahomocubaneCbz(true)]))).toEqual({});
+    expect(axesSent(blocksRead([azahomocubaneCbz(false)]))).toEqual({});
+    expect(axesSent(null)).toEqual({});
+  });
+
+  it("goes with each stereoisomer Meno gives the plugin to make, beside its configuration, never in it", async () => {
+    const { chem, asked } = plugin();
+    const b = biarylWedged(1);
+    await isomersByMeno(chem, [b], blocksRead([b])!, { atoms: [], bonds: [] }, [], { most: 32 });
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((a) => !("axes" in a.configured))).toBe(true);
+    expect(asked.map((a) => (a as unknown as { axes?: unknown }).axes)).toEqual(asked.map(() => [{ atoms: [0, 6], refs: [1, 7], sense: -1 }]));
   });
 });

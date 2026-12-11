@@ -2597,6 +2597,11 @@ export type EditorState = {
   setLabelEditValue: (value: string) => void;
   /** The label written kept; `typed`, what was typed for it, where it is read as something else; `byEnter`, where Enter kept it. */
   commitLabelEdit: (typed?: string, byEnter?: boolean) => void;
+  /**
+   * A label written on atoms, as one step, read as a label typed is read: on `ids` (the first, the
+   * one it is written on), whatever is being typed or selected. True where it changed anything.
+   */
+  writeLabel: (ids: readonly number[], value: string, how?: { typed?: string; untouched?: boolean }) => boolean;
   /** A key pressed after a label kept by Enter: an Enter draws it out, any other key leaves it as it is. Whether there was one to answer. */
   keyAfterLabel: (enter: boolean) => boolean;
   /** A label kept by Enter no longer to be drawn out by the next: something done in between. */

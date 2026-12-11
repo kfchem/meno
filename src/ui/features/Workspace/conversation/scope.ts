@@ -50,7 +50,10 @@ export function placingFrameOf(frame: Frame): Frame {
 }
 
 /** What lies inside a scope, on the page as it is now - the room of its card excepted. */
-export function inScope(d: WorkspaceDocument, scope: Scope): InScope {
+/** What of a page a scope is told from: the document's, or the editor's - which holds the same. */
+type Seen = Pick<WorkspaceDocument, "model" | "molecules3d" | "pictures" | "texts" | "pdfs" | "arrows" | "pluses" | "captions" | "sets" | "steps">;
+
+export function inScope(d: Seen, scope: Scope): InScope {
   const all = "page" in scope;
   const frame: Frame = all ? { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity } : scope.frame;
   const room = cardRoomOf(scope);

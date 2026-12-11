@@ -4,7 +4,8 @@
  * stereochemistry*), known only relative to each other. One definition (foundation part 7): `lib/chem/stereoOpen` and every user of a
  * configuration take it from here.
  *
- * What goes to the plugin is the centres and double bonds (`sentOf`): the groups are Meno's, and Meno says what it made of them.
+ * What goes to the plugin is the centres and double bonds (`sentOf`): the groups are Meno's, and Meno says what it made of them. The
+ * axes a drawing states go beside the structure, not in a configuration (Workspace/chem/menoIsomers `axesSent`).
  */
 import { parity } from "./geometry";
 
@@ -25,13 +26,15 @@ export type Configuration = { centres: ConfiguredCentre[]; doubles: ConfiguredDo
 
 /**
  * An axis's configuration (an allene's, a biaryl's): its two atoms, an atom bonded to each, and the sign of the torsion from one to the
- * other about it. Meno's own: the plugin is never given one, and Meno keeps among what it makes those that have it (chem/make3d).
+ * other about it. Meno's own: those a drawing states go to the plugin that makes it in 3D beside it, the only ones it holds
+ * (Workspace/chem/menoIsomers `axesSent`), never in a stereoisomer's configuration; and Meno keeps among what it makes those that
+ * have it (chem/make3d).
  */
 export type ConfiguredAxis = { atoms: [number, number]; refs: [number, number]; sense: 1 | -1 };
 /** An odd cumulated run's cis or trans: its two ends, an atom on each, and whether they are on the same side. Meno's own, as an axis's. */
 export type ConfiguredRun = { atoms: [number, number]; refs: [number, number]; cis: boolean };
 
-/** What the plugin is given of a configuration, and gives back of a stereoisomer it made: its centres and double bonds, never groups - and, Meno's own, never given: an axis's and a run's. */
+/** What the plugin is given of a configuration, and gives back of a stereoisomer it made: its centres and double bonds, never groups - and, Meno's own, never given in it: an axis's and a run's. */
 export type IsomerConfiguration = Pick<Configuration, "centres" | "doubles" | "axes" | "cumulated">;
 
 /** Nothing configured, no group. */
