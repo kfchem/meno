@@ -402,6 +402,7 @@ export function createEditorStore(
     hoveredConversation: null,
     conversationShown: null,
     talking: {},
+    asked: null,
     selArrows: new Set<number>(),
     selPluses: new Set<number>(),
     hoveredShape: null,

@@ -1,4 +1,5 @@
 import type { Conversation } from "../conversation/types";
+import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
 import type { Talking } from "./slices/conversationsSlice";
@@ -1787,6 +1788,12 @@ export type EditorState = {
   stopConversation: (id: number) => void;
   keepConversationChanges: (id: number) => void;
   discardConversationChanges: (id: number) => "dropped" | "running" | "since" | "none";
+  /** The question a conversation has put to the person, waiting on their pick (conversation/ask): one at a time - the view's, no step of the history. */
+  asked: Asked | null;
+  /** A question put to the person: answered by the atom they pick, or none; "busy" where one is before them already. */
+  askPerson: (q: Asked) => Promise<Picked>;
+  /** The person's answer to the question before them: an atom of its structure they picked, or none (Escape). */
+  answerAsk: (atom: number | null) => void;
   /** The catalytic cycles on the page (lib/chem/cycle); which are selected, which is under the pointer - the view's. */
   cycles: Cycle[];
   selCycles: Set<number>;

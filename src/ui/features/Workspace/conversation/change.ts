@@ -25,6 +25,7 @@ import { KINDS, type StepKind } from "../workflow/kinds";
 import { inScope, nameRead, placingFrameOf, seenId, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { centredAt } from "../utils/copyPaste";
+import { refText } from "../../../../lib/chem/reference";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
 import { isMarkdown } from "../../../../lib/text/markdown";
@@ -180,7 +181,7 @@ export function optionsChecked(options: readonly Option[], asked: Record<string,
 
 /** The change tools, by name: what each is given, and what it does. */
 export const CHANGE_TOOLS = {
-  put_structure: 'A structure drawn from a SMILES, put down inside the frame, clear of what is there. Takes {"smiles"}.',
+  put_structure: 'A structure drawn from a SMILES, put down inside the frame, clear of what is there. Takes {"smiles"}; gives its name and its atoms\' names, in the order the SMILES writes them.',
   put_arrow: "A reaction arrow put down inside the frame. Takes nothing.",
   put_plus: 'A "+" put down inside the frame. Takes nothing.',
   put_text: 'A text sheet put down inside the frame. Takes {"name", "text"}.',
@@ -227,11 +228,15 @@ export function changeTool(
       const spot = placeIn(page, frame, nextInScheme(page, scope, w), w, h);
       if (!spot.clear) return { ok: false, why: NO_ROOM };
       const first = page.nextId;
-      calls.pasteModel(centredAt(drawn, { x: spot.at.x + off.x, y: spot.at.y + off.y }));
+      const placed = centredAt(drawn, { x: spot.at.x + off.x, y: spot.at.y + off.y });
+      calls.pasteModel(placed);
       // (put down, not chosen: what the person has selected is theirs - a paste selects what it puts down)
       calls.clearSel();
       if (d().nextId === first) return { ok: false, why: "It could not be put down" };
-      return { ok: true, value: { id: seenId("structure", first) } };
+      // (its atoms by the names they have now: the drawing's ids are the SMILES's order, a paste numbering them on from the page's next as it holds them)
+      const ids = new Map(placed.atoms.map((a, k) => [a.id, first + k]));
+      const atoms = [...ids.keys()].sort((a, b) => a - b).map((id) => refText({ atom: ids.get(id)! }));
+      return { ok: true, value: { id: seenId("structure", first), atoms } };
     }
     case "put_arrow": {
       // (as long as an arrow is drawn, lying across)

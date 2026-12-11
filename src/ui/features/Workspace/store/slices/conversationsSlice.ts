@@ -10,6 +10,7 @@ import { framedForCard } from "../../pageGl/conversationCard";
 import { freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
+import { structureBox, type Asked, type Picked } from "../../conversation/ask";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -55,6 +56,8 @@ function nextFrame(show: () => void): () => void {
 export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
   // (each turn's connection while it runs: Stop ends a reply it has under way)
   const live = new Map<number, Connection>();
+  // (the question before the person, waiting on their answer: one at a time)
+  let answering: ((picked: number | null) => void) | null = null;
   const talk = (id: number, patch: Partial<Talking> | null) =>
     set((prev: EditorState) => {
       const talking = { ...prev.talking };
@@ -157,8 +160,33 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     },
     /** Stop: the turn ends - a reply under way where it is, what it said so far kept; else at its next reply. */
     stopConversation: (id: number) => {
+      // (a question it put to the person, and waits on: answered none - the turn then stops)
+      if (get().asked?.conversation === id) get().answerAsk(null);
       talk(id, { stop: true });
       live.get(id)?.stop?.("Stopped, as asked");
+    },
+    /**
+     * A question put to the person (conversation/ask): shown by its structure
+     * till they pick an atom of it, or none - the view eased to it where it
+     * is not in view. Nothing of it is a step of the history.
+     */
+    askPerson: (q: Asked) => {
+      if (get().asked) return Promise.resolve<Picked>("busy");
+      const box = structureBox(doc.getState().model, q.atoms, styleOf(doc.getState().style));
+      set({ asked: q });
+      if (box) get().requestShow(box);
+      return new Promise<Picked>((resolve) => {
+        answering = resolve;
+      });
+    },
+    answerAsk: (atom: number | null) => {
+      const q = get().asked;
+      // (only an atom of the structure it is about answers it)
+      if (!q || (atom != null && !q.atoms.includes(atom))) return;
+      const resolve = answering;
+      answering = null;
+      set({ asked: null });
+      resolve?.(atom);
     },
     /** A turn's changes kept: nothing to undo of them but by undo itself. */
     keepConversationChanges: (id: number) => talk(id, { changed: undefined, runsAgain: undefined }),

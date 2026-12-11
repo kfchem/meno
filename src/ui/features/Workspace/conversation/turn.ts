@@ -11,6 +11,7 @@
  * with the conversation; undo does not take them back.
  */
 import type { DocumentStore } from "../../../../lib/doc";
+import { ASK_TOOL, pickAnswered, questionOf, type AskCalls, type Asked } from "./ask";
 import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import { CHANGE_TOOLS, changeTool, type PageCalls } from "./change";
@@ -69,7 +70,7 @@ export const SEARCH_TOOL = { search: 'The structures in scope that are the compo
 export function toolsFor(c: Pick<Conversation, "rights">): { name: string; does: string }[] {
   const read = c.rights.read ? Object.entries({ ...READ_TOOLS, ...SEARCH_TOOL }) : [];
   const change = c.rights.propose ? Object.entries(CHANGE_TOOLS) : [];
-  return [...read, ...change].map(([name, does]) => ({ name, does }));
+  return [...read, ...(c.rights.read ? Object.entries(ASK_TOOL) : []), ...change].map(([name, does]) => ({ name, does }));
 }
 
 /** What a tool's answer is sent as, once a thing it gave lies outside the frame: it is not sent again. */
@@ -89,7 +90,7 @@ export function saidToSend(d: WorkspaceDocument, c: Conversation): Said[] {
 export const scopeOf = (c: Pick<Conversation, "x0" | "y0" | "x1" | "y1" | "wholePage">): Scope => (c.wholePage ? { page: true } : { frame: { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 } });
 
 /** What one tool call answered, and the things of the page it gave, each by its id and its characters (for the send log). */
-type Answered = { ok: boolean; answer: unknown; gave: { id: string; chars: number }[]; changed: boolean };
+type Answered = { ok: boolean; answer: unknown; gave: { id: string; chars: number }[]; changed: boolean; asked?: Asked };
 
 const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 
@@ -102,6 +103,12 @@ function answer(d: () => WorkspaceDocument, c: Conversation, call: ToolCall, cal
   const isChange = own(CHANGE_TOOLS);
   if (isRead && !c.rights.read) return { ok: false, answer: "This conversation may not read the page", gave: [], changed: false };
   if (isChange && !c.rights.propose) return { ok: false, answer: "This conversation may not propose changes: the person has not let it", gave: [], changed: false };
+  // (a question for the person, checked here: the turn puts it to them, and waits on their pick)
+  if (call.tool === "ask") {
+    if (!c.rights.read) return { ok: false, answer: "This conversation may not read the page", gave: [], changed: false };
+    const q = questionOf(d(), scope, c.id, call.args);
+    return "why" in q ? { ok: false, answer: q.why, gave: [], changed: false } : { ok: true, answer: null, gave: [], changed: false, asked: q.asked };
+  }
   if (call.tool === "search") {
     const smiles = call.args?.smiles;
     const how = call.args?.how === "holds" ? "holds" : call.args?.how === "same" ? "same" : null;
@@ -143,7 +150,8 @@ export type Turn = {
  */
 export async function runTurn(o: {
   doc: DocumentStore<WorkspaceDocument>;
-  calls: PageCalls;
+  /** The page's own calls: what a change is made through, and how the person is asked (`askPerson`; none, and no one is). */
+  calls: PageCalls & Partial<AskCalls>;
   id: number;
   words: string;
   connection: Connection | null;
@@ -232,8 +240,10 @@ export async function runTurn(o: {
         if (call.tool === "search" && typeof call.args?.smiles === "string" && (call.args?.how === "same" || call.args?.how === "holds"))
           await searchAsked(doc.getState(), inScope(doc.getState(), scopeOf(now_)), call.args.smiles, call.args.how);
         const a = answer(() => doc.getState(), now_, call, o.calls, act);
-        gave.push(...a.gave);
-        keep([{ by: "tool", tool: call.tool.slice(0, 40), answer: a.answer, ok: a.ok, ...(a.gave.length ? { things: [...new Set(a.gave.map((g) => g.id))] } : {}), at: now() }]);
+        // (a question put to the person: the turn waits on their pick - Escape, or Stop, answers none - and reads it on the page as it is then)
+        const got = a.asked ? pickAnswered(doc.getState(), scopeOf(conversation() ?? now_), a.asked, await o.calls.askPerson?.(a.asked)) : a;
+        gave.push(...got.gave);
+        keep([{ by: "tool", tool: call.tool.slice(0, 40), answer: got.answer, ok: got.ok, ...(got.gave.length ? { things: [...new Set(got.gave.map((g) => g.id))] } : {}), at: now() }]);
       }
     }
   } catch (e) {
