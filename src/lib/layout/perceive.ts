@@ -602,6 +602,24 @@ export function straightThrough(mol: Molecule, a: number): boolean {
   return orders.includes(3) || linearMiddle({ el: mol.el[a], charge: mol.charge[a] }, orders);
 }
 
+/**
+ * Whether an atom is the tip of a three-membered ring fused on another ring: in that ring alone, the bond between its two other
+ * atoms in another ring too - phorbol's and ingenol's gem-dimethyl carbon. A pair of groups there is drawn 90 degrees apart about
+ * the ring's outward bisector, not as the triangle's sides carried on (`TIP_PAIR_HALF`; docs/LAYOUT-2D.md).
+ */
+export function threeRingTip(mol: Molecule, a: number): boolean {
+  if (mol.ringsOf[a].length !== 1) return false;
+  const ring = mol.rings[mol.ringsOf[a][0]];
+  if (ring.length !== 3) return false;
+  const [u, v] = ring.filter((w) => w !== a);
+  return mol.ringsOf[u].some((r) => {
+    const other = mol.rings[r];
+    if (other === ring || !other.includes(v)) return false;
+    const i = other.indexOf(u);
+    return other[(i + 1) % other.length] === v || other[(i + other.length - 1) % other.length] === v;
+  });
+}
+
 /** The order of the bond between two atoms, or 0. */
 export function orderOf(mol: Molecule, a: number, b: number): number {
   const i = mol.bondIndex.get(key(a, b));

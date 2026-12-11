@@ -975,6 +975,30 @@ they hang from.
   C4's OH was turned into its ring, and its four bonds left in half the
   page). Not in a bridged system laid flat, whose narrow gaps are where a
   bridge was pressed into the page.
+- **A three-membered ring fused on another**: each ring a regular
+  polygon, the two abutting on the bond they share, the triangle outside
+  the larger ring, its tip in no ring and on no bond (IUPAC 2008
+  GR-3.3.1, GR-3.3.3). At each shared atom the two rings' angles then
+  add: 60 + 120 = 180 on a six-membered ring, 60 + 128.6 on a seven (171.4
+  the shorter way round), 60 + 108 = 168 on a five. A squatter triangle
+  brings that under 150 only where it no longer reads as a ring, so the
+  angle stays. A fourth bond at a shared atom goes on the bisector of the
+  sector the two rings leave free (GR-4.2.2; phorbol's C3 OH); an H there
+  is a fusion's H, drawn upright where it has room (section 6). One group
+  on the tip goes straight out (GR-4.2.1). A pair there goes 90 degrees
+  apart about straight out, 45 each side (`TIP_PAIR_HALF` in
+  `geometry.ts`), not 60: at 60 each group carries on one of the
+  triangle's sides, and with the larger ring's bond through the shared
+  atom in line as well, one straight line runs through ring bond, side
+  and group, the other group crossing it, and the triangle is hard to see
+  (phorbol's and ingenol's gem-dimethyl). GR-4.2.3 gives 90 for a
+  four-membered ring; for a three-membered ring's tip it is the
+  maintainer's ruling. A pair on a three-membered ring fused on nothing,
+  or on any larger ring, stays 60 apart. The pair's two bonds are
+  measured 15 degrees off the lattice where straight out is on it - by the
+  score, and where the drawing is set square (section 3) - so that they
+  neither cost the drawing nor turn it (`metrics.ts`, `squareUp` in
+  `engine.ts`).
 - **Not opened past 150 degrees**: a ring atom with one group out - in a
   ring system with no ring of nine or more and none bound to a metal (a
   ligand's ring is set about its metal, section 7), its bonds single, two
@@ -1011,11 +1035,19 @@ they hang from.
   listed by molecule with why (`testdata/splay.ts`, a test on each list).
   Accepted, by the maintainer's ruling: an atom of a sugar drawn as a
   chair, and of a cage drawn in perspective, whose bonds the solid sets.
-  The rest are known faults - regular small rings fused, the angle left
-  outside them; junctions where a large ring or many rings meet; two
-  six-membered rings sharing two bonds drawn flat; atoms of rings of nine
+  The rest are known faults - a group off its ring atom's bisector;
+  junctions where a large ring or many rings meet; atoms of rings of nine
   or more - and leave the list as they are put right. A drawing that opens
-  an atom not listed, or one wider than listed, fails.
+  an atom not listed, or one wider than listed, fails. Not counted at all,
+  by the drawing and its rings alone (`countedApart`): a pair of ring
+  bonds whose angle is the sum of two rings' angles at the atom, within 3
+  degrees, the rings abutting on its bond to a third ring neighbour - two
+  regular rings of eight or fewer sharing that one bond (a three-membered
+  ring fused on another, above; a beta-lactam's four-membered ring on its
+  five-membered one, 90 + 108, 162 the shorter way round), or two
+  six-membered rings sharing two bonds drawn flat, the bridge between them
+  at the middle of one, 120 + 60 (sparteine; GR-3.3.4). No drawing of those
+  rings as they must be opens the pair less.
 - **Parts joined**: where two parts each with rings of their own meet at a
   single bond - a sugar on its glycosidic oxygen, taxol's side chain on
   its ester - each is drawn well on its own and then joined, the angle at
@@ -1042,7 +1074,11 @@ its bonds out (proline's carboxyl level, its ring symmetric about it) -
 the drawing takes the one that reads best (section 4).
 
 A molecule with no ring that can lie square is then turned the little way
-that brings its bonds out nearest the lattice. One drawn as its own mirror
+that brings its bonds out nearest the lattice - a pair on the tip of a
+three-membered ring fused on another (section 2) taken as on it where
+straight out is, each of the two 15 degrees off: taken as they lie, the
+pair alone turned ingenol 19 degrees from where its other bonds set it.
+One drawn as its own mirror
 image is square by that mirror instead: N-bromosuccinimide is set with its
 N-Br upright and its two C=O alike either side. It is never tilted to bring
 one C=O onto the lattice at the other's cost.

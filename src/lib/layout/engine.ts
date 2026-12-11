@@ -31,7 +31,7 @@ import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segme
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
-import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
+import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
 import { drawnByClass, ringStood } from "./ringClasses";
@@ -2822,13 +2822,17 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
   // (a centre drawn as the X - XeF4, PtCl3(NH3)- - its bonds measured 45 degrees round, a right angle apart: on its own lattice
   // so, not turned off it)
   const xs = new Set(piece.filter((a) => squareXAt(mol, a)));
+  // (and a pair on the tip of a three-membered ring fused on another, 90 degrees apart about straight out (assemble
+  // `TIP_PAIR_HALF`): each 15 degrees off the lattice where straight out is on it - measured so, as the metrics measure them)
+  const tips = new Set(piece.filter((a) => threeRingTip(mol, a) && mol.neighbours[a].filter((v) => !mol.ringBonds.has(key(a, v))).length === 2));
   for (const [k] of mol.bondIndex) {
     const [a, b] = k.split(",").map(Number);
     if (!here.has(a) || mol.ringBonds.has(k)) continue;
     const p = ref.get(a)!;
     const q = ref.get(b)!;
     const x = xs.has(a) || xs.has(b);
-    dirs.push(Math.atan2(q.y - p.y, q.x - p.x) - (x ? Math.PI / 4 : 0));
+    const tip = tips.has(a) || tips.has(b);
+    dirs.push(Math.atan2(q.y - p.y, q.x - p.x) - (x ? Math.PI / 4 : tip ? Math.PI / 12 : 0));
     steps.push(x ? Math.PI / 2 : Math.PI / 6);
   }
   if (!dirs.length) return;
