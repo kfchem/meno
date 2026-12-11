@@ -250,7 +250,7 @@ import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
 import { outputKindIn } from "../../../lib/calc/probe";
 import { NotRead } from "../../../lib/calc/read";
-import { namedDrawn, putDownFound, putDownRing, putDownSmiles } from "./utils/quickAddSmiles";
+import { namedDrawn, putDownFound, putDownRing, putDownSmiles, ringPlanned } from "./utils/quickAddSmiles";
 import { newmanDrawing } from "./projections/newman";
 import { isProjection, onlyStandardSugarChairs } from "./projections/projection";
 import { FUSE_WAYS, fusedOn } from "./projections/fuse";
@@ -2294,7 +2294,16 @@ function WorkspaceContent({
             wired={!!quickAdd.wire}
             typed={!!quickAdd.typed}
             // (a ring's size typed in its field: shown where it goes, and drawn there on Enter, one step - utils/ringBySize)
-            onRing={{ shown: (n) => store.getState().setQuickRing(n), draw: (n) => void putDownRing(store, quickAdd, n) }}
+            onRing={{
+              shown: (n) => store.getState().setQuickRing(n),
+              draw: (n) => void putDownRing(store, quickAdd, n),
+              refused: (n) => {
+                // (only a ring joined to what is drawn may be refused: one of its own is not worked out at each keystroke for it)
+                if (!quickAdd.ring || "at" in quickAdd.ring) return null;
+                const plan = ringPlanned(store.getState(), quickAdd, n);
+                return plan && "joined" in plan ? plan.refused : null;
+              },
+            }}
             onStep={(kind, by) => {
               const st = store.getState();
               const { at, wire } = quickAdd;

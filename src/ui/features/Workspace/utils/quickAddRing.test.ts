@@ -128,6 +128,49 @@ describe("a ring's size typed in Quick Add's field, Enter pressed", () => {
   });
 });
 
+describe("a ring refused where an atom has no room for its bond", () => {
+  /** A carbon bonded to four carbons round it (neopentane's frame); its id first, then theirs. */
+  function quaternary(st: () => EditorState): number[] {
+    const c = st().addAtom(0, 0, "C");
+    const ends = [0, 1, 2, 3].map((k) => st().addAtomBonded(c, L * Math.cos(Math.PI / 4 + (k * Math.PI) / 2), L * Math.sin(Math.PI / 4 + (k * Math.PI) / 2)));
+    return [c, ...ends];
+  }
+
+  it("a carbon of four bonds selected: no ring offered, none drawn, nothing to undo, and the field stays", () => {
+    const { doc, store, st } = editor();
+    const [c] = quaternary(st);
+    const before = { atoms: st().model.atoms.length, undo: doc.history().undoDepth };
+    const asked = opened(st, { atom: c });
+    const plan = ringPlanned(st(), asked, 6);
+    expect(plan && "joined" in plan && plan.refused).toBe("C has no room for another bond");
+    expect(plan!.lines).toHaveLength(0);
+    expect(putDownRing(store, asked, 6)).toBe(false);
+    expect(st().quickAdd).toBe(asked);
+    expect(st().model.atoms).toHaveLength(before.atoms);
+    expect(doc.history().undoDepth).toBe(before.undo);
+  });
+
+  it("a bond from a carbon of four bonds selected: refused too - the fused ring would give that carbon a fifth", () => {
+    const { store, st } = editor();
+    const [c, end] = quaternary(st);
+    const bond = st().model.bonds.find((b) => (b.a === c && b.b === end) || (b.a === end && b.b === c))!;
+    const asked = opened(st, { bond: bond.id });
+    const plan = ringPlanned(st(), asked, 3);
+    expect(plan && "joined" in plan && plan.refused).toBe("C has no room for another bond");
+    expect(putDownRing(store, asked, 3)).toBe(false);
+  });
+
+  it("one of the carbons round it, of one bond, takes a ring as ever", () => {
+    const { store, st } = editor();
+    const [, end] = quaternary(st);
+    const asked = opened(st, { atom: end });
+    const plan = ringPlanned(st(), asked, 6);
+    expect(plan && "joined" in plan && plan.refused).toBeNull();
+    expect(putDownRing(store, asked, 6)).toBe(true);
+    expect(st().model.atoms).toHaveLength(11);
+  });
+});
+
 describe("Enter in Quick Add's field", () => {
   /** What Enter does with `text` typed, nothing else chosen, a plugin looking names up or not. */
   const enter = (text: string, lookable: boolean) => {

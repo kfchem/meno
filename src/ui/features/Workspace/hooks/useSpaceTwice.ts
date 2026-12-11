@@ -26,9 +26,9 @@ export function pageFree(s: EditorState): boolean {
  * Space pressed twice on the page (utils/spaceTwice), the page having the
  * keys and free (`pageFree`): Quick Add's field for a SMILES or a name, in
  * the middle of the view - of what of the canvas the column leaves seen -
- * what is typed put down there. A ring's size typed there goes where the
- * pointer is: on the atom or bond under it or selected, else at its point
- * (utils/ringBySize `ringAimOf`), read as the field opens. An ordinary key
+ * what is typed put down there. A ring's size typed there goes on the bond
+ * or atom selected, else on the one under the pointer, else at the pointer's
+ * point (utils/ringBySize `ringAimOf`), read as the field opens. An ordinary key
  * does no more than forget a first press.
  */
 export function useSpaceTwice(active: boolean, page: SpaceTwicePage): void {

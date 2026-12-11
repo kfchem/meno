@@ -6,7 +6,7 @@ import { emptyWorkspaceDocument, expandAbbreviation } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { ringAtPoint, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
+import { ringAtPoint, ringOnAtom, ringOnBond, ringRefused, type RingJoined } from "./ringBySize";
 
 /**
  * A SMILES read put down where Quick Add was opened (`asked`, the Quick Add
@@ -122,11 +122,13 @@ export function ringDrawn(n: number): Model {
  * of its own put down as a SMILES read is - at the point aimed at, else
  * where Quick Add puts what it draws, never over what is there (`placed`,
  * and the box it went to where that is not the point). `lines`: its sides,
- * and the bond joining it - the preview's (components/RingPreview2D). Null
- * where the atom or bond aimed at has gone.
+ * and the bond joining it - the preview's (components/RingPreview2D), none
+ * where it is refused (`refused`: why, where an atom it would bond to has no
+ * room - ./ringBySize `ringRefused`). Null where the atom or bond aimed at
+ * has gone.
  */
 export type RingPlanned =
-  | { joined: RingJoined; lines: [Pt, Pt][] }
+  | { joined: RingJoined; refused: string | null; lines: [Pt, Pt][] }
   | { placed: Model; shown: { x0: number; y0: number; x1: number; y1: number } | null; lines: [Pt, Pt][] };
 
 type Pt = { x: number; y: number };
@@ -135,7 +137,9 @@ export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["qui
   const aim = asked.ring ?? { at: asked.at };
   if ("bond" in aim || "atom" in aim) {
     const joined = "bond" in aim ? ringOnBond(st.model, aim.bond, n, aim.pointer) : ringOnAtom(st.model, aim.atom, n);
-    return joined && { joined, lines: joined.lines };
+    if (!joined) return null;
+    const refused = ringRefused(st.model, joined);
+    return { joined, refused, lines: refused ? [] : joined.lines };
   }
   const { placed, shown } = placeFor(st, aim.at, ringDrawn(n));
   const at = new Map(placed.atoms.map((a) => [a.id, a]));
@@ -145,13 +149,16 @@ export function ringPlanned(st: EditorState, asked: NonNullable<EditorState["qui
 /**
  * A ring of `n` typed in Quick Add's field drawn (`ringPlanned`), as one
  * step to undo - unless that Quick Add has gone, as a SMILES read is
- * (`putDownSmiles`). Put down on its own, it is selected, as a SMILES read
- * is, and brought into view where it went further off. Whether it was drawn.
+ * (`putDownSmiles`), or it is refused: then nothing is drawn, and the field
+ * stays, saying why (`ringPlanned`'s `refused`). Put down on its own, it is
+ * selected, as a SMILES read is, and brought into view where it went
+ * further off. Whether it was drawn.
  */
 export function putDownRing(store: { getState(): EditorState }, asked: EditorState["quickAdd"], n: number): boolean {
   const st = store.getState();
   if (!asked || st.quickAdd !== asked) return false;
   const plan = ringPlanned(st, asked, n);
+  if (plan && "joined" in plan && plan.refused) return false;
   st.setQuickAdd(null);
   if (!plan) return false;
   if ("joined" in plan) {

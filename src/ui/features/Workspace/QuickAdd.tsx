@@ -32,8 +32,11 @@ import { lookUpName, notAddedSaid, offlineSaid } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
 import { ringSizeTyped } from "./utils/ringBySize";
 
-/** A ring's size typed in the SMILES field (utils/ringBySize): shown where Enter will draw it as it is typed (`shown`, null as it goes), and drawn on Enter. */
-export type RingTyped = { shown: (n: number | null) => void; draw: (n: number) => void };
+/**
+ * A ring's size typed in the SMILES field (utils/ringBySize): shown where Enter will draw it as it is typed (`shown`, null as it goes),
+ * and drawn on Enter - unless it is refused (`refused`: why, said in the field as a SMILES it cannot read is, and nothing drawn).
+ */
+export type RingTyped = { shown: (n: number | null) => void; draw: (n: number) => void; refused?: (n: number) => string | null };
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -563,6 +566,8 @@ function SmilesField({
   const [text, setText] = useState("");
   // (a ring's size - a whole number alone, 3 to 20: no SMILES, no name - drawn as a ring, shown where it goes as it is typed)
   const ring = onRing ? ringSizeTyped(text) : null;
+  // (refused where an atom it would bond to has no room: no ring offered, and Enter says why)
+  const ringNo = ring != null && onRing?.refused ? onRing.refused(ring) : null;
   const ringShown = useRef(onRing?.shown);
   ringShown.current = onRing?.shown;
   useEffect(() => {
@@ -698,7 +703,10 @@ function SmilesField({
         const smiles = text.trim();
         if (!smiles || busy || going || reading.current) return;
         const does = enterDoes(shown, choice, !!several, ring != null);
-        if (does === "ring") onRing!.draw(ring!);
+        if (does === "ring") {
+          if (ringNo) setError(ringNo);
+          else onRing!.draw(ring!);
+        }
         else if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)], looked!.name);
         else if (does === "look up") lookUp(smiles);
         else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
@@ -747,7 +755,7 @@ function SmilesField({
       />
       {/* (each line under the field comes and goes eased, the card growing down from the field: `Under`) */}
       {/* (a ring's size: what Enter draws, as a reading is said - the ring itself shown on the page, where it goes) */}
-      <Under shown={ring != null}>
+      <Under shown={ring != null && !ringNo}>
         {ring != null && (
           <div role="group" aria-label="Draw as" className="flex flex-nowrap gap-1 pt-1 overflow-hidden">
             <span className="h-6 max-w-full truncate rounded-full border border-accel-base bg-accel-lightbase px-2 text-[11px] leading-6 text-gh-black">{ringSaid(ring)}</span>
