@@ -17,6 +17,7 @@
 import type { WorkspaceDocument } from "../document";
 import { questionOf, pickAnswered, type AskCalls } from "./ask";
 import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeSet, makeStructure, makeText, planArrow, planPlus, planSet, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
+import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope } from "./scope";
 import { search, searchAsked } from "./search";
@@ -73,8 +74,10 @@ export const entryNameOf = (e: Pick<Common, "tool" | "command">) => (e.command ?
 
 const object = (properties: Record<string, Form>, required: readonly string[] = []): Form => ({ type: "object", properties, required, additionalProperties: false });
 const text = (maxLength?: number, description?: string): Form => ({ type: "string", ...(maxLength ? { maxLength } : {}), ...(description ? { description } : {}) });
-const NAME = text(200, "A name as list and read give it, as structure:12, atom:12, bond:7, step:3");
+// (its sorts of name after a sentence of its own: the card says the first, never a name - said `refusalSaid`)
+const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
 const one = (v: string): Form => ({ type: "string", enum: [v] });
+const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2" };
 
 /** A change entry, its plan's type kept between its plan and its making. */
 const changing = <P>(e: ChangeEntry<P>): ChangeEntry<never> => e as unknown as ChangeEntry<never>;
@@ -274,6 +277,71 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planSet(c.page(), c.scope(), args),
     make: (c, p) => makeSet(c.page, c.calls, c.scope(), p),
     said: SAID["change set"],
+  }),
+  changing<DeletePlan>({
+    tool: "change",
+    command: "delete",
+    right: "propose",
+    takes: object({ command: one("delete"), ids: NAMES }, ["command", "ids"]),
+    does: [
+      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms or electron arrows (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]}.',
+      "As the person's Delete key: a carbon left with no bond goes too; an arrow between atoms or an electron arrow whose end goes, goes with it; a structure's words and number go with it, or stay with what is left of it, on another of its atoms;",
+      "a reaction arrow deleted leaves its words standing. A deleted name is never given again.",
+      'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), and what reads otherwise.',
+    ].join(" "),
+    example: '{"command": "delete", "ids": ["atom:3", "arrow:2"]}',
+    plan: (c, args) => planDelete(c.page(), c.scope(), args),
+    make: (c, p) => makeDelete(c.page, c.calls, c.scope(), p),
+    said: SAID["change delete"],
+  }),
+  changing<MovePlan>({
+    tool: "change",
+    command: "move",
+    right: "propose",
+    takes: object(
+      {
+        command: one("move"),
+        ids: NAMES,
+        by: { type: "object", description: 'How far, along the page and up it, in its units (a bond is drawn 1.8 long): {"x": 4, "y": 0}' },
+        places: { type: "object", description: 'Each atom\'s place by its name, as read gives places: {"atom:3": {"x": 12.5, "y": 8}}' },
+      },
+      ["command"],
+    ),
+    does: [
+      '"move": structures, atoms or bonds of a drawing moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
+      'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure.',
+      "Never out of the frame, nor under its card. Arrows between atoms are laid again; a structure's words and number go with it.",
+      "The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
+    ].join(" "),
+    example: '{"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}}',
+    examples: { places: '{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}' },
+    plan: (c, args) => planMove(c.page(), c.scope(), args),
+    make: (c, p) => makeMove(c.page, c.calls, c.scope(), p),
+    said: SAID["change move"],
+  }),
+  changing<TurnPlan>({
+    tool: "change",
+    command: "turn",
+    right: "propose",
+    takes: object(
+      {
+        command: one("turn"),
+        id: NAME,
+        angle: { type: "number", minimum: -360, maximum: 360, description: "Degrees, anticlockwise as the page is seen" },
+        over: { type: "string", enum: Object.keys(OVER) },
+      },
+      ["command", "id"],
+    ),
+    does: [
+      '"turn": one structure turned about its middle by an "angle" in degrees, anticlockwise - {"command": "turn", "id": "structure:12", "angle": 90} -',
+      'or turned over, "over" "left to right" | "top to bottom" - {"command": "turn", "id": "structure:12", "over": "left to right"}.',
+      "Every configuration is kept, R and S, E and Z, which H a drawn H is; its words, number and arrows go along. Never out of the frame, nor under its card.",
+    ].join(" "),
+    example: '{"command": "turn", "id": "structure:12", "angle": 90}',
+    examples: { over: '{"command": "turn", "id": "structure:12", "over": "left to right"}' },
+    plan: (c, args) => planTurn(c.page(), c.scope(), args),
+    make: (c, p) => makeTurn(c.page, c.calls, c.scope(), p),
+    said: SAID["change turn"],
   }),
 ];
 

@@ -31,6 +31,16 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "atom:3", radical: false })).toBe("Took an atom's unpaired electron away");
     expect(set({ id: "step:3", options: { window: 7 } })).toBe("Set a step's options");
     expect(callSaid({ tool: "change", args: { command: "rewrite" } })).toBe("Asked for something Meno does not do");
+    // (what a delete, a move or a turn took, counted by what each thing is)
+    const change = (args: Record<string, unknown>) => callSaid({ tool: "change", args });
+    expect(change({ command: "delete", ids: ["atom:3", "atom:4", "relation:2"] })).toBe("Deleted 2 atoms and an arrow");
+    expect(change({ command: "delete", ids: ["structure:1", "plus:1", "caption:3"] })).toBe('Deleted a structure, a "+" and a set of words');
+    expect(change({ command: "delete", ids: "atom:3" })).toBe("Deleted things in the frame");
+    expect(change({ command: "move", ids: ["structure:1"], by: { x: 1, y: 0 } })).toBe("Moved a structure");
+    expect(change({ command: "move", places: { "atom:3": { x: 1, y: 0 }, "atom:4": { x: 2, y: 0 } } })).toBe("Moved 2 atoms");
+    expect(change({ command: "turn", id: "structure:1", angle: 90 })).toBe("Turned a structure by 90 degrees");
+    expect(change({ command: "turn", id: "structure:1", over: "left to right" })).toBe("Turned a structure over, left to right");
+    expect(change({ command: "turn", id: "structure:1", over: "inside out" })).toBe("Turned a structure");
     // (every entry of the table said without a tool's name, an argument's or a thing's)
     const calls: [string, Record<string, unknown>][] = [
       ["list", {}],
@@ -40,6 +50,9 @@ describe("what a tool call did, as the exchange says it", () => {
       ["ask", { id: "structure:3", question: "Which?" }],
       ...["structure", "arrow", "plus", "text", "step", "wire"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
       ["change", { command: "set", id: "step:3", order: "double" }],
+      ["change", { command: "delete", ids: ["step:3", "atom:3"] }],
+      ["change", { command: "move", ids: ["step:3"], by: { x: 1, y: 0 } }],
+      ["change", { command: "turn", id: "step:3", angle: 30 }],
     ];
     for (const [tool, args] of calls) expect(callSaid({ tool, args })).not.toMatch(/_|:\d|"what"|"command"/);
   });
@@ -105,6 +118,25 @@ describe("what a call found, unfolded", () => {
     expect(foundRows(tool("search", { found: ["molecule:7"] }))).toEqual(["One molecule found"]);
     // (a step read: what a reader is told of it; a field no reader is told of, never shown by its name)
     expect(foundRows(tool("read", { kind: "Conformers", by: "meno", options: { count: 10, seed: 1 }, ran: "done", running: true, internalKey: "x", nested: { a: 1 } }))).toEqual(["Kind: Conformers", "By: meno", "Options: count 10, seed 1", "Ran: done", "Running"]);
+    // (what a delete took with it, what is left, and what reads otherwise: counted and read, never by name)
+    const deleted = {
+      deleted: ["atom:22", "structure:1"],
+      alsoDeleted: ["atom:21", "atom:23"],
+      removed: [{ id: "relation:4", kind: "arrow between atoms", ends: ["atom:5", "atom:6"] }, { id: "caption:1", words: "1", number: true, of: "structure:1" }, "an arrow to an atom outside the frame went with it"],
+      retied: [{ id: "caption:2", words: "2", of: "atom:9" }],
+      left: [{ id: "structure:9", smiles: "CC", was: "structure:7" }],
+      centres: { "atom:9": "none" },
+    };
+    expect(foundRows(tool("change", deleted))).toEqual([
+      "With it: 2 atoms left with no bond",
+      "Went with it: an arrow between atoms, a compound number, an arrow to an atom outside the frame",
+      "Words now stand by another atom of their structure",
+      "Left: SMILES CC",
+      "A centre now reads none",
+    ]);
+    expect(foundRows(tool("change", { moved: ["atom:2"], centres: { "atom:1": "S" }, hydrogens: { "atom:4": "pro-S", "atom:5": "pro-R" } }))).toEqual(["A centre now reads S", "2 H's now read pro-S, pro-R"]);
+    expect(foundRows(tool("change", { turned: "structure:1", angle: 90 }))).toEqual([]);
+    expect(foundRows(tool("change", deleted)).join(" ")).not.toMatch(/[{}[\]"]|structure:\d|atom:\d|relation:\d|caption:\d/);
     // (a piece put down: nothing more than its line)
     expect(foundRows(tool("put", { id: "arrow:1" }))).toEqual([]);
     // (refused: its why is its line, nothing below it)

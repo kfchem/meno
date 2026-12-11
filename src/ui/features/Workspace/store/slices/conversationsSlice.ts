@@ -4,7 +4,8 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../../document";
 import { addConversation, clearSaid, removeConversations, scrolledConversation, updateConversation, type ConversationPatch } from "../../conversation/ops";
 import { connectionFor } from "../../conversation/connections";
-import { runTurn, type Connection } from "../../conversation/turn";
+import { runTurn, type Connection, type Turn } from "../../conversation/turn";
+import { changesCounted, goneOf, type Gone } from "../../conversation/changesSaid";
 import type { Lit } from "../../conversation/change";
 import type { EditorState } from "../types";
 import { framedForCard } from "../../pageGl/conversationCard";
@@ -18,10 +19,21 @@ type GetState = StoreApi<EditorState>["getState"];
 
 /**
  * A turn's state, the view's: whether it runs, whether Stop was asked, the model's words so far as its reply comes (`heard`), and what it
- * changed - its change set's key, the atoms and bonds of a drawing it changed in place (lit on the page till kept or discarded), and the
- * steps it makes run again.
+ * changed - its change set's key, the atoms and bonds of a drawing it changed in place (lit on the page till kept or discarded), what it
+ * deleted (drawn faint till then), its card's words for it all (`changes`), and the steps it makes run again. Lit, faint and counted as
+ * it goes; kept or discarded once it is done.
  */
-export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; lit?: Lit; runsAgain?: string[]; said?: string };
+export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; lit?: Lit; gone?: Gone; changes?: string; runsAgain?: string[]; said?: string };
+
+/** What a turn's changes so far show: lit, deleted and drawn faint, and counted in words. */
+const shownOf = (soFar: Pick<Turn, "lit" | "pages">): Pick<Talking, "lit" | "gone" | "changes"> => ({
+  lit: soFar.lit,
+  gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
+  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now),
+});
+
+/** None of a turn's changes shown: kept, discarded, or a new turn begun. */
+const SHOWN_NONE = { changed: undefined, lit: undefined, gone: undefined, changes: undefined, runsAgain: undefined } as const;
 
 /** How long a frame is where there is none to wait for (no window: tests, a worker), in ms - one at 60 a second. */
 export const HEARD_MS = 16;
@@ -125,7 +137,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
         return;
       }
       const before = new Map((doc.getState().steps ?? []).map((s) => [s.id, s]));
-      talk(id, { running: true, stop: undefined, heard: undefined, changed: undefined, lit: undefined, runsAgain: undefined, said: undefined });
+      talk(id, { running: true, stop: undefined, heard: undefined, ...SHOWN_NONE, said: undefined });
       // (the words of a reply as they come, shown once a frame at most: the latest, with the next frame; none once it has come)
       let latest = "";
       let showing: (() => void) | null = null;
@@ -158,6 +170,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           heard,
           // (a picture of its scope on Export's path, the page as it is then: conversation/look)
           look: async (scope, names) => (await import("../../conversation/look")).lookAt(get(), scope, names),
+          made: (soFar) => talk(id, shownOf(soFar)),
         });
       } finally {
         live.delete(id);
@@ -172,7 +185,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
             return was?.ran?.ok && JSON.stringify(was.options) !== JSON.stringify(s.options);
           }).map((s) => String(s.id))
         : [];
-      talk(id, { running: false, stop: undefined, ...(turn.changed ? { changed: turn.changed } : {}), ...(turn.lit ? { lit: turn.lit } : {}), ...(runsAgain.length ? { runsAgain } : {}), ...(turn.sent ? {} : { said: turn.why }) });
+      talk(id, { running: false, stop: undefined, ...(turn.changed ? { changed: turn.changed, ...shownOf(turn) } : {}), ...(runsAgain.length ? { runsAgain } : {}), ...(turn.sent ? {} : { said: turn.why }) });
     },
     /** Stop: the turn ends - a reply under way where it is, what it said so far kept; else at its next reply. */
     stopConversation: (id: number) => {
@@ -205,7 +218,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       resolve?.(atom);
     },
     /** A turn's changes kept: nothing to undo of them but by undo itself. */
-    keepConversationChanges: (id: number) => talk(id, { changed: undefined, lit: undefined, runsAgain: undefined }),
+    keepConversationChanges: (id: number) => talk(id, SHOWN_NONE),
     /** A turn's changes dropped, as an undo would - unless a step it made is running, which the person stops first. */
     discardConversationChanges: (id: number): "dropped" | "running" | "since" | "none" => {
       const key = get().talking[id]?.changed;
@@ -215,7 +228,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       if ((doc.getState().steps ?? []).some((s) => s.running && !before.has(s.id))) return "running";
       // (changed since, by the person: undo is theirs, step by step)
       if (!doc.drop(key)) return "since";
-      talk(id, { changed: undefined, lit: undefined, runsAgain: undefined });
+      talk(id, SHOWN_NONE);
       return "dropped";
     },
   };

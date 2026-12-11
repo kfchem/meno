@@ -21,7 +21,8 @@ export default function ConversationLit2D() {
     const atoms = new Set<number>();
     const bonds = new Set<number>();
     for (const t of Object.values(talking)) {
-      if (!t?.changed || !t.lit) continue;
+      // (lit as it is changed, while the turn goes on: till kept or discarded)
+      if (!t?.lit) continue;
       for (const a of t.lit.atoms) atoms.add(a);
       for (const b of t.lit.bonds) bonds.add(b);
     }

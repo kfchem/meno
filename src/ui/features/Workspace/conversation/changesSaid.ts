@@ -1,3 +1,4 @@
+import type { WorkspaceDocument } from "../document";
 import { kindInfo } from "../workflow/kinds";
 
 /** What a turn's changes leave to say besides that it changed the page, as the card and the column say it alike. */
@@ -15,4 +16,188 @@ export function runsAgainSaid(runsAgain: readonly string[] | undefined, steps: r
 /** Why Discard left the changes as they were, in words: a step they added is running, or the page changed since - none where it dropped them (or there were none). */
 export function discardedSaid(result: "dropped" | "running" | "since" | "none"): string | null {
   return result === "running" ? "A step it added is running: stop it first." : result === "since" ? "The page has changed since: undo is yours, step by step." : null;
+}
+
+/** A page as the turn's changes are told from: what of it they are counted in. */
+type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires">;
+
+/**
+ * What a turn deleted, as it stood before: drawn faint where it was till its changes are kept or discarded (components/ConversationGone2D).
+ * `was` is the page before its first change; the rest, by id, what of it the page after its last no longer holds.
+ */
+export type Gone = { was: Page; atoms: number[]; bonds: number[]; arrows: number[]; pluses: number[]; captions: number[]; relations: number[] };
+
+const missing = <T extends { id: number }>(was: readonly T[] | undefined, now: readonly T[] | undefined): number[] => {
+  const kept = new Set((now ?? []).map((x) => x.id));
+  return (was ?? []).flatMap((x) => (kept.has(x.id) ? [] : [x.id]));
+};
+
+/** What of `was` the page `now` no longer holds: none where nothing went. */
+export function goneOf(was: Page, now: Page): Gone | undefined {
+  const gone: Gone = {
+    was,
+    atoms: missing(was.model.atoms, now.model.atoms),
+    bonds: missing(was.model.bonds, now.model.bonds),
+    arrows: missing(was.arrows, now.arrows),
+    pluses: missing(was.pluses, now.pluses),
+    captions: missing(was.captions, now.captions),
+    relations: missing(was.relations, now.relations),
+  };
+  return gone.atoms.length || gone.bonds.length || gone.arrows.length || gone.pluses.length || gone.captions.length || gone.relations.length ? gone : undefined;
+}
+
+type Pt = { x: number; y: number };
+
+/** The atoms of a drawing in its structures, each a list of ids: atoms bonded, one way or another, are of one. */
+function structuresOf(model: Page["model"]): number[][] {
+  const next = new Map<number, number[]>(model.atoms.map((a) => [a.id, []]));
+  for (const b of model.bonds) {
+    next.get(b.a)?.push(b.b);
+    next.get(b.b)?.push(b.a);
+  }
+  const seen = new Set<number>();
+  const out: number[][] = [];
+  for (const a of model.atoms) {
+    if (seen.has(a.id)) continue;
+    const one: number[] = [];
+    const todo = [a.id];
+    seen.add(a.id);
+    while (todo.length) {
+      const id = todo.pop()!;
+      one.push(id);
+      for (const n of next.get(id) ?? [])
+        if (!seen.has(n)) {
+          seen.add(n);
+          todo.push(n);
+        }
+    }
+    out.push(one);
+  }
+  return out;
+}
+
+/** How a structure's atoms went from `p` to `q`: as they were; moved; turned; turned over; or each its own way. */
+function howMoved(p: readonly Pt[], q: readonly Pt[]): "still" | "moved" | "turned" | "over" | "atoms" {
+  const near = 1e-6;
+  if (p.every((a, i) => Math.hypot(q[i].x - a.x, q[i].y - a.y) < near)) return "still";
+  if (p.length === 1) return "moved";
+  const mid = (xs: readonly Pt[]) => ({ x: xs.reduce((s, a) => s + a.x, 0) / xs.length, y: xs.reduce((s, a) => s + a.y, 0) / xs.length });
+  const [mp, mq] = [mid(p), mid(q)];
+  const u = p.map((a) => ({ x: a.x - mp.x, y: a.y - mp.y }));
+  const v = q.map((a) => ({ x: a.x - mq.x, y: a.y - mq.y }));
+  // (the turn - and the turn over - that best takes the one onto the other, and how far from it each lies)
+  const fit = (over: boolean) => {
+    const c = u.reduce((s, a, i) => s + a.x * v[i].x + (over ? -1 : 1) * a.y * v[i].y, 0);
+    const s = u.reduce((t, a, i) => t + a.x * v[i].y + (over ? 1 : -1) * a.y * v[i].x, 0);
+    const th = Math.atan2(s, c);
+    const [cos, sin] = [Math.cos(th), Math.sin(th)];
+    const off = Math.max(...u.map((a, i) => (over ? Math.hypot(cos * a.x + sin * a.y - v[i].x, sin * a.x - cos * a.y - v[i].y) : Math.hypot(cos * a.x - sin * a.y - v[i].x, sin * a.x + cos * a.y - v[i].y))));
+    return { th, off };
+  };
+  const turn = fit(false);
+  if (turn.off < 1e-3) return Math.abs(turn.th) < 1e-3 ? "moved" : "turned";
+  return fit(true).off < 1e-3 ? "over" : "atoms";
+}
+
+/** "an atom", "3 atoms": a count and its noun, as the card says it. */
+const counted = (n: number, one: string, many: string) => (n === 1 ? `${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : `${n} ${many}`);
+
+/** Parts said as one list: "2 atoms, a bond and an arrow". */
+const listed = (parts: readonly string[]) => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
+
+const RELATION_NOUN: Record<string, readonly [string, string]> = { link: ["arrow between atoms", "arrows between atoms"], electrons: ["electron arrow", "electron arrows"] };
+
+/**
+ * What a turn's changes did to the page, as its card's waiting line counts them - what each thing is, never how it was made, never
+ * which by name (docs/CONVERSATIONS.md, *Keep and Discard*): "Removed 3 atoms and an arrow between atoms, as one undo step."
+ * `was` is the page before its first change, `now` after its last.
+ */
+export function changesCounted(was: Page, now: Page): string {
+  const atWas = new Map(was.model.atoms.map((a) => [a.id, a]));
+  const atNow = new Map(now.model.atoms.map((a) => [a.id, a]));
+  const bondsWas = new Map(was.model.bonds.map((b) => [b.id, b]));
+  const bondsNow = new Map(now.model.bonds.map((b) => [b.id, b]));
+  const structures = structuresOf(was.model);
+  // (structures moved, turned or turned over - their atoms counted no further; and atoms moved each its own way)
+  const how = { moved: 0, turned: 0, over: 0, atoms: 0 };
+  const overAtoms = new Set<number>();
+  for (const s of structures) {
+    const kept = s.filter((id) => atNow.has(id));
+    if (!kept.length) continue;
+    const h = howMoved(
+      kept.map((id) => atWas.get(id)!),
+      kept.map((id) => atNow.get(id)!),
+    );
+    if (h === "atoms") how.atoms += kept.filter((id) => atWas.get(id)!.x !== atNow.get(id)!.x || atWas.get(id)!.y !== atNow.get(id)!.y).length;
+    else if (h !== "still") how[h]++;
+    if (h === "over") for (const id of kept) overAtoms.add(id);
+  }
+  // (what went: a structure whole, else its atoms; a bond between atoms that stay)
+  const goneWhole = structures.filter((s) => s.every((id) => !atNow.has(id)));
+  const goneAtoms = was.model.atoms.filter((a) => !atNow.has(a.id)).length - goneWhole.reduce((n, s) => n + s.length, 0);
+  const goneBonds = was.model.bonds.filter((b) => !bondsNow.has(b.id) && atNow.has(b.a) && atNow.has(b.b)).length;
+  // (what came: a structure of new atoms alone, else atoms added to one; a bond between atoms that were)
+  const newStructures = structuresOf(now.model).filter((s) => s.every((id) => !atWas.has(id)));
+  const newAtoms = now.model.atoms.filter((a) => !atWas.has(a.id)).length - newStructures.reduce((n, s) => n + s.length, 0);
+  const newBonds = now.model.bonds.filter((b) => !bondsWas.has(b.id) && atWas.has(b.a) && atWas.has(b.b)).length;
+  // (what reads otherwise in place: an atom's label, charge or radical; a bond's order or how it is drawn - a structure turned over aside)
+  const chem = (a: Page["model"]["atoms"][number]) => JSON.stringify([a.el, a.charge ?? 0, a.radical ?? null, a.isotope ?? null, a.hCount ?? null, a.abbrev ?? null]);
+  const changedAtoms = now.model.atoms.filter((a) => atWas.has(a.id) && !overAtoms.has(a.id) && chem(atWas.get(a.id)!) !== chem(a)).length;
+  const bondChem = (b: Page["model"]["bonds"][number]) => JSON.stringify([b.order, b.stereo ?? "none", b.display ?? "plain", !!b.dative]);
+  const changedBonds = now.model.bonds.filter((b) => bondsWas.has(b.id) && !overAtoms.has(b.a) && bondChem(bondsWas.get(b.id)!) !== bondChem(b)).length;
+  // (the rest of the page, by kind: gone, come, changed)
+  const relationsBy = (rs: readonly { kind: string }[]) => Object.entries(RELATION_NOUN).flatMap(([k, [one, many]]) => (rs.filter((r) => r.kind === k).length ? [counted(rs.filter((r) => r.kind === k).length, one, many)] : []));
+  const captionsBy = (cs: readonly { number?: true }[]) => [
+    ...(cs.filter((c) => c.number).length ? [counted(cs.filter((c) => c.number).length, "compound number", "compound numbers")] : []),
+    ...(cs.filter((c) => !c.number).length ? ["words"] : []),
+  ];
+  const idsOf = (xs: readonly { id: number }[] | undefined) => new Set((xs ?? []).map((x) => x.id));
+  const gone = <T extends { id: number }>(a: readonly T[] | undefined, b: readonly T[] | undefined) => (a ?? []).filter((x) => !idsOf(b).has(x.id));
+  const some = (n: number, one: string, many: string) => (n ? [counted(n, one, many)] : []);
+  const removed = [
+    ...some(goneWhole.length, "structure", "structures"),
+    ...some(goneAtoms, "atom", "atoms"),
+    ...some(goneBonds, "bond", "bonds"),
+    ...some(gone(was.arrows, now.arrows).length, "arrow", "arrows"),
+    ...some(gone(was.pluses, now.pluses).length, '"+"', '"+" signs'),
+    ...relationsBy(gone(was.relations, now.relations)),
+    ...captionsBy(gone(was.captions, now.captions)),
+    ...some(gone(was.texts, now.texts).length, "text", "texts"),
+    ...some(gone(was.steps, now.steps).length, "step", "steps"),
+  ];
+  const put = [
+    ...some(newStructures.length, "structure", "structures"),
+    ...some(gone(now.arrows, was.arrows).length, "arrow", "arrows"),
+    ...some(gone(now.pluses, was.pluses).length, '"+"', '"+" signs'),
+    ...relationsBy(gone(now.relations, was.relations)),
+    ...captionsBy(gone(now.captions, was.captions)),
+    ...some(gone(now.texts, was.texts).length, "text", "texts"),
+  ];
+  const added = [...some(newAtoms, "atom", "atoms"), ...some(newBonds, "bond", "bonds"), ...some(gone(now.steps, was.steps).length, "step", "steps"), ...some(gone(now.sets, was.sets).length, "set", "sets")];
+  const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));
+  const changed = [
+    ...some(changedAtoms, "atom", "atoms"),
+    ...some(changedBonds, "bond", "bonds"),
+    ...((now.captions ?? []).some((c) => {
+      const w = (was.captions ?? []).find((x) => x.id === c.id);
+      return w && w.text !== c.text;
+    })
+      ? ["words"]
+      : []),
+    ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
+  ];
+  const wired = gone(now.wires, was.wires).length;
+  const clauses = [
+    ...(changed.length ? [`changed ${listed(changed)}`] : []),
+    ...(put.length ? [`put down ${listed(put)}`] : []),
+    ...(added.length ? [`added ${listed(added)}`] : []),
+    ...(wired ? [`wired ${wired === 1 ? "a set to a step" : `${wired} sets to steps`}`] : []),
+    ...(how.moved ? [`moved ${counted(how.moved, "structure", "structures")}`] : []),
+    ...(how.atoms ? [`moved ${counted(how.atoms, "atom", "atoms")}`] : []),
+    ...(how.turned ? [`turned ${counted(how.turned, "structure", "structures")}`] : []),
+    ...(how.over ? [`turned ${counted(how.over, "structure", "structures")} over`] : []),
+    ...(removed.length ? [`removed ${listed(removed)}`] : []),
+  ];
+  const said = clauses.length ? clauses.join(", ") : "changed the page";
+  return `${said[0].toUpperCase()}${said.slice(1)}, as one undo step.`;
 }
