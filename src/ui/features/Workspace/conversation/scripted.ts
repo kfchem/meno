@@ -8,13 +8,17 @@ import { THIS_COMPUTER, type Connection, type ModelReply, type ModelRequest } fr
 
 export type Scripted = Connection & { asked: ModelRequest[] };
 
-/** A connection that answers each request with the next of `replies` - or, given a function, what it gives for the request and its number. */
-export function scriptedModel(replies: readonly ModelReply[] | ((request: ModelRequest, n: number) => ModelReply), id = "scripted-test-model"): Scripted {
+/**
+ * A connection that answers each request with the next of `replies` - or, given a function, what it gives for the request and its
+ * number. `pictures`: it is given a picture as a picture, as a model plugin that says so is (turn `Connection`).
+ */
+export function scriptedModel(replies: readonly ModelReply[] | ((request: ModelRequest, n: number) => ModelReply), id = "scripted-test-model", pictures = false): Scripted {
   const asked: ModelRequest[] = [];
   return {
     id,
     to: THIS_COMPUTER,
     asked,
+    ...(pictures ? { pictures: true } : {}),
     send: async (request) => {
       asked.push(request);
       const n = asked.length - 1;

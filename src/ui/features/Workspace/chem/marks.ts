@@ -655,6 +655,52 @@ export function stereoPictureItems(o: {
 }
 
 /**
+ * Each atom's name drawn beside it, as its number - `atom:12`'s 12, the
+ * name a conversation's tools give it (lib/chem/reference) - for what a
+ * conversation sees of its frame (conversation/look): placed as R, S, E and
+ * Z are (`stereoPlaces`), clear of the bonds, the labels and every text
+ * already set, as large as they are. Never in a picture the person takes.
+ */
+export function atomNameItems(o: { atoms: readonly { id: number; x: number; y: number }[]; model: Model; texts: readonly TextItem[]; opts: LayoutOptions }): TextItem[] {
+  const { atoms, model, opts } = o;
+  if (!atoms.length) return [];
+  const set = labelSetOf(opts);
+  const labelFont = opts.fontPx;
+  const size = labelFont * MARK_SCALE;
+  const laid = new Map(atoms.map((a) => [a.id, a]));
+  const drawn: Model = {
+    atoms: model.atoms.map((a) => {
+      const p = laid.get(a.id);
+      return p ? { ...a, x: p.x, y: p.y } : a;
+    }),
+    bonds: model.bonds,
+  };
+  const boxes = new Map<number, ReturnType<typeof labelBox>>();
+  const others: Rect[] = [];
+  for (const t of o.texts) {
+    const id = t.atom != null ? atoms[t.atom]?.id : undefined;
+    const box = labelBox(t, t.fontPx, set);
+    if (id != null) boxes.set(id, box);
+    // (and every text not on an atom - a note, an R or S, words - kept clear of)
+    else others.push({ minX: t.x - box.left, maxX: t.x + box.right, minY: t.y - box.bottom, maxY: t.y + box.top });
+  }
+  const width = (text: string) => runsWidth([{ text }], size, set);
+  const places = stereoPlaces({
+    model: drawn,
+    centres: new Map(atoms.map((a) => [a.id, String(a.id)])),
+    doubleBonds: new Map(),
+    boxes,
+    half: (text) => ({ x: width(text) / 2, y: size * MARK_HALF_HEIGHT }),
+    apart: MARKS_APART * size,
+    off: (opts.stereoGap ?? STEREO_GAP) * labelFont,
+    bond: NOMINAL_BOND_LENGTH,
+    notes: others,
+  });
+  // (its middle where it was placed: a text is placed by its first letter's middle)
+  return places.map((p) => ({ x: p.x - width(p.text) / 2 + width(p.text[0]) / 2, y: p.y, text: p.text, fontPx: size, runs: [{ text: p.text }], anchorRun: 0, ownSize: true }));
+}
+
+/**
  * One of R, S, E and Z as a text, its middle at `p`, `size` large: the letter
  * in italics, an axis's a smaller and lower, in parentheses where the style
  * says so, in the labels' colour. What the canvas draws (ChemMarks2D) and a

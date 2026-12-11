@@ -16,7 +16,9 @@ import { WITHIN_3D, type ChemistrySettings } from "../../../../lib/settings/appS
 import { covalentLength } from "../../../../lib/chem/metalHolds";
 import { vdwRadius } from "../../../../lib/chem/elements";
 import { growingJudge } from "./growing";
-import { askWords, asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
+import { blocksRead } from "./menoIsomers";
+import { biarylWedged } from "./testdata/axesDrawn";
+import { askWords, asksFirst, axesBeside, bareAtomsOf, bareWords, blocksOf, blocksStill, conformersGrowing, conformersOf, conformersOnPage, firstLookOf, growOn, LOOK_FROM, LOOK_MOST, pageCount, pageRounds, drawnBlocksOf, formulaOf, standsForMolecule, likeOf, linkOf, moleculeOf, placeRow, rowFrom, signatureOf, takenOnPage, turnedOver, withinWindow, type Box, type Turned } from "./make3d";
 
 /** Ethanol drawn: C1-C2-O3, a bond's length apart. */
 const ethanol: Model = {
@@ -448,6 +450,30 @@ describe("conformers made for the page", () => {
     asked.length = 0;
     await conformersOf(chem, stereo, block, "one", {}, 40);
     expect(asked[0].args).toEqual({ molblock: block.molblock, isomers: [none], count: 40, options: {} });
+  });
+
+  it("sends beside each block the axes it states, as Meno reads them from its wedges - the only ones the plugin holds - and none where it states none", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const chem = { request: async (_op: string, args: Record<string, unknown>) => (asked.push(args), { isomers: [] }) } as unknown as ChemClient;
+    const stereo = { request: async (op: string) => (op === "stereo_elements" ? { read: true, elements: [] } : Promise.reject(new Error(`no ${op} here`))) } as unknown as ChemClient;
+    // (a biaryl wedged: its axis by the block's places, its sense as drawn - testdata/axesDrawn, hand-derived)
+    const [ethanolBlock] = blocksOf(ethanol, [12]);
+    const block = { ...ethanolBlock, molblock: biarylWedged(1) };
+    await conformersOf(chem, stereo, block, "one", {}, 40);
+    expect(asked).toEqual([{ molblock: block.molblock, isomers: [{ centres: [], doubles: [] }], axes: [{ atoms: [0, 6], refs: [1, 7], sense: -1 }], count: 40, options: {} }]);
+    // (in rounds: every round told)
+    asked.length = 0;
+    await conformersOf(chem, stereo, block, "one", {}, 50, { window: 3, first: 10, most: MOST_CONFORMERS }).catch(() => undefined);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((a) => JSON.stringify(a.axes) === JSON.stringify([{ atoms: [0, 6], refs: [1, 7], sense: -1 }]))).toBe(true);
+    // (a block asked of that is not the drawing - its mirror image, wedges turned over - its own axes, the other sense)
+    const axesOf = axesBeside(biarylWedged(1), blocksRead([biarylWedged(1)]));
+    expect(axesOf(biarylWedged(1))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: -1 }] });
+    expect(axesOf(biarylWedged(6))).toEqual({ axes: [{ atoms: [0, 6], refs: [1, 7], sense: 1 }] });
+    // (none stated: no axes said at all, as a plugin that never heard of them is asked)
+    asked.length = 0;
+    await conformersOf(chem, stereo, ethanolBlock, "one", {}, 40);
+    expect("axes" in asked[0]).toBe(false);
   });
 
   it("tells the plugin how many threads it may use beside its options, in one asking and in rounds, the options themselves left as they are - and none where none is given", async () => {
