@@ -6,6 +6,8 @@ export function callSaid(c: ToolCall): string {
   const a = c.args ?? {};
   const text = (k: string) => (typeof a[k] === "string" ? (a[k] as string).slice(0, 80) : "");
   switch (c.tool) {
+    case "ask":
+      return `Asked you to pick an atom: ${text("question")}`;
     case "list":
       return "Listed what lies in the frame";
     case "read":
@@ -47,6 +49,7 @@ export const READ_KIND: Record<string, string> = { structure: "a structure", mol
 export function answerLine(s: Extract<Said, { by: "tool" }>): string {
   if (!s.ok) return typeof s.answer === "string" ? s.answer : "Refused";
   const a = s.answer as Record<string, unknown> | null;
+  if (s.tool === "ask" && a) return typeof a.atom === "string" ? "You picked an atom" : "You picked none";
   if (s.tool === "list" && a && Array.isArray(a.things)) return `${a.things.length === 1 ? "One thing" : `${a.things.length} things`} in the frame`;
   if (s.tool === "search" && a && Array.isArray(a.found)) return a.found.length === 1 ? "One found" : `${a.found.length} found`;
   // (a look: its picture, by its size)
