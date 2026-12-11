@@ -3,11 +3,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { TAU, follow } from "../../../theme/motion";
-import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
-import type { Bond, Model } from "../store/types";
+import { BAND_OF_DISC, clickSpread, DISC_OF_BOND, DRAW_BACK_MS, END_OF_DISC, SELECTION_DEPTH, SELECTION_SHADE, SPREAD_MS } from "./selectionShade";
+import type { Model } from "../store/types";
 import { roomFor, selectedParts, type ShadedPart } from "./selectionParts";
-import { useDrawnLayout, type DrawnLayout } from "./drawnLayoutContext";
-import { bondIn, shadeAlone } from "./hoverBand";
 
 /** A part of the drawing shaded as selected, how far into view, and where it was last. */
 type Part = ShadedPart & { level: number };
@@ -20,26 +18,6 @@ const turn = new THREE.Quaternion();
 const size = new THREE.Vector3();
 const spot = new THREE.Vector3();
 const upright = new THREE.Vector3(0, 0, 1);
-
-/** A bond's shade selected without its atoms: its own mesh, its shape's key, and where its bond was last found in the drawing. */
-type Alone = { mesh: THREE.Mesh; key: string; found: { in: DrawnLayout; at: ReturnType<typeof bondIn> } | null };
-
-/** A mesh of a shade alone, none of it picked. */
-function aloneShade(): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ depthWrite: false, toneMapped: false }));
-  mesh.renderOrder = -2;
-  mesh.frustumCulled = false;
-  mesh.raycast = () => {};
-  return mesh;
-}
-
-/** A shade alone taken out of `group` and of `alone`, and let go. */
-function dropAlone(group: THREE.Group | null, alone: Map<string, Alone>, k: string, a: Alone) {
-  group?.remove(a.mesh);
-  a.mesh.geometry.dispose();
-  (a.mesh.material as THREE.Material).dispose();
-  alone.delete(k);
-}
 
 /** An instanced mesh of `room` shadings of `geometry`, each its own colour, none of them picked. */
 function shadings(geometry: THREE.BufferGeometry, room: number): THREE.InstancedMesh {
@@ -56,14 +34,13 @@ function shadings(geometry: THREE.BufferGeometry, room: number): THREE.Instanced
 
 /**
  * What is selected of the drawing, shaded under it: a disc under each atom,
- * a band under each bond - a bond selected without its atoms, in the shape
- * of its highlight under the pointer (hoverBand `bondBand`), in the
- * selection's colour. Each part comes into view and goes out of it
- * rather than appear and vanish (TAU.quick), the page's white going over
- * to the shade, so that where parts overlap it stays even. A drawing of
- * tens of thousands of atoms selected whole is two meshes, its parts
- * instances of them, coloured as they come and go without drawing the
- * canvas's components again.
+ * a band under each bond, ending round where its atom is not selected (a
+ * disc as wide as the band there, `END_OF_DISC`). Each part comes into
+ * view and goes out of it rather than appear and vanish (TAU.quick), the
+ * page's white going over to the shade, so that where parts overlap it
+ * stays even. A drawing of tens of thousands of atoms selected whole is
+ * two meshes, its parts instances of them, coloured as they come and go
+ * without drawing the canvas's components again.
  */
 export default function SelectionShade2D({
   shown,
@@ -102,11 +79,6 @@ export default function SelectionShade2D({
   const band = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
   const meshes = useRef<{ discs: THREE.InstancedMesh; bands: THREE.InstancedMesh } | null>(null);
   const group = useRef<THREE.Group>(null!);
-  // (a bond selected without its atoms: shaped as its highlight is, where the drawing draws it)
-  const drawn = useDrawnLayout();
-  const laid = useRef({ drawn, shown });
-  laid.current = { drawn, shown };
-  const alone = useRef(new Map<string, Alone>());
 
   // each part as it is now, and where it stands; those let go kept till they are out of view
   const now = useMemo(() => selectedParts(shown, atoms, bonds), [shown, atoms, bonds]);
@@ -116,13 +88,13 @@ export default function SelectionShade2D({
     paint();
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, drawn, invalidate]);
+  }, [now, invalidate]);
 
   /** The instances written from the parts: where each stands, and its colour as far as it is in view. */
   const paint = () => {
     let discs = 0;
     let bands = 0;
-    for (const e of parts.current.values()) e.atom ? discs++ : bands++;
+    for (const e of parts.current.values()) e.atom || e.end ? discs++ : bands++;
     let m = meshes.current;
     if (!m || m.discs.instanceMatrix.count < discs || m.bands.instanceMatrix.count < bands) {
       if (m) for (const mesh of [m.discs, m.bands]) {
@@ -137,7 +109,6 @@ export default function SelectionShade2D({
     let i = 0;
     let j = 0;
     const s = spreading();
-    let byId: Map<number, Bond> | null = null;
     for (const [k, e] of parts.current) {
       // (a clicked atom's: whole in colour, spreading from it, or drawing back into it)
       const f = s && s.key === k ? s.f : null;
@@ -145,26 +116,10 @@ export default function SelectionShade2D({
       if (e.atom) {
         m.discs.setMatrixAt(i, f != null ? place.makeScale(f, f, 1).setPosition(e.atom.x, e.atom.y, depth.disc) : place.makeTranslation(e.atom.x, e.atom.y, depth.disc));
         m.discs.setColorAt(i++, tint);
-      } else if (e.bond?.alone != null) {
-        const { drawn: d, shown: m } = laid.current;
-        byId ??= new Map(m.bonds.map((b) => [b.id, b]));
-        const bond = byId.get(e.bond.alone);
-        let a = alone.current.get(k);
-        if (!a) {
-          a = { mesh: aloneShade(), key: "", found: null };
-          alone.current.set(k, a);
-          group.current?.add(a.mesh);
-        }
-        if (a.found?.in !== d) a.found = { in: d, at: bondIn(d, bond) };
-        const shape = bond ? shadeAlone(d, m.bonds, bond, a.found.at) : null;
-        if (shape && shape.key !== a.key) {
-          a.key = shape.key;
-          a.mesh.geometry.dispose();
-          a.mesh.geometry = new THREE.ShapeGeometry(shape.outlines().map((o) => new THREE.Shape(o.map((pt) => new THREE.Vector2(pt.x, pt.y)))));
-        }
-        a.mesh.position.z = depth.band;
-        a.mesh.visible = !!shape;
-        (a.mesh.material as THREE.MeshBasicMaterial).color.copy(tint);
+      } else if (e.end) {
+        // (a bond's round end: as wide as its band, and as deep)
+        m.discs.setMatrixAt(i, place.makeScale(END_OF_DISC, END_OF_DISC, 1).setPosition(e.end.x, e.end.y, depth.band));
+        m.discs.setColorAt(i++, tint);
       } else if (e.bond) {
         const { p, q } = e.bond;
         turn.setFromAxisAngle(upright, Math.atan2(q.y - p.y, q.x - p.x));
@@ -179,17 +134,12 @@ export default function SelectionShade2D({
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    // (a shade alone gone out of view: its mesh with it)
-    for (const [k, a] of alone.current) if (!parts.current.has(k)) dropAlone(group.current, alone.current, k, a);
   };
 
   useEffect(() => {
     const g = group.current;
-    const shapes = alone.current;
     if (meshes.current && g) g.add(meshes.current.discs, meshes.current.bands);
-    for (const a of shapes.values()) g?.add(a.mesh);
     return () => {
-      for (const [k, a] of shapes) dropAlone(g, shapes, k, a);
       const m = meshes.current;
       if (!m) return;
       for (const mesh of [m.discs, m.bands]) {

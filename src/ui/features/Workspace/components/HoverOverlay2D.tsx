@@ -3,13 +3,37 @@ import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEditor } from "../store";
 import { COLORS, ALPHA } from "../../../theme/colors";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { lineHalfOf, type BondReach } from "../../../../lib/chem/layout2d";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { bandStep, bandWidth, bondBand, bondIn, easeOutCubic, type BandClock } from "./hoverBand";
+import { bandAround, bandStep, type BandClock } from "./hoverBand";
+import { allylCurveOf } from "../chem/eta";
 
+/** A band `half` wide either side of a line through `pts`, as an outline: along one side, then back along the other. */
+function bandAlong(pts: readonly { x: number; y: number }[], half: number): { x: number; y: number }[] {
+  const side = pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: -(b.y - a.y) / len, y: (b.x - a.x) / len, p };
+  });
+  return [...side.map((s) => ({ x: s.p.x + s.x * half, y: s.p.y + s.y * half })), ...side.reverse().map((s) => ({ x: s.p.x - s.x * half, y: s.p.y - s.y * half }))];
+}
+
+/** The highlight's width once it has come in, over THICKNESS_RATIO's. */
+const SETTLED = 1.35;
+const THICKNESS_RATIO = 0.16;
 /** How long a band takes to come in, and to go, and a pulse to run, in seconds. */
 const DUR_IN = 0.16;
 const DUR_OUT = 0.12;
 const PULSE = 0.16;
+const easeOutCubic = (u: number) => 1 - Math.pow(1 - u, 3);
+/** How wide a band is at `u` of its way in: from three quarters, past its size, to settle. */
+function widthAt(u: number): number {
+  if (u < 0.5) return 0.75 + 0.25 * easeOutCubic(u / 0.5);
+  const k = (u - 0.5) / 0.5;
+  return 1 + (SETTLED - 1) * (1 - Math.pow(1 - k, 2));
+}
 
 type Band = {
   u: number;
@@ -41,7 +65,17 @@ export default function HoverOverlay2D() {
   // atom and bond made at every frame of a drag)
   const find = (band: Band, id: number) => {
     if (band.found?.in === drawn) return band.found;
-    return (band.found = { in: drawn, ...bondIn(drawn, model.bonds.find((b) => b.id === id)) });
+    const bond = model.bonds.find((b) => b.id === id);
+    let i1 = -1;
+    let i2 = -1;
+    if (bond) {
+      for (let i = 0; i < drawn.atoms.length && (i1 < 0 || i2 < 0); i++) {
+        if (drawn.atoms[i].id === bond.a) i1 = i;
+        if (drawn.atoms[i].id === bond.b) i2 = i;
+      }
+    }
+    const k = i1 < 0 || i2 < 0 ? -1 : drawn.bonds.findIndex((b) => b.a1 === i1 && b.a2 === i2);
+    return (band.found = { in: drawn, i1, i2, k });
   };
   const invalidate = useThree((s) => s.invalidate);
   const bands = useRef(new Map<number, Band>());
@@ -61,6 +95,13 @@ export default function HoverOverlay2D() {
   useFrame(() => {
     let moving = false;
     const now = performance.now();
+    const L = NOMINAL_BOND_LENGTH;
+    const targetWorld = THICKNESS_RATIO * L;
+    // (as wide as the bonds are drawn: at the zoom they were laid out at)
+    const lineHalf = lineHalfOf(drawn.opts, drawn.laidAt);
+    const settledHalf = (targetWorld * SETTLED) / 2;
+    const margin = Math.max(0, settledHalf - lineHalf);
+    const ext = 0.04 * L;
     for (const [id, band] of bands.current) {
       const inward = id === hovered.bondId;
       // (its own time, not the frame's: a first frame after a zoom or a pause starts it, and never takes it in at once)
@@ -82,21 +123,41 @@ export default function HoverOverlay2D() {
       }
       const mesh = band.mesh;
       if (!mesh) continue;
-      // (a pulse: narrower and brighter, and back, over its run)
-      const swing = Math.sin(Math.PI * band.pulse);
-      const w = bandWidth(band.u, band.pulse);
-      const opacity = Math.min(1, ALPHA.highlight * easeOutCubic(band.u) * (1 + 0.35 * swing));
-      // the band round the bond as it is drawn, and an η3-allyl's curve with it (hoverBand `bondBand`)
-      const bond = model.bonds.find((b) => b.id === id);
-      const shape = bond ? bondBand(drawn, model.bonds, bond, find(band, id), w) : null;
-      if (!shape) {
+      // the bond where it is drawn, and how far its drawing reaches off its
+      // line at each end: the band follows that, so neither a wedge's broad
+      // end nor a double bond's second line stands out past it
+      const { i1, i2, k } = find(band, id);
+      if (i1 < 0 || i2 < 0) {
         mesh.visible = false;
         continue;
       }
-      if (shape.key !== band.drawnAt) {
-        band.drawnAt = shape.key;
+      const a1 = drawn.atoms[i1];
+      const a2 = drawn.atoms[i2];
+      let reach: BondReach = { left1: lineHalf, right1: lineHalf, left2: lineHalf, right2: lineHalf };
+      if (k >= 0 && drawn.layout.reach[k]) reach = drawn.layout.reach[k];
+      // (a pulse: narrower and brighter, and back, over its run)
+      const swing = Math.sin(Math.PI * band.pulse);
+      const w = targetWorld * widthAt(band.u) * (1 - 0.25 * swing);
+      const opacity = Math.min(1, ALPHA.highlight * easeOutCubic(band.u) * (1 + 0.35 * swing));
+      // (an η3-allyl's bond: its curve banded with it - chem/eta)
+      const bond = model.bonds.find((b) => b.id === id);
+      const arc = bond?.endpoints?.length === 3 ? allylCurveOf(bond, new Map(drawn.atoms.map((a) => [a.id, a])), model.bonds) : null;
+      const key = `${a1.x},${a1.y},${a2.x},${a2.y},${w},${drawn.laidAt},${k >= 0 ? JSON.stringify(reach) : ""},${arc ? `${arc[0].x},${arc[0].y},${arc[arc.length - 1].x},${arc[arc.length - 1].y}` : ""}`;
+      if (key !== band.drawnAt) {
+        band.drawnAt = key;
+        const outline = bandAround(
+          { x: a1.x, y: a1.y },
+          { x: a2.x, y: a2.y },
+          reach,
+          margin,
+          w / 2,
+          ext,
+          w / (targetWorld * SETTLED),
+        );
         const old = mesh.geometry;
-        mesh.geometry = new THREE.ShapeGeometry(shape.outlines().map((o) => new THREE.Shape(o.map((p) => new THREE.Vector2(p.x, p.y)))));
+        const shapes = [new THREE.Shape(outline.map((p) => new THREE.Vector2(p.x, p.y)))];
+        if (arc) shapes.push(new THREE.Shape(bandAlong(arc, w / 2).map((p) => new THREE.Vector2(p.x, p.y))));
+        mesh.geometry = new THREE.ShapeGeometry(shapes);
         old?.dispose();
       }
       (mesh.material as THREE.MeshBasicMaterial).opacity = opacity;

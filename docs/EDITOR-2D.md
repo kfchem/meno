@@ -418,9 +418,9 @@ bond is selected by Cmd or Ctrl and a click, which adds it or takes it
 out, by a right-click, which selects what it is on as it opens its menu,
 by the box and by the lasso; Shift and a click are as before. A bond
 chosen by itself - by Cmd or Ctrl and a click, or by a right-click - is
-selected alone, and shaded alone, without its two atoms (the maintainer,
-2026-12-11; until then its atoms were selected with it), in the shape its
-highlight has under the pointer, in the selection's colour (LOOK.md): atoms and bonds
+selected alone, without its two atoms, and shaded alone - its band as
+any bond's, ending round at its atoms (LOOK.md) - (the maintainer,
+2026-12-11; until then its atoms were selected with it): atoms and bonds
 are both selected only where both were chosen - by the box, the lasso,
 Shift and a click, select all, or Cmd or Ctrl and a click on each. What is
 done to a bond in space is done to its two atoms: dragged, turned, turned

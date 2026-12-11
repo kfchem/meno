@@ -1,32 +1,10 @@
 /**
  * The highlight round a bond under the pointer, as an outline: drawn behind
  * the bond, so it has to reach past whatever the bond draws (HoverOverlay2D).
- * A bond selected without its atoms is shaded in the same shape
- * (SelectionShade2D).
  */
-import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
-import { lineHalfOf, type BondReach } from "../../../../lib/chem/layout2d";
-import { allylCurveOf } from "../chem/eta";
-import type { Bond } from "../store/types";
-import type { DrawnLayout } from "./drawnLayoutContext";
+import type { BondReach } from "../../../../lib/chem/layout2d";
 
 type P = { x: number; y: number };
-
-/** The highlight's width where its bond is plain, as a share of a bond's length; once it has come in, `BAND_SETTLED` times that. */
-export const BAND_THICKNESS = 0.16;
-export const BAND_SETTLED = 1.35;
-
-export const easeOutCubic = (u: number) => 1 - Math.pow(1 - u, 3);
-/** How wide a band is at `u` of its way in, over `BAND_THICKNESS`'s: from three quarters, past its size, to settle at `BAND_SETTLED`. */
-export function bandWidthAt(u: number): number {
-  if (u < 0.5) return 0.75 + 0.25 * easeOutCubic(u / 0.5);
-  const k = (u - 0.5) / 0.5;
-  return 1 + (BAND_SETTLED - 1) * (1 - Math.pow(1 - k, 2));
-}
-/** How wide a band is where its bond is plain, `u` of its way in and `pulse` into a click's pulse (narrower, and back); at rest, `bandWidth(1)`. */
-export function bandWidth(u: number, pulse = 0): number {
-  return BAND_THICKNESS * NOMINAL_BOND_LENGTH * bandWidthAt(u) * (1 - 0.25 * Math.sin(Math.PI * pulse));
-}
 
 /** The convex hull of `pts`, anticlockwise (monotone chain). */
 export function hull(pts: P[]): P[] {
@@ -99,70 +77,4 @@ export function bandStep(clock: BandClock, now: number, moving: boolean): number
   const dt = clock.last == null ? 0 : Math.min(Math.max(0, (now - clock.last) / 1000), BAND_STEP_MOST);
   clock.last = now;
   return dt;
-}
-
-/** A band `half` wide either side of a line through `pts`, as an outline: along one side, then back along the other. */
-export function bandAlong(pts: readonly P[], half: number): P[] {
-  const side = pts.map((p, i) => {
-    const a = pts[Math.max(0, i - 1)];
-    const b = pts[Math.min(pts.length - 1, i + 1)];
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return { x: -(b.y - a.y) / len, y: (b.x - a.x) / len, p };
-  });
-  return [...side.map((s) => ({ x: s.p.x + s.x * half, y: s.p.y + s.y * half })), ...side.reverse().map((s) => ({ x: s.p.x - s.x * half, y: s.p.y - s.y * half }))];
-}
-
-/** Where the bond `bond` is in `drawn`: its two atoms' places in it, and its own - each -1 where it is not there. */
-export function bondIn(drawn: Pick<DrawnLayout, "atoms" | "bonds">, bond: Pick<Bond, "a" | "b"> | undefined): { i1: number; i2: number; k: number } {
-  let i1 = -1;
-  let i2 = -1;
-  if (bond) {
-    for (let i = 0; i < drawn.atoms.length && (i1 < 0 || i2 < 0); i++) {
-      if (drawn.atoms[i].id === bond.a) i1 = i;
-      if (drawn.atoms[i].id === bond.b) i2 = i;
-    }
-  }
-  const k = i1 < 0 || i2 < 0 ? -1 : drawn.bonds.findIndex((b) => b.a1 === i1 && b.a2 === i2);
-  return { i1, i2, k };
-}
-
-/**
- * The highlight round the bond `bond` (of `bonds`), found at `at` in `drawn`, `w` wide where it is plain: a key that changes as its
- * shape does, and its outlines - the band round the bond as it is drawn (`bandAround`: a wedge's broad end and a double bond's second
- * line inside it) and an η3-allyl's curve with it (chem/eta). The one shape of a bond pointed at (HoverOverlay2D, `w` as it comes in
- * and pulses) and of a bond selected without its atoms (SelectionShade2D, `w` at rest - `BAND_THICKNESS * BAND_SETTLED` of a bond).
- * Null where the drawing does not have the bond.
- */
-export function bondBand(drawn: DrawnLayout, bonds: readonly Bond[], bond: Bond, at: { i1: number; i2: number; k: number }, w: number): { key: string; outlines: () => P[][] } | null {
-  if (at.i1 < 0 || at.i2 < 0) return null;
-  const L = NOMINAL_BOND_LENGTH;
-  const full = BAND_THICKNESS * L * BAND_SETTLED;
-  // (as wide as the bonds are drawn: at the zoom they were laid out at)
-  const lineHalf = lineHalfOf(drawn.opts, drawn.laidAt);
-  const margin = Math.max(0, full / 2 - lineHalf);
-  const ext = 0.04 * L;
-  const a1 = drawn.atoms[at.i1];
-  const a2 = drawn.atoms[at.i2];
-  // the bond where it is drawn, and how far its drawing reaches off its
-  // line at each end: the band follows that, so neither a wedge's broad
-  // end nor a double bond's second line stands out past it
-  const drawnReach = at.k >= 0 ? drawn.layout.reach[at.k] : undefined;
-  const reach: BondReach = drawnReach ?? { left1: lineHalf, right1: lineHalf, left2: lineHalf, right2: lineHalf };
-  const arc = bond.endpoints?.length === 3 ? allylCurveOf(bond, new Map(drawn.atoms.map((a) => [a.id, a])), bonds) : null;
-  const key = `${a1.x},${a1.y},${a2.x},${a2.y},${w},${drawn.laidAt},${drawnReach ? JSON.stringify(reach) : ""},${arc ? `${arc[0].x},${arc[0].y},${arc[arc.length - 1].x},${arc[arc.length - 1].y}` : ""}`;
-  const outlines = () => {
-    const out = [bandAround({ x: a1.x, y: a1.y }, { x: a2.x, y: a2.y }, reach, margin, w / 2, ext, w / full)];
-    if (arc) out.push(bandAlong(arc, w / 2));
-    return out;
-  };
-  return { key, outlines };
-}
-
-/**
- * The shade of a bond selected without its atoms: its highlight under the pointer as it rests, come in and not pulsing (the
- * maintainer, 2026-12-11: as the shape the pointer brings) - only its colour and its coming and going the selection's own
- * (SelectionShade2D).
- */
-export function shadeAlone(drawn: DrawnLayout, bonds: readonly Bond[], bond: Bond, at: { i1: number; i2: number; k: number }): ReturnType<typeof bondBand> {
-  return bondBand(drawn, bonds, bond, at, bandWidth(1));
 }

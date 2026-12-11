@@ -139,10 +139,9 @@ source of its measures):
   along each bond (1.1 times the disc's radius), in `SELECTION_SHADE`
   (the highlight at 0.45 of its strength, opaque, so that where discs
   and bands meet it is no darker), under the drawing. A bond selected
-  without its atoms is shaded in the shape of its highlight pointed at,
-  come in (`hoverBand` `bondBand`: round ends, a double bond's second
-  line and a wedge's broad end inside it), in `SELECTION_SHADE`, coming
-  and going as the selection's discs do (the maintainer, 2026-12-11).
+  without its atoms, no disc at its ends, has round ends instead: a disc
+  as wide as its band at each of its atoms, so that it ends in a half
+  circle and two such bonds meet round (the maintainer, 2026-12-11).
 - **A whole structure pointed at** (a PDF's, or one a conversation asks
   the person about, `AskCard2D`): the selection's discs and bands at half
   its strength; picked and pointed at, 1.3 times.

@@ -27,6 +27,13 @@ export const SELECTION_SHADE = overWhite(COLORS.highlight, ALPHA.highlight * SHA
  */
 export const DISC_OF_BOND = ATOM_HOVER_RING_RADIUS_RATIO;
 export const BAND_OF_DISC = 1.1;
+/**
+ * A bond's round end where its atom is not shaded - a bond selected
+ * without its atoms - as a share of an atom's disc's radius: a disc as wide
+ * as the band, so that the band ends in a half circle (the maintainer,
+ * 2026-12-11: never a square end).
+ */
+export const END_OF_DISC = BAND_OF_DISC / 2;
 
 /** Where the selection's discs and bands lie: under the drawing, a disc over a band - another shade (a conversation's change lit) under both. */
 export const SELECTION_DEPTH = { disc: -0.04, band: -0.045 } as const;
