@@ -218,16 +218,17 @@ describe("an amino acid alone", () => {
 });
 
 describe("a cyclic peptide's angles and labels", () => {
-  it("sets gramicidin S's phenylalanines' bonds out on their bisectors, each CH2 opened to 150 degrees to make room", { timeout: 60_000 }, () => {
+  it("sets gramicidin S's phenylalanines' bonds out on their bisectors, each square on its CH2, 120 degrees there", { timeout: 60_000 }, () => {
     // (the right-hand phenylalanine: CH2 57, its phenyl's ipso carbon 58, ring 59 and 63, alpha carbon 31; the left-hand one: alpha
-    // carbon 8 on the ring, its ring bonds to 7 and 9, CH2 75, ipso carbon 76)
+    // carbon 8 on the ring, its ring bonds to 7 and 9, CH2 75, ipso carbon 76. The ring drawn by its class has room for both as
+    // drawn by rule, none opened)
     const { input, out } = laid(smilesOf("Gramicidin S"));
     const off = misses(input, out).filter((m) => m.by > 0.5).map((m) => m.atom);
     expect(off).not.toContain(58);
     expect(off).not.toContain(8);
     expect(off).not.toContain(76);
-    expect(angleAt(out, 57, 31, 58)).toBeCloseTo((OPENED_TO * 180) / Math.PI, 6);
-    expect(angleAt(out, 75, 8, 76)).toBeCloseTo(150, 6);
+    expect(angleAt(out, 57, 31, 58)).toBeCloseTo(120, 6);
+    expect(angleAt(out, 75, 8, 76)).toBeCloseTo(120, 6);
     expect(angleAt(out, 58, 57, 59)).toBeCloseTo(120, 6);
     expect(angleAt(out, 58, 57, 63)).toBeCloseTo(120, 6);
   });
@@ -253,19 +254,18 @@ describe("a cyclic peptide's angles and labels", () => {
     }
   });
 
-  it("writes no H of bacitracin A's labels into another label or its H: its imidazole turned over, its CH2 opened", { timeout: 60_000 }, () => {
+  it("writes no H of bacitracin A's labels into another label or its H: its imidazole turned over, square on its CH2", { timeout: 60_000 }, () => {
     // (the peptide N 15 and the histidine's imidazole NH 92 read NHHN side by side; the imidazole - 88 on its CH2 87, 89, 90, 91, 92 -
-    // is turned over about its bond in, its NH on the far side, and turned a little about its CH2, the angle there opened, no
-    // further than `OPENED_TO`; the aspartate beside it - its CH2 83, its acid's carbon 84 - is left at 120 degrees)
+    // is turned over about its bond in, its NH on the far side, and laid square on its CH2, 120 degrees there; the aspartate beside
+    // it - its CH2 83, its acid's carbon 84 - opened no further than `OPENED_TO`, its acid drawn by rule)
     const { input, out } = laid(smilesOf("Bacitracin A"));
     expect(measureLaidOut(input, out).hydrogensInTheWay).toBe(0);
     // (and, as the page draws it, no glyph of any label on a bond or on another label)
     expect(landing(input, out)).toEqual([]);
     expect(out.x[92]).toBeGreaterThan(out.x[88]);
-    expect(angleAt(out, 87, 12, 88)).toBeGreaterThan(121);
-    expect(angleAt(out, 87, 12, 88)).toBeLessThanOrEqual((OPENED_TO * 180) / Math.PI + 1e-6);
+    expect(angleAt(out, 87, 12, 88)).toBeCloseTo(120, 6);
     expect(bends(input, out).filter((b) => b.by > 0.5).map((b) => b.atom)).not.toContain(84);
-    expect(angleAt(out, 83, 16, 84)).toBeCloseTo(120, 6);
+    expect(angleAt(out, 83, 16, 84)).toBeLessThanOrEqual((OPENED_TO * 180) / Math.PI + 1e-6);
   });
 
   it("gives romidepsin's labels room with no move that bends less but leaves a label on a bond the best move clears", { timeout: 60_000 }, () => {

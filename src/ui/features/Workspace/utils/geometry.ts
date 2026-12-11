@@ -1,3 +1,5 @@
+import { ringGraph, roomOutsideRings } from "./ringsByHand";
+
 /**
  * Calculate the position for a new bond when double-clicking an atom.
  *
@@ -164,6 +166,10 @@ export function calculateNewBondPosition(
  * Where one bond out of atom `id` ends, drawn where there is room - as a double-click on the atom draws it
  * (`calculateNewBondPosition`, from its neighbours, `toward` the pointer where it has none), as long as the bonds of its
  * structure are shown (`length`). Null where there is no such atom.
+ *
+ * Out of an atom of a ring it goes into the widest room its rings leave at the atom, on its bisector, as Clean-up places a ring
+ * atom's group - never into a ring while there is room outside (./ringsByHand `roomOutsideRings`): the H at a ring fusion, a group
+ * on a cyclopropane's or an aziridine's corner. Where an atom is already there, or every room lies in a ring, as before.
  */
 export function newBondFrom(
   atoms: readonly { id: number; x: number; y: number }[],
@@ -174,6 +180,11 @@ export function newBondFrom(
 ): { x: number; y: number } | null {
   const base = atoms.find((a) => a.id === id);
   if (!base) return null;
+  const room = roomOutsideRings(ringGraph(atoms, bonds), id, toward);
+  if (room != null) {
+    const end = { x: base.x + length * Math.cos(room), y: base.y + length * Math.sin(room) };
+    if (!atoms.some((a) => a.id !== id && Math.hypot(a.x - end.x, a.y - end.y) < 0.3 * length)) return end;
+  }
   const at = new Map(atoms.map((a) => [a.id, a]));
   const neighbors = bonds.flatMap((b) => (b.a === id ? [at.get(b.b)] : b.b === id ? [at.get(b.a)] : [])).filter((p): p is (typeof atoms)[number] => !!p);
   return calculateNewBondPosition(base, neighbors, [...atoms], toward, length);

@@ -34,6 +34,7 @@ import { landingOf } from "./labelsRead";
 import { isMetal, METAL_BOND, orderOf, perceive, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
+import { drawnByClass } from "./ringClasses";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
 import { drawnRingSets, keptFlat } from "./ringSets";
@@ -996,6 +997,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     const chainHere = levelChainOf(mol, piece);
     const onMacrocycle = piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE));
     const level = onMacrocycle ? null : chainHere;
+    // (a cyclic peptide's piece is squared by its tail's bonds, where it has one and its ring is drawn by its class: such a ring, odd,
+    // is closed off the lattice along two of its runs, and the tail leaves it from the one on - `squareUp`)
+    const squareBy = chainHere && onMacrocycle && peptideRingOf(mol, piece) ? tailBonds(mol, chainHere.chain) : !!chainHere;
+    // (on a cyclic peptide, no branch point opened flat or folded where it was not: `untangle`)
+    const branchesHeld = peptideRings(mol, piece).length > 0;
     const inner = new Set(level ? level.chain.filter((a) => !level.free.includes(a)) : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
     const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v));
@@ -1125,7 +1131,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     const set = finalists
       .map((cand) => {
         const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds);
-        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere);
+        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld);
         return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored };
       })
       .sort(bestFirst(mol, piece));
@@ -1133,16 +1139,21 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     // H's and names, its fans settled)
     const finish = (cand: (typeof set)[number]) => {
       const { scoreH, scoreFan, scoreRoom } = cand.m;
-      const faced = { ...faceSugars(mol, piece, cand.pos, scoreH(cand.pos), scoreH, sides), m: cand.m, mirrored: cand.mirrored };
+      const sugared = faceSugars(mol, piece, cand.pos, scoreH(cand.pos), scoreH, sides);
+      // (a cyclic peptide's aromatic side chains laid square, and its side chains that meet turned apart)
+      const squaredRings = sideRingsSquare(mol, piece, sugared.pos, sugared.score, scoreH);
+      const faced = { ...sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH), m: cand.m, mirrored: cand.mirrored };
       // (the drawing as it stands before room is made for labels: what sets
       // it square, below - a label's bond turned to clear another's ink does
       // not turn the whole)
       // (a cyclic peptide's piece set square first, as it will be on the page, so that its H's are given room where they will be
       // written: set square only after, by its bonds - no ring off it holds it - it turns a little, and an H cleared before can run
-      // into what it was clear of. Set square again at the end, from this, it does not turn)
+      // into what it was clear of. Set square again at the end, from this, it does not turn; one with no tail, its ring set level -
+      // `ringLevelled` - as it will be set too)
       const squared = chainHere && onMacrocycle && !fixed(piece) && !cand.m.lift;
-      const drafted = squared ? new Map(faced.pos) : faced.pos;
-      if (squared) squareUp(mol, piece, drafted, faced.pos, true);
+      const levelled = !squared && !fixed(piece) && !cand.m.lift ? ringLevelled(mol, piece, faced.pos) : null;
+      const drafted = squared ? new Map(faced.pos) : (levelled ?? faced.pos);
+      if (squared) squareUp(mol, piece, drafted, faced.pos, squareBy);
       // (a stereocentre of a solid that the drawing shows for sure, read
       // with its depth, keeps showing it: tetrodotoxin's, none wedged - each
       // cage's depth, in a mirrored frame, as seen from its other side)
@@ -1206,7 +1217,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
       const drawn = each.map((c) => {
         // (as it will be set on the page: squared up)
         const pos = new Map(c.pos);
-        if (!fixed(piece) && !c.m.lift && !level) squareUp(mol, piece, pos, c.drafted, !!chainHere);
+        if (!fixed(piece) && !c.m.lift && !level) squareUp(mol, piece, pos, c.drafted, squareBy);
         return stereoScore(mol, piece, pos, c.m.lift, depth, measured, centres);
       });
       const k = drawn.reduce((b, v, i) => (v < drawn[b] - 1e-9 ? i : b), 0);
@@ -1251,7 +1262,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo): LaidOut {
     }
     // (not a peptide's main chain: laid level, it sets the piece square)
     if (!level) {
-      if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, !!chainHere);
+      if (!fixed(piece) && !turned.some((side) => side.some((v) => here.has(v)))) squareUp(mol, piece, best.pos, drafted, squareBy);
       else standUp(mol, piece, best.pos);
     }
     // (a cyclic peptide's tail, its ring laid as ever: laid as a regular zigzag on from its ring, where that brings nothing into the
@@ -2383,7 +2394,10 @@ const LEVEL_WITHIN = rad(1);
  * (`trigonalBends`, `bisectorMisses`, which leaves a proline's N and alpha carbon on the chain unread) and lay the tail's backbone,
  * residue by residue, no further from level on average than it lay are kept, and of those the one whose tail runs nearest the line it
  * ran along before is taken; where neither is kept, the tail stays as drawn. The tail is not laid level: the ring's own drawing sets
- * the line it leaves by, and a tail that would leave it steeper than it lay stays as it was.
+ * the line it leaves by, and a tail that would leave it steeper than it lay stays as it was. But where the bond it leaves by lies off
+ * its ring atom's bisector (a turn there gave it room, every bond of it then off the lattice: oxytocin's, 20 degrees), the tail is
+ * also laid on from that bond set on the bisector, either way; one of those that passes as above, however steep, is taken first, the
+ * more level of the two.
  */
 function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Flaws, bend: BendMeter, held: (atoms: readonly number[]) => boolean): void {
   const onChain = new Set(chain);
@@ -2404,6 +2418,25 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
   const on = zigzagOn(mol, r, tail, pos);
   if (!on) return;
   const { lay: laid, turnedBefore } = on;
+  // (and where the bond it leaves the ring by lies off its ring atom's bisector, the tail turned onto the bisector first and laid on
+  // from there, either way)
+  const fromRing = mol.neighbours[r].filter((v) => !side.includes(v) && mol.ringBonds.has(r < v ? `${r},${v}` : `${v},${r}`));
+  const square: Grown[] = [];
+  if (fromRing.length === 2) {
+    const at = pos.get(r)!;
+    const [u, v] = fromRing.map((q) => sub(pos.get(q)!, at)).map((d) => ({ x: d.x / Math.hypot(d.x, d.y), y: d.y / Math.hypot(d.x, d.y) }));
+    const off = wrap(angleOf({ x: -(u.x + v.x), y: -(u.y + v.y) }) - angleOf(sub(pos.get(tail[0])!, at)));
+    if (Math.abs(off) > rad(BENT)) {
+      const turned = new Map(pos);
+      for (const w of side) turned.set(w, add(at, rotate(sub(pos.get(w)!, at), off)));
+      const onBisector = zigzagOn(mol, r, tail, turned);
+      if (onBisector) square.push(onBisector.lay(1), onBisector.lay(-1));
+    }
+  }
+  // (and laid on from its own first bond, that bond and the one it leaves the ring by kept as drawn: a tail the ring's drawing set
+  // level already, but for its far end, hung there as grown - teixobactin's N-methyl end on its alpha carbon's bisector)
+  const own = tail.length > 2 ? zigzagOn(mol, tail[0], tail.slice(1), pos) : null;
+  const ownTrials = own ? [own.turnedBefore[0], -own.turnedBefore[0]].map(own.lay) : [];
   const worse = (f: readonly number[], than: readonly number[]) => [0, 1, 3].some((i) => f[i] > than[i] + 1e-9);
   const bentMore = (now: Map<number, number>, was: Map<number, number>) => [...now].some(([a, by]) => by > (was.get(a) ?? 0) + 1e-6);
   // how far the tail's backbone runs from level: residue by residue, from each alpha carbon to the next (from the ring's, where it
@@ -2429,16 +2462,16 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
   const moved = (trial: Grown) => [...side].some((v) => dist(trial.get(v)!, pos.get(v)!) > 1e-6);
   // (of the two that pass, the one whose tail runs nearest the line it ran along before, from its first atom to its last)
   const line = (p: Grown) => angleOf(sub(p.get(tail[tail.length - 1])!, p.get(tail[0])!));
-  const passing = [turnedBefore[0], -turnedBefore[0]]
-    .map(laid)
+  const passing = [...[turnedBefore[0], -turnedBefore[0]].map(laid), ...square, ...ownTrials]
     .filter((trial) => {
-      if (!moved(trial) || tilt(trial) > tilted + 1e-6) return false;
+      if (!moved(trial) || (!square.includes(trial) && tilt(trial) > tilted + 1e-6)) return false;
       const [bends, misses] = (bendsWere ??= bend.eachAt(pos));
       const [b, m] = bend.eachAt(trial);
       if (bentMore(b, bends) || bentMore(m, misses)) return false;
       return !worse(flaws.rough(trial), (roughWas ??= flaws.rough(pos))) && !worse(flaws(trial), (was ??= flaws(pos)));
     })
-    .sort((p, q) => Math.abs(wrap(line(p) - line(pos))) - Math.abs(wrap(line(q) - line(pos))));
+    // (on the bisector before off it; then as level as it lay, or more)
+    .sort((p, q) => Number(square.includes(q)) - Number(square.includes(p)) || tilt(p) - tilt(q) || Math.abs(wrap(line(p) - line(pos))) - Math.abs(wrap(line(q) - line(pos))));
   if (passing.length) for (const [a, p] of passing[0]) pos.set(a, p);
 }
 
@@ -2675,9 +2708,11 @@ function way2(p: number, q: number): number {
  * image - an N-substituted succinimide, its N between the two C=O - is
  * square by its own shape instead: turned the little way that sets that
  * mirror level or upright, never tilted off it to bring one more bond onto
- * the lattice.
+ * the lattice. `chain`: a peptide's main chain is on the piece, and a ring
+ * sets it square only where the ring is on the lattice; given as bonds (a
+ * cyclic peptide's tail, `tailBonds`), those bonds alone set it square.
  */
-function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, chain = false): void {
+function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, chain: boolean | readonly [number, number][] = false): void {
   const here = new Set(piece);
   // A six-bond atom drawn as three lines through it is stood with one of them upright, as the text draws an octahedron (Brecher 2006,
   // ST-2.11; its own samples, SF6 and PCl6-): the piece turned the least way that does it, before anything else would set it.
@@ -2717,9 +2752,19 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
       mol.rings.every((q) => q === r || q.filter((a) => r.includes(a)).length <= 2) &&
       (!chain || onLattice(r)),
   );
-  if (square) return;
   const dirs: number[] = [];
   const steps: number[] = [];
+  if (typeof chain !== "boolean") {
+    // (by the tail alone: the little way that lays its bonds nearest the lattice)
+    const ways = chain.map(([a, b]) => angleOf(sub(ref.get(b)!, ref.get(a)!)));
+    const off = (turn: number) => ways.reduce((sum, t) => sum + Math.abs(wrap(t - turn) - (Math.PI / 6) * Math.round(wrap(t - turn) / (Math.PI / 6))), 0);
+    let turn = 0;
+    for (let i = -150; i < 150; i++) if (off(rad(i / 10)) < off(turn) - 1e-9) turn = rad(i / 10);
+    if (Math.abs(turn) < 1e-9) return;
+    for (const a of piece) pos.set(a, rotate(pos.get(a)!, -turn));
+    return;
+  }
+  if (square) return;
   // (a centre drawn as the X - XeF4, PtCl3(NH3)- - its bonds measured 45 degrees round, a right angle apart: on its own lattice
   // so, not turned off it)
   const xs = new Set(piece.filter((a) => squareXAt(mol, a)));
@@ -3201,7 +3246,9 @@ function toSegment(h: Point, p: Point, q: Point): number {
  * angle, a little and then more, and at last stretch the bond it hangs
  * from - each kept only if the drawing scores better for it. Each round
  * tries every such move from the drawing as it stands and takes the best
- * (`bestMove`).
+ * (`bestMove`). With `branchesHeld` (a cyclic peptide's piece), no turn
+ * opens a branch point (in no ring smaller than nine) flat or folds it
+ * (`openedFlat`) where it was not so.
  */
 export function untangle(
   mol: Molecule,
@@ -3212,6 +3259,7 @@ export function untangle(
   fixed: (atoms: readonly number[]) => boolean = () => false,
   /** Atoms held where they are, a bond to them not stretched either: a group on a sugar's chair, on the chair's place for it. */
   held: ReadonlySet<number> = new Set(),
+  branchesHeld = false,
 ): { pos: Grown; score: number } {
   let pos = start;
   let current = startScore;
@@ -3262,9 +3310,18 @@ export function untangle(
         const side = sideAtoms(mol, from, to);
         if (side.length > piece.length / 2 || !side.some((v) => hit.has(v))) continue;
         const moves: [MoveKey, (p: Grown) => void][] = [];
-        // (an upright cage is moved, not turned)
+        // (an upright cage is moved, not turned; and no turn that opens a saturated branch point flat - an isopropyl's two methyls
+        // straight across its CH, the third bond square to them - or folds it: `openedFlat`)
+        const wasFlat = !branchesHeld || openedFlat(mol, pos, from);
         for (const t of fixed(side) || (faceOn.has(from) && !faceOn.has(to)) ? [] : [15, -15, 30, -30, 45, -45, 60, -60, 90, -90]) {
           moves.push([{ kind: 0, atoms: [from, to], step: turnStep(t) }, (p) => turnSide(p, side, p.get(from)!, (t * Math.PI) / 180)]);
+        }
+        if (!wasFlat) {
+          for (let k = moves.length - 1; k >= 0; k--) {
+            const trial = new Map(pos);
+            moves[k][1](trial);
+            if (openedFlat(mol, trial, from)) moves.splice(k, 1);
+          }
         }
         // (a bond drawn at most 0.6 longer than its own length, however
         // many rounds stretch it)
@@ -3289,6 +3346,38 @@ export function untangle(
     if (crossingsOf(bonds, pos) <= crossed) safe = { pos, score: current };
   }
   return crossingsOf(bonds, pos) > crossed ? safe : { pos, score: current };
+}
+
+/** How far apart, at most, two bonds of a saturated branch point are drawn by a move (`openedFlat`). */
+const FLAT_OPEN = rad(150) + 1e-6;
+
+/**
+ * Whether atom `a` - in no ring smaller than nine, single bonds only, three or more heavy neighbours, no metal - is drawn opened flat
+ * or folded: two of its bonds more than 150 degrees apart - with three neighbours, any such pair (a T: an isopropyl's methyls straight
+ * across its CH); with four, such a pair with the other two on one side of it (a cross, two straight pairs, is a quaternary atom's
+ * own drawing) - or every bond in one half round it (a fan: an isopropyl's methyls 60 degrees apart, both to one side). An atom of
+ * a large ring is held the same (microcystin-LR's D-Glu alpha carbon, its COOH once turned 165 degrees off a ring bond). A small
+ * ring's atom's bonds are its ring's to set, and a crowded cage may need one opened (bilobalide's C9, turned to clear its
+ * tert-butyl).
+ */
+function openedFlat(mol: Molecule, pos: Grown, a: number): boolean {
+  if (isMetal(mol.el[a]) || mol.el[a] === "H" || !pos.has(a) || mol.ringsOf[a].some((r) => mol.rings[r].length < MACROCYCLE)) return false;
+  const round = mol.neighbours[a].filter((b) => mol.el[b] !== "H" && pos.has(b));
+  if (round.length < 3 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1 || isMetal(mol.el[b]))) return false;
+  const p = pos.get(a)!;
+  const way = round.map((b) => Math.atan2(pos.get(b)!.y - p.y, pos.get(b)!.x - p.x));
+  const sorted = [...way].sort((u, v) => u - v);
+  const gaps = sorted.map((w, k) => (k + 1 < sorted.length ? sorted[k + 1] : sorted[0] + 2 * Math.PI) - w);
+  if (Math.max(...gaps) > Math.PI + 1e-6) return true;
+  for (let i = 0; i < way.length; i++)
+    for (let j = i + 1; j < way.length; j++) {
+      if (Math.abs(wrap(way[i] - way[j])) <= FLAT_OPEN) continue;
+      if (round.length === 3) return true;
+      const [ux, uy] = [Math.cos(way[i]) - Math.cos(way[j]), Math.sin(way[i]) - Math.sin(way[j])];
+      const sides = way.filter((_, k) => k !== i && k !== j).map((w) => Math.sign(ux * Math.sin(w) - uy * Math.cos(w)));
+      if (sides.every((t) => t > 0) || sides.every((t) => t < 0)) return true;
+    }
+  return false;
 }
 
 /** How much longer `untangle` draws a bond at a time, and in all at most the last. */
@@ -3733,6 +3822,221 @@ function settleFans(
     if (!found) break;
     pos = found.pos;
     current = found.score;
+  }
+  return { pos, score: current };
+}
+
+/** The largest macrocycle of a piece where it is a cyclic peptide's drawn by its class (`drawnByClass`), else null. */
+function peptideRingOf(mol: Molecule, piece: readonly number[]): number[] | null {
+  const here = new Set(piece);
+  const ring = mol.rings.filter((r) => r.length >= MACROCYCLE && here.has(r[0])).sort((p, q) => q.length - p.length)[0];
+  return ring && drawnByClass(mol, ring) ? ring : null;
+}
+
+/**
+ * The peptide rings of a piece of twelve atoms or more drawn by their class (`drawnByClass`), whose side chains are set by
+ * `sideRingsSquare` and `sideChainsApart`.
+ */
+function peptideRings(mol: Molecule, piece: readonly number[]): number[][] {
+  const here = new Set(piece);
+  return mol.rings.filter((r) => r.length >= 12 && here.has(r[0]) && drawnByClass(mol, r));
+}
+
+/** A cyclic peptide's tail's bonds that set it square (`squareUp`): its main chain's longest stretch on no ring (`levelStretch`). */
+function tailBonds(mol: Molecule, chain: readonly number[]): [number, number][] {
+  const stretch = levelStretch(mol, chain);
+  if (!stretch) return [];
+  return chain.slice(stretch[0], stretch[1]).map((a, k) => [a, chain[stretch[0] + k + 1]] as [number, number]);
+}
+
+/** How much more level a turn must set a peptide ring than another to be taken over it (`ringLevelled`), in height for width. */
+const LEVEL_BY = 0.05;
+
+/**
+ * A cyclic peptide with no tail - no residue off its ring - with its ring's long axis level: the piece turned by a multiple of 30
+ * degrees (its bonds stay on the lattice) to the least height for width of its ring; of turns as level as that within `LEVEL_BY`, the
+ * least, and none where no turn is more level than as it lies by `LEVEL_BY`. Null where it is not turned. A cyclic peptide with a
+ * tail is set by its tail (`tailLaid`); any other piece as ever (`squareUp`).
+ */
+function ringLevelled(mol: Molecule, piece: number[], pos: Grown): Grown | null {
+  const ring = peptideRingOf(mol, piece);
+  if (!ring) return null;
+  const here = new Set(piece);
+  if ([...mol.residues.values()].some((r) => here.has(r.alpha) && !ring.includes(r.alpha))) return null;
+  const centre = { x: ring.reduce((t, a) => t + pos.get(a)!.x, 0) / ring.length, y: ring.reduce((t, a) => t + pos.get(a)!.y, 0) / ring.length };
+  const hwAt = (turn: number) => {
+    const at = ring.map((a) => rotate(sub(pos.get(a)!, centre), turn));
+    const xs = at.map((p) => p.x);
+    const ys = at.map((p) => p.y);
+    return (greatest(ys) - least(ys)) / (greatest(xs) - least(xs));
+  };
+  let best = 0;
+  for (let k = 1; k < 12; k++) {
+    const turn = ((k > 6 ? k - 12 : k) * Math.PI) / 6;
+    const [hw, bestHw] = [hwAt(turn), hwAt(best)];
+    if (hw < bestHw - LEVEL_BY || (Math.abs(hw - bestHw) <= LEVEL_BY && Math.abs(turn) < Math.abs(best) && hw <= hwAt(0) - LEVEL_BY)) best = turn;
+  }
+  if (!best) return null;
+  const out = new Map(pos);
+  turnSide(out, piece, centre, best);
+  return out;
+}
+
+/**
+ * An aromatic side chain on a cyclic peptide - a ring hung from the macrocycle by a CH2: Phe's, Tyr's, Trp's, His's - laid as it is
+ * always drawn: the ring's axis running on from the CH2's bond to it, 120 degrees at the CH2, its bonds on the lattice. An earlier
+ * step may have turned it a little to clear a neighbour (`rejoin`), leaving the ring askew on its bond. It is set back in each way
+ * that can be - the CH2 on the alpha carbon's bisector, or turned 30 degrees either side of it (the whole side chain square on its
+ * own bonds), its bond on to the ring either way, the ring from either face - and of those that cross no more bonds and bring no
+ * more atoms near each other than the tilt does, the one on the bisector first, then the fewest crossings and near atoms, then the
+ * best measure.
+ */
+function sideRingsSquare(mol: Molecule, piece: number[], start: Grown, startScore: number, score: (pos: Grown) => number): { pos: Grown; score: number } {
+  const here = new Set(piece);
+  const macro = peptideRings(mol, piece);
+  if (!macro.length) return { pos: start, score: startScore };
+  const onMacro = new Set(macro.flat());
+  const ringNb = (c: number) => mol.neighbours[c].filter((n) => mol.ringBonds.has(c < n ? `${c},${n}` : `${n},${c}`));
+  const outward = (p: Grown, c: number, nb: readonly number[]) => {
+    const at = p.get(c)!;
+    const [u, v] = nb.map((n) => angleOf(sub(p.get(n)!, at)));
+    return Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)) + Math.PI;
+  };
+  // (how far a way lies off the lattice's bond directions, 30 degrees and every 60 on)
+  const lattice = (t: number) => {
+    const r = (((t - Math.PI / 6) % (Math.PI / 3)) + Math.PI / 3) % (Math.PI / 3);
+    return Math.min(r, Math.PI / 3 - r);
+  };
+  const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([a]) => here.has(a));
+  const DEG = Math.PI / 180;
+  let pos = start;
+  let current = startScore;
+  for (const r of mol.rings) {
+    if ((r.length !== 5 && r.length !== 6) || !r.every((a) => here.has(a))) continue;
+    for (const ip of r) {
+      const exo = mol.neighbours[ip].filter((b) => !r.includes(b) && mol.el[b] !== "H");
+      if (exo.length !== 1) continue;
+      const ch2 = exo[0];
+      const heavy = mol.neighbours[ch2].filter((b) => mol.el[b] !== "H");
+      if (mol.el[ch2] !== "C" || mol.ringsOf[ch2].length || heavy.length !== 2) continue;
+      const ca = heavy.find((b) => b !== ip)!;
+      const caNb = ringNb(ca);
+      const ipNb = mol.neighbours[ip].filter((b) => r.includes(b));
+      if (!onMacro.has(ca) || caNb.length !== 2 || ipNb.length !== 2) continue;
+      const side = sideAtoms(mol, ca, ch2);
+      if (side.some((v) => onMacro.has(v))) continue;
+      const ringSide = sideAtoms(mol, ch2, ip);
+      const dirOf = (p: Grown, a: number, b: number) => angleOf(sub(p.get(b)!, p.get(a)!));
+      const rootOff = (p: Grown) => Math.abs(wrap(dirOf(p, ip, ch2) - outward(p, ip, ipNb)));
+      const atCH2 = (p: Grown) => Math.abs(Math.abs(wrap(dirOf(p, ch2, ca) - dirOf(p, ch2, ip))) - (2 * Math.PI) / 3);
+      if (rootOff(pos) < DEG && atCH2(pos) < DEG && lattice(dirOf(pos, ca, ch2)) < DEG) continue;
+      const len1 = dist(pos.get(ca)!, pos.get(ch2)!);
+      const len2 = dist(pos.get(ch2)!, pos.get(ip)!);
+      const bis = outward(pos, ca, caNb);
+      const ip0 = pos.get(ip)!;
+      const b0 = outward(pos, ip, ipNb);
+      const tip = add(ip0, { x: Math.cos(b0), y: Math.sin(b0) });
+      const was = { crossings: crossingsOf(bonds, pos), near: nearPairs(mol, piece, pos) };
+      const ways: { t: Grown; off: number; crossings: number; near: number }[] = [];
+      for (const off of [0, 30, -30]) {
+        const theta = bis + off * DEG;
+        const ch2At = add(pos.get(ca)!, { x: len1 * Math.cos(theta), y: len1 * Math.sin(theta) });
+        for (const way of [1, -1]) {
+          const toIp = theta + (way * Math.PI) / 3;
+          const ipAt = add(ch2At, { x: len2 * Math.cos(toIp), y: len2 * Math.sin(toIp) });
+          for (const over of [false, true]) {
+            const trial = new Map(pos);
+            trial.set(ch2, ch2At);
+            const turn = toIp + Math.PI - b0;
+            for (const v of ringSide) {
+              const q = over ? mirror(pos.get(v)!, ip0, tip) : pos.get(v)!;
+              trial.set(v, add(ipAt, rotate(sub(q, ip0), turn)));
+            }
+            ways.push({ t: trial, off: Math.abs(off), crossings: crossingsOf(bonds, trial), near: nearPairs(mol, piece, trial) });
+          }
+        }
+      }
+      const best = ways
+        .filter((w) => w.crossings <= was.crossings && w.near <= was.near)
+        .map((w) => ({ ...w, score: score(w.t) }))
+        .sort((p, q) => p.off - q.off || p.crossings - q.crossings || p.near - q.near || p.score - q.score)[0];
+      if (best) {
+        pos = best.t;
+        current = best.score;
+      }
+    }
+  }
+  return { pos, score: current };
+}
+
+/** How many pairs of a piece's heavy atoms, not bonded, lie nearer than 0.75 bond. */
+function nearPairs(mol: Molecule, piece: readonly number[], p: Grown): number {
+  const heavy = piece.filter((a) => mol.el[a] !== "H");
+  let k = 0;
+  for (let i = 0; i < heavy.length; i++)
+    for (let j = i + 1; j < heavy.length; j++) {
+      const [u, v] = [heavy[i], heavy[j]];
+      if (!mol.neighbours[u].includes(v) && dist(p.get(u)!, p.get(v)!) < 0.75) k++;
+    }
+  return k;
+}
+
+/**
+ * Side chains of a cyclic peptide that meet - two alpha carbons a bond and a half apart on the shoulders of a notch in the ring, their
+ * bisectors running together (tyrocidine A's Val and Tyr: the Val's methyl on the Tyr's CH2) - turned apart: each side chain with an
+ * atom nearer than 0.75 bond to another's is turned whole about its alpha carbon, 30 degrees either way off the bisector, and kept
+ * where that leaves fewer atoms near each other and crosses no more bonds; of two such, the one that leaves the fewest, then the
+ * better measure. Nothing inside a side chain is bent: its own angles stay as drawn - no branch point is opened flat to clear such a
+ * meeting (`openedFlat`).
+ */
+function sideChainsApart(mol: Molecule, piece: number[], start: Grown, startScore: number, score: (pos: Grown) => number): { pos: Grown; score: number } {
+  const here = new Set(piece);
+  const macro = peptideRings(mol, piece);
+  if (!macro.length) return { pos: start, score: startScore };
+  const onMacro = new Set(macro.flat());
+  const ringNb = (c: number) => mol.neighbours[c].filter((n) => onMacro.has(n) && mol.ringBonds.has(c < n ? `${c},${n}` : `${n},${c}`));
+  const bonds = [...mol.bondIndex.keys()].map((k) => k.split(",").map(Number) as [number, number]).filter(([a]) => here.has(a));
+  const heavy = piece.filter((a) => mol.el[a] !== "H");
+  const meeting = (p: Grown) => {
+    const out: [number, number][] = [];
+    for (let i = 0; i < heavy.length; i++)
+      for (let j = i + 1; j < heavy.length; j++) {
+        const [u, v] = [heavy[i], heavy[j]];
+        if (!mol.neighbours[u].includes(v) && dist(p.get(u)!, p.get(v)!) < 0.75) out.push([u, v]);
+      }
+    return out;
+  };
+  let pos = start;
+  let current = startScore;
+  for (const ca of [...onMacro].sort((p, q) => p - q)) {
+    const nb = ringNb(ca);
+    const exo = mol.neighbours[ca].filter((b) => !onMacro.has(b) && mol.el[b] !== "H");
+    if (nb.length !== 2 || exo.length !== 1 || orderOf(mol, ca, exo[0]) !== 1) continue;
+    const root = exo[0];
+    const side = sideAtoms(mol, ca, root);
+    if (side.some((v) => onMacro.has(v)) || side.length > piece.length / 2) continue;
+    const inSide = new Set(side);
+    const near = meeting(pos);
+    if (!near.some(([u, v]) => inSide.has(u) !== inSide.has(v))) continue;
+    const at = pos.get(ca)!;
+    const [u, v] = nb.map((n) => angleOf(sub(pos.get(n)!, at)));
+    const bis = Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)) + Math.PI;
+    const now = angleOf(sub(pos.get(root)!, at));
+    const crossed = crossingsOf(bonds, pos);
+    let best: { t: Grown; near: number; s: number } | null = null;
+    for (const off of [30, -30]) {
+      const trial = new Map(pos);
+      turnSide(trial, side, at, wrap(bis + rad(off) - now));
+      if (crossingsOf(bonds, trial) > crossed) continue;
+      const k = meeting(trial).length;
+      if (k >= near.length) continue;
+      const s = score(trial);
+      if (!best || k < best.near || (k === best.near && s < best.s)) best = { t: trial, near: k, s };
+    }
+    if (best) {
+      pos = best.t;
+      current = best.s;
+    }
   }
   return { pos, score: current };
 }

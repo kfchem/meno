@@ -204,6 +204,29 @@ they hang from.
   so when the chain is eased to close - and round the side that shuts in
   the smaller of the groups on the block (its OHs, not its hydrazone and
   piperazine).
+- **A macrocycle by its class**: a macrocycle is read as a cyclic peptide
+  or depsipeptide (three residues or more with their alpha and carbonyl
+  carbons on it: gramicidin S, valinomycin, enniatin B), a crown, a
+  macrolide, or none of those (`ringClasses.ts`). A cyclic peptide's ring
+  is drawn from outlines found for it on the lattice (`outline.ts`): every
+  closed walk of its size whose corners are 120 or 240 degrees is weighed
+  by what its atoms want, and the cheapest found exactly. Its side chains,
+  and every other group on it, stand outside (Brecher 2008, GR-3.3.2: as
+  many substituents outside as can be): a group at a corner pointing in
+  costs its heavy atoms, up to twelve, and a side chain more again, so it
+  is always out. Its C=O follow the shape, pointing out only as a slight
+  tie-break, and of shapes alike the more symmetric comes first (enniatin
+  B three-fold, its six C=O all in); of even rings, those that bring the
+  fewest C=O's O near a ring atom are kept first. An amide lies along a
+  zigzag where it can. A ring fused on a side (a proline's) keeps both ends
+  of that side pointing out, and a double bond keeps its cis or trans. An
+  odd ring is drawn one atom shorter on the lattice and closed by bending
+  at four atoms, a proline's N or alpha carbon first, then a bare atom,
+  then a C=O's carbon, the rest at 120 degrees. The three best outlines
+  are each grown and the drawing that reads best kept. A ring that shares
+  three atoms or more with another of nine or more (alpha-amanitin's,
+  romidepsin's) keeps the shapes it has and the steps every ring has, as
+  do crowns, macrolides and the rest.
 - **Rings of rings**: a macrocycle that is rings strung together and
   nothing else - a porphyrin's pyrroles, a cyclodextrin's glucoses, each
   linked to the next by an atom or two - is set round a circle, each ring
@@ -852,7 +875,13 @@ one C=O onto the lattice at the other's cost.
 A cyclic peptide with a tail (section 4) is turned so as well, by its
 bonds, even with a six-membered ring on it that could lie square: such a
 ring holds it only where it already lies on the lattice, each of its bonds
-within half a degree of it. The tail is laid on from the ring along the
+within half a degree of it. One whose ring is drawn by its class
+(section 2, *A macrocycle by its class*) is turned by its tail's bonds
+alone - its main chain's longest stretch on no ring - since an odd ring is
+closed off the lattice along two of its runs and the tail may leave it
+from one that is on. One with no tail is turned a multiple of 30 degrees
+to lay its ring's long axis level (`engine.ts` `ringLevelled`), its bonds
+staying on the lattice. The tail is laid on from the ring along the
 line the ring sends it, so a ring off the lattice would hold the tail off
 level: teixobactin's phenyl, on the phenylalanine at its tail's N end, lay
 nearly 3 degrees off and held the whole tail as far off level, and
@@ -1005,12 +1034,24 @@ made after could put an H that was clear into something (`squareUp` in
     bends no atom more by either angle instrument and lays the tail's
     backbone, each alpha carbon to the next, no further from level on
     average than it lay; elsewhere it stays as drawn (`engine.ts`
-    `tailLaid`). The ring's way and the C=O's on it are not yet set
-    straight. An amino acid alone is drawn as ruled. The carbonyl carbon
-    of a residue is an acid's or what an acid makes with an O or an N -
-    an amide's, a lactam's, an ester's, a lactone's - in a ring or not;
-    a residue is an alpha carbon with its N and its carbonyl carbon, its
-    side chain the rest of its bonds, joined to the next by a peptide
+    `tailLaid`). A tail the ring set level already but for its far end
+    is tried laid on from its own first bond too (teixobactin's
+    N-methyl end, hung on its alpha carbon's bisector). On a ring drawn by
+    its class, an aromatic side chain - Phe's, Tyr's, Trp's, His's - is
+    laid square on its CH2: on the alpha carbon's bisector, 120 degrees at
+    the CH2, the ring's axis on from its bond, or the whole side chain
+    turned 30 degrees off the bisector where that crosses and crowds less
+    (`sideRingsSquare`); two side chains that meet (tyrocidine A's Val
+    methyl on its Tyr's CH2) are each turned whole 30 degrees off their
+    alpha carbon's bisector where that leaves fewer atoms near
+    (`sideChainsApart`); and no move that clears an overlap opens a branch
+    point to more than 150 degrees between two of its bonds, nor folds
+    one, all its bonds to one side (`untangle`, `openedFlat`). An amino
+    acid alone is drawn as ruled. The carbonyl carbon of a residue is an
+    acid's or what an acid makes with an O or an N - an amide's, a
+    lactam's, an ester's, a lactone's - in a ring or not; a residue is an
+    alpha carbon with its N and its carbonyl carbon, its side chain the
+    rest of its bonds, joined to the next by a peptide
     bond, an ester's O (a depsipeptide's) no join. Which carbon is one,
     which neighbour of an alpha carbon carries the backbone on, and
     which residues make one run, is said once, in the foundation
