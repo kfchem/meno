@@ -127,7 +127,7 @@ function drawnAs(b: Model["bonds"][number]): string | null {
  * the page's words where a drawn unit has none; and its SMILES as Meno writes it (chem/drawnSmiles `drawnWritten`), with its atoms
  * in the order it writes them and what of the drawing it does not write.
  */
-function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[]) {
+export function structureRead(d: WorkspaceDocument, id: number, ids: readonly number[]) {
   const drawn = structureModel(d, ids);
   const written = drawnWritten(drawn);
   const opts = editorLayoutOptions(styleOf(d.style));

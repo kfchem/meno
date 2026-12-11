@@ -35,6 +35,9 @@ import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { bondKindOf, bondKindPatchOn, patchChangesNothing, type BondKindName } from "../utils/bondKinds";
 import { readLabel } from "../utils/labelTyping";
 import { degrees, narrowEnd } from "../chem/drawing";
+import { updateBond as bondUpdated } from "../document";
+import { marksOf, valenceMessage } from "../chem/marks";
+import { structureRead } from "./tools";
 
 /** The atoms and bonds of a drawing a change made in place: lit on the page till it is kept or discarded. */
 export type Lit = { atoms: number[]; bonds: number[] };
@@ -200,12 +203,17 @@ export const CHANGE_TOOLS = {
   change: [
     "One bond or one atom of a drawing in the frame changed where it is; no other atom moves, and every name stays.",
     'A single bond drawn anew: {"id": "bond:7", "drawn": "plain" | "wedge" | "hashed wedge" | "wavy" | "bold" | "hashed" | "dashed", "narrow"?: "atom:2"} - a wedge narrow at the end named.',
+    'A bond\'s order: {"id": "bond:7", "order": "single" | "double" | "triple"} - the H\'s of its atoms follow, and a double bond\'s E or Z is read from how it lies.',
     'An atom\'s label, as the person types one: {"id": "atom:12", "label": "OH"}.',
   ].join(" "),
 } as const;
 
 /** How a single bond may be drawn, in the words `read` gives (conversation/tools `drawnAs`; a plain line none): the kind each makes. */
 const DRAWN_KINDS: Readonly<Record<string, BondKindName>> = { plain: "single", wedge: "wedge", "hashed wedge": "hashed-wedge", wavy: "wavy", bold: "bold", hashed: "hashed", dashed: "dashed" };
+
+/** A bond's order by its name (or its number): what `change` makes a bond. Meno draws no aromatic bond of its own: a ring is drawn in single and double bonds. */
+const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3 };
+const ORDER_NAMES = { 1: "single", 2: "double", 3: "triple" } as const;
 
 /** What a thing not in scope is answered, as every tool answers it. */
 const NO_SUCH = "There is no such object";
@@ -216,9 +224,10 @@ const NO_SUCH = "There is no such object";
  * as one typed is written - so that nothing else is touched: no atom moves,
  * no id changes. A bond is drawn anew only where it is a single bond (a
  * wedge, hashes or a wavy line say something of a single bond's end alone);
- * a label only where it reads as an element or a group, never kept as
- * words. What it changed is lit (`lit`) till the turn's change set is kept
- * or discarded.
+ * its order only where no atom would move and no atom would have more bonds
+ * than Meno reads it taking (`orderInPlace`); a label only where it reads
+ * as an element or a group, never kept as words. What it changed is lit
+ * (`lit`) till the turn's change set is kept or discarded.
  */
 function changeInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, args: Record<string, unknown>): Changed {
   const asked = typeof args.id === "string" ? readRef(args.id) : null;
@@ -232,9 +241,12 @@ function changeInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scop
     const bond = page.model.bonds.find((b) => b.id === r.bond);
     if (!bond || !held(bond.a) || !held(bond.b)) return { ok: false, why: NO_SUCH };
     const name = refText({ bond: bond.id });
+    if (args.order !== undefined && args.drawn !== undefined) return { ok: false, why: `Give ${name} an "order" or a way it is "drawn", one at a time: {"id": "${name}", "order": "double"} or {"id": "${name}", "drawn": "wedge"}` };
+    if (args.order !== undefined) return orderInPlace(d, calls, scope, bond, args.order);
     const drawn = typeof args.drawn === "string" && Object.prototype.hasOwnProperty.call(DRAWN_KINDS, args.drawn) ? args.drawn : null;
     if (!drawn) return { ok: false, why: `Say how ${name} is drawn: "drawn" is one of ${Object.keys(DRAWN_KINDS).map((k) => `"${k}"`).join(", ")}` };
-    if (bond.order !== 1 || bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
+    if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
+    if (bond.order !== 1) return { ok: false, why: `${name} is a ${ORDER_NAMES[bond.order]} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"id": "${name}", "order": "single"}` };
     const kind = DRAWN_KINDS[drawn];
     const wedge = kind === "wedge" || kind === "hashed-wedge";
     let patch = bondKindPatchOn(kind, bond, page.model.bonds);
@@ -267,6 +279,77 @@ function changeInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scop
     return { ok: true, value: { id: name, label }, lit: { atoms: [atom.id], bonds: [] } };
   }
   return { ok: false, why: `Only a bond or an atom is changed in place: {"id": "bond:7"} or {"id": "atom:12"}, as read names them` };
+}
+
+/**
+ * One bond's order changed in place (`change` with an "order"), as the bond's
+ * menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple) -
+ * refused where the page's own edit would move an atom (a projection's group
+ * drawn straight on: document `updateBond`), where an atom would have more
+ * bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring),
+ * and at an atom that stands for a group, whose H's are written in its
+ * label. The H's of every other atom follow, as they do for any bond drawn:
+ * a label that shows them (OH, NH2) is said in the answer where it reads
+ * otherwise now. A double bond made says its E or Z as `read` gives it,
+ * from how the drawing lies - or none, with the page's words where it has
+ * some.
+ */
+function orderInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, bond: Model["bonds"][number], asked: unknown): Changed {
+  const name = refText({ bond: bond.id });
+  const order = typeof asked === "number" ? ([1, 2, 3] as const).find((n) => n === asked) : typeof asked === "string" && Object.prototype.hasOwnProperty.call(ORDERS, asked) ? ORDERS[asked] : undefined;
+  if (asked === "aromatic" || asked === 1.5) return { ok: false, why: "Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so" };
+  if (!order) return { ok: false, why: `Say ${name}'s order: "order" is one of "single", "double", "triple"` };
+  const word = ORDER_NAMES[order];
+  if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain bond between two atoms: its order is not changed here` };
+  if (bond.order === order) return { ok: false, why: `${name} is ${word} already: nothing was changed` };
+  const page = d();
+  const byId = new Map(page.model.atoms.map((a) => [a.id, a]));
+  // (an atom that stands for a group - OMe, CO2H, R - has its H's written in its label: its bond keeps the order the label is written for)
+  for (const end of [bond.a, bond.b]) {
+    const a = byId.get(end);
+    if (a && (a.abbrev || !isElementSymbol(a.el)))
+      return { ok: false, why: `${refText({ atom: end })} stands for ${a.el}, whose H's are written in its label: a bond to it keeps its order. Write its label anew first, {"id": "${refText({ atom: end })}", "label"}` };
+  }
+  const patch = bondKindPatchOn(word, bond, page.model.bonds);
+  const next = bondUpdated(page, bond.id, patch);
+  // (the page's edit draws a projection's group straight on, made linear: its atoms would move - not in place)
+  if (next.model.atoms !== page.model.atoms) {
+    const moved = next.model.atoms.filter((a) => { const was = byId.get(a.id); return !!was && (was.x !== a.x || was.y !== a.y); }).map((a) => refText({ atom: a.id }));
+    return { ok: false, why: `${name} made ${word} would draw the group at its end straight, moving ${moved.join(", ")}: nothing was changed` };
+  }
+  // (more bonds than an atom takes, as the page's ring reads it: an atom over before is judged only where it would be more so)
+  const over = marksOf(next.model).valence;
+  if (over.size) {
+    const was = marksOf(page.model).valence;
+    for (const end of [bond.a, bond.b]) {
+      const p = over.get(end);
+      if (!p || (was.get(end)?.valence ?? -1) >= p.valence) continue;
+      return { ok: false, why: `${name} was not made ${word}: ${refText({ atom: end })} would read "${valenceMessage(byId.get(end)!.el, p)}"` };
+    }
+  }
+  const readNow = () => {
+    const s = inScope(d(), scope);
+    const id = structureHolding(s, bond.a);
+    return id == null ? null : structureRead(d(), id, s.structureAtoms.get(id)!);
+  };
+  const labels = (r: ReturnType<typeof readNow>) => new Map((r?.atoms ?? []).map((a) => [a.ref, a.label ?? ""]));
+  const before = labels(readNow());
+  calls.updateBond(bond.id, patch);
+  const now = d().model.bonds.find((b) => b.id === bond.id);
+  if (!now || now.order !== order) return { ok: false, why: "It could not be changed" };
+  const after = readNow();
+  // (a label that shows its H's, read otherwise now - OH made O at a C=O: what the model was told before is so no longer)
+  const relabelled = [bond.a, bond.b].map((end) => refText({ atom: end })).flatMap((ref) => {
+    const label = labels(after).get(ref) ?? "";
+    return label !== (before.get(ref) ?? "") ? [[ref, label] as const] : [];
+  });
+  const said = after?.bonds.find((b) => b.ref === name);
+  const ez = order !== 2 ? {} : said && "ez" in said && said.ez ? { ez: said.ez } : { ez: "none", ...(said && "note" in said && said.note ? { note: said.note } : {}) };
+  return {
+    ok: true,
+    value: { id: name, order: word, ...ez, ...(relabelled.length ? { labels: Object.fromEntries(relabelled) } : {}) },
+    lit: { atoms: [bond.a, bond.b], bonds: [bond.id] },
+  };
 }
 
 /**

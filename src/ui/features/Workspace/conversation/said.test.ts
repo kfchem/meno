@@ -14,6 +14,9 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "plain" } })).toBe("Drew a bond as a plain line");
     expect(callSaid({ tool: "change", args: { id: "atom:3", label: "NH2" } })).toBe("Labelled an atom NH2");
     expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "toString" } })).toBe("Changed a drawing where it is");
+    expect(callSaid({ tool: "change", args: { id: "bond:8", order: "double" } })).toBe("Made a bond double");
+    expect(callSaid({ tool: "change", args: { id: "bond:8", order: 3 } })).toBe("Made a bond triple");
+    expect(callSaid({ tool: "change", args: { id: "bond:8", order: 1.5 } })).toBe("Changed a drawing where it is");
     for (const t of ["list", "read", "search", "put_structure", "put_arrow", "put_plus", "put_text", "add_step", "wire", "set_options", "change"]) expect(callSaid({ tool: t, args: { id: "step:3" } })).not.toMatch(/_|:\d/);
   });
 });

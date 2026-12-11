@@ -31,8 +31,12 @@ export function callSaid(c: ToolCall): string {
     case "set_options":
       return "Set a step's options";
     case "change":
-      // (a bond drawn anew, or an atom's label written: what it is, never its name)
+      // (a bond drawn anew or made another order, or an atom's label written: what it is, never its name)
       if (text("label")) return `Labelled an atom ${text("label")}`;
+      {
+        const order = typeof a.order === "number" ? ["", "single", "double", "triple"][a.order] : text("order");
+        if (order && ["single", "double", "triple"].includes(order)) return `Made a bond ${order}`;
+      }
       return Object.prototype.hasOwnProperty.call(DRAWN_SAID, text("drawn")) ? `Drew a bond as ${DRAWN_SAID[text("drawn")]}` : "Changed a drawing where it is";
     default:
       return "Asked for something Meno does not do";
