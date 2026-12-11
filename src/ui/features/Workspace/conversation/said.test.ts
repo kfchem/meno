@@ -7,17 +7,41 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(callSaid({ tool: "list" })).toBe("Listed what lies in the frame");
     expect(callSaid({ tool: "read", args: { id: "structure:27" } })).toBe("Read a structure in the frame");
     expect(callSaid({ tool: "search", args: { smiles: "c1ccccc1", how: "holds" } })).toBe("Looked for structures holding c1ccccc1");
-    expect(callSaid({ tool: "put_structure", args: { smiles: "CCOC(C)=O" } })).toBe("Put down CCOC(C)=O");
-    expect(callSaid({ tool: "put_arrow" })).toBe("Put down an arrow");
+    expect(callSaid({ tool: "put", args: { what: "structure", smiles: "CCOC(C)=O" } })).toBe("Put down CCOC(C)=O");
+    expect(callSaid({ tool: "put", args: { what: "arrow" } })).toBe("Put down an arrow");
+    expect(callSaid({ tool: "put", args: { what: "plus" } })).toBe('Put down a "+"');
+    expect(callSaid({ tool: "put", args: { what: "text", name: "Notes", text: "..." } })).toBe("Put down a text, Notes");
+    expect(callSaid({ tool: "put", args: { what: "step", kind: "Energy window", by: "meno" } })).toBe("Added a step: Energy window");
+    expect(callSaid({ tool: "put", args: { what: "wire", from: "set:3", to: "step:7" } })).toBe("Wired a set to a step");
+    expect(callSaid({ tool: "put", args: { what: "toString" } })).toBe("Asked for something Meno does not do");
+    expect(callSaid({ tool: "put" })).toBe("Asked for something Meno does not do");
     expect(callSaid({ tool: "run" })).toBe("Asked for something Meno does not do");
-    expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "hashed wedge", narrow: "atom:1" } })).toBe("Drew a bond as a hashed wedge");
-    expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "plain" } })).toBe("Drew a bond as a plain line");
-    expect(callSaid({ tool: "change", args: { id: "atom:3", label: "NH2" } })).toBe("Labelled an atom NH2");
-    expect(callSaid({ tool: "change", args: { id: "bond:8", drawn: "toString" } })).toBe("Changed a drawing where it is");
-    expect(callSaid({ tool: "change", args: { id: "bond:8", order: "double" } })).toBe("Made a bond double");
-    expect(callSaid({ tool: "change", args: { id: "bond:8", order: 3 } })).toBe("Made a bond triple");
-    expect(callSaid({ tool: "change", args: { id: "bond:8", order: 1.5 } })).toBe("Changed a drawing where it is");
-    for (const t of ["list", "read", "search", "put_structure", "put_arrow", "put_plus", "put_text", "add_step", "wire", "set_options", "change"]) expect(callSaid({ tool: t, args: { id: "step:3" } })).not.toMatch(/_|:\d/);
+    expect(callSaid({ tool: "toString" })).toBe("Asked for something Meno does not do");
+    const set = (args: Record<string, unknown>) => callSaid({ tool: "change", args: { command: "set", ...args } });
+    expect(set({ id: "bond:8", drawn: "hashed wedge", narrow: "atom:1" })).toBe("Drew a bond as a hashed wedge");
+    expect(set({ id: "bond:8", drawn: "plain" })).toBe("Drew a bond as a plain line");
+    expect(set({ id: "atom:3", label: "NH2" })).toBe("Labelled an atom NH2");
+    expect(set({ id: "bond:8", drawn: "toString" })).toBe("Changed a thing where it is");
+    expect(set({ id: "bond:8", order: "double" })).toBe("Made a bond double");
+    expect(set({ id: "bond:8", order: 3 })).toBe("Changed a thing where it is");
+    expect(set({ id: "atom:3", charge: 1 })).toBe("Gave an atom a charge of +1");
+    expect(set({ id: "atom:3", charge: -2 })).toBe("Gave an atom a charge of -2");
+    expect(set({ id: "atom:3", charge: 0 })).toBe("Took an atom's charge away");
+    expect(set({ id: "atom:3", radical: true })).toBe("Gave an atom an unpaired electron");
+    expect(set({ id: "atom:3", radical: false })).toBe("Took an atom's unpaired electron away");
+    expect(set({ id: "step:3", options: { window: 7 } })).toBe("Set a step's options");
+    expect(callSaid({ tool: "change", args: { command: "rewrite" } })).toBe("Asked for something Meno does not do");
+    // (every entry of the table said without a tool's name, an argument's or a thing's)
+    const calls: [string, Record<string, unknown>][] = [
+      ["list", {}],
+      ["read", { id: "step:3" }],
+      ["search", { smiles: "C", how: "same" }],
+      ["look", { names: true }],
+      ["ask", { id: "structure:3", question: "Which?" }],
+      ...["structure", "arrow", "plus", "text", "step", "wire"].map((what): [string, Record<string, unknown>] => ["put", { what, id: "step:3" }]),
+      ["change", { command: "set", id: "step:3", order: "double" }],
+    ];
+    for (const [tool, args] of calls) expect(callSaid({ tool, args })).not.toMatch(/_|:\d|"what"|"command"/);
   });
 });
 
@@ -25,16 +49,16 @@ describe("the exchange's rows", () => {
   it("pairs each call with its own answer, in their order - the model's words before them", () => {
     const rows = exchangeRows([
       { by: "person", text: "Draw it", at: 1 },
-      { by: "model", text: "", calls: [{ tool: "put_arrow" }, { tool: "put_structure", args: { smiles: "CCO" } }], at: 2 },
-      { by: "tool", tool: "put_arrow", ok: true, answer: { id: "arrow:1" }, at: 3 },
-      { by: "tool", tool: "put_structure", ok: false, answer: "Meno does not read it", at: 4 },
+      { by: "model", text: "", calls: [{ tool: "put", args: { what: "arrow" } }, { tool: "put", args: { what: "structure", smiles: "CCO" } }], at: 2 },
+      { by: "tool", tool: "put", ok: true, answer: { id: "arrow:1" }, at: 3 },
+      { by: "tool", tool: "put", ok: false, answer: "Meno does not read it", at: 4 },
       { by: "model", text: "There.", at: 5 },
     ]);
     expect(rows.map((r) => (r.kind === "call" ? `${callSaid(r.call)} · ${r.answer ? answerLine(r.answer) : "-"}` : r.said.by))).toEqual(["person", "Put down an arrow · Done", "Put down CCO · Meno does not read it", "model"]);
   });
 
   it("says why a piece was not put down where the frame has no room - as any refusal, its reason", () => {
-    expect(answerLine({ by: "tool", tool: "put_structure", ok: false, answer: NO_ROOM, at: 1 })).toBe(NO_ROOM);
+    expect(answerLine({ by: "tool", tool: "put", ok: false, answer: NO_ROOM, at: 1 })).toBe(NO_ROOM);
   });
 
 });
@@ -66,9 +90,9 @@ describe("what a call found, unfolded", () => {
     // (a step read: what a reader is told of it; a field no reader is told of, never shown by its name)
     expect(foundRows(tool("read", { kind: "Conformers", by: "meno", options: { count: 10, seed: 1 }, ran: "done", running: true, internalKey: "x", nested: { a: 1 } }))).toEqual(["Kind: Conformers", "By: meno", "Options: count 10, seed 1", "Ran: done", "Running"]);
     // (a piece put down: nothing more than its line)
-    expect(foundRows(tool("put_arrow", { id: "arrow:1" }))).toEqual([]);
+    expect(foundRows(tool("put", { id: "arrow:1" }))).toEqual([]);
     // (refused: its why is its line, nothing below it)
-    expect(foundRows(tool("put_structure", "There is no room", false))).toEqual([]);
+    expect(foundRows(tool("put", "There is no room", false))).toEqual([]);
     for (const rows of [foundRows(tool("list", { things: [{ id: "structure:1", line: "a structure drawn: CCO" }] })), foundRows(tool("read", { atoms: [], smiles: "C" })), foundRows(tool("read", structure)), foundRows(tool("read", { ref: "pdf:1", compounds }))]) {
       expect(rows.join(" ")).not.toMatch(/[{}[\]"]|structure:\d|atom:\d|bond:\d|pdf:/);
     }

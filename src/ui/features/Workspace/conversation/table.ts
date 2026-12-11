@@ -1,0 +1,373 @@
+/**
+ * The one table of a conversation's commands (docs/CONVERSATIONS.md, *One table of commands*). Seven tools - `list`, `read`, `search`,
+ * `look`, `ask`, `put` and `change` - few verbs, the name given (`atom:12`, `bond:7`, `structure:12`) saying what a verb acts on;
+ * `put` by what it puts (`what`), `change` by how (`command`). Each command is one entry:
+ * - its name, and the right it needs: *may read*, or *may propose changes*;
+ * - what it takes: the form of its arguments, a JSON Schema (conversation/takes), checked by Meno whatever a plugin sent;
+ * - what it does, when to use it, and when to use another instead: what a model is told of it;
+ * - its plan: its arguments checked against the page and the scope as they are now, giving a plan or a refusal in words - it may
+ *   wait, and changes nothing; a reading command's plan is its answer;
+ * - its making: the plan made through the page's own call, at once, inside the turn's change set - refused where the page changed
+ *   since the plan; what it changed of a drawing is lit (`lit`) till kept or discarded;
+ * - its line in the exchange (`said`, conversation/said).
+ *
+ * The tools a model is given are written from these entries (`toolsFor`), so that what it is told and what Meno checks cannot drift
+ * apart. A command never holds chemistry or drawing rules of its own: it ends in the call a person's own menu or key ends in.
+ */
+import type { WorkspaceDocument } from "../document";
+import { questionOf, pickAnswered, type AskCalls } from "./ask";
+import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeSet, makeStructure, makeText, planArrow, planPlus, planSet, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
+import { SAID, SELECTOR } from "./said";
+import { inScope, SEEN_KINDS, seenId, type Scope } from "./scope";
+import { search, searchAsked } from "./search";
+import { argumentsOf, formRefusal, type Form } from "./takes";
+import { callTool, listed } from "./tools";
+import type { Conversation, Look, Picture, ToolCall } from "./types";
+
+/** The seven tools, in the order a model is given them. */
+export const TOOL_NAMES = ["list", "read", "search", "look", "ask", "put", "change"] as const;
+export type ToolName = (typeof TOOL_NAMES)[number];
+
+/** A command's arguments, as a model gives them. */
+export type Args = Record<string, unknown>;
+
+/** A thing of the page an answer gave, by its id and how many characters of it (the send log). */
+export type Gave = { id: string; chars: number };
+
+/** What a command is called with: the page as it is at each moment, the conversation's scope then, the page's own calls, and a look. */
+export type Context = {
+  page: () => WorkspaceDocument;
+  scope: () => Scope;
+  conversation: number;
+  calls: PageCalls & Partial<AskCalls>;
+  /** A picture of the scope, as Export draws it: given where the conversation's model is given pictures. */
+  look?: Look;
+};
+
+/** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
+export type Answered = { ok: true; answer: unknown; gave?: Gave[]; things?: string[]; picture?: Picture } | { ok: false; why: string };
+
+type Common = {
+  tool: ToolName;
+  /** Its command, for `put` and `change`: the value of the tool's `what` or `command`. */
+  command?: string;
+  takes: Form;
+  does: string;
+  /** Its form, as a call that works: what a refusal ends with. */
+  example: string;
+  said: (args: Args) => string;
+};
+
+/** A command that reads: its plan is its answer, and it changes nothing. `offered`: whether it is given to a conversation whose model is given pictures or not. */
+export type ReadEntry = Common & { right: "read"; offered?: (o: { looks: boolean }) => boolean; plan: (c: Context, args: Args) => Answered | Promise<Answered> };
+
+/** A command that changes the page: a plan, then its making. */
+export type ChangeEntry<P = never> = Common & { right: "propose"; plan: (c: Context, args: Args) => Planned<P> | Promise<Planned<P>>; make: (c: Context, plan: P) => Changed };
+
+export type Entry = ReadEntry | ChangeEntry<never>;
+
+/** An entry by its name, as the exchange and the tests name it: "read", "put structure", "change set". */
+export const entryNameOf = (e: Pick<Common, "tool" | "command">) => (e.command ? `${e.tool} ${e.command}` : e.tool);
+
+const object = (properties: Record<string, Form>, required: readonly string[] = []): Form => ({ type: "object", properties, required, additionalProperties: false });
+const text = (maxLength?: number, description?: string): Form => ({ type: "string", ...(maxLength ? { maxLength } : {}), ...(description ? { description } : {}) });
+const NAME = text(200, "A name as list and read give it, as structure:12, atom:12, bond:7, step:3");
+const one = (v: string): Form => ({ type: "string", enum: [v] });
+
+/** A change entry, its plan's type kept between its plan and its making. */
+const changing = <P>(e: ChangeEntry<P>): ChangeEntry<never> => e as unknown as ChangeEntry<never>;
+
+const offeredNow = (e: Entry, looks: boolean) => e.right !== "read" || !e.offered || e.offered({ looks });
+
+/** The rows of the table, in the order a model is told them. */
+export const TABLE: readonly Entry[] = [
+  {
+    tool: "list",
+    right: "read",
+    takes: object({}),
+    does: "What lies in the conversation's scope: each thing's name (structure:12, molecule:3), its kind, and a line of what it is. Use it first, to see what is there. Takes nothing.",
+    example: "{}",
+    plan: (c) => {
+      const a = callTool(c.page(), c.scope(), { tool: "list" });
+      if (!a.ok) return { ok: false, why: a.why };
+      return { ok: true, answer: a.value, gave: listed(c.page(), inScope(c.page(), c.scope())).map((t) => ({ id: t.id, chars: t.line.length })) };
+    },
+    said: SAID.list,
+  },
+  {
+    tool: "read",
+    right: "read",
+    takes: object({ id: NAME }, ["id"]),
+    does: [
+      `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}. Use it before changing a thing.`,
+      "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
+      "what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z,",
+      "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles).",
+      "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
+    ].join(" "),
+    example: '{"id": "structure:12"}',
+    plan: (c, args) => {
+      const a = callTool(c.page(), c.scope(), { tool: "read", args });
+      if (!a.ok) return { ok: false, why: a.why };
+      // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
+      return { ok: true, answer: a.value, gave: [{ id: String((a.value as { ref?: unknown }).ref ?? args.id), chars: JSON.stringify(a.value ?? null).length }] };
+    },
+    said: SAID.read,
+  },
+  {
+    tool: "search",
+    right: "read",
+    takes: object({ smiles: text(2000), how: { type: "string", enum: ["same", "holds"] } }, ["smiles", "how"]),
+    does: 'The structures in scope that are the compound a SMILES names, or hold it: {"smiles", "how": "same" | "holds"}. Use it to find a compound or a part among the structures drawn.',
+    example: '{"smiles": "c1ccccc1", "how": "holds"}',
+    plan: async (c, args) => {
+      const smiles = args.smiles as string;
+      const how = args.how as "same" | "holds";
+      // (its identities asked of the worker first: answering it then works none out on the drawing thread)
+      await searchAsked(c.page(), inScope(c.page(), c.scope()), smiles, how);
+      const found = search(c.page(), inScope(c.page(), c.scope()), smiles, how);
+      // (a search that stopped at its limit: it could not tell - never "no")
+      return "why" in found ? { ok: false, why: found.why } : { ok: true, answer: found, gave: found.found.map((id) => ({ id, chars: id.length })) };
+    },
+    said: SAID.search,
+  },
+  {
+    tool: "look",
+    right: "read",
+    offered: ({ looks }) => looks,
+    takes: object({ names: { type: "boolean" } }),
+    does: 'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12). Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.',
+    example: '{"names": true}',
+    plan: async (c, args) => {
+      if (!c.look) return { ok: false, why: 'There is no tool called "look"' };
+      const seen = await c.look(c.scope(), args.names === true);
+      return seen.ok ? { ok: true, answer: seen.answer, things: seen.things, picture: seen.picture } : { ok: false, why: seen.why };
+    },
+    said: SAID.look,
+  },
+  {
+    tool: "ask",
+    right: "read",
+    takes: object({ id: NAME, question: text(300) }, ["id", "question"]),
+    does: [
+      'A question put to the person by one structure in scope, answered by the atom they pick in it: {"id": "structure:12", "question": "..."}.',
+      'Gives {"atom": "atom:14", "el": "O"} - the atom by the name read and put give it - or {"atom": null} where the person picks none.',
+      "Only the person picks: ask where you cannot tell which atom they mean, or where the choice is theirs.",
+    ].join(" "),
+    example: '{"id": "structure:12", "question": "Which oxygen?"}',
+    plan: async (c, args) => {
+      const q = questionOf(c.page(), c.scope(), c.conversation, args);
+      if ("why" in q) return { ok: false, why: q.why };
+      // (the turn waits on the person's pick - Escape, or Stop, answers none - and reads it on the page as it is then)
+      const got = pickAnswered(c.page(), c.scope(), q.asked, await c.calls.askPerson?.(q.asked));
+      return got.ok ? { ok: true, answer: got.answer, gave: got.gave } : { ok: false, why: String(got.answer) };
+    },
+    said: SAID.ask,
+  },
+  changing<Parameters<typeof makeStructure>[2]>({
+    tool: "put",
+    command: "structure",
+    right: "propose",
+    takes: object({ what: one("structure"), smiles: text(2000) }, ["what", "smiles"]),
+    does: '"structure": a structure drawn from a SMILES by Meno, {"what": "structure", "smiles": "CCO"} - after the scheme\'s last piece, on its line, where there is room. Gives its name and its atoms\' names, in the order the SMILES writes them.',
+    example: '{"what": "structure", "smiles": "CCO"}',
+    plan: (c, args) => planStructure(c.page(), c.scope(), args.smiles as string),
+    make: (c, placed) => makeStructure(c.page, c.calls, placed),
+    said: SAID["put structure"],
+  }),
+  changing<{ x: number; y: number; length: number }>({
+    tool: "put",
+    command: "arrow",
+    right: "propose",
+    takes: object({ what: one("arrow") }, ["what"]),
+    does: '"arrow": a reaction arrow, after the scheme\'s last piece, {"what": "arrow"}.',
+    example: '{"what": "arrow"}',
+    plan: (c) => planArrow(c.page(), c.scope()),
+    // (kept by its middle)
+    make: (c, p) => ({ ok: true, value: { id: seenId("arrow", c.calls.addArrow(p.x, p.y, 0, p.length)) } }),
+    said: SAID["put arrow"],
+  }),
+  changing<{ x: number; y: number }>({
+    tool: "put",
+    command: "plus",
+    right: "propose",
+    takes: object({ what: one("plus") }, ["what"]),
+    does: '"plus": a "+", likewise, {"what": "plus"}.',
+    example: '{"what": "plus"}',
+    plan: (c) => planPlus(c.page(), c.scope()),
+    make: (c, p) => ({ ok: true, value: { id: seenId("plus", c.calls.addPlus(p.x, p.y)) } }),
+    said: SAID["put plus"],
+  }),
+  changing<{ name: string; text: string; at: { x: number; y: number } }>({
+    tool: "put",
+    command: "text",
+    right: "propose",
+    takes: object({ what: one("text"), name: text(200), text: text(100_000) }, ["what", "text"]),
+    does: '"text": a text sheet, {"what": "text", "name": "Notes", "text": "..."} - Markdown where its "name" ends in .md.',
+    example: '{"what": "text", "name": "Notes", "text": "..."}',
+    plan: (c, args) => planText(c.page(), c.scope(), args),
+    make: (c, p) => makeText(c.page, c.calls, p),
+    said: SAID["put text"],
+  }),
+  changing<{ kind: Parameters<PageCalls["addStep"]>[0]; by: string; at: { x: number; y: number } }>({
+    tool: "put",
+    command: "step",
+    right: "propose",
+    takes: object({ what: one("step"), kind: text(60), by: text(60) }, ["what", "kind", "by"]),
+    does: '"step": a workflow step, with Settings\' defaults, {"what": "step", "kind": "Energy window", "by": "meno"} - a kind of step, and who does it. It runs only when the person runs it.',
+    example: '{"what": "step", "kind": "Energy window", "by": "meno"}',
+    plan: (c, args) => planStep(c.page(), c.scope(), args),
+    make: (c, p) => ({ ok: true, value: { id: seenId("step", c.calls.addStep(p.kind, p.by, p.at.x, p.at.y)) } }),
+    said: SAID["put step"],
+  }),
+  changing<{ set: number; step: number; port?: string }>({
+    tool: "put",
+    command: "wire",
+    right: "propose",
+    takes: object({ what: one("wire"), from: NAME, to: NAME, port: text(40) }, ["what", "from", "to"]),
+    does: '"wire": a wire from a set to a step, {"what": "wire", "from": "set:3", "to": "step:7"}, and "port" where the step takes more than one.',
+    example: '{"what": "wire", "from": "set:3", "to": "step:7"}',
+    plan: (c, args) => planWire(c.page(), c.scope(), args),
+    make: (c, p) => (c.calls.connect({ set: p.set }, p.step, p.port) ? { ok: true, value: { wired: true } } : { ok: false, why: "That set cannot be wired to that step" }),
+    said: SAID["put wire"],
+  }),
+  changing<Parameters<typeof makeSet>[3]>({
+    tool: "change",
+    command: "set",
+    right: "propose",
+    takes: object(
+      {
+        command: one("set"),
+        id: NAME,
+        drawn: { type: "string", enum: Object.keys(DRAWN_KINDS) },
+        narrow: text(40),
+        order: { type: "string", enum: Object.keys(ORDERS), description: "Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so" },
+        label: text(40),
+        charge: { type: "integer", minimum: -CHARGE_MOST, maximum: CHARGE_MOST },
+        radical: { type: "boolean" },
+        options: { type: "object" },
+      },
+      ["command", "id"],
+    ),
+    does: [
+      '"set": one thing of one atom, bond or step you can name, set where it is: {"command": "set", "id": "bond:7", "order": "double"}.',
+      "The cheapest change: nothing else moves, and every name stays. One of:",
+      `"drawn" - a single bond drawn anew, ${Object.keys(DRAWN_KINDS).map((k) => `"${k}"`).join(" | ")}, a wedge narrow at the atom "narrow" names;`,
+      `"order" - a bond's order, ${Object.keys(ORDERS).map((k) => `"${k}"`).join(" | ")}, the H's of its atoms following;`,
+      '"label" - an atom\'s label, as the person types one: "OH", "NH2", "OMe", "N+";',
+      `"charge" - an atom's charge, a whole number from -${CHARGE_MOST} to ${CHARGE_MOST};`,
+      '"radical" - true gives an atom an unpaired electron, false takes it away;',
+      '"options" - a step\'s options, checked as its card checks them; some are left to the person.',
+      "The answer says what Meno now reads where it differs.",
+    ].join(" "),
+    example: '{"command": "set", "id": "bond:7", "order": "double"}',
+    plan: (c, args) => planSet(c.page(), c.scope(), args),
+    make: (c, p) => makeSet(c.page, c.calls, c.scope(), p),
+    said: SAID["change set"],
+  }),
+];
+
+/** What each tool is for, said before its commands: when to use it, and when another instead. */
+const TOOL_GIST: Partial<Record<ToolName, string>> = {
+  put: 'To add a thing that is not there, inside the frame and clear of what lies there - never to alter one: use change. "what" says what is put:',
+  change: 'To alter a thing that is there, where it is - never to add one: use put. "command" says how:',
+};
+
+/** The right each tool needs. */
+const RIGHT: Record<ToolName, "read" | "propose"> = { list: "read", read: "read", search: "read", look: "read", ask: "read", put: "propose", change: "propose" };
+
+/** A tool as a model is given it: its name, what it does - with each of its commands - and the form of what it takes. */
+export type Offered = { name: ToolName; does: string; takes: Form };
+
+/** A tool's form, from its commands': one object of every argument any of them takes, its `what` or `command` one of theirs. */
+function toolForm(tool: ToolName, entries: readonly Entry[]): Form {
+  if (entries.length === 1 && !entries[0].command) return entries[0].takes;
+  const sel = SELECTOR[tool];
+  const properties: Record<string, Form> = {};
+  for (const e of entries) for (const [k, f] of Object.entries(e.takes.properties ?? {})) if (k !== sel) properties[k] ??= f;
+  return { type: "object", properties: { [sel]: { type: "string", enum: entries.map((e) => e.command!) }, ...properties }, required: [sel], additionalProperties: false };
+}
+
+/**
+ * The tools a conversation is given, by its rights - to read, search, look and ask where it may read (to look, where its model is
+ * given pictures: `looks`), to put and change where it may propose - each written from its entries.
+ */
+export function toolsFor(c: Pick<Conversation, "rights">, looks = false): Offered[] {
+  return TOOL_NAMES.flatMap((tool) => {
+    if (!c.rights[RIGHT[tool]]) return [];
+    const entries = TABLE.filter((e) => e.tool === tool && offeredNow(e, looks));
+    if (!entries.length) return [];
+    const does = [...(TOOL_GIST[tool] ? [TOOL_GIST[tool]!] : []), ...entries.map((e) => e.does)].join(" ");
+    return [{ name: tool, does, takes: toolForm(tool, entries) }];
+  });
+}
+
+/**
+ * What only the person does, refused as that - never as no such tool, where the model could ask the person instead: a step is run,
+ * and a calculation started, by the person's own click.
+ */
+export const PERSONS_OWN: Readonly<Record<string, string>> = { run: "Running is the person's click: ask them to run it" };
+
+/** What a call of a tool Meno does not have is answered. */
+export const noTool = (tool: unknown) =>
+  typeof tool === "string" && Object.prototype.hasOwnProperty.call(PERSONS_OWN, tool) ? PERSONS_OWN[tool] : `There is no tool called ${JSON.stringify(String(tool).slice(0, 40))}`;
+
+/** Whether a call's tool is one of the seven: by its own name alone - never one an object has of itself, as "toString". */
+export const isTool = (tool: string): tool is ToolName => (TOOL_NAMES as readonly string[]).includes(tool);
+
+/** The right a tool needs, where it is one. */
+export const rightOf = (tool: string): "read" | "propose" | null => (isTool(tool) ? RIGHT[tool] : null);
+
+/** The entry a call is of - by its tool and, for `put` and `change`, its `what` or `command` - or why there is none, in words. */
+export function entryOf(call: ToolCall, looks = true): { entry: Entry } | { why: string } {
+  if (!isTool(call.tool)) return { why: noTool(call.tool) };
+  const entries = TABLE.filter((e) => e.tool === call.tool && offeredNow(e, looks));
+  if (!entries.length) return { why: noTool(call.tool) };
+  const sel = Object.prototype.hasOwnProperty.call(SELECTOR, call.tool) ? SELECTOR[call.tool] : undefined;
+  if (!sel) return { entry: entries[0] };
+  const v = call.args?.[sel];
+  const found = entries.find((e) => e.command === v);
+  if (found) return { entry: found };
+  const choices = entries.map((e) => `"${e.command}"`).join(", ");
+  return { why: v === undefined ? `Say what to ${call.tool}: "${sel}" is one of ${choices}` : `${JSON.stringify(sel)} is one of ${choices}: ${entries[0].example}` };
+}
+
+/** Why a call's arguments are not of its entry's form, in words, the form that works after; none, where they are. */
+export const argsRefusal = (e: Entry, args: unknown) => formRefusal(e.takes, args ?? {}, e.example);
+
+/** Every argument an entry's form names: what its description must name, each (the sweep). */
+export const entryArguments = (e: Entry) => argumentsOf(e.takes);
+
+/**
+ * Whether the page is other now than when a plan was made on it: anything of it but the conversations - what was said is no
+ * change of the page - or the conversation's own frame, its scope.
+ */
+export function pageMoved(was: WorkspaceDocument, now: WorkspaceDocument, conversation: number): boolean {
+  if (was === now) return false;
+  const frame = (d: WorkspaceDocument) => {
+    const c = d.conversations?.find((x) => x.id === conversation);
+    return c ? [c.x0, c.y0, c.x1, c.y1, !!c.wholePage].join() : "";
+  };
+  if (frame(was) !== frame(now)) return true;
+  const a = was as unknown as Record<string, unknown>;
+  const b = now as unknown as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].some((k) => k !== "conversations" && a[k] !== b[k]);
+}
+
+/**
+ * A change called now, plan and making at once (a plan that waits is no plan here): for a test, and for anything that calls a
+ * command on the page as it is, within `scope`, through the page's own calls. Refused as the turn refuses: a tool Meno does not
+ * have, arguments not of the form, the plan's own refusal.
+ */
+export function changeTool(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, tool: string, args: Args = {}): Changed {
+  const found = entryOf({ tool, args });
+  if ("why" in found) return { ok: false, why: found.why };
+  const e = found.entry;
+  if (e.right !== "propose") return { ok: false, why: `${tool} changes nothing` };
+  const bad = argsRefusal(e, args);
+  if (bad) return { ok: false, why: bad };
+  const c: Context = { page: d, scope: () => scope, conversation: 0, calls };
+  const planned = e.plan(c, args);
+  if (planned instanceof Promise) throw new Error("A plan that waits is made through a turn");
+  return planned.ok ? e.make(c, planned.plan) : planned;
+}

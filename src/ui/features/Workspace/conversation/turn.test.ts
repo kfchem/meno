@@ -88,7 +88,7 @@ describe("a turn of a conversation", () => {
     const { turn, said, doc } = page();
     expect(toolsFor(doc.getState().conversations![0]).map((t) => t.name)).toEqual(["list", "read", "search", "ask"]);
     const atoms = doc.getState().model.atoms.length;
-    await turn("Draw ethanol.", [{ text: "", calls: [{ tool: "put_structure", args: { smiles: "CCO" } }] }, { text: "I may not." }]).done;
+    await turn("Draw ethanol.", [{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }] }, { text: "I may not." }]).done;
     expect(said()[2]).toMatchObject({ ok: false, answer: "This conversation may not propose changes: the person has not let it" });
     expect(doc.getState().model.atoms.length).toBe(atoms);
   });
@@ -98,8 +98,8 @@ describe("a turn of a conversation", () => {
     store.getState().addArrow(-100, -100, 0, 3);
     const steps = doc.history().undoDepth;
     const { done } = turn("Draw ethanol and an arrow.", [
-      { text: "", calls: [{ tool: "put_structure", args: { smiles: "CCO" } }] },
-      { text: "", calls: [{ tool: "put_arrow" }, { tool: "put_plus" }] },
+      { text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }] },
+      { text: "", calls: [{ tool: "put", args: { what: "arrow" } }, { tool: "put", args: { what: "plus" } }] },
       { text: "Done." },
     ]);
     expect(await done).toEqual({ sent: true, changed: "conversation:1:t1" });
@@ -120,7 +120,7 @@ describe("a turn of a conversation", () => {
   it("puts a scheme down as Meno lays one out: an arrow after the last reactant on its line, a product after its head - inside the frame, which it never moves", async () => {
     const { turn, doc } = page(true);
     const before = { ...doc.getState().conversations![0] };
-    await turn("Make the ester.", [{ text: "", calls: [{ tool: "put_arrow" }, { tool: "put_structure", args: { smiles: "CCOC(C)=O" } }] }, { text: "." }]).done;
+    await turn("Make the ester.", [{ text: "", calls: [{ tool: "put", args: { what: "arrow" } }, { tool: "put", args: { what: "structure", smiles: "CCOC(C)=O" } }] }, { text: "." }]).done;
     const d = doc.getState();
     const arrow = d.arrows[0];
     // (methanol's right end as drawn - its OH's letters, as far as they reach - and the arrow a bond's gap after that, level with its middle)
@@ -143,7 +143,7 @@ describe("a turn of a conversation", () => {
     const { turn, doc, said, store } = page(true);
     // (an arrow just outside the frame, to its right: its middle at x = 80)
     const outside = store.getState().addArrow(80, 0, 0, 10);
-    const twelve = Array.from({ length: 12 }, () => ({ tool: "put_structure", args: { smiles: "CCCCCC" } }));
+    const twelve = Array.from({ length: 12 }, () => ({ tool: "put", args: { what: "structure", smiles: "CCCCCC" } }));
     await turn("Fill it.", [{ text: "", calls: twelve }, { text: "", calls: [{ tool: "list" }, { tool: "read", args: { id: `arrow:${outside}` } }] }, { text: "." }]).done;
     const d = doc.getState();
     expect(d.conversations![0]).toMatchObject({ x0: -5, y0: -5, x1: 60, y1: 40 });
@@ -157,7 +157,7 @@ describe("a turn of a conversation", () => {
     const { turn, doc } = page(true);
     // (a frame 11 across to the left of its card, which lies against its right edge)
     doc.edit("narrow", (d) => updateConversation(d, 1, { frame: { x0: -5, y0: -5, x1: 6 + CARD_ROOM, y1: 5 } }));
-    await turn("An arrow.", [{ text: "", calls: [{ tool: "put_arrow" }] }, { text: "." }]).done;
+    await turn("An arrow.", [{ text: "", calls: [{ tool: "put", args: { what: "arrow" } }] }, { text: "." }]).done;
     const a = arrowEnds(doc.getState().arrows[0]);
     expect(doc.getState().conversations![0]).toMatchObject({ x0: -5, x1: 6 + CARD_ROOM });
     expect(Math.max(a.from.x, a.to.x)).toBeLessThanOrEqual(6);
@@ -167,7 +167,7 @@ describe("a turn of a conversation", () => {
     const { turn, doc } = page(true);
     // (the scope to the left of the card 8 across: an arrow of 3 goes in it - a structure of 8 carbons, wider, does not, though the frame holds it were its card not there)
     doc.edit("frame", (d) => updateConversation(d, 1, { frame: { x0: -5, y0: -5, x1: 3 + CARD_ROOM, y1: 5 } }));
-    await turn("An arrow, then a long one.", [{ text: "", calls: [{ tool: "put_arrow" }, { tool: "put_structure", args: { smiles: "CCCCCCCC" } }] }, { text: "." }]).done;
+    await turn("An arrow, then a long one.", [{ text: "", calls: [{ tool: "put", args: { what: "arrow" } }, { tool: "put", args: { what: "structure", smiles: "CCCCCCCC" } }] }, { text: "." }]).done;
     const d = doc.getState();
     const room = cardRect(d.conversations![0])!;
     const a = arrowEnds(d.arrows[0]);
@@ -180,7 +180,7 @@ describe("a turn of a conversation", () => {
     const { turn, doc, said } = page(true);
     doc.edit("narrow", (d) => updateConversation(d, 1, { frame: { x0: -5, y0: -5, x1: 6 + CARD_ROOM, y1: 5 } }));
     const atoms = doc.getState().model.atoms.length;
-    await turn("Two.", [{ text: "", calls: [{ tool: "put_structure", args: { smiles: "CCCCCCCC" } }, { tool: "put_text", args: { text: "Notes" } }] }, { text: "." }]).done;
+    await turn("Two.", [{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCCCCCCC" } }, { tool: "put", args: { what: "text", text: "Notes" } }] }, { text: "." }]).done;
     const tools = said().filter((x) => x.by === "tool");
     expect(tools.map((t) => [t.ok, t.answer])).toEqual([[false, NO_ROOM], [false, NO_ROOM]]);
     expect([doc.getState().model.atoms.length, (doc.getState().texts ?? []).length]).toEqual([atoms, 0]);
@@ -222,7 +222,7 @@ describe("a turn of a conversation", () => {
   it("ends a turn that fails part way, saying why - never left talking; its changes kept to keep or discard", async () => {
     const { doc, store, said } = page(true);
     const calls = { ...store.getState(), addPlus: () => { throw new Error("the page refused it"); } };
-    const model = scriptedModel([{ text: "", calls: [{ tool: "put_structure", args: { smiles: "CCO" } }, { tool: "put_plus" }] }, { text: "." }]);
+    const model = scriptedModel([{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }, { tool: "put", args: { what: "plus" } }] }, { text: "." }]);
     const turn = await runTurn({ doc, calls, id: 1, words: "Go.", connection: model, turn: "t9" });
     expect(turn).toEqual({ sent: true, changed: "conversation:1:t9" });
     expect(last(said())).toMatchObject({ by: "meno", text: "The turn stopped: the page refused it" });
@@ -236,7 +236,7 @@ describe("a turn of a conversation", () => {
 
   it("drops a turn's changes by its key, the person's steps as they were (Discard)", async () => {
     const { turn, doc } = page(true);
-    await turn("Draw ethanol.", [{ text: "", calls: [{ tool: "put_structure", args: { smiles: "CCO" } }] }, { text: "There." }]).done;
+    await turn("Draw ethanol.", [{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }] }, { text: "There." }]).done;
     expect(doc.drop("conversation:1:t1")).toBe(true);
     expect(doc.getState().model.atoms.length).toBe(8);
   });
@@ -316,7 +316,7 @@ describe("a turn of a conversation", () => {
   it("sets a step's options as its card checks them, and leaves to the person what is theirs", async () => {
     const { turn, said, store } = page(true);
     const step = store.getState().addStep("energy-window", "meno", 10, 10);
-    await turn("Set it.", [{ text: "", calls: [{ tool: "set_options", args: { step: `step:${step}`, options: { nonsense: 1 } } }] }, { text: "." }]).done;
+    await turn("Set it.", [{ text: "", calls: [{ tool: "change", args: { command: "set", id: `step:${step}`, options: { nonsense: 1 } } }] }, { text: "." }]).done;
     expect(said()[2]).toMatchObject({ ok: false, answer: 'The step takes no option "nonsense"' });
   });
 

@@ -39,7 +39,7 @@ import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexWhole, numbersRead } from "../utils/compoundIndex";
-import { inScope, nameRead, seenId, SEEN_KINDS, structureHolding, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
+import { inScope, nameRead, seenId, structureHolding, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
 
 /** A tool's answer: what it found, or why not, in plain words. */
 export type ToolAnswer = { ok: true; value: unknown } | { ok: false; why: string };
@@ -291,27 +291,6 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
     }
   }
 }
-
-/** The tools to read, by name: what each is given, and what it does. */
-/**
- * `look` (conversation/look): a picture of what lies in the frame, the picture Export makes of it, with each atom's name drawn
- * beside it where asked - offered where the conversation may read, through a connection that gives its model a picture as a
- * picture (turn `toolsFor`).
- */
-export const LOOK_TOOL = {
-  look: 'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12).',
-} as const;
-
-export const READ_TOOLS = {
-  list: "What lies in the conversation's scope: each thing's name (structure:12, molecule:3), its kind, and a line of what it is. Takes nothing.",
-  read: [
-    `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}.`,
-    "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
-    "what is drawn (each label, each wedge and its narrow end), Meno's R or S and E or Z,",
-    "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles).",
-    "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
-  ].join(" "),
-} as const;
 
 /** A tool called, on the page as it is now, within `scope`. */
 export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall): ToolAnswer {

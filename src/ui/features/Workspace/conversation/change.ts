@@ -1,20 +1,15 @@
 /**
- * A conversation's tools that change the page (docs/CONVERSATIONS.md,
- * *Meno's tools*, *To change*): what it puts down, inside its frame and
- * clear of what is there - a structure from SMILES, by Meno's own reader and
- * layout engine; an arrow; a plus; a text sheet - a workflow's steps,
- * built through the page's own calls, under the page's own rules - and one
- * bond or atom of a drawing changed where it is (`change`). Each is
- * the page's own call, never a gesture replayed; the turn's change set makes
- * all of them one step, said to be the conversation's (conversation/turn).
+ * What a conversation's `put` and `change` do to the page (docs/CONVERSATIONS.md, *Meno's tools*, *To change*), each command a plan
+ * and its making (conversation/table): a plan checks what it is given against the page and the scope as they are now, and changes
+ * nothing; its making is the page's own call, at once, inside the turn's change set - never a gesture replayed, never a rule of its
+ * own. What it puts down goes inside its frame and clear of what is there - a structure from SMILES, by Meno's own reader and layout
+ * engine; an arrow; a plus; a text sheet; a workflow's step and wire, under the page's own rules - and what it sets is one atom, bond
+ * or step, changed where it is (`set`).
  *
- * Never reachable from here: running, stopping or adopting a step's jobs;
- * letting an undo through; a plugin's set-up or download; Settings;
- * choosing atoms; folders; files. Left to the person, never set by a tool:
- * an option its plugin marks as the person's, and - until every plugin
- * marks them - every option of free text or atoms, a number with no bounds,
- * and a switch: cores and memory, a program's keywords, what is kept on
- * disk among them.
+ * Never reachable from here: running, stopping or adopting a step's jobs; letting an undo through; a plugin's set-up or download;
+ * Settings; choosing atoms; folders; files. Left to the person, never set by a command: an option its plugin marks as the person's,
+ * and - until every plugin marks them - every option of free text or atoms, a number with no bounds, and a switch: cores and memory,
+ * a program's keywords, what is kept on disk among them.
  */
 import type { Option, OptionValues } from "../../../../lib/options";
 import type { WorkspaceDocument } from "../document";
@@ -37,16 +32,22 @@ import { readLabel } from "../utils/labelTyping";
 import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
 import { marksOf, valenceMessage } from "../chem/marks";
-import { structureRead } from "./tools";
+import { NO_SUCH, structureRead } from "./tools";
 
 /** The atoms and bonds of a drawing a change made in place: lit on the page till it is kept or discarded. */
 export type Lit = { atoms: number[]; bonds: number[] };
 
-/** What a change tool answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
+/** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
 export type Changed = { ok: true; value: unknown; lit?: Lit } | { ok: false; why: string };
 
-/** The page's own calls a change tool makes. */
-export type PageCalls = Pick<EditorState, "pasteModel" | "addArrow" | "addPlus" | "addTexts" | "addStep" | "connect" | "updateStep" | "clearSel" | "updateBond" | "writeLabel">;
+/** A command's plan: what its making will do, worked out on the page as it is - or why it is refused, in words. It changes nothing. */
+export type Planned<P> = { ok: true; plan: P } | { ok: false; why: string };
+
+/** The page's own calls a command's making ends in: those a person's own gestures end in. */
+export type PageCalls = Pick<
+  EditorState,
+  "pasteModel" | "addArrow" | "addPlus" | "addTexts" | "addStep" | "connect" | "updateStep" | "clearSel" | "updateBond" | "writeLabel" | "stepCharges" | "setRadicals"
+>;
 
 const MARGIN = 1.5;
 
@@ -191,130 +192,237 @@ export function optionsChecked(options: readonly Option[], asked: Record<string,
   return { values };
 }
 
-/** The change tools, by name: what each is given, and what it does. */
-export const CHANGE_TOOLS = {
-  put_structure: 'A structure drawn from a SMILES, put down inside the frame, clear of what is there. Takes {"smiles"}; gives its name and its atoms\' names, in the order the SMILES writes them.',
-  put_arrow: "A reaction arrow put down inside the frame. Takes nothing.",
-  put_plus: 'A "+" put down inside the frame. Takes nothing.',
-  put_text: 'A text sheet put down inside the frame. Takes {"name", "text"}.',
-  add_step: 'A workflow step put down inside the frame, with Settings\' defaults: {"kind", "by"} - a kind of step, and who does it.',
-  wire: 'A wire from a set to a step: {"from": "set:3", "to": "step:7", "port"?}.',
-  set_options: 'A step\'s options, checked as its card checks them: {"step": "step:7", "options": {...}}. Some are left to the person.',
-  change: [
-    "One bond or one atom of a drawing in the frame changed where it is; no other atom moves, and every name stays.",
-    'A single bond drawn anew: {"id": "bond:7", "drawn": "plain" | "wedge" | "hashed wedge" | "wavy" | "bold" | "hashed" | "dashed", "narrow"?: "atom:2"} - a wedge narrow at the end named.',
-    'A bond\'s order: {"id": "bond:7", "order": "single" | "double" | "triple"} - the H\'s of its atoms follow, and a double bond\'s E or Z is read from how it lies.',
-    'An atom\'s label, as the person types one: {"id": "atom:12", "label": "OH"}.',
-  ].join(" "),
-} as const;
+/** Why nothing is changed where the page is not as it was planned on: its making is refused, and the command is asked again. */
+export const CHANGED_SINCE = "The page changed while this was planned: nothing was changed. Read it again, then ask again";
 
-/** How a single bond may be drawn, in the words `read` gives (conversation/tools `drawnAs`; a plain line none): the kind each makes. */
-const DRAWN_KINDS: Readonly<Record<string, BondKindName>> = { plain: "single", wedge: "wedge", "hashed wedge": "hashed-wedge", wavy: "wavy", bold: "bold", hashed: "hashed", dashed: "dashed" };
+const str = (args: Record<string, unknown>, k: string) => (typeof args[k] === "string" ? (args[k] as string) : null);
 
-/** A bond's order by its name (or its number): what `change` makes a bond. Meno draws no aromatic bond of its own: a ring is drawn in single and double bonds. */
-const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3 };
-const ORDER_NAMES = { 1: "single", 2: "double", 3: "triple" } as const;
-
-/** What a thing not in scope is answered, as every tool answers it. */
-const NO_SUCH = "There is no such object";
+// ---- put: a thing that is not there, put down inside the frame ----
 
 /**
- * One bond or one atom of a drawing in scope changed in place (`change`):
- * through the page's own calls - a bond's kind as its menu sets it, a label
- * as one typed is written - so that nothing else is touched: no atom moves,
- * no id changes. A bond is drawn anew only where it is a single bond (a
- * wedge, hashes or a wavy line say something of a single bond's end alone);
- * its order only where no atom would move and no atom would have more bonds
- * than Meno reads it taking (`orderInPlace`); a label only where it reads
- * as an element or a group, never kept as words. What it changed is lit
- * (`lit`) till the turn's change set is kept or discarded.
+ * A structure drawn from a SMILES (`put`, "structure"), by Meno's own reader and layout engine: where it goes, after the scheme's
+ * last piece, on its line - a product after its arrow - where that lies inside the frame; else where there is room; else refused.
  */
-function changeInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, args: Record<string, unknown>): Changed {
-  const asked = typeof args.id === "string" ? readRef(args.id) : null;
-  if (!asked) return { ok: false, why: 'Name what to change: {"id": "bond:7", "drawn": "wedge"} or {"id": "atom:12", "label": "OH"}' };
+export function planStructure(page: WorkspaceDocument, scope: Scope, smiles: string): Planned<Model> {
+  let drawn;
+  try {
+    drawn = drawnFromSmiles(smiles);
+  } catch {
+    return { ok: false, why: `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
+  }
+  if (!drawn.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+  // (its box as drawn, labels and all - and where its middle lies in it, as a paste centres it on its atoms)
+  const box = inkBox(drawn, styleOf(page.style));
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  const xs = drawn.atoms.map((a) => a.x);
+  const ys = drawn.atoms.map((a) => a.y);
+  const off = { x: (Math.min(...xs) + Math.max(...xs)) / 2 - (box.x0 + box.x1) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - (box.y0 + box.y1) / 2 };
+  const spot = placeIn(page, frameOf(page, scope), nextInScheme(page, scope, w), w, h);
+  if (!spot.clear) return { ok: false, why: NO_ROOM };
+  return { ok: true, plan: centredAt(drawn, { x: spot.at.x + off.x, y: spot.at.y + off.y }) };
+}
+
+/** The structure put down as a paste puts one down - not chosen: what the person has selected is theirs. Gives its name and its atoms' names, in the order the SMILES writes them. */
+export function makeStructure(d: () => WorkspaceDocument, calls: PageCalls, placed: Model): Changed {
+  const first = d().nextId;
+  calls.pasteModel(placed);
+  calls.clearSel();
+  if (d().nextId === first) return { ok: false, why: "It could not be put down" };
+  // (its atoms by the names they have now: the drawing's ids are the SMILES's order, a paste numbering them on from the page's next as it holds them)
+  const ids = new Map(placed.atoms.map((a, k) => [a.id, first + k]));
+  const atoms = [...ids.keys()].sort((a, b) => a - b).map((id) => refText({ atom: ids.get(id)! }));
+  return { ok: true, value: { id: seenId("structure", first), atoms } };
+}
+
+/** A reaction arrow (`put`, "arrow"), as long as an arrow is drawn, lying across: after the last reactant, on its line, the scheme's own spacing. */
+export function planArrow(page: WorkspaceDocument, scope: Scope): Planned<{ x: number; y: number; length: number }> {
+  const length = NOMINAL_BOND_LENGTH * ARROW_LENGTH_BONDS;
+  const spot = placeIn(page, frameOf(page, scope), nextInScheme(page, scope, length), length, 1);
+  return spot.clear ? { ok: true, plan: { ...spot.at, length } } : { ok: false, why: NO_ROOM };
+}
+
+/** A "+" (`put`, "plus"), after the scheme's last piece likewise. */
+export function planPlus(page: WorkspaceDocument, scope: Scope): Planned<{ x: number; y: number }> {
+  const r = NOMINAL_BOND_LENGTH * 0.3;
+  const spot = placeIn(page, frameOf(page, scope), nextInScheme(page, scope, 2 * r), 2 * r, 2 * r);
+  return spot.clear ? { ok: true, plan: spot.at } : { ok: false, why: NO_ROOM };
+}
+
+/** A text sheet (`put`, "text"), where there is room: Markdown where it is named as a Markdown file is. */
+export function planText(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<{ name: string; text: string; at: { x: number; y: number } }> {
+  const spot = clearSpot(page, frameOf(page, scope), 12, 8);
+  if (!spot.clear) return { ok: false, why: NO_ROOM };
+  return { ok: true, plan: { name: str(args, "name") || "Notes", text: str(args, "text") ?? "", at: spot.at } };
+}
+
+export function makeText(d: () => WorkspaceDocument, calls: PageCalls, p: { name: string; text: string; at: { x: number; y: number } }): Changed {
+  const before = d().nextTextId ?? 1;
+  calls.addTexts([{ name: p.name, text: p.text, ...(isMarkdown(p.name) ? { markdown: true as const } : {}) }], p.at);
+  return d().nextTextId === before ? { ok: false, why: "It could not be put down" } : { ok: true, value: { id: seenId("text", before) } };
+}
+
+/** A workflow step (`put`, "step"), of a kind its doer does, with Settings' defaults, where there is room. */
+export function planStep(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<{ kind: StepKind; by: string; at: { x: number; y: number } }> {
+  const kind = str(args, "kind");
+  const by = str(args, "by")!;
+  const info = KINDS.find((k) => k.kind === kind || k.name === kind);
+  if (!info) return { ok: false, why: `There is no kind of step ${JSON.stringify(String(kind).slice(0, 60))}: give a kind as its card names it, as "Energy window"` };
+  if (!kindsOf(by).includes(info.kind as StepKind)) return { ok: false, why: `${by.slice(0, 60)} does not do ${info.name}` };
+  const spot = clearSpot(page, frameOf(page, scope), 10, 6);
+  return spot.clear ? { ok: true, plan: { kind: info.kind as StepKind, by, at: spot.at } } : { ok: false, why: NO_ROOM };
+}
+
+/** A wire from a set to a step (`put`, "wire"), both in scope: wired as the page wires one, or refused as it refuses. */
+export function planWire(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<{ set: number; step: number; port?: string }> {
+  const from = nameRead(args.from);
+  const to = nameRead(args.to);
+  // (a name that names nothing: why, in the reference's own words)
+  for (const n of [from, to]) if (n && "why" in n) return { ok: false, why: n.why };
+  const s = inScope(page, scope);
+  if (!from || "why" in from || from.kind !== "set" || !s.set.includes(from.id) || !to || "why" in to || to.kind !== "step" || !s.step.includes(to.id)) return { ok: false, why: NO_SUCH };
+  return { ok: true, plan: { set: from.id, step: to.id, ...(str(args, "port") ? { port: str(args, "port")! } : {}) } };
+}
+
+// ---- change set: one atom, bond or step, changed where it is ----
+
+/** What `set` sets, each on one kind of thing: a bond is drawn anew or given another order; an atom its label, charge or unpaired electron; a step its options. */
+export const SET_WHAT = { drawn: "bond", order: "bond", label: "atom", charge: "atom", radical: "atom", options: "step" } as const;
+type SetWhat = keyof typeof SET_WHAT;
+
+/** How a single bond may be drawn, in the words `read` gives (conversation/tools `drawnAs`; a plain line none): the kind each makes. */
+export const DRAWN_KINDS: Readonly<Record<string, BondKindName>> = { plain: "single", wedge: "wedge", "hashed wedge": "hashed-wedge", wavy: "wavy", bold: "bold", hashed: "hashed", dashed: "dashed" };
+
+/** A bond's order by its name: what `set` makes a bond. Meno draws no aromatic bond of its own: a ring is drawn in single and double bonds. */
+export const ORDERS: Readonly<Record<string, 1 | 2 | 3>> = { single: 1, double: 2, triple: 3 };
+const ORDER_NAMES = { 1: "single", 2: "double", 3: "triple" } as const;
+
+/** The charge `set` gives an atom at most, either way: as far as a molfile's charge block reaches (lib/io: CTfile, M  CHG). */
+export const CHARGE_MOST = 15;
+
+type Bond = Model["bonds"][number];
+type Atom = Model["atoms"][number];
+
+/** What `set` will do, planned. */
+export type SetPlan =
+  | { what: "drawn"; bond: Bond; drawn: string; patch: Partial<Bond>; wedge: boolean }
+  | { what: "order"; bond: Bond; word: "single" | "double" | "triple"; order: 1 | 2 | 3; patch: Partial<Bond> }
+  | { what: "label"; atom: Atom; label: string }
+  | { what: "charge"; atom: Atom; charge: number }
+  | { what: "radical"; atom: Atom; on: boolean }
+  | { what: "options"; step: number; values: OptionValues };
+
+/** An atom that stands for a group - OMe, CO2H, R - has its H's and charge written in its label. */
+const isGroup = (a: Atom) => !!a.abbrev || !isElementSymbol(a.el);
+
+/**
+ * `set` planned: the one thing named - an atom or bond of a drawing in scope, or a step - and the one thing set of it, checked as the
+ * page would take it. Refused, saying why and the form that works: a name not in scope (as every tool answers one), more than one
+ * thing set at once, a thing set on what does not have it (an order on an atom), and each refusal of its own below.
+ */
+export function planSet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<SetPlan> {
+  const asked = readRef(String(args.id));
   if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
   const r = asked.ref;
-  const page = d();
+  const whats = (Object.keys(SET_WHAT) as SetWhat[]).filter((k) => args[k] !== undefined);
+  const said = Object.keys(SET_WHAT).map((k) => `"${k}"`).join(", ");
+  if (whats.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${said}: {"command": "set", "id": "bond:7", "order": "double"}` };
+  const what = whats[0];
   const s = inScope(page, scope);
   const held = (atom: number) => structureHolding(s, atom) !== undefined;
+  const kind = "bond" in r ? "bond" : "atom" in r ? "atom" : "thing" in r && r.thing === "step" ? "step" : null;
+  if (!kind) return { ok: false, why: `Only an atom, a bond or a step is set, named as read and list name them: atom:12, bond:7, step:3` };
+  if (kind !== SET_WHAT[what]) return { ok: false, why: `"${what}" is set on ${SET_WHAT[what] === "atom" ? "an atom" : `a ${SET_WHAT[what]}`}: name one, as ${SET_WHAT[what]}:${SET_WHAT[what] === "bond" ? 7 : SET_WHAT[what] === "atom" ? 12 : 3}` };
+  if (args.narrow !== undefined && what !== "drawn") return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
   if ("bond" in r) {
     const bond = page.model.bonds.find((b) => b.id === r.bond);
     if (!bond || !held(bond.a) || !held(bond.b)) return { ok: false, why: NO_SUCH };
-    const name = refText({ bond: bond.id });
-    if (args.order !== undefined && args.drawn !== undefined) return { ok: false, why: `Give ${name} an "order" or a way it is "drawn", one at a time: {"id": "${name}", "order": "double"} or {"id": "${name}", "drawn": "wedge"}` };
-    if (args.order !== undefined) return orderInPlace(d, calls, scope, bond, args.order);
-    const drawn = typeof args.drawn === "string" && Object.prototype.hasOwnProperty.call(DRAWN_KINDS, args.drawn) ? args.drawn : null;
-    if (!drawn) return { ok: false, why: `Say how ${name} is drawn: "drawn" is one of ${Object.keys(DRAWN_KINDS).map((k) => `"${k}"`).join(", ")}` };
-    if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
-    if (bond.order !== 1) return { ok: false, why: `${name} is a ${ORDER_NAMES[bond.order]} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"id": "${name}", "order": "single"}` };
-    const kind = DRAWN_KINDS[drawn];
-    const wedge = kind === "wedge" || kind === "hashed-wedge";
-    let patch = bondKindPatchOn(kind, bond, page.model.bonds);
-    if (args.narrow !== undefined) {
-      if (!wedge) return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
-      const end = typeof args.narrow === "string" ? readRef(args.narrow) : null;
-      const at = end && "ref" in end && "atom" in end.ref && !end.ref.h ? end.ref.atom : null;
-      if (at !== bond.a && at !== bond.b) return { ok: false, why: `"narrow" is an end of ${name}: ${refText({ atom: bond.a })} or ${refText({ atom: bond.b })}` };
-      patch = { ...patch, narrow: at };
-      // (a wedge of the kind asked, its end not named: narrow where it is now - drawn as it was)
-    } else if (wedge && bondKindOf(bond) === kind) patch = { ...patch, narrow: narrowEnd(bond, degrees(page.model.bonds)) };
-    if (patchChangesNothing(bond, patch)) return { ok: false, why: `${name} is drawn so already: nothing was changed` };
-    calls.updateBond(bond.id, patch);
-    // (lit, the bond and its two atoms: a wedge's own ink covers much of its band, its atoms' discs show where it is)
-    const now = d().model.bonds.find((b) => b.id === bond.id);
-    if (!now || patchChangesNothing(bond, now)) return { ok: false, why: "It could not be changed" };
-    return { ok: true, value: { id: name, drawn, ...(wedge ? { narrow: refText({ atom: narrowEnd(now, degrees(d().model.bonds)) }) } : {}) }, lit: { atoms: [bond.a, bond.b], bonds: [bond.id] } };
+    return what === "order" ? planOrder(page, bond, args.order as string) : planDrawn(page, bond, args);
   }
   if ("atom" in r) {
-    if (r.h) return { ok: false, why: `${refText(r)} names the H's written in a label: change the atom's label, {"id": "${refText({ atom: r.atom })}", "label"}` };
+    if (r.h) return { ok: false, why: `${refText(r)} names the H's written in a label: set the atom's label, {"command": "set", "id": "${refText({ atom: r.atom })}", "label"}` };
     const atom = page.model.atoms.find((a) => a.id === r.atom);
     if (!atom || !held(atom.id)) return { ok: false, why: NO_SUCH };
     const name = refText({ atom: atom.id });
-    const label = typeof args.label === "string" && args.label.length <= 40 ? args.label.normalize("NFKC").trim() : "";
-    if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"id": "${name}", "label": "OH"}` };
-    // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
-    if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
-      return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
-    if (!calls.writeLabel([atom.id], label)) return { ok: false, why: `${name} is labelled so already: nothing was changed` };
-    return { ok: true, value: { id: name, label }, lit: { atoms: [atom.id], bonds: [] } };
+    if (what === "label") {
+      const label = (args.label as string).normalize("NFKC").trim();
+      if (!label) return { ok: false, why: `Give ${name}'s label, as the person types one: {"command": "set", "id": "${name}", "label": "OH"}` };
+      // (a label that would be kept as words - letters Meno reads as nothing, a formula it refuses: never written by a tool, the atom's chemistry lost)
+      if (readLabel(label, isElementSymbol).kind === "text" && (readsAsNothing(label) || labelRefused(label)))
+        return { ok: false, why: `Meno reads ${JSON.stringify(label)} as neither an element nor a group it knows: a label is written as the person types one, as OH, NH2, OMe or N+` };
+      return { ok: true, plan: { what, atom, label } };
+    }
+    if (isGroup(atom)) return { ok: false, why: `${name} stands for ${atom.el}, whose H's and charge are written in its label: write its label anew, {"command": "set", "id": "${name}", "label"}` };
+    if (what === "charge") {
+      const charge = args.charge as number;
+      if ((atom.charge ?? 0) === charge) return { ok: false, why: `${name}'s charge is ${charge} already: nothing was changed` };
+      return { ok: true, plan: { what, atom, charge } };
+    }
+    const on = args.radical as boolean;
+    if (!!atom.radical === on) return { ok: false, why: `${name} ${on ? "has an unpaired electron" : "has no unpaired electron"} already: nothing was changed` };
+    return { ok: true, plan: { what: "radical", atom, on } };
   }
-  return { ok: false, why: `Only a bond or an atom is changed in place: {"id": "bond:7"} or {"id": "atom:12"}, as read names them` };
+  // (a step's options, checked as its card checks them)
+  const step = s.step.includes((r as { id: number }).id) ? page.steps?.find((x) => x.id === (r as { id: number }).id) : undefined;
+  if (!step) return { ok: false, why: NO_SUCH };
+  const by = byOf(step);
+  const checked = optionsChecked(optionsFor(step.kind, by), args.options as Record<string, unknown>, by === "meno");
+  return "why" in checked ? { ok: false, why: checked.why } : { ok: true, plan: { what: "options", step: step.id, values: checked.values } };
 }
 
 /**
- * One bond's order changed in place (`change` with an "order"), as the bond's
- * menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple) -
- * refused where the page's own edit would move an atom (a projection's group
- * drawn straight on: document `updateBond`), where an atom would have more
- * bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring),
- * and at an atom that stands for a group, whose H's are written in its
- * label. The H's of every other atom follow, as they do for any bond drawn:
- * a label that shows them (OH, NH2) is said in the answer where it reads
- * otherwise now. A double bond made says its E or Z as `read` gives it,
- * from how the drawing lies - or none, with the page's words where it has
- * some.
+ * A single bond drawn anew (`set` "drawn"), as the bond's menu sets its kind: only a single bond - a wedge, hashes or a wavy line say
+ * something of a single bond's end alone. A wedge is narrow at the end named; not named, where a wedge of that kind is already narrow,
+ * else where one freshly drawn there is.
  */
-function orderInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, bond: Model["bonds"][number], asked: unknown): Changed {
+function planDrawn(page: WorkspaceDocument, bond: Bond, args: Record<string, unknown>): Planned<SetPlan> {
   const name = refText({ bond: bond.id });
-  const order = typeof asked === "number" ? ([1, 2, 3] as const).find((n) => n === asked) : typeof asked === "string" && Object.prototype.hasOwnProperty.call(ORDERS, asked) ? ORDERS[asked] : undefined;
-  if (asked === "aromatic" || asked === 1.5) return { ok: false, why: "Meno draws no aromatic bond of its own: an aromatic ring is drawn in single and double bonds, each made so" };
-  if (!order) return { ok: false, why: `Say ${name}'s order: "order" is one of "single", "double", "triple"` };
+  const drawn = args.drawn as string;
+  if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain single bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} here` };
+  if (bond.order !== 1) return { ok: false, why: `${name} is a ${ORDER_NAMES[bond.order]} bond: only a single bond is drawn ${drawn === "plain" ? "as a plain line" : drawn} - make it single first, {"command": "set", "id": "${name}", "order": "single"}` };
+  const kind = DRAWN_KINDS[drawn];
+  const wedge = kind === "wedge" || kind === "hashed-wedge";
+  let patch = bondKindPatchOn(kind, bond, page.model.bonds);
+  if (args.narrow !== undefined) {
+    if (!wedge) return { ok: false, why: 'Only a wedge or a hashed wedge has a narrow end: leave "narrow" out' };
+    const end = typeof args.narrow === "string" ? readRef(args.narrow) : null;
+    const at = end && "ref" in end && "atom" in end.ref && !end.ref.h ? end.ref.atom : null;
+    if (at !== bond.a && at !== bond.b) return { ok: false, why: `"narrow" is an end of ${name}: ${refText({ atom: bond.a })} or ${refText({ atom: bond.b })}` };
+    patch = { ...patch, narrow: at };
+    // (a wedge of the kind asked, its end not named: narrow where it is now - drawn as it was)
+  } else if (wedge && bondKindOf(bond) === kind) patch = { ...patch, narrow: narrowEnd(bond, degrees(page.model.bonds)) };
+  if (patchChangesNothing(bond, patch)) return { ok: false, why: `${name} is drawn so already: nothing was changed` };
+  return { ok: true, plan: { what: "drawn", bond, drawn, patch, wedge } };
+}
+
+/**
+ * A bond's order (`set` "order"), as the bond's menu sets it (utils/bondKinds `bondKindPatchOn`: single, double, triple) - refused
+ * where the page's own edit would move an atom (a projection's group drawn straight on: document `updateBond`), where an atom would
+ * have more bonds than Meno reads it taking (chem/marks `marksOf`, the page's ring), and at an atom that stands for a group, whose H's
+ * are written in its label. The H's of every other atom follow, as they do for any bond drawn.
+ */
+function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<SetPlan> {
+  const name = refText({ bond: bond.id });
+  const order = ORDERS[asked];
   const word = ORDER_NAMES[order];
   if (bond.dative || bond.hydrogen || bond.coordination) return { ok: false, why: `${name} is not a plain bond between two atoms: its order is not changed here` };
   if (bond.order === order) return { ok: false, why: `${name} is ${word} already: nothing was changed` };
-  const page = d();
   const byId = new Map(page.model.atoms.map((a) => [a.id, a]));
   // (an atom that stands for a group - OMe, CO2H, R - has its H's written in its label: its bond keeps the order the label is written for)
   for (const end of [bond.a, bond.b]) {
     const a = byId.get(end);
-    if (a && (a.abbrev || !isElementSymbol(a.el)))
-      return { ok: false, why: `${refText({ atom: end })} stands for ${a.el}, whose H's are written in its label: a bond to it keeps its order. Write its label anew first, {"id": "${refText({ atom: end })}", "label"}` };
+    if (a && isGroup(a)) return { ok: false, why: `${refText({ atom: end })} stands for ${a.el}, whose H's are written in its label: a bond to it keeps its order. Write its label anew first, {"command": "set", "id": "${refText({ atom: end })}", "label"}` };
   }
   const patch = bondKindPatchOn(word, bond, page.model.bonds);
   const next = bondUpdated(page, bond.id, patch);
   // (the page's edit draws a projection's group straight on, made linear: its atoms would move - not in place)
   if (next.model.atoms !== page.model.atoms) {
-    const moved = next.model.atoms.filter((a) => { const was = byId.get(a.id); return !!was && (was.x !== a.x || was.y !== a.y); }).map((a) => refText({ atom: a.id }));
+    const moved = next.model.atoms
+      .filter((a) => {
+        const was = byId.get(a.id);
+        return !!was && (was.x !== a.x || was.y !== a.y);
+      })
+      .map((a) => refText({ atom: a.id }));
     return { ok: false, why: `${name} made ${word} would draw the group at its end straight, moving ${moved.join(", ")}: nothing was changed` };
   }
   // (more bonds than an atom takes, as the page's ring reads it: an atom over before is judged only where it would be more so)
@@ -327,144 +435,105 @@ function orderInPlace(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope
       return { ok: false, why: `${name} was not made ${word}: ${refText({ atom: end })} would read "${valenceMessage(byId.get(end)!.el, p)}"` };
     }
   }
-  const readNow = () => {
-    const s = inScope(d(), scope);
-    const id = structureHolding(s, bond.a);
-    return id == null ? null : structureRead(d(), id, s.structureAtoms.get(id)!);
-  };
-  const labels = (r: ReturnType<typeof readNow>) => new Map((r?.atoms ?? []).map((a) => [a.ref, a.label ?? ""]));
-  const before = labels(readNow());
-  calls.updateBond(bond.id, patch);
-  const now = d().model.bonds.find((b) => b.id === bond.id);
-  if (!now || now.order !== order) return { ok: false, why: "It could not be changed" };
-  const after = readNow();
-  // (a label that shows its H's, read otherwise now - OH made O at a C=O: what the model was told before is so no longer)
-  const relabelled = [bond.a, bond.b].map((end) => refText({ atom: end })).flatMap((ref) => {
-    const label = labels(after).get(ref) ?? "";
-    return label !== (before.get(ref) ?? "") ? [[ref, label] as const] : [];
-  });
-  const said = after?.bonds.find((b) => b.ref === name);
-  const ez = order !== 2 ? {} : said && "ez" in said && said.ez ? { ez: said.ez } : { ez: "none", ...(said && "note" in said && said.note ? { note: said.note } : {}) };
-  return {
-    ok: true,
-    value: { id: name, order: word, ...ez, ...(relabelled.length ? { labels: Object.fromEntries(relabelled) } : {}) },
-    lit: { atoms: [bond.a, bond.b], bonds: [bond.id] },
-  };
+  return { ok: true, plan: { what: "order", bond, word, order, patch } };
+}
+
+/** The structure in scope holding `atom`, as `read` gives it - none where it lies in none now. */
+function readHolding(d: WorkspaceDocument, scope: Scope, atom: number) {
+  const s = inScope(d, scope);
+  const id = structureHolding(s, atom);
+  return id == null ? null : structureRead(d, id, s.structureAtoms.get(id)!);
+}
+
+type ReadNow = ReturnType<typeof readHolding>;
+
+/** Each entry of `now` that differs from `was`, by name, as it reads now - "none" where it reads none now, `none` given. */
+function differing(was: ReadonlyMap<string, string>, now: ReadonlyMap<string, string>, none: string, skip?: (ref: string, v: string) => boolean): Record<string, string> | null {
+  const out: [string, string][] = [];
+  for (const ref of new Set([...was.keys(), ...now.keys()])) {
+    const v = now.get(ref) ?? none;
+    if (v !== (was.get(ref) ?? none) && !skip?.(ref, v)) out.push([ref, v]);
+  }
+  return out.length ? Object.fromEntries(out) : null;
 }
 
 /**
- * A change tool called: on the page as it is now, within `scope`, through
- * the page's own calls (`calls`). Every id it is given must lie in scope -
- * else it is answered as one that is not there.
+ * What Meno reads otherwise, of the structure changed, after than before (docs/CONVERSATIONS.md, *What a change's answer says*): each
+ * label that reads otherwise (OH made O at a C=O, N made NH+), each centre's R or S, each double bond's E or Z - "none" where it reads
+ * none now. What the model was told before is so no longer there: it never has to guess the chemistry it caused. `own`: the bond
+ * whose E or Z the answer gives itself; `asked`: a label written as asked, not said again.
  */
-export function changeTool(
-  d: () => WorkspaceDocument,
-  calls: PageCalls,
-  scope: Scope,
-  tool: string,
-  args: Record<string, unknown> = {},
-): Changed {
-  const page = d();
-  const frame = frameOf(page, scope);
-  const seen = () => inScope(d(), scope);
-  const str = (k: string, most = 100_000) => (typeof args[k] === "string" && (args[k] as string).length <= most ? (args[k] as string) : null);
-  switch (tool) {
-    case "put_structure": {
-      const smiles = str("smiles", 2000);
-      if (!smiles) return { ok: false, why: 'Give a SMILES: {"smiles": "CCO"}' };
-      let drawn;
-      try {
-        drawn = drawnFromSmiles(smiles);
-      } catch {
-        return { ok: false, why: `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
-      }
-      if (!drawn.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
-      // (its box as drawn, labels and all - and where its middle lies in it, as a paste centres it on its atoms)
-      const box = inkBox(drawn, styleOf(page.style));
-      const w = box.x1 - box.x0;
-      const h = box.y1 - box.y0;
-      const xs = drawn.atoms.map((a) => a.x);
-      const ys = drawn.atoms.map((a) => a.y);
-      const off = { x: (Math.min(...xs) + Math.max(...xs)) / 2 - (box.x0 + box.x1) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 - (box.y0 + box.y1) / 2 };
-      // (after the scheme's last piece, on its line - a product after its arrow - where that is inside the frame; else where there is room)
-      const spot = placeIn(page, frame, nextInScheme(page, scope, w), w, h);
-      if (!spot.clear) return { ok: false, why: NO_ROOM };
-      const first = page.nextId;
-      const placed = centredAt(drawn, { x: spot.at.x + off.x, y: spot.at.y + off.y });
-      calls.pasteModel(placed);
-      // (put down, not chosen: what the person has selected is theirs - a paste selects what it puts down)
-      calls.clearSel();
-      if (d().nextId === first) return { ok: false, why: "It could not be put down" };
-      // (its atoms by the names they have now: the drawing's ids are the SMILES's order, a paste numbering them on from the page's next as it holds them)
-      const ids = new Map(placed.atoms.map((a, k) => [a.id, first + k]));
-      const atoms = [...ids.keys()].sort((a, b) => a - b).map((id) => refText({ atom: ids.get(id)! }));
-      return { ok: true, value: { id: seenId("structure", first), atoms } };
+function readsOtherwise(before: ReadNow, after: ReadNow, o: { own?: string; asked?: { ref: string; label: string } } = {}) {
+  const of = <T extends { ref: string }>(xs: readonly T[] | undefined, v: (x: T) => string | undefined) => new Map((xs ?? []).flatMap((x) => (v(x) ? [[x.ref, v(x)!] as const] : [])));
+  const atoms = (r: ReadNow) => r?.atoms as readonly { ref: string; label?: string; rs?: string }[] | undefined;
+  const bonds = (r: ReadNow) => r?.bonds as readonly { ref: string; ez?: string }[] | undefined;
+  const labels = differing(of(atoms(before), (a) => a.label), of(atoms(after), (a) => a.label), "", (ref, v) => ref === o.asked?.ref && v === o.asked.label);
+  const centres = differing(of(atoms(before), (a) => a.rs), of(atoms(after), (a) => a.rs), "none");
+  const doubles = differing(of(bonds(before), (b) => b.ez), of(bonds(after), (b) => b.ez), "none", (ref) => ref === o.own);
+  return { ...(labels ? { labels } : {}), ...(centres ? { centres } : {}), ...(doubles ? { doubles } : {}) };
+}
+
+/**
+ * `set` made, through the page's own call - a bond's kind or order as its menu sets them, a label as one typed is written, a charge
+ * as + and - step it, an unpaired electron as its menu gives one, a step's options as its card sets them - so that nothing else is
+ * touched: no atom moves, no id changes. What it changed of a drawing is lit (`lit`) till the turn's change set is kept or
+ * discarded. Its answer says what Meno now reads where it differs (`readsOtherwise`): a label that shows its H's (OH made O), a
+ * centre's R or S, a double bond's E or Z.
+ */
+export function makeSet(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: SetPlan): Changed {
+  switch (p.what) {
+    case "drawn": {
+      const { bond } = p;
+      const name = refText({ bond: bond.id });
+      const before = readHolding(d(), scope, bond.a);
+      calls.updateBond(bond.id, p.patch);
+      // (lit, the bond and its two atoms: a wedge's own ink covers much of its band, its atoms' discs show where it is)
+      const now = d().model.bonds.find((b) => b.id === bond.id);
+      if (!now || patchChangesNothing(bond, now)) return { ok: false, why: "It could not be changed" };
+      const reads = readsOtherwise(before, readHolding(d(), scope, bond.a));
+      return { ok: true, value: { id: name, drawn: p.drawn, ...(p.wedge ? { narrow: refText({ atom: narrowEnd(now, degrees(d().model.bonds)) }) } : {}), ...reads }, lit: { atoms: [bond.a, bond.b], bonds: [bond.id] } };
     }
-    case "put_arrow": {
-      // (as long as an arrow is drawn, lying across)
-      const length = NOMINAL_BOND_LENGTH * ARROW_LENGTH_BONDS;
-      // (after the last reactant, on its line: the scheme's own spacing)
-      const spot = placeIn(page, frame, nextInScheme(page, scope, length), length, 1);
-      if (!spot.clear) return { ok: false, why: NO_ROOM };
-      // (kept by its middle)
-      const id = calls.addArrow(spot.at.x, spot.at.y, 0, length);
-      return { ok: true, value: { id: seenId("arrow", id) } };
+    case "order": {
+      const { bond } = p;
+      const name = refText({ bond: bond.id });
+      const before = readHolding(d(), scope, bond.a);
+      calls.updateBond(bond.id, p.patch);
+      const now = d().model.bonds.find((b) => b.id === bond.id);
+      if (!now || now.order !== p.order) return { ok: false, why: "It could not be changed" };
+      const after = readHolding(d(), scope, bond.a);
+      // (its own E or Z, given always for a double bond - why none, where Meno says; then what reads otherwise: OH made O at a C=O)
+      const said = after?.bonds.find((b) => b.ref === name);
+      const ez = p.order !== 2 ? {} : said && "ez" in said && said.ez ? { ez: said.ez } : { ez: "none", ...(said && "note" in said && said.note ? { note: said.note } : {}) };
+      return { ok: true, value: { id: name, order: p.word, ...ez, ...readsOtherwise(before, after, { own: name }) }, lit: { atoms: [bond.a, bond.b], bonds: [bond.id] } };
     }
-    case "put_plus": {
-      const r = NOMINAL_BOND_LENGTH * 0.3;
-      const spot = placeIn(page, frame, nextInScheme(page, scope, 2 * r), 2 * r, 2 * r);
-      if (!spot.clear) return { ok: false, why: NO_ROOM };
-      const id = calls.addPlus(spot.at.x, spot.at.y);
-      return { ok: true, value: { id: seenId("plus", id) } };
+    case "label": {
+      const name = refText({ atom: p.atom.id });
+      const before = readHolding(d(), scope, p.atom.id);
+      if (!calls.writeLabel([p.atom.id], p.label)) return { ok: false, why: `${name} is labelled so already: nothing was changed` };
+      const reads = readsOtherwise(before, readHolding(d(), scope, p.atom.id), { asked: { ref: name, label: p.label } });
+      return { ok: true, value: { id: name, label: p.label, ...reads }, lit: { atoms: [p.atom.id], bonds: [] } };
     }
-    case "put_text": {
-      const name = str("name", 200) ?? "Notes";
-      const text = str("text");
-      if (text == null) return { ok: false, why: 'Give its words: {"name", "text"}' };
-      const before = page.nextTextId ?? 1;
-      const spot = clearSpot(page, frame, 12, 8);
-      if (!spot.clear) return { ok: false, why: NO_ROOM };
-      // (Markdown where it is named as a Markdown file is: as such a text was read before its record said so)
-      calls.addTexts([{ name, text, ...(isMarkdown(name) ? { markdown: true as const } : {}) }], spot.at);
-      return d().nextTextId === before ? { ok: false, why: "It could not be put down" } : { ok: true, value: { id: seenId("text", before) } };
+    case "charge": {
+      const name = refText({ atom: p.atom.id });
+      const before = readHolding(d(), scope, p.atom.id);
+      // (a step at a time, as + and - give one: one change set all the same)
+      const step = p.charge > (p.atom.charge ?? 0) ? 1 : -1;
+      for (let k = Math.abs(p.charge - (p.atom.charge ?? 0)); k > 0; k--) calls.stepCharges([p.atom.id], step);
+      if ((d().model.atoms.find((a) => a.id === p.atom.id)?.charge ?? 0) !== p.charge) return { ok: false, why: "It could not be changed" };
+      return { ok: true, value: { id: name, charge: p.charge, ...readsOtherwise(before, readHolding(d(), scope, p.atom.id)) }, lit: { atoms: [p.atom.id], bonds: [] } };
     }
-    case "add_step": {
-      const kind = str("kind", 60);
-      const by = str("by", 60);
-      const info = KINDS.find((k) => k.kind === kind || k.name === kind);
-      if (!info || !by) return { ok: false, why: 'Give a kind of step and who does it: {"kind", "by"}' };
-      if (!kindsOf(by).includes(info.kind as StepKind)) return { ok: false, why: `${by} does not do ${info.name}` };
-      const spot = clearSpot(page, frame, 10, 6);
-      if (!spot.clear) return { ok: false, why: NO_ROOM };
-      return { ok: true, value: { id: seenId("step", calls.addStep(info.kind as StepKind, by, spot.at.x, spot.at.y)) } };
+    case "radical": {
+      const name = refText({ atom: p.atom.id });
+      const before = readHolding(d(), scope, p.atom.id);
+      calls.setRadicals([p.atom.id], p.on);
+      if (!!d().model.atoms.find((a) => a.id === p.atom.id)?.radical !== p.on) return { ok: false, why: "It could not be changed" };
+      return { ok: true, value: { id: name, radical: p.on, ...readsOtherwise(before, readHolding(d(), scope, p.atom.id)) }, lit: { atoms: [p.atom.id], bonds: [] } };
     }
-    case "wire": {
-      const from = nameRead(args.from);
-      const to = nameRead(args.to);
-      // (a name that names nothing: why, in the reference's own words)
-      for (const n of [from, to]) if (n && "why" in n) return { ok: false, why: n.why };
-      const s = seen();
-      if (!from || "why" in from || from.kind !== "set" || !s.set.includes(from.id) || !to || "why" in to || to.kind !== "step" || !s.step.includes(to.id)) return { ok: false, why: "There is no such object" };
-      const port = str("port", 40) ?? undefined;
-      return calls.connect({ set: from.id }, to.id, port) ? { ok: true, value: { wired: true } } : { ok: false, why: "That set cannot be wired to that step" };
+    case "options": {
+      const step = d().steps?.find((x) => x.id === p.step);
+      if (!step) return { ok: false, why: NO_SUCH };
+      calls.updateStep(step.id, { options: { ...step.options, ...p.values } });
+      return { ok: true, value: { id: seenId("step", step.id), options: d().steps!.find((x) => x.id === p.step)?.options ?? {} } };
     }
-    case "set_options": {
-      const named = nameRead(args.step);
-      if (named && "why" in named) return { ok: false, why: named.why };
-      const s = seen();
-      if (!named || named.kind !== "step" || !s.step.includes(named.id)) return { ok: false, why: "There is no such object" };
-      const step = d().steps!.find((x) => x.id === named.id)!;
-      const asked = args.options;
-      if (!asked || typeof asked !== "object" || Array.isArray(asked)) return { ok: false, why: 'Give its options: {"step", "options": {...}}' };
-      const by = byOf(step);
-      const checked = optionsChecked(optionsFor(step.kind, by), asked as Record<string, unknown>, by === "meno");
-      if ("why" in checked) return { ok: false, why: checked.why };
-      calls.updateStep(step.id, { options: { ...step.options, ...checked.values } });
-      return { ok: true, value: { options: d().steps!.find((x) => x.id === named.id)?.options ?? {} } };
-    }
-    case "change":
-      return changeInPlace(d, calls, scope, args);
-    default:
-      return { ok: false, why: `There is no tool called ${JSON.stringify(String(tool).slice(0, 40))}` };
   }
 }

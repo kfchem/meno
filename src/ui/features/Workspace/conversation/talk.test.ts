@@ -58,7 +58,7 @@ describe("a conversation, talked to from the page", () => {
   });
 
   it("keeps a turn's changes, or discards them - one step - and says what a change makes run again", async () => {
-    const { store, doc, id } = page([{ text: "", calls: [{ tool: "put_structure", args: { smiles: "CCO" } }] }, { text: "There." }]);
+    const { store, doc, id } = page([{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles: "CCO" } }] }, { text: "There." }]);
     store.getState().updateConversation(id, { rights: { propose: true } });
     await store.getState().sendToConversation(id, "Draw ethanol");
     expect(store.getState().talking[id]).toMatchObject({ running: false });
@@ -72,7 +72,7 @@ describe("a conversation, talked to from the page", () => {
   });
 
   it("will not discard a turn's changes over the person's since: undo is theirs", async () => {
-    const { store, doc, id } = page([{ text: "", calls: [{ tool: "put_arrow" }] }, { text: "." }]);
+    const { store, doc, id } = page([{ text: "", calls: [{ tool: "put", args: { what: "arrow" } }] }, { text: "." }]);
     store.getState().updateConversation(id, { rights: { propose: true } });
     await store.getState().sendToConversation(id, "An arrow");
     store.getState().addPlus(100, 100);
@@ -87,14 +87,14 @@ describe("a conversation, talked to from the page", () => {
     store.getState().updateConversation(id, { rights: { propose: true } });
     const step = store.getState().addStep("energy-window", "meno", 10, 10);
     doc.amend((d) => (d.steps ? { ...d, steps: d.steps.map((s) => (s.id === step ? { ...s, ran: { at: 1, ok: true, said: "done", input: "" } } : s)) } : d));
-    setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "set_options", args: { step: `step:${step}`, options: { window: 7 } } }] }, { text: "." }]));
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "change", args: { command: "set", id: `step:${step}`, options: { window: 7 } } }] }, { text: "." }]));
     await store.getState().sendToConversation(id, "Widen it");
     expect(doc.getState().steps!.find((s) => s.id === step)!.options).toMatchObject({ window: 7 });
     expect(store.getState().talking[id].runsAgain).toEqual([String(step)]);
   });
 
   it("is never left talking where a turn fails part way: sent to again, and taken away", async () => {
-    const { store, doc, id } = page([{ text: "", calls: [{ tool: "put_plus" }] }, { text: "." }]);
+    const { store, doc, id } = page([{ text: "", calls: [{ tool: "put", args: { what: "plus" } }] }, { text: "." }]);
     store.getState().updateConversation(id, { rights: { propose: true } });
     store.setState({ addPlus: () => { throw new Error("the page refused it"); } });
     await store.getState().sendToConversation(id, "A plus.");

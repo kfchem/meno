@@ -12,7 +12,7 @@ import type { Looked } from "./types";
 
 
 /**
- * `look` (docs/CONVERSATIONS.md, *Meno's tools*; tools `LOOK_TOOL`): a picture of what lies in a conversation's frame, the picture
+ * `look` (docs/CONVERSATIONS.md, *Meno's tools*; its entry in conversation/table): a picture of what lies in a conversation's frame, the picture
  * Export makes of those things selected - the same drawing, on the same path (fileActions `seenDrawingSvg`) - with each atom's name
  * drawn beside it as its number where asked, as `read` names it.
  */
