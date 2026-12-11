@@ -1243,7 +1243,10 @@ came into First and Second*. No job is started and no plugin asked, and
 every step after it goes on the same way, so a chain of rounds runs to
 its end however many rounds had nothing left to do. A step still fails
 where its empty input is a set no step gave (one drawn by hand), or
-where the step before it failed. A Merge whose other input is not empty
+where the step before it failed. A port of a set of a PDF's compounds
+that gives nothing - *To check* with every row answered, or the set's own
+port with every row still to check - is such a branch, and the step ends
+at once, *Nothing came in* (*A set that sets aside what is unsure*). A Merge whose other input is not empty
 is not ended so: it takes that one's entries, as a Merge does, and the
 rounds' rests merged with the last round's empty restraints are the
 rests.
@@ -3068,6 +3071,50 @@ input's name is in.
   small to read, and while a talk is given.
 - An exit whose set is on the page is named by its frame, as before.
 
+### A set that sets aside what is unsure
+
+A set of a PDF's compounds (docs/PDF.md, *A PDF's compounds as a set*)
+gives from two ports, as a step gives from an exit for each way its
+entries go: its own, the rows that need no check, and *To check*, the
+rows its table marks with the warning sign. Of forty compounds three of
+which are unsure, the three come out of *To check* and the thirty-seven
+out of its own port: what goes on is what was read with certainty, and
+the chemist has three rows to look at, not forty. No step is added for
+it: the set is where the PDF's reading gives its rows, and its ports are
+that reading's exits (one role per node).
+
+- **Which rows**: the rule the table's sign goes by, one rule for both
+  (utils/rowCheck `rowCheck`): a row is to check while one of its sources
+  says why - a number set under two structures, a caption shared - or a
+  part of its drawing is still marked unsure, on an atom read from a
+  figure that is not said to be checked, or on a bond to one.
+- **Answers rejoin**: a row answered goes from *To check* to the set's
+  own port at once, as its sign goes - and only that row. An edit
+  answers what it changes (a part changed loses its mark, and only that
+  part): the chemist's own, or a conversation's (*Keep* keeps it; while
+  it waits, the drawing is as changed and the row with it, and *Discard*
+  puts both back). *Checked against the figure*, in the structure's
+  menu, answers the row whole, its number's doubt too: the chemist has
+  looked at it against the page. *Undo* puts it back, as it puts back
+  an edit.
+- **In the table**: the rows stay one list, as before; the sign says
+  which go out of *To check*.
+- **Steps run on demand**: a row answered changes what comes into the
+  steps wired from both ports, whose cards say *Changed · run again*.
+- **How it looks**: *To check*'s port stands on the set's right side, a
+  port's step below its own (look `checkGives`; half way to its foot in a
+  set too low for that), named as an exit is (*Exit names*). Pointed
+  at, each port's tip says what it gives now: "Compounds of paper.pdf ·
+  37 structures", "To check · 3 structures".
+- **Wires**: a wire from *To check* is saved as from that set with
+  `exit: "check"` (`WireEnd`); a wire with no `exit` is from the set's
+  own port, as every wire saved before was - a file saved before opens
+  as it was saved, its wires from a PDF's set giving the rows that need
+  no check (no converter: nothing is read differently but that). The
+  same port wired twice into one input is one wire; both ports into one
+  input are two sets, each row named by the port it came from (*Several
+  wires into one input*). *To check* of any other set gives nothing.
+
 ### The same conformer (2026-10-22)
 
 The maintainer's rulings of 2026-10-21 and 2026-10-22:
@@ -4045,7 +4092,9 @@ molecules in 3D does: *Open as a table* on its menu (workflow
   chemist's set whose structures carry the places a PDF draws them opens
   as a table of its own - each row's numbers as the PDF prints them, its
   drawing, its SMILES as Meno writes it from the drawing, and its pages -
-  and is wired into a step as any set of structures is.
+  and is wired into a step from its own port, the rows that need no
+  check, or from *To check*, the rows to check (*A set that sets aside
+  what is unsure*).
 
 ### Enumerate: R groups (as built, 2026-10-22)
 
