@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "./acs";
-import { arrowEnds, arrowPoints, drawnArrowPoint, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, wordsLine } from "./reactionScheme";
+import { arrowEnds, arrowPoints, compoundsInReadingOrder, drawnArrowPoint, inReadingOrder, plusMeasures, plusOutline, reactionMeant, reactionRoles, reshapedArrow, schemeOutlines, schemePieces, stepNumbered, stepSides, wordsLine } from "./reactionScheme";
 import { ACS_1996, bondFraction } from "./style";
 
 const L = NOMINAL_BOND_LENGTH;
@@ -223,5 +223,76 @@ describe("an arrow drawn out from a point", () => {
 
   it("goes where it is pointed when free", () => {
     expect(drawnArrowPoint(from, { x: 4, y: 0.2 }, true)).toEqual({ x: 4, y: 0.2 });
+  });
+});
+
+describe("things in reading order", () => {
+  it("are in rows top to bottom - a row those within its height of its highest - each row left to right", () => {
+    const at = (p: { x: number; y: number }) => p;
+    const items = [{ x: 2, y: -3 }, { x: 5, y: 0.2 }, { x: -1, y: -3.1 }, { x: 0, y: 0 }];
+    expect(inReadingOrder(items, at, 0.9)).toEqual([{ x: 0, y: 0 }, { x: 5, y: 0.2 }, { x: -1, y: -3.1 }, { x: 2, y: -3 }]);
+  });
+});
+
+describe("a step's compounds, as numbering reads them", () => {
+  // the arrow from x = 0 to 3, pointing right
+  const arrow = { x: 1.5, y: 0, angle: 0, length: 3 };
+  // A + B -> C, a reagent over the arrow, and a structure a row below
+  const model = {
+    atoms: [
+      atom(1, -2, 0), atom(2, -1, 0),
+      atom(3, -6, 0), atom(4, -5, 0),
+      atom(5, 1.5, 1.2),
+      atom(6, 5, 0), atom(7, 6, 0),
+      atom(8, -5.5, -6), atom(9, -4.5, -6),
+    ],
+    bonds: [{ a: 1, b: 2 }, { a: 3, b: 4 }, { a: 6, b: 7 }, { a: 8, b: 9 }],
+  };
+  const plus = { x: -3.5, y: 0 };
+
+  it("are the one nearest each end and those a plus joins to it, in reading order; not the reagent, nor another row's", () => {
+    // (the plus lies near the line from A to the structure below, but far from that structure)
+    expect(stepSides(model, arrow, [plus], L)).toEqual({ reactants: [[3, 4], [1, 2]], products: [[6, 7]] });
+  });
+
+  it("are none on a side with nothing within five bonds of its end", () => {
+    const far = { atoms: [atom(1, -2, 0), atom(2, 3 + 5 * L + 1, 0)], bonds: [] };
+    expect(stepSides(far, arrow, [], L)).toEqual({ reactants: [[1]], products: [] });
+  });
+
+  it("follow the arrow whichever way it points: the reactants at its tail", () => {
+    const left = { x: 1.5, y: 0, angle: Math.PI, length: 3 };
+    const m = { atoms: [atom(1, 5, 0), atom(2, -2, 0)], bonds: [] };
+    expect(stepSides(m, left, [], L)).toEqual({ reactants: [[1]], products: [[2]] });
+  });
+});
+
+describe("a scheme's compounds in the order they are numbered", () => {
+  const step = (x: number, y: number, reactants: string[], products: string[]) => ({ at: { x, y }, reactants, products });
+
+  it("go step by step in reading order, each step's reactants before its products, each compound once", () => {
+    // (given out of order: read by where the arrows are)
+    const steps = [step(6, 0, ["b"], ["c"]), step(1, 0, ["a", "r"], ["b"])];
+    expect(compoundsInReadingOrder(steps, 0.9)).toEqual(["a", "r", "b", "c"]);
+  });
+
+  it("read a second row after the first, wherever its arrows lie across", () => {
+    const steps = [step(6, -6, ["c"], ["d"]), step(1, 0, ["a"], ["b"]), step(6, 0, ["b"], ["c"])];
+    expect(compoundsInReadingOrder(steps, 0.9)).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("give a compound drawn twice one number, where it is first met", () => {
+    const steps = [step(1, 0, ["a"], ["b"]), step(1, -6, ["a"], ["e"])];
+    expect(compoundsInReadingOrder(steps, 0.9)).toEqual(["a", "b", "e"]);
+  });
+});
+
+describe("whether an arrow's compounds are numbered", () => {
+  it("are for a reaction arrow, an equilibrium, a retrosynthetic arrow and a crossed-out one", () => {
+    expect([{}, { heads: 1 as const }, { kind: "equilibrium" as const }, { kind: "retrosynthetic" as const }, { kind: "noReaction" as const }].map(stepNumbered)).toEqual([true, true, true, true, true]);
+  });
+
+  it("are not for resonance forms' two-headed arrow, nor a line with no head", () => {
+    expect([{ heads: 2 as const }, { heads: 0 as const }].map(stepNumbered)).toEqual([false, false]);
   });
 });

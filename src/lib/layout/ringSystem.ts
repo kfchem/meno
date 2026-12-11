@@ -33,6 +33,7 @@ import { isMetal, type Molecule, type RingSystem } from "./perceive";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { flatCost } from "./cage";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
+import { outlinesByClass } from "./ringClasses";
 
 /** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
 export const MACROCYCLE = 9;
@@ -147,9 +148,13 @@ function shapesFor(mol: Molecule, ring: number[]): Point[][] {
  * and, where that sets them otherwise, weighed by the atom, a chain by its
  * length: an allyl run across the ring's inside crowds it more than a
  * C=O and a methyl there (tacrolimus's). Each grown, the drawing that
- * reads best kept.
+ * reads best kept. A cyclic peptide is tried in its class's outlines
+ * instead, found for its own atoms, which stand round each in ring order
+ * (`outlinesByClass`).
  */
 export function macrocycleVariants(mol: Molecule, ring: number[], rings: number[][]): { shape: Point[]; at: (i: number) => number }[] {
+  const byClass = outlinesByClass(mol, ring, rings, fixedDoubles(mol, ring));
+  if (byClass) return byClass.map((shape) => ({ shape, at: (i: number) => i }));
   return shapesFor(mol, ring).flatMap((shape) => {
     const byGroup = macrocycleFit(mol, ring, shape, rings, 0.5);
     const byAtom = macrocycleFit(mol, ring, shape, rings, 1);

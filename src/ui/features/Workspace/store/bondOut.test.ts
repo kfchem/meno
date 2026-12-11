@@ -75,6 +75,49 @@ describe("one bond out of an atom, where there is room (a click with Option or A
     expect(Math.hypot(end.x - NOMINAL_BOND_LENGTH, end.y)).toBeCloseTo(NOMINAL_BOND_LENGTH, 6);
   });
 
+  it("out of an atom of a ring, goes into the room outside the rings, on its bisector, wherever the pointer is", () => {
+    const { st } = drawing();
+    const L = NOMINAL_BOND_LENGTH;
+    // a regular eight-ring turned 13 degrees, and a three-ring fused on its bond 0-1, outside
+    const r = L / (2 * Math.sin(Math.PI / 8));
+    const ids = Array.from({ length: 8 }, (_, k) => {
+      const t = ((13 + 45 * k) * Math.PI) / 180;
+      return st().addAtom(r * Math.cos(t), r * Math.sin(t), "C");
+    });
+    ids.forEach((id, k) => st().addBond(id, ids[(k + 1) % 8]));
+    const at = (id: number) => st().model.atoms.find((a) => a.id === id)!;
+    const [a, x] = [at(ids[0]), at(ids[1])];
+    const m = { x: (a.x + x.x) / 2, y: (a.y + x.y) / 2 };
+    const out = Math.atan2(m.y, m.x);
+    const n = st().addAtom(m.x + ((Math.sqrt(3) / 2) * L * Math.cos(out)), m.y + ((Math.sqrt(3) / 2) * L * Math.sin(out)), "N");
+    st().addBond(ids[0], n);
+    st().addBond(ids[1], n);
+    const dir = (p: { x: number; y: number }, q: { x: number; y: number }) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+    const off = (p: number, q: number) => Math.abs(((((p - q) % 360) + 540) % 360) - 180);
+    // (at the ring's atom: the bisector of the room between its bond round the eight-ring and its bond to N - 165 degrees wide)
+    const h = at(st().bondOut(ids[0], { x: 0, y: 0 })!);
+    const toN = dir(a, at(n));
+    const to8 = dir(a, at(ids[7]));
+    const room = (((toN - to8) % 360) + 360) % 360;
+    expect(room).toBeCloseTo(165, 6);
+    expect(off(dir(a, h), to8 + room / 2)).toBeLessThan(1e-6);
+    expect(Math.hypot(h.x - a.x, h.y - a.y)).toBeCloseTo(L, 6);
+    // (at N: straight out from the fused bond)
+    const g = at(st().bondOut(n, { x: 0, y: 0 })!);
+    expect(off(dir(at(n), g), (out * 180) / Math.PI)).toBeLessThan(1e-6);
+  });
+
+  it("puts a group on an atom of a ring outside it, never into it, the pointer inside", () => {
+    const { st } = drawing();
+    const L = NOMINAL_BOND_LENGTH;
+    const ids = Array.from({ length: 6 }, (_, k) => st().addAtom(L * Math.cos((k * Math.PI) / 3), L * Math.sin((k * Math.PI) / 3), "C"));
+    ids.forEach((id, k) => st().addBond(id, ids[(k + 1) % 6]));
+    const id = st().bondOut(ids[0], { x: 0, y: 0 })!;
+    const b = st().model.atoms.find((a) => a.id === id)!;
+    expect(b.x).toBeCloseTo(2 * L, 6);
+    expect(b.y).toBeCloseTo(0, 6);
+  });
+
   it("steers clear of an atom standing where it would end, as a double-click's bond does", () => {
     const { st } = drawing();
     const a = st().addAtom(0, 0, "C");

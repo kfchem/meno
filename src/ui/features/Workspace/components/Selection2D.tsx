@@ -62,7 +62,8 @@ const turningOf =
  * - a box or a lasso being drawn to select what it holds - from empty
  *   space with Ctrl (⌘ on a Mac) held, or by a long press there and a
  *   drag (a double-click there opens Quick Add); with Alt (Option) held,
- *   a lasso rather than a box;
+ *   a lasso rather than a box; Escape during it lets it go, selecting
+ *   nothing and keeping what was selected;
  * - a handle above the selection that turns it about its middle, in steps
  *   of 15 degrees, or freely after a pause. Molecules in 3D it turns in the
  *   page's plane, about the line of sight, as it turns the drawing: by
@@ -110,11 +111,13 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     let lastEmpty = { t: -Infinity, x: 0, y: 0, count: 0 };
     const none = { t: -Infinity, x: 0, y: 0, count: 0 };
     // A box, or (Alt) a lasso, from a press: drawn as the pointer goes, what
-    // it holds selected when the button comes up.
+    // it holds selected when the button comes up - or, Escape pressed first,
+    // let go: nothing selected by it, what was selected before kept.
     const box = (e: PointerEvent, sx: number, sy: number, kind: "box" | "lasso", add: boolean) => {
       const st = store.getState();
       const start = toWorld(sx, sy);
       let moved = false;
+      let letGo = false;
       let points = [start];
       // the drag is the box's, not the view's
       st.beginPanHold(e.pointerId);
@@ -130,11 +133,31 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         store.getState().setBoxSelect({ active: true, kind, points });
         invalidate();
       };
+      // Escape lets it go: the box or lasso eases out of view, and the
+      // button's release after it selects nothing, lets nothing go and moves
+      // no view - the drag still the box's until then, as a dragged
+      // selection's is (utils/dragSelection)
+      const onKey = (ev: KeyboardEvent) => {
+        if (ev.key !== "Escape") return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        letGo = true;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("keydown", onKey, true);
+        store.getState().setBoxSelect({ active: false, kind, points: [] });
+        invalidate();
+      };
       const onUp = (ev: PointerEvent) => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp, true);
+        window.removeEventListener("keydown", onKey, true);
         const s = store.getState();
         s.endPanHold(ev.pointerId);
+        // (let go: its release no click on nothing, which would let the selection go)
+        if (letGo) {
+          s.suppressDoubleClick(DOUBLE_CLICK_MS);
+          return;
+        }
         if (!moved) return;
         s.setBoxSelect({ active: false, kind, points: [] });
         invalidate();
@@ -180,6 +203,7 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp, true);
+      window.addEventListener("keydown", onKey, true);
     };
 
     const onDown = (e: PointerEvent) => {

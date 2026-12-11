@@ -7,6 +7,8 @@ import { cipAnswersOf, cipJobsOf, cipMarksFrom, type CipAnswer, type CipMarks } 
 import type { Model } from "../store/types";
 import { fragmentsHolding } from "./cleanUp";
 import { ownNames } from "../configuration/names";
+import { hydrogenJobsOf, hydrogensSaidFrom } from "./hydrogensSaid";
+import type { HydrogenSaid } from "../../../../lib/chem/hydrogenSaid";
 
 type Answer = { id: number; ok: true; answers: CipAnswer[][]; names?: [number, string][] } | { id: number; ok: false; error: string };
 
@@ -45,6 +47,23 @@ export function cipMarksAsked(model: Model, units?: { atoms: readonly number[]; 
     waiting.set(id, { done, fail });
     started().postMessage({ id, jobs });
   }).then((answers) => cipMarksFrom(jobs, answers));
+}
+
+/**
+ * Which of the two H's on its atom each drawn H `ids` of `model` is - pro-R or pro-S (chem/hydrogensSaid) - each H's structure read
+ * with it raised to deuterium, and the CIP worked out off the drawing's thread, as the page's R and S are. Only those it can be said
+ * of are in the answer.
+ */
+export function hydrogensSaidAsked(model: Model, ids: Iterable<number>): Promise<Map<number, HydrogenSaid>> {
+  const hs = hydrogenJobsOf(model, ids);
+  if (!hs.length) return Promise.resolve(new Map());
+  const jobs = hs.map((x) => x.job);
+  if (typeof Worker === "undefined") return Promise.resolve().then(() => hydrogensSaidFrom(hs, jobs.map(cipAnswersOf)));
+  return new Promise<CipAnswer[][]>((done, fail) => {
+    const id = ++asked;
+    waiting.set(id, { done, fail });
+    started().postMessage({ id, jobs });
+  }).then((answers) => hydrogensSaidFrom(hs, answers));
 }
 
 /**
