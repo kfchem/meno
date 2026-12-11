@@ -1,0 +1,340 @@
+/**
+ * A conversation's `delete`, `move` and `turn` (docs/CONVERSATIONS.md, *To delete, move and turn*): known answers, each through the
+ * page's own path - the scripted model calling the command as a model's reply would, nothing sent anywhere. What each takes away,
+ * moves or turns; what goes with it by the page's rules, named in the answer; what is deleted kept drawn, faint, till Keep, Discard
+ * giving every one of them back by its own name, and Keep then one undo too; what reads otherwise said, and what does not, not.
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
+import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Bond, Model } from "../store/types";
+import { cardBlocks } from "../pageGl/conversationCard";
+import { changesCounted } from "./changesSaid";
+import { setConnectionMaker } from "./connections";
+import { refusalSaid } from "./said";
+import { scriptedModel } from "./scripted";
+import { callTool } from "./tools";
+import { scopeOf } from "./turn";
+
+const AT = { x: 10, y: 10 };
+const c = L * Math.cos(Math.PI / 6);
+const at = (x: number, y: number) => ({ x: AT.x + x, y: AT.y + y });
+const FRAME = { x0: -10, y0: -10, x1: 90, y1: 40 };
+
+/** Ethanol about (10, 10): its methyl C (1), CH2 (2), O (3); bonds 4 (C-C) and 5 (C-O). */
+const ethanol = (): Model => ({
+  atoms: [
+    { id: 1, el: "C", ...at(0, 0), r: 0.3 },
+    { id: 2, el: "C", ...at(c, L / 2), r: 0.3 },
+    { id: 3, el: "O", ...at(2 * c, 0), r: 0.3 },
+  ],
+  bonds: [
+    { id: 4, a: 1, b: 2, order: 1 },
+    { id: 5, a: 2, b: 3, order: 1 },
+  ],
+});
+
+/** Cyclohexane about (10, 10), atoms 1 to 6, bond 7 + i from atom i + 1 to the next; its C1's two H's drawn, 13 and 14, on bonds 15 and 16. */
+const cyclohexane = (): Model => {
+  const ring = [0, 1, 2, 3, 4, 5].map((k) => ({ id: k + 1, el: "C", ...at(L * Math.cos((k * Math.PI) / 3), L * Math.sin((k * Math.PI) / 3)), r: 0.3 }));
+  return {
+    atoms: [...ring, { id: 13, el: "H", ...at(L + L * Math.cos(Math.PI / 6), L / 2), r: 0.3 }, { id: 14, el: "H", ...at(L + L * Math.cos(Math.PI / 6), -L / 2), r: 0.3 }],
+    bonds: [...ring.map((a, i) => ({ id: 7 + i, a: a.id, b: ring[(i + 1) % 6].id, order: 1 as const })), { id: 15, a: 1, b: 13, order: 1 }, { id: 16, a: 1, b: 14, order: 1 }],
+  };
+};
+
+/**
+ * (E)-pent-3-en-2-ol, (R) at C2: C2 (atom 1) with its O (3) above it on a wedge, its methyl (2) lower left and C3 (4) lower right,
+ * C3=C4 (bond 10) drawn trans. Its O above, its C3 lower right, its methyl lower left - clockwise, the H away: R.
+ */
+const pentenol = (): Model => ({
+  atoms: [
+    { id: 2, el: "C", ...at(-c, -L / 2), r: 0.3 },
+    { id: 1, el: "C", ...at(0, 0), r: 0.3 },
+    { id: 3, el: "O", ...at(0, L), r: 0.3 },
+    { id: 4, el: "C", ...at(c, -L / 2), r: 0.3 },
+    { id: 5, el: "C", ...at(2 * c, 0), r: 0.3 },
+    { id: 6, el: "C", ...at(3 * c, -L / 2), r: 0.3 },
+  ],
+  bonds: [
+    { id: 7, a: 1, b: 2, order: 1 },
+    { id: 8, a: 1, b: 3, order: 1, stereo: "up" },
+    { id: 9, a: 1, b: 4, order: 1 },
+    { id: 10, a: 4, b: 5, order: 2 },
+    { id: 11, a: 5, b: 6, order: 1 },
+  ],
+});
+
+/**
+ * Ethanol's CH2 drawn with both H's (chem/hydrogensSaid.test.ts): C1 (1), its methyl C (2) down left, its O (3) down right, H 4 straight
+ * up on a wedge - pro-R - and H 5 up right on a hash. An arrow between atoms from H 4 to the O, laid on its first side.
+ */
+const prochiral = (): Model => {
+  const bond = (id: number, a: number, b: number, stereo?: Bond["stereo"]) => ({ id, a, b, order: 1 as const, ...(stereo ? { stereo } : {}) });
+  return {
+    atoms: [
+      { id: 1, el: "C", ...at(0, 0), r: 0.3 },
+      { id: 2, el: "C", ...at(-c, -L / 2), r: 0.3 },
+      { id: 3, el: "O", ...at(c, -L / 2), r: 0.3 },
+      { id: 4, el: "H", ...at(0, L), r: 0.3 },
+      { id: 5, el: "H", ...at(c, L / 2), r: 0.3 },
+    ],
+    bonds: [bond(11, 1, 2), bond(12, 1, 3), bond(13, 1, 4, "up"), bond(14, 1, 5, "down")],
+  };
+};
+
+/** A page holding `model` - and more of a page - with a conversation over FRAME that may read and propose. */
+function page(model: Model, more: Partial<WorkspaceDocument> = {}) {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model, nextId: 100, ...more });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const id = store.getState().addConversation(FRAME)!;
+  store.getState().updateConversation(id, { frame: FRAME, rights: { read: true, propose: true } });
+  const conversation = () => doc.getState().conversations!.find((x) => x.id === id)!;
+  const answers = () => conversation().said.flatMap((s) => (s.by === "tool" ? [{ ok: s.ok, answer: s.answer as never }] : []));
+  const read = (name = "structure:1") => (callTool(doc.getState(), scopeOf(conversation()), { tool: "read", args: { id: name } }) as { ok: true; value: Read }).value;
+  /** One turn: one reply calling `change` with each of `args`, then words. */
+  const turn = async (...args: Record<string, unknown>[]) => {
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: args.map((a) => ({ tool: "change", args: a })) }, { text: "Done." }]));
+    await store.getState().sendToConversation(id, "Go.");
+  };
+  const talking = () => store.getState().talking[id];
+  return { doc, store, id, answers, read, turn, talking };
+}
+
+type Read = {
+  smiles: string;
+  atoms: { ref: string; rs?: string }[];
+  bonds: { ref: string; ez?: string }[];
+  relations?: { ref: string; kind: string; ends: string[]; which?: Record<string, string> }[];
+};
+
+const centres = (r: Read) => r.atoms.flatMap((a) => (a.rs ? [`${a.ref} ${a.rs}`] : []));
+const doubles = (r: Read) => r.bonds.flatMap((b) => (b.ez ? [`${b.ref} ${b.ez}`] : []));
+/** The page as the person sees it: all but what was said, and the counters of names - never given again (idsNotReused.test.ts). */
+const pageOf = (d: WorkspaceDocument) => Object.fromEntries(Object.entries({ ...d, conversations: undefined }).filter(([k]) => !/^next[A-Z]/.test(k)));
+
+afterEach(() => setConnectionMaker(() => null));
+
+describe("a conversation deletes", () => {
+  it("takes ethanol's O away: what is left reads CC, the O drawn faint till Keep, its card counting it; one undo gives it back, by its name", async () => {
+    const p = page(ethanol());
+    await p.turn({ command: "delete", ids: ["atom:3"] });
+    expect(p.answers()).toEqual([{ ok: true, answer: { deleted: ["atom:3"], left: [{ id: "structure:1", smiles: "CC" }] } }]);
+    expect(p.doc.getState().model.atoms.map((a) => a.id)).toEqual([1, 2]);
+    expect(p.doc.getState().model.bonds.map((b) => b.id)).toEqual([4]);
+    // (what went, waiting faint: the O and its bond, as they stood - and the card's words for it)
+    expect(p.talking().gone).toMatchObject({ atoms: [3], bonds: [5], arrows: [], pluses: [], captions: [], relations: [] });
+    expect(p.talking().gone!.was.model).toEqual(ethanol());
+    expect(p.talking().changes).toBe("Removed an atom, as one undo step.");
+    const blocks = cardBlocks(p.doc.getState().conversations![0].said, { changed: true, changes: p.talking().changes });
+    expect(blocks[blocks.length - 1]).toEqual({ kind: "changes", said: "Removed an atom, as one undo step." });
+    // (kept: none of it faint any more; undone by the person, one step: the O back as atom:3)
+    p.store.getState().keepConversationChanges(p.id);
+    expect(p.talking()).toMatchObject({ gone: undefined, changes: undefined, changed: undefined });
+    p.doc.undo();
+    expect(p.doc.getState().model).toEqual(ethanol());
+    // (the next atom drawn is never given its name again)
+    p.store.getState().pasteModel({ atoms: [{ id: 1, el: "N", x: 40, y: 10, r: 0.3 }], bonds: [] });
+    expect(Math.min(...p.doc.getState().model.atoms.filter((a) => a.el === "N").map((a) => a.id))).toBeGreaterThanOrEqual(100);
+  });
+
+  it("takes an arrow between atoms with the H it ends on, in the same change set - named as removed; Discard gives both back by their names", async () => {
+    const p = page(cyclohexane(), { relations: [{ id: 1, kind: "link", ends: [{ atom: 13 }, { atom: 14 }] }], nextRelationId: 2 });
+    const before = p.doc.getState();
+    const undo = p.doc.history().undoDepth;
+    // (read gives it, by its ends)
+    expect(p.read().relations).toEqual([{ ref: "relation:1", kind: "arrow between atoms", ends: ["atom:13", "atom:14"] }]);
+    await p.turn({ command: "delete", ids: ["atom:13"] });
+    expect(p.answers()[0]).toEqual({
+      ok: true,
+      answer: { deleted: ["atom:13"], removed: [{ id: "relation:1", kind: "arrow between atoms", ends: ["atom:13", "atom:14"] }], left: [{ id: "structure:1", smiles: "C1(CCCCC1)[H]" }] },
+    });
+    expect(p.doc.getState().relations).toEqual([]);
+    expect(p.doc.history().undoDepth).toBe(undo + 1);
+    expect(p.talking().gone).toMatchObject({ atoms: [13], bonds: [15], relations: [1] });
+    expect(p.talking().changes).toBe("Removed an atom and an arrow between atoms, as one undo step.");
+    expect(p.store.getState().discardConversationChanges(p.id)).toBe("dropped");
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+    expect(p.doc.getState().relations).toEqual([{ id: 1, kind: "link", ends: [{ atom: 13 }, { atom: 14 }] }]);
+    expect(p.talking().gone).toBeUndefined();
+  });
+
+  it("takes a reaction arrow alone: its words and both compounds' numbers stand", async () => {
+    // (A and B, ethanol and a copy of it to the right, numbered 1 and 2; the arrow between them, its words over it)
+    const a = ethanol();
+    const b: Model = { atoms: a.atoms.map((x) => ({ ...x, id: x.id + 20, x: x.x + 20 })), bonds: a.bonds.map((x) => ({ ...x, id: x.id + 20, a: x.a + 20, b: x.b + 20 })) };
+    const p = page(
+      { atoms: [...a.atoms, ...b.atoms], bonds: [...a.bonds, ...b.bonds] },
+      {
+        arrows: [{ id: 1, x: 22, y: 11, angle: 0, length: 6 }],
+        nextArrowId: 2,
+        captions: [
+          { id: 1, x: 22, y: 12.5, text: "NaBH4", arrow: 1 },
+          { id: 2, x: 11.5, y: 6, text: "1", of: { atom: 2 }, number: true },
+          { id: 3, x: 31.5, y: 6, text: "2", of: { atom: 22 }, number: true },
+        ],
+        nextCaptionId: 4,
+      },
+    );
+    const captions = p.doc.getState().captions;
+    await p.turn({ command: "delete", ids: ["arrow:1"] });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { deleted: ["arrow:1"] } });
+    expect(p.doc.getState().arrows).toEqual([]);
+    expect(p.doc.getState().captions!.map((x) => [x.id, x.text])).toEqual(captions!.map((x) => [x.id, x.text]));
+    expect(p.talking().changes).toBe("Removed an arrow, as one undo step.");
+    expect(p.talking().gone).toMatchObject({ atoms: [], arrows: [1], captions: [] });
+  });
+
+  it("names what went with a structure: its number, and a carbon left with no bond", async () => {
+    // (propane's middle C taken: each methyl left with no bond goes, as for the person - ethanol's O, the number on it, with it)
+    const p = page(
+      {
+        atoms: [...ethanol().atoms, { id: 21, el: "C", ...at(0, -8), r: 0.3 }, { id: 22, el: "C", ...at(c, -8 + L / 2), r: 0.3 }, { id: 23, el: "C", ...at(2 * c, -8), r: 0.3 }],
+        bonds: [...ethanol().bonds, { id: 24, a: 21, b: 22, order: 1 }, { id: 25, a: 22, b: 23, order: 1 }],
+      },
+      { captions: [{ id: 1, x: 12, y: 4, text: "1", of: { atom: 1 }, number: true }], nextCaptionId: 2 },
+    );
+    await p.turn({ command: "delete", ids: ["atom:22", "structure:1"] });
+    const answer = p.answers()[0].answer as Record<string, unknown>;
+    expect(answer.deleted).toEqual(["atom:22", "structure:1"]);
+    expect(answer.alsoDeleted).toEqual(["atom:21", "atom:23"]);
+    expect(answer.removed).toEqual([{ id: "caption:1", words: "1", number: true, of: "structure:1" }]);
+    expect(p.doc.getState().model.atoms).toEqual([]);
+    expect(p.talking().changes).toBe("Removed 2 structures and a compound number, as one undo step.");
+  });
+
+  it("leaves a compound's number with what is left of its structure, on another of its atoms - said as re-tied", async () => {
+    const p = page(ethanol(), { captions: [{ id: 1, x: 16, y: 8, text: "1", of: { atom: 3 }, number: true }], nextCaptionId: 2 });
+    await p.turn({ command: "delete", ids: ["atom:3"] });
+    const answer = p.answers()[0].answer as Record<string, unknown>;
+    const now = p.doc.getState().captions!.find((x) => x.id === 1)!;
+    expect(now.of).not.toEqual({ atom: 3 });
+    expect(answer.retied).toEqual([{ id: "caption:1", words: "1", of: `atom:${(now.of as { atom: number }).atom}` }]);
+    expect(answer.removed).toBeUndefined();
+  });
+
+  it("refuses in plain words what it does not delete, naming nothing on the card - the page untouched", async () => {
+    const p = page(ethanol());
+    const before = p.doc.getState();
+    await p.turn(
+      { command: "delete", ids: ["atom:3/h"] },
+      { command: "delete", ids: ["gap:1-3"] },
+      { command: "delete", ids: ["text:1"] },
+      { command: "delete", ids: ["atom:40"] },
+      { command: "delete", ids: [] },
+    );
+    const said = p.answers().map((x) => [x.ok, refusalSaid(String(x.answer))]);
+    expect(said).toEqual([
+      [false, "The H's written in a label go when the label is written anew"],
+      [false, "Only whole things are deleted, and a drawing's atoms and bonds"],
+      [false, "Only a drawing's atoms, bonds and structures, its arrows, \"+\" signs and words are deleted from here: ask the person to delete the rest"],
+      [false, "There is no such object"],
+      [false, expect.stringMatching(/^"ids" is a list/)],
+    ]);
+    for (const [, s] of said) expect(s).not.toMatch(/[a-z]+:\d|\{/);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+  });
+});
+
+describe("a conversation moves", () => {
+  it("moves a structure by how far, lit as it waits - its card says so", async () => {
+    const p = page(ethanol());
+    await p.turn({ command: "move", ids: ["structure:1"], by: { x: 5, y: -2 } });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { moved: ["structure:1"], by: { x: 5, y: -2 } } });
+    expect(p.doc.getState().model.atoms.map((a) => [a.id, a.x, a.y])).toEqual(ethanol().atoms.map((a) => [a.id, a.x + 5, a.y - 2]));
+    expect(p.talking().lit).toEqual({ atoms: [1, 2, 3], bonds: [4, 5] });
+    expect(p.talking().gone).toBeUndefined();
+    expect(p.talking().changes).toBe("Moved a structure, as one undo step.");
+  });
+
+  it("moves a structure's number with it", async () => {
+    const p = page(ethanol(), { captions: [{ id: 1, x: 12, y: 8, text: "1", of: { atom: 2 }, number: true }], nextCaptionId: 2 });
+    await p.turn({ command: "move", ids: ["structure:1"], by: { x: 5, y: -2 } });
+    expect(p.doc.getState().captions!.map((x) => [x.id, x.x, x.y])).toEqual([[1, 17, 6]]);
+  });
+
+  it("says a centre reads the other way, where a substituent is moved across it", async () => {
+    // (the methyl from lower left to upper right of C2: its O above, its methyl upper right, its C3 lower right - anticlockwise: S)
+    const p = page(pentenol());
+    expect(centres(p.read())).toEqual(["atom:1 R"]);
+    await p.turn({ command: "move", places: { "atom:2": at(c, L / 2) } });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { moved: ["atom:2"], centres: { "atom:1": "S" } } });
+    expect(centres(p.read())).toEqual(["atom:1 S"]);
+    expect(p.talking().changes).toBe("Moved an atom, as one undo step.");
+  });
+
+  it("refuses to move out of the frame, or under its card, in plain words - the page untouched", async () => {
+    const p = page(ethanol());
+    const before = p.doc.getState();
+    await p.turn({ command: "move", ids: ["structure:1"], by: { x: -40, y: 0 } }, { command: "move", ids: ["structure:1"], by: { x: 0, y: 0 } });
+    expect(p.answers().map((x) => [x.ok, refusalSaid(String(x.answer))])).toEqual([
+      [false, "It would reach outside the frame, or under its card: nothing was moved"],
+      [false, "It would not move: nothing was moved"],
+    ]);
+    // (the model is told the room there is)
+    expect(String(p.answers()[0].answer)).toMatch(/Room in the frame: x from -10 to [\d.]+, y from -10 to 40/);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+  });
+});
+
+describe("a conversation turns", () => {
+  it("turns the pentenol by 90 degrees, and over: R and E both times, nothing said to read otherwise", async () => {
+    const p = page(pentenol());
+    await p.turn({ command: "turn", id: "structure:1", angle: 90 });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { turned: "structure:1", angle: 90 } });
+    // (a quarter turn anticlockwise about its middle: C2's O, above it, now to its left)
+    const atom = (id: number) => p.doc.getState().model.atoms.find((a) => a.id === id)!;
+    expect(atom(3).x - atom(1).x).toBeCloseTo(-L, 6);
+    expect(atom(3).y - atom(1).y).toBeCloseTo(0, 6);
+    expect([centres(p.read()), doubles(p.read())]).toEqual([["atom:1 R"], ["bond:10 E"]]);
+    expect(p.talking().changes).toBe("Turned a structure, as one undo step.");
+    expect([[...p.talking().lit!.atoms].sort(), [...p.talking().lit!.bonds].sort()]).toEqual([[1, 2, 3, 4, 5, 6], [10, 11, 7, 8, 9]]);
+    p.store.getState().keepConversationChanges(p.id);
+    await p.turn({ command: "turn", id: "atom:5", over: "left to right" });
+    expect(p.answers()[1]).toEqual({ ok: true, answer: { turned: "structure:1", over: "left to right" } });
+    expect([centres(p.read()), doubles(p.read())]).toEqual([["atom:1 R"], ["bond:10 E"]]);
+    expect(p.talking().changes).toBe("Turned a structure over, as one undo step.");
+  });
+
+  it("turns over an arrow between atoms with its structure: its side mirrored, its H pro-R still", async () => {
+    const p = page(prochiral(), { relations: [{ id: 1, kind: "link", ends: [{ atom: 4 }, { atom: 3 }], shape: { side: 1 } }], nextRelationId: 2 });
+    expect(p.read().relations).toEqual([{ ref: "relation:1", kind: "arrow between atoms", ends: ["atom:4", "atom:3"], which: { "atom:4": "pro-R" } }]);
+    await p.turn({ command: "turn", id: "structure:1", over: "top to bottom" });
+    expect(p.answers()[0]).toEqual({ ok: true, answer: { turned: "structure:1", over: "top to bottom" } });
+    expect(p.doc.getState().relations![0].shape).toMatchObject({ side: -1 });
+    expect(p.read().relations![0].which).toEqual({ "atom:4": "pro-R" });
+  });
+
+  it("refuses to turn what is not a structure, or out of the frame - the page untouched", async () => {
+    // (ethanol lying along the frame's top edge: stood on end, it would reach past it)
+    const p = page({ ...ethanol(), atoms: ethanol().atoms.map((a) => ({ ...a, y: a.y + 29 })) });
+    const before = p.doc.getState();
+    await p.turn({ command: "turn", id: "bond:4", angle: 90 }, { command: "turn", id: "structure:1", angle: 90 }, { command: "turn", id: "structure:2", angle: 90 }, { command: "turn", id: "structure:1" });
+    expect(p.answers().map((x) => [x.ok, refusalSaid(String(x.answer))])).toEqual([
+      [false, "Only a structure is turned"],
+      [false, "It would reach outside the frame, or under its card: nothing was turned"],
+      [false, "There is no such object"],
+      [false, 'Turn by an angle, or turn over: one of "angle" and "over"'],
+    ]);
+    expect(pageOf(p.doc.getState())).toEqual(pageOf(before));
+  });
+});
+
+describe("the card's words for a turn's changes", () => {
+  it("counts what changed by what each thing is, never by name", () => {
+    const was = { ...createWorkspaceDocument().getState(), model: ethanol() };
+    const turned = { ...was, model: { ...was.model, atoms: was.model.atoms.map((a) => ({ ...a, x: 2 * AT.x - a.x, y: a.y })) } };
+    expect(changesCounted(was, turned)).toBe("Turned a structure over, as one undo step.");
+    const moved = { ...was, model: { ...was.model, atoms: was.model.atoms.map((a) => ({ ...a, x: a.x + 1 })) } };
+    expect(changesCounted(was, moved)).toBe("Moved a structure, as one undo step.");
+    const relabelled = { ...was, model: { ...was.model, atoms: was.model.atoms.map((a) => (a.id === 3 ? { ...a, el: "N" } : a)), bonds: was.model.bonds.map((b) => (b.id === 4 ? { ...b, order: 2 as const } : b)) } };
+    expect(changesCounted(was, relabelled)).toBe("Changed an atom and a bond, as one undo step.");
+    // (two things done: said as two, joined as words are)
+    const movedLess = { ...moved, model: { ...moved.model, atoms: moved.model.atoms.filter((a) => a.id !== 3), bonds: moved.model.bonds.filter((b) => b.id !== 5) } };
+    expect(changesCounted(was, movedLess)).toBe("Moved a structure and removed an atom, as one undo step.");
+    expect(changesCounted(was, was)).toBe("Changed the page, as one undo step.");
+  });
+});

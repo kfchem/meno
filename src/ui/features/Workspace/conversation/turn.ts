@@ -148,6 +148,8 @@ export type Turn = {
   changed?: string;
   /** The atoms and bonds of a drawing it changed in place, where it changed any: lit till its changes are kept or discarded. */
   lit?: Lit;
+  /** The page before its first change and after its last, where it changed it: what it deleted, drawn faint till then, and what its card counts (conversation/changesSaid). */
+  pages?: { was: WorkspaceDocument; now: WorkspaceDocument };
   /** Why it stopped, where not because the model was done. */
   stopped?: "limit" | "asked" | "gone";
 };
@@ -173,6 +175,8 @@ export async function runTurn(o: {
   heard?: (soFar: string) => void;
   /** A picture of the conversation's scope, as Export draws it (conversation/look `lookAt`): `look`, where the connection gives its model pictures. */
   look?: Look;
+  /** What it has changed so far, told after each change it makes: lit, and what it deleted drawn faint, as it goes. */
+  made?: (soFar: Pick<Turn, "lit" | "pages">) => void;
 }): Promise<Turn> {
   const { doc, id, connection } = o;
   const limits = o.limits ?? LIMITS;
@@ -187,19 +191,29 @@ export async function runTurn(o: {
   let madeAny = false;
   // (what of a drawing its changes changed in place, each once)
   const lit = { atoms: new Set<number>(), bonds: new Set<number>() };
-  const madeSoFar = (): Pick<Turn, "changed" | "lit"> =>
-    !madeAny ? {} : { changed: key, ...(lit.atoms.size || lit.bonds.size ? { lit: { atoms: [...lit.atoms], bonds: [...lit.bonds] } } : {}) };
+  // (the page before its first change, and after its last)
+  let was: WorkspaceDocument | null = null;
+  let after: WorkspaceDocument | null = null;
+  const shownSoFar = (): Pick<Turn, "lit" | "pages"> => ({
+    ...(lit.atoms.size || lit.bonds.size ? { lit: { atoms: [...lit.atoms], bonds: [...lit.bonds] } } : {}),
+    ...(was && after ? { pages: { was, now: after } } : {}),
+  });
+  const madeSoFar = (): Pick<Turn, "changed" | "lit" | "pages"> => (!madeAny ? {} : { changed: key, ...shownSoFar() });
   // (one change set for the turn: its first change made as one, each after gone on with it)
   const act = (make: () => Changed) => {
     let out!: Changed;
+    const before = doc.getState();
     doc.actAs("conversation", madeAny ? goneOn(changeSet(key, by)) : changeSet(key, by), () => {
       out = make();
       return undefined;
     });
     if (out.ok) {
+      if (!madeAny) was = before;
       madeAny = true;
+      after = doc.getState();
       for (const a of out.lit?.atoms ?? []) lit.atoms.add(a);
       for (const b of out.lit?.bonds ?? []) lit.bonds.add(b);
+      o.made?.(shownSoFar());
     }
     return out;
   };

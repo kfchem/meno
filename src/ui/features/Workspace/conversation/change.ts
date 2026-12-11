@@ -46,7 +46,25 @@ export type Planned<P> = { ok: true; plan: P } | { ok: false; why: string };
 /** The page's own calls a command's making ends in: those a person's own gestures end in. */
 export type PageCalls = Pick<
   EditorState,
-  "pasteModel" | "addArrow" | "addPlus" | "addTexts" | "addStep" | "connect" | "updateStep" | "clearSel" | "updateBond" | "writeLabel" | "stepCharges" | "setRadicals"
+  | "pasteModel"
+  | "addArrow"
+  | "addPlus"
+  | "addTexts"
+  | "addStep"
+  | "connect"
+  | "updateStep"
+  | "clearSel"
+  | "updateBond"
+  | "writeLabel"
+  | "stepCharges"
+  | "setRadicals"
+  | "deleteNamed"
+  | "removePush"
+  | "moveDrawn"
+  | "moveAtoms"
+  | "settleMove"
+  | "turnDrawn"
+  | "turnOver"
 >;
 
 const MARGIN = 1.5;
@@ -232,7 +250,10 @@ export function makeStructure(d: () => WorkspaceDocument, calls: PageCalls, plac
   // (its atoms by the names they have now: the drawing's ids are the SMILES's order, a paste numbering them on from the page's next as it holds them)
   const ids = new Map(placed.atoms.map((a, k) => [a.id, first + k]));
   const atoms = [...ids.keys()].sort((a, b) => a - b).map((id) => refText({ atom: ids.get(id)! }));
-  return { ok: true, value: { id: seenId("structure", first), atoms } };
+  // (lit, as what a conversation changed is: what it put, atoms and bonds)
+  const put = new Set(ids.values());
+  const lit = { atoms: [...put], bonds: d().model.bonds.filter((b) => put.has(b.a) && put.has(b.b)).map((b) => b.id) };
+  return { ok: true, value: { id: seenId("structure", first), atoms }, lit };
 }
 
 /** A reaction arrow (`put`, "arrow"), as long as an arrow is drawn, lying across: after the last reactant, on its line, the scheme's own spacing. */
@@ -439,13 +460,18 @@ function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<
 }
 
 /** The structure in scope holding `atom`, as `read` gives it - none where it lies in none now. */
-function readHolding(d: WorkspaceDocument, scope: Scope, atom: number) {
+export function readHolding(d: WorkspaceDocument, scope: Scope, atom: number) {
   const s = inScope(d, scope);
   const id = structureHolding(s, atom);
-  return id == null ? null : structureRead(d, id, s.structureAtoms.get(id)!);
+  return id == null ? null : structureRead(d, id, s.structureAtoms.get(id)!, s);
 }
 
-type ReadNow = ReturnType<typeof readHolding>;
+/** What of a structure's read - or of several read together - `readsOtherwise` compares. */
+export type ReadNow = {
+  atoms?: readonly { ref: string; label?: string; rs?: string }[];
+  bonds?: readonly { ref: string; ez?: string }[];
+  relations?: readonly unknown[];
+} | null;
 
 /** Each entry of `now` that differs from `was`, by name, as it reads now - "none" where it reads none now, `none` given. */
 function differing(was: ReadonlyMap<string, string>, now: ReadonlyMap<string, string>, none: string, skip?: (ref: string, v: string) => boolean): Record<string, string> | null {
@@ -463,14 +489,18 @@ function differing(was: ReadonlyMap<string, string>, now: ReadonlyMap<string, st
  * none now. What the model was told before is so no longer there: it never has to guess the chemistry it caused. `own`: the bond
  * whose E or Z the answer gives itself; `asked`: a label written as asked, not said again.
  */
-function readsOtherwise(before: ReadNow, after: ReadNow, o: { own?: string; asked?: { ref: string; label: string } } = {}) {
+export function readsOtherwise(before: ReadNow, after: ReadNow, o: { own?: string; asked?: { ref: string; label: string }; gone?: (ref: string) => boolean } = {}) {
   const of = <T extends { ref: string }>(xs: readonly T[] | undefined, v: (x: T) => string | undefined) => new Map((xs ?? []).flatMap((x) => (v(x) ? [[x.ref, v(x)!] as const] : [])));
-  const atoms = (r: ReadNow) => r?.atoms as readonly { ref: string; label?: string; rs?: string }[] | undefined;
-  const bonds = (r: ReadNow) => r?.bonds as readonly { ref: string; ez?: string }[] | undefined;
-  const labels = differing(of(atoms(before), (a) => a.label), of(atoms(after), (a) => a.label), "", (ref, v) => ref === o.asked?.ref && v === o.asked.label);
-  const centres = differing(of(atoms(before), (a) => a.rs), of(atoms(after), (a) => a.rs), "none");
-  const doubles = differing(of(bonds(before), (b) => b.ez), of(bonds(after), (b) => b.ez), "none", (ref) => ref === o.own);
-  return { ...(labels ? { labels } : {}), ...(centres ? { centres } : {}), ...(doubles ? { doubles } : {}) };
+  // (which H a drawn H an arrow between atoms ends on is, by the H's name: pro-R, pro-S)
+  const which = (r: ReadNow) =>
+    new Map((r?.relations ?? []).flatMap((x) => Object.entries(((x as { which?: Record<string, string> }).which ?? {}) as Record<string, string>)));
+  // (what is gone reads nothing now: said by what took it, never as "none")
+  const gone = (ref: string) => !!o.gone?.(ref);
+  const labels = differing(of(before?.atoms, (a) => a.label), of(after?.atoms, (a) => a.label), "", (ref, v) => gone(ref) || (ref === o.asked?.ref && v === o.asked.label));
+  const centres = differing(of(before?.atoms, (a) => a.rs), of(after?.atoms, (a) => a.rs), "none", gone);
+  const doubles = differing(of(before?.bonds, (b) => b.ez), of(after?.bonds, (b) => b.ez), "none", (ref) => gone(ref) || ref === o.own);
+  const hydrogens = differing(which(before), which(after), "none", gone);
+  return { ...(labels ? { labels } : {}), ...(centres ? { centres } : {}), ...(doubles ? { doubles } : {}), ...(hydrogens ? { hydrogens } : {}) };
 }
 
 /**

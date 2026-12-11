@@ -2377,6 +2377,17 @@ export type EditorState = {
   dropMoveAtoms: (gesture: string) => void;
   /** The selection turned over, left to right or top to bottom (utils/selection). */
   turnSelectionOver: (axis: "vertical" | "horizontal") => void;
+  /** The atoms `atoms` turned over, left to right or top to bottom, as a selection of them and nothing else is - the selection itself untouched: one step. */
+  turnOver: (atoms: ReadonlySet<number>, axis: "vertical" | "horizontal") => void;
+  /** The atoms `atoms` turned by `angle` (radians, anticlockwise) about their middle, as the turn handle turns a selection of them and nothing else (utils/turnBy): one step. */
+  turnDrawn: (atoms: ReadonlySet<number>, angle: number) => void;
+  /** The atoms `atoms` moved by `by`, as a drag moves a selection of them and nothing else - the arrows, "+" signs and words among them with them: one step. */
+  moveDrawn: (atoms: ReadonlySet<number>, by: { x: number; y: number }) => void;
+  /**
+   * The atoms, bonds, arrows, "+" signs and words named deleted, as the Delete key deletes a selection of them and nothing else (document
+   * `deleteDrawn`): one step. Whether it deleted any.
+   */
+  deleteNamed: (parts: { atoms?: Iterable<number>; bonds?: Iterable<number>; arrows?: Iterable<number>; pluses?: Iterable<number>; captions?: Iterable<number> }) => boolean;
   /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. */
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => void;
   /** The selection deleted, as one undo step. */

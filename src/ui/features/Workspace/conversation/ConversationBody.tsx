@@ -4,6 +4,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import Switch from "../../../controls/Switch";
 import { useEditor } from "../store";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
+import { CHANGED_SAID } from "../pageGl/conversationCard";
 import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
@@ -130,7 +131,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
       {talking?.changed && (
         <div className="px-4 py-2 border-t border-gh-line flex flex-col gap-1.5 text-xs meno-fade-in">
           <div className="flex items-center gap-2">
-            <span className="flex-1 text-gh-black">It changed the page, as one undo step.</span>
+            <span className="flex-1 text-gh-black">{talking.changes ?? CHANGED_SAID}</span>
             <button onClick={() => keep(c.id)} className="h-7 px-2.5 rounded-md border border-gh-line text-xs hover:bg-gh-base">
               Keep
             </button>

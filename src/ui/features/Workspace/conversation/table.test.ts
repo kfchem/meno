@@ -20,6 +20,7 @@ import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope } from "./scope";
 import { search } from "./search";
+import { refusalSaid } from "./said";
 import { TABLE, entryArguments, entryNameOf, pageMoved, toolsFor, changeTool, type Args } from "./table";
 import { runTurn, scopeOf, TOLD } from "./turn";
 import type { Look, Said, ToolCall } from "./types";
@@ -74,21 +75,27 @@ type Page = ReturnType<typeof page>;
  */
 const pageOf = (d: WorkspaceDocument) => Object.fromEntries(Object.entries({ ...d, conversations: undefined }).filter(([k]) => !/^next[A-Z]/.test(k)));
 
-/** Every atom and bond of `before` where it was, by the same id; a bond's ends the same. */
-function keptInPlace(before: Model, after: Model) {
+/** Every atom and bond of `before` where it was, by the same id; a bond's ends the same - but those of the atoms a command names (`except`). */
+function keptInPlace(before: Model, after: Model, except: readonly number[] = []) {
   const atoms = new Map(after.atoms.map((a) => [a.id, a]));
-  for (const a of before.atoms) expect([a.id, atoms.get(a.id)?.x, atoms.get(a.id)?.y]).toEqual([a.id, a.x, a.y]);
+  for (const a of before.atoms) if (!except.includes(a.id)) expect([a.id, atoms.get(a.id)?.x, atoms.get(a.id)?.y]).toEqual([a.id, a.x, a.y]);
   const bonds = new Map(after.bonds.map((b) => [b.id, b]));
-  for (const b of before.bonds) expect([b.id, bonds.get(b.id)?.a, bonds.get(b.id)?.b]).toEqual([b.id, b.a, b.b]);
+  for (const b of before.bonds) if (!except.includes(b.a) && !except.includes(b.b)) expect([b.id, bonds.get(b.id)?.a, bonds.get(b.id)?.b]).toEqual([b.id, b.a, b.b]);
 }
 
-/** One call of a command, as a case of the sweep: its arguments; the same naming a thing outside the frame; the person's own call to the same end. */
+/**
+ * One call of a command, as a case of the sweep: its arguments; the same naming a thing outside the frame; the person's own call to
+ * the same end; the atoms it deletes, moves or turns - by name.
+ */
 type Case = {
   entry: string;
   args: (p: Page) => Args;
   outside?: (p: Page) => Args;
   person?: (s: EditorState, p: Page) => void;
+  touches?: readonly number[];
 };
+
+const PYRIDINE = [11, 12, 13, 14, 15, 16];
 
 const put = (what: string, more: Args = {}) => ({ what, ...more });
 const set = (more: Args) => ({ command: "set", ...more });
@@ -150,6 +157,40 @@ const CASES: readonly Case[] = [
     outside: (p) => set({ id: `step:${p.ids.stepOut}`, options: { window: 7 } }),
     person: (s, p) => s.updateStep(p.ids.stepIn, { options: { ...p.doc.getState().steps!.find((x) => x.id === p.ids.stepIn)!.options, window: 7 } }),
   },
+  {
+    entry: "change delete",
+    args: () => ({ command: "delete", ids: ["atom:3"] }),
+    outside: () => ({ command: "delete", ids: ["atom:33"] }),
+    // (the Delete key, the O alone selected)
+    person: (s) => {
+      s.setSel({ atoms: new Set([3]), bonds: new Set() });
+      s.deleteSelection();
+    },
+    touches: [3],
+  },
+  {
+    entry: "change move",
+    args: () => ({ command: "move", ids: ["structure:11"], by: { x: 4, y: -2 } }),
+    outside: () => ({ command: "move", ids: ["structure:31"], by: { x: 4, y: -2 } }),
+    // (dragged, and let go)
+    person: (s, p) => {
+      const at = p.doc.getState().model.atoms.filter((a) => PYRIDINE.includes(a.id));
+      s.moveAtoms(at.map((a) => ({ id: a.id, x: a.x + 4, y: a.y - 2 })), "drag");
+      s.settleMove("drag", new Set(PYRIDINE));
+    },
+    touches: PYRIDINE,
+  },
+  {
+    entry: "change turn",
+    args: () => ({ command: "turn", id: "structure:11", over: "left to right" }),
+    outside: () => ({ command: "turn", id: "structure:31", over: "left to right" }),
+    // (the menu's Turn over, the structure selected)
+    person: (s) => {
+      s.setSel({ atoms: new Set(PYRIDINE), bonds: new Set([17, 18, 19, 20, 21, 22]) });
+      s.turnSelectionOver("vertical");
+    },
+    touches: PYRIDINE,
+  },
 ];
 
 const toolOf = (entry: string) => entry.split(" ")[0];
@@ -193,7 +234,7 @@ describe("the one table of commands, swept", () => {
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
@@ -219,7 +260,9 @@ describe("the one table of commands, swept", () => {
       const before = p.doc.getState();
       const steps = p.doc.steps().back.length;
       await (TABLE.find((e) => entryNameOf(e) === k.entry)!.right === "read" ? readTurn(p, k.entry, k.outside!(p)) : sent(p, k.entry, k.outside!(p)));
-      expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, NO_SUCH]]);
+      // (a list of names: which of them, given back to the model - on the card, only that it is not there)
+      expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, Array.isArray(k.outside!(p).ids) ? expect.stringMatching(new RegExp(`^${NO_SUCH}\\. Not in the frame: `)) : NO_SUCH]]);
+      expect(refusalSaid(String(p.tools()[0].answer)), k.entry).toBe(NO_SUCH);
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
       expect(p.doc.steps().back.length).toBe(steps);
     }
@@ -252,7 +295,7 @@ describe("the one table of commands, swept", () => {
       expect(p.doc.steps().back.length, k.entry).toBe(steps + 1);
       expect(p.doc.steps().back[0].by, k.entry).toMatch(/^a conversation/);
       expect(p.store.getState().talking[p.id].changed, k.entry).toMatch(/^conversation:/);
-      keptInPlace(before.model, p.doc.getState().model);
+      keptInPlace(before.model, p.doc.getState().model, k.touches);
       expect(p.store.getState().discardConversationChanges(p.id), k.entry).toBe("dropped");
       expect(pageOf(p.doc.getState()), k.entry).toEqual(pageOf(before));
       // (made, kept, and undone by the person: the page as it was)
@@ -293,7 +336,7 @@ describe("the one table of commands, swept", () => {
       [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],

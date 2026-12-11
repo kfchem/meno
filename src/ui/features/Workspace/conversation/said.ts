@@ -36,6 +36,40 @@ function setSaid(a: Args): string {
   return "Changed a thing where it is";
 }
 
+/** A kind of name, as the exchange counts it: "atom", "structure" - an arrow between atoms or an electron arrow an arrow, as a reaction arrow is. */
+const NOUN: Record<string, readonly [string, string]> = {
+  atom: ["atom", "atoms"],
+  bond: ["bond", "bonds"],
+  structure: ["structure", "structures"],
+  arrow: ["arrow", "arrows"],
+  relation: ["arrow", "arrows"],
+  plus: ['"+"', '"+" signs'],
+  caption: ["set of words", "sets of words"],
+};
+
+/** Names counted by kind, in words, joined as a sentence: "2 atoms and an arrow". None where it names none it counts. */
+function namesCounted(v: unknown): string {
+  const names = Array.isArray(v) ? v : v && typeof v === "object" ? Object.keys(v) : [];
+  const byKind = new Map<string, number>();
+  for (const n of names) {
+    if (typeof n !== "string") continue;
+    const noun = NOUN[n.split(":")[0]];
+    if (noun) byKind.set(noun[0], (byKind.get(noun[0]) ?? 0) + 1);
+  }
+  const parts = [...byKind].map(([one, n]) => {
+    const many = Object.values(NOUN).find((x) => x[0] === one)![1];
+    return n === 1 ? `${/^[aeiou]/.test(one) ? "an" : "a"} ${one}` : `${n} ${many}`;
+  });
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+/** What a `turn` did, said: by how far, or which way over. */
+function turnSaid(a: Args): string {
+  if (typeof a.over === "string" && ["left to right", "top to bottom"].includes(a.over)) return `Turned a structure over, ${a.over}`;
+  if (typeof a.angle === "number" && Number.isFinite(a.angle)) return `Turned a structure by ${Math.round(a.angle * 10) / 10} degrees`;
+  return "Turned a structure";
+}
+
 /**
  * What each entry of the table did, as the exchange says it (the table's `said`, conversation/table): what it is on the page - never
  * how Meno does it, nor a tool's or a thing's name. Its call itself is folded below.
@@ -53,6 +87,9 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "put step": (a) => `Added a step${textOf(a, "kind") ? `: ${textOf(a, "kind")}` : ""}`,
   "put wire": () => "Wired a set to a step",
   "change set": setSaid,
+  "change delete": (a) => (namesCounted(a.ids) ? `Deleted ${namesCounted(a.ids)}` : "Deleted things in the frame"),
+  "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),
+  "change turn": turnSaid,
 };
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
@@ -116,6 +153,34 @@ const kindsCounted = (names: readonly unknown[]) => {
   return [...byKind].map(([noun, n]) => counted(n, noun)).join(", ");
 };
 
+/** What went with a deletion, counted in words: "an arrow between atoms, 2 compound numbers". */
+function goneCounted(xs: readonly unknown[]): string {
+  const NOUNS: Record<string, readonly [string, string]> = {
+    "arrow between atoms": ["an arrow between atoms", "arrows between atoms"],
+    "electron arrow": ["an electron arrow", "electron arrows"],
+    number: ["a compound number", "compound numbers"],
+    words: ["words", "words"],
+    "an arrow to an atom outside the frame went with it": ["an arrow to an atom outside the frame", "arrows to atoms outside the frame"],
+    "words outside the frame went with it": ["words outside the frame", "words outside the frame"],
+  };
+  const byWhat = new Map<string, number>();
+  for (const x of xs) {
+    const o = x && typeof x === "object" ? (x as { kind?: unknown; number?: unknown }) : null;
+    const what = typeof x === "string" ? x : o?.number ? "number" : typeof o?.kind === "string" ? o.kind : "words";
+    if (NOUNS[what]) byWhat.set(what, (byWhat.get(what) ?? 0) + 1);
+  }
+  return [...byWhat].map(([what, n]) => (n === 1 || NOUNS[what][0] === NOUNS[what][1] ? NOUNS[what][0] : `${n} ${NOUNS[what][1]}`)).join(", ");
+}
+
+/** What reads otherwise now, in words - how many, and what they read - never which, by name. */
+function readsSaid(key: string, v: unknown): string | null {
+  if (!v || typeof v !== "object") return null;
+  const now = Object.values(v as Record<string, unknown>).map(String);
+  if (!now.length) return null;
+  const [one, many] = ({ centres: ["A centre now reads", "centres now read"], doubles: ["A double bond now reads", "double bonds now read"], hydrogens: ["An H now reads", "H's now read"], labels: ["A label now reads", "labels now read"] } as Record<string, [string, string]>)[key];
+  return now.length === 1 ? `${one} ${now[0]}` : `${now.length} ${many} ${now.join(", ")}`;
+}
+
 /** What one field of what was read says, in words: none where it says nothing a reader takes, or is not one a reader is told. */
 function fieldSaid(key: string, v: unknown): string | null {
   if (v == null || v === "") return null;
@@ -145,6 +210,19 @@ function fieldSaid(key: string, v: unknown): string | null {
       return Array.isArray(v) ? counted(new Set(v.map((c) => (c as { number?: unknown } | null)?.number)).size, "compound") : null;
     case "compoundsFrom":
       return `From ${String(v)}`;
+    case "alsoDeleted":
+      return Array.isArray(v) && v.length ? `With it: ${namesCounted(v)} left with no bond` : null;
+    case "removed":
+      return Array.isArray(v) && v.length ? `Went with it: ${goneCounted(v)}` : null;
+    case "retied":
+      return Array.isArray(v) && v.length ? `${v.length === 1 ? "Words now stand" : `${v.length} sets of words now stand`} by another atom of their structure` : null;
+    case "left":
+      return Array.isArray(v) ? (v.length ? `Left: ${v.map((x) => `SMILES ${String((x as { smiles?: unknown } | null)?.smiles ?? "")}`).join("; ")}` : null) : null;
+    case "centres":
+    case "doubles":
+    case "hydrogens":
+    case "labels":
+      return readsSaid(key, v);
     case "options": {
       const parts = Object.entries(v as Record<string, unknown>).filter(([, x]) => x != null && typeof x !== "object").map(([k, x]) => `${k} ${String(x)}`);
       return parts.length ? `Options: ${parts.join(", ")}` : null;
