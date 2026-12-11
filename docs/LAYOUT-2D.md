@@ -443,7 +443,19 @@ they hang from.
 - **Cages**: a system whose rings are all bridged, each sharing three atoms
   or more with another (norbornane, camphor, tropane, quinuclidine,
   adamantane), or a polyhedron (cubane), is drawn in perspective, as the
-  solid it is, upright and seen from above - the higher on the page, the
+  solid it is. Whether two rings are bridged (`sharesThreeAtoms` in
+  `src/lib/chem/perception/rings.ts`), whether rings are bridged as a set,
+  whether a system is a cage, and which part of one is its cage core
+  (`bridgedRings`, `isCage`, `cageCore` in
+  `src/lib/chem/perception/cages.ts`, read from every smallest set of the
+  rings, `smallestSets`) is said once, in the foundation; the layout, the
+  stereo count, the CIP and the UI ask it, and no reader keeps a test of
+  its own. The sizes are named there once: a cage has at most sixteen
+  atoms (`CAGE_MOST_ATOMS`) and no ring of more than eight
+  (`CAGE_MOST_RING`); a system that will not lie flat is drawn as one
+  whole solid up to twenty (`WHOLE_SOLID_MOST_ATOMS`, below), and a closed
+  surface of more is seen through a face. A cage is drawn upright and
+  seen from above - the higher on the page, the
   further back; a drawing that needs it the other way round has the cage
   seen from its other side, never turned over or mirrored. The solid is
   found from the bonds (`cage.ts`): each atom's bonds at the angle its
@@ -588,15 +600,17 @@ they hang from.
   none and put no atom on a bond. Such a system is not laid flat with each
   of its smallest sets of rings to choose among (`ringSets.ts`): seen
   through a face, they are alike. Before, C60 came out tangled - fifteen
-  bonds crossing - after seconds. One of twenty atoms or fewer (cubane,
-  dodecahedrane) is laid out as before, a cage or flat.
+  bonds crossing - after seconds. One of twenty atoms or fewer
+  (`WHOLE_SOLID_MOST_ATOMS`: cubane, dodecahedrane) is laid out as before,
+  a cage or flat.
 - **A system that will not lie flat** (2026-10-11, from natural products
   outside the benchmark): where every flat drawing of it has a fault - an
   atom on another or on a bond, a bond crossing one not behind it, or an
   atom with a bond out of the system left no room for it, its way out of
   its rings landing on another atom or bond (huperzine A's one-atom
   bridge, laid across a ring's face, its ethylidene on that ring) - it is
-  drawn as the solid it is, as a cage is, if it has twenty atoms or fewer:
+  drawn as the solid it is, as a cage is, if it has twenty atoms or fewer
+  (`WHOLE_SOLID_MOST_ATOMS`), no ring of more than eight and no metal:
   its atoms set in space by how far apart its bonds put them, and seen
   from the side that reads best (paeoniflorin's cage, rings fused round a
   middle they close off). Where it has a cage in it with rings fused to the

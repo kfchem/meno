@@ -182,7 +182,7 @@ or drawing rule of its own.
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
 | `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `arrow between atoms`, `electron arrow`, `words` |
-| `change` | propose | `set`, `delete`, `move`, `turn`, `number` |
+| `change` | propose | `set`, `delete`, `move`, `turn`, `rewrite`, `number` |
 
 A thing only the person does is refused as that - *Running is the person's
 click: ask them to run it* - never as a tool Meno does not have, where the
@@ -194,7 +194,7 @@ model could ask the person instead.
   have selected any (`selected`). What is selected outside the frame is
   never given, and no tool changes the selection.
 - `read`: one thing in full.
-  - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write.
+  - A structure drawn: each atom and bond by its lasting name; what is drawn - labels, H's, wedges and their narrow ends; Meno's R or S and E or Z; and its SMILES as Meno writes it, with its atoms in the order written and what it does not write. With it, its mapped SMILES (`mappedSmiles`): the same SMILES with each atom mapped by its name - `[CH3:12]` is `atom:12`, a drawn H `[H:15]`, a label standing for a group `[*:9]` - ready to edit for `rewrite`.
   - With it, its arrows between atoms and electron arrows whose every end lies in a structure in scope (`relations`): each by its name (`relation:5`), its kind, its ends by name, its heads where it has not one at each end, how they are drawn, its dashes and its colour, and which of two H's a drawn H it ends on is (`which`: pro-R, pro-S). One with an end outside the frame is not given. Each atom's and bond's colour and highlight, where it has one.
   - An arrow between atoms or an electron arrow by its own name: as its structure gives it, and where its middle lies - where words beside it go.
   - A reaction arrow: its kind, heads and line as its menu names them, its tail and point, its words by name, and the structures at its tail and past its point.
@@ -221,6 +221,7 @@ model could ask the person instead.
 **To change**
 - Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
 - Delete atoms, bonds, structures, reaction arrows, "+" signs, words and arrows between atoms (`change`'s `delete`); move structures or atoms (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
+- Rewrite a structure in place (`change`'s `rewrite`): its mapped SMILES, edited, made the structure in one step - a group swapped, a ring added, a centre inverted - every atom mapped kept by its name and in its place, every configuration the SMILES states drawn as it states it (*To rewrite a structure*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
@@ -362,6 +363,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - both searches find only what lies inside;
   - **one sweep over the table, for every command** (`conversation/table.test.ts`): what it does names every argument it takes; a name outside the frame is *There is no such object* and the page is as it was; without its right it is not offered, and refused; a change is in the turn's one change set - *Discard* gives the page back exactly, *Keep* then undo too; no atom or bond it did not name moves or is renamed; nothing is sent anywhere and no job folder is made; and the page after it is the page after the person's own call;
   - known answers for `set`: a wedge at (E)-pent-3-en-2-ol's C2 reads R, a hashed wedge S; its O labelled NH2 is still R; ethanol's C-O made double is acetaldehyde, its OH read O; pyridine's N one up is pyridinium; ethanol's methyl given an unpaired electron is `[CH2]CO`;
+  - known answers for `rewrite` (`conversation/rewrite.test.ts`): the pentenol's OH made a mesylate is `C[C@@H](OS(C)(=O)=O)/C=C/C`, every old atom by its name and in its place, the wedge as drawn, C2 still R; C2 inverted reads S, its own wedge turned and no other mark touched; its OH made NH2 is still R; 1-(methylamino)ethanol's OH made NH2 keeps the arrangement and reads S, as the new priorities say; drawn H's kept by their names where their atom still carries them; an AND group's centre kept where untouched and refused where touched; a map naming another structure's atom, or one outside the frame, refused;
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step asks the person;
@@ -749,6 +751,75 @@ one change set.
   its card (the model told the room there is); one that would not move or
   turn anything. The card says the first sentence only: no name, no form.
 
+### To rewrite a structure
+
+`change`'s `rewrite` (`conversation/rewrite`) makes one structure in the
+frame what it should be, in one step: a group swapped, a ring added, a
+centre inverted. The model reads the structure, edits its mapped SMILES
+and sends it back, `{"command": "rewrite", "id": "structure:12",
+"smiles": "[CH3:1][C@H:2]([OH:3])/[CH:4]=[CH:5]/[CH3:6]"}`.
+
+- **Names kept.** An atom mapped keeps its id and its place: `[CH3:7]` is
+  `atom:7`, where it was. An atom with no map is new and takes a new name;
+  an atom of the structure left out is deleted, and named in the answer. A
+  bond between two atoms kept keeps its id. A drawn H the SMILES leaves out
+  stays, with its name and its arrows, where its atom still carries that
+  many H's; where it carries fewer, the model is asked which stays
+  (`[H:15]`), never left to guess.
+- **New atoms placed by Meno's own rules.** Meno's SMILES reader reads the
+  form and Meno's layout lays out each new part, turned beside the atom it
+  hangs on as a double-click's new bond would be, clear of what is drawn
+  round it. No atom kept moves. A part that hangs on nothing is refused:
+  `put` puts down a structure of its own.
+- **Stereo drawn only where it changed.** Each centre and double bond is
+  read before and after. Where its configuration is as it was, its wedges
+  are left exactly as drawn - a group swapped at a wedged centre keeps the
+  wedge, and its R or S follows the new priorities (said in `centres`).
+  Where a centre is inverted, its own wedge is turned the other way where
+  that says it; else, and at a centre new, Meno draws its own marks there
+  only. A double bond new is laid cis or trans as written.
+- **What a SMILES does not write** - an AND or OR group, an axis, wedges
+  that read as nothing, a metal's arrangement: `read`'s `notInSmiles` - is
+  kept where it and its neighbours are untouched. A rewrite that would touch
+  it is refused, saying to use `set` there.
+- **Read back before anything changes.** What would be drawn is read by
+  Meno's own identity and must be the compound the SMILES names, every
+  configuration it states as it states it; else nothing changes and the
+  refusal says what it would read instead. What the page keeps of each
+  configuration is what the SMILES states, in the same step.
+- **One page edit**, inside the turn's change set, lit as it waits: the
+  atoms and bonds it changed or added, and the atoms that lost a neighbour.
+  The page's own rules go on as for the person: an arrow between atoms
+  whose end is deleted goes with it (`removed`), a compound number on an
+  atom deleted stands by another atom of its structure (`retied`), a PDF
+  row's sources stay with its structure.
+- **Its answer**: the structure by its name now (`was`, where the atom it
+  was named by went; `pieces`, where it is now several), its SMILES and its
+  mapped SMILES, ready for the next rewrite; the atoms `added` and
+  `deleted`; the centres whose marks were drawn anew (`marked`); and what
+  reads otherwise (`centres`, `doubles`, `hydrogens`, `labels`).
+- **Refused in plain words**, and nothing changed: a map naming an atom of
+  another structure (rewrite that one on its own) or of none ("There is no
+  such object"); an atom mapped twice; an atom written with more or fewer
+  H's than its bonds leave it; a form Meno does not read; a structure with
+  a dative or hydrogen bond, or drawn in perspective; new atoms that would
+  reach outside the frame or under its card (the model told the room
+  there is); a form drawn so already.
+- **Drafted off the drawing's thread.** The plan - the layout, the read-back
+  and the identity - is made in a worker of its own
+  (`conversation/rewriteWorker`), the turn waiting on it, and the page edit
+  made at once after; a page changed meanwhile refuses it. Measured: a
+  structure of 60 atoms is drafted in about 10 ms, one of 200 in about 35
+  ms.
+
+How it is used: the chemist asks for the pentenol's OH made a mesylate.
+The conversation reads `structure:1` and sends its mapped SMILES with
+`[OH:3]` made `[O:3]S(C)(=O)=O`. The four new atoms are drawn on from the
+O, lit; every other atom stays where it was, the wedge as drawn, C2 still
+R; the card says *Added 4 atoms, as one undo step*. Asked to invert C2, it
+sends `@` for `@@`: the wedge turns to a hashed wedge, lit, C2 reads S, and
+the answer says it.
+
 ### Arrows, words, numbers and colours
 
 What a chemist draws on a scheme besides its structures, a conversation
@@ -824,9 +895,9 @@ What a turn changed waits for the chemist, shown on the page and counted
 on its card:
 
 - **Lit.** What a command changed or put - a bond and its atoms set anew, a
-  structure put, moved or turned, words, an arrow of any kind - is lit
-  under the drawing in the selection's shade as it is made (docs/LOOK.md,
-  *Highlights*), eased in.
+  structure put, moved, turned or rewritten, words, an arrow of any kind -
+  is lit under the drawing in the selection's shade as it is made
+  (docs/LOOK.md, *Highlights*), eased in.
 - **Deleted, drawn faint.** What it deleted - atoms, bonds and their
   labels, reaction arrows, "+" signs, words, arrows between atoms - stays
   drawn where it stood, faint, eased from as it stood to faint as it goes

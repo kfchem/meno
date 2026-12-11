@@ -16,6 +16,7 @@ import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import type { Tetrahedral } from "./stereo";
 import { ringsAlike, smallestRings, type Edge } from "./rings";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import { drawnRegular, type RingDouble } from "./macrocycle";
 import { factsOf } from "../chem/perception/facts";
 import { linearMiddle } from "../chem/perception/stereo/runs";
@@ -961,7 +962,7 @@ function readStructure(g: Geometry): Structure {
   const threaded = (r: number[]) =>
     new Set(
       rings
-        .filter((q) => q.length < r.length && q.filter((a) => r.includes(a)).length >= 3)
+        .filter((q) => q.length < r.length && sharesThreeAtoms(q, r))
         .flatMap((q) => q.filter((a) => r.includes(a))),
     ).size >=
     0.4 * r.length;
@@ -1068,9 +1069,9 @@ function readStructure(g: Geometry): Structure {
     rings.forEach((r, i) =>
       rings.forEach((q, j) => {
         if (j <= i) return;
-        const shared = q.filter((v) => r.includes(v)).length;
-        if (shared >= 2) system[root(j)] = root(i);
-        if (shared >= 3) bridged.add(i);
+        if (q.filter((v) => r.includes(v)).length < 2) return;
+        system[root(j)] = root(i);
+        if (sharesThreeAtoms(q, r)) bridged.add(i);
       }),
     );
     const bridgedSystems = new Set([...bridged].map(root));

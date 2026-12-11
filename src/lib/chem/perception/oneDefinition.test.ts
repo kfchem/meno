@@ -66,6 +66,9 @@ export const CONCEPTS: Record<string, RegExp> = {
   // which places are open - can carry a configuration, carry none, and one would say something (perception/stereo/open.ts `openIn`):
   // no rule of its own beside it, by first atoms or by groups of atoms alike
   "open places": /^(?:export )?(?:function|const) (openIn|placesOpen|atomKinds|lineCentres|stereocentreLike)\b/,
+  // two rings bridged, rings bridged as a set, a cage, a cage core, a cage's atoms and the sizes they are read at (perception/cages.ts):
+  // the layout, the stereo count, the CIP and the UI ask it, and none keeps a test of its own
+  cages: /^(?:export )?(?:function|const) (sharesThreeAtoms|shares3|bridged|bridgedRings|allBridged|isCage|cageCore|cageAtoms|solidSized|CAGE_MOST_ATOMS|CAGE_MOST_RING|WHOLE_SOLID_MOST_ATOMS|BRIDGE_MOST)\b/,
   // the atoms a file states a valence for, where a reader would count hydrogens otherwise than the core, and the valence it states
   // (lib/chem/molWriter `statedValences`, the one rule both writers ask): no second list of them beside it
   "stated valence": /^(?:export )?(?:function|const) (statedValences|valencesStated|metalBoundValences|valenceWritten|VALENCE_STATED)\b/,
@@ -83,7 +86,6 @@ export const STILL_APART: Copy[] = [
   { concept: "rings", file: "ui/features/Workspace/utils/molecule3d.ts", name: "ringsOf", part: 2, why: "the smallest ring through each bond, each once (up to eight atoms), its atoms in order: the lists differ from a smallest set where rings tie, as protonation's (not moved in part 2)" },
   { concept: "rings", file: "ui/features/Workspace/utils/rings.ts", name: "ringsOf", part: 2, why: "the rings at a point of the page, for the UI: it takes its rings from the core and tests where the pointer is (display)" },
   { concept: "rings", file: "lib/layout/bridge.ts", name: "withSmallRings", part: 2, why: "the layout's own choice of ring set for a bridged system" },
-  { concept: "rings", file: "lib/layout/cage.ts", name: "smallestSets", part: 2, why: "the layout's own choice of ring set for a cage" },
   { concept: "rings", file: "lib/layout/cage.ts", name: "sixCycles", part: 2, why: "the six-cycles of a cage, the layout's own search" },
   { concept: "rings", file: "lib/layout/ringSets.ts", name: "ringSetsToTry", part: 2, why: "the layout's own choice of ring sets to try" },
   // metals: every list in one file under its name (perception/elements.ts); what stands apart is a name for a set of it, or a test of its own
@@ -199,7 +201,7 @@ describe("one definition per concept: the ratchet", () => {
 });
 
 describe("the ratchet's own reading, so that it bites", () => {
-  it("finds a new copy of a concept: a ring search, a metal list, a parity, a type for a centre, the aromatic rule, a hydrogen count, a plain hydrogen, a lone pair's rule and its count, a symmetry search", () => {
+  it("finds a new copy of a concept: a ring search, a metal list, a parity, a type for a centre, the aromatic rule, a hydrogen count, a plain hydrogen, a lone pair's rule and its count, a symmetry search, a test of rings bridged or a cage", () => {
     expect(declarationsIn("export function ringThrough(g, a) {}\nconst x = 1;\n", CONCEPTS.rings)).toEqual([{ name: "ringThrough", line: 1 }]);
     expect(declarationsIn("const METALS = new Set([]);\n", CONCEPTS.metals)).toEqual([{ name: "METALS", line: 1 }]);
     expect(declarationsIn("function parity(p: number[]) {}\n", CONCEPTS.parity)).toEqual([{ name: "parity", line: 1 }]);
@@ -218,6 +220,10 @@ describe("the ratchet's own reading, so that it bites", () => {
     expect(declarationsIn("const isAlphaCarbon = (mol, c) => true;\nfunction residueRunsDrawn() {}\n", CONCEPTS.residues)).toEqual([{ name: "isAlphaCarbon", line: 1 }]);
     expect(declarationsIn("function lineCentres(atoms, bonds) {}\nconst openInside = 1;\n", CONCEPTS["open places"])).toEqual([{ name: "lineCentres", line: 1 }]);
     expect(declarationsIn("function metalBoundValences(model) {}\nconst statedValencesSeen = 1;\n", CONCEPTS["stated valence"])).toEqual([{ name: "metalBoundValences", line: 1 }]);
+    expect(declarationsIn("function bridgedRings(rings) {}\nconst isCaged = 1;\nexport const CAGE_MOST_ATOMS = 16;\n", CONCEPTS.cages)).toEqual([
+      { name: "bridgedRings", line: 1 },
+      { name: "CAGE_MOST_ATOMS", line: 3 },
+    ]);
   });
 
   it("leaves a use, a local and an import alone: only a declaration counts", () => {

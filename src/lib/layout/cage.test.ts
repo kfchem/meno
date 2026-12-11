@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { axialOut, cageCore, drawnAsChairOrBoat, flatCost, isCage, keepsConfigurations, projectCage, putBackTurned, solidOf, type Vec3 } from "./cage";
+import { axialOut, drawnAsChairOrBoat, flatCost, keepsConfigurations, projectCage, putBackTurned, solidOf, type Vec3 } from "./cage";
+import { cageCore, isCage } from "../chem/perception/cages";
 import { readSmiles } from "../chem/smiles";
 import { kekuleOrders } from "../chem/kekulize";
 import { implicitHydrogens } from "../chem/molecule";

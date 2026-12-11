@@ -21,6 +21,7 @@ import { type Point } from "./geometry";
 import type { RingDouble } from "./macrocycle";
 import { evenedOutline, latticeOutlines, oddOutlines, rerank, rotationOrder, symmetricOutlines, turnsOutline, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { isMetal, type Molecule } from "./perceive";
+import { sharesThreeAtoms } from "../chem/perception/rings";
 import { atomClasses, ringKey, ringRank } from "./ranks";
 
 export type RingClass = "peptide" | "crown" | "macrolide" | "other";
@@ -339,7 +340,7 @@ export function drawnByClass(mol: Molecule, ring: readonly number[], rings: read
   if (ringClass(mol, ring) !== "peptide") return false;
   const inRing = new Set(ring);
   const same = (r: readonly number[]) => r.length === ring.length && r.every((a) => inRing.has(a));
-  return !rings.some((r) => r.length >= 9 && !same(r) && r.filter((a) => inRing.has(a)).length >= 3);
+  return !rings.some((r) => r.length >= 9 && !same(r) && sharesThreeAtoms(r, ring));
 }
 
 /**
@@ -374,11 +375,10 @@ export function acrossOf(mol: Molecule, rings: readonly (readonly number[])[]): 
   const large = rings.filter((r) => r.length >= 9);
   if (large.length !== 2) return null;
   const [p, q] = large;
-  const inP = new Set(p);
+  if (!sharesThreeAtoms(p, q)) return null;
+  if (rings.some((r) => r !== p && r !== q && (sharesThreeAtoms(r, p) || sharesThreeAtoms(r, q)))) return null;
   const inQ = new Set(q);
   const shared = p.filter((a) => inQ.has(a));
-  if (shared.length < 3) return null;
-  if (rings.some((r) => r !== p && r !== q && (r.filter((a) => inP.has(a)).length >= 3 || r.filter((a) => inQ.has(a)).length >= 3))) return null;
   const sharedSet = new Set(shared);
   // (the shared atoms one run along each ring: its first and last atom are where the paths part)
   const runOf = (r: readonly number[]): number[] | null => {

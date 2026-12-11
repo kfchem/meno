@@ -13,7 +13,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import type { Relation } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
 import type { LinkPatch, PushPatch } from "../utils/relations";
-import type { CyclePatch, ImportedScheme, MarkOf, MarkPlaces, Relayout, WorkspaceDocument, WrittenAsLabel } from "../document";
+import type { CyclePatch, ImportedScheme, MarkOf, MarkPlaces, Relayout, StructureEdit, WorkspaceDocument, WrittenAsLabel } from "../document";
 import type { SetHolds, SetKind, StepKind } from "../workflow/kinds";
 import type { OptionValues } from "../../../../lib/options";
 import type { Bound } from "../../../../lib/boundOptions";
@@ -2388,6 +2388,11 @@ export type EditorState = {
    * `deleteDrawn`): one step. Whether it deleted any.
    */
   deleteNamed: (parts: { atoms?: Iterable<number>; bonds?: Iterable<number>; arrows?: Iterable<number>; pluses?: Iterable<number>; captions?: Iterable<number> }) => boolean;
+  /**
+   * A structure made as `edit` gives it, whole - its atoms kept by their ids where it keeps them, the rest new, an atom left out gone with
+   * each relation an end of which went (document `structureRewritten`): a conversation's `rewrite`, one step. Whether it changed anything.
+   */
+  rewriteStructure: (edit: StructureEdit) => boolean;
   /** Before a turn of the selection: the depth worked out for a ring in perspective drawn with none stored on its atoms, in the turn's own step (chem/depthHeld), so that the turn keeps the compound. */
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => void;
   /** The selection deleted, as one undo step. */

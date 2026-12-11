@@ -26,6 +26,7 @@ import { isMetal, key, METAL_BOND, orderOf, squarePlanarMetal, straightThrough, 
 import { valencesAt } from "../chem/molecule";
 import { arrangementOpen } from "../chem/identity";
 import { isMacrocycle, MACROCYCLE } from "./ringSystem";
+import { bridgedRings } from "../chem/perception/cages";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { backboneOnward, residueRuns } from "../chem/perception/residues";
 
@@ -512,7 +513,7 @@ function leanAway(mol: Molecule, pos: Grown, a: number, taken: readonly number[]
   // (not in a bridged system laid flat, its gaps where a bridge was pressed
   // into the page - tetrodotoxin's)
   const rings = mol.systems[mol.systemOf[a]].rings.map((r) => mol.rings[r]);
-  if (rings.some((r, i) => rings.slice(i + 1).some((q) => q.filter((v) => r.includes(v)).length >= 3))) return slots;
+  if (bridgedRings(rings)) return slots;
   // (an atom across a narrow gap: bonded with `a` to one atom, the two
   // bonds under 45 degrees apart)
   const near: Point[] = [];

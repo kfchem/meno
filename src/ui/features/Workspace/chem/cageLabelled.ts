@@ -6,7 +6,7 @@
  */
 import { cipLabels } from "../../../../lib/chem/cip";
 import type { IdentityInput } from "../../../../lib/chem/identity";
-import { cageAtoms } from "../../../../lib/chem/perception/stereo/units";
+import { cageAtoms } from "../../../../lib/chem/perception/cages";
 
 export function cageLabelled(input: IdentityInput): string {
   const asked = [...cageAtoms(input)].filter((i) => input.atoms[i].tetra).sort((p, q) => p - q);

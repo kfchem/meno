@@ -53,6 +53,7 @@ import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { pushShapes } from "../utils/pushes";
 import { drawnHydrogenEnds, linkShapes } from "../utils/links";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
+import { mappedSmiles } from "./mapped";
 
 /** A tool's answer: what it found, or why not, in plain words. */
 export type ToolAnswer = { ok: true; value: unknown } | { ok: false; why: string };
@@ -162,6 +163,7 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
   return {
     ref: refText({ structure: id }),
     smiles: written.smiles,
+    mappedSmiles: mappedSmiles(drawn),
     smilesOrder: written.order.map(atom),
     atoms: drawn.atoms.map((a) => {
       // (an atom holding a group says so: a Pr typed is propyl's label, not praseodymium - chem/drawing `readAs`)

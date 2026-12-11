@@ -16,6 +16,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { planArrow, planPlus, planStep, planStructure, planText } from "./change";
 import { planWords } from "./marks";
+import { planRewrite } from "./rewrite";
 import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
@@ -249,6 +250,13 @@ const CASES: readonly Case[] = [
     touches: PYRIDINE,
   },
   {
+    entry: "change rewrite",
+    args: () => ({ command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" }),
+    outside: () => ({ command: "rewrite", id: "structure:31", smiles: "[CH3:31][CH2:32][O:33]C(C)=O" }),
+    // (no gesture makes it: the page's own call the rewrite plans, made by the person's hand)
+    person: (s, p) => void s.rewriteStructure(planned(planRewrite(p.doc.getState(), p.scope(), { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" })).edit),
+  },
+  {
     entry: "change number",
     marked: true,
     args: (p) => ({ command: "number", id: `arrow:${p.marks.arrow}` }),
@@ -300,7 +308,7 @@ describe("the one table of commands, swept", () => {
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
     expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "number"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "number"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
@@ -402,7 +410,7 @@ describe("the one table of commands, swept", () => {
       [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "number"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],

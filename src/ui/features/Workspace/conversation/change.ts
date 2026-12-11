@@ -78,6 +78,7 @@ export type PageCalls = Pick<
   | "numberCompounds"
   | "colourTogether"
   | "colourParts"
+  | "rewriteStructure"
 >;
 
 const MARGIN = 1.5;
