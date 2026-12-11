@@ -2,7 +2,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { marksOf, stylesOf, wordsSet } from "../../../../lib/chem/captions";
 import { labelSetOf } from "../../../../lib/chem/layout2d";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
-import { compoundsInReadingOrder, stepNumbered, stepSides } from "../../../../lib/chem/reactionScheme";
+import { compoundNumberTyped, compoundsInReadingOrder, stepNumbered, stepSides } from "../../../../lib/chem/reactionScheme";
 import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../../lib/chem/style";
 import { partOf } from "../chem/cleanUp";
 import { identityOfDrawn, labelsDrawnOut } from "../chem/identityOf";
@@ -18,7 +18,9 @@ import { drawnStructureBox } from "./tiedCaptions";
  * step's is read from where they lie, each time (lib/chem/reactionScheme
  * `stepSides`); nothing is kept on an arrow. The numbers are written once,
  * as asked, and never kept in step: asked again, the numbers written before
- * are written anew where they stand.
+ * are written anew where they stand. A scheme is numbered from the number
+ * asked (`from`): 5 gives 5, 6, 7; what it was numbered from is read again
+ * off its numbers (`numberedFrom`), never kept elsewhere.
  */
 
 type Page = { model: Model; arrows: readonly Arrow[]; pluses: readonly Plus[]; captions?: readonly Caption[]; style?: StyleChoice };
@@ -61,15 +63,33 @@ export function schemeArrows(page: Page, arrow: number, selected: ReadonlySet<nu
 }
 
 /**
+ * The number the scheme of the arrows `arrows` (by id) is numbered from, as
+ * its numbers read now: the lowest whole number among the numbers under its
+ * compounds (`Caption.number`) - 5 where they are 5, 6, 7, and still 5 with
+ * a compound added before them, as yet without one; 1 where it has none.
+ * What its first number was is read off the page each time it is asked,
+ * as its compounds are: nothing is kept on an arrow.
+ */
+export function numberedFrom(page: Page, arrows: readonly number[]): number {
+  const mine = new Set(page.arrows.filter((a) => arrows.includes(a.id) && stepNumbered(a)).flatMap((a) => Object.values(sidesOf(page, a)).flat(2)));
+  const whole = (page.captions ?? []).flatMap((c) => {
+    const n = c.number && c.of && "atom" in c.of && mine.has(c.of.atom) ? compoundNumberTyped(c.text) : null;
+    return n == null ? [] : [n];
+  });
+  return whole.length ? Math.min(...whole) : 1;
+}
+
+/**
  * The compounds of the scheme of the arrows `arrows` (by id), each a
  * structure drawn - its atoms' ids, a salt drawn as its ions one - with its
- * number: 1, 2, 3 in reading order (lib/chem/reactionScheme
- * `compoundsInReadingOrder`). A compound drawn twice - the same identity,
- * as *Duplicates* reads it (chem/identityOf) - has one number under both;
+ * number: `from` and on in reading order - 1, 2, 3 from 1, 5, 6, 7 from 5
+ * (lib/chem/reactionScheme `compoundsInReadingOrder`). A compound drawn
+ * twice - the same identity, as *Duplicates* reads it (chem/identityOf) -
+ * has one number under both;
  * a drawing whose identity is not worked out in full is a compound of its
  * own. In the order of their numbers.
  */
-export function compoundNumbers(page: Page, arrows: readonly number[]): { ids: number[]; number: number }[] {
+export function compoundNumbers(page: Page, arrows: readonly number[], from = 1): { ids: number[]; number: number }[] {
   const steps = page.arrows.filter((a) => arrows.includes(a.id) && stepNumbered(a)).map((a) => ({ at: { x: a.x, y: a.y }, ...sidesOf(page, a) }));
   const drawings = new Map<string, number[]>();
   const keyOf = new Map<string, string>();
@@ -88,7 +108,7 @@ export function compoundNumbers(page: Page, arrows: readonly number[]): { ids: n
     steps.map((s) => ({ at: s.at, reactants: s.reactants.map(key), products: s.products.map(key) })),
     ROW,
   );
-  const numberOf = new Map(order.map((k, i) => [k, i + 1]));
+  const numberOf = new Map(order.map((k, i) => [k, from + i]));
   return [...drawings.entries()].map(([drawn, ids]) => ({ ids, number: numberOf.get(keyOf.get(drawn)!)! })).sort((p, q) => p.number - q.number);
 }
 
@@ -120,16 +140,16 @@ function anchorOf(model: Model, ids: readonly number[]): number {
 
 /**
  * `doc` with the compounds of the scheme of the arrows `arrows` numbered
- * (`compoundNumbers`): a structure with its number already - words marked
- * as its number - has it written anew where it stands, its letters set as
- * its first was; one without has new words, bold, as a compound's number
- * is set, centred under its drawn box a line's height below it, as *Add
- * text* puts them - under its own words where those stand below it - that
- * belong to it and are marked as its number. Words typed under a structure
+ * from `from` (`compoundNumbers`): a structure with its number already -
+ * words marked as its number - has it written anew where it stands, its
+ * letters set as its first was; one without has new words, bold, as a
+ * compound's number is set, centred under its drawn box a line's height
+ * below it, as *Add text* puts them - under its own words where those
+ * stand below it - that belong to it and are marked as its number. Words typed under a structure
  * are left as they are. `doc` itself where nothing changes.
  */
-export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, arrows: readonly number[]): D {
-  const numbered = compoundNumbers(doc, arrows);
+export function compoundsNumbered<D extends Page & { captions?: Caption[]; nextCaptionId?: number }>(doc: D, arrows: readonly number[], from = 1): D {
+  const numbered = compoundNumbers(doc, arrows, from);
   if (!numbered.length) return doc;
   const opts = editorLayoutOptions(styleOf(doc.style ?? DEFAULT_STYLE_CHOICE));
   const set = labelSetOf(opts);

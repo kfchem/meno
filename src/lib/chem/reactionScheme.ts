@@ -327,6 +327,19 @@ export function compoundsInReadingOrder<K>(steps: readonly NumberedStep<K>[], ro
 }
 
 /**
+ * A compound's number as typed, or as it stands under a compound - a scheme
+ * numbered from 5, or what it was numbered from read back off its numbers:
+ * a whole number, 1 or more, in digits alone (spaces round them aside);
+ * null for anything else - 0, 2.5, 5a, -3.
+ */
+export function compoundNumberTyped(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 && Number.isSafeInteger(n) ? n : null;
+}
+
+/**
  * Whether the compounds on an arrow's sides are numbered as compounds of
  * a scheme: not where it joins resonance forms of one species (two heads,
  * not an equilibrium), nor where it is a line with no head, which says no

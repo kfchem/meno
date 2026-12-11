@@ -1933,11 +1933,12 @@ export type EditorState = {
   /** The words `id` made free of the structure they belong to: free words, where they are - one step. */
   freeCaption: (id: number) => void;
   /**
-   * The compounds of the scheme of the arrows `arrows` numbered 1, 2, 3 in
-   * reading order, each number words under its structure belonging to it
-   * (utils/compoundNumbers) - one step; nothing where there is none.
+   * The compounds of the scheme of the arrows `arrows` numbered in reading
+   * order from `from` - 1, 2, 3 from 1 (unset), 5, 6, 7 from 5 - each number
+   * words under its structure belonging to it (utils/compoundNumbers) - one
+   * step; nothing where there is none.
    */
-  numberCompounds: (arrows: readonly number[]) => void;
+  numberCompounds: (arrows: readonly number[], from?: number) => void;
   /** All the letters of the words `ids` in a colour, or (null) in none of their own - a gesture's changes one step. */
   colourWords: (ids: number[], color: string | null, gesture?: string) => void;
   /** All the letters of the words `ids` set bold, in italics, raised or lowered - or, every one of them so already, not. */
