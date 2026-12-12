@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptManifest, CONTRACTS, folded, holdsMark, markAt, xyzStepsFile } from "./manifest";
+import { acceptManifest, CONTRACTS, folded, holdsMark, markAt, newerOf, xyzStepsFile } from "./manifest";
 import { MANIFESTS } from "./known";
 
 const good = {
@@ -233,6 +233,30 @@ describe("a plugin's manifest", () => {
     // (how many to try is Meno's - the role says its search takes a number, and Meno sends it - the rest the plugin's)
     expect(sketchkit.roles.find((r) => r.role === "conformers")?.options.map((o) => o.id)).toEqual(["field", "iters", "seed"]);
     expect(sketchkit.roles.find((r) => r.role === "conformers")?.tries).toBe(true);
+  });
+
+  it("takes the outside entrance only as all a plugin does, naming no hosts - otherwise the plugin is none, never taken for the rest", () => {
+    const entrance = { ...good, reads: [], kinds: [], roles: [{ role: "outside-entrance" }] };
+    expect(acceptManifest(entrance)?.roles).toEqual([{ role: "outside-entrance", programs: [], options: [] }]);
+    // (a role Meno knows: not said to be for a newer Meno)
+    expect(newerOf(entrance)).toBeNull();
+    // (hosts named - any, none of them good, or an empty list: it goes out nowhere)
+    for (const hosts of [["api.example.com"], [], "api.example.com", null]) expect(acceptManifest({ ...entrance, roles: [{ role: "outside-entrance", hosts }] }), JSON.stringify(hosts)).toBeNull();
+    // (a second role, before or after it - one that names hosts, or not; or the same role twice)
+    for (const roles of [
+      [{ role: "outside-entrance" }, { role: "smiles" }],
+      [{ role: "checks" }, { role: "outside-entrance" }],
+      [{ role: "outside-entrance" }, { role: "language-model", hosts: ["api.example.com"] }],
+      [{ role: "outside-entrance" }, { role: "outside-entrance" }],
+      [{ role: "outside-entrance" }, { role: "Not A Role" }],
+    ])
+      expect(acceptManifest({ ...entrance, roles }), JSON.stringify(roles)).toBeNull();
+    // (a step, or a file read or written)
+    expect(acceptManifest({ ...entrance, steps: [{ kinds: ["optimise"] }] })).toBeNull();
+    expect(acceptManifest({ ...entrance, reads: ["orbitron"], kinds: good.kinds })).toBeNull();
+    expect(acceptManifest({ ...entrance, writes: [{ kind: "bondorb-47" }], kinds: good.kinds })).toBeNull();
+    // (an empty list of each is nothing more)
+    expect(acceptManifest({ ...entrance, steps: [], reads: [], writes: [] })?.roles.map((r) => r.role)).toEqual(["outside-entrance"]);
   });
 
   it("fills kinds of step: several in one with what they share, each Meno's and once, its programs by name - never a path - its options as data", () => {

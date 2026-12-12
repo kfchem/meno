@@ -17,6 +17,12 @@ export type Role = {
   unsure?: true;
   /** Whether a plugin that fills it names, as data, the hosts it talks to (`RoleDecl.hosts`): its only way out, through Meno's network gate, and what the consent names. A plugin fills at most one such role (lib/plugins/manifest `acceptManifest`): what its worker goes out for is never in doubt. */
   hosts?: true;
+  /**
+   * Whether a plugin that fills it fills nothing else - no other role, no step, no file read or written - and names no hosts, or it
+   * is none (lib/plugins/manifest `acceptManifest`): one worker serves all of a plugin's roles, so its worker is handed that role's
+   * requests alone, and goes out nowhere.
+   */
+  alone?: true;
 };
 
 export const ROLES = {
@@ -30,6 +36,12 @@ export const ROLES = {
   render: { name: "Pictures and films of molecules in 3D, rendered", where: "molecules3d", options: true },
   "language-model": { name: "Talking with a model, in a conversation", where: "conversations", options: true, hosts: true },
   names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true },
+  /**
+   * The outside entrance (docs/CONVERSATIONS.md, *Connections*): its worker listens, on the person's click, for one conversation, and
+   * hands each call a program outside Meno makes on to core, which answers it as it answers a model's (docs/PLUGINS.md, *The
+   * contract*: `listen` and its events).
+   */
+  "outside-entrance": { name: "A program outside Meno, connecting to a conversation", where: "conversations", alone: true },
 } as const satisfies Record<string, Role>;
 
 export type RoleId = keyof typeof ROLES;

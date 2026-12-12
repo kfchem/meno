@@ -32,6 +32,25 @@ export type ChemRequests = {
    * gave (Workspace/chem/nameLookup `foundOf`).
    */
   find_name: { args: { name: string; most: number }; result: unknown };
+  /**
+   * The outside entrance's (docs/PLUGINS.md, *The contract*; docs/CONVERSATIONS.md, *Connections*): listen for one conversation -
+   * `key`, a whole number core makes for this listening; `at`, the local socket's path (the named pipe's name, on Windows) the
+   * backend made; `tools`, exactly what `converse` is sent; `about`, one line saying what the conversation's frame is. Answered at
+   * once, listening, so that nothing waits behind it in the worker's queue: what the program then asks comes as events
+   * (`EntranceEvent`), each answered by a short request of its own.
+   */
+  listen: { args: { key: number; at: string; tools: readonly OfferedTool[]; about: string }; result: unknown };
+  /** The tools of a listening changed - a right switched: the worker tells the program its list changed. */
+  tools: { args: { key: number; tools: readonly OfferedTool[] }; result: unknown };
+  /** Meno's verdict on a program's connection (`open`): whether it is taken; not ok, the worker closes that connection. */
+  opened: { args: { key: number; conn: number; ok: boolean }; result: unknown };
+  /**
+   * One call's answer (`call`), as a model's call is answered: `ok` false, a refusal in Meno's words, which the worker gives the
+   * program as a tool's result marked an error - never as a failure of the protocol. `picture`, as `look`'s is given a model.
+   */
+  answered: { args: { key: number; conn: number; n: number; ok: boolean; answer: unknown; picture?: { type: "image/png"; data: string; width: number; height: number } }; result: unknown };
+  /** Stop listening: the worker closes the socket and its connection. */
+  unlisten: { args: { key: number }; result: unknown };
   to_smiles: { args: { molblock: string }; result: { smiles: string } };
   /** A reaction, as an RXN file holds it, as a reaction SMILES: "reactants>agents>products". */
   rxn_to_smiles: { args: { rxnblock: string }; result: { smiles: string } };
@@ -128,6 +147,21 @@ export type ChemRequests = {
   /** A molecule in 3D, its bond orders known, given the hydrogens its file leaves out (placed by geometry): its atoms in their order, the hydrogens after. */
   add_hydrogens: { args: { molblock: string; hydrogens?: number[] }; result: { molblock: string } };
 };
+
+/** A tool as a conversation is offered it - its name, what it does, the form of its arguments - and as `listen` passes it on. */
+export type OfferedTool = { name: string; does: string; takes: unknown };
+
+/**
+ * What the worker of a plugin filling the outside entrance says unasked, besides that it is ready - each for one listening, by its
+ * `key`, and one program's connection to it, `conn` (lib/plugins/process `onEntranceEvent`):
+ * - `open`: a program connected, answered by Meno's verdict on it (`opened`);
+ * - `call`: one tool call, the `n`th of that connection - the next only once this one is `answered`;
+ * - `closed`: the program went away.
+ */
+export type EntranceEvent =
+  | { event: "open"; key: number; conn: number }
+  | { event: "call"; key: number; conn: number; n: number; tool: string; args?: Record<string, unknown> }
+  | { event: "closed"; key: number; conn: number };
 
 /**
  * The structure drawn in a picture, as the plugin that reads pictures reads
@@ -335,6 +369,8 @@ export class ChemClient {
       markReady(this.version);
       return;
     }
+    // (a line no request of this client's waits for: dropped - an event of the outside entrance's is heard where the worker's lines
+    //  are read, by what listens under its key alone: lib/plugins/process `onEntranceEvent`)
     const p = typeof m.id === "number" ? this.pending.get(m.id) : undefined;
     if (!p) return;
     // (a part of its answer as it comes - its words so far, said on: heard, and the answer waited for again from now; one not
