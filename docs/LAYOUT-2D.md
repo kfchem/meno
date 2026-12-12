@@ -838,6 +838,12 @@ they hang from.
   piece of a plain group bond either side of a break shorter than 0.2 of
   a bond. Where no view of the system gives every ring a form and every
   centre a way to be shown, the system is drawn as before at once.
+  In the app, where the drawing by the forms has a fault, the drawing as
+  before is made both ways at once - by the rules on the drawing's
+  worker, by today's choices on a worker beside it, begun as soon as the
+  fault is found (`chem/layOut.ts` `layOut`; `layout2DFirst`,
+  `laidOutWithoutForms`, `layout2DAfterForms`): the same drawing as one
+  worker makes, without the wait for the second.
 
   How far it reaches: the bridged systems of aconitine's skeleton -
   aconitine, mesaconitine, hypaconitine and jesaconitine are drawn so, the

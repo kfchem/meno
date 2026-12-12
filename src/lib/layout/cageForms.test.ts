@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layout2D, layout2DWithoutForms, type Layout2D } from "./engine";
+import { forgetLaidOut, laidOutWithoutForms, layout2D, layout2DAfterForms, layout2DFirst, layout2DWithoutForms, type Layout2D } from "./engine";
 import { groupDepths, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { misreadCentres } from "./readBack";
 import { fromSmiles } from "./testdata/fromSmiles";
@@ -215,6 +215,39 @@ describe("a bridged ring system the forms do not draw, or draw with a fault", ()
     it(`is laid out exactly as with that rule left out: ${name}`, { timeout: 60_000 }, () => {
       const input = fromSmiles(named(name));
       expect(layout2D(input)).toEqual(layout2DWithoutForms(input));
+    });
+  }
+});
+
+describe("the three layouts layout2D may take, made apart", () => {
+  // (as the app's workers make them at once (chem/layOut.ts): with the forms; and without them, by the rules and by today's choices - each
+  //  with nothing kept from the others - put together, the drawing layout2D makes alone. Tetrodotoxin and aconitine with nothing given
+  //  of its configuration have a fault by their forms; aconitine as given none; camphor is a lone cage, which the forms never draw)
+  const cases = [
+    ["Tetrodotoxin", named("Tetrodotoxin"), true],
+    ["Aconitine, nothing given", ACONITINE.replace(/@+/g, ""), true],
+    ["Aconitine", ACONITINE, false],
+    ["Camphor", named("Camphor"), false],
+  ] as const;
+  for (const [name, smiles, faulted] of cases) {
+    it(name, { timeout: 120_000 }, () => {
+      const input = fromSmiles(smiles);
+      const apart = <T>(f: () => T): T => {
+        forgetLaidOut();
+        return f();
+      };
+      const whole = apart(() => layout2D(input));
+      const first = apart(() => layout2DFirst(input));
+      expect(first === null).toBe(faulted);
+      if (!faulted) {
+        expect(first).toEqual(whole);
+        return;
+      }
+      const fresh = apart(() => laidOutWithoutForms(input, true));
+      const today = apart(() => laidOutWithoutForms(input, false)).laid;
+      expect(apart(() => layout2DAfterForms(input, fresh, fresh.engaged ? today : null))).toEqual(whole);
+      // (and with today's given whether or not the rules took part: used only where they did)
+      expect(apart(() => layout2DAfterForms(input, fresh, today))).toEqual(whole);
     });
   }
 });
