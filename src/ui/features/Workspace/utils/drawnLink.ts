@@ -3,7 +3,7 @@ import { readStereo } from "../../../../lib/layout/drawn";
 import { drawingOf } from "../chem/drawing";
 import { keepsAny, statedOf } from "../configuration/kept";
 import { identityInputOf } from "../chem/identityOf";
-import { unitsOf } from "../../../../lib/chem/identity";
+import { unitsOf, type GivenPlace, type IdentityInput } from "../../../../lib/chem/identity";
 import type { Model, Molecule3D } from "../store/types";
 
 type Atom = Model["atoms"][number];
@@ -122,6 +122,41 @@ function configurationsOf(model: Model, of: ReadonlySet<number>): { said: string
 /** Each drawing's configurations read (`configurationsOf`), by the atoms asked of. */
 const configurations = new WeakMap<Model, Map<string, { said: string[]; wedges: Set<number> }>>();
 
+/**
+ * Which configurations given in a structure's identity input set something (lib/chem/identity `unitsOf`), each answer kept by
+ * the input's content - the structure, not where it lies - as chem/identityOff keeps identities. Every edit of the page is a
+ * drawing of its own, so `configurationsOf` reads again each structure a set holds or a molecule in 3D was made from, at each
+ * step of a drag or a turn; the answers, a writing of the whole structure for each configuration, are most of what that reading
+ * costs (paclitaxel turned in a set: some 60 ms a step against 8 without them, measured), and a structure moved or turned whole
+ * asks the same of them.
+ */
+function unitsKnown(input: IdentityInput): (place: GivenPlace) => boolean {
+  const key = JSON.stringify(input);
+  let answers = unitsAnswered.get(key);
+  if (!answers) {
+    if (unitsAnswered.size >= UNITS_KEPT) unitsAnswered.clear();
+    answers = new Map();
+    unitsAnswered.set(key, answers);
+  }
+  const kept = answers;
+  let sets: ((place: GivenPlace) => boolean) | null = null;
+  return (place) => {
+    const at = `${place.kind} ${place.at}`;
+    let known = kept.get(at);
+    if (known == null) {
+      sets ??= unitsOf(input);
+      known = sets(place);
+      kept.set(at, known);
+    }
+    return known;
+  };
+}
+
+/** The answers `unitsKnown` keeps, by the identity input's content, then by the place asked of. */
+const unitsAnswered = new Map<string, Map<string, boolean>>();
+/** How many structures' answers are kept; past them, all are let go and asked again as needed. */
+const UNITS_KEPT = 512;
+
 function configurationsRead(model: Model, of: ReadonlySet<number>): { said: string[]; wedges: Set<number> } {
   const atoms = model.atoms.filter((a) => of.has(a.id));
   const bonds = model.bonds.filter((b) => of.has(b.a) && of.has(b.b) && !b.hydrogen);
@@ -151,7 +186,7 @@ function configurationsRead(model: Model, of: ReadonlySet<number>): { said: stri
   // (a configuration that sets nothing - a wedge at an isopropyl's CH - states nothing: turned over, identity writes the same
   //  structure (lib/chem/identity `unitsOf`); its input holds the same configurations as `read`, by the same places)
   const { input, bondAt } = identityInputOf(part);
-  const sets = unitsOf(input);
+  const sets = unitsKnown(input);
   const out: string[] = [];
   for (const [c, t] of read.tetra) {
     if (!sets({ kind: "centre", at: c })) continue;
