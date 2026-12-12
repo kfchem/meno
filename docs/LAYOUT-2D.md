@@ -442,9 +442,10 @@ they hang from.
   through its benzenes), are not read so.
 - **Cages**: a system whose rings are all bridged, each sharing three atoms
   or more with another (norbornane, camphor, tropane, quinuclidine,
-  adamantane), or a polyhedron (cubane), is drawn in perspective, as the
-  solid it is. Whether two rings are bridged (`sharesThreeAtoms` in
-  `src/lib/chem/perception/rings.ts`), whether rings are bridged as a set,
+  adamantane), or a polyhedron (cubane: drawn from its own faces, below),
+  is drawn in perspective, as the solid it is. Whether two rings are
+  bridged (`sharesThreeAtoms` in `src/lib/chem/perception/rings.ts`),
+  whether rings are bridged as a set,
   whether a system is a cage, and which part of one is its cage core
   (`bridgedRings`, `isCage`, `cageCore` in
   `src/lib/chem/perception/cages.ts`, read from every smallest set of the
@@ -580,6 +581,47 @@ they hang from.
   from too. A bond axial to any chair or boat of the solid is drawn along
   that ring's upright as laid - straight up or down where the ring stands
   as the template does - up or down as the solid has it.
+- **A polyhedron**: a cage whose rings close on themselves, every bond in
+  two faces (schlegel.ts `closedFaces`) - cubane, prismane,
+  tetrahedrane, pentaprismane, dodecahedrane - is drawn from its own
+  faces (`cage.ts`: `idealPolyhedron`, `faceViews`), not on a
+  six-membered cycle traced through it, which is no face of it: cubane
+  came out a squashed chair of such a cycle, and dodecahedrane, too large
+  for a cage and too small for a closed surface, had no drawing. Its ideal
+  solid is found first: every face a regular polygon with sides one bond
+  long - each two corners of a face as far apart as in that polygon,
+  eased there from the solid its bonds give - and kept only where it
+  comes out convex, each face flat and every other atom inside it; it is
+  taken the way round its stereocentres say. It is seen straight through,
+  not in perspective, so that edges parallel in the solid are parallel in
+  the drawing and one length (to a millionth): nearly face-on to one of
+  its smallest faces, set on one of that face's edges, turned 30 degrees
+  across, seen from the right, and 22 degrees up, seen from above. Cubane
+  seen so has its front square nearly square on, the back square up and
+  to the right behind it, every edge at 168, 33 or 90 degrees in the
+  page. A
+  view is clear where no atom is within 0.6 of a bond of another (0.45
+  where one is well behind the other), none within 0.3 of a bond on a
+  bond, no bond under 0.55 long, and no two bonds cross with neither
+  behind. Where no smallest face is clear seen so, a larger face is
+  tried (hexaprismane, from a hexagon); then each face straight on from
+  22 degrees up, smallest first (prismane and pentaprismane: standing, a
+  square in front, neither end clear seen either way); then straight on
+  from 0 to 45 degrees up, the clearest kept
+  (dodecahedrane: face-on to a pentagon, 12.5 degrees up). Where even
+  the clearest leaves an atom within 0.3 of a bond of another
+  (octaprismane, an edge always along another seen straight on) it is
+  drawn as any other cage. Of the faces and edges seen the way chosen,
+  those whose bonds out come out clearest of it are drawn, and each bond
+  out goes the way the solid points it, straight out from its corner
+  (methylcubane's methyl; the 1,4-diacid's carboxyls, at the two ends of
+  a body diagonal). A polyhedron is always seen from the right: it has no
+  other side for a drawing set down mirrored. Its edges are plain, none
+  bold, and a bond passing behind another is broken there as any cage's.
+  Up to twenty atoms (`WHOLE_SOLID_MOST_ATOMS`), no face of more than
+  eight (`CAGE_MOST_RING`), no metal in it. A molecule near a regular
+  polyhedron is one IUPAC finds suited to a drawing in perspective
+  (Brecher 2008, GR-3.3.4).
 - **A closed surface**: a ring system of more than twenty atoms that
   closes on itself as a polyhedron does - C60, C70, a larger fullerene -
   is drawn as its Schlegel diagram (`schlegel.ts`): seen through one face,
@@ -601,8 +643,9 @@ they hang from.
   of its smallest sets of rings to choose among (`ringSets.ts`): seen
   through a face, they are alike. Before, C60 came out tangled - fifteen
   bonds crossing - after seconds. One of twenty atoms or fewer
-  (`WHOLE_SOLID_MOST_ATOMS`: cubane, dodecahedrane) is laid out as before,
-  a cage or flat.
+  (`WHOLE_SOLID_MOST_ATOMS`: cubane, dodecahedrane) is a polyhedron,
+  above, where it is seen some way clear; otherwise laid out as before, a
+  cage or flat.
 - **A system that will not lie flat** (2026-10-11, from natural products
   outside the benchmark): where every flat drawing of it has a fault - an
   atom on another or on a bond, a bond crossing one not behind it, or an

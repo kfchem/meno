@@ -19,17 +19,25 @@
  * sits on a bond, the fewest bonds cross, and the bonds come out most
  * nearly one length.
  *
+ * A polyhedron - cubane, prismane, dodecahedrane: every atom in two rings
+ * of a closed surface - is drawn from its own faces instead: as the ideal
+ * solid, each face a regular polygon (`idealPolyhedron`), seen straight
+ * through, nearly face-on to one of its smallest faces, a little from the
+ * right and from above (`faceViews`), so that edges parallel in the solid
+ * are parallel in the drawing and one length.
+ *
  * Whether a ring system is a cage, and which part of one is its cage core,
  * is the perception core's answer (lib/chem/perception/cages `isCage`,
  * `cageCore`), which the engine asks: this file draws one.
  */
 import { centroid, segmentsCross, splitOutside, type Point } from "./geometry";
 import { ringShape } from "./conformation";
-import { orderOf, type Molecule, type RingSystem } from "./perceive";
-import { byStructure } from "./ranks";
+import { isMetal, orderOf, type Molecule, type RingSystem } from "./perceive";
+import { atomClasses, byStructure } from "./ranks";
+import { closedFaces } from "./schlegel";
 import { freeCorners } from "../chem/perception/stereo/senses";
 import { SHARED_WITH_A_DOUBLE_BOND } from "../chem/perception/stereo/lonePairs";
-import { smallestSets } from "../chem/perception/cages";
+import { CAGE_MOST_RING, smallestSets, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { parity, volumeSign } from "../chem/perception/stereo/geometry";
 import type { FormsInfo } from "./cageForms";
 
@@ -638,13 +646,16 @@ export function bondsWithin(mol: Molecule, index: Map<number, number>): [number,
  * Every textbook view of a cage as good as its best, from either side
  * (`projectCage`'s ranks are one hand's): a cage alike from several sides
  * offers them all, to choose among by what is fused to it and hangs from
- * it. Empty where the cage is not drawn by the template.
+ * it. Empty where the cage is not drawn by the template. A polyhedron's,
+ * its views as good as its best as its ideal solid (`faceViews`).
  */
 export function tiedViews(mol: Molecule, given: RingSystem): CageView[] {
   const sys = inStructureOrder(mol, given);
   const atoms = sys.atoms;
   const index = new Map(atoms.map((a, i) => [a, i]));
   const bonds = bondsWithin(mol, index);
+  const ideal = idealPolyhedron(mol, sys);
+  if (ideal) return alikeAsBest(faceViews(mol, sys, ideal, index, bonds));
   const X = embed(mol, atoms);
   if (twinChairs(mol, sys, X, index, bonds)) return [];
   const tied: CageView[] = [];
@@ -659,6 +670,10 @@ export function projectCage(mol: Molecule, given: RingSystem, rank = 0): CageVie
   const atoms = sys.atoms;
   const index = new Map(atoms.map((a, i) => [a, i]));
   const bonds = bondsWithin(mol, index);
+
+  // a polyhedron - cubane, prismane, dodecahedrane - as its ideal solid, seen nearly face-on to a face
+  const ideal = idealPolyhedron(mol, sys);
+  if (ideal) return faceViews(mol, sys, ideal, index, bonds)[rank] ?? null;
   const X = embed(mol, atoms);
 
   // a bicyclo[3.3.1] cage as 9-BBN is drawn: its two chairs stood on end
@@ -683,6 +698,11 @@ export function everyCageView(mol: Molecule, given: RingSystem): { ranked: (Cage
   const atoms = sys.atoms;
   const index = new Map(atoms.map((a, i) => [a, i]));
   const bonds = bondsWithin(mol, index);
+  const ideal = idealPolyhedron(mol, sys);
+  if (ideal) {
+    const views = faceViews(mol, sys, ideal, index, bonds);
+    return { ranked: [0, 1, 2, 3].map((rank) => views[rank] ?? null), tied: alikeAsBest(views) };
+  }
   const X = embed(mol, atoms);
   const twin = twinChairs(mol, sys, X, index, bonds);
   if (twin) return { ranked: [twin, null, null, null], tied: [] };
@@ -695,6 +715,303 @@ export function everyCageView(mol: Molecule, given: RingSystem): { ranked: (Cage
   const tied: CageView[] = [];
   const best = hands && picked(atoms, hands, 0, tied);
   return { ranked, tied: best && best.cost < 8 ? tied : [] };
+}
+
+/** A polyhedron's ideal solid (`idealPolyhedron`): each atom's place, every bond one long; and its faces, each its atoms in order round it. */
+export type IdealSolid = { solid: Map<number, Vec3>; faces: number[][] };
+
+/**
+ * A polyhedron - cubane, prismane, dodecahedrane: a closed surface of rings (schlegel.ts `closedFaces`) - as the ideal solid it is
+ * drawn from: every face a regular polygon with sides one bond long, its corners as far apart as a regular polygon's, eased there
+ * from the solid its bonds give (`embed`) and taken the way round its stereocentres say. Not a solid eased toward the bonds' own
+ * angles: cubane's cube is a cube, so that edges parallel in it are parallel in the drawing and one length. Null - the system drawn
+ * as any other cage - where the eased solid comes out no convex polyhedron, a face not flat or an atom outside one, or is seen no
+ * way clear enough to draw (`clearWays`); and for a system that is no closed surface, has a metal or a star in it, a face of more
+ * than a cage's ring has (CAGE_MOST_RING), or more atoms than a whole solid has (WHOLE_SOLID_MOST_ATOMS: dodecahedrane's twenty).
+ */
+export function idealPolyhedron(mol: Molecule, sys: RingSystem): IdealSolid | null {
+  if (sys.atoms.length > WHOLE_SOLID_MOST_ATOMS || sys.rings.length < 3) return null;
+  const key = `${contentOf(mol)}|${[...sys.atoms].sort((p, q) => p - q).join(",")}`;
+  if (ideals.has(key)) return ideals.get(key)!;
+  const found = idealAnew(mol, sys);
+  ideals.set(key, found);
+  if (ideals.size > KEPT_SOLIDS) ideals.delete(ideals.keys().next().value!);
+  return found;
+}
+
+/** The ideal solids found so far, and the systems found to have none, by what each is found from (`contentOf`) and its atoms. */
+const ideals = new Map<string, IdealSolid | null>();
+
+/** At most this many rounds of easing a polyhedron to its ideal solid (`idealAnew`): cubane's and dodecahedrane's take under a hundred. */
+const IDEAL_ROUNDS = 2000;
+
+function idealAnew(mol: Molecule, given: RingSystem): IdealSolid | null {
+  if (given.atoms.some((a) => mol.el[a] === "*" || isMetal(mol.el[a]))) return null;
+  const found = closedFaces(mol, given);
+  if (!found || found.some((f) => f.length > CAGE_MOST_RING)) return null;
+  // (atoms and faces in the order the structure gives: the solid and its views come out the same whatever order the atoms come in)
+  const atoms = [...given.atoms].sort(byStructure(mol));
+  const index = new Map(atoms.map((a, i) => [a, i]));
+  const faces = found.map((f) => canonicalFace(f.map((a) => index.get(a)!))).sort((p, q) => p.length - q.length || p.reduce((d, v, k) => d || v - q[k], 0));
+  // each face's corners as far apart as a regular polygon's: s steps round a k-gon with sides of 1, sin(s pi / k) / sin(pi / k)
+  const n = atoms.length;
+  const target = new Map<number, number>();
+  for (const f of faces) {
+    const k = f.length;
+    for (let p = 0; p < k; p++)
+      for (let q = p + 1; q < k; q++) {
+        const s = Math.min(q - p, k - q + p);
+        const t = Math.sin((Math.PI * s) / k) / Math.sin(Math.PI / k);
+        const at = Math.min(f[p], f[q]) * n + Math.max(f[p], f[q]);
+        // (two faces asking one pair for two distances: no such solid)
+        if (Math.abs((target.get(at) ?? t) - t) > 1e-9) return null;
+        target.set(at, t);
+      }
+  }
+  const pairs = [...target].sort((p, q) => p[0] - q[0]).map(([at, t]) => [Math.floor(at / n), at % n, t] as const);
+  const X = embed(mol, atoms).map((p) => [...p] as Vec3);
+  // each pair set to its distance in turn, the two moved alike, round after round until none misses
+  for (let round = 0; round < IDEAL_ROUNDS; round++) {
+    let worst = 0;
+    for (const [i, j, t] of pairs) {
+      const d = subV(X[j], X[i]);
+      const l = Math.hypot(d[0], d[1], d[2]) || 1e-9;
+      worst = Math.max(worst, Math.abs(l - t));
+      const f = ((l - t) / l) * 0.5;
+      for (let c = 0; c < 3; c++) {
+        X[i][c] += d[c] * f;
+        X[j][c] -= d[c] * f;
+      }
+    }
+    if (worst < 1e-12) break;
+  }
+  if (pairs.some(([i, j, t]) => Math.abs(Math.hypot(...subV(X[j], X[i])) - t) > 1e-6)) return null;
+  // its middle at the origin; a convex solid, each face flat and every other atom inside it
+  const mid: Vec3 = [0, 1, 2].map((c) => X.reduce((s, p) => s + p[c], 0) / n) as Vec3;
+  const Y = X.map((p) => subV(p, mid));
+  for (const f of faces) {
+    const nrm = outFrom(f.map((i) => Y[i]));
+    const off = dotV(nrm, Y[f[0]]);
+    if (off < 1e-6) return null;
+    if (f.some((i) => Math.abs(dotV(nrm, Y[i]) - off) > 1e-6)) return null;
+    if (Y.some((p, i) => !f.includes(i) && dotV(nrm, p) > off - 0.05)) return null;
+  }
+  // (eased from a solid taken the way round its stereocentres say, and so still; as its mirror image, turned)
+  const solid = handedVote(mol, atoms, index, Y) < 0 ? Y.map(([x, y, z]) => [x, y, -z] as Vec3) : Y;
+  // (and seen some way clear enough to draw)
+  const ways = clearWays(solid, faces, bondsWithin(mol, index));
+  if (!ways.length) return null;
+  const ideal = { solid: new Map(atoms.map((a, i) => [a, solid[i]])), faces: faces.map((f) => f.map((i) => atoms[i])) };
+  seenWays.set(ideal, { atoms, ways });
+  return ideal;
+}
+
+/** The ways each ideal solid is seen clear (`clearWays`), its atoms counted as `atoms` lists them: found once, for each view asked of it after. */
+const seenWays = new WeakMap<IdealSolid, { atoms: number[]; ways: FaceSeen[] }>();
+
+/** A face's atoms by their places, from its first in the order given, round toward the nearer of that atom's two neighbours on it. */
+function canonicalFace(f: readonly number[]): number[] {
+  const k = f.length;
+  const s = f.indexOf(Math.min(...f));
+  const step = f[(s + 1) % k] < f[(s + k - 1) % k] ? 1 : -1;
+  return f.map((_, j) => f[(s + step * j + k * k) % k]);
+}
+
+/** A face's unit normal, out of a solid whose middle is the origin: away from the middle, where the face's own middle is. */
+function outFrom(P: readonly Vec3[]): Vec3 {
+  let nrm: Vec3 = [0, 0, 0];
+  for (let i = 0; i < P.length; i++) nrm = [0, 1, 2].map((c) => nrm[c] + crossV(P[i], P[(i + 1) % P.length])[c]) as Vec3;
+  nrm = normalise(nrm);
+  const away = P.reduce((s, p) => s + dotV(nrm, p), 0);
+  return away < 0 ? [-nrm[0], -nrm[1], -nrm[2]] : nrm;
+}
+
+/**
+ * How a polyhedron is seen, in degrees: turned from straight on to a face this far across, toward the edge it is set on, and this
+ * far up, toward the face's far side - cubane's cube seen a little from the right and from above, its front face square on and the
+ * back face behind it. Then, where no face seen so is clear, straight on from as far above: prismane standing, a square in front.
+ */
+const FACE_VIEWS: readonly (readonly [number, number])[] = [
+  [30, 22],
+  [0, 22],
+];
+
+/** Where no face seen at FACE_VIEWS is clear: how far up a face is seen from, straight on, for the clearest (dodecahedrane's, face on). */
+const STRAIGHT_ON_UPS = Array.from({ length: 19 }, (_, k) => 2.5 * k);
+
+/**
+ * How clear (`clearance`) the clearest way straight on must be for a polyhedron to be drawn as its ideal solid: each atom 0.3 of a
+ * bond from another at its depth (0.225 from one well behind it) and 0.15 from a bond, each bond 0.275 long. Dodecahedrane's is
+ * 0.76; octaprismane's none - seen straight on, an edge always lies along another - and it is drawn as any other cage.
+ */
+const LEAST_CLEAR = 0.5;
+
+/**
+ * How clear a view keeps its atoms: the least, over every atom, of its distance from another and from a bond, and over every bond,
+ * of its length, each as a share of what a view clear of faults allows (`viewCost`: 0.6 of a bond, 0.45 for one well in front of the
+ * other; 0.3; 0.55) - 1 or more is clear. Bonds crossing with neither behind the other: 0.
+ */
+function clearance(pts: readonly Point[], bonds: readonly [number, number][], depth: readonly number[]): number {
+  const n = pts.length;
+  const bonded = new Uint8Array(n * n);
+  for (const [a, b] of bonds) bonded[a * n + b] = bonded[b * n + a] = 1;
+  let least = Infinity;
+  for (const [a, b] of bonds) least = Math.min(least, Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y) / 0.55);
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (bonded[i * n + j]) continue;
+      const room = Math.abs(depth[i] - depth[j]) > 0.25 ? 0.45 : 0.6;
+      least = Math.min(least, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y) / room);
+    }
+    for (const [a, b] of bonds) {
+      if (a === i || b === i) continue;
+      const vx = pts[b].x - pts[a].x;
+      const vy = pts[b].y - pts[a].y;
+      const l2 = vx * vx + vy * vy || 1;
+      const t = Math.max(0, Math.min(1, ((pts[i].x - pts[a].x) * vx + (pts[i].y - pts[a].y) * vy) / l2));
+      least = Math.min(least, Math.hypot(pts[i].x - pts[a].x - t * vx, pts[i].y - pts[a].y - t * vy) / 0.3);
+    }
+  }
+  for (let i = 0; i < bonds.length; i++)
+    for (let j = i + 1; j < bonds.length; j++) {
+      const [a, b] = bonds[i];
+      const [c, d] = bonds[j];
+      if (a === c || a === d || b === c || b === d || !segmentsCross(pts[a], pts[b], pts[c], pts[d])) continue;
+      if (Math.abs((depth[a] + depth[b]) / 2 - (depth[c] + depth[d]) / 2) <= 0.25) return 0;
+    }
+  return least;
+}
+
+/** A polyhedron seen one way (`faceViews`): its places and depths, bonds about one long, and how clear it is (`clearance`). */
+type FaceSeen = { pts: Point[]; depth: number[]; clear: number; sx: Vec3; sy: Vec3 };
+
+/** A way a polyhedron is seen with the bonds out of it (`faceViews`), and how well they come out (`exitCost`). */
+type FaceExits = FaceSeen & { hints: Map<number, Map<number, Point>>; exits: number };
+
+/**
+ * The ways a polyhedron's ideal solid is seen clear of faults (`clearance`), orthographically - so that edges parallel in the solid
+ * are parallel in the drawing and one length: its places `X`, counted as `faces` and `bonds` count them, turned from straight on to
+ * one of its faces as FACE_VIEWS says, each face set on each of its edges in turn, the smallest faces first - every one clear, of
+ * the first way some face is clear seen; or, none being so, the clearest ways straight on, from as far up as STRAIGHT_ON_UPS says,
+ * where they are clear enough (LEAST_CLEAR). Empty where none is.
+ */
+function clearWays(X: Vec3[], faces: readonly (readonly number[])[], bonds: [number, number][]): FaceSeen[] {
+  // each face, the way out from it, and each of its edges' ways round it: the face set on that edge, across the page
+  const frames: { n: Vec3; e1: Vec3; e2: Vec3; size: number }[] = [];
+  for (const face of faces) {
+    const P = face.map((i) => X[i]);
+    const n = outFrom(P);
+    const own: Vec3[] = [];
+    for (let k = 0; k < P.length; k++)
+      for (const sign of [1, -1]) {
+        const d = subV(P[(k + 1) % P.length], P[k]);
+        const e1 = normalise([sign * d[0], sign * d[1], sign * d[2]]);
+        // (a square's opposite edges set it the same way)
+        if (own.some((u) => dotV(u, e1) > 1 - 1e-6)) continue;
+        own.push(e1);
+        frames.push({ n, e1, e2: crossV(n, e1), size: P.length });
+      }
+  }
+  // (how clear a drawing is, found once for each: a solid alike from many sides - a cube from each face set on each edge - draws
+  // the same from each of them, its atoms only in other places in it)
+  const clearOf = new Map<string, number>();
+  const seen = (k: number, across: number, up: number): FaceSeen => {
+    const { n, e1, e2 } = frames[k];
+    const [turn, rise] = [(across * Math.PI) / 180, (up * Math.PI) / 180];
+    const toViewer = normalise([0, 1, 2].map((c) => Math.cos(rise) * (Math.cos(turn) * n[c] + Math.sin(turn) * e1[c]) + Math.sin(rise) * e2[c]) as Vec3);
+    const v = look(X, toViewer, e2);
+    const mean = bonds.reduce((s, [a, b]) => s + Math.hypot(v.pts[a].x - v.pts[b].x, v.pts[a].y - v.pts[b].y), 0) / bonds.length;
+    const pts = v.pts.map((p) => ({ x: p.x / mean, y: p.y / mean }));
+    const depth = v.depth.map((z) => z / mean);
+    const key = pts.map((p, i) => `${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)},${Math.round(depth[i] * 1e6)}`).sort().join(";");
+    let clear = clearOf.get(key);
+    if (clear == null) clearOf.set(key, (clear = clearance(pts, bonds, depth)));
+    return { pts, depth, clear, sx: crossV(v.up, toViewer), sy: v.up };
+  };
+  const sizes = [...new Set(frames.map((f) => f.size))].sort((p, q) => p - q);
+  const ofSize = (size: number) => frames.flatMap((f, k) => (f.size === size ? [k] : []));
+  for (const [across, up] of FACE_VIEWS)
+    for (const size of sizes) {
+      const clear = ofSize(size)
+        .map((k) => seen(k, across, up))
+        .filter((s) => s.clear >= 1 - 1e-9);
+      if (clear.length) return clear;
+    }
+  const all = sizes.flatMap((size) => STRAIGHT_ON_UPS.flatMap((up) => ofSize(size).map((k) => seen(k, 0, up))));
+  const most = Math.max(...all.map((s) => s.clear));
+  return most < LEAST_CLEAR ? [] : all.filter((s) => s.clear > most - 1e-6);
+}
+
+/**
+ * Every way Meno draws a polyhedron (`idealPolyhedron`), best first, one of each look: its ideal solid seen each way clear of
+ * faults (`clearWays`), best those whose bonds out of the polyhedron come out clear of it (`exitCost`): each bond out goes the way
+ * the solid points it, straight out from the corner. A view as good as the best is tied with it. None has another side
+ * (`CageView.other`): a polyhedron is always seen from the right, a frame set down mirrored or not - the reader of a drawing tries
+ * each view mirrored itself (lib/chem/perception/projection/recognise).
+ */
+function faceViews(mol: Molecule, sys: RingSystem, ideal: IdealSolid, index: Map<number, number>, bonds: [number, number][]): CageView[] {
+  const atoms = sys.atoms;
+  const X = atoms.map((a) => ideal.solid.get(a)!);
+  // (found with the solid, its atoms counted there as the structure orders them: here as the system lists them)
+  const kept = seenWays.get(ideal);
+  const at = new Map(kept?.atoms.map((a, i) => [a, i]));
+  const clear = kept
+    ? kept.ways.map((s) => ({ ...s, pts: atoms.map((a) => s.pts[at.get(a)!]), depth: atoms.map((a) => s.depth[at.get(a)!]) }))
+    : clearWays(
+        X,
+        ideal.faces.map((f) => f.map((a) => index.get(a)!)),
+        bonds,
+      );
+  // the bonds out, as the solid points them and seen the same way: a bond's length out in the page
+  const labelled = (a: number) => mol.el[a] !== "C";
+  const withExits = (s: FaceSeen): FaceExits => {
+    const hints = new Map<number, Map<number, Point>>();
+    const middle = centroid(s.pts);
+    atoms.forEach((a, i) => {
+      const out = mol.neighbours[a].filter((b) => !index.has(b));
+      if (!out.length) return;
+      const dirs = outward(mol, a, i, X, index, out);
+      const m = new Map<number, Point>();
+      out.forEach((b, j) => {
+        let flat = { x: dotV(dirs[j], s.sx), y: dotV(dirs[j], s.sy) };
+        // (one pointing straight at the viewer: away from the middle)
+        if (Math.hypot(flat.x, flat.y) < 1e-6) flat = { x: s.pts[i].x - middle.x, y: s.pts[i].y - middle.y };
+        const l = Math.hypot(flat.x, flat.y) || 1;
+        m.set(b, { x: s.pts[i].x + flat.x / l, y: s.pts[i].y + flat.y / l });
+      });
+      hints.set(a, m);
+    });
+    return { ...s, hints, exits: exitCost(s.pts, bonds, index, hints, labelled) };
+  };
+  const found = clear.map(withExits);
+  // (best first, those alike in the order found; one of each look - the same places for atoms alike in the structure, and the same
+  // bonds out - a cube seen from each of its faces the same drawing)
+  const cls = atomClasses(mol);
+  const lookOf = (s: FaceExits) => {
+    const at = (p: Point) => `${Math.round(p.x * 20)},${Math.round(p.y * 20)}`;
+    const marks = atoms.map((a, i) => `${cls[a]}@${at(s.pts[i])}`);
+    for (const m of s.hints.values()) for (const [b, h] of m) marks.push(`${cls[b]}>${at(h)}`);
+    return marks.sort().join(";");
+  };
+  const looks = new Set<string>();
+  const ranked = [...found]
+    .sort((p, q) => p.exits - q.exits)
+    .filter((s) => {
+      const key = lookOf(s);
+      return !looks.has(key) && (looks.add(key), true);
+    });
+  const view = (s: FaceExits): CageView => ({
+    pos: new Map(atoms.map((a, i) => [a, s.pts[i]])),
+    depth: new Map(atoms.map((a, i) => [a, s.depth[i]])),
+    hints: s.hints,
+    cost: viewCost(s.pts, bonds, 0.6, 0.3, s.depth) + s.exits,
+  });
+  return ranked.map((s, k) => ({ ...view(s), ...(k && s.exits < ranked[0].exits + 1e-6 ? { tied: true as const } : {}) }));
+}
+
+/** Of a polyhedron's views (`faceViews`), those as good as its best, the best among them. */
+function alikeAsBest(views: CageView[]): CageView[] {
+  return views.filter((v, k) => k === 0 || v.tied);
 }
 
 /** A cage seen from where it reads best, where the textbook's way of drawing it gives no view good enough (`projectCage`). */
