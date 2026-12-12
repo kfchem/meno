@@ -59,10 +59,10 @@ describe("Meno's own files", () => {
   it("go to Meno's writer as their bytes, by a path inside the folder named", async () => {
     sent.length = 0;
     await writeAppFile("settings.json", '{ "format": 1 }\n');
-    await writeAppFile("uv/stamps/plugin-\u03b1.json", "{}", "local");
+    await writeAppFile("env-stamps/uv/plugin-\u03b1.json", "{}", "local");
     expect(sent.map((s) => [s.cmd, decodeURIComponent(s.headers.rel), s.headers.base])).toEqual([
       ["write_app_file", "settings.json", "data"],
-      ["write_app_file", "uv/stamps/plugin-\u03b1.json", "local"],
+      ["write_app_file", "env-stamps/uv/plugin-\u03b1.json", "local"],
     ]);
     expect(new TextDecoder().decode(sent[0].body as Uint8Array)).toBe('{ "format": 1 }\n');
   });

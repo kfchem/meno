@@ -1264,13 +1264,13 @@ mod tests {
         let dir = scratch();
         let base = dir.join("data");
         // (its folder, and the folders inside it, made as they are needed)
-        let at = app_file_at(&base, "uv/stamps/plugin-x.json").unwrap();
-        assert_eq!(at, base.join("uv").join("stamps").join("plugin-x.json"));
-        assert!(base.join("uv").join("stamps").is_dir());
+        let at = app_file_at(&base, "env-stamps/uv/plugin-x.json").unwrap();
+        assert_eq!(at, base.join("env-stamps").join("uv").join("plugin-x.json"));
+        assert!(base.join("env-stamps").join("uv").is_dir());
         write_whole(&app_file_at(&base, "settings.json").unwrap(), b"{}\n").unwrap();
         assert_eq!(fs::read(base.join("settings.json")).unwrap(), b"{}\n");
         let whole = dir.join("elsewhere.json");
-        for bad in ["", "../elsewhere.json", "uv/../../elsewhere.json", "./settings.json", whole.to_str().unwrap()] {
+        for bad in ["", "../elsewhere.json", "env-stamps/../../elsewhere.json", "./settings.json", whole.to_str().unwrap()] {
             assert!(app_file_at(&base, bad).is_err(), "{bad}");
         }
         assert!(!whole.exists());
@@ -1284,13 +1284,29 @@ mod tests {
         fs::create_dir_all(base.join("plugins")).unwrap();
         // (by its name in any case, and as Windows takes a name with dots and spaces at its end; there or not yet, and
         //  nothing made on the way)
-        for bad in ["plugins/demo/1.0.0/worker.py", "PLUGINS/demo/1.0.0/json.py", "entrance/x/bridge.py", "Entrance/x/bridge.py", "tools/uv/0.8.0/uv", "Tools/uv", "jobs/0b6f5c1e/job.json", "JOBS/new/job.json", "plugins./x.py", "jobs /x.json"] {
+        for bad in [
+            "plugins/demo/1.0.0/worker.py",
+            "PLUGINS/demo/1.0.0/json.py",
+            "entrance/x/bridge.py",
+            "Entrance/x/bridge.py",
+            "uv/plugin-x/venv/bin/python",
+            "uv/stamps/plugin-x.json",
+            "UV/plugin-x/venv/pyvenv.cfg",
+            "pixi/plugin-y/activation.json",
+            "Pixi./plugin-y/pixi.toml",
+            "tools/uv/0.8.0/uv",
+            "Tools/uv",
+            "jobs/0b6f5c1e/job.json",
+            "JOBS/new/job.json",
+            "plugins./x.py",
+            "jobs /x.json",
+        ] {
             assert!(app_file_at(&base, bad).is_err(), "{bad}");
         }
         assert_eq!(names(&base), ["plugins"]);
         assert_eq!(fs::read_dir(base.join("plugins")).unwrap().count(), 0);
         // (Meno's notes, the settings, and folders that only begin so: written)
-        for good in ["settings.json", "uv/stamps/plugin-x.json", "pixi/stamps/plugin-y.json", "jobs-kept/a.json", "toolsets.json"] {
+        for good in ["settings.json", "env-stamps/uv/plugin-x.json", "env-stamps/pixi/plugin-y.json", "jobs-kept/a.json", "toolsets.json"] {
             assert!(app_file_at(&base, good).is_ok(), "{good}");
         }
         fs::remove_dir_all(&dir).unwrap();

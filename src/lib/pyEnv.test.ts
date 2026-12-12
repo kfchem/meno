@@ -8,6 +8,8 @@ const files = new Map<string, string>();
 // (where each was written and looked for: the app's resources, or its local data)
 const wroteIn = new Map<string, string>();
 const lookedIn = new Map<string, number>();
+// (the folders made, by their paths in the local data folder)
+const made: string[] = [];
 const commands: { cmd: string; args?: Record<string, unknown> }[] = [];
 const asked: ConsentRequest[] = [];
 const state = { missing: [] as string[], changed: [] as string[], unreadable: [] as string[], allowed: true, granted: new Set<string>(), checkMs: 0 };
@@ -22,7 +24,7 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
     if (!files.has(p)) throw new Error(`no ${p}`);
     return files.get(p)!;
   },
-  mkdir: async () => {},
+  mkdir: async (p: string) => void made.push(p),
 }));
 vi.mock("@tauri-apps/plugin-os", () => ({ platform: () => "macos", arch: () => "aarch64" }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
@@ -66,7 +68,9 @@ const checkingSeen: string[] = [];
 const { PLUGINS } = await import("./calc/catalog");
 
 const VENV_PYTHON = "uv/plugin-lumen/venv/bin/python";
-const STAMP = "uv/stamps/plugin-lumen.json";
+// (its record of being set up: outside uv's own folder, whose contents run - and where a Meno before this one kept it)
+const STAMP = "env-stamps/uv/plugin-lumen.json";
+const OLD_STAMP = "uv/stamps/plugin-lumen.json";
 const lumen = PLUGINS.find((p) => p.id === "lumen")!;
 const dmg = lumen.downloads.find((d) => d.system === "macos")!;
 
@@ -80,6 +84,8 @@ describe("setting a plugin up, with what it downloads besides", () => {
   beforeEach(() => {
     files.clear();
     files.set(lumen.lock, LOCK);
+    wroteIn.clear();
+    made.length = 0;
     commands.length = 0;
     asked.length = 0;
     state.missing = [dmg.file];
@@ -115,6 +121,48 @@ describe("setting a plugin up, with what it downloads besides", () => {
     expect(wroteIn.get(STAMP)).toBe("local");
     expect(lookedIn.get(STAMP)).toBe(3);
     expect(lookedIn.get(VENV_PYTHON)).toBe(3);
+  });
+
+  // (written or made in a maker's own folder - uv's, pixi's - whose contents run: none)
+  const inMakers = () => [...wroteIn.keys(), ...made].filter((p) => /^(uv|pixi)(\/|$)/i.test(p));
+
+  it("keeps its record of being set up outside its maker's folder - written there, and read there: set up once", async () => {
+    await ensurePyEnv("plugin-lumen");
+    expect(stamp().lockSha).toBe(await sha256(LOCK));
+    expect([...wroteIn.keys()]).toEqual([STAMP]);
+    expect(inMakers()).toEqual([]);
+    commands.length = 0;
+    asked.length = 0;
+    expect(await pyEnvReady("plugin-lumen")).toBe(true);
+    await ensurePyEnv("plugin-lumen");
+    expect(asked).toEqual([]);
+    expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
+  });
+
+  it("takes over the record a Meno before this one kept in its maker's folder - read there, written in its place, nothing written there - and sets nothing up again", async () => {
+    const byPixi = PLUGINS.find((p) => p.env === "pixi")!;
+    const kept = JSON.stringify({ lockSha: await sha256(LOCK), py: "3.12", files: [dmg.sha256] });
+    files.set(VENV_PYTHON, "");
+    files.set(OLD_STAMP, kept);
+    files.set(byPixi.lock, LOCK);
+    files.set(`pixi/${byPixi.profile}/activation.json`, "{}");
+    files.set(`pixi/stamps/${byPixi.profile}.json`, JSON.stringify({ lockSha: await sha256(LOCK), py: "3.12", files: setUpFiles(byPixi).map((f) => f.sha256) }));
+    state.missing = [];
+    // (as at launch, asked of each plugin: ready, its record taken over)
+    expect(await pyEnvReady("plugin-lumen")).toBe(true);
+    expect(await pyEnvReady(byPixi.profile)).toBe(true);
+    expect(stamp()).toEqual(JSON.parse(kept));
+    expect(wroteIn.get(STAMP)).toBe("local");
+    expect(files.has(`env-stamps/pixi/${byPixi.profile}.json`)).toBe(true);
+    // (used: nothing asked, nothing set up; the old record left as it was)
+    await ensurePyEnv("plugin-lumen");
+    expect(asked).toEqual([]);
+    expect(commands.map((c) => c.cmd)).not.toContain("py_env_setup_uv");
+    expect(files.get(OLD_STAMP)).toBe(kept);
+    expect(inMakers()).toEqual([]);
+    // (one in its place is read, not the old one)
+    files.set(OLD_STAMP, JSON.stringify({ lockSha: "another", py: "3.12" }));
+    expect(await pyEnvReady("plugin-lumen")).toBe(true);
   });
 
   it("sends the hosts the consent named with what sets it up, and with what fetches its files: all each may reach", async () => {

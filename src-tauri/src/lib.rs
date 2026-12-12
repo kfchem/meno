@@ -352,16 +352,24 @@ fn plugin_env_dir(venv_home: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// A plugin's record of being set up, beside the others' of its maker:
-/// `uv/stamps/plugin-<id>.json`, or `pixi/stamps/...`, for the folder
-/// `plugin_env_dir` gives.
-fn plugin_stamp(dir: &Path) -> Result<PathBuf, String> {
+/// The folder in Meno's local data folder of the plugins' records of being set up, each beside the others' of its
+/// maker (`plugin_stamp`): outside the makers' own folders, whose contents run, where the page - which writes them
+/// (lib/pyEnv) - may not write (folders.rs `RUN`).
+const ENV_STAMPS: &str = "env-stamps";
+
+/// A plugin's record of being set up, for the folder `plugin_env_dir` gives:
+/// `env-stamps/uv/plugin-<id>.json`, or `env-stamps/pixi/...`; and where a
+/// Meno before this one kept it, in its maker's folder:
+/// `uv/stamps/plugin-<id>.json`, or `pixi/stamps/...` - read by the page,
+/// which writes it in its place (lib/pyEnv).
+fn plugin_stamp(dir: &Path) -> Result<[PathBuf; 2], String> {
     let name = dir
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| format!("not a plugin's environment: {}", dir.display()))?;
     let maker = dir.components().next().map(|c| c.as_os_str().to_owned()).unwrap_or_default();
-    Ok(Path::new(&maker).join("stamps").join(format!("{name}.json")))
+    let file = format!("{name}.json");
+    Ok([Path::new(ENV_STAMPS).join(&maker).join(&file), Path::new(&maker).join("stamps").join(file)])
 }
 
 /// Takes a plugin's environment away, and its record of being set
@@ -378,12 +386,15 @@ async fn py_env_remove(app: AppHandle, payload: PyEnvInfo) -> Result<(), String>
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
     }
-    let stamp = data.join(plugin_stamp(&rel)?);
-    if stamp.exists() {
-        std::fs::remove_file(&stamp).map_err(|e| format!("removing {}: {e}", stamp.display()))?;
+    let [stamp, old_stamp] = plugin_stamp(&rel)?;
+    for stamp in [&stamp, &old_stamp] {
+        let stamp = data.join(stamp);
+        if stamp.exists() {
+            std::fs::remove_file(&stamp).map_err(|e| format!("removing {}: {e}", stamp.display()))?;
+        }
     }
-    // (and where it was made before 0.1.13, in the roaming folder, on Windows: roaming.rs)
-    roaming::remove_plugin_env(&rel, &plugin_stamp(&rel)?);
+    // (and where it was made before 0.1.13, in the roaming folder, on Windows - its record kept in its maker's folder then: roaming.rs)
+    roaming::remove_plugin_env(&rel, &old_stamp);
     if env.pixi {
         // (the environment is gone either way: a cache not taken away is
         // only room not given back, and pixi finds it again if needed)
@@ -1714,9 +1725,9 @@ mod tests {
     #[test]
     fn only_a_plugins_environment_is_taken_away() {
         assert_eq!(plugin_env_dir(Path::new("uv/plugin-cclib/venv")), Ok(PathBuf::from("uv/plugin-cclib")));
-        assert_eq!(plugin_stamp(Path::new("uv/plugin-cclib")), Ok(PathBuf::from("uv/stamps/plugin-cclib.json")));
+        assert_eq!(plugin_stamp(Path::new("uv/plugin-cclib")), Ok(["env-stamps/uv/plugin-cclib.json", "uv/stamps/plugin-cclib.json"].map(PathBuf::from)));
         assert_eq!(plugin_env_dir(Path::new("pixi/plugin-pyscf")), Ok(PathBuf::from("pixi/plugin-pyscf")));
-        assert_eq!(plugin_stamp(Path::new("pixi/plugin-pyscf")), Ok(PathBuf::from("pixi/stamps/plugin-pyscf.json")));
+        assert_eq!(plugin_stamp(Path::new("pixi/plugin-pyscf")), Ok(["env-stamps/pixi/plugin-pyscf.json", "pixi/stamps/plugin-pyscf.json"].map(PathBuf::from)));
         for bad in ["pixi/cache", "pixi/home", "pixi/plugin-pyscf/.pixi", "pixi"] {
             assert!(plugin_env_dir(Path::new(bad)).is_err(), "{bad}");
         }

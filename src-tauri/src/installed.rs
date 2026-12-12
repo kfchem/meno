@@ -173,13 +173,15 @@ pub fn described(root: &Path) -> Vec<InstalledPlugin> {
 }
 
 /// The plugins whose environments were set up on this computer, by id, in order: each environment's stamp
-/// (`uv/stamps/plugin-<id>.json`, `pixi/stamps/plugin-<id>.json` in Meno's local data folder `data`, as
-/// lib/pyEnv writes it once set up, and takes away with the environment). Whether each is in place is not
-/// asked here: a Meno that carried its plugins set them up from among its own, and kept none in this folder.
+/// (`env-stamps/uv/plugin-<id>.json`, `env-stamps/pixi/plugin-<id>.json` in Meno's local data folder `data`, as
+/// lib/pyEnv writes it once set up, and takes away with the environment; or `uv/stamps/...`, `pixi/stamps/...`,
+/// where a Meno before this one kept it: lib.rs `plugin_stamp`). Whether each is in place is not asked here: a
+/// Meno that carried its plugins set them up from among its own, and kept none in this folder.
 pub fn set_up_before(data: &Path) -> Vec<String> {
     let mut ids: Vec<String> = ["uv", "pixi"]
         .iter()
-        .filter_map(|host| fs::read_dir(data.join(host).join("stamps")).ok())
+        .flat_map(|host| [data.join(crate::ENV_STAMPS).join(host), data.join(host).join("stamps")])
+        .filter_map(|dir| fs::read_dir(dir).ok())
         .flat_map(|entries| entries.flatten())
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
         .filter_map(|e| {
@@ -346,10 +348,18 @@ pub(crate) mod tests {
     fn the_plugins_set_up_before_are_those_with_a_stamp() {
         let data = temp("stamps");
         assert!(set_up_before(&data).is_empty());
-        // (one in pixi's that comes first by its id: in their ids' order, whichever folder each is in)
-        for (host, file) in [("uv", "plugin-sketchkit.json"), ("uv", "plugin-tightbind.json"), ("pixi", "plugin-wavecalc.json"), ("pixi", "plugin-sketchkit.json"), ("pixi", "plugin-alpha.json")] {
-            fs::create_dir_all(data.join(host).join("stamps")).unwrap();
-            fs::write(data.join(host).join("stamps").join(file), "{}").unwrap();
+        // (one in pixi's that comes first by its id: in their ids' order, whichever folder each is in - where Meno keeps
+        // them, or where a Meno before this one kept them, in the makers' own folders)
+        for (dir, file) in [
+            ("env-stamps/uv", "plugin-sketchkit.json"),
+            ("uv/stamps", "plugin-tightbind.json"),
+            ("env-stamps/pixi", "plugin-wavecalc.json"),
+            ("pixi/stamps", "plugin-sketchkit.json"),
+            ("pixi/stamps", "plugin-alpha.json"),
+            ("env-stamps/uv", "plugin-tightbind.json"),
+        ] {
+            fs::create_dir_all(data.join(dir)).unwrap();
+            fs::write(data.join(dir).join(file), "{}").unwrap();
         }
         // (what is not a plugin's stamp: another profile's, a name Meno takes for no plugin, a folder, another file)
         fs::write(data.join("uv/stamps/console.json"), "{}").unwrap();

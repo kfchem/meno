@@ -1975,7 +1975,8 @@ comes in its own pull request.
 
 A Meno that carried its plugins set each up where it was asked for, and
 kept its environment's stamp (`uv/stamps/plugin-<id>.json`,
-`pixi/stamps/plugin-<id>.json`: `lib/pyEnv`). A Meno that carries none
+`pixi/stamps/plugin-<id>.json`; a later Meno keeps it in `env-stamps/uv/`
+and `env-stamps/pixi/`: `lib/pyEnv`). A Meno that carries none
 starts with none in place. As it first starts, it offers to get those again
 (`lib/plugins/usedBefore`):
 

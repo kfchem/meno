@@ -54,13 +54,13 @@ const JOBS: &str = "jobs";
 const WEBVIEW: &str = "EBWebView";
 
 /// The folders in Meno's local data folder whose contents Meno or a plugin runs as code: the plugins in place
-/// (installed.rs), the bridge a program outside Meno starts (entrance.rs), the tools that make the plugins'
-/// environments (tools.rs), and the jobs, each saying what its runner runs (jobs.rs). The page may write in none of
-/// them: each of its file permissions that writes in the local data folder denies them (capabilities/main.json;
-/// the file scope matches a name in any case), and `write_app_file` refuses them (savefile.rs). The environments'
-/// own folders, `uv` and `pixi`, are not among them yet: the page writes its notes of what is set up there
-/// (`uv/stamps`, `pixi/stamps`).
-pub const RUN: [&str; 4] = [crate::installed::ROOT, crate::entrance::FOLDER, "tools", JOBS];
+/// (installed.rs), the bridge a program outside Meno starts (entrance.rs), the plugins' environments, each in its
+/// maker's folder (`uv`, `pixi`), the tools that make them (tools.rs), and the jobs, each saying what its runner runs
+/// (jobs.rs). The page may write in none of them: each of its file permissions that writes in the local data folder
+/// denies them (capabilities/main.json; the file scope matches a name in any case), and `write_app_file` refuses
+/// them (savefile.rs). It reads in them still; its records of what is set up are kept in `env-stamps` (lib.rs
+/// `plugin_stamp`).
+pub const RUN: [&str; 6] = [crate::installed::ROOT, crate::entrance::FOLDER, "uv", "pixi", "tools", JOBS];
 
 /// Whether `name`, a name in Meno's local data folder, is one of `RUN`'s as the system takes a name: in any case,
 /// and with the dots and spaces at its end left off, as Windows leaves them off.
@@ -725,10 +725,9 @@ mod tests {
         }
         writing.sort();
         assert_eq!(writing, ["fs:allow-mkdir", "fs:allow-write-file", "fs:allow-write-text-file"]);
-        // (the folders' names as the system takes them; and the environments' folders, where the page writes its notes,
-        //  not among them)
-        assert!(["plugins", "Entrance", "TOOLS", "jobs.", "jobs "].iter().all(|n| runs_in(n)));
-        assert!(!["uv", "pixi", "jobs-kept", "logs", "settings.json", "toolsets"].iter().any(|n| runs_in(n)));
+        // (the folders' names as the system takes them; and the folder of the page's records of what is set up not among them)
+        assert!(["plugins", "Entrance", "uv", "PIXI", "Uv.", "TOOLS", "jobs.", "jobs "].iter().all(|n| runs_in(n)));
+        assert!(!["env-stamps", "uv-old", "jobs-kept", "logs", "settings.json", "toolsets"].iter().any(|n| runs_in(n)));
     }
 
     #[test]
@@ -782,7 +781,7 @@ mod tests {
                 }
             }
             // (and what is Meno's own reached)
-            assert!(p["allow"].as_array().into_iter().flatten().filter_map(|a| a["path"].as_str()).any(|s| within(s, "L/Meno/data/uv/stamps/plugin-x.json")), "{id}");
+            assert!(p["allow"].as_array().into_iter().flatten().filter_map(|a| a["path"].as_str()).any(|s| within(s, "L/Meno/data/env-stamps/uv/plugin-x.json")), "{id}");
         }
         assert_eq!(writes, 3);
     }

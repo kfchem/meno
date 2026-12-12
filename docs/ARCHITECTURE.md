@@ -1367,8 +1367,12 @@ Meno lays both drawings out again with its own engine; only their
 stereochemistry and scale come from these coordinates.
 
 The venv lives under the local app data dir at `uv/<profile>/venv`; a stamp
-file (`uv/stamps/<profile>.json`) stores the lock-file hash so setup reruns only
-when the lock or Python version changes. uv runs with its Python downloads
+file (`env-stamps/uv/<profile>.json`, outside `uv/`, where the page may not
+write: *Files the chemist's own* below) stores the lock-file hash so setup
+reruns only when the lock or Python version changes. A stamp a Meno before
+this one kept in `uv/stamps/` (or `pixi/stamps/`) is read there and written
+in its new place, nothing written in `uv/`, so an environment set up then is
+not set up again (`lib/pyEnv` `readStamp`). uv runs with its Python downloads
 (`uv/python`) and cache (`uv/cache`) under the local app data dir too, only
 uv-managed Pythons, and no user uv configuration (`uv_command` in `lib.rs`):
 nothing of Meno's environments lands in the user's own directories.
@@ -1773,7 +1777,7 @@ that cut short. The record says how each connection ended ("the server
 closed it", "the connection to the client broke", "nothing came either way
 for 120 s"), and a task that failed, why. A reader
 plugin says it is made so by `environment: "pixi"` in its manifest; its record of being set up is
-`pixi/stamps/<profile>.json`, and taking it away removes `pixi/<profile>` -
+`env-stamps/pixi/<profile>.json`, and taking it away removes `pixi/<profile>` -
 and, with the last environment pixi made, its cache and home, which nothing
 else uses (pixi itself stays, in `tools/`).
 
@@ -1927,14 +1931,15 @@ local) and resources. Within the local data, the page may write in no
 folder whose contents Meno or a plugin runs (`folders.rs` `RUN`):
 `plugins/` (PLUGINS.md), `entrance/`, where the bridge a program outside
 Meno starts is copied (CONVERSATIONS.md, *The outside entrance, as
-built*), `tools/`, uv's and pixi's own programs, and `jobs/`, each job
-saying what its runner runs. Each permission that writes there denies
-them all - the scope matches a name in any case - and the two that name
-the local data to read deny `entrance/` too; `write_app_file` refuses
-them as well, by their names in any case, with dots and spaces at the
-end left off, and by where the system says a folder really is. The
-environments' own folders, `uv/` and `pixi/`, are not among them yet:
-the page writes its notes of what is set up there (`stamps/`). A file is
+built*), `uv/` and `pixi/`, the plugins' environments, `tools/`, uv's
+and pixi's own programs, and `jobs/`, each job saying what its runner
+runs. Each permission that writes there denies them all - the scope
+matches a name in any case - and the two that name the local data to
+read deny `entrance/` too; `write_app_file` refuses them as well, by
+their names in any case, with dots and spaces at the end left off, and
+by where the system says a folder really is. The page still reads in
+`uv/` and `pixi/`; its notes of what is set up are kept in
+`env-stamps/`. A file is
 written elsewhere only where the system's save dialog was answered -
 Save, Save As, Export - since the dialog plugin adds the path it gives
 back to the file scope, for that path alone and for the session; nothing
