@@ -9,6 +9,10 @@
 
     {
       "identifier": "fs:allow-exists",
+      "deny": [
+        { "path": "$APPLOCALDATA/entrance" },
+        { "path": "$APPLOCALDATA/entrance/**/*" }
+      ],
       "allow": [
         { "path": "$RESOURCE" },
         { "path": "$RESOURCE/**/*" },
@@ -20,6 +24,10 @@
     },
     {
       "identifier": "fs:allow-read-text-file",
+      "deny": [
+        { "path": "$APPLOCALDATA/entrance" },
+        { "path": "$APPLOCALDATA/entrance/**/*" }
+      ],
       "allow": [
         { "path": "$RESOURCE" },
         { "path": "$RESOURCE/**/*" },
@@ -42,7 +50,9 @@
       "identifier": "fs:allow-mkdir",
       "deny": [
         { "path": "$APPLOCALDATA/plugins" },
-        { "path": "$APPLOCALDATA/plugins/**/*" }
+        { "path": "$APPLOCALDATA/plugins/**/*" },
+        { "path": "$APPLOCALDATA/entrance" },
+        { "path": "$APPLOCALDATA/entrance/**/*" }
       ],
       "allow": [
         { "path": "$APPDATA" },
@@ -55,7 +65,9 @@
       "identifier": "fs:allow-write-text-file",
       "deny": [
         { "path": "$APPLOCALDATA/plugins" },
-        { "path": "$APPLOCALDATA/plugins/**/*" }
+        { "path": "$APPLOCALDATA/plugins/**/*" },
+        { "path": "$APPLOCALDATA/entrance" },
+        { "path": "$APPLOCALDATA/entrance/**/*" }
       ],
       "allow": [
         { "path": "$APPDATA" },
@@ -68,7 +80,9 @@
       "identifier": "fs:allow-write-file",
       "deny": [
         { "path": "$APPLOCALDATA/plugins" },
-        { "path": "$APPLOCALDATA/plugins/**/*" }
+        { "path": "$APPLOCALDATA/plugins/**/*" },
+        { "path": "$APPLOCALDATA/entrance" },
+        { "path": "$APPLOCALDATA/entrance/**/*" }
       ],
       "allow": [
         { "path": "$APPDATA" },
