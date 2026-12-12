@@ -285,11 +285,11 @@ nothing, and its card says why in one line.
 - **A program outside Meno**, connecting by the model-tool protocol, reaches
   the same tools through a plugin of its own kind, *outside entrance*.
   Without it added, nothing listens.
-  - The plugin listens for one Conversation object, started on the person's click. It listens on a local socket only, never on TCP: a Unix socket in a folder of the person's own, readable and writable by them alone (mode 0600); on Windows, a named pipe whose access is the person's alone. Each call it takes it hands to core's tools, as a model plugin's tool calls are.
-  - **Its token.** Random, from the system's generator, at least 128 bits; one per object; compared in constant time; dead once the object's listening stops. It is never put in a program's arguments or environment, which other people or programs may see: the person is shown it only on their click, and the bridge reads it from a file only they can read.
-  - Most such programs start their tools as a command over standard input and output. The plugin brings a small bridge command: the program starts it, and it connects to the object's socket with the token.
-  - It sees that object's frame and nothing else. It stops when the object is closed or deleted, or when the person stops it.
-  - The card says so plainly: any program of the person's own that can read the token can drive that conversation, within its rights.
+  - Meno's backend listens, and only while a conversation waits with a code or holds a pair. It listens on a local socket only, never on TCP: a Unix socket in a folder of the person's own, theirs alone (mode 0700), the socket readable and writable by them alone (mode 0600); on Windows, a named pipe whose access is the person's alone (not yet built: until it is, nothing listens there, said so). Each call it takes it hands to core's tools, as a model plugin's tool calls are.
+  - **A code, then a key.** The person asks for a code on one conversation and gives it to the session they choose: 8 signs, living 5 minutes, used once. The session's `join` with it makes a pair, that session with that conversation, and gives it a key; each later call carries the key, and is heard only on the connection that joined, against that connection's own pairs. Neither is ever put in a program's arguments or environment, nor written to disk by Meno (*The outside entrance, as built*).
+  - Most such programs start their tools as a command over standard input and output. The plugin brings a small bridge command: the program starts it, and it connects to Meno's socket.
+  - A session joined sees that conversation's frame and nothing else (or the whole page, for a conversation over the whole page). Its pair ends when the conversation is closed or deleted, or when the person ends it.
+  - The card says so plainly: the session joined can drive that conversation, within its rights.
   - Each call is in the send log.
 - **A scripted test model**: a plugin of the language-model kind whose
   worker plays back a script of replies and tool calls. It is for tests
@@ -378,7 +378,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
     - one undo of its change set while one of its steps runs asks the person;
     - it asks to run or stop a step, or to change the cores, and each is refused;
   - the send log lists what each turn sent and where;
-  - a key typed is in the keychain and in no file Meno writes: the workspace, the logs and the settings file are searched for it; nor is it, or a token, in the arguments or environment of the bridge or of any worker;
+  - a key typed is in the keychain and in no file Meno writes: the workspace, the logs and the settings file are searched for it; nor is it, a code or a pair's key, in the arguments or environment of the bridge or of any worker;
   - with no model or outside-entrance plugin added, nothing is sent and nothing listens, and the card says why;
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
   - a turn that reaches its limit stops and says so;
@@ -398,7 +398,7 @@ Each is independent, from main, with its tests and its part of this file.
 | 6 | The Conversation object: its frame and card, the right column, the whole-page flag, saved in the .meno, *Clear* and the warning on *Save as*. |
 | 7 | The *language model* kind of role: its manifest, its worker, its network purpose and hosts, the key kept in the keychain and handed to it in memory; with none added, a conversation that sends nothing, saying why. |
 | 8 | A first model plugin, checked live by the maintainer with their own key. |
-| 9 | The *outside entrance* kind of role, and its plugin: listening on the local socket for one object, its token, start and stop, the bridge command, every call in the send log. |
+| 9 | The *outside entrance* kind of role, and its plugin: Meno listening on the local socket while a conversation waits with a code or holds a pair, the code and the pair's key, start and stop, the bridge command, every call in the send log. |
 
 Stage 2: a model run on the person's own machine;
 confirming each change; structures read from PDFs; similarity and searches
@@ -414,7 +414,9 @@ The maintainer's answers to the questions of this design:
    asking.
 2. **The outside entrance:** a local socket only, never TCP, with one
    token per object, and the bridge command over standard input and output.
-   It is a plugin too, so that nothing listens unless it is added.
+   It is a plugin too, so that nothing listens unless it is added. (Since
+   answered: in place of a token, a code used once joins one session to one
+   conversation, and the pair has a key: *The outside entrance, as built*.)
 3. **A conversation of the whole page:** a flag on its card, in Meno's
    warning colour, not a frame the size of the page.
 4. **The exchange:** saved in the .meno by default, with *Clear* on the
@@ -1181,3 +1183,197 @@ KB)*, and what it shows. Once a thing it shows leaves the frame, the
 answer is withheld, its picture with it. It is never saved with the
 file; a look read back from one is sent as "not kept with the file: look
 again".
+
+### The outside entrance, as built
+
+**Where it stands.** Meno's backend (`entrance.rs`) itself listens for a
+program outside Meno, on one local socket, and only while a conversation
+waits with a code or holds a pair: from the first code made until no
+code lives and no pair is left. A program's connection reaches nothing
+until it gives a live code. Nothing of it is on a screen yet: the
+conversation's row for it and the card's mark come with the page's part.
+
+**The plugin.** A code is made, and the bridge copied, only where a
+plugin in place - its manifest on disk, read by the backend, never the
+page's word - fills the role alone, naming no hosts (PLUGINS.md,
+*Roles*); taking a code away and ending a pair need none.
+`entrance_command` copies that plugin's `bridge.py`, read without
+following a link, to `<local data>/entrance/<plugin>/bridge.py`, and
+writes the tools the page gives beside it as `tools.json`: each folder
+the person's alone (mode 0700), each file written under another name,
+the person's alone (mode 0600), and renamed into place, so that a
+program started from there never finds half of one. Asked again, both
+are replaced whole.
+
+**The place.** On macOS and Linux, a folder in the person's temporary
+folder (on Linux, the runtime folder the system gives them, where it
+gives one), `meno-entrance-<the user's number>`, named with the user's
+number so that no other user's stands in its way. It is made the
+person's alone (mode 0700), never made open and narrowed after; it is
+read as it is found, without following a link, and refused where it is a
+link, another user's, open to the group or others, or - on macOS - open
+to others by an access list besides its mode. Asking where it is makes
+nothing.
+
+**One Meno at a time.** In the folder, `lock` and `socket`. Before it
+listens, Meno takes the lock on `lock`, without waiting; the system lets
+it go as Meno ends. Where another Meno holds it, nothing is bound, that
+Meno's socket is not touched, and the code is refused: *another Meno on
+this computer is taking sessions*. With the lock, a socket an ended Meno
+left is taken away, and the new one is bound under another name, made
+the person's alone (mode 0600), checked, and renamed to `socket`: never
+found there open wider. A path too long for a local socket (103
+characters on macOS, 107 on Linux) is refused, nothing made. With no
+code and no pair left, the socket is closed and taken away while the
+lock is still held, then the lock let go; the lock's file is kept. As
+Meno starts, a socket an ended Meno left is taken away, only where the
+folder is the person's alone and no Meno holds the lock.
+
+**Who may connect.** For each connection, the system is asked which user
+runs its other end (`getpeereid` on macOS, `SO_PEERCRED` on Linux);
+another user's is closed before a line of it is read. Each connection
+gets a number of the backend's own, never used twice in one run and
+never read from the program. At most 8 connections joined to nothing
+wait at once, and 64 are open in all; one more is closed at once.
+
+**The lines.** Whole JSON objects, one a line, in UTF-8, at most 1 MiB.
+A longer line, one cut short, one not in UTF-8, one that is no JSON
+object, a `hello` whose `v` is not 1, and a known line with a field of
+the wrong kind each close the connection. Of each line only the fields
+below are read; any other field, and any other kind of line, is dropped.
+`n` is a whole number the program chose, only echoed. Nothing is sent to
+a program unasked: a pair ended from Meno's side is said in the answer
+to that session's next line for it.
+
+| From | `op` | Fields read |
+| --- | --- | --- |
+| program | `hello` | `v` (1), `client`, `folder`: labels only, each cut to 200 characters |
+| program | `join` | `n`, `code` |
+| program | `call` | `n`, `key`, `tool`, `args` |
+| program | `joined` | `n`, `key` |
+| program | `leave` | `n`, `key` |
+| Meno | `answer` | `n`, `ok`, `text`, `picture?`; in the answer to `joined`, `scope` too |
+
+**The code.** Made on the person's press (`entrance_code`), for one
+conversation of one window, with what the conversation reaches: its
+frame (`frame`) or the whole page (`page`). 8 signs from
+`23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, none that look alike, 5 random bits
+a sign from the system's generator, shown `K7Q2-M9XD`. It lives 5
+minutes and is used once. A conversation has one live code at most - a
+new one replaces the old - and none while it holds a pair. It is read
+with case, hyphens and spaces ignored, and compared in constant time
+with every live code, with no early return. It is never on disk.
+
+**A join.** In one call, under the one lock:
+
+1. No live code equals it: the wrong try is counted, and the answer -
+   *That code is not good. Ask the person for the code now shown on the
+   conversation.* - comes after a second, waited for with the lock let
+   go. The fifth wrong code closes the connection.
+2. The connection holds 16 pairs already: refused, saying so; the code
+   stays live.
+3. Otherwise the code is taken out - removed, not read - the key made (8
+   signs of the same alphabet from the same generator, said as
+   `pair-7H2Q-X9DN`), the pair written (`pair`, the connection, the
+   window, `workspace`, `conversation`, `scope`, the key, `client`,
+   `folder`, `code`, `at`), and the page told (`joined`, never with the
+   key). The answer: *Joined with the code K7Q2-M9XD to a conversation
+   that works inside its frame.* - or *over the whole page* - then *This
+   session's key is pair-7H2Q-X9DN. Give it as "key" in every call to
+   Meno's tools from now on. Keep it to this session; a helper working
+   for this session may use it. Call joined to see what this session may
+   do here.*
+
+Two joins with one code at the same moment are two calls one after the
+other: the first takes the code, the second finds none. So one code
+gives exactly one pair.
+
+**The key.** A `call`, `joined` or `leave` goes to the pair, among this
+connection's own, whose key it gives: the key is compared in constant
+time with each of them, with no early exit, and with no other
+connection's - a key of another connection never matches. Where none
+matches: *This session is not joined to a conversation in Meno. Ask the
+person to press "Join a session" on one and give you its code, then call
+join.* where the connection holds no pair; otherwise *This chat is not
+the one joined here. If you are, give the key join gave this session, as
+"key".* - after a second where a key was given and is wrong (not where
+none was), one at a time for a connection. A wrong key ends no pair and
+makes no event. With the right key, `leave` ends that pair alone
+(*Left.*), and `call` and `joined` become the event `call`, built from
+the pair and the line's `n`, `tool` and `args` alone (`joined` as the
+tool `joined`, with no arguments). So the backend, never the program,
+says which conversation a call is for. The page answers by
+`entrance_answer`, written to that pair's connection; the answer to
+`joined` says the pair's `scope` too, as the row has it.
+
+**Several pairs on one connection.** A program whose chats share one
+connection may hold a pair for each of them at once - chat 1 on one
+conversation, chat 2 on another - each with its own key, at most 16 on a
+connection; a conversation holds one pair at most. A helper working for
+a session that holds the session's key acts as that session, on its
+conversation alone: that is the session's own act.
+
+**Whole-page conversations.** A conversation over the whole page may be
+joined as one in a frame may: its code says `page`, and the pair, the
+`joined` event, the join's answer and the answer to `joined` say so.
+
+**A limit, stated.** A program that cannot keep a key to one chat - one
+that copies what one chat was told into another, by a memory its chats
+share or a search over past chats - carries the key to its other chats,
+and Meno cannot tell them apart. Such a program cannot be used one chat
+at a time.
+
+**Ends.** A pair ends on `leave`; on *End* (`entrance_end`); as its
+connection closes - every pair of that connection, each said; as its
+window's page is loaded anew (`entrance_reset`, and the backend's own as
+any page starts loading) or its window closes; and as Meno quits. Each
+end tells the window `ended` once, saying why (`left`, `ended`,
+`closed`, `reset`, `window`, `quit`). Ended from Meno's side, the
+session's next line with that key is told so once: *The person ended
+this session's join in Meno.* or *The conversation this session was
+joined to is gone.* An answer for a pair that is gone is dropped. Ending
+one pair reads and writes nothing of any other. A code ends on its time
+(`code_ended`, `timed out`), on a new code for its conversation
+(`replaced`), on *Cancel* (`entrance_cancel`), with its window's page or
+the window, and as Meno quits.
+
+**The same user.** The gate is between users: a program that runs as the
+person can go round Meno, as the person can. Within Meno, a session
+reaches only the conversation it joined, within its rights.
+
+**Windows.** No named pipe yet: nothing listens, and every command says
+*A program outside Meno cannot connect on Windows yet*.
+
+**Tests** (`src-tauri/src/entrance.rs`, over a place in memory and a
+clock given in; on macOS and Linux with real sockets too): a code joins
+its own conversation and nothing else, in any order of presses and
+joins; used once, and living 5 minutes by the clock (at 300 s not good,
+at 299 s joined); one code, 8 connections released together, 1,000
+times: one pair each time; a joined connection heard only with its own
+key (none, a wrong one, another pair's, the code in its place: refused,
+no event, the pairs as they were), and the key in nothing the page is
+told; a call's conversation from the pair, whatever the line names; a
+connection with no pair reaches nothing; one connection with a pair for
+each of two chats, each key to its own conversation; a key of another
+connection refused; `leave` with one key leaving the other pair; a
+connection closed ending each of its pairs, each said; 16 pairs on a
+connection at most; the fifth wrong code closing the connection; a ninth
+connection joined to nothing, and a 65th, closed at once; ending one
+pair, each way, touching no other, and an answer for it dropped; no pair
+changed by codes made and taken away for other conversations, wrong
+codes or other pairs' keys; the code's alphabet and form, 10,000 codes
+none equal; each malformed line closing the connection, a line of 1 MiB
+read; a whole-page conversation joined, said in its answer, its row and
+its events; listening only while a code waits or a pair is; the role
+filled alone, naming no hosts; and, on macOS and Linux, with real files:
+the folder 0700 and the socket 0600, read back without following a link;
+the folder named with the user's number; a second Meno finding the lock
+held binding nothing and leaving the first's socket; a stale socket
+replaced, and taken away as Meno starts; a folder open to others,
+another user's, a link (in place of the folder or the lock) and one an
+access list opens (macOS) refused; a path too long refused; a program
+the system says is another user's closed before a line is read (in CI, a
+program run as another user indeed, where the runner lets it); the
+bridge copied the person's alone, a link in its place refused; and a
+session end to end. On Windows, that every command says nothing listens
+yet. In CI they run on Windows and on macOS.

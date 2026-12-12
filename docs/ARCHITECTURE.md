@@ -1669,6 +1669,11 @@ closing quits Meno once they have been asked to stop.
 | `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`. |
 | `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
 | `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
+| `entrance_command` | - | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and the folder Meno listens in, given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
+| `entrance_code` | - | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
+| `entrance_cancel`, `entrance_end` | - | A conversation's live code taken away; its pair ended by the person. |
+| `entrance_answer` | - | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
+| `entrance_reset` | - | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
 | `pdf_hold_path`, `pdf_hold_bytes` | `lib/pdf/reader.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
 | `pdf_bytes` | `utils/workspace.ts` | A PDF held, as its bytes, for a workspace's file. |
 | `pdf_render` | `lib/pdf/reader.ts` | A part of a page drawn by PDFium, as a PNG. |
@@ -1710,7 +1715,7 @@ keeping Meno up to date is; `plugin-files:progress` (`{ plugin, done, total }`,
 in bytes), how far a plugin's files have come as they download; `opened-files`
 (no payload), that a workspace file was opened from outside Meno - the page
 takes it with `opened_files`; `window:seen` (true or false, to the main window), whether
-the main window can be seen as its own state says, at each change. On Windows only: `native-drag` (`{ phase, x, y }`,
+the main window can be seen as its own state says, at each change. To the window a code was asked from, of the outside entrance (`entrance.rs`): `entrance:joined` (`{ pair, workspace, conversation, scope, client, folder, code, at }`), `entrance:call` (`{ pair, workspace, conversation, n, tool, args }`), `entrance:ended` (`{ pair, workspace, conversation, why }`) and `entrance:code_ended` (`{ workspace, conversation, why }`) - never a pair's key. On Windows only: `native-drag` (`{ phase, x, y }`,
 to the main window: `enter`, `over`, `leave`, `drop` or `gone`, and where the
 drag is, in the page's coordinates); `ole-open` and `ole-close` (a structure's
 id), as Office opens one of Meno's structures or closes it; `ole-idle` (no
