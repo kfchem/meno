@@ -609,9 +609,10 @@ they hang from.
   system turned for one bond held as it is for the next ([3]staffane's
   middle cage, its neighbours turned to it). [2]staffane is then two
   cages end to end, the second turned half round in the page; so is its
-  1,1'-diacid, and 1,1'-bi(bicyclo[2.2.2]octane) two cages one above the
-  other, the bond between them steep. Where some pair of views keeps them apart as drawn, the choice
-  among them is the one by what hangs from them, as before:
+  3,3'-dicarboxylic acid, and 1,1'-bi(bicyclo[2.2.2]octane) is two
+  cages one above the other, the bond between them steep. Where some
+  pair of views keeps them apart as drawn, the choice among them is the
+  one by what hangs from them, as before:
   1,1'-biadamantane, its cages one on the other, is drawn as it was. A
   group on a cage, a ring spiro to one, and a cage hung on a ring drawn
   flat - which is itself turned to the bond, as any flat ring is - are

@@ -8,8 +8,10 @@ import { fromSmiles } from "./testdata/fromSmiles";
 // Two systems drawn in perspective and joined by one bond, each turned about the bond until its own atoms lie on its own side
 // (joinedCages.ts). Each SMILES written by hand from the compound's name.
 
-/** [2]staffane: 3,3'-bi(bicyclo[1.1.1]pentane). */
+/** [2]staffane: 1,1'-bi(bicyclo[1.1.1]pentane). */
 const STAFFANE_2 = "C1C2CC1(C2)C12CC(C1)C2";
+/** [2]staffane's diacid: [1,1'-bi(bicyclo[1.1.1]pentane)]-3,3'-dicarboxylic acid. */
+const STAFFANE_2_DIACID = "OC(=O)C12CC(C1)(C2)C12CC(C1)(C2)C(=O)O";
 /** [3]staffane: three bicyclo[1.1.1]pentanes end to end. */
 const STAFFANE_3 = "C1C2CC1(C2)C12CC(C1)(C2)C12CC(C1)C2";
 /** 1,1'-bi(bicyclo[2.2.2]octane). */
@@ -28,6 +30,7 @@ function nearest(out: Layout2D): number {
 describe("two cages joined by one bond, as Clean-up draws them", () => {
   it.each([
     ["[2]staffane", STAFFANE_2, "C1C2CC1C2", true],
+    ["[2]staffane's 3,3'-dicarboxylic acid", STAFFANE_2_DIACID, "C1C2CC1C2", true],
     ["[3]staffane", STAFFANE_3, "C1C2CC1C2", true],
     // (two cages one above the other, the bond between them steep: each clear of the other's outline, not of the line square to it)
     ["1,1'-bi(bicyclo[2.2.2]octane)", BI_OCTANE, "C1CC2CCC1CC2", false],
@@ -47,13 +50,16 @@ describe("two cages joined by one bond, as Clean-up draws them", () => {
       const drawn = lengths(out, g.bonds.filter((b) => s.includes(b.a) && s.includes(b.b)));
       drawn.forEach((l, k) => expect(l).toBeCloseTo(own[k], 6));
     }
-    // (each bond joining two: one long; neither cage's atoms in the other's outline - and, end to end, every atom of either on its own
-    //  side of the line square to that bond at its middle)
-    const joins = g.bonds.filter((b) => systemOf(b.a) !== systemOf(b.b));
-    expect(joins).toHaveLength(systems.length - 1);
-    for (const { a, b } of joins) {
+    // (every bond outside the cages one long)
+    for (const { a, b } of g.bonds.filter((x) => systemOf(x.a) < 0 || systemOf(x.a) !== systemOf(x.b))) {
       expect(apart(out, a, b)).toBeGreaterThanOrEqual(0.85);
       expect(apart(out, a, b)).toBeLessThanOrEqual(1.15);
+    }
+    // (each bond joining two: neither cage's atoms in the other's outline - and, end to end, every atom of either on its own side of
+    //  the line square to that bond at its middle)
+    const joins = g.bonds.filter((x) => systemOf(x.a) >= 0 && systemOf(x.b) >= 0 && systemOf(x.a) !== systemOf(x.b));
+    expect(joins).toHaveLength(systems.length - 1);
+    for (const { a, b } of joins) {
       const [sa, sb] = [systems[systemOf(a)], systems[systemOf(b)]];
       const at = (i: number) => ({ x: out.x[i], y: out.y[i] });
       expect(keptApart(sa.map(at), sb.map(at))).toBe(true);
