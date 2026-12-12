@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cipOf } from "../chem/cip/testdata/cipFrom";
 import { layout2D } from "./engine";
-import { ROW } from "./testdata/classStatements";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { KIN, kin } from "./testdata/kin";
 
@@ -48,15 +47,22 @@ describe("the kin list, as Meno reads each SMILES", () => {
 });
 
 describe("the kin list, as Clean-up draws it today", () => {
-  it("lays the [2]staffane diacid out, its cage atoms in depth, but with two atoms standing within a quarter of a bond of each other", () => {
-    // (recorded as it is today; it is to change when Clean-up draws two cages on one bond in clean forms)
+  it("draws the [2]staffane diacid as two cages end to end: each on its own side of the bond joining them, no atom on another", () => {
+    // (before, the second cage was hung over the first, two atoms within a quarter of a bond of each other: joinedCages.ts)
     const g = fromSmiles(kin("[2]staffane diacid").smiles);
     const out = layout2D(g);
     expect(out.x).toHaveLength(g.atoms.length);
+    // (the cages: atoms 3 to 7 and 8 to 12, joined by 5-8, each in depth)
+    const [one, two] = [[3, 4, 5, 6, 7], [8, 9, 10, 11, 12]];
+    expect([...one, ...two].every((i) => out.depth[i] != null)).toBe(true);
     let nearest = Infinity;
     for (let i = 0; i < out.x.length; i++) {
       for (let j = i + 1; j < out.x.length; j++) nearest = Math.min(nearest, Math.hypot(out.x[i] - out.x[j], out.y[i] - out.y[j]));
     }
-    expect(nearest, ROW).toBeLessThan(0.25);
+    expect(nearest).toBeGreaterThanOrEqual(0.45);
+    // (every atom of each cage on its own side of the line square to the bond joining them, through its middle)
+    const along = { x: out.x[8] - out.x[5], y: out.y[8] - out.y[5] };
+    const past = (i: number) => (out.x[i] - (out.x[5] + out.x[8]) / 2) * along.x + (out.y[i] - (out.y[5] + out.y[8]) / 2) * along.y;
+    expect(one.every((i) => past(i) < 0) && two.every((i) => past(i) > 0)).toBe(true);
   });
 });
