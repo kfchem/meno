@@ -4,15 +4,17 @@
  * those given kept, each written by Meno's identity - the distinct identities are the stereoisomers, each with one way that makes
  * it. Dependent places fall out: a meso form's two writings, a centre that sets nothing, are one identity. A biaryl's axis is
  * none to give: only a drawing states one, so atropisomers are not counted (`NOT_COUNTED_AXES`, to say beside a count). A cage's
- * bridgeheads, and a small fused bicycle's junctions, stand only one way to each other (`tiesOf`): each set tied together is one
- * place, the rest following; given the impossible way round, no count, said (`NOT_COUNTED_TIED`). Past `ASSIGNMENTS_TRIED` ways,
- * none is written and the answer says how many there were.
+ * bridgeheads, a small fused bicycle's junctions (`tiesOf`), and two centres side by side whose bond's small rings leave them one
+ * way round (`bondTies`) stand only one way to each other: each set tied together is one place, the rest following; given the
+ * impossible way round, no count, said (`NOT_COUNTED_TIED`). Two sets in one ring system are a place each where they hold the
+ * bridgeheads of two cages (`setsApart`: aconitine's), else not counted, said (`NOT_COUNTED_JOINED`). Past `ASSIGNMENTS_TRIED`
+ * ways, none is written and the answer says how many there were.
  */
 import { hydrogensFolded } from "./perception/fold";
 import { candidates } from "./perception/stereo/candidates";
 import { identity, type IdentityInput } from "./identity";
-import { tiesOf, volumeOfThree, type Tie } from "./perception/stereo/ties";
-import { ringSystemsOf, smallestRings } from "./perception/rings";
+import { LONE_PAIR, tiesOf, volumeOfThree, type Tie } from "./perception/stereo/ties";
+import { ringSystemsOf, sharesThreeAtoms, SMALL_RING, smallestRings } from "./perception/rings";
 import { cageAtoms } from "./perception/cages";
 
 /**
@@ -51,17 +53,20 @@ export const NOT_COUNTED_CAGE = "Its stereoisomers are not counted: a cage or a 
 export const NOT_COUNTED_AXES = "Atropisomers, and a bridged ring's in,in and out,out forms apart, are not counted";
 
 /**
- * The places `open` left once ties are given (`tiesOf`): each set of tied centres one place - its first given one way, the rest by
- * their ties - and those given among them followed into the rest (`base`). Where a given set is the impossible way round, or a tied
- * centre is no place to give, none counted, said.
+ * The places `open` left once ties are given (`tiesOf`, `bondTies`): each set of tied centres one place - its first given one way,
+ * the rest by their ties - and those given among them followed into the rest (`base`). Where a given set is the impossible way
+ * round, a tied centre is no place to give, or two sets in one ring system are not known to stand apart (`setsApart`), none
+ * counted, said.
  */
 function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: IdentityInput } | { notCounted: string } {
   const ties = tiesOf(g);
-  if (!ties.length) return { open, base: g };
   const openAt = new Map(open.flatMap((o) => (o.at != null ? [[o.at, o] as const] : [])));
   const neighboursOf = (at: number) => g.atoms[at].tetra?.neighbours ?? openAt.get(at)?.neighbours;
+  // (and two centres side by side that the small rings through their bond hold one way round to each other: `bondTies`)
+  const held = bondTies(g, neighboursOf);
+  if (!ties.length && !held.length) return { open, base: g };
   // (a tie whose ends are both centres, given or open)
-  const usable = ties.filter((t) => neighboursOf(t.a) && neighboursOf(t.b));
+  const usable = [...ties.filter((t) => neighboursOf(t.a) && neighboursOf(t.b)), ...held];
   // (a cage's centre left open with no tie to follow: none counted, said - as before)
   const caged = cageAtoms(g);
   if ([...openAt.keys()].some((at) => caged.has(at) && !usable.some((t) => t.a === at || t.b === at))) return { notCounted: NOT_COUNTED_CAGE };
@@ -109,15 +114,10 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
     all.forEach((y) => seen.add(y));
     sets.push(all);
   }
-  // (two sets in one ring system - homoadamantane's, sesquinorbornene's: whether they are tied to each other is not yet decided, so
-  //  none counted, said - never one structure too few, nor one no ring system can take)
-  if (sets.length > 1) {
-    const systems = ringSystemsOf(g.atoms.length, smallestRings(g.atoms.length, g.bonds.map((b) => [b.a, b.b] as const)));
-    const systemOf = new Map<number, number>();
-    systems.forEach((sys, k) => sys.atoms.forEach((a) => systemOf.set(a, k)));
-    const holding = sets.map((all) => systemOf.get([...all][0]));
-    if (holding.some((k, i) => k != null && holding.indexOf(k) !== i)) return { notCounted: NOT_COUNTED_JOINED };
-  }
+  // (two sets in one ring system: each one place where each holds a cage's bridgeheads and the cages are two - aconitine's, gibberellic
+  //  acid's, sesquinorbornene's; two in one cage (homoadamantane's), or one that holds no cage's bridgeheads beside another (scopolamine's
+  //  epoxide), whether they are tied to each other is not decided, so none counted, said - never one structure too few)
+  if (sets.length > 1 && !setsApart(g, usable, sets)) return { notCounted: NOT_COUNTED_JOINED };
   let base = g;
   const left = open.filter((o) => o.at == null || !by.has(o.at));
   for (const all of sets) {
@@ -138,10 +138,109 @@ function tiedPlaces(g: IdentityInput, open: Open[]): { open: Open[]; base: Ident
   return { open: left, base };
 }
 
-/** What is said where a cage's bridgeheads or a small fused bicycle's junctions are given in a way their rings cannot take (`isomersOf`). */
-export const NOT_COUNTED_TIED = "Not counted: its bridgeheads or ring junctions are given in a way the ring system cannot take (in,out, or a small bicycle joined trans)";
+/**
+ * Whether the tied `sets` of `g` (joined by `ties`) are each one place apart from the others: none shares a ring system with another,
+ * or each that does holds bridgeheads of a cage - a group of rings each sharing three atoms or more with another of them - and no
+ * cage of another set. A set's cages are those its bridgeheads' ties span (a tie across a bridge, never one along a bond); two
+ * cages joined only by rings fused on a side, as aconitine's two are, stand either way round to each other unless a bond's rings
+ * hold them (`bondTies`, already among `ties`).
+ */
+function setsApart(g: IdentityInput, ties: readonly Tie[], sets: readonly Set<number>[]): boolean {
+  const rings = smallestRings(g.atoms.length, g.bonds.map((b) => [b.a, b.b] as const));
+  const systemOf = new Map<number, number>();
+  ringSystemsOf(g.atoms.length, rings).forEach((sys, k) => sys.atoms.forEach((a) => systemOf.set(a, k)));
+  const group = rings.map((_, k) => k);
+  const groupOf = (k: number): number => (group[k] === k ? k : (group[k] = groupOf(group[k])));
+  rings.forEach((r, j) => rings.forEach((q, k) => k > j && sharesThreeAtoms(r, q) && (group[groupOf(k)] = groupOf(j))));
+  const bonded = new Set(g.bonds.map((b) => `${Math.min(b.a, b.b)},${Math.max(b.a, b.b)}`));
+  const cagesOf = sets.map((all) => {
+    const cages = new Set<number>();
+    for (const t of ties) {
+      if (!all.has(t.a) || !all.has(t.b) || bonded.has(`${Math.min(t.a, t.b)},${Math.max(t.a, t.b)}`)) continue;
+      const k = rings.findIndex((r) => r.includes(t.a) && r.includes(t.b));
+      if (k >= 0) cages.add(groupOf(k));
+    }
+    return cages;
+  });
+  const systems = sets.map((all) => systemOf.get([...all][0]));
+  return sets.every((_, j) =>
+    sets.every((_, k) => k <= j || systems[j] == null || systems[j] !== systems[k] || (cagesOf[j].size > 0 && cagesOf[k].size > 0 && ![...cagesOf[j]].some((c) => cagesOf[k].has(c)))),
+  );
+}
 
-/** What is said where one ring system holds two sets of tied bridgeheads (`isomersOf`): homoadamantane, sesquinorbornene. */
+/**
+ * The ties of two centres side by side that the small rings through their bond hold one way round to each other. Along the bond,
+ * each of one centre's three other groups stands across (anti) from one of the other's; a ring of `SMALL_RING` atoms or fewer through
+ * the bond, with no shorter way across itself (no chord), turns about it by well under the third of a turn that would set its two
+ * atoms beside the bond across from each other - so every such ring rules out the pairings that would. The six pairings are of two
+ * kinds, one for each way round the two centres can stand to each other; where every pairing the rings leave is of one kind, the
+ * centres are tied (aconitine's C5 to its C11 and C10 to its C9, ibogaine's indole-bearing carbon to its bridgehead). A tie as
+ * `tiesOf` writes them: `ta` about `a`, `tb` about `b`, of opposite volumes.
+ */
+function bondTies(g: IdentityInput, neighboursOf: (at: number) => readonly number[] | undefined): Tie[] {
+  const around: number[][] = g.atoms.map(() => []);
+  for (const b of g.bonds) {
+    around[b.a].push(b.b);
+    around[b.b].push(b.a);
+  }
+  const out: Tie[] = [];
+  for (const b of g.bonds) {
+    const [u, v] = [b.a, b.b];
+    const nu = neighboursOf(u);
+    const nv = neighboursOf(v);
+    if (!nu || !nv) continue;
+    // (each centre's three other groups, a hydrogen or lone pair written as its neighbours write it)
+    const us = (nu.length === 3 ? [...nu, LONE_PAIR] : nu).filter((x) => x !== v);
+    const vs = (nv.length === 3 ? [...nv, LONE_PAIR] : nv).filter((x) => x !== u);
+    if (us.length !== 3 || vs.length !== 3) continue;
+    // (the pairs - u's group i, v's group j - some small ring without a chord runs through: i ... j, by way of u-v)
+    const ruled = new Set<string>();
+    const walk = (i: number, path: number[]) => {
+      const at = path[path.length - 1];
+      const j = vs.indexOf(at);
+      if (j >= 0 && chordless([u, ...path, v], around)) ruled.add(`${i},${j}`);
+      if (path.length + 2 >= SMALL_RING) return;
+      for (const n of around[at]) if (n !== u && n !== v && !path.includes(n)) walk(i, [...path, n]);
+    };
+    us.forEach((x, i) => x >= 0 && walk(i, [x]));
+    // (the pairings left: i's partner `p[i]`, those that keep the turning order (even) and those that swap two (odd))
+    const kinds = new Set(PAIRINGS.filter((p) => p.every((j, i) => !ruled.has(`${i},${j}`))).map((p) => PAIRINGS.indexOf(p) < 3));
+    if (kinds.size !== 1) continue;
+    // (seen along the bond, an even pairing has u's groups and v's turning opposite ways about their centres, as the volumes of a
+    //  `tiesOf` tie: v's first two as they are; an odd one, alike: v's first two swapped)
+    out.push({ a: u, b: v, ta: [v, us[0], us[1]], tb: kinds.has(true) ? [u, vs[0], vs[1]] : [u, vs[1], vs[0]] });
+  }
+  return out;
+}
+
+/** The six ways three groups pair with three: the three that keep their turning order first, then the three that swap two. */
+const PAIRINGS = [
+  [0, 1, 2],
+  [1, 2, 0],
+  [2, 0, 1],
+  [0, 2, 1],
+  [2, 1, 0],
+  [1, 0, 2],
+];
+
+/** Whether the ring `cycle` (its atoms in order) has no bond across it between two atoms not beside each other. */
+function chordless(cycle: readonly number[], around: readonly (readonly number[])[]): boolean {
+  const n = cycle.length;
+  for (let p = 0; p < n; p++) for (let q = p + 2; q < n; q++) if (!(p === 0 && q === n - 1) && around[cycle[p]].includes(cycle[q])) return false;
+  return true;
+}
+
+/**
+ * What is said where a cage's bridgeheads, a small fused bicycle's junctions or centres held by their bond's rings are given in a way
+ * their rings cannot take (`isomersOf`).
+ */
+export const NOT_COUNTED_TIED =
+  "Not counted: its bridgeheads or ring junctions are given in a way the ring system cannot take (in,out, a small bicycle joined trans, or a small ring that could not close)";
+
+/**
+ * What is said where one ring system holds two sets of tied centres not known to stand apart (`isomersOf`, `setsApart`): two in one
+ * cage (homoadamantane's), or one beside a cage holding no cage's bridgeheads (scopolamine's epoxide).
+ */
 export const NOT_COUNTED_JOINED = "Not counted: its cage's bridgeheads are joined in a way the count does not yet take";
 
 /**
@@ -154,8 +253,9 @@ export function isomersOf(
   most = ASSIGNMENTS_TRIED,
 ): { isomers: Stereoisomer[]; complete: boolean; deciding: Deciding } | { tooMany: number } | { notCounted: string } {
   const g = hydrogensFolded(input);
-  // (a cage's bridgeheads, and a small fused bicycle's junctions, stand only one way to each other (`tiesOf`): each set of them tied
-  //  together is one place, given one way or the other, the rest following; one given in a way the ring system cannot take, said)
+  // (a cage's bridgeheads, a small fused bicycle's junctions and centres held by their bond's rings stand only one way to each other
+  //  (`tiesOf`, `bondTies`): each set of them tied together is one place, given one way or the other, the rest following; one given
+  //  in a way the ring system cannot take, said)
   const tied = tiedPlaces(g, openPlaces(g));
   if ("notCounted" in tied) return tied;
   const { open, base } = tied;

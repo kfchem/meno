@@ -577,10 +577,13 @@ Taken on 2026-10-13:
   count being the different compounds, never two to the power of the
   places. Up to 32 the card states how many can be made in 3D, each tried
   (a bridgehead its rings hold one way is not counted twice:
-  2-methylbicyclo[2.2.1]heptane drawn without configurations is 4), and
+  2-methylbicyclo[2.2.1]heptane drawn without configurations is 4; nor
+  is a centre the rings through its bond hold to its neighbour: ibogaine
+  is 4), and
   *Make all* makes those. Past 32 it states the most there can be ("...
   any of up to 528 stereoisomers": the chain HOCH2-(CHOH)10-CH2OH; past ten
-  open places, two to the power of the places) and offers *Make one*
+  open places, two to the power of the places; aconitine, its two cages
+  counted one by one, up to 256) and offers *Make one*
   alone, which makes the first of them that can be made in 3D. A
   *Stereoisomers* step makes more, up to its own *At most*.
   A drawing that stands for one stereoisomer is made at once,

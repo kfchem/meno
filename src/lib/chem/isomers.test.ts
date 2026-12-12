@@ -141,14 +141,14 @@ describe("the stereoisomers counted by Meno, against the known counts", () => {
 });
 
 describe("two sets of tied bridgeheads in one ring system", () => {
-  it("are not counted, said: homoadamantane, sesquinorbornene - never one structure too few, nor a form no ring system takes", () => {
-    for (const [name, smiles] of [
-      ["homoadamantane", "C1CC2CC3CC1CC(C2)C3"],
-      ["sesquinorbornene", "C1CC2CC1C1=C2C2CCC1C2"],
-    ]) {
-      const r = isomersOf(smilesInput(smiles) as unknown as IdentityInput);
-      expect(r, name).toEqual({ notCounted: NOT_COUNTED_JOINED });
-    }
+  it("in one cage are not counted, said: homoadamantane - never one structure too few, nor a form no ring system takes", () => {
+    expect(isomersOf(smilesInput("C1CC2CC3CC1CC(C2)C3") as unknown as IdentityInput)).toEqual({ notCounted: NOT_COUNTED_JOINED });
+  });
+
+  it("in two cages joined only on a side are a place each: sesquinorbornene, its syn and anti forms, two", () => {
+    // (two norbornene units sharing their C=C, each unit's bridgeheads one place: four ways. The two one-carbon bridges on one side
+    //  of the shared double bond (syn) or on opposite sides (anti) - both forms known, each its own mirror image - so two)
+    expect(count("C1CC2CC1C1=C2C2CCC1C2")).toBe(2);
   });
 
   it("leave one set, joined where its ties share a centre, counted as before: adamantane 1, camphor 2, norbornan-2-ol 4", () => {
