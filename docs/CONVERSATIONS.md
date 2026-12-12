@@ -1203,7 +1203,11 @@ writes the tools the page gives beside it as `tools.json`: each folder
 the person's alone (mode 0700), each file written under another name,
 the person's alone (mode 0600), and renamed into place, so that a
 program started from there never finds half of one. Asked again, both
-are replaced whole.
+are replaced whole. The page may not write in `entrance/`: each file
+permission of the page's that names Meno's local data denies that
+folder, as `plugins/` is denied (`capabilities/main.json`) - so a page
+made to run what it should not cannot change the program a session
+starts.
 
 **The place.** On macOS and Linux, a folder in the person's temporary
 folder (on Linux, the runtime folder the system gives them, where it
@@ -1234,16 +1238,26 @@ runs its other end (`getpeereid` on macOS, `SO_PEERCRED` on Linux);
 another user's is closed before a line of it is read. Each connection
 gets a number of the backend's own, never used twice in one run and
 never read from the program. At most 8 connections joined to nothing
-wait at once, and 64 are open in all; one more is closed at once.
+wait at once, and 64 are open in all; one more is closed at once. A
+connection that holds no pair - since it was taken, or since its last
+pair ended - is closed after 5 minutes. Answers wait to be written to a
+connection, 64 at most: one more, and the program is not reading what it
+is told - its connection is closed, its pairs ended, each said.
 
 **The lines.** Whole JSON objects, one a line, in UTF-8, at most 1 MiB.
 A longer line, one cut short, one not in UTF-8, one that is no JSON
-object, a `hello` whose `v` is not 1, and a known line with a field of
-the wrong kind each close the connection. Of each line only the fields
-below are read; any other field, and any other kind of line, is dropped.
-`n` is a whole number the program chose, only echoed. Nothing is sent to
-a program unasked: a pair ended from Meno's side is said in the answer
-to that session's next line for it.
+object, a `hello` whose `v` is not 1, a `join`, `call`, `joined` or
+`leave` whose `n` is not a whole number, and a `call` whose `tool` is
+not text or whose `args` is not an object each close the connection; a
+`code` or a `key` that is not text counts as a wrong one, and a `client`
+or `folder` that is not text as none. Of each line only the fields below
+are read; any other field, and any other kind of line, is dropped. `n`
+is a whole number the program chose, only echoed. Each line is read and
+checked whole before the one lock is taken; under it, a line is only
+looked up and written - its arguments moved, never copied. Nothing is
+sent to a program unasked: a pair ended from Meno's side is said in the
+answers to that session's calls still waiting, and to its next line for
+it.
 
 | From | `op` | Fields read |
 | --- | --- | --- |
@@ -1259,10 +1273,13 @@ conversation of one window, with what the conversation reaches: its
 frame (`frame`) or the whole page (`page`). 8 signs from
 `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, none that look alike, 5 random bits
 a sign from the system's generator, shown `K7Q2-M9XD`. It lives 5
-minutes and is used once. A conversation has one live code at most - a
-new one replaces the old - and none while it holds a pair. It is read
-with case, hyphens and spaces ignored, and compared in constant time
-with every live code, with no early return. It is never on disk.
+minutes by the wall's clock - time the computer sleeps counts, as on the
+page - and is used once. One clock keeps every code's time: it looks
+each second while a code is live or a connection holds no pair, and
+stops when neither is. A conversation has one live code at most - a new
+one replaces the old - and none while it holds a pair. It is read with
+case, hyphens and spaces ignored, and compared in constant time with
+every live code, with no early return. It is never on disk.
 
 **A join.** In one call, under the one lock:
 
@@ -1302,9 +1319,19 @@ makes no event. With the right key, `leave` ends that pair alone
 (*Left.*), and `call` and `joined` become the event `call`, built from
 the pair and the line's `n`, `tool` and `args` alone (`joined` as the
 tool `joined`, with no arguments). So the backend, never the program,
-says which conversation a call is for. The page answers by
-`entrance_answer`, written to that pair's connection; the answer to
-`joined` says the pair's `scope` too, as the row has it.
+says which conversation a call is for. No key reaches the page, not even
+in a call's arguments: `key` among them, where it is the line's own key,
+is taken out; and anywhere else in them, at any depth, in texts and
+names, the line's own key however written - in either case, with `pair`
+before it or not, with hyphens, spaces or none - and any key in the form
+join gives (`pair-7H2Q-X9DN`, in either case), each a word of its own,
+is put as `pair-(left out)`. Ordinary words are kept: *a base pair
+sequence*, *repair*. At most 64 of a pair's calls wait for the page's
+answer at once; one more is refused: *This chat has 64 calls waiting for
+Meno's answer, the most there may be. Wait for one, then call again.*
+The page answers by `entrance_answer`, written to that pair's
+connection; the answer to `joined` says the pair's `scope` too, as the
+row has it.
 
 **Several pairs on one connection.** A program whose chats share one
 connection may hold a pair for each of them at once - chat 1 on one
@@ -1324,18 +1351,32 @@ and Meno cannot tell them apart. Such a program cannot be used one chat
 at a time.
 
 **Ends.** A pair ends on `leave`; on *End* (`entrance_end`); as its
-connection closes - every pair of that connection, each said; as its
+connection closes - every pair of that connection, each said - or is
+closed by Meno (no pair for 5 minutes, or its answers not read); as its
 window's page is loaded anew (`entrance_reset`, and the backend's own as
 any page starts loading) or its window closes; and as Meno quits. Each
 end tells the window `ended` once, saying why (`left`, `ended`,
-`closed`, `reset`, `window`, `quit`). Ended from Meno's side, the
-session's next line with that key is told so once: *The person ended
-this session's join in Meno.* or *The conversation this session was
-joined to is gone.* An answer for a pair that is gone is dropped. Ending
-one pair reads and writes nothing of any other. A code ends on its time
-(`code_ended`, `timed out`), on a new code for its conversation
-(`replaced`), on *Cancel* (`entrance_cancel`), with its window's page or
-the window, and as Meno quits.
+`closed`, `reset`, `window`, `quit`). Each of the pair's calls still
+waiting for the page's answer is answered then, not done, saying why:
+ended from Meno's side, *The person ended this session's join in Meno.*
+or *The conversation this session was joined to is gone.*; left, *This
+session left this conversation before the call was answered.*; none
+where the connection is gone. Ended from Meno's side, the session's next
+line with that key is told so once too. An answer for a pair that is
+gone is dropped. Ending one pair reads and writes nothing of any other.
+A code ends on its time (`code_ended`, `timed out`), on a new code for
+its conversation (`replaced`), on *Cancel* (`entrance_cancel`), with its
+window's page or the window, and as Meno quits.
+
+**The order the page hears in.** Each event is queued while the change
+it says is held, under the one lock, and all are sent from one thread in
+that order - none the shorter way an event sent from the window's own
+thread takes. So the page hears every change in the order the backend
+made it: a call or a join of a pair always before that pair's `ended`,
+never after. What the backend cannot do is take back a call already on
+its way when the person presses *End*: the page's part takes the pair as
+ended from that press, before `ended` comes, and drops any `call` for a
+pair it does not hold live.
 
 **The same user.** The gate is between users: a program that runs as the
 person can go round Meno, as the person can. Within Meno, a session
@@ -1365,15 +1406,29 @@ codes or other pairs' keys; the code's alphabet and form, 10,000 codes
 none equal; each malformed line closing the connection, a line of 1 MiB
 read; a whole-page conversation joined, said in its answer, its row and
 its events; listening only while a code waits or a pair is; the role
-filled alone, naming no hosts; and, on macOS and Linux, with real files:
-the folder 0700 and the socket 0600, read back without following a link;
-the folder named with the user's number; a second Meno finding the lock
-held binding nothing and leaving the first's socket; a stale socket
-replaced, and taken away as Meno starts; a folder open to others,
-another user's, a link (in place of the folder or the lock) and one an
-access list opens (macOS) refused; a path too long refused; a program
-the system says is another user's closed before a line is read (in CI, a
-program run as another user indeed, where the runner lets it); the
-bridge copied the person's alone, a link in its place refused; and a
-session end to end. On Windows, that every command says nothing listens
-yet. In CI they run on Windows and on macOS.
+filled alone, naming no hosts; the bridge's folder denied by every file
+permission of the page's that names Meno's local data; answers a program
+does not read held to 64, the 65th closing its connection, its pair
+ended; a line of 1 MiB read and checked whole while the lock is held
+elsewhere; each event told while its change is held, every kind in
+order, and a session calling while its pair is ended, 200 times, never
+told a call after the end; in Meno, every event from one thread, in
+order; each call waiting as its pair ends answered, saying why, each
+way, and the page's answer after dropped; no key in a call's arguments
+the page is told - the line's own however written, another's as join
+gave it - and ordinary words, and a `key` argument that is no key, kept;
+a connection with no pair closed at 5 minutes, from when it was taken or
+its pair left, and one with a pair kept; 64 calls waiting on a pair at
+most; one clock for any number of codes, stopping when none is left; a
+code's 5 minutes counting the time the computer sleeps; and, on macOS
+and Linux, with real files: the folder 0700 and the socket 0600, read
+back without following a link; the folder named with the user's number;
+a second Meno finding the lock held binding nothing and leaving the
+first's socket; a stale socket replaced, and taken away as Meno starts;
+a folder open to others, another user's, a link (in place of the folder
+or the lock) and one an access list opens (macOS) refused; a path too
+long refused; a program the system says is another user's closed before
+a line is read (in CI, a program run as another user indeed, where the
+runner lets it); the bridge copied the person's alone, a link in its
+place refused; and a session end to end. On Windows, that every command
+says nothing listens yet. In CI they run on Windows and on macOS.

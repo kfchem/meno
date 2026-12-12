@@ -1715,7 +1715,7 @@ keeping Meno up to date is; `plugin-files:progress` (`{ plugin, done, total }`,
 in bytes), how far a plugin's files have come as they download; `opened-files`
 (no payload), that a workspace file was opened from outside Meno - the page
 takes it with `opened_files`; `window:seen` (true or false, to the main window), whether
-the main window can be seen as its own state says, at each change. To the window a code was asked from, of the outside entrance (`entrance.rs`): `entrance:joined` (`{ pair, workspace, conversation, scope, client, folder, code, at }`), `entrance:call` (`{ pair, workspace, conversation, n, tool, args }`), `entrance:ended` (`{ pair, workspace, conversation, why }`) and `entrance:code_ended` (`{ workspace, conversation, why }`) - never a pair's key. On Windows only: `native-drag` (`{ phase, x, y }`,
+the main window can be seen as its own state says, at each change. To the window a code was asked from, of the outside entrance (`entrance.rs`): `entrance:joined` (`{ pair, workspace, conversation, scope, client, folder, code, at }`), `entrance:call` (`{ pair, workspace, conversation, n, tool, args }`), `entrance:ended` (`{ pair, workspace, conversation, why }`) and `entrance:code_ended` (`{ workspace, conversation, why }`) - never a pair's key, not even in a call's `args`; all sent from one thread, in the order the backend made the changes they say. On Windows only: `native-drag` (`{ phase, x, y }`,
 to the main window: `enter`, `over`, `leave`, `drop` or `gone`, and where the
 drag is, in the page's coordinates); `ole-open` and `ole-close` (a structure's
 id), as Office opens one of Meno's structures or closes it; `ole-idle` (no
@@ -1922,9 +1922,13 @@ Adding a new worker or interpreter flag means extending these rules
 `lib.rs`.
 
 Files the chemist's own: the webview's file scope (`capabilities/main.json`)
-reaches only the app's data (roaming and local) and resources. A file is written elsewhere only
-where the system's save dialog was answered - Save, Save As, Export - since
-the dialog plugin adds the path it gives back to the file scope, for that
+reaches only the app's data (roaming and local) and resources. Within the
+local data, it may not write in `plugins/` (PLUGINS.md) nor in `entrance/`,
+where the bridge a program outside Meno starts is copied (CONVERSATIONS.md,
+*The outside entrance, as built*): each permission that writes there denies
+both, and the two that name the local data to read deny `entrance/` too. A
+file is written elsewhere only where the system's save dialog was answered -
+Save, Save As, Export - since the dialog plugin adds the path it gives back to the file scope, for that
 path alone and for the session; nothing else outside the app's own folders
 can be written.
 
