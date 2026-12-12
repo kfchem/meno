@@ -1581,6 +1581,8 @@ export type EditorState = {
   setFigureLit: (atom: number | null) => void;
   /** A structure read from a figure put on the page - selected - as one step. */
   putRead: (model: Model, scheme?: ImportedScheme) => void;
+  /** The same put on the page as one step, and nothing else: neither selected nor shown (a conversation's, conversation/figure). Whether it was. */
+  placeRead: (model: Model, scheme?: ImportedScheme) => boolean;
   setTurn3d: (id: number, turn: Turn3D) => void;
   /**
    * Molecules in 3D made from a drawing, as one undo step: each where it is
