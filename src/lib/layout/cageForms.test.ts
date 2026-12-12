@@ -219,6 +219,48 @@ describe("a bridged ring system the forms do not draw, or draw with a fault", ()
   }
 });
 
+describe("scopolamine: a three-ring on a cage drawn as a triangle on the side the solid gives", () => {
+  // (atoms by the SMILES's order, worked out by hand from it: the tropane's N 1, C1 2, C2 3, C3 4, C4 5, C5 6, C6 7, C7 8, the epoxide's
+  //  O 9; the ester's O on C3 10. The epoxide stands on the two-carbon bridge exo - on the face away from the three-carbon bridge, as
+  //  the SMILES gives it)
+  const S = { N: 1, C1: 2, C2: 3, C3: 4, C4: 5, C5: 6, C6: 7, C7: 8, O: 9 };
+  const input = fromSmiles(named("Scopolamine"));
+  const out = layout2D(input);
+
+  it("is drawn by its forms - the six-ring a lying chair, the five-ring an envelope seen from the side - the epoxide a small triangle on it", { timeout: 60_000 }, () => {
+    expect(out).not.toEqual(layout2DWithoutForms(input));
+    expect(formOf(out, [S.N, S.C1, S.C2, S.C3, S.C4, S.C5])).toBe("lying chair");
+    expect(formOf(out, [S.N, S.C1, S.C7, S.C6, S.C5])).toBe("envelope from the side");
+    const len = (p: number, q: number) => Math.hypot(out.x[q] - out.x[p], out.y[q] - out.y[p]);
+    for (const [p, q] of [[S.C6, S.C7], [S.C7, S.O], [S.O, S.C6]]) {
+      expect(len(p, q)).toBeGreaterThan(0.8);
+      expect(len(p, q)).toBeLessThan(1.05);
+    }
+  });
+
+  it("puts the epoxide's O on the face away from the three-carbon bridge, as the solid has it, in the drawing with its depth", () => {
+    const at = (i: number) => [out.x[i], out.y[i], out.depth[i]!];
+    const mid = [0, 1, 2].map((k) => (at(S.C6)[k] + at(S.C7)[k]) / 2);
+    const toO = [0, 1, 2].map((k) => at(S.O)[k] - mid[k]);
+    const toC3 = [0, 1, 2].map((k) => at(S.C3)[k] - mid[k]);
+    expect(toO.reduce((t, v, k) => t + v * toC3[k], 0)).toBeLessThan(-0.5);
+  });
+
+  it("marks nothing on the cage, and reads back as given at every centre", () => {
+    const cage = new Set(Object.values(S));
+    expect(out.wedges.filter((w) => cage.has(w.from))).toEqual([]);
+    expect(misreadCentres(input, out)).toEqual([]);
+  });
+
+  it("is the same whatever order its atoms come in", { timeout: 60_000 }, () => {
+    const seen = asSeen(input, out);
+    for (const seed of [104846, 209575, 314304]) {
+      const other = shuffled(input, seed);
+      expect(asSeen(other, layout2D(other)), `order ${seed}`).toBe(seen);
+    }
+  });
+});
+
 describe("aconitine the same whatever order its atoms come in", () => {
   it("in three other orders of its atoms, and from SMILES written from two other atoms", { timeout: 120_000 }, () => {
     const g = fromSmiles(ACONITINE);

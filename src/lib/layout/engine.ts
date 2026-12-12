@@ -1954,9 +1954,9 @@ function layoutSystem(mol: Molecule, i: number, asSolid = false, asWhole = false
   const rings = sys.rings.map((r) => mol.rings[r]);
   const wholeFits = solidSized(mol.el, sys.atoms, rings, WHOLE_SOLID_MOST_ATOMS);
   // Such a system, with a chair in it and no planar ring, is drawn ring by ring in its forms where every ring of five and six takes one
-  // (cageForms) - a chair lying, the rings on it each a chair lying or upright, a flat six-ring or an envelope - and kept so only where
-  // the finished drawing has no fault (layout2D). Not a lone cage with three-rings fused on single bonds of it: drawn as the cage is.
-  if (byForms.on && wholeFits && !planarRingIn(mol, sys) && !loneCageWithThrees(mol, sys)) {
+  // (cageForms) - a chair lying, the rings on it each a chair lying or upright, a flat six-ring or an envelope, a three-ring a triangle
+  // put on last - and kept so only where the finished drawing has no fault (layout2D).
+  if (byForms.on && wholeFits && !planarRingIn(mol, sys)) {
     const ruled = formsView(mol, sys);
     if (ruled) return { ...ruled, solid: true };
   }
@@ -5513,16 +5513,6 @@ const flawsIn = (m: LayoutMetrics) => MISSTATES * m.wrongDoubles + faultsIn(m);
 
 /** What one misstatement counts for in `flawsIn`: more than any drawing's faults. */
 const MISSTATES = 1_000_000;
-
-/** Whether a system is a lone cage with three-rings fused on single bonds of it, each sharing exactly two atoms with the rest. */
-function loneCageWithThrees(mol: Molecule, sys: RingSystem): boolean {
-  const threes = sys.rings.filter((r) => mol.rings[r].length === 3);
-  if (!threes.length) return false;
-  const rest = sys.rings.filter((r) => mol.rings[r].length !== 3);
-  const restAtoms = [...new Set(rest.flatMap((r) => mol.rings[r]))];
-  if (!threes.every((r) => mol.rings[r].filter((a) => restAtoms.includes(a)).length === 2)) return false;
-  return rest.length >= 2 && isCage(mol, { atoms: restAtoms, rings: rest });
-}
 
 /**
  * The centres of a system drawn by its forms that Meno's reader (drawn.ts) reads otherwise, or not at all, in a drawing at `pos` with its

@@ -1,7 +1,8 @@
 /**
  * A bridged ring system drawn ring by ring in clean forms - the way a chemist draws a cage such as aconitine's: a chair lying, the rings
  * on it each in a form a reader knows (a chair lying or standing upright, a flat six-ring, an envelope seen from the side or from the
- * front), every bond on the chair's own directions (those of its ring bonds, their mirror images and the vertical).
+ * front), every bond on the chair's own directions (those of its ring bonds, their mirror images and the vertical); a three-ring fused on
+ * one bond of it put on last, a small triangle on the side the solid gives (scopolamine's epoxide).
  *
  * From each chair of the solid laid on the chair template, the system grows ring by ring, the ring sharing the most atoms with what is
  * placed first: a bond leaving an atom of a chair form takes that atom's axial or equatorial direction, as the solid has it; the ring's
@@ -15,8 +16,9 @@
  * (D) an atom of an envelope seen from the side alone, its group's first bond leaving it the clearest way - that bond plain, read by the
  * drawing's depth as a chair's groups are, where that reading says the centre as it is; (B) every other centre with a group - its group
  * leaves the cage the clearest way, on a wedge or hashes chosen so that the mark, read flat as any wedge is read, says the centre as it
- * is. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the result only where it
- * has no fault (engine `ruleFaults`); anything else is drawn as before.
+ * is; (E) an atom of a three-ring drawn as its triangle with no group but its H - read by the drawing's depth, where that reading says
+ * the centre as it is. The layout (engine `layoutSystem`) chooses among the drawings offered by what hangs from them, and takes the
+ * result only where it has no fault (engine `ruleFaults`); anything else is drawn as before.
  */
 import { segmentsCross, type Point } from "./geometry";
 import { markFaults } from "./marksRead";
@@ -43,8 +45,8 @@ import {
   type Vec3,
 } from "./cage";
 
-/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, or none. */
-export type CentreMeans = "A" | "B" | "C" | "D" | "none";
+/** How a stereocentre of a system drawn by forms is read (the module's comment): A, B, C, D, E, or none. */
+export type CentreMeans = "A" | "B" | "C" | "D" | "E" | "none";
 
 /** How far apart, in degrees, a chair form's atom's two free positions must stand for its groups to be read by their positions. */
 const POSITIONS_APART_DEG = 24;
@@ -855,6 +857,8 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         withThrees[free[0]] = { x: mid.x + side * nrm.x * h, y: mid.y + side * nrm.y * h };
       }
     }
+    // (the atoms of the three-rings so drawn)
+    const inThree = new Set(sys.rings.map((q) => mol.rings[q]).filter((q) => q.length === 3).flatMap((q) => q.map((a) => index.get(a)!)));
     if (withThrees.every((p) => p)) pts = withThrees as Point[];
     else {
       const held = new Map<number, Point>();
@@ -1006,12 +1010,14 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
       if (mol.tetra.has(a)) {
         // (how the centre is read: A - an atom of a chair form whose two free positions stand at least 24 degrees apart, its groups in
         // their positions; C - one free position, a chair form fused on; B - every other centre that carries a group, by a wedge or hashes;
-        // none - no group, no chair fused)
+        // E - an atom of a three-ring's triangle with no group, by the drawing's depth (checked once every group is set); none - no group,
+        // no chair fused, no triangle)
         const formsHere = rings.map((r, ri) => (r.includes(i) ? ri : -1)).filter((ri) => ri >= 0).map(kindOf);
         let how: CentreMeans;
         if (chair && inside.length === 2 && chair.angle >= POSITIONS_APART_DEG && !sp2) how = "A";
         else if (chair && inside.length >= 3) how = "C";
         else if (out.some((b) => singleOut(a, b))) how = "B";
+        else if (inThree.has(i)) how = "E";
         else how = "none";
         if (how === "B") {
           deferred.push({ a, i, out, inside, pageBonds, dirs, forms: formsHere, sp2 });
@@ -1271,6 +1277,9 @@ function findFormsView(mol: Molecule, given: RingSystem): CageView | null {
         wedges.push({ from: d.a, to: markTo, stereo: chosen.stereo });
         read.push({ atom: d.a, how: "B", forms: d.forms, mark: chosen.stereo === "up" ? "wedge" : "hashes", deg: Math.round(degOf(chosen.cd.c)), len: chosen.cd.L });
       }
+      // (E: a three-ring's atom with no group, read by the drawing's depth as Meno reads the page, the system at its depth - shown by none
+      // of the means where it reads otherwise: the drawing is then not offered)
+      for (const r of read) if (r.how === "E" && !readsAs({ a: r.atom } as Marked, new Map(), null, depth.get(r.atom)!)) r.how = "none";
     }
     const rootSet = new Set(o.ring.map((a) => index.get(a)!));
     const meanY = (inRoot: boolean) => {

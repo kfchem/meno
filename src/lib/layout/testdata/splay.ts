@@ -111,7 +111,6 @@ export const SPLAYED: Readonly<Record<string, Readonly<Record<string, readonly [
   Salicin: { C11: [161, "chair"], C12: [161, "chair"] },
   // accepted: a cage in perspective
   Cocaine: { N1: [158, "perspective"] },
-  Scopolamine: { N1: [158, "perspective"], C4: [158, "perspective"] },
   Ibogaine: { N8: [174, "perspective"] },
   Aconitine: { C15: [165, "perspective"] },
   Picrotoxinin: { C4: [159, "perspective"] },

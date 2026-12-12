@@ -778,7 +778,10 @@ they hang from.
   in a form a reader knows - a chair lying or upright, a six-membered ring
   laid flat, a five-membered envelope seen from the side or from the
   front - each bond on one of the chair's own directions (15, 60, 90, 120
-  or 165 degrees, or level for a side of a five-membered ring). The forms
+  or 165 degrees, or level for a side of a five-membered ring). A
+  three-membered ring fused on one bond of it is put on last, a small
+  triangle on that bond on the side the solid gives (scopolamine's
+  epoxide, on the face away from the three-carbon bridge). The forms
   are taken from the system's solid found from the system alone: its atoms
   ordered by the system's own structure, and eased from 21 placements, the
   one that keeps its distances best taken - so that the same system finds
@@ -787,7 +790,7 @@ they hang from.
   ring from the root, each next ring's form and place are those that keep
   the drawing open: no atom on another or on a bond. Its depth is the forms' own, a
   bond passing behind another drawn broken where it passes. Each
-  stereocentre of the system is shown one of four ways:
+  stereocentre of the system is shown one of five ways:
   - on a chair, its groups plain, axial and equatorial, read by the
     chair's depth - where the two free places at it stand at least 24
     degrees apart, so that a reader sees which is which;
@@ -798,6 +801,9 @@ they hang from.
     depth reads as given (aconitine's C6, its OMe plain toward the lower
     left: a chemist reads that ring in perspective, as the chair);
   - where a chair is fused on at it, by the depth of the two rings;
+  - an atom of a three-membered ring's triangle with no group but its H,
+    by the drawing's depth, where that reads as given (scopolamine's C6
+    and C7);
   - anywhere else - on a ring laid flat or an envelope seen from the
     front - by a wedge or hashes on its group's first bond, chosen
     so that the centre reads as given both ways it is read: flat, its
@@ -826,7 +832,7 @@ they hang from.
   its depth shows; each mark read flat). A centre read otherwise either
   way is a fault, and the system is drawn as it was before, a solid or
   flat. A fault is: a ring of five or six with no
-  form; a stereocentre of the system shown by none of the four ways; a
+  form; a stereocentre of the system shown by none of the five ways; a
   label on a bond or another label, or two labels whose letters stand
   nearer than a quarter of a bond (two OH side by side read as one word;
   aconitine's nearest two stand about a third of a bond apart); a bond
@@ -841,7 +847,9 @@ they hang from.
 
   How far it reaches: the bridged systems of aconitine's skeleton -
   aconitine, mesaconitine, hypaconitine and jesaconitine are drawn so, the
-  same whatever the order of their atoms. A smaller bridged system with a
+  same whatever the order of their atoms; so is scopolamine, the tropane
+  a lying chair and an envelope seen from the side, its epoxide a
+  triangle with no mark on the cage. A smaller bridged system with a
   chair in it is drawn so too where its drawing has no fault (a
   cyclohexane fused to adamantane); a molecule the rule does not take is
   drawn exactly as before. What keeps other cages out, in a chemist's words: no
@@ -853,7 +861,8 @@ they hang from.
   Its limits:
   - a system whose drawing by forms has a fault keeps its old drawing
     (tetrodotoxin: a label falls on a bond);
-  - a cage with no ring that can be a chair is not drawn by forms, nor a
+  - a cage with no ring that can be a chair is not drawn by forms
+    (tricyclene: a three-membered ring and two five-membered), nor a
     lone cage (a tropane, camphor), nor a system with a ring that must lie
     flat - an aromatic ring or a double bond in it (gelsemine's oxindole);
   - a centre's three bonds may all lie on one side of a line through it,
