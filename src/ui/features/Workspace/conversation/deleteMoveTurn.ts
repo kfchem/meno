@@ -6,9 +6,11 @@
  *
  * What the page's own rules take with what is named - a carbon left with no bond, an arrow between atoms whose end went, a compound's
  * number with its structure - goes as it goes for the person, and the answer says it: `removed`, each by name and by what it tied,
- * and `retied`, words now on another atom of their structure (utils/tiedCaptions). A relation or words with an end outside the frame
- * are said without a name. What reads otherwise after - a centre's R or S, a double bond's E or Z, which H a drawn H is - is said, as
- * `set`'s answer says it.
+ * and `retied`, words now on another atom of their structure (utils/tiedCaptions). What it would take, move or stretch outside the
+ * frame - words tied to it there, an arrow drawn to an atom there, an arrow or "+" a move would carry - is never taken: the turn tries
+ * each change on a copy of the page first, and refuses it, nothing changed (conversation/reach). Called otherwise (table `changeTool`),
+ * a relation or words with an end outside the frame are said without a name. What reads otherwise after - a centre's R or S, a double
+ * bond's E or Z, which H a drawn H is - is said, as `set`'s answer says it.
  *
  * A refusal's first sentence is the person's, on the card: no name, no form. What follows it is the model's.
  */

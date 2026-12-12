@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Conversation } from "../conversation/types";
+import type { Trial } from "../conversation/turn";
 import type { DocumentStore } from "../../../../lib/doc";
 import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } from "../document";
 import { extentIn } from "../style3dOf";
@@ -314,6 +315,18 @@ export function connectStoreToDocument(
   return doc.subscribe(sync);
 }
 
+/**
+ * A copy of `doc`'s page that a conversation's change is tried on before it is made (conversation/turn `Trial`): the document forked -
+ * made as it was, its present state, none of its history - and a store of its own over it, whose calls are the page's own calls.
+ * Nothing done to it reaches `doc` or its store; let go of once tried.
+ */
+function trialOf(doc: DocumentStore<WorkspaceDocument>): Trial {
+  const copy = doc.fork();
+  const store = createEditorStore(copy);
+  const done = connectStoreToDocument(store, copy);
+  return { page: copy.getState, calls: store.getState(), done };
+}
+
 export function createEditorStore(
   doc: DocumentStore<WorkspaceDocument>,
 ): EditorStore {
@@ -474,7 +487,7 @@ export function createEditorStore(
     ...createSlidesSlice(doc, set, get),
     ...createShapesSlice(doc, set),
     ...createCyclesSlice(doc, set),
-    ...createConversationsSlice(doc, set, get),
+    ...createConversationsSlice(doc, set, get, trialOf),
     ...createInksSlice(doc, set),
     ...createRecordsSlice(doc, set, get),
   })));

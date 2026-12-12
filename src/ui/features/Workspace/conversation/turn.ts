@@ -16,6 +16,7 @@ import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls } from "./change";
 import { addSaid } from "./ops";
+import { OUTSIDE_TOO, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
 import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall } from "./types";
@@ -113,11 +114,26 @@ const chars = (v: unknown) => JSON.stringify(v ?? null).length;
 const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 
 /**
+ * A copy of the page a change is tried on before it is made (conversation/reach): the page as it is, made as it was made, with calls
+ * of its own - the page's own calls, on the copy. Nothing done to it reaches the page; `done` lets it go once tried.
+ */
+export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; done: () => void };
+
+/**
  * A tool called, as the table has it (conversation/table), and as the conversation's rights and scope allow: its right checked, its
  * arguments checked against its form, then its plan - which may wait - and, for a change, its making through the page's own calls,
- * at once, in the turn's change set (`act`), refused where the page changed while it was planned.
+ * at once, in the turn's change set (`act`), refused where the page changed while it was planned. In a frame, the change is made
+ * first on a copy of the page (`tryOn`): where it would change anything outside the conversation's reach there, nothing is made.
  */
-async function answer(c: Context, conversation: Conversation, call: ToolCall, looks: boolean, act: (make: () => Changed) => Changed, working?: (what: string | null) => void): Promise<Answer> {
+async function answer(
+  c: Context,
+  conversation: Conversation,
+  call: ToolCall,
+  looks: boolean,
+  act: (make: () => Changed) => Changed,
+  working?: (what: string | null) => void,
+  tryOn?: () => Trial,
+): Promise<Answer> {
   const right = rightOf(call.tool);
   if (right === "read" && !conversation.rights.read) return refused("This conversation may not read the page");
   if (right === "propose" && !conversation.rights.propose) return refused("This conversation may not propose changes: the person has not let it");
@@ -144,6 +160,18 @@ async function answer(c: Context, conversation: Conversation, call: ToolCall, lo
   }
   if (!planned.ok) return refused(planned.why);
   if (pageMoved(on, c.page(), c.conversation)) return refused(CHANGED_SINCE);
+  // (tried first on a copy of the page: whatever the page's own rules would take, move or stretch with it outside the frame - words tied
+  //  to a structure, an arrow drawn to an atom outside, an arrow or "+" a move carries - and nothing is made; never, for the whole page)
+  const scope = c.scope();
+  if (tryOn && "frame" in scope) {
+    const trial = tryOn();
+    try {
+      e.make({ ...c, page: trial.page, calls: trial.calls }, planned.plan);
+      if (reachedPast(c.page(), trial.page(), scope)) return refused(OUTSIDE_TOO);
+    } finally {
+      trial.done();
+    }
+  }
   const made = act(() => e.make(c, planned.plan));
   return made.ok ? { ok: true, answer: made.value, gave: [] } : refused(made.why);
 }
@@ -191,6 +219,8 @@ export async function runTurn(o: {
   signal?: AbortSignal;
   /** What lies on the page, each by its box as the page measures it (Context `boxes`). */
   boxes?: Context["boxes"];
+  /** A copy of the page to try each change on first, in a frame (`Trial`): what keeps a change from reaching past the frame. */
+  tryOn?: () => Trial;
   /** What a command is doing while it waits on a program, in the table's words - null, once it is done. */
   working?: (what: string | null) => void;
 }): Promise<Turn> {
@@ -315,7 +345,7 @@ export async function runTurn(o: {
           ...(o.signal ? { signal: o.signal } : {}),
           ...(o.boxes ? { boxes: o.boxes } : {}),
         };
-        const got = await answer(ctx, now_, call, looks, act, o.working);
+        const got = await answer(ctx, now_, call, looks, act, o.working, o.tryOn);
         gave.push(...got.gave);
         // (a look's picture: kept with its answer, to be sent with the next go, and said in the send log)
         if (got.picture) pictured.push({ width: got.picture.width, height: got.picture.height, bytes: pictureBytes(got.picture), of: got.things ?? [] });
