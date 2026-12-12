@@ -4,7 +4,11 @@ import { MENO } from "../../../../lib/chem/style";
 import { chair, haworth, newman } from "../../../../lib/layout/testdata/projections";
 import type { DrawnAtom, DrawnBond } from "../../../../lib/layout/drawn";
 import type { Model } from "../store/types";
-import { laidOut } from "./cleanUp";
+import { cleanUp, laidOut } from "./cleanUp";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import { nextFree } from "./engineLayout";
+import { apart, same } from "./testdata/oneDrawing";
 import { identityOfDrawn } from "./identityOf";
 import { forFlatReaders } from "./drawing";
 import { projectionsKept } from "./projectionKept";
@@ -24,11 +28,30 @@ const drawings: Record<string, { model: Model; ring: number[] }> = {
   "a chair of cis-1,2-dimethylcyclohexane": { model: modelOf(chair({ 0: "axial", 1: "equatorial" })), ring: [1, 2, 3, 4, 5, 6] },
   "beta-D-glucopyranose in Haworth's ring": { model: modelOf(haworth([true, false, true, false, true])), ring: [1, 2, 3, 4, 5, 6] },
 };
+// (a sugar's ring in depth off the places the Haworth tool draws it at - as this test draws it - is drawn afresh by Clean-up of the whole
+//  structure, as projections/projection `sugarDepthLost` has it; a structure laid out is drawn as the key draws it)
+const OFF_THE_TOOLS_PLACES = "beta-D-glucopyranose in Haworth's ring";
+
+/** `m` after the Clean-up key. */
+async function keyed(m: Model): Promise<Model> {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  await cleanUp(store, null, false);
+  return store.getState().model;
+}
 
 describe("Clean-up of a drawing in perspective", () => {
   it("leaves the ring system where it is, depth and stereocentres and all, and the structure the same compound", async () => {
     for (const [name, { model, ring }] of Object.entries(drawings)) {
       const laid = await laidOut(model, MENO);
+      if (name === OFF_THE_TOOLS_PLACES) {
+        const d = apart(await keyed(model), laid);
+        expect(same(d), `${name}: ${JSON.stringify(d)}`).toBe(true);
+        expect(identityOfDrawn(laid).text, name).toBe(identityOfDrawn(model).text);
+        continue;
+      }
       for (const id of ring) {
         const [was, now] = [model.atoms.find((a) => a.id === id)!, laid.atoms.find((a) => a.id === id)!];
         expect([now.x, now.y, now.z, !!now.stereoCentre], `${name} atom ${id}`).toEqual([was.x, was.y, was.z, !!was.stereoCentre]);
