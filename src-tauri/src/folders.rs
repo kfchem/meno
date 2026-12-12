@@ -52,6 +52,23 @@ const ENVS: [&str; 3] = ["uv", "pixi", "tools"];
 const JOBS: &str = "jobs";
 /// The webview's data on Windows.
 const WEBVIEW: &str = "EBWebView";
+
+/// The folders in Meno's local data folder whose contents Meno or a plugin runs as code: the plugins in place
+/// (installed.rs), the bridge a program outside Meno starts (entrance.rs), the tools that make the plugins'
+/// environments (tools.rs), and the jobs, each saying what its runner runs (jobs.rs). The page may write in none of
+/// them: each of its file permissions that writes in the local data folder denies them (capabilities/main.json;
+/// the file scope matches a name in any case), and `write_app_file` refuses them (savefile.rs). The environments'
+/// own folders, `uv` and `pixi`, are not among them yet: the page writes its notes of what is set up there
+/// (`uv/stamps`, `pixi/stamps`).
+pub const RUN: [&str; 4] = [crate::installed::ROOT, crate::entrance::FOLDER, "tools", JOBS];
+
+/// Whether `name`, a name in Meno's local data folder, is one of `RUN`'s as the system takes a name: in any case,
+/// and with the dots and spaces at its end left off, as Windows leaves them off.
+pub fn runs_in(name: &str) -> bool {
+    let name = name.trim_end_matches(['.', ' ']);
+    RUN.iter().any(|r| r.eq_ignore_ascii_case(name))
+}
+
 /// What a move under way is copied to first, beside where it goes.
 const MOVING: &str = ".moving-";
 
@@ -680,6 +697,38 @@ mod tests {
         let o = &win["app"]["appDirectoriesOverride"];
         assert_eq!(o["localData"], "$LOCALDATA/Meno/data");
         assert_eq!(o["cache"], "$LOCALDATA/Meno/data");
+    }
+
+    /// The page may write in no folder whose contents Meno or a plugin runs (`RUN`): each file permission of the
+    /// page's that writes in Meno's data folders denies each, and all within it.
+    #[test]
+    fn the_page_may_write_in_no_folder_whose_contents_meno_or_a_plugin_runs() {
+        let reads = ["fs:allow-exists", "fs:allow-read-text-file", "fs:allow-read-file", "fs:allow-resource-read-recursive"];
+        let mut writing = Vec::new();
+        for file in fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities")).unwrap() {
+            let path = file.unwrap().path();
+            let caps: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            for p in caps["permissions"].as_array().unwrap() {
+                let Some(id) = p["identifier"].as_str().filter(|id| id.starts_with("fs:") && !reads.contains(id)) else { continue };
+                let paths = |k: &str| p[k].as_array().into_iter().flatten().filter_map(|a| a["path"].as_str()).collect::<Vec<_>>();
+                if !paths("allow").iter().any(|s| s.starts_with("$APPLOCALDATA") || s.starts_with("$APPDATA")) {
+                    continue;
+                }
+                let deny = paths("deny");
+                for folder in RUN {
+                    for d in [format!("$APPLOCALDATA/{folder}"), format!("$APPLOCALDATA/{folder}/**/*")] {
+                        assert!(deny.contains(&d.as_str()), "{}: {id} lets the page write in {d}", path.display());
+                    }
+                }
+                writing.push(id.to_string());
+            }
+        }
+        writing.sort();
+        assert_eq!(writing, ["fs:allow-mkdir", "fs:allow-write-file", "fs:allow-write-text-file"]);
+        // (the folders' names as the system takes them; and the environments' folders, where the page writes its notes,
+        //  not among them)
+        assert!(["plugins", "Entrance", "TOOLS", "jobs.", "jobs "].iter().all(|n| runs_in(n)));
+        assert!(!["uv", "pixi", "jobs-kept", "logs", "settings.json", "toolsets"].iter().any(|n| runs_in(n)));
     }
 
     #[test]

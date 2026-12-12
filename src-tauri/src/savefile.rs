@@ -201,12 +201,23 @@ pub async fn write_app_file(app: AppHandle, request: tauri::ipc::Request<'_>) ->
 
 /// Where Meno's own file `rel` is kept in its folder `base`, the folders on
 /// the way made: refused where `rel` is not a path inside it - whole, empty,
-/// stepping up (`..`), or leading out of it through a link.
+/// stepping up (`..`), or leading out of it through a link - or is in a
+/// folder whose contents Meno or a plugin runs (folders.rs `RUN`), however
+/// its name is written and wherever a link inside leads.
 fn app_file_at(base: &Path, rel: &str) -> Result<PathBuf, String> {
-    let path = base.join(crate::safe_relative(rel)?);
+    let relative = crate::safe_relative(rel)?;
+    // (never in a folder whose contents Meno or a plugin runs, however its name is written: folders.rs `RUN`)
+    let runs = || format!("{rel} is in a folder whose files Meno runs: the page may not write there");
+    let first = |p: &Path| p.components().next().and_then(|c| c.as_os_str().to_str()).is_some_and(crate::folders::runs_in);
+    if first(&relative) {
+        return Err(runs());
+    }
+    let path = base.join(relative);
     fs::create_dir_all(base).map_err(|e| format!("{}: {e}", base.display()))?;
     let home = fs::canonicalize(base).map_err(|e| format!("{}: {e}", base.display()))?;
     let inside = |p: &Path| fs::canonicalize(p).is_ok_and(|p| p.starts_with(&home));
+    // (where it is, as the system names it - another name for the same folder found out)
+    let runs_at = |p: &Path| p.strip_prefix(&home).is_ok_and(first);
     // (the folder it goes in: each that is there already inside, before any is made)
     if let Some(dir) = path.parent() {
         let mut there = dir;
@@ -216,11 +227,17 @@ fn app_file_at(base: &Path, rel: &str) -> Result<PathBuf, String> {
         if !inside(there) {
             return Err(format!("{rel} is not in Meno's folder"));
         }
+        if fs::canonicalize(there).is_ok_and(|t| runs_at(&t)) {
+            return Err(runs());
+        }
         fs::create_dir_all(dir).map_err(|e| format!("{rel}: {e}"))?;
     }
     let target = real_target(&path).and_then(|t| in_its_folder(&t)).map_err(|e| format!("{rel}: {e}"))?;
     if !target.starts_with(&home) {
         return Err(format!("{rel} is not in Meno's folder"));
+    }
+    if runs_at(&target) {
+        return Err(runs());
     }
     Ok(path)
 }
@@ -1257,6 +1274,41 @@ mod tests {
             assert!(app_file_at(&base, bad).is_err(), "{bad}");
         }
         assert!(!whole.exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn meno_s_own_file_is_never_written_where_meno_or_a_plugin_runs_what_is_there() {
+        let dir = scratch();
+        let base = dir.join("data");
+        fs::create_dir_all(base.join("plugins")).unwrap();
+        // (by its name in any case, and as Windows takes a name with dots and spaces at its end; there or not yet, and
+        //  nothing made on the way)
+        for bad in ["plugins/demo/1.0.0/worker.py", "PLUGINS/demo/1.0.0/json.py", "entrance/x/bridge.py", "Entrance/x/bridge.py", "tools/uv/0.8.0/uv", "Tools/uv", "jobs/0b6f5c1e/job.json", "JOBS/new/job.json", "plugins./x.py", "jobs /x.json"] {
+            assert!(app_file_at(&base, bad).is_err(), "{bad}");
+        }
+        assert_eq!(names(&base), ["plugins"]);
+        assert_eq!(fs::read_dir(base.join("plugins")).unwrap().count(), 0);
+        // (Meno's notes, the settings, and folders that only begin so: written)
+        for good in ["settings.json", "uv/stamps/plugin-x.json", "pixi/stamps/plugin-y.json", "jobs-kept/a.json", "toolsets.json"] {
+            assert!(app_file_at(&base, good).is_ok(), "{good}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Another name the system gives the same folder - here a link inside Meno's folder to one whose files are run -
+    /// is refused as that folder is.
+    #[cfg(unix)]
+    #[test]
+    fn meno_s_own_file_is_never_written_where_meno_runs_by_another_name_for_its_folder() {
+        let dir = scratch();
+        let base = dir.join("data");
+        fs::create_dir_all(base.join("plugins").join("demo")).unwrap();
+        std::os::unix::fs::symlink("plugins", base.join("near")).unwrap();
+        std::os::unix::fs::symlink(base.join("plugins").join("demo").join("w.py"), base.join("w.json")).unwrap();
+        assert!(app_file_at(&base, "near/demo/w.py").is_err());
+        assert!(app_file_at(&base, "w.json").is_err());
+        assert_eq!(fs::read_dir(base.join("plugins").join("demo")).unwrap().count(), 0);
         fs::remove_dir_all(&dir).unwrap();
     }
 

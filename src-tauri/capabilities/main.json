@@ -52,7 +52,11 @@
         { "path": "$APPLOCALDATA/plugins" },
         { "path": "$APPLOCALDATA/plugins/**/*" },
         { "path": "$APPLOCALDATA/entrance" },
-        { "path": "$APPLOCALDATA/entrance/**/*" }
+        { "path": "$APPLOCALDATA/entrance/**/*" },
+        { "path": "$APPLOCALDATA/tools" },
+        { "path": "$APPLOCALDATA/tools/**/*" },
+        { "path": "$APPLOCALDATA/jobs" },
+        { "path": "$APPLOCALDATA/jobs/**/*" }
       ],
       "allow": [
         { "path": "$APPDATA" },
@@ -67,7 +71,11 @@
         { "path": "$APPLOCALDATA/plugins" },
         { "path": "$APPLOCALDATA/plugins/**/*" },
         { "path": "$APPLOCALDATA/entrance" },
-        { "path": "$APPLOCALDATA/entrance/**/*" }
+        { "path": "$APPLOCALDATA/entrance/**/*" },
+        { "path": "$APPLOCALDATA/tools" },
+        { "path": "$APPLOCALDATA/tools/**/*" },
+        { "path": "$APPLOCALDATA/jobs" },
+        { "path": "$APPLOCALDATA/jobs/**/*" }
       ],
       "allow": [
         { "path": "$APPDATA" },
@@ -82,7 +90,11 @@
         { "path": "$APPLOCALDATA/plugins" },
         { "path": "$APPLOCALDATA/plugins/**/*" },
         { "path": "$APPLOCALDATA/entrance" },
-        { "path": "$APPLOCALDATA/entrance/**/*" }
+        { "path": "$APPLOCALDATA/entrance/**/*" },
+        { "path": "$APPLOCALDATA/tools" },
+        { "path": "$APPLOCALDATA/tools/**/*" },
+        { "path": "$APPLOCALDATA/jobs" },
+        { "path": "$APPLOCALDATA/jobs/**/*" }
       ],
       "allow": [
         { "path": "$APPDATA" },

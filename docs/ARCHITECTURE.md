@@ -1683,7 +1683,7 @@ closing quits Meno once they have been asked to stop.
 | `pdf_figure` | `ui/features/Workspace/utils/figures.ts` | What a figure within a box is drawn with: its paths' steps, its letters, its pictures' boxes. |
 | `pdf_figure_raw` | `ui/features/Workspace/utils/pdfStructures.ts` | The same as `pdf_figure`, as its JSON in bytes: a worker unpacks it (`structuresRead`), so that megabytes of paths are never parsed on the drawing's thread. |
 | `write_document` | `lib/io/writeDocument.ts` | A document the chemist chose where to put - saved, exported, a picture, a PDF - written whole or not at all: beside it first, then put in its place, the file there left as it was where anything fails, and what it had besides its bytes kept; with `keep-old`, the file there kept beside it first as `<name>.bak`; only where the fs plugin's scope lets the page write (`savefile.rs`; docs/FILE-IO.md, *Save and Export*). |
-| `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one (`savefile.rs`). |
+| `write_app_file` | `lib/io/writeDocument.ts` | One of Meno's own files - its settings, its environments' notes - written whole or not at all, as a document is; only a path inside Meno's data folder or its local one, and in none of the folders whose contents Meno or a plugin runs (`savefile.rs`; `folders.rs` `RUN`). |
 | `font_families` | `ui/fonts/typefaces.ts` | Every typeface installed (fontdb), for the label typeface picker. |
 | `font_file` | `ui/fonts/typefaces.ts` | One family's regular face as a font file of its own - out of its collection, its character map made plain (`fonts.rs`). |
 | `clipboard_write`, `clipboard_read`, `clipboard_takes` | `lib/clipboard.ts` | The system clipboard, for structures: what a copy puts on it, in place of what was there; the first of the kinds asked for that it holds; the kinds a copy may put on it on this platform (`clipboard.rs`). |
@@ -1921,16 +1921,24 @@ Adding a new worker or interpreter flag means extending these rules
 (`PYTHON_FLAGS`, `SIDECAR_SCRIPTS`) together with the unit tests in
 `lib.rs`.
 
-Files the chemist's own: the webview's file scope (`capabilities/main.json`)
-reaches only the app's data (roaming and local) and resources. Within the
-local data, it may not write in `plugins/` (PLUGINS.md) nor in `entrance/`,
-where the bridge a program outside Meno starts is copied (CONVERSATIONS.md,
-*The outside entrance, as built*): each permission that writes there denies
-both, and the two that name the local data to read deny `entrance/` too. A
-file is written elsewhere only where the system's save dialog was answered -
-Save, Save As, Export - since the dialog plugin adds the path it gives back to the file scope, for that
-path alone and for the session; nothing else outside the app's own folders
-can be written.
+Files the chemist's own: the webview's file scope
+(`capabilities/main.json`) reaches only the app's data (roaming and
+local) and resources. Within the local data, the page may write in no
+folder whose contents Meno or a plugin runs (`folders.rs` `RUN`):
+`plugins/` (PLUGINS.md), `entrance/`, where the bridge a program outside
+Meno starts is copied (CONVERSATIONS.md, *The outside entrance, as
+built*), `tools/`, uv's and pixi's own programs, and `jobs/`, each job
+saying what its runner runs. Each permission that writes there denies
+them all - the scope matches a name in any case - and the two that name
+the local data to read deny `entrance/` too; `write_app_file` refuses
+them as well, by their names in any case, with dots and spaces at the
+end left off, and by where the system says a folder really is. The
+environments' own folders, `uv/` and `pixi/`, are not among them yet:
+the page writes its notes of what is set up there (`stamps/`). A file is
+written elsewhere only where the system's save dialog was answered -
+Save, Save As, Export - since the dialog plugin adds the path it gives
+back to the file scope, for that path alone and for the session; nothing
+else outside the app's own folders can be written.
 
 ## The network
 

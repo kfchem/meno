@@ -1205,9 +1205,9 @@ the person's alone (mode 0600), and renamed into place, so that a
 program started from there never finds half of one. Asked again, both
 are replaced whole. The page may not write in `entrance/`: each file
 permission of the page's that names Meno's local data denies that
-folder, as `plugins/` is denied (`capabilities/main.json`) - so a page
-made to run what it should not cannot change the program a session
-starts.
+folder, as `plugins/` is denied (`capabilities/main.json`), and the
+backend's `write_app_file` refuses it (ARCHITECTURE.md) - so a page made
+to run what it should not cannot change the program a session starts.
 
 **The place.** On macOS and Linux, a folder in the person's temporary
 folder (on Linux, the runtime folder the system gives them, where it
