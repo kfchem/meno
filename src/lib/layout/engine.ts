@@ -96,6 +96,19 @@ export type Layout2D = {
 } & Stereo;
 
 export function layout2D(input: LayoutInput): Layout2D {
+  // (a ring system drawn ring by ring in its forms (cageForms) is kept only where the finished drawing has no fault (`ruleFaults`):
+  // otherwise the molecule is laid out again without that rule - the drawing it has always had - by the rules, and where they took
+  // part by today's choices as well (`laidOutKeepingToday`))
+  return layout2DFirst(input) ?? layout2DAfterForms(input, laidOutWithoutForms(input, true), null);
+}
+
+/**
+ * `input` laid out as `layout2D` lays it out - kept from before, or with its ring systems drawn by their forms where they may be and no
+ * fault made so - or null where the forms made a fault and it is laid out again without them (`layout2DAfterForms`), nothing kept.
+ * The two layouts without them can then be made at once, each apart from the other (chem/layOut.ts): by the rules, and by today's
+ * choices (`laidOutWithoutForms`).
+ */
+export function layout2DFirst(input: LayoutInput): Layout2D | null {
   // (laid out with its atoms in the molecule's own order, worked out from
   // its structure alone - every tie, every sum taken in that order - and
   // handed back in the order given: the same molecule drawn with its atoms
@@ -111,29 +124,74 @@ export function layout2D(input: LayoutInput): Layout2D {
     laidOutAsGiven.set(given, asGiven);
     return structuredClone(asGiven);
   }
-  const to = walkOrder(input, canonicalOrderRanks(input));
-  const own = reordered(input, to);
-  const key = JSON.stringify(own);
+  const { to, own, key } = ownOrder(input);
   let laid = laidOutBefore.get(key);
   if (laid) {
     laidOutBefore.delete(key);
     laidOutBefore.set(key, laid);
-  } else {
-    laid = laidOutKeepingToday(own);
-    // (a ring system drawn ring by ring in its forms (cageForms) is kept only where the finished drawing has no fault (`ruleFaults`):
-    // otherwise the molecule is laid out again without that rule - the drawing it has always had)
-    const ruled = drawnByForms.get(laid);
-    if (ruled && ruleFaults(own, laid, ruled).length) {
-      byForms.on = false;
-      try {
-        laid = laidOutKeepingToday(own);
-      } finally {
-        byForms.on = true;
-      }
-    }
-    laidOutBefore.set(key, laid);
-    if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
+    return finished(input, given, laid, to);
   }
+  laid = laidOutKeepingToday(own);
+  const ruled = drawnByForms.get(laid);
+  if (ruled && ruleFaults(own, laid, ruled).length) return null;
+  kept(key, laid);
+  return finished(input, given, laid, to);
+}
+
+/** A molecule laid out with no ring system drawn by its forms (`laidOutWithoutForms`), in its own order: whether the rules took part. */
+export type WithoutForms = { laid: Layout2D; engaged: boolean };
+
+/**
+ * `input` laid out, in the molecule's own order, with no ring system drawn by its forms: by the rules (`rulesOn`), or by today's choices
+ * alone - as `layout2D` lays it out again where its forms made a fault.
+ */
+export function laidOutWithoutForms(input: LayoutInput, rulesOn: boolean): WithoutForms {
+  return withoutForms(ownOrder(input).own, rulesOn);
+}
+
+/** A molecule in its own order laid out with no ring system drawn by its forms (`laidOutWithoutForms`). */
+function withoutForms(own: LayoutInput, rulesOn: boolean): WithoutForms {
+  const was = { ...rules };
+  byForms.on = false;
+  rules.on = rulesOn;
+  rules.engaged = false;
+  try {
+    const laid = layoutInOrder(own);
+    return { laid, engaged: rules.engaged };
+  } finally {
+    byForms.on = true;
+    rules.on = was.on;
+    rules.engaged = was.engaged;
+  }
+}
+
+/**
+ * `input` laid out as `layout2D` lays it out where its ring systems drawn by their forms made a fault (`layout2DFirst`): `fresh` its
+ * layout without them by the rules; where the rules took part, by today's choices too - `today`, or laid out here where not given
+ * (`laidOutWithoutForms`) - the one that is no worse kept (`laidOutKeepingToday`); and kept for later.
+ */
+export function layout2DAfterForms(input: LayoutInput, fresh: WithoutForms, today: Layout2D | null): Layout2D {
+  const { to, own, key } = ownOrder(input);
+  const laid = fresh.engaged ? keptOrToday(own, fresh.laid, today ?? withoutForms(own, false).laid) : fresh.laid;
+  kept(key, laid);
+  return finished(input, JSON.stringify(input), laid, to);
+}
+
+/** `input` with its atoms in the molecule's own order (`layout2D`): the order, the molecule so, and it written as a key. */
+function ownOrder(input: LayoutInput): { to: number[]; own: LayoutInput; key: string } {
+  const to = walkOrder(input, canonicalOrderRanks(input));
+  const own = reordered(input, to);
+  return { to, own, key: JSON.stringify(own) };
+}
+
+/** A molecule's drawing in its own order kept for later (`laidOutBefore`). */
+function kept(key: string, laid: Layout2D): void {
+  laidOutBefore.set(key, laid);
+  if (laidOutBefore.size > LAID_OUT_KEPT) laidOutBefore.delete(laidOutBefore.keys().next().value!);
+}
+
+/** A molecule's drawing in its own order handed back in the order `input` gives, as it finally stands, and kept for later. */
+function finished(input: LayoutInput, given: string, laid: Layout2D, to: number[]): Layout2D {
   const placed = chelatesOpened(input, onSpokes(input, restored(structuredClone(laid), to)));
   // (each label on an upright bond read the way it runs into less, as the drawing finally stands)
   const reads = readingsOf(input, perceive(input), placed);
@@ -386,23 +444,27 @@ function laidOutKeepingToday(input: LayoutInput): Layout2D {
     const fresh = layoutInOrder(input);
     if (!rules.engaged) return fresh;
     rules.on = false;
-    const today = layoutInOrder(input);
-    // (each count apart, none to be traded for another: a centre no longer
-    // shown, a double bond turned, the faults, and last a ring's double bond
-    // drawn trans inside a ring of six or fewer, which reads as a ring)
-    const counts = (out: Layout2D) => {
-      const turned = turnedDoubleBonds(input, out);
-      const inRing = turned.filter((t) => / in a \d+-membered ring/.test(t)).length;
-      return [misreadCentres(input, out).length, turned.length - inRing, faultsIn(measureLaidOut(input, out)), inRing];
-    };
-    const [f, t] = [counts(fresh), counts(today)];
-    const noWorse = f.every((c, k) => c <= t[k]);
-    const better = f.some((c, k) => c < t[k]);
-    return noWorse && better ? fresh : today;
+    return keptOrToday(input, fresh, layoutInOrder(input));
   } finally {
     rules.on = was.on;
     rules.engaged = was.engaged;
   }
+}
+
+/** Of `input` laid out by the rules (`fresh`) and by today's choices (`today`), the one kept (`laidOutKeepingToday`). */
+function keptOrToday(input: LayoutInput, fresh: Layout2D, today: Layout2D): Layout2D {
+  // (each count apart, none to be traded for another: a centre no longer
+  // shown, a double bond turned, the faults, and last a ring's double bond
+  // drawn trans inside a ring of six or fewer, which reads as a ring)
+  const counts = (out: Layout2D) => {
+    const turned = turnedDoubleBonds(input, out);
+    const inRing = turned.filter((t) => / in a \d+-membered ring/.test(t)).length;
+    return [misreadCentres(input, out).length, turned.length - inRing, faultsIn(measureLaidOut(input, out)), inRing];
+  };
+  const [f, t] = [counts(fresh), counts(today)];
+  const noWorse = f.every((c, k) => c <= t[k]);
+  const better = f.some((c, k) => c < t[k]);
+  return noWorse && better ? fresh : today;
 }
 
 function layoutInOrder(input: LayoutInput): Layout2D {

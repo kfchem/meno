@@ -15,7 +15,7 @@ import type { GroupStructure } from "../../../lib/chem/ligands";
 import { isElementSymbol } from "../../../lib/roles/molblock";
 import { takesLabelPair } from "../../../lib/chem/molWriter";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
-import { DEFAULT_STYLE_CHOICE, styleOf, type StyleChoice } from "../../../lib/chem/style";
+import { DEFAULT_STYLE_CHOICE, styleOf, type DrawingStyle, type StyleChoice } from "../../../lib/chem/style";
 import { groupTurn } from "./utils/expandPlace";
 import { bondOutOf } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
@@ -856,9 +856,11 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
  * its bonds out leaving from the atoms they did. One undo step. Given a
  * `group`, that group is drawn out in its place, laid out as the
  * dictionary's are: what Enumerate joins each R group by
- * (workflow/enumerate), one function for both.
+ * (workflow/enumerate), one function for both. Set down clear of the
+ * labels as `style` draws them: the page's own, unless given (a structure
+ * placed, drawn out in the style it is placed in - chem/cleanUp).
  */
-export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure): WorkspaceDocument {
+export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: GroupStructure, style: DrawingStyle = styleOf(doc.style)): WorkspaceDocument {
   const atoms = doc.model.atoms;
   const a = atoms.find((x) => x.id === id);
   if (!a) return doc;
@@ -890,7 +892,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     if (!group.length) return laid;
     const mid = group.reduce((p, q) => ({ x: p.x + q.x / group.length, y: p.y + q.y / group.length }), { x: 0, y: 0 });
     const mirrorable = !s.bonds.some((b) => b.stereo && b.stereo !== "none") && !s.atoms.some((x) => x.stereoCentre);
-    const t = groupTurn(doc.model, id, laid[head], group, s.bonds.map((b) => [laid[b.a1], laid[b.a2]] as [{ x: number; y: number }, { x: number; y: number }]), { x: mid.x - laid[head].x, y: mid.y - laid[head].y }, styleOf(doc.style), mirrorable);
+    const t = groupTurn(doc.model, id, laid[head], group, s.bonds.map((b) => [laid[b.a1], laid[b.a2]] as [{ x: number; y: number }, { x: number; y: number }]), { x: mid.x - laid[head].x, y: mid.y - laid[head].y }, style, mirrorable);
     if (!t.turn && !t.mirror) return laid;
     const h = laid[head];
     const ax = (() => {

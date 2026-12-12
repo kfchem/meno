@@ -838,6 +838,12 @@ they hang from.
   piece of a plain group bond either side of a break shorter than 0.2 of
   a bond. Where no view of the system gives every ring a form and every
   centre a way to be shown, the system is drawn as before at once.
+  In the app, where the drawing by the forms has a fault, the drawing as
+  before is made both ways at once - by the rules on the drawing's
+  worker, by today's choices on a worker beside it, begun as soon as the
+  fault is found (`chem/layOut.ts` `layOut`; `layout2DFirst`,
+  `laidOutWithoutForms`, `layout2DAfterForms`): the same drawing as one
+  worker makes, without the wait for the second.
 
   How far it reaches: the bridged systems of aconitine's skeleton -
   aconitine, mesaconitine, hypaconitine and jesaconitine are drawn so, the
@@ -2262,6 +2268,60 @@ the plugin's configuration where it sends one, else over the block's own
 reading, whose other centres and double bonds stand. It never takes the
 place of the whole, so the ring carbon beside such an N keeps the hand
 its SMILES writes, by a mark of its own.
+
+### One door
+
+A whole structure is laid out by one door, by whichever way it comes
+(`drawnAfresh`, `src/ui/features/Workspace/chem/cleanUp.ts`): the Clean-up
+key, *Clean up this structure* and *Draw flat*; and a structure placed -
+a SMILES typed into Quick Add, a name looked up, a paste, a molecule from
+3D drawn as a formula, a workflow step's structure drawn, a conversation's
+new structure, a ring by its size. The door lays the structure out once,
+on the structure with the groups a chemist would write by name written so
+(OAc, OBz, NHBz, PPh3), reading what is given and what its text leaves
+open the same way for both kinds, its sugars as the style draws them.
+
+- **What a placement and the key share: the drawing.** The key writes the
+  groups by name. A placement never makes a label: it draws each of those
+  groups out where the key would write it, onto its bond as a label is
+  drawn out, and moves no other atom. So the key, pressed on a structure
+  just placed, writes its labels and moves nothing else; pressed again,
+  nothing moves; and the same structure placed by any of the ways above
+  is drawn the same.
+- **Where a group cannot be drawn out clear** - onto another atom or a
+  bond, or across a bond - the placement lays the whole structure out
+  with every group drawn out instead, as the engine lays it out; the key
+  pressed on it then writes its labels on its own layout, so other atoms
+  move for that structure (a palladium with two PPh3 kept side by side:
+  drawn out in place, their phenyl rings would cross). Where the engine
+  cannot lay that out either, the placement leaves the structure as it
+  came and says why.
+- **A salt or a mixture** is set out together, as one placement, and then
+  each of its pieces laid out where it stands, as the key lays each out.
+- **A trial ahead.** Each trial of the groups to write by name is laid
+  out on the drawing's worker; the trial that would follow it, should it
+  hide anything, is laid out at the same time on a worker beside it, and
+  taken where it is the one asked for (`chem/layOut.ts` `layOutAhead`).
+  Where the trial on the drawing's worker faults with its forms, the one
+  ahead is let go of, so that the two ways laid out then have the cores
+  to themselves, and laid out on the drawing's worker should it be asked
+  for. Between the door's own steps - each trial, the layout taken, each
+  group drawn out - the page is given a breath.
+- **Outside the door**, each for its reason: Clean-up of part of a
+  structure (*A part between fixed neighbours*: what is selected, the
+  rest held); a conversation's rewrite of a structure (its atoms kept
+  where they are, only the new ones placed); a file read without
+  coordinates (laid out once as it is read, before it is anything placed);
+  a group drawn out onto its bond (a label drawn out, Quick Add's group:
+  the group placed, nothing else); and *Draw as chair* (a projection, not
+  a layout).
+
+That every way agrees is checked over the benchmark by its own command,
+`npm run layout-one-door` (`src/ui/features/Workspace/chem/cleanUp.door.ts`):
+a placement and then the key, the key a second time, a placement of a
+placement, the same structure from 3D and from a conversation, and a ring
+by its size. It says the ways agree, not that the drawing is right; that
+stays with the benchmark.
 
 ## How the engine goes about it
 

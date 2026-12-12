@@ -170,6 +170,43 @@ export async function drawingOf(
 }
 
 /**
+ * A SMILES read by Meno's own reader (`read`, utils/smilesDrawn `drawnFromSmiles`: its atoms in the SMILES's order, its configuration
+ * stated by its drawing's wedges) placed as a SMILES typed is (`drawingOf`): laid out through the one door from what the text gives
+ * beside its drawing - its axes and odd cumulenes, its centres with a lone pair, the double bonds it leaves open, its metals' marks -
+ * every group drawn out, its sugars as `style` draws them. As it was read, should it not be laid out. A conversation's new structure
+ * (conversation/change `planStructure`).
+ */
+export async function ownSmilesPlaced(smiles: string, read: Model, style?: DrawingStyle): Promise<Model> {
+  const text = readSmiles(smiles);
+  const runs = text.axes?.length || text.cumulated?.length ? { axes: text.axes ?? [], cumulated: text.cumulated ?? [] } : undefined;
+  const open = openDoubleBonds(smilesInput(smiles));
+  const marks = metalMarksOf(smiles);
+  const idOf = (i: number) => read.atoms[i]?.id;
+  const arranged = new Set(marks.flatMap((m) => (idOf(m.metal) != null ? [idOf(m.metal)!] : [])));
+  const byIds = marks.flatMap((m) => (idOf(m.metal) != null && m.pairs.every(([p, q]) => idOf(p) != null && idOf(q) != null) ? [{ metal: idOf(m.metal)!, pairs: m.pairs.map(([p, q]) => [idOf(p)!, idOf(q)!] as [number, number]) }] : []));
+  const given = givenOf(runs, undefined, lonePairCentresOf(text, new Set()));
+  const laid = await laidOut(read, style, given, open.straight.length || open.either.length ? open : undefined, true, arranged).catch((e: unknown) => {
+    console.warn("the structure is drawn as Meno's reader laid it out", e);
+    return read;
+  });
+  return marksKept(laid, byIds);
+}
+
+/** The arrangements the marks at a SMILES's metals state (@SP, @OH), as Meno's one reader reads them; none where it refuses the text or a mark. */
+function metalMarksOf(smiles: string): MarkedArrangement[] {
+  try {
+    return readSmiles(smiles, { metalMarks: true }).arrangements ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** The centres with a lone pair for their fourth place that Meno's reader reads in a SMILES (`text`), but those `had` already: by its atoms, each with its three neighbours as the reader gives them and its sense, the engine's. */
+function lonePairCentresOf(text: ReturnType<typeof readSmiles>, had: ReadonlySet<number>): ConfiguredCentre[] {
+  return text.atoms.flatMap((a, atom) => (a.tetra && a.tetra.neighbours.length === 3 && !had.has(atom) ? [{ atom, neighbours: [...a.tetra.neighbours], sense: a.tetra.volume }] : []));
+}
+
+/**
  * `model` with each metal whose SMILES's mark states its pairs (`marks`, by id) checked against the drawing: where the pairs drawn
  * are not the mark's - a chelate laid out as another isomer, or one the plugin drew so - the metal is marked as one nobody gave the
  * arrangement of, wherever its donors could lie more ways than one (`arrangementsMarked`): never an isomer the input did not write.
@@ -356,7 +393,7 @@ export function lonePairsGivenOf(smiles: string, molblock: string, configuration
   }
   const had = new Set((configuration?.centres ?? []).map((c) => c.atom));
   // (three neighbours and no H: its lone pair left out of its neighbours, as the reader gives it - the sense the engine's, as the plugin's is)
-  const wanted = own.atoms.flatMap((a, atom) => (a.tetra && a.tetra.neighbours.length === 3 && !had.has(atom) ? [{ atom, neighbours: [...a.tetra.neighbours], sense: a.tetra.volume }] : []));
+  const wanted = lonePairCentresOf(own, had);
   if (!wanted.length) return [];
   const graph = stereoGraphOf([molblock]);
   if (!graph || graph.atoms.length !== own.atoms.length || graph.atoms.some((a, i) => a.el !== own.atoms[i].el)) return [];

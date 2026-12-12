@@ -1,0 +1,167 @@
+/**
+ * One door (chem/cleanUp `drawnAfresh`): a structure placed - from a SMILES, from 3D, by a conversation, a ring by its size - is laid out
+ * as the Clean-up key lays it out, every group drawn out; the key, pressed on it, writes its labels and moves nothing else. Known answers,
+ * the plugin stood in for as chem/fromSmiles.stereo.test.ts stands in for it (testdata/flatSeed). The whole bench is the gate's
+ * (chem/cleanUp.door.ts, `npm run layout-one-door`).
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it, vi } from "vitest";
+import { elementOf } from "../../../../lib/chem/elements";
+import { styleOf } from "../../../../lib/chem/style";
+import { chair } from "../../../../lib/layout/testdata/projections";
+import { newmanDrawing } from "../projections/newman";
+import { planStructure } from "../conversation/change";
+import { createWorkspaceDocument, emptyWorkspaceDocument, expandAbbreviation } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import type { Model } from "../store/types";
+import { layRing } from "../utils/quickAddSmiles";
+import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { cleanUp, laidOut } from "./cleanUp";
+import { nextFree } from "./engineLayout";
+import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
+import { identityOfDrawn } from "./identityOf";
+import { formulaOf } from "./make3d";
+import { seedIn3d } from "./testdata/flatSeed";
+import { apart, same } from "./testdata/oneDrawing";
+
+vi.mock("../../../../lib/roles/worker", () => ({
+  chemWorker: async () => ({
+    request: async (op: string, args: { smiles?: string }) => {
+      if (op !== "from_smiles") throw new Error(`not asked here: ${op}`);
+      const { flatMolfile } = await import("./testdata/flatSeed");
+      return { molblock: flatMolfile(args.smiles!) };
+    },
+  }),
+}));
+
+const root = fileURLToPath(new URL("../../../../../", import.meta.url));
+const bench = ["molecules.json", "heldout.json"].flatMap((f) => JSON.parse(readFileSync(resolve(root, "scripts/layout", f), "utf8")).molecules as { name: string; smiles?: string }[]);
+const smilesOf = (name: string) => bench.find((m) => m.name === name)!.smiles!;
+const style = styleOf(createWorkspaceDocument().getState().style);
+// (a conversation's frame with room for any structure of the bench: what is looked at is its drawing, not where it finds room)
+const ROOMY = { frame: { x0: -500, y0: -500, x1: 500, y1: 500 } } as Parameters<typeof planStructure>[1];
+
+function canvas(m: Model) {
+  const doc = createWorkspaceDocument();
+  doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  return store;
+}
+
+/** `m` after the Clean-up key. */
+async function keyed(m: Model): Promise<Model> {
+  const store = canvas(m);
+  await cleanUp(store, null, false);
+  return store.getState().model;
+}
+
+const placed = async (smiles: string) => withoutStereoOpen(await structureFromSmiles(smiles, style)) as Model;
+const labels = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => a.el).sort();
+const wedged = (m: Model) => m.bonds.filter((b) => b.stereo === "up" || b.stereo === "down").length;
+const deep = (m: Model) => m.atoms.filter((a) => a.z != null).map((a) => a.id).sort((p, q) => p - q);
+const identity = (m: Model) => identityOfDrawn(m).text;
+
+/** `m` turned about its middle by `angle`, every atom: depth and wedges as they were. */
+function turned(m: Model, angle: number): Model {
+  const [cx, cy] = [m.atoms.reduce((s, a) => s + a.x, 0) / m.atoms.length, m.atoms.reduce((s, a) => s + a.y, 0) / m.atoms.length];
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: cx + c * (a.x - cx) - s * (a.y - cy), y: cy + s * (a.x - cx) + c * (a.y - cy) })) };
+}
+
+describe("a structure placed is drawn as the Clean-up key draws it", () => {
+  it("paclitaxel: placed, every group drawn out (64 atoms, no label); the key writes OAc twice, OBz and NHBz and moves nothing else", async () => {
+    const P = await placed(smilesOf("Paclitaxel"));
+    expect(P.atoms.length).toBe(64);
+    expect(labels(P)).toEqual([]);
+    const K = await keyed(P);
+    expect(K.atoms.length).toBe(42);
+    expect(labels(K)).toEqual(["NHBz", "OAc", "OAc", "OBz"]);
+    expect(same(apart(P, K)), JSON.stringify(apart(P, K))).toBe(true);
+  }, 120000);
+
+  it("aconitine typed without its stereocentres: placed as the key draws it, and no centre stated that the text leaves open", async () => {
+    const P = await placed(smilesOf("Aconitine").replace(/@+/g, ""));
+    const K = await keyed(P);
+    expect(same(apart(P, K)), JSON.stringify(apart(P, K))).toBe(true);
+    expect([wedged(P), wedged(K)]).toEqual([0, 0]);
+  }, 120000);
+
+  it("aconitine with its stereocentres: placed and after the key, every centre as its SMILES states it", async () => {
+    const smiles = smilesOf("Aconitine");
+    const P = await placed(smiles);
+    const K = await keyed(P);
+    expect(identity(P)).toBe(identity(drawnFromSmiles(smiles)));
+    // (its acetate written as OAc by the key: drawn out again, read as the rest is)
+    const out = K.atoms.filter((a) => a.el === "OAc").reduce((d, a) => expandAbbreviation(d, a.id), { ...emptyWorkspaceDocument(), model: K, nextId: nextFree(K) });
+    expect(labels(K)).toEqual(["OAc"]);
+    expect(identity(out.model)).toBe(identity(P));
+  }, 120000);
+
+  it("lactose and digoxin: their sugars as chairs placed, after the key, put by a conversation and drawn from 3D; placed twice, the same", async () => {
+    for (const name of ["Lactose", "Digoxin"]) {
+      const smiles = smilesOf(name);
+      const P = await placed(smiles);
+      expect(deep(P).length, name).toBeGreaterThanOrEqual(name === "Lactose" ? 12 : 18);
+      expect(deep(await keyed(P)), name).toEqual(deep(P));
+      const put = await planStructure(emptyWorkspaceDocument(), ROOMY, smiles);
+      expect(put.ok ? "put" : put.why, name).toBe("put");
+      expect(put.ok && same(apart(P, put.plan)), `${name}: ${put.ok && JSON.stringify(apart(P, put.plan))}`).toBe(true);
+      const { molecule, chem } = await seedIn3d(smiles);
+      const from3d = (await formulaOf(chem as never, molecule as never, 0, style)).model;
+      expect(same(apart(P, from3d)), `${name}: ${JSON.stringify(apart(P, from3d))}`).toBe(true);
+      const again = apart(P, await placed(smiles));
+      expect(same(again), `${name}: ${JSON.stringify(again)}`).toBe(true);
+    }
+  }, 240000);
+
+  it("cholesterol turned a quarter either way, then the key: as it was placed", async () => {
+    const P = await placed(smilesOf("Cholesterol"));
+    for (const angle of [Math.PI / 2, -Math.PI / 2]) {
+      const d = apart(P, await keyed(turned(P, angle)));
+      expect(same(d), `${angle}: ${JSON.stringify(d)}`).toBe(true);
+    }
+  }, 120000);
+
+  it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
+    for (let n = 3; n <= 8; n++) {
+      const ring = await layRing(n, createWorkspaceDocument().getState().style);
+      const d = apart(await placed(`C1${"C".repeat(n - 1)}1`), ring);
+      expect(same(d), `${n}: ${JSON.stringify(d)}`).toBe(true);
+    }
+  }, 120000);
+});
+
+describe("what the key keeps of a chemist's own drawing", () => {
+  // (a label's side set, and a group just drawn out: chem/cleanUp.test.ts, "a label on an upright bond, read by Clean-up" and "writes a
+  //  protecting group by name, in the same step, and leaves one just drawn out drawn")
+  /** A drawing in perspective as the document holds it: its atoms with their depth, each centre a stereocentre by the drawing's own say. */
+  const modelOf = (d: ReturnType<typeof chair>): Model => ({
+    atoms: d.atoms.map((a, i) => ({ id: i + 1, el: a.el ?? "C", x: a.x, y: a.y, r: 0.9, ...(a.z != null ? { z: a.z } : {}), ...(a.centre ? { stereoCentre: true as const } : {}) })),
+    bonds: d.bonds.map((b, k) => ({ id: 100 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),
+  });
+
+  it("a chair: its atoms with depth where they were, the same compound", async () => {
+    const drawn = modelOf(chair({ 0: "equatorial", 1: "axial" }));
+    const K = await keyed(drawn);
+    for (const a of drawn.atoms.filter((x) => x.z != null)) {
+      const k = K.atoms.find((x) => x.id === a.id)!;
+      expect([k.x, k.y, k.z]).toEqual([a.x, a.y, a.z]);
+    }
+    expect(identity(K)).toBe(identity(drawn));
+  }, 120000);
+
+  it("a Newman pair: left as it is drawn, every atom where it was, and said so", async () => {
+    const drawn = newmanDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 1 });
+    const store = canvas(drawn);
+    await expect(cleanUp(store, null, false)).rejects.toThrow(/Newman projection/);
+    expect(store.getState().model.atoms.map((a) => [a.id, a.x, a.y, a.z])).toEqual(drawn.atoms.map((a) => [a.id, a.x, a.y, a.z]));
+  }, 120000);
+
+  it("a structure placed, then placed again from itself: the same drawing", async () => {
+    const P = await placed(smilesOf("Paclitaxel"));
+    expect(same(apart(P, await laidOut(P, style)))).toBe(true);
+  }, 120000);
+});

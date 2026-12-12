@@ -141,7 +141,7 @@ const CASES: readonly Case[] = [
   { entry: "search", args: () => ({ smiles: "CCO", how: "same" }) },
   { entry: "look", args: () => ({ names: true }) },
   { entry: "ask", args: () => ({ id: "structure:1", question: "Which carbon?" }), outside: () => ({ id: "structure:31", question: "Which carbon?" }) },
-  { entry: "put structure", args: () => put("structure", { smiles: "CC(=O)O" }), person: (s, p) => s.pasteModel(planned(planStructure(p.doc.getState(), p.scope(), "CC(=O)O"))) },
+  { entry: "put structure", args: () => put("structure", { smiles: "CC(=O)O" }), person: async (s, p) => s.pasteModel(planned(await planStructure(p.doc.getState(), p.scope(), "CC(=O)O"))) },
   {
     entry: "put arrow",
     args: () => put("arrow"),

@@ -20,6 +20,7 @@ import { byOf, kindsOf, optionsFor } from "../workflow/doers";
 import { KINDS, type StepKind } from "../workflow/kinds";
 import { inScope, nameRead, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { ownSmilesPlaced } from "../chem/fromSmiles";
 import { centredAt } from "../utils/copyPaste";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { ARROW_LENGTH_BONDS, arrowEnds } from "../../../../lib/chem/reactionScheme";
@@ -235,17 +236,20 @@ const str = (args: Record<string, unknown>, k: string) => (typeof args[k] === "s
 // ---- put: a thing that is not there, put down inside the frame ----
 
 /**
- * A structure drawn from a SMILES (`put`, "structure"), by Meno's own reader and layout engine: where it goes, after the scheme's
- * last piece, on its line - a product after its arrow - where that lies inside the frame; else where there is room; else refused.
+ * A structure drawn from a SMILES (`put`, "structure"), read by Meno's own reader and placed as any structure is - laid out through the
+ * one door, every group drawn out, its sugars as the page's style draws them (chem/fromSmiles `ownSmilesPlaced`): where it goes, after
+ * the scheme's last piece, on its line - a product after its arrow - where that lies inside the frame; else where there is room; else
+ * refused. It waits on the layout, made off the drawing's thread: where the page changed meanwhile, the turn refuses it, as any plan.
  */
-export function planStructure(page: WorkspaceDocument, scope: Scope, smiles: string): Planned<Model> {
-  let drawn;
+export async function planStructure(page: WorkspaceDocument, scope: Scope, smiles: string): Promise<Planned<Model>> {
+  let read;
   try {
-    drawn = drawnFromSmiles(smiles);
+    read = drawnFromSmiles(smiles);
   } catch {
     return { ok: false, why: `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
   }
-  if (!drawn.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+  if (!read.atoms.length) return { ok: false, why: "That SMILES holds no atom" };
+  const drawn = await ownSmilesPlaced(smiles, read, styleOf(page.style));
   // (its box as drawn, labels and all - and where its middle lies in it, as a paste centres it on its atoms)
   const box = inkBox(drawn, styleOf(page.style));
   const w = box.x1 - box.x0;
