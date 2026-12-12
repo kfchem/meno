@@ -18,6 +18,12 @@ import { planArrow, planPlus, planStep, planStructure, planText } from "./change
 import { planWords } from "./marks";
 import { planRewrite } from "./rewrite";
 import { setConnectionMaker } from "./connections";
+import { setPrograms } from "./programs";
+import { plan3d } from "./made3d";
+import { planFigure } from "./figure";
+import { FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
+import { pageBoxes } from "../utils/freePlace";
+import { styleOf } from "../../../../lib/chem/style";
 import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope } from "./scope";
@@ -59,9 +65,9 @@ const FRAME = { x0: -5, y0: -5, x1: 70, y1: 45 };
  * read and propose - `marked`, with a reaction arrow from the ethanol, words over it, an arrow between atoms from its O to pyridine's N
  * and an electron arrow from its C-O to its O, each drawn by the person.
  */
-function page(rights = { read: true, propose: true }, marked = false) {
+function page(rights = { read: true, propose: true }, marked = false, figured = false) {
   const doc = createWorkspaceDocument();
-  doc.reset({ ...doc.getState(), model: drawing(), nextId: 100 });
+  doc.reset({ ...doc.getState(), model: drawing(), nextId: 100, ...(figured ? figurePictures() : {}) });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
   const id = store.getState().addConversation(FRAME)!;
@@ -110,10 +116,15 @@ type Case = {
   marked?: true;
   /** Its answer to a name outside the frame gives the name back, as a command naming two or more things does. */
   named?: true;
+  /** Made on a page with a picture in the frame and one outside (conversation/testPrograms `figurePictures`). */
+  figured?: true;
 };
 
 /** A case's page: with its marks where it is made on them. */
-const pageFor = (k: Case, rights?: { read: boolean; propose: boolean }) => page(rights, !!k.marked);
+const pageFor = (k: Case, rights?: { read: boolean; propose: boolean }) => page(rights, !!k.marked, !!k.figured);
+
+/** What lies on a page, as the page measures it: what a conversation's 3D structure and figure read keep clear of, as the person's do. */
+const boxesOf = (s: EditorState) => () => pageBoxes(s, styleOf(s.docStyle));
 
 const PYRIDINE = [11, 12, 13, 14, 15, 16];
 
@@ -188,6 +199,24 @@ const CASES: readonly Case[] = [
     person: (s, p) => {
       const w = planned(planWords(p.doc.getState(), p.scope(), { text: "attack", at: { x: 12, y: 8 } }));
       s.addCaption("attack", w.x, w.y);
+    },
+  },
+  {
+    entry: "put 3D structure",
+    args: () => put("3D structure", { of: "structure:1" }),
+    outside: () => put("3D structure", { of: "structure:31" }),
+    // (the person's 3D structure, made by the same programs, put down by the page's own call)
+    person: async (s, p) => void s.riseMolecules3d(planned(await plan3d(p.doc.getState(), p.scope(), { of: "structure:1" }, new AbortController().signal, boxesOf(s))).made),
+  },
+  {
+    entry: "put structure from a figure",
+    figured: true,
+    args: () => put("structure from a figure", { from: `picture:${FIGURE_PICTURE}` }),
+    outside: () => put("structure from a figure", { from: `picture:${FIGURE_PICTURE_OUT}` }),
+    // (the person's Read as structure, by the same reader, put down by the page's own call)
+    person: async (s, p) => {
+      const read = planned(await planFigure(p.doc.getState(), p.scope(), { from: `picture:${FIGURE_PICTURE}` }, boxesOf(s)));
+      s.putRead(read.model, read.scheme);
     },
   },
   { entry: "change set", args: () => set({ id: "bond:4", drawn: "wavy" }), outside: () => set({ id: "bond:34", drawn: "wavy" }), person: (s) => void s.setBondsKind([4], "wavy") },
@@ -286,9 +315,12 @@ async function readTurn(p: Page, entry: string, args: Args) {
 beforeEach(() => {
   invoked.mockClear();
   vi.stubGlobal("fetch", vi.fn());
+  // (the programs a 3D structure is made and a figure read by: a test's, answering at once - nothing started, nothing read)
+  setPrograms(testPrograms());
 });
 afterEach(() => {
   setConnectionMaker(() => null);
+  setPrograms(null);
   vi.unstubAllGlobals();
 });
 
@@ -307,7 +339,7 @@ describe("the one table of commands, swept", () => {
     // (`put` and `change` given as one tool each, what it puts or how it changes one of its commands')
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
-    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"] } } });
+    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"] } } });
     expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "number"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
@@ -407,8 +439,8 @@ describe("the one table of commands, swept", () => {
     setConnectionMaker(() => scriptedModel([{ text: "", calls }, { text: "." }]));
     await p.store.getState().sendToConversation(p.id, "Go.");
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([
-      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words": {"what": "structure", "smiles": "CCO"}'],
+      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
       [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],

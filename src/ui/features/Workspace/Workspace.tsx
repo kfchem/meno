@@ -156,11 +156,9 @@ import {
   saveIntent,
   shortcutLabel,
 } from "../../../lib/doc/shortcuts";
-import { chemWorker, rolePlugin, useChem } from "../../../lib/roles/worker";
+import { chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
-import { roleOptionsRole } from "../../../lib/plugins/roles";
-import { valuesOf } from "../../../lib/options";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
 import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
@@ -247,6 +245,7 @@ import { placedBeside, readMarks } from "./utils/figures";
 import { useNotices } from "../../notices";
 import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, placeRow, rowFrom, takenOnPage, turnedOver, withinWindow, type Block, type Box, type Open } from "./chem/make3d";
 import { isomersToMake } from "./chem/openStereo";
+import { asked3d } from "./chem/asked3d";
 import { centredAt, clipItems } from "./utils/copyPaste";
 import { structureInOutput } from "./chem/fromClipboard";
 import { leftOutSaid } from "./utils/readNotes";
@@ -667,7 +666,6 @@ function WorkspaceContent({
         stopped = true;
         stop.abort();
       };
-      const plugin = rolePlugin("conformers");
       // (this one the latest asked: only it says how it is getting on, and only it is stopped by Stop - or by what asked it, an atom map's)
       const mine = ++builds3d.current;
       stop3d.current = halt;
@@ -690,11 +688,9 @@ function WorkspaceContent({
       let unlisten = () => {};
       setMaking3d(since ?? Date.now());
       try {
-        const chem = (await chemWorker("conformers")).asking({ signal: stop.signal });
-        const stereo = (await chemWorker("stereoisomers")).asking({ signal: stop.signal });
-        // (the options the plugin takes for the role, as chosen in Settings, Chemistry, on its 3D card)
-        const declared = rolePlugin("conformers")?.roleOptions.conformers ?? [];
-        const options = valuesOf(declared, useAppSettings.getState().options[roleOptionsRole("conformers")]);
+        // (the plugins' workers, and the options the conformers plugin takes, as chosen in Settings, Chemistry, on its 3D card - as a
+        //  conversation's 3D structure asks them: chem/asked3d)
+        const { chem, stereo, options, draws } = await asked3d(stop.signal);
         const made: Parameters<ReturnType<typeof store.getState>["riseMolecules3d"]>[0] = [];
         let allInView = true;
         // (where the rows made lie: shown, where they are not seen whole - utils/viewShow)
@@ -712,7 +708,7 @@ function WorkspaceContent({
           const window3d = useAppSettings.getState().chemistry.window3d ?? WINDOW_3D;
           // (as many as the molecule needs, in rounds, where its plugin's search takes draws: given a window first - make3d pageRounds)
           const chosen = useAppSettings.getState().chemistry;
-          const rounds = pageRounds(block, chosen, !!plugin?.roleDraws.includes("conformers"));
+          const rounds = pageRounds(block, chosen, draws);
           if (rounds && "needs" in rounds) throw new Error(rounds.needs);
           // (in rounds: shown once each has had its first, the rest going on after - docs/WORKSPACE.md, *As its search goes on*)
           const growth = rounds ? await conformersGrowing(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds, () => stopped || gone()) : null;

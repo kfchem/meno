@@ -1050,10 +1050,12 @@ export const createModelSlice = (
     }));
   },
 
+  placeRead: (next: Model, scheme?: ImportedScheme) => !!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme)),
+
   putRead: (next: Model, scheme?: ImportedScheme) => {
     const start = doc.getState().nextId;
     const startCaption = doc.getState().nextCaptionId ?? 1;
-    if (!doc.edit("read structure", (d) => ops.withImportedScheme(ops.appendModel(d, next), scheme))) return;
+    if (!get().placeRead(next, scheme)) return;
     // (selected, as what is pasted is, to be moved or put right straight on - a scheme's words with it, its compounds' numbers among them)
     const endCaption = doc.getState().nextCaptionId ?? 1;
     // (and shown: the view moved to take it in, where it is not seen whole - docs/WORKSPACE.md, *Putting things down*)

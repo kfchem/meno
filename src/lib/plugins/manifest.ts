@@ -1166,6 +1166,12 @@ export function acceptManifest(raw: unknown): Manifest | null {
   //  no other role, no step, no file to read or write - and its consent's "nothing else goes there" holds; the backend reads the same)
   const more = (k: string) => m[k] !== undefined && !(Array.isArray(m[k]) && m[k].length === 0);
   if (roles.some((r) => r.hosts) && (list(m.roles).length !== 1 || ["steps", "reads", "writes"].some(more))) return null;
+  // (a role that stands alone - the outside entrance - named anywhere in it: that role is all the plugin does, and it names no hosts,
+  //  or the plugin is none, never taken for the rest of what it says - its worker is handed that role's requests alone, and is
+  //  started pointed at no way out)
+  const named = list(m.roles).map((v) => (v ?? {}) as Record<string, unknown>);
+  const alone = named.some((r) => typeof r.role === "string" && isRole(r.role) && "alone" in ROLES[r.role]);
+  if (alone && (named.length !== 1 || named[0].hosts !== undefined || ["steps", "reads", "writes"].some(more))) return null;
   // (each kind of step once)
   const steps = environment ? list(m.steps).flatMap((v) => stepsOf(v, roles)).filter((d, i, all) => all.findIndex((e) => e.kind === d.kind) === i) : [];
   // (a kind it reads is told: by its marks, or by asking it - and then by its files' names first)

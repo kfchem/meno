@@ -37,9 +37,10 @@ import { NO_SUCH, structureRead } from "./tools";
 
 /**
  * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
- * made or changed any, its arrows between atoms and electron arrows (`relations`), its words (`captions`) and its reaction arrows.
+ * made or changed any, its arrows between atoms and electron arrows (`relations`), its words (`captions`), its reaction arrows and
+ * its molecules in 3D - drawn faint till then.
  */
-export type Lit = { atoms: number[]; bonds: number[]; relations?: number[]; captions?: number[]; arrows?: number[] };
+export type Lit = { atoms: number[]; bonds: number[]; relations?: number[]; captions?: number[]; arrows?: number[]; molecules3d?: number[] };
 
 /** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
 export type Changed = { ok: true; value: unknown; lit?: Lit } | { ok: false; why: string };
@@ -80,6 +81,8 @@ export type PageCalls = Pick<
   | "colourTogether"
   | "colourParts"
   | "rewriteStructure"
+  | "riseMolecules3d"
+  | "placeRead"
 >;
 
 const MARGIN = 1.5;

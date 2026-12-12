@@ -21,9 +21,9 @@ type GetState = StoreApi<EditorState>["getState"];
  * A turn's state, the view's: whether it runs, whether Stop was asked, the model's words so far as its reply comes (`heard`), and what it
  * changed - its change set's key, the atoms and bonds of a drawing it changed in place (lit on the page till kept or discarded), what it
  * deleted (drawn faint till then), its card's words for it all (`changes`), and the steps it makes run again. Lit, faint and counted as
- * it goes; kept or discarded once it is done.
+ * it goes; kept or discarded once it is done. While a command waits on a program, what it is doing, in the table's words (`working`).
  */
-export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; lit?: Lit; gone?: Gone; changes?: string; runsAgain?: string[]; said?: string };
+export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; lit?: Lit; gone?: Gone; changes?: string; runsAgain?: string[]; said?: string; working?: string };
 
 /** What a turn's changes so far show: lit, deleted and drawn faint, and counted in words. */
 const shownOf = (soFar: Pick<Turn, "lit" | "pages">): Pick<Talking, "lit" | "gone" | "changes"> => ({
@@ -73,6 +73,8 @@ function nextFrame(show: () => void): () => void {
 export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
   // (each turn's connection while it runs: Stop ends a reply it has under way)
   const live = new Map<number, Connection>();
+  // (each turn's end while it runs: Stop lets go of a program a command waits on - a 3D structure being made)
+  const ends = new Map<number, AbortController>();
   // (the question before the person, waiting on their answer: one at a time)
   let answering: ((picked: number | null) => void) | null = null;
   const talk = (id: number, patch: Partial<Talking> | null) =>
@@ -137,7 +139,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
         return;
       }
       const before = new Map((doc.getState().steps ?? []).map((s) => [s.id, s]));
-      talk(id, { running: true, stop: undefined, heard: undefined, ...SHOWN_NONE, said: undefined });
+      talk(id, { running: true, stop: undefined, heard: undefined, ...SHOWN_NONE, said: undefined, working: undefined });
       // (the words of a reply as they come, shown once a frame at most: the latest, with the next frame; none once it has come)
       let latest = "";
       let showing: (() => void) | null = null;
@@ -156,6 +158,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       };
       let turn: Awaited<ReturnType<typeof runTurn>> = { sent: true };
       live.set(id, connection);
+      const end = new AbortController();
+      ends.set(id, end);
       try {
         // (asked from a card left scrolled up: it goes to its latest, where the question and what follows are)
         doc.amend((d) => scrolledConversation(d, id, null));
@@ -171,6 +175,10 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           // (a picture of its scope on Export's path, the page as it is then: conversation/look)
           look: async (scope, names) => (await import("../../conversation/look")).lookAt(get(), scope, names),
           made: (soFar) => talk(id, shownOf(soFar)),
+          signal: end.signal,
+          // (clear of all there is on the page, as the page measures it - what the person's own 3D structure and figure read keep clear of)
+          boxes: () => pageBoxes(get(), styleOf(get().docStyle)),
+          working: (what) => talk(id, { working: what ?? undefined }),
           // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
           selected: () => {
             const st = get();
@@ -179,9 +187,10 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
         });
       } finally {
         live.delete(id);
+        ends.delete(id);
         heard("");
         // (never left talking: whatever came of it, it may be sent to again, and taken away)
-        if (get().talking[id]?.running) talk(id, { running: false, stop: undefined });
+        if (get().talking[id]?.running) talk(id, { running: false, stop: undefined, working: undefined });
       }
       // (a step done before it whose options it changed: the next Run runs it again)
       const runsAgain = turn.changed
@@ -190,7 +199,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
             return was?.ran?.ok && JSON.stringify(was.options) !== JSON.stringify(s.options);
           }).map((s) => String(s.id))
         : [];
-      talk(id, { running: false, stop: undefined, ...(turn.changed ? { changed: turn.changed, ...shownOf(turn) } : {}), ...(runsAgain.length ? { runsAgain } : {}), ...(turn.sent ? {} : { said: turn.why }) });
+      talk(id, { running: false, stop: undefined, working: undefined, ...(turn.changed ? { changed: turn.changed, ...shownOf(turn) } : {}), ...(runsAgain.length ? { runsAgain } : {}), ...(turn.sent ? {} : { said: turn.why }) });
     },
     /** Stop: the turn ends - a reply under way where it is, what it said so far kept; else at its next reply. */
     stopConversation: (id: number) => {
@@ -198,6 +207,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
       if (get().asked?.conversation === id) get().answerAsk(null);
       talk(id, { stop: true });
       live.get(id)?.stop?.("Stopped, as asked");
+      ends.get(id)?.abort();
     },
     /**
      * A question put to the person (conversation/ask): shown by its structure
