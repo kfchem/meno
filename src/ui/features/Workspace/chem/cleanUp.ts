@@ -4,7 +4,7 @@
  * the groups a chemist would write by name written so (lib/chem/contract),
  * as one undo step.
  */
-import { contractGraph, contractionTrials, hiddenIn } from "../../../../lib/chem/contract";
+import { contractGraph, contractionTrials, hiddenIn, type ContractGraph, type Contraction } from "../../../../lib/chem/contract";
 import { chemistry, valencesAt } from "../../../../lib/chem/molecule";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
@@ -16,7 +16,8 @@ import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { layoutJob, nextFree, overlapsMade, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsStyled, type LayoutJob } from "./engineLayout";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
-import { layOut, layOutAround } from "./layOut";
+import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
+import { breath } from "../utils/breath";
 import { AT_STANDARD_LENGTH, partWidened, type FixedDrawing } from "../../../../lib/layout/around";
 import type { Wedge } from "../../../../lib/layout/stereo";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -386,6 +387,9 @@ type Read = Pick<From, "given" | "asNew" | "arranged"> & { straight: ReadonlySet
  * lib/chem/abbreviationPlace); *Draw as chair* is the chemist's own projection.
  */
 export async function drawnAfresh(part: Model, from: From, options: CleanUpOptions, style?: DrawingStyle): Promise<Cleaned> {
+  // (a breath for the page between each step of its own - what asked, the reading, each trial, the layout taken, each group drawn out -
+  //  so that its frames go on between them, none of them longer than a layout's own on its way to the engine)
+  await breath();
   const flat = options.perspective === "flat";
   const { model: m, straight } = openMarked(part, from);
   const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, straight };
@@ -404,29 +408,34 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   const keep = new Set([...keptDrawn(m, from.expanded ?? new Set())].map((id) => index.get(id)!));
   for (const i of givenAtoms(from.given)) keep.add(i);
   const trials = contractionTrials(graph, keep);
+  const labelsOf = (cs: readonly Contraction[]): WrittenAsLabel[] => cs.map((c) => ({ atoms: c.atoms.map((i) => m.atoms[i].id), at: m.atoms[c.at].id, label: c.label }));
   let best: Trial | null = null;
   let bare: Trial | null = null;
+  // (each trial's next, should it hide anything, laid out alongside it on a worker beside the drawing's - which groups that one writes
+  //  hangs only on whether this one hides any, not on how much - and taken where it is the one asked for: two trials in the time of one)
+  const hidden: number[] = [];
+  let next: { trial: readonly Contraction[]; laying: () => Promise<Trial> } | null = null;
   for (let trial = trials.next(); !trial.done; ) {
-    const labels = trial.value.map((c) => ({
-      atoms: c.atoms.map((i) => m.atoms[i].id),
-      at: m.atoms[c.at].id,
-      label: c.label,
-    }));
-    const t = await trialLaid(m, labels, read, style, flat);
+    const laying = next && sameTrial(next.trial, trial.value) ? next.laying : trialLaying(m, labelsOf(trial.value), read, style, flat, layingNow);
+    await breath();
+    const after = trialAfter(graph, keep, hidden);
+    next = after ? { trial: after, laying: aheadLaying(() => trialLaying(m, labelsOf(after), read, style, flat, layOutAhead)) } : null;
+    const t = await laying();
+    hidden.push(t.hidden);
     if (t.part === m) bare = t;
     if (!best || t.hidden < best.hidden) best = t;
     trial = trials.next(t.hidden);
   }
+  await breath();
   const change = takenOn(best!, style, flat);
   if (options.labels === "auto" || best!.part === m) return { labels: best!.labels, part: best!.part, change };
-  // (placed: each group drawn out where its label stands - or, where one cannot be, the structure laid out with every group drawn out;
-  //  the thread let go first, so the page's frames go on between the two)
-  await new Promise<void>((done) => setTimeout(done, 0));
-  const out = drawnOut(m, best!, change, style);
+  // (placed: each group drawn out where its label stands - or, where one cannot be, the structure laid out with every group drawn out)
+  const out = await drawnOut(m, best!, change, style);
   // (never a group drawn out onto another atom or a bond, as no layout is taken that puts one there - engineLayout `relayoutFrom` - nor
   //  across a bond)
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return { labels: [], part: m, change: out };
   const whole = bare ?? (await trialLaid(m, [], read, style, flat));
+  await breath();
   return { labels: [], part: m, change: takenOn(whole, style, flat) };
 }
 
@@ -447,11 +456,68 @@ function allOf(changes: readonly Relayout[]): Relayout {
 }
 
 /** `m` with the groups `labels` written by name, read, and laid out by the engine; how much it hides. */
-async function trialLaid(m: Model, labels: WrittenAsLabel[], read: Read, style: DrawingStyle | undefined, flat: boolean): Promise<Trial> {
+function trialLaid(m: Model, labels: WrittenAsLabel[], read: Read, style: DrawingStyle | undefined, flat: boolean): Promise<Trial> {
+  return trialLaying(m, labels, read, style, flat, layingNow)();
+}
+
+/** A layout begun now (`layOut`) and given when asked for: where it fails, that is seen there, not before. */
+function layingNow(input: LayoutJob["input"]): () => Promise<Layout2D> {
+  const laid = layOut(input);
+  laid.catch(() => undefined);
+  return () => laid;
+}
+
+/**
+ * A trial laid out ahead of being asked for (`trialLaying`, chem/layOut `layOutAhead`): begun now where there is a worker beside the
+ * drawing's to lay it out on; else - nothing to be gained - or where it cannot be read now, read and laid out when it is asked for, as
+ * any other.
+ */
+function aheadLaying(begun: () => () => Promise<Trial>): () => Promise<Trial> {
+  let trial: (() => Promise<Trial>) | null = null;
+  try {
+    if (aheadPossible()) trial = begun();
+  } catch {
+    trial = null;
+  }
+  return () => (trial ??= begun())();
+}
+
+/** A trial (`trialLaid`) read now and its layout begun by `lay`: the trial, laid out, once asked for. */
+function trialLaying(
+  m: Model,
+  labels: WrittenAsLabel[],
+  read: Read,
+  style: DrawingStyle | undefined,
+  flat: boolean,
+  lay: (input: LayoutJob["input"]) => () => Promise<Layout2D>,
+): () => Promise<Trial> {
   const written = labels.length ? writtenAsLabels({ ...emptyWorkspaceDocument(), model: m }, labels).model : m;
   const job = jobOf(written, m, read, style, flat);
-  const laid = await layOut(job.input);
-  return { labels, part: written, job, laid, hidden: hiddenIn(job.input, laid) };
+  const laying = lay(job.input);
+  let trial: Promise<Trial> | null = null;
+  return () => (trial ??= laying().then((laid) => ({ labels, part: written, job, laid, hidden: hiddenIn(job.input, laid) })));
+}
+
+/**
+ * The trial `contractionTrials` asks for after those whose counts hidden are `hidden` and one more, should that one hide anything - less
+ * than any before it: which groups it writes hangs on that alone. Null where there is none.
+ */
+function trialAfter(graph: ContractGraph, keep: ReadonlySet<number>, hidden: readonly number[]): readonly Contraction[] | null {
+  const trials = contractionTrials(graph, keep);
+  let t = trials.next();
+  for (const h of hidden) {
+    if (t.done) return null;
+    t = trials.next(h);
+  }
+  if (t.done) return null;
+  t = trials.next(Number.MIN_VALUE);
+  return t.done ? null : t.value;
+}
+
+/** Whether two trials write the same groups. */
+function sameTrial(p: readonly Contraction[], q: readonly Contraction[]): boolean {
+  const said = (cs: readonly Contraction[]) => JSON.stringify(cs.map((c) => [c.label, c.at, c.atoms]));
+  return said(p) === said(q);
 }
 
 /** A trial's layout as edits to the structure it laid out; where they cannot be made, a `LayoutRefused` saying why. */
@@ -570,12 +636,13 @@ function givenOnto(given: Given, from: Model, to: Model): Given {
  * dictionary's group turned or mirrored clear of what is drawn), and no other atom moved: as edits to `m`, its own atoms in the places
  * the group's do. Null where a group drawn out is not the atoms it stood for.
  */
-function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyle | undefined): Relayout | null {
+async function drawnOut(m: Model, t: Trial, change: Relayout, style: DrawingStyle | undefined): Promise<Relayout | null> {
   let doc: WorkspaceDocument = relayout({ ...emptyWorkspaceDocument(), model: t.part, nextId: nextFree(m) }, change);
   const placed = new Map<number, { x: number; y: number }>();
   const gone: number[] = [];
   const written = new Set<number>();
   for (const g of t.labels) {
+    await breath();
     const a = doc.model.atoms.find((x) => x.id === g.at);
     // (a group that could not be written - not joined to the rest by one bond - was laid out as it is drawn)
     if (!a || a.el !== g.label) continue;

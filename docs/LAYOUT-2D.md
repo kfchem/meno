@@ -2298,6 +2298,15 @@ open the same way for both kinds, its sugars as the style draws them.
   came and says why.
 - **A salt or a mixture** is set out together, as one placement, and then
   each of its pieces laid out where it stands, as the key lays each out.
+- **A trial ahead.** Each trial of the groups to write by name is laid
+  out on the drawing's worker; the trial that would follow it, should it
+  hide anything, is laid out at the same time on a worker beside it, and
+  taken where it is the one asked for (`chem/layOut.ts` `layOutAhead`).
+  Where the trial on the drawing's worker faults with its forms, the one
+  ahead is let go of, so that the two ways laid out then have the cores
+  to themselves, and laid out on the drawing's worker should it be asked
+  for. Between the door's own steps - each trial, the layout taken, each
+  group drawn out - the page is given a breath.
 - **Outside the door**, each for its reason: Clean-up of part of a
   structure (*A part between fixed neighbours*: what is selected, the
   rest held); a conversation's rewrite of a structure (its atoms kept

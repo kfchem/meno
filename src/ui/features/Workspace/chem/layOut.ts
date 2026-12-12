@@ -113,6 +113,11 @@ function stopped(k: Kept): void {
   k.waiting.clear();
 }
 
+/** Whether a structure laid out ahead of being asked for (`layOutAhead`) is laid out at once: only where there are workers to lay it out on. */
+export function aheadPossible(): boolean {
+  return typeof Worker !== "undefined";
+}
+
 /**
  * A structure that may be asked for next, laid out now on a worker beside the drawing's, so that it is ready when it is asked for - a
  * Clean-up's next trial of the groups it writes by name (chem/cleanUp `drawnAfresh`): the same engine, the same drawing. What it gives is
