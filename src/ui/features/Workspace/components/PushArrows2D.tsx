@@ -16,6 +16,7 @@ import { carriedShapes, endPlaces, laidKey, pushShapes, pushTargetAt } from "../
 import { drawnHydrogenEnds, linkMiddle, linkShapes, linkTargetAt, linkWords, type LinkLaidOut } from "../utils/links";
 import { useHydrogensSaid } from "../chem/useHydrogensSaid";
 import PageTip from "./PageTip";
+import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
@@ -336,31 +337,43 @@ export default function PushArrows2D() {
     window.addEventListener("keydown", onKey, true);
   };
 
-  // how far each arrow's light and handles are in view, going over to it
+  // how far each arrow's light and handles are in view, going over to it - and, apart, its light alone for a conversation's
+  // change waiting to be kept or discarded (no handles: nothing is under the pointer)
   const level = useRef(new Map<number, number>());
+  const litBy = useRef(new Map<number, number>());
+  const lit = useConversationLit().relations;
   const [, setTick] = useState(0);
   useFrame((_, dt) => {
     let changed = false;
+    const d = Math.min(dt, 1 / 20);
     for (const { push } of shapes) {
       const to = hoveredPush === push.id || moving?.of === push.id ? 1 : 0;
       const was = level.current.get(push.id) ?? 0;
-      if (was === to) continue;
-      const n = follow(was, to, Math.min(dt, 1 / 20), TAU.quick);
-      level.current.set(push.id, Math.abs(n - to) < 0.01 ? to : n);
-      changed = true;
+      if (was !== to) {
+        const n = follow(was, to, d, TAU.quick);
+        level.current.set(push.id, Math.abs(n - to) < 0.01 ? to : n);
+        changed = true;
+      }
+      const toLit = lit.has(push.id) ? 1 : 0;
+      const wasLit = litBy.current.get(push.id) ?? 0;
+      if (wasLit !== toLit) {
+        const n = follow(wasLit, toLit, d, TAU.quick);
+        litBy.current.set(push.id, Math.abs(n - toLit) < 0.01 ? toLit : n);
+        changed = true;
+      }
     }
     if (changed) {
       setTick((t) => t + 1);
       invalidate();
     }
   });
-  useEffect(() => invalidate(), [hoveredPush, invalidate]);
+  useEffect(() => invalidate(), [hoveredPush, lit, invalidate]);
 
   // (the view's zoom as the drawing takes it up, for the handles' size on the screen: drawn again as it changes -
   // drawnLayoutContext `useDrawnZoom` - only while an arrow shows its handles; with none lit, a zoom draws nothing
   // here again: every frame of a zoom, all of it was drawn again for handles not shown, found on Windows, 2026-10-16)
-  const lit = hoveredPush != null || moving != null || [...level.current.values()].some((v) => v > 0);
-  const k = HANDLE_PX / Math.max(useDrawnZoom((z) => (lit ? z : 1)), 1e-6);
+  const handled = hoveredPush != null || moving != null || [...level.current.values()].some((v) => v > 0);
+  const k = HANDLE_PX / Math.max(useDrawnZoom((z) => (handled ? z : 1)), 1e-6);
   // (where an arrow's middle or an end lies near an atom, the two share the place: the nearer centre takes the pointer -
   // utils/pushHandle - and an end leaves the atom it is on the whole of its disc while the arrow is not lit)
   const reach = ATOM_PICK_RADIUS_RATIO * NOMINAL_BOND_LENGTH;
@@ -398,6 +411,7 @@ export default function PushArrows2D() {
           id={push.id}
           shape={shape}
           level={level.current.get(push.id) ?? 0}
+          shade={litBy.current.get(push.id) ?? 0}
           handle={k}
           moving={moving?.of === push.id ? moving.end : undefined}
           onEnter={() => store.getState().setHoveredPush(push.id)}
@@ -430,6 +444,7 @@ function PushHold({
   id,
   shape,
   level,
+  shade,
   handle,
   moving,
   onEnter,
@@ -443,6 +458,8 @@ function PushHold({
   id: number;
   shape: PushShape;
   level: number;
+  /** How far its light alone is in view: a conversation's change to it waiting to be kept or discarded. */
+  shade: number;
   handle: number;
   /** The end being drawn out, if one is: its grab under the pointer, which goes on to what it is let go on. */
   moving?: "from" | "to";
@@ -506,7 +523,7 @@ function PushHold({
       >
         {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
         <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} onPointerDown={onBend}>
-          <meshBasicMaterial color={COLORS.highlight} transparent opacity={LIT * level} visible={level > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+          <meshBasicMaterial color={COLORS.highlight} transparent opacity={LIT * Math.max(level, shade)} visible={level > 0 || shade > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
         {/* (the handles' grabs, taking the pointer lit or not, as large as a lit handle's - never drawn) */}
         {handles.map(([key, at]) => (

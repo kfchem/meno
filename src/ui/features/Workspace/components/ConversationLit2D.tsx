@@ -1,6 +1,6 @@
-import { useMemo } from "react";
 import { useEditor } from "../store";
 import SelectionShade2D from "./SelectionShade2D";
+import { useConversationLit } from "./conversationLit";
 
 /** Where it lies: under the selection's shade (`SELECTION_DEPTH`), so that what is selected shows over it, and over a ring's fill. */
 const LIT_DEPTH = { disc: -0.047, band: -0.048 } as const;
@@ -15,18 +15,7 @@ const LIT_DEPTH = { disc: -0.047, band: -0.048 } as const;
  * pressed.
  */
 export default function ConversationLit2D() {
-  const talking = useEditor((s) => s.talking);
   const model = useEditor((s) => s.model);
-  const lit = useMemo(() => {
-    const atoms = new Set<number>();
-    const bonds = new Set<number>();
-    for (const t of Object.values(talking)) {
-      // (lit as it is changed, while the turn goes on: till kept or discarded)
-      if (!t?.lit) continue;
-      for (const a of t.lit.atoms) atoms.add(a);
-      for (const b of t.lit.bonds) bonds.add(b);
-    }
-    return { atoms, bonds };
-  }, [talking]);
+  const lit = useConversationLit();
   return <SelectionShade2D shown={model} atoms={lit.atoms} bonds={lit.bonds} depth={LIT_DEPTH} />;
 }

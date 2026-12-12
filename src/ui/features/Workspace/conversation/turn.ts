@@ -16,7 +16,7 @@ import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls } from "./change";
 import { addSaid } from "./ops";
-import { inScope, SEEN_KINDS, seenId, type Scope } from "./scope";
+import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
 import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall } from "./types";
 
@@ -146,7 +146,7 @@ export type Turn = {
   why?: string;
   /** The key of the change set the turn made, where it changed the page: what *Discard* drops. */
   changed?: string;
-  /** The atoms and bonds of a drawing it changed in place, where it changed any: lit till its changes are kept or discarded. */
+  /** What it made or changed in place, where it did any - a drawing's atoms and bonds, arrows, words: lit till its changes are kept or discarded. */
   lit?: Lit;
   /** The page before its first change and after its last, where it changed it: what it deleted, drawn faint till then, and what its card counts (conversation/changesSaid). */
   pages?: { was: WorkspaceDocument; now: WorkspaceDocument };
@@ -177,6 +177,8 @@ export async function runTurn(o: {
   look?: Look;
   /** What it has changed so far, told after each change it makes: lit, and what it deleted drawn faint, as it goes. */
   made?: (soFar: Pick<Turn, "lit" | "pages">) => void;
+  /** What the person has selected, as the page holds it when it is asked: what `list` gives of it inside the frame. */
+  selected?: () => Selected;
 }): Promise<Turn> {
   const { doc, id, connection } = o;
   const limits = o.limits ?? LIMITS;
@@ -190,12 +192,22 @@ export async function runTurn(o: {
   const by = `a conversation (${connection.id})`;
   let madeAny = false;
   // (what of a drawing its changes changed in place, each once)
-  const lit = { atoms: new Set<number>(), bonds: new Set<number>() };
+  const lit = { atoms: new Set<number>(), bonds: new Set<number>(), relations: new Set<number>(), captions: new Set<number>(), arrows: new Set<number>() };
   // (the page before its first change, and after its last)
   let was: WorkspaceDocument | null = null;
   let after: WorkspaceDocument | null = null;
   const shownSoFar = (): Pick<Turn, "lit" | "pages"> => ({
-    ...(lit.atoms.size || lit.bonds.size ? { lit: { atoms: [...lit.atoms], bonds: [...lit.bonds] } } : {}),
+    ...(lit.atoms.size || lit.bonds.size || lit.relations.size || lit.captions.size || lit.arrows.size
+      ? {
+          lit: {
+            atoms: [...lit.atoms],
+            bonds: [...lit.bonds],
+            ...(lit.relations.size ? { relations: [...lit.relations] } : {}),
+            ...(lit.captions.size ? { captions: [...lit.captions] } : {}),
+            ...(lit.arrows.size ? { arrows: [...lit.arrows] } : {}),
+          },
+        }
+      : {}),
     ...(was && after ? { pages: { was, now: after } } : {}),
   });
   const madeSoFar = (): Pick<Turn, "changed" | "lit" | "pages"> => (!madeAny ? {} : { changed: key, ...shownSoFar() });
@@ -213,6 +225,9 @@ export async function runTurn(o: {
       after = doc.getState();
       for (const a of out.lit?.atoms ?? []) lit.atoms.add(a);
       for (const b of out.lit?.bonds ?? []) lit.bonds.add(b);
+      for (const r of out.lit?.relations ?? []) lit.relations.add(r);
+      for (const c of out.lit?.captions ?? []) lit.captions.add(c);
+      for (const a of out.lit?.arrows ?? []) lit.arrows.add(a);
       o.made?.(shownSoFar());
     }
     return out;
@@ -274,7 +289,14 @@ export async function runTurn(o: {
         const now_ = conversation();
         if (!now_) return { sent: true, stopped: "gone", ...madeSoFar() };
         // (the scope worked out anew at each moment it is asked for: a question's pick, a look's picture, are read on the page as it is then)
-        const ctx: Context = { page: () => doc.getState(), scope: () => scopeOf(conversation() ?? now_), conversation: id, calls: o.calls, ...(looks ? { look: o.look } : {}) };
+        const ctx: Context = {
+          page: () => doc.getState(),
+          scope: () => scopeOf(conversation() ?? now_),
+          conversation: id,
+          calls: o.calls,
+          ...(looks ? { look: o.look } : {}),
+          ...(o.selected ? { selected: o.selected } : {}),
+        };
         const got = await answer(ctx, now_, call, looks, act);
         gave.push(...got.gave);
         // (a look's picture: kept with its answer, to be sent with the next go, and said in the send log)

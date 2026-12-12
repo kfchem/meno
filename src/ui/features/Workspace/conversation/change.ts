@@ -34,8 +34,11 @@ import { updateBond as bondUpdated } from "../document";
 import { marksOf, valenceMessage } from "../chem/marks";
 import { NO_SUCH, structureRead } from "./tools";
 
-/** The atoms and bonds of a drawing a change made in place: lit on the page till it is kept or discarded. */
-export type Lit = { atoms: number[]; bonds: number[] };
+/**
+ * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
+ * made or changed any, its arrows between atoms and electron arrows (`relations`), its words (`captions`) and its reaction arrows.
+ */
+export type Lit = { atoms: number[]; bonds: number[]; relations?: number[]; captions?: number[]; arrows?: number[] };
 
 /** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
 export type Changed = { ok: true; value: unknown; lit?: Lit } | { ok: false; why: string };
@@ -65,13 +68,23 @@ export type PageCalls = Pick<
   | "settleMove"
   | "turnDrawn"
   | "turnOver"
+  | "addLink"
+  | "addPush"
+  | "updateLink"
+  | "updatePush"
+  | "setArrowForm"
+  | "addCaption"
+  | "updateCaption"
+  | "numberCompounds"
+  | "colourTogether"
+  | "colourParts"
   | "rewriteStructure"
 >;
 
 const MARGIN = 1.5;
 
 /** The points of what lies on the page: what a thing put down is kept clear of. */
-function taken(d: WorkspaceDocument): { x: number; y: number }[] {
+export function taken(d: WorkspaceDocument): { x: number; y: number }[] {
   return [
     ...d.model.atoms,
     ...d.arrows,
@@ -168,7 +181,7 @@ export function nextInScheme(d: WorkspaceDocument, scope: Scope, w: number): { x
 }
 
 /** The frame a change is put down in: the conversation's, or - one of the whole page - round what is on it. */
-function frameOf(d: WorkspaceDocument, scope: Scope): { x0: number; y0: number; x1: number; y1: number } {
+export function frameOf(d: WorkspaceDocument, scope: Scope): { x0: number; y0: number; x1: number; y1: number } {
   if ("frame" in scope) return placingFrameOf(scope.frame);
   const points = taken(d);
   if (!points.length) return { x0: -20, y0: -20, x1: 20, y1: 20 };

@@ -15,6 +15,7 @@ import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { planArrow, planPlus, planStep, planStructure, planText } from "./change";
+import { planWords } from "./marks";
 import { planRewrite } from "./rewrite";
 import { setConnectionMaker } from "./connections";
 import { scriptedModel } from "./scripted";
@@ -53,8 +54,12 @@ function drawing(): Model {
 
 const FRAME = { x0: -5, y0: -5, x1: 70, y1: 45 };
 
-/** A page holding the drawing, a set and a step in the frame and a set and a step outside, and a conversation over the frame that may read and propose. */
-function page(rights = { read: true, propose: true }) {
+/**
+ * A page holding the drawing, a set and a step in the frame and a set and a step outside, and a conversation over the frame that may
+ * read and propose - `marked`, with a reaction arrow from the ethanol, words over it, an arrow between atoms from its O to pyridine's N
+ * and an electron arrow from its C-O to its O, each drawn by the person.
+ */
+function page(rights = { read: true, propose: true }, marked = false) {
   const doc = createWorkspaceDocument();
   doc.reset({ ...doc.getState(), model: drawing(), nextId: 100 });
   const store = createEditorStore(doc);
@@ -66,7 +71,14 @@ function page(rights = { read: true, propose: true }) {
   const conversation = () => doc.getState().conversations!.find((x) => x.id === id)!;
   const scope = () => scopeOf(conversation());
   const tools = () => conversation().said.filter((x): x is Extract<Said, { by: "tool" }> => x.by === "tool");
-  return { doc, store, id, ids, conversation, scope, tools };
+  const marks = { arrow: 0, words: 0, link: 0, push: 0 };
+  if (marked) {
+    marks.arrow = s.addArrow(9, 6 + L / 4, 0, 4);
+    marks.words = s.addCaption("NaH, THF", 9, 7.4, marks.arrow);
+    marks.link = s.addLink({ atom: 3 }, { atom: 11 });
+    marks.push = s.addPush({ bond: 5 }, { atom: 3 }, false);
+  }
+  return { doc, store, id, ids, marks, conversation, scope, tools };
 }
 type Page = ReturnType<typeof page>;
 
@@ -94,7 +106,14 @@ type Case = {
   outside?: (p: Page) => Args;
   person?: (s: EditorState, p: Page) => void;
   touches?: readonly number[];
+  /** Made on the page with its marks (`page`'s `marked`). */
+  marked?: true;
+  /** Its answer to a name outside the frame gives the name back, as a command naming two or more things does. */
+  named?: true;
 };
+
+/** A case's page: with its marks where it is made on them. */
+const pageFor = (k: Case, rights?: { read: boolean; propose: boolean }) => page(rights, !!k.marked);
 
 const PYRIDINE = [11, 12, 13, 14, 15, 16];
 
@@ -147,6 +166,30 @@ const CASES: readonly Case[] = [
     outside: (p) => put("wire", { from: `set:${p.ids.setOut}`, to: `step:${p.ids.stepIn}` }),
     person: (s, p) => void s.connect({ set: p.ids.setIn }, p.ids.stepIn),
   },
+  {
+    entry: "put arrow between atoms",
+    args: () => put("arrow between atoms", { from: "atom:3", to: "atom:11" }),
+    outside: () => put("arrow between atoms", { from: "atom:3", to: "atom:33" }),
+    named: true,
+    person: (s) => void s.addLink({ atom: 3 }, { atom: 11 }),
+  },
+  {
+    entry: "put electron arrow",
+    args: () => put("electron arrow", { from: "bond:5", to: "atom:3", head: "fishhook" }),
+    outside: () => put("electron arrow", { from: "bond:35", to: "atom:33" }),
+    named: true,
+    person: (s) => void s.addPush({ bond: 5 }, { atom: 3 }, true),
+  },
+  {
+    entry: "put words",
+    args: () => put("words", { text: "attack", at: { x: 12, y: 8 } }),
+    outside: () => put("words", { text: "crude", of: "structure:31" }),
+    named: true,
+    person: (s, p) => {
+      const w = planned(planWords(p.doc.getState(), p.scope(), { text: "attack", at: { x: 12, y: 8 } }));
+      s.addCaption("attack", w.x, w.y);
+    },
+  },
   { entry: "change set", args: () => set({ id: "bond:4", drawn: "wavy" }), outside: () => set({ id: "bond:34", drawn: "wavy" }), person: (s) => void s.setBondsKind([4], "wavy") },
   { entry: "change set", args: () => set({ id: "bond:5", order: "double" }), outside: () => set({ id: "bond:35", order: "double" }), person: (s) => void s.setBondsKind([5], "double") },
   { entry: "change set", args: () => set({ id: "atom:3", label: "NH2" }), outside: () => set({ id: "atom:33", label: "NH2" }), person: (s) => void s.writeLabel([3], "NH2") },
@@ -158,6 +201,20 @@ const CASES: readonly Case[] = [
     outside: (p) => set({ id: `step:${p.ids.stepOut}`, options: { window: 7 } }),
     person: (s, p) => s.updateStep(p.ids.stepIn, { options: { ...p.doc.getState().steps!.find((x) => x.id === p.ids.stepIn)!.options, window: 7 } }),
   },
+  // (a mark's: as its colour card, its menu or its words' typing makes it)
+  { entry: "change set", args: () => set({ id: "atom:11", colour: "#1f5fbf" }), outside: () => set({ id: "atom:33", colour: "#1f5fbf" }), person: (s) => s.colourTogether({ atoms: [11] }, "#1f5fbf") },
+  {
+    entry: "change set",
+    args: () => set({ id: "structure:11", highlight: "#ffe082" }),
+    outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
+    person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
+  },
+  { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, kind: "equilibrium" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { kind: "equilibrium" }) },
+  { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, line: "thick" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { weight: "thick" }) },
+  { entry: "change set", marked: true, args: (p) => set({ id: `relation:${p.marks.link}`, heads: "at the second end" }), person: (s, p) => s.updateLink(p.marks.link, { heads: [false, true] }) },
+  { entry: "change set", marked: true, args: (p) => set({ id: `relation:${p.marks.link}`, dash: true }), person: (s, p) => s.updateLink(p.marks.link, { dash: true }) },
+  { entry: "change set", marked: true, args: (p) => set({ id: `relation:${p.marks.push}`, head: "fishhook" }), person: (s, p) => s.updatePush(p.marks.push, { half: true }) },
+  { entry: "change set", marked: true, args: (p) => set({ id: `caption:${p.marks.words}`, text: "LDA, THF" }), person: (s, p) => s.updateCaption(p.marks.words, { text: "LDA, THF" }) },
   {
     entry: "change delete",
     args: () => ({ command: "delete", ids: ["atom:3"] }),
@@ -198,6 +255,15 @@ const CASES: readonly Case[] = [
     outside: () => ({ command: "rewrite", id: "structure:31", smiles: "[CH3:31][CH2:32][O:33]C(C)=O" }),
     // (no gesture makes it: the page's own call the rewrite plans, made by the person's hand)
     person: (s, p) => void s.rewriteStructure(planned(planRewrite(p.doc.getState(), p.scope(), { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH2:2][O:3]C(C)=O" })).edit),
+  },
+  {
+    entry: "change number",
+    marked: true,
+    args: (p) => ({ command: "number", id: `arrow:${p.marks.arrow}` }),
+    outside: () => ({ command: "number", id: "arrow:99" }),
+    named: true,
+    // (the arrow's menu's Number compounds)
+    person: (s, p) => s.numberCompounds([p.marks.arrow], 1),
   },
 ];
 
@@ -241,8 +307,8 @@ describe("the one table of commands, swept", () => {
     // (`put` and `change` given as one tool each, what it puts or how it changes one of its commands')
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
-    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire"] } } });
-    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite"] } } });
+    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"] } } });
+    expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "number"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
     expect(TOLD).toContain("keep or discard");
@@ -254,7 +320,7 @@ describe("the one table of commands, swept", () => {
     expect(toolsFor({ rights: { read: false, propose: true } }, true).map((t) => t.name)).toEqual(["put", "change"]);
     for (const k of CASES) {
       const reads = TABLE.find((e) => entryNameOf(e) === k.entry)!.right === "read";
-      const p = page(reads ? { read: false, propose: true } : { read: true, propose: false });
+      const p = pageFor(k, reads ? { read: false, propose: true } : { read: true, propose: false });
       const before = p.doc.getState();
       await readTurn(p, k.entry, k.args(p));
       expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"]]);
@@ -264,12 +330,12 @@ describe("the one table of commands, swept", () => {
 
   it("answers a name outside the frame as what is not there, always in those words - the page as it was", async () => {
     for (const k of CASES.filter((x) => x.outside)) {
-      const p = page();
+      const p = pageFor(k);
       const before = p.doc.getState();
       const steps = p.doc.steps().back.length;
       await (TABLE.find((e) => entryNameOf(e) === k.entry)!.right === "read" ? readTurn(p, k.entry, k.outside!(p)) : sent(p, k.entry, k.outside!(p)));
       // (a list of names: which of them, given back to the model - on the card, only that it is not there)
-      expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, Array.isArray(k.outside!(p).ids) ? expect.stringMatching(new RegExp(`^${NO_SUCH}\\. Not in the frame: `)) : NO_SUCH]]);
+      expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, Array.isArray(k.outside!(p).ids) || k.named ? expect.stringMatching(new RegExp(`^${NO_SUCH}\\. Not in the frame: `)) : NO_SUCH]]);
       expect(refusalSaid(String(p.tools()[0].answer)), k.entry).toBe(NO_SUCH);
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
       expect(p.doc.steps().back.length).toBe(steps);
@@ -295,7 +361,7 @@ describe("the one table of commands, swept", () => {
   it("makes each change in the turn's one change set: Discard gives the page back exactly, Keep then undo too - nothing sent, no atom moved or renamed", async () => {
     for (const k of CASES.filter((x) => x.person)) {
       // (made, and discarded)
-      const p = page();
+      const p = pageFor(k);
       const before = p.doc.getState();
       const steps = p.doc.steps().back.length;
       await sent(p, k.entry, k.args(p));
@@ -307,7 +373,7 @@ describe("the one table of commands, swept", () => {
       expect(p.store.getState().discardConversationChanges(p.id), k.entry).toBe("dropped");
       expect(pageOf(p.doc.getState()), k.entry).toEqual(pageOf(before));
       // (made, kept, and undone by the person: the page as it was)
-      const q = page();
+      const q = pageFor(k);
       const was = q.doc.getState();
       await sent(q, k.entry, k.args(q));
       const made = q.doc.getState();
@@ -316,7 +382,7 @@ describe("the one table of commands, swept", () => {
       q.doc.undo();
       expect(pageOf(q.doc.getState()), k.entry).toEqual(pageOf(was));
       // (the person's own call, on the same page: the same page after)
-      const r = page();
+      const r = pageFor(k);
       k.person!(r.store.getState(), r);
       expect(pageOf(r.doc.getState()), k.entry).toEqual(pageOf(made));
     }
@@ -341,10 +407,10 @@ describe("the one table of commands, swept", () => {
     setConnectionMaker(() => scriptedModel([{ text: "", calls }, { text: "." }]));
     await p.store.getState().sendToConversation(p.id, "Go.");
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([
-      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire": {"what": "structure", "smiles": "CCO"}'],
+      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
-      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite"'],
+      [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],
       [false, '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}'],
       [false, 'Give its arguments as an object: {"id": "structure:12"}'],

@@ -12,6 +12,7 @@ import { COLORS } from "../../../theme/colors";
 import { TAU, easeOut, follow } from "../../../theme/motion";
 import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
+import { useConversationLit } from "./conversationLit";
 import type { Caption } from "../store/types";
 import { guideMove, guideWidth } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
@@ -74,6 +75,8 @@ export default function Captions2D() {
   // (words carried out of a PDF, settling where they were let go: these, once they have)
   const landing = useEditor((s) => s.pdfWords?.landing ?? null);
   const selCaptions = useEditor((s) => s.selCaptions);
+  // (words a conversation wrote or wrote anew, shaded as what is selected is till its changes are kept or discarded)
+  const lit = useConversationLit().captions;
   // (the one under the pointer, asked here once rather than by each)
   const hovered = useEditor((s) => s.hoveredCaption);
   const { opts } = useDrawnLayout();
@@ -112,7 +115,7 @@ export default function Captions2D() {
         {captions
           .filter((c) => c.id !== hidden && c.id !== landing)
           .map((c) => (
-            <CaptionWords key={c.id} c={shownOf(c)} set={set} selected={selCaptions.has(c.id)} hovered={hovered === c.id} />
+            <CaptionWords key={c.id} c={shownOf(c)} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} />
           ))}
       </group>
     </PartFramesProvider>

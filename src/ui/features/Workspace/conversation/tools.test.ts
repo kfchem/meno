@@ -175,9 +175,13 @@ describe("what a conversation sees: what lies inside its frame", () => {
     expect((call({ tool: "x".repeat(500) }) as { why: string }).why.length).toBeLessThan(80);
   });
 
-  it("gives an arrow's own words alone, and of a step its options and whether it is done - never its run's line", () => {
+  it("gives an arrow's form, where it lies and its own words alone, and of a step its options and whether it is done - never its run's line", () => {
     const { doc, call, card } = page();
-    expect(call({ tool: "read", args: { id: "arrow:1" } }, { frame: about({ x: 150, y: 0 }) })).toEqual({ ok: true, value: { ref: "arrow:1", words: ["NaH, THF"] } });
+    // (an arrow with nothing at its tail nor past its point: a plain reaction arrow, its one head at its end)
+    expect(call({ tool: "read", args: { id: "arrow:1" } }, { frame: about({ x: 150, y: 0 }) })).toEqual({
+      ok: true,
+      value: { ref: "arrow:1", kind: "reaction arrow", heads: "at the end", tail: { x: 148.5, y: 0 }, point: { x: 151.5, y: 0 }, words: [{ ref: "caption:1", text: "NaH, THF" }], atTail: [], pastPoint: [] },
+    });
     // (a step whose run's line holds a folder's path and a program's words: neither given)
     doc.edit("ran", (d) => ({ ...d, steps: d.steps!.map((s) => (s.id === card.id ? { ...s, options: { window: 3 }, ran: { at: 1, ok: false, said: "Could not start /Users/someone/Library/Application Support/meno/jobs/x1/wavecalc", input: "" } } : s)) }));
     const read = call({ tool: "read", args: { id: `step:${card.id}` } }, { page: true });

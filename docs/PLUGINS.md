@@ -1157,10 +1157,15 @@ The same for every plugin and for Meno's own parts:
     what it does, when to use it and when another, naming every argument
     it takes; and the form of its arguments, a JSON Schema of an object
     (`type`, `properties`, `required`, `additionalProperties: false`;
-    each argument `string`, `integer`, `number`, `boolean`, `object` or
-    `array` - a list, its members' form in `items`, as `change`'s `ids` -
-    perhaps with `enum`, `minimum`, `maximum`, `maxLength`, `minItems`,
-    `maxItems` or `description`). The plugin passes `takes` on to its service as the
+    each argument `string`, `integer`, `number`, `boolean`, `object` - a
+    place, `{x, y}`, as `move`'s `by` and words' `at` - or `array` - a
+    list, its members' form in `items`, as `change`'s `ids` - perhaps with
+    `enum`, `minimum`, `maximum`, `maxLength`, `minItems`, `maxItems` or
+    `description`). `put`'s `what` and `change`'s `command` list every
+    command in an `enum`: `put` an arrow between atoms, an electron arrow
+    and words among them, `change`'s `number` and, in `set`, a colour, a
+    highlight, an arrow's `kind`, `heads`, `head`, `line` and `dash`, and
+    words' `text`, each with the words its menu offers as its `enum`. The plugin passes `takes` on to its service as the
     tool's input form where the service takes one; one that does not still
     works, `does` naming the arguments too. Meno checks every argument
     against the form itself, whatever the plugin sent, and refuses in words

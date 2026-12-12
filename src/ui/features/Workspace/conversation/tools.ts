@@ -30,8 +30,13 @@ import { showsLabel } from "../../../../lib/chem/layout2d";
 import { styleOf } from "../../../../lib/chem/style";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { WorkspaceDocument } from "../document";
-import type { Model } from "../store/types";
-import { editorLayoutOptions } from "../layoutOptions";
+import type { Arrow, Caption, Model } from "../store/types";
+import { stylesOf } from "../../../../lib/chem/captions";
+import { arrowEnds, stepSides } from "../../../../lib/chem/reactionScheme";
+import type { ArrowKind } from "../../../../lib/chem/reactionArrow";
+import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { readRef } from "../../../../lib/chem/reference";
+import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { nameOf, setMembers } from "../workflow/entries";
 import { kindInfo } from "../workflow/kinds";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
@@ -39,10 +44,14 @@ import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
 import { indexWhole, numbersRead } from "../utils/compoundIndex";
-import { inScope, nameRead, seenId, structureHolding, type InScope, type Scope, type SeenId, type SeenKind } from "./scope";
+import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { refPageOf } from "../utils/relations";
-import { drawnHydrogenEnds } from "../utils/links";
+import { layoutByStructure, structureLayouts } from "../../../../lib/chem/layoutStructures";
+import { pointAt, pushMeasures } from "../../../../lib/chem/pushArrow";
+import { linkMeasures } from "../../../../lib/chem/relationArrow";
+import { pushShapes } from "../utils/pushes";
+import { drawnHydrogenEnds, linkShapes } from "../utils/links";
 import { hydrogenJobsOf, hydrogensSaidFrom } from "../chem/hydrogensSaid";
 import { mappedSmiles } from "./mapped";
 
@@ -176,6 +185,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(h ? { h } : {}),
         ...(label && element && hWritten ? { hInLabel: refText({ atom: a.id, h: true }) } : {}),
         ...(a.charge ? { charge: a.charge } : {}),
+        ...(a.color ? { colour: a.color } : {}),
+        ...(a.highlight ? { highlight: a.highlight } : {}),
         ...(rs ? { rs } : {}),
         ...(g ? { stereoGroup: g.kind === "abs" ? "abs" : `${g.kind}${g.n ?? 1}` } : {}),
         ...note(`centre-${a.id}`),
@@ -192,6 +203,8 @@ export function structureRead(d: WorkspaceDocument, id: number, ids: readonly nu
         ...(way ? { drawn: way } : {}),
         ...(wedged ? { narrow: atom(narrowEnd(b, degree)) } : {}),
         ...(said === "E" || said === "Z" ? { ez: said } : said ? { axis: said } : {}),
+        ...(b.color ? { colour: b.color } : {}),
+        ...(b.highlight ? { highlight: b.highlight } : {}),
         ...note(`bond-${b.id}`),
       };
     }),
@@ -207,7 +220,53 @@ export const RELATION_KIND: Readonly<Record<Relation["kind"], string>> = { link:
 function headsSaid(r: Relation): { heads?: string } {
   if (r.kind !== "link") return {};
   const [first, second] = linkHeads(r);
-  return first && second ? {} : { heads: first ? "at its first end only" : second ? "at its second end only" : "none" };
+  return first && second ? {} : { heads: first ? "at the first end" : second ? "at the second end" : "none" };
+}
+
+/**
+ * Each arrow between atoms and electron arrow of the page as it is laid on the drawing - as the canvas lays them - by id: the points
+ * its curve runs through, tail to tip. What words are kept off, and where `read` says an arrow's middle lies.
+ */
+export function laidRelations(d: WorkspaceDocument): Map<number, { x: number; y: number }[]> {
+  const relations = d.relations ?? [];
+  if (!relations.length) return new Map();
+  const style = styleOf(d.style);
+  const opts = editorLayoutOptions(style);
+  const atoms = d.model.atoms.map((a) => layoutAtomOf(a));
+  const index = new Map(atoms.map((a, i) => [a.id, i]));
+  const layout = layoutByStructure(atoms, layoutBonds(d.model.bonds, index), opts, 1, structureLayouts());
+  const laid = [
+    ...pushShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, pushMeasures(style, NOMINAL_BOND_LENGTH)),
+    ...linkShapes(relations, atoms, d.model.bonds, layout, opts, opts.fontPx, linkMeasures(style, NOMINAL_BOND_LENGTH)),
+  ];
+  return new Map(laid.map(({ push, shape }) => [push.id, Array.from({ length: 21 }, (_, k) => pointAt(shape, k / 20))]));
+}
+
+/** Where an arrow between atoms or an electron arrow is laid at its middle, to two places: none where it is not laid. */
+export function relationMiddle(d: WorkspaceDocument, id: number): { x: number; y: number } | undefined {
+  const pts = laidRelations(d).get(id);
+  if (!pts) return undefined;
+  const m = pts[Math.floor(pts.length / 2)];
+  return { x: Math.round(m.x * 100) / 100, y: Math.round(m.y * 100) / 100 };
+}
+
+/**
+ * A relation as `read` gives it: by name, its kind in the page's words, its two ends by name, which ends of an arrow between atoms have
+ * a head, how they are drawn where not as first drawn - an arrow between atoms' filled, an electron arrow's a fishhook - its line in
+ * dashes, its colour; and `which` H a drawn H it ends on is, where said. Nothing of what it means: it holds none.
+ */
+export function relationSaid(r: Relation, which?: Record<string, string>) {
+  const s = r.shape ?? {};
+  return {
+    ref: refText({ thing: "relation", id: r.id }),
+    kind: RELATION_KIND[r.kind],
+    ends: r.ends.map(refText),
+    ...headsSaid(r),
+    ...(r.kind === "link" && s.head === "filled" ? { head: "filled" } : r.kind === "electrons" && s.half ? { head: "fishhook" } : {}),
+    ...(s.dash ? { dash: true } : {}),
+    ...(r.color ? { colour: r.color } : {}),
+    ...(which && Object.keys(which).length ? { which } : {}),
+  };
 }
 
 /**
@@ -233,7 +292,7 @@ function relationsRead(d: WorkspaceDocument, s: InScope | undefined, ids: readon
   return {
     relations: relations.map((r) => {
       const which = r.kind !== "link" ? [] : r.ends.flatMap((e) => ("atom" in e && !e.h && said.has(e.atom) ? [[refText({ atom: e.atom }), said.get(e.atom)!] as const] : []));
-      return { ref: refText({ thing: "relation", id: r.id }), kind: RELATION_KIND[r.kind], ends: r.ends.map(refText), ...headsSaid(r), ...(which.length ? { which: Object.fromEntries(which) } : {}) };
+      return relationSaid(r, Object.fromEntries(which));
     }),
   };
 }
@@ -261,9 +320,74 @@ function compoundsRead(sha256: string) {
   };
 }
 
-/** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope. */
+/** A reaction arrow's kind, as its menu names it - none for a plain reaction arrow - by the kind it is. */
+export const ARROW_KIND_SAID: Readonly<Record<ArrowKind, string>> = { equilibrium: "equilibrium", retrosynthetic: "retrosynthetic", noReaction: "no reaction" };
+
+/**
+ * A reaction arrow's form as `read` gives it and `set` takes it: its kind, as its menu names it, where not a plain reaction arrow;
+ * its heads - one, at the end, or two; an equilibrium's half or full; none for a line with none; nothing for a retrosynthetic arrow,
+ * which has one - its line where not regular, dashed where it is, and its colour.
+ */
+export function arrowFormSaid(a: Pick<Arrow, "kind" | "heads" | "full" | "weight" | "dash" | "color">) {
+  const heads = a.kind === "equilibrium" ? (a.full ? "full" : "half") : a.kind === "retrosynthetic" ? null : a.heads === 2 ? "at both ends" : a.heads === 0 ? "none" : "at the end";
+  return {
+    kind: a.kind ? ARROW_KIND_SAID[a.kind] : "reaction arrow",
+    ...(heads ? { heads } : {}),
+    ...(a.weight ? { line: a.weight } : {}),
+    ...(a.dash ? { dash: true } : {}),
+    ...(a.color ? { colour: a.color } : {}),
+  };
+}
+
+/** Words' colour, where all their letters are in one: none where none is given, or several are. */
+export function wordsColour(c: Pick<Caption, "text" | "marks">): string | undefined {
+  const colours = new Set(stylesOf(c.text.length, c.marks).map((st) => st?.color));
+  return colours.size === 1 ? [...colours][0] : undefined;
+}
+
+/**
+ * Words in full: what they say, where their middle lies, the arrow they are over or the structure they belong to - where it is in scope
+ * - whether they are its compound's number, and their colour.
+ */
+function wordsRead(s: InScope, c: Caption) {
+  const of = c.of && "atom" in c.of ? structureHolding(s, c.of.atom) : undefined;
+  const colour = wordsColour(c);
+  return {
+    ref: refText({ thing: "caption", id: c.id }),
+    text: c.text,
+    x: placed(c.x),
+    y: placed(c.y),
+    ...(c.arrow != null && s.arrow.includes(c.arrow) ? { over: refText({ thing: "arrow", id: c.arrow }) } : {}),
+    ...(of !== undefined ? { of: seenId("structure", of) } : {}),
+    ...(c.number ? { number: true } : {}),
+    ...(colour ? { colour } : {}),
+  };
+}
+
+/**
+ * A reaction arrow in full: its kind, heads, line and colour where not as first drawn; where its tail and its point lie; its words, by
+ * name; and the structures in scope that lie at its tail and past its point, as Meno reads them from where things lie now (lib/chem/
+ * reactionScheme `stepSides`) - nothing kept on the arrow.
+ */
+function arrowRead(d: WorkspaceDocument, s: InScope, id: number) {
+  const a = d.arrows.find((x) => x.id === id)!;
+  const { from, to } = arrowEnds(a);
+  const sides = stepSides(d.model, a, d.pluses, NOMINAL_BOND_LENGTH);
+  const named = (side: number[][]) => [...new Set(side.flatMap((ids) => ids.flatMap((at) => structureHolding(s, at) ?? [])))].map((n) => seenId("structure", n));
+  return {
+    ref: refText({ thing: "arrow", id }),
+    ...arrowFormSaid(a),
+    tail: { x: placed(from.x), y: placed(from.y) },
+    point: { x: placed(to.x), y: placed(to.y) },
+    words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => ({ ref: refText({ thing: "caption", id: c.id }), text: c.text })),
+    atTail: named(sides.reactants),
+    pastPoint: named(sides.products),
+  };
+}
+
+/** One thing in full, named as a tool names it (`ref`) - or none, where it is not in scope: words over an arrow seen with it. */
 export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: number): unknown {
-  if (!s[kind].includes(id)) return undefined;
+  if (kind === "caption" ? !wordsSeen(d, s, id) : !s[kind].includes(id)) return undefined;
   const ref = refText({ thing: kind, id });
   switch (kind) {
     case "structure":
@@ -303,11 +427,11 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
       return { ref, name: p.name, pages: p.pages.length, ...compoundsRead(p.sha256) };
     }
     case "arrow":
-      return { ref, words: (d.captions ?? []).filter((c) => c.arrow === id).map((c) => c.text) };
+      return arrowRead(d, s, id);
     case "plus":
       return { ref };
     case "caption":
-      return { ref, text: d.captions!.find((x) => x.id === id)!.text };
+      return wordsRead(s, d.captions!.find((x) => x.id === id)!);
     case "set": {
       // (its rows in scope alone, by name: a set's frame may reach past the conversation's, its middle inside it)
       const b = d.sets!.find((x) => x.id === id)!;
@@ -337,15 +461,37 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
   }
 }
 
-/** A tool called, on the page as it is now, within `scope`. */
-export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall): ToolAnswer {
+/**
+ * An arrow between atoms or an electron arrow in full (`relation:5`), as a structure's read gives it - where all its ends lie in
+ * structures in scope; else none. `read` gives it with where its middle is laid: where words beside it go.
+ */
+function relationRead(d: WorkspaceDocument, s: InScope, id: number): unknown {
+  const r = d.relations?.find((x) => x.id === id);
+  const on = r ? relationAtoms(r, refPageOf(d.model)) : null;
+  if (!on?.length || on.some((a) => structureHolding(s, a) === undefined)) return undefined;
+  const holding = structureHolding(s, on[0])!;
+  const read = structureRead(d, holding, s.structureAtoms.get(holding)!, s);
+  return (read.relations as { ref: string }[] | undefined)?.find((x) => x.ref === refText({ thing: "relation", id }));
+}
+
+/** A tool called, on the page as it is now, within `scope` - `list` given what the person has selected, where it is (`selected`). */
+export function callTool(d: WorkspaceDocument, scope: Scope, call: ToolCall, selected?: Selected): ToolAnswer {
   const s = inScope(d, scope);
   switch (call.tool) {
     case "list": {
       const all = listed(d, s);
-      return { ok: true, value: all.length > LIST_MOST ? { things: all.slice(0, LIST_MOST), more: all.length - LIST_MOST } : { things: all } };
+      // (what of the person's selection lies in the frame, by name: never what lies outside it)
+      const picked = selected ? selectedIn(d, s, selected) : [];
+      return { ok: true, value: { ...(all.length > LIST_MOST ? { things: all.slice(0, LIST_MOST), more: all.length - LIST_MOST } : { things: all }), ...(picked.length ? { selected: picked } : {}) } };
     }
     case "read": {
+      // (an arrow between atoms or an electron arrow, by its own name: as its structure's read gives it)
+      const asked = typeof call.args?.id === "string" ? readRef(call.args.id) : null;
+      if (asked && "ref" in asked && "thing" in asked.ref && asked.ref.thing === "relation") {
+        const r = relationRead(d, s, asked.ref.id);
+        const middle = r === undefined ? undefined : relationMiddle(d, asked.ref.id);
+        return r === undefined ? { ok: false, why: NO_SUCH } : { ok: true, value: { ...r, ...(middle ? { middle } : {}) } };
+      }
       const named = nameRead(call.args?.id);
       if (named && "why" in named) return { ok: false, why: named.why };
       // (a structure by any of its atoms: answered by its own name, its lowest atom's)

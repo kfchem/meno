@@ -16,11 +16,33 @@
  */
 import type { WorkspaceDocument } from "../document";
 import { questionOf, pickAnswered, type AskCalls } from "./ask";
-import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeSet, makeStructure, makeText, planArrow, planPlus, planSet, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
+import { CHARGE_MOST, DRAWN_KINDS, ORDERS, makeStructure, makeText, planArrow, planPlus, planStep, planStructure, planText, planWire, type Changed, type PageCalls, type Planned } from "./change";
+import {
+  ARROW_KINDS,
+  HEAD_WORDS,
+  HEADS_WORDS,
+  LINE_WORDS,
+  MARK_EXAMPLES,
+  NUMBER_FROM_MOST,
+  WORDS_MOST,
+  makeAnySet,
+  makeNumber,
+  makeRelation,
+  makeWords,
+  planAnySet,
+  planLink,
+  planNumber,
+  planPush,
+  planWords,
+  type AnySetPlan,
+  type NumberPlan,
+  type RelationPlan,
+  type WordsPlan,
+} from "./marks";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { SAID, SELECTOR } from "./said";
-import { inScope, SEEN_KINDS, seenId, type Scope } from "./scope";
+import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
 import { callTool, listed } from "./tools";
@@ -44,6 +66,8 @@ export type Context = {
   calls: PageCalls & Partial<AskCalls>;
   /** A picture of the scope, as Export draws it: given where the conversation's model is given pictures. */
   look?: Look;
+  /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
+  selected?: () => Selected;
 };
 
 /** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
@@ -91,10 +115,10 @@ export const TABLE: readonly Entry[] = [
     tool: "list",
     right: "read",
     takes: object({}),
-    does: "What lies in the conversation's scope: each thing's name (structure:12, molecule:3), its kind, and a line of what it is. Use it first, to see what is there. Takes nothing.",
+    does: "What lies in the conversation's scope: each thing's name (structure:12, molecule:3), its kind, and a line of what it is - and what of it the person has selected, by name (selected), where they have selected any. Use it first, to see what is there. Takes nothing.",
     example: "{}",
     plan: (c) => {
-      const a = callTool(c.page(), c.scope(), { tool: "list" });
+      const a = callTool(c.page(), c.scope(), { tool: "list" }, c.selected?.());
       if (!a.ok) return { ok: false, why: a.why };
       return { ok: true, answer: a.value, gave: listed(c.page(), inScope(c.page(), c.scope())).map((t) => ({ id: t.id, chars: t.line.length })) };
     },
@@ -111,6 +135,9 @@ export const TABLE: readonly Entry[] = [
       "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);",
       "and its mapped SMILES (mappedSmiles), each atom mapped by its name - [CH3:12] is atom:12, a drawn H [H:15], a label standing for a group [*:9] - ready to edit for rewrite.",
       "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
+      "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
+      "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
+      "of its own: what it says is in the chemist's words, if anywhere.",
     ].join(" "),
     example: '{"id": "structure:12"}',
     plan: (c, args) => {
@@ -238,7 +265,63 @@ export const TABLE: readonly Entry[] = [
     make: (c, p) => (c.calls.connect({ set: p.set }, p.step, p.port) ? { ok: true, value: { wired: true } } : { ok: false, why: "That set cannot be wired to that step" }),
     said: SAID["put wire"],
   }),
-  changing<Parameters<typeof makeSet>[3]>({
+  changing<RelationPlan>({
+    tool: "put",
+    command: "arrow between atoms",
+    right: "propose",
+    takes: object({ what: one("arrow between atoms"), from: NAME, to: NAME }, ["what", "from", "to"]),
+    does: [
+      '"arrow between atoms": an arrow that ties two atoms the person wants related, {"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"} - "from" and',
+      '"to" each an atom, or the H\'s written in its label where read gives them (hInLabel, atom:12/h); an H written nowhere is drawn first. It carries no meaning of its own:',
+      "the person gives it one, in their words. Never for electrons moving: that is an electron arrow. Gives its name (relation:5) and where its middle lies.",
+    ].join(" "),
+    example: '{"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"}',
+    plan: (c, args) => planLink(c.page(), c.scope(), args),
+    make: (c, p) => makeRelation(c.page, c.calls, p),
+    said: SAID["put arrow between atoms"],
+  }),
+  changing<RelationPlan>({
+    tool: "put",
+    command: "electron arrow",
+    right: "propose",
+    takes: object({ what: one("electron arrow"), from: NAME, to: NAME, head: { type: "string", enum: ["full", "fishhook"] } }, ["what", "from", "to"]),
+    does: [
+      '"electron arrow": electrons moving in a mechanism step, {"what": "electron arrow", "from": "atom:3", "to": "atom:7"} - "from" an atom (its lone pair or',
+      'charge) or a bond, "to" an atom, a bond or the gap between two atoms where a bond forms (gap:3-9); "head" "full" for a pair, as one is first drawn, or',
+      '"fishhook" for one electron. When asked to draw an attack, a push or electrons moving, use this. Gives its name and where its middle lies.',
+    ].join(" "),
+    example: '{"what": "electron arrow", "from": "atom:3", "to": "atom:7"}',
+    plan: (c, args) => planPush(c.page(), c.scope(), args),
+    make: (c, p) => makeRelation(c.page, c.calls, p),
+    said: SAID["put electron arrow"],
+  }),
+  changing<WordsPlan>({
+    tool: "put",
+    command: "words",
+    right: "propose",
+    takes: object(
+      {
+        what: one("words"),
+        text: text(WORDS_MOST),
+        at: { type: "object", description: 'A place on the page, as read gives places: {"x": 12.5, "y": 8}' },
+        over: NAME,
+        under: NAME,
+        of: NAME,
+      },
+      ["what", "text"],
+    ),
+    does: [
+      '"words": words on the page, {"what": "words", "text": "attack", "at": {"x": 12, "y": 8}} - "at" a place, as read gives places: they go at the nearest point there clear of what is drawn;',
+      'or "over" or "under" a reaction arrow (arrow:2), as its reagents and conditions go; or "of" a structure, under it as its own (structure:12); none of these, where there is room.',
+      "Words stay apart from an arrow they stand by: deleted or moved alone, it leaves them.",
+    ].join(" "),
+    example: '{"what": "words", "text": "attack", "at": {"x": 12, "y": 8}}',
+    examples: { over: '{"what": "words", "text": "NaH, THF", "over": "arrow:2"}', under: '{"what": "words", "text": "0 C, 2 h", "under": "arrow:2"}', of: '{"what": "words", "text": "crude", "of": "structure:12"}' },
+    plan: (c, args) => planWords(c.page(), c.scope(), args),
+    make: (c, p) => makeWords(c.page, c.calls, p),
+    said: SAID["put words"],
+  }),
+  changing<AnySetPlan>({
     tool: "change",
     command: "set",
     right: "propose",
@@ -253,18 +336,31 @@ export const TABLE: readonly Entry[] = [
         charge: { type: "integer", minimum: -CHARGE_MOST, maximum: CHARGE_MOST },
         radical: { type: "boolean" },
         options: { type: "object" },
+        colour: text(20, 'A colour as #rrggbb, or "none"'),
+        highlight: text(20, 'A colour as #rrggbb, or "none"'),
+        kind: { type: "string", enum: Object.keys(ARROW_KINDS) },
+        heads: { type: "string", enum: HEADS_WORDS },
+        head: { type: "string", enum: HEAD_WORDS },
+        line: { type: "string", enum: LINE_WORDS },
+        dash: { type: "boolean" },
+        text: text(WORDS_MOST),
       },
       ["command", "id"],
     ),
     does: [
-      '"set": one thing of one atom, bond or step you can name, set where it is: {"command": "set", "id": "bond:7", "order": "double"}.',
+      '"set": one thing of one atom, bond, step, arrow or words you can name, set where it is: {"command": "set", "id": "bond:7", "order": "double"}.',
       "The cheapest change: nothing else moves, and every name stays. One of:",
       `"drawn" - a single bond drawn anew, ${Object.keys(DRAWN_KINDS).map((k) => `"${k}"`).join(" | ")}, a wedge narrow at the atom "narrow" names;`,
       `"order" - a bond's order, ${Object.keys(ORDERS).map((k) => `"${k}"`).join(" | ")}, the H's of its atoms following;`,
       '"label" - an atom\'s label, as the person types one: "OH", "NH2", "OMe", "N+";',
       `"charge" - an atom's charge, a whole number from -${CHARGE_MOST} to ${CHARGE_MOST};`,
       '"radical" - true gives an atom an unpaired electron, false takes it away;',
-      '"options" - a step\'s options, checked as its card checks them; some are left to the person.',
+      '"options" - a step\'s options, checked as its card checks them; some are left to the person;',
+      '"colour" - "#rrggbb" or "none", of an atom, a bond, a structure, an arrow of any kind or words; "highlight" likewise, of an atom, a bond or a structure;',
+      `"kind" - a reaction arrow's, ${Object.keys(ARROW_KINDS).map((k) => `"${k}"`).join(" | ")}; "line" - a reaction arrow's, ${LINE_WORDS.map((k) => `"${k}"`).join(" | ")};`,
+      '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
+      '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
+      '"text" - words written anew, as the person types them.',
       "The answer says what Meno now reads where it differs.",
     ].join(" "),
     example: '{"command": "set", "id": "bond:7", "order": "double"}',
@@ -275,9 +371,10 @@ export const TABLE: readonly Entry[] = [
       charge: '{"command": "set", "id": "atom:3", "charge": -1}',
       radical: '{"command": "set", "id": "atom:3", "radical": true}',
       options: '{"command": "set", "id": "step:7", "options": {...}}',
+      ...MARK_EXAMPLES,
     },
-    plan: (c, args) => planSet(c.page(), c.scope(), args),
-    make: (c, p) => makeSet(c.page, c.calls, c.scope(), p),
+    plan: (c, args) => planAnySet(c.page(), c.scope(), args),
+    make: (c, p) => makeAnySet(c.page, c.calls, c.scope(), p),
     said: SAID["change set"],
   }),
   changing<DeletePlan>({
@@ -369,6 +466,20 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planRewriteOffThread(c.page(), c.scope(), args),
     make: (c, p) => makeRewrite(c.page, c.calls, c.scope(), p),
     said: SAID["change rewrite"],
+  }),
+  changing<NumberPlan>({
+    tool: "change",
+    command: "number",
+    right: "propose",
+    takes: object({ command: one("number"), id: NAME, from: { type: "integer", minimum: 1, maximum: NUMBER_FROM_MOST } }, ["command", "id"]),
+    does: [
+      '"number": a scheme\'s compounds numbered in reading order, as Number compounds numbers them, by any reaction arrow of it - {"command": "number", "id": "arrow:2"} -',
+      '"from" the number to start at, else the one it was numbered from, else 1. Each number is words under its structure that belong to it; numbers there already are written anew.',
+    ].join(" "),
+    example: '{"command": "number", "id": "arrow:2"}',
+    plan: (c, args) => planNumber(c.page(), c.scope(), args),
+    make: (c, p) => makeNumber(c.page, c.calls, c.scope(), p),
+    said: SAID["change number"],
   }),
 ];
 
