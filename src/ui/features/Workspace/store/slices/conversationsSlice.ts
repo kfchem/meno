@@ -4,7 +4,7 @@ import { gestureStep } from "../../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../../document";
 import { addConversation, clearSaid, removeConversations, scrolledConversation, updateConversation, type ConversationPatch } from "../../conversation/ops";
 import { connectionFor } from "../../conversation/connections";
-import { runTurn, type Connection, type Turn } from "../../conversation/turn";
+import { runTurn, type Connection, type Trial, type Turn } from "../../conversation/turn";
 import { changesCounted, goneOf, type Gone } from "../../conversation/changesSaid";
 import type { Lit } from "../../conversation/change";
 import type { EditorState } from "../types";
@@ -68,9 +68,10 @@ function nextFrame(show: () => void): () => void {
 /**
  * Conversations on the page (conversation/types; docs/CONVERSATIONS.md):
  * put down, moved, sized, changed and taken away as edits to the document;
- * read in the column; and talked to, a turn at a time (conversation/turn).
+ * read in the column; and talked to, a turn at a time (conversation/turn) -
+ * each change tried first on a copy of the page, `trialOf` it (conversation/reach).
  */
-export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState) {
+export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, trialOf: (doc: DocumentStore<WorkspaceDocument>) => Trial) {
   // (each turn's connection while it runs: Stop ends a reply it has under way)
   const live = new Map<number, Connection>();
   // (each turn's end while it runs: Stop lets go of a program a command waits on - a 3D structure being made)
@@ -178,6 +179,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           signal: end.signal,
           // (clear of all there is on the page, as the page measures it - what the person's own 3D structure and figure read keep clear of)
           boxes: () => pageBoxes(get(), styleOf(get().docStyle)),
+          // (each change tried first on a copy of the page: nothing outside the frame goes with it - conversation/reach)
+          tryOn: () => trialOf(doc),
           working: (what) => talk(id, { working: what ?? undefined }),
           // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
           selected: () => {

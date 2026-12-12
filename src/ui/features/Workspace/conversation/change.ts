@@ -34,6 +34,7 @@ import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
 import { marksOf, valenceMessage } from "../chem/marks";
 import { NO_SUCH, structureRead } from "./tools";
+import { triedNow } from "../../../tried";
 
 /**
  * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
@@ -482,6 +483,8 @@ function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<
 
 /** The structure in scope holding `atom`, as `read` gives it - none where it lies in none now. */
 export function readHolding(d: WorkspaceDocument, scope: Scope, atom: number) {
+  // (a change only tried reads nothing: its answer is let go of with the copy it was made on - ../../../tried)
+  if (triedNow()) return null;
   const s = inScope(d, scope);
   const id = structureHolding(s, atom);
   return id == null ? null : structureRead(d, id, s.structureAtoms.get(id)!, s);

@@ -435,6 +435,7 @@ export const TABLE: readonly Entry[] = [
       '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms or electron arrows (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]}.',
       "As the person's Delete key: a carbon left with no bond goes too; an arrow between atoms or an electron arrow whose end goes, goes with it; a structure's words and number go with it, or stay with what is left of it, on another of its atoms;",
       "a reaction arrow deleted leaves its words standing. A deleted name is never given again.",
+      "Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there.",
       'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), and what reads otherwise.',
     ].join(" "),
     example: '{"command": "delete", "ids": ["atom:3", "arrow:2"]}',
@@ -459,6 +460,7 @@ export const TABLE: readonly Entry[] = [
       '"move": structures, atoms or bonds of a drawing moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
       'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure.',
       "Never out of the frame, nor under its card. Arrows between atoms are laid again; a structure's words and number go with it.",
+      "Refused, nothing changed, where anything that would go with it lies outside the frame: words tied to it, an arrow to an atom, an arrow or \"+\" beside it.",
       "The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
     ].join(" "),
     example: '{"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}}',
@@ -484,6 +486,7 @@ export const TABLE: readonly Entry[] = [
       '"turn": one structure turned about its middle by an "angle" in degrees, anticlockwise - {"command": "turn", "id": "structure:12", "angle": 90} -',
       'or turned over, "over" "left to right" | "top to bottom" - {"command": "turn", "id": "structure:12", "over": "left to right"}.',
       "Every configuration is kept, R and S, E and Z, which H a drawn H is; its words, number and arrows go along. Never out of the frame, nor under its card.",
+      "Refused, nothing changed, where anything that would go along lies outside the frame.",
     ].join(" "),
     example: '{"command": "turn", "id": "structure:12", "angle": 90}',
     examples: { over: '{"command": "turn", "id": "structure:12", "over": "left to right"}' },
@@ -622,7 +625,8 @@ export function pageMoved(was: WorkspaceDocument, now: WorkspaceDocument, conver
 /**
  * A change called now, plan and making at once (a plan that waits is no plan here): for a test, and for anything that calls a
  * command on the page as it is, within `scope`, through the page's own calls. Refused as the turn refuses: a tool Meno does not
- * have, arguments not of the form, the plan's own refusal.
+ * have, arguments not of the form, the plan's own refusal. Not tried first on a copy of the page, as a turn tries each change
+ * (conversation/turn `Trial`): what would reach past the frame is the turn's to refuse.
  */
 export function changeTool(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, tool: string, args: Args = {}): Changed {
   const found = entryOf({ tool, args });

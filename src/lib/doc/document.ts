@@ -219,6 +219,14 @@ export interface DocumentStore<T> {
    * document put in anew (`reset`: a file opened); or its states rewritten in place (`amend`). A reader of what edits do takes only edits.
    */
   lastChange(): "edit" | "travel" | "reset" | "amend";
+  /**
+   * A document of its own, made as this one was - what follows from an
+   * edit, what a step costs, the count undo does not take back - holding its
+   * present state, its count the most this one's has reached, and none of its
+   * history: what a change is tried on before it is made here. Nothing done to
+   * it reaches this one.
+   */
+  fork(): DocumentStore<T>;
 }
 
 type Entry<T> = {
@@ -546,6 +554,8 @@ export function createDocument<T>(
 
     travelled: () => travelled,
     lastChange: () => last,
+
+    fork: () => createDocument(lifted(present.state), options),
 
     named(label, state) {
       if (!past.length || !Object.is(present.state, state)) return false;
