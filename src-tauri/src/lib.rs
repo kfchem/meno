@@ -1044,7 +1044,7 @@ fn entrance_cancel(window: tauri::Window, entrance: State<'_, entrance::Entrance
 /// The pair of one conversation of the asking window's ended by the person.
 #[tauri::command]
 fn entrance_end(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64) -> Result<(), String> {
-    entrance.end(window.label(), &workspace, conversation)
+    entrance.end(window.label(), &workspace, conversation, entrance::Now::system())
 }
 
 /// The page's answer to a pair's call, written to that pair's connection; dropped where the pair is gone.
@@ -1056,7 +1056,7 @@ fn entrance_answer(window: tauri::Window, entrance: State<'_, entrance::Entrance
 /// The asking window's codes and pairs ended, as its page loads.
 #[tauri::command]
 fn entrance_reset(window: tauri::Window, entrance: State<'_, entrance::Entrance>) -> Result<(), String> {
-    entrance.reset(window.label())
+    entrance.reset(window.label(), entrance::Now::system())
 }
 
 #[tauri::command]
@@ -1308,7 +1308,7 @@ pub fn run() {
             // (a window gone: the codes and pairs of its conversations ended - entrance.rs)
             if let tauri::WindowEvent::Destroyed = event {
                 if let Some(outside) = w.try_state::<entrance::Entrance>() {
-                    outside.window_gone(w.label());
+                    outside.window_gone(w.label(), entrance::Now::system());
                 }
             }
         })
@@ -1322,7 +1322,7 @@ pub fn run() {
             // (any window's page loaded anew holds no conversation's code or pair: ended - entrance.rs)
             if payload.event() == tauri::webview::PageLoadEvent::Started {
                 if let Some(outside) = webview.try_state::<entrance::Entrance>() {
-                    let _ = outside.reset(webview.label());
+                    let _ = outside.reset(webview.label(), entrance::Now::system());
                 }
             }
         })
@@ -1365,7 +1365,7 @@ pub fn run() {
             }
             net::start(app.handle());
             // the outside entrance (entrance.rs): a socket a Meno that ended left taken away; listening begins only as
-            // a conversation waits with a code, and each event goes to the window that asked
+            // a conversation waits with a code, and each event goes to the window that asked, all from one thread in order
             let tell = app.handle().clone();
             let outside = entrance::Entrance::system(Box::new(move |window: &str, event: &'static str, payload: serde_json::Value| {
                 let _ = tell.emit_to(window, event, payload);

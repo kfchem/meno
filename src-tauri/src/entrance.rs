@@ -8,8 +8,10 @@
 //! the program, says which conversation a call is for. One connection may hold several pairs - one for each
 //! of the program's chats, each with its own key - and a conversation holds one at most.
 //!
-//! All of it is one value (`State`) behind one lock; each line is one call over it, with the clock given in.
-//! A wrong code or key is answered after a second, waited for once the lock is let go.
+//! All of it is one value (`State`) behind one lock; each line is read and checked whole first (`Line`), then
+//! one call over it, with the clock given in. The page is told of each change before the lock is let go, so
+//! that it hears in the state's order. A wrong code or key is answered after a second, waited for once the lock
+//! is let go.
 //!
 //! Windows: a named pipe open to the person alone is to come; until then every command says so (`NOT_YET`).
 
@@ -19,7 +21,7 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -53,8 +55,24 @@ pub const MOST_PAIRS: usize = 16;
 /// The longest line read from a program, in bytes, its line's end not counted: a longer one closes its connection.
 pub const LONGEST_LINE: usize = 1 << 20;
 
-/// How long a code lives.
+/// How long a code lives, by the wall's clock: time the computer sleeps counts.
 pub const LIFE: Duration = Duration::from_secs(300);
+
+/// How many answers may wait to be written to one connection. One more, and the program is not reading what it
+/// is told: its connection is closed, its pairs ended, each said.
+pub const MOST_QUEUED: usize = 64;
+
+/// How many of one pair's calls may wait for the page's answer at once: one more is refused, saying so.
+pub const MOST_ASKED: usize = 64;
+
+/// How long a connection may hold no pair - since it was taken, or since its last pair ended - before it is closed.
+pub const UNJOINED: Duration = LIFE;
+
+/// How often the clock looks, while a code is live or a connection holds no pair.
+const TICK: Duration = Duration::from_secs(1);
+
+/// The folder in Meno's local data folder the bridge is copied to; the page may not write there (capabilities/main.json).
+pub const FOLDER: &str = "entrance";
 
 /// How long a wrong code, or a wrong key, waits for its answer.
 pub const WAIT: Duration = Duration::from_secs(1);
@@ -74,6 +92,8 @@ pub const NOT_THIS_CHAT: &str = "This chat is not the one joined here. If you ar
 pub const PERSON_ENDED: &str = "The person ended this session's join in Meno.";
 pub const GONE: &str = "The conversation this session was joined to is gone.";
 pub const LEFT: &str = "Left.";
+/// The answer to a call that waited on a pair the session itself left.
+pub const LEFT_BEFORE: &str = "This session left this conversation before the call was answered.";
 
 /// What a command is told where a conversation already holds a pair.
 pub const PAIRED: &str = "a session is joined to this conversation already";
@@ -155,7 +175,8 @@ impl Scope {
 /// What a command refuses where the page names no scope Meno knows.
 pub const NO_SCOPE: &str = "a conversation's scope is frame or page";
 
-/// The clock: the moment, for lives and waits, and the wall's time in milliseconds, for what the page is told.
+/// The clock: the moment, for waits and how long a connection holds no pair; and the wall's time in
+/// milliseconds, for a code's life - so that time the computer sleeps counts - and for what the page is told.
 #[derive(Clone, Copy, Debug)]
 pub struct Now {
     pub at: Instant,
@@ -208,6 +229,151 @@ fn answer(n: u64, ok: bool, text: &str) -> String {
     json!({"op": "answer", "n": n, "ok": ok, "text": text}).to_string()
 }
 
+/// `text` with each key in it put as `pair-(left out)`, each a word of its own: `own` - the line's own key - however
+/// written (in either case, with `pair` before it or not, a hyphen or a space before each four signs or not); and
+/// any key in the form `join` gives (`pair-7H2Q-X9DN`, in either case). So ordinary words are kept, as in *a base
+/// pair sequence*. None where it holds none.
+fn keyless(text: &str, own: Option<&[u8; 8]>) -> Option<String> {
+    let b = text.as_bytes();
+    let sign = |i: usize| b.get(i).is_some_and(|c| ALPHABET.contains(&c.to_ascii_uppercase()));
+    let word = |i: usize| b.get(i).is_some_and(u8::is_ascii_alphanumeric);
+    let mut out = String::new();
+    let (mut from, mut i) = (0, 0);
+    while i < b.len() {
+        if i == 0 || !word(i - 1) {
+            let named = b.len() >= i + 4 && b[i..i + 4].eq_ignore_ascii_case(b"pair");
+            let mut j = if named { i + 4 } else { i };
+            let (mut signs, mut hyphens) = (Vec::with_capacity(8), 0);
+            for fours in 0..2 {
+                if (named || fours == 1) && b.get(j).is_some_and(|c| *c == b'-' || *c == b' ') {
+                    hyphens += usize::from(b[j] == b'-');
+                    j += 1;
+                }
+                if !(j..j + 4).all(sign) {
+                    break;
+                }
+                signs.extend(b[j..j + 4].iter().map(u8::to_ascii_uppercase));
+                j += 4;
+            }
+            let given = <[u8; 8]>::try_from(signs).ok().filter(|_| !word(j));
+            // (`pair` and the signs are ASCII, so both ends fall between characters)
+            if given.is_some_and(|g| own == Some(&g) || (named && hyphens == 2)) {
+                out.push_str(&text[from..i]);
+                out.push_str("pair-(left out)");
+                (from, i) = (j, j);
+                continue;
+            }
+        }
+        i += 1;
+    }
+    (from > 0).then(|| out + &text[from..])
+}
+
+/// A value of a call's arguments, and all within it - texts and names, at any depth - with no key left in.
+fn unkeyed(v: &mut Value, own: Option<&[u8; 8]>) {
+    match v {
+        Value::String(s) => {
+            if let Some(t) = keyless(s, own) {
+                *s = t;
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(|v| unkeyed(v, own)),
+        Value::Object(o) => unkeyed_names(o, own),
+        _ => {}
+    }
+}
+
+fn unkeyed_names(o: &mut Map<String, Value>, own: Option<&[u8; 8]>) {
+    let named: Vec<String> = o.keys().filter(|k| keyless(k, own).is_some()).cloned().collect();
+    for name in named {
+        if let (Some(v), Some(to)) = (o.remove(&name), keyless(&name, own)) {
+            o.insert(to, v);
+        }
+    }
+    o.values_mut().for_each(|v| unkeyed(v, own));
+}
+
+/// A call's arguments as the page is to be told them, with no key in them: `key`, where it is the line's own key
+/// (`own`), taken out, and every key elsewhere left out (`keyless`). The key is given as the line's own `key`, never
+/// in its arguments.
+fn without_key(args: &mut Map<String, Value>, own: Option<&[u8; 8]>) {
+    if args.get("key").and_then(Value::as_str).and_then(|k| signs_of(k, true)).is_some_and(|k| own == Some(&k)) {
+        args.remove("key");
+    }
+    unkeyed_names(args, own);
+}
+
+/// What kind of line a `call`, `joined` or `leave` is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Call,
+    Joined,
+    Leave,
+}
+
+/// A program's line, read and checked whole before the lock is taken: under it nothing of a line is parsed or
+/// copied, only looked up and written.
+enum Line {
+    /// Past its form: its connection is closed.
+    Bad,
+    /// Of a kind Meno does not know: dropped.
+    Other,
+    Hello { client: String, folder: String },
+    /// `code`: its eight signs, or `NONE` where it is not eight.
+    Join { n: u64, code: [u8; 8] },
+    /// `key`: none where none is given; `NONE` where what is given is not eight signs. A call's tool and its
+    /// arguments, with no key in them (`without_key`); `joined` the tool `joined`, with none.
+    Keyed { n: u64, kind: Kind, key: Option<[u8; 8]>, tool: String, args: Map<String, Value> },
+}
+
+impl Line {
+    fn parse(text: &str) -> Line {
+        let Ok(Value::Object(mut o)) = serde_json::from_str::<Value>(text) else { return Line::Bad };
+        let kind = match op(&o) {
+            Some("hello") => {
+                if whole(o.get("v")) != Some(1) {
+                    return Line::Bad;
+                }
+                return Line::Hello { client: label(o.get("client")), folder: label(o.get("folder")) };
+            }
+            Some("join") => {
+                let Some(n) = whole(o.get("n")) else { return Line::Bad };
+                let code = o.get("code").and_then(Value::as_str).and_then(|c| signs_of(c, false)).unwrap_or(NONE);
+                return Line::Join { n, code };
+            }
+            Some("call") => Kind::Call,
+            Some("joined") => Kind::Joined,
+            Some("leave") => Kind::Leave,
+            _ => return Line::Other,
+        };
+        let Some(n) = whole(o.get("n")) else { return Line::Bad };
+        let key = o.get("key").filter(|k| !k.is_null()).map(|k| k.as_str().and_then(|k| signs_of(k, true)).unwrap_or(NONE));
+        let (tool, args) = match kind {
+            Kind::Call => {
+                let Some(tool) = o.get("tool").and_then(Value::as_str).map(str::to_string) else { return Line::Bad };
+                let mut args = match o.remove("args") {
+                    None => Map::new(),
+                    Some(Value::Object(a)) => a,
+                    Some(_) => return Line::Bad,
+                };
+                without_key(&mut args, key.as_ref());
+                (tool, args)
+            }
+            Kind::Joined => ("joined".to_string(), Map::new()),
+            Kind::Leave => ("leave".to_string(), Map::new()),
+        };
+        Line::Keyed { n, kind, key, tool, args }
+    }
+}
+
+/// What a change comes to besides its own answer: the events for the page, in order; and lines for connections -
+/// the answers to calls that waited on a pair now ended.
+#[derive(Default)]
+struct Said {
+    told: Vec<Told>,
+    written: Vec<(u64, String)>,
+}
+
 /// An event for the page, to the window `window`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Told {
@@ -216,14 +382,14 @@ pub struct Told {
     pub payload: Value,
 }
 
-/// A live code: for one conversation of one window, until its time.
+/// A live code: for one conversation of one window, until its time by the wall's clock, in milliseconds.
 struct Code {
     signs: [u8; 8],
     window: String,
     workspace: String,
     conversation: u64,
     scope: Scope,
-    until: Instant,
+    until: u64,
 }
 
 impl Code {
@@ -266,14 +432,14 @@ impl std::fmt::Debug for Row {
     }
 }
 
-/// A program's connection: its wrong codes, the labels it said, and the pairs of its ended from Meno's side, by
-/// their keys, with what its session's next line for one is told.
-#[derive(Default)]
+/// A program's connection: its wrong codes, the labels it said, the pairs of its ended from Meno's side, by
+/// their keys, with what its session's next line for one is told; and since when it has held no pair.
 struct Conn {
     wrong: u32,
     client: String,
     folder: String,
     ended: Vec<([u8; 8], &'static str)>,
+    since: Instant,
 }
 
 /// What a code made is given as: its signs, shown; its end, by the wall's clock in milliseconds.
@@ -281,17 +447,22 @@ struct Conn {
 pub struct Made {
     pub code: String,
     pub until: u64,
-    at: Instant,
 }
 
-/// What a line of a program's comes to: the answer to it, and when, at the soonest; whether its connection is
-/// closed after; and what the page is told.
-#[derive(Debug, Default)]
+/// What a line of a program's comes to: the answer to it, and when, at the soonest; and whether its connection
+/// is closed after.
+#[derive(Default)]
 pub struct Heard {
     pub answer: Option<String>,
     pub not_before: Option<Instant>,
     pub close: bool,
-    told: Vec<Told>,
+}
+
+/// Every field but the answer, which may hold a key.
+impl std::fmt::Debug for Heard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Heard").field("not_before", &self.not_before).field("close", &self.close).finish_non_exhaustive()
+    }
 }
 
 /// The entrance's whole state: the live codes, the connections, the pairs, and the calls of each pair waiting
@@ -312,15 +483,32 @@ impl State {
         !self.codes.is_empty() || !self.rows.is_empty()
     }
 
-    /// The codes whose time is over taken away, each said.
+    /// Whether connection `conn` holds a pair.
+    fn holds(&self, conn: u64) -> bool {
+        self.rows.values().any(|r| r.conn == conn)
+    }
+
+    /// Whether the clock has anything to keep: a live code, or a connection that holds no pair.
+    fn timed(&self) -> bool {
+        !self.codes.is_empty() || self.conns.keys().any(|c| !self.holds(*c))
+    }
+
+    /// The codes whose time is over by the wall's clock taken away, each said.
     fn expire(&mut self, now: Now, told: &mut Vec<Told>) {
         self.codes.retain(|c| {
-            let alive = now.at < c.until;
+            let alive = now.wall < c.until;
             if !alive {
                 told.push(c.ended("timed out"));
             }
             alive
         });
+    }
+
+    /// The connections that have held no pair for `UNJOINED` at `now`, in their order.
+    fn idle(&self, now: Now) -> Vec<u64> {
+        let mut idle: Vec<u64> = self.conns.iter().filter(|(c, k)| !self.holds(**c) && now.at.saturating_duration_since(k.since) >= UNJOINED).map(|(c, _)| *c).collect();
+        idle.sort_unstable();
+        idle
     }
 
     /// The pairs of a connection, in the order they were made.
@@ -330,21 +518,21 @@ impl State {
         pairs
     }
 
-    fn code(&mut self, window: &str, workspace: &str, conversation: u64, scope: Scope, now: Now, told: &mut Vec<Told>) -> Result<Made, String> {
+    fn code(&mut self, window: &str, workspace: &str, conversation: u64, scope: Scope, now: Now, out: &mut Said) -> Result<Made, String> {
         if workspace.chars().count() > LABEL {
             return Err(format!("a workspace's name is at most {LABEL} characters"));
         }
         if conversation > MAX_WHOLE {
             return Err("not a conversation's number".into());
         }
-        self.expire(now, told);
+        self.expire(now, &mut out.told);
         let this = |w: &str, ws: &str, c: u64| w == window && ws == workspace && c == conversation;
         if self.rows.values().any(|r| this(&r.window, &r.workspace, r.conversation)) {
             return Err(PAIRED.into());
         }
         // (one live code a conversation: a new one replaces the old)
         if let Some(i) = self.codes.iter().position(|c| this(&c.window, &c.workspace, c.conversation)) {
-            told.push(self.codes.remove(i).ended("replaced"));
+            out.told.push(self.codes.remove(i).ended("replaced"));
         }
         let signs = loop {
             let s = draw();
@@ -352,75 +540,85 @@ impl State {
                 break s;
             }
         };
-        let until = now.at + LIFE;
+        let until = now.wall.saturating_add(LIFE.as_millis() as u64);
         self.codes.push(Code { signs, window: window.into(), workspace: workspace.into(), conversation, scope, until });
-        Ok(Made { code: shown(&signs), until: now.wall + LIFE.as_millis() as u64, at: until })
+        Ok(Made { code: shown(&signs), until })
     }
 
     fn cancel(&mut self, window: &str, workspace: &str, conversation: u64) {
         self.codes.retain(|c| !(c.window == window && c.workspace == workspace && c.conversation == conversation));
     }
 
-    /// Pair `pair` ended, said to the page once, `why`; where it was ended from Meno's side, what its session's
-    /// next line for it is told (`note`).
-    fn end_row(&mut self, pair: u64, why: &str, note: Option<&'static str>, told: &mut Vec<Told>) {
+    /// Pair `pair` ended at `now`, said to the page once, `why`; each of its calls that waited for the page's
+    /// answer answered, not done, saying why; and where it was ended from Meno's side, what its session's next
+    /// line for it is told (`note`).
+    fn end_row(&mut self, pair: u64, why: &str, note: Option<&'static str>, now: Instant, out: &mut Said) {
         let Some(row) = self.rows.remove(&pair) else { return };
-        self.asked.remove(&pair);
-        if let (Some(note), Some(c)) = (note, self.conns.get_mut(&row.conn)) {
-            c.ended.push((row.key, note));
-            if c.ended.len() > MOST_PAIRS {
-                c.ended.remove(0);
+        let waiting = self.asked.remove(&pair).unwrap_or_default();
+        let alone = !self.holds(row.conn);
+        if let Some(c) = self.conns.get_mut(&row.conn) {
+            if let Some(note) = note {
+                c.ended.push((row.key, note));
+                if c.ended.len() > MOST_PAIRS {
+                    c.ended.remove(0);
+                }
+            }
+            for (n, _) in waiting {
+                out.written.push((row.conn, answer(n, false, note.unwrap_or(LEFT_BEFORE))));
+            }
+            if alone {
+                c.since = now;
             }
         }
-        told.push(Told { window: row.window, event: ENDED, payload: json!({"pair": row.pair, "workspace": row.workspace, "conversation": row.conversation, "why": why}) });
+        out.told.push(Told { window: row.window, event: ENDED, payload: json!({"pair": row.pair, "workspace": row.workspace, "conversation": row.conversation, "why": why}) });
     }
 
     /// The pair of one conversation of one window, ended by the person.
-    fn end(&mut self, window: &str, workspace: &str, conversation: u64, told: &mut Vec<Told>) {
+    fn end(&mut self, window: &str, workspace: &str, conversation: u64, now: Now, out: &mut Said) {
         let mut pairs: Vec<u64> = self.rows.values().filter(|r| r.window == window && r.workspace == workspace && r.conversation == conversation).map(|r| r.pair).collect();
         pairs.sort_unstable();
         for pair in pairs {
-            self.end_row(pair, "ended", Some(PERSON_ENDED), told);
+            self.end_row(pair, "ended", Some(PERSON_ENDED), now.at, out);
         }
     }
 
     /// A window's codes and pairs ended: its page loaded anew (`reset`), or the window closed (`window`).
-    fn window_gone(&mut self, window: &str, why: &str, told: &mut Vec<Told>) {
+    fn window_gone(&mut self, window: &str, why: &str, now: Now, out: &mut Said) {
         self.codes.retain(|c| c.window != window);
         let mut pairs: Vec<u64> = self.rows.values().filter(|r| r.window == window).map(|r| r.pair).collect();
         pairs.sort_unstable();
         for pair in pairs {
-            self.end_row(pair, why, Some(GONE), told);
+            self.end_row(pair, why, Some(GONE), now.at, out);
         }
     }
 
     /// Meno quitting: every code and pair ended.
-    fn quit(&mut self, told: &mut Vec<Told>) {
+    fn quit(&mut self, out: &mut Said) {
         self.codes.clear();
         let mut pairs: Vec<u64> = self.rows.keys().copied().collect();
         pairs.sort_unstable();
         for pair in pairs {
-            self.end_row(pair, "quit", Some(GONE), told);
+            self.end_row(pair, "quit", Some(GONE), Instant::now(), out);
         }
     }
 
-    /// A program's connection taken, given a number of the backend's own - or None, and it is closed at once:
-    /// as many joined to nothing as may be, or as many in all.
-    fn accept(&mut self) -> Option<u64> {
-        let unjoined = self.conns.keys().filter(|c| !self.rows.values().any(|r| r.conn == **c)).count();
+    /// A program's connection taken at `now`, given a number of the backend's own - or None, and it is closed at
+    /// once: as many joined to nothing as may be, or as many in all.
+    fn accept(&mut self, now: Now) -> Option<u64> {
+        let unjoined = self.conns.keys().filter(|c| !self.holds(**c)).count();
         if unjoined >= MOST_WAITING || self.conns.len() >= MOST_CONNECTIONS {
             return None;
         }
         self.next_conn += 1;
-        self.conns.insert(self.next_conn, Conn::default());
+        self.conns.insert(self.next_conn, Conn { wrong: 0, client: String::new(), folder: String::new(), ended: Vec::new(), since: now.at });
         Some(self.next_conn)
     }
 
     /// A connection closed: every pair of its ended, each said.
-    fn closed(&mut self, conn: u64, told: &mut Vec<Told>) {
+    fn closed(&mut self, conn: u64, out: &mut Said) {
         self.conns.remove(&conn);
         for pair in self.pairs_of(conn) {
-            self.end_row(pair, "closed", None, told);
+            self.end_row(pair, "closed", None, Instant::now(), out);
         }
     }
 
@@ -441,57 +639,35 @@ impl State {
         Some((row.conn, line.to_string()))
     }
 
-    /// A line of connection `conn`'s, whole, as read at `now`.
-    fn read(&mut self, conn: u64, line: &str, now: Now) -> Heard {
+    /// A line of connection `conn`'s, read and checked already, as read at `now`. What is used of it is taken out
+    /// of it, moved, never copied; what is not is left, to be let go after the lock is.
+    fn read(&mut self, conn: u64, line: &mut Line, now: Now, out: &mut Said) -> Heard {
         let mut heard = Heard::default();
         let close = Heard { close: true, ..Heard::default() };
         if !self.conns.contains_key(&conn) {
             return close;
         }
-        let Ok(Value::Object(o)) = serde_json::from_str::<Value>(line) else { return close };
-        match op(&o) {
-            Some("hello") => {
-                if whole(o.get("v")) != Some(1) {
-                    return close;
-                }
-                if let Some(c) = self.conns.get_mut(&conn) {
-                    c.client = label(o.get("client"));
-                    c.folder = label(o.get("folder"));
-                }
-            }
-            Some("join") => {
-                let Some(n) = whole(o.get("n")) else { return close };
-                let code = o.get("code").and_then(Value::as_str).unwrap_or("");
-                self.join(conn, n, code, now, &mut heard);
-            }
-            Some(kind @ ("call" | "joined" | "leave")) => {
-                let Some(n) = whole(o.get("n")) else { return close };
-                let (tool, args) = if kind == "call" {
-                    let Some(tool) = o.get("tool").and_then(Value::as_str) else { return close };
-                    let args = match o.get("args") {
-                        None => Value::Object(Map::new()),
-                        Some(Value::Object(a)) => Value::Object(a.clone()),
-                        Some(_) => return close,
-                    };
-                    (tool.to_string(), args)
-                } else {
-                    (kind.to_string(), Value::Object(Map::new()))
-                };
-                let key = o.get("key").filter(|k| !k.is_null());
-                self.keyed(conn, n, kind, key, tool, args, now, &mut heard);
-            }
+        match line {
+            Line::Bad => return close,
             // (any other kind of line: dropped)
-            _ => {}
+            Line::Other => {}
+            Line::Hello { client, folder } => {
+                if let Some(c) = self.conns.get_mut(&conn) {
+                    c.client = std::mem::take(client);
+                    c.folder = std::mem::take(folder);
+                }
+            }
+            Line::Join { n, code } => self.join(conn, *n, code, now, &mut heard, out),
+            Line::Keyed { n, kind, key, tool, args } => self.keyed(conn, *n, *kind, *key, tool, args, now, &mut heard, out),
         }
         heard
     }
 
-    /// The live code equal to `code`, by its place: compared with every one, each in full.
-    fn find(&self, code: &str) -> Option<usize> {
-        let given = signs_of(code, false).unwrap_or(NONE);
+    /// The live code equal to `given`, by its place: compared with every one, each in full.
+    fn find(&self, given: &[u8; 8]) -> Option<usize> {
         let mut found = None;
         for (i, c) in self.codes.iter().enumerate() {
-            if same(&c.signs, &given) && found.is_none() {
+            if same(&c.signs, given) && found.is_none() {
                 found = Some(i);
             }
         }
@@ -499,8 +675,8 @@ impl State {
     }
 
     /// `join`: in one call, under the one lock - the code found and taken, the pair written.
-    fn join(&mut self, conn: u64, n: u64, code: &str, now: Now, heard: &mut Heard) {
-        self.expire(now, &mut heard.told);
+    fn join(&mut self, conn: u64, n: u64, code: &[u8; 8], now: Now, heard: &mut Heard, out: &mut Said) {
+        self.expire(now, &mut out.told);
         let Some(i) = self.find(code) else {
             let Some(c) = self.conns.get_mut(&conn) else { return };
             c.wrong += 1;
@@ -535,7 +711,7 @@ impl State {
             code: shown(&code.signs),
             at: now.wall,
         };
-        heard.told.push(Told {
+        out.told.push(Told {
             window: row.window.clone(),
             event: JOINED,
             payload: json!({"pair": row.pair, "workspace": row.workspace, "conversation": row.conversation, "scope": row.scope.name(), "client": row.client, "folder": row.folder, "code": row.code, "at": row.at}),
@@ -568,9 +744,8 @@ impl State {
     /// `call`, `joined`, `leave`: the pair is the one of this connection's own whose key is given - compared with
     /// each of them, each in full; no other connection's.
     #[allow(clippy::too_many_arguments)]
-    fn keyed(&mut self, conn: u64, n: u64, kind: &str, key: Option<&Value>, tool: String, args: Value, now: Now, heard: &mut Heard) {
-        let given = key.map(|k| k.as_str().and_then(|k| signs_of(k, true)));
-        let probe = given.flatten().unwrap_or(NONE);
+    fn keyed(&mut self, conn: u64, n: u64, kind: Kind, key: Option<[u8; 8]>, tool: &mut String, args: &mut Map<String, Value>, now: Now, heard: &mut Heard, out: &mut Said) {
+        let probe = key.unwrap_or(NONE);
         let mine = self.pairs_of(conn);
         let mut found = None;
         for pair in &mine {
@@ -585,7 +760,7 @@ impl State {
                 NOT_JOINED
             } else {
                 // (a key given that is none of this connection's: after a second - one at a time, as its lines are read)
-                if given.is_some() {
+                if key.is_some() {
                     heard.not_before = Some(now.at + WAIT);
                 }
                 NOT_THIS_CHAT
@@ -593,19 +768,27 @@ impl State {
             heard.answer = Some(answer(n, false, text));
             return;
         };
-        if kind == "leave" {
-            self.end_row(pair, "left", None, &mut heard.told);
+        if kind == Kind::Leave {
+            self.end_row(pair, "left", None, now.at, out);
             heard.answer = Some(answer(n, true, LEFT));
             return;
         }
         let Some(row) = self.rows.get(&pair) else { return };
-        self.asked.entry(pair).or_default().push((n, kind == "joined"));
-        // (from the row, and the line's number, tool and arguments alone)
-        heard.told.push(Told {
-            window: row.window.clone(),
-            event: CALL,
-            payload: json!({"pair": row.pair, "workspace": row.workspace, "conversation": row.conversation, "n": n, "tool": tool, "args": args}),
-        });
+        let asked = self.asked.entry(pair).or_default();
+        if asked.len() >= MOST_ASKED {
+            heard.answer = Some(answer(n, false, &format!("This chat has {MOST_ASKED} calls waiting for Meno's answer, the most there may be. Wait for one, then call again.")));
+            return;
+        }
+        asked.push((n, kind == Kind::Joined));
+        // (from the row, and the line's number, tool and arguments alone: the arguments moved in, not copied)
+        let mut payload = Map::new();
+        payload.insert("pair".into(), json!(row.pair));
+        payload.insert("workspace".into(), Value::String(row.workspace.clone()));
+        payload.insert("conversation".into(), json!(row.conversation));
+        payload.insert("n".into(), json!(n));
+        payload.insert("tool".into(), Value::String(std::mem::take(tool)));
+        payload.insert("args".into(), Value::Object(std::mem::take(args)));
+        out.told.push(Told { window: row.window.clone(), event: CALL, payload: Value::Object(payload) });
     }
 }
 
@@ -628,18 +811,65 @@ pub trait Place: Send + Sync {
 /// Listening, while it is held.
 pub trait Open: Send {}
 
+/// How a connection is shut from Meno's side.
+pub type Shut = Box<dyn Fn() + Send>;
+
+/// Where a connection's answers go: a queue of `MOST_QUEUED` at most, its writer taking from it; and how the
+/// connection is shut.
+struct Out {
+    lines: SyncSender<String>,
+    shut: Shut,
+}
+
+/// How the page is told: at once (a test); or through one queue, filled while the state is held and emptied in
+/// order on a thread of its own (Meno). So every event reaches the page from that one thread, none the shorter
+/// way an event sent from the window's own thread takes, and the page hears in the state's order.
+enum Teller {
+    Now(Arc<Tell>),
+    Queue(Sender<Told>),
+}
+
+impl Teller {
+    fn queue(tell: Tell) -> Teller {
+        let tell = Arc::new(tell);
+        let (queue, events) = std::sync::mpsc::channel::<Told>();
+        let telling = tell.clone();
+        match std::thread::Builder::new().name("entrance-tell".into()).spawn(move || {
+            for t in events {
+                (**telling)(&t.window, t.event, t.payload);
+            }
+        }) {
+            Ok(_) => Teller::Queue(queue),
+            Err(why) => {
+                crate::logfile::line("meno", &format!("outside entrance: the page told from each thread: {why}"));
+                Teller::Now(tell)
+            }
+        }
+    }
+}
+
 struct Inner {
     state: Mutex<State>,
     place: Box<dyn Place>,
     open: Mutex<Option<Box<dyn Open>>>,
-    writers: Mutex<HashMap<u64, Sender<String>>>,
-    tell: Tell,
-    timers: bool,
+    writers: Mutex<HashMap<u64, Out>>,
+    tell: Teller,
+    /// Whether the entrance keeps time on threads of its own (Meno), or only by the clock given in (a test).
+    threads: bool,
+    /// Whether the clock's thread runs.
+    ticking: Mutex<bool>,
+    /// How often the clock's thread was started.
+    #[cfg(test)]
+    clocks: std::sync::atomic::AtomicUsize,
+    /// Told each time a line has been read and checked, before the lock is taken.
+    #[cfg(test)]
+    parsed: Mutex<Option<Sender<()>>>,
 }
 
 /// The entrance: its state, where it listens, and how it tells the page. A clone shares them.
 ///
-/// Locks: `open` before `state`, never the other way; `writers` alone. The page is told after both are let go.
+/// Locks: `open` before `state`, `ticking` before `state`, never the other way; `writers` alone. The page is told
+/// of a change while `state` is held; lines are written to connections after it is let go.
 #[derive(Clone)]
 pub struct Entrance(Arc<Inner>);
 
@@ -648,10 +878,24 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Entrance {
-    /// `timers`: whether each code's end is kept by a timer of its own (Meno), or only seen as the clock given
-    /// in passes it (a test).
-    pub fn new(place: Box<dyn Place>, tell: Tell, timers: bool) -> Self {
-        Entrance(Arc::new(Inner { state: Mutex::new(State::default()), place, open: Mutex::new(None), writers: Mutex::new(HashMap::new()), tell, timers }))
+    /// `threads`: whether the page is told through one queue on a thread of its own and the codes' and the
+    /// connections' time kept by a clock of its own (Meno); or the page told at once, and time seen only as the
+    /// clock given in passes it (a test: `tick`).
+    pub fn new(place: Box<dyn Place>, tell: Tell, threads: bool) -> Self {
+        let tell = if threads { Teller::queue(tell) } else { Teller::Now(Arc::new(tell)) };
+        Entrance(Arc::new(Inner {
+            state: Mutex::new(State::default()),
+            place,
+            open: Mutex::new(None),
+            writers: Mutex::new(HashMap::new()),
+            tell,
+            threads,
+            ticking: Mutex::new(false),
+            #[cfg(test)]
+            clocks: std::sync::atomic::AtomicUsize::new(0),
+            #[cfg(test)]
+            parsed: Mutex::new(None),
+        }))
     }
 
     /// The system's place: a local socket on macOS and Linux; none yet on Windows.
@@ -681,76 +925,135 @@ impl Entrance {
         lock(&self.0.state)
     }
 
+    /// A change to the state, made under its lock; the page told of it - or the events queued, in order - before
+    /// the lock is let go, so that the page hears every change in the order the state took them. The lines it
+    /// writes to connections given back, to be written after.
+    fn change<R>(&self, f: impl FnOnce(&mut State, &mut Said) -> R) -> (R, Vec<(u64, String)>) {
+        let mut state = self.state();
+        let mut said = Said::default();
+        let r = f(&mut state, &mut said);
+        self.tell(said.told);
+        drop(state);
+        (r, said.written)
+    }
+
     fn tell(&self, told: Vec<Told>) {
-        for t in told {
-            (self.0.tell)(&t.window, t.event, t.payload);
+        match &self.0.tell {
+            Teller::Now(tell) => {
+                for t in told {
+                    (**tell)(&t.window, t.event, t.payload);
+                }
+            }
+            Teller::Queue(queue) => {
+                for t in told {
+                    let _ = queue.send(t);
+                }
+            }
         }
     }
 
-    /// Listening while there is anything to listen for, and only then.
+    fn write(&self, written: Vec<(u64, String)>) {
+        for (conn, line) in written {
+            self.send(conn, line);
+        }
+    }
+
+    /// Listening while there is anything to listen for, and only then; the clock running while there is anything
+    /// to time.
     fn tend(&self) {
-        let mut open = lock(&self.0.open);
-        let live = self.state().live();
-        if !live {
-            // (dropped: the socket closed and taken away, the lock let go)
-            *open = None;
-        } else if open.is_none() {
-            match self.0.place.open(self) {
-                Ok(o) => *open = Some(o),
-                Err(why) => crate::logfile::line("meno", &format!("outside entrance: not listening: {why}")),
+        {
+            let mut open = lock(&self.0.open);
+            let live = self.state().live();
+            if !live {
+                // (dropped: the socket closed and taken away, the lock let go)
+                *open = None;
+            } else if open.is_none() {
+                match self.0.place.open(self) {
+                    Ok(o) => *open = Some(o),
+                    Err(why) => crate::logfile::line("meno", &format!("outside entrance: not listening: {why}")),
+                }
             }
         }
+        self.clock();
+    }
+
+    /// The one clock started, where the entrance keeps time on threads of its own, something is to be timed - a
+    /// live code, or a connection holding no pair - and it is not running already.
+    fn clock(&self) {
+        if !self.0.threads {
+            return;
+        }
+        let mut ticking = lock(&self.0.ticking);
+        if *ticking || !self.state().timed() {
+            return;
+        }
+        let e = self.clone();
+        if std::thread::Builder::new().name("entrance-clock".into()).spawn(move || e.ticks()).is_ok() {
+            *ticking = true;
+            #[cfg(test)]
+            self.0.clocks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    /// The clock: a look each second while anything is to be timed; then it stops, till `clock` starts it again.
+    fn ticks(&self) {
+        loop {
+            std::thread::sleep(TICK);
+            self.tick(Now::system());
+            let mut ticking = lock(&self.0.ticking);
+            if !self.state().timed() {
+                *ticking = false;
+                return;
+            }
+        }
+    }
+
+    /// What the clock does at `now`: the codes whose time is over taken away, each said; and each connection that
+    /// has held no pair for `UNJOINED` shut.
+    pub fn tick(&self, now: Now) {
+        let (idle, written) = self.change(|s, out| {
+            s.expire(now, &mut out.told);
+            s.idle(now)
+        });
+        self.write(written);
+        for conn in idle {
+            self.shut(conn);
+        }
+        self.tend();
     }
 
     /// A code for one conversation of `window`'s, asked on the person's press: listening begun where it was not.
     pub fn code(&self, window: &str, workspace: &str, conversation: u64, scope: Scope, now: Now) -> Result<Made, String> {
         self.here()?;
-        let mut told = Vec::new();
         let made = {
             let mut open = lock(&self.0.open);
             if open.is_none() {
                 *open = Some(self.0.place.open(self)?);
             }
-            let made = self.state().code(window, workspace, conversation, scope, now, &mut told);
+            let (made, _) = self.change(|s, out| s.code(window, workspace, conversation, scope, now, out));
             let live = self.state().live();
             if !live {
                 *open = None;
             }
             made
         };
-        self.tell(told);
-        if let (Ok(m), true) = (&made, self.0.timers) {
-            let (e, until) = (self.clone(), m.at);
-            let _ = std::thread::Builder::new().name("entrance-code".into()).spawn(move || {
-                std::thread::sleep(until.saturating_duration_since(Instant::now()));
-                e.expire(Now::system());
-            });
-        }
+        self.clock();
         made
-    }
-
-    /// The codes whose time is over at `now` taken away, each said.
-    pub fn expire(&self, now: Now) {
-        let mut told = Vec::new();
-        self.state().expire(now, &mut told);
-        self.tell(told);
-        self.tend();
     }
 
     /// The live code of one conversation of `window`'s taken away, as the person cancels it.
     pub fn cancel(&self, window: &str, workspace: &str, conversation: u64) -> Result<(), String> {
         self.here()?;
-        self.state().cancel(window, workspace, conversation);
+        self.change(|s, _| s.cancel(window, workspace, conversation));
         self.tend();
         Ok(())
     }
 
-    /// The pair of one conversation of `window`'s ended by the person.
-    pub fn end(&self, window: &str, workspace: &str, conversation: u64) -> Result<(), String> {
+    /// The pair of one conversation of `window`'s ended by the person at `now`.
+    pub fn end(&self, window: &str, workspace: &str, conversation: u64, now: Now) -> Result<(), String> {
         self.here()?;
-        let mut told = Vec::new();
-        self.state().end(window, workspace, conversation, &mut told);
-        self.tell(told);
+        let ((), written) = self.change(|s, out| s.end(window, workspace, conversation, now, out));
+        self.write(written);
         self.tend();
         Ok(())
     }
@@ -764,65 +1067,96 @@ impl Entrance {
             Some(p) if p.get("mime").is_some_and(Value::is_string) && p.get("base64").is_some_and(Value::is_string) => Some(json!({"mime": p["mime"], "base64": p["base64"]})),
             Some(_) => return Err("a picture is {mime, base64}".into()),
         };
-        let line = self.state().answer(window, pair, n, ok, text, picture);
+        let (line, _) = self.change(|s, _| s.answer(window, pair, n, ok, text, picture));
         Ok(line.is_some_and(|(conn, line)| self.send(conn, line)))
     }
 
-    /// `window`'s page loaded anew: its codes and pairs ended.
-    pub fn reset(&self, window: &str) -> Result<(), String> {
+    /// `window`'s page loaded anew at `now`: its codes and pairs ended.
+    pub fn reset(&self, window: &str, now: Now) -> Result<(), String> {
         self.here()?;
-        self.window_ends(window, "reset");
+        self.window_ends(window, "reset", now);
         Ok(())
     }
 
-    /// `window` closed: its codes and pairs ended.
-    pub fn window_gone(&self, window: &str) {
+    /// `window` closed at `now`: its codes and pairs ended.
+    pub fn window_gone(&self, window: &str, now: Now) {
         if self.here().is_ok() {
-            self.window_ends(window, "window");
+            self.window_ends(window, "window", now);
         }
     }
 
-    fn window_ends(&self, window: &str, why: &str) {
-        let mut told = Vec::new();
-        self.state().window_gone(window, why, &mut told);
-        self.tell(told);
+    fn window_ends(&self, window: &str, why: &str, now: Now) {
+        let ((), written) = self.change(|s, out| s.window_gone(window, why, now, out));
+        self.write(written);
         self.tend();
     }
 
     /// Meno quitting: every code and pair ended, and listening stopped.
     pub fn quit(&self) {
-        let mut told = Vec::new();
-        self.state().quit(&mut told);
-        self.tell(told);
+        let ((), written) = self.change(|s, out| s.quit(out));
+        self.write(written);
         *lock(&self.0.open) = None;
     }
 
-    /// A program's connection taken, its answers to go to `out`: its number, or None, and it is closed at once.
-    pub fn admit(&self, out: Sender<String>) -> Option<u64> {
-        let conn = self.state().accept()?;
-        lock(&self.0.writers).insert(conn, out);
-        Some(conn)
+    /// A program's connection taken at `now`, shut by `shut`: its number, and the queue its writer takes its
+    /// answers from (`MOST_QUEUED` at most); or None, and it is closed at once.
+    pub fn admit(&self, shut: Shut, now: Now) -> Option<(u64, Receiver<String>)> {
+        let (conn, _) = self.change(|s, _| s.accept(now));
+        let conn = conn?;
+        let (lines, queue) = std::sync::mpsc::sync_channel(MOST_QUEUED);
+        lock(&self.0.writers).insert(conn, Out { lines, shut });
+        self.clock();
+        Some((conn, queue))
     }
 
-    /// A line of connection `conn`'s, whole, as read at `now`: what it comes to, the page told already.
-    pub fn read(&self, conn: u64, line: &str, now: Now) -> Heard {
-        let mut heard = self.state().read(conn, line, now);
-        self.tell(std::mem::take(&mut heard.told));
+    /// A line of connection `conn`'s, whole, as read at `now`: what it comes to, the page told already. It is read
+    /// and checked before the lock is taken; under it, only looked up and written.
+    pub fn read(&self, conn: u64, text: &str, now: Now) -> Heard {
+        let mut line = Line::parse(text);
+        #[cfg(test)]
+        if let Some(parsed) = lock(&self.0.parsed).as_ref() {
+            let _ = parsed.send(());
+        }
+        let (heard, written) = self.change(|s, out| s.read(conn, &mut line, now, out));
+        // (what of the line was not used let go here, the lock let go)
+        drop(line);
+        self.write(written);
         self.tend();
         heard
     }
 
-    /// A line written to connection `conn`: whether it was handed on.
+    /// A line written to connection `conn`: whether it was handed on. Where its queue is full - the program not
+    /// reading what it is told - the connection is shut.
     fn send(&self, conn: u64, line: String) -> bool {
-        lock(&self.0.writers).get(&conn).is_some_and(|w| w.send(line).is_ok())
+        let sent = match lock(&self.0.writers).get(&conn) {
+            Some(out) => out.lines.try_send(line),
+            None => return false,
+        };
+        match sent {
+            Ok(()) => true,
+            Err(TrySendError::Full(_)) => {
+                self.shut(conn);
+                false
+            }
+            Err(TrySendError::Disconnected(_)) => false,
+        }
+    }
+
+    /// Connection `conn` shut from Meno's side - its answers not read, or no pair held for too long: closed, as
+    /// if it had closed itself, its pairs ended, each said; its reader ends at its next read.
+    fn shut(&self, conn: u64) {
+        let out = lock(&self.0.writers).remove(&conn);
+        if let Some(out) = out {
+            (out.shut)();
+        }
+        self.closed(conn);
     }
 
     /// Connection `conn` closed: its pairs ended, each said.
     pub fn closed(&self, conn: u64) {
         lock(&self.0.writers).remove(&conn);
-        let mut told = Vec::new();
-        self.state().closed(conn, &mut told);
-        self.tell(told);
+        let ((), written) = self.change(|s, out| s.closed(conn, out));
+        self.write(written);
         self.tend();
     }
 
@@ -840,8 +1174,8 @@ impl Entrance {
 }
 
 /// A connection's lines read, one at a time, each whole: a longer line than `LONGEST_LINE`, one cut short, or one
-/// not in UTF-8 closes it, as what `read` says does. A wrong code's or key's answer waits here, the lock let go,
-/// before the next line is read. Its pairs ended as it closes.
+/// not in UTF-8 closes it, as what `read` says does, and as an answer that cannot be handed on does. A wrong
+/// code's or key's answer waits here, the lock let go, before the next line is read. Its pairs ended as it closes.
 fn serve(e: &Entrance, conn: u64, input: impl Read) {
     let mut input = BufReader::new(input);
     let mut line = Vec::new();
@@ -858,7 +1192,9 @@ fn serve(e: &Entrance, conn: u64, input: impl Read) {
             if let Some(t) = heard.not_before {
                 std::thread::sleep(t.saturating_duration_since(Instant::now()));
             }
-            e.send(conn, answer);
+            if !e.send(conn, answer) {
+                break;
+            }
         }
         if heard.close {
             break;
@@ -927,7 +1263,7 @@ pub fn bridge(data: &Path, plugin: &str, tools: &Value) -> Result<PathBuf, Strin
     }
     f.read_to_end(&mut bytes).map_err(|e| local::said(&source, e))?;
     let me = local::me();
-    let folder = data.join("entrance");
+    let folder = data.join(FOLDER);
     local::private_dir(&folder, me)?;
     let folder = folder.join(plugin);
     local::private_dir(&folder, me)?;
@@ -1272,17 +1608,17 @@ mod local {
     }
 
     /// A connection of the person's own: given a number, or closed at once; its lines read on one thread, its
-    /// answers written on another, each in its turn.
+    /// answers written on another, each in its turn, from a queue of `MOST_QUEUED` at most. Shut from Meno's
+    /// side, both ways at once: the reader then reads its end, and the writer fails.
     fn connected(e: &Entrance, stream: UnixStream) {
-        let (tx, rx) = std::sync::mpsc::channel::<String>();
-        let Some(conn) = e.admit(tx) else { return };
-        let Ok(mut out) = stream.try_clone() else {
-            e.closed(conn);
-            return;
-        };
+        let (Ok(mut out), Ok(shut)) = (stream.try_clone(), stream.try_clone()) else { return };
+        let shut: super::Shut = Box::new(move || {
+            let _ = shut.shutdown(std::net::Shutdown::Both);
+        });
+        let Some((conn, queue)) = e.admit(shut, super::Now::system()) else { return };
         let _ = out.set_write_timeout(Some(Duration::from_secs(60)));
         let writer = std::thread::Builder::new().name("entrance-write".into()).spawn(move || {
-            for line in rx {
+            for line in queue {
                 if out.write_all(format!("{line}\n").as_bytes()).is_err() {
                     break;
                 }
@@ -1356,7 +1692,7 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
     use std::io::Cursor;
-    use std::sync::mpsc::{channel, Receiver};
+    use std::sync::mpsc::channel;
     use std::sync::Barrier;
 
     fn recorder() -> (Tell, Arc<Mutex<Vec<Told>>>) {
@@ -1365,32 +1701,60 @@ mod tests {
         (Box::new(move |window: &str, event: &'static str, payload: Value| kept.lock().unwrap().push(Told { window: window.into(), event, payload })), told)
     }
 
-    /// An entrance in memory: what the page is told, and what each connection is written, kept; a clock of the
-    /// test's own, in seconds from its start.
+    /// An entrance in memory: what the page is told, what each connection is written, and which were shut,
+    /// kept; a clock of the test's own, in seconds from its start.
     struct Rig {
         e: Entrance,
         memory: Memory,
         told: Arc<Mutex<Vec<Told>>>,
         out: HashMap<u64, Receiver<String>>,
-        t0: Instant,
+        shut: Arc<Mutex<Vec<u64>>>,
+        t0: Now,
     }
 
     impl Rig {
         fn new() -> Rig {
             let memory = Memory::default();
             let (tell, told) = recorder();
-            Rig { e: Entrance::new(Box::new(memory.clone()), tell, false), memory, told, out: HashMap::new(), t0: Instant::now() }
+            Rig { e: Entrance::new(Box::new(memory.clone()), tell, false), memory, told, out: HashMap::new(), shut: Arc::default(), t0: Now::system() }
         }
 
         fn at(&self, s: u64) -> Now {
-            Now { at: self.t0 + Duration::from_secs(s), wall: 1_000_000 + s * 1000 }
+            Now { at: self.t0.at + Duration::from_secs(s), wall: self.t0.wall + s * 1000 }
         }
 
+        /// A connection taken at 0 s.
         fn conn(&mut self) -> u64 {
-            let (tx, rx) = channel();
-            let c = self.e.admit(tx).expect("a connection taken");
+            let (number, shut) = (Arc::new(Mutex::new(0)), self.shut.clone());
+            let named = number.clone();
+            let (c, rx) = self.e.admit(Box::new(move || shut.lock().unwrap().push(*named.lock().unwrap())), self.at(0)).expect("a connection taken");
+            *number.lock().unwrap() = c;
             self.out.insert(c, rx);
             c
+        }
+
+        /// The connections shut from Meno's side since last asked.
+        fn shut(&self) -> Vec<u64> {
+            std::mem::take(&mut *self.shut.lock().unwrap())
+        }
+
+        /// A rig whose page notes, as it is told each event, whether the state's lock is held then.
+        fn held() -> (Rig, Arc<Mutex<Vec<bool>>>) {
+            let memory = Memory::default();
+            let (told, held) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+            let inner: Arc<std::sync::OnceLock<std::sync::Weak<Inner>>> = Arc::default();
+            let (looking, kept, seen) = (inner.clone(), told.clone(), held.clone());
+            let tell: Tell = Box::new(move |window: &str, event: &'static str, payload: Value| {
+                let locked = looking.get().and_then(std::sync::Weak::upgrade).is_some_and(|i| {
+                    let locked = i.state.try_lock().is_err();
+                    locked
+                });
+                seen.lock().unwrap().push(locked);
+                kept.lock().unwrap().push(Told { window: window.into(), event, payload });
+            });
+            let e = Entrance::new(Box::new(memory.clone()), tell, false);
+            let _ = inner.set(Arc::downgrade(&e.0));
+            (Rig { e, memory, told, out: HashMap::new(), shut: Arc::default(), t0: Now::system() }, held)
         }
 
         fn code_in(&self, window: &str, workspace: &str, conversation: u64, scope: Scope) -> String {
@@ -1501,7 +1865,7 @@ mod tests {
         // (joined, then ended: the same code joins nothing again)
         let a = r.code(1);
         r.joined(c1, &a);
-        r.e.end("main", "ws", 1).unwrap();
+        r.e.end("main", "ws", 1, r.at(0)).unwrap();
         assert_eq!(text(&r.join(c3, &a)), NOT_GOOD);
         // (cancelled)
         let b = r.code(2);
@@ -1653,7 +2017,7 @@ mod tests {
         nothing(&r, Some(&a), NOT_JOINED);
         // (after the person ended it: said once, then as never joined)
         let b = r.joined(c, &r.code(2));
-        r.e.end("main", "ws", 2).unwrap();
+        r.e.end("main", "ws", 2, r.at(0)).unwrap();
         assert_eq!(r.events(ENDED), vec![json!({"pair": 2, "workspace": "ws", "conversation": 2, "why": "ended"})]);
         let h = r.call(c, Some(&b));
         assert_eq!(text(&h), PERSON_ENDED);
@@ -1661,7 +2025,7 @@ mod tests {
         nothing(&r, Some(&b), NOT_JOINED);
         // (after its page was loaded anew)
         let d = r.joined(c, &r.code(3));
-        r.e.reset("main").unwrap();
+        r.e.reset("main", r.at(0)).unwrap();
         r.told();
         assert_eq!(text(&r.call(c, Some(&d))), GONE);
         nothing(&r, Some(&d), NOT_JOINED);
@@ -1687,7 +2051,7 @@ mod tests {
         let h = r.call(c, Some("pair-2222-2222"));
         assert_eq!((text(&h).as_str(), h.not_before), (NOT_THIS_CHAT, Some(r.at(0).at + WAIT)));
         // (one ended by the person: its next line told so, once; the other as it was)
-        r.e.end("main", "ws", 1).unwrap();
+        r.e.end("main", "ws", 1, r.at(0)).unwrap();
         assert_eq!(text(&r.call(c, Some(&a))), PERSON_ENDED);
         assert_eq!(text(&r.call(c, Some(&a))), NOT_THIS_CHAT);
         r.told();
@@ -1779,7 +2143,7 @@ mod tests {
     #[test]
     fn a_ninth_waiting_connection_and_a_sixty_fifth_are_closed_at_once() {
         let mut r = Rig::new();
-        let taken = |r: &Rig| r.e.admit(channel().0).is_some();
+        let taken = |r: &Rig| r.e.admit(Box::new(|| {}), r.at(0)).is_some();
         let waiting: Vec<u64> = (0..MOST_WAITING).map(|_| r.conn()).collect();
         assert!(!taken(&r));
         // (joined, a connection waits no more: others may come, 64 in all)
@@ -1819,10 +2183,10 @@ mod tests {
             let pairs: Vec<u64> = before.iter().map(|row| row.pair).collect();
             match way {
                 "leave" => assert_eq!(text(&r.keyed(conns[0], "leave", Some(&keys[0]))), LEFT),
-                "end" => r.e.end("w1", "ws1", 5).unwrap(),
+                "end" => r.e.end("w1", "ws1", 5, r.at(0)).unwrap(),
                 "closed" => r.e.closed(conns[0]),
-                "reset" => r.e.reset("w1").unwrap(),
-                _ => r.e.window_gone("w1"),
+                "reset" => r.e.reset("w1", r.at(0)).unwrap(),
+                _ => r.e.window_gone("w1", r.at(0)),
             }
             // (A ended, said once; of the others, only C, of A's window, where that window's page went)
             let window = matches!(way, "reset" | "window");
@@ -1834,7 +2198,18 @@ mod tests {
             assert_eq!(r.e.answer("main", pairs[1], 7, true, "read", None), Ok(true), "{way}");
             assert_eq!(r.written(conns[1]), vec![json!({"op": "answer", "n": 7, "ok": true, "text": "read"})], "{way}");
             assert_eq!(r.e.answer("w1", pairs[0], 7, true, "read", None), Ok(false), "{way}");
-            assert_eq!(r.written(conns[0]), Vec::<Value>::new(), "{way}");
+            // (A's call under way answered as its pair ended, saying why - and C's where its window's page went; none
+            // where the connection itself closed)
+            let why = |text: &str| vec![json!({"op": "answer", "n": 7, "ok": false, "text": text})];
+            let (a, c) = match way {
+                "leave" => (why(LEFT_BEFORE), vec![]),
+                "end" => (why(PERSON_ENDED), vec![]),
+                "closed" => (vec![], vec![]),
+                _ => (why(GONE), why(GONE)),
+            };
+            assert_eq!(r.written(conns[0]), a, "{way}");
+            assert_eq!(r.written(conns[2]), c, "{way}");
+            assert_eq!(r.written(conns[3]), Vec::<Value>::new(), "{way}");
             // (and B's still heard: its next call)
             r.call(conns[1], Some(&keys[1]));
             assert_eq!(r.events(CALL).len(), 1, "{way}");
@@ -1893,13 +2268,16 @@ mod tests {
         assert!(!r.memory.listening());
         // (a code timed out: as it passes, by the clock)
         r.code(3);
-        r.e.expire(r.at(300));
+        r.e.tick(r.at(300));
         assert!(!r.memory.listening());
         // (where the place cannot be had: no code, said why)
         *r.memory.refuse.lock().unwrap() = Some(ANOTHER_MENO.into());
         assert_eq!(r.e.code("main", "ws", 4, Scope::Frame, r.at(0)).unwrap_err(), ANOTHER_MENO);
         assert!(!r.memory.listening());
-        assert_eq!(text(&r.join(c, "2222-2222")), NOT_GOOD);
+        // (the first connection, with no pair for 300 s, shut by the clock; another tries)
+        assert_eq!(r.shut(), vec![c]);
+        let d = r.conn();
+        assert_eq!(text(&r.join(d, "2222-2222")), NOT_GOOD);
     }
 
     #[test]
@@ -2052,10 +2430,10 @@ mod tests {
         assert_eq!(e.here(), no);
         assert_eq!(e.code("main", "ws", 1, Scope::Frame, Now::system()).unwrap_err(), NOT_YET);
         assert_eq!(e.cancel("main", "ws", 1), no);
-        assert_eq!(e.end("main", "ws", 1), no);
+        assert_eq!(e.end("main", "ws", 1, Now::system()), no);
         assert_eq!(e.answer("main", 1, 1, true, "x", None), Err(NOT_YET.to_string()));
-        assert_eq!(e.reset("main"), no);
-        e.window_gone("main");
+        assert_eq!(e.reset("main", Now::system()), no);
+        e.window_gone("main", Now::system());
         e.sweep();
         e.quit();
         assert!(told.lock().unwrap().is_empty());
@@ -2084,8 +2462,8 @@ mod tests {
         assert_eq!(
             r.events(JOINED),
             vec![
-                json!({"pair": 1, "workspace": "ws", "conversation": 1, "scope": "page", "client": "", "folder": "", "code": page, "at": 1_000_000}),
-                json!({"pair": 2, "workspace": "ws", "conversation": 2, "scope": "frame", "client": "", "folder": "", "code": frame, "at": 1_000_000}),
+                json!({"pair": 1, "workspace": "ws", "conversation": 1, "scope": "page", "client": "", "folder": "", "code": page, "at": r.t0.wall}),
+                json!({"pair": 2, "workspace": "ws", "conversation": 2, "scope": "frame", "client": "", "folder": "", "code": frame, "at": r.t0.wall}),
             ]
         );
         // (the answer to `joined` says it too, as the row has it; any other call's does not)
@@ -2122,6 +2500,290 @@ mod tests {
             assert!(!fills(&bad), "{bad}");
         }
         assert_eq!(crate::model::hosted_of(&json!({"roles": [{"role": ROLE}]})), None);
+    }
+
+    // The security review's findings, each held
+
+    /// The page may not write - nor read - where the bridge a program outside Meno starts is copied: every file
+    /// permission of the page's that reaches Meno's local data denies that folder, as `plugins/` is denied.
+    #[test]
+    fn the_page_may_not_write_where_the_bridge_is_copied() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities");
+        let mut reaching = Vec::new();
+        for file in std::fs::read_dir(&dir).unwrap() {
+            let path = file.unwrap().path();
+            let caps: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            for p in caps["permissions"].as_array().unwrap() {
+                let Some(id) = p["identifier"].as_str().filter(|id| id.starts_with("fs:")) else { continue };
+                let paths = |k: &str| p[k].as_array().into_iter().flatten().filter_map(|a| a["path"].as_str()).collect::<Vec<_>>();
+                if !paths("allow").iter().any(|s| s.starts_with("$APPLOCALDATA")) {
+                    continue;
+                }
+                let deny = paths("deny");
+                for d in [format!("$APPLOCALDATA/{FOLDER}"), format!("$APPLOCALDATA/{FOLDER}/**/*")] {
+                    assert!(deny.contains(&d.as_str()), "{}: {id} lets the page reach {d}", path.display());
+                }
+                reaching.push(id.to_string());
+            }
+        }
+        reaching.sort();
+        assert_eq!(reaching, ["fs:allow-exists", "fs:allow-mkdir", "fs:allow-read-text-file", "fs:allow-write-file", "fs:allow-write-text-file"]);
+    }
+
+    #[test]
+    fn answers_a_program_does_not_read_wait_sixty_four_at_most_then_its_connection_is_closed() {
+        let mut r = Rig::new();
+        let c = r.conn();
+        r.joined(c, &r.code(1));
+        let pair = r.e.rows()[0].pair;
+        r.told();
+        // (a program that writes and never reads: a hundred lines, each answered at once)
+        let lines: String = (0..100).map(|n| format!("{}\n", json!({"op": "joined", "n": n}))).collect();
+        serve(&r.e, c, Cursor::new(lines));
+        assert_eq!(r.written(c).len(), MOST_QUEUED);
+        assert_eq!(r.shut(), vec![c]);
+        assert_eq!(r.events(ENDED), vec![json!({"pair": pair, "workspace": "ws", "conversation": 1, "why": "closed"})]);
+        assert_eq!(r.e.connections(), 0);
+        // (and nothing written to it after)
+        assert!(!r.e.send(c, "{}".into()));
+    }
+
+    #[test]
+    fn a_line_is_read_and_checked_whole_before_the_lock_is_taken() {
+        let mut r = Rig::new();
+        let c = r.conn();
+        let a = r.joined(c, &r.code(1));
+        r.told();
+        let (parsed, heard) = channel();
+        *lock(&r.e.0.parsed) = Some(parsed);
+        let text = "x".repeat(LONGEST_LINE - 200);
+        let line = json!({"op": "call", "n": 3, "key": a, "tool": "read", "args": {"text": text}}).to_string();
+        assert!(line.len() <= LONGEST_LINE);
+        // (the lock held, as by a command of the page's: the line read and checked whole all the same)
+        let held = r.e.state();
+        let e = r.e.clone();
+        let reading = std::thread::spawn(move || e.read(c, &line, Now::system()).answer.is_none());
+        let read = heard.recv_timeout(Duration::from_secs(20));
+        drop(held);
+        assert!(read.is_ok(), "the line was read only under the lock");
+        assert!(reading.join().unwrap());
+        // (and its arguments told the page whole)
+        let told = r.events(CALL);
+        assert_eq!(told[0]["args"]["text"].as_str().map(str::len), Some(text.len()));
+    }
+
+    #[test]
+    fn the_page_is_told_of_each_change_while_it_is_held_so_in_the_states_order() {
+        // (every kind of event, each way it comes: a code replaced, a join, a call, an end by the person, a
+        // connection closed, a code timed out)
+        let (mut r, held) = Rig::held();
+        let (c, d) = (r.conn(), r.conn());
+        r.code(1);
+        let a = r.joined(c, &r.code(1));
+        r.call(c, Some(&a));
+        r.e.end("main", "ws", 1, r.at(0)).unwrap();
+        let b = r.joined(d, &r.code(2));
+        r.call(d, Some(&b));
+        r.e.closed(d);
+        r.code(3);
+        r.e.tick(r.at(300));
+        let events: Vec<&str> = r.told().iter().map(|t| t.event).collect();
+        assert_eq!(events, [CODE_ENDED, JOINED, CALL, ENDED, JOINED, CALL, ENDED, CODE_ENDED]);
+        assert_eq!(*held.lock().unwrap(), vec![true; 8]);
+        // (a session calling on its thread while the person ends its pair on another, 200 times: never a call after
+        // its end)
+        for round in 0..200 {
+            let (mut r, held) = Rig::held();
+            let c = r.conn();
+            let a = r.joined(c, &r.code(1));
+            r.told();
+            let line = json!({"op": "call", "n": 1, "key": a, "tool": "read"}).to_string();
+            std::thread::scope(|s| {
+                let (e, line) = (&r.e, &line);
+                s.spawn(move || {
+                    for _ in 0..20 {
+                        e.read(c, line, Now::system());
+                    }
+                });
+                e.end("main", "ws", 1, Now::system()).unwrap();
+            });
+            let events: Vec<&str> = r.told().iter().map(|t| t.event).collect();
+            let end = events.iter().position(|e| *e == ENDED).unwrap();
+            assert!(events[end + 1..].is_empty(), "round {round}: {events:?}");
+            assert!(held.lock().unwrap().iter().all(|h| *h), "round {round}");
+        }
+    }
+
+    #[test]
+    fn in_meno_the_page_is_told_from_one_thread_in_the_states_order() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let kept = told.clone();
+        let tell: Tell = Box::new(move |_: &str, event: &'static str, _: Value| kept.lock().unwrap().push((event, std::thread::current().id())));
+        let e = Entrance::new(Box::new(Memory::default()), tell, true);
+        let (c, _queue) = e.admit(Box::new(|| {}), Now::system()).unwrap();
+        let code = e.code("main", "ws", 1, Scope::Frame, Now::system()).unwrap().code;
+        // (joined and called on other threads, ended on this one)
+        let key = std::thread::scope(|s| s.spawn(|| key_in(&text(&e.read(c, &json!({"op": "join", "n": 1, "code": code}).to_string(), Now::system())))).join().unwrap());
+        std::thread::scope(|s| {
+            s.spawn(|| e.read(c, &json!({"op": "call", "n": 2, "key": key, "tool": "read"}).to_string(), Now::system()));
+        });
+        e.end("main", "ws", 1, Now::system()).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while told.lock().unwrap().len() < 3 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let told = told.lock().unwrap().clone();
+        assert_eq!(told.iter().map(|t| t.0).collect::<Vec<_>>(), [JOINED, CALL, ENDED]);
+        assert!(told.iter().all(|t| t.1 == told[0].1) && told[0].1 != std::thread::current().id());
+        e.closed(c);
+    }
+
+    #[test]
+    fn a_call_waiting_as_its_pair_ends_is_answered_saying_why() {
+        for (way, why) in [("leave", LEFT_BEFORE), ("end", PERSON_ENDED), ("reset", GONE), ("window", GONE), ("quit", GONE)] {
+            let mut r = Rig::new();
+            let c = r.conn();
+            let a = r.joined(c, &r.code(1));
+            let pair = r.e.rows()[0].pair;
+            r.call(c, Some(&a));
+            r.line(c, json!({"op": "joined", "n": 8, "key": a}), 0);
+            match way {
+                "leave" => assert_eq!(text(&r.line(c, json!({"op": "leave", "n": 9, "key": a}), 0)), LEFT),
+                "end" => r.e.end("main", "ws", 1, r.at(0)).unwrap(),
+                "reset" => r.e.reset("main", r.at(0)).unwrap(),
+                "window" => r.e.window_gone("main", r.at(0)),
+                _ => r.e.quit(),
+            }
+            let answered = |n: u64| json!({"op": "answer", "n": n, "ok": false, "text": why});
+            assert_eq!(r.written(c), vec![answered(7), answered(8)], "{way}");
+            // (the page's answer after: dropped)
+            assert_eq!(r.e.answer("main", pair, 7, true, "read", None), Ok(false), "{way}");
+            assert_eq!(r.written(c), Vec::<Value>::new(), "{way}");
+        }
+    }
+
+    #[test]
+    fn no_key_reaches_the_page_not_even_in_a_calls_arguments() {
+        let mut r = Rig::new();
+        let (c, d) = (r.conn(), r.conn());
+        let code = r.code(1);
+        let joining = r.join(c, &code);
+        let a = key_in(&text(&joining));
+        assert!(!format!("{joining:?}").contains(&a[5..]));
+        // (another pair's key, as join gave it)
+        let b = r.joined(d, &r.code(2));
+        r.told();
+        let signs = a[5..].replace('-', "");
+        let mut deep = Map::new();
+        deep.insert("k".into(), json!(format!("PAIR {} {}", &signs[..4], &signs[4..])));
+        deep.insert(a.clone(), json!(1));
+        deep.insert("also".into(), json!(format!("(pair{signs})")));
+        deep.insert("bare".into(), json!(format!("{}-{}.", &signs[..4].to_lowercase(), &signs[4..])));
+        let mut args = Map::new();
+        args.insert("key".into(), json!(signs));
+        args.insert("name".into(), json!("structure:1"));
+        args.insert("note".into(), json!(format!("my key is {}, keep it; the other's {}", a.to_lowercase(), b)));
+        args.insert("deep".into(), json!([deep]));
+        args.insert("words".into(), json!("repair the structure; pair-wise; a pair of rings; the base pair sequence"));
+        r.line(c, json!({"op": "call", "n": 1, "key": a, "tool": "read", "args": args}), 0);
+        // (a key argument that is not this line's key: kept)
+        r.line(c, json!({"op": "call", "n": 2, "key": a, "tool": "press", "args": {"key": "Enter"}}), 0);
+        let told = r.events(CALL);
+        let flat = told[0].to_string().to_uppercase().replace(['-', ' '], "");
+        assert!(!flat.contains(&signs) && !flat.contains(&b[5..].replace('-', "")), "{told:?}");
+        assert_eq!(
+            told[0]["args"],
+            json!({
+                "name": "structure:1",
+                "note": "my key is pair-(left out), keep it; the other's pair-(left out)",
+                "deep": [{"k": "pair-(left out)", "pair-(left out)": 1, "also": "(pair-(left out))", "bare": "pair-(left out)."}],
+                "words": "repair the structure; pair-wise; a pair of rings; the base pair sequence",
+            })
+        );
+        assert_eq!(told[1]["args"], json!({"key": "Enter"}));
+    }
+
+    #[test]
+    fn a_connection_holding_no_pair_is_closed_after_five_minutes() {
+        let mut r = Rig::new();
+        let (idle, joined, left) = (r.conn(), r.conn(), r.conn());
+        r.joined(joined, &r.code(1));
+        let k = r.joined(left, &r.code(2));
+        r.line(left, json!({"op": "leave", "n": 3, "key": k}), 100);
+        r.e.tick(r.at(299));
+        assert_eq!(r.shut(), Vec::<u64>::new());
+        r.e.tick(r.at(300));
+        assert_eq!(r.shut(), vec![idle]);
+        assert_eq!(r.e.connections(), 2);
+        // (the one that left at 100 s: five minutes from then)
+        r.e.tick(r.at(399));
+        assert_eq!(r.shut(), Vec::<u64>::new());
+        r.e.tick(r.at(400));
+        assert_eq!(r.shut(), vec![left]);
+        // (one that holds a pair stays, however long)
+        r.e.tick(r.at(100_000));
+        assert_eq!(r.shut(), Vec::<u64>::new());
+        assert_eq!(r.e.connections(), 1);
+        assert_eq!(r.pairs(), vec![(joined, 1)]);
+    }
+
+    #[test]
+    fn a_chat_has_sixty_four_calls_waiting_at_most() {
+        let mut r = Rig::new();
+        let c = r.conn();
+        let a = r.joined(c, &r.code(1));
+        let pair = r.e.rows()[0].pair;
+        r.told();
+        let call = |n: u64| json!({"op": "call", "n": n, "key": a, "tool": "read"});
+        for n in 0..MOST_ASKED as u64 {
+            assert!(r.line(c, call(n), 0).answer.is_none(), "{n}");
+        }
+        assert_eq!(text(&r.line(c, call(64), 0)), format!("This chat has {MOST_ASKED} calls waiting for Meno's answer, the most there may be. Wait for one, then call again."));
+        assert_eq!(r.events(CALL).len(), MOST_ASKED);
+        // (one answered: one more may wait)
+        assert_eq!(r.e.answer("main", pair, 0, true, "read", None), Ok(true));
+        assert!(r.line(c, call(65), 0).answer.is_none());
+        assert_eq!(r.events(CALL).len(), 1);
+    }
+
+    #[test]
+    fn one_clock_keeps_every_codes_time_and_stops_when_none_is_left() {
+        let (tell, _) = recorder();
+        let e = Entrance::new(Box::new(Memory::default()), tell, true);
+        let clocks = || e.0.clocks.load(std::sync::atomic::Ordering::SeqCst);
+        // (forty codes, each replaced once: one clock)
+        for conversation in 1..=40 {
+            e.code("main", "ws", conversation, Scope::Frame, Now::system()).unwrap();
+            e.code("main", "ws", conversation, Scope::Frame, Now::system()).unwrap();
+        }
+        assert_eq!(clocks(), 1);
+        // (none left to time: it stops at its next look; the next code starts it again)
+        for conversation in 1..=40 {
+            e.cancel("main", "ws", conversation).unwrap();
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while *lock(&e.0.ticking) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!*lock(&e.0.ticking));
+        e.code("main", "ws", 1, Scope::Frame, Now::system()).unwrap();
+        assert_eq!(clocks(), 2);
+        e.cancel("main", "ws", 1).unwrap();
+    }
+
+    #[test]
+    fn a_codes_five_minutes_count_the_time_the_computer_sleeps() {
+        let mut r = Rig::new();
+        let c = r.conn();
+        r.code(1);
+        r.told();
+        // (a minute awake, an hour by the wall's clock: the lid closed between)
+        let woke = Now { at: r.at(60).at, wall: r.at(3600).wall };
+        r.e.tick(woke);
+        assert_eq!(r.events(CODE_ENDED), vec![json!({"workspace": "ws", "conversation": 1, "why": "timed out"})]);
+        let two = r.code(2);
+        assert_eq!(text(&r.e.read(c, &json!({"op": "join", "n": 1, "code": two}).to_string(), woke)), NOT_GOOD);
+        assert!(r.pairs().is_empty());
     }
 
     #[cfg(unix)]
