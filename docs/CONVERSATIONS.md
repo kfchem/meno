@@ -939,8 +939,9 @@ own is started, and nothing goes out.
   plugin is chosen to read pictures, the refusal names it, and the call is
   made again with `"by": "plugin"` - as the person clicks the offer to read
   with it. Put beside the PDF or the picture, as the person's is, where that
-  lies inside the frame; else at the first clear room in it, from its top
-  left; with a scheme's arrows, "+" signs and words where the figure has
+  lies inside the frame; else in the clear room in it nearest the PDF or
+  the picture, a bond in from the frame's edge and from what lies there -
+  never across the frame's edge; with a scheme's arrows, "+" signs and words where the figure has
   them. While it reads, the card says *Reading the picture…* or *Reading
   the figure…*. Its atoms, bonds, arrows and words are lit till kept or
   discarded; its answer names its structures. A figure is read in the app

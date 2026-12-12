@@ -20,7 +20,9 @@ import { setConnectionMaker } from "./connections";
 import { MAKING_3D, STOPPED_MAKING } from "./made3d";
 import { setPrograms } from "./programs";
 import { scriptedModel } from "./scripted";
+import { placingFrameOf } from "./scope";
 import { NO_SUCH } from "./tools";
+import { pdfRoom } from "../../../../lib/pdf/layout";
 import { entryOf, pageMoved, toolsFor } from "./table";
 import type { Said, ToolCall } from "./types";
 
@@ -247,6 +249,30 @@ describe("a conversation's structure read from a figure", () => {
     expect(p.tools().map((t) => t.ok)).toEqual([true]);
     expect(programs.asked.read).toEqual([{ source: { sha256: FIGURE_PDF, page: 0, box: [72, 310, 240, 420] } }]);
     expect(p.store.getState().talking[p.id].lit?.atoms).toHaveLength(2);
+  });
+
+  it("puts it in the clear room nearest the PDF where beside it lies past the frame - never across the frame's edge", async () => {
+    const p = page();
+    // (the PDF moved to the card's edge: the room to its right lies under the card, outside what is placed in)
+    const room = placingFrameOf(FRAME);
+    const pdf = p.doc.getState().pdfs!.find((d) => d.sha256 === FIGURE_PDF)!;
+    const dx = room.x1 - L / 2 - pdfRoom(pdf).x1;
+    p.doc.reset({ ...p.doc.getState(), pdfs: p.doc.getState().pdfs!.map((d) => (d === pdf ? { ...d, x: d.x + dx } : d)) });
+    const icon = pdfRoom(p.doc.getState().pdfs!.find((d) => d.sha256 === FIGURE_PDF)!);
+    await sent(p, readFigure(`pdf:${FIGURE_PDF}/1/72,310,240,420`));
+    expect(p.tools().map((t) => t.ok)).toEqual([true]);
+    const read = p.doc.getState().model.atoms.filter((a) => a.id >= 100);
+    expect(read).toHaveLength(2);
+    // (a bond in from the frame's edge all round, off the PDF, and near it: not at the frame's far corner)
+    for (const a of read) {
+      expect(a.x).toBeGreaterThan(room.x0 + L);
+      expect(a.x).toBeLessThan(room.x1 - L);
+      expect(a.y).toBeGreaterThan(room.y0 + L);
+      expect(a.y).toBeLessThan(room.y1 - L);
+      expect(a.x > icon.x0 - L && a.x < icon.x1 + L && a.y > icon.y0 - L && a.y < icon.y1 + L).toBe(false);
+    }
+    const mid = { x: (read[0].x + read[1].x) / 2, y: (read[0].y + read[1].y) / 2 };
+    expect(Math.hypot(mid.x - (icon.x0 + icon.x1) / 2, mid.y - (icon.y0 + icon.y1) / 2)).toBeLessThan(8 * L);
   });
 
   it("refuses a picture or a PDF outside its frame, a film, and a page the PDF has not - reading nothing", async () => {

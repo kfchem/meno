@@ -4,7 +4,7 @@
  * figure, as `read` gives it - or a picture, cut out of a PDF on the page or any other, read by Meno's own reader; where Meno reads
  * nothing, the plugin chosen to read pictures said by name, and read by it only where asked again (`"by": "plugin"`), as the person's
  * offer runs it only when clicked. Put beside the PDF or the picture, clear of what lies there, as the person's is - inside the frame,
- * or where that lies outside it, at the first clear room in it - with a scheme's arrows, "+" signs and words where the figure has
+ * or where that lies outside it, at the clear room in it nearest the source - with a scheme's arrows, "+" signs and words where the figure has
  * them, through the page's own call (store `placeRead`), in the turn's change set: lit till kept or discarded.
  */
 import { readRef } from "../../../../lib/chem/reference";
@@ -90,9 +90,13 @@ function movedBy(read: FigureResult, dx: number, dy: number): FigureResult {
   return { model: { ...read.model, atoms: read.model.atoms.map(by) }, ...(scheme ? { scheme } : {}) };
 }
 
+/** How far in from the frame's edge, and from what lies there, a figure read is put where it cannot go beside its source: a bond. */
+const ROOM_MARGIN = NOMINAL_BOND_LENGTH;
+
 /**
  * Where a figure read goes: beside what it was read from, as the person's goes (utils/figures `placedBeside`), where that lies inside
- * the frame; else the first room in the frame, row by row from its corner, clear of what lies there; else none.
+ * the frame; else the clear room in the frame nearest what it was read from, a bond in from the frame's edge and from what lies
+ * there - never across the frame's edge; else none.
  */
 function placedIn(read: FigureResult, region: Box, frame: Box, taken: readonly Box[], style: ReturnType<typeof styleOf>): FigureResult | null {
   const beside = placedBeside(read, region, taken, style);
@@ -101,14 +105,19 @@ function placedIn(read: FigureResult, region: Box, frame: Box, taken: readonly B
   if (within(there, frame)) return beside;
   const w = there.x1 - there.x0;
   const h = there.y1 - there.y0;
-  const step = NOMINAL_BOND_LENGTH;
-  for (let y1 = frame.y1; y1 - h >= frame.y0; y1 -= step) {
-    for (let x0 = frame.x0; x0 + w <= frame.x1; x0 += step) {
-      const here = { x0, x1: x0 + w, y0: y1 - h, y1 };
-      if (!taken.some((t) => overlaps(here, t))) return movedBy(beside, x0 - there.x0, y1 - there.y1);
+  const m = ROOM_MARGIN;
+  const step = 0.5 * NOMINAL_BOND_LENGTH;
+  const mid = { x: (region.x0 + region.x1) / 2, y: (region.y0 + region.y1) / 2 };
+  let best: { x0: number; y0: number; d: number } | null = null;
+  for (let y0 = frame.y0 + m; y0 + h <= frame.y1 - m; y0 += step) {
+    for (let x0 = frame.x0 + m; x0 + w <= frame.x1 - m; x0 += step) {
+      const near = { x0: x0 - m, x1: x0 + w + m, y0: y0 - m, y1: y0 + h + m };
+      if (taken.some((t) => overlaps(near, t))) continue;
+      const d = Math.hypot(x0 + w / 2 - mid.x, y0 + h / 2 - mid.y);
+      if (!best || d < best.d) best = { x0, y0, d };
     }
   }
-  return null;
+  return best && movedBy(beside, best.x0 - there.x0, best.y0 - there.y0);
 }
 
 export type FigurePlan = { model: Model; scheme?: ImportedScheme; left?: string };
