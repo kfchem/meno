@@ -578,7 +578,12 @@ person's click: no tool picks one, and `ask` only asks.
 Given only where the person has let the conversation propose changes
 (`conversation/change`):
 
-- `put` a structure, `{"what": "structure", "smiles": "CCO"}`, draws a SMILES by Meno's own reader and layout engine
+- `put` a structure, `{"what": "structure", "smiles": "CCO"}`, reads a SMILES by Meno's own reader and lays it
+  out as any structure placed is laid out - as Clean-up lays one out, every
+  group drawn out, its sugars as the page's style draws them (chairs, by
+  default): [`LAYOUT-2D.md`](LAYOUT-2D.md), *One door* - made off the
+  drawing's thread, the turn waiting for it as for any plan, and refused
+  where the page changed meanwhile;
   and puts it down after the scheme's last piece, on its line, where that
   lies wholly inside the frame; else clear of what is there (`clearSpot`);
   else - the frame full - nothing: it is refused, saying the frame has no
