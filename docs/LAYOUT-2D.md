@@ -458,7 +458,9 @@ they hang from.
   surface of more is seen through a face. A cage is drawn upright and
   seen from above - the higher on the page, the
   further back; a drawing that needs it the other way round has the cage
-  seen from its other side, never turned over or mirrored. The solid is
+  seen from its other side, never turned over or mirrored (only two cages
+  joined by one bond that would lie over each other are turned, about that
+  bond: below). The solid is
   found from the bonds (`cage.ts`): each atom's bonds at the angle its
   bonding gives - tetrahedral, 120 degrees with a double bond or beside
   one with a lone pair to share, straight through a triple bond, a small
@@ -581,6 +583,42 @@ they hang from.
   from too. A bond axial to any chair or boat of the solid is drawn along
   that ring's upright as laid - straight up or down where the ring stands
   as the template does - up or down as the solid has it.
+- **Two cages joined by one bond** (`joinedCages.ts`), or a cage and
+  another system drawn in perspective: each is set down as its view draws
+  it, upright and only moved, and the one hung from the other comes in
+  along the bond out that the other's view points. Its own bond out, as
+  its own view draws it, may point anywhere: [2]staffane's two
+  bicyclo[1.1.1]pentanes, alike and seen alike, point theirs the same way,
+  and the second lay over the first, the far bridgehead of one a fifth of
+  a bond from the near bridgehead of the other (the app would not draw
+  it). So where no pair of the two systems' views (a cage's ranks 0 to 2,
+  as it keeps them), each set down as drawn and hung on the other's bond
+  out whichever comes first, keeps every atom of each out of the other's
+  outline - the convex hull of its atoms as drawn - each view is tried
+  turned about the bond: in the page about its own atom of the bond until
+  its bond out lies along the bond, pointing at the other, the lighter
+  side first; and then, a whole solid only, turned half round about the
+  bond's line too - mirrored across it in the page and each atom as far in
+  front of the bond as it was behind, so that it is the same molecule
+  after a half turn and never its mirror image (a cage with rings laid
+  flat onto it, or one drawn by its forms, carries wedges, and is only
+  turned in the page). The first pair that keeps each out of the other's
+  outline is taken, views of the first rank before the next; the two are
+  drawn so in every frame, a mirrored one too, and not chosen among again.
+  No new view is made: each is one the cage already has. Bond by bond, a
+  system turned for one bond held as it is for the next ([3]staffane's
+  middle cage, its neighbours turned to it). [2]staffane is then two
+  cages end to end, the second turned half round in the page; so is its
+  3,3'-dicarboxylic acid, and 1,1'-bi(bicyclo[2.2.2]octane) is two
+  cages one above the other, the bond between them steep. Where some
+  pair of views keeps them apart as drawn, the choice among them is the
+  one by what hangs from them, as before:
+  1,1'-biadamantane, its cages one on the other, is drawn as it was. A
+  group on a cage, a ring spiro to one, and a cage hung on a ring drawn
+  flat - which is itself turned to the bond, as any flat ring is - are
+  not concerned. As with the choices made where finished drawings are
+  compared, the drawing is kept only where it is no worse than without
+  on anything a reader cannot miss, and better on one.
 - **A polyhedron**: a cage whose rings close on themselves, every bond in
   two faces (schlegel.ts `closedFaces`) - cubane, prismane,
   tetrahedrane, pentaprismane, dodecahedrane - is drawn from its own
@@ -2232,7 +2270,8 @@ its SMILES writes, by a mark of its own.
    foundation, once, for the sugar units and chains and, for each unit,
    whether its chair is known and which (*Sugars and nucleosides*).
 2. Lay each ring system out in its own frame, square on the lattice - or,
-   for a cage, in perspective and upright; a sugar unit drawn as a chair,
+   for a cage, in perspective and upright (two joined by a bond that would
+   lie over each other turned apart about it); a sugar unit drawn as a chair,
    as its chair, level; a ring bound face-on to a metal, with the metal,
    in perspective (section 7).
 3. Grow the structure out from the frame (section 3), or, with no ring,

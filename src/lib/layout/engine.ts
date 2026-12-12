@@ -46,6 +46,7 @@ import { affineFit, axialOut, flatCost, idealPolyhedron, keepsConfigurations, pr
 import { bridgedRings, cageCore, isCage, solidSized, WHOLE_SOLID_MOST_ATOMS } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { formFaults, formsView, planarRingIn, type FormFault, type FormsInfo } from "./cageForms";
+import { turnedApart, type JoinedSide, type Seen } from "./joinedCages";
 import { ringShape } from "./conformation";
 import { hydrogensWhereUnread, readStereo, sameConfiguration, wedgesForFlat, type DrawnAtom, type DrawnBond } from "./drawn";
 import { axisWedge, placeStereo, type Stereo, type Tetrahedral } from "./stereo";
@@ -144,6 +145,9 @@ export function layout2D(input: LayoutInput): Layout2D {
 
 /** Whether a bridged ring system may be drawn ring by ring in its forms (cageForms): off while a molecule is laid out again without. */
 const byForms = { on: true };
+
+/** Whether two systems drawn in perspective and joined by a bond are turned apart where they lie over each other (joinedCages): off only for tests that compare. */
+const turningApart = { on: true };
 
 /** The drawings with a ring system drawn by its forms in them: each such system's atoms, and what its drawing says. */
 const drawnByForms = new WeakMap<Layout2D, readonly { atoms: readonly number[]; rule: FormsInfo }[]>();
@@ -316,6 +320,24 @@ export function layout2DWithoutForms(input: LayoutInput): Layout2D {
   }
 }
 
+/**
+ * `input` laid out as `layout2D` lays it out with two systems drawn in perspective and joined by a bond never turned apart
+ * (joinedCages) - the drawing it had before - nothing kept from earlier layouts and nothing kept for later: for tests that compare the two.
+ */
+export function layout2DWithoutTurningApart(input: LayoutInput): Layout2D {
+  const kept = [new Map(laidOutAsGiven), new Map(laidOutBefore)] as const;
+  turningApart.on = false;
+  forgetLaidOut();
+  try {
+    return layout2D(input);
+  } finally {
+    turningApart.on = true;
+    forgetLaidOut();
+    kept[0].forEach((v, k) => laidOutAsGiven.set(k, v));
+    kept[1].forEach((v, k) => laidOutBefore.set(k, v));
+  }
+}
+
 /** Forget the molecules `layout2D` keeps laid out (for tests that lay the same molecule out in several orders). */
 export function forgetLaidOut(): void {
   laidOutAsGiven.clear();
@@ -340,9 +362,11 @@ function bestFirst(mol: Molecule, piece: readonly number[]): (p: { pos: Grown; s
 
 /**
  * Whether the choices made where finished drawings are compared go by what
- * a drawing misstates and its faults first (`flawsIn`), and a macrocycle
- * bridged across small rings is offered drawn from them (`fromSmallRings`)
- * - and whether either took part in the drawing being made.
+ * a drawing misstates and its faults first (`flawsIn`), a macrocycle
+ * bridged across small rings is offered drawn from them (`fromSmallRings`),
+ * and two systems drawn in perspective and joined by a bond are turned
+ * apart where they lie over each other (`turnedApart`) - and whether any
+ * took part in the drawing being made.
  */
 const rules = { on: true, engaged: false };
 
@@ -656,6 +680,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // a cage seen from each of its best few sides, chosen among as a
   // macrocycle's shapes are, by what hangs from it (quinine's quinuclidine)
   const cageViews = new Map<number, CageView[]>();
+  // (each system drawn in perspective, as it was laid out: its views, for two joined by a bond to be turned apart)
+  const inPerspective = new Map<number, SystemLayout>();
   // (the systems drawn flat that a solid would do for too, and those that
   // could be drawn as one whole solid instead)
   const solidToo: number[] = [];
@@ -748,11 +774,65 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
     if (laid.solid || laid.solidAtoms) {
       upright.add(i);
+      inPerspective.set(i, laid);
       for (const a of laid.solidAtoms ?? sys.atoms) solid[a] = true;
       if (laid.other && !redo.alone.has(i)) others.set(i, laid.other);
       if (laid.views && laid.views.length > 1) cageViews.set(i, laid.views);
     }
   });
+  // Two systems drawn in perspective joined by one bond, a cage one of them at least, where no pair of their views as drawn keeps
+  // each out of the other's outline - [2]staffane's two bicyclo[1.1.1]pentanes, alike and seen alike, the second hung over the
+  // first: each turned about the bond till its own atoms lie on its own side, the first pair of views that keeps them apart taken
+  // (`turnedApart`, joinedCages.ts), and those two drawn so in every frame, not chosen among again. Bond by bond in the order of the
+  // atoms, which is the molecule's own (`layout2D`); a system turned for one bond is held as it is for the next ([3]staffane's middle
+  // cage, its two neighbours turned to it).
+  if (rules.on && turningApart.on) {
+    const held = new Set<number>();
+    for (const { a, b } of mol.bonds) {
+      const [s, t] = [mol.systemOf[a], mol.systemOf[b]];
+      const [ls, lt] = [inPerspective.get(s), inPerspective.get(t)];
+      if (s === t || !ls || !lt || !(drawnAsCage(mol, mol.systems[s]) || drawnAsCage(mol, mol.systems[t]))) continue;
+      const seenNow = (i: number): Seen => {
+        const atoms = mol.systems[i].atoms;
+        return {
+          pos: local.get(i)!,
+          hints: new Map(atoms.flatMap((v) => (hints.has(v) ? [[v, hints.get(v)!] as const] : []))),
+          depth: new Map(atoms.flatMap((v) => (depth[v] != null ? [[v, depth[v]!] as const] : []))),
+        };
+      };
+      const sideOf = (i: number, at: number, to: number, laid: SystemLayout): JoinedSide => {
+        const views = laid.views ?? [{ pos: laid.pos, hints: laid.hints ?? new Map(), depth: laid.depth ?? new Map(), cost: 0, rule: laid.rule }];
+        return {
+          at,
+          views: held.has(i) ? [seenNow(i)] : views,
+          turns: !held.has(i),
+          // (turned half round only a whole solid: a ring laid flat onto a cage, or one drawn by its forms, carries wedges)
+          halfTurns: !held.has(i) && !!laid.solid && !laid.solidAtoms && !laid.rule && !views.some((v) => v.rule),
+          weight: sideAtoms(mol, to, at).length,
+        };
+      };
+      const turned = turnedApart(sideOf(s, a, b, ls), sideOf(t, b, a, lt));
+      if (!turned) continue;
+      for (const [i, pick] of [
+        [s, turned.one],
+        [t, turned.two],
+      ] as const) {
+        const { rule } = cageViews.get(i)?.[pick.view] ?? inPerspective.get(i)!;
+        // (its view's own exits and the rest, where it has several, then its places as turned)
+        if (!held.has(i) && cageViews.has(i)) setVariant(i, pick.view);
+        const view: CageView = { pos: new Map(pick.seen.pos), hints: new Map(), depth: new Map(pick.seen.depth), cost: 0, ...(rule ? { rule } : {}) };
+        pick.seen.hints.forEach((m, v) => view.hints.set(v, new Map(m)));
+        local.set(i, view.pos);
+        view.depth.forEach((d, v) => (depth[v] = d));
+        view.hints.forEach((m, v) => (hints.set(v, m), hintsM.set(v, m)));
+        // (the same in a mirrored frame - no other side of its own - and no other view to choose)
+        others.delete(i);
+        cageViews.set(i, [view]);
+        held.add(i);
+      }
+      rules.engaged = true;
+    }
+  }
   // what is measured as drawn in perspective: a cage, and a ring bound
   // face-on (foreshortened, not misshapen)
   const faceOn = new Set([
