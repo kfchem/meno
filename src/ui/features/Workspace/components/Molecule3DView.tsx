@@ -75,6 +75,13 @@ let slots = 0;
 const OUTLINE_PX = [0, 1.6, 2.6];
 const OUTLINE_BLUE = [0, 0.32, 0.6];
 const SELECTED_PX = 5;
+/**
+ * How much of it is seen while a conversation made it and its changes wait to be kept or discarded (`waiting`): faint, as what waits
+ * is - outlined as what is selected is, the one look for what is picked (docs/LOOK.md, *Highlights*).
+ */
+const WAITING_SEEN = 0.5;
+/** How quickly it goes over to faint, or back - kept or discarded: eased, never in a jump (seconds). */
+const WAITING_TAU = 0.12;
 const SELECTED_BLUE = 0.27;
 /** A chosen atom's ring, or a chosen bond's sleeve: how wide, in pixels, and how much of the highlight it takes. */
 const CHOSEN_PX = 3.2;
@@ -209,6 +216,8 @@ export type Molecule3DViewProps = {
   /** How lit its outline is: 0 not at all, 1 hovered or turning, 2 moving. */
   lit: number;
   selected: boolean;
+  /** A conversation made it, and its changes wait to be kept or discarded (docs/CONVERSATIONS.md, *3D structures and figures read*): faint, and outlined as what is selected is, till then. */
+  waiting?: boolean;
   /** Its atoms chosen, by index; and its bonds. */
   chosen: number[];
   chosenBonds: number[];
@@ -551,6 +560,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
   const risen = useRef(props.rising ? 0 : 1);
   const level = useRef(0);
   const selLevel = useRef(0);
+  // (how much of it is seen, as a conversation's change waiting or not: WAITING_SEEN)
+  const seenWaiting = useRef(props.waiting ? WAITING_SEEN : 1);
   const shown = useRef<THREE.Vector3 | null>(null);
   // measurements on their way in or out: how far in, and the last drawn of one gone
   const measureLevels = useRef(new Map<number, { v: number; m: Measure3D }>());
@@ -765,7 +776,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     return () => window.clearTimeout(t);
   }, [cardShown, card, invalidate]);
 
-  useEffect(() => invalidate(), [lit, selected, look, frame, turn, props.atomNumbers, invalidate]);
+  useEffect(() => invalidate(), [lit, selected, props.waiting, look, frame, turn, props.atomNumbers, invalidate]);
 
   // (before the labels' Html places them, so that they are placed where the
   // atoms are drawn this frame, not the one before: FRAME_ORDER)
@@ -987,6 +998,11 @@ function Molecule3DView(props: Molecule3DViewProps) {
         return;
       }
     }
+    // (a conversation's, waiting to be kept or discarded: faint till then, eased over to it and back)
+    const seenNext = follow(seenWaiting.current, props.waiting ? WAITING_SEEN : 1, step, WAITING_TAU);
+    if (seenNext !== seenWaiting.current) moving = true;
+    seenWaiting.current = seenNext;
+    seenBy *= seenWaiting.current;
     if (atomsMat.current.opacity !== seenBy) {
       atomsMat.current.opacity = seenBy;
       if (bondsMat.current) bondsMat.current.opacity = seenBy;
@@ -1150,7 +1166,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
     // the outline's light, and the selection's
     const towards = Math.max(0, Math.min(2, lit));
     const nextLevel = follow(level.current, towards, step, OUTLINE_TAU);
-    const nextSel = follow(selLevel.current, selected ? 1 : 0, step, OUTLINE_TAU);
+    const nextSel = follow(selLevel.current, selected || props.waiting ? 1 : 0, step, OUTLINE_TAU);
     const relit = nextLevel !== level.current || nextSel !== selLevel.current;
     if (relit) moving = true;
     level.current = nextLevel;

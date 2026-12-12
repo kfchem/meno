@@ -19,7 +19,7 @@ export function discardedSaid(result: "dropped" | "running" | "since" | "none"):
 }
 
 /** A page as the turn's changes are told from: what of it they are counted in. */
-type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires">;
+type Page = Pick<WorkspaceDocument, "model" | "arrows" | "pluses" | "relations" | "captions" | "texts" | "steps" | "sets" | "wires"> & Partial<Pick<WorkspaceDocument, "molecules3d">>;
 
 /**
  * What a turn deleted, as it stood before: drawn faint where it was till its changes are kept or discarded (components/ConversationGone2D).
@@ -172,6 +172,7 @@ export function changesCounted(was: Page, now: Page): string {
     ...relationsBy(gone(now.relations, was.relations)),
     ...captionsBy(gone(now.captions, was.captions)),
     ...some(gone(now.texts, was.texts).length, "text", "texts"),
+    ...some(gone(now.molecules3d, was.molecules3d).length, "3D structure", "3D structures"),
   ];
   const added = [...some(newAtoms, "atom", "atoms"), ...some(newBonds, "bond", "bonds"), ...some(gone(now.steps, was.steps).length, "step", "steps"), ...some(gone(now.sets, was.sets).length, "set", "sets")];
   const stepsWas = new Map((was.steps ?? []).map((s) => [s.id, s]));

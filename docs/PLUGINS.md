@@ -77,6 +77,14 @@ Meno defines the roles and their contracts. A plugin says, in its
 manifest, which roles it fills. A new kind of role comes with Meno, and a
 new plugin for an existing role needs no change to Meno.
 
+A conversation on the page asks a role only as the person's own menu does:
+its *3D structure* asks the plugins for a structure in 3D and for
+stereoisomers, with the options chosen in Settings, and its *structure
+from a figure* asks the one chosen to read pictures only where asked again
+for it, as the person's offer is clicked (CONVERSATIONS.md, *3D structures
+and figures read*). The same requests, the same workers: a plugin cannot
+tell whose they are, and needs nothing new for them.
+
 ### Configurations
 
 Which stereoisomer each molecule in 3D is, read from its own geometry -
@@ -1162,8 +1170,8 @@ The same for every plugin and for Meno's own parts:
     list, its members' form in `items`, as `change`'s `ids` - perhaps with
     `enum`, `minimum`, `maximum`, `maxLength`, `minItems`, `maxItems` or
     `description`). `put`'s `what` and `change`'s `command` list every
-    command in an `enum`: `put` an arrow between atoms, an electron arrow
-    and words among them, `change`'s `number` and, in `set`, a colour, a
+    command in an `enum`: `put` an arrow between atoms, an electron arrow,
+    words, a 3D structure and a structure from a figure among them, `change`'s `number` and, in `set`, a colour, a
     highlight, an arrow's `kind`, `heads`, `head`, `line` and `dash`, and
     words' `text`, each with the words its menu offers as its `enum`. The plugin passes `takes` on to its service as the
     tool's input form where the service takes one; one that does not still

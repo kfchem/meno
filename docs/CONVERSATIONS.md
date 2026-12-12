@@ -181,7 +181,7 @@ or drawing rule of its own.
 | `search` | read | - |
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
-| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `arrow between atoms`, `electron arrow`, `words` |
+| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure` |
 | `change` | propose | `set`, `delete`, `move`, `turn`, `rewrite`, `number` |
 
 A thing only the person does is refused as that - *Running is the person's
@@ -224,6 +224,7 @@ model could ask the person instead.
 - Rewrite a structure in place (`change`'s `rewrite`): its mapped SMILES, edited, made the structure in one step - a group swapped, a ring added, a centre inverted - every atom mapped kept by its name and in its place, every configuration the SMILES states drawn as it states it (*To rewrite a structure*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
+- Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
@@ -307,6 +308,9 @@ that on.
 In stage 1, running is no right a conversation can have. A right to run,
 given by the person for one conversation, is a question for stage 2: not
 ruled out, and not built now.
+Making a structure in 3D and reading a figure are not running: they draw,
+as the person's own menu draws, and come under *may propose changes*. A
+workflow step's *Run* stays the person's.
 
 ## Limits
 
@@ -377,7 +381,8 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - a key typed is in the keychain and in no file Meno writes: the workspace, the logs and the settings file are searched for it; nor is it, or a token, in the arguments or environment of the bridge or of any worker;
   - with no model or outside-entrance plugin added, nothing is sent and nothing listens, and the card says why;
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
-  - a turn that reaches its limit stops and says so.
+  - a turn that reaches its limit stops and says so;
+  - a structure in 3D and a figure read (`conversation/made3d.test.ts`, the plugins stood in for): ethanol in the frame made in 3D waits faint, *Keep* keeps it and one undo then takes it away, *Discard* leaves the page as it was; the card's line says *Making the 3D structure…* while it is made, and *Stop* puts nothing down; butan-2-ol drawn without a wedge is asked about first, then made as both; a structure outside the frame, a picture outside it and a PDF outside it are each refused in words, and no plugin is asked; a picture and a PDF's region in the frame each give a structure waiting as a change set; a conversation cannot reach a step's *Run*.
 
 ## Stage 1, as pull requests
 
@@ -896,6 +901,69 @@ the person says what it means. Asked to number the compounds, then to
 colour the nitrogen blue, it numbers the scheme 1, 2, 3 under its
 structures and colours the one atom, each lit till kept.
 
+### 3D structures and figures read
+
+What a chemist makes of a drawing or a figure by the page's own menu, a
+conversation makes through the same calls, under *may propose changes*
+(`conversation/made3d`, `conversation/figure`): the same plugins, asked the
+same way, on this computer (`conversation/programs`). No program of its
+own is started, and nothing goes out.
+
+- **A structure in 3D**, `{"what": "3D structure", "of": "structure:12"}`:
+  a structure in scope made as its *3D structure* makes it
+  (`chem/asked3d`) - the plugin chosen for structures in 3D with its
+  options from Settings, as many conformers as the molecule needs within
+  Settings' window. Where the drawing leaves its stereo open the model is
+  asked first, as the person's card asks: the refusal says how many it
+  could be, and the call is made again with `"stereoisomers": "one"` or
+  `"all"`, each stereoisomer then a molecule of its own. Put down in a row
+  beside the drawing, rising out of it, inside the frame and clear of what
+  lies there; where no row fits, nothing is put down and it says so.
+  - While it is made - a large one's minutes - the card's line says what
+    the person's says: *Making the 3D structure…*. *Stop* ends the search,
+    and nothing is put down.
+  - Its search is made whole before it is put down: none goes on on the
+    page after, as the person's may, so that what waits for *Keep* is what
+    is kept.
+  - Waiting, each molecule is drawn faint and outlined; *Keep* lets it be
+    drawn as any other, *Discard* takes it away, and one undo after *Keep*
+    does the same. Its answer names each molecule and how many conformers
+    it holds.
+  - A search that fails says why, in the plugin's words, as the person's
+    does: *No 3D structure could be made: ...*.
+- **A structure from a figure**, `{"what": "structure from a figure",
+  "from": "picture:2"}`, or a region of a PDF's page as `read` gives a
+  compound's figure (`"from": "pdf:<SHA-256>/4/72,310,240,420"`): read as
+  *Read as structure* reads it, by Meno's own reader - a picture cut out of
+  a PDF on the page from its box there. Where Meno reads nothing and a
+  plugin is chosen to read pictures, the refusal names it, and the call is
+  made again with `"by": "plugin"` - as the person clicks the offer to read
+  with it. Put beside the PDF or the picture, as the person's is, where that
+  lies inside the frame; else in the clear room in it nearest the PDF or
+  the picture, a bond in from the frame's edge and from what lies there -
+  never across the frame's edge; with a scheme's arrows, "+" signs and words where the figure has
+  them. While it reads, the card says *Reading the picture…* or *Reading
+  the figure…*. Its atoms, bonds, arrows and words are lit till kept or
+  discarded; its answer names its structures. A figure is read in the app
+  only: in a browser it says so, as the person's does.
+- **Outside the frame**, a structure, picture or PDF is *There is no such
+  object*, and no plugin is asked anything. A film is not read.
+- **Never a step's *Run*.** Neither starts a workflow step or a job. Asked
+  to run one, a conversation is told *Running is the person's click: ask
+  them to run it*, and the step is as it was.
+- Where the page changes anywhere while a search goes on, the command is
+  refused as changed since, as every command that waits is: asked again,
+  it searches again.
+
+How it is used: the chemist asks, in a frame round butan-2-ol drawn
+without a wedge, for it in 3D. The card says *Making the 3D structure…*,
+then the conversation asks which of the two to make; told both, it makes
+them, and two molecules rise beside the drawing, faint and outlined, the
+card saying *Put down 2 3D structures, as one undo step*. *Keep*, and they
+are drawn as any other. Asked for the compound in the figure on a PDF's
+fourth page, it reads the region `read` gave, and the structure is put
+beside the PDF, lit; *Discard* takes it away.
+
 ### Keep and Discard
 
 What a turn changed waits for the chemist, shown on the page and counted
@@ -904,7 +972,9 @@ on its card:
 - **Lit.** What a command changed or put - a bond and its atoms set anew, a
   structure put, moved, turned or rewritten, words, an arrow of any kind -
   is lit under the drawing in the selection's shade as it is made
-  (docs/LOOK.md, *Highlights*), eased in.
+  (docs/LOOK.md, *Highlights*), eased in. A molecule in 3D put is drawn
+  faint and outlined as a selected one is, eased in
+  (`components/Molecule3DView` `waiting`).
 - **Deleted, drawn faint.** What it deleted - atoms, bonds and their
   labels, reaction arrows, "+" signs, words, arrows between atoms - stays
   drawn where it stood, faint, eased from as it stood to faint as it goes

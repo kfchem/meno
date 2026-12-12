@@ -106,6 +106,8 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "put arrow between atoms": () => "Drew an arrow between atoms",
   "put electron arrow": (a) => (a.head === "fishhook" ? "Drew an electron arrow, a fishhook" : "Drew an electron arrow"),
   "put words": (a) => (textOf(a, "text") ? `Wrote words: ${textOf(a, "text")}` : "Wrote words"),
+  "put 3D structure": (a) => (a.stereoisomers === "all" ? "Made each stereoisomer of a structure in 3D" : "Made a structure in 3D"),
+  "put structure from a figure": (a) => (textOf(a, "from").startsWith("picture:") ? "Read a structure from a picture" : "Read a structure from a figure in a PDF"),
   "change set": setSaid,
   "change delete": (a) => (namesCounted(a.ids) ? `Deleted ${namesCounted(a.ids)}` : "Deleted things in the frame"),
   "change move": (a) => (namesCounted(a.ids ?? a.places) ? `Moved ${namesCounted(a.ids ?? a.places)}` : "Moved things in the frame"),

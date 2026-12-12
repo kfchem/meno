@@ -39,6 +39,7 @@ import { titled } from "../../../../lib/calc/sources";
 import { gridAbout, isoOf, type GridPlace } from "../../../../lib/calc/grids";
 import type { CalcInfo } from "../../../../lib/calc/output";
 import Molecule3DView, { type Split3D } from "./Molecule3DView";
+import { useConversationLit } from "./conversationLit";
 import { stereoShownOf } from "../document";
 import { viewBack, viewShowingCopy } from "../utils/copySeen";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -200,6 +201,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const frames = useEditor((s) => s.frames3d);
   const hovered = useEditor((s) => s.hovered3d);
   const sel3d = useEditor((s) => s.sel3d);
+  // (made by a conversation, its changes waiting: faint and outlined till kept or discarded)
+  const waiting = useConversationLit().molecules3d;
   const chosen = useEditor((s) => s.chosen3d);
   const hoveredMeasure = useEditor((s) => s.hoveredMeasure3d);
   const store = useEditorStore();
@@ -853,6 +856,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             turnOf={turnOf}
             lit={litOf(m.id)}
             selected={sel3d.has(m.id)}
+            waiting={waiting.has(m.id)}
             chosen={chosen?.id === m.id ? chosen.atoms : NONE}
             chosenBonds={chosen?.id === m.id ? chosen.bonds : NONE}
             holding={hold?.id === m.id ? hold : null}
