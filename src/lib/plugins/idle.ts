@@ -5,8 +5,9 @@
  * Each question asked holds the clock; the last one answered - or let go
  * of, or given up on - starts it again, as does each line the worker says.
  * Once the time is up, the worker's own process (lib/plugins/process) says
- * whether it was stopped; one kept - a job of its plugin waiting or running
- * - is looked at again after as long again.
+ * whether it was stopped; one kept - a job of its plugin waiting or running,
+ * or a listening of the outside entrance's open on it - is looked at again
+ * after as long again.
  */
 import type { Watch } from "../calc/client";
 
