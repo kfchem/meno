@@ -58,8 +58,15 @@ export type CardBlock =
   /** The changes waiting; `notes`, what is to be said of them in the attention colour - the steps they make run again, why Discard left them. */
   | { kind: "changes"; said?: string; notes?: string[] };
 
-/** What else the card says besides what was said: that the model is working, and that it changed the page, its changes waiting to be kept or discarded. */
-export type CardState = { running?: boolean; heard?: string; changed?: boolean; changes?: string; notes?: string[] };
+/**
+ * What else the card says besides what was said: that the model is working - or what a command it called is doing, waiting on a
+ * program (`working`, the table's words: "Making the 3D structure…") - and that it changed the page, its changes waiting to be kept or
+ * discarded.
+ */
+export type CardState = { running?: boolean; heard?: string; working?: string; changed?: boolean; changes?: string; notes?: string[] };
+
+/** What a card says while its turn runs: what a command is doing, where one waits on a program; else that it is talking. */
+export const runningSaid = (working?: string) => working || "Talking…";
 
 /** How much of a reply coming in a card shows, at most, in characters: its latest - the whole of it once it has come. */
 export const HEARD_SHOWN = 4000;
@@ -152,7 +159,7 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
   }
   // (a reply coming in: its words so far, as it will be laid once whole - then that it is working)
   if (state.running && state.heard) blocks.push(...replyBlocks(heardShown(state.heard)));
-  if (state.running) blocks.push({ kind: "note", text: "Talking…" });
+  if (state.running) blocks.push({ kind: "note", text: runningSaid(state.working) });
   if (state.changed) blocks.push({ kind: "changes", ...(state.changes ? { said: state.changes } : {}), ...(state.notes?.length ? { notes: state.notes } : {}) });
   return blocks;
 }

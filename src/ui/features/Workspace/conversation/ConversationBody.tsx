@@ -4,7 +4,7 @@ import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import Switch from "../../../controls/Switch";
 import { useEditor } from "../store";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
-import { CHANGED_SAID } from "../pageGl/conversationCard";
+import { CHANGED_SAID, runningSaid } from "../pageGl/conversationCard";
 import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
@@ -109,7 +109,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
           <Switch on={!!c.wholePage} tone="attention" label="Sees the whole page" onChange={(on) => update(c.id, { wholePage: on })} />
         </label>
         <div className="text-gh-gray">
-          At most {LIMITS.replies} replies and {LIMITS.calls} tool calls for each message. It never runs anything: a step it adds runs when you run it.
+          At most {LIMITS.replies} replies and {LIMITS.calls} tool calls for each message. It never runs a step: a step it adds runs when you run it.
         </div>
       </div>
       <div className="flex-1 min-h-0 overflow-auto px-4 py-3 flex flex-col gap-3" aria-live="polite">
@@ -125,7 +125,11 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
             ))}
           </div>
         )}
-        {running && <div className="text-xs text-gh-gray meno-fade-in">Talking…</div>}
+        {running && (
+          <div key={talking?.working ?? ""} className="text-xs text-gh-gray meno-fade-in">
+            {runningSaid(talking?.working)}
+          </div>
+        )}
         <div ref={end} />
       </div>
       {talking?.changed && (

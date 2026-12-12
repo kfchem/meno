@@ -41,6 +41,8 @@ import {
 } from "./marks";
 import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove, planTurn, type DeletePlan, type MovePlan, type TurnPlan } from "./deleteMoveTurn";
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
+import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
+import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
@@ -68,6 +70,10 @@ export type Context = {
   look?: Look;
   /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
   selected?: () => Selected;
+  /** The turn's end - the person's Stop: what a command that waits on a program lets it go by, as the person's Stop lets theirs go. */
+  signal?: AbortSignal;
+  /** What lies on the page, each by its box as the page measures it (utils/freePlace `pageBoxes`): what a thing put down keeps clear of. */
+  boxes?: () => { x0: number; y0: number; x1: number; y1: number }[];
 };
 
 /** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
@@ -84,6 +90,8 @@ type Common = {
   /** A call that works with one argument, by the argument: what a refusal about that argument ends with, where it is not `example`'s. */
   examples?: Readonly<Record<string, string>>;
   said: (args: Args) => string;
+  /** What the card says while its plan waits on a program - "Making the 3D structure…" - in the words the person's own action says it with. */
+  working?: (args: Args) => string;
 };
 
 /** A command that reads: its plan is its answer, and it changes nothing. `offered`: whether it is given to a conversation whose model is given pictures or not. */
@@ -320,6 +328,47 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planWords(c.page(), c.scope(), args),
     make: (c, p) => makeWords(c.page, c.calls, p),
     said: SAID["put words"],
+  }),
+  changing<Made3DPlan>({
+    tool: "put",
+    command: "3D structure",
+    right: "propose",
+    takes: object({ what: one("3D structure"), of: NAME, stereoisomers: { type: "string", enum: ["one", "all"] } }, ["what", "of"]),
+    does: [
+      '"3D structure": a structure in scope made in 3D, as the person\'s 3D structure makes one, {"what": "3D structure", "of": "structure:12"} - its conformers as Settings has them,',
+      'put down beside it. It takes a while: a large one minutes. Where the drawing leaves its stereo open, say which to make: "stereoisomers" "one", or "all", each its own molecule.',
+      "Gives each molecule's name (molecule:3) and how many conformers it holds.",
+    ].join(" "),
+    example: MADE3D_EXAMPLE,
+    examples: { stereoisomers: ONE_EXAMPLE },
+    working: () => MAKING_3D,
+    plan: (c, args) => plan3d(c.page(), c.scope(), args, c.signal ?? new AbortController().signal, c.boxes),
+    make: (c, p) => make3dPut(c.calls, p),
+    said: SAID["put 3D structure"],
+  }),
+  changing<FigurePlan>({
+    tool: "put",
+    command: "structure from a figure",
+    right: "propose",
+    takes: object(
+      {
+        what: one("structure from a figure"),
+        from: text(200, "A picture as list names it (picture:2), or a region of a PDF's page as read gives a compound's figure (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>)"),
+        by: one("plugin"),
+      },
+      ["what", "from"],
+    ),
+    does: [
+      '"structure from a figure": a structure read out of a figure in scope, as the person\'s Read as structure reads one, {"what": "structure from a figure", "from": "picture:2"} -',
+      '"from" a picture, or a region of a PDF\'s page where read gives a compound\'s figure. Put down beside it, with the arrows, "+" signs and words of a scheme where it has them.',
+      'Where Meno reads none and a plugin reads pictures, it says so: "by" "plugin" reads it with that plugin. Gives the names of the structures read.',
+    ].join(" "),
+    example: FIGURE_EXAMPLE,
+    examples: { by: '{"what": "structure from a figure", "from": "picture:2", "by": "plugin"}', from: REGION_EXAMPLE },
+    working: figureWorking,
+    plan: (c, args) => planFigure(c.page(), c.scope(), args, c.boxes),
+    make: (c, p) => makeFigure(c.page, c.calls, p),
+    said: SAID["put structure from a figure"],
   }),
   changing<AnySetPlan>({
     tool: "change",

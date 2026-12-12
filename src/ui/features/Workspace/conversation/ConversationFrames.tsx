@@ -135,9 +135,10 @@ export default function ConversationFrames() {
     const heard = !coming || !was || now - was.at >= HEARD_LAID_MS ? coming : was.text;
     if (heard !== was?.text) heardLaid.current.set(c.id, { text: heard, at: now });
     const changes = changed ? talking[c.id]?.changes : undefined;
-    const key = `${running}|${changed}|${changes ?? ""}|${notes.join("\n")}|${width.toFixed(2)}|${heard.length}`;
+    const working = running ? talking[c.id]?.working : undefined;
+    const key = `${running}|${working ?? ""}|${changed}|${changes ?? ""}|${notes.join("\n")}|${width.toFixed(2)}|${heard.length}`;
     const had = laid.current.get(c.id);
-    if (!had || had.said !== c.said || had.key !== key) laid.current.set(c.id, { said: c.said, key, layout: cardLayout(cardBlocks(c.said, { running, heard, changed, changes, notes }), width) });
+    if (!had || had.said !== c.said || had.key !== key) laid.current.set(c.id, { said: c.said, key, layout: cardLayout(cardBlocks(c.said, { running, heard, working, changed, changes, notes }), width) });
   }
   // (a card's scroll: where it goes - the end, unless it was left scrolled up - and where it is, gliding there; its track, Earlier and Latest as present as they are wanted, eased)
   const scrolled = shownCards.map(({ it, c }) => {
