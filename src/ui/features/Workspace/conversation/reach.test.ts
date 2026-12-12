@@ -4,12 +4,17 @@
  * an atom outside, an arrow or "+" a move would carry - is refused, the page left as it was to the byte, in the same words each time;
  * one with nothing outside going along is made as before; a conversation of the whole page makes each of them.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { setConnectionMaker } from "./connections";
+import { useNotices } from "../../../notices";
+import { tried, triedNow } from "../../../tried";
+import { readHolding } from "./change";
+import { readsOf } from "./deleteMoveTurn";
+import { inScope } from "./scope";
 import { reachedPast } from "./reach";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
@@ -60,7 +65,7 @@ function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = f
   };
   // (the page, all of it but the conversations: to the byte)
   const bytes = () => JSON.stringify({ ...doc.getState(), conversations: undefined });
-  return { doc, change, bytes };
+  return { doc, store, change, bytes };
 }
 
 afterEach(() => setConnectionMaker(() => null));
@@ -201,5 +206,112 @@ describe("reachedPast", () => {
   it("is never past the whole page", () => {
     const d = base();
     expect(reachedPast(d, { ...d, captions: [], relations: [], slides: [] }, { page: true })).toBe(false);
+  });
+});
+
+describe("a change tried on a copy of the page", () => {
+  /** Words tied to ethanol's middle carbon, just below the frame: what a label written on that carbon moves on with its structure's box. */
+  const WORDS_BELOW = { captions: [{ id: 1, x: 12, y: 45, text: "crude", of: { atom: 2 } }], nextCaptionId: 2 };
+  /** The same words, inside the frame. */
+  const WORDS_IN = { captions: [{ id: 1, x: 12, y: 20, text: "crude", of: { atom: 2 } }], nextCaptionId: 2 };
+  /** CH3 written on a carbon whose bonds leave it two H's: drawn CH2, and a notice says so. */
+  const CH3 = { command: "set", id: "atom:2", label: "CH3" };
+  const shown = () => useNotices.getState().notices.map((n) => n.id);
+
+  /**
+   * What a trial could reach outside its copy, watched while it runs (`triedNow`): a timer, a request, the console - and,
+   * once it is let go of, a listener left on the copy it was made on. A window or a document it could hear from is none here: the
+   * tests run with neither, so that one added would fail the change.
+   */
+  function watched(p: ReturnType<typeof page>) {
+    const during: string[] = [];
+    const g = globalThis as unknown as Record<string, (...a: unknown[]) => unknown>;
+    for (const name of ["setTimeout", "setInterval", "queueMicrotask", "fetch"]) {
+      const was = g[name].bind(globalThis);
+      vi.spyOn(g, name).mockImplementation((...a: unknown[]) => {
+        if (triedNow()) during.push(name);
+        return was(...a);
+      });
+    }
+    const out = console as unknown as Record<string, (...a: unknown[]) => void>;
+    for (const name of ["log", "info", "warn", "error", "debug"]) {
+      const was = out[name].bind(console);
+      vi.spyOn(out, name).mockImplementation((...a: unknown[]) => {
+        if (triedNow()) during.push(`console.${name}`);
+        was(...a);
+      });
+    }
+    const copies = { made: 0, listening: 0 };
+    const fork = p.doc.fork.bind(p.doc);
+    vi.spyOn(p.doc, "fork").mockImplementation(() => {
+      const copy = fork();
+      copies.made++;
+      const subscribe = copy.subscribe.bind(copy);
+      copy.subscribe = (l) => {
+        copies.listening++;
+        const off = subscribe(l);
+        return () => {
+          copies.listening--;
+          off();
+        };
+      };
+      return copy;
+    });
+    return { during, copies };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const id of shown()) useNotices.getState().dismiss(id);
+  });
+
+  it("refused, shows no notice, leaves the history, the saved state and the selection as they were", async () => {
+    expect(typeof window).toBe("undefined");
+    expect(typeof document).toBe("undefined");
+    const p = page(ethanolAt(10, 10), WORDS_BELOW);
+    const history = p.doc.history();
+    const sel = p.store.getState().sel;
+    await refused(p, CH3);
+    expect(shown()).toEqual([]);
+    expect(p.doc.history()).toEqual(history);
+    expect(p.store.getState().sel).toBe(sel);
+  });
+
+  it("made, its notice is shown once, by the making, and it is one step to undo", async () => {
+    const p = page(ethanolAt(10, 10), WORDS_IN);
+    const history = p.doc.history();
+    expect((await p.change(CH3)).ok).toBe(true);
+    expect(shown()).toEqual(["carbon-written-hydrogens"]);
+    expect(p.doc.history().undoDepth).toBe(history.undoDepth + 1);
+  });
+
+  it("made or refused, sets no timer, asks nothing of the network, writes nothing to the console, and leaves no listener on its copy", async () => {
+    const tried = [
+      [page(ethanolAt(10, 10), WORDS_BELOW), CH3],
+      [page(ethanolAt(10, 10), WORDS_IN), CH3],
+      [page(ethanolAt(10, 10), wordsOutside(2)), { command: "move", ids: ["structure:1"], by: { x: 5, y: -2 } }],
+      [page(ethanolAt(10, 10), WORDS_IN), { command: "move", ids: ["structure:1"], by: { x: 5, y: 0 } }],
+      [page(withOutsideAtom(), LINK_OUT), { command: "delete", ids: ["atom:3"] }],
+      [page(ethanolAt(10, 10)), { command: "turn", id: "structure:1", over: "left to right" }],
+      [page(withOutsideAtom(), LINK_OUT), { command: "rewrite", id: "structure:1", smiles: "[CH3:1][CH3:2]" }],
+    ] as const;
+    const oks: boolean[] = [];
+    for (const [p, args] of tried) {
+      const w = watched(p);
+      oks.push((await p.change(args)).ok);
+      expect(w.during).toEqual([]);
+      expect(w.copies).toEqual({ made: 1, listening: 0 });
+      vi.restoreAllMocks();
+    }
+    expect(oks).toEqual([false, true, false, true, false, true, false]);
+  });
+
+  it("only tried, works out nothing of its answer: the structure it changed is read as nothing, and read again once made", () => {
+    const d: WorkspaceDocument = { ...createWorkspaceDocument().getState(), model: ethanolAt(10, 10) };
+    const s = inScope(d, { frame: FRAME });
+    expect(tried(() => readsOf(d, s, [1, 2, 3]))).toEqual({ atoms: [], bonds: [], relations: [] });
+    expect(tried(() => readHolding(d, { frame: FRAME }, 1))).toBeNull();
+    expect((readsOf(d, s, [1, 2, 3])?.atoms ?? []).map((a) => a.ref)).toEqual(["atom:1", "atom:2", "atom:3"]);
+    expect(readHolding(d, { frame: FRAME }, 1)!.ref).toBe("structure:1");
   });
 });

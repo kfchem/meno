@@ -7,6 +7,7 @@
  */
 import { create } from "zustand";
 import { usePresentingWindow } from "./presenting";
+import { triedNow } from "./tried";
 
 /** How long a notice stays, unless it is dismissed. */
 const NOTICE_MS = 9000;
@@ -24,6 +25,8 @@ const held: Notice[] = [];
 export const useNotices = create<Notices>((set, get) => ({
   notices: [],
   show: (n) => {
+    // (asked for while something is only tried: not shown, not held, no while begun - ./tried)
+    if (triedNow()) return;
     if (usePresentingWindow.getState().on) {
       held.splice(0, held.length, ...held.filter((x) => x.id !== n.id), n);
       return;

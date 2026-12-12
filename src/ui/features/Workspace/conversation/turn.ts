@@ -115,9 +115,10 @@ const refused = (why: string): Answer => ({ ok: false, answer: why, gave: [] });
 
 /**
  * A copy of the page a change is tried on before it is made (conversation/reach): the page as it is, made as it was made, with calls
- * of its own - the page's own calls, on the copy. Nothing done to it reaches the page; `done` lets it go once tried.
+ * of its own - the page's own calls, on the copy. Nothing done to it reaches the page, its history or anything seen: the making is
+ * `run` only tried (../../../tried) - nothing it would say shown, nothing of its answer worked out; `done` lets the copy go.
  */
-export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; done: () => void };
+export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; run: <T>(make: () => T) => T; done: () => void };
 
 /**
  * A tool called, as the table has it (conversation/table), and as the conversation's rights and scope allow: its right checked, its
@@ -166,7 +167,7 @@ async function answer(
   if (tryOn && "frame" in scope) {
     const trial = tryOn();
     try {
-      e.make({ ...c, page: trial.page, calls: trial.calls }, planned.plan);
+      trial.run(() => e.make({ ...c, page: trial.page, calls: trial.calls }, planned.plan));
       if (reachedPast(c.page(), trial.page(), scope)) return refused(OUTSIDE_TOO);
     } finally {
       trial.done();

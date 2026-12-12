@@ -25,6 +25,7 @@ import { inside } from "../workflow/entries";
 import { readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
 import { inScope, placingFrameOf, SEEN_KINDS, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { NO_SUCH, RELATION_KIND, structureRead } from "./tools";
+import { triedNow } from "../../../tried";
 
 type Pt = { x: number; y: number };
 
@@ -57,8 +58,13 @@ export function seenRelations(page: WorkspaceDocument, s: InScope): Map<number, 
   );
 }
 
+/** What is read of a change only tried: nothing. */
+const NOTHING_READ: ReadNow = { atoms: [], bonds: [], relations: [] };
+
 /** The structures of scope `s` holding any of `atoms`, read as `read` gives each, put together: what `readsOtherwise` compares. */
 export function readsOf(page: WorkspaceDocument, s: InScope, atoms: Iterable<number>): ReadNow {
+  // (a change only tried reads nothing: its answer is let go of with the copy it was made on - ../../../tried)
+  if (triedNow()) return NOTHING_READ;
   const ids = new Set<number>();
   for (const a of atoms) {
     const id = structureHolding(s, a);
@@ -216,7 +222,7 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const { removed, retied, relationsGone } = wentWith(before, after, s0, s1, p);
   // (each structure left of those it took from, by its name now - and what it was named, where that differs)
   const leftIds = new Set(touchedAtoms.filter((a) => atomsNow.has(a)).flatMap((a) => (structureHolding(s1, a) !== undefined ? [structureHolding(s1, a)!] : [])));
-  const left = [...leftIds].map((id) => {
+  const left = (triedNow() ? [] : [...leftIds]).map((id) => {
     const r = structureRead(after, id, s1.structureAtoms.get(id)!);
     const was = [...touched].find((t) => s0.structureAtoms.get(t)!.some((a) => s1.structureAtoms.get(id)!.includes(a)));
     return { id: r.ref, smiles: r.smiles, ...(was !== undefined && was !== id ? { was: refText({ structure: was }) } : {}) };
