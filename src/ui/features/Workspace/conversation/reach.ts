@@ -4,16 +4,32 @@
  * Each change it asks for is made first on a copy of the page, through the page's own calls (conversation/turn `Trial`), and the copy
  * compared with the page as it is: where anything outside its reach would be moved, stretched, changed or taken away - words tied to a
  * structure, an arrow drawn to an atom outside, an arrow or "+" a move would carry - nothing is made, and it is told so in plain words.
- * What a change puts down anew is its own. A conversation of the whole page reaches all of it.
+ * What a change puts down anew is its own. And all it moves, turns, makes or writes anew must end inside the frame, as a move's own
+ * room check holds it (`leftRoom`): else, too, nothing is made. A conversation of the whole page reaches all of it.
  */
 import type { WorkspaceDocument } from "../document";
+import type { WorkflowStep } from "../store/types";
+import { pdfRoom } from "../../../../lib/pdf/layout";
+import { arrowPoints } from "../../../../lib/chem/reactionScheme";
 import { relationAtoms } from "../../../../lib/chem/relation";
+import { styleOf } from "../../../../lib/chem/style";
+import { editorLayoutOptions } from "../layoutOptions";
+import { captionBox } from "../utils/extent";
 import { refPageOf } from "../utils/relations";
-import { seenRelations } from "./deleteMoveTurn";
+import { cornersOf } from "../utils/selection";
+import { sheetOfText } from "../utils/textSheets";
+import { inside } from "../workflow/entries";
+import { partsBounds } from "../workflow/parts";
+import { repeatBox } from "../workflow/repeat";
+import { roomOf, seenRelations } from "./deleteMoveTurn";
 import { inScope, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
+import { laidRelations } from "./tools";
 
 /** A refusal's words where something outside the frame would go with a change: said to the model, and shown to the person, whole. */
 export const OUTSIDE_TOO = "Something outside the frame is tied to this or drawn with it: nothing was changed. Ask the person to do it, or to bring that into the frame first.";
+
+/** A refusal's words where a change would take something it moves, turns or makes past the frame: said and shown whole, likewise. */
+export const PAST_THE_FRAME = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place inside it.";
 
 /** Whether two states of one thing are the same: the same object, or one made anew the same in every field. */
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
@@ -76,6 +92,89 @@ export function reachedPast(before: WorkspaceDocument, after: WorkspaceDocument,
     if (!same((before as Record<string, unknown>)[k], (after as Record<string, unknown>)[k])) return true;
   }
   return false;
+}
+
+type Pt = { x: number; y: number };
+const corners = (b: { x0: number; y0: number; x1: number; y1: number }): Pt[] => [
+  { x: b.x0, y: b.y0 },
+  { x: b.x1, y: b.y1 },
+];
+
+/** The things `after` holds that `before` holds not at all, or with other points by `pts` - each by its points as it is in `after`. */
+function placedAnew<T extends { id: number }>(before: readonly T[] | undefined, after: readonly T[] | undefined, pts: (x: T) => readonly Pt[]): Pt[] {
+  if (before === after) return [];
+  const was = new Map((before ?? []).map((x) => [x.id, x]));
+  const out: Pt[] = [];
+  for (const x of after ?? []) {
+    const w = was.get(x.id);
+    if (w && same(w, x)) continue;
+    const now = pts(x);
+    if (!w || !same(pts(w), now)) out.push(...now);
+  }
+  return out;
+}
+
+/**
+ * Whether going from `before` to `after` leaves anything it moves, turns, makes or writes anew even partly outside the room of the
+ * frame of `scope` - the frame, its card's room aside, by the test a move's and a turn's own room check makes (deleteMoveTurn
+ * `roomOf`): an atom by its middle, as there; a bond made, by its two atoms; a reaction arrow along all of it; a "+" by its middle;
+ * words by their box, as words put are kept to the frame (marks `planWords`); an arrow between atoms or an electron arrow along its
+ * curve; a text by its sheet; a set by its frame, a step by its card (a Repeat by its frame too); a picture by its corners, a PDF by
+ * its room, a molecule in 3D by its place. What a change sets where it is - a colour, a label, an order - and what it leaves where it
+ * was are not judged. Never, for the whole page.
+ */
+export function leftRoom(before: WorkspaceDocument, after: WorkspaceDocument, scope: Scope): boolean {
+  const room = roomOf(scope);
+  if (!room || before === after) return false;
+  const out = (pts: readonly Pt[]) => pts.some((p) => !inside(room, p));
+  const atomsNow = new Map(after.model.atoms.map((a) => [a.id, a]));
+  const atomsWere = new Map(before.model.atoms.map((a) => [a.id, a]));
+  if (before.model !== after.model) {
+    if (out(placedAnew(before.model.atoms, after.model.atoms, (a) => [{ x: a.x, y: a.y }]))) return true;
+    // (a bond made, or made between other atoms: by its two atoms where they are - one whose atoms moved is judged by them)
+    const bondsWere = new Map(before.model.bonds.map((b) => [b.id, b]));
+    for (const b of after.model.bonds) {
+      const w = bondsWere.get(b.id);
+      if (w && w.a === b.a && w.b === b.b) continue;
+      if (out([atomsNow.get(b.a), atomsNow.get(b.b)].filter((p) => !!p))) return true;
+    }
+  }
+  if (out(placedAnew(before.arrows, after.arrows, arrowPoints))) return true;
+  if (out(placedAnew(before.pluses, after.pluses, (p) => [{ x: p.x, y: p.y }]))) return true;
+  const opts = editorLayoutOptions(styleOf(after.style));
+  if (out(placedAnew(before.captions, after.captions, (c) => corners(captionBox(c, opts))))) return true;
+  if (relationsLeft(before, after, atomsWere, atomsNow, out)) return true;
+  if (out(placedAnew(before.texts, after.texts, (t) => (t.at && !t.of ? sheetCorners(t.at, sheetOfText(t)) : [])))) return true;
+  if (out(placedAnew(before.sets, after.sets, (s) => corners(s)))) return true;
+  if (out(placedAnew(before.steps, after.steps, stepCorners))) return true;
+  if (out(placedAnew(before.pictures, after.pictures, cornersOf))) return true;
+  if (out(placedAnew(before.pdfs, after.pdfs, (p) => corners(pdfRoom(p))))) return true;
+  return out(placedAnew(before.molecules3d, after.molecules3d, (m) => [m.at]));
+}
+
+/** A step's card by its corners - and a Repeat's frame, where it is one. */
+const stepCorners = (s: WorkflowStep): Pt[] => [...corners(partsBounds({ sets: [], steps: [s], wires: [] })!), ...(s.frame ? corners(repeatBox({ x: s.x, y: s.y, frame: s.frame })) : [])];
+
+/** A text's sheet, by its corners: its place is its top left. */
+const sheetCorners = (at: Pt, s: { w: number; h: number }): Pt[] => [at, { x: at.x + s.w, y: at.y - s.h }];
+
+/** Whether an arrow between atoms or an electron arrow made, or one whose ends or whose atoms moved, is laid even partly outside the room. */
+function relationsLeft(before: WorkspaceDocument, after: WorkspaceDocument, atomsWere: Map<number, Pt>, atomsNow: Map<number, Pt>, out: (pts: readonly Pt[]) => boolean): boolean {
+  if (!after.relations?.length || (before.relations === after.relations && before.model === after.model)) return false;
+  const was = new Map((before.relations ?? []).map((r) => [r.id, r]));
+  const at = refPageOf(after.model);
+  const moved = (id: number) => {
+    const w = atomsWere.get(id);
+    const n = atomsNow.get(id);
+    return !w || !n || w.x !== n.x || w.y !== n.y;
+  };
+  const judged = after.relations.filter((r) => {
+    const w = was.get(r.id);
+    return !w || !same(w.ends, r.ends) || (relationAtoms(r, at) ?? []).some(moved);
+  });
+  if (!judged.length) return false;
+  const laid = laidRelations(after);
+  return judged.some((r) => out(laid.get(r.id) ?? []));
 }
 
 /** Whether an arrow between atoms or an electron arrow not seen whole would change, go, or be stretched - an atom it ends on moved or gone. */

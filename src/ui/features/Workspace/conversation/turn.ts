@@ -16,7 +16,7 @@ import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
 import { CHANGED_SINCE, type Changed, type Lit, type PageCalls } from "./change";
 import { addSaid } from "./ops";
-import { OUTSIDE_TOO, reachedPast } from "./reach";
+import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
 import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall } from "./types";
@@ -124,7 +124,8 @@ export type Trial = { page: () => WorkspaceDocument; calls: PageCalls; run: <T>(
  * A tool called, as the table has it (conversation/table), and as the conversation's rights and scope allow: its right checked, its
  * arguments checked against its form, then its plan - which may wait - and, for a change, its making through the page's own calls,
  * at once, in the turn's change set (`act`), refused where the page changed while it was planned. In a frame, the change is made
- * first on a copy of the page (`tryOn`): where it would change anything outside the conversation's reach there, nothing is made.
+ * first on a copy of the page (`tryOn`): where it would change anything outside the conversation's reach there, or take anything it
+ * moves, turns or makes outside the frame, nothing is made.
  */
 async function answer(
   c: Context,
@@ -169,6 +170,8 @@ async function answer(
     try {
       trial.run(() => e.make({ ...c, page: trial.page, calls: trial.calls }, planned.plan));
       if (reachedPast(c.page(), trial.page(), scope)) return refused(OUTSIDE_TOO);
+      // (and nothing it moves, turns or makes ends even partly outside the frame, nor under its card: as a move's room check holds it)
+      if (leftRoom(c.page(), trial.page(), scope)) return refused(PAST_THE_FRAME);
     } finally {
       trial.done();
     }

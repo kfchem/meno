@@ -2,7 +2,8 @@
  * What a conversation in a frame changes reaches no further than the frame (conversation/reach; docs/CONVERSATIONS.md, *To delete,
  * move and turn*): a change that would move, stretch or take away anything outside it - words tied to a structure, an arrow drawn to
  * an atom outside, an arrow or "+" a move would carry - is refused, the page left as it was to the byte, in the same words each time;
- * one with nothing outside going along is made as before; a conversation of the whole page makes each of them.
+ * one with nothing outside going along is made as before; a conversation of the whole page makes each of them. And what a change
+ * moves, turns or makes ends inside the frame, as a move's own room check holds it: else it is refused likewise, in words of its own.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
@@ -14,8 +15,9 @@ import { useNotices } from "../../../notices";
 import { tried, triedNow } from "../../../tried";
 import { readHolding } from "./change";
 import { readsOf } from "./deleteMoveTurn";
-import { inScope } from "./scope";
-import { reachedPast } from "./reach";
+import { inScope, placingFrameOf } from "./scope";
+import { leftRoom, reachedPast } from "./reach";
+import { partsBounds } from "../workflow/parts";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 
@@ -49,6 +51,18 @@ const wordsOutside = (atom: number) => ({ captions: [{ id: 1, x: 12, y: -20, tex
 const ARROW = { arrows: [{ id: 1, x: -10.3, y: 10.45, angle: Math.PI / 2, length: 0.8 }], nextArrowId: 2 };
 const PLUS = { pluses: [{ id: 1, x: -10.3, y: 10.2 }], nextPlusId: 2 };
 
+/** The refusal where a change would take what it moves, turns or makes past the frame, word for word. */
+const PAST = "That would take something outside the frame: nothing was changed. Ask the person to make the frame larger, or choose a place inside it.";
+/** Where what a conversation moves may go: the frame, its card's room aside - x from -10 to 73.35, y from -10 to 40. */
+const ROOM = placingFrameOf(FRAME);
+/** For ethanol just inside the frame's left edge: a reaction arrow whose middle lies inside the frame, lying across its edge - carried, and so in reach. */
+const ACROSS = { arrows: [{ id: 1, x: -9.8, y: 10.2, angle: 0, length: 0.8 }], nextArrowId: 2 };
+/** For ethanol a little further in: a "+", or an arrow, inside the frame beside its first carbon - carried. */
+const PLUS_IN = { pluses: [{ id: 1, x: -9.7, y: 10 }], nextPlusId: 2 };
+const ARROW_IN = { arrows: [{ id: 1, x: -9.7, y: 10.2, angle: Math.PI / 2, length: 0.8 }], nextArrowId: 2 };
+/** Words tied to ethanol's middle carbon, inside the frame by its edge. */
+const WORDS_EDGE = { captions: [{ id: 1, x: 11.5, y: -9.3, text: "crude", of: { atom: 2 } }], nextCaptionId: 2 };
+
 function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = false) {
   const doc = createWorkspaceDocument();
   doc.reset({ ...doc.getState(), model, nextId: 100, ...more });
@@ -58,8 +72,8 @@ function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = f
   store.getState().updateConversation(id, { frame: FRAME, wholePage, rights: { read: true, propose: true } });
   const conversation = () => doc.getState().conversations!.find((x) => x.id === id)!;
   const answers = () => conversation().said.flatMap((s) => (s.by === "tool" ? [{ ok: s.ok, answer: s.answer as unknown }] : []));
-  const change = async (args: Record<string, unknown>) => {
-    setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "change", args }] }, { text: "Done." }]));
+  const change = async (args: Record<string, unknown>, tool = "change") => {
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool, args }] }, { text: "Done." }]));
     await store.getState().sendToConversation(id, "Go.");
     return answers()[answers().length - 1];
   };
@@ -76,6 +90,14 @@ async function refused(p: ReturnType<typeof page>, args: Record<string, unknown>
   const got = await p.change(args);
   expect(got).toEqual({ ok: false, answer: OUTSIDE });
   expect(refusalSaid(OUTSIDE)).toBe(OUTSIDE);
+  expect(p.bytes()).toBe(was);
+}
+
+/** `args` refused as taking something past the frame, the page to the byte as it was, the person shown the refusal whole. */
+async function pastFrame(p: ReturnType<typeof page>, args: Record<string, unknown>) {
+  const was = p.bytes();
+  expect(await p.change(args)).toEqual({ ok: false, answer: PAST });
+  expect(refusalSaid(PAST)).toBe(PAST);
   expect(p.bytes()).toBe(was);
 }
 
@@ -170,7 +192,70 @@ describe("a conversation in a frame still makes", () => {
   });
 });
 
+describe("a conversation in a frame refuses, nothing changed, what would end outside the frame", () => {
+  it("a turn over that would take an atom past the frame's edge: a reaction arrow it carries lies across that edge", async () => {
+    // (known: about the middle of the atoms and the arrow, its O would go to x = -10.2, the arrow's far end; the frame begins at -10)
+    await pastFrame(page(ethanolAt(-9.5, 10), ACROSS), { command: "turn", id: "structure:1", over: "left to right" });
+  });
+
+  it("a turn over that would take an atom under the frame's card, as a turn by an angle is refused", async () => {
+    const p = page(ethanolAt(ROOM.x1 - 2, 10));
+    const was = p.bytes();
+    const byAngle = await p.change({ command: "turn", id: "structure:1", angle: 180 });
+    expect(byAngle.ok).toBe(false);
+    expect(String(byAngle.answer)).toMatch(/^It would reach outside the frame, or under its card: nothing was turned/);
+    await pastFrame(p, { command: "turn", id: "structure:1", over: "left to right" });
+    expect(p.bytes()).toBe(was);
+  });
+
+  it("a move that would carry a \"+\", or a reaction arrow, from inside the frame out of it, its atoms staying inside", async () => {
+    await pastFrame(page(ethanolAt(-8.9, 10), PLUS_IN), { command: "move", ids: ["structure:1"], by: { x: -1, y: 0 } });
+    await pastFrame(page(ethanolAt(-8.9, 10), ARROW_IN), { command: "move", ids: ["structure:1"], by: { x: -1, y: 0 } });
+  });
+
+  it("a move that would carry its words out of the frame, its atoms staying inside", async () => {
+    await pastFrame(page(ethanolAt(10, -8), WORDS_EDGE), { command: "move", ids: ["structure:1"], by: { x: 0, y: -1.5 } });
+  });
+});
+
+describe("a conversation in a frame still makes what ends inside the frame", () => {
+  it("a turn over and a move that carry a \"+\" inside the frame", async () => {
+    const p = page(ethanolAt(-8.9, 10), PLUS_IN);
+    expect((await p.change({ command: "turn", id: "structure:1", over: "left to right" })).ok).toBe(true);
+    // (known: turned over about the middle of all it moves, x from -9.7 to -8.9 + 2c: the "+" and the O change places)
+    expect(p.doc.getState().pluses[0].x).toBeCloseTo(-8.9 + 2 * c, 9);
+    expect(p.doc.getState().model.atoms.find((a) => a.id === 3)!.x).toBeCloseTo(-9.7, 9);
+    expect((await p.change({ command: "move", ids: ["structure:1"], by: { x: 1, y: 0 } })).ok).toBe(true);
+    expect(p.doc.getState().pluses[0].x).toBeCloseTo(-7.9 + 2 * c, 9);
+  });
+
+  it("a step put down: its card, and its exits' sets beside it, all inside the frame", async () => {
+    const p = page(ethanolAt(10, 10));
+    expect((await p.change({ what: "step", kind: "Energy window", by: "meno" }, "put")).ok).toBe(true);
+    const d = p.doc.getState();
+    expect(d.steps).toHaveLength(1);
+    expect(d.sets!.length).toBeGreaterThan(0);
+    const all = partsBounds({ sets: d.sets!, steps: d.steps!, wires: [] })!;
+    expect([all.x0 >= ROOM.x0, all.x1 <= ROOM.x1, all.y0 >= ROOM.y0, all.y1 <= ROOM.y1]).toEqual([true, true, true, true]);
+  });
+
+  it("a colour set on a structure reaching under the frame's card: what is set where it is stays as it was", async () => {
+    const p = page(ethanolAt(ROOM.x1 - 2, 10));
+    expect((await p.change({ command: "set", id: "structure:1", colour: "#cc0000" })).ok).toBe(true);
+    expect(p.doc.getState().model.atoms.map((a) => a.x)).toEqual(ethanolAt(ROOM.x1 - 2, 10).atoms.map((a) => a.x));
+  });
+});
+
 describe("a conversation of the whole page", () => {
+  it("turns over and moves what would end outside a frame: it holds to none", async () => {
+    const p = page(ethanolAt(-9.5, 10), ACROSS, true);
+    expect((await p.change({ command: "turn", id: "structure:1", over: "left to right" })).ok).toBe(true);
+    expect(p.doc.getState().model.atoms.find((a) => a.id === 3)!.x).toBeCloseTo(-10.2, 9);
+    const q = page(ethanolAt(-8.9, 10), PLUS_IN, true);
+    expect((await q.change({ command: "move", ids: ["structure:1"], by: { x: -1, y: 0 } })).ok).toBe(true);
+    expect(q.doc.getState().pluses[0].x).toBeCloseTo(-10.7, 9);
+  });
+
   it("moves, turns and deletes what goes with what it names, as the person's own move, turn and delete do", async () => {
     const p = page(ethanolAt(10, 10), wordsOutside(2), true);
     expect((await p.change({ command: "move", ids: ["structure:1"], by: { x: 5, y: -2 } })).ok).toBe(true);
@@ -206,6 +291,37 @@ describe("reachedPast", () => {
   it("is never past the whole page", () => {
     const d = base();
     expect(reachedPast(d, { ...d, captions: [], relations: [], slides: [] }, { page: true })).toBe(false);
+  });
+});
+
+describe("leftRoom", () => {
+  const FRAMED = { frame: FRAME };
+  const base = (): WorkspaceDocument => ({ ...createWorkspaceDocument().getState(), model: ethanolAt(10, 10) });
+  const putAtom = (d: WorkspaceDocument, x: number, y: number) => ({ ...d, model: { ...d.model, atoms: [...d.model.atoms, { id: 9, el: "C", x, y, r: 0.3 }] } });
+
+  it("is not past the frame for what is moved or put inside it, or set where it is", () => {
+    const d = base();
+    expect(leftRoom(d, { ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 1 })) } }, FRAMED)).toBe(false);
+    expect(leftRoom(d, { ...putAtom(d, 20, 20), pluses: [{ id: 1, x: 20, y: 25 }], arrows: [{ id: 1, x: 30, y: 20, angle: 0, length: 5 }] }, FRAMED)).toBe(false);
+    const out = putAtom(d, 80, 10);
+    expect(leftRoom(out, { ...out, model: { ...out.model, atoms: out.model.atoms.map((a) => (a.id === 9 ? { ...a, el: "N" } : a)) } }, FRAMED)).toBe(false);
+  });
+
+  it("is past it for an atom, a bond, a \"+\", an arrow, words, a text's sheet or a set put even partly outside it, or under its card", () => {
+    const d = base();
+    expect(leftRoom(d, putAtom(d, ROOM.x1 + 1, 10), FRAMED)).toBe(true);
+    const out = putAtom(d, 80, 10);
+    expect(leftRoom(out, { ...out, model: { ...out.model, bonds: [...out.model.bonds, { id: 10, a: 3, b: 9, order: 1 }] } }, FRAMED)).toBe(true);
+    expect(leftRoom(d, { ...d, pluses: [{ id: 1, x: -11, y: 20 }] }, FRAMED)).toBe(true);
+    expect(leftRoom(d, { ...d, arrows: [{ id: 1, x: -9.8, y: 20, angle: 0, length: 0.8 }] }, FRAMED)).toBe(true);
+    expect(leftRoom(d, { ...d, captions: [{ id: 1, x: -9.9, y: 20, text: "crude" }] }, FRAMED)).toBe(true);
+    expect(leftRoom(d, { ...d, texts: [{ id: 1, name: "Notes", text: "Notes", at: { x: ROOM.x1 - 0.5, y: 20 } }] }, FRAMED)).toBe(true);
+    expect(leftRoom(d, { ...d, sets: [{ id: 1, x0: 0, y0: 38, x1: 8, y1: 41 }] }, FRAMED)).toBe(true);
+  });
+
+  it("is never past the whole page", () => {
+    const d = base();
+    expect(leftRoom(d, { ...putAtom(d, 500, 500), pluses: [{ id: 1, x: -500, y: 0 }] }, { page: true })).toBe(false);
   });
 });
 

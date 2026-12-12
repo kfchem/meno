@@ -459,7 +459,7 @@ export const TABLE: readonly Entry[] = [
     does: [
       '"move": structures, atoms or bonds of a drawing moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
       'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure.',
-      "Never out of the frame, nor under its card. Arrows between atoms are laid again; a structure's words and number go with it.",
+      "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it.",
       "Refused, nothing changed, where anything that would go with it lies outside the frame: words tied to it, an arrow to an atom, an arrow or \"+\" beside it.",
       "The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
     ].join(" "),
@@ -485,7 +485,7 @@ export const TABLE: readonly Entry[] = [
     does: [
       '"turn": one structure turned about its middle by an "angle" in degrees, anticlockwise - {"command": "turn", "id": "structure:12", "angle": 90} -',
       'or turned over, "over" "left to right" | "top to bottom" - {"command": "turn", "id": "structure:12", "over": "left to right"}.',
-      "Every configuration is kept, R and S, E and Z, which H a drawn H is; its words, number and arrows go along. Never out of the frame, nor under its card.",
+      "Every configuration is kept, R and S, E and Z, which H a drawn H is; its words, number and arrows go along. Never out of the frame, nor under its card - nor anything that goes along.",
       "Refused, nothing changed, where anything that would go along lies outside the frame.",
     ].join(" "),
     example: '{"command": "turn", "id": "structure:12", "angle": 90}',
