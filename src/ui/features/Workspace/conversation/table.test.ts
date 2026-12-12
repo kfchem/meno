@@ -104,7 +104,7 @@ type Case = {
   entry: string;
   args: (p: Page) => Args;
   outside?: (p: Page) => Args;
-  person?: (s: EditorState, p: Page) => void;
+  person?: (s: EditorState, p: Page) => void | Promise<void>;
   touches?: readonly number[];
   /** Made on the page with its marks (`page`'s `marked`). */
   marked?: true;
@@ -130,7 +130,7 @@ const CASES: readonly Case[] = [
   { entry: "search", args: () => ({ smiles: "CCO", how: "same" }) },
   { entry: "look", args: () => ({ names: true }) },
   { entry: "ask", args: () => ({ id: "structure:1", question: "Which carbon?" }), outside: () => ({ id: "structure:31", question: "Which carbon?" }) },
-  { entry: "put structure", args: () => put("structure", { smiles: "CC(=O)O" }), person: (s, p) => s.pasteModel(planned(planStructure(p.doc.getState(), p.scope(), "CC(=O)O"))) },
+  { entry: "put structure", args: () => put("structure", { smiles: "CC(=O)O" }), person: async (s, p) => s.pasteModel(planned(await planStructure(p.doc.getState(), p.scope(), "CC(=O)O"))) },
   {
     entry: "put arrow",
     args: () => put("arrow"),
@@ -383,7 +383,7 @@ describe("the one table of commands, swept", () => {
       expect(pageOf(q.doc.getState()), k.entry).toEqual(pageOf(was));
       // (the person's own call, on the same page: the same page after)
       const r = pageFor(k);
-      k.person!(r.store.getState(), r);
+      await k.person!(r.store.getState(), r);
       expect(pageOf(r.doc.getState()), k.entry).toEqual(pageOf(made));
     }
     expect(invoked).not.toHaveBeenCalled();

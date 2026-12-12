@@ -2,13 +2,12 @@ import type { EditorState, Model } from "../store/types";
 import { centredAt } from "./copyPaste";
 import { styleOf } from "../../../../lib/chem/style";
 import { cycleThings, snapToCycles } from "./cycles";
-import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP, relayout } from "../document";
+import { emptyWorkspaceDocument, expandAbbreviation, GROUP_STEP } from "../document";
 import { drawnFoot, freeRoomFor } from "./freePlace";
 import { gestureUnderWay, wordsUnderWay } from "../store/gesture";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { joinRefused, ringAtPoint, ringOnAtom, ringOnBond, type RingJoined } from "./ringBySize";
-import { layOut } from "../chem/layOut";
-import { layoutJob, relayoutFrom } from "../chem/engineLayout";
+import { drawnAfresh, drawnModel } from "../chem/cleanUp";
 import type { GroupTyped } from "../quickAddSmiles";
 import type { Reading } from "../chem/resolve";
 import type { GroupStructure } from "../../../../lib/chem/ligands";
@@ -128,10 +127,9 @@ export function ringLaid(n: number, docStyle: EditorState["docStyle"]): Model | 
 }
 
 /**
- * Lays a ring of `n` on its own out as Clean-up does (`ringLaid`), by the same calls, chem/cleanUp's: the engine's layout of
- * it, off the drawing's thread (chem/layOut `layOut`), put on the page by `relayoutFrom` - from a regular ring of its size
- * (./ringBySize `ringAtPoint`), which it is where the engine cannot lay it out. Once for each size and style; asked again
- * while it is laid out, the same.
+ * Lays a ring of `n` on its own out as Clean-up does (`ringLaid`), through the same door, chem/cleanUp's `drawnAfresh`: as any
+ * structure placed is, from a regular ring of its size (./ringBySize `ringAtPoint`), which it is where the engine cannot lay it
+ * out. Once for each size and style; asked again while it is laid out, the same.
  */
 export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<Model> {
   const key = ringKey(n, docStyle);
@@ -144,11 +142,9 @@ export function layRing(n: number, docStyle: EditorState["docStyle"]): Promise<M
     atoms: corners.map((p, i) => ({ id: i + 1, x: p.x, y: p.y, r: 0.9, el: "C" })),
     bonds: corners.map((_, i) => ({ id: n + i + 1, a: i + 1, b: ((i + 1) % n) + 1, order: 1, stereo: "none" })),
   };
-  const job = layoutJob(plain);
-  const laying = layOut(job.input)
+  const laying = drawnAfresh(plain, { kind: "new" }, { labels: "drawnOut", perspective: "kept" }, styleOf(docStyle))
     .then((laid) => {
-      const change = relayoutFrom(plain, plain, job, laid, styleOf(docStyle));
-      const model = relayout({ ...emptyWorkspaceDocument(), model: plain, nextId: 2 * n + 1 }, change).model;
+      const model = drawnModel(laid);
       laidRings.set(key, model);
       return model;
     })
