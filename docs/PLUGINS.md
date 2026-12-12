@@ -1249,7 +1249,23 @@ The same for every plugin and for Meno's own parts:
     event, an answer to no request, an event of another plugin's or of a
     listening not open, one not of this form - is dropped, as ever, and of
     an event nothing is taken but what the event holds. A listening open
-    holds its worker as a request unanswered does (*When plugins run*);
+    holds its worker as a request unanswered does (*When plugins run*).
+    Meno's backend stands between such a worker and the page
+    (CONVERSATIONS.md, *The outside entrance, as built*): it makes `at` on
+    the person's click - on macOS and Linux in a folder made afresh for
+    that listening, the person's alone (mode 0700), where the worker makes
+    its socket the person's alone too (mode 0600) before it answers - and
+    refuses, before the worker sees it, a `listen` at any other place or a
+    second at that one, and any write that is not whole lines, each a JSON
+    object, with no carriage return. Once the worker answers `listen` ok,
+    it looks at what is at `at` - a local socket, the person's own, no bit
+    for the group or others, in that folder still theirs alone - and where
+    it is not, the page is given the answer as not ok, saying why, and the
+    folder is taken away. It gives `open` only of a listening so checked,
+    as `{event, key, conn}` alone, and `call` only from a connection core
+    answered `opened` with ok on that listening; a line that looks to be
+    JSON and does not read as JSON is dropped. On Windows nothing listens
+    yet, said so;
   - each role's own requests, by the role (*Roles*): `from_smiles
     {smiles}` (answered with `molblock`, and with `configuration` beside
     it: see below), `to_smiles {molblock}` and `rxn_to_smiles {rxnblock}` (a

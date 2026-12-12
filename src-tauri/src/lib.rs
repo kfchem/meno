@@ -30,6 +30,7 @@ mod pdf;
 mod pdfmake;
 mod net;
 mod editmenu;
+mod entrance;
 mod quitask;
 mod opened;
 mod pagestop;
@@ -838,7 +839,10 @@ async fn ext_spawn_sidecar(
     // the hosts its manifest in place names - read here, never taken from
     // the page - and those alone, under its own purpose, once the person has
     // allowed that (model.rs).
-    let talks = plugin.as_deref().and_then(|id| installed_manifest(&data, id).and_then(|m| model::hosted_of(&m)).map(|(kind, hosts)| (id.to_string(), kind, hosts)));
+    let manifest = plugin.as_deref().and_then(|id| installed_manifest(&data, id));
+    let talks = plugin.as_deref().zip(manifest.as_ref()).and_then(|(id, m)| model::hosted_of(m).map(|(kind, hosts)| (id.to_string(), kind, hosts)));
+    // (one that lets a program outside Meno connect: what it says gated, and what it is told taken note of - entrance.rs)
+    let entrance_role = manifest.as_ref().is_some_and(entrance::fills);
     let task = talks.as_ref().and_then(|(id, kind, hosts)| hosted_task(&net, id, *kind, hosts));
     match &task {
         Some(task) => task.route(&mut cmd),
@@ -861,6 +865,9 @@ async fn ext_spawn_sidecar(
     if let Some((plugin, kind, _)) = talks {
         models.started(&id, &plugin, kind, task);
     }
+    if entrance_role {
+        app.state::<entrance::Entrance>().started(&id);
+    }
 
     // stdout -> ext:stdout; EOF means the sidecar is gone: reap it, then
     // announce the exit (unless ext_kill already did).
@@ -869,7 +876,7 @@ async fn ext_spawn_sidecar(
         let id2 = id.clone();
         std::thread::spawn(move || {
             // (a line not UTF-8 read as near as it can be: never taken for the worker's end)
-            read_worker_output(&app2.state::<model::Models>(), &id2, stdout, true, |s| {
+            read_worker_output(&app2.state::<model::Models>(), &app2.state::<entrance::Entrance>(), &id2, stdout, true, |s| {
                 let _ = app2.emit("ext:stdout", serde_json::json!({"id": id2, "line": s}).to_string());
             });
             if app2.state::<ProcState>().reap(&id2) {
@@ -883,7 +890,7 @@ async fn ext_spawn_sidecar(
         let app2 = app.clone();
         let id2 = id.clone();
         std::thread::spawn(move || {
-            read_worker_output(&app2.state::<model::Models>(), &id2, stderr, false, |s| {
+            read_worker_output(&app2.state::<model::Models>(), &app2.state::<entrance::Entrance>(), &id2, stderr, false, |s| {
                 let _ = app2.emit("ext:stderr", serde_json::json!({"id": id2, "line": s}).to_string());
             });
         });
@@ -894,26 +901,34 @@ async fn ext_spawn_sidecar(
 
 /// A sidecar stopped: a model plugin's worker ended first - its network
 /// task finished, nothing more sent it, its keys still taken out of what it
-/// has yet to say (model.rs) - then the process. Whether it was running.
-fn stop_worker(models: &model::Models, state: &ProcState, id: &str) -> bool {
+/// has yet to say (model.rs) - and the outside entrance's listenings on it
+/// stopped (entrance.rs); then the process. Whether it was running.
+fn stop_worker(models: &model::Models, entrance: &entrance::Entrance, state: &ProcState, id: &str) -> bool {
     models.ended(id);
+    entrance.ended(id);
     state.reap(id)
 }
 
 /// One of a sidecar's streams - its output (`main`), or its errors - read
 /// line by line to its end, each line given to `each` with a model plugin's
-/// key, should the worker say it, taken out (model.rs). Its output at an
-/// end is the worker's end; its keys are kept to be taken out of whatever
-/// either stream still has to say, and let go once both are read.
-fn read_worker_output<R: Read>(models: &model::Models, id: &str, stream: R, main: bool, mut each: impl FnMut(String)) {
+/// key, should the worker say it, taken out (model.rs). Its output passes
+/// the outside entrance's gate first (entrance.rs `heard`): a line it holds
+/// back is not given. Its output at an end is the worker's end - its
+/// listenings stopped; its keys are kept to be taken out of whatever either
+/// stream still has to say, and let go once both are read.
+fn read_worker_output<R: Read>(models: &model::Models, entrance: &entrance::Entrance, id: &str, stream: R, main: bool, mut each: impl FnMut(String)) {
     each_line(stream, |s| {
-        if main {
-            models.heard(id, &s);
+        if !main {
+            return each(models.scrub(id, &s).into_owned());
         }
-        each(models.scrub(id, &s).into_owned())
+        models.heard(id, &s);
+        if let Some(s) = entrance.heard(id, &s) {
+            each(models.scrub(id, &s).into_owned())
+        }
     });
     if main {
         models.ended(id);
+        entrance.ended(id);
     }
     models.read_to_end(id);
 }
@@ -937,14 +952,24 @@ fn write_stdin(state: &ProcState, id: &str, data: &str) -> Result<(), String> {
 
 #[tauri::command]
 async fn ext_stdin(app: AppHandle, id: String, data: String) -> Result<(), String> {
-    // (a converse request reaches a model plugin's worker only through ext_converse, its key added there)
-    if app.state::<model::Models>().refuses(&id, &data) {
-        return Err("A converse request is sent only as Meno sends it".into());
-    }
+    page_asks(&app.state::<model::Models>(), &app.state::<entrance::Entrance>(), &id, &data)?;
     // (off the commands' threads: a write a stuck worker holds up waits on its own)
     tauri::async_runtime::spawn_blocking(move || write_asked(&app.state::<model::Models>(), &app.state::<ProcState>(), &id, &data))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// What the page writes a sidecar, before it is written (`ext_stdin`):
+/// refused where it is a converse request to a model plugin's worker - which
+/// reaches it only through `ext_converse`, its key added there (model.rs
+/// `refuses`) - or where the outside entrance's gate refuses it; and what it
+/// tells a worker that listens for a program outside Meno taken note of
+/// before the worker can act on it (entrance.rs `writes`).
+fn page_asks(models: &model::Models, entrance: &entrance::Entrance, id: &str, data: &str) -> Result<(), String> {
+    if models.refuses(id, data) {
+        return Err("A converse request is sent only as Meno sends it".into());
+    }
+    entrance.writes(id, data)
 }
 
 /// Writes requests to a sidecar (`write_stdin`), a plugin's worker that goes
@@ -1014,9 +1039,26 @@ fn hosted_task(net: &net::Net, id: &str, kind: model::Hosted, hosts: &[String]) 
     net.begin_resting(&kind.purpose(id, hosts), &kind.label(id), Some(hosts.to_vec())).ok()
 }
 
+/// The person's click, letting a program outside Meno connect to one
+/// conversation: a place made for listening `key` of worker `id`'s, the
+/// person's alone - the path the page passes on in `listen` (entrance.rs).
+/// Refused where the worker's plugin, in place, does not fill the role.
+#[tauri::command]
+fn entrance_listen(entrance: State<'_, entrance::Entrance>, id: String, key: u64) -> Result<String, String> {
+    entrance.listen(&id, key)
+}
+
+/// A listening stopped from Meno's side - its conversation deleted, its
+/// workspace closed, the person's switch turned off before the worker was
+/// asked: its place taken away and its connections forgotten (entrance.rs).
+#[tauri::command]
+fn entrance_stop(entrance: State<'_, entrance::Entrance>, id: String, key: u64) {
+    entrance.stop(&id, key)
+}
+
 #[tauri::command]
 async fn ext_kill(app: AppHandle, id: String, state: State<'_, ProcState>) -> Result<(), String> {
-    if stop_worker(&app.state::<model::Models>(), &state, &id) {
+    if stop_worker(&app.state::<model::Models>(), &app.state::<entrance::Entrance>(), &state, &id) {
         let _ = app.emit("ext:exit", serde_json::json!({"id": id}).to_string());
     }
     Ok(())
@@ -1251,6 +1293,7 @@ pub fn run() {
         .manage(pagestop::PageStop::default())
         .manage(jobs::WorkerAwake::default())
         .manage(model::Models::new(Box::new(model::SystemKeys)))
+        .manage(entrance::Entrance::default())
         .manage(pdf::PdfState::default())
         .manage(update::Updates::new(version))
         .manage(opened::Opened::default())
@@ -1261,11 +1304,15 @@ pub fn run() {
             windowstate::on_event(w, event);
             windowseen::on_event(w, event);
         })
-        // (its page loaded anew - reloaded while a worker held the computer awake - holds nothing yet: let go)
+        // (its page loaded anew - reloaded while a worker held the computer awake - holds nothing yet: let go; and
+        //  no conversation listens for a program outside Meno any more: entrance.rs)
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started && webview.label() == "main" {
                 if let Some(state) = webview.try_state::<jobs::WorkerAwake>() {
                     jobs::worker_let_go(&state);
+                }
+                if let Some(entrance) = webview.try_state::<entrance::Entrance>() {
+                    entrance.end_all();
                 }
             }
         })
@@ -1274,6 +1321,11 @@ pub fn run() {
             //  untouched for some minutes, so that a save another Meno on the same folder has under way keeps its own)
             if let Ok(local) = local_data_dir(app.handle()) {
                 keptjobs::sweep_staged(&local.join(keptjobs::STAGED), keptjobs::UNTOUCHED_STAGED, std::time::SystemTime::now());
+            }
+            // (the places a Meno that ended without taking them away left for a program outside Meno to connect at: entrance.rs)
+            match app.state::<entrance::Entrance>().sweep() {
+                0 => {}
+                n => logfile::line("meno", &format!("outside entrance: {n} places left by a Meno that ended taken away")),
             }
             // the main window, made here rather than from tauri.conf.json (its "create" is
             // false): on Windows its pinch is let through before its page first loads (pinch.rs) -
@@ -1445,6 +1497,9 @@ pub fn run() {
             model_key_set,
             model_key_forget,
             model_key_held,
+            // a program outside Meno connecting to a conversation: the place its worker listens at, made and taken away (entrance.rs)
+            entrance_listen,
+            entrance_stop,
             // jobs: programs run for a workflow's steps, apart from Meno
             jobs::job_start,
             jobs::program_where,
@@ -1487,6 +1542,8 @@ pub fn run() {
             // Don't leave Python sidecars running after the window closes.
             if let RunEvent::Exit = event {
                 app.state::<ProcState>().kill_all();
+                // (and nothing left to connect at: entrance.rs)
+                app.state::<entrance::Entrance>().end_all();
                 // structures open from documents go back into them, and what
                 // was copied stays on the clipboard without Meno
                 #[cfg(windows)]
@@ -2019,7 +2076,7 @@ mod tests {
         models.started("w1", "finder", model::Hosted::Names, hosted_task(&net, "finder", model::Hosted::Names, &hosts));
         let out = {
             let models = models.clone();
-            std::thread::spawn(move || read_worker_output(&models, "w1", stdout, true, |_| {}))
+            std::thread::spawn(move || read_worker_output(&models, &entrance::Entrance::default(), "w1", stdout, true, |_| {}))
         };
         let until = |what: &dyn Fn(&[serde_json::Value]) -> bool| {
             let by = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -2042,7 +2099,7 @@ mod tests {
         assert_eq!(seen.len(), 2, "{seen:?}");
         assert!(seen[1]["ended"].is_null() && net.running() == 1, "a request unanswered keeps its task: {seen:?}");
         // (stopped, as ext_kill stops it, the request still unanswered: that task failed)
-        stop_worker(&models, &state, "w1");
+        stop_worker(&models, &entrance::Entrance::default(), &state, "w1");
         out.join().unwrap();
         assert_eq!(tasks()[1]["outcome"], "failed");
         assert_eq!((net.running(), net.tasks_resting().len()), (0, 0));
@@ -2070,7 +2127,7 @@ mod tests {
         let output = Pieces([&b"{\"id\":1,\"o"[..], &b"k\":true,\"result\":[]}\n"[..]].into_iter().collect());
         let mut lines = Vec::new();
         // (read to its end: the worker gone - had the answer not been heard whole, its look-up would end failed)
-        read_worker_output(&models, "w1", output, true, |l| lines.push(l));
+        read_worker_output(&models, &entrance::Entrance::default(), "w1", output, true, |l| lines.push(l));
         assert_eq!(lines, vec!["{\"id\":1,\"ok\":true,\"result\":[]}".to_string()]);
         let ends: Vec<serde_json::Value> = told.lock().unwrap().iter().filter(|(e, t)| e == "net:task" && t["ended"].is_number()).map(|(_, t)| t.clone()).collect();
         assert_eq!(ends.len(), 1, "{ends:?}");
@@ -2124,7 +2181,7 @@ mod tests {
             let reader = |stream: Box<dyn Read + Send>, main: bool| {
                 let (models, seen, state) = (models.clone(), seen.clone(), state.clone());
                 std::thread::spawn(move || {
-                    read_worker_output(&models, "w1", stream, main, |l| seen.lock().unwrap().push(l));
+                    read_worker_output(&models, &entrance::Entrance::default(), "w1", stream, main, |l| seen.lock().unwrap().push(l));
                     if main {
                         state.reap("w1");
                     }
@@ -2184,22 +2241,72 @@ mod tests {
         };
         // (its output at an end, its errors still read: its task ended, its key still taken out)
         let m = models();
-        read_worker_output(&m, "w1", std::io::empty(), true, |_| {});
+        read_worker_output(&m, &entrance::Entrance::default(), "w1", std::io::empty(), true, |_| {});
         assert_eq!(net.running(), 0);
         assert_eq!(m.scrub("w1", KEY), "[key]");
         // (its errors at an end first: its task goes on while its output is read)
         let m = models();
-        read_worker_output(&m, "w1", std::io::empty(), false, |_| {});
+        read_worker_output(&m, &entrance::Entrance::default(), "w1", std::io::empty(), false, |_| {});
         assert_eq!(net.running(), 1);
-        read_worker_output(&m, "w1", std::io::empty(), true, |_| {});
+        read_worker_output(&m, &entrance::Entrance::default(), "w1", std::io::empty(), true, |_| {});
         assert_eq!(net.running(), 0);
         // (stopped, as ext_kill stops it: its task ended, its key still taken out of what is still to be read)
         let m = models();
         let state = ProcState(Mutex::new(HashMap::new()));
-        assert!(!stop_worker(&m, &state, "w1"));
+        assert!(!stop_worker(&m, &entrance::Entrance::default(), &state, "w1"));
         assert_eq!(net.running(), 0);
         assert_eq!(m.scrub("w1", KEY), "[key]");
         assert!(m.converse_line("w1", r#"{"op":"converse"}"#).is_err());
+    }
+
+    #[test]
+    fn the_outside_entrances_gate_stands_between_its_worker_and_the_page() {
+        /// A worker's output, a line at a time, what the page writes in between done before the next is read.
+        struct Turns<'a>(std::collections::VecDeque<(Box<dyn FnOnce() + 'a>, String)>);
+        impl Read for Turns<'_> {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let Some((first, line)) = self.0.pop_front() else { return Ok(0) };
+                first();
+                buf[..line.len()].copy_from_slice(line.as_bytes());
+                Ok(line.len())
+            }
+        }
+        let models = model::Models::new(Box::new(model::MemoryKeys(Mutex::new(HashMap::new()))));
+        let places = entrance::MemoryPlaces::default();
+        let gate = entrance::Entrance::new(Box::new(places.clone()));
+        gate.started("w1");
+        let line = |v: serde_json::Value| format!("{v}\n");
+        // (the page's own listen, no click: refused before it is written; any other worker's lines as before)
+        let invented = line(serde_json::json!({"id": 1, "op": "listen", "key": 1, "at": "/tmp/s", "tools": [], "about": "x"}));
+        assert_eq!(page_asks(&models, &gate, "w1", &invented).unwrap_err(), entrance::NOT_MADE);
+        assert_eq!(page_asks(&models, &gate, "w2", &invented), Ok(()));
+        // (clicked: listened at the place made)
+        let at = gate.listen("w1", 1).unwrap();
+        page_asks(&models, &gate, "w1", &line(serde_json::json!({"id": 2, "op": "listen", "key": 1, "at": at, "tools": [], "about": "x"}))).unwrap();
+        let nothing = || {};
+        let opened = || page_asks(&models, &gate, "w1", &line(serde_json::json!({"id": 3, "op": "opened", "key": 1, "conn": 4, "ok": true}))).unwrap();
+        let said = [
+            (Box::new(nothing) as Box<dyn FnOnce()>, line(serde_json::json!({"id": 2, "ok": true, "result": {}}))),
+            (Box::new(nothing), line(serde_json::json!({"event": "call", "key": 1, "conn": 4, "n": 1, "tool": "read"}))),
+            (Box::new(nothing), line(serde_json::json!({"event": "open", "key": 1, "conn": 4}))),
+            (Box::new(nothing), line(serde_json::json!({"event": "call", "key": 1, "conn": 4, "n": 2, "tool": "read"}))),
+            (Box::new(opened), line(serde_json::json!({"event": "call", "key": 1, "conn": 4, "n": 3, "tool": "read"}))),
+            (Box::new(nothing), "Loading...\n".to_string()),
+        ];
+        let mut given = Vec::new();
+        read_worker_output(&models, &gate, "w1", Turns(said.into_iter().collect()), true, |l| given.push(l));
+        // (the answer, the open, the call once opened, its other words: no call before core opened its connection)
+        let calls: Vec<&String> = given.iter().filter(|l| l.contains("\"call\"")).collect();
+        assert_eq!(given.len(), 4, "{given:?}");
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].contains("\"n\":3"));
+        // (its output at an end - the worker gone: its place taken away, nothing it says passes any more)
+        assert_eq!(*places.removed.lock().unwrap(), vec![at]);
+        assert_eq!(gate.listen("w1", 2).unwrap_err(), entrance::NOT_THE_ROLE);
+        // (its errors are only words, never read as events: not gated)
+        let mut errors = Vec::new();
+        read_worker_output(&models, &gate, "w1", "Traceback\n".as_bytes(), false, |l| errors.push(l));
+        assert_eq!(errors, vec!["Traceback".to_string()]);
     }
 
     /// A Python here to run a worker with: `python3`, or `python` (Windows).

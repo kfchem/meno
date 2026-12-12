@@ -285,11 +285,11 @@ nothing, and its card says why in one line.
 - **A program outside Meno**, connecting by the model-tool protocol, reaches
   the same tools through a plugin of its own kind, *outside entrance*.
   Without it added, nothing listens.
-  - The plugin listens for one Conversation object, started on the person's click. It listens on a local socket only, never on TCP: a Unix socket in a folder of the person's own, readable and writable by them alone (mode 0600); on Windows, a named pipe whose access is the person's alone. Each call it takes it hands to core's tools, as a model plugin's tool calls are.
-  - **Its token.** Random, from the system's generator, at least 128 bits; one per object; compared in constant time; dead once the object's listening stops. It is never put in a program's arguments or environment, which other people or programs may see: the person is shown it only on their click, and the bridge reads it from a file only they can read.
-  - Most such programs start their tools as a command over standard input and output. The plugin brings a small bridge command: the program starts it, and it connects to the object's socket with the token.
+  - The plugin listens for one Conversation object, started on the person's click. It listens on a local socket only, never on TCP: a Unix socket in a folder Meno makes afresh for each listening, the person's alone (mode 0700), the socket readable and writable by them alone (mode 0600); on Windows, a named pipe whose access is the person's alone (not yet built: until it is, nothing listens there, said so). Each call it takes it hands to core's tools, as a model plugin's tool calls are.
+  - **No token** (the maintainer, 2026-12-12). Meno cannot tell a person from a program they run, and a program the person lets run is theirs to answer for. The gate is the system's own between users - the folder and the socket are the person's alone, so no other user's program can connect - with the person's switch to let a program in for one Conversation object, its frame and rights, and *Keep* and *Discard*. Every connection waits for core's verdict before any call of its reaches the tools (*The outside entrance, as built*).
+  - Most such programs start their tools as a command over standard input and output. The plugin brings a small bridge command: the program starts it, and it connects to the object's socket.
   - It sees that object's frame and nothing else. It stops when the object is closed or deleted, or when the person stops it.
-  - The card says so plainly: any program of the person's own that can read the token can drive that conversation, within its rights.
+  - The card says so plainly: while it listens, any program the person runs can connect and drive that conversation, within its rights.
   - Each call is in the send log.
 - **A scripted test model**: a plugin of the language-model kind whose
   worker plays back a script of replies and tool calls. It is for tests
@@ -378,7 +378,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
     - one undo of its change set while one of its steps runs asks the person;
     - it asks to run or stop a step, or to change the cores, and each is refused;
   - the send log lists what each turn sent and where;
-  - a key typed is in the keychain and in no file Meno writes: the workspace, the logs and the settings file are searched for it; nor is it, or a token, in the arguments or environment of the bridge or of any worker;
+  - a key typed is in the keychain and in no file Meno writes: the workspace, the logs and the settings file are searched for it; nor is it in the arguments or environment of the bridge or of any worker;
   - with no model or outside-entrance plugin added, nothing is sent and nothing listens, and the card says why;
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
   - a turn that reaches its limit stops and says so;
@@ -398,7 +398,7 @@ Each is independent, from main, with its tests and its part of this file.
 | 6 | The Conversation object: its frame and card, the right column, the whole-page flag, saved in the .meno, *Clear* and the warning on *Save as*. |
 | 7 | The *language model* kind of role: its manifest, its worker, its network purpose and hosts, the key kept in the keychain and handed to it in memory; with none added, a conversation that sends nothing, saying why. |
 | 8 | A first model plugin, checked live by the maintainer with their own key. |
-| 9 | The *outside entrance* kind of role, and its plugin: listening on the local socket for one object, its token, start and stop, the bridge command, every call in the send log. |
+| 9 | The *outside entrance* kind of role, and its plugin: listening on the local socket for one object, start and stop, the bridge command, every call in the send log. |
 
 Stage 2: a model run on the person's own machine;
 confirming each change; structures read from PDFs; similarity and searches
@@ -414,7 +414,8 @@ The maintainer's answers to the questions of this design:
    asking.
 2. **The outside entrance:** a local socket only, never TCP, with one
    token per object, and the bridge command over standard input and output.
-   It is a plugin too, so that nothing listens unless it is added.
+   It is a plugin too, so that nothing listens unless it is added. (The
+   token was dropped on 2026-12-12: *Connections*.)
 3. **A conversation of the whole page:** a flag on its card, in Meno's
    warning colour, not a frame the size of the page.
 4. **The exchange:** saved in the .meno by default, with *Clear* on the
@@ -1176,3 +1177,93 @@ KB)*, and what it shows. Once a thing it shows leaves the frame, the
 answer is withheld, its picture with it. It is never saved with the
 file; a look read back from one is sent as "not kept with the file: look
 again".
+
+### The outside entrance, as built
+
+**Where it stands.** Between the worker of a plugin that fills the
+outside entrance and the page stands Meno's backend (`entrance.rs`). A
+worker is taken for one only where its plugin, as it is in place - its
+manifest on disk, read by the backend, never the page's word - fills
+that role alone, naming no hosts (PLUGINS.md, *Roles*): so it is also
+started pointed at no way out, as every worker naming no hosts is.
+
+**The place, on the person's click.** Only the backend makes the place a
+listening is at, asked by the page on the person's click
+(`entrance_listen`, the worker and the listening's key): on macOS and
+Linux, a folder in the person's temporary folder (on Linux, the runtime
+folder the system gives them, where it gives one) -
+`meno-entrance/<Meno's process>/<12 random digits>/` - each folder made
+the person's alone (mode 0700), never made open and narrowed after, and
+the new one made afresh, refused where anything is there. Each is read as
+it is found, without following a link, and refused where it is a link,
+not a folder, another user's, or open to the group or others. The page is
+given the socket's path in it, `socket`, which it passes on in `listen`;
+a path too long for a local socket (103 characters on macOS, 107 on
+Linux) is refused, nothing made. A listening's place is its own: started
+again, it is a new one, and a command copied for the one before does not
+reach it.
+
+**What the page writes it.** To such a worker the page writes only whole
+lines, each a JSON object, with no carriage return - read by the backend
+as the worker reads them, so that none is read otherwise there - and a
+`listen` only at the place made for that key, and once. Any other write
+is refused, nothing of it written: there is no listening the person did
+not click for. What core decides is taken note of on its way, before the
+worker can act on it: a listen asked; core's verdict on a connection
+(`opened`); a listening stopped (`unlisten`).
+
+**Listening, once checked.** When the worker answers its `listen` ok, the
+backend looks at what it made before the page is told: the folder still
+the person's alone, and at the path, read without following a link, a
+local socket - not a pipe, a file, a folder, a link, or nothing - of the
+person's own, with no bit for the group or others. Where it is not, the
+page is given that answer as not ok - *Not listening:* and why - and the
+folder is taken away with what is in it, so that nothing can connect
+there.
+
+**What the worker says.** Of the worker's lines, an event of the
+entrance's reaches the page only for a listening of that worker's so
+checked: `open` - of a connection not known yet, given as that event of
+that listening and that connection alone (`event`, `key`, `conn`), the
+connection now waiting for core's verdict; `call` - only from a
+connection core answered `opened` with ok, on that very listening: never
+one before its verdict, after a refusal, after it closed, under another
+listening's key, or from another worker; `closed` - of a connection
+known, which is forgotten. A connection refused stays so: announced
+again, it is dropped. Numbers are read as the page reads them (`5.0` is
+5), and a key or connection the page would not take is dropped. A line of
+the worker's that looks to be JSON and that the backend cannot read as
+JSON is dropped, so that none is read one way here and another on the
+page; an event of the entrance's said by any other worker is dropped. The
+rest is given as it is. The page, in turn, takes an event only of a
+listening open (`lib/plugins/process`).
+
+**Stopped.** A listening is dead, its folder and socket taken away and
+its connections forgotten, when `unlisten` is written to its worker,
+when it is stopped from Meno's side (`entrance_stop`), when its worker
+ends or is stopped, when the page is loaded anew, and when Meno quits. At
+start, the folders a Meno left that ended without taking them away are
+taken away - its own process's number's too, left by an earlier Meno -
+never a running Meno's; a link found there is taken away alone, never
+what it points to.
+
+**Held.** The backend stops no worker for being idle; the page holds a
+worker with a listening open as it holds one a request waits on
+(PLUGINS.md, *When plugins run*).
+
+**Windows.** No named pipe yet: the place is never made, and the page is
+told *A program outside Meno cannot connect on Windows yet*.
+
+**Tests** (`src-tauri/src/entrance.rs`, and `lib.rs`
+`the_outside_entrances_gate_stands_between_its_worker_and_the_page`):
+calls only from a connection opened, on that listening, by that worker;
+events read as the page reads them; nothing listens but on the person's
+click, for a worker of the role; whole lines alone; the answer to
+`listen` given only once the place is checked; a listening stopped dead
+in every way it stops; the role filled alone, naming no hosts; and, on
+macOS and Linux, with real files: the folders made 0700 and afresh, only
+a local socket of the person's own taken (a pipe, a file, a folder, a
+link and nothing refused), a socket or folder open to others or another
+user's refused, a link in place of any folder refused, a path too long
+refused, the sweep at start, and a listening end to end. On Windows, that
+nothing listens yet, said so.
