@@ -33,7 +33,7 @@ repository.
 This is not code signing (Authenticode, Apple's Developer ID): without
 that, Windows' SmartScreen warns about an installer downloaded for the
 first time, and macOS will not open Meno until it is let through once
-(see The Mac, below). Updates themselves are checked with the updater's
+(see The Mac, below, where the Mac's signing is taken up). Updates themselves are checked with the updater's
 key, whether or not the apps are code-signed, and code signing can be
 taken up, or dropped, at any release.
 
@@ -234,9 +234,9 @@ The workflow builds Meno for Apple silicon only. Meno carries no `uv`: it
 fetches the build pinned for the computer it runs on (`src-tauri/src/tools.rs`),
 so an Intel build would need only its own runner.
 
-It is signed **ad hoc** (`signingIdentity: "-"`, in the job's arguments),
-the whole bundle, and not with Apple's Developer ID, which the project has
-not taken up. Without that the bundle would carry only the linker's
+Where the repository has no Apple signing secrets (below), it is signed
+**ad hoc** (`signingIdentity: "-"`, in the build's configuration), the whole
+bundle, and not with Apple's Developer ID. Without that the bundle would carry only the linker's
 signature on its executable, and macOS would not open a Meno downloaded
 that way at all ("“Meno” is damaged and can't be opened"), short of
 clearing its quarantine in a terminal.
@@ -266,24 +266,74 @@ a release's):
   keeps for Meno (a protected folder, say) may be asked for again after an
   update. A Developer ID signature would keep them.
 
-### Taking up Apple's signing
+### Signed with Apple's Developer ID
 
-1. Join the Apple Developer Program (99 USD a year in 2026) and, as the
-   account holder, make a *Developer ID Application* certificate; export
-   it with its key as a `.p12`.
-2. For notarization, make an App Store Connect API key (Users and Access ›
-   Integrations), or an app-specific password for the Apple Account.
-3. Add repository secrets for the job's `env`: `APPLE_CERTIFICATE` (the
-   `.p12`, base64), `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD` (any,
-   for the build's own keychain) and `APPLE_SIGNING_IDENTITY`; and
-   `APPLE_API_ISSUER`, `APPLE_API_KEY` and the key file (written out for
-   `APPLE_API_KEY_PATH`) - or `APPLE_ID`, `APPLE_PASSWORD` and
-   `APPLE_TEAM_ID`.
-4. Take `"macOS":{"signingIdentity":"-"}` out of the job's arguments.
+With the secrets below in the repository, the Mac job signs Meno with the
+Developer ID, hardened, has Apple notarize it, and staples the ticket to the
+app, to the app inside the update, and to the disk image. macOS then opens
+it without asking, and keeps the permissions it was given across updates.
+**Without the secrets the job is as it was: signed ad hoc, as above.**
+Nothing else changes between the two: `scripts/release-config.mjs` writes the
+build's configuration (`--config .release-config.json`) and says which it is
+in the job's log ("macos: ad hoc" or "macos: Developer ID").
 
-`tauri build` then signs Meno with the certificate and has Apple notarize
-it; macOS opens it without asking, and keeps its permissions across
-updates. The `uv` inside is already signed and notarized by its makers.
+Once, for the account holder:
+
+1. Join the Apple Developer Program (99 USD a year) and make a *Developer ID
+   Application* certificate; export it with its key as a `.p12`, and take
+   its base64 text.
+2. Make an App Store Connect API **team** key (Users and Access ›
+   Integrations; an individual key has no issuer), and keep its `.p8` file.
+3. Add these repository secrets (Settings › Secrets and variables ›
+   Actions); values are never written in the repository:
+   - `APPLE_CERTIFICATE`: the `.p12`, base64.
+   - `APPLE_CERTIFICATE_PASSWORD`: the password it was exported with.
+   - `APPLE_SIGNING_IDENTITY`: the certificate's full name, as
+     `security find-identity -v -p codesigning` shows it
+     (`Developer ID Application: Name (TEAMID)`).
+   - `KEYCHAIN_PASSWORD`: any new random text; it protects only the
+     keychain the run makes for itself.
+   - `APPLE_API_ISSUER`, `APPLE_API_KEY`: the issuer and key IDs shown
+     with the API key.
+   - `APPLE_API_KEY_P8`: the whole text of the `.p8` file.
+
+   All of them or none: with some missing, the job fails and says which
+   (a Mac would otherwise be given an app that is signed and not notarized,
+   or the other way round).
+
+The job's steps, in `.github/workflows/release.yml`:
+
+- *Apple's signing material* puts the certificate in a keychain of the run's
+  own and the API key in a file, both in the runner's temporary folder.
+- *The build's configuration* runs `scripts/release-config.mjs`. Signed, it
+  names the identity and, for the build, the entitlements file
+  `src-tauri/Entitlements.developer-id.plist` in place of the ad hoc build's
+  `Entitlements.plist`: Tauri merges `--config` over `tauri.macos.conf.json`,
+  so the one key `bundle.macOS.entitlements` is replaced and nothing else.
+- Tauri's build then signs the bundle (the hardened runtime, and PDFium's
+  library inside it with the same identity), has Apple notarize the app, and
+  staples it; the update (`Meno.app.tar.gz`) is made from that app.
+- *The app is signed and notarized* checks the signature, the hardened
+  runtime flag, Gatekeeper's verdict, and the ticket on the app and on the app
+  in the update. The draft of a run that fails here must not be published.
+- *The disk image is signed and notarized* does the same for the `.dmg`
+  (Tauri does it for the app only) and puts it in the draft in place of the
+  one the build uploaded.
+
+The hardened runtime carries no exception: PDFium's library is signed with
+the app's identity, so library validation takes it; the web view's scripts
+run in the system's web content process; the programs Meno starts (helper
+environments, downloaded tools) are processes of their own. If a first
+signed build shows one of these wrong, the exception goes in
+`Entitlements.developer-id.plist`, with its reason beside it.
+
+Renewal: a Developer ID certificate has an end date, shown in the developer account, and the
+membership for a year. An expired certificate cannot sign a new release, and
+a lapsed membership stops notarization; apps already released keep opening.
+To renew, make a new certificate, replace `APPLE_CERTIFICATE`,
+`APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY`, and release. A new
+API key replaces the three `APPLE_API_*` secrets. The `uv` inside Meno is
+already signed and notarized by its makers.
 
 ## What an installed Meno does
 
