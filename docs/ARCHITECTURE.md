@@ -1334,7 +1334,12 @@ structure's as identity folds it in. A wedge whose configuration is not
 read (at no centre, leaving the structure) is kept as drawn. A configuration
 that sets nothing (a wedge at an isopropyl's CH) states nothing, so a
 structure that states none keys by its atoms and bonds alone, each bond's
-order and no mark.
+order and no mark. The key is read again at every edit of the page - every
+step of a drag or a turn - for each molecule in 3D made from a drawing and
+each structure a set holds (its lasting id, `workflow/entries#memberRecord`);
+whether a configuration sets anything is a writing of the whole structure,
+so each answer is kept by the structure's content, as identities are, and a
+structure moved or turned whole is answered at once.
 `drawing_of` goes the other way: a molecule in 3D's heavy atoms in their
 order, wedged as they are in 3D, its bonds' orders found where a file of
 coordinates gave none - where it has its hydrogens, which the method
