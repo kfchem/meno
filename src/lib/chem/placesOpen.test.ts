@@ -4,7 +4,9 @@
  * the open places write none. So the count is the oracle here, on every figure the figure reader's tests read and on the layout's
  * diastereomers and cages, as read and with nothing read, wherever it counts: it does not where a cage's centres are left open
  * untied, or past its 1024 ways - of the figures, ginkgolide B's and monensin's with nothing read, and picrotoxinin's either way -
- * and there the open places are not asked of it.
+ * and there the open places are not asked of it. Where the count ties a centre to the one beside it through their bond's small rings
+ * (./isomers `bondTies`), which the open places do not yet see (./perception/stereo/ties), the count finds fewer deciding, never others:
+ * ibogaine's figure as read, the centre read on its cage's bridge holding both bridgeheads, which the open places still ask.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -50,6 +52,7 @@ describe("the open places are the deciding ones", () => {
     "on every figure fixture, as read and with nothing read, wherever the count counts; and where it does not, only on those named",
     () => {
       const uncounted: string[] = [];
+      const fewer: string[] = [];
       let compared = 0;
       for (const [name, d] of fixtures) {
         const r = figureFrom(d, "a".repeat(64), 0) as FigureResult | Unread;
@@ -66,11 +69,20 @@ describe("the open places are the deciding ones", () => {
             uncounted.push(`${name.replace(/-[a-z0-9]+\.json$/, "")} ${how}`);
             continue;
           }
+          // (a centre the count ties through a bond, which the open places still ask: there every deciding one is open, and no more is told apart)
+          if (deciding.atoms.length < open.atoms.length) {
+            expect([name, how, deciding.atoms.every((x) => open.atoms.includes(x)), open.bonds, open.runs]).toEqual([name, how, true, deciding.bonds, deciding.runs]);
+            fewer.push(`${name.replace(/-[a-z0-9]+\.json$/, "")} ${how}`);
+            continue;
+          }
           expect([name, how, open]).toEqual([name, how, deciding]);
           compared++;
         }
       }
       expect(fixtures).toHaveLength(40);
+      // (ibogaine's centre read on its cage's bridge, atom 9, holds the bridgehead beside it, atom 10, and so the other, atom 7: the
+      //  7-ring through that bond closes only with the indole on the side of the bridge toward the N; only the ethyl's atom 5 is left)
+      expect(fewer).toEqual(["ibogaine as read"]);
       expect(uncounted).toEqual([
         "ginkgolide-b nothing read",
         "ginkgolide-b nothing read",
@@ -78,7 +90,7 @@ describe("the open places are the deciding ones", () => {
         "picrotoxinin as read",
         "picrotoxinin nothing read",
       ]);
-      expect(compared).toBe(75);
+      expect(compared).toBe(74);
     },
     measured(3000),
   );
@@ -103,7 +115,9 @@ describe("the open places are the deciding ones", () => {
           compared++;
         }
       }
-      expect(compared).toBe(103);
+      // (the two cages of gibberellic acid and gelsemine counted one by one: ten more of their epimers, as read and with nothing
+      //  read; and ibogaine's epimer at the indole's carbon on its cage's bridge no longer, the 7-ring unable to close round it)
+      expect(compared).toBe(112);
     },
     measured(4500),
   );

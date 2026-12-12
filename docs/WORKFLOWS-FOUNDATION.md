@@ -948,13 +948,36 @@ bridgeheads is one place: norbornan-2-ol has four, camphor two, twistane
 two, adamantane one, cubane one, Troeger's base two (its two N), sparteine
 six. A fused bicycle counts its cis and trans forms; a small one,
 bicyclo[m.n.0] with m + n of four or fewer ([1.1.0], [2.1.0], [2.2.0],
-[3.1.0]), whose rings can only be joined cis, its cis form alone. A
-structure given the impossible way round - a cage in,out, a small
-bicycle trans - gets no count, and that is said. Ties that share a
-bridgehead are one set (adamantane's, cubane's, twistane's); where one
-ring system holds two sets (homoadamantane, sesquinorbornene), whether
-they are tied to each other is not yet decided, so no count is given,
-and that is said. Past 1024 ways
+[3.1.0]), whose rings can only be joined cis, its cis form alone. Two
+centres side by side can be tied by the rings through their bond.
+Looking along the bond, each of one centre's three other groups stands
+across (anti) from one of the other's: six pairings, three for each way
+round the two centres can stand to each other. A ring of seven atoms or
+fewer through the bond, with no bond across itself, turns about it too
+little to set its two atoms beside the bond across from each other, so
+it rules out the pairings that would. Where every pairing left is of
+one kind, the two centres are tied: aconitine's C5 to its C11; ibogaine's
+C16, which bears the indole, to its bridgehead C21, the seven-ring
+through N closing only that way (ibogaine four: it and its C20 epimer,
+each with its mirror image). A bond in fewer such rings - a fused
+system's junction, norbornane's C2-C3 - leaves both kinds. The open
+places a drawing is asked for do not yet take these ties: ibogaine with
+its C16 alone given still asks for its bridgeheads. A structure
+given the impossible way round - a cage in,out, a small bicycle trans,
+a centre turned against the rings through its bond - gets no count,
+and that is said. Ties that share a centre are one set (adamantane's,
+cubane's, twistane's). Two sets in one ring system are a place each
+where each holds the bridgeheads of a cage - rings each sharing three
+atoms or more with another of them - and the cages are two: aconitine's
+upper and lower cages, joined only by ring B fused on a side, are a
+place each, and its six other centres free (256); so are gibberellic
+acid's two (64) and sesquinorbornene's two norbornene units (two: syn
+and anti). Where two sets are in one cage (homoadamantane), or one holds
+no cage's bridgeheads (scopolamine's epoxide beside its bridge), whether
+they are tied to each other is not decided, so no count is given, and
+that is said. A structure no ring through a bond rules out is counted
+however strained: aconitine with its two cages turned against each other
+is one of its 256. Past 1024 ways
 (ten open places), none is written and the count of ways is said. No
 step takes it yet: *Stereoisomers* will, in its own change.
 
