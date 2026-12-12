@@ -90,7 +90,7 @@ describe("a conversation's 3D structure", () => {
     const steps = p.doc.steps().back.length;
     await sent(p, make3d("atom:2"));
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([[true, { of: "structure:1", molecules: [{ id: "molecule:1", conformers: 1 }] }]]);
-    const made = p.doc.getState().molecules3d;
+    const made = p.doc.getState().molecules3d ?? [];
     expect(made.map((m) => [m.id, m.atoms.length])).toEqual([[1, 9]]);
     // (inside the frame, beside the ethanol drawn - to the left of the card, which nothing it puts down lies under)
     expect(made[0].at.x).toBeGreaterThan(2 + 2 * c);
@@ -104,7 +104,7 @@ describe("a conversation's 3D structure", () => {
     // (kept: it stays, no longer lit)
     p.store.getState().keepConversationChanges(p.id);
     expect(p.store.getState().talking[p.id]).toMatchObject({ changed: undefined, lit: undefined });
-    expect(p.doc.getState().molecules3d.map((m) => m.id)).toEqual([1]);
+    expect((p.doc.getState().molecules3d ?? []).map((m) => m.id)).toEqual([1]);
     // (and one undo takes it away: the page as it was)
     p.doc.undo();
     expect(pageOf(p.doc.getState())).toEqual(pageOf(was));
@@ -253,7 +253,7 @@ describe("a conversation's structure read from a figure", () => {
     const programs = testPrograms();
     setPrograms(programs);
     const p = page();
-    p.doc.reset({ ...p.doc.getState(), pictures: [...p.doc.getState().pictures, { id: 9, name: "film.mp4", sha256: "9".repeat(64), media: "video/mp4", px: [60, 40], x: 30, y: 2, w: 6, h: 4 }] });
+    p.doc.reset({ ...p.doc.getState(), pictures: [...(p.doc.getState().pictures ?? []), { id: 9, name: "film.mp4", sha256: "9".repeat(64), media: "video/mp4", px: [60, 40], x: 30, y: 2, w: 6, h: 4 }] });
     const was = p.doc.getState();
     await sent(p, readFigure(`picture:${FIGURE_PICTURE_OUT}`), readFigure(`pdf:${FIGURE_PDF_OUT}/1/72,310,240,420`), readFigure("picture:9"), readFigure(`pdf:${FIGURE_PDF}/4/72,310,240,420`), readFigure("pdf:1"), readFigure("structure:1"));
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([
