@@ -709,14 +709,31 @@ fn said_text(what: &str, lines: &[String]) -> String {
 /// near as it can be, its stray bytes marked, and the reading going on -
 /// never ended by it, as `lines` ends - and its end, "\n" or "\r\n", taken
 /// off as `lines` takes it.
-fn each_line<R: Read>(stream: R, mut each: impl FnMut(String)) {
+fn each_line<R: Read>(stream: R, each: impl FnMut(String)) {
+    each_line_within(stream, usize::MAX, || {}, each)
+}
+
+/// `each_line`, each line no longer than `longest` bytes, its end left out:
+/// one longer is read past to its end, never held whole, and not given -
+/// `too_long` is told of it instead.
+fn each_line_within<R: Read>(stream: R, longest: usize, mut too_long: impl FnMut(), mut each: impl FnMut(String)) {
     let mut reader = BufReader::new(stream);
     let mut line = Vec::new();
+    // (its end, "\r\n" at most, besides)
+    let most = u64::try_from(longest).unwrap_or(u64::MAX).saturating_add(2);
     loop {
         line.clear();
-        match reader.read_until(b'\n', &mut line) {
+        match (&mut reader).take(most).read_until(b'\n', &mut line) {
             Ok(0) | Err(_) => return,
             Ok(_) => {
+                let end = if line.ends_with(b"\r\n") { 2 } else { usize::from(line.ends_with(b"\n")) };
+                if line.len() - end > longest {
+                    too_long();
+                    if end == 0 && reader.skip_until(b'\n').is_err() {
+                        return;
+                    }
+                    continue;
+                }
                 if line.ends_with(b"\n") {
                     line.pop();
                     if line.ends_with(b"\r") {
@@ -841,8 +858,6 @@ async fn ext_spawn_sidecar(
     // allowed that (model.rs).
     let manifest = plugin.as_deref().and_then(|id| installed_manifest(&data, id));
     let talks = plugin.as_deref().zip(manifest.as_ref()).and_then(|(id, m)| model::hosted_of(m).map(|(kind, hosts)| (id.to_string(), kind, hosts)));
-    // (one that lets a program outside Meno connect: what it says gated, and what it is told taken note of - entrance.rs)
-    let entrance_role = manifest.as_ref().is_some_and(entrance::fills);
     let task = talks.as_ref().and_then(|(id, kind, hosts)| hosted_task(&net, id, *kind, hosts));
     match &task {
         Some(task) => task.route(&mut cmd),
@@ -865,9 +880,8 @@ async fn ext_spawn_sidecar(
     if let Some((plugin, kind, _)) = talks {
         models.started(&id, &plugin, kind, task);
     }
-    if entrance_role {
-        app.state::<entrance::Entrance>().started(&id);
-    }
+    // (one that lets a program outside Meno connect: what it says gated, and what it is told taken note of - entrance.rs)
+    entrance_started(&app.state::<entrance::Entrance>(), &id, manifest.as_ref());
 
     // stdout -> ext:stdout; EOF means the sidecar is gone: reap it, then
     // announce the exit (unless ext_kill already did).
@@ -899,6 +913,34 @@ async fn ext_spawn_sidecar(
     Ok(id)
 }
 
+/// A sidecar started, `id`, gated as the outside entrance's worker
+/// (entrance.rs) where its plugin's manifest in place - read by the
+/// backend, never the page's word - fills that role. Whether it does.
+fn entrance_started(entrance: &entrance::Entrance, id: &str, manifest: Option<&serde_json::Value>) -> bool {
+    let fills = manifest.is_some_and(entrance::fills);
+    if fills {
+        entrance.started(id);
+    }
+    fills
+}
+
+/// The main page loaded anew: no conversation listens for a program
+/// outside Meno any more - every listening stopped, its place taken away.
+fn entrance_page_anew(entrance: &entrance::Entrance) {
+    entrance.end_all();
+}
+
+/// At start: the places a Meno that ended without taking them away left
+/// for a program outside Meno to connect at, taken away, and said in the
+/// log; how many.
+fn entrance_swept(entrance: &entrance::Entrance) -> usize {
+    let n = entrance.sweep();
+    if n > 0 {
+        logfile::line("meno", &format!("outside entrance: {n} places left by a Meno that ended taken away"));
+    }
+    n
+}
+
 /// A sidecar stopped: a model plugin's worker ended first - its network
 /// task finished, nothing more sent it, its keys still taken out of what it
 /// has yet to say (model.rs) - and the outside entrance's listenings on it
@@ -917,7 +959,10 @@ fn stop_worker(models: &model::Models, entrance: &entrance::Entrance, state: &Pr
 /// listenings stopped; its keys are kept to be taken out of whatever either
 /// stream still has to say, and let go once both are read.
 fn read_worker_output<R: Read>(models: &model::Models, entrance: &entrance::Entrance, id: &str, stream: R, main: bool, mut each: impl FnMut(String)) {
-    each_line(stream, |s| {
+    // (an outside entrance's worker's lines no longer than the gate reads: one longer is never held whole, nor given)
+    let longest = entrance.longest_line(id);
+    let too_long = || logfile::line("meno", &format!("{id}: a line longer than {longest} bytes not read"));
+    each_line_within(stream, longest, too_long, |s| {
         if !main {
             return each(models.scrub(id, &s).into_owned());
         }
@@ -1039,10 +1084,11 @@ fn hosted_task(net: &net::Net, id: &str, kind: model::Hosted, hosts: &[String]) 
     net.begin_resting(&kind.purpose(id, hosts), &kind.label(id), Some(hosts.to_vec())).ok()
 }
 
-/// The person's click, letting a program outside Meno connect to one
-/// conversation: a place made for listening `key` of worker `id`'s, the
-/// person's alone - the path the page passes on in `listen` (entrance.rs).
-/// Refused where the worker's plugin, in place, does not fill the role.
+/// A place made for listening `key` of worker `id`'s, the person's alone,
+/// for a program outside Meno to connect to one conversation at - the path
+/// the page passes on in `listen` (entrance.rs). The page asks on the
+/// person's click; the backend does not see the click. Refused where the
+/// worker's plugin, in place, does not fill the role, or the key was used.
 #[tauri::command]
 fn entrance_listen(entrance: State<'_, entrance::Entrance>, id: String, key: u64) -> Result<String, String> {
     entrance.listen(&id, key)
@@ -1312,7 +1358,7 @@ pub fn run() {
                     jobs::worker_let_go(&state);
                 }
                 if let Some(entrance) = webview.try_state::<entrance::Entrance>() {
-                    entrance.end_all();
+                    entrance_page_anew(&entrance);
                 }
             }
         })
@@ -1322,11 +1368,7 @@ pub fn run() {
             if let Ok(local) = local_data_dir(app.handle()) {
                 keptjobs::sweep_staged(&local.join(keptjobs::STAGED), keptjobs::UNTOUCHED_STAGED, std::time::SystemTime::now());
             }
-            // (the places a Meno that ended without taking them away left for a program outside Meno to connect at: entrance.rs)
-            match app.state::<entrance::Entrance>().sweep() {
-                0 => {}
-                n => logfile::line("meno", &format!("outside entrance: {n} places left by a Meno that ended taken away")),
-            }
+            entrance_swept(&app.state::<entrance::Entrance>());
             // the main window, made here rather than from tauri.conf.json (its "create" is
             // false): on Windows its pinch is let through before its page first loads (pinch.rs) -
             // made hidden, then put where it was left and shown (windowstate.rs), so that it is never
@@ -2257,6 +2299,60 @@ mod tests {
         assert_eq!(net.running(), 0);
         assert_eq!(m.scrub("w1", KEY), "[key]");
         assert!(m.converse_line("w1", r#"{"op":"converse"}"#).is_err());
+    }
+
+    #[test]
+    fn an_outside_entrances_worker_is_gated_from_its_plugins_manifest_in_place() {
+        let data = std::env::temp_dir().join(format!("meno-test-{}", Uuid::new_v4()));
+        let root = installed::root(&data);
+        installed::tests::in_place(&root, "door", "1.0.0", r#"{"roles": [{"role": "outside-entrance"}]}"#);
+        installed::tests::in_place(&root, "hosted", "1.0.0", r#"{"roles": [{"role": "outside-entrance", "hosts": ["api.example.com"]}]}"#);
+        installed::tests::in_place(&root, "reader", "1.0.0", r#"{"roles": [{"role": "smiles"}]}"#);
+        let gate = entrance::Entrance::new(Box::new(entrance::MemoryPlaces::default()));
+        // (as ext_spawn_sidecar starts each: only the worker of the plugin that fills the role, as it is on disk, may listen)
+        for (plugin, sidecar) in [("door", "w1"), ("hosted", "w2"), ("reader", "w3"), ("absent", "w4")] {
+            entrance_started(&gate, sidecar, installed_manifest(&data, plugin).as_ref());
+        }
+        assert!(gate.listen("w1", 1).is_ok());
+        for sidecar in ["w2", "w3", "w4"] {
+            assert_eq!(gate.listen(sidecar, 1).unwrap_err(), entrance::NOT_THE_ROLE, "{sidecar}");
+        }
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn the_page_loaded_anew_and_meno_starting_leave_no_outside_entrance_to_connect_at() {
+        let places = entrance::MemoryPlaces::default();
+        let gate = entrance::Entrance::new(Box::new(places.clone()));
+        gate.started("w1");
+        let at = gate.listen("w1", 1).unwrap();
+        entrance_page_anew(&gate);
+        assert_eq!(*places.removed.lock().unwrap(), vec![at]);
+        *places.left.lock().unwrap() = 2;
+        assert_eq!(entrance_swept(&gate), 2);
+        assert_eq!(*places.left.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn an_outside_entrances_workers_lines_are_read_no_longer_than_the_gate_reads() {
+        let models = model::Models::new(Box::new(model::MemoryKeys(Mutex::new(HashMap::new()))));
+        let gate = entrance::Entrance::new(Box::new(entrance::MemoryPlaces::default()));
+        gate.started("w1");
+        let longest = entrance::LONGEST_LINE;
+        let said = |n: usize, end: &str| format!("{}{end}", "x".repeat(n));
+        // (one at the bound, with either end, given; one past it - with an end, without, or the stream's last - not; the next read as ever)
+        let stream = [said(longest, "\n"), said(longest, "\r\n"), said(longest + 1, "\n"), said(longest - 1, "\r\r\n"), said(3 * longest, "\r\n"), "after\n".into(), said(longest + 5, "")].concat();
+        let (mut given, mut dropped) = (Vec::new(), 0);
+        each_line_within(stream.as_bytes(), longest, || dropped += 1, |l| given.push(l.len()));
+        assert_eq!(given, vec![longest, longest, longest, 5]);
+        assert_eq!(dropped, 3);
+        // (as the worker's output is read: the long line not given; another worker's lines unbounded)
+        let mut lines = Vec::new();
+        read_worker_output(&models, &gate, "w1", [said(longest + 1, "\n"), "ok\n".into()].concat().as_bytes(), true, |l| lines.push(l));
+        assert_eq!(lines, vec!["ok".to_string()]);
+        let mut lines = Vec::new();
+        read_worker_output(&models, &gate, "w9", said(longest + 1, "\n").as_bytes(), true, |l| lines.push(l.len()));
+        assert_eq!(lines, vec![longest + 1]);
     }
 
     #[test]

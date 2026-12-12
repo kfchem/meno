@@ -4,16 +4,20 @@
 //! that fills the `outside-entrance` role (docs/PLUGINS.md, *The contract*:
 //! `listen` and its events).
 //!
-//! The worker holds no judgement. The backend makes the place it listens at -
-//! on macOS and Linux a folder that is the person's alone (mode 0700), made
-//! afresh for each listening, the worker's local socket to be made inside it -
-//! and, once the worker says it listens, checks what it made there before the
-//! page is told: a local socket, the person's own, no one else's to open, in
-//! that folder still theirs alone. Then it is the gate for what the worker
+//! The worker holds no judgement. The backend makes the place it listens at,
+//! when the page asks (`entrance_listen`) - on macOS and Linux a folder that is
+//! the person's alone (mode 0700), made afresh for each listening, the worker's
+//! local socket to be made inside it - and a worker listens nowhere else. The
+//! page asks on the person's click; the backend does not see the click, and
+//! takes the page's word for it, as it does for every command. Once the worker
+//! says it listens, the backend checks what it made there before the page is
+//! told: a local socket, the person's own, no one else's to open, with no
+//! access list besides its mode, in that folder still theirs alone. Then it is the gate for what the worker
 //! says: a program's connection reaches the page as the worker announces it
 //! (`open`), and a call (`call`) only from a connection core answered with
 //! `opened`, ok, on that very listening - never one before, after a refusal,
-//! after it closed, for another listening, or from another worker. When the
+//! after it closed, for another listening, or from another worker. A key is
+//! used once on a worker, and a connection once on a listening. When the
 //! listening stops - asked to (`unlisten`, `entrance_stop`), its worker gone,
 //! the page loaded anew, Meno quit - its folder and socket are taken away and
 //! its connections forgotten; at start, what a Meno that ended without that
@@ -28,7 +32,7 @@
 //! nothing listens there, said so (`NOT_YET`).
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -40,8 +44,8 @@ pub const ROLE: &str = "outside-entrance";
 /// What the page is told where a worker that fills no such role is asked to listen.
 pub const NOT_THE_ROLE: &str = "Not the worker of a plugin through which a program outside Meno connects";
 
-/// What the page is told where it asks a worker to listen anywhere but at the place Meno made for it on the person's click.
-pub const NOT_MADE: &str = "Meno listens only at the place it made for this worker, on the person's click, and once";
+/// What the page is told where it asks a worker to listen anywhere but at the place the backend made for it.
+pub const NOT_MADE: &str = "Meno listens only at the place it made for this worker, and once";
 
 /// What the page is told where it writes the worker anything but whole lines, each a JSON object.
 pub const WHOLE_LINES: &str = "Only whole lines, each a JSON object, are written to this worker";
@@ -52,6 +56,17 @@ pub const NOT_YET: &str = "A program outside Meno cannot connect on Windows yet"
 
 /// The largest whole number the page holds exactly (JavaScript's `Number.MAX_SAFE_INTEGER`).
 const MAX_WHOLE: u64 = (1 << 53) - 1;
+
+/// How many connections to one listening may wait for core's verdict at once: past it, a program's `open`
+/// is not given, so that no worker can queue questions without end.
+pub const MOST_WAITING: usize = 8;
+
+/// How many connections one listening keeps track of, the ones gone included (each is used once): past it,
+/// a program's `open` is not given; the person listens again.
+pub const MOST_CONNECTIONS: usize = 1024;
+
+/// The longest line read from such a worker, in bytes: a longer one is not given, nor held whole.
+pub const LONGEST_LINE: usize = 1 << 20;
 
 /// Whether a plugin's manifest in place fills the outside entrance as Meno takes it (lib/plugins/manifest
 /// `acceptManifest`): that role alone, naming no hosts - not even an empty list - and nothing else: no other
@@ -85,7 +100,7 @@ pub trait Places: Send + Sync {
     fn sweep(&self) -> usize;
 }
 
-/// How far a listening has come: its place made, on the person's click (`entrance_listen`); its `listen`
+/// How far a listening has come: its place made, as the page asked (`entrance_listen`); its `listen`
 /// written to the worker, by that request's id; listening, its place checked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -95,12 +110,13 @@ enum Stage {
 }
 
 /// A program's connection to a listening: announced by the worker (`open`), waiting for core's verdict;
-/// opened by core; or refused by it.
+/// opened by core; refused by it; or gone (`closed`). Refused and gone, it is kept - never announced again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Conn {
     Waiting,
     Opened,
     Refused,
+    Gone,
 }
 
 struct Listening {
@@ -109,10 +125,12 @@ struct Listening {
     conns: HashMap<u64, Conn>,
 }
 
-/// A worker of a plugin that fills the role, as Meno started it: its listenings, by their keys.
+/// A worker of a plugin that fills the role, as Meno started it: its listenings, by their keys, and every
+/// key it has been given - each is used once.
 #[derive(Default)]
 struct Worker {
     listenings: HashMap<u64, Listening>,
+    used: HashSet<u64>,
 }
 
 /// The gate: the workers of plugins that fill the role, by their sidecars' ids, and where their listenings
@@ -167,20 +185,22 @@ impl Entrance {
         self.workers().insert(sidecar.into(), Worker::default());
     }
 
-    /// The person's click: a place made for one listening, `key`, of `sidecar`'s - the path its worker is to
-    /// listen at, which the page passes on in `listen`. Refused where the sidecar is no worker of a plugin
-    /// filling the role, the key is no whole number or is under way already, or no place can be made.
+    /// A place made for one listening, `key`, of `sidecar`'s, as the page asks on the person's click - the
+    /// path its worker is to listen at, which the page passes on in `listen`. Refused where the sidecar is no
+    /// worker of a plugin filling the role, the key is no whole number or has been used on that worker
+    /// already, or no place can be made.
     pub fn listen(&self, sidecar: &str, key: u64) -> Result<String, String> {
         if key > MAX_WHOLE {
             return Err(format!("A listening's key is a whole number the page holds, not {key}"));
         }
         let mut workers = self.workers();
         let w = workers.get_mut(sidecar).ok_or(NOT_THE_ROLE)?;
-        if w.listenings.contains_key(&key) {
-            return Err(format!("Listening {key} is under way already"));
+        if w.used.contains(&key) {
+            return Err(format!("Key {key} has been used for a listening on this worker already"));
         }
         let place = self.places.make()?;
         let at = place.at.clone();
+        w.used.insert(key);
         w.listenings.insert(key, Listening { place, stage: Stage::Made, conns: HashMap::new() });
         Ok(at)
     }
@@ -246,9 +266,10 @@ impl Entrance {
 
     /// A line `sidecar` said on its output, as the page is to be given it - or None, and it is not given. For
     /// any worker, an event of the entrance's (`open`, `call`, `closed`) passes only for a listening of that
-    /// worker's that is checked and listening: `open` - a connection not known yet, now waiting for core's
-    /// verdict, given as an event of that listening and that connection alone; `call` - only from a connection
-    /// core opened; `closed` - of a connection known, forgotten. The answer to a listening's `listen`, ok, is
+    /// worker's that is checked and listening: `open` - a connection never known on it, now waiting for
+    /// core's verdict, given as an event of that listening and that connection alone, while fewer than
+    /// `MOST_WAITING` wait and it knows fewer than `MOST_CONNECTIONS`; `call` - only from a connection core
+    /// opened; `closed` - of a connection known and not gone, kept as gone. The answer to a listening's `listen`, ok, is
     /// given once its place is checked; where it fails, as an answer that is not ok, saying why, and the
     /// listening stops. A line of such a worker's that looks to be JSON and cannot be read as JSON is not
     /// given. Every other line is given as it is.
@@ -281,14 +302,20 @@ impl Entrance {
         let l = worker?.listenings.get_mut(&key).filter(|l| l.stage == Stage::Listening)?;
         match event {
             Some("open") => {
-                if l.conns.contains_key(&conn) {
+                let waiting = l.conns.values().filter(|c| **c == Conn::Waiting).count();
+                if l.conns.contains_key(&conn) || waiting >= MOST_WAITING || l.conns.len() >= MOST_CONNECTIONS {
                     return None;
                 }
                 l.conns.insert(conn, Conn::Waiting);
                 Some(Cow::Owned(json!({"event": "open", "key": key, "conn": conn}).to_string()))
             }
             Some("call") => (l.conns.get(&conn) == Some(&Conn::Opened)).then_some(Cow::Borrowed(line)),
-            _ => l.conns.remove(&conn).map(|_| Cow::Owned(json!({"event": "closed", "key": key, "conn": conn}).to_string())),
+            // (gone, it is kept - refused or not - so that it is never announced, nor opened, again)
+            _ => {
+                let c = l.conns.get_mut(&conn).filter(|c| **c != Conn::Gone)?;
+                *c = Conn::Gone;
+                Some(Cow::Owned(json!({"event": "closed", "key": key, "conn": conn}).to_string()))
+            }
         }
     }
 
@@ -352,6 +379,16 @@ impl Entrance {
     pub fn sweep(&self) -> usize {
         self.places.sweep()
     }
+
+    /// The longest line read from `sidecar`'s streams: `LONGEST_LINE` for a worker of a plugin filling the
+    /// role, no bound for any other.
+    pub fn longest_line(&self, sidecar: &str) -> usize {
+        if self.workers().contains_key(sidecar) {
+            LONGEST_LINE
+        } else {
+            usize::MAX
+        }
+    }
 }
 
 /// Windows, for now: nothing is made, so nothing listens.
@@ -388,8 +425,10 @@ mod local {
 
     use super::{Place, Places};
 
-    /// The folder Meno's listenings are kept in, in the person's temporary folder: one folder in it for each
-    /// running Meno, by its process's number, so that one Meno's start never takes away another's.
+    /// The folder Meno's listenings are kept in, in the person's temporary folder, named with the user's number
+    /// (`meno-entrance-501`) so that where that folder is shared no other user's folder stands in its way: one
+    /// folder in it for each running Meno, by its process's number, so that one Meno's start never takes away
+    /// another's.
     const ROOT: &str = "meno-entrance";
 
     /// The socket's name, in its listening's folder.
@@ -401,9 +440,10 @@ mod local {
     #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd")))]
     const SUN_PATH: usize = 108;
 
-    /// Local sockets, on macOS and Linux: `<temporary folder>/meno-entrance/<Meno's process>/<12 random
-    /// digits>/socket`, each folder the person's alone (mode 0700). The temporary folder is the person's own
-    /// on macOS; on Linux, their runtime folder where the system gives one.
+    /// Local sockets, on macOS and Linux: `<temporary folder>/meno-entrance-<user>/<Meno's process>/<12 random
+    /// digits>/socket`, each folder the person's alone (mode 0700), with no access list besides its mode. The
+    /// temporary folder is the person's own on macOS; on Linux, their runtime folder where the system gives
+    /// one, and the shared temporary folder where it does not.
     pub struct LocalSockets {
         root: PathBuf,
         pid: u32,
@@ -414,7 +454,12 @@ mod local {
         pub fn system() -> Self {
             // SAFETY: geteuid has no preconditions and cannot fail.
             let me = unsafe { libc::geteuid() };
-            LocalSockets { root: base().join(ROOT), pid: std::process::id(), me }
+            LocalSockets { root: base().join(format!("{ROOT}-{me}")), pid: std::process::id(), me }
+        }
+
+        #[cfg(test)]
+        pub fn root(&self) -> &Path {
+            &self.root
         }
 
         /// Places in `root`, for the Meno of process `pid`, run by user `me`.
@@ -469,6 +514,53 @@ mod local {
         format!("{}: {why}", path.display())
     }
 
+    /// Whether a thing carries an access list besides its mode (an extended ACL), read without following a
+    /// link: on macOS such a list may let another user in whatever the mode says.
+    #[cfg(target_os = "macos")]
+    pub(super) fn listed(path: &Path) -> Result<bool, String> {
+        use std::ffi::{c_char, c_int, c_void, CString};
+        use std::os::unix::ffi::OsStrExt;
+        // (sys/acl.h)
+        const ACL_TYPE_EXTENDED: c_int = 0x0000_0100;
+        const ACL_FIRST_ENTRY: c_int = 0;
+        extern "C" {
+            fn acl_get_link_np(path: *const c_char, kind: c_int) -> *mut c_void;
+            fn acl_get_entry(acl: *mut c_void, entry_id: c_int, entry: *mut *mut c_void) -> c_int;
+            fn acl_free(obj: *mut c_void) -> c_int;
+        }
+        let c = CString::new(path.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+        // SAFETY: a path as a C string; the list the system gives is freed below.
+        let acl = unsafe { acl_get_link_np(c.as_ptr(), ACL_TYPE_EXTENDED) };
+        if acl.is_null() {
+            // (none: ENOENT)
+            let e = std::io::Error::last_os_error();
+            return if e.raw_os_error() == Some(libc::ENOENT) { Ok(false) } else { Err(e.to_string()) };
+        }
+        let mut entry = std::ptr::null_mut();
+        // SAFETY: a list the system gave, and a place for its first entry; then the list freed, once.
+        let any = unsafe { acl_get_entry(acl, ACL_FIRST_ENTRY, &mut entry) } == 0;
+        unsafe { acl_free(acl) };
+        Ok(any)
+    }
+
+    /// Linux: an access list's mask is the mode's group bits, so a mode with none of them lets no one in by
+    /// a list - the mode's check covers it.
+    #[cfg(not(target_os = "macos"))]
+    pub(super) fn listed(_path: &Path) -> Result<bool, String> {
+        Ok(false)
+    }
+
+    /// What `m` says of `path` makes it the person's alone (`theirs_alone`), and no access list besides its
+    /// mode lets anyone else in. In words, the path named, where not.
+    fn alone(path: &Path, m: &Metadata, me: u32, socket: bool) -> Result<(), String> {
+        theirs_alone(m, me, socket).map_err(|why| said(path, why))?;
+        match listed(path) {
+            Ok(false) => Ok(()),
+            Ok(true) => Err(said(path, "open to others by an access list besides its mode")),
+            Err(e) => Err(said(path, e)),
+        }
+    }
+
     /// A folder the person's alone, made so (mode 0700) where nothing is there - never made open and
     /// narrowed after - and checked as it is found: read without following a link.
     fn private_dir(path: &Path, me: u32) -> Result<(), String> {
@@ -480,10 +572,10 @@ mod local {
                     Err(e) => return Err(said(path, e)),
                 }
                 let m = fs::symlink_metadata(path).map_err(|e| said(path, e))?;
-                theirs_alone(&m, me, false).map_err(|why| said(path, why))
+                alone(path, &m, me, false)
             }
             Err(e) => Err(said(path, e)),
-            Ok(m) => theirs_alone(&m, me, false).map_err(|why| said(path, why)),
+            Ok(m) => alone(path, &m, me, false),
         }
     }
 
@@ -506,9 +598,9 @@ mod local {
             // (afresh: refused where anything is there already)
             DirBuilder::new().mode(0o700).create(&dir).map_err(|e| said(&dir, e))?;
             let m = fs::symlink_metadata(&dir).map_err(|e| said(&dir, e))?;
-            let at = match theirs_alone(&m, self.me, false) {
+            let at = match alone(&dir, &m, self.me, false) {
                 Ok(()) => at.into_os_string().into_string().map_err(|_| "The place to listen at is not a path in UTF-8".to_string()),
-                Err(why) => Err(said(&dir, why)),
+                Err(why) => Err(why),
             };
             match at {
                 Ok(at) => Ok(Place { dir, at }),
@@ -521,10 +613,10 @@ mod local {
 
         fn check(&self, place: &Place) -> Result<(), String> {
             let m = fs::symlink_metadata(&place.dir).map_err(|e| said(&place.dir, e))?;
-            theirs_alone(&m, self.me, false).map_err(|why| said(&place.dir, why))?;
+            alone(&place.dir, &m, self.me, false)?;
             let at = Path::new(&place.at);
             let m = fs::symlink_metadata(at).map_err(|_| said(at, "nothing is listening there"))?;
-            theirs_alone(&m, self.me, true).map_err(|why| said(at, why))
+            alone(at, &m, self.me, true)
         }
 
         fn remove(&self, place: &Place) {
@@ -539,7 +631,7 @@ mod local {
         fn sweep(&self) -> usize {
             // (nothing touched in a root that is not the person's own folder)
             let Ok(m) = fs::symlink_metadata(&self.root) else { return 0 };
-            if theirs_alone(&m, self.me, false).is_err() {
+            if alone(&self.root, &m, self.me, false).is_err() {
                 return 0;
             }
             let Ok(entries) = fs::read_dir(&self.root) else { return 0 };
@@ -570,6 +662,8 @@ pub struct MemoryPlaces {
     pub made: std::sync::Arc<Mutex<usize>>,
     pub removed: std::sync::Arc<Mutex<Vec<String>>>,
     pub refuse: std::sync::Arc<Mutex<Option<String>>>,
+    /// How many places an ended Meno left, for the sweep to take away.
+    pub left: std::sync::Arc<Mutex<usize>>,
 }
 
 #[cfg(test)]
@@ -589,7 +683,7 @@ impl Places for MemoryPlaces {
     }
 
     fn sweep(&self) -> usize {
-        0
+        std::mem::take(&mut *self.left.lock().unwrap())
     }
 }
 
@@ -655,13 +749,47 @@ mod tests {
         assert_eq!(given(&e, "w1", &[open(1, 6)]), vec![open(1, 6)]);
         e.writes("w1", &opened_line(13, 1, 6, false)).unwrap();
         assert_eq!(given(&e, "w1", &[call(1, 6, 1), open(1, 6), call(1, 6, 2)]), Vec::<String>::new());
-        // (closed: forgotten - its calls dropped from then on, and a closed of nothing known dropped)
-        let closed = json!({"event": "closed", "key": 1, "conn": 5}).to_string();
-        assert_eq!(given(&e, "w1", std::slice::from_ref(&closed)), vec![closed.clone()]);
-        assert_eq!(given(&e, "w1", &[call(1, 5, 3), closed]), Vec::<String>::new());
+        // (closed: kept as gone - its calls dropped from then on, never announced again, a second closed dropped)
+        let closed = |conn: u64| json!({"event": "closed", "key": 1, "conn": conn}).to_string();
+        assert_eq!(given(&e, "w1", &[closed(5)]), vec![closed(5)]);
+        assert_eq!(given(&e, "w1", &[call(1, 5, 3), closed(5), open(1, 5), call(1, 5, 4)]), Vec::<String>::new());
+        // (a refused one closed: still never announced again, nor opened)
+        assert_eq!(given(&e, "w1", &[closed(6), open(1, 6)]), vec![closed(6)]);
+        e.writes("w1", &opened_line(15, 1, 6, true)).unwrap();
+        assert_eq!(given(&e, "w1", &[call(1, 6, 3)]), Vec::<String>::new());
+        // (a closed of a connection never known: dropped)
+        assert_eq!(given(&e, "w1", &[closed(9)]), Vec::<String>::new());
         // (core's verdict on a connection never announced opens nothing: announced after it, it still waits)
         e.writes("w1", &opened_line(14, 2, 7, true)).unwrap();
         assert_eq!(given(&e, "w1", &[open(2, 7), call(2, 7, 1)]), vec![open(2, 7)]);
+    }
+
+    #[test]
+    fn a_listening_takes_only_so_many_connections_waiting_and_in_all() {
+        let (e, _) = entrance();
+        e.started("w1");
+        listening(&e, 1, 10);
+        // (so many waiting for core's verdict: one more not given, until one is decided)
+        let opens: Vec<String> = (0..MOST_WAITING as u64).map(|c| open(1, c)).collect();
+        assert_eq!(given(&e, "w1", &opens), opens);
+        let past = MOST_WAITING as u64;
+        assert_eq!(given(&e, "w1", &[open(1, past)]), Vec::<String>::new());
+        e.writes("w1", &opened_line(11, 1, 0, false)).unwrap();
+        assert_eq!(given(&e, "w1", &[open(1, past + 1)]), vec![open(1, past + 1)]);
+        // (so many known in all, the ones refused included: no more, on that listening)
+        for c in (1..past).chain([past + 1]) {
+            e.writes("w1", &opened_line(12, 1, c, false)).unwrap();
+        }
+        let known = MOST_WAITING + 1;
+        // (a bound on the tries, so that a listening taking any number fails here rather than runs on)
+        let (mut conn, mut taken) = (past + 2, 0);
+        while taken <= MOST_CONNECTIONS && given(&e, "w1", &[open(1, conn)]).len() == 1 {
+            e.writes("w1", &opened_line(12, 1, conn, false)).unwrap();
+            (conn, taken) = (conn + 1, taken + 1);
+        }
+        assert_eq!(taken, MOST_CONNECTIONS - known);
+        listening(&e, 2, 13);
+        assert_eq!(given(&e, "w1", &[open(2, 0)]), vec![open(2, 0)]);
     }
 
     #[test]
@@ -697,12 +825,12 @@ mod tests {
     }
 
     #[test]
-    fn nothing_listens_but_on_the_persons_click_for_a_worker_of_the_role() {
+    fn a_worker_of_the_role_listens_only_at_a_place_the_backend_made_for_it_once() {
         let (e, memory) = entrance();
         // (a worker of a plugin that does not fill the role: no place made)
         assert_eq!(e.listen("w9", 1).unwrap_err(), NOT_THE_ROLE);
         assert_eq!(*memory.made.lock().unwrap(), 0);
-        // (a worker of the role, no click: a listen of the page's own is refused - no place, an invented one, a place of another's)
+        // (a worker of the role, no place made for it: a listen of the page's own is refused - no place, an invented one, a place of another's)
         e.started("w1");
         e.started("w2");
         for (key, at) in [(1, "/places/1/socket"), (1, "/tmp/anywhere"), (1, "")] {
@@ -712,7 +840,7 @@ mod tests {
         assert_eq!(e.writes("w1", &listen_line(3, 1, &at)).unwrap_err(), NOT_MADE);
         // (and nothing it says opens anything)
         assert_eq!(given(&e, "w1", &[json!({"id": 3, "ok": true, "result": {}}).to_string(), open(1, 1), call(1, 1, 1)]).len(), 1);
-        // (clicked: listened at that place, once - not again, not at another key, not at the place under another key)
+        // (a place made: listened at that place, once - not again, not at another key, not at the place under another key)
         let at = e.listen("w1", 7).unwrap();
         // (made, not yet listened at - and asked, not yet answered: nothing it says opens anything)
         assert_eq!(given(&e, "w1", &[open(7, 1)]), Vec::<String>::new());
@@ -788,24 +916,27 @@ mod tests {
         e.writes("w1", "{\"id\":20,\"op\":\"unlisten\",\"key\":1}\n").unwrap();
         assert_eq!(removed(), vec![first.clone()]);
         assert_eq!(given(&e, "w1", &[call(1, 1, 2), open(1, 2)]), Vec::<String>::new());
-        // (a listening again: a new place, never the old)
-        let second = opened(1, 11);
+        // (its key never used again on the worker; a listening again: a new key, a new place, never the old)
+        assert!(e.listen("w1", 1).unwrap_err().contains("used"));
+        let second = opened(2, 11);
         assert_ne!(second, first);
-        // (stopped from Meno's side)
-        e.stop("w1", 1);
+        // (stopped from Meno's side - its key not to be used again either)
+        e.stop("w1", 2);
         assert_eq!(removed(), vec![first.clone(), second.clone()]);
-        assert_eq!(given(&e, "w1", &[call(1, 1, 3)]), Vec::<String>::new());
+        assert_eq!(given(&e, "w1", &[call(2, 1, 3)]), Vec::<String>::new());
+        assert!(e.listen("w1", 2).is_err());
         // (the page loaded anew, Meno quitting: every listening stopped, the worker still the role's)
-        let third = opened(2, 12);
+        let third = opened(3, 12);
         e.end_all();
         assert_eq!(removed().last(), Some(&third));
-        assert_eq!(given(&e, "w1", &[call(2, 1, 2)]), Vec::<String>::new());
-        let fourth = opened(3, 13);
+        assert_eq!(given(&e, "w1", &[call(3, 1, 2)]), Vec::<String>::new());
+        assert!(e.listen("w1", 3).is_err());
+        let fourth = opened(4, 13);
         // (the worker gone: its listenings stopped, and it forgotten)
         e.ended("w1");
         assert_eq!(removed().last(), Some(&fourth));
-        assert_eq!(given(&e, "w1", &[call(3, 1, 2), open(3, 2)]), Vec::<String>::new());
-        assert_eq!(e.listen("w1", 4).unwrap_err(), NOT_THE_ROLE);
+        assert_eq!(given(&e, "w1", &[call(4, 1, 2), open(4, 2)]), Vec::<String>::new());
+        assert_eq!(e.listen("w1", 5).unwrap_err(), NOT_THE_ROLE);
         assert_eq!(removed().len(), 4);
     }
 
@@ -925,6 +1056,39 @@ mod tests {
         }
 
         #[test]
+        fn the_root_is_named_with_the_users_number_so_no_other_user_stands_in_its_way() {
+            let system = LocalSockets::system();
+            assert_eq!(system.root().file_name().and_then(|n| n.to_str()), Some(format!("meno-entrance-{}", me()).as_str()));
+            // (another user's folder of the plain name, or of their own number, is never this user's root)
+            assert_ne!(system.root().file_name().and_then(|n| n.to_str()), Some("meno-entrance"));
+        }
+
+        #[cfg(target_os = "macos")]
+        #[test]
+        fn a_folder_or_socket_an_access_list_opens_to_others_is_refused() {
+            let r = Root::new();
+            let places = r.places(std::process::id());
+            let give = |path: &Path, entry: &str| assert!(std::process::Command::new("/bin/chmod").arg("+a").arg(entry).arg(path).status().unwrap().success());
+            // (the socket: everyone let read and write it by a list, its mode still 0600)
+            let p = places.make().unwrap();
+            let _held = bound(&p.at);
+            assert_eq!(places.check(&p), Ok(()));
+            give(Path::new(&p.at), "everyone allow read,write");
+            assert_eq!(mode(Path::new(&p.at)), 0o600);
+            assert!(places.check(&p).unwrap_err().ends_with("open to others by an access list besides its mode"));
+            // (its folder, its mode still 0700)
+            let q = places.make().unwrap();
+            let _held = bound(&q.at);
+            give(&q.dir, "everyone allow list,search,add_file");
+            assert_eq!(mode(&q.dir), 0o700);
+            assert!(places.check(&q).unwrap_err().ends_with("open to others by an access list besides its mode"));
+            // (the root: nothing more made in it)
+            give(&r.root(), "everyone allow list,search,add_subdirectory");
+            assert!(places.make().unwrap_err().ends_with("open to others by an access list besides its mode"));
+            assert_eq!(local::listed(&r.0), Ok(false));
+        }
+
+        #[test]
         fn only_a_local_socket_of_the_persons_own_is_taken() {
             let r = Root::new();
             let places = r.places(std::process::id());
@@ -1034,10 +1198,14 @@ mod tests {
         #[test]
         fn at_start_what_an_ended_meno_left_is_taken_away_and_a_running_ones_kept() {
             let r = Root::new();
-            // (a Meno running - this test's own process stands for it - and one ended: a process that was, waited for)
-            let mut gone = std::process::Command::new("true").spawn().unwrap();
-            let ended = gone.id();
-            gone.wait().unwrap();
+            // (a Meno running - this test's own process stands for it - and two ended: processes that were, waited for)
+            let reaped = || {
+                let mut gone = std::process::Command::new("true").spawn().unwrap();
+                let pid = gone.id();
+                gone.wait().unwrap();
+                pid
+            };
+            let (ended, also) = (reaped(), reaped());
             let running = r.places(std::process::id());
             let left = r.places(ended);
             let kept = running.make().unwrap();
@@ -1047,14 +1215,14 @@ mod tests {
             // (a link named as an ended Meno's, to a folder of the person's: the link alone taken away; a name that is no process's kept)
             let target = r.0.join("target");
             fs::create_dir(&target).unwrap();
-            symlink(&target, r.root().join("999999")).unwrap();
+            symlink(&target, r.root().join(also.to_string())).unwrap();
             fs::create_dir(r.root().join("notes")).unwrap();
             // (swept by a new Meno, of another process)
             let new = r.places(u32::MAX - 1);
             assert_eq!(new.sweep(), 2);
             assert!(kept.dir.exists() && !lost.dir.exists());
             assert!(!r.root().join(ended.to_string()).exists());
-            assert!(target.exists() && fs::symlink_metadata(r.root().join("999999")).is_err());
+            assert!(target.exists() && fs::symlink_metadata(r.root().join(also.to_string())).is_err());
             assert!(r.root().join("notes").exists());
             // (its own folder, left by an earlier Meno of the same number: taken away as it starts)
             assert_eq!(running.sweep(), 1);

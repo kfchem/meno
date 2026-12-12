@@ -1250,22 +1250,32 @@ The same for every plugin and for Meno's own parts:
     listening not open, one not of this form - is dropped, as ever, and of
     an event nothing is taken but what the event holds. A listening open
     holds its worker as a request unanswered does (*When plugins run*).
-    Meno's backend stands between such a worker and the page
-    (CONVERSATIONS.md, *The outside entrance, as built*): it makes `at` on
-    the person's click - on macOS and Linux in a folder made afresh for
-    that listening, the person's alone (mode 0700), where the worker makes
-    its socket the person's alone too (mode 0600) before it answers - and
-    refuses, before the worker sees it, a `listen` at any other place or a
-    second at that one, and any write that is not whole lines, each a JSON
-    object, with no carriage return. Once the worker answers `listen` ok,
-    it looks at what is at `at` - a local socket, the person's own, no bit
-    for the group or others, in that folder still theirs alone - and where
-    it is not, the page is given the answer as not ok, saying why, and the
-    folder is taken away. It gives `open` only of a listening so checked,
-    as `{event, key, conn}` alone, and `call` only from a connection core
-    answered `opened` with ok on that listening; a line that looks to be
-    JSON and does not read as JSON is dropped. On Windows nothing listens
-    yet, said so;
+    The worker listens at `at` alone, on the one local socket it makes
+    there, and opens no other listener - no TCP or other internet socket,
+    no abstract socket, no second socket. On every connection it accepts
+    it checks that the program at the other end runs as the person (the
+    peer's user id: `getpeereid` on macOS, `SO_PEERCRED` on Linux, against
+    its own) and closes any other at once, before it says `open`. It uses
+    each `conn` once on a listening. Meno's backend stands between such a
+    worker and the page (CONVERSATIONS.md, *The outside entrance, as
+    built*): it makes `at` when the page asks - on macOS and Linux in a
+    folder made afresh for that listening, the person's alone (mode 0700),
+    where the worker makes its socket the person's alone too (mode 0600)
+    before it answers - and refuses, before the worker sees it, a `listen`
+    at any other place or a second at that one, and any write that is not
+    whole lines, each a JSON object, with no carriage return; a key is
+    used once on a worker. Once the worker answers `listen` ok, it looks at
+    what is at `at` - a local socket, the person's own, no bit for the
+    group or others and, on macOS, no access list besides its mode, in that
+    folder still theirs alone - and where it is not, the page is given the
+    answer as not ok, saying why, and the folder is taken away. It gives
+    `open` only of a listening so checked, as `{event, key, conn}` alone,
+    while fewer than 8 connections wait for core's verdict and the
+    listening knows fewer than 1024; `call` only from a connection core
+    answered `opened` with ok on that listening; and a connection refused
+    or closed is never opened again. A line longer than 1 MiB, or one that
+    looks to be JSON and does not read as JSON, is dropped. On Windows
+    nothing listens yet, said so;
   - each role's own requests, by the role (*Roles*): `from_smiles
     {smiles}` (answered with `molblock`, and with `configuration` beside
     it: see below), `to_smiles {molblock}` and `rxn_to_smiles {rxnblock}` (a

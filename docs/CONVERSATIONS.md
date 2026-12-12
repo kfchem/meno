@@ -1187,56 +1187,68 @@ manifest on disk, read by the backend, never the page's word - fills
 that role alone, naming no hosts (PLUGINS.md, *Roles*): so it is also
 started pointed at no way out, as every worker naming no hosts is.
 
-**The place, on the person's click.** Only the backend makes the place a
-listening is at, asked by the page on the person's click
-(`entrance_listen`, the worker and the listening's key): on macOS and
-Linux, a folder in the person's temporary folder (on Linux, the runtime
-folder the system gives them, where it gives one) -
-`meno-entrance/<Meno's process>/<12 random digits>/` - each folder made
-the person's alone (mode 0700), never made open and narrowed after, and
-the new one made afresh, refused where anything is there. Each is read as
-it is found, without following a link, and refused where it is a link,
-not a folder, another user's, or open to the group or others. The page is
-given the socket's path in it, `socket`, which it passes on in `listen`;
-a path too long for a local socket (103 characters on macOS, 107 on
-Linux) is refused, nothing made. A listening's place is its own: started
-again, it is a new one, and a command copied for the one before does not
-reach it.
+**The place.** Only the backend makes the place a listening is at, when
+the page asks for it (`entrance_listen`, the worker and the listening's
+key), and a worker is let listen nowhere else. The page asks on the
+person's click; the backend does not see the click and takes the page's
+word for it, as for every command, so this holds only as far as the page
+does. On macOS and Linux the place is a folder in the person's temporary
+folder (on Linux, the runtime folder the system gives them, where it
+gives one, and the shared temporary folder where it does not) -
+`meno-entrance-<the user's number>/<Meno's process>/<12 random digits>/`,
+named with the user's number so that no other user's folder stands in
+its way - each folder made the person's alone (mode 0700), never made
+open and narrowed after, and the new one made afresh, refused where
+anything is there. Each is read as it is found, without following a
+link, and refused where it is a link, not a folder, another user's, open
+to the group or others, or - on macOS - open to others by an access list
+besides its mode (on Linux such a list's mask is the mode's group bits,
+which must be none). The page is given the socket's path in it,
+`socket`, which it passes on in `listen`; a path too long for a local
+socket (103 characters on macOS, 107 on Linux) is refused, nothing made.
+A listening's place is its own: started again, it is a new one, and a
+command copied for the one before does not reach it. A key is used once
+on a worker: asked for again, even after its listening stopped, it is
+refused.
 
 **What the page writes it.** To such a worker the page writes only whole
 lines, each a JSON object, with no carriage return - read by the backend
 as the worker reads them, so that none is read otherwise there - and a
 `listen` only at the place made for that key, and once. Any other write
-is refused, nothing of it written: there is no listening the person did
-not click for. What core decides is taken note of on its way, before the
-worker can act on it: a listen asked; core's verdict on a connection
-(`opened`); a listening stopped (`unlisten`).
+is refused, nothing of it written. What core decides is taken note of on
+its way, before the worker can act on it: a listen asked; core's verdict
+on a connection (`opened`); a listening stopped (`unlisten`).
 
 **Listening, once checked.** When the worker answers its `listen` ok, the
 backend looks at what it made before the page is told: the folder still
 the person's alone, and at the path, read without following a link, a
 local socket - not a pipe, a file, a folder, a link, or nothing - of the
-person's own, with no bit for the group or others. Where it is not, the
-page is given that answer as not ok - *Not listening:* and why - and the
-folder is taken away with what is in it, so that nothing can connect
-there.
+person's own, with no bit for the group or others and, on macOS, no
+access list besides its mode. Where it is not, the page is given that
+answer as not ok - *Not listening:* and why - and the folder is taken
+away with what is in it, so that nothing can connect there.
 
 **What the worker says.** Of the worker's lines, an event of the
 entrance's reaches the page only for a listening of that worker's so
-checked: `open` - of a connection not known yet, given as that event of
-that listening and that connection alone (`event`, `key`, `conn`), the
-connection now waiting for core's verdict; `call` - only from a
+checked: `open` - of a connection never known on it, given as that event
+of that listening and that connection alone (`event`, `key`, `conn`),
+the connection now waiting for core's verdict; `call` - only from a
 connection core answered `opened` with ok, on that very listening: never
 one before its verdict, after a refusal, after it closed, under another
 listening's key, or from another worker; `closed` - of a connection
-known, which is forgotten. A connection refused stays so: announced
-again, it is dropped. Numbers are read as the page reads them (`5.0` is
-5), and a key or connection the page would not take is dropped. A line of
-the worker's that looks to be JSON and that the backend cannot read as
-JSON is dropped, so that none is read one way here and another on the
-page; an event of the entrance's said by any other worker is dropped. The
-rest is given as it is. The page, in turn, takes an event only of a
-listening open (`lib/plugins/process`).
+known, which is then kept as gone. A connection is used once: refused or
+gone, it is kept, and announced again it is dropped. At most 8
+connections to one listening wait for core's verdict at once, and one
+listening knows at most 1024, those refused or gone included: past
+either, a program's `open` is dropped, so that no worker can queue
+questions, or fill Meno's memory, without end. Numbers are read as the
+page reads them (`5.0` is 5), and a key or connection the page would not
+take is dropped. A line of the worker's longer than 1 MiB is read past,
+never held whole, and not given; a line that looks to be JSON and that
+the backend cannot read as JSON is dropped, so that none is read one way
+here and another on the page; an event of the entrance's said by any
+other worker is dropped. The rest is given as it is. The page, in turn,
+takes an event only of a listening open (`lib/plugins/process`).
 
 **Stopped.** A listening is dead, its folder and socket taken away and
 its connections forgotten, when `unlisten` is written to its worker,
@@ -1254,16 +1266,21 @@ worker with a listening open as it holds one a request waits on
 **Windows.** No named pipe yet: the place is never made, and the page is
 told *A program outside Meno cannot connect on Windows yet*.
 
-**Tests** (`src-tauri/src/entrance.rs`, and `lib.rs`
-`the_outside_entrances_gate_stands_between_its_worker_and_the_page`):
-calls only from a connection opened, on that listening, by that worker;
-events read as the page reads them; nothing listens but on the person's
-click, for a worker of the role; whole lines alone; the answer to
-`listen` given only once the place is checked; a listening stopped dead
-in every way it stops; the role filled alone, naming no hosts; and, on
-macOS and Linux, with real files: the folders made 0700 and afresh, only
-a local socket of the person's own taken (a pipe, a file, a folder, a
-link and nothing refused), a socket or folder open to others or another
-user's refused, a link in place of any folder refused, a path too long
-refused, the sweep at start, and a listening end to end. On Windows, that
-nothing listens yet, said so.
+**Tests** (`src-tauri/src/entrance.rs`, and in `lib.rs` the gate between
+the worker and the page, the worker gated from its manifest in place, the
+page loaded anew and the sweep at start, and the bound on a line's
+length): calls only from a connection opened, on that listening, by that
+worker; a connection used once; so many connections waiting, and in all;
+events read as the page reads them; a worker listens only at a place the
+backend made for it, once, each key once; whole lines alone; the answer
+to `listen` given only once the place is checked; a listening stopped
+dead in every way it stops; the role filled alone, naming no hosts; and,
+on macOS and Linux, with real files: the root named with the user's
+number, the folders made 0700 and afresh, only a local socket of the
+person's own taken (a pipe, a file, a folder, a link and nothing
+refused), a socket or folder open to others or another user's refused, a
+socket, folder or root an access list opens to others refused (macOS), a
+link in place of any folder refused, a path too long refused, the sweep
+at start, and a listening end to end. On Windows, that nothing listens
+yet, said so. In CI they run on macOS and on Windows, each where it
+applies.
