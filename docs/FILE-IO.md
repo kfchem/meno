@@ -765,7 +765,9 @@ How these behave:
   - **Meno's own files are written the same way** - `settings.json`, its
     environments' notes (`writeAppFile`, and `write_app_file`, which writes
     only a path inside Meno's data folder or its local one: never a whole
-    path, one that steps up, or one a link leads out of the folder by), the
+    path, one that steps up, one a link leads out of the folder by, or one
+    in a folder whose contents Meno or a plugin runs, as ARCHITECTURE.md
+    says of the page's file scope), the
     window's size and place, and how a conda-forge environment is activated
     (`activation.json`). A settings file left half written would lose every
     setting. Not so written, as nothing is lost by them: the logs, which

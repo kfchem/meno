@@ -16,6 +16,7 @@ mod ccd;
 mod clipboard;
 mod defaults;
 mod dib;
+mod entrance;
 mod folders;
 mod installed;
 mod fonts;
@@ -351,16 +352,24 @@ fn plugin_env_dir(venv_home: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// A plugin's record of being set up, beside the others' of its maker:
-/// `uv/stamps/plugin-<id>.json`, or `pixi/stamps/...`, for the folder
-/// `plugin_env_dir` gives.
-fn plugin_stamp(dir: &Path) -> Result<PathBuf, String> {
+/// The folder in Meno's local data folder of the plugins' records of being set up, each beside the others' of its
+/// maker (`plugin_stamp`): outside the makers' own folders, whose contents run, where the page - which writes them
+/// (lib/pyEnv) - may not write (folders.rs `RUN`).
+const ENV_STAMPS: &str = "env-stamps";
+
+/// A plugin's record of being set up, for the folder `plugin_env_dir` gives:
+/// `env-stamps/uv/plugin-<id>.json`, or `env-stamps/pixi/...`; and where a
+/// Meno before this one kept it, in its maker's folder:
+/// `uv/stamps/plugin-<id>.json`, or `pixi/stamps/...` - read by the page,
+/// which writes it in its place (lib/pyEnv).
+fn plugin_stamp(dir: &Path) -> Result<[PathBuf; 2], String> {
     let name = dir
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| format!("not a plugin's environment: {}", dir.display()))?;
     let maker = dir.components().next().map(|c| c.as_os_str().to_owned()).unwrap_or_default();
-    Ok(Path::new(&maker).join("stamps").join(format!("{name}.json")))
+    let file = format!("{name}.json");
+    Ok([Path::new(ENV_STAMPS).join(&maker).join(&file), Path::new(&maker).join("stamps").join(file)])
 }
 
 /// Takes a plugin's environment away, and its record of being set
@@ -377,12 +386,15 @@ async fn py_env_remove(app: AppHandle, payload: PyEnvInfo) -> Result<(), String>
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
     }
-    let stamp = data.join(plugin_stamp(&rel)?);
-    if stamp.exists() {
-        std::fs::remove_file(&stamp).map_err(|e| format!("removing {}: {e}", stamp.display()))?;
+    let [stamp, old_stamp] = plugin_stamp(&rel)?;
+    for stamp in [&stamp, &old_stamp] {
+        let stamp = data.join(stamp);
+        if stamp.exists() {
+            std::fs::remove_file(&stamp).map_err(|e| format!("removing {}: {e}", stamp.display()))?;
+        }
     }
-    // (and where it was made before 0.1.13, in the roaming folder, on Windows: roaming.rs)
-    roaming::remove_plugin_env(&rel, &plugin_stamp(&rel)?);
+    // (and where it was made before 0.1.13, in the roaming folder, on Windows - its record kept in its maker's folder then: roaming.rs)
+    roaming::remove_plugin_env(&rel, &old_stamp);
     if env.pixi {
         // (the environment is gone either way: a cache not taken away is
         // only room not given back, and pixi finds it again if needed)
@@ -1014,6 +1026,50 @@ fn hosted_task(net: &net::Net, id: &str, kind: model::Hosted, hosts: &[String]) 
     net.begin_resting(&kind.purpose(id, hosts), &kind.label(id), Some(hosts.to_vec())).ok()
 }
 
+/// The outside entrance (entrance.rs): the bridge a program outside Meno starts, of plugin `plugin`, copied where
+/// it is started from, `tools` beside it; and where Meno listens - given, nothing made there.
+#[tauri::command]
+fn entrance_command(app: AppHandle, entrance: State<'_, entrance::Entrance>, plugin: String, tools: serde_json::Value) -> Result<serde_json::Value, String> {
+    entrance.here()?;
+    let bridge = entrance::bridge(&local_data_dir(&app)?, &plugin, &tools)?;
+    Ok(serde_json::json!({"bridge": bridge, "root": entrance.root()}))
+}
+
+/// A code for one conversation of the asking window's, on the person's press: its signs, and its end (ms).
+/// `scope`: `frame` or `page`, as the conversation reaches.
+#[tauri::command]
+fn entrance_code(app: AppHandle, window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64, scope: String) -> Result<serde_json::Value, String> {
+    entrance.here()?;
+    entrance::any_fills(&local_data_dir(&app)?)?;
+    let scope = entrance::Scope::parse(&scope).ok_or(entrance::NO_SCOPE)?;
+    let made = entrance.code(window.label(), &workspace, conversation, scope, entrance::Now::system())?;
+    Ok(serde_json::json!({"code": made.code, "until": made.until}))
+}
+
+/// The live code of one conversation of the asking window's taken away.
+#[tauri::command]
+fn entrance_cancel(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64) -> Result<(), String> {
+    entrance.cancel(window.label(), &workspace, conversation)
+}
+
+/// The pair of one conversation of the asking window's ended by the person.
+#[tauri::command]
+fn entrance_end(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64) -> Result<(), String> {
+    entrance.end(window.label(), &workspace, conversation, entrance::Now::system())
+}
+
+/// The page's answer to a pair's call, written to that pair's connection; dropped where the pair is gone.
+#[tauri::command]
+fn entrance_answer(window: tauri::Window, entrance: State<'_, entrance::Entrance>, pair: u64, n: u64, ok: bool, text: String, picture: Option<serde_json::Value>) -> Result<(), String> {
+    entrance.answer(window.label(), pair, n, ok, &text, picture).map(|_| ())
+}
+
+/// The asking window's codes and pairs ended, as its page loads.
+#[tauri::command]
+fn entrance_reset(window: tauri::Window, entrance: State<'_, entrance::Entrance>) -> Result<(), String> {
+    entrance.reset(window.label(), entrance::Now::system())
+}
+
 #[tauri::command]
 async fn ext_kill(app: AppHandle, id: String, state: State<'_, ProcState>) -> Result<(), String> {
     if stop_worker(&app.state::<model::Models>(), &state, &id) {
@@ -1260,12 +1316,24 @@ pub fn run() {
         .on_window_event(|w, event| {
             windowstate::on_event(w, event);
             windowseen::on_event(w, event);
+            // (a window gone: the codes and pairs of its conversations ended - entrance.rs)
+            if let tauri::WindowEvent::Destroyed = event {
+                if let Some(outside) = w.try_state::<entrance::Entrance>() {
+                    outside.window_gone(w.label(), entrance::Now::system());
+                }
+            }
         })
         // (its page loaded anew - reloaded while a worker held the computer awake - holds nothing yet: let go)
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started && webview.label() == "main" {
                 if let Some(state) = webview.try_state::<jobs::WorkerAwake>() {
                     jobs::worker_let_go(&state);
+                }
+            }
+            // (any window's page loaded anew holds no conversation's code or pair: ended - entrance.rs)
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                if let Some(outside) = webview.try_state::<entrance::Entrance>() {
+                    let _ = outside.reset(webview.label(), entrance::Now::system());
                 }
             }
         })
@@ -1307,6 +1375,14 @@ pub fn run() {
                 }
             }
             net::start(app.handle());
+            // the outside entrance (entrance.rs): a socket a Meno that ended left taken away; listening begins only as
+            // a conversation waits with a code, and each event goes to the window that asked, all from one thread in order
+            let tell = app.handle().clone();
+            let outside = entrance::Entrance::system(Box::new(move |window: &str, event: &'static str, payload: serde_json::Value| {
+                let _ = tell.emit_to(window, event, payload);
+            }));
+            outside.sweep();
+            app.manage(outside);
             // a file Windows started Meno to open (opened.rs)
             #[cfg(windows)]
             opened::open(app.handle(), opened::opened_in(std::env::args()));
@@ -1445,6 +1521,13 @@ pub fn run() {
             model_key_set,
             model_key_forget,
             model_key_held,
+            // a session of a program outside Meno, joined to one conversation by a code (entrance.rs)
+            entrance_command,
+            entrance_code,
+            entrance_cancel,
+            entrance_end,
+            entrance_answer,
+            entrance_reset,
             // jobs: programs run for a workflow's steps, apart from Meno
             jobs::job_start,
             jobs::program_where,
@@ -1487,6 +1570,10 @@ pub fn run() {
             // Don't leave Python sidecars running after the window closes.
             if let RunEvent::Exit = event {
                 app.state::<ProcState>().kill_all();
+                // every pair of a session outside Meno ended, and the socket taken away (entrance.rs)
+                if let Some(outside) = app.try_state::<entrance::Entrance>() {
+                    outside.quit();
+                }
                 // structures open from documents go back into them, and what
                 // was copied stays on the clipboard without Meno
                 #[cfg(windows)]
@@ -1638,9 +1725,9 @@ mod tests {
     #[test]
     fn only_a_plugins_environment_is_taken_away() {
         assert_eq!(plugin_env_dir(Path::new("uv/plugin-cclib/venv")), Ok(PathBuf::from("uv/plugin-cclib")));
-        assert_eq!(plugin_stamp(Path::new("uv/plugin-cclib")), Ok(PathBuf::from("uv/stamps/plugin-cclib.json")));
+        assert_eq!(plugin_stamp(Path::new("uv/plugin-cclib")), Ok(["env-stamps/uv/plugin-cclib.json", "uv/stamps/plugin-cclib.json"].map(PathBuf::from)));
         assert_eq!(plugin_env_dir(Path::new("pixi/plugin-pyscf")), Ok(PathBuf::from("pixi/plugin-pyscf")));
-        assert_eq!(plugin_stamp(Path::new("pixi/plugin-pyscf")), Ok(PathBuf::from("pixi/stamps/plugin-pyscf.json")));
+        assert_eq!(plugin_stamp(Path::new("pixi/plugin-pyscf")), Ok(["env-stamps/pixi/plugin-pyscf.json", "pixi/stamps/plugin-pyscf.json"].map(PathBuf::from)));
         for bad in ["pixi/cache", "pixi/home", "pixi/plugin-pyscf/.pixi", "pixi"] {
             assert!(plugin_env_dir(Path::new(bad)).is_err(), "{bad}");
         }

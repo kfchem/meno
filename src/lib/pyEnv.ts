@@ -164,6 +164,43 @@ type PyEnvInfo = {
   label: string;
 };
 
+/**
+ * Where an environment's record of being set up is kept in Meno's local data folder: `env-stamps/uv/<profile>.json`, or
+ * `env-stamps/pixi/...` - outside its maker's own folder, whose contents run, where the page may not write
+ * (src-tauri/capabilities/main.json, folders.rs `RUN`). The backend takes it away with the environment (lib.rs
+ * `plugin_stamp`).
+ */
+const stampPath = (host: PyEnvInfo["host"], profile: PyProfile) => `env-stamps/${host}/${profile}.json`;
+
+/** Where a Meno before this one kept it, in its maker's own folder: read there, never written. */
+const oldStampPath = (host: PyEnvInfo["host"], profile: PyProfile) => `${host}/stamps/${profile}.json`;
+
+/** An environment's record of being set up: its lock's SHA-256, its Python, and the files besides the user was told of, by their SHA-256. */
+type Stamp = { lockSha?: string; py?: string; files?: string[] };
+
+/**
+ * An environment's record of being set up (`stampPath`): none, where it has none or it does not read. One a Meno before
+ * this one kept in its maker's folder (`oldStampPath`), where there is none in its place, is read there and written in
+ * its place - nothing written in the maker's folder - so that an environment set up then is not set up again.
+ */
+async function readStamp(info: PyEnvInfo, profile: PyProfile): Promise<Stamp> {
+  const local = { baseDir: BaseDirectory.AppLocalData };
+  const read = async (rel: string): Promise<Stamp | null> => {
+    try {
+      return JSON.parse(await readTextFile(rel, local));
+    } catch {
+      return null;
+    }
+  };
+  if (await exists(info.stampPath, local)) return (await read(info.stampPath)) ?? {};
+  const old = oldStampPath(info.host, profile);
+  const kept = (await exists(old, local)) ? await read(old) : null;
+  if (!kept) return {};
+  // (where writing it fails, it is read there again the next time)
+  await writeJsonSafe(info.stampPath, kept).catch(() => {});
+  return kept;
+}
+
 /** The plugin a profile is the environment of: one Meno knows, or none to set up. */
 function pluginFor(profile: PyProfile): PythonPlugin {
   const plugin = pluginOf(profile);
@@ -195,7 +232,7 @@ async function baseInfo(
       : os === "windows"
         ? "Scripts/python.exe"
         : "bin/python",
-    stampPath: pixi ? `pixi/stamps/${profile}.json` : `uv/stamps/${profile}.json`,
+    stampPath: stampPath(pixi ? "pixi" : "uv", profile),
     pythonVersion: pyVer,
     purpose: `python-env:${profile}`,
     label: `Setting up ${plugin?.name ?? profile}`,
@@ -235,19 +272,8 @@ async function envState(profile: PyProfile, opts?: EnvOptions) {
   });
   const lockSha = await sha256(lockText);
 
-  const stampExists = await exists(info.stampPath, {
-    baseDir: BaseDirectory.AppLocalData,
-  });
-
   // (and the files besides that the user was told of, as it was set up: by their SHA-256)
-  let stamp: { lockSha?: string; py?: string; files?: string[] } = {};
-  if (stampExists) {
-    try {
-      stamp = JSON.parse(
-        await readTextFile(info.stampPath, { baseDir: BaseDirectory.AppLocalData })
-      );
-    } catch {}
-  }
+  const stamp = await readStamp(info, profile);
 
   const venvPy = await invoke<string>("py_env_python_path_uv", {
     payload: info,
@@ -334,7 +360,7 @@ export async function ensurePyEnv(
   const extra = besides(pluginOf(profile));
   // (who downloads what: the packages' maker, and Meno the plugin's files besides)
   const downloads = (maker: string) => `${maker}, fetched the first time it is needed, downloads ${extra.need ? "the packages, and Meno the rest" : "them"} - once`;
-  await ensureDir(info.host === "pixi" ? "pixi/stamps" : "uv/stamps", BaseDirectory.AppLocalData);
+  await ensureDir(info.stampPath.replace(/\/[^/]*$/, ""), BaseDirectory.AppLocalData);
 
   if (needSetup && info.host === "pixi") {
     // (a conda-forge environment: what pixi downloads on this computer, from its lock)

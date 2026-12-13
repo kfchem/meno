@@ -68,7 +68,7 @@ manifest, the guide and the catalogue were tidied and added on 2026-10-10
 | Drawing | 2D layout, Clean-up | Meno (its layout engine) |
 | Conversations | talking with a model, in a conversation on the page (`language-model`, with the hosts it talks to: [CONVERSATIONS.md](CONVERSATIONS.md), *Talking through a plugin*) | a plugin in the catalogue, added in Settings, *Plugins* |
 | Chemistry | a structure found by its name, in a database outside Meno (`names`, with the hosts it talks to): Quick Add's field looks a name up only when that row is chosen, the person asked the first time (EDITOR-2D.md, *Quick Add*) | a plugin in the catalogue, added in Settings, *Plugins* |
-| Conversations | a program outside Meno, connecting to a conversation on the page (`outside-entrance`: [CONVERSATIONS.md](CONVERSATIONS.md), *Connections*): its worker listens, on the person's click, for one conversation, and hands each call the program makes on to core, which answers it as it answers a model's (*The contract*, below: `listen` and its events). A plugin that fills it names no hosts and fills nothing else | none yet |
+| Conversations | a program outside Meno, connecting to a conversation on the page (`outside-entrance`: [CONVERSATIONS.md](CONVERSATIONS.md), *Connections*): Meno's backend listens, only while a conversation waits with a code or holds a pair, and hands each call the program makes on to core, which answers it as it answers a model's; the plugin brings the bridge the program starts (CONVERSATIONS.md, *The outside entrance, as built*). A plugin that fills it names no hosts and fills nothing else | none yet |
 | Later | fingerprints, similarity | - |
 | Later | structure search in outside databases | - |
 | Later | running a calculation, an input written and an output read back | - |
@@ -1975,7 +1975,8 @@ comes in its own pull request.
 
 A Meno that carried its plugins set each up where it was asked for, and
 kept its environment's stamp (`uv/stamps/plugin-<id>.json`,
-`pixi/stamps/plugin-<id>.json`: `lib/pyEnv`). A Meno that carries none
+`pixi/stamps/plugin-<id>.json`; a later Meno keeps it in `env-stamps/uv/`
+and `env-stamps/pixi/`: `lib/pyEnv`). A Meno that carries none
 starts with none in place. As it first starts, it offers to get those again
 (`lib/plugins/usedBefore`):
 
