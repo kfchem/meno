@@ -16,6 +16,7 @@ import { no, readsOf, roomOf, roomSaid, wentWith } from "./deleteMoveTurn";
 import { rewritten, type DraftAsked, type Drafted } from "./rewriteDraft";
 import { inScope, structureHolding, type Scope } from "./scope";
 import { NO_SUCH, structureRead } from "./tools";
+import { triedNow } from "../../../tried";
 
 /** A call that works: what a refusal ends with. */
 export const REWRITE_EXAMPLE = '{"command": "rewrite", "id": "structure:1", "smiles": "[CH3:1][CH2:2][O:3]C(C)=O"}';
@@ -147,7 +148,7 @@ export function makeRewrite(d: () => WorkspaceDocument, calls: PageCalls, scope:
   const bondsNow = new Set(after.model.bonds.map((b) => b.id));
   const standing = p.edit.atoms.map((a) => a.id).filter((a) => atomsNow.has(a));
   // (each structure it is now, by its name - a piece of it outside the frame named by nothing)
-  const now = [...new Set(standing.flatMap((a) => (structureHolding(s1, a) !== undefined ? [structureHolding(s1, a)!] : [])))].map((id) => {
+  const now = (triedNow() ? [] : [...new Set(standing.flatMap((a) => (structureHolding(s1, a) !== undefined ? [structureHolding(s1, a)!] : [])))]).map((id) => {
     const r = structureRead(after, id, s1.structureAtoms.get(id)!);
     return { id: r.ref, smiles: r.smiles, mappedSmiles: r.mappedSmiles };
   });

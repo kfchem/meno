@@ -12,12 +12,14 @@
  * a program's keywords, what is kept on disk among them.
  */
 import type { Option, OptionValues } from "../../../../lib/options";
-import type { WorkspaceDocument } from "../document";
+import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import type { EditorState, Model } from "../store/types";
 import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { byOf, kindsOf, optionsFor } from "../workflow/doers";
 import { KINDS, type StepKind } from "../workflow/kinds";
+import { addStep as stepAdded } from "../workflow/model";
+import { partsBounds } from "../workflow/parts";
 import { inScope, nameRead, placingFrameOf, seenId, structureHolding, type Scope } from "./scope";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
 import { ownSmilesPlaced } from "../chem/fromSmiles";
@@ -34,6 +36,7 @@ import { degrees, narrowEnd } from "../chem/drawing";
 import { updateBond as bondUpdated } from "../document";
 import { marksOf, valenceMessage } from "../chem/marks";
 import { NO_SUCH, structureRead } from "./tools";
+import { triedNow } from "../../../tried";
 
 /**
  * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
@@ -311,8 +314,15 @@ export function planStep(page: WorkspaceDocument, scope: Scope, args: Record<str
   const info = KINDS.find((k) => k.kind === kind || k.name === kind);
   if (!info) return { ok: false, why: `There is no kind of step ${JSON.stringify(String(kind).slice(0, 60))}: give a kind as its card names it, as "Energy window"` };
   if (!kindsOf(by).includes(info.kind as StepKind)) return { ok: false, why: `${by.slice(0, 60)} does not do ${info.name}` };
-  const spot = clearSpot(page, frameOf(page, scope), 10, 6);
-  return spot.clear ? { ok: true, plan: { kind: info.kind as StepKind, by, at: spot.at } } : { ok: false, why: NO_ROOM };
+  // (room for all it puts down - its card, and its exits' sets beside it, as the page puts a step down where nothing is - and its card's
+  //  top left there, so that all of it lies in that room: nothing it makes reaches past the frame, conversation/reach `leftRoom`)
+  const made = stepAdded(emptyWorkspaceDocument(), info.kind as StepKind, 0, 0, undefined, by);
+  const reach = partsBounds({ sets: made.sets ?? [], steps: made.steps ?? [], wires: [] })!;
+  const w = reach.x1 - reach.x0;
+  const h = reach.y1 - reach.y0;
+  const spot = clearSpot(page, frameOf(page, scope), w, h);
+  if (!spot.clear) return { ok: false, why: NO_ROOM };
+  return { ok: true, plan: { kind: info.kind as StepKind, by, at: { x: spot.at.x - w / 2 - reach.x0, y: spot.at.y + h / 2 - reach.y1 } } };
 }
 
 /** A wire from a set to a step (`put`, "wire"), both in scope: wired as the page wires one, or refused as it refuses. */
@@ -482,6 +492,8 @@ function planOrder(page: WorkspaceDocument, bond: Bond, asked: string): Planned<
 
 /** The structure in scope holding `atom`, as `read` gives it - none where it lies in none now. */
 export function readHolding(d: WorkspaceDocument, scope: Scope, atom: number) {
+  // (a change only tried reads nothing: its answer is let go of with the copy it was made on - ../../../tried)
+  if (triedNow()) return null;
   const s = inScope(d, scope);
   const id = structureHolding(s, atom);
   return id == null ? null : structureRead(d, id, s.structureAtoms.get(id)!, s);

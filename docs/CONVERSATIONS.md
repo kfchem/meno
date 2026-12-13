@@ -368,6 +368,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - **one sweep over the table, for every command** (`conversation/table.test.ts`): what it does names every argument it takes; a name outside the frame is *There is no such object* and the page is as it was; without its right it is not offered, and refused; a change is in the turn's one change set - *Discard* gives the page back exactly, *Keep* then undo too; no atom or bond it did not name moves or is renamed; nothing is sent anywhere and no job folder is made; and the page after it is the page after the person's own call;
   - known answers for `set`: a wedge at (E)-pent-3-en-2-ol's C2 reads R, a hashed wedge S; its O labelled NH2 is still R; ethanol's C-O made double is acetaldehyde, its OH read O; pyridine's N one up is pyridinium; ethanol's methyl given an unpaired electron is `[CH2]CO`;
   - known answers for `rewrite` (`conversation/rewrite.test.ts`): the pentenol's OH made a mesylate is `C[C@@H](OS(C)(=O)=O)/C=C/C`, every old atom by its name and in its place, the wedge as drawn, C2 still R; C2 inverted reads S, its own wedge turned and no other mark touched; its OH made NH2 is still R; 1-(methylamino)ethanol's OH made NH2 keeps the arrangement and reads S, as the new priorities say; drawn H's kept by their names where their atom still carries them; an AND group's centre kept where untouched and refused where touched; a map naming another structure's atom, or one outside the frame, refused;
+  - nothing outside the frame goes with a change (`conversation/reach.test.ts`): a move, a turn by an angle and over, a delete of an atom and of a structure, a label set and a rewrite, each with words tied to the structure outside the frame, an arrow drawn to an atom outside it, or an arrow or "+" outside it that the move or turn would carry, is refused in the same words, the page as it was to the byte; the same with what lies outside tied to nothing, or with the words inside the frame, is made as before; a conversation of the whole page makes each; tried, a label set refused shows no notice and leaves the history, the saved state and the selection as they were, made it shows its notice once, and no trial, made or refused, sets a timer, asks anything of the network, writes to the console or leaves a listener on its copy; and all a change moves, turns or makes ends inside the frame: a turn over that would take an atom past the frame's edge or under its card, and a move that would carry a "+", a reaction arrow or words out of it, are refused in words of their own, the page as it was to the byte; a turn over and a move carrying a "+" that stays inside, a colour set on a structure reaching under the card, and a step put down, its card and sets inside the frame, are made; a conversation of the whole page makes the refused ones;
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step asks the person;
@@ -734,8 +735,7 @@ one change set.
   their words and what they were tied to), what is left of each structure
   it took from by its name now - one whose naming atom went renamed, one
   split each piece (`left`) - and what reads otherwise in what is left. A
-  relation or words reaching outside the frame are said to have gone, and
-  nothing of the outside named. A deleted name is never given again.
+  deleted name is never given again.
 - **Move**, `{"command": "move", "ids": ["structure:12"], "by": {"x": 4,
   "y": 0}}`: structures, atoms or bonds moved together by how far, as a
   drag moves them selected - or atoms each put at its own place,
@@ -760,6 +760,47 @@ one change set.
   person's); a move or a turn that would reach outside the frame or under
   its card (the model told the room there is); one that would not move or
   turn anything. The card says the first sentence only: no name, no form.
+- **Nothing outside the frame goes with it.** What the page's own rules
+  would take, move or stretch with what is named reaches no further than
+  the frame: words tied to a structure that lie outside it, an arrow
+  between atoms or an electron arrow drawn to an atom outside it, a
+  reaction arrow or "+" outside it that a move or a turn would carry. Each
+  change a conversation in a frame asks for - every `change` command, not
+  these three alone: a label set, a structure rewritten - is made first on
+  a copy of the page, through the same calls (`conversation/reach`): the
+  page as it is, made as it was made, none of its history. Where anything
+  outside the conversation's reach would change there - be moved,
+  stretched, changed or taken away, or brought in from outside - nothing is
+  made, and it is refused, the page as it was to the byte: "Something
+  outside the frame is tied to this or drawn with it: nothing was changed.
+  Ask the person to do it, or to bring that into the frame first." - the
+  card says it whole, and names nothing outside. Never part of it made, and
+  nothing untied to let it through. What a change puts down anew is its
+  own. A conversation of the whole page reaches all of it, and is not
+  tried; the person's own delete, drag and turn are as they are.
+  Only tried (`src/ui/tried`), a change is seen by no one: no notice is
+  shown for it, it is no step in the history and leaves the page unsaved
+  as it was, the person's selection stays, and it sets no timer, asks
+  nothing of a program or the network and leaves no listener; nor is its
+  answer worked out - the R and S it would read - so that the copy costs
+  about a millisecond where the change itself costs what it reads
+  (measured, a page of 682 atoms, the frame's room checked too: under 2 ms
+  against 155 ms and more for a move, a turn or a label written on a
+  structure of 62 atoms).
+- **Nothing it moves, turns or makes ends outside the frame.** On the same
+  copy, all a change moves, turns, makes or writes anew must end inside the
+  frame, its card's room aside, by the test a move's and a turn's own room
+  check makes: an atom by its middle, a bond made by its two atoms, a
+  reaction arrow along all of it, a "+" by its middle, words by their box,
+  an arrow between atoms or an electron arrow along its curve, a text's
+  sheet, a step's card and its exits' sets, a picture, a PDF, a molecule in
+  3D. A turn over is held to it so, and a reaction arrow, "+" or words a
+  move or a turn carries. Where any of it would end even partly outside,
+  nothing is made: "That would take something outside the frame: nothing
+  was changed. Ask the person to make the frame larger, or choose a place
+  inside it." What a change sets where it is - a colour, a label - is not
+  judged. A step put down is planned with room for its card and its sets.
+  A conversation of the whole page holds to no frame.
 
 ### To rewrite a structure
 
@@ -814,7 +855,9 @@ and sends it back, `{"command": "rewrite", "id": "structure:12",
   H's than its bonds leave it; a form Meno does not read; a structure with
   a dative or hydrogen bond, or drawn in perspective; new atoms that would
   reach outside the frame or under its card (the model told the room
-  there is); a form drawn so already.
+  there is); a form drawn so already; one that would take, move or stretch
+  anything outside the frame with it - an arrow drawn to an atom outside,
+  words tied to it there (*To delete, move and turn*).
 - **Drafted off the drawing's thread.** The plan - the layout, the read-back
   and the identity - is made in a worker of its own
   (`conversation/rewriteWorker`), the turn waiting on it, and the page edit

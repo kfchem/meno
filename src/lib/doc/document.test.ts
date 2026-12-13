@@ -796,3 +796,29 @@ describe("a count undo does not take back", () => {
     expect(give(doc)).toBe(1);
   });
 });
+
+describe("a fork", () => {
+  it("holds the present state, settles as its document does, gives ids on from where it gives them, and changes nothing of it", () => {
+    type Page = { items: number[]; next: number; count: number };
+    const doc = createDocument<Page>(
+      { items: [], next: 1, count: 0 },
+      { settle: (s) => ({ ...s, count: s.items.length }), onward: { of: (s) => s.next, to: (s, next) => ({ ...s, next }) } },
+    );
+    const add = (s: Page) => ({ ...s, items: [...s.items, s.next], next: s.next + 1 });
+    doc.edit("add", add);
+    doc.edit("add", add);
+    doc.undo();
+    const before = doc.getState();
+    const listener = vi.fn();
+    doc.subscribe(listener);
+    const copy = doc.fork();
+    expect(copy.getState()).toEqual(before);
+    expect(copy.history()).toMatchObject({ undoDepth: 0, redoDepth: 0, dirty: false });
+    // (an edit there: settled as here, its id the one an edit here would give - none an undone step was given)
+    copy.edit("add", add);
+    expect(copy.getState()).toEqual({ items: [1, 3], next: 4, count: 2 });
+    expect(doc.getState()).toBe(before);
+    expect(doc.history()).toMatchObject({ undoDepth: 1, redoDepth: 1 });
+    expect(listener).not.toHaveBeenCalled();
+  });
+});
