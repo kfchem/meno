@@ -4,7 +4,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { movedByKeys } from "../components/buttonHeld";
 import { pressHeld } from "../components/pressHeld";
-import { ARROW_STEP_PX, arrowMoveOf, arrowMoves, type ArrowOwners } from "./arrowMove";
+import { ARROW_STEP_PX, arrowMoveOf, arrowMoves, arrowsSelected, type ArrowOwners } from "./arrowMove";
 
 // The arrow keys move what is selected on the page, as a drag of it does (docs/EDITOR-2D.md, *Moving by the arrow keys*): a pixel of
 // the screen at any zoom, ten with Shift; a press, or a hold until the last arrow comes up, one undo step; never the keys another has.
@@ -34,7 +34,7 @@ const at = (st: EditorState, id: number) => {
 afterEach(() => void delete (globalThis as { window?: unknown }).window);
 
 describe("the step", () => {
-  const owners: ArrowOwners = { selected: true, busy: false, menuOpen: false, presenting: false, pdfUnderPointer: false };
+  const owners: ArrowOwners = { selected: true, busy: false, menuOpen: false, presenting: false, pdfUnderPointer: false, pdfSelected: false };
   it("is a pixel of the screen each way, ten with Shift", () => {
     expect(arrowMoveOf({ key: "ArrowRight" }, owners)).toEqual({ x: 1, y: 0 });
     expect(arrowMoveOf({ key: "ArrowLeft" }, owners)).toEqual({ x: -1, y: 0 });
@@ -110,7 +110,7 @@ describe("undo", () => {
 });
 
 describe("who has the arrows", () => {
-  const free: ArrowOwners = { selected: true, busy: false, menuOpen: false, presenting: false, pdfUnderPointer: false };
+  const free: ArrowOwners = { selected: true, busy: false, menuOpen: false, presenting: false, pdfUnderPointer: false, pdfSelected: false };
   const el = (tagName: string, more: Record<string, unknown> = {}) => ({ tagName, closest: () => null, ...more });
   const inside = (role: string) => ({ tagName: "BUTTON", closest: (s: string) => (s.includes(`[role="${role}"]`) ? {} : null) });
   const cases: [string, Parameters<typeof arrowMoveOf>[0], Partial<ArrowOwners>][] = [
@@ -138,6 +138,16 @@ describe("who has the arrows", () => {
   it("takes Up and Down over a PDF, which turns its pages by Left and Right only", () => {
     expect(arrowMoveOf({ key: "ArrowDown" }, { ...free, pdfUnderPointer: true })).toEqual({ x: 0, y: 1 });
   });
+  it("takes Left and Right too over a PDF that is selected: they move it", () => {
+    expect(arrowMoveOf({ key: "ArrowLeft" }, { ...free, pdfUnderPointer: true, pdfSelected: true })).toEqual({ x: -1, y: 0 });
+    expect(arrowMoveOf({ key: "ArrowRight", shiftKey: true }, { ...free, pdfUnderPointer: true, pdfSelected: true })).toEqual({ x: 10, y: 0 });
+  });
+  it("counts atoms chosen inside a 3D view as something selected, and nothing chosen as nothing", () => {
+    const { store, st } = page();
+    expect(arrowsSelected(st())).toBe(false);
+    store.setState({ chosen3d: { id: 30, atoms: [1], bonds: [] } } as Partial<EditorState>);
+    expect(arrowsSelected(st())).toBe(true);
+  });
   it("takes them from a button, or the canvas, with something selected", () => {
     expect(arrowMoveOf({ key: "ArrowUp", target: el("BUTTON") }, free)).toEqual({ x: 0, y: -1 });
     expect(arrowMoveOf({ key: "ArrowUp", target: el("CANVAS") }, free)).toEqual({ x: 0, y: -1 });
@@ -156,7 +166,7 @@ describe("every kind on the page", () => {
     slides: [{ id: 27, x: 1, y: 2, w: 16, h: 9 }],
     shapes: [{ id: 28, kind: "rect", x0: 1, y0: 2, x1: 3, y1: 4 }],
     inks: [{ id: 29, pen: 0, strokes: [{ points: [1, 2, 0.5, 3, 4, 0.5] }] }],
-    molecules3d: [{ id: 30, at: { x: 1, y: 2 }, atoms: [], bonds: [] }],
+    molecules3d: [{ id: 30, at: { x: 1, y: 2 }, atoms: [{ id: 1, el: "C", x: 0.1, y: 0.2, z: 0.3 }], bonds: [] }],
     steps: [{ id: 31, x: 1, y: 2, kind: "conformers" }],
     sets: [{ id: 32, x0: 1, x1: 3, y0: 2, y1: 4 }],
     cycles: [{ id: 33, x: 1, y: 2, r: 3 }],
@@ -179,6 +189,7 @@ describe("every kind on the page", () => {
     "a workflow's step": { sel: { selFlow: { sets: new Set(), steps: new Set([31]) } }, where: (st) => by(st.steps, 31) },
     "a workflow's set (its frame)": { sel: { selFlow: { sets: new Set([32]), steps: new Set() } }, where: (st) => ({ x: by(st.sets, 32).x0, y: by(st.sets, 32).y0 }) },
     "a catalytic cycle": { sel: { selCycles: new Set([33]) }, where: (st) => by(st.cycles, 33) },
+    "atoms chosen inside a 3D view: the view whole": { sel: { chosen3d: { id: 30, atoms: [1], bonds: [] } }, where: (st) => by(st.molecules3d, 30).at },
   };
   it.each(Object.keys(KINDS))("moves %s, as one step", (name) => {
     const kind = KINDS[name];
@@ -194,5 +205,7 @@ describe("every kind on the page", () => {
     const now = kind.where(st());
     expect({ x: +(now.x - was.x).toFixed(9), y: +(now.y - was.y).toFixed(9) }).toEqual({ x: 0.5, y: 0.5 });
     expect(doc.history().undoDepth).toBe(depth + 1);
+    // (a 3D view moved on the page alone: its 3D coordinates as they were)
+    expect(st().molecules3d.find((m) => m.id === 30)!.atoms).toEqual(ONE.molecules3d[0].atoms);
   });
 });

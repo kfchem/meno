@@ -116,9 +116,10 @@ export function dragSelection(
  * catalytic cycle's line, on it; `settle` ends it (`settleMove`). A drag
  * (`dragSelection`) and the arrow keys (./arrowMove) move the selection by it
  * alike. `leave`: the arrows, "+" signs and words it does not carry though they
- * lie among what it moves.
+ * lie among what it moves; `views3d`: 3D views it carries whole besides those
+ * selected (the one atoms are chosen in, for the arrow keys).
  */
-export function selectionMover(store: EditorStore, gesture: string, leave?: { arrows: Set<number>; pluses: Set<number>; captions: Set<number> }) {
+export function selectionMover(store: EditorStore, gesture: string, leave?: { arrows: Set<number>; pluses: Set<number>; captions: Set<number> }, views3d: readonly number[] = []) {
   const st = store.getState();
   // (a set selected takes what it holds along, selected or not)
   const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
@@ -129,7 +130,7 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
   const onCycles = cycles.map((c) => carriedByCycle(c, things));
   // (a bond selected takes its two atoms: utils/selection `atomsTaken`)
   const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
-  const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
+  const takenSolids = new Set([...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]);
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)
   const carried = selectionScheme(st, takenAtoms);

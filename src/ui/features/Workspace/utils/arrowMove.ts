@@ -1,4 +1,6 @@
 import type { EditorStore } from "../store";
+import type { EditorState } from "../store/types";
+import { selectedOf } from "../store/slices/selectionSlice";
 import { isTextTarget } from "../../../../lib/doc/shortcuts";
 import { setMovedByKeys } from "../components/buttonHeld";
 import { selectionMover } from "./dragSelection";
@@ -35,7 +37,16 @@ export type ArrowOwners = {
   presenting: boolean;
   /** A PDF under the pointer, whose pages Left and Right turn (docs/PDF.md). */
   pdfUnderPointer: boolean;
+  /** That PDF selected: the arrows move it, Left and Right too, as they move anything selected. */
+  pdfSelected: boolean;
 };
+
+/**
+ * Whether anything is selected for the arrows to move: anything on the page
+ * (`selectedOf`), or atoms chosen inside a 3D view - which move that view whole
+ * on the page, as if it were selected, its 3D coordinates never changed.
+ */
+export const arrowsSelected = (st: EditorState): boolean => selectedOf(st).any || st.chosen3d != null;
 
 type KeyLike = {
   key: string;
@@ -62,15 +73,15 @@ function inList(target: unknown): boolean {
  * one pixel, ten with Shift - or none: not an arrow key; Alt, Ctrl or Cmd held
  * (a conversation's card scrolls by Alt and the arrows, Alt and Left is Back);
  * or the keys another's - a field typed in, a list or a menu, a gesture under
- * way, a talk, a PDF under the pointer for Left and Right, which turn its pages
- * - or nothing selected, the key then doing what it did.
+ * way, a talk, a PDF under the pointer and not selected for Left and Right,
+ * which turn its pages - or nothing selected, the key then doing what it did.
  */
 export function arrowMoveOf(e: KeyLike, owners: ArrowOwners): Pt | null {
   const way = WAYS.get(e.key);
   if (!way || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented) return null;
   if (isTextTarget(e.target) || inList(e.target)) return null;
   if (!owners.selected || owners.busy || owners.menuOpen || owners.presenting) return null;
-  if (owners.pdfUnderPointer && way.y === 0) return null;
+  if (owners.pdfUnderPointer && !owners.pdfSelected && way.y === 0) return null;
   const px = e.shiftKey ? ARROW_STEP_PX.shift : ARROW_STEP_PX.alone;
   return { x: way.x * px, y: way.y * px };
 }
@@ -87,6 +98,8 @@ const KEPT_BY = new Set(["Shift"]);
  * zoom. A drag's guides line nothing up here, nor does a structure let go near
  * a catalytic cycle's line go onto it: either would take a pixel's step back to
  * where it was, and the key would do nothing.
+ *
+ * Atoms chosen inside a 3D view move that view whole (`arrowsSelected`).
  *
  * `press` moves by a step (`arrowMoveOf`); `up` hears a key come up; `end`
  * ends the move, whatever is held - another key, a press, the window left.
@@ -112,7 +125,8 @@ export function arrowMoves(store: EditorStore, toWorld: (cx: number, cy: number)
       // (a key pressed afresh that is held already: its coming up was never heard - Cmd held, the window left - and this is a new press)
       if (going && !repeat && going.keys.has(key)) end();
       if (!going) {
-        going = { mover: selectionMover(store, `keys-${performance.now()}`), by: { x: 0, y: 0 }, keys: new Set() };
+        const chosen = store.getState().chosen3d;
+        going = { mover: selectionMover(store, `keys-${performance.now()}`, undefined, chosen ? [chosen.id] : []), by: { x: 0, y: 0 }, keys: new Set() };
         ending += 1;
         setMovedByKeys(true);
       }

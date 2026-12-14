@@ -104,7 +104,7 @@ import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runSh
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
-import { arrowMoveOf, arrowMoves, isArrowKey } from "./utils/arrowMove";
+import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arrowMove";
 import { selectionMoving } from "./utils/dragSelection";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
@@ -1183,15 +1183,16 @@ function WorkspaceContent({
       const { drawing: drawingSelected, any: selected } = selectedOf(st);
       const busy = st.labelEdit.active || st.moveDrag.active || st.extend.active;
       const talk = presentIntent(e);
-      // (the arrows, where none other has them - a field, a list or a menu, a gesture under way, a talk, a PDF's pages under the
-      //  pointer - and something is selected: it moved, a pixel of the screen, ten with Shift - utils/arrowMove)
+      // (the arrows, where none other has them - a field, a list or a menu, a gesture under way, a talk, the pages of a PDF under the
+      //  pointer and not selected - and something (atoms chosen in a 3D view: that view) is selected: it moved, a pixel of the screen, ten with Shift - utils/arrowMove)
       const arrowWay = isArrowKey(e.key)
         ? arrowMoveOf(e, {
-            selected,
+            selected: arrowsSelected(st),
             busy: busy || buttonHeld() || selectionMoving.active,
             menuOpen: !!menu || document.querySelector('[role="menu"]') != null,
             presenting: !!st.presenting,
             pdfUnderPointer: st.hoveredPdf != null,
+            pdfSelected: st.hoveredPdf != null && st.selPdfs.has(st.hoveredPdf),
           })
         : null;
       if (talk && st.slides.length && !busy && !st.presenting) {
@@ -1279,8 +1280,8 @@ function WorkspaceContent({
       } else if (!busy && st.hoveredPdf != null && isBackKey(e) && goBack(store, st.hoveredPdf)) {
         // Back, over a PDF: to where it was before a link was followed in it
         e.preventDefault();
-      } else if (!busy && st.hoveredPdf != null && !e.metaKey && !e.ctrlKey && !e.altKey && ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"].includes(e.key)) {
-        // a PDF's pages turned, over it (docs/PDF.md)
+      } else if (!arrowWay && !busy && st.hoveredPdf != null && !e.metaKey && !e.ctrlKey && !e.altKey && ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"].includes(e.key)) {
+        // a PDF's pages turned, over it (docs/PDF.md) - unless it is selected, and the arrows move it
         const pdf = st.pdfs.find((p) => p.id === st.hoveredPdf);
         if (pdf && !pdf.spread && !pdf.icon) {
           e.preventDefault();
