@@ -720,9 +720,14 @@ still or not (`utils/dragSelection`). This holds for every drag that moves
 the selection: structures and parts of them, arrows, "+" signs and words
 with them, pictures, PDFs, text sheets, slides, shapes, ink, molecules in 3D
 selected with a drawing, steps and sets, catalytic cycles. A drag with a way
-of its own - an atom alone, an arrow or words alone, a molecule in 3D alone -
-is not turned by the copy key during it; Shift counts there from the
-pointer's next move.
+of its own - an arrow or words alone, a molecule in 3D moved with what is
+selected - counts the keys the same: Shift and ⌘ (Alt) from the moment they
+are pressed or let go, and the copy key hands it over to a selection drag
+from as far as it had gone (`utils/dragCopy` `copyTakesOver`) - its own move
+taken back, what was pressed selected as a copy from the press would have
+it, the copy under the pointer and the original gliding back, and so on as
+above. An atom dragged out of its structure alone is not turned by the copy
+key: a copy from the press there takes its whole structure.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
