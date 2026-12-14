@@ -103,6 +103,9 @@ import { runAllNote, runNote } from "./workflow/earlierRuns";
 import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
+import { buttonHeld } from "./components/buttonHeld";
+import { arrowMoveOf, arrowMoves, isArrowKey } from "./utils/arrowMove";
+import { selectionMoving } from "./utils/dragSelection";
 import PartMenu, { type CanvasCommand, type MenuMolecule3D, type MenuTarget } from "./PartMenu";
 import { deleteFromMenu } from "./menuDelete";
 import { aboutDrawing, linkFromMenu, menuTargetGone, pushFromMenu } from "./utils/menuTarget";
@@ -1149,9 +1152,30 @@ function WorkspaceContent({
     },
     [store],
   );
+  // The selection moved by the arrow keys, as a drag moves it (utils/arrowMove): a press, or arrows held until the last comes up, one step
+  const toWorldNow = useRef(clientToWorld);
+  toWorldNow.current = clientToWorld;
+  const arrows = useMemo(() => arrowMoves(store, (x, y) => toWorldNow.current(x, y)), [store]);
+  useEffect(() => {
+    if (!active) return;
+    const up = (e: KeyboardEvent) => arrows.up(e.key);
+    // (a press, or the window left: the move by the keys ended - the next press of an arrow is a step of its own)
+    const off = () => arrows.end();
+    window.addEventListener("keyup", up, true);
+    window.addEventListener("pointerdown", off, true);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("keyup", up, true);
+      window.removeEventListener("pointerdown", off, true);
+      window.removeEventListener("blur", off);
+      arrows.end();
+    };
+  }, [active, arrows]);
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      // (another key than an arrow or Shift, while the arrows move the selection: their move ended first)
+      if (arrows.moving() && !arrows.keeps(e.key)) arrows.end();
       const st = store.getState();
       const { hovered, sel } = st;
       const kind = hoveredPart();
@@ -1159,6 +1183,17 @@ function WorkspaceContent({
       const { drawing: drawingSelected, any: selected } = selectedOf(st);
       const busy = st.labelEdit.active || st.moveDrag.active || st.extend.active;
       const talk = presentIntent(e);
+      // (the arrows, where none other has them - a field, a list or a menu, a gesture under way, a talk, a PDF's pages under the
+      //  pointer - and something is selected: it moved, a pixel of the screen, ten with Shift - utils/arrowMove)
+      const arrowWay = isArrowKey(e.key)
+        ? arrowMoveOf(e, {
+            selected,
+            busy: busy || buttonHeld() || selectionMoving.active,
+            menuOpen: !!menu || document.querySelector('[role="menu"]') != null,
+            presenting: !!st.presenting,
+            pdfUnderPointer: st.hoveredPdf != null,
+          })
+        : null;
       if (talk && st.slides.length && !busy && !st.presenting) {
         // a talk given from the slides: from the first, or from the one in view
         e.preventDefault();
@@ -1252,6 +1287,9 @@ function WorkspaceContent({
           const next = pdf.page + (e.key === "ArrowRight" || e.key === "PageDown" ? 1 : -1);
           if (next >= 0 && next < pdf.pages.length) st.turnPdf(pdf.id, next);
         }
+      } else if (arrowWay) {
+        e.preventDefault();
+        arrows.press(e.key, arrowWay, e.repeat);
       } else if (chargeStep(e) && sel.atoms.size > 0 && !busy) {
         // (on the selection's atoms, once there is one, as the other keys act on it: one step)
         e.preventDefault();
@@ -1299,7 +1337,7 @@ function WorkspaceContent({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, store, runCleanUp, hoveredPart, structureAt, deletePart, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere]);
+  }, [active, store, runCleanUp, hoveredPart, structureAt, deletePart, chargeAtom, menu, clip, pasteTarget, requestFit, openFind, copyWords, presentHere, arrows]);
   // The same, from the mouse alone: a menu at the pointer on a right-click.
   const closeMenu = useCallback(() => setMenu(null), []);
   // (nor a card a menu opened - a colour's, a size's - left over it, nor a

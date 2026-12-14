@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { COLORS } from "../../../theme/colors";
 import { DURATION, TAU } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
-import { buttonHeld } from "./buttonHeld";
+import { buttonHeld, movedByKeys } from "./buttonHeld";
 import { atomColour, ballCircles, bondRadiusOf, linedBall, type Style3D } from "../../../../lib/chem/style3d";
 import { thinLine } from "../pageGl/units";
 import type { Look3D, Measure3D, Molecule3D, Rising3D, Turn3D } from "../store/types";
@@ -937,8 +937,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
         return;
       }
     }
-    // (a drag - its own, or the drawing's it is selected with - it follows at once)
-    else if (!shown.current || following || buttonHeld()) shown.current = goal.clone();
+    // (a drag - its own, or the drawing's it is selected with - or the arrow keys moving it: it follows at once)
+    else if (!shown.current || following || buttonHeld() || movedByKeys()) shown.current = goal.clone();
     else if (shown.current.distanceToSquared(goal) > 1e-8) {
       shown.current.lerp(goal, 1 - Math.exp(-step / PLACE_TAU));
       moving = true;

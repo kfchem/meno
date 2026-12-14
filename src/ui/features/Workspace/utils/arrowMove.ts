@@ -1,0 +1,134 @@
+import type { EditorStore } from "../store";
+import { isTextTarget } from "../../../../lib/doc/shortcuts";
+import { setMovedByKeys } from "../components/buttonHeld";
+import { selectionMover } from "./dragSelection";
+
+type Pt = { x: number; y: number };
+
+/**
+ * How far an arrow key moves what is selected, in pixels of the screen - the
+ * same on the screen at any zoom: alone, and with Shift (docs/EDITOR-2D.md,
+ * *Moving by the arrow keys*).
+ */
+export const ARROW_STEP_PX = { alone: 1, shift: 10 } as const;
+
+/** Each arrow key's way on the screen, y down. */
+const WAYS = new Map<string, Pt>([
+  ["ArrowUp", { x: 0, y: -1 }],
+  ["ArrowDown", { x: 0, y: 1 }],
+  ["ArrowLeft", { x: -1, y: 0 }],
+  ["ArrowRight", { x: 1, y: 0 }],
+]);
+
+/** Whether `key` is one of the four arrow keys. */
+export const isArrowKey = (key: string): boolean => WAYS.has(key);
+
+/** What else on the page may have the arrow keys now, as the workspace knows it. */
+export type ArrowOwners = {
+  /** Anything on the page selected (store/slices/selectionSlice `selectedOf`). */
+  selected: boolean;
+  /** A label being written, an atom dragged, a stroke drawn, or a pointer button held: a gesture under way. */
+  busy: boolean;
+  /** A menu open on the page, or anywhere in the window. */
+  menuOpen: boolean;
+  /** A talk being given from the slides, whose pages the arrows turn. */
+  presenting: boolean;
+  /** A PDF under the pointer, whose pages Left and Right turn (docs/PDF.md). */
+  pdfUnderPointer: boolean;
+};
+
+type KeyLike = {
+  key: string;
+  shiftKey?: boolean;
+  altKey?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  isComposing?: boolean;
+  defaultPrevented?: boolean;
+  target?: unknown;
+};
+
+/** The roles whose own keys the arrows are: a list, a menu, a set of choices, tabs, a grid, a slider - where one has the keys. */
+const LISTS = '[role="menu"], [role="menubar"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="grid"], [role="tree"], [role="slider"], [role="spinbutton"], select';
+
+/** Whether the keys are in a list, a menu or the like (`LISTS`), whose own the arrows are. */
+function inList(target: unknown): boolean {
+  const el = target as { closest?: (s: string) => unknown } | null;
+  return typeof el?.closest === "function" && el.closest(LISTS) != null;
+}
+
+/**
+ * The way an arrow key moves the selection, in pixels of the screen (y down) -
+ * one pixel, ten with Shift - or none: not an arrow key; Alt, Ctrl or Cmd held
+ * (a conversation's card scrolls by Alt and the arrows, Alt and Left is Back);
+ * or the keys another's - a field typed in, a list or a menu, a gesture under
+ * way, a talk, a PDF under the pointer for Left and Right, which turn its pages
+ * - or nothing selected, the key then doing what it did.
+ */
+export function arrowMoveOf(e: KeyLike, owners: ArrowOwners): Pt | null {
+  const way = WAYS.get(e.key);
+  if (!way || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented) return null;
+  if (isTextTarget(e.target) || inList(e.target)) return null;
+  if (!owners.selected || owners.busy || owners.menuOpen || owners.presenting) return null;
+  if (owners.pdfUnderPointer && way.y === 0) return null;
+  const px = e.shiftKey ? ARROW_STEP_PX.shift : ARROW_STEP_PX.alone;
+  return { x: way.x * px, y: way.y * px };
+}
+
+/** The keys that change no move by the arrows: Shift makes the next step ten pixels; the rest end it. */
+const KEPT_BY = new Set(["Shift"]);
+
+/**
+ * The selection moved by the arrow keys, as a drag moves it - one code with
+ * it (./dragSelection `selectionMover`): each press, and each the key gives
+ * again as it is held, puts it a step further at once; a press, or arrows held
+ * until the last of them comes up, is one undo step. `toWorld` takes a point
+ * of the screen to the page, so a step is as many pixels of the screen at any
+ * zoom. A drag's guides line nothing up here, nor does a structure let go near
+ * a catalytic cycle's line go onto it: either would take a pixel's step back to
+ * where it was, and the key would do nothing.
+ *
+ * `press` moves by a step (`arrowMoveOf`); `up` hears a key come up; `end`
+ * ends the move, whatever is held - another key, a press, the window left.
+ */
+export function arrowMoves(store: EditorStore, toWorld: (cx: number, cy: number) => Pt | null) {
+  let going: { mover: ReturnType<typeof selectionMover>; by: Pt; keys: Set<string> } | null = null;
+  // (what follows at once goes on doing so for two frames after the last step: the step is drawn first)
+  let ending = 0;
+  const end = () => {
+    if (!going) return;
+    const was = going;
+    going = null;
+    if (was.by.x || was.by.y) was.mover.settle();
+    const at = ++ending;
+    const later = (f: () => void) => (typeof window !== "undefined" && window.requestAnimationFrame ? window.requestAnimationFrame(f) : f());
+    later(() => later(() => at === ending && !going && setMovedByKeys(false)));
+  };
+  return {
+    press: (key: string, screen: Pt, repeat = false): boolean => {
+      const a = toWorld(0, 0);
+      const b = toWorld(screen.x, screen.y);
+      if (!a || !b) return false;
+      // (a key pressed afresh that is held already: its coming up was never heard - Cmd held, the window left - and this is a new press)
+      if (going && !repeat && going.keys.has(key)) end();
+      if (!going) {
+        going = { mover: selectionMover(store, `keys-${performance.now()}`), by: { x: 0, y: 0 }, keys: new Set() };
+        ending += 1;
+        setMovedByKeys(true);
+      }
+      going.keys.add(key);
+      going.by = { x: going.by.x + (b.x - a.x), y: going.by.y + (b.y - a.y) };
+      going.mover.to(going.by.x, going.by.y);
+      return true;
+    },
+    up: (key: string) => {
+      if (!going) return;
+      going.keys.delete(key);
+      if (!going.keys.size) end();
+    },
+    /** Whether a key pressed while arrows are held leaves their move going: Shift, and the arrows themselves. */
+    keeps: (key: string) => isArrowKey(key) || KEPT_BY.has(key),
+    end,
+    moving: () => going != null,
+  };
+}

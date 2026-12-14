@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { follow, TAU } from "../../../theme/motion";
 import type { Frame } from "../workflow/entries";
-import { buttonHeld } from "./buttonHeld";
+import { buttonHeld, movedByKeys } from "./buttonHeld";
 
 const SIDES = ["x0", "x1", "y0", "y1"] as const;
 /** Near enough to its place to be there, in world units. */
@@ -22,7 +22,7 @@ export function useShownFrames(sets: readonly (Frame & { id: number })[]): Reado
   goals.current = sets;
   const [, redraw] = useState(0);
   const { invalidate } = useThree();
-  const held = buttonHeld();
+  const held = buttonHeld() || movedByKeys();
   const now = new Map<number, Frame>();
   for (const b of sets) {
     const was = shown.current.get(b.id);
@@ -40,7 +40,7 @@ export function useShownFrames(sets: readonly (Frame & { id: number })[]): Reado
     for (const b of goals.current) {
       const f = shown.current.get(b.id);
       if (!f || SIDES.every((k) => Math.abs(f[k] - b[k]) <= THERE)) continue;
-      const next = buttonHeld() ? { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 } : { x0: follow(f.x0, b.x0, step, TAU.place), x1: follow(f.x1, b.x1, step, TAU.place), y0: follow(f.y0, b.y0, step, TAU.place), y1: follow(f.y1, b.y1, step, TAU.place) };
+      const next = buttonHeld() || movedByKeys() ? { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 } : { x0: follow(f.x0, b.x0, step, TAU.place), x1: follow(f.x1, b.x1, step, TAU.place), y0: follow(f.y0, b.y0, step, TAU.place), y1: follow(f.y1, b.y1, step, TAU.place) };
       // (there: exactly where the document has it)
       shown.current.set(b.id, SIDES.every((k) => Math.abs(next[k] - b[k]) <= THERE) ? { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 } : next);
       moved = true;
