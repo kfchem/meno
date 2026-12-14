@@ -2667,9 +2667,9 @@ mention a number, and the card.
 
 ### A PDF's compounds as a set
 
-Every compound a PDF numbers, in one set beside it: a row for each
-structure, with all its numbers and every place the PDF draws it - to
-check, to copy out, or to wire into a step (*Conformers*, *Duplicates*):
+Every structure a PDF draws, numbered or not, in one set beside it: a row
+for each structure, with all its numbers and every place the PDF draws it -
+to check, to copy out, or to wire into a step (*Conformers*, *Duplicates*):
 the rows read with certainty from the set's own port, those to check
 from its *To check*.
 
@@ -2697,9 +2697,9 @@ from its *To check*.
   A number, or a page, pressed shows that place in the PDF in the column,
   marked a moment, as a compound's card does. The table opens in number
   order, as a reader orders numbers - 2 before 10, 4a before 4b before 5,
-  a row by the first of its numbers in that order - with any row that has
-  no number after the rest (`COMPOUND_ORDER`, the one place that sets
-  it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
+  a row by the first of its numbers in that order - with the rows that
+  have no number after the rest, in the PDF's order: by page, then top
+  down and left to right (`COMPOUND_ORDER`, the one place that sets it). A column's name pressed - *Number*, *SMILES* or *Source* - puts the
   rows in its order, up, and pressed again, down, with the chevron the
   structures table shows (`workflow/compoundOrder`, by that table's
   `sortedRows`); *Source* goes by page, then by place on the page, top
@@ -2741,6 +2741,15 @@ from its *To check*.
   numbers all on it. A drawing whose identity is not worked out in full
   (a wedge that does not read, a label that names no group) is a row of
   its own, never taken for another.
+- **A structure drawn with no number** - a compound drawn again unnamed,
+  a reagent over or under a scheme's arrow - is a row too, its number cell
+  empty, its place and picture as a numbered row's (the maintainer's
+  ruling). Where its identity is whole and the same as a numbered row's,
+  it is one more place on that row; drawn again and again with one whole
+  identity, it is one row listing every place; else - its identity not
+  whole, a wedge not read - a row of its own, to check as a numbered one
+  is. Its figures are those the PDF's pages are gone through for, and
+  any the pointer reads.
 - **One number under two different structures** is two rows, each marked
   to check, naming the other's page.
 - **A family's generic drawing** - one with an R group or Ar - gives a row
@@ -2750,10 +2759,10 @@ from its *To check*.
   member the PDF's text names that has no drawing of its own ("compounds
   5a and 5b"), else a row for the number itself - only once every page is
   read, as a compound's card waits for it.
-- **Not made a row**: a structure numbered in a figure that is a picture
-  (numbers read from pictures are not taken), and a numbered structure
-  that could not be read - counted in the table's head, its pages on
-  hover.
+- **Not made a row**: a structure in a figure that is a picture (numbers
+  read from pictures are not taken, nor are their structures), and a
+  structure that could not be read - a numbered one counted in the
+  table's head, its pages on hover.
 
 **Where its rows are kept.** Each row is a structure on the page, a member
 of the set; the record it carries (*A structure drawn's record*,

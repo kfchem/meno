@@ -43,6 +43,34 @@ describe("a PDF's compounds as rows", () => {
     expect(toCheck(twice.rows[0].sources, false)).toBe("4a shares its caption with another number; 4a also numbers a different structure (p. 2)");
   });
 
+  it("puts in each structure drawn with no number: its place alone, joined to a numbered row of the same whole identity, one row for repeats, any other a row of its own", () => {
+    const none = (page: number, key: string) => ({ label: "", place: at("", page, key).place });
+    const places = [at("1", 0, "0:0"), none(0, "0:1"), none(1, "0:0"), none(1, "0:1"), none(2, "0:0"), none(2, "0:1"), none(2, "0:2")];
+    const reads: Record<string, StructureRead | null> = {
+      "0:0:0": { model: model("C"), box: [1, 2, 3, 4], identity: "methane" },
+      // (the numbered compound drawn again with no number: one more place on its row)
+      "0:0:1": { model: model("C"), box: [5, 6, 7, 8], identity: "methane" },
+      // (a reagent drawn twice: one row, both places)
+      "1:0:0": { model: model("N"), box: [1, 2, 3, 4], identity: "ammonia" },
+      "2:0:0": { model: model("N"), box: [1, 2, 3, 4], identity: "ammonia" },
+      // (identity not whole: rows of their own, never taken for another)
+      "1:0:1": { model: model("C"), box: [5, 6, 7, 8], identity: null },
+      "2:0:1": { model: model("C"), box: [5, 6, 7, 8], identity: null },
+      // (not read: left out, not counted)
+      "2:0:2": null,
+    };
+    const { rows, unread } = compoundRows(sha, places, (p) => reads[`${p.page}:${p.key}`] ?? null, true);
+    expect(unread).toEqual([]);
+    expect(rows.map((r) => [rowNumbers(r.sources), rowPages(r.sources)])).toEqual([
+      [["1"], [1]],
+      [[], [2, 3]],
+      [[], [2]],
+      [[], [3]],
+    ]);
+    expect(rows[0].sources[1]).toEqual({ at: regionText(sha, 0, [5, 6, 7, 8]) });
+    expect(rows.slice(1).flatMap((r) => r.sources).every((s) => s.label == null && s.caption == null)).toBe(true);
+  });
+
   it("writes each source's region as a lasting reference, its page from 1, and reads it back", () => {
     const text = regionText(sha, 2, [10.123, 20, 30.456, 40]);
     expect(text).toBe(`pdf:${sha}/3/10.12,20,30.46,40`);

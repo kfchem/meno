@@ -15,6 +15,7 @@ const structures = new Map<string, { read: { model: Model }; box: Box }>();
 vi.mock("./pdfStructures", () => ({
   pdfPageLabels: () => (page: number) => readPage(page),
   pickedStructure: (_sha: string, at: { page: number; key: string }) => structures.get(`${at.page}:${at.key}`) ?? null,
+  structuresKept: (_sha: string, page: number) => [...structures].filter(([k]) => k.startsWith(`${page}:`)).map(([k, s]) => ({ ...s, key: k.slice(k.indexOf(":") + 1) })),
 }));
 // (no identity worked out: each drawing a row of its own, by where it is drawn)
 vi.mock("../chem/identityOff", async (real) => ({ ...(await real<object>()), identitiesAsked: () => Promise.resolve([]), identityKnown: () => undefined }));
@@ -43,8 +44,13 @@ const ethanol = (): Model => ({
 });
 /** A structure numbered `label`, drawn in a figure of page `page` as its `key`. */
 function drawn(page: number, label: string, key = "0:0"): CompoundLabel {
-  structures.set(`${page}:${key}`, { read: { model: ethanol() }, box: [120, 120, 200, 180] });
+  unnumbered(page, key);
   return { label, key, box: [150, 200, 160, 210] };
+}
+/** A structure drawn with no number in a figure of page `page`, as its `key`. */
+function unnumbered(page: number, key: string): void {
+  const k = Number(key.split(":")[1]);
+  structures.set(`${page}:${key}`, { read: { model: ethanol() }, box: [120 + 100 * k, 120, 200 + 100 * k, 180] });
 }
 
 /** A workspace with a three-page PDF in it. */
@@ -103,6 +109,29 @@ describe("a PDF's compounds as a set, filled as it is read", () => {
     expect(compoundsAsSet(store, pdf)).toBe(id);
     await vi.waitFor(() => expect(fill(id).reading).toBe(false));
     expect(rows(id)).toBe(2);
+  });
+
+  it("holds every structure its figures draw, numbered or not - one a figure the pointer reads later, numbering nothing, too", async () => {
+    readPage = async (p) => {
+      if (p !== 0) return [];
+      unnumbered(0, "0:1");
+      return [{ figure: FIGURE, labels: [drawn(0, "1")] }];
+    };
+    const { store, pdf, rows, fill } = workspace();
+    const id = compoundsAsSet(store, pdf)!;
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    expect(rows(id)).toBe(2);
+    // (a figure of the second page read later, numbering nothing: its structure into the set as it comes)
+    unnumbered(1, "0:0");
+    labelsRead(SHA, 1, FIGURE, [], false);
+    await vi.waitFor(() => expect(rows(id)).toBe(3));
+    // (a figure that is a picture: its structure not taken, as none of its numbers is)
+    unnumbered(2, "0:0");
+    labelsRead(SHA, 2, FIGURE, [], true);
+    expect(compoundsAsSet(store, pdf)).toBe(id);
+    await vi.waitFor(() => expect(fill(id).reading).toBe(false));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(rows(id)).toBe(3);
   });
 });
 

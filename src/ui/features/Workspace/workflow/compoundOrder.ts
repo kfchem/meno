@@ -4,7 +4,8 @@
  * the structures table sorts (`sortedRows`) - by number in natural order (2
  * before 10, 4a before 4b before 5), by SMILES as a reader sorts text, by
  * source by page and then by place on the page; rows with nothing in the
- * column after the rest, either way, and rows alike in the set's order.
+ * column after the rest, either way - by number, those with none in the
+ * PDF's order - and rows alike in the set's order.
  * Pure.
  */
 import type { CompoundSource } from "../store/types";
@@ -22,7 +23,12 @@ export const COMPOUND_ORDER: CompoundOrder = { by: "number", down: false };
 /** `rows` (each with its sources and its SMILES) in `order`: their places in `rows`. */
 export function compoundOrder(rows: readonly { sources: readonly CompoundSource[]; smiles: string }[], order: CompoundOrder): number[] {
   const cells = rows.map((r) => [rowNumberKey(r.sources), r.smiles || null, rowPlaceKey(r.sources)]);
-  return sortedRows({ rows: cells }, COMPOUND_COLUMNS.indexOf(order.by), order.down);
+  const at = sortedRows({ rows: cells }, COMPOUND_COLUMNS.indexOf(order.by), order.down);
+  if (order.by !== "number") return at;
+  // (the rows with no number - a structure the PDF draws without one - after the numbered, in the PDF's order: by page, then down and across it)
+  const place = (i: number) => (cells[i][2] as number | null) ?? Infinity;
+  const none = at.filter((i) => cells[i][0] == null).sort((a, b) => place(a) - place(b));
+  return [...at.filter((i) => cells[i][0] != null), ...none];
 }
 
 /** The order after a column's name is pressed: by it, up - or, already by it, the other way. */

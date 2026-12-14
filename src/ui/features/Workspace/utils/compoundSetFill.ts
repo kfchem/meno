@@ -13,18 +13,19 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { textOf } from "../../../../lib/pdf/text";
+import type { Box } from "../../../../lib/pdf/figures";
 import { styleOf } from "../../../../lib/chem/style";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { structureInputOf } from "../workflow/entries";
 import { GAP } from "../workflow/look";
-import { hurryIndex, indexGoing, indexPdf, indexPlaces, indexProgress, indexWhole, onIndexGrown, type LabelPlace } from "./compoundIndex";
+import { figuresRead, hurryIndex, indexGoing, indexPdf, indexPlaces, indexProgress, indexWhole, onIndexGrown, type LabelPlace } from "./compoundIndex";
 import { compoundRows, mentionedOn, type Named, type StructureRead } from "./compoundSet";
 import { COMPOUND_SET_SIZE, compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName } from "./compoundSetPage";
 import { fillKey, fillOf, useCompoundFills, type CompoundFill } from "./compoundFills";
 import { freePlace, pageBoxes } from "./freePlace";
-import { pdfPageLabels, pickedStructure } from "./pdfStructures";
+import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures";
 
 /** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDF's index, and what reads it on. */
 const filling = new Map<string, { stop: () => void; readOn: () => void }>();
@@ -64,6 +65,15 @@ function readOf(sha256: string, place: LabelPlace): (StructureRead & { asked: Re
   const s = pickedStructure(sha256, place);
   if (!s || !("model" in s.read)) return null;
   return { model: s.read.model, box: s.box, identity: null, asked: structureInputOf(s.read.model) };
+}
+
+/** The structures a PDF draws with no number, in the figures read so far but a picture's: each with an empty number, its place its own drawing's. */
+function unnumbered(sha256: string, numbered: readonly { place: LabelPlace }[]): { label: string; place: LabelPlace }[] {
+  const id = (page: number, figure: Box, key: string) => `${page}:${figure.join(",")}:${key}`;
+  const has = new Set(numbered.map(({ place }) => id(place.page, place.figure, place.key)));
+  return figuresRead(sha256)
+    .filter((f) => !f.picture)
+    .flatMap((f) => (structuresKept(sha256, f.page, f.figure) ?? []).filter((s) => !has.has(id(f.page, f.figure, s.key))).map((s) => ({ label: "", place: { page: f.page, figure: f.figure, key: s.key, box: s.box, caption: s.box } })));
 }
 
 /** The members of each family a PDF's text names, page by page, as they are read: kept for the session. */
@@ -116,7 +126,9 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
         again = false;
         const doc = documentOf(store);
         if (doc !== of) break;
-        const places = indexPlaces(sha256);
+        // (every structure numbered, then every other one its figures read draws - none of a picture's, as none of its numbers is taken)
+        const numbered = indexPlaces(sha256);
+        const places = [...numbered, ...unnumbered(sha256, numbered)];
         const reads = new Map<LabelPlace, ReturnType<typeof readOf>>();
         for (const { place } of places) if (!place.picture && !reads.has(place)) reads.set(place, readOf(sha256, place));
         const read = [...reads.values()].filter((r): r is NonNullable<typeof r> => !!r);

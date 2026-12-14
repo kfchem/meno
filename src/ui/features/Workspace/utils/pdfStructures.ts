@@ -125,6 +125,12 @@ export function pickedStructure(sha256: string, pick: Pick<PdfStructurePick, "pa
   return read?.structures.find((s) => s.key === pick.key) ?? null;
 }
 
+/** The structures of a page's figure lying at `box`, where they have been read: none where they have not - never asked for here. */
+export function structuresKept(sha256: string, page: number, box: Box): PageStructure[] | null {
+  const h = had.get(`${sha256}:${page}:${figureIndex(sha256, page, box)}`);
+  return h && h !== "asked" ? h.structures : null;
+}
+
 /** The structures of figure `k` of a page once they have been read: as `figureStructuresHad` reads them, waited for; none where they cannot be. */
 export function figureStructuresOn(sha256: string, page: number, figures: readonly Box[], k: number): Promise<FigureStructures | null> {
   // (read ahead, in the background: the pointer on it, should it come, takes it first)
