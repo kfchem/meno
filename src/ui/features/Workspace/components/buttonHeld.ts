@@ -11,3 +11,11 @@ if (typeof window !== "undefined") {
   window.addEventListener("blur", () => (held = 0));
 }
 export const buttonHeld = () => held > 0;
+
+/**
+ * Whether the arrow keys are moving the selection now (../utils/arrowMove):
+ * what moves is followed at once, as a drag's is - never gone over to.
+ */
+let keyed = false;
+export const setMovedByKeys = (on: boolean): void => void (keyed = on);
+export const movedByKeys = (): boolean => keyed;

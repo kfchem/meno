@@ -9,6 +9,7 @@ import { eyeOf, pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { PORT_PAGE_PX } from "../workflow/look";
 import { selectionMoving } from "../utils/dragSelection";
+import { movedByKeys } from "./buttonHeld";
 import { usePageBeneath } from "../pageGl/PageHits";
 import PageShapes from "../pageGl/PageShapes";
 import PageIcons from "../pageGl/PageIcons";
@@ -137,7 +138,9 @@ export default function Make3dButton2D({ make3d, labels, asking = false }: { mak
       moving = true;
     }
     const want = placeOf(zoomOf());
-    if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y)) {
+    // (the selection moved by the arrow keys: with it at once - utils/arrowMove)
+    if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y) && movedByKeys()) s.at = want;
+    else if (want && s.at && (s.at.x !== want.x || s.at.y !== want.y)) {
       const x = follow(s.at.x, want.x, d, MARK_TAU);
       const y = follow(s.at.y, want.y, d, MARK_TAU);
       const near = Math.abs(x - want.x) < 1e-3 && Math.abs(y - want.y) < 1e-3;
