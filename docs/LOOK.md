@@ -88,7 +88,10 @@ Not the interface's: element colours (`src/lib/chem`), a drawing's ink
 ## Type
 
 IBM Plex Sans throughout (Plex Sans JP for Japanese, Plex Mono for code),
-from Meno's own files. Sizes:
+from Meno's own files. Each face but Plex Sans JP is loaded as Meno starts
+(`ui/fonts/pageFaces`), not when some text first asks for it: a page shown
+before its face came would be laid out again as it came. Plex Sans JP, large
+and wanted only for Japanese, is loaded when it is wanted. Sizes:
 
 - `text-sm` (14 px): menus, cards' and dialogs' text, Settings.
 - `text-xs` (12 px): controls, chips, a card's rows, toasts.
