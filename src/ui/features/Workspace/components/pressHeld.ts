@@ -1,3 +1,5 @@
+import { movedByKeys } from "./buttonHeld";
+
 /** Whether a pointer button is held anywhere in the window, for what moves the drawing as it is; and how many presses and keys the window has had. */
 const held = { buttons: 0, acts: 0 };
 /** What the window hears that the chemist does: a press, a key, a cut, copy or paste, an edit in a text, a drop - each one act. */
@@ -15,8 +17,8 @@ if (typeof window !== "undefined") {
   for (const type of ["pointerup", "pointercancel", ...ACTS]) window.addEventListener(type, (e) => heard(e as PointerEvent), true);
 }
 
-/** Whether a pointer button is held now: the drawing, and the words that belong to its structures, follow at once rather than ease. */
-export const pressHeld = (): boolean => held.buttons !== 0;
+/** Whether a pointer button is held now, or the arrow keys are moving the selection: the drawing, and the words that belong to its structures, follow at once rather than ease. */
+export const pressHeld = (): boolean => held.buttons !== 0 || movedByKeys();
 
 /** How many things the chemist has done in the window - presses, keys, cuts, copies, pastes, edits in a text, drops, commands from the menu bar: compared before and after, whether they did anything between. */
 export const actsSoFar = (): number => held.acts;

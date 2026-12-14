@@ -40,6 +40,86 @@ export function dragSelection(
   done: (ev: PointerEvent, moved: boolean) => void,
   step?: { gesture: string; letGo?: () => void; leave?: { arrows: Set<number>; pluses: Set<number>; captions: Set<number> }; first?: PointerEvent },
 ) {
+  const gesture = step?.gesture ?? `drag-${performance.now()}`;
+  const mover = selectionMover(store, gesture, step?.leave);
+  const p0 = toWorld(from.x, from.y);
+  // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*)
+  const guide = guideMove(store, toWorld, from);
+  let keys: Held = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
+  selectionMoving.active = true;
+  let frame: number | null = null;
+  let last = p0;
+  // (the shift last put: a frame that would put the same - held on a guide - puts nothing, the drawing as it is)
+  let put = { x: 0, y: 0 };
+  const apply = () => {
+    frame = null;
+    const d = guide.step(last.x - p0.x, last.y - p0.y, keys);
+    if (d.x === put.x && d.y === put.y) return;
+    put = d;
+    mover.to(d.x, d.y);
+  };
+  const onMove = (ev: PointerEvent) => {
+    last = toWorld(ev.clientX, ev.clientY);
+    keys = ev;
+    if (frame == null) frame = window.requestAnimationFrame(apply);
+  };
+  let letGo = false;
+  const onKey = (ev: KeyboardEvent) => {
+    if (ev.key !== "Escape") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    // (back where it was; the button's release still ends the press)
+    letGo = true;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("keydown", onKey, true);
+    if (frame != null) window.cancelAnimationFrame(frame);
+    frame = null;
+    guide.end();
+    selectionMoving.active = false;
+    store.getState().dropMoveAtoms(gesture);
+    step?.letGo?.();
+  };
+  const onUp = (ev: PointerEvent) => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp, true);
+    window.removeEventListener("keydown", onKey, true);
+    if (letGo) return done(ev, true);
+    if (frame != null) {
+      window.cancelAnimationFrame(frame);
+      last = toWorld(ev.clientX, ev.clientY);
+      keys = ev;
+      apply();
+    }
+    guide.end();
+    selectionMoving.active = false;
+    if (last.x !== p0.x || last.y !== p0.y) {
+      mover.ontoCycle();
+      // (and its end: a mark between two bonds it has left apart taken away, in its own step - chem/crossings)
+      mover.settle();
+    }
+    done(ev, last.x !== p0.x || last.y !== p0.y);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp, true);
+  window.addEventListener("keydown", onKey, true);
+  if (step?.first) onMove(step.first);
+}
+
+/**
+ * What a move of the selection carries, taken as the move begins - the atoms
+ * selected (a bond's two with it), the arrows, "+" signs and words among them,
+ * the molecules in 3D, pictures, texts' sheets, PDFs, slides, shapes, writing
+ * by hand, catalytic cycles with what lies on them and a workflow's sets with
+ * what they hold, and steps - and how it is put: `to` puts all of it (dx, dy)
+ * from where it was then, each put an edit of the one undo step `gesture`
+ * names; `ontoCycle` puts one structure alone, or words alone, let go near a
+ * catalytic cycle's line, on it; `settle` ends it (`settleMove`). A drag
+ * (`dragSelection`) and the arrow keys (./arrowMove) move the selection by it
+ * alike. `leave`: the arrows, "+" signs and words it does not carry though they
+ * lie among what it moves; `views3d`: 3D views it carries whole besides those
+ * selected (the one atoms are chosen in, for the arrow keys).
+ */
+export function selectionMover(store: EditorStore, gesture: string, leave?: { arrows: Set<number>; pluses: Set<number>; captions: Set<number> }, views3d: readonly number[] = []) {
   const st = store.getState();
   // (a set selected takes what it holds along, selected or not)
   const sets = st.sets.filter((b) => st.selFlow.sets.has(b.id));
@@ -50,11 +130,10 @@ export function dragSelection(
   const onCycles = cycles.map((c) => carriedByCycle(c, things));
   // (a bond selected takes its two atoms: utils/selection `atomsTaken`)
   const takenAtoms = new Set([...atomsTaken(st.model, st.sel), ...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
-  const takenSolids = new Set([...st.sel3d, ...held.flatMap((h) => h.molecules)]);
+  const takenSolids = new Set([...st.sel3d, ...views3d, ...held.flatMap((h) => h.molecules)]);
   const atoms = st.model.atoms.filter((a) => takenAtoms.has(a.id)).map((a) => ({ id: a.id, x: a.x, y: a.y }));
   // (the arrows, "+" signs and words among them, and those selected for themselves - each once)
   const carried = selectionScheme(st, takenAtoms);
-  const leave = step?.leave;
   const among = leave
     ? { arrows: carried.arrows.filter((a) => !leave.arrows.has(a.id)), pluses: carried.pluses.filter((p) => !leave.pluses.has(p.id)), captions: carried.captions.filter((c) => !leave.captions.has(c.id)) }
     : carried;
@@ -71,23 +150,8 @@ export function dragSelection(
   const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
-  const p0 = toWorld(from.x, from.y);
-  // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*)
-  const guide = guideMove(store, toWorld, from);
-  let keys: Held = { shiftKey: false, metaKey: false, ctrlKey: false, altKey: false };
-  const gesture = step?.gesture ?? `drag-${performance.now()}`;
-  selectionMoving.active = true;
-  let frame: number | null = null;
-  let last = p0;
-  // (the shift last put: a frame that would put the same - held on a guide - puts nothing, the drawing as it is)
-  let put = { x: 0, y: 0 };
-  const apply = () => {
-    frame = null;
-    const d = guide.step(last.x - p0.x, last.y - p0.y, keys);
-    if (d.x === put.x && d.y === put.y) return;
-    put = d;
-    const dx = d.x;
-    const dy = d.y;
+  /** All of it put (`dx`, `dy`) from where it was as the move began: an edit of the move's one step. */
+  const to = (dx: number, dy: number) => {
     const by = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: p.x + dx, y: p.y + dy });
     store.getState().moveAtoms(atoms.map(by), gesture, {
       arrows: among.arrows.map(by),
@@ -128,49 +192,5 @@ export function dragSelection(
       t.caption != null ? { captions: s.captions.filter((c) => c.id === t.caption).map((c) => ({ id: c.id, x: c.x + by.x, y: c.y + by.y })) } : {},
     );
   };
-  const onMove = (ev: PointerEvent) => {
-    last = toWorld(ev.clientX, ev.clientY);
-    keys = ev;
-    if (frame == null) frame = window.requestAnimationFrame(apply);
-  };
-  let letGo = false;
-  const onKey = (ev: KeyboardEvent) => {
-    if (ev.key !== "Escape") return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    // (back where it was; the button's release still ends the press)
-    letGo = true;
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("keydown", onKey, true);
-    if (frame != null) window.cancelAnimationFrame(frame);
-    frame = null;
-    guide.end();
-    selectionMoving.active = false;
-    store.getState().dropMoveAtoms(gesture);
-    step?.letGo?.();
-  };
-  const onUp = (ev: PointerEvent) => {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp, true);
-    window.removeEventListener("keydown", onKey, true);
-    if (letGo) return done(ev, true);
-    if (frame != null) {
-      window.cancelAnimationFrame(frame);
-      last = toWorld(ev.clientX, ev.clientY);
-      keys = ev;
-      apply();
-    }
-    guide.end();
-    selectionMoving.active = false;
-    if (last.x !== p0.x || last.y !== p0.y) {
-      ontoCycle();
-      // (and its end: a mark between two bonds it has left apart taken away, in its own step - chem/crossings)
-      store.getState().settleMove(gesture, takenAtoms);
-    }
-    done(ev, last.x !== p0.x || last.y !== p0.y);
-  };
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp, true);
-  window.addEventListener("keydown", onKey, true);
-  if (step?.first) onMove(step.first);
+  return { to, ontoCycle, settle: () => store.getState().settleMove(gesture, takenAtoms) };
 }
