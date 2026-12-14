@@ -26,12 +26,9 @@
  * that downloads files besides its environment is given the folder they
  * are kept in as its one argument.
  *
- * The worker of a plugin that fills the outside entrance (./roles) says
- * more unasked: the events of the listenings it was asked to open
- * (`listen`), each heard by what listens under that listening's key alone
- * (`onEntranceEvent`); any other line no question waits for is dropped, as
- * every other plugin's is. A listening open on it holds it as a question
- * unanswered does: it is not stopped unused while it listens.
+ * A plugin that brings a bridge (./roles `bridge`: the outside entrance's)
+ * runs no worker: whoever asks, none of it is started. A program outside
+ * Meno starts its bridge, and Meno's backend listens for it itself.
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -44,8 +41,8 @@ import { idleWatch, watchAll, type IdleWatch } from "./idle";
 import { longOf, twoKinds } from "./long";
 import { awake, type AwakeWatch } from "./awake";
 import { liveJobsOf } from "../jobs";
-import { ChemClient, type EntranceEvent } from "../roles/client";
-import type { RoleId } from "./roles";
+import { ChemClient } from "../roles/client";
+import { ROLES } from "./roles";
 
 /** A plugin's worker, running: its clients - for files and steps, and for the roles it fills - its process, and its version. */
 export type PluginWorker = { reader: ReaderClient; chem: ChemClient; id: string; version: string };
@@ -64,96 +61,18 @@ export const LONG_IDLE_MS = 5 * 60_000;
 
 /**
  * A plugin's worker as Meno keeps it: its queue, and the clock and hold of the process running now, which its questions are
- * told to; the first, or the one for what takes long (`long`). `open`: the keys of the outside entrance's listenings open on the
- * process running now - each from its `listen` answered to its `unlisten` asked, and none beyond the process.
+ * told to; the first, or the one for what takes long (`long`).
  */
-type Slot = { queue: WorkerQueue; watch: Watch | null; long: boolean; open: Set<number> };
+type Slot = { queue: WorkerQueue; watch: Watch | null; long: boolean };
 
-/**
- * A plugin's clients, shared by all that ask it, and its workers: the first, and the one for what takes long, once asked. `listens`:
- * the outside entrance's `listen` questions asked and not yet answered, by id, each with its listening's key.
- */
-type Pool = { p: PythonPlugin; reader: ReaderClient; chem: ChemClient; first: Slot; long?: Slot; lines: Set<(line: string) => void>; listens: Map<number, number> };
+/** A plugin's clients, shared by all that ask it, and its workers: the first, and the one for what takes long, once asked. */
+type Pool = { p: PythonPlugin; reader: ReaderClient; chem: ChemClient; first: Slot; long?: Slot; lines: Set<(line: string) => void> };
 
 const pools = new Map<string, Pool>();
 const whenStopped = new Set<(plugin: string) => void>();
 
-/** The role whose worker's events Meno hears (./roles): the outside entrance's. No other plugin's events are heard. */
-const ENTRANCE: RoleId = "outside-entrance";
-const fillsEntrance = (p: PythonPlugin) => p.roles.includes(ENTRANCE);
-
-/** What hears each listening of the outside entrance's, by its plugin, then by its key: one for each listening. */
-const hearing = new Map<string, Map<number, (e: EntranceEvent) => void>>();
-
-/** A whole number from 0, as a listening's key, a connection and a call are numbered. */
-const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-
-/**
- * Hears the events of one listening of a plugin that fills the outside entrance (docs/PLUGINS.md, *The contract*): those its
- * worker says under `key` while that listening is open on it - from its `listen` answered to its `unlisten` asked - and no other
- * listening's, nor any other plugin's. Each is read as the contract has it, and what is not of it dropped (`entranceEventOf`). The
- * function returned stops hearing.
- */
-export function onEntranceEvent(p: PythonPlugin, key: number, hear: (e: EntranceEvent) => void): () => void {
-  if (!fillsEntrance(p)) throw new Error(`${p.name} does not fill the outside entrance`);
-  if (!whole(key)) throw new Error(`A listening's key is a whole number, not ${String(key)}`);
-  const of = hearing.get(p.id) ?? new Map<number, (e: EntranceEvent) => void>();
-  if (of.has(key)) throw new Error(`${p.name}'s listening ${key} is heard already`);
-  of.set(key, hear);
-  hearing.set(p.id, of);
-  return () => {
-    if (of.get(key) !== hear) return;
-    of.delete(key);
-    if (!of.size && hearing.get(p.id) === of) hearing.delete(p.id);
-  };
-}
-
-/**
- * A line of a worker's read as an event of the outside entrance's, as the contract has it, or none: an object with no `id` - a line
- * with one is an answer's - its `event` one of three, its numbers whole, and nothing taken from it but what the event holds:
- * `open` and `closed`, a listening's key and a connection; `call`, besides, the call's number on its connection, a tool's name,
- * and its arguments - an object - where it gives any.
- */
-export function entranceEventOf(line: string): EntranceEvent | null {
-  let m: unknown;
-  try {
-    m = JSON.parse(line);
-  } catch {
-    return null;
-  }
-  return m && typeof m === "object" && !Array.isArray(m) ? eventOf(m as Record<string, unknown>) : null;
-}
-
-function eventOf(said: Record<string, unknown>): EntranceEvent | null {
-  if ("id" in said) return null;
-  const { key, conn } = said;
-  if (!whole(key) || !whole(conn)) return null;
-  switch (said.event) {
-    case "open":
-      return { event: "open", key, conn };
-    case "call": {
-      const { n, tool, args } = said;
-      if (!whole(n) || typeof tool !== "string" || !tool) return null;
-      if (args === undefined) return { event: "call", key, conn, n, tool };
-      if (!args || typeof args !== "object" || Array.isArray(args)) return null;
-      return { event: "call", key, conn, n, tool, args: args as Record<string, unknown> };
-    }
-    case "closed":
-      return { event: "closed", key, conn };
-    default:
-      return null;
-  }
-}
-
-/** The key a question of the outside entrance's names (`listen`, `unlisten`), from its line as the client wrote it; none, where it names none. */
-function keyOf(line: string): number | null {
-  try {
-    const key = (JSON.parse(line) as { key?: unknown }).key;
-    return whole(key) ? key : null;
-  } catch {
-    return null;
-  }
-}
+/** Whether a plugin brings a bridge, and so runs no worker (./roles `bridge`): the outside entrance's. */
+const bringsBridge = (p: PythonPlugin) => p.roles.some((r) => "bridge" in ROLES[r]);
 
 /** Hears each plugin whose worker stops - taken away, unused, or gone of itself; the function returned stops hearing. */
 export function onWorkerStopped(f: (plugin: string) => void): () => void {
@@ -166,6 +85,8 @@ export const workerRunning = (plugin: string): boolean => !!pools.get(plugin)?.f
 
 /** A plugin's worker, started the first time it is asked for; the plugin must be set up. */
 export function workerOf(p: PythonPlugin): Promise<PluginWorker> {
+  // (one that brings a bridge: nothing started, nothing kept for it - its environment gives a program outside Meno its Python alone)
+  if (bringsBridge(p)) return Promise.reject(new Error(`${p.name} starts nothing in Meno: a program outside Meno starts what it brings.`));
   const pool = poolOf(p);
   return pool.first.queue.up().then((w) => ({ reader: pool.reader, chem: pool.chem, id: (w as Running).id, version: (w as Running).version }));
 }
@@ -194,25 +115,14 @@ function poolOf(p: PythonPlugin): Pool {
   const where = new Map<number, Slot>();
   // (what takes long asked of the second worker, where the plugin asks for both kinds: ./long)
   const long = twoKinds(p) ? longOf(p) : null;
-  const entrance = fillsEntrance(p);
   const queue: Queue = {
     ask: (q) => {
       const slot = long?.has(q.op) ? (pool.long ??= slotOf(() => pool, true)) : pool.first;
       where.set(q.id, slot);
-      // (the outside entrance's listening: open once its `listen` is answered, by the worker it was handed to; closed as its
-      //  `unlisten` is asked - its events dropped from then on, the worker no longer held for it, and a `listen` of it still
-      //  unanswered opening nothing)
-      const key = entrance && (q.op === "listen" || q.op === "unlisten") ? keyOf(q.line) : null;
-      if (key !== null && q.op === "listen") pool.listens.set(q.id, key);
-      if (key !== null && q.op === "unlisten") {
-        [pool.first, pool.long].forEach((s) => s?.open.delete(key));
-        for (const [asked, k] of pool.listens) if (k === key) pool.listens.delete(asked);
-      }
       slot.queue.ask({
         ...q,
         fail: (why) => {
           where.delete(q.id);
-          pool.listens.delete(q.id);
           q.fail(why);
         },
       });
@@ -224,18 +134,9 @@ function poolOf(p: PythonPlugin): Pool {
   const taken = (id: number) => {
     const slot = where.get(id);
     where.delete(id);
-    // (a listen answered was taken as its answer was heard; one given up on, or let go of, opens nothing)
-    pool.listens.delete(id);
     return slot;
   };
-  const pool: Pool = {
-    p,
-    lines,
-    listens: new Map(),
-    reader: new ReaderClient(p.name, transport, undefined, ids, queue),
-    chem: new ChemClient(transport, undefined, p.name, ids, queue),
-    first: slotOf(() => pool, false),
-  };
+  const pool: Pool = { p, lines, reader: new ReaderClient(p.name, transport, undefined, ids, queue), chem: new ChemClient(transport, undefined, p.name, ids, queue), first: slotOf(() => pool, false) };
   pools.set(p.id, pool);
   return pool;
 }
@@ -245,7 +146,6 @@ function slotOf(pool: () => Pool, long: boolean): Slot {
   const slot: Slot = {
     watch: null,
     long,
-    open: new Set(),
     queue: new WorkerQueue(
       () => start(pool(), slot),
       {
@@ -287,10 +187,6 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
     notReady = reject;
   });
   const early: Line[] = [];
-  // (the outside entrance's listenings open on this process alone: none carried over from one before it, none past it)
-  const open = new Set<number>();
-  slot.open = open;
-  const entrance = fillsEntrance(p);
   const hear = (m: Line) => {
     if (id === null) return void early.push(m);
     if (m.id !== id || stopped) return;
@@ -303,11 +199,10 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
         /* not its first line: what its library printed, say */
       }
     }
-    if (entrance) heardAtEntrance(pool, open, m.line);
     pool.lines.forEach((f) => f(m.line));
   };
   // (unused long enough: stopped, and started afresh when next asked)
-  const idle: IdleWatch = idleWatch(() => stopIfUnused(pool, slot, open, () => stopped || exited), slot.long ? LONG_IDLE_MS : undefined);
+  const idle: IdleWatch = idleWatch(() => stopIfUnused(pool, slot, () => stopped || exited), slot.long ? LONG_IDLE_MS : undefined);
   // (the computer kept awake while it works on a question long: ./awake)
   const kept: AwakeWatch = awake.watch();
   const own = watchAll(idle, kept);
@@ -393,50 +288,14 @@ async function start(pool: Pool, slot: Slot): Promise<Running> {
  * so its stopping is no one's error; the next question starts it afresh,
  * saying so as a first start does. True where it is stopped, or gone.
  */
-async function stopIfUnused(pool: Pool, slot: Slot, open: ReadonlySet<number>, ended: () => boolean): Promise<boolean> {
+async function stopIfUnused(pool: Pool, slot: Slot, ended: () => boolean): Promise<boolean> {
   if (ended() || pools.get(pool.p.id) !== pool) return true;
-  // (listening for a program outside Meno: kept, however quiet - looked at again after as long again)
-  if (open.size) return false;
   // (the one for what takes long: kept while it is on something, whatever the plugin's jobs - the first stays for them)
   if (slot.long) return slot.queue.idle();
   // (jobs not known: kept, to be looked at again)
   const live = await liveJobsOf(pool.p.id).catch(() => null);
   if (ended() || pools.get(pool.p.id) !== pool) return true;
-  if (!live || live.length || slot.queue.busy() || open.size) return false;
+  if (!live || live.length || slot.queue.busy()) return false;
   // (said before it is killed - what keeps it, roles/worker's, lets it go first: ./queue `down`)
   return slot.queue.idle();
-}
-
-/**
- * A line of a worker of a plugin that fills the outside entrance, read for the entrance before its clients read it: the answer to
- * a `listen` - ok, and that listening is open on this worker (`open`) - or an event, given to what listens under its key where that
- * listening is open here. Any other line is left to the clients, which drop what no question of theirs waits for.
- */
-function heardAtEntrance(pool: Pool, open: Set<number>, line: string): void {
-  if (!line.includes('"event"') && !(pool.listens.size && line.includes('"id"'))) return;
-  let said: unknown;
-  try {
-    said = JSON.parse(line);
-  } catch {
-    return; // not an answer: what its library printed, say
-  }
-  if (!said || typeof said !== "object" || Array.isArray(said)) return;
-  if ("id" in said) {
-    const a = said as { id?: unknown; ok?: unknown };
-    const key = typeof a.id === "number" ? pool.listens.get(a.id) : undefined;
-    // (an answer, not a part of one: its listening open where it says ok)
-    if (key === undefined || !("ok" in a)) return;
-    pool.listens.delete(a.id as number);
-    if (a.ok === true) open.add(key);
-    return;
-  }
-  const e = eventOf(said as Record<string, unknown>);
-  if (!e || !open.has(e.key)) return;
-  const hear = hearing.get(pool.p.id)?.get(e.key);
-  // (what hears it may fail: the lines after it are still read)
-  try {
-    hear?.(e);
-  } catch {
-    /* nothing to do: the next event still comes */
-  }
 }

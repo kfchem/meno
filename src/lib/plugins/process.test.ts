@@ -189,3 +189,33 @@ describe("a plugin's worker gone unused", () => {
     expect(backend.killed).toEqual(["w1"]);
   });
 });
+
+describe("a plugin that brings a bridge", () => {
+  // (the outside entrance's: a program outside Meno starts its bridge, and Meno's backend listens itself - docs/PLUGINS.md, *Roles*)
+  const door = { id: "door", name: "Door", profile: "plugin-door", worker: "plugins/door/0.1.0/worker.py", roles: ["outside-entrance"], reads: [], writes: [] } as unknown as PythonPlugin;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(backend, { spawned: [], killed: [], sent: [], jobs: [], answering: true });
+  });
+  afterEach(async () => {
+    await stopWorker(door.id);
+    await stopWorker(plugin.id);
+    vi.useRealTimers();
+  });
+
+  it("has no worker started, whoever asks and however often - and every other plugin's starts as ever", async () => {
+    for (let i = 0; i < 2; i++) {
+      const asked = workerOf(door).then(
+        () => "started",
+        (e: Error) => e.message,
+      );
+      await vi.advanceTimersByTimeAsync(20);
+      expect(await asked).toBe("Door starts nothing in Meno: a program outside Meno starts what it brings.");
+    }
+    expect(backend.spawned).toEqual([]);
+    expect(workerRunning(door.id)).toBe(false);
+    const other = workerOf(plugin);
+    await vi.advanceTimersByTimeAsync(20);
+    expect((await other).id).toBe("w1");
+  });
+});
