@@ -674,7 +674,9 @@ one mover, `selectionMover` in `utils/dragSelection`, carries the same things
 for both - atoms and the atoms of a bond selected alone, arrows, pluses and
 words with what they belong to, pictures, text sheets, PDFs, slides, shapes,
 ink, molecules in 3D, workflow steps and sets, catalytic cycles - so a frame
-and what it holds move as a drag moves them. A press moves 1 pixel of the
+and what it holds move as a drag moves them. Atoms chosen inside a 3D view
+move that view whole on the page, as if it were selected; its 3D coordinates
+never change by the keys. A press moves 1 pixel of the
 screen, Shift held 10, turned into page units at the zoom of the moment. The
 guides and the snap onto a cycle's line are left out, as each would take a
 1-pixel step straight back; an atom moved alone by the keys goes freely, as a
@@ -684,7 +686,8 @@ fresh press of a key already down, a key that is not an arrow or Shift, a
 press of the pointer or leaving the window ends it). What moves is shown at
 once, as under a drag, with no easing (`movedByKeys` beside `buttonHeld`). The
 keys stay with their owners: a text field or an editor, an open list or menu,
-the presenter, a PDF under the pointer for Left and Right (its pages), a
+the presenter, a PDF under the pointer and not selected for Left and Right
+(its pages; a PDF selected is moved by them, the pointer over it or not), a
 conversation card's Alt-arrows and Alt+Left for back, any key with Ctrl, ⌘ or
 Alt, and a key some other part of the page has already taken. With nothing
 selected they do what they did.
