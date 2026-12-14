@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore, type EditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { Drawn } from "../store/types";
 import { dragCopy, dragPressed, pressWithKeys } from "./dragCopy";
+import { dragSelection, PUT_BACK_MS } from "./dragSelection";
 import { guideMove } from "./guiding";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
 
 // A copy dragged from a thing (the copy key held at the press): put down where it stands and moved, as one step.
 
@@ -318,8 +320,8 @@ describe("Shift held as what is selected is moved", () => {
 // the arrow alone, the words standing where they stood - over it again where it is put within their reach, else over none - and a copy
 // of it dragged holds no words (docs/EDITOR-2D.md, *Arrows and "+" signs are selected for themselves too*).
 describe("an arrow selected without the words over it, dragged", () => {
-  // (the guides held off - ⌘ on a Mac, Alt elsewhere: it goes exactly as far as the pointer)
-  const off = { altKey: true, metaKey: true };
+  // (the guides held off - ⌘ on a Mac, Alt elsewhere: it goes exactly as far as the pointer; not Option, on a Mac the copy key, which counts during a drag)
+  const off = IS_MAC ? { metaKey: true } : { altKey: true };
 
   it("alone, as a press with a key held drags the selection: the words stand where they stood, over it while near, else over none; each drag one step", () => {
     const fire = withWindow();
@@ -410,5 +412,228 @@ describe("an arrow selected without the words over it, dragged", () => {
     fire("pointerup", 0, 1500, off);
     expect(state().arrows.length).toBe(2);
     expect(state().captions).toEqual([was]);
+  });
+});
+
+// The copy key and Shift count all through a drag (the maintainer, asked for both): the copy key pressed during a move turns it into a copy
+// dragged, let go, back into the move; Shift keeps it on one axis from the moment it is pressed. Nothing on the page changes at a jump: what
+// goes back where it began, or comes on under the pointer, glides; what follows the pointer follows it at once (docs/EDITOR-2D.md, *Selecting*).
+describe("the copy key during a drag (Ctrl, as on Windows and Linux)", () => {
+  // (the clock the glides are timed by, moved on by hand)
+  let t = 0;
+  beforeEach(() => {
+    t = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => t);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const down = { key: "Control", ctrlKey: true };
+  const up = { key: "Control", ctrlKey: false };
+
+  /** A ring selected and dragged 30 across, as a drag with no key at the press: what the test needs of it. */
+  function moving() {
+    const fire = withWindow();
+    const e = editor();
+    const ids = ring(e.store, 0, 0);
+    e.state().selectStructure(ids[0]);
+    const was = places(e.store, ids);
+    const depth = e.doc.history().undoDepth;
+    let told: boolean | null = null;
+    dragSelection(e.store, toWorld, { x: 0, y: 0 }, (_, moved) => (told = moved), undefined, false);
+    fire("pointermove", 3000, 0);
+    // (the frames of `ms` later, the pointer still)
+    const later = (ms: number) => {
+      t += ms;
+      fire("frame", 0, 0);
+    };
+    // (how far across the first ring is from where it began; and its copy's, where there is one)
+    const across = () => +(e.state().model.atoms.find((a) => a.id === ids[0])!.x - was[0].x).toFixed(6);
+    const copies = () => e.state().model.atoms.filter((a) => !ids.includes(a.id));
+    return { ...e, fire, ids, was, depth, told: () => told, later, across, copies };
+  }
+
+  it("pressed: a copy under the pointer at once, the ring gliding back where it began from where it was; one undo takes the copy away", () => {
+    const m = moving();
+    expect(m.across()).toBe(30);
+    m.fire("keydown", 3000, 0, down);
+    expect(m.copies().length).toBe(6);
+    expect(m.copies().map((a) => ({ x: +(a.x - 30).toFixed(6), y: +a.y.toFixed(6) }))).toEqual(m.was);
+    // (no jump: where it was, then on its way)
+    expect(m.across()).toBe(30);
+    m.later(PUT_BACK_MS / 2);
+    expect(m.across()).toBeGreaterThan(0);
+    expect(m.across()).toBeLessThan(30);
+    m.later(PUT_BACK_MS);
+    expect(places(m.store, m.ids)).toEqual(m.was);
+    m.fire("pointerup", 3000, 0, { ctrlKey: true });
+    expect(m.told()).toBe(true);
+    expect(m.state().model.atoms.length).toBe(12);
+    expect([...m.state().sel.atoms].sort()).toEqual(m.copies().map((a) => a.id).sort());
+    expect(m.doc.history().undoDepth).toBe(m.depth + 1);
+    m.doc.undo();
+    expect(m.state().model.atoms.length).toBe(6);
+    expect(places(m.store, m.ids)).toEqual(m.was);
+  });
+
+  it("let go: the ring glides on from where it began to under the pointer, the copy gone once the ring covers it; one undo takes the move back", () => {
+    const m = moving();
+    m.fire("keydown", 3000, 0, down);
+    m.later(PUT_BACK_MS * 2);
+    m.fire("keyup", 3000, 0, up);
+    expect(m.across()).toBe(0);
+    m.later(PUT_BACK_MS / 2);
+    expect(m.across()).toBeGreaterThan(0);
+    expect(m.across()).toBeLessThan(30);
+    expect(m.copies().length).toBe(6);
+    m.later(PUT_BACK_MS);
+    expect(m.copies().length).toBe(0);
+    expect(m.across()).toBe(30);
+    expect([...m.state().sel.atoms].sort()).toEqual([...m.ids].sort());
+    m.fire("pointerup", 3000, 0);
+    expect(m.doc.history().undoDepth).toBe(m.depth + 1);
+    m.doc.undo();
+    expect(places(m.store, m.ids)).toEqual(m.was);
+  });
+
+  it("let go while the ring is still gliding: the move where the pointer is, one step", () => {
+    const m = moving();
+    m.fire("keydown", 3000, 0, down);
+    m.later(PUT_BACK_MS * 2);
+    m.fire("keyup", 3000, 0, up);
+    m.later(PUT_BACK_MS / 4);
+    m.fire("pointerup", 3000, 0);
+    expect(m.copies().length).toBe(0);
+    expect(m.across()).toBe(30);
+    expect(m.doc.history().undoDepth).toBe(m.depth + 1);
+  });
+
+  it("pressed, let go and pressed again quickly: each glide taken up from where it is, never more than one copy - one copy at the end; a fourth time, none", () => {
+    for (const times of [3, 4]) {
+      const m = moving();
+      let most = 0;
+      const count = () => (most = Math.max(most, m.state().model.atoms.length));
+      let at = m.across();
+      for (let k = 0; k < times; k++) {
+        m.fire(k % 2 ? "keyup" : "keydown", 3000, 0, k % 2 ? up : down);
+        count();
+        // (no jump at the turn)
+        expect(m.across()).toBe(at);
+        m.later(PUT_BACK_MS / 3);
+        count();
+        at = m.across();
+        expect(at).toBeGreaterThan(0);
+        expect(at).toBeLessThan(30);
+      }
+      m.later(PUT_BACK_MS * 2);
+      m.fire("pointerup", 3000, 0);
+      expect(most).toBeLessThanOrEqual(12);
+      expect(m.state().model.atoms.length).toBe(times === 3 ? 12 : 6);
+      expect(m.across()).toBe(times === 3 ? 0 : 30);
+      expect(m.doc.history().undoDepth).toBe(m.depth + 1);
+    }
+  });
+
+  it("Escape after it turned: nothing put down, the ring where it began and selected, no step", () => {
+    const m = moving();
+    m.fire("keydown", 3000, 0, down);
+    m.later(PUT_BACK_MS / 2);
+    m.fire("keydown", 3000, 0, { key: "Escape", ctrlKey: true });
+    expect(m.state().model.atoms.length).toBe(6);
+    expect(places(m.store, m.ids)).toEqual(m.was);
+    expect([...m.state().sel.atoms].sort()).toEqual([...m.ids].sort());
+    expect(m.doc.history().undoDepth).toBe(m.depth);
+    m.fire("pointerup", 3000, 0, { ctrlKey: true });
+    expect(m.told()).toBe(true);
+    expect(m.state().model.atoms.length).toBe(6);
+  });
+
+  it("a copy dragged from the press, the key let go: a move of what was copied - the whole ring, from an atom not selected", () => {
+    const fire = withWindow();
+    const { doc, store, state } = editor();
+    const ids = ring(store, 0, 0);
+    const was = places(store, ids);
+    const depth = doc.history().undoDepth;
+    dragCopy(store, toWorld, { x: 0, y: 0 }, { kind: "atom", id: ids[2] }, () => undefined);
+    fire("pointermove", 0, 2000, { ctrlKey: true, altKey: true });
+    expect(state().model.atoms.length).toBe(12);
+    fire("keyup", 0, 2000, { key: "Control", ctrlKey: false, altKey: false });
+    t += PUT_BACK_MS * 2;
+    fire("frame", 0, 0);
+    fire("pointerup", 0, 2000);
+    expect(state().model.atoms.length).toBe(6);
+    expect(places(store, ids)).toEqual(was.map((p) => ({ x: p.x, y: +(p.y + 20).toFixed(6) })));
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("a press that has not gone a click's wobble: the key pressed and let go turns nothing; held as the pointer goes past it, a copy", () => {
+    const fire = withWindow();
+    const { store, state } = editor();
+    const ids = ring(store, 0, 0);
+    state().selectStructure(ids[0]);
+    dragSelection(store, toWorld, { x: 0, y: 0 }, () => undefined, undefined, false);
+    fire("pointermove", 2, 0);
+    fire("keydown", 2, 0, down);
+    fire("keyup", 2, 0, up);
+    expect(state().model.atoms.length).toBe(6);
+    fire("keydown", 2, 0, down);
+    expect(state().model.atoms.length).toBe(6);
+    fire("pointermove", 3000, 0, { ctrlKey: true });
+    expect(state().model.atoms.length).toBe(12);
+    fire("pointerup", 3000, 0, { ctrlKey: true });
+    expect(state().model.atoms.length).toBe(12);
+  });
+});
+
+describe("Shift during a drag, for every kind: on one axis from the moment it is pressed, the pointer still, and off it from the moment it is let go", () => {
+  type Kind = { kind: string; make: (store: EditorStore) => void; at: (store: EditorStore) => { x: number; y: number } };
+  const KINDS: Kind[] = [
+    {
+      kind: "a structure",
+      make: (store) => store.getState().selectStructure(ring(store, 0, 0)[0]),
+      at: (store) => store.getState().model.atoms[0],
+    },
+    { kind: "an arrow", make: (store) => store.getState().selectAlone("arrow", store.getState().addArrow(6, 0, 0, 4)), at: (store) => store.getState().arrows[0] },
+    { kind: "words", make: (store) => store.getState().selectAlone("caption", store.getState().addCaption("heat", 6, 0.8)), at: (store) => store.getState().captions[0] },
+    { kind: 'a "+"', make: (store) => store.getState().selectAlone("plus", store.getState().addPlus(6, 0)), at: (store) => store.getState().pluses[0] },
+    {
+      kind: "a shape",
+      make: (store) => store.getState().selectAlone("shape", store.getState().addShape({ kind: "rect", x0: 0, y0: 0, x1: 30, y1: 10 })!),
+      at: (store) => ({ x: store.getState().shapes[0].x0, y: store.getState().shapes[0].y0 }),
+    },
+    {
+      kind: "a picture",
+      make: (store) => store.getState().selectAlone("picture", store.getState().addPictures([{ name: "figure.png", sha256: "a".repeat(64), media: "image/png", width: 40, height: 30 }], { x: 0, y: 0 })[0]),
+      at: (store) => store.getState().pictures[0],
+    },
+    {
+      kind: "a PDF",
+      make: (store) => {
+        store.getState().addPdfs([{ name: "paper.pdf", sha256: "b".repeat(64), pages: [[595, 842]] }], { x: 0, y: 0 });
+        store.getState().selectAlone("pdf", store.getState().pdfs[0].id);
+      },
+      at: (store) => store.getState().pdfs[0],
+    },
+    {
+      kind: "a set",
+      make: (store) => store.getState().selectAlone("set", store.getState().addSet({ x0: 0, x1: 20, y0: -10, y1: 0 })),
+      at: (store) => ({ x: store.getState().sets[0].x0, y: store.getState().sets[0].y0 }),
+    },
+    { kind: "a step", make: (store) => store.getState().selectAlone("step", store.getState().addStep("filter", "meno", 60, -2)), at: (store) => store.getState().steps[0] },
+  ];
+  it.each(KINDS)("$kind", ({ make, at }) => {
+    const fire = withWindow();
+    const { store } = editor();
+    make(store);
+    const was = { ...at(store) };
+    dragSelection(store, toWorld, { x: 0, y: 0 }, () => undefined, undefined, false);
+    fire("pointermove", 3000, 1000);
+    const by = () => ({ x: +(at(store).x - was.x).toFixed(6), y: +(at(store).y - was.y).toFixed(6) });
+    expect(by()).toEqual({ x: 30, y: 10 });
+    fire("keydown", 3000, 1000, { key: "Shift", shiftKey: true });
+    expect(by()).toEqual({ x: 30, y: 0 });
+    fire("keyup", 3000, 1000, { key: "Shift", shiftKey: false });
+    expect(by()).toEqual({ x: 30, y: 10 });
+    fire("keydown", 3000, 1000, { key: "Shift", shiftKey: true });
+    fire("pointerup", 3000, 1000, { shiftKey: true });
+    expect(by()).toEqual({ x: 30, y: 0 });
   });
 });

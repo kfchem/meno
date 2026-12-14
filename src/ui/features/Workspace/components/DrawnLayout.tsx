@@ -23,6 +23,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DURATION, easeOut, frameClock } from "../../../theme/motion";
 import { glideAt, partsOf, planGlide, type GlidePlan, type Pt } from "../utils/glide";
 import { pressHeld } from "./pressHeld";
+import { selectionMoving } from "../utils/dragSelection";
 import { nearZoom, SETTLE_MS, zoomedLarge } from "../utils/largeZoom";
 import { starsAtTheirAtoms } from "../chem/eta";
 import { nextWriteStep, writeMoving, writingAt, writtenLetters, type WriteStep } from "../utils/writtenLetters";
@@ -251,7 +252,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         if (shift === undefined) shift = { dx, dy };
         else if (Math.hypot(dx - shift.dx, dy - shift.dy) > ARRIVED) shift = null;
       }
-      const carried = pressHeld() && shift != null;
+      // (and a copy dragged while what it is of goes back, each moving its own way: both eased by the drag itself - utils/dragSelection)
+      const carried = pressHeld() && (shift != null || selectionMoving.apart);
       const atOnce = carried || (!glide.current && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
       if (atOnce) {
         glide.current = null;
