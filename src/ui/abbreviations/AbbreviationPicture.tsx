@@ -50,25 +50,66 @@ function pictureSvg(smiles: string | undefined, structure: GroupStructure | unde
 }
 
 // A list of hundreds (Settings › Dictionary) draws each picture only as it
-// comes near the view, a few at a time between the page's own work, and
-// keeps it: the list opens at once, and again without drawing anything.
+// comes near the view, a few at a time between the page's own work - those
+// in view before those only near it - and keeps it: the list opens at once,
+// and again without drawing anything.
 const kept = new Map<string, string | null>();
-const waiting: (() => void)[] = [];
+const inView: (() => void)[] = [];
+const nearIt: (() => void)[] = [];
 let draining = false;
+/** How far past the view, in px, a picture is drawn before it is scrolled to. */
+const NEAR = 800;
 
-function drawSoon(job: () => void) {
-  waiting.push(job);
+function drawSoon(job: () => void, seen: boolean) {
+  (seen ? inView : nearIt).push(job);
   if (!draining) {
     draining = true;
     setTimeout(drain, 0);
   }
 }
 
+// (those only near the view each after a frame: those in it are shown first, in a frame of their own)
 function drain() {
+  const queue = inView.length ? inView : nearIt;
   const until = performance.now() + 8;
-  while (waiting.length && performance.now() < until) waiting.shift()!();
-  if (waiting.length) setTimeout(drain, 0);
+  while (queue.length && performance.now() < until) queue.shift()!();
+  if (inView.length) setTimeout(drain, 0);
+  else if (nearIt.length) afterAFrame(drain);
   else draining = false;
+}
+
+function afterAFrame(f: () => void) {
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(f, 0));
+  else setTimeout(f, 0);
+}
+
+/**
+ * The box `el` scrolls in - Settings' page - or null for the window. How
+ * near the view a picture is, is measured in it: what that box hides is
+ * out of view however far past the window one looks, and with the window's
+ * margin alone each picture was drawn only once it was in view, every row
+ * scrolled to showing its boxes empty first. (Found once for each box the
+ * pictures are in: hundreds share a few.)
+ */
+const scroller = new WeakMap<Element, Element | null>();
+function scrollsIn(el: Element): Element | null {
+  const p = el.parentElement;
+  if (!p) return null;
+  let found = scroller.get(p);
+  if (found === undefined) {
+    const { overflowY } = getComputedStyle(p);
+    found = overflowY === "auto" || overflowY === "scroll" ? p : scrollsIn(p);
+    scroller.set(p, found);
+  }
+  return found;
+}
+
+/** Whether a picture seen near the view is in it: the box it was seen in, less the margin it was looked for in. */
+function inTheView(e: IntersectionObserverEntry): boolean {
+  const view = e.rootBounds;
+  if (!view) return true;
+  const r = e.boundingClientRect;
+  return r.bottom > view.top + NEAR && r.top < view.bottom - NEAR && r.right > view.left + NEAR && r.left < view.right - NEAR;
 }
 
 /**
@@ -113,28 +154,29 @@ export default function AbbreviationPicture({
     }
     setLater(undefined);
     let gone = false;
-    const draw = () =>
+    const draw = (seen: boolean) =>
       drawSoon(() => {
         if (gone) return;
         if (!kept.has(key)) kept.set(key, pictureSvg(smiles, structure ?? of?.(), scale, choice));
         setLater(kept.get(key));
-      });
+      }, seen);
     if (typeof IntersectionObserver === "undefined" || !box.current) {
-      draw();
+      draw(true);
       return () => void (gone = true);
     }
-    const seen = new IntersectionObserver(
+    const near = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        seen.disconnect();
-        draw();
+        const e = entries.find((x) => x.isIntersecting);
+        if (!e) return;
+        near.disconnect();
+        draw(inTheView(e));
       },
-      { rootMargin: "800px" },
+      { root: scrollsIn(box.current), rootMargin: `${NEAR}px` },
     );
-    seen.observe(box.current);
+    near.observe(box.current);
     return () => {
       gone = true;
-      seen.disconnect();
+      near.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
