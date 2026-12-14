@@ -1776,8 +1776,11 @@ export type EditorState = {
   selShapes: Set<number>;
   hoveredShape: number | null;
   shapeDraft: ShapeDraft | null;
-  /** The conversations on the page, each in its frame (conversation/types); which is under the pointer, which is read in the column, and each one's turn - the view's. */
+  /** The conversations on the page, each in its frame (conversation/types); which are selected (by their cards: conversation/selected), which is under the pointer, which is read in the column, and each one's turn - the view's. */
   conversations: Conversation[];
+  selConversations: Set<number>;
+  /** Conversations selected by their cards, or added to the selection (`add`): never one of the whole page, which has no card. */
+  selectConversations: (ids: Iterable<number>, add?: boolean) => void;
   hoveredConversation: number | null;
   conversationShown: number | null;
   talking: Record<number, Talking>;

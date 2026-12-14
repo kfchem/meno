@@ -170,6 +170,8 @@ describe("every kind on the page", () => {
     steps: [{ id: 31, x: 1, y: 2, kind: "conformers" }],
     sets: [{ id: 32, x0: 1, x1: 3, y0: 2, y1: 4 }],
     cycles: [{ id: 33, x: 1, y: 2, r: 3 }],
+    // (far from the rest: its card covers none of it)
+    conversations: [{ id: 34, x0: 100, y0: 2, x1: 130, y1: 16, rights: { read: true, propose: false }, said: [], sent: [] }],
   };
   type Kind = { sel: Partial<EditorState>; where: (st: EditorState) => { x: number; y: number } };
   const by = <T extends { id: number }>(xs: readonly T[] | undefined, id: number) => xs!.find((x) => x.id === id)!;
@@ -189,6 +191,7 @@ describe("every kind on the page", () => {
     "a workflow's step": { sel: { selFlow: { sets: new Set(), steps: new Set([31]) } }, where: (st) => by(st.steps, 31) },
     "a workflow's set (its frame)": { sel: { selFlow: { sets: new Set([32]), steps: new Set() } }, where: (st) => ({ x: by(st.sets, 32).x0, y: by(st.sets, 32).y0 }) },
     "a catalytic cycle": { sel: { selCycles: new Set([33]) }, where: (st) => by(st.cycles, 33) },
+    "a conversation, by its card (its frame)": { sel: { selConversations: new Set([34]) }, where: (st) => ({ x: by(st.conversations, 34).x0, y: by(st.conversations, 34).y0 }) },
     "atoms chosen inside a 3D view: the view whole": { sel: { chosen3d: { id: 30, atoms: [1], bonds: [] } }, where: (st) => by(st.molecules3d, 30).at },
   };
   it.each(Object.keys(KINDS))("moves %s, as one step", (name) => {

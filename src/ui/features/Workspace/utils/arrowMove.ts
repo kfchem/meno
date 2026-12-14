@@ -1,5 +1,6 @@
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
+import type { WorkspaceDocument } from "../document";
 import { selectedOf } from "../store/slices/selectionSlice";
 import { isTextTarget } from "../../../../lib/doc/shortcuts";
 import { setMovedByKeys } from "../components/buttonHeld";
@@ -101,18 +102,27 @@ const KEPT_BY = new Set(["Shift"]);
  *
  * Atoms chosen inside a 3D view move that view whole (`arrowsSelected`).
  *
+ * A conversation's card among it moves its frame, what lies inside left where
+ * it is; the move ended, the frames are settled as a drag's are on its release
+ * (store `settleFrames`, from the page as the move began): what a moved card
+ * comes to cover eased off it, as after its tab's drag (docs/CONVERSATIONS.md).
+ *
  * `press` moves by a step (`arrowMoveOf`); `up` hears a key come up; `end`
  * ends the move, whatever is held - another key, a press, the window left.
  */
 export function arrowMoves(store: EditorStore, toWorld: (cx: number, cy: number) => Pt | null) {
-  let going: { mover: ReturnType<typeof selectionMover>; by: Pt; keys: Set<string> } | null = null;
+  // (`framed`: the page as the move began, where it carries a conversation's card - its frames settled from it as it ends)
+  let going: { mover: ReturnType<typeof selectionMover>; by: Pt; keys: Set<string>; framed: WorkspaceDocument | null } | null = null;
   // (what follows at once goes on doing so for two frames after the last step: the step is drawn first)
   let ending = 0;
   const end = () => {
     if (!going) return;
     const was = going;
     going = null;
-    if (was.by.x || was.by.y) was.mover.settle();
+    if (was.by.x || was.by.y) {
+      was.mover.settle();
+      if (was.framed) store.getState().settleFrames(was.framed);
+    }
     const at = ++ending;
     const later = (f: () => void) => (typeof window !== "undefined" && window.requestAnimationFrame ? window.requestAnimationFrame(f) : f());
     later(() => later(() => at === ending && !going && setMovedByKeys(false)));
@@ -125,8 +135,10 @@ export function arrowMoves(store: EditorStore, toWorld: (cx: number, cy: number)
       // (a key pressed afresh that is held already: its coming up was never heard - Cmd held, the window left - and this is a new press)
       if (going && !repeat && going.keys.has(key)) end();
       if (!going) {
-        const chosen = store.getState().chosen3d;
-        going = { mover: selectionMover(store, `keys-${performance.now()}`, undefined, chosen ? [chosen.id] : []), by: { x: 0, y: 0 }, keys: new Set() };
+        const { chosen3d: chosen, selConversations, writing } = store.getState();
+        // (`writing`: the document as it is)
+        const framed = selConversations.size ? writing() : null;
+        going = { mover: selectionMover(store, `keys-${performance.now()}`, undefined, chosen ? [chosen.id] : []), by: { x: 0, y: 0 }, keys: new Set(), framed };
         ending += 1;
         setMovedByKeys(true);
       }

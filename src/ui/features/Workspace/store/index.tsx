@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Conversation } from "../conversation/types";
+import { selectable } from "../conversation/selected";
 import type { Trial } from "../conversation/turn";
 import { tried } from "../../../tried";
 import type { DocumentStore } from "../../../../lib/doc";
@@ -265,6 +266,8 @@ export function connectStoreToDocument(
         selShapes: picturesHeld(prev.selShapes, mirrored.shapes),
         selCycles: picturesHeld(prev.selCycles, mirrored.cycles),
         hoveredCycle: prev.hoveredCycle != null && !mirrored.cycles.some((c) => c.id === prev.hoveredCycle) ? null : prev.hoveredCycle,
+        // (conversations selected kept to those still on the page with a card: one made of the whole page has none)
+        selConversations: picturesHeld(prev.selConversations, mirrored.conversations.filter(selectable)),
         hoveredConversation: prev.hoveredConversation != null && !mirrored.conversations.some((c) => c.id === prev.hoveredConversation) ? null : prev.hoveredConversation,
         conversationShown: prev.conversationShown != null && !mirrored.conversations.some((c) => c.id === prev.conversationShown) ? null : prev.conversationShown,
         selArrows: picturesHeld(prev.selArrows, mirrored.arrows),
@@ -414,6 +417,7 @@ export function createEditorStore(
     selShapes: new Set<number>(),
     selCycles: new Set<number>(),
     hoveredCycle: null,
+    selConversations: new Set<number>(),
     hoveredConversation: null,
     conversationShown: null,
     talking: {},
