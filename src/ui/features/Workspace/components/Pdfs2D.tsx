@@ -511,7 +511,7 @@ export default function Pdfs2D() {
   const lensOn = (p: PdfItem, q: { x: number; y: number }): PdfLens | null => {
     const w = wordsOn(p, q);
     if (!w) return null;
-    indexOnce(p.sha256, p.pages.length);
+    indexOnce(p.sha256, p.pages.length, p.name);
     const figs = figuresHad(p.sha256, w.page, invalidate);
     const k = figs ? figs.findIndex((b) => w.x >= b[0] && w.x <= b[2] && w.y >= b[1] && w.y <= b[3]) : -1;
     const read = figs && k >= 0 ? figureStructuresHad(p.sha256, w.page, figs, k, invalidate) : null;

@@ -2665,6 +2665,24 @@ mention a number, and the card.
   `lensGoesWhenMoved`), the card eased out as when the pointer leaves. ⌥
   pressed or let go over a number reads it again, in both.
 
+### A PDF being read
+
+While Meno goes through a PDF's pages for its compounds' numbers - begun
+from the reading column or from the page, for a number's card or for
+*Compounds as a set* - one card in the window's bottom-right corner, with
+Meno's other notices, says so: "Reading paper.pdf", "Page 12 of 40". It
+stays while the pages are read, said again in its place as each is, and
+is never let go between pages. Once they have been, it says how that
+ended - "All 40 pages read.", or "38 of 40 pages read; 2 pages could not
+be read." - for a notice's while, and goes: a page that could not be read
+is not said to be reading. Right-clicked, it goes, and is not said again
+until that reading ends. Nothing is drawn over the PDF itself, on the page
+or in the column (the maintainer's ruling): a mark there could be taken
+for the paper's own. A PDF whose pages were all read before says nothing.
+While a talk is given, it waits with the other notices (ui/notices).
+Built in `utils/pdfReadingNotice`, told by `utils/compoundIndex`
+`onIndexRead`.
+
 ### A PDF's compounds as a set
 
 Every compound a PDF numbers, in one set beside it: a row for each

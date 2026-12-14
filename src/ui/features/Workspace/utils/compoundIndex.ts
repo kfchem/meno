@@ -41,6 +41,25 @@ const told = (sha256: string) => {
   for (const f of listeners.get(sha256) ?? []) f();
 };
 
+/** How far a PDF's pages have been gone through for its numbers: how many read, of how many, and whether they are being gone through still. */
+export type IndexRead = { read: number; of: number; going: boolean };
+/** Those told as any PDF's pages are gone through (`onIndexRead`). */
+const readers = new Set<(sha256: string, now: IndexRead) => void>();
+const readTold = (sha256: string, going: boolean) => {
+  const ix = indexes.get(sha256);
+  if (ix?.of == null) return;
+  for (const f of readers) f(sha256, { read: ix.pages.size, of: ix.of, going });
+};
+
+/**
+ * `f` told as any PDF's pages are gone through for its numbers: as they begin to be, after each page read, and once they have been -
+ * a page that could not be read left: for the window's notice of a PDF being read (./pdfReadingNotice). What stops it is given back.
+ */
+export function onIndexRead(f: (sha256: string, now: IndexRead) => void): () => void {
+  readers.add(f);
+  return () => readers.delete(f);
+}
+
 /** `f` told each time a PDF's index grows (`labelsRead`, a page gone through): for a compound set filling as its PDF is read. What stops it is given back. */
 export function onIndexGrown(sha256: string, f: () => void): () => void {
   const all = listeners.get(sha256) ?? listeners.set(sha256, new Set()).get(sha256)!;
@@ -164,12 +183,15 @@ export function indexPdf(
       for (const f of figures) labelsRead(sha256, p, f.figure, f.labels, !!f.picture);
       ix.pages.add(p);
       told(sha256);
+      readTold(sha256, true);
     }
   })().finally(() => {
     going.delete(sha256);
     hurried.delete(sha256);
+    readTold(sha256, false);
   });
   going.set(sha256, run);
+  readTold(sha256, true);
   return run;
 }
 

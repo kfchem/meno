@@ -853,14 +853,15 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       }
       // (over where an atom read from a figure was drawn: that atom lit in the drawing)
       const st = store.getState();
-      const sha = st.pdfs.find((x) => x.id === id)?.sha256;
+      const pdf = st.pdfs.find((x) => x.id === id);
+      const sha = pdf?.sha256;
       st.setFigureLit(q.on && sha ? atomAtSpot(st.model, sha, q.page, q.x, q.y) : null);
       // (over a structure of a figure: it lit whole, as a word is)
       const structure = q.on ? structureUnder(q.page, q.x, q.y) : null;
       st.setPdfStructureLit(structure?.pick ?? null);
       // (over a compound's number in the text: its structure's card - docs/PDF.md, *A compound's number*; the PDF's numbers read
       //  through in idle time from the first move over it)
-      if (q.on && sha) indexOnce(sha, reader.sizes.length);
+      if (q.on && sha) indexOnce(sha, reader.sizes.length, pdf?.name);
       lensOver(e, sha, !!structure);
       // (over a link, what ⌘- or Ctrl-click does - the system's hand only with the key held; over words, the text cursor)
       hovered = e;

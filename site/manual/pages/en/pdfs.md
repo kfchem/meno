@@ -49,6 +49,7 @@ A paper names its compounds by numbers. Rest the pointer on one in the text - a 
 - Click its page to go to the figure in the reading column; the structure is marked there for a moment.
 - A number set plainly, not in bold and not after a word like "compound", brings a card while ⌥ (Alt on Windows) is held with the pointer on it.
 - While Meno is still going through the figures, the card says "Reading this PDF’s figures…". When the number is drawn nowhere in the PDF, it says "No drawing of this compound was found in this PDF."
+- While Meno reads a PDF’s pages for their numbers, a card in the bottom-right corner of the window says so, as "Reading paper.pdf" and "Page 12 of 40". When it is done, the card says so for a few seconds, with any pages that could not be read, and goes. Right-click the card to close it.
 
 The card comes in the reading column, and on a PDF shown full size on the page once its words are large enough to read.
 

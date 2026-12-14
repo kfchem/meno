@@ -8,6 +8,7 @@ import { letterAt, marksBetween, type PageText } from "../../../../lib/pdf/text"
 import { indexPdf } from "./compoundIndex";
 import { mentionAt } from "./compoundMentions";
 import { pdfPageLabels } from "./pdfStructures";
+import { pdfNamed } from "./pdfReadingNotice";
 
 /**
  * The compound's number mentioned under a point of a page (utils/compoundMentions) - every number of that shape with ⌥ (Alt)
@@ -33,8 +34,9 @@ export function boxOnSheet(box: readonly [number, number, number, number], sheet
 
 const indexed = new Set<string>();
 
-/** A PDF's compounds' numbers read through in idle time, from the first time the pointer is over it: once a PDF. */
-export function indexOnce(sha256: string, pages: number): void {
+/** A PDF's compounds' numbers read through in idle time, from the first time the pointer is over it: once a PDF. `name`, the PDF's, for the notice of it being read. */
+export function indexOnce(sha256: string, pages: number, name?: string): void {
+  if (name) pdfNamed(sha256, name);
   if (indexed.has(sha256)) return;
   indexed.add(sha256);
   void indexPdf(sha256, pages, pdfPageLabels(sha256));
