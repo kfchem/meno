@@ -668,6 +668,27 @@ the preview springs to the place it is dropped at, and a pause still frees it
 (`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
 larger rings among them, snap as before.
 
+**Moving by the arrow keys** (`utils/arrowMove`). Up, Down, Left and Right
+move whatever is selected on the page as a drag of it by that step would:
+one mover, `selectionMover` in `utils/dragSelection`, carries the same things
+for both - atoms and the atoms of a bond selected alone, arrows, pluses and
+words with what they belong to, pictures, text sheets, PDFs, slides, shapes,
+ink, molecules in 3D, workflow steps and sets, catalytic cycles - so a frame
+and what it holds move as a drag moves them. A press moves 1 pixel of the
+screen, Shift held 10, turned into page units at the zoom of the moment. The
+guides and the snap onto a cycle's line are left out, as each would take a
+1-pixel step straight back; an atom moved alone by the keys goes freely, as a
+drag of it does after a pause. Holding a key repeats at the system's key rate;
+one press, or one hold until every arrow key is let go, is one undo step (a
+fresh press of a key already down, a key that is not an arrow or Shift, a
+press of the pointer or leaving the window ends it). What moves is shown at
+once, as under a drag, with no easing (`movedByKeys` beside `buttonHeld`). The
+keys stay with their owners: a text field or an editor, an open list or menu,
+the presenter, a PDF under the pointer for Left and Right (its pages), a
+conversation card's Alt-arrows and Alt+Left for back, any key with Ctrl, ⌘ or
+Alt, and a key some other part of the page has already taken. With nothing
+selected they do what they did.
+
 A press on a thing with Ctrl or ⌘, Shift, or the copy key held is a click or
 a drag as the pointer says: let go before it has gone a click's wobble
 (`MOV_PX`), it is the click it always was - Ctrl (⌘) adds or takes out, Shift
