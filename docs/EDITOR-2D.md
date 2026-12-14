@@ -631,8 +631,8 @@ under the table):
 |---|---|---|
 | Add or take out one atom or bond - a bond alone, without its atoms (an atom taken out takes its bonds with it) | Ctrl+click | ⌘+click |
 | Everything along the bonds from the last atom chosen to this one, atoms and bonds | Shift+click | Shift+click |
-| A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down | Ctrl+drag from the thing | Option+drag from the thing |
-| A move kept across or up and down | Shift+drag (Shift held from the press, or pressed during the drag) | the same |
+| A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down. Pressed during a move, the move turns into a copy, the original gliding back; let go, a move again (below) | Ctrl+drag from the thing, or Ctrl pressed during the drag | Option+drag from the thing, or Option pressed during the drag |
+| A move kept across or up and down | Shift+drag (Shift held from the press, or pressed or let go at any moment of the drag) | the same |
 | A box: what it holds - Esc during the drag lets it go, nothing selected by it and what was selected before kept | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or a box or a lasso round it | the same |
@@ -673,8 +673,32 @@ a drag as the pointer says: let go before it has gone a click's wobble
 (`MOV_PX`), it is the click it always was - Ctrl (⌘) adds or takes out, Shift
 on an atom or a bond selects the path, Option (Alt) on an atom draws a bond -
 and moved further, a drag: a copy with the copy key, else a move
-(`utils/pressKeys`, `utils/dragCopy`). The copy key is read at the press: a
-key pressed or let go during the drag does not change what it is.
+(`utils/pressKeys`, `utils/dragCopy`). The copy key counts all through the
+drag, as Shift does (the maintainer, 2026-12-14; until then it was read at
+the press alone). Pressed during a move that has gone the click's wobble, it
+turns it into a copy at once: a copy of what a copy dragged from the press
+would take - what Copy takes of the selection the move carries - is put down
+under the pointer, selected, at the same offset, and what it is of glides
+back where it began, from where it had come to, in the time and the easing
+the drawing goes anywhere in (`DURATION.move`, `easeOut`; `PUT_BACK_MS`). Let
+go, it glides on from where it has come to until it is under the pointer,
+where it covers the copy, and the copy is gone: a move again. Pressed again
+before a glide ends, the glide turns from where it is; what follows the
+pointer follows it at once, every frame. Each turn takes back what went
+before (`dropMoveAtoms`): the drag leaves one undo step - the copy put down,
+or the move - and Escape none, the selection as the drag began. Let go of
+during a glide, the drag ends as the key says - the copy put down and what
+it is of where it began, or the move where the pointer is - the rest of the
+way drawn as an undo's is. Held at the press and let go during the drag, the
+copy turns into a move of what it was a copy of. Shift, and ⌘ (Alt) holding
+the guides off, count from the moment they are pressed or let go, the pointer
+still or not (`utils/dragSelection`). This holds for every drag that moves
+the selection: structures and parts of them, arrows, "+" signs and words
+with them, pictures, PDFs, text sheets, slides, shapes, ink, molecules in 3D
+selected with a drawing, steps and sets, catalytic cycles. A drag with a way
+of its own - an atom alone, an arrow or words alone, a molecule in 3D alone -
+is not turned by the copy key during it; Shift counts there from the
+pointer's next move.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
