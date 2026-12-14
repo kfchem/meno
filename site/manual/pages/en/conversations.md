@@ -16,6 +16,7 @@ The frame is what the conversation sees. Drag a structure, a molecule in 3D, a t
 - Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it.
 - Drag an edge or a corner to size the frame.
 - Click the tab to read the conversation in the column on the right.
+- Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it, and Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
 
 In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*.
 
