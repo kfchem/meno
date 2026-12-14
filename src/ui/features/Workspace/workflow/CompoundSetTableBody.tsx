@@ -11,7 +11,7 @@ import { partOf } from "../chem/cleanUp";
 import { drawnSmiles } from "../chem/drawnSmiles";
 import { readerOf } from "../components/pdfColumnReader";
 import { pagesSaid, regionOf, rowNumbers, rowPages, rowsCopied } from "../utils/compoundSet";
-import { fillOf, useCompoundFills } from "../utils/compoundFills";
+import { fillOf, fillReading, useCompoundFills } from "../utils/compoundFills";
 import { rowCheck } from "../utils/rowCheck";
 import { lensDpi, lensPictureOf } from "../utils/lensPicture";
 import { setName } from "./doers";
@@ -170,7 +170,7 @@ export default function CompoundSetTableBody({ set }: { set: WorkflowSet }) {
   }, [copied]);
 
   const n = rows.length;
-  const reading = fill && fill.read < fill.of ? `reading p. ${Math.min(fill.read + 1, fill.of)} of ${fill.of}` : null;
+  const reading = fillReading(fill);
   const unread = fill?.unread.length ? `${fill.unread.length} not read` : null;
   const unreadTitle = fill?.unread.length ? `Numbered structures that could not be read: ${pagesSaid([...new Set(fill.unread.map((u) => u.page + 1))])}. Point at each in the PDF to read it again.` : undefined;
 

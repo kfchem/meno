@@ -116,6 +116,11 @@ const hurried = new Set<string>();
 /** For each PDF whose index is waiting for an idle moment now: what wakes it. */
 const waking = new Map<string, () => void>();
 
+/** Whether a PDF's pages are being gone through for its numbers now: not once they have been - a page that could not be read left till asked again. */
+export function indexGoing(sha256: string): boolean {
+  return going.has(sha256);
+}
+
 /**
  * A PDF's index read on at once: a number's card waits on it, so the window
  * being idle is no longer the time to wait for - on Windows, whose webview

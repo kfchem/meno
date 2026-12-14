@@ -2682,8 +2682,10 @@ from its *To check*.
   and opened as a table in the column. The PDF's pages are then gone
   through for their numbers at once, not waiting for the hands to rest,
   and the set fills as each page is read; the table's head says how far
-  it is ("12 compounds · reading p. 4 of 9"). Chosen again, the same set
-  is opened, and filled on from where it was.
+  it is ("12 compounds · reading p. 4 of 9") while its pages are being
+  read, and no more once none is: a page that could not be read is left,
+  not said to be reading. Chosen again, the same set is opened, any page
+  left gone through again, and filled on from where it was.
 - **Seeing it.** One row for each structure (the maintainer's ruling):
   - its numbers as the PDF prints them - each its caption's own picture,
     drawn from the PDF, never a number Meno writes;
@@ -2764,8 +2766,9 @@ out and counted; two rows joined by an edit keep both's sources. The set
 is told as the PDF's by these sources - no field of its own.
 
 **How it is built.** `utils/compoundIndex` (the PDF's index of its
-numbers, which now says when it grows, how far through its pages it is,
-and which figures were pictures), `utils/compoundSet` (the rows, pure),
+numbers, which now says when it grows, how far through its pages it is
+and whether it is going through them now, and which figures were
+pictures), `utils/compoundSet` (the rows, pure),
 `utils/compoundSetPage` (the set on the page, filled), `utils/compoundSetFill`
 (the menu's command, and the filling as the index grows),
 `workflow/CompoundSetTableBody` (the table), `utils/rowCheck` (which
