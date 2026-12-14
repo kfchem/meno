@@ -61,19 +61,22 @@ export const PUT_BACK_MS = DURATION.move * 1000;
  * `step`: the step the first move is made in (`gesture`); what is told of
  * an Escape (`letGo`); a copy from the press (`copy`: utils/dragCopy), with
  * the selection to put back should it be let go of; and the move that began
- * it (`first`), gone with at once.
+ * it (`first`), gone with at once. A drag of a thing by a way of its own
+ * taken over by the copy key (utils/dragCopy `copyTakesOver`): how far it had
+ * gone (`at`), from where this drag goes on, and the selection before it
+ * (`was`), put back should it be let go of.
  */
 export function dragSelection(
   store: EditorStore,
   toWorld: (cx: number, cy: number) => Pt,
   from: Pt,
   done: (ev: PointerEvent, moved: boolean) => void,
-  step?: { gesture?: string; letGo?: () => void; copy?: Selection; first?: PointerEvent },
+  step?: { gesture?: string; letGo?: () => void; copy?: Selection; first?: PointerEvent; at?: Pt; was?: Selection },
   mac = IS_MAC,
 ) {
   // (the selection as the drag began: what a move moves and a copy is of; and what is put back, a copy let go of)
   const own = selectionOf(store.getState());
-  const was = step?.copy ?? own;
+  const was = step?.copy ?? step?.was ?? own;
   const p0 = toWorld(from.x, from.y);
   // (lined up with what is near as it goes: docs/PRESENTING.md, *Guides*)
   const guide = guideMove(store, toWorld, from);
@@ -83,7 +86,7 @@ export function dragSelection(
   let last = p0;
   // (a press already known to be a drag - a copy from it, or one past a click's wobble - is turned by the keys at once; else once it is)
   const past = (ev: { clientX: number; clientY: number }) => Math.hypot(ev.clientX - from.x, ev.clientY - from.y) >= MOV_PX;
-  let wobbled = !!step?.copy || (!!step?.first && past(step.first));
+  let wobbled = !!step?.copy || !!step?.at || (!!step?.first && past(step.first));
   // (nothing to copy - a step alone, say: a move it stays)
   let copies = true;
   let ended = false;
@@ -97,7 +100,7 @@ export function dragSelection(
   type Going = { gesture: string; mover: Mover; copy?: { home: Mover; at: Pt; now: Pt; since: number; on: boolean } };
   let going: Going;
   // (the shift last put: a frame that would put the same - held on a guide - puts nothing, the drawing as it is)
-  let put = { x: 0, y: 0 };
+  let put = step?.at ?? { x: 0, y: 0 };
   const moveOf = (gesture: string, d: Pt): Going => {
     const mover = selectionMover(store, gesture);
     if (d.x || d.y) mover.to(d.x, d.y);
@@ -252,13 +255,17 @@ export function dragSelection(
     }
     done(ev, moved);
   };
-  going = (step?.copy && copyOf({ x: 0, y: 0 })) || moveOf(step?.gesture ?? `drag-${performance.now()}`, { x: 0, y: 0 });
+  going = (step?.copy && copyOf({ x: 0, y: 0 })) || moveOf(step?.gesture ?? `drag-${performance.now()}`, put);
   selectionMoving.apart = !!going.copy;
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("keyup", onKey, true);
-  if (step?.first) onMove(step.first);
+  if (step?.first) {
+    onMove(step.first);
+    // (the keys as it goes on: the copy key held - a drag of its own taken over by it, say - turns it at once)
+    if (wobbled && turns(step.first)) turn(!copying());
+  }
 }
 
 /** What moves the selection (`selectionMover`). */

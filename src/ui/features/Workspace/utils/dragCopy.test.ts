@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectStoreToDocument, createEditorStore, type EditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
 import type { Drawn } from "../store/types";
-import { dragCopy, dragPressed, pressWithKeys } from "./dragCopy";
+import { copyTakesOver, dragCopy, dragPressed, pressWithKeys } from "./dragCopy";
 import { dragSelection, PUT_BACK_MS } from "./dragSelection";
 import { guideMove } from "./guiding";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
@@ -269,8 +269,9 @@ describe("a press with ⌘ and Option held on what is selected among more (a Mac
     const y0 = state().model.atoms.map((a) => a.y);
     let clicked: string | null = null;
     pressWithKeys(store, toWorld, { ...press(0, 0), altKey: false }, { kind: "bond", id: bond }, { path: true, click: (k) => (clicked = k) }, true);
-    fire("pointermove", 0, 1500, { metaKey: true, altKey: true });
-    fire("pointerup", 0, 1500, { metaKey: true, altKey: true });
+    // (Option not held as it goes: the copy key counts all through the drag, and held it would copy - "the copy key during a drag", below)
+    fire("pointermove", 0, 1500, { metaKey: true });
+    fire("pointerup", 0, 1500, { metaKey: true });
     expect(clicked).toBeNull();
     expect(state().model.atoms.length).toBe(12);
     expect(state().sel.atoms.size).toBe(12);
@@ -661,5 +662,53 @@ describe("Shift during a drag, for every kind: on one axis from the moment it is
     fire("keydown", 3000, 1000, { key: "Shift", shiftKey: true });
     fire("pointerup", 3000, 1000, { shiftKey: true });
     expect(by()).toEqual({ x: 30, y: 0 });
+  });
+});
+
+describe("a drag of its own taken over by the copy key (copyTakesOver: words alone, an arrow alone, a molecule in 3D)", () => {
+  let t = 0;
+  beforeEach(() => {
+    t = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => t);
+  });
+  afterEach(() => vi.restoreAllMocks());
+  // (the copy key held, as either machine has it)
+  const now = { clientX: 300, clientY: 0, shiftKey: false, ctrlKey: true, altKey: true, metaKey: false };
+
+  it("words moved alone 3 along: a copy of them under the pointer, they gliding back from there; one undo step, Escape none", () => {
+    for (const end of ["up", "escape"] as const) {
+      const fire = withWindow();
+      const e = editor();
+      const id = e.state().addCaption("Pd", 0, 0);
+      e.state().selectArrows([]);
+      const depth = e.doc.history().undoDepth;
+      // (their own move, as Captions2D makes it)
+      e.state().updateCaption(id, { x: 3, y: 0, arrow: null }, "g");
+      const took = copyTakesOver(e.store, toWorld, { x: 0, y: 0 }, { kind: "caption", id }, { x: 3, y: 0 }, now, () => e.state().dropGesture(`caption:${id}:g`), () => undefined);
+      expect(took).toBe(true);
+      const own = () => e.state().captions.find((c) => c.id === id)!.x;
+      expect(e.state().captions.length).toBe(2);
+      expect(e.state().captions.find((c) => c.id !== id)!.x).toBeCloseTo(3, 6);
+      expect(own()).toBeCloseTo(3, 6);
+      t += PUT_BACK_MS / 2;
+      fire("frame", 0, 0);
+      expect(own()).toBeGreaterThan(0);
+      expect(own()).toBeLessThan(3);
+      t += PUT_BACK_MS;
+      fire("frame", 0, 0);
+      expect(own()).toBeCloseTo(0, 6);
+      if (end === "up") {
+        fire("pointerup", 300, 0, now);
+        expect(e.state().captions.length).toBe(2);
+        expect(e.doc.history().undoDepth).toBe(depth + 1);
+        e.doc.undo();
+      } else {
+        fire("keydown", 300, 0, { key: "Escape" } as never);
+        fire("pointerup", 300, 0, now);
+        expect(e.doc.history().undoDepth).toBe(depth);
+      }
+      expect(e.state().captions.length).toBe(1);
+      expect(own()).toBeCloseTo(0, 6);
+    }
   });
 });
