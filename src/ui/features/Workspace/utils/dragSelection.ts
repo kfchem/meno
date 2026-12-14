@@ -119,6 +119,14 @@ export function dragSelection(
     if (put.x || put.y) mover.to(put.x, put.y);
     return { gesture, mover, copy: { home, at, now: at, since: performance.now(), on: false } };
   };
+  /** What the copy is of, put as far as its way from `at` to `goal` has come; how far that is, 0 to 1. */
+  const glide = (c: NonNullable<Going["copy"]>, goal: Pt) => {
+    const e = easeOut(Math.min(1, (performance.now() - c.since) / PUT_BACK_MS));
+    const h = { x: c.at.x + (goal.x - c.at.x) * e, y: c.at.y + (goal.y - c.at.y) * e };
+    if (h.x !== c.now.x || h.y !== c.now.y) c.home.to(h.x, h.y);
+    c.now = h;
+    return e;
+  };
   const apply = () => {
     frame = null;
     const d = guide.step(last.x - p0.x, last.y - p0.y, keys);
@@ -129,11 +137,7 @@ export function dragSelection(
     }
     if (!c) return;
     // (what the copy is of, on its way: back where it began, or on to under the pointer)
-    const e = easeOut(Math.min(1, (performance.now() - c.since) / PUT_BACK_MS));
-    const goal = c.on ? d : { x: 0, y: 0 };
-    const h = { x: c.at.x + (goal.x - c.at.x) * e, y: c.at.y + (goal.y - c.at.y) * e };
-    if (h.x !== c.now.x || h.y !== c.now.y) c.home.to(h.x, h.y);
-    c.now = h;
+    const e = glide(c, c.on ? d : { x: 0, y: 0 });
     // (come under the pointer: the copy, which it covers, gone - a move)
     if (e >= 1 && c.on) return intoMove(d);
     if (e < 1 && !ended) frame = window.requestAnimationFrame(apply);
@@ -216,7 +220,23 @@ export function dragSelection(
       keys = ev;
       apply();
     }
-    // (let go of on its way: what the copy is of where it began - or, the copy key let go, the move where the pointer is)
+    // (let go of on its way: what the copy is of goes the rest of its way as it was going, and then it ends)
+    const c = going.copy;
+    const goal = c?.on ? put : { x: 0, y: 0 };
+    if (c && (c.now.x !== goal.x || c.now.y !== goal.y)) {
+      selectionMoving.apart = true;
+      const rest = () => {
+        frame = null;
+        if (glide(c, goal) >= 1) return end(ev);
+        frame = window.requestAnimationFrame(rest);
+      };
+      return rest();
+    }
+    end(ev);
+  };
+  /** The drag ended: what the copy is of where it began - or, the copy key let go, the move where the pointer is. */
+  const end = (ev: PointerEvent) => {
+    selectionMoving.apart = false;
     const c = going.copy;
     if (c?.on) intoMove(put);
     else if (c && (c.now.x || c.now.y)) c.home.to(0, 0);

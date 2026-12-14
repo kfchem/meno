@@ -494,15 +494,41 @@ describe("the copy key during a drag (Ctrl, as on Windows and Linux)", () => {
     expect(places(m.store, m.ids)).toEqual(m.was);
   });
 
-  it("let go while the ring is still gliding: the move where the pointer is, one step", () => {
+  it("let go while the ring is still gliding: the rest of its way as it was going, no jump; then the move where the pointer is, one step", () => {
     const m = moving();
     m.fire("keydown", 3000, 0, down);
     m.later(PUT_BACK_MS * 2);
     m.fire("keyup", 3000, 0, up);
     m.later(PUT_BACK_MS / 4);
+    const at = m.across();
     m.fire("pointerup", 3000, 0);
+    expect(m.told()).toBe(null);
+    expect(m.across()).toBe(at);
+    expect(m.copies().length).toBe(6);
+    m.later(PUT_BACK_MS / 4);
+    expect(m.across()).toBeGreaterThan(at);
+    expect(m.across()).toBeLessThan(30);
+    m.later(PUT_BACK_MS);
+    expect(m.told()).toBe(true);
     expect(m.copies().length).toBe(0);
     expect(m.across()).toBe(30);
+    expect(m.doc.history().undoDepth).toBe(m.depth + 1);
+  });
+
+  it("let go while the ring glides back: the rest of its way, the copy put down where the pointer is", () => {
+    const m = moving();
+    m.fire("keydown", 3000, 0, down);
+    m.later(PUT_BACK_MS / 4);
+    const at = m.across();
+    m.fire("pointerup", 3000, 0, { ctrlKey: true });
+    expect(m.across()).toBe(at);
+    m.later(PUT_BACK_MS / 4);
+    expect(m.across()).toBeLessThan(at);
+    expect(m.across()).toBeGreaterThan(0);
+    m.later(PUT_BACK_MS);
+    expect(m.told()).toBe(true);
+    expect(places(m.store, m.ids)).toEqual(m.was);
+    expect(m.copies().length).toBe(6);
     expect(m.doc.history().undoDepth).toBe(m.depth + 1);
   });
 

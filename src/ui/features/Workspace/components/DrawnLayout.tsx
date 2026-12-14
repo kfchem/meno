@@ -252,8 +252,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         if (shift === undefined) shift = { dx, dy };
         else if (Math.hypot(dx - shift.dx, dy - shift.dy) > ARRIVED) shift = null;
       }
-      // (and a copy dragged while what it is of goes back, each moving its own way: both eased by the drag itself - utils/dragSelection)
-      const carried = pressHeld() && (shift != null || selectionMoving.apart);
+      // (and a copy dragged while what it is of goes back, each moving its own way - to the end of that way, the button let go: both eased by the drag itself - utils/dragSelection)
+      const carried = (pressHeld() && shift != null) || selectionMoving.apart;
       const atOnce = carried || (!glide.current && (far <= ARRIVED || (pressHeld() && far <= FOLLOWED)));
       if (atOnce) {
         glide.current = null;

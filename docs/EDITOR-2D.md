@@ -687,9 +687,9 @@ before a glide ends, the glide turns from where it is; what follows the
 pointer follows it at once, every frame. Each turn takes back what went
 before (`dropMoveAtoms`): the drag leaves one undo step - the copy put down,
 or the move - and Escape none, the selection as the drag began. Let go of
-during a glide, the drag ends as the key says - the copy put down and what
-it is of where it began, or the move where the pointer is - the rest of the
-way drawn as an undo's is. Held at the press and let go during the drag, the
+during a glide, the glide goes the rest of its way as it was going, and then
+the drag ends as the key says - the copy put down and what it is of where it
+began, or the move where the pointer is. Held at the press and let go during the drag, the
 copy turns into a move of what it was a copy of. Shift, and ⌘ (Alt) holding
 the guides off, count from the moment they are pressed or let go, the pointer
 still or not (`utils/dragSelection`). This holds for every drag that moves
