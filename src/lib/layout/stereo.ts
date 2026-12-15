@@ -217,6 +217,11 @@ export function placeStereo(
    * bridge in front of them, less for one behind.
    */
   bridged: ReadonlyMap<number, number> = new Map(),
+  /**
+   * The bridgeheads of one-atom bridges drawn inside their rings (bridgeInside.ts), among `bridged`: each marked on its bond into the
+   * bridge before anything else, its H not drawn.
+   */
+  insideHeads: ReadonlySet<number> = new Set(),
 ): Stereo {
   const wedges: Wedge[] = [];
   const hydrogens: { on: number; at: Point }[] = [];
@@ -424,7 +429,9 @@ export function placeStereo(
       const ringed = inRing && !sideInMacrocycle(c, n);
       const acyl = !ringed && mol.acyls.has(n);
       if (acyl && hasH && mol.systemOf[c] >= 0) afterTheH.add(n);
-      const rank =
+      // (a bridgehead of a bridge drawn inside its ring: on that bond first of all, before an H the core would have drawn - the bridge
+      //  in front or behind shows the centre, as a bridged bicycle's bridge does - the maintainer's ruling)
+      const rank = side && insideHeads.has(c) ? INTO_INSIDE_BRIDGE :
         (ringed ? (ringFirst ? 1 : 100) + (side ? -0.5 - (0.5 * room(n)) / Math.PI : !centre && unsaturated(n) ? 1 : 0) : 0) +
         (end ? 0 : 2) +
         (centre || (besideComplex && !inRing && mol.systemOf[n] >= 0) ? 4 : 0) +
@@ -809,6 +816,9 @@ const ZIGZAG_ON = (20 * Math.PI) / 180;
 
 /** What a bond along a peptide's main chain adds to its rank as a place for a mark: more than a drawn H's, so it is taken last. */
 const MAIN_CHAIN_LAST = 50;
+
+/** The rank of a bridgehead's bond into a one-atom bridge drawn inside its ring as a place for its mark: first, before an H that must be drawn (-10). */
+const INTO_INSIDE_BRIDGE = -20;
 
 /** What a bond to an acyl carbon adds to a chain's rank as a place for a mark: taken after every other chain's, before a drawn H. */
 const ACYL_AFTER_A_CHAIN = 1;
