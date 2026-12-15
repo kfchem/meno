@@ -8,27 +8,24 @@
  * whole structure; on anything else, it alone. It is put down where it
  * stands, selected, and dragged as the selection is, in the drag's own
  * step - one undo takes back the copy and its move; Escape, both, and the
- * selection as it was. The clipboard is not touched.
+ * selection as it was. The clipboard is not touched. The copy key let go
+ * during the drag, it is a move again, of what was copied (utils/dragSelection).
  */
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import { dragsSelection, type SelectableKind } from "../store/slices/selectionSlice";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
-import { dragSelection } from "./dragSelection";
+import { dragSelection, selectionOf } from "./dragSelection";
 import { selectionScheme } from "./selectionScheme";
 import { partTaken } from "./partTaken";
 import { keyedPress, onMoveOrClick, type PressKeys } from "./pressKeys";
+import type { Held } from "./guiding";
 
 type Pt = { x: number; y: number };
 
 /** The thing a press was on. */
 export type Pressed = { kind: SelectableKind; id: number };
-
-/** What the selection is, every kind of it: to be put back as it was, should a copy dragged be let go of. */
-const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles"] as const;
-type Selection = Pick<EditorState, (typeof SELECTION)[number]>;
-const selectionOf = (st: EditorState): Selection => Object.fromEntries(SELECTION.map((k) => [k, st[k]])) as Selection;
 
 /** Whether a press on `p` is on what is selected, so that a drag from it takes the selection: an atom, where it is selected with more (as a plain drag of it takes the selection). */
 export function pressedSelected(st: EditorState, p: Pressed): boolean {
@@ -90,36 +87,54 @@ function selectPressed(store: EditorStore, p: Pressed): void {
  */
 export function dragCopy(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, p: Pressed, done: (ev: PointerEvent, moved: boolean) => void, first?: PointerEvent): boolean {
   const was = selectionOf(store.getState());
-  const back = () => store.setState(was);
   if (!pressedSelected(store.getState(), p)) selectPressed(store, p);
   // (what is selected alone - not a structure the pointer happens to be over besides)
-  const taken = partTaken({ ...store.getState(), hovered: { atomId: null, bondId: null } });
-  if (!taken) {
-    back();
+  if (!partTaken({ ...store.getState(), hovered: { atomId: null, bondId: null } })) {
+    store.setState(was);
     return false;
   }
-  const gesture = `copy-${performance.now()}`;
-  // (what was there before the copy - the first scheme's arrows, "+" signs and words under the copy - stays, the copy's own go)
-  const st0 = store.getState();
-  const leave = { arrows: new Set(st0.arrows.map((a) => a.id)), pluses: new Set(st0.pluses.map((x) => x.id)), captions: new Set(st0.captions.map((c) => c.id)) };
-  store.getState().pasteModel(taken.part, undefined, gesture);
-  dragSelection(
-    store,
-    toWorld,
-    from,
-    (ev, moved) => {
-      if (!moved) {
-        store.getState().dropMoveAtoms(gesture);
-        back();
-      }
-      done(ev, moved);
-    },
-    { gesture, letGo: back, leave, first },
-  );
+  dragSelection(store, toWorld, from, done, { copy: was, first });
   return true;
 }
 
 /** The thing pressed moved from `from`, as the selection is - selected alone first where it is not selected - kept on one axis while Shift is held. */
+/**
+ * A thing dragged by a way of its own - an arrow or words alone, a molecule in
+ * 3D with what is selected - turned into a copy by the copy key during the
+ * drag (docs/EDITOR-2D.md, *Selecting*): what was pressed selected as a copy
+ * from the press would have it, its own move taken back (`takeBack`), and a
+ * selection drag going on from as far as it had gone (`at`), turned at once -
+ * the copy under the pointer, the original gliding back. `now`: where the
+ * pointer is and the keys held. False, nothing changed, where there is
+ * nothing to copy.
+ */
+export function copyTakesOver(
+  store: EditorStore,
+  toWorld: (cx: number, cy: number) => Pt,
+  from: Pt,
+  p: Pressed,
+  at: Pt,
+  now: { clientX: number; clientY: number } & Held,
+  takeBack: () => void,
+  done: (ev: PointerEvent, moved: boolean) => void,
+): boolean {
+  const was = selectionOf(store.getState());
+  if (!pressedSelected(store.getState(), p)) selectPressed(store, p);
+  if (!partTaken({ ...store.getState(), hovered: { atomId: null, bondId: null } })) {
+    store.setState(was);
+    return false;
+  }
+  takeBack();
+  const first = { clientX: now.clientX, clientY: now.clientY, shiftKey: now.shiftKey, ctrlKey: now.ctrlKey, altKey: now.altKey, metaKey: now.metaKey } as PointerEvent;
+  dragSelection(store, toWorld, from, done, { at, first, was });
+  return true;
+}
+
+/** The keys `k` held, the pointer where `ev` was: a move as it would be made now (a key pressed or let go, the pointer still). */
+export function withKeys<E extends { clientX: number; clientY: number }>(ev: E, k: Held): E {
+  return { ...ev, clientX: ev.clientX, clientY: ev.clientY, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, altKey: k.altKey, metaKey: k.metaKey };
+}
+
 export function dragPressed(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, p: Pressed, done: (ev: PointerEvent, moved: boolean) => void, first?: PointerEvent): void {
   if (!pressedSelected(store.getState(), p)) selectPressed(store, p);
   dragSelection(store, toWorld, from, done, first ? { gesture: `drag-${performance.now()}`, first } : undefined);

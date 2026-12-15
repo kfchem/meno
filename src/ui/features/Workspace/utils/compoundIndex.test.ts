@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { cardPlaces, forgetIndex, hurryIndex, indexPdf, indexPlaces, indexProgress, indexWhole, labelPlaces, labelsRead, onIndexGrown, type PageLabels } from "./compoundIndex";
+import { cardPlaces, figuresRead, forgetIndex, hurryIndex, indexPdf, indexPlaces, indexProgress, indexWhole, labelPlaces, labelsRead, onIndexGrown, type PageLabels } from "./compoundIndex";
 
 type B = [number, number, number, number];
 const fig = (y: number): B => [0, y, 100, y + 50];
@@ -126,13 +126,15 @@ describe("a PDF's compounds by their numbers", () => {
     expect(indexPlaces("other")).toEqual([]);
   });
 
-  it("tells those listening each time it grows - a figure read again adding nothing tells none - and how far through its pages it is", async () => {
+  it("tells those listening each time it grows - a figure read, numbering anything or not; one read again tells none - and how far through its pages it is", async () => {
     const told: number[] = [];
     const stop = onIndexGrown("pdf", () => told.push(told.length));
     labelsRead("pdf", 0, fig(0), [label("1")]);
     labelsRead("pdf", 0, fig(0), [label("1")]);
     labelsRead("pdf", 0, fig(100), []);
-    expect(told).toEqual([0]);
+    // (a figure numbering nothing: told too, its structures the set's)
+    expect(told).toEqual([0, 1]);
+    expect(figuresRead("pdf").map((f) => f.figure[1])).toEqual([0, 100]);
     expect(indexProgress("pdf")).toBeNull();
     await indexPdf("pdf", 2, async (p) => [{ figure: fig(300 + p), labels: [label(`${p + 5}`)] }], now);
     expect(indexProgress("pdf")).toEqual({ read: 2, of: 2 });

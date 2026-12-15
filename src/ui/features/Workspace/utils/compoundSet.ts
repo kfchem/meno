@@ -64,6 +64,7 @@ const generic = (m: Model) => m.atoms.some((a) => isVariableLabel(a.el));
 
 /**
  * A PDF's compounds as rows (see above): from every number of its index with the structure it is set by (`places`, in the PDF's order),
+ * and each structure it draws with no number (`label` empty: its place its drawing's own),
  * what each structure reads as (`readOf`: none where it is not read), and, for a number that stands for its family alone, the members its
  * text names (`named`) - asked only once the whole PDF has been read (`whole`).
  */
@@ -92,13 +93,15 @@ export function compoundRows(
     }
     const read = readOf(p.place);
     if (!read) {
+      // (one with no number not counted: what the head counts is numbered structures not read)
+      if (!p.label) continue;
       unread.push({ label: p.label, page: p.place.page });
       if (!p.place.generic) drawnOwn.add(p.label);
       continue;
     }
     drawings.set(id, { place: p.place, read, labels: [p] });
   }
-  for (const d of drawings.values()) if (!generic(d.read.model)) for (const l of d.labels) drawnOwn.add(l.label);
+  for (const d of drawings.values()) if (!generic(d.read.model)) for (const l of d.labels) if (l.label) drawnOwn.add(l.label);
   const rows = new Map<string, CompoundRow>();
   const add = (key: string, model: Model, source: CompoundSource) => {
     const row = rows.get(key) ?? rows.set(key, { key, model, sources: [] }).get(key)!;
@@ -109,7 +112,8 @@ export function compoundRows(
     const at = regionText(pdf, place.page, read.box);
     // (one whose identity is not worked out in full: a row of its own, by where it is drawn - never taken for another)
     const base = read.identity ?? `drawn ${at}`;
-    const source = (l: { label: string; place: LabelPlace }): CompoundSource => ({
+    // (one with no number: its place alone - no caption, no number)
+    const source = (l: { label: string; place: LabelPlace }): CompoundSource => (!l.label ? { at } : {
       at,
       caption: regionText(pdf, l.place.page, l.place.caption),
       label: l.label,
@@ -122,7 +126,7 @@ export function compoundRows(
     // (a family's generic drawing: a row for each number it stands for, the same drawing on each)
     for (const l of d.labels) {
       if (!l.place.generic) {
-        add(`${base} #${l.label}`, read.model, source(l));
+        add(l.label ? `${base} #${l.label}` : base, read.model, source(l));
         continue;
       }
       // (a number standing for its family alone: each member the text names with no drawing of its own, else the number itself - only

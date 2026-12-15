@@ -310,6 +310,10 @@ export const createModelSlice = (
     doc.drop(`move-atoms:${gesture}`);
   },
 
+  dropGesture: (coalesceKey: string) => {
+    doc.drop(coalesceKey);
+  },
+
   holdRecognisedDepth: (atoms: ReadonlySet<number>, gesture: string) => {
     // (a ring in perspective with no depth, about to be turned: its worked-out depth stored first, in the same step - chem/depthHeld)
     const held = recognisedDepthOf(get().model, atoms);

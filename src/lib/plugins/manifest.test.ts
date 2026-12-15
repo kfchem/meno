@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { acceptManifest, CONTRACTS, folded, holdsMark, markAt, newerOf, xyzStepsFile } from "./manifest";
 import { MANIFESTS } from "./known";
+import { ROLES } from "./roles";
+import { pluginOf, runs } from "../calc/catalog";
 
 const good = {
   id: "bondorb",
@@ -257,6 +259,15 @@ describe("a plugin's manifest", () => {
     expect(acceptManifest({ ...entrance, writes: [{ kind: "bondorb-47" }], kinds: good.kinds })).toBeNull();
     // (an empty list of each is nothing more)
     expect(acceptManifest({ ...entrance, steps: [], reads: [], writes: [] })?.roles.map((r) => r.role)).toEqual(["outside-entrance"]);
+  });
+
+  it("takes the outside entrance's plugin with no worker: it brings a bridge, started in the Python of its own environment", () => {
+    // (as its folder has it: a manifest, a lock and its bridge.py - no worker.py, and nothing in the manifest names one)
+    const m = acceptManifest({ id: "door", name: "Door", version: "0.1.0", environment: "uv", roles: [{ role: "outside-entrance" }] });
+    const door = pluginOf(m!);
+    expect(runs(door) && { roles: door.roles, profile: door.profile, lock: door.lock }).toEqual({ roles: ["outside-entrance"], profile: "plugin-door", lock: "plugins/door/0.1.0/requirements.lock" });
+    // (the role alone brings a bridge, and so starts no worker: every other role's plugin runs its worker as ever)
+    expect(Object.entries(ROLES).flatMap(([id, r]) => ("bridge" in r ? [id] : []))).toEqual(["outside-entrance"]);
   });
 
   it("fills kinds of step: several in one with what they share, each Meno's and once, its programs by name - never a path - its options as data", () => {

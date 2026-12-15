@@ -10,8 +10,8 @@ import { arrowPath, cornerAt, levelCorner, type ArrowCorner } from "../../../../
 import { COLORS } from "../../../theme/colors";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { useEditor, useEditorStore } from "../store";
-import { IS_MAC } from "../../../../lib/doc/shortcuts";
-import { pressWithKeys } from "../utils/dragCopy";
+import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
+import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { strokeTriangles } from "../../../../lib/chem/shapes";
 import { dragSelection } from "../utils/dragSelection";
@@ -209,14 +209,41 @@ export default function Arrows2D() {
       const d = guide.step(q.x - p.x, q.y - p.y, m);
       return { x: p.x + d.x + off.x, y: p.y + d.y + off.y };
     };
+    let last: PointerEvent | null = null;
     const onMove = (m: PointerEvent) => {
       if (!moved && Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < MOV_PX) return;
       moved = true;
+      last = m;
       store.getState().moveArrowAlone(id, at(m), letGo, gesture);
     };
-    const onUp = (u: PointerEvent) => {
+    const quit = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
+    };
+    // (the keys during it, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
+    //  the copy key, a copy of it dragged on instead, it gliding back - a selection drag from here on: utils/dragCopy)
+    const onKey = (k: KeyboardEvent) => {
+      if (!moved || !last || k.key === "Escape") return;
+      if (copiesOnDrag(k, IS_MAC)) {
+        const q = at(last);
+        const took = copyTakesOver(store, toWorld, { x: ev.clientX, y: ev.clientY }, { kind: "arrow", id }, { x: q.x - a.x, y: q.y - a.y }, withKeys(last, k), () => store.getState().dropGesture(`arrow:${id}:${gesture}`), (u) => {
+          const s = store.getState();
+          s.endPanHold(u.pointerId);
+          s.suppressDoubleClick(DOUBLE_CLICK_MS);
+        });
+        if (took) {
+          quit();
+          guide.end();
+        }
+        return;
+      }
+      last = withKeys(last, k);
+      store.getState().moveArrowAlone(id, at(last), letGo, gesture);
+    };
+    const onUp = (u: PointerEvent) => {
+      quit();
       const s = store.getState();
       s.endPanHold(u.pointerId);
       if (moved && words.length) {
@@ -233,6 +260,8 @@ export default function Arrows2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
   };
 
   /** A press on an end's handle: that end follows the pointer, the other stays. */

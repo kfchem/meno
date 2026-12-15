@@ -6,7 +6,8 @@ import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../.
 import { labelSetOf, type LabelSet, type TextItem } from "../../../../lib/chem/layout2d";
 import { useTypefaces } from "../../../fonts/typefaces";
 import { selectedOf } from "../store/slices/selectionSlice";
-import { pressWithKeys } from "../utils/dragCopy";
+import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
+import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { waitsToSee } from "../utils/pressKeys";
 import { COLORS } from "../../../theme/colors";
 import { TAU, easeOut, follow } from "../../../theme/motion";
@@ -272,15 +273,43 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
       const d = guide.step(q.x - at.x, q.y - at.y, ev);
       return { x: at.x + d.x + off.x, y: at.y + d.y + off.y };
     };
+    let last: PointerEvent | null = null;
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
       moved = true;
+      last = ev;
       // (taken from an arrow as it is moved: put down near one, it goes over it again)
       store.getState().updateCaption(c.id, { ...goes(ev), arrow: null }, gesture);
     };
-    const onUp = (ev: PointerEvent) => {
+    const quit = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
+    };
+    // (the keys during it, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
+    //  the copy key, a copy of them dragged on instead, they gliding back - a selection drag from here on: utils/dragCopy)
+    const onKey = (k: KeyboardEvent) => {
+      if (!moved || !last || k.key === "Escape") return;
+      if (copiesOnDrag(k, IS_MAC)) {
+        const q = goes(last);
+        const took = copyTakesOver(store, toWorld, { x: sx, y: sy }, { kind: "caption", id: c.id }, { x: q.x - c.x, y: q.y - c.y }, withKeys(last, k), () => store.getState().dropGesture(`caption:${c.id}:${gesture}`), (u) => {
+          const s = store.getState();
+          s.endPanHold(u.pointerId);
+          setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
+          s.suppressDoubleClick(DOUBLE_CLICK_MS);
+        });
+        if (took) {
+          quit();
+          guide.end();
+        }
+        return;
+      }
+      last = withKeys(last, k);
+      store.getState().updateCaption(c.id, { ...goes(last), arrow: null }, gesture);
+    };
+    const onUp = (ev: PointerEvent) => {
+      quit();
       const s = store.getState();
       s.endPanHold(ev.pointerId);
       setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
@@ -306,6 +335,8 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
   };
 
   const onDown = (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {

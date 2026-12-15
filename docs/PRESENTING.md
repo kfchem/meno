@@ -214,7 +214,7 @@ words, a width they break into lines at, and how their lines lie.
   column come to the same as others there, each marked. Made larger or
   smaller, a thing takes another's width or height.
 - **For what is moved whole** - the selection, a structure, words, an arrow, a
-  picture, a shape, a slide, a PDF, a molecule in 3D - and what is made
+  "+", a picture, a shape, a slide, a PDF, a molecule in 3D - and what is made
   larger or smaller. An atom dragged alone keeps its own snapping to the
   drawing's lengths and angles.
 - **Held off** while Cmd (Mac) or Alt (Windows) is held during the drag;
@@ -427,7 +427,11 @@ Shift+Enter, since Enter keeps the words, as it did before.
   itself (`Arrows2D`) moves alone, the selection staying where it is
   (the maintainer, 2026-12-10): what moves is its own box, and what it
   lines up with is all else on the page, selected or not - a structure
-  selected, and the words over it, too.
+  selected, and the words over it, too. A "+" (`Pluses2D`) or a PDF
+  (`Pdfs2D`) dragged by itself lines up as the selection would with it
+  alone selected (`guideMove`'s `alone`): its own box moves, and all else
+  is there to line up with; Shift and the guides held off count from the
+  moment they are pressed or let go, as for the selection.
 - Where: a drag of the selection (`dragSelection`: a structure, words, a
   picture, a PDF, a text's sheet, a slide, a workflow's steps), molecules
   in 3D moved (`Molecules3D`), words moved alone (`Captions2D`), a slide's

@@ -13,21 +13,23 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
 import { pdfRoom } from "../../../../lib/pdf/layout";
 import { textOf } from "../../../../lib/pdf/text";
+import type { Box } from "../../../../lib/pdf/figures";
 import { styleOf } from "../../../../lib/chem/style";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
+import { pdfNamed } from "./pdfReadingNotice";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { structureInputOf } from "../workflow/entries";
 import { GAP } from "../workflow/look";
-import { hurryIndex, indexPdf, indexPlaces, indexProgress, indexWhole, onIndexGrown, type LabelPlace } from "./compoundIndex";
+import { figuresRead, hurryIndex, indexGoing, indexPdf, indexPlaces, indexProgress, indexWhole, onIndexGrown, type LabelPlace } from "./compoundIndex";
 import { compoundRows, mentionedOn, type Named, type StructureRead } from "./compoundSet";
 import { COMPOUND_SET_SIZE, compoundSetAdded, compoundSetOf, compoundsFilled, compoundsName } from "./compoundSetPage";
 import { fillKey, fillOf, useCompoundFills, type CompoundFill } from "./compoundFills";
 import { freePlace, pageBoxes } from "./freePlace";
-import { pdfPageLabels, pickedStructure } from "./pdfStructures";
+import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures";
 
-/** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDF's index. */
-const filling = new Map<string, () => void>();
+/** The sets filling now, by workspace and id (./compoundFills `fillKey`): what stops each listening to its PDF's index, and what reads it on. */
+const filling = new Map<string, { stop: () => void; readOn: () => void }>();
 /** The rows put in each set this session, by key: one taken out by the chemist is not put again (./compoundSetPage `compoundsFilled`). */
 const placedIn = new Map<string, Set<string>>();
 
@@ -43,6 +45,7 @@ export function compoundsAsSet(store: EditorStore, pdfId: number): number | null
   const p = st.pdfs.find((x) => x.id === pdfId);
   const doc = documentOf(store);
   if (!p || !doc) return null;
+  pdfNamed(p.sha256, p.name);
   // (one made for it before - holding its rows, or this session's, still empty)
   const fills = useCompoundFills.getState().fills;
   let id = compoundSetOf(doc.getState(), p.sha256) ?? (doc.getState().sets ?? []).find((b) => fillOf(fills, doc, b.id)?.sha256 === p.sha256)?.id ?? null;
@@ -66,6 +69,15 @@ function readOf(sha256: string, place: LabelPlace): (StructureRead & { asked: Re
   return { model: s.read.model, box: s.box, identity: null, asked: structureInputOf(s.read.model) };
 }
 
+/** The structures a PDF draws with no number, in the figures read so far but a picture's: each with an empty number, its place its own drawing's. */
+function unnumbered(sha256: string, numbered: readonly { place: LabelPlace }[]): { label: string; place: LabelPlace }[] {
+  const id = (page: number, figure: Box, key: string) => `${page}:${figure.join(",")}:${key}`;
+  const has = new Set(numbered.map(({ place }) => id(place.page, place.figure, place.key)));
+  return figuresRead(sha256)
+    .filter((f) => !f.picture)
+    .flatMap((f) => (structuresKept(sha256, f.page, f.figure) ?? []).filter((s) => !has.has(id(f.page, f.figure, s.key))).map((s) => ({ label: "", place: { page: f.page, figure: f.figure, key: s.key, box: s.box, caption: s.box } })));
+}
+
 /** The members of each family a PDF's text names, page by page, as they are read: kept for the session. */
 const namedKept = new Map<string, Named[]>();
 async function namedIn(sha256: string, pages: number): Promise<Named[]> {
@@ -84,7 +96,9 @@ async function namedIn(sha256: string, pages: number): Promise<Named[]> {
  * Set `id` filled from PDF `p` from now on: each time its index grows, its
  * rows worked out again - each numbered structure's drawing as it was read,
  * its identity asked off the drawing thread - and put in the set; its index
- * read on at once, never waiting for the hands to rest. Once a set.
+ * read on at once, never waiting for the hands to rest. Once a set; asked
+ * again, its index read on - a page that could not be read gone through
+ * again - and its rows worked out again.
  */
 function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
   const sha256 = p.sha256;
@@ -92,16 +106,15 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
   const of = documentOf(store);
   if (!of) return;
   const key = fillKey(of, id);
+  const had = filling.get(key);
+  if (had) return had.readOn();
   if (!placedIn.has(key)) placedIn.set(key, new Set());
   const placed = placedIn.get(key)!;
   const say = (unread: CompoundFill["unread"]) => {
     const progress = indexProgress(sha256) ?? { read: 0, of: pages };
-    useCompoundFills.setState((s) => ({ fills: { ...s.fills, [key]: { sha256, pdf: p.id, read: progress.read, of: progress.of, unread } } }));
+    const fill: CompoundFill = { sha256, pdf: p.id, read: progress.read, of: progress.of, reading: indexGoing(sha256), unread };
+    useCompoundFills.setState((s) => ({ fills: { ...s.fills, [key]: fill } }));
   };
-  if (filling.has(key)) {
-    hurryIndex(sha256);
-    return;
-  }
   let busy = false;
   let again = false;
   const go = async () => {
@@ -115,7 +128,9 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
         again = false;
         const doc = documentOf(store);
         if (doc !== of) break;
-        const places = indexPlaces(sha256);
+        // (every structure numbered, then every other one its figures read draws - none of a picture's, as none of its numbers is taken)
+        const numbered = indexPlaces(sha256);
+        const places = [...numbered, ...unnumbered(sha256, numbered)];
         const reads = new Map<LabelPlace, ReturnType<typeof readOf>>();
         for (const { place } of places) if (!place.picture && !reads.has(place)) reads.set(place, readOf(sha256, place));
         const read = [...reads.values()].filter((r): r is NonNullable<typeof r> => !!r);
@@ -138,16 +153,20 @@ function fillFrom(store: EditorStore, id: number, p: PdfItem): void {
       busy = false;
     }
   };
-  filling.set(key, onIndexGrown(sha256, () => void go()));
+  // (its pages gone through - those left, where it went through them before - then its rows worked out again, once they have been)
+  const readOn = () => {
+    void indexPdf(sha256, pages, pdfPageLabels(sha256)).then(() => void go());
+    hurryIndex(sha256);
+    void go();
+  };
+  filling.set(key, { stop: onIndexGrown(sha256, () => void go()), readOn });
+  readOn();
   say([]);
-  void indexPdf(sha256, pages, pdfPageLabels(sha256)).then(() => void go());
-  hurryIndex(sha256);
-  void go();
 }
 
 /** The sets of a PDF's compounds let go - their PDFs' indexes no longer listened to: for a workspace closed, and for tests. */
 export function forgetCompoundFills(): void {
-  for (const stop of filling.values()) stop();
+  for (const { stop } of filling.values()) stop();
   filling.clear();
   placedIn.clear();
   namedKept.clear();

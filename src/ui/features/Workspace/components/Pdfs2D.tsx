@@ -75,6 +75,7 @@ import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection, selectionMoving } from "../utils/dragSelection";
+import { guideMove, type Held } from "../utils/guiding";
 import { heldShows } from "./held";
 import { pdfHold } from "./pdfHold";
 import type { WordPlace } from "../store/types";
@@ -511,7 +512,7 @@ export default function Pdfs2D() {
   const lensOn = (p: PdfItem, q: { x: number; y: number }): PdfLens | null => {
     const w = wordsOn(p, q);
     if (!w) return null;
-    indexOnce(p.sha256, p.pages.length);
+    indexOnce(p.sha256, p.pages.length, p.name);
     const figs = figuresHad(p.sha256, w.page, invalidate);
     const k = figs ? figs.findIndex((b) => w.x >= b[0] && w.x <= b[2] && w.y >= b[1] && w.y <= b[3]) : -1;
     const read = figs && k >= 0 ? figureStructuresHad(p.sha256, w.page, figs, k, invalidate) : null;
@@ -695,6 +696,8 @@ export default function Pdfs2D() {
         // (the selection dragged from here on: its own gesture)
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp, true);
+        window.removeEventListener("keydown", onKey, true);
+        window.removeEventListener("keyup", onKey, true);
         letHoldGo();
         letLightGo();
         dragSelection(store, toWorld, { x: ev.clientX, y: ev.clientY }, (u) => {
@@ -721,12 +724,29 @@ export default function Pdfs2D() {
       if (page != null && pageOff) store.getState().placePdfPage(p.id, page, r.x + pageOff.x, r.y + pageOff.y, gesture);
       else {
         dragged.current = { id: p.id, page: null };
-        store.getState().movePdf(p.id, r.x + off.x, r.y + off.y, gesture);
+        last = m;
+        put(m, m);
       }
+    };
+    // (moved alone: lined up with what is near as it goes, as the selection is with it alone selected - docs/PRESENTING.md, *Guides*)
+    let guide: ReturnType<typeof guideMove> | null = null;
+    let last: PointerEvent | null = null;
+    const put = (m: PointerEvent, keys: Held) => {
+      guide ??= guideMove(store, toWorld, { x: ev.clientX, y: ev.clientY }, { pdf: p.id });
+      const r = toWorld(m.clientX, m.clientY);
+      const by = guide.step(r.x - q.x, r.y - q.y, keys);
+      store.getState().movePdf(p.id, q.x + by.x + off.x, q.y + by.y + off.y, gesture);
+    };
+    // (Shift and the guides held off from the moment they are pressed or let go, the pointer still or not)
+    const onKey = (k: KeyboardEvent) => {
+      if (guide && last && k.key !== "Escape") put(last, k);
     };
     const onUp = (u: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
+      guide?.end();
       dragged.current = null;
       letHoldGo();
       letLightGo();
@@ -755,6 +775,8 @@ export default function Pdfs2D() {
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
   };
 
   const now = performance.now();

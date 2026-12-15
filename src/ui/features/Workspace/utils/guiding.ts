@@ -24,6 +24,15 @@ function noneSelected(st: EditorState): EditorState {
   return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE };
 }
 
+/** One thing moved by itself (`guideMove`): an arrow, a "+" or a PDF. */
+export type Alone = { arrow: number } | { plus: number } | { pdf: number };
+
+/** The page `st` as if only this "+" or PDF were selected. */
+function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }): EditorState {
+  const none = noneSelected(st);
+  return "plus" in alone ? { ...none, selPluses: new Set([alone.plus]) } : { ...none, selPdfs: new Set([alone.pdf]) };
+}
+
 /** The style the canvas is drawn in: the document's own, or the app's. */
 function styleNow(store: EditorStore): DrawingStyle {
   return styleOf(store.getState().docStyle);
@@ -56,16 +65,21 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
  * press, on the screen - it says, at each step, how far it goes for a move
  * of (`dx`, `dy`), and shows what lines up; `end` takes the guides away.
  * Shift keeps the move to the way it goes most; Alt (⌘) holds them off.
- * `alone` names one arrow moved by itself, selected or not: its own box is
+ * `alone` names one thing moved by itself, selected or not: its own box is
  * what moves, and it is no other's to line up with - all else on the page
- * is, what is selected too, as the selection does not move with it.
+ * is, what is selected too, as the selection does not move with it. An
+ * arrow; or a "+" or a PDF, lined up as the selection would be with it
+ * alone selected.
  */
-export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone?: { arrow: number }): { step: (dx: number, dy: number, keys: Held) => Pt; end: () => void } {
+export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone?: Alone): { step: (dx: number, dy: number, keys: Held) => Pt; end: () => void } {
   const st = store.getState();
   const style = styleNow(store);
   const px = pixelOn(toWorld, from);
-  const moving = alone ? arrowBoxOf(st, alone.arrow) : selectedBox(st, style, 1 / px, undefined, true);
-  const others = moving ? nearOf(moving, besidesBoxes(alone ? noneSelected(st) : st, style, undefined, alone), NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
+  // (a "+" or a PDF alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
+  const only = alone && !("arrow" in alone) ? onlySelected(st, alone) : null;
+  const moving = only ? selectedBox(only, style, 1 / px, undefined, true) : alone && "arrow" in alone ? arrowBoxOf(st, alone.arrow) : selectedBox(st, style, 1 / px, undefined, true);
+  const besides = only ? besidesBoxes(only, style) : alone && "arrow" in alone ? besidesBoxes(noneSelected(st), style, undefined, alone) : besidesBoxes(st, style);
+  const others = moving ? nearOf(moving, besides, NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
   let heldY = false;

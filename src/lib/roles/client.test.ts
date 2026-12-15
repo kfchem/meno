@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { ChemClient, ChemError, type ChemTransport } from "./client";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { ChemClient, ChemError, type ChemOp, type ChemTransport } from "./client";
 
 /** A worker played by the test: what was sent, and a way to answer. */
 function fakeWorker() {
@@ -170,5 +170,12 @@ describe("the chemistry client", () => {
     w.say({ id: 1, ok: true, result: { text: "boomafter" } });
     await expect(r).resolves.toEqual({ text: "boomafter" });
     expect(parts).toEqual(["boom", "after"]);
+  });
+});
+
+describe("the roles' requests", () => {
+  it("ask nothing for a program outside Meno: Meno's backend listens itself, and the plugin brings a bridge (checked by the compiler)", () => {
+    expectTypeOf<Extract<ChemOp, "listen" | "tools" | "opened" | "answered" | "unlisten">>().toEqualTypeOf<never>();
+    expect(true).toBe(true);
   });
 });

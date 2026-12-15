@@ -19,10 +19,15 @@ export type Role = {
   hosts?: true;
   /**
    * Whether a plugin that fills it fills nothing else - no other role, no step, no file read or written - and names no hosts, or it
-   * is none (lib/plugins/manifest `acceptManifest`): one worker serves all of a plugin's roles, so its worker is handed that role's
-   * requests alone, and goes out nowhere.
+   * is none (lib/plugins/manifest `acceptManifest`): what it brings serves that role alone, and goes out nowhere.
    */
   alone?: true;
+  /**
+   * Whether a plugin that fills it brings a bridge and runs no worker: its `bridge.py`, which Meno's backend copies for a program
+   * outside Meno to start as its command (docs/CONVERSATIONS.md, *The outside entrance, as built*), its environment giving that
+   * command its Python (lib/pyEnv `ensurePyEnv`). Nothing starts a worker of it (lib/plugins/process `workerOf`).
+   */
+  bridge?: true;
 };
 
 export const ROLES = {
@@ -37,11 +42,11 @@ export const ROLES = {
   "language-model": { name: "Talking with a model, in a conversation", where: "conversations", options: true, hosts: true },
   names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true },
   /**
-   * The outside entrance (docs/CONVERSATIONS.md, *Connections*): its worker listens, on the person's click, for one conversation, and
-   * hands each call a program outside Meno makes on to core, which answers it as it answers a model's (docs/PLUGINS.md, *The
-   * contract*: `listen` and its events).
+   * The outside entrance (docs/CONVERSATIONS.md, *The outside entrance, as built*): Meno's backend listens, while a conversation
+   * waits with a code or holds a pair, and hands each call a program outside Meno makes on to core, which answers it as it answers a
+   * model's; the plugin brings the bridge that program starts (`bridge`).
    */
-  "outside-entrance": { name: "A program outside Meno, connecting to a conversation", where: "conversations", alone: true },
+  "outside-entrance": { name: "A program outside Meno, connecting to a conversation", where: "conversations", alone: true, bridge: true },
 } as const satisfies Record<string, Role>;
 
 export type RoleId = keyof typeof ROLES;
