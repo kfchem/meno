@@ -2377,6 +2377,8 @@ export type EditorState = {
   settleMove: (gesture: string, atoms: Iterable<number>) => void;
   /** A move or a turn made with moveAtoms (`gesture`) let go of by Escape: taken back, nothing left to redo. */
   dropMoveAtoms: (gesture: string) => void;
+  /** A drag's own run of edits, named as its slice names it (`arrow:<id>:<gesture>`, `caption:<id>:<gesture>`, a 3D move's `gesture`), taken back as the copy key turns the drag into a copy (utils/dragCopy `copyTakesOver`): nothing left to redo. */
+  dropGesture: (coalesceKey: string) => void;
   /** The selection turned over, left to right or top to bottom (utils/selection). */
   turnSelectionOver: (axis: "vertical" | "horizontal") => void;
   /** The atoms `atoms` turned over, left to right or top to bottom, as a selection of them and nothing else is - the selection itself untouched: one step. */

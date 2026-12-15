@@ -4,7 +4,7 @@ import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
-import { dragCopy } from "../utils/dragCopy";
+import { copyTakesOver, dragCopy, withKeys } from "../utils/dragCopy";
 import { bondRadiusOf, STYLE_3D, type Style3D } from "../../../../lib/chem/style3d";
 import KeyLight3D from "./KeyLight3D";
 import ScreenShade3D from "./ScreenShade3D";
@@ -400,6 +400,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       return null;
     };
 
+    // (the move's latest pointer: where a key pressed or let go during it moves it to)
+    let last: PointerEvent | null = null;
     const onMove = (e: PointerEvent) => {
       const s = scrub.current;
       if (s) {
@@ -455,6 +457,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         // selected - by the press itself, held, or before - it moves; else it turns
         const next = store.getState().sel3d.has(g.id) ? moveFrom(g, e) : turnFrom(g, e);
         gesture.current = next;
+        last = e;
         setActive({ kind: next.kind, group: next.group });
         return;
       }
@@ -472,6 +475,14 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
         );
         gesture.current = { ...g, x: e.clientX, y: e.clientY, t: e.timeStamp, axis, recent };
       } else {
+        last = e;
+        moveBy(g, e);
+      }
+      invalidate();
+    };
+    // (what is selected moved as far as the pointer `e` has gone, with the keys it holds)
+    const moveBy = (g: Extract<Going, { kind: "move" }>, e: PointerEvent) => {
+      {
         const p = pageOf(e);
         const d = g.guide.step(p.x - g.from.x, p.y - g.from.y, e);
         const dx = d.x;
@@ -695,6 +706,38 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       store.getState().setHoveredMeasure3d(null);
     };
 
+    // (the keys during a move, the pointer still or not: Shift and the guides held off from the moment they are pressed or let go;
+    //  the copy key, a copy of what is selected dragged on instead, what it is of gliding back - a selection drag from here on: utils/dragCopy)
+    const onKey = (k: KeyboardEvent) => {
+      const g = gesture.current;
+      if (!g || g.kind !== "move" || !last || k.key === "Escape") return;
+      if (copiesOnDrag(k, IS_MAC)) {
+        const r = dom.getBoundingClientRect();
+        const toPage = (cx: number, cy: number) => {
+          const q = pageAt(((cx - r.left) / r.width) * 2 - 1, -(((cy - r.top) / r.height) * 2 - 1), camera);
+          return { x: q.x, y: q.y };
+        };
+        const p = pageOf(last);
+        const at = g.guide.step(p.x - g.from.x, p.y - g.from.y, last);
+        const own = g.drawn.atoms.length || g.drawn.sets.length || g.drawn.steps.length;
+        const took = copyTakesOver(store, toPage, { x: g.sx, y: g.sy }, { kind: "molecule3d", id: g.id }, at, withKeys(last, k), () => (own ? store.getState().dropMoveAtoms(g.key) : store.getState().dropGesture(g.key)), (u) => {
+          store.getState().endPanHold(u.pointerId);
+          swallowClick();
+          invalidate();
+        });
+        if (took) {
+          gesture.current = null;
+          g.guide.end();
+          setActive(null);
+          setHold(null);
+        }
+        return;
+      }
+      last = withKeys(last, k);
+      moveBy(g, last);
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
     dom.addEventListener("pointermove", onMove);
     dom.addEventListener("pointerdown", onDown);
     dom.addEventListener("pointerup", onUp);
@@ -706,6 +749,8 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const held = scrub.current?.pointerId ?? gesture.current?.pointerId;
       if (held != null) store.getState().endPanHold(held);
       dom.removeEventListener("dblclick", onDouble);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
       dom.removeEventListener("pointermove", onMove);
       dom.removeEventListener("pointerdown", onDown);
       dom.removeEventListener("pointerup", onUp);
