@@ -170,6 +170,7 @@ import { CleanUpRefused, cleanUp, failureSaid, fragmentOf, fragmentsHolding, par
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
+import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
@@ -3666,6 +3667,11 @@ function TabFiles({
   // (and saved under a name asked for, from the save icon's menu at the top right)
   useEffect(() => (ownTab ? setSaverAs(tabId, saveAs) : undefined), [ownTab, tabId, saveAs]);
   const store = useEditorStore();
+  // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
+  useEffect(() => {
+    const doc = documentOf(store);
+    return ownTab && doc ? registerOutside(tabId, store, doc) : undefined;
+  }, [ownTab, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
   useEffect(() => {

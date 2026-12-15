@@ -13,6 +13,7 @@ import { freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { structureBox, type Asked, type Picked } from "../../conversation/ask";
+import { joinedThere, setTrial } from "../../conversation/outside";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -78,6 +79,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
   const ends = new Map<number, AbortController>();
   // (the question before the person, waiting on their answer: one at a time)
   let answering: ((picked: number | null) => void) | null = null;
+  // (a session outside Meno's changes tried on the very copy a turn's are: conversation/outside)
+  setTrial(doc, () => trialOf(doc));
   const talk = (id: number, patch: Partial<Talking> | null) =>
     set((prev: EditorState) => {
       const talking = { ...prev.talking };
@@ -133,7 +136,8 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
      */
     sendToConversation: async (id: number, words: string) => {
       const c = doc.getState().conversations?.find((x) => x.id === id);
-      if (!c || get().talking[id]?.running || !words.trim()) return;
+      // (nor while a session outside Meno is joined there: its field is off - conversation/outside)
+      if (!c || get().talking[id]?.running || !words.trim() || joinedThere(doc, id)) return;
       const connection = connectionFor(c);
       if (!connection) {
         talk(id, { running: false, said: "no-connection" });

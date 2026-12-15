@@ -21,6 +21,8 @@ import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { addPageIcon } from "../pageGl/icons";
+import { NoticeAt } from "../components/NotesMark3D";
+import { JOINED_HERE, outsideTip, tabOf, useOutside, type Outside } from "./outside";
 import { FRAME_CURSOR, LEVEL, type FrameTab } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
@@ -57,6 +59,9 @@ const LEAST = { w: pagePx(FRAME_LEAST.w), h: pagePx(FRAME_LEAST.h) };
  * edges and corners size it. One of the whole page: its tab alone, saying
  * so in Meno's warning colour.
  */
+const NO_OUTSIDE: Readonly<Record<number, Outside>> = {};
+const NO_NOTES: readonly string[] = [];
+
 export default function ConversationFrames() {
   const store = useEditorStore();
   const conversations = useEditor((s) => s.conversations);
@@ -83,7 +88,9 @@ export default function ConversationFrames() {
   const nowOf = useRef(new Map<number, { height: number; view: number; trackPx: number; shown: number; top: number }>());
   // (each frame as it is drawn: on its way to where the document has it, as a set's is - one that grew to hold its card eased out to it)
   const framesShown = useShownFrames(conversations);
-  const live = useMemo(() => conversationTabs(conversations, { hovered, shown, talking, frames: framesShown }), [conversations, hovered, shown, talking, framesShown]);
+  // (each conversation's state as far as a session outside Meno goes: its tab, its card's mark and its field say it)
+  const outside = useOutside((s) => s.tabs[tabOf(store) ?? ""] ?? NO_OUTSIDE);
+  const live = useMemo(() => conversationTabs(conversations, { hovered, shown, talking, frames: framesShown, outside }), [conversations, hovered, shown, talking, framesShown, outside]);
   const frameOf = (c: Conversation) => framesShown.get(c.id) ?? { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 };
   // (each coming in and going out over Meno's base time - one gone drawn as it last was till it has: pageGl/presence)
   const present = useRef<Map<string, Present<FrameTab>> | null>(null);
@@ -301,6 +308,12 @@ export default function ConversationFrames() {
           },
         }}
       />
+      {/* (a card waiting for a session outside Meno, or joined to one: one small mark beside its frame's top right corner, eased in and out, its words in its tip) */}
+      {shownCards.map(({ it, c }) => {
+        const s = outside[c.id];
+        const frame = frameOf(c);
+        return <NoticeAt key={`${it.key}:outside`} at={[frame.x1, frame.y1, 0]} notes={NO_NOTES} info={s ? outsideTip(s) : NO_NOTES} sign="this-computer" />;
+      })}
       {fields.map(({ it, c, rect, widthPx, running }) => (
         <PageAsk
           key={it.key}
@@ -311,6 +324,7 @@ export default function ConversationFrames() {
           onValue={(v) => setDrafts((d) => (d[c.id] === v ? d : { ...d, [c.id]: v }))}
           running={running}
           noModel={!connectionFor(c)}
+          {...(outside[c.id]?.kind === "joined" ? { closed: JOINED_HERE } : {})}
           opacity={it.opacity}
           noHits={it.noHits}
           onAsk={(text) => void store.getState().sendToConversation(c.id, text)}
