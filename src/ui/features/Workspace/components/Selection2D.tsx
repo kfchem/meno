@@ -13,7 +13,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { pressOnEmpty } from "../utils/clickCount";
-import { arrowsIn, atomsTaken, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
+import { arrowsIn, atomsTaken, cyclesIn, inBox, inLasso, molecules3dIn, turnStops, turned, wordsIn } from "../utils/selection";
 import { turnBegun, turnCancelled, turnDropped, turnFrame, turnFreed, turnMoved } from "../utils/turnGesture";
 import { flowIn } from "../workflow/parts";
 import { middleOf as shapeMiddle, turned as turnedShape } from "../../../../lib/chem/shapes";
@@ -195,6 +195,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         // (and arrows standing wholly in it - each end and corner - and "+" signs, by their middles: those among the atoms it takes are carried with them, once)
         s.selectArrows(arrowsIn(s.arrows, kind, points), add);
         s.selectPluses(molecules3dIn(s.pluses.map((x) => ({ id: x.id, at: x })), kind, points), add);
+        // (and catalytic cycles whose whole circle it holds, as an arrow is taken wholly in it: what lies on one, by its own place)
+        s.selectCycles(cyclesIn(s.cycles, kind, points), add);
         // (and words on the page, those over an arrow too, by where they stand)
         s.selectCaptions(wordsIn(s.captions, kind, points), add);
         s.selectFlow(flowIn(s, kind, points), add);
@@ -212,9 +214,11 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
     const onDown = (e: PointerEvent) => {
       if (e.button !== 0 || e.target !== gl.domElement) return;
       const st = store.getState();
-      // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value or a slide's edge: theirs)
+      // (on an arrow - a reaction arrow, or an electron-pushing one, on its line or its middle - a "+", words, a workflow's wire, a PDF, a picture, a text's sheet, a measurement's value, a slide's edge
+      //  or a catalytic cycle's line: theirs)
       const onMark =
         st.hoveredArrow != null ||
+        st.hoveredCycle != null ||
         st.hoveredPush != null ||
         st.hoveredPlus != null ||
         st.hoveredCaption != null ||

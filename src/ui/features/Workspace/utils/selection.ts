@@ -100,6 +100,33 @@ export function arrowsIn(arrows: readonly (Parameters<typeof arrowPoints>[0] & {
   return arrows.filter((a) => arrowPoints(a).every((q) => inPlace(q, kind, points))).map((a) => a.id);
 }
 
+/**
+ * The catalytic cycles a box or a lasso takes, by id: those whose whole circle is inside it - as an arrow is taken only standing
+ * wholly in one (docs/EDITOR-2D.md, *Catalytic cycles*). A box round its middle alone, or cutting across its line, takes none.
+ * In a lasso: its middle inside, and no stretch of the lasso nearer the middle than the circle's radius - so its line crosses
+ * none and lies all on the middle's side.
+ */
+export function cyclesIn(cycles: readonly { id: number; x: number; y: number; r: number }[], kind: "box" | "lasso", points: readonly Pt[]): number[] {
+  if (kind === "box") {
+    if (points.length < 2) return [];
+    const [p, q] = points;
+    const [x0, x1] = [Math.min(p.x, q.x), Math.max(p.x, q.x)];
+    const [y0, y1] = [Math.min(p.y, q.y), Math.max(p.y, q.y)];
+    return cycles.filter((c) => c.x - c.r >= x0 && c.x + c.r <= x1 && c.y - c.r >= y0 && c.y + c.r <= y1).map((c) => c.id);
+  }
+  if (points.length < 3) return [];
+  return cycles.filter((c) => insidePolygon(c, points) && points.every((a, i) => segmentDistance(c, a, points[(i + 1) % points.length]) >= c.r)).map((c) => c.id);
+}
+
+/** How far `p` is from the line from `a` to `b`, its ends included. */
+function segmentDistance(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
 /** A picture's corners on the page, as it is turned: lower left, lower right, upper right, upper left, before it is. */
 export function cornersOf(p: { x: number; y: number; w: number; h: number; turn?: number }): Pt[] {
   const c = Math.cos(p.turn ?? 0);
