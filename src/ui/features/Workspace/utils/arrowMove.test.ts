@@ -5,6 +5,13 @@ import type { EditorState, Model } from "../store/types";
 import { movedByKeys } from "../components/buttonHeld";
 import { pressHeld } from "../components/pressHeld";
 import { ARROW_STEP_PX, arrowMoveOf, arrowMoves, arrowsSelected, type ArrowOwners } from "./arrowMove";
+import { selectionMover } from "./dragSelection";
+import { addConversation } from "../conversation/ops";
+import { inScope } from "../conversation/scope";
+import { cardRect } from "../pageGl/conversationCard";
+import { addSet } from "../workflow/model";
+import { structureBox } from "../workflow/fitFrames";
+import { SET_PAD } from "../workflow/look";
 
 // The arrow keys move what is selected on the page, as a drag of it does (docs/EDITOR-2D.md, *Moving by the arrow keys*): a pixel of
 // the screen at any zoom, ten with Shift; a press, or a hold until the last arrow comes up, one undo step; never the keys another has.
@@ -168,7 +175,8 @@ describe("every kind on the page", () => {
     inks: [{ id: 29, pen: 0, strokes: [{ points: [1, 2, 0.5, 3, 4, 0.5] }] }],
     molecules3d: [{ id: 30, at: { x: 1, y: 2 }, atoms: [{ id: 1, el: "C", x: 0.1, y: 0.2, z: 0.3 }], bonds: [] }],
     steps: [{ id: 31, x: 1, y: 2, kind: "conformers" }],
-    sets: [{ id: 32, x0: 1, x1: 3, y0: 2, y1: 4 }],
+    // (far from the rest: nothing lies on its frame - a move's settle would ease what was moved onto it out of it, *as a drag is let go* below)
+    sets: [{ id: 32, x0: 60, x1: 62, y0: 2, y1: 4 }],
     cycles: [{ id: 33, x: 1, y: 2, r: 3 }],
     // (far from the rest: its card covers none of it)
     conversations: [{ id: 34, x0: 100, y0: 2, x1: 130, y1: 16, rights: { read: true, propose: false }, said: [], sent: [] }],
@@ -210,5 +218,161 @@ describe("every kind on the page", () => {
     expect(doc.history().undoDepth).toBe(depth + 1);
     // (a 3D view moved on the page alone: its 3D coordinates as they were)
     expect(st().molecules3d.find((m) => m.id === 30)!.atoms).toEqual(ONE.molecules3d[0].atoms);
+  });
+});
+
+describe("as a drag is let go: the frames settled as the move ends", () => {
+  // (two carbons, 1 and 2 (bond 11), from x 10 to 11.3 about y 7; another (3) far off. Moved 4 right - eight presses at zoom 2 - they
+  //  come to lie from x 14 to 15.3: on the card of a conversation put down 0..30 x 0..14 (its card from x 13.35, its middle there), or
+  //  over the left edge of a set's frame from x 15, their middle left of it. Whatever is selected, the move ended is settled as a drag
+  //  of it by as much is as it is let go: from the page as it began (store `settleFrames`), in its one undo step.)
+  const PAIR: Model = { atoms: [atom(1, 10, 7), atom(2, 11.3, 7.75), atom(3, 80, 80)], bonds: [{ id: 11, a: 1, b: 2, order: 1 }] };
+  const FRAME = { x0: 0, y0: 0, x1: 30, y1: 14 };
+  const onCard = () => page({ model: PAIR, ...{ conversations: addConversation(createWorkspaceDocument().getState(), FRAME).conversations } });
+  const onSet = () => page({ model: PAIR, sets: addSet(createWorkspaceDocument().getState(), { x0: 15, y0: 0, x1: 30, y1: 14 }).sets });
+  const PAIR_SEL = { sel: { atoms: new Set([1, 2]), bonds: new Set([11]) } } as Partial<EditorState>;
+  /** The pair's box, as the frames are settled by it (workflow/fitFrames `structureBox`). */
+  const box = (st: EditorState) => structureBox(st.model, new Map(st.model.atoms.map((a) => [a.id, a])), [1, 2]);
+  const xs = (st: EditorState) => st.model.atoms.map((a) => +a.x.toFixed(9));
+  const frameOf = (f: { x0: number; y0: number; x1: number; y1: number }) => [f.x0, f.y0, f.x1, f.y1];
+  /** Eight presses of Right, held: 4 along the page. */
+  const fourRight = (keys: ReturnType<typeof arrowMoves>) => {
+    keys.press("ArrowRight", { x: 1, y: 0 });
+    for (let n = 0; n < 7; n++) keys.press("ArrowRight", { x: 1, y: 0 }, true);
+  };
+  /** The same page dragged by as much: the selection moved, and let go - the mover settled, then the frames from the page as it was pressed. */
+  const dragged = (made: () => ReturnType<typeof page>) => {
+    const { doc, store, st } = made();
+    store.setState(PAIR_SEL);
+    const down = doc.getState();
+    const mover = selectionMover(store, "drag");
+    mover.to(4, 0);
+    mover.settle();
+    st().settleFrames(down);
+    return doc.getState();
+  };
+  /** A window whose frames come when asked: what waits two frames waits for two calls. */
+  function withFrames() {
+    const waiting: (() => void)[] = [];
+    (globalThis as { window?: unknown }).window = { requestAnimationFrame: (f: () => void) => waiting.push(f) };
+    return () => waiting.splice(0).forEach((f) => f());
+  }
+
+  it("eases a structure moved onto a conversation's card off it, to just left of the card - as a drag let go there does", () => {
+    const { doc, store, st } = onCard();
+    store.setState(PAIR_SEL);
+    const card = cardRect(FRAME)!;
+    const depth = doc.history().undoDepth;
+    const keys = arrowMoves(store, toWorld);
+    fourRight(keys);
+    // (held: on the card, not yet eased - as under a drag still held)
+    expect(xs(st())).toEqual([14, 15.3, 80]);
+    keys.up("ArrowRight");
+    // (let go: its box's right edge a set's padding left of the card, no higher or lower; what was not moved where it was)
+    expect(+box(st()).x1.toFixed(9)).toBe(+(card.x0 - SET_PAD).toFixed(9));
+    expect(st().model.atoms.map((a) => a.y)).toEqual([7, 7.75, 80]);
+    expect(xs(st())[2]).toBe(80);
+    // (the conversation sees it, as it does what a drag lets go on its card)
+    expect(inScope(doc.getState(), { frame: FRAME }).structure).toEqual([1]);
+    expect(doc.getState().model).toEqual(dragged(onCard).model);
+    // (one step: one undo, and it is where it was)
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    doc.undo();
+    expect(xs(store.getState())).toEqual([10, 11.3, 80]);
+  });
+
+  it("eases a structure moved over a set's frame out of it, by the least way - as a drag let go there does", () => {
+    const { doc, store, st } = onSet();
+    store.setState(PAIR_SEL);
+    const keys = arrowMoves(store, toWorld);
+    fourRight(keys);
+    expect(xs(st())).toEqual([14, 15.3, 80]);
+    keys.up("ArrowRight");
+    // (out to its left - the least of the four ways: its box's right edge a padding left of the frame; not the set's, its middle outside it)
+    expect(+box(st()).x1.toFixed(9)).toBe(+(15 - SET_PAD).toFixed(9));
+    expect(st().model.atoms.map((a) => a.y)).toEqual([7, 7.75, 80]);
+    expect(st().sets[0].members ?? []).toEqual([]);
+    expect(frameOf(st().sets[0])).toEqual([15, 0, 30, 14]);
+    expect(doc.getState().model).toEqual(dragged(onSet).model);
+    expect(doc.getState().sets).toEqual(dragged(onSet).sets);
+  });
+
+  it("settles once the last step is drawn, as what moves stops following at once: what the settle moves goes over to its place", () => {
+    const frame = withFrames();
+    const { doc, store, st } = onCard();
+    store.setState(PAIR_SEL);
+    const depth = doc.history().undoDepth;
+    const keys = arrowMoves(store, toWorld);
+    fourRight(keys);
+    // (how the moves are shown as the settle is made: at once, or gone over to)
+    const atOnce: boolean[] = [];
+    const stop = store.subscribe((s, was) => void (s.model !== was.model && atOnce.push(movedByKeys())));
+    keys.up("ArrowRight");
+    expect(xs(st())).toEqual([14, 15.3, 80]);
+    frame();
+    expect(xs(st())).toEqual([14, 15.3, 80]);
+    expect(movedByKeys()).toBe(true);
+    frame();
+    stop();
+    expect(xs(st())).toEqual(xs(dragged(onCard) as never));
+    expect(atOnce).toEqual([false]);
+    expect(movedByKeys()).toBe(false);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("settles a move ended by something else at once, before it acts - another key, a press, the window left - in the move's step", () => {
+    const frame = withFrames();
+    const { doc, store, st } = onCard();
+    store.setState(PAIR_SEL);
+    const depth = doc.history().undoDepth;
+    const keys = arrowMoves(store, toWorld);
+    fourRight(keys);
+    // (Shift keeps the move going: nothing settled yet)
+    keys.keyDown("Shift");
+    expect(xs(st())).toEqual([14, 15.3, 80]);
+    // (another key - Delete, say - ends it: settled before it acts)
+    keys.keyDown("Delete");
+    expect(xs(st())).toEqual(xs(dragged(onCard) as never));
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    // (and one let go, its settle waiting for its step to be drawn: settled as another key, or a press, comes)
+    fourRight(keys);
+    keys.up("ArrowRight");
+    keys.keyDown("Delete");
+    const eased = +(cardRect(FRAME)!.x0 - SET_PAD).toFixed(9);
+    expect(+box(st()).x1.toFixed(9)).toBe(eased);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    fourRight(keys);
+    keys.up("ArrowRight");
+    keys.end();
+    expect(+box(st()).x1.toFixed(9)).toBe(eased);
+    expect(doc.history().undoDepth).toBe(depth + 3);
+    doc.undo();
+    doc.undo();
+    doc.undo();
+    expect(xs(store.getState())).toEqual([10, 11.3, 80]);
+    frame();
+    frame();
+  });
+
+  it("settles a move ended as a fresh press of an arrow begins another, first, in its own step: the next moves the page settled", () => {
+    const frame = withFrames();
+    const { doc, store, st } = onCard();
+    store.setState(PAIR_SEL);
+    const depth = doc.history().undoDepth;
+    const keys = arrowMoves(store, toWorld);
+    fourRight(keys);
+    keys.up("ArrowRight");
+    const settled = xs(dragged(onCard) as never);
+    keys.press("ArrowUp", { x: 0, y: -1 });
+    keys.end();
+    // (settled, then moved half a unit up)
+    expect(xs(st())).toEqual(settled);
+    expect(st().model.atoms.map((a) => +a.y.toFixed(9))).toEqual([7.5, 8.25, 80]);
+    expect(doc.history().undoDepth).toBe(depth + 2);
+    doc.undo();
+    expect(xs(store.getState())).toEqual(settled);
+    expect(store.getState().model.atoms.map((a) => a.y)).toEqual([7, 7.75, 80]);
+    frame();
+    frame();
   });
 });

@@ -102,43 +102,69 @@ const KEPT_BY = new Set(["Shift"]);
  *
  * Atoms chosen inside a 3D view move that view whole (`arrowsSelected`).
  *
- * A conversation's card among it moves its frame, what lies inside left where
- * it is; the move ended, the frames are settled as a drag's are on its release
- * (store `settleFrames`, from the page as the move began): what a moved card
- * comes to cover eased off it, as after its tab's drag (docs/CONVERSATIONS.md).
+ * The move ended, the frames are settled as a drag's are on its release
+ * (store `settleFrames`, from the page as the move began), whatever was
+ * moved, in the move's one undo step: what was moved onto a set's frame
+ * eased out of it, onto a conversation's card eased off it, a set's frame
+ * fitted to what it holds, a frame grown over another pushing it clear - and
+ * a conversation's card among it moving its frame, what lies inside left where
+ * it is, what the card comes to cover eased off it, as after its tab's drag
+ * (docs/CONVERSATIONS.md). As after a drag, what the settle moves goes over
+ * to its place: it is made once the last step is drawn, as what moves stops
+ * following at once - or at once where the move is ended by something else
+ * (another key, a press, the window left, a fresh press of an arrow), which
+ * acts on the page as settled.
  *
  * `press` moves by a step (`arrowMoveOf`); `up` hears a key come up; `end`
  * ends the move, whatever is held - another key, a press, the window left.
  */
 export function arrowMoves(store: EditorStore, toWorld: (cx: number, cy: number) => Pt | null) {
-  // (`framed`: the page as the move began, where it carries a conversation's card - its frames settled from it as it ends)
-  let going: { mover: ReturnType<typeof selectionMover>; by: Pt; keys: Set<string>; framed: WorkspaceDocument | null } | null = null;
-  // (what follows at once goes on doing so for two frames after the last step: the step is drawn first)
-  let ending = 0;
-  const end = () => {
-    if (!going) return;
-    const was = going;
-    going = null;
-    if (was.by.x || was.by.y) {
-      was.mover.settle();
-      if (was.framed) store.getState().settleFrames(was.framed);
-    }
-    const at = ++ending;
-    const later = (f: () => void) => (typeof window !== "undefined" && window.requestAnimationFrame ? window.requestAnimationFrame(f) : f());
-    later(() => later(() => at === ending && !going && setMovedByKeys(false)));
+  // (`framed`: the page as the move began - its frames settled from it as it ends)
+  let going: { mover: ReturnType<typeof selectionMover>; by: Pt; keys: Set<string>; framed: WorkspaceDocument } | null = null;
+  // (the page as a move that has ended began, its frames still to settle - once its last step is drawn, or before anything else acts)
+  let unsettled: WorkspaceDocument | null = null;
+  const settle = () => {
+    const from = unsettled;
+    unsettled = null;
+    if (from) store.getState().settleFrames(from);
   };
+  // (what follows at once goes on doing so for two frames after the last step: the step is drawn first; then the frames are settled, and
+  //  what that moves goes over to its place, as after a drag's release)
+  let ending = 0;
+  const end = (now: boolean) => {
+    if (going) {
+      const was = going;
+      going = null;
+      if (was.by.x || was.by.y) {
+        was.mover.settle();
+        unsettled = was.framed;
+      }
+      const at = ++ending;
+      const later = (f: () => void) => (typeof window !== "undefined" && window.requestAnimationFrame ? window.requestAnimationFrame(f) : f());
+      later(() =>
+        later(() => {
+          if (at !== ending || going) return;
+          setMovedByKeys(false);
+          settle();
+        }),
+      );
+    }
+    if (now) settle();
+  };
+  const keeps = (key: string) => isArrowKey(key) || KEPT_BY.has(key);
   return {
     press: (key: string, screen: Pt, repeat = false): boolean => {
       const a = toWorld(0, 0);
       const b = toWorld(screen.x, screen.y);
       if (!a || !b) return false;
       // (a key pressed afresh that is held already: its coming up was never heard - Cmd held, the window left - and this is a new press)
-      if (going && !repeat && going.keys.has(key)) end();
+      if (going && !repeat && going.keys.has(key)) end(true);
       if (!going) {
-        const { chosen3d: chosen, selConversations, writing } = store.getState();
+        // (a move just ended, its frames not yet settled: settled first, in its own step - this one begins from the page settled)
+        settle();
+        const { chosen3d: chosen, writing } = store.getState();
         // (`writing`: the document as it is)
-        const framed = selConversations.size ? writing() : null;
-        going = { mover: selectionMover(store, `keys-${performance.now()}`, undefined, chosen ? [chosen.id] : []), by: { x: 0, y: 0 }, keys: new Set(), framed };
+        going = { mover: selectionMover(store, `keys-${performance.now()}`, undefined, chosen ? [chosen.id] : []), by: { x: 0, y: 0 }, keys: new Set(), framed: writing() };
         ending += 1;
         setMovedByKeys(true);
       }
@@ -150,11 +176,19 @@ export function arrowMoves(store: EditorStore, toWorld: (cx: number, cy: number)
     up: (key: string) => {
       if (!going) return;
       going.keys.delete(key);
-      if (!going.keys.size) end();
+      if (!going.keys.size) end(false);
     },
     /** Whether a key pressed while arrows are held leaves their move going: Shift, and the arrows themselves. */
-    keeps: (key: string) => isArrowKey(key) || KEPT_BY.has(key),
-    end,
+    keeps,
+    /**
+     * Hears a key go down, before it acts: one that does not keep the move (`keeps`) ends it, its frames settled - a move let go a
+     * moment ago too, its settle still waiting for its last step to be drawn.
+     */
+    keyDown: (key: string) => {
+      if (!keeps(key)) end(true);
+    },
+    /** Ends the move, its frames settled now: something else is about to act on the page. */
+    end: () => end(true),
     moving: () => going != null,
   };
 }
