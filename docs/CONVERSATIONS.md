@@ -481,7 +481,8 @@ its card:
 - a drag from the card moves the selection, it selected alone first where
   it was not; a press on its tab, it selected, drags the selection too -
   a click still reads it in the column - and, not selected, drags its
-  frame alone as before.
+  frame alone as before, lined up as it goes by its frame with what is
+  near, what lies inside it too (docs/PRESENTING.md, *Guides*).
 - the arrow keys move it with the rest (docs/EDITOR-2D.md, *Moving by the
   arrow keys*): one mover (`selectionMover`) carries its frame for both.
 

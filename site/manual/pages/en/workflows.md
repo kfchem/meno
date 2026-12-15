@@ -15,6 +15,7 @@ A set holds what lay inside its frame when it was made, in the order they lie on
 - While you hold a structure, a set's frame shows what letting go would do: its edge coloured where it would take the structure in, dashed grey where the structure would leave it.
 - A frame grows round what it holds, and is never smaller than that. Drag its sides or corners to make it larger: the size you give it is kept.
 - A frame that grows over another set pushes that set out of its way. One undo takes back the drag and all it moved.
+- Drag a set's tab to move the set with all it holds, and a step's card to move the step. As it moves, it lines up with the edges and middles of what is near it, as anything moved does; hold ⌘ (Alt on Windows) to move it without the guide lines.
 
 ## Steps {#steps}
 

@@ -214,8 +214,9 @@ words, a width they break into lines at, and how their lines lie.
   column come to the same as others there, each marked. Made larger or
   smaller, a thing takes another's width or height.
 - **For what is moved whole** - the selection, a structure, words, an arrow, a
-  "+", a picture, a shape, a slide, a PDF, a molecule in 3D - and what is made
-  larger or smaller. An atom dragged alone keeps its own snapping to the
+  "+", a picture, a shape, a slide, a PDF, a molecule in 3D; a step dragged by
+  its card, a Repeat, a set or a conversation by its tab, by itself - and what
+  is made larger or smaller. An atom dragged alone keeps its own snapping to the
   drawing's lengths and angles.
 - **Held off** while Cmd (Mac) or Alt (Windows) is held during the drag;
   Shift, held from the press or pressed during the drag, keeps the move
@@ -431,7 +432,20 @@ Shift+Enter, since Enter keeps the words, as it did before.
   (`Pdfs2D`) dragged by itself lines up as the selection would with it
   alone selected (`guideMove`'s `alone`): its own box moves, and all else
   is there to line up with; Shift and the guides held off count from the
-  moment they are pressed or let go, as for the selection.
+  moment they are pressed or let go, as for the selection. A step dragged
+  by its card, a Repeat, a set or a conversation by its tab, by itself
+  (`Workflow2D`, `ConversationFrames`; `guidedAlone`), lines up the same
+  way by its own box (`utils/frameAlone.ts`): the card shut, a Repeat's
+  frame with its card, the set's or the conversation's frame. What it lines
+  up with is all else on the page, and the other steps' cards, Repeats'
+  frames, sets on the page and conversations' frames - but not what moves
+  with it (a set's members; a Repeat's steps, the sets they give and what
+  those hold), and not a frame it lies inside as it begins to move, which
+  settles round it once it is let go. A conversation of the whole page has
+  no frame: Shift keeps its move to one way, and nothing lines it up.
+  Steps, sets and conversations are not yet lined up with by anything
+  else moved (`besidesBoxes` has none of them), nor do they line up when
+  dragged with the selection (`selectedBox` has none of them).
 - Where: a drag of the selection (`dragSelection`: a structure, words, a
   picture, a PDF, a text's sheet, a slide, a workflow's steps), molecules
   in 3D moved (`Molecules3D`), words moved alone (`Captions2D`), a slide's

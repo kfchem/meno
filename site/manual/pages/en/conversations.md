@@ -13,7 +13,7 @@ Nothing on the page is in it yet, even what you had selected. One undo takes it 
 
 The frame is what the conversation sees. Drag a structure, a molecule in 3D, a text, a PDF, an arrow or a workflow's steps into the frame, to the left of the card: it can read them. Move them out, and it can no longer.
 
-- Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it.
+- Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it. As it moves, the frame lines up with the edges and middles of what is near it, as anything moved does; hold ⌘ (Alt on Windows) to move it without the guide lines.
 - Drag an edge or a corner to size the frame.
 - Click the tab to read the conversation in the column on the right.
 - Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it, and Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
