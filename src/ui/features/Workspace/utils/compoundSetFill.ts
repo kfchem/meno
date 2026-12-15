@@ -17,6 +17,7 @@ import type { Box } from "../../../../lib/pdf/figures";
 import { styleOf } from "../../../../lib/chem/style";
 import { documentOf, type EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
+import { pdfNamed } from "./pdfReadingNotice";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { structureInputOf } from "../workflow/entries";
 import { GAP } from "../workflow/look";
@@ -44,6 +45,7 @@ export function compoundsAsSet(store: EditorStore, pdfId: number): number | null
   const p = st.pdfs.find((x) => x.id === pdfId);
   const doc = documentOf(store);
   if (!p || !doc) return null;
+  pdfNamed(p.sha256, p.name);
   // (one made for it before - holding its rows, or this session's, still empty)
   const fills = useCompoundFills.getState().fills;
   let id = compoundSetOf(doc.getState(), p.sha256) ?? (doc.getState().sets ?? []).find((b) => fillOf(fills, doc, b.id)?.sha256 === p.sha256)?.id ?? null;
