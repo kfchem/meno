@@ -663,7 +663,13 @@ by itself, selected or not, lines up as the selection would with it alone
 selected - a "+" between two structures onto their middle, say. A step dragged
 by its card, or a Repeat, a set or a conversation by its tab, by itself lines up
 by its card or frame with what is near and with the other steps, sets and
-conversations - not with what moves with it, such as a set's members. An atom dragged alone
+conversations - not with what moves with it, such as a set's members. Steps, sets
+and conversations take part in every other move too: in the selection, each by its
+card or frame, so a structure and a step's card dragged together line up as a whole;
+and a structure, a "+", an arrow or a PDF moved lines up with the steps' cards and the
+sets' and conversations' frames near it - not with a frame it lies inside as the move
+begins, nor with a set drawn nowhere. The arrow keys move by their step, lined up with
+nothing (*Moving by the arrow keys*). An atom dragged alone
 snaps as before, to the drawing's lengths and angles, Shift held or not.
 An atom of a three-, four- or five-membered ring snaps only to the places one
 bond from both its neighbours in that ring - for a four- or five-membered ring

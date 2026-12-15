@@ -482,7 +482,11 @@ its card:
   it was not; a press on its tab, it selected, drags the selection too -
   a click still reads it in the column - and, not selected, drags its
   frame alone as before, lined up as it goes by its frame with what is
-  near, what lies inside it too (docs/PRESENTING.md, *Guides*).
+  near, what lies inside it too (docs/PRESENTING.md, *Guides*). Dragged
+  with the selection, its frame is part of the selection's box, which
+  lines up as a whole; and whatever is moved lines up with a
+  conversation's frame near it, but not with one it lies inside as the
+  move begins.
 - the arrow keys move it with the rest (docs/EDITOR-2D.md, *Moving by the
   arrow keys*): one mover (`selectionMover`) carries its frame for both.
 

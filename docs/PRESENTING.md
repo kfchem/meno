@@ -218,6 +218,12 @@ words, a width they break into lines at, and how their lines lie.
   its card, a Repeat, a set or a conversation by its tab, by itself - and what
   is made larger or smaller. An atom dragged alone keeps its own snapping to the
   drawing's lengths and angles.
+- **Steps, sets and conversations take part in every move.** In the
+  selection, each counts by its card shut, or its frame, so a mixed selection
+  lines up as a whole. Whatever else is moved lines up with the steps' cards
+  and the sets' and conversations' frames near it - but not with those that
+  move along, a frame it lies inside as the move begins, or a set drawn
+  nowhere. The arrow keys move by their step, lined up with nothing.
 - **Held off** while Cmd (Mac) or Alt (Windows) is held during the drag;
   Shift, held from the press or pressed during the drag, keeps the move
   across or up and down.
@@ -443,9 +449,25 @@ Shift+Enter, since Enter keeps the words, as it did before.
   those hold), and not a frame it lies inside as it begins to move, which
   settles round it once it is let go. A conversation of the whole page has
   no frame: Shift keeps its move to one way, and nothing lines it up.
-  Steps, sets and conversations are not yet lined up with by anything
-  else moved (`besidesBoxes` has none of them), nor do they line up when
-  dragged with the selection (`selectedBox` has none of them).
+  The same frames take part in every other move (`movedAndBesides`). The
+  selection's box is `selectedBox` together with the box of each step, set
+  and conversation selected, as it would be moved by itself
+  (`framesSelected`): a set drawn nowhere has none, nor has a conversation
+  of the whole page, which stays; a Repeat selected moves as itself, the
+  steps it holds only where they are selected too
+  (`utils/dragSelection.ts` `selectionMover`). What the sets selected hold
+  moves with them and is not lined up with. And whatever is moved - the
+  selection, an arrow, a "+" or a PDF by itself - lines up with the steps'
+  cards, Repeats' frames, sets on the page and conversations' frames
+  besides (`framesBesides`), all but those that move along and a frame it
+  lies inside as it begins to move: the same rules as for one moved by
+  itself. `besidesBoxes` and `selectedBox` themselves are unchanged: a
+  place found free for what is put down (`utils/freePlace.ts`), *Box
+  around* and *Slide around* measure as before, and what is made larger or
+  smaller (`guideScale`, `guideWidth`, `guideSides`) takes no width or
+  height from a card or a frame yet. The arrow keys
+  (`utils/arrowMove.ts`) take no guides: a step a press, whatever is
+  selected.
 - Where: a drag of the selection (`dragSelection`: a structure, words, a
   picture, a PDF, a text's sheet, a slide, a workflow's steps), molecules
   in 3D moved (`Molecules3D`), words moved alone (`Captions2D`), a slide's
