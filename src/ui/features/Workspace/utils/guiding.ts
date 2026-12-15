@@ -4,7 +4,7 @@ import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
 import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
-import { frameAlone, type FrameAlone } from "./frameAlone";
+import { frameAlone, framesBesides, framesSelected, type FrameAlone } from "./frameAlone";
 
 type Pt = { x: number; y: number };
 /** The keys held at a step of a move: Alt (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
@@ -42,6 +42,29 @@ function framedMove(st: EditorState, style: DrawingStyle, alone: FrameAlone): { 
   return { moving: f.box, besides: [...besidesBoxes(page, style), ...f.frames] };
 }
 
+/** The box round all of `boxes`, or null where there are none. */
+function around(boxes: Box[]): Box | null {
+  if (!boxes.length) return null;
+  return { x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) };
+}
+
+/**
+ * The selection moved (utils/dragSelection `selectionMover`): its box - what
+ * is selected as it is drawn, with each step, set and conversation selected
+ * as it is moved by itself (./frameAlone `framesSelected`): a mixed selection
+ * lines up as a whole - and all else on the page to line up with: what the
+ * sets selected hold, moving with them, left out; and the steps, sets and
+ * conversations that do not move, a frame round it left out.
+ */
+function selectionMove(st: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
+  const { boxes, moving: m } = framesSelected(st);
+  const drawn = selectedBox(st, style, 1 / px, undefined, true);
+  const moving = around(drawn ? [drawn, ...boxes] : boxes);
+  const c = m.carried;
+  const page = c.atoms.size || c.molecules.size || c.pictures.size ? { ...st, sel: { atoms: new Set([...st.sel.atoms, ...c.atoms]), bonds: st.sel.bonds }, sel3d: new Set([...st.sel3d, ...c.molecules]), selPictures: new Set([...st.selPictures, ...c.pictures]) } : st;
+  return { moving, besides: [...besidesBoxes(page, style), ...framesBesides(st, moving, m)] };
+}
+
 /** The page `st` as if only this "+" or PDF were selected. */
 function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }): EditorState {
   const none = noneSelected(st);
@@ -50,18 +73,24 @@ function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }
 
 /**
  * What a move lines up, and with what: the selection's box and all else on
- * the page; or, of one thing moved by itself, its own box and all else - an
- * arrow's with its words; a "+" or a PDF as the selection would be with it
- * alone selected; a step, a set or a conversation with what moves with it
- * left out (`framedMove`). Nothing moves, lined up, where there is no box.
+ * the page (`selectionMove`); or, of one thing moved by itself, its own box
+ * and all else - an arrow's with its words; a "+" or a PDF as the selection
+ * would be with it alone selected; a step, a set or a conversation with what
+ * moves with it left out (`framedMove`). All else is the steps', sets' and
+ * conversations' boxes too (./frameAlone `framesBesides`). Nothing moves,
+ * lined up, where there is no box.
  */
 function movedAndBesides(st: EditorState, style: DrawingStyle, px: number, alone?: Alone): { moving: Box | null; besides: Box[] } {
-  if (!alone) return { moving: selectedBox(st, style, 1 / px, undefined, true), besides: besidesBoxes(st, style) };
-  if ("arrow" in alone) return { moving: arrowBoxOf(st, alone.arrow), besides: besidesBoxes(noneSelected(st), style, undefined, alone) };
+  if (!alone) return selectionMove(st, style, px);
+  if ("arrow" in alone) {
+    const moving = arrowBoxOf(st, alone.arrow);
+    return { moving, besides: [...besidesBoxes(noneSelected(st), style, undefined, alone), ...framesBesides(st, moving)] };
+  }
   // (a "+" or a PDF alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
   if ("plus" in alone || "pdf" in alone) {
     const only = onlySelected(st, alone);
-    return { moving: selectedBox(only, style, 1 / px, undefined, true), besides: besidesBoxes(only, style) };
+    const moving = selectedBox(only, style, 1 / px, undefined, true);
+    return { moving, besides: [...besidesBoxes(only, style), ...framesBesides(st, moving)] };
   }
   return framedMove(st, style, alone) ?? { moving: null, besides: [] };
 }
