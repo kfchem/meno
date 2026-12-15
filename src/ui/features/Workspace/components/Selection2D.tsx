@@ -40,6 +40,7 @@ import { onMake3dButton } from "./make3dButton";
 import { labelReach } from "../workflow/selectionSet";
 import { HANDLE_PX, handleOf, selectionExtent, type Extent } from "./selectionExtent";
 import { keptBeside, seenBox } from "./keepInView";
+import { conversationsIn } from "../conversation/selected";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -197,6 +198,8 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         // (and words on the page, those over an arrow too, by where they stand)
         s.selectCaptions(wordsIn(s.captions, kind, points), add);
         s.selectFlow(flowIn(s, kind, points), add);
+        // (and conversations, by their cards' middles - a step's card is taken by its own: conversation/selected)
+        s.selectConversations(conversationsIn(s.conversations, kind, points), add);
         s.setSel({ atoms, bonds }, taken.length ? taken[taken.length - 1] : s.selAnchor);
         // the box's end is no double-click's, and no click on nothing
         s.suppressDoubleClick(DOUBLE_CLICK_MS);

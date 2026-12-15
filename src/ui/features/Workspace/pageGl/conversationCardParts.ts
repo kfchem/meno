@@ -4,7 +4,7 @@
  * that its scroll offset shows (`cardWindow`), its chips, and the places
  * that take the pointer. Pure, as `cardFace` is: the page lays out nothing here.
  */
-import { COLORS } from "../../../theme/colors";
+import { COLORS, colourMix } from "../../../theme/colors";
 import type { Rect, Region } from "./hits";
 import { CARD, cardRect, cardWindow, historyHeight, type CardLayout } from "./conversationCard";
 import { SCROLL_CHIP, thumbOf, TRACK } from "./conversationScroll";
@@ -54,6 +54,8 @@ export type CardOf = {
   scroll?: { track: number; earlier: number; latest: number; dot?: boolean };
   opacity?: number;
   z?: number;
+  /** How selected it is, 0 to 1 and eased by the caller: its line goes from a hairline's colour to that of what is picked. */
+  selected?: number;
 };
 
 /** A card as drawn: its parts, where it lies, and how far it is scrolled as drawn (`cardWindow`): None of them where its frame leaves no room. */
@@ -90,7 +92,7 @@ export function cardParts(c: CardOf): ConversationCardDrawn {
   const heightPx = (rect.y1 - rect.y0) / PAGE_PX;
   const askPx = c.ask ?? CARD.ask;
   const view = historyHeight(heightPx, askPx);
-  const shapes: Shape[] = [{ kind: "box", key: `${c.key}:card`, ...rect, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: 1, color: COLORS.hairline }, opacity: o, z }];
+  const shapes: Shape[] = [{ kind: "box", key: `${c.key}:card`, ...rect, radiusPx: CARD.radius, fill: COLORS.background, line: { widthPx: 1, color: colourMix(COLORS.hairline, COLORS.highlight, c.selected ?? 0) }, opacity: o, z }];
   const texts: PageText[] = [];
   const icons: PageIcon[] = [];
   const regions: Region[] = [{ key: c.key, part: "card", rect, z, cursor: "default" }];

@@ -13,6 +13,7 @@ import { freePlace, pageBoxes } from "../../utils/freePlace";
 import { styleOf } from "../../../../../lib/chem/style";
 import { NOMINAL_BOND_LENGTH } from "../../../../../lib/chem/acs";
 import { structureBox, type Asked, type Picked } from "../../conversation/ask";
+import { selectable } from "../../conversation/selected";
 
 type SetState = StoreApi<EditorState>["setState"];
 type GetState = StoreApi<EditorState>["getState"];
@@ -87,6 +88,9 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
     });
   return {
     setHoveredConversation: (id: number | null) => set((prev: EditorState) => (prev.hoveredConversation === id ? prev : { ...prev, hoveredConversation: id })),
+    // (selected by their cards, as cycles and steps are: one of the whole page has none - conversation/selected)
+    selectConversations: (ids: Iterable<number>, add = false) =>
+      set((prev: EditorState) => ({ ...prev, selConversations: new Set([...(add ? prev.selConversations : []), ...[...ids].filter((id) => prev.conversations.some((c) => c.id === id && selectable(c)))]) })),
     // (put down empty: in free room nearest where it was asked for - clear of all there is on the page and of the other
     //  conversations' frames, as a file opened goes, utils/freePlace - so that it sees nothing the chemist did not put in it;
     //  where it is not seen whole, the view eases to it: utils/viewShow)
