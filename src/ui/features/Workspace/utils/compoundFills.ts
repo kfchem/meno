@@ -6,8 +6,15 @@
  */
 import { create } from "zustand";
 
-/** How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, of how many; how many numbered structures could not be read, and on which pages. */
-export type CompoundFill = { sha256: string; pdf: number; read: number; of: number; unread: { label: string; page: number }[] };
+/**
+ * How a set of a PDF's compounds stands as it fills: its PDF; how many pages have been read, of how many, and whether they are being
+ * read now; how many numbered structures could not be read, and on which pages.
+ */
+export type CompoundFill = { sha256: string; pdf: number; read: number; of: number; reading: boolean; unread: { label: string; page: number }[] };
+
+/** What a set's table head says of its PDF being read: the page it is on, while its pages are being read - nothing once none is left to read, a page that could not be read included. */
+export const fillReading = (fill: CompoundFill | undefined): string | null =>
+  fill?.reading && fill.read < fill.of ? `reading p. ${Math.min(fill.read + 1, fill.of)} of ${fill.of}` : null;
 
 /** Each set of a PDF's compounds filling - or filled - this session, by its workspace and id (`fillKey`). */
 export const useCompoundFills = create<{ fills: Record<string, CompoundFill> }>(() => ({ fills: {} }));

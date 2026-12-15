@@ -34,6 +34,13 @@ describe("the order of a PDF's compounds in their table", () => {
     expect(compoundOrder(rows, COMPOUND_ORDER)).toEqual([0, 1]);
   });
 
+  it("puts the rows with no number after the numbered, in the PDF's order - by page, then top down and left to right - up or down", () => {
+    const rows = [row([source(3, undefined, 100, 50)]), row([source(0, "2")]), row([source(1, undefined, 400, 50)]), row([source(1, undefined, 100, 300)]), row([source(0, "1")])];
+    const order = compoundOrder(rows, COMPOUND_ORDER);
+    expect(order).toEqual([4, 1, 3, 2, 0]);
+    expect(compoundOrder(rows, { by: "number", down: true })).toEqual([1, 4, 3, 2, 0]);
+  });
+
   it("puts sources by page, then by place on the page - top down, then left to right - a row with no place after the rest", () => {
     const rows = [
       row([source(2, "a", 300, 50)]),
