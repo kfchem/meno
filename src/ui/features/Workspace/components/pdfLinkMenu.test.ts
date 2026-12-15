@@ -86,7 +86,9 @@ describe("the link under a right-click on a PDF on the page", () => {
 
 describe("a link followed", () => {
   const ui = join(process.cwd(), "src/ui");
-  const sources = (readdirSync(ui, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
+  const sources = (readdirSync(ui, { recursive: true }) as string[])
+    .map((f) => f.split("\\").join("/"))
+    .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
 
   it("from its right-click menu alone: the PDF's menu is the one caller, on the page and in the column", () => {
     const callers = sources.filter((f) => /\bfollowLink\(/.test(readFileSync(join(ui, f), "utf8").replace(/export function followLink\(/, "")));
