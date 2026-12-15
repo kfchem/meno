@@ -151,6 +151,21 @@ export function spreadPageAt(p: PdfPlace, q: { x: number; y: number }): number |
   return null;
 }
 
+/** The page of a PDF at full size under a point of the page, and its sheet: its top page, or of its pages spread the one on top there - none on an icon, or off its pages. */
+export function sheetUnder(p: PdfPlace, q: { x: number; y: number }): { s: Sheet; page: number } | null {
+  if (p.icon) return null;
+  if (!p.spread) return onSheet(topSheet(p), q) ? { s: topSheet(p), page: p.page } : null;
+  const page = spreadPageAt(p, q);
+  return page == null ? null : { s: spreadSheets(p)[page], page };
+}
+
+/** Where a point of the page lies on a page of a PDF at full size: which page, and how far from its top left in points - as its words and links are placed. */
+export function pointOnPage(p: PdfPlace, q: { x: number; y: number }): { page: number; x: number; y: number } | null {
+  const hit = sheetUnder(p, q);
+  if (!hit) return null;
+  return { page: hit.page, x: (q.x - (hit.s.x - hit.s.w / 2)) / pointOf(p), y: (hit.s.y + hit.s.h / 2 - q.y) / pointOf(p) };
+}
+
 /** What a PDF covers on the page, as it lies: its stack, its pages spread, or its icon. */
 export function pdfBounds(p: PdfPlace): { x0: number; y0: number; x1: number; y1: number } {
   const stack = [...stackSheets(p), topSheet(p)];

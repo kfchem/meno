@@ -548,6 +548,26 @@ describe("the menu of a PDF", () => {
     const two = menu(target({ kind: "pdf", id: 1, selection: "here" }), { pdf, scope, onCombinePdfs: none });
     expect(two.listed).toContain("Combine into one PDF");
   });
+
+  it("right-clicked on a link: the link's row first - Open link, its address its tip, or Go to page 3 - a rule under it; none elsewhere", () => {
+    const run = vi.fn();
+    const web = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, link: { name: "Open link", tip: "https://example.com/", run } } });
+    expect(web.listed).toEqual(["Open link", ...PAGES]);
+    expect(web.html).toMatch(/<button[^>]*data-tip="https:\/\/example.com\/"[^>]*><span>Open link<\/span>/);
+    expect(web.html).toMatch(/<span>Open link<\/span>.*?role="separator"[^>]*><\/div><button[^>]*><span>Spread pages/);
+    // (a place in the PDF: its page named, no tip; the icons as they were)
+    const inside = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, link: { name: "Go to page 3", run } } });
+    expect(inside.listed).toEqual(["Go to page 3", ...PAGES]);
+    expect(inside.html).not.toMatch(/<button[^>]*data-tip=[^>]*><span>Go to page 3/);
+    expect(inside.icons).toEqual(["Read", "Previous page", "Next page", "Minimize to an icon", "Delete PDF"]);
+    // (with words selected on it too: the link still first, then what is picked)
+    const words = menu(target({ kind: "pdf", id: 1 }), { pdf: { ...pdf, onCopy: none, link: { name: "Open link", tip: "https://example.com/", run } } });
+    expect(words.listed.slice(0, 2)).toEqual(["Open link", "Copy words"]);
+    // (selected on the page with more: still there, first)
+    const scope = { menu: "mixed" as const, thing: "This PDF", count: "2 PDFs", more: true, ofKind: "2 PDFs", whole: false };
+    expect(menu(target({ kind: "pdf", id: 1, selection: "here" }), { pdf: { ...pdf, link: { name: "Open link", run } }, scope }).listed[0]).toBe("Open link");
+    expect(run).not.toHaveBeenCalled();
+  });
 });
 
 describe("the menu of a picture, a film, a text's sheet, a slide and writing by hand", () => {

@@ -39,6 +39,7 @@ import type { ChartValue } from "../../../../lib/chart";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
 import type { EntryStatus, Property } from "../../../../lib/entry";
 import type { PictureMedia } from "../../../../lib/picture/image";
+import type { PdfLink } from "../../../../lib/pdf/reader";
 import type { Matte } from "../../../../lib/picture/matte";
 import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
@@ -1337,9 +1338,13 @@ export type EditorState = {
   pdfSel: PdfSelection | null;
   setPdfSel: (sel: PdfSelection | null) => void;
   /** The canvas asked to open a PDF's menu where the column was right-clicked, in the window's pixels. */
-  /** A menu asked for from outside the canvas: a PDF's, by the column it is read in; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click on it selects it; or a conversation's, by its frame - never selected. */
-  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation" } | null;
-  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation" } | null) => void;
+  /**
+   * A menu asked for from outside the canvas: a PDF's, by the column it is read in - on a link there, the link, its menu the one way
+   * to follow it; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click
+   * on it selects it; or a conversation's, by its frame - never selected.
+   */
+  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null;
+  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
