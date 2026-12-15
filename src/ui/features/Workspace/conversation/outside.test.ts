@@ -575,6 +575,21 @@ describe("the start and the codes", () => {
     const back = readConversations(JSON.parse(JSON.stringify(r.doc.getState().conversations)))[r.A - 1];
     expect(back.said.filter((s) => "outside" in s && s.outside)).toHaveLength(4);
   });
+
+  it("a conversation joined to a session takes no turn of its model; ended, it does again", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const model = scriptedModel([{ text: "Seen." }]);
+    setConnectionMaker(() => model);
+    const said = r.conv(r.A).said.length;
+    await r.store.getState().sendToConversation(r.A, "What is there?");
+    expect(model.asked).toHaveLength(0);
+    expect(r.conv(r.A).said).toHaveLength(said);
+    r.b.ended(p, TAB, r.A, "left");
+    await outsideIdle();
+    await r.store.getState().sendToConversation(r.A, "What is there?");
+    expect(model.asked).toHaveLength(1);
+  });
 });
 
 describe("words", () => {
