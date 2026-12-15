@@ -33,6 +33,15 @@ describe("a conversation's card as drawn", () => {
     expect(d.regions).toEqual([{ key: "conversation:1", part: "card", rect: d.rect, z: 0, cursor: "default" }]);
   });
 
+  it("draws its line, selected, in the colour of what is picked: eased between it and a hairline's as the caller eases `selected`", () => {
+    const line = (selected?: number) => (cardParts(card([reply("hello")], selected == null ? {} : { selected })).shapes[0] as { line: { color: string } }).line.color;
+    expect(line()).toBe(COLORS.hairline);
+    expect(line(0)).toBe(COLORS.hairline);
+    expect(line(1)).toBe(COLORS.highlight);
+    // (half way: each of red, green and blue half way between #d1d9e0 and #1e90ff)
+    expect(line(0.5)).toBe("#78b5f0");
+  });
+
   it("gives its history the room its ask area leaves: 44 by default, the hairline over the area, and the view that much shorter as it grows", () => {
     const d = cardParts(card([reply("hello")], { ask: 81 }));
     const hair = d.shapes.find((s) => s.key === "conversation:1:ask") as { y0: number; y1: number };

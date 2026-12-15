@@ -1175,8 +1175,8 @@ function WorkspaceContent({
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      // (another key than an arrow or Shift, while the arrows move the selection: their move ended first)
-      if (arrows.moving() && !arrows.keeps(e.key)) arrows.end();
+      // (another key than an arrow or Shift: the arrows' move ended first, its frames settled, before the key acts)
+      arrows.keyDown(e.key);
       const st = store.getState();
       const { hovered, sel } = st;
       const kind = hoveredPart();

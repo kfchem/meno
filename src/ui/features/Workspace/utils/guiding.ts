@@ -21,7 +21,7 @@ const NONE = new Set<number>();
  * the words (its own too: an arrow and its words are two things), the molecules in 3D, the pictures and the rest.
  */
 function noneSelected(st: EditorState): EditorState {
-  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE };
+  return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE };
 }
 
 /** One thing moved by itself (`guideMove`): an arrow, a "+" or a PDF. */

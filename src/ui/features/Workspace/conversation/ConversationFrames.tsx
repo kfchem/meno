@@ -32,6 +32,7 @@ import type { Shape } from "../pageGl/shapes";
 import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
 import { conversationTabs } from "./tabs";
+import { pressCard, pressTab } from "./cardPress";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon(SCROLL_ICONS.latest, (size) => <ArrowDownIcon width={size} height={size} strokeWidth={1.5} />);
@@ -57,7 +58,11 @@ const LEAST = { w: pagePx(FRAME_LEAST.w), h: pagePx(FRAME_LEAST.h) };
  * its top, saying where to,
  * which drags the frame alone and, clicked, reads it in the column; its
  * edges and corners size it. One of the whole page: its tab alone, saying
- * so in Meno's warning colour.
+ * so in Meno's warning colour. Its card is what selects it (./selected): a
+ * click selects it alone, Ctrl or Cmd and a click adds it or takes it out, and
+ * a drag from it moves the selection - its frame with its card, what lies
+ * inside left where it is, as its tab drags it; selected, its card's line is
+ * in the colour of what is picked, eased in and out.
  */
 const NO_OUTSIDE: Readonly<Record<number, Outside>> = {};
 const NO_NOTES: readonly string[] = [];
@@ -68,6 +73,7 @@ export default function ConversationFrames() {
   const hovered = useEditor((s) => s.hoveredConversation);
   const shown = useEditor((s) => s.conversationShown);
   const talking = useEditor((s) => s.talking);
+  const selected = useEditor((s) => s.selConversations);
   const steps = useEditor((s) => s.steps);
   const { gl, camera } = useThree();
   // (why Discard left a conversation's changes as they were, said on its card)
@@ -172,6 +178,8 @@ export default function ConversationFrames() {
     wanted.set(`${it.key}:track`, pointed === c.id || dragging.current?.id === c.id ? 1 : 0);
     wanted.set(`${it.key}:earlier`, shown > 0.5 ? 1 : 0);
     wanted.set(`${it.key}:latest`, shown < scrollMax(height, view) - 0.5 ? 1 : 0);
+    // (selected: its line in the colour of what is picked, eased as it comes and goes)
+    wanted.set(`${it.key}:selected`, selected.has(c.id) ? 1 : 0);
   }
   const scrollLevels = useEasedValues(wanted, DURATION.quick * 1000);
   const fields: { it: (typeof items)[number]; c: Conversation; rect: Rect; widthPx: number; running: boolean }[] = [];
@@ -187,6 +195,7 @@ export default function ConversationFrames() {
       ask,
       scroll: { track: scrollLevels.get(`${it.key}:track`) ?? 0, earlier: scrollLevels.get(`${it.key}:earlier`) ?? 0, latest: scrollLevels.get(`${it.key}:latest`) ?? 0, dot: newBelow(c.scroll, saw.current.get(c.id), height, view) },
       opacity: it.opacity,
+      selected: scrollLevels.get(`${it.key}:selected`) ?? 0,
     });
     nowOf.current.set(c.id, { height, view, trackPx: drawn.trackPx, shown, top: drawn.rect?.y1 ?? 0 });
     parts.shapes.push(...drawn.shapes);
@@ -224,11 +233,13 @@ export default function ConversationFrames() {
   }, []);
 
   /** Where a pointer is on the page. */
-  const pageOf = (e: PointerEvent) => {
+  const pageOf = (e: { clientX: number; clientY: number }) => {
     const r = gl.domElement.getBoundingClientRect();
     const p = pageAt(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, camera as THREE.Camera);
     return { x: p.x, y: p.y };
   };
+  /** Where a point of the screen is on the page. */
+  const toWorld = (cx: number, cy: number) => pageOf({ clientX: cx, clientY: cy });
   /** A press followed till its button comes up: each move told where the pointer is on the page; at the end, whether it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost. */
   const follow = (start: PagePointer, move: (at: { x: number; y: number }) => void, end: (moved: boolean) => void, held?: CursorName) => {
     const from = start.screen;
@@ -278,7 +289,10 @@ export default function ConversationFrames() {
             } else if (part === "discard") {
               const said = discardedSaid(st.discardConversationChanges(c.id));
               setDiscarded((d) => ({ ...d, [c.id]: said }));
-            } else if (part === "earlier") scrollTo(c.id, earlierOf(at.height, at.view, at.shown));
+            }
+            // (the card itself: selected by it, and the selection moved by a drag from it - ./cardPress)
+            else if (part === "card") pressCard(store, toWorld, c.id, e.event as PointerEvent);
+            else if (part === "earlier") scrollTo(c.id, earlierOf(at.height, at.view, at.shown));
             else if (part === "latest") scrollTo(c.id, scrollMax(at.height, at.view));
             // (the track: a press off its thumb pages a screen, eased)
             else if (part === "track") {
@@ -334,10 +348,12 @@ export default function ConversationFrames() {
       <FrameTabs
         items={items}
         on={{
-          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, read in the column)
+          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, read in the column; with Ctrl
+          //  or Cmd, it added to the selection or taken out, and selected, the selection dragged with it - as a set's tab)
           tabDown: (key, e) => {
             const c = byKey(key);
             if (!c) return;
+            if (pressTab(store, toWorld, c.id, e.event as PointerEvent, () => store.getState().readConversation(c.id))) return;
             let last = e.page;
             const gesture = `${performance.now()}`;
             follow(

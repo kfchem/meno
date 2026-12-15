@@ -57,6 +57,7 @@ import { framesFitted } from "./workflow/fitFrames";
 import { heldSettled } from "./workflow/held";
 import type { RunWith } from "./workflow/run";
 import type { Conversation } from "./conversation/types";
+import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
 import { bendsLetGo, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
 
@@ -2177,6 +2178,11 @@ export type MarkPlaces = {
   cycles?: { id: number; x: number; y: number; r?: number; ccw?: true; branches?: CycleBranch[]; ends?: Record<string, number> }[];
   /** Shapes moved or carried round with the rest: where each now lies. */
   shapes?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
+  /**
+   * Conversations moved with the rest, by their cards: where each one's frame now lies - its card with it, what lies inside left
+   * where it is, as its tab drags it (conversation/selected).
+   */
+  conversations?: { id: number; x0: number; y0: number; x1: number; y1: number }[];
   /** Charges and R, S, E and Z put by hand, turned with the rest: where each now stands from what it is of (`withMarksAt`). */
   markAts?: MarksAt;
   /**
@@ -2250,6 +2256,11 @@ export function placeMarks(doc: WorkspaceDocument, places?: MarkPlaces): Workspa
       }),
     };
     return placeMarks(placed, { ...places, pictures: [] });
+  }
+  if (places?.conversations?.length) {
+    // (each frame put as its tab's drag puts it: conversation/ops `updateConversation`)
+    const placed = places.conversations.reduce((d, c) => updateConversation(d, c.id, { frame: { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 } }), doc);
+    return placeMarks(placed, { ...places, conversations: [] });
   }
   if (places?.sets?.length || places?.steps?.length) {
     const setAt = new Map((places.sets ?? []).map((b) => [b.id, b]));

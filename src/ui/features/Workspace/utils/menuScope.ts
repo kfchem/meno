@@ -46,11 +46,12 @@ const NAMES = {
   slide: ["slide", "slides"],
   set: ["set", "sets"],
   step: ["step", "steps"],
+  conversation: ["conversation", "conversations"],
 } as const;
 export type ScopedKind = keyof typeof NAMES;
 
 type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
-  Partial<Pick<EditorState, "captions">>;
+  Partial<Pick<EditorState, "captions" | "selConversations">>;
 
 /** How many of each kind are selected, in the order a first line says them. */
 function counts(st: Held): [ScopedKind, number][] {
@@ -70,6 +71,7 @@ function counts(st: Held): [ScopedKind, number][] {
     ["slide", st.selSlides.size],
     ["set", st.selFlow.sets.size],
     ["step", st.selFlow.steps.size],
+    ["conversation", st.selConversations?.size ?? 0],
   ];
   return all.filter(([, n]) => n > 0);
 }

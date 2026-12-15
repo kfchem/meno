@@ -82,7 +82,10 @@ The same holds for the exchange as it is saved and opened again.
   - Put a thing inside to let the conversation see it; move it out to
     stop that.
   - The frame moved moves its card and leaves what lay inside where it is.
-    What lies inside changes with it, as a set's members do.
+    What lies inside changes with it, as a set's members do. It is moved
+    the same way whichever way the person moves it - its tab dragged, or
+    its card selected and moved with the rest of the selection by a drag
+    or by the arrow keys (*Selected and moved with the rest*, below).
   - **The frame always holds its card's room**, and that room is never
     scope: a thing whose middle lies on the card is not seen, whatever
     its kind, and what the conversation puts down goes to the left of the
@@ -104,6 +107,17 @@ The same holds for the exchange as it is saved and opened again.
   and Meno holds it to - *Stays on this computer* for Meno's scripted
   test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
   out of it, or a computer.
+- **Selected by its card, as the page's other things are**: a click on
+  its card selects it alone; Ctrl
+  (⌘ on a Mac) and a click on its card or its tab adds it to the
+  selection or takes it out; a box or a lasso round its card's middle,
+  and Select All, take it; Esc or a click on empty space lets it go.
+  Selected, its card's line is in the colour of what is picked, eased in
+  and out. It then moves with the rest of the selection, by a drag or by
+  the arrow keys, and Delete takes it with the rest (*Selected and moved
+  with the rest*, below). What is typed in its card keeps its own keys,
+  the arrows among them. A conversation of the whole page has no card,
+  and is never selected.
 - **Its tab or its line, right-clicked, gives its own menu**, its first
   line *This conversation*: *Read*, which reads it in the column as a click
   on its tab does, and *Delete conversation*, which takes it away with what
@@ -451,6 +465,43 @@ The scope is worked out anew from the page as it is, each time a tool
 asks. A thing moved in is seen by the next call; one moved out is not. The
 frame moved alone changes what lies inside it, as a set's does, and moves
 nothing on the page.
+
+### Selected and moved with the rest
+
+A conversation is selected by its card (`conversation/selected`,
+`conversation/cardPress`; the store's `selConversations`), as a step is by
+its card:
+
+- a click on the card selects it alone - on one already selected with
+  more, the selection stays as it is; Ctrl (⌘) and a click on the card or
+  on its tab adds it or takes it out; a box or a lasso takes it where its
+  card's middle lies inside (`conversationsIn`); Select All takes every
+  one with a card. A conversation of the whole page has no card and is
+  never selected, and one taken away lets go of its selection.
+- a drag from the card moves the selection, it selected alone first where
+  it was not; a press on its tab, it selected, drags the selection too -
+  a click still reads it in the column - and, not selected, drags its
+  frame alone as before.
+- the arrow keys move it with the rest (docs/EDITOR-2D.md, *Moving by the
+  arrow keys*): one mover (`selectionMover`) carries its frame for both.
+
+Moved with the selection it is moved exactly as a drag of its tab moves
+it, and so what it sees changes exactly as it does then, never more: its
+frame with its card (conversation/ops `updateConversation`), what lay
+inside left where it is; and as the move ends - the pointer let go, or the
+last arrow - the frames are settled from the page as it was when the move
+began (store `settleFrames`, `framesSettled`): what its card has come to
+cover is eased off the card to its left, inside what it sees, as after the
+tab's drag (*A thing let go with its middle on the card is eased off it*,
+above). The move and the settle are one step of undo. A thing moved in
+with it, selected, is moved in by the person.
+
+Delete takes the conversations selected with the rest, in the same step,
+but not one whose turn is running: it stays, and stays selected, as its
+own Delete is refused then. Cut, copy, a copy dragged and paste never
+carry a conversation: a paste lets the selected card go, what is pasted
+alone selected. Turning the selection round and turning it over leave a
+card where it is, as they leave a step's card.
 
 A text without a sheet of its own lies nowhere on the page, and is never
 seen. That covers a step's log and a calculation's output shown from a
