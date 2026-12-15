@@ -9,7 +9,7 @@ import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
 import Fold from "./Fold";
-import OutsideRow, { WholePageSwitch } from "./OutsideRow";
+import OutsideRow, { Eased, WholePageSwitch } from "./OutsideRow";
 import { JOINED_HERE, sentHead, useOutsideOf } from "./outside";
 import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
@@ -77,7 +77,10 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   const connection = connectionFor(c);
   const running = !!talking?.running;
   // (a session outside Meno joined here: the field is off, the session's calls being what is answered here)
-  const joined = useOutsideOf(useEditorStore(), c.id).kind === "joined";
+  const outside = useOutsideOf(useEditorStore(), c.id).kind;
+  const joined = outside === "joined";
+  // (no model plugin said only where a model is in play: never while a code waits or a session is joined, nothing going to a model then)
+  const noModelSaid = !connection && outside !== "joined" && outside !== "waiting";
   const end = useRef<HTMLDivElement>(null);
   // (the last thing said kept in view as more is said - and as the bar for its changes comes or goes, which takes room from the exchange: eased there)
   const changed = !!talking?.changed;
@@ -96,10 +99,21 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   return (
     <div className="absolute inset-0 flex flex-col bg-white">
       <div className="px-4 py-3 border-b border-gh-line flex flex-col gap-2 text-xs">
-        <div className={clsx(connection ? "text-gh-gray" : "text-accel-accent", "flex items-start gap-1.5")}>
-          {!connection && <ExclamationTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />}
-          <span>{connection ? `Talks through ${connection.id}, ${connection.to === "this computer" ? "on this computer" : `sending to ${connection.to}`}.` : NO_CONNECTION}</span>
-        </div>
+        {connection ? (
+          <div className="text-gh-gray flex items-start gap-1.5">
+            <span>{`Talks through ${connection.id}, ${connection.to === "this computer" ? "on this computer" : `sending to ${connection.to}`}.`}</span>
+          </div>
+        ) : (
+          // (its own room below it, taken back from the column's gap: none left where it is shut)
+          <div className="-mb-2">
+            <Eased open={noModelSaid}>
+              <div className="text-accel-accent flex items-start gap-1.5 pb-2">
+                <ExclamationTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />
+                <span>{NO_CONNECTION}</span>
+              </div>
+            </Eased>
+          </div>
+        )}
         <label className="flex items-center gap-3">
           <span className="flex-1 text-gh-black">May read what lies inside its frame</span>
           <Switch on={c.rights.read} label="May read" onChange={(on) => update(c.id, { rights: { read: on } })} />

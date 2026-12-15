@@ -11,6 +11,7 @@ import OutsideRow, { WholePageSwitch } from "./OutsideRow";
 import ConversationBody from "./ConversationBody";
 import { OutsideRows } from "../../SettingsPanel/ConversationSettings";
 import { scriptedBackend } from "./scriptedBackend";
+import { NO_CONNECTION } from "./turn";
 import { GIVES, JOINED_HERE, LAST_SAID, registerOutside, setOutsideBackend, useOutside, type Outside } from "./outside";
 import { setTabsListed } from "../../../../lib/doc/savers";
 import type { Conversation } from "./types";
@@ -107,6 +108,14 @@ describe("the column while joined", () => {
     expect(h).toContain("2 calls from a session outside Meno");
     const free = await html(null, (x) => <ConversationBody conversation={x} />);
     expect(free).not.toContain(JOINED_HERE);
+  });
+
+  it("says no model plugin is added only where no code waits and no session is joined", async () => {
+    const said = NO_CONNECTION.replace(/,/g, "");
+    const text = (h: string) => h.replace(/<[^>]+>/g, "").replace(/,/g, "");
+    expect(text(await html(null, (x) => <ConversationBody conversation={x} />))).toContain(said);
+    expect(text(await html(joined(), (x) => <ConversationBody conversation={x} />))).not.toContain(said);
+    expect(text(await html({ kind: "waiting", code: "K7Q2-M9XD", until: 0, scope: "frame" }, (x) => <ConversationBody conversation={x} />))).not.toContain(said);
   });
 });
 
