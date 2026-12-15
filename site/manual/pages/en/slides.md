@@ -46,6 +46,8 @@ A structure's name or number goes under it with *Add text*, on the right-click m
 
 A catalytic cycle, *Catalytic cycle* under *Scheme*, is a ring of arrows with words on it. Right-click its line for *Arrow coming in* and *Arrow going out* - type their words at once - *Turn clockwise* or *Turn anticlockwise*, and *Arrows*, how far its arrows stop short of the words on it, from *Close* to *Well apart*.
 
+Click its line to choose the cycle, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) its line to add it to what is chosen or take it out. A box or a lasso chooses it when its whole circle is inside. Option-drag (Ctrl-drag on Windows) from its line to drag a copy of it with what is on it. With the pointer on its line, Delete deletes it; what was on it, and the words of its arrows, stay where they are.
+
 ## Shapes and writing by hand {#shapes}
 
 *Marks on the page*, in what a double-click on empty space offers, opens a row of *Rectangle*, *Ellipse*, *Line* and *Pen*. Press a shape and drag, or click it, lead it with the button up, and click. Shift makes a square or a circle, or keeps a line to steps of 15°.

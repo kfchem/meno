@@ -638,6 +638,7 @@ under the table):
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or a box or a lasso round it | the same |
 | A conversation, by its card (one of the whole page has none, and is not selected): a click on the card selects it alone, and a drag from the card moves the selection, it selected alone first where it was not; Ctrl/⌘ and a click on the card or its tab adds it or takes it out; a box or a lasso takes it by its card's middle. Selected, its card's line is in the colour of what is picked, eased in and out; its tab, pressed, drags the selection | a click on its card | the same |
+| A catalytic cycle, by its line: a click on its line selects it alone, and holding still on it a moment takes hold of it alone; selected, a drag from its line moves the selection; Ctrl/⌘ and a click on its line adds it or takes it out; a box or a lasso takes it when its whole circle is inside, its arrows coming in and going out not counted (*Catalytic cycles*) | a click on its line | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
 
@@ -3316,6 +3317,21 @@ All hover-based, as above.
     it, what is on it moved out or in with the line and the words at its
     arrows' ends going with their arrows, as clear of them as before -
     each one undo step.
+  - **With the rest of a selection** (the maintainer, 2026-12-15), as any
+    other thing on the page: Ctrl/⌘ and a click on its line adds it to the
+    selection or takes it out, what else is selected kept; a box or a
+    lasso takes it when its whole circle is inside - a box round its
+    middle alone, or one its line crosses, does not; its arrows coming in
+    and going out are not counted - as an arrow is taken only standing
+    wholly in one (`cyclesIn`, `utils/selection`). A press on its line is
+    its own, never the start of a box. Option+drag (Ctrl+drag on Windows)
+    from its line drags a copy, as from anything (*Selecting*): of it, the
+    structures and words on it and the words of its arrows, where it is
+    not selected; of the selection, where it is. The copy is carried with
+    its own copies of what is on it, never the originals under it. Delete
+    with the pointer on its line and nothing selected removes it, as Delete
+    over any other thing: what lay on it stays where it is, the words of
+    its arrows as free text; one undo brings it back with them.
   - **How far its arrows stop short** (the maintainer, 2026-10-16): half
     a bond, or what its menu sets for the cycle - a quarter, half, three
     quarters or a whole bond. Selected, each end of its arrows shows a
