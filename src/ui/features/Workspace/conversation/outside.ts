@@ -629,6 +629,20 @@ export function pairsNow(tabs: Record<string, Record<number, Outside>>): { tab: 
   );
 }
 
+/**
+ * The rows a list shows as its items come and go, each by its key, in the order first seen: an item gone stays, shut (`open` false),
+ * so that it eases away rather than vanishing, and opens again where it comes back. `held` is the list's own, kept between renders.
+ */
+export function heldAlong<T>(held: Map<string, T>, items: readonly T[], key: (t: T) => string): { key: string; item: T; open: boolean }[] {
+  const now = new Set<string>();
+  for (const t of items) {
+    const k = key(t);
+    now.add(k);
+    held.set(k, t);
+  }
+  return [...held].map(([k, item]) => ({ key: k, item, open: now.has(k) }));
+}
+
 /** *End* from Settings: the pair of conversation `conversation` in tab `tab`. */
 export function endPairIn(tab: string, conversation: number): void {
   const ws = workspaces.get(tab);

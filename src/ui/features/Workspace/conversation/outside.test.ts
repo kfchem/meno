@@ -27,6 +27,7 @@ import {
   copiedLine,
   endPairIn,
   endSession,
+  heldAlong,
   joinedLine,
   joinedSaid,
   joinSession,
@@ -613,6 +614,15 @@ describe("words", () => {
     expect(outsideTip({ kind: "waiting", code: "K", until: 0, scope: "frame" })).toEqual(["Waiting for a session to join"]);
     expect(outsideTip(j)).toEqual(["Example Client · meno · since 21:03 · K7Q2-M9XD", "Works inside this frame."]);
     expect(outsideTip({ kind: "none" })).toEqual([]);
+  });
+
+  it("a list's row gone stays, shut, to ease away, and opens again where it comes back", () => {
+    const held = new Map<string, { k: string }>();
+    const rows = (...ks: string[]) => heldAlong(held, ks.map((k) => ({ k })), (x) => x.k).map((r) => `${r.key}${r.open ? "+" : "-"}`);
+    expect(rows("a", "b")).toEqual(["a+", "b+"]);
+    expect(rows("a")).toEqual(["a+", "b-"]);
+    expect(rows()).toEqual(["a-", "b-"]);
+    expect(rows("b", "c")).toEqual(["a-", "b+", "c+"]);
   });
 
   it("Settings' End ends that pair alone", async () => {

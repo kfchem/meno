@@ -10,7 +10,8 @@ import type { Conversation } from "./types";
 const BUTTON = "h-7 px-2.5 rounded-md border border-gh-line text-xs text-gh-black hover:bg-gh-base disabled:opacity-50";
 
 /** What is below a row, growing in and then fading in as it opens - fading out and then shrinking as it shuts - what it held kept till it has shut. */
-function Eased({ open, children }: { open: boolean; children: ReactNode }) {
+/** What opens and shuts eased in place, keeping what it showed while it shuts. */
+export function Eased({ open, children }: { open: boolean; children: ReactNode }) {
   const { grown, shown } = useOpening(open);
   const held = useRef<ReactNode>(null);
   if (open) held.current = children;

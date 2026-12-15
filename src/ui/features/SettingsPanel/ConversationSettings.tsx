@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import RoleChoices from "./RoleChoices";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useReaders } from "../../../lib/calc/workers";
@@ -7,7 +7,8 @@ import type { PythonPlugin } from "../../../lib/calc/catalog";
 import { ensurePyEnv } from "../../../lib/pyEnv";
 import { writeClipboard } from "../../../lib/clipboard";
 import { tabLabel } from "../../../lib/doc/savers";
-import { commandLine, endPairIn, entranceCommand, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
+import { commandLine, endPairIn, entranceCommand, heldAlong, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
+import { Eased } from "../Workspace/conversation/OutsideRow";
 
 const BUTTON = "h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base disabled:opacity-50";
 
@@ -37,6 +38,8 @@ export default function ConversationSettings() {
 export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
   const tabs = useOutside((s) => s.tabs);
   const pairs = pairsNow(tabs);
+  // (a session ended eases out of the list, and the list itself once none is left)
+  const rows = heldAlong(useRef(new Map<string, (typeof pairs)[number]>()).current, pairs, (p) => `${p.tab}:${p.conversation}`);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const copy = async () => {
@@ -64,25 +67,27 @@ export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
           </button>
         </div>
         {problem && <p className="text-accel-accent">{problem}</p>}
-        {pairs.length > 0 && (
+        <Eased open={pairs.length > 0}>
           <div className="flex flex-col gap-1.5">
             <h4 className="text-xs text-gh-black">Sessions joined now</h4>
-            {pairs.map(({ tab, conversation, s }) => (
-              <div key={`${tab}:${conversation}`} className="flex items-center gap-3 text-xs meno-fade-in">
-                <span className="flex-1 min-w-0 flex flex-col">
-                  <span className="text-gh-black truncate">{tabLabel(tab) ?? "A workspace"}</span>
-                  <span className="text-gh-black truncate" title={s.folder || undefined}>
-                    {joinedLine(s)}
+            {rows.map(({ key, item: { tab, conversation, s }, open }) => (
+              <Eased key={key} open={open}>
+                <div className="flex items-center gap-3 text-xs meno-fade-in">
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="text-gh-black truncate">{tabLabel(tab) ?? "A workspace"}</span>
+                    <span className="text-gh-black truncate" title={s.folder || undefined}>
+                      {joinedLine(s)}
+                    </span>
+                    <span className={s.scope === "page" ? "text-accel-accent" : "text-gh-gray"}>{SCOPE_LINE[s.scope]}</span>
                   </span>
-                  <span className={s.scope === "page" ? "text-accel-accent" : "text-gh-gray"}>{SCOPE_LINE[s.scope]}</span>
-                </span>
-                <button type="button" className={BUTTON} onClick={() => endPairIn(tab, conversation)}>
-                  End
-                </button>
-              </div>
+                  <button type="button" className={BUTTON} disabled={!open} onClick={() => endPairIn(tab, conversation)}>
+                    End
+                  </button>
+                </div>
+              </Eased>
             ))}
           </div>
-        )}
+        </Eased>
       </div>
     </section>
   );
