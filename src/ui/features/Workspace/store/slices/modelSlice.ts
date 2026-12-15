@@ -23,6 +23,7 @@ import { newBondFrom } from "../../utils/geometry";
 import { bondLengthFrom } from "../../utils/magnified";
 import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
+import { removeConversations } from "../../conversation/ops";
 import { depthStored, recognisedDepthOf } from "../../chem/depthHeld";
 import { renumbering } from "../../chem/atomMap";
 import { crossingsApart, whileMoving } from "../../chem/crossings";
@@ -156,7 +157,7 @@ const haworthPuts = new WeakMap<Model, HaworthPut>();
 const CHAIR_TURN_REACH = 2;
 
 /** Nothing selected but what a call names: the page's selection of every other kind left out of what it carries. */
-const NOTHING_ELSE_SELECTED = { selArrows: new Set<number>(), selPluses: new Set<number>(), selCaptions: new Set<number>(), selPictures: new Set<number>(), selTexts: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), sel3d: new Set<number>() };
+const NOTHING_ELSE_SELECTED = { selArrows: new Set<number>(), selPluses: new Set<number>(), selCaptions: new Set<number>(), selPictures: new Set<number>(), selTexts: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), sel3d: new Set<number>() };
 
 /** Each move or turn made by a call, not a gesture of the pointer: a step of its own. */
 let drawnMoves = 0;
@@ -399,8 +400,8 @@ export const createModelSlice = (
   },
 
   deleteSelection: () => {
-    const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, steps } = get();
-    if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size) return;
+    const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, selConversations, steps, talking } = get();
+    if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size && !selConversations.size) return;
     // the arrows and pluses among it go with it, as with a cut, and those
     // selected for themselves - but not the words over an arrow, unless
     // they are in it themselves: they stay where they stand, over none
@@ -412,7 +413,10 @@ export const createModelSlice = (
     const held = [...selFlow.sets].filter((id) => holdsOwn(get().sets.find((b) => b.id === id)));
     const idle = [...selFlow.steps].filter((id) => !steps.find((s) => s.id === id)?.running);
     const gone = steps.filter((s) => idle.includes(s.id));
+    // (the conversations selected by their cards, as a card's Delete takes one - but not one whose turn runs: kept, as its Delete is refused)
+    const quiet = [...selConversations].filter((id) => !talking[id]?.running);
     const deleted = doc.edit("delete selection", (d) =>
+      removeConversations(
       removeParts(
         ops.removeCycles(
         ops.removeInks(
@@ -436,6 +440,8 @@ export const createModelSlice = (
         // (but a set that holds its molecules itself, on no page: asked about first, after the rest)
         [...selFlow.sets].filter((id) => !held.includes(id)),
         idle,
+      ),
+      quiet,
       ),
     );
     // (those asked about: the selection's sets that hold their molecules themselves - so a selection of nothing else asks, not nothing)
@@ -1046,6 +1052,8 @@ export const createModelSlice = (
       // (the words pasted selected too: alone, they are all that is)
       selCaptions: new Set(words.map((_, i) => startCaption + i)),
       selFlow: { sets: new Set(pastedFlow.sets), steps: new Set(pastedFlow.steps) },
+      // (no conversation is pasted: one selected lets go, what is pasted alone selected - a copy dragged carries the copy, not the card)
+      selConversations: new Set<number>(),
       chosen3d: null,
       turns3d,
       frames3d,

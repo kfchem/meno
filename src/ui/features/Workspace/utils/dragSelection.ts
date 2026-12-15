@@ -26,7 +26,7 @@ type Pt = { x: number; y: number };
 export const selectionMoving = { active: false, apart: false };
 
 /** What is selected, every kind of it: to be put back as it was, should a copy dragged be let go of. */
-const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles"] as const;
+const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles", "selConversations"] as const;
 export type Selection = Pick<EditorState, (typeof SELECTION)[number]>;
 export const selectionOf = (st: EditorState): Selection => Object.fromEntries(SELECTION.map((k) => [k, st[k]])) as Selection;
 
@@ -275,8 +275,9 @@ type Mover = ReturnType<typeof selectionMover>;
  * What a move of the selection carries, taken as the move begins - the atoms
  * selected (a bond's two with it), the arrows, "+" signs and words among them,
  * the molecules in 3D, pictures, texts' sheets, PDFs, slides, shapes, writing
- * by hand, catalytic cycles with what lies on them and a workflow's sets with
- * what they hold, and steps - and how it is put: `to` puts all of it (dx, dy)
+ * by hand, catalytic cycles with what lies on them, a workflow's sets with
+ * what they hold, and steps, and conversations by their cards (their frames,
+ * not what lies inside) - and how it is put: `to` puts all of it (dx, dy)
  * from where it was then, each put an edit of the one undo step `gesture`
  * names; `ontoCycle` puts one structure alone, or words alone, let go near a
  * catalytic cycle's line, on it; `settle` ends it (`settleMove`). A drag
@@ -316,6 +317,8 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
   const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
+  // (conversations selected by their cards: each frame with its card, what lies inside left where it is - as its tab drags it)
+  const conversations = st.conversations.filter((c) => st.selConversations.has(c.id) && !c.wholePage);
   /** All of it put (`dx`, `dy`) from where it was as the move began: an edit of the move's one step. */
   const to = (dx: number, dy: number) => {
     const by = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: p.x + dx, y: p.y + dy });
@@ -334,6 +337,7 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
       shapes: shapes.map((s) => shapePlace(s, { x: dx, y: dy })),
       inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),
       cycles: cycles.map((c) => ({ id: c.id, x: c.x + dx, y: c.y + dy })),
+      conversations: conversations.map((c) => ({ id: c.id, x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy })),
     });
   };
   /**

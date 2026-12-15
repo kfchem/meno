@@ -50,6 +50,7 @@ function selectingScope(state: EditorState, scope: Scope): { state: EditorState;
       selShapes: none,
       selInks: none,
       selCycles: none,
+      selConversations: none,
       selFlow: { sets: none, steps: none },
       hovered: { atomId: null, bondId: null },
       hovered3d: null,

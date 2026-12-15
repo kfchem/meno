@@ -27,6 +27,7 @@ const NONE = {
   selPluses: () => new Set<number>(),
   selInks: () => new Set<number>(),
   selCycles: () => new Set<number>(),
+  selConversations: () => new Set<number>(),
 } as const;
 type Other = keyof typeof NONE;
 const OTHERS = Object.keys(NONE) as Other[];

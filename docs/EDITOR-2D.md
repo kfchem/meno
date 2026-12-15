@@ -570,6 +570,7 @@ which looks like no other part of Meno and was not shown in every view).
 | Writing by hand | colour, cut, copy; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, export |
 | A conversation's tab or frame line - "This conversation" | read (in the column, as a click on its tab does); Delete (not while it talks) | |
+| Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
 | An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
 | A catalytic cycle | colour, cut, copy; Delete | an arrow coming in or going out where it was right-clicked, remove the arrow there (on one), turn clockwise or anticlockwise, arrows - how far they stop short of what is on it: close, a little apart, apart or well apart (one row), reset this arrow's gap (on one set by hand), reset all arrow gaps (where any is) |
@@ -636,6 +637,7 @@ under the table):
 | A box: what it holds - Esc during the drag lets it go, nothing selected by it and what was selected before kept | a long press on empty space, then a drag; or Ctrl+drag at once | a long press on empty space, then a drag; or ⌘+drag at once |
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or a box or a lasso round it | the same |
+| A conversation, by its card (one of the whole page has none, and is not selected): a click on the card selects it alone, and a drag from the card moves the selection, it selected alone first where it was not; Ctrl/⌘ and a click on the card or its tab adds it or takes it out; a box or a lasso takes it by its card's middle. Selected, its card's line is in the colour of what is picked, eased in and out; its tab, pressed, drags the selection | a click on its card | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
 
@@ -675,8 +677,20 @@ move whatever is selected on the page as a drag of it by that step would:
 one mover, `selectionMover` in `utils/dragSelection`, carries the same things
 for both - atoms and the atoms of a bond selected alone, arrows, pluses and
 words with what they belong to, pictures, text sheets, PDFs, slides, shapes,
-ink, molecules in 3D, workflow steps and sets, catalytic cycles - so a frame
-and what it holds move as a drag moves them. Atoms chosen inside a 3D view
+ink, molecules in 3D, workflow steps and sets, catalytic cycles, and
+conversations by their cards - so a frame and what it holds move as a drag
+moves them. A conversation moves as a drag of its tab moves it: its frame
+with its card, what lies inside left where it is (docs/CONVERSATIONS.md,
+*Selected and moved with the rest*). As the move ends (the last arrow let
+go) the frames are settled as on the release of a drag, whatever was moved
+(store `settleFrames`, from the page as the move began, in the move's undo
+step): a set's frame fitted to what it holds and pushing the sets it grew
+over clear, what was moved across a frame's edge eased out of it, and what
+was moved onto a conversation's card, or a card moved over, eased off the
+card to its left. The settle is made once the last step has been drawn, so
+that what it moves goes over to its place as after a drag; another key, a
+press of the pointer, leaving the window or a fresh press of an arrow makes
+it at once, first. Atoms chosen inside a 3D view
 move that view whole on the page, as if it were selected; its 3D coordinates
 never change by the keys. A press moves 1 pixel of the
 screen, Shift held 10, turned into page units at the zoom of the moment. The
