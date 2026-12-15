@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { atomGlyphsOf, atomNumbersOf, glyphCode, glyphsWidth, PRIME_WIDTH, SUP_SIZE, numberHeight, numberPlaces, numbersLeftOut, NUMBER_HEIGHT, NUMBER_LEAST_PX, ballNumberUniforms, placesViewKey } from "./atomNumbers";
+import { atomGlyphsOf, atomNumberSaid, atomNumbersOf, atomsNamed, glyphCode, glyphsWidth, PRIME_WIDTH, SUP_SIZE, numberHeight, numberPlaces, numbersLeftOut, NUMBER_HEIGHT, NUMBER_LEAST_PX, ballNumberUniforms, placesViewKey } from "./atomNumbers";
 
 describe("atom numbers", () => {
   it("are each atom's place, counted from 1, or its atom-map number where it has one", () => {
@@ -145,5 +145,77 @@ describe("where the numbers go, as the page zooms and pans", () => {
     expect(placesViewKey(view(1, 0, 0, -5, turned))).not.toBe(key);
     // (a mirror image is not the molecule turned)
     expect(placesViewKey(new THREE.Matrix4().makeScale(1, 1, -1).multiply(view(1, 0, 0, -5)))).not.toBe(key);
+  });
+});
+
+describe("an atom named in words by the number its ball shows (the card of an atom pointed at in 3D)", () => {
+  type Shown = { kind: "order" | "map" };
+  const atom = (el: string, map?: number) => ({ el, x: 0, y: 0, z: 0, ...(map ? { map } : {}) });
+  // (iodoethane as the map of cyclohexanol + iodoethane -> the ethyl ether + HI numbers it: cyclohexanol's 7 heavy atoms 1 to 7,
+  //  then iodoethane's CH3 8, CH2 9 and I 10; the hydrogens after the heavy atoms of both, cyclohexanol's 11 to 22, its own 23 to 27)
+  const iodoethane = (atomNumbers?: Shown) => ({
+    atoms: [atom("C", 8), atom("C", 9), atom("I", 10), ...[23, 24, 25, 26, 27].map((k) => atom("H", k))],
+    ...(atomNumbers ? { atomNumbers } : {}),
+  });
+  const cyclohexanol = {
+    atoms: [...[1, 2, 3, 4, 5, 6].map((k) => atom("C", k)), atom("O", 7), ...Array.from({ length: 12 }, (_, k) => atom("H", 11 + k))],
+    atomNumbers: { kind: "map" as const },
+  };
+
+  it("says iodoethane's CH2 is C 9 - its ball's number - and 2 in a file of the molecule alone; cyclohexanol's heavy atoms by their numbers alone", () => {
+    expect(atomsNamed(iodoethane({ kind: "map" }), [1])).toEqual({ title: [{ text: "C 9" }], note: "2 in a file of this molecule alone" });
+    expect(atomsNamed(iodoethane({ kind: "map" }), [2])).toEqual({ title: [{ text: "I 10" }], note: "3 in a file of this molecule alone" });
+    for (let i = 0; i < 7; i++) expect(atomsNamed(cyclohexanol, [i]).note, `atom ${i + 1}`).toBeNull();
+    expect(atomsNamed(cyclohexanol, [6]).title).toEqual([{ text: "O 7" }]);
+    // (its hydrogens, numbered after both reactants' heavy atoms: the place said beside)
+    expect(atomsNamed(cyclohexanol, [7])).toEqual({ title: [{ text: "H 11" }], note: "8 in a file of this molecule alone" });
+    // (a bond by its two atoms: "C 9-C 8", the places both)
+    expect(atomsNamed(iodoethane({ kind: "map" }), [1, 0])).toEqual({ title: [{ text: "C 9" }, { text: "\u2013C 8" }], note: "2\u20131 in a file of this molecule alone" });
+  });
+
+  it("says the place where the molecule shows its atom order, or shows no numbers - as Show atom numbers would show them - with no line", () => {
+    expect(atomsNamed(iodoethane({ kind: "order" }), [1])).toEqual({ title: [{ text: "C 2" }], note: null });
+    expect(atomsNamed(iodoethane(), [1])).toEqual({ title: [{ text: "C 2" }], note: null });
+    expect(atomsNamed(iodoethane(), [1, 0])).toEqual({ title: [{ text: "C 2" }, { text: "\u2013C 1" }], note: null });
+  });
+
+  it("says no number of an atom a partial map leaves out, only its place; a locant as the ball shows it; the numbers of the frame shown", () => {
+    const partial = { atoms: [atom("C", 1), atom("C"), atom("O", 3)], atomNumbers: { kind: "map" as const } };
+    expect(atomsNamed(partial, [1])).toEqual({ title: [{ text: "C" }], note: "2 in a file of this molecule alone" });
+    expect(atomNumberSaid(partial, 1)).toEqual({ number: null, place: 2 });
+    // (renumbered: 1 shown as 4a, 2 as 3a with a superscript 1 - as the balls write them)
+    const locants = { ...partial, atoms: [atom("C", 1), atom("C", 2), atom("O", 3)], mapTexts: [[1, { base: "4a" }], [2, { base: "3a", sup: "1" }]] as [number, { base: string; sup?: string }][] };
+    expect(atomsNamed(locants, [0])).toEqual({ title: [{ text: "C 4a" }], note: "1 in a file of this molecule alone" });
+    expect(atomsNamed(locants, [1])).toEqual({ title: [{ text: "C 3a", sup: "1" }], note: "2 in a file of this molecule alone" });
+    expect(atomsNamed(locants, [2]).note).toBeNull();
+    // (a text the ball cannot write - a letter it has no glyph for - said as the number it writes instead)
+    expect(atomNumberSaid({ ...locants, mapTexts: [[1, { base: "4z" }]] }, 0)).toEqual({ number: { base: "1" }, place: null });
+    // (a conformer whose two hydrogens stand in each other's places: each named by the number it shows in that frame)
+    const methyl = { atoms: [atom("C", 1), atom("H", 2), atom("H", 3)], atomNumbers: { kind: "map" as const }, mapFrames: [[1, 3, 2]] };
+    expect(atomsNamed(methyl, [1], 0)).toEqual({ title: [{ text: "H 2" }], note: null });
+    expect(atomsNamed(methyl, [1], 1)).toEqual({ title: [{ text: "H 3" }], note: "2 in a file of this molecule alone" });
+  });
+
+  it("is the number on the ball, atom by atom, of either kind, in every frame", () => {
+    /** What a ball is drawn with for a number said so (`glyphCode`): a bare number its digits, a locant its letters. */
+    const drawnAs = (t: { base: string; sup?: string }) => (/^[0-9]+$/.test(t.base) && !t.sup ? glyphCode(Number(t.base)) : glyphCode(1, t));
+    const molecules = [
+      iodoethane({ kind: "map" }),
+      iodoethane({ kind: "order" }),
+      cyclohexanol,
+      { atoms: [atom("C", 1), atom("C"), atom("O", 3)], atomNumbers: { kind: "map" as const }, mapFrames: [[3, 0, 1]], mapTexts: [[1, { base: "4a" }]] as [number, { base: string }][] },
+    ];
+    let named = 0;
+    for (const m of molecules) {
+      for (const frame of [0, 1]) {
+        const balls = atomGlyphsOf(m, m.atomNumbers?.kind ?? "order", frame);
+        m.atoms.forEach((_, i) => {
+          const said = atomNumberSaid(m, i, frame).number;
+          expect(said ? drawnAs(said) : 0, `atom ${i + 1}, frame ${frame}`).toBe(balls[i]);
+          named += said ? 1 : 0;
+        });
+      }
+    }
+    expect(named).toBe(2 * (8 + 8 + 19) + 2 + 2);
   });
 });

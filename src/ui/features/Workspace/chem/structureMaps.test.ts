@@ -9,7 +9,7 @@ import { signatureOf } from "../utils/drawnLink";
 import { atomNumbersOf } from "../utils/atomNumbers";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { readSDfile } from "../../../../lib/chem/ctfile";
-import { atomGlyphsOf, glyphCode, glyphsWidth } from "../utils/atomNumbers";
+import { atomGlyphsOf, atomsNamed, glyphCode, glyphsWidth } from "../utils/atomNumbers";
 import { beforeNumbers, exportRefusal, keptMap, mappedPairSdf, mapMarks, mapShows, mapStanding, numberingSaid, NUMBERING_ATOMS_BUDGET, renumbered, renumbering, renumberedTexts, unpairedSaid } from "./atomMap";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { conformerPairs, conformersSaid, MOST_PAIRS, numbers3d, pairedCounts, pairedSdf, readStructureMaps, sideMolecules, sideNumbers } from "./structureMaps";
@@ -346,6 +346,33 @@ describe("an atom map's numbers on a molecule's conformers", () => {
     // (a frame not numbered: said, of its side)
     const unresolved = { ...shown, molecules3d: shown.molecules3d!.map((x) => (x.id === 1 ? { ...x, mapFrames: [x.mapFrames![0], null] } : x)) };
     expect(conformersSaid(kept, unresolved.molecules3d!, unresolved.model)).toEqual(["Conformers: 3 × 1 = 3 pairs", "Not numbered: 1 of 3 conformers of Before"]);
+  });
+
+  it("names each atom of its molecules in words by the number on its ball, frame by frame - its place in a file beside where that differs", () => {
+    const { doc, kept } = page();
+    const [m1] = doc.molecules3d!;
+    const h1a = R_NAMES.indexOf("H1a");
+    const h1b = R_NAMES.indexOf("H1b");
+    const xyz = m1.atoms.flatMap((a) => [a.x, a.y, a.z]);
+    const swapped = [...xyz];
+    for (let d = 0; d < 3; d++) [swapped[3 * h1a + d], swapped[3 * h1b + d]] = [swapped[3 * h1b + d], swapped[3 * h1a + d]];
+    const withFrames = { ...doc, molecules3d: doc.molecules3d!.map((m) => (m.id === 1 ? { ...m, frames: [xyz, swapped] } : m)) };
+    const shown = ops.addStructureMaps(withFrames, [kept]).doc;
+    const before = shown.molecules3d!.find((x) => x.id === 1)!;
+    // (ethylene's C5, Before's eleventh atom, numbered 5 after butadiene's four: "C 5", and 11 in a file; butadiene's C1 is 1 both ways)
+    expect(atomsNamed(before, [R_NAMES.indexOf("C5")])).toEqual({ title: [{ text: "C 5" }], note: "11 in a file of this molecule alone" });
+    expect(atomsNamed(before, [0])).toEqual({ title: [{ text: "C 1" }], note: null });
+    // (C1's two hydrogens in each other's places in the third frame: each named there by the other's number)
+    const name = (i: number, frame: number) => atomsNamed(before, [i], frame).title[0].text;
+    expect([name(h1a, 2), name(h1b, 2)]).toEqual([name(h1b, 0), name(h1a, 0)]);
+    expect(name(h1a, 2)).not.toBe(name(h1a, 0));
+    // (every atom of both molecules, in every frame: the number in its name is its ball's)
+    for (const m of shown.molecules3d!) {
+      for (const frame of [0, 1, 2]) {
+        const balls = atomNumbersOf(m, "map", frame);
+        m.atoms.forEach((a, i) => expect(atomsNamed(m, [i], frame).title[0].text, `molecule ${m.id}, atom ${i + 1}, frame ${frame}`).toBe(`${a.el} ${balls[i]}`));
+      }
+    }
   });
 
   it("numbers the new conformers of a mapped structure's molecule as they come, in the same step - 3D structure made again", () => {

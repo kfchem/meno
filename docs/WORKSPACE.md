@@ -1322,7 +1322,9 @@ Stages 3a to 3c, built in #143 and checked on a Mac and on Windows on
 - **Seen by pointing.** The chip says what the calculation was, its energy
   and the results ranked for it; its text pointed at, the molecule's and
   the frame's results stand above it. An atom or a bond pointed at a moment
-  says its results on a card beside it. The molecule's menu opens each list
+  says its results on a card beside it, under its name: the atom's element
+  and the number its ball shows in the frame shown ("C 9"; a bond, "C 9–C 8";
+  *Atom numbers*, below). The molecule's menu opens each list
   under it: a row pointed at outlines its atoms, one chosen moves the
   molecule or shows its frame. A list opened with too little room below it
   glides the view until the molecule and the list are both seen. A chip
@@ -2334,6 +2336,15 @@ as R and S are, cannot be told from its neighbours'.
   showing numbers has both, the menu offers both on one row, *Numbers*,
   which says the one shown.
   More kinds go in one list (`ATOM_NUMBER_KINDS`, utils/atomNumbers).
+- **Said as shown.** The card of an atom pointed at names it by the number
+  its ball shows - of the kind shown, in the frame shown, as a locant where
+  the ball shows one (4a) - or, where the molecule shows none, by the number
+  *Show atom numbers* would show (its place). An atom a partial map leaves
+  out is named by its element alone. Where the atom's place in a file of
+  the molecule alone is another number - an atom-map number past the first
+  reactant's - a line under the name says it: "C 9", then "2 in a file of
+  this molecule alone". One function says it (`atomsNamed`,
+  utils/atomNumbers); nothing names an atom in 3D by its index alone.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they

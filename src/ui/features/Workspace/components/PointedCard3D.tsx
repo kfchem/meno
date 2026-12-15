@@ -1,5 +1,5 @@
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
-import { forwardRef, useState } from "react";
+import { forwardRef, Fragment, useState } from "react";
 import { EASED } from "../../../theme/motion";
 import { useOpening } from "../../../theme/opening";
 
@@ -93,13 +93,19 @@ export function ResultGroups({ groups, most }: { groups: CardGroups; most: strin
   );
 }
 
+/** A card's name, in runs: each its words and a superscript after them (an atom's IUPAC locant, 3a with a 1 over it). */
+export type CardTitle = readonly { text: string; sup?: string }[];
+
 /**
  * What a calculation found of an atom, or of a bond, said while it is
- * pointed at (lib/calc/results): its name - "C 3", "C 3–C 4" - and its
- * results under it, group by group. Placed beside it by its molecule
- * (Molecule3DView), which fades it in and out; the pointer goes through it.
+ * pointed at (lib/calc/results): its name - "C 3", "C 3–C 4", by the
+ * numbers its balls show (utils/atomNumbers `atomsNamed`) - with a line
+ * under it where an atom's place in a file of the molecule alone is
+ * another number, and its results under them, group by group. Placed
+ * beside it by its molecule (Molecule3DView), which fades it in and out;
+ * the pointer goes through it.
  */
-const PointedCard3D = forwardRef<HTMLDivElement, { title: string; groups: CardGroups }>(function PointedCard3D({ title, groups }, ref) {
+const PointedCard3D = forwardRef<HTMLDivElement, { title: CardTitle; note?: string | null; groups: CardGroups }>(function PointedCard3D({ title, note, groups }, ref) {
   return (
     <div
       ref={ref}
@@ -107,7 +113,15 @@ const PointedCard3D = forwardRef<HTMLDivElement, { title: string; groups: CardGr
       className="pointer-events-none select-none w-max max-w-[18rem] rounded-xl border border-gh-line bg-white/90 backdrop-blur shadow-sm px-2.5 py-1.5 text-[11px] leading-[16px] tabular-nums transition-opacity duration-150 ease-meno"
       style={{ opacity: 0 }}
     >
-      <div className="text-gh-black font-medium">{title}</div>
+      <div className="text-gh-black font-medium">
+        {title.map((r, k) => (
+          <Fragment key={k}>
+            {r.text}
+            {r.sup && <sup>{r.sup}</sup>}
+          </Fragment>
+        ))}
+      </div>
+      {note && <div className="text-gh-gray">{note}</div>}
       {/* (the card's most, 18rem, less its sides: px-2.5 and its border, the card being border-box) */}
       <ResultGroups groups={groups} most="16.625rem" />
     </div>

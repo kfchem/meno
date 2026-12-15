@@ -1169,7 +1169,8 @@ the kinds the plugins here or on offer online (their catalogue entries'
   and the frame's shown - above the frames chip, as its text is pointed at,
   its line saying the ranked ones (`Frames3D`); an atom's, or a bond's, on a
   card beside it once it has been pointed at a moment (`PointedCard3D`,
-  placed each frame by `Molecule3DView`); and each list from the
+  placed each frame by `Molecule3DView`; named by the numbers its balls
+  show, utils/atomNumbers `atomsNamed`); and each list from the
   molecule's menu, under it (`CalcList3D`; the view's `lists3d`, by
   molecule, with the row chosen and the row pointed at). Opened with too
   little room below it, a list asks for room, and the view glides - zooming

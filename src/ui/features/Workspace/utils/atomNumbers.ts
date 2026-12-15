@@ -79,6 +79,45 @@ export function atomGlyphsOf(m: Pick<Molecule3D, "atoms" | "mapFrames" | "mapTex
   return Float32Array.from(nums, (n) => glyphCode(n, texts?.get(n)));
 }
 
+/**
+ * An atom's number as its ball shows it, in the frame shown - of the kind its molecule shows, or the kind *Show atom numbers* would
+ * show it in (`numbersWith`): the number, or the IUPAC locant the ball shows for it (`mapTexts`: 4a, 3a with a superscript 1); none
+ * where that kind gives the atom none (an atom a partial map leaves out). And its place in a file of this molecule alone - where that
+ * is not what the ball shows. The one place an atom is named by number in words (the card of an atom pointed at in 3D).
+ */
+export function atomNumberSaid(
+  m: Pick<Molecule3D, "atoms" | "atomNumbers" | "mapFrames" | "mapTexts">,
+  i: number,
+  frame = 0,
+): { number: MapText | null; place: number | null } {
+  const kind = m.atomNumbers?.kind ?? "order";
+  const n = atomNumbersOf(m, kind, frame)[i] ?? 0;
+  if (!(n >= 1)) return { number: null, place: i + 1 };
+  const text = kind === "map" ? m.mapTexts?.find(([k]) => k === n)?.[1] : undefined;
+  // (as the ball writes it: a text it cannot write is written as the number - `glyphCode`)
+  const shown = text && glyphCode(n, text) !== glyphCode(n) ? text : { base: String(n) };
+  return { number: shown, place: shown.base === String(i + 1) && !shown.sup ? null : i + 1 };
+}
+
+/**
+ * The name of an atom pointed at in 3D, or of a bond by its two atoms - "C 9", "C 9–C 8" - each atom by its element and its
+ * number as its ball shows it (`atomNumberSaid`), a superscript apart; and, where an atom's place in a file of this molecule alone is
+ * not that number, the places: "2 in a file of this molecule alone".
+ */
+export function atomsNamed(
+  m: Pick<Molecule3D, "atoms" | "atomNumbers" | "mapFrames" | "mapTexts">,
+  atoms: readonly number[],
+  frame = 0,
+): { title: { text: string; sup?: string }[]; note: string | null } {
+  const said = atoms.map((i) => atomNumberSaid(m, i, frame));
+  const title = atoms.map((i, k) => {
+    const n = said[k].number;
+    return { text: `${k ? "\u2013" : ""}${m.atoms[i]?.el ?? "?"}${n ? ` ${n.base}` : ""}`, ...(n?.sup ? { sup: n.sup } : {}) };
+  });
+  const note = said.some((s) => s.place != null) ? `${atoms.map((i) => i + 1).join("\u2013")} in a file of this molecule alone` : null;
+  return { title, note };
+}
+
 /** The most digits a number on a ball has: past it, none is drawn. */
 export const NUMBER_DIGITS_MOST = 4;
 
