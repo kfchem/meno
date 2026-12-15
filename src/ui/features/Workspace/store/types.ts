@@ -722,14 +722,14 @@ export type Molecule3D = {
   /** The numbers shown on its atoms (utils/atomNumbers): of what kind, and on which of them - all, given none; unset, none. */
   atomNumbers?: AtomNumbersShown;
   /**
-   * Each of its frames after the first, as an atom map on the page numbers
-   * it (chem/structureMaps): its atoms' map numbers in that frame - a
+   * Each of its frames after the first, as an atom map numbers it - an
+   * arrow's, or one between structures (chem/structureMaps): its atoms' map numbers in that frame - a
    * conformer may put two alike atoms each in the other's place - or null
    * where its numbering could not be resolved, and it shows none.
    */
   mapFrames?: (number[] | null)[];
   /**
-   * The atom-map numbers an atom map on the page shows as IUPAC locants rather than as themselves (4a, 1' - chem/atomMap
+   * The atom-map numbers an atom map - an arrow's, or one between structures - shows as IUPAC locants rather than as themselves (4a, 1' - chem/atomMap
    * `iupacNumbering`), by number: in every frame alike, as the drawing shows them.
    */
   mapTexts?: [number, MapText][];

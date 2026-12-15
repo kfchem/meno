@@ -7,7 +7,7 @@
  * edit buffer, fit requests. Those belong to the view (see store/).
  */
 import { keptBondMoved, keptCentreMoved } from "./configuration/kept";
-import { numbersWith, type AtomNumberKind } from "./utils/atomNumbers";
+import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
@@ -27,7 +27,7 @@ import { DEFAULT_WORKSPACE_3D, type Workspace3D } from "../../../lib/chem/worksp
 import { pathLength, pointAlong, type ArrowLook } from "../../../lib/chem/reactionArrow";
 import { arrowPoints, reactionMeant, wordsLine } from "../../../lib/chem/reactionScheme";
 import { mapAtoms, mapMarks, mapShows, mapStanding } from "./chem/atomMap";
-import { numbers3d, sideMolecules, type StructureMap } from "./chem/structureMaps";
+import { numbers3d, sideMolecules, type PageMap, type StructureMap } from "./chem/structureMaps";
 import { joinedAdded, joinedStructures, joinsSettled, separatedStructures } from "./utils/joinedParts";
 import { etaHeld } from "./chem/eta";
 import { wedgesHeld } from "./chem/drawing";
@@ -1751,62 +1751,42 @@ export function setAtomNumberKind(doc: WorkspaceDocument, molecules: readonly nu
 }
 
 /**
- * An arrow given its reaction's atom map (chem/atomMap) - or, null, its map
- * taken away - with what the map shows on the drawing put there or taken
- * off: each heavy atom's map number, and the reacting centres of the bonds
- * it makes, breaks or changes in order - where the map is shown, complete,
- * and of the drawing as it is. The atoms of the map before and of the new
- * one lose the numbers and centres they had; one step.
+ * P16-Q1: what a molecule in 3D shows once a map first numbers it - as the
+ * map is made or shown again, or the molecule made after it - given what it
+ * showed: the map's numbers at once, on every atom, its hydrogens too. The
+ * one place this is decided. To turn them only on molecules already showing
+ * numbers, return `shown ? { ...shown, kind: "map" } : undefined`.
  */
-export function setAtomMap(doc: WorkspaceDocument, arrowId: number, map: ArrowAtomMap | null): WorkspaceDocument {
-  const arrow = doc.arrows.find((a) => a.id === arrowId);
-  if (!arrow) return doc;
-  const before = arrow.atomMap;
-  const inside = new Set<number>([...(before ? mapAtoms(before) : []), ...(map ? mapAtoms(map) : [])]);
-  const marks = map && map.shown && mapShows(mapStanding({ atomMap: map, kind: arrow.kind, heads: arrow.heads }, doc.model)) ? mapMarks(map, doc.model) : null;
-  const atoms = doc.model.atoms.map((a) => {
-    if (!inside.has(a.id)) return a;
-    const n = marks?.numbers.get(a.id);
-    const t = n ? marks?.texts.get(a.id) : undefined;
-    if (n === a.map && JSON.stringify(t) === JSON.stringify(a.mapText)) return a;
-    const { map: _m, mapText: _t, ...rest } = a;
-    return n ? { ...rest, map: n, ...(t ? { mapText: t } : {}) } : rest;
-  });
-  const bonds = doc.model.bonds.map((b) => {
-    if (!inside.has(b.a) || !inside.has(b.b)) return b;
-    const c = marks?.centres.get(b.id);
-    if (c === b.reactingCentre) return b;
-    const { reactingCentre: _c, ...rest } = b;
-    return c ? { ...rest, reactingCentre: c } : rest;
-  });
-  const arrows = doc.arrows.map((a) => {
-    if (a.id !== arrowId) return a;
-    const { atomMap: _a, ...rest } = a;
-    return map ? { ...rest, atomMap: map } : rest;
-  });
-  return { ...doc, arrows, model: { ...doc.model, atoms, bonds } };
+export function numbersOnceMapped(_shown: AtomNumbersShown | undefined): AtomNumbersShown | undefined {
+  return { kind: "map" };
 }
 
 /**
- * The page's maps between structures (chem/structureMaps) set to `maps`,
- * with what they show put on the drawing and on their molecules in 3D, and
- * taken off what the maps before showed it on: on the drawing, each heavy
- * atom's map number and the reacting centres of the bonds a map makes,
- * breaks or changes in order, as an arrow's map puts them (`setAtomMap`);
- * on a side's molecules in 3D, every atom's number - its hydrogens' too -
- * shown as their atom-map numbers. Only ready maps shown show anything; one
- * step.
+ * What atom maps show, written from the maps themselves onto the drawing
+ * and onto their molecules in 3D together, in the step that sets them -
+ * an arrow's map (`setAtomMap`) and those between structures
+ * (`setStructureMaps`) alike, so that the two never part: `maps` as they now
+ * are, a later one over an earlier where two number one structure; `before`,
+ * those they take the place of, whose marks come off what they were on. Only
+ * maps shown, of the drawing as it is, show anything.
+ * - On the drawing (chem/atomMap `mapMarks`): each heavy atom's map number,
+ *   its IUPAC locant where it shows one (4a), and the reacting centres of the
+ *   bonds a map makes, breaks or changes in order.
+ * - On the sides' molecules in 3D (chem/structureMaps `numbers3d`): every
+ *   atom's number, its hydrogens' too, frame by frame, the locants by number;
+ *   shown as their atom-map numbers where a map first numbers them
+ *   (`numbersOnceMapped`), as they were where it numbered them already, and
+ *   hidden with them where they are taken off.
  */
-export function setStructureMaps(doc: WorkspaceDocument, maps: readonly StructureMap[]): WorkspaceDocument {
-  const before = doc.structureMaps ?? [];
+function mapsWritten(doc: WorkspaceDocument, maps: readonly PageMap[], before: readonly PageMap[]): Pick<WorkspaceDocument, "model" | "molecules3d"> {
   const inside = new Set<number>([...before, ...maps].flatMap((m) => [...mapAtoms(m.map)]));
   const numbers = new Map<number, number>();
   const centres = new Map<number, number>();
   const texts = new Map<number, { base: string; sup?: string }>();
   // (each map's texts by number, for its own molecules in 3D: two maps on a page both number from 1)
   const textsByNumber = maps.map(() => new Map<number, { base: string; sup?: string }>());
-  for (const [k, { map }] of maps.entries()) {
-    if (!map.shown || !mapShows(mapStanding({ atomMap: map }, doc.model))) continue;
+  for (const [k, { map, kind, heads }] of maps.entries()) {
+    if (!map.shown || !mapShows(mapStanding({ atomMap: map, kind, heads }, doc.model))) continue;
     const marks = mapMarks(map, doc.model);
     for (const [id, n] of marks.numbers) numbers.set(id, n);
     for (const [id, c] of marks.centres) centres.set(id, c);
@@ -1831,12 +1811,15 @@ export function setStructureMaps(doc: WorkspaceDocument, maps: readonly Structur
     const { reactingCentre: _c, ...rest } = b;
     return c ? { ...rest, reactingCentre: c } : rest;
   });
+  const model = atoms.some((a, i) => a !== doc.model.atoms[i]) || bonds.some((b, i) => b !== doc.model.bonds[i]) ? { ...doc.model, atoms, bonds } : doc.model;
   // (on the sides' molecules in 3D: every atom's number, shown as its map number - and off those the maps before showed them on -
   //  where the drawing shows a number as its IUPAC locant, 4a, the same: by number, as a conformer's frames number alike atoms anew - the
   //  numbers of the map that numbered that molecule)
-  const molecules = doc.molecules3d ?? [];
+  const molecules = doc.molecules3d;
+  if (!molecules) return { model };
   const now = numbers3d(maps, molecules, doc.model);
   const touched = new Set([...numbers3d(before, molecules, doc.model).touched, ...now.touched]);
+  if (!touched.size) return { model, molecules3d: molecules };
   const molecules3d = molecules.map((m) => {
     if (!touched.has(m.id)) return m;
     const n = now.numbers.get(m.id);
@@ -1846,25 +1829,64 @@ export function setStructureMaps(doc: WorkspaceDocument, maps: readonly Structur
       const { map: _m, ...rest } = a;
       return k ? { ...rest, map: k } : rest;
     });
+    // (numbered before this: by a map before, or by this one as it was - shown as they were, hidden by hand or not)
+    const had = m.atoms.some((a) => (a.map ?? 0) > 0) || !!m.mapFrames?.some((f) => f?.some((k) => k > 0));
     const { atomNumbers: shownBefore, mapFrames: _f, mapTexts: _t, ...rest } = m;
-    const atomNumbers = n ? { kind: "map" as const } : shownBefore?.kind === "map" ? undefined : shownBefore;
+    const atomNumbers = n ? (had ? shownBefore : numbersOnceMapped(shownBefore)) : shownBefore?.kind === "map" ? undefined : shownBefore;
     const has = new Set(n ? [...n.first, ...n.rest.flatMap((f) => f ?? [])] : []);
     const mapTexts = n ? [...textsByNumber[n.from]].filter(([k]) => has.has(k)).sort((a, b) => a[0] - b[0]) : [];
     // (each frame after the first numbered as its own: chem/structureMaps `framesNumbered`)
-    return {
+    const next: Molecule3D = {
       ...rest,
-      atoms: atoms3d,
+      atoms: atoms3d.some((a, i) => a !== m.atoms[i]) ? atoms3d : m.atoms,
       ...(atomNumbers ? { atomNumbers } : {}),
       ...(n?.rest.length ? { mapFrames: n.rest } : {}),
       ...(mapTexts.length ? { mapTexts } : {}),
     };
+    // (a molecule its maps leave as it was: the same, so that nothing is taken to have changed)
+    const same = next.atoms === m.atoms && JSON.stringify([next.atomNumbers, next.mapFrames, next.mapTexts]) === JSON.stringify([m.atomNumbers, m.mapFrames, m.mapTexts]);
+    return same ? m : next;
   });
+  return { model, molecules3d: molecules3d.some((m, i) => m !== molecules[i]) ? molecules3d : molecules };
+}
+
+/**
+ * An arrow given its reaction's atom map (chem/atomMap) - or, null, its map
+ * taken away - with what the map shows put on the drawing and on its
+ * molecules in 3D, or taken off them (`mapsWritten`): where the map is
+ * shown, and of the drawing as it is, each heavy atom's map number and the
+ * reacting centres of the bonds it makes, breaks or changes in order on the
+ * drawing, and every atom's number - its hydrogens' too - on the molecules
+ * in 3D of its reactants and products. The atoms and molecules of the map
+ * before and of the new one lose the numbers and centres they had; one step.
+ */
+export function setAtomMap(doc: WorkspaceDocument, arrowId: number, map: ArrowAtomMap | null): WorkspaceDocument {
+  const arrow = doc.arrows.find((a) => a.id === arrowId);
+  if (!arrow) return doc;
+  const before = arrow.atomMap;
+  const written = mapsWritten(doc, map ? [{ map, kind: arrow.kind, heads: arrow.heads }] : [], before ? [{ map: before }] : []);
+  const arrows = doc.arrows.map((a) => {
+    if (a.id !== arrowId) return a;
+    const { atomMap: _a, ...rest } = a;
+    return map ? { ...rest, atomMap: map } : rest;
+  });
+  return { ...doc, arrows, ...written };
+}
+
+/**
+ * The page's maps between structures (chem/structureMaps) set to `maps`,
+ * with what they show put on the drawing and on their molecules in 3D, and
+ * taken off what the maps before showed it on, as an arrow's map puts it
+ * (`setAtomMap`, `mapsWritten`). Only ready maps shown show anything; one
+ * step.
+ */
+export function setStructureMaps(doc: WorkspaceDocument, maps: readonly StructureMap[]): WorkspaceDocument {
+  const written = mapsWritten(doc, maps, doc.structureMaps ?? []);
   const { structureMaps: _s, ...restDoc } = doc;
   return {
     ...restDoc,
     ...(maps.length ? { structureMaps: [...maps] } : {}),
-    ...(doc.molecules3d ? { molecules3d } : {}),
-    model: { ...doc.model, atoms, bonds },
+    ...written,
   };
 }
 
@@ -1876,15 +1898,19 @@ export function addStructureMaps(doc: WorkspaceDocument, made: readonly Structur
   return { doc: { ...setStructureMaps(doc, [...kept, ...added]), nextStructureMapId: id }, ids: added.map((m) => m.id) };
 }
 
-/** Whether a map's side has a molecule in 3D now that it had not before, or one whose frames are not as they were. */
-function molecules3dTurned(maps: readonly StructureMap[], next: WorkspaceDocument, before: WorkspaceDocument): boolean {
+/**
+ * Whether a map's side has a molecule in 3D now that it had not before, or one whose frames are not as they were: its atoms elsewhere,
+ * or other conformers - not the numbers a map put on its atoms, which are written from the maps and are no new geometry to number.
+ */
+function molecules3dTurned(maps: readonly PageMap[], next: WorkspaceDocument, before: WorkspaceDocument): boolean {
   const was = new Map((before.molecules3d ?? []).map((m) => [m.id, m]));
+  const placed = (p: Molecule3D["atoms"], q: Molecule3D["atoms"]) => p === q || (p.length === q.length && p.every((a, i) => a.el === q[i].el && a.x === q[i].x && a.y === q[i].y && a.z === q[i].z));
   return maps.some(({ map }) =>
     [map.reactant, map.product].some((side) =>
       [...sideMolecules(side, next.molecules3d ?? [], next.model).keys()].some((id) => {
         const m = next.molecules3d!.find((x) => x.id === id)!;
         const old = was.get(id);
-        return !old || old.frames !== m.frames || old.atoms !== m.atoms;
+        return !old || old.frames !== m.frames || !placed(old.atoms, m.atoms);
       }),
     ),
   );
@@ -1914,17 +1940,35 @@ export function separateStructures(doc: WorkspaceDocument, ids: Iterable<number>
  * nothing more, its numbers and reacting centres taken off the drawing and
  * its molecules in 3D in the same step; undo of the edit gives them back. Its
  * menu then says it is of the structure before, and offers it made again.
+ * And a map's molecule in 3D made, made again or given other conformers -
+ * *3D structure* on a mapped structure - is numbered by it in the same step.
  */
 function mapsSettled(next: WorkspaceDocument, before: WorkspaceDocument): WorkspaceDocument {
   const maps = next.structureMaps ?? [];
-  // (a side's molecule in 3D made again or given other conformers - *3D structure* on a mapped structure: each of its frames
-  //  numbered onto the map's own geometry, chem/structureMaps)
-  const remade = maps.length > 0 && next.molecules3d !== before.molecules3d && molecules3dTurned(maps, next, before);
-  if (next.model === before.model && !remade) return next;
+  // (a side's molecule in 3D made again or given other conformers: each of its frames numbered onto the map's own geometry,
+  //  chem/structureMaps - a page map's and an arrow's alike)
+  const moved3d = next.molecules3d !== before.molecules3d;
+  const remade = moved3d && maps.length > 0 && molecules3dTurned(maps, next, before);
+  const arrowsRemade = new Set(moved3d ? next.arrows.filter((a) => a.atomMap && molecules3dTurned([{ map: a.atomMap }], next, before)).map((a) => a.id) : []);
+  if (next.model === before.model && !remade && !arrowsRemade.size) return next;
   const turned = (map: ArrowAtomMap) => mapStanding({ atomMap: map }, next.model) !== mapStanding({ atomMap: map }, before.model);
   let out = next;
   if (remade || maps.some((m) => turned(m.map))) out = setStructureMaps(out, maps);
-  for (const a of next.arrows) if (a.atomMap && turned(a.atomMap)) out = setAtomMap(out, a.id, a.atomMap);
+  for (const a of next.arrows) if (a.atomMap && (arrowsRemade.has(a.id) || turned(a.atomMap))) out = setAtomMap(out, a.id, a.atomMap);
+  return out;
+}
+
+/**
+ * A workspace as it opens, what its maps show written on its drawing and on
+ * its molecules in 3D as every edit's settling writes it (`mapsSettled`):
+ * each map written once more, those between structures first, then the
+ * arrows' in order. A file saved before an arrow's map numbered its
+ * molecules in 3D gets their numbers here; one saved since is left as it
+ * was - the same numbers, shown or hidden as they were.
+ */
+export function mapsSettledAsOpened(doc: WorkspaceDocument): WorkspaceDocument {
+  let out = doc.structureMaps?.length ? setStructureMaps(doc, doc.structureMaps) : doc;
+  for (const a of doc.arrows) if (a.atomMap) out = setAtomMap(out, a.id, a.atomMap);
   return out;
 }
 
