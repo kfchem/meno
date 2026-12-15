@@ -678,10 +678,17 @@ words with what they belong to, pictures, text sheets, PDFs, slides, shapes,
 ink, molecules in 3D, workflow steps and sets, catalytic cycles, and
 conversations by their cards - so a frame and what it holds move as a drag
 moves them. A conversation moves as a drag of its tab moves it: its frame
-with its card, what lies inside left where it is; as the move ends (the last
-arrow let go) what its card has come to cover is eased off the card to its
-left, as on the release of a drag (docs/CONVERSATIONS.md, *Selected and
-moved with the rest*). Atoms chosen inside a 3D view
+with its card, what lies inside left where it is (docs/CONVERSATIONS.md,
+*Selected and moved with the rest*). As the move ends (the last arrow let
+go) the frames are settled as on the release of a drag, whatever was moved
+(store `settleFrames`, from the page as the move began, in the move's undo
+step): a set's frame fitted to what it holds and pushing the sets it grew
+over clear, what was moved across a frame's edge eased out of it, and what
+was moved onto a conversation's card, or a card moved over, eased off the
+card to its left. The settle is made once the last step has been drawn, so
+that what it moves goes over to its place as after a drag; another key, a
+press of the pointer, leaving the window or a fresh press of an arrow makes
+it at once, first. Atoms chosen inside a 3D view
 move that view whole on the page, as if it were selected; its 3D coordinates
 never change by the keys. A press moves 1 pixel of the
 screen, Shift held 10, turned into page units at the zoom of the moment. The
