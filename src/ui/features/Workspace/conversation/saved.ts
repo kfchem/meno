@@ -33,6 +33,9 @@ function callsOf(v: unknown): ToolCall[] | null {
   return calls;
 }
 
+/** That a row was a session outside Meno's call, or its answer (conversation/outside): kept, so that it is never sent to a model as the model's own. */
+const outsideOf = (s: Record<string, unknown>): { outside?: true } => (s.outside === true ? { outside: true } : {});
+
 /** A thing said, as saved; null, where it is not as Meno writes one. */
 function saidOf(v: unknown): Said | null {
   const s = v as Record<string, unknown> | null;
@@ -40,12 +43,12 @@ function saidOf(v: unknown): Said | null {
   if (s.by === "person" || s.by === "meno") return text(s.text) ? { by: s.by, text: s.text, at: s.at } : null;
   if (s.by === "model") {
     const calls = callsOf(s.calls);
-    return text(s.text) && calls ? { by: "model", text: s.text, ...(calls.length ? { calls } : {}), at: s.at } : null;
+    return text(s.text) && calls ? { by: "model", text: s.text, ...(calls.length ? { calls } : {}), at: s.at, ...outsideOf(s) } : null;
   }
   if (s.by === "tool") {
     const things = s.things == null ? [] : Array.isArray(s.things) && s.things.length <= MOST_SAID && s.things.every((t) => text(t, 40)) ? (s.things as string[]) : null;
     const size = JSON.stringify(s.answer ?? null)?.length ?? 0;
-    return text(s.tool, 100) && typeof s.ok === "boolean" && "answer" in s && things && size <= MOST_ANSWER ? { by: "tool", tool: s.tool, answer: s.answer, ok: s.ok, ...(things.length ? { things } : {}), at: s.at } : null;
+    return text(s.tool, 100) && typeof s.ok === "boolean" && "answer" in s && things && size <= MOST_ANSWER ? { by: "tool", tool: s.tool, answer: s.answer, ok: s.ok, ...(things.length ? { things } : {}), at: s.at, ...outsideOf(s) } : null;
   }
   return null;
 }

@@ -23,17 +23,19 @@ export type ToolCall = { tool: string; args?: Record<string, unknown> };
  * - the model's: its words - plain text, never drawn as a page - and the tools it called;
  * - Meno's: what each tool answered, as data;
  * - and Meno's own word on the turn: that it stopped at its limit, or why nothing was sent.
+ * A call a session outside Meno made, and its answer, are kept as a model's call and Meno's answer, each marked `outside`: shown as
+ * any call is, never sent to a model (turn `saidToSend`), and kept so in the file (conversation/outside).
  */
 export type Said =
   | { by: "person"; text: string; at: number }
   /** `keep`: what the model's plugin keeps of its reply - its own record, opaque to Meno - sent back to it with what is said, and never saved (utils/workspace). */
-  | { by: "model"; text: string; calls?: ToolCall[]; keep?: unknown; at: number }
+  | { by: "model"; text: string; calls?: ToolCall[]; keep?: unknown; at: number; outside?: true }
   /**
    * A tool's answer, and the things of the page it gave, by their ids (`things`): not sent again once one lies outside the frame.
    * `picture`: what `look` drew, sent with the answer to a model that is given pictures - kept while the conversation is open, never
    * saved (utils/workspace): a picture of the page is made again by looking again.
    */
-  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; at: number }
+  | { by: "tool"; tool: string; answer: unknown; ok: boolean; things?: string[]; picture?: Picture; at: number; outside?: true }
   | { by: "meno"; text: string; at: number };
 
 /** A picture a tool gave (`look`): a PNG, as base64, and its size in pixels. */
