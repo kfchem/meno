@@ -114,6 +114,41 @@ export function computeMoveSnap(
     };
   }
   // deg >= 2
+  const { places: usable, hub } = snapPlaces(model, movingId, nbrIds, pointer, L);
+  // pick nearest to pointer
+  let best: SnapPlace | null = null;
+  let bestD = Infinity;
+  for (const cd of usable) {
+    const d = Math.hypot(cd.px - pointer.x, cd.py - pointer.y);
+    if (d < bestD) {
+      bestD = d;
+      best = cd;
+    }
+  }
+  if (best)
+    return { px: best.px, py: best.py, center: { x: best.cx, y: best.cy } };
+  // fallback: simple centroid snap
+  const ang = Math.atan2(pointer.y - hub.y, pointer.x - hub.x);
+  const snap = Math.round(ang / STEP) * STEP;
+  return {
+    px: hub.x + L * Math.cos(snap),
+    py: hub.y + L * Math.sin(snap),
+    center: { x: hub.x, y: hub.y },
+  };
+}
+
+/** A place an atom dragged may snap to (`snapPlaces`): where it goes, and the centre its preview springs about. */
+export type SnapPlace = { px: number; py: number; cx: number; cy: number };
+
+/**
+ * The places an atom with two bonds or more, those to `nbrIds`, snaps to as it is dragged toward `pointer` - `computeMoveSnap` takes the
+ * one nearest the pointer: one bond length `L` from the middle of its neighbours on the drawing's steps, the bisectors of the gaps between
+ * them, the places 120 degrees from two of them, and in a three-, four- or five-membered ring only the places where that ring is regular;
+ * none on another atom where there are others, and those with a bond of length `L` or two bonds alike where there are such. `hub`: the
+ * middle of its neighbours.
+ */
+export function snapPlaces(model: Model, movingId: number, nbrIds: readonly number[], pointer: Point, L: number): { places: SnapPlace[]; hub: Point } {
+  const deg = nbrIds.length;
   // hub = centroid
   let hubX = 0,
     hubY = 0,
@@ -302,24 +337,127 @@ export function computeMoveSnap(
     if (okA || okB) filtered.push(cd);
   }
   const usable = filtered.length > 0 ? filtered : cands;
-  // pick nearest to pointer
-  let best: Cand | null = null;
-  let bestD = Infinity;
-  for (const cd of usable) {
-    const d = Math.hypot(cd.px - pointer.x, cd.py - pointer.y);
-    if (d < bestD) {
-      bestD = d;
-      best = cd;
-    }
+  return { places: usable.map((cd) => ({ px: cd.px, py: cd.py, cx: cd.cx, cy: cd.cy })), hub: { x: hubX, y: hubY } };
+}
+
+/**
+ * How far, in bond lengths, from where the pointer's way would put a dragged bond a place regular at both its ends still takes it, before
+ * a nearer place regular at one end: a ring's bond pulled a little slides back into the ring. A chosen value: a little more than half the
+ * way to the next place an end of a ring's bond snaps to (two 15-degree halves of a step, 0.52 bond lengths apart).
+ */
+export const BOTH_ENDS_REACH = 0.35;
+/** How far, in bond lengths, a place of the drawing's on the one axis Shift keeps a dragged bond on takes it, before it follows the pointer along the axis. A chosen value: half the 0.52 bond lengths between two places an end snaps to. */
+export const AXIS_REACH = 0.25;
+/** Two places of a dragged bond within this many bond lengths are one: as `computeMoveSnap`'s bonds of one length. */
+const SAME = 0.01;
+
+/** The way a drag goes, kept across or up and down - the way it has gone most - while Shift is held. */
+export function onOneAxis(way: Point, shift: boolean): Point {
+  if (!shift) return way;
+  return Math.abs(way.x) >= Math.abs(way.y) ? { x: way.x, y: 0 } : { x: 0, y: way.y };
+}
+
+/** Where a bond dragged goes (`bondMoveSnap`): the shift its two atoms go by, and whether that is the pointer's own way (`follows`) rather than a place of the drawing's. */
+export type BondMoveSnap = { shift: Point; follows: boolean };
+
+/**
+ * The shifts that put `end`, one end of a dragged bond, where it snaps to as if it were dragged alone toward where the pointer's `way` takes
+ * it, the bond's other end `far` left out of its neighbours: about its one other neighbour at one bond length `L` on the drawing's 30-degree
+ * steps, or among two or more as an atom with those bonds snaps (`snapPlaces`). None where it has no other bond.
+ */
+function endShifts(model: Model, end: { id: number; x: number; y: number }, far: number, way: Point, L: number): Point[] {
+  const nbrIds: number[] = [];
+  for (const b of model.bonds) {
+    if (b.a === end.id && b.b !== far) nbrIds.push(b.b);
+    else if (b.b === end.id && b.a !== far) nbrIds.push(b.a);
   }
-  if (best)
-    return { px: best.px, py: best.py, center: { x: best.cx, y: best.cy } };
-  // fallback: simple centroid snap
-  const ang = Math.atan2(pointer.y - hubY, pointer.x - hubX);
-  const snap = Math.round(ang / STEP) * STEP;
-  return {
-    px: hubX + L * Math.cos(snap),
-    py: hubY + L * Math.sin(snap),
-    center: { x: hubX, y: hubY },
+  if (!nbrIds.length) return [];
+  if (nbrIds.length === 1) {
+    const nb = model.atoms.find((a) => a.id === nbrIds[0]);
+    if (!nb) return [];
+    return Array.from({ length: 12 }, (_, k) => ({ x: nb.x + L * Math.cos(k * STEP) - end.x, y: nb.y + L * Math.sin(k * STEP) - end.y }));
+  }
+  const without: Model = { atoms: model.atoms.filter((a) => a.id !== far), bonds: model.bonds.filter((b) => b.a !== far && b.b !== far) };
+  return snapPlaces(without, end.id, nbrIds, { x: end.x + way.x, y: end.y + way.y }, L).places.map((p) => ({ x: p.px - end.x, y: p.py - end.y }));
+}
+
+/**
+ * Where a bond dragged by itself goes (docs/EDITOR-2D.md, *A bond dragged*), the pointer gone `way` from where it took the bond: the shift
+ * both its atoms go by, so that the bond keeps its length and its direction and the bonds to its neighbours stretch and turn.
+ * - Each end asks where it would snap to, dragged alone with the other end left out of its neighbours (`endShifts`); the bond takes the
+ *   place nearest the pointer's way of all those - one end's other bonds at the drawing's lengths and angles - and a place where both ends
+ *   are so, a ring's bond back in its ring, where there is one within `BOTH_ENDS_REACH`.
+ * - Never an end on another atom: the places clear of every atom first, then those not on one (as an atom's: `SNAP_CLEAR`, `DROP_REACH`);
+ *   none left, it stays where it is.
+ * - `shift` (Shift held): kept across or up and down, the way it has gone most (`onOneAxis`) - to a place of the drawing's on that line
+ *   within `AXIS_REACH` (or `BOTH_ENDS_REACH`, regular at both ends), else along it as the pointer goes, up against an atom in its way.
+ * - `free` (a pause, or the key that holds the guides off): the pointer's own way, as an atom freed - unless that puts an end on an atom,
+ *   where it keeps to the places. A bond with no other bond at either end - a whole structure - goes the pointer's way, up against an
+ *   atom in its way.
+ */
+export function bondMoveSnap(model: Model, bondId: number, way: Point, how: { free: boolean; shift: boolean }): BondMoveSnap {
+  const stay: BondMoveSnap = { shift: { x: 0, y: 0 }, follows: false };
+  const bond = model.bonds.find((b) => b.id === bondId);
+  const A = bond && model.atoms.find((a) => a.id === bond.a);
+  const B = bond && model.atoms.find((a) => a.id === bond.b);
+  if (!bond || !A || !B) return stay;
+  const L = bondLengthFrom(model.atoms, A.id);
+  const goal = onOneAxis(way, how.shift);
+  // (the atoms an end could come near: those about the bond, as far as its places reach - every place is within a few bond lengths of it -
+  //  and as far again as the pointer has gone)
+  const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+  const reach = 5 * L + Math.hypot(goal.x, goal.y);
+  const others = model.atoms.filter((o) => o.id !== A.id && o.id !== B.id && Math.hypot(o.x - mid.x, o.y - mid.y) <= reach);
+  const clearAt = (s: Point, clear: number) =>
+    !others.some((o) => Math.hypot(A.x + s.x - o.x, A.y + s.y - o.y) <= clear * L || Math.hypot(B.x + s.x - o.x, B.y + s.y - o.y) <= clear * L);
+  // (where it is, as reckoned from a neighbour: where it is - not a hair from it, which a drop would make a step of)
+  const exact = (s: Point) => (Math.hypot(s.x, s.y) <= 1e-9 * L ? { x: 0, y: 0 } : s);
+  const fromA = endShifts(model, A, B.id, way, L).map(exact);
+  const fromB = endShifts(model, B, A.id, way, L).map(exact);
+  const same = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) <= SAME * L;
+  // (each place once, and whether it is regular at both ends)
+  const places = [
+    ...fromA.map((s) => ({ ...s, both: fromB.some((t) => same(s, t)) })),
+    ...fromB.filter((s) => !fromA.some((t) => same(s, t))).map((s) => ({ ...s, both: false })),
+  ];
+  // (as far along the pointer's way as it goes with no end on an atom: up against the one in its way)
+  const upTo = (to: Point): BondMoveSnap => {
+    const n = Math.min(200, Math.ceil(Math.hypot(to.x, to.y) / (0.05 * L)));
+    for (let k = n; k > 0; k--) {
+      const s = { x: (to.x * k) / n, y: (to.y * k) / n };
+      if (clearAt(s, DROP_REACH)) return { shift: s, follows: true };
+    }
+    return stay;
   };
+  if (how.free || !places.length) {
+    if (clearAt(goal, DROP_REACH)) return { shift: goal, follows: true };
+    if (!places.length) return upTo(goal);
+  }
+  let usable: typeof places = [];
+  for (const clear of [SNAP_CLEAR, DROP_REACH]) {
+    usable = places.filter((s) => clearAt(s, clear));
+    if (usable.length) break;
+  }
+  const nearest = <T extends Point>(list: readonly T[], to: Point, within = Infinity): T | null => {
+    let best: T | null = null;
+    let bestD = within;
+    for (const s of list) {
+      const d = Math.hypot(s.x - to.x, s.y - to.y);
+      if (d <= bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  };
+  const at = (s: Point | null): BondMoveSnap | null => (s ? { shift: { x: s.x, y: s.y }, follows: false } : null);
+  if (how.shift) {
+    const across = Math.abs(way.x) >= Math.abs(way.y);
+    const along = usable.filter((s) => Math.abs(across ? s.y : s.x) <= SAME * L);
+    const onAxis =
+      at(nearest(along.filter((s) => s.both), goal, BOTH_ENDS_REACH * L)) ?? at(nearest(along, goal, AXIS_REACH * L));
+    if (onAxis) return onAxis;
+    return upTo(goal);
+  }
+  return at(nearest(usable.filter((s) => s.both), way, BOTH_ENDS_REACH * L)) ?? at(nearest(usable, way)) ?? stay;
 }

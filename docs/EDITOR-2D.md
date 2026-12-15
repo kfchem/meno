@@ -61,6 +61,9 @@ and in particular:
     Fusing two drawn rings by dragging atom onto atom therefore stops after
     the first pair - the second shares a neighbour with it; a ring fused on
     a bond is typed by its size (*A ring by its size*, below), not dragged.
+  - A drag on a bond moves the bond, its two atoms going by the same
+    amount, and snaps as an atom does, never onto another atom (*A bond
+    dragged*, below).
   - A double-click on an atom draws one bond where there is room; a
     double-click that drags draws one bond where it is led. Near 120
     degrees from a bond already there it snaps to that, and an arc grows
@@ -426,7 +429,8 @@ Shift and a click, select all, or Cmd or Ctrl and a click on each. What is
 done to a bond in space is done to its two atoms: dragged, turned, turned
 over, copied, dragged as a copy or cleaned up, a bond selected takes them
 with it, a drag from one of them moves the selection, and a letter typed
-goes to them (*Labels typed in place*). Delete, the menu's Delete and Cut
+goes to them (*Labels typed in place*); a bond not selected, dragged, moves
+by itself, its two atoms with it (*A bond dragged*). Delete, the menu's Delete and Cut
 take the bond alone - a carbon end left with no bond goes with it, as a
 carbon on its own is nothing drawn (`deleteParts`) - Cut copying the bond
 with its two atoms, as a bond is nothing without them. A colour goes to
@@ -672,6 +676,48 @@ the preview springs to the place it is dropped at, and a pause still frees it
 (`utils/moveSnap`, `computeMoveSnap`). Other atoms, those of six-membered and
 larger rings among them, snap as before.
 
+**A bond dragged** (`utils/dragBond`; `bondMoveSnap` in `utils/moveSnap`). A
+bond not selected, dragged past a click's wobble (`MOV_PX`), moves by
+itself: its two atoms go by the same amount, so the bond keeps its length and
+its direction, and the bonds to their other neighbours stretch and turn. It
+snaps as an atom with its bonds does (the maintainer asked for a bond's move
+with the snaps an atom with several bonds has). Each end asks where it would
+snap to, dragged alone with the bond's other end left out of its neighbours -
+with one other bond, about that neighbour at one bond length on the drawing's
+30-degree steps; with two or more, where an atom with those bonds snaps
+(`snapPlaces`, the places `computeMoveSnap` chooses among) - and the bond
+takes the place nearest the pointer of all of them; a place where both ends
+are so - a ring's bond back in its ring, a cis chain's bond turned over to
+the other side - is taken while the pointer is within 0.35 bond lengths of
+it (`BOTH_ENDS_REACH`), so that a ring's bond pulled a little stays in the
+ring. Never with an end on another atom: the places clear of every atom
+first, then those not on one, as an atom's (`SNAP_CLEAR`, `DROP_REACH`). A
+bond with no other bond at either end - a structure of two atoms - goes as
+the pointer goes, up against an atom in its way. Nothing is moved until it
+is let go: the preview springs the bond to its place as the pointer goes
+(`MovePreview2D`, `springPoint`; `MOVE_SPRING`, as an atom's), thin lines
+going from its atoms' other neighbours to where the pointer holds them, and
+the drawing lays its two atoms out there (`moveDrag.bond`, DrawnLayout). Let
+go, the two are put there as one undo step, with what the move leaves apart
+settled in it (`settleMove`), and the frames are settled as after any drag.
+The keys count from the moment they are pressed or let go, the pointer still
+or not. Shift keeps it across or up and down, the way it has gone most: to
+the drawing's places on that line within a quarter of a bond length
+(`AXIS_REACH`), else along it as the pointer goes. ⌘ (Alt on Windows and
+Linux), the key that holds the guides off, frees it: it goes as the pointer
+goes, unless that puts an end on an atom, and springs back to its snap when
+the key is let go; a pause of `FREE_MS` frees it for good, as an atom. Escape
+lets it go: nothing moved, no step. The copy key pressed during it does not
+turn it into a copy, as for an atom pulled out alone: two atoms copied out of
+a ring or a chain are no structure; held as the press begins, a drag moves a
+copy of the whole structure, as before. A press with Shift or Ctrl (⌘) held
+is a click or a drag of its structure as before (*Selecting*), a long press
+selects its structure, and a press let go before the wobble is the bond's
+click. A bond selected, dragged, moves the selection, its two atoms with it
+(a bond selected alone holds no atoms, but its move takes them); a bond of a
+Newman pair, or with an end in one, moves its whole structure, as an atom of
+a pair does.
+
 **Moving by the arrow keys** (`utils/arrowMove`). Up, Down, Left and Right
 move whatever is selected on the page as a drag of it by that step would:
 one mover, `selectionMover` in `utils/dragSelection`, carries the same things
@@ -742,8 +788,8 @@ are pressed or let go, and the copy key hands it over to a selection drag
 from as far as it had gone (`utils/dragCopy` `copyTakesOver`) - its own move
 taken back, what was pressed selected as a copy from the press would have
 it, the copy under the pointer and the original gliding back, and so on as
-above. An atom dragged out of its structure alone is not turned by the copy
-key: a copy from the press there takes its whole structure.
+above. An atom or a bond dragged out of its structure alone is not turned by
+the copy key: a copy from the press there takes its whole structure.
 
 **A long press** is a press held still for as long as Settings says
 (*General*, *A long press*: shorter 0.22 s, normal 0.26 s, longer 0.4 s;
