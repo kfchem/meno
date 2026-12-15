@@ -16,6 +16,10 @@ import { installCursors } from "./ui/theme/cursors";
 import { watchInput } from "./lib/core/calm";
 import { enumerateWorkerMade } from "./ui/features/Workspace/workflow/enumerateOff";
 import { startIconPictures } from "./ui/iconPictures";
+import { loadPageFaces } from "./ui/fonts/pageFaces";
+
+// The window's own faces loaded now, not when some text first asks for one: a page then laid itself out again as one came (ui/fonts/pageFaces)
+loadPageFaces();
 
 // Meno's own pointers, for whatever asks for one (ui/theme/cursors)
 installCursors();

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { ABBREVIATIONS, abbreviationStructure, labelRuns, precatalystDrawn, type CustomAbbreviation } from "../../../lib/chem/abbreviations";
 import { COUNTER_IONS, counterIonStructure, LIGAND_FAMILIES, ligandPicture, structureFormula, type GroupStructure, type Ligand } from "../../../lib/chem/ligands";
 import { shownAs } from "../../../lib/chem/enantiomers";
@@ -11,9 +11,13 @@ import AbbreviationPicture from "../../abbreviations/AbbreviationPicture";
  * Settings › Dictionary: what each label stands for. The user's own -
  * added, changed and taken away here, or saved from a canvas - and Meno's:
  * groups, reagents, ligands, Buchwald's precatalysts and counter-anions,
- * each drawn as what it is, all of them found by one search.
+ * each drawn as what it is, all of them found by one search. Made again
+ * only when what it shows changes: Settings' tab coming back to the front
+ * leaves its hundreds of entries as they are.
  */
-export default function AbbreviationSettings() {
+export default memo(AbbreviationSettings);
+
+function AbbreviationSettings() {
   const mine = useAppSettings((s) => s.abbreviations);
   const setAbbreviations = useAppSettings((s) => s.setAbbreviations);
   // the one being changed, or "new" while one is being added
@@ -104,7 +108,7 @@ export default function AbbreviationSettings() {
                 />
               </div>
             ) : (
-              <Entry key={a.label} a={a}>
+              <Entry key={a.label} a={a} keep={`own:${a.smiles}`}>
                 <div className="mt-2 flex gap-2">
                   <button
                     onClick={() => setEditing(a)}

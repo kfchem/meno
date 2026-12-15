@@ -401,7 +401,10 @@ rule as the same molecule.
 Settings › Dictionary shows every entry of it, Meno's groups and
 ligands (by family, the Buchwald ligands one of them), the counter-anion
 no rule reads (BArF), and Buchwald's precatalysts by generation - what
-each label is, drawn as it comes into view; how labels are read is
+each label is, drawn as it comes near the view of the page it scrolls in,
+those in view first, each in a box of its size from the first; a picture
+once drawn is kept while Meno runs, so the page opened again shows each as
+it was, drawing none and moving nothing; how labels are read is
 documented here, not there.
 
 Read by rule, besides, as whole molecules:
