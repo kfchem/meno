@@ -10,6 +10,7 @@ import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection } from "../utils/dragSelection";
+import { guideMove, type Held } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -107,18 +108,34 @@ export default function Pluses2D() {
             const at = toWorld(cx, cy);
             dragRef.current = { id: p.id, offx: p.x - at.x, offy: p.y - at.y, gesture: `move-${performance.now()}` };
             let moved = false;
+            // (lined up with what is near as it goes, as the selection is with it alone selected: docs/PRESENTING.md, *Guides*)
+            const guide = guideMove(store, toWorld, { x: cx, y: cy }, { plus: p.id });
+            let last: PointerEvent | null = null;
+            const put = (ev: PointerEvent, keys: Held) => {
+              const d = dragRef.current;
+              if (!d) return;
+              const q = toWorld(ev.clientX, ev.clientY);
+              const by = guide.step(q.x - at.x, q.y - at.y, keys);
+              movePlus(d.id, at.x + by.x + d.offx, at.y + by.y + d.offy, d.gesture);
+            };
             const onMove = (ev: PointerEvent) => {
               if (!dragRef.current) return;
               if (!moved && Math.hypot(ev.clientX - cx, ev.clientY - cy) < MOV_PX) return;
               moved = true;
-              const q = toWorld(ev.clientX, ev.clientY);
-              const d = dragRef.current;
-              movePlus(d.id, q.x + d.offx, q.y + d.offy, d.gesture);
+              last = ev;
+              put(ev, ev);
+            };
+            // (Shift and the guides held off from the moment they are pressed or let go, the pointer still or not)
+            const onKey = (k: KeyboardEvent) => {
+              if (moved && last && k.key !== "Escape") put(last, k);
             };
             const onUp = (ev: PointerEvent) => {
               dragRef.current = null;
+              guide.end();
               window.removeEventListener("pointermove", onMove);
               window.removeEventListener("pointerup", onUp, true);
+              window.removeEventListener("keydown", onKey, true);
+              window.removeEventListener("keyup", onKey, true);
               try {
                 endPanHold(ev.pointerId);
               } catch {
@@ -134,6 +151,8 @@ export default function Pluses2D() {
             };
             window.addEventListener("pointermove", onMove);
             window.addEventListener("pointerup", onUp, true);
+            window.addEventListener("keydown", onKey, true);
+            window.addEventListener("keyup", onKey, true);
           }}
         >
           <mesh geometry={geometry}>

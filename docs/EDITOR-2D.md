@@ -650,13 +650,15 @@ go of everything else selected, and anything else selected lets go of
 them.
 
 **Guides** (docs/PRESENTING.md, *Guides*). Whatever is moved whole - the
-selection, a structure, words, a picture, a PDF, a slide, a molecule in 3D
-- lines up as it goes with what is near: its edges and middle with theirs,
+selection, a structure, words, an arrow, a "+", a picture, a PDF, a slide, a
+molecule in 3D - lines up as it goes with what is near: its edges and middle with theirs,
 and a space in a row or a column with another there, within 6 pixels, a
 thin line in Meno's attention colour (#cd4560) showing each. A slide, a picture or a shape made
 larger takes another's width or height, and words made wider another's width.
 Alt (Windows) or ⌘ (macOS) held holds them off; Shift keeps a move across or
-up and down, held from the press or pressed during it. An atom dragged alone
+up and down, held from the press or pressed during it. A "+" or a PDF dragged
+by itself, selected or not, lines up as the selection would with it alone
+selected - a "+" between two structures onto their middle, say. An atom dragged alone
 snaps as before, to the drawing's lengths and angles, Shift held or not.
 An atom of a three-, four- or five-membered ring snaps only to the places one
 bond from both its neighbours in that ring - for a four- or five-membered ring
