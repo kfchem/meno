@@ -2354,14 +2354,14 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
   it leaves out - and rounded once at the end. hypot squares exactly in two
   doubles and corrects the square root by one Newton step; pow is worked
   out in BigInt.
-- **What it costs.** Each takes about twice as long as the engine's own
-  (sin 25 ns against 14, atan2 26 against 15; hypot, 8 against 10, less),
-  measured: the whole benchmark lays out about a tenth slower (67.8 s
-  against 61.3 s; the median molecule 8% slower), on the worker, never on
-  the page's thread. A molecule whose near-ties now fall another way can
-  search more or less than before: Krische's catalyst about twice as long,
-  microcystin-LR about half; over the benchmark the search measures 1.6%
-  more drawings.
+- **What it costs.** Each takes about twice as long as the engine's own (sin
+  25 ns against 14, atan2 26 against 15; hypot, 8 against 10, less),
+  measured: the median molecule lays out 7% slower, on the worker, never on
+  the page's thread; the whole benchmark, each molecule's median summed,
+  67.8 s against 66.5 s (three rounds turn about with main, on a loaded
+  machine). A molecule whose near-ties now fall another way can search more
+  or less than before: Krische's catalyst about twice as long (2.2 s against
+  1.0), daptomycin and ouabain less (4.3 s against 5.5, 0.5 against 1.1).
 - **Ties broken by rule.** The same bits everywhere are not yet the right
   drawing: where exact arithmetic puts a choice at a tie, which way it goes
   still rides on a last bit, only the same one everywhere. So each such tie
