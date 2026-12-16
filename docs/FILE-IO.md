@@ -270,6 +270,46 @@ output's name and SHA-256: the value of the one shown is kept; the others
 are asked for again only once that output is opened in the session, by the
 reader that gave them, added.
 
+### Atom numbers in files
+
+A molecule is written in its own order, always: the order its file gave
+it, or its making gave it (a drawing's atoms in its structure's order,
+then their hydrogens) - the order *Atom order* numbers on its balls, and
+the one a calculation's output numbers its atoms by. A map never reorders
+it: mapped or not, its rows are the same, line for line. Its atom-map
+numbers go in the format's own field for them, where the format has one:
+
+- **A MOL file, an SD file's records and a molfile copied**, drawn or in
+  3D: the atom block's atom-atom mapping field - V2000's mmm, V3000's aamap
+  ("CTfile Formats") - 0 for an atom with none. A molecule in 3D's numbers
+  are those of the frame written, as its balls show them (one place gives
+  them: utils/atomNumbers `atomNumbersOf`, through
+  utils/mapNumbersWritten): each record of an SD file of every frame
+  carries its own conformer's - two alike hydrogens swapped with their
+  places - and a conformer whose numbering was not resolved carries none,
+  never the first frame's. A number past 999 is written in V3000, as V2000's
+  three columns cannot hold it (lib/chem/molWriter `needsV3000In3d`).
+  Before, a molecule in 3D's records carried no map numbers at all.
+- **An RXN file**: the same field, the arrow's map's numbers
+  (docs/ATOM-MAPPING.md).
+- **A SMILES** (*Copy as SMILES*): the atom's class, `[CH3:9]`.
+- **An XYZ file** holds elements and places only: no number is written,
+  and a mapped molecule's file is the same as the molecule's unmapped.
+- **What a plugin is handed** is written as before: its own order, and no
+  map numbers.
+
+Meno's own readers read them back: a MOL or SD file's mapping field gives
+the atoms of a drawing, and of a molecule in 3D, their map numbers - shown
+on the molecule's balls under *Numbers*, *Atom map* - and Meno's SMILES
+reader reads a class (lib/chem/smiles `readSmiles`). Tested both ways,
+writer to reader, in `ui/features/Workspace/mapNumbersInFiles.test.ts`.
+
+Two writers put a molecule in map order on purpose: *Export reaction in
+3D...* and a workflow's *Atom map* step (`lib/steps/reaction.ts`). A
+program that goes from one side to the other - a nudged elastic band,
+QST2, an IRC's ends - needs line k to be atom k on both; what they write
+is a new record whose own order is the map's (docs/ATOM-MAPPING.md).
+
 ### XYZ written
 
 Export offers XYZ for molecules in 3D (the selection's menu, beside MOL,
