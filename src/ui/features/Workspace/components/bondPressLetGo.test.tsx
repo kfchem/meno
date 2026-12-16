@@ -30,6 +30,7 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import type { Drawn } from "../store/types";
 import { gestureUnderWay, letLostGesturesGo, watchReleases, type ReleaseInit } from "../store/gesture";
 import { sendEscape } from "../columnEscape";
+import { selectionIsBond } from "../store/slices/selectionSlice";
 import { pageEvents } from "../utils/pageEvents";
 import { Part, PointerPage, pageEvent } from "../../../../test/pointerPage";
 import { PanZoom2D } from "./PanZoom2D";
@@ -218,11 +219,12 @@ describe("a press on a bond: its hold on the view", () => {
     expect(gestureUnderWay(w.st())).toBe(false);
     await w.timers();
     expect(w.st().panHold.active).toBe(false);
+    expect(w.st().sel.bonds.size).toBe(0);
     // (100 px right: the view's middle 5 units left)
     expect(await w.panTry()).toEqual({ x: -5, y: 0 });
   });
 
-  it("led off the bond less far than a drag begins and let go there: the hold ends with it, and no click turns the bond", async () => {
+  it("led off the bond less far than a drag begins and let go there: the hold ends with it, and no click selects or turns the bond", async () => {
     const w = await page();
     const was = w.bond();
     // (a press at the hit area's lower edge, 5 px below the middle: let go 4 px further down, off it)
@@ -236,6 +238,7 @@ describe("a press on a bond: its hold on the view", () => {
     await w.timers();
     expect(w.st().panHold.active).toBe(false);
     expect(w.bond()).toBe(was);
+    expect(w.st().sel.bonds.has(was.id)).toBe(false);
   });
 
   for (const slow of [false, true])
@@ -287,6 +290,7 @@ describe("a press on a bond: its hold on the view", () => {
     await w.send("pointerup", ON.x, ON.y);
     await w.timers();
     expect(w.bond()).toBe(was);
+    expect(w.st().sel.bonds.has(was.id)).toBe(false);
     expect(w.st().panHold.active).toBe(false);
   });
 
@@ -302,9 +306,24 @@ describe("a press on a bond: its hold on the view", () => {
     expect(gestureUnderWay(w.st())).toBe(false);
   });
 
-  it("a click on the bond: the hold kept while the click waits, as before - let go as it turns the bond", async () => {
+  it("a click on the bond: the hold kept while the click waits, as before - let go after it, the bond selected alone and not turned", async () => {
     const w = await page();
     const was = w.bond();
+    await w.over(ON.x, ON.y);
+    await w.send("pointerdown", ON.x, ON.y);
+    await w.send("pointerup", ON.x, ON.y);
+    await w.soon();
+    expect(w.st().panHold.active).toBe(true);
+    await w.timers();
+    expect(w.st().panHold.active).toBe(false);
+    expect(w.bond()).toBe(was);
+    expect(selectionIsBond(w.st(), was.id)).toBe(true);
+  });
+
+  it("a click again on the bond selected alone: the hold kept while the click waits, as before - let go as it turns the bond", async () => {
+    const w = await page();
+    const was = w.bond();
+    w.st().clickSelectBond(was.id);
     await w.over(ON.x, ON.y);
     await w.send("pointerdown", ON.x, ON.y);
     await w.send("pointerup", ON.x, ON.y);
