@@ -64,6 +64,61 @@ built* below.
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
 
+### Where Meno's reading goes beyond the specification
+
+Meno's own SMILES reader (`lib/chem/smiles.ts`) reads OpenSMILES as its
+specification writes it, except at these places, each by one rule:
+
+1. The nitro family - an N written with five bonds as a nitro group, an
+   N-oxide as N=O, a nitrone, a diazo group, an azide or a nitrate ester -
+   is read charge-separated, `[N+](=O)[O-]` (`fiveBondNitrogen`). The
+   specification reads an N with five bonds.
+2. An atom with more bonds than Meno's page allows is refused, named
+   (`tooManyBonds`). The specification reads it, and gives an N with four
+   bonds one H.
+3. A neutral C#O bonded by its C to a metal - written as Meno writes it,
+   `[Ni]<-[C]#O`, or plainly, `O#C[Ni]` - is read as the page's carbonyl
+   ligand, its C lending its pair to the metal (`carbonylLigands`); one
+   written with its charges, `[C-]#[O+]`, is read as written. The
+   specification reads `O#C[Ni]` with an O of three bonds.
+4. A space, a tab or a line break inside the text of a field a person types
+   in is refused, named. The specification ends the SMILES there. Spaces
+   before the SMILES are skipped, where the specification's grammar has
+   none.
+5. A bond to a metal does not lift a P or an S to a higher valence: a
+   phosphine's P on a metal takes no H (`implicitHydrogens`, `toMetals`).
+   The specification counts the bond to the metal with the others.
+6. `@TB1-20` and the hand of `@OH1-30` are read in full, but the drawing
+   does not show them; one sentence says so (`notShown`).
+7. The lent bonds `->`, lent by the atom before it, and `<-`, by the atom
+   after it, at a ring's digit too, are read: to a metal a coordination
+   bond, between two main-group atoms a single bond with its charges
+   (`lib/chem/perception/lentBond.ts`). Meno writes them. The specification
+   has no such bond.
+8. The quadruple bond `$` is refused: the page has no quadruple bond. The
+   specification has it.
+9. `te` is read as an aromatic symbol in brackets. The specification's list
+   ends at `se` and `as`.
+10. A `/` or `\` written at both ends of one ring bond is refused: read from
+    each atom, it points the bond two ways. The specification allows the
+    same symbol at both ends.
+11. A `/` or `\` at one end of a double bond only is read as stating no
+    configuration. The specification counts it invalid unless the reader is
+    asked to relax its rules.
+12. `@SP` and `@OH` are read only at a metal. The specification allows them
+    on any atom.
+13. A tetrahedral mark on an atom of three neighbours and no H, which the
+    specification does not describe, is read with the atom's lone pair in
+    an H's place where the atom keeps a configuration, as a sulfoxide's S
+    does (`lib/chem/lonePairCentres.ts`). It is refused where the atom keeps
+    none, as an amine's N does, and where readers read the same text
+    differently: the lone pair written first, or a ring closed at the
+    centre itself with no double bond.
+14. A mark that cannot state a configuration - a centre with two H, an
+    allene with two H on one end - is refused. The specification allows it.
+
+Everything else follows the specification.
+
 ### Coordinates in a text
 
 Built 2026-10-15 (`lib/io/coordinates.ts`; the maintainer's request: a
@@ -482,24 +537,8 @@ Each point is resolved by the plan below (see *Every point resolved*).
       types in, text after one is refused, naming which it is; where a
       SMILES is pasted or listed with a name after it, the rest is
       ignored (`after`).
-    - Meno's own rules besides the specification's, each in one place:
-      - a lent bond, `->` lent by the atom before it and `<-` by the atom
-        after it, at a ring's digit too: to a metal a coordination bond,
-        between two main-group atoms a single bond with its charges
-        (`lib/chem/perception/lentBond.ts`);
-      - `$` is refused: Meno has no quadruple bond;
-      - an N written with five bonds as a nitro group, an N-oxide as N=O,
-        a nitrone, a diazo group, an azide or a nitrate ester is read
-        charge-separated, `[N+](=O)[O-]` (`fiveBondNitrogen`);
-      - a neutral C#O bonded by its C to a metal - written as Meno writes
-        it, `[Ni]<-[C]#O`, or plainly, `O#C[Ni]` - is the page's carbonyl
-        ligand: its C lends its pair to the metal, and its O is not
-        refused for its three bonds (`carbonylLigands`); a C#O written
-        with its charges, `[C-]#[O+]`, is read as written;
-      - any other atom with more bonds than the page lets it take is
-        refused, named (`tooManyBonds`);
-      - a centre with a lone pair in an H's place is read by Meno's rule
-        (`lib/chem/lonePairCentres.ts`).
+    - Where it goes beyond the specification is said once, by rule, in
+      *Where Meno's reading goes beyond the specification*, above.
     - A SMILES not read is refused for one fault, the first in the text:
       a code, its place (first character and length), and one sentence,
       as "the = at character 2 joins no atom" - counted in the text as

@@ -70,6 +70,10 @@ describe("a double bond's cis or trans, read from SMILES", () => {
     expect(() => readSmiles("C1[N@](C)C1C")).toThrow(/N of three neighbours keeps no configuration of its own/);
     expect(() => readSmiles("C1[N@](c2ccccc2)C1C")).toThrow(/N of three neighbours keeps no configuration of its own/);
     expect(() => readSmiles("C[O@+](CC)CCC")).toThrow(/O of three neighbours keeps no configuration of its own/);
+    // (an element's symbol said as its letters are read: "an N", "an Al", "a B")
+    expect(() => readSmiles("C[N@](CC)Cl")).toThrow(/but an N of three neighbours/);
+    expect(() => readSmiles("C[Al@](C)C")).toThrow(/but an Al of three neighbours/);
+    expect(() => readSmiles("C[B@](C)C")).toThrow(/but a B of three neighbours/);
     expect(() => readSmiles("F[C@@@](Cl)(Br)I")).toThrow(/has a mark SMILES does not have/);
     expect(() => readSmiles("C[C@](=C)C")).toThrow(/has 3 neighbours; its mark needs 4/);
   });
@@ -308,12 +312,65 @@ describe("a three-membered ring's N written with a hand", () => {
   // (Meno keeps an aziridine's N as a centre only with a halogen, an O or an N beside it (perception/stereo/lonePairs): a plain
   //  N-alkyl one is a conformer's to find, and its hand is refused with the reason, never dropped unsaid)
   it("refuses a plain N-methyl aziridine's hand, saying why", () => {
-    expect(() => readSmiles("C[C@H]1C[N@]1C")).toThrow(/a N of three neighbours keeps no configuration of its own/);
+    expect(() => readSmiles("C[C@H]1C[N@]1C")).toThrow(/an N of three neighbours keeps no configuration of its own/);
   });
   it("reads an N-chloro aziridine's N, its two hands two isomers", () => {
     const [p, q] = [readSmiles("C[C@H]1[N@](Cl)C1"), readSmiles("C[C@H]1[N@@](Cl)C1")];
     expect(p.atoms[2].tetra && q.atoms[2].tetra).toBeTruthy();
     expect(p.atoms[2].tetra!.volume).toBe(-q.atoms[2].tetra!.volume);
     expect(identityText(cipInput("C[C@H]1[N@](Cl)C1"))).not.toBe(identityText(cipInput("C[C@H]1[N@@](Cl)C1")));
+  });
+});
+
+describe("where the reading goes beyond the specification (docs/FILE-IO.md), each place by its rule", () => {
+  const code = (smiles: string) => {
+    try {
+      readSmiles(smiles);
+    } catch (e) {
+      return (e as { code?: string }).code;
+    }
+    return "read";
+  };
+  const lent = (smiles: string, a: string, b: string) => {
+    const r = readSmiles(smiles);
+    return r.bonds.find((x) => [r.atoms[x.a1].el, r.atoms[x.a2].el].sort().join() === [a, b].sort().join())?.coordination;
+  };
+  it("1-3: the nitro family charge-separated; an atom of too many bonds refused; a neutral C#O on a metal a carbonyl ligand", () => {
+    const nitro = readSmiles("CN(=O)=O");
+    expect(nitro.atoms.map((a) => a.charge ?? 0)).toEqual([0, 1, 0, -1]);
+    expect(code("CN(C)(C)C")).toBe("too-many-bonds");
+    expect(lent("O#C[Ni]", "C", "Ni")).toBe(true);
+    expect(readSmiles("O#C[Ni]").atoms.every((a) => !a.charge)).toBe(true);
+  });
+  it("4: a space inside the typed text refused; spaces before it skipped, its place counted as typed", () => {
+    expect(code("CC O")).toBe("space");
+    expect(readSmiles("  CCO").places.atoms[0].at).toBe(2);
+  });
+  it("5: a bond to a metal lifts no P or S to a higher valence", () => {
+    expect(readSmiles("P(C)(C)(C)C").hydrogens[0]).toBe(1);
+    expect(readSmiles("[Ni]P(C)(C)C").hydrogens[1]).toBe(0);
+    expect(readSmiles("CS(C)C").hydrogens[1]).toBe(1);
+    expect(readSmiles("[Ni]S(C)C").hydrogens[1]).toBe(0);
+  });
+  it("6: a trigonal bipyramid read, and said not to be shown", () => {
+    expect(readSmiles("S[As@TB1](F)(Cl)(Br)N").notShown).toHaveLength(1);
+  });
+  it("7-9: lent bonds read; $ refused; [te] aromatic", () => {
+    expect(lent("[Ni]<-N", "N", "Ni")).toBe(true);
+    expect(code("C$C")).toBe("quadruple");
+    expect(code("c1cc[te]c1")).toBe("read");
+  });
+  it("10-12: a / at both ends of a ring bond refused; one at one end of a double bond states nothing; @SP and @OH only at a metal", () => {
+    expect(code("C/1CCCC/1")).toBe("directions-conflict");
+    expect(readSmiles("F/C=CF").bonds.find((b) => b.order === 2)!.cisTrans).toBeUndefined();
+    expect(code("F[C@SP1](Cl)(Br)I")).toBe("mark-unknown");
+    expect(code("C[S@OH1](F)(Cl)(Br)(I)N")).toBe("mark-unknown");
+    expect(code("F[Pt@SP1](Cl)(Br)I")).toBe("read");
+  });
+  it("13-14: a lone pair in an H's place where the atom keeps a configuration; a mark that states none refused", () => {
+    expect(readSmiles("C[S@](=O)CC").marks).toHaveLength(1);
+    expect(code("C[N@](CC)Cl")).toBe("centre-count");
+    expect(code("[C@H2](F)Cl")).toBe("centre-count");
+    expect(code("C=[C@]=CC")).toBe("mark-count");
   });
 });
