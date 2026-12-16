@@ -60,6 +60,7 @@ import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
 import { bendsLetGo, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
+import * as ownMath from "../../../lib/ownMath";
 
 export type WorkspaceDocument = {
   model: Model;
@@ -878,9 +879,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH) : (a.abbrev ?? placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH));
   if (!s || !s.atoms.length) return doc;
   // a file's: turned by as much as its bond out has turned since
-  const turn = a.abbrev && s.toward && now ? Math.atan2(now.y, now.x) - Math.atan2(s.toward.y, s.toward.x) : 0;
-  const cos = Math.cos(turn);
-  const sin = Math.sin(turn);
+  const turn = a.abbrev && s.toward && now ? ownMath.atan2(now.y, now.x) - ownMath.atan2(s.toward.y, s.toward.x) : 0;
+  const cos = ownMath.cos(turn);
+  const sin = ownMath.sin(turn);
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
   const ids = s.atoms.map((_, k) => (k === head ? id : nextId++));
@@ -897,7 +898,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     if (!t.turn && !t.mirror) return laid;
     const h = laid[head];
     const ax = (() => {
-      const l = Math.hypot(mid.x - h.x, mid.y - h.y) || 1;
+      const l = ownMath.hypot(mid.x - h.x, mid.y - h.y) || 1;
       return { x: (mid.x - h.x) / l, y: (mid.y - h.y) / l };
     })();
     return laid.map((p) => {
@@ -908,7 +909,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
         x = 2 * along * ax.x - x;
         y = 2 * along * ax.y - y;
       }
-      return { x: h.x + x * Math.cos(t.turn) - y * Math.sin(t.turn), y: h.y + x * Math.sin(t.turn) + y * Math.cos(t.turn) };
+      return { x: h.x + x * ownMath.cos(t.turn) - y * ownMath.sin(t.turn), y: h.y + x * ownMath.sin(t.turn) + y * ownMath.cos(t.turn) };
     });
   })();
   const atomOf = (k: number): Atom => {
@@ -978,7 +979,7 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
   const head = group.atoms[group.attach[0] ?? 0];
   if (!from || !out || !head) return doc;
   const id = doc.nextId;
-  const atom: Atom = { id, x: from.x + out.side * Math.cos(out.way), y: from.y + out.side * Math.sin(out.way), r: from.r, el: head.el };
+  const atom: Atom = { id, x: from.x + out.side * ownMath.cos(out.way), y: from.y + out.side * ownMath.sin(out.way), r: from.r, el: head.el };
   const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
   const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
@@ -2062,7 +2063,7 @@ export function updateArrow(
 function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number; y: number }): { s: number; along: number; across: number } {
   const o = points[0];
   const end = points[points.length - 1];
-  const l = Math.hypot(end.x - o.x, end.y - o.y) || 1;
+  const l = ownMath.hypot(end.x - o.x, end.y - o.y) || 1;
   const u = { x: (end.x - o.x) / l, y: (end.y - o.y) / l };
   const chord = (q: { x: number; y: number }) => ({ x: (q.x - o.x) * u.x + (q.y - o.y) * u.y, y: -(q.x - o.x) * u.y + (q.y - o.y) * u.x });
   const at = chord(p);
@@ -2072,7 +2073,7 @@ function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number
   for (let i = 1; i < cs.length; i++) {
     const a = cs[i - 1];
     const b = cs[i];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const len = ownMath.hypot(b.x - a.x, b.y - a.y);
     if (Math.abs(b.x - a.x) > 1e-12 && (at.x - a.x) * (at.x - b.x) <= 0) {
       const t = (at.x - a.x) / (b.x - a.x);
       const across = at.y - (a.y + (b.y - a.y) * t);
@@ -2084,7 +2085,7 @@ function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number
   // (past an end: by that end)
   const first = cs[0];
   const last = cs[cs.length - 1];
-  const tail = Math.hypot(at.x - first.x, at.y - first.y) <= Math.hypot(at.x - last.x, at.y - last.y);
+  const tail = ownMath.hypot(at.x - first.x, at.y - first.y) <= ownMath.hypot(at.x - last.x, at.y - last.y);
   const e = tail ? first : last;
   return { s: tail ? 0 : gone, along: at.x - e.x, across: at.y - e.y };
 }
@@ -2109,7 +2110,7 @@ function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arr
       const at = pointAlong(line.now, was > 0 ? (k.s / was) * pathLength(line.now) : 0).at;
       const o = line.now[0];
       const end = line.now[line.now.length - 1];
-      const l = Math.hypot(end.x - o.x, end.y - o.y) || 1;
+      const l = ownMath.hypot(end.x - o.x, end.y - o.y) || 1;
       const u = { x: (end.x - o.x) / l, y: (end.y - o.y) / l };
       const x = at.x + u.x * k.along - u.y * k.across;
       const y = at.y + u.y * k.along + u.x * k.across;
@@ -2374,7 +2375,7 @@ export const MARK_REACH = 50;
 export function putMark(doc: WorkspaceDocument, of: MarkOf, given: MarkAt | null): WorkspaceDocument {
   // (no farther than a mark is read back from a file or a copy - dragged
   // farther, it was put back on reopening, or on pasting)
-  const far = given ? Math.hypot(given.x, given.y) : 0;
+  const far = given ? ownMath.hypot(given.x, given.y) : 0;
   const at = given && far >= MARK_REACH ? { x: (given.x * (MARK_REACH - 0.01)) / far, y: (given.y * (MARK_REACH - 0.01)) / far } : given;
   const same = (p?: MarkAt) => (p && at ? p.x === at.x && p.y === at.y : !p && !at);
   if ("bond" in of) {
@@ -2580,7 +2581,7 @@ export function removePdf(doc: WorkspaceDocument, id: number): WorkspaceDocument
 /** A turn kept as it is - an angle, from -π to π - and none where it is none. */
 function turnOf(turn: number | undefined): { turn?: number } {
   if (!turn) return {};
-  const t = Math.atan2(Math.sin(turn), Math.cos(turn));
+  const t = ownMath.atan2(ownMath.sin(turn), ownMath.cos(turn));
   return Math.abs(t) < 1e-9 ? {} : { turn: t };
 }
 
@@ -2608,8 +2609,8 @@ export function picturesInRow(held: readonly PictureToAdd[], at: { x: number; y:
 export function clearOfPictures<T extends Omit<PictureItem, "id">>(row: T[], doc: Pick<WorkspaceDocument, "pictures" | "pdfs">): T[] {
   if (!row.length) return row;
   const box = (p: Pick<PictureItem, "x" | "y" | "w" | "h" | "turn">) => {
-    const c = Math.abs(Math.cos(p.turn ?? 0));
-    const s = Math.abs(Math.sin(p.turn ?? 0));
+    const c = Math.abs(ownMath.cos(p.turn ?? 0));
+    const s = Math.abs(ownMath.sin(p.turn ?? 0));
     const hw = (p.w * c + p.h * s) / 2;
     const hh = (p.w * s + p.h * c) / 2;
     return { x0: p.x - hw, x1: p.x + hw, y0: p.y - hh, y1: p.y + hh };

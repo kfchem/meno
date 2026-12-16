@@ -25,6 +25,7 @@ import { drawnAxisSense, torsionSense } from "../chem/perception/stereo/senses";
 import { fourBondsSayNothing } from "../chem/perception/stereo/from2d";
 import type { Places } from "../chem/perception/stereo/open";
 import type { Axial, Cumulated, Tetrahedral } from "../chem/perception/stereo/types";
+import * as ownMath from "../ownMath";
 
 // (the reading of a drawn volume and of an axis, and the types, are the core's: lib/chem/perception/stereo)
 export { drawnAxisSense, drawnVolume, torsionSense };
@@ -282,7 +283,7 @@ export function placeStereo(
     const off = hydrogenSpot(
       mol.neighbours[a].map((b) => {
         const v = sub(pos.get(b)!, p);
-        const d = Math.hypot(v.x, v.y) || 1;
+        const d = ownMath.hypot(v.x, v.y) || 1;
         return { x: v.x / d, y: v.y / d };
       }),
     );
@@ -353,7 +354,7 @@ export function placeStereo(
   // only - a cysteine's CH2S in a ring closed through its sulfur - before it, as any bond out of a ring would be. (A side chain on a
   // small ring of its own, proline's, keeps its ring bonds plain: its H is drawn.)
   const along = new Map<number, Set<number>>();
-  const parallel = (u: Point, v: Point) => Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y));
+  const parallel = (u: Point, v: Point) => Math.abs(ownMath.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y));
   for (const r of mol.residues.values()) {
     if ((r.previous < 0 && r.next < 0) || !pos.has(r.alpha)) continue;
     const on = new Set<number>();
@@ -404,7 +405,7 @@ export function placeStereo(
     const around = mol.neighbours[c].flatMap((n) => (pos.has(n) ? [angleOf(sub(pos.get(n)!, at))] : []));
     const room = (n: number) => {
       const u = angleOf(sub(pos.get(n)!, at));
-      return Math.min(...around.map((o) => Math.abs(Math.atan2(Math.sin(o - u), Math.cos(o - u)))).filter((d) => d > 1e-9));
+      return Math.min(...around.map((o) => Math.abs(ownMath.atan2(ownMath.sin(o - u), ownMath.cos(o - u)))).filter((d) => d > 1e-9));
     };
     // The bonds that may carry the mark, most wanted first (Brecher 2006, ST-1.1, ST-1.2.1, ST-1.3.1, ST-0.5; the maintainer's main
     // chain kept plain): a bond to an end atom that is not a centre - a methyl, an OH, an NH2; a chain's first bond; a bond to an acyl
@@ -456,13 +457,13 @@ export function placeStereo(
       for (const o of mol.neighbours[c]) {
         if (o === n || !pos.has(o)) continue;
         const v = sub(pos.get(o)!, at);
-        const d = Math.hypot(v.x, v.y) || 1;
+        const d = ownMath.hypot(v.x, v.y) || 1;
         x += v.x / d;
         y += v.y / d;
       }
-      if (Math.hypot(x, y) < 1e-6) return 0;
-      const u = angleOf(sub(pos.get(n)!, at)) - Math.atan2(-y, -x);
-      return Math.abs(Math.atan2(Math.sin(u), Math.cos(u)));
+      if (ownMath.hypot(x, y) < 1e-6) return 0;
+      const u = angleOf(sub(pos.get(n)!, at)) - ownMath.atan2(-y, -x);
+      return Math.abs(ownMath.atan2(ownMath.sin(u), ownMath.cos(u)));
     };
     let byAtoms: ((p: number, q: number) => number) | null = null;
     const byWant = (p: Choice, q: Choice) => {
@@ -486,7 +487,7 @@ export function placeStereo(
       // (a labelled atom - an O, an N, an H already drawn - wants more room;
       // only what lies within three bonds can come nearer an H a bond out
       // than room enough)
-      const close = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y) < 3;
+      const close = (p: Point) => ownMath.hypot(p.x - at.x, p.y - at.y) < 3;
       const others = atomsAround.filter((o) => o.a !== c && close(o.p));
       others.push(...[...shown.stereo.hydrogens, ...hydrogens].filter((h) => close(h.at)).map((h) => ({ a: -1, p: h.at, label: true, letters: 1 })));
       const bonds = bondsAround.filter(([a, b, u, v]) => a !== c && b !== c && (close(u) || close(v))).map(([, , u, v]) => [u, v] as const);
@@ -506,14 +507,14 @@ export function placeStereo(
         };
       });
       const room = (angle: number) => {
-        const p = { x: at.x + Math.cos(angle), y: at.y + Math.sin(angle) };
+        const p = { x: at.x + ownMath.cos(angle), y: at.y + ownMath.sin(angle) };
         let r = Infinity;
         // (a label half by the distance, half by the paper between its ink
         // and the H's, as the drawing measures two labels' ink: an H a bond
         // off an O diagonally sits on its letter's corner, which the
         // distance alone took as room enough - ivermectin's H over its OH)
         for (const o of others) {
-          const d = Math.hypot(o.p.x - p.x, o.p.y - p.y);
+          const d = ownMath.hypot(o.p.x - p.x, o.p.y - p.y);
           r = Math.min(r, o.label ? (d - 0.2 + inkGap(p, o.p, o.letters) + 0.3) / 2 : d);
         }
         // (as far clear of a name's letters as the drawing reckons a
@@ -530,7 +531,7 @@ export function placeStereo(
           if (segmentsCross(at, p, u, v)) r = Math.min(r, 0);
         }
         for (const o of own) {
-          const d = Math.abs(Math.atan2(Math.sin(o - angle), Math.cos(o - angle)));
+          const d = Math.abs(ownMath.atan2(ownMath.sin(o - angle), ownMath.cos(o - angle)));
           if (d < (35 * Math.PI) / 180) r = Math.min(r, d);
         }
         // (into one of its own rings only as a steroid's are: straight up or
@@ -539,7 +540,7 @@ export function placeStereo(
         // yohimbine's did; the maintainer, 2026-10-11. An H hemmed in by
         // three rings or more goes where there is room, as before:
         // strychnine's)
-        const upright = Math.abs(Math.sin(angle)) > 0.97;
+        const upright = Math.abs(ownMath.sin(angle)) > 0.97;
         const into = insides.length <= 2 && insides.some((s) => (s.unsaturated || !upright) && insidePolygon(p, s.polygon));
         // (room enough is room enough: then the way it ought to point)
         return Math.min(r, 0.85) - (into ? 0.3 : 0);
@@ -555,7 +556,7 @@ export function placeStereo(
       // the sense it will take, to know which way is upright for it
       let sense = 0;
       for (const lift of [1, -1]) {
-        const probe = { x: at.x + Math.cos(t0), y: at.y + Math.sin(t0) };
+        const probe = { x: at.x + ownMath.cos(t0), y: at.y + ownMath.sin(t0) };
         const drawn = t.neighbours.map((n) => (n === -1 ? probe : pos.get(n) ?? null));
         const lifts = t.neighbours.map((n) => (n === -1 ? lift : 0));
         if (drawnVolume(at, drawn, lifts) === t.volume) sense = lift;
@@ -567,14 +568,14 @@ export function placeStereo(
       for (let k = 0; k < 24; k++) {
         const angle = (k * Math.PI) / 12;
         // (upright, or straight out of the rings, first among equals)
-        const lean = Math.abs(Math.atan2(Math.sin(angle - preferred), Math.cos(angle - preferred)));
+        const lean = Math.abs(ownMath.atan2(ownMath.sin(angle - preferred), ownMath.cos(angle - preferred)));
         const r = room(angle) - 0.02 * lean;
         if (r > bestRoom + 1e-9) {
           bestRoom = r;
           bestT = angle;
         }
       }
-      hPos = { x: at.x + Math.cos(bestT), y: at.y + Math.sin(bestT) };
+      hPos = { x: at.x + ownMath.cos(bestT), y: at.y + ownMath.sin(bestT) };
       hRoom = bestRoom;
       // (an H drawn so that a bond to an acyl carbon stays plain, only where it has room: with less than half a bond's, hemmed in by
       //  the labels beside it - amphotericin B's C16 between its OH and its acid - that bond carries the mark, as before, and nothing
@@ -584,7 +585,7 @@ export function placeStereo(
         choices.sort(byWant);
       }
       // (and, at a fusion, how far off upright it leans)
-      if (fusion) hLean = Math.asin(Math.min(1, Math.abs(Math.cos(bestT))));
+      if (fusion) hLean = ownMath.asin(Math.min(1, Math.abs(ownMath.cos(bestT))));
     }
     // A wedge that says the configuration only as the bonds round it fall
     // exactly - two of them in a line, or all of them on one side of the
@@ -598,7 +599,7 @@ export function placeStereo(
     // half of the page - bilobalide's carbons between its lactones - say
     // nothing a reader agrees on, however they are wedged)
     const spread = (drawn: (Point | null)[]) => {
-      const t = drawn.flatMap((p) => (p ? [Math.atan2(p.y - at.y, p.x - at.x)] : [])).sort((a, b) => a - b);
+      const t = drawn.flatMap((p) => (p ? [ownMath.atan2(p.y - at.y, p.x - at.x)] : [])).sort((a, b) => a - b);
       if (t.length < 3) return true;
       const widest = Math.max(...t.map((a, k) => (k + 1 < t.length ? t[k + 1] : t[0] + 2 * Math.PI) - a));
       return widest < Math.PI - TURN_TEST;
@@ -744,7 +745,7 @@ export function placeStereo(
   const apart = (c: number, d: number) => {
     const u = pos.get(c)!;
     const v = pos.get(d)!;
-    return Math.hypot(u.x - v.x, u.y - v.y);
+    return ownMath.hypot(u.x - v.x, u.y - v.y);
   };
   // (a centre's plan reads what is shown within about three bonds of it,
   // and its cost to others what is shown within about seven: each is kept
@@ -836,7 +837,7 @@ const TIE_BY_DRAWING = (2 * Math.PI) / 180;
 function turnAbout(p: Point, c: Point, t: number): Point {
   const x = p.x - c.x;
   const y = p.y - c.y;
-  return { x: c.x + x * Math.cos(t) - y * Math.sin(t), y: c.y + x * Math.sin(t) + y * Math.cos(t) };
+  return { x: c.x + x * ownMath.cos(t) - y * ownMath.sin(t), y: c.y + x * ownMath.sin(t) + y * ownMath.cos(t) };
 }
 
 /** How far `p` is from the segment `u`-`v`. */
@@ -845,5 +846,5 @@ function toSegment(p: Point, u: Point, v: Point): number {
   const vy = v.y - u.y;
   const l2 = vx * vx + vy * vy;
   const k = l2 ? Math.max(0, Math.min(1, ((p.x - u.x) * vx + (p.y - u.y) * vy) / l2)) : 0;
-  return Math.hypot(p.x - (u.x + k * vx), p.y - (u.y + k * vy));
+  return ownMath.hypot(p.x - (u.x + k * vx), p.y - (u.y + k * vy));
 }

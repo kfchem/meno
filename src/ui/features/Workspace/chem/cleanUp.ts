@@ -33,6 +33,7 @@ import { newmansIn } from "../projections/newman";
 import { sugarDepthLost } from "../projections/projection";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { alikeIn } from "./alikeGroups";
+import * as ownMath from "../../../../lib/ownMath";
 
 /**
  * An atom and every atom bonded to it, however far along - a haptic bond
@@ -291,7 +292,7 @@ async function partCleaned(model: Model, piece: Model, chosen: readonly number[]
   const r = await layOutAround(input, part, fixed);
   if ("refused" in r) throw new PartRefused(`${PART_NOT_ALONE}${r.refused}`);
   // (a part that comes back where it was is left exactly as drawn: no bond's look, no drawn H changed - a clean part is never made worse)
-  if (r.part.every((i) => !!at[i] && Math.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
+  if (r.part.every((i) => !!at[i] && ownMath.hypot(r.layout.x[i] - at[i]!.x, r.layout.y[i] - at[i]!.y) <= AT_STANDARD_LENGTH)) return null;
   const change = relayoutFrom(model, piece, job, r.layout, style, false, true);
   // (nothing of the rest redrawn: what stays where it is takes no edit - its places exact, its depth, its wedges as drawn)
   const moving = new Set([...r.part, ...r.moved.flat()]);

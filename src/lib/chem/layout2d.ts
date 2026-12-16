@@ -26,6 +26,7 @@ import { greatest, least, pushAll } from "./lists";
 import { groupDepths, readStereo, type DrawnAtom, type DrawnBond } from "../layout/drawn";
 import { clearRowSide, namesLaid, rowClearer, type LabelSide } from "../layout/names";
 import { embeddedFonts, noteText, type TextUse } from "./svgFonts";
+import * as ownMath from "../ownMath";
 
 export { implicitHydrogens };
 
@@ -507,12 +508,12 @@ export type Circle = { c: Vec2; r: number; key?: string; squash?: number; angle?
 /** The points round a circle or an ellipse, `n` of them, closed. */
 export function circlePoints(c: Circle, n = 64): Vec2[] {
   const out: Vec2[] = [];
-  const cos = Math.cos(c.angle ?? 0);
-  const sin = Math.sin(c.angle ?? 0);
+  const cos = ownMath.cos(c.angle ?? 0);
+  const sin = ownMath.sin(c.angle ?? 0);
   for (let k = 0; k <= n; k++) {
     const t = (k / n) * Math.PI * 2;
-    const u = Math.cos(t) * c.r;
-    const v = Math.sin(t) * c.r * (c.squash ?? 1);
+    const u = ownMath.cos(t) * c.r;
+    const v = ownMath.sin(t) * c.r * (c.squash ?? 1);
     out.push({ x: c.c.x + u * cos - v * sin, y: c.c.y + u * sin + v * cos });
   }
   return out;
@@ -1049,7 +1050,7 @@ function labelMarks(
       for (let k = 0; k < n; k++) {
         const a0 = (k * 2 * Math.PI) / n;
         const a1 = ((k + 1) * 2 * Math.PI) / n;
-        const at = (a: number, rr: number) => ({ x: c.x + rr * Math.cos(a), y: c.y + rr * Math.sin(a) });
+        const at = (a: number, rr: number) => ({ x: c.x + rr * ownMath.cos(a), y: c.y + rr * ownMath.sin(a) });
         polys.push({ points: [at(a0, r - w / 2), at(a0, r + w / 2), at(a1, r + w / 2), at(a1, r - w / 2)], ...color });
       }
       const arm = r * 0.58;
@@ -1088,8 +1089,8 @@ export function labelHulls(
       const { c, r } = markCircle(run);
       out.push(
         Array.from({ length: 12 }, (_, k) => ({
-          x: c.x - t.x + r * Math.cos((k * Math.PI) / 6),
-          y: c.y - t.y + r * Math.sin((k * Math.PI) / 6),
+          x: c.x - t.x + r * ownMath.cos((k * Math.PI) / 6),
+          y: c.y - t.y + r * ownMath.sin((k * Math.PI) / 6),
         })),
       );
       continue;
@@ -1107,7 +1108,7 @@ export function labelHulls(
   // (two electrons of the atom's own round its symbol, as a charge's circle is: a bond is kept clear of them by where they are put)
   if (tail) {
     for (const { c, r } of unpairedDots(t, fontSize, set, 0)) {
-      out.push(Array.from({ length: 12 }, (_, k) => ({ x: c.x - t.x + r * Math.cos((k * Math.PI) / 6), y: c.y - t.y + r * Math.sin((k * Math.PI) / 6) })));
+      out.push(Array.from({ length: 12 }, (_, k) => ({ x: c.x - t.x + r * ownMath.cos((k * Math.PI) / 6), y: c.y - t.y + r * ownMath.sin((k * Math.PI) / 6) })));
     }
   }
   return out;
@@ -1201,7 +1202,7 @@ function vscale(a: Vec2, s: number): Vec2 {
   return { x: a.x * s, y: a.y * s };
 }
 function vlen(a: Vec2): number {
-  return Math.hypot(a.x, a.y);
+  return ownMath.hypot(a.x, a.y);
 }
 function vnorm(a: Vec2): Vec2 {
   const L = vlen(a);
@@ -1424,7 +1425,7 @@ type CutRule = { minSin: number; reach: number };
 function cutRuleOf(opts: LayoutOptions): CutRule {
   const maxDeg = opts.wedgeCutMaxDeg ?? WEDGE_CUT_MAX_DEG;
   return {
-    minSin: Math.sin(((180 - maxDeg) * Math.PI) / 180),
+    minSin: ownMath.sin(((180 - maxDeg) * Math.PI) / 180),
     reach: opts.wedgeCornerReach ?? WEDGE_MITRE_REACH,
   };
 }
@@ -1599,9 +1600,9 @@ function sideLineBack(
     if (vlen(d) < 1e-9) continue;
     const u = vnorm(d);
     if (vdot(u, side) <= 1e-9) continue;
-    const theta = Math.acos(Math.max(-1, Math.min(1, vdot(u, outward))));
+    const theta = ownMath.acos(Math.max(-1, Math.min(1, vdot(u, outward))));
     if (theta < 1e-6) continue;
-    back = Math.max(back, offset / Math.tan(theta / 2));
+    back = Math.max(back, offset / ownMath.tan(theta / 2));
   }
   return back;
 }
@@ -1740,7 +1741,7 @@ function centredPair(
         // nowhere: past 20 degrees off straight on the line meets it, closer
         // than that it stops at the atom like any line with nothing to meet.
         const behind = -vdot(vsub(pt, { x: atom.x, y: atom.y }), outward);
-        if (behind > half / Math.tan((joinMinDeg * Math.PI) / 180)) continue;
+        if (behind > half / ownMath.tan((joinMinDeg * Math.PI) / 180)) continue;
         // the first plain bond the line reaches, coming in from the bond
         const t = vdot(vsub(pt, { x: atom.x, y: atom.y }), outward);
         if (t > bestT) {
@@ -1857,7 +1858,7 @@ export function roundPolyCorners(
     const u1 = vscale(v1, 1 / l1);
     const u2 = vscale(v2, 1 / l2);
     const cosA = Math.max(-1, Math.min(1, u1.x * u2.x + u1.y * u2.y));
-    const angle = Math.acos(cosA);
+    const angle = ownMath.acos(cosA);
     // straight or folded back on itself: nothing to round
     if (angle < 1e-3 || Math.PI - angle < 1e-3) {
       out.push(b);
@@ -1865,14 +1866,14 @@ export function roundPolyCorners(
     }
     const half = angle / 2;
     // keep the arc inside both edges, sharing each with the next corner
-    const dist = Math.min(radius / Math.tan(half), l1 / 2, l2 / 2);
-    const r = dist * Math.tan(half);
+    const dist = Math.min(radius / ownMath.tan(half), l1 / 2, l2 / 2);
+    const r = dist * ownMath.tan(half);
     const t1 = vadd(b, vscale(u1, dist));
     const t2 = vadd(b, vscale(u2, dist));
     const bis = vnorm(vadd(u1, u2));
-    const centre = vadd(b, vscale(bis, r / Math.sin(half)));
-    const a1 = Math.atan2(t1.y - centre.y, t1.x - centre.x);
-    const a2 = Math.atan2(t2.y - centre.y, t2.x - centre.x);
+    const centre = vadd(b, vscale(bis, r / ownMath.sin(half)));
+    const a1 = ownMath.atan2(t1.y - centre.y, t1.x - centre.x);
+    const a2 = ownMath.atan2(t2.y - centre.y, t2.x - centre.x);
     let sweep = a2 - a1;
     while (sweep > Math.PI) sweep -= 2 * Math.PI;
     while (sweep < -Math.PI) sweep += 2 * Math.PI;
@@ -1881,8 +1882,8 @@ export function roundPolyCorners(
     for (let k = 0; k <= count; k++) {
       const ang = a1 + (sweep * k) / count;
       out.push({
-        x: centre.x + r * Math.cos(ang),
-        y: centre.y + r * Math.sin(ang),
+        x: centre.x + r * ownMath.cos(ang),
+        y: centre.y + r * ownMath.sin(ang),
       });
     }
   }
@@ -1902,7 +1903,7 @@ export function mitreJoinPolys(
 ): Poly[] {
   if (dirs.length < 2 || halfWidth <= 0) return [];
   const round = [...dirs].sort(
-    (a, b) => Math.atan2(a.y, a.x) - Math.atan2(b.y, b.x),
+    (a, b) => ownMath.atan2(a.y, a.x) - ownMath.atan2(b.y, b.x),
   );
   const out: Poly[] = [];
   for (let i = 0; i < round.length; i++) {
@@ -2386,12 +2387,12 @@ function buildWavySegments(
   // k half-waves out to k + 1, as an angle from 0 to pi about its middle.
   const at = (u: number): Vec2 => {
     const k = Math.min(Math.floor(u / half), Math.max(0, Math.ceil(last / half) - 1));
-    const phi = Math.acos(Math.max(-1, Math.min(1, 1 - (2 * (u - k * half)) / half)));
+    const phi = ownMath.acos(Math.max(-1, Math.min(1, 1 - (2 * (u - k * half)) / half)));
     return waveAt(k, phi);
   };
   const waveAt = (k: number, phi: number): Vec2 => {
-    const along = k * half + (half / 2) * (1 - Math.cos(phi));
-    const side = (k % 2 === 0 ? 1 : -1) * amp * Math.sin(phi);
+    const along = k * half + (half / 2) * (1 - ownMath.cos(phi));
+    const side = (k % 2 === 0 ? 1 : -1) * amp * ownMath.sin(phi);
     return vadd(from, vadd(vscale(dir, along), vscale(right, side)));
   };
   const perTurn = waveSteps(amp, half, zoom);
@@ -2400,7 +2401,7 @@ function buildWavySegments(
   for (let k = firstTurn; k * half < last; k++) {
     for (let i = 1; i <= perTurn; i++) {
       const phi = (Math.PI * i) / perTurn;
-      const along = k * half + (half / 2) * (1 - Math.cos(phi));
+      const along = k * half + (half / 2) * (1 - ownMath.cos(phi));
       if (along <= start + 1e-12) continue;
       if (along >= last - 1e-12) break;
       points.push(waveAt(k, phi));
@@ -2508,7 +2509,7 @@ export function labelSidesFree(
       if (vlen(d) > 1e-9) here.push(vnorm(d));
     }
   }
-  const clear = Math.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
+  const clear = ownMath.cos((LABEL_SIDE_CLEAR_DEG * Math.PI) / 180) - 1e-9;
   const out = new Map<number, LabelSide[]>();
   for (const i of asked) {
     const a = atoms[i];
@@ -2618,7 +2619,7 @@ function tailClashes(
     return ways.some((w) => {
       const v = { x: c.x - a.x, y: c.y - a.y };
       const along = Math.max(0, Math.min(w.len, v.x * w.dir.x + v.y * w.dir.y));
-      const off = Math.hypot(v.x - along * w.dir.x, v.y - along * w.dir.y);
+      const off = ownMath.hypot(v.x - along * w.dir.x, v.y - along * w.dir.y);
       return off < r + room(w);
     });
   });
@@ -2650,14 +2651,14 @@ function besideVertex(
     const t = k * 15 * deg;
     let room = 90 * deg;
     for (const w of ways) {
-      const d = Math.abs(Math.atan2(Math.sin(t - Math.atan2(w.dir.y, w.dir.x)), Math.cos(t - Math.atan2(w.dir.y, w.dir.x))));
+      const d = Math.abs(ownMath.atan2(ownMath.sin(t - ownMath.atan2(w.dir.y, w.dir.x)), ownMath.cos(t - ownMath.atan2(w.dir.y, w.dir.x))));
       room = Math.min(room, d);
     }
-    const off = Math.abs(Math.atan2(Math.sin(t - prefer * deg), Math.cos(t - prefer * deg)));
+    const off = Math.abs(ownMath.atan2(ownMath.sin(t - prefer * deg), ownMath.cos(t - prefer * deg)));
     // (each thing covered outweighs every angle: those score under 2)
     let covered = 0;
     if (covers) {
-      const d = { x: Math.cos(t), y: Math.sin(t) };
+      const d = { x: ownMath.cos(t), y: ownMath.sin(t) };
       covered = covers(d, reach ? reach(d) : 0);
     }
     const score = Math.min(room, 70 * deg) - 0.15 * off - 10 * covered;
@@ -2667,12 +2668,12 @@ function besideVertex(
     }
   }
   const lens = ways.map((w) => w.len).sort((p, q) => p - q);
-  const dir = { x: Math.cos(best), y: Math.sin(best) };
+  const dir = { x: ownMath.cos(best), y: ownMath.sin(best) };
   // (beside a label, clear of its letters: `reach` says how far they go that way)
   const out = reach ? reach(dir) : 0.42 * (lens[lens.length >> 1] ?? 1);
   return {
-    x: a.x + out * Math.cos(best),
-    y: a.y + out * Math.sin(best),
+    x: a.x + out * ownMath.cos(best),
+    y: a.y + out * ownMath.sin(best),
     text: runs.map((r) => r.text).join(""),
     fontPx: opts.fontPx,
     runs,
@@ -2712,7 +2713,7 @@ function twoElectronsAt(a: Atom, t: TextItem, ways: readonly number[]): TextItem
   // (a charge after the symbol, above its line: up and to the right)
   if (tailFrom >= 0) taken.push(Math.PI / 4);
   const angle = { up: Math.PI / 2, down: -Math.PI / 2, left: Math.PI, right: 0 } as const;
-  const clear = (side: keyof typeof angle) => Math.min(Math.PI, ...taken.map((u) => Math.abs(Math.atan2(Math.sin(u - angle[side]), Math.cos(u - angle[side])))));
+  const clear = (side: keyof typeof angle) => Math.min(Math.PI, ...taken.map((u) => Math.abs(ownMath.atan2(ownMath.sin(u - angle[side]), ownMath.cos(u - angle[side])))));
   if (a.radical === "triplet") {
     const upright = Math.min(clear("up"), clear("down"));
     const across = Math.min(clear("left"), clear("right"));
@@ -2761,8 +2762,8 @@ export function buildTextLabels(
   // Bond orders and directions per atom: the first decides how many hydrogens
   // an atom carries, the second which side to write them on.
   // the bands that decide where the hydrogens and the symbol go
-  const band = Math.sin(((opts.hydrogenBandDeg ?? 10) * Math.PI) / 180);
-  const sideways = Math.cos(((opts.symbolCentringDeg ?? 25) * Math.PI) / 180);
+  const band = ownMath.sin(((opts.hydrogenBandDeg ?? 10) * Math.PI) / 180);
+  const sideways = ownMath.cos(((opts.symbolCentringDeg ?? 25) * Math.PI) / 180);
   // (the bond orders each atom's H are counted from: `bondValenceSums`)
   const sums = bondValenceSums(atoms, bonds);
   const away = new Map<number, Vec2>();
@@ -2808,7 +2809,7 @@ export function buildTextLabels(
   // more room
   const lengths = bonds
     .filter((b) => atoms[b.a1] && atoms[b.a2])
-    .map((b) => Math.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y))
+    .map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y))
     .filter((d) => d > 1e-9)
     .sort((p, q) => p - q);
   // (each atom's H as its label writes it: `labelHydrogens`)
@@ -2851,7 +2852,7 @@ export function buildTextLabels(
     const nudged = tail.length > 0 && a.chargeAt ? a.chargeAt : null;
     const push = (given: TextItem) => {
       // (its two electrons of its own, a triplet's or a singlet's pair: their sides chosen first, so that a charge set beside keeps clear of them)
-      const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => Math.atan2(w.dir.y, w.dir.x)));
+      const two = twoElectronsAt(a, given, (ways.get(i) ?? []).map((w) => ownMath.atan2(w.dir.y, w.dir.x)));
       const item = two ? { ...given, twoElectrons: two } : given;
       const clash = tail.length > 0 && (!!nudged || tailClashes(item, tail, ways.get(i) ?? [], a, opts));
       if (!clash) {
@@ -2902,7 +2903,7 @@ export function buildTextLabels(
     // (the side the chemist set: read outward to the left - MeO, Ph3P - or set as typed to the right)
     const fromRight =
       (sideOf(a, i) === "left" ? true : sideOf(a, i) === "right" ? false : undefined) ??
-      names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > Math.hypot(towardAll.x, towardAll.y) * band);
+      names.get(i)?.left ?? ((ways.get(i)?.length ?? 0) >= 1 && !leftward.has(i) && towardAll.x > ownMath.hypot(towardAll.x, towardAll.y) * band);
     const special = specialLabel(a, fromRight);
     if (special) {
       const runs = [...head, ...special.runs, ...tail];
@@ -2981,7 +2982,7 @@ export function buildTextLabels(
     // halogens and their groups, H2O, H2S, HCl, H3O+; after the symbol for
     // the rest, NH3, CH4, PH3.
     let neighboursRight = bonded.has(i)
-      ? toward.x > Math.hypot(toward.x, toward.y) * band
+      ? toward.x > ownMath.hypot(toward.x, toward.y) * band
       : HYDROGENS_FIRST.has(a.el);
     // (on the row because it is clearer than the line above or below: on its
     // clearer side - NH, or HN - and, the two alike, after the symbol)
@@ -3077,7 +3078,7 @@ export function labelTrims(
   const margin = (opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, units) : fontWorld * 0.16) * (bond.close ? LABEL_MARGIN_CLOSE : 1);
   const p = atoms[bond.a1];
   const q = atoms[bond.a2];
-  const L0 = Math.hypot(q.x - p.x, q.y - p.y);
+  const L0 = ownMath.hypot(q.x - p.x, q.y - p.y);
   const dir = L0 > 1e-9 ? { x: (q.x - p.x) / L0, y: (q.y - p.y) / L0 } : { x: 1, y: 0 };
   const n = vperp(dir);
   const across = bondReach(bond, opts, zoom, deg, doubleSides);
@@ -3945,8 +3946,8 @@ export function ringCircles(
     let yy = 0;
     let xy = 0;
     for (const p of pts) {
-      xx += (p.x - c.x) ** 2;
-      yy += (p.y - c.y) ** 2;
+      xx += ownMath.sq(p.x - c.x);
+      yy += ownMath.sq(p.y - c.y);
       xy += (p.x - c.x) * (p.y - c.y);
     }
     xx /= pts.length;
@@ -3955,10 +3956,10 @@ export function ringCircles(
     // (a regular ring's corners spread as an ellipse's points do: its
     // half-axes the root of twice the spread along each)
     const mid = (xx + yy) / 2;
-    const span = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);
+    const span = Math.sqrt(ownMath.sq((xx - yy) / 2) + xy * xy);
     const long = Math.sqrt(2 * (mid + span));
     const short = Math.sqrt(2 * Math.max(0, mid - span));
-    const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
+    const angle = 0.5 * ownMath.atan2(2 * xy, xx - yy);
     circles.push({ c, r: long * (opts.aromaticCircleSize ?? 0.5), squash: long ? short / long : 1, angle });
     for (const e of bonds) {
       if (e.endpoints?.length || !ring.includes(e.a1) || !ring.includes(e.a2)) continue;
@@ -4007,7 +4008,7 @@ export function ringCircles(
         c.x /= 6;
         c.y /= 6;
         let r = 0;
-        for (const p of pts) r += Math.hypot(p.x - c.x, p.y - c.y);
+        for (const p of pts) r += ownMath.hypot(p.x - c.x, p.y - c.y);
         r /= 6;
         circles.push({ c, r: r * (opts.aromaticCircleSize ?? 0.5), key: ringKey });
         // Demote these 6 edges (belonging to this ring)
@@ -4098,7 +4099,7 @@ export const NEWMAN_CIRCLE = 0.5;
  * drawn length and no direction. The one place that says so; the atom with the greater depth is the front atom.
  */
 export function isEndOn(a: { x: number; y: number; z?: number }, b: { x: number; y: number; z?: number }): boolean {
-  return a.z != null && b.z != null && a.z !== b.z && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+  return a.z != null && b.z != null && a.z !== b.z && ownMath.hypot(a.x - b.x, a.y - b.y) < 1e-6;
 }
 
 /** The Newman pairs of a drawing: each single bond seen end-on (`isEndOn`), by its place among the bonds, with its front atom and its back atom's indices. */
@@ -4140,7 +4141,7 @@ export function buildAllPrimitives(
       if (!pair) continue;
       const [back, other] = [atoms[pair.back], atoms[end === "a1" ? b.a2 : b.a1]];
       const rim = NEWMAN_CIRCLE * NOMINAL_BOND_LENGTH * (back.magnified ?? 1);
-      const d = Math.hypot(other.x - back.x, other.y - back.y);
+      const d = ownMath.hypot(other.x - back.x, other.y - back.y);
       if (d <= rim) continue;
       // (the bond starts at the rim: a bare vertex of its own there, the back atom's other bonds each its own)
       drawnAtoms.push({ id: nextId++, x: back.x + ((other.x - back.x) / d) * rim, y: back.y + ((other.y - back.y) / d) * rim, el: "C" } as Atom);
@@ -4269,7 +4270,7 @@ function primitivesOf(
     if (b.a1 !== b.a2 && showsLabel(atoms[b.a1], opts) && showsLabel(atoms[b.a2], opts)) {
       const t = labelTrims(atoms, beff, opts, zoom, deg, labelShapes, doubleSides);
       if (t.room > 0 && t.a + t.b > t.room) {
-        const L = Math.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
+        const L = ownMath.hypot(atoms[b.a2].x - atoms[b.a1].x, atoms[b.a2].y - atoms[b.a1].y);
         crowded.push({ atoms: [atoms[b.a1].id, atoms[b.a2].id], need: ((t.a + t.b) / t.room) * L });
       }
     }
@@ -4279,9 +4280,9 @@ function primitivesOf(
     if (arc) {
       const metal = atoms[b.a1].el === "*" ? atoms[b.a2] : atoms[b.a1];
       const main = r.lines[0];
-      const near = Math.hypot(main.x1 - metal.x, main.y1 - metal.y) <= Math.hypot(main.x2 - metal.x, main.y2 - metal.y) ? { x: main.x1, y: main.y1 } : { x: main.x2, y: main.y2 };
-      const trim = Math.hypot(near.x - metal.x, near.y - metal.y);
-      const L = Math.hypot(arc.middle.x - metal.x, arc.middle.y - metal.y);
+      const near = ownMath.hypot(main.x1 - metal.x, main.y1 - metal.y) <= ownMath.hypot(main.x2 - metal.x, main.y2 - metal.y) ? { x: main.x1, y: main.y1 } : { x: main.x2, y: main.y2 };
+      const trim = ownMath.hypot(near.x - metal.x, near.y - metal.y);
+      const L = ownMath.hypot(arc.middle.x - metal.x, arc.middle.y - metal.y);
       const units = opts.units ?? "px";
       const margin = opts.labelMarginPx != null ? toWorld(opts.labelMarginPx, zoom, units) : toWorld(opts.fontPx, zoom, units) * 0.16;
       if (L > trim + margin) {
@@ -4683,7 +4684,7 @@ function brokenBehind(
   const length = vlen(d);
   if (length < 1e-9) return { lines, polys, ends: [] };
   const dir = { x: d.x / length, y: d.y / length };
-  const sinLeast = Math.sin((CROSSING_LEAST_ANGLE_DEG * Math.PI) / 180);
+  const sinLeast = ownMath.sin((CROSSING_LEAST_ANGLE_DEG * Math.PI) / 180);
   // where the bond crosses the ones in front of it: a band along each, to leave clear
   const bands: Band[] = [];
   // (for each band, how far the front's own ink reaches either side of its middle: what a narrowed band leaves seen past it)
@@ -4759,7 +4760,7 @@ function brokenBehind(
     };
     const out = { lines: [] as LineSeg[], polys: [] as Poly[], kept: [] as { span: [number, number]; pieces: Vec2[][] }[] };
     for (const l of lines) {
-      const ll = Math.hypot(l.x2 - l.x1, l.y2 - l.y1);
+      const ll = ownMath.hypot(l.x2 - l.x1, l.y2 - l.y1);
       const ends = [alongOf({ x: l.x1, y: l.y1 }), alongOf({ x: l.x2, y: l.y2 })];
       const span: [number, number] = [Math.min(...ends), Math.max(...ends)];
       if (ll < 1e-9) {
@@ -4846,7 +4847,7 @@ export function buildDots(p: Vec2, q: Vec2, r: number, gap: number): Poly[] {
     const points: Vec2[] = [];
     for (let j = 0; j < 12; j++) {
       const t = (j / 12) * Math.PI * 2;
-      points.push({ x: c.x + r * Math.cos(t), y: c.y + r * Math.sin(t) });
+      points.push({ x: c.x + r * ownMath.cos(t), y: c.y + r * ownMath.sin(t) });
     }
     out.push({ points });
   }
@@ -4918,7 +4919,7 @@ export function unspecifiedDoubles(atoms: Atom[], bonds: Bond[], centres: () => 
           const w = vsub({ x: atoms[far(subs[0])].x, y: atoms[far(subs[0])].y }, { x: atoms[end].x, y: atoms[end].y });
           const lu = vlen(u);
           const lw = vlen(w);
-          return lu > 1e-9 && lw > 1e-9 && vdot(u, w) / (lu * lw) > Math.cos((10 * Math.PI) / 180);
+          return lu > 1e-9 && lw > 1e-9 && vdot(u, w) / (lu * lw) > ownMath.cos((10 * Math.PI) / 180);
         })();
       const free = (k: number) => plain(bonds[k]) && !(wedged.has(far(k)) && centres().has(far(k)));
       return { subs, straight, free };
@@ -5289,7 +5290,7 @@ function atomNotes(
   const pad = font * 0.08;
   // (what a note is kept off, filed by cells about a bond long: each note looks only at what lies near its atom, so placing every note of
   //  a large mapped drawing takes time as its notes do, not as their number times the drawing's size)
-  const lengths = segments.map(([p, q]) => Math.hypot(q.x - p.x, q.y - p.y)).filter((d) => d > 1e-9).sort((p, q) => p - q);
+  const lengths = segments.map(([p, q]) => ownMath.hypot(q.x - p.x, q.y - p.y)).filter((d) => d > 1e-9).sort((p, q) => p - q);
   const cell = Math.max(lengths[lengths.length >> 1] ?? 0, font * 2);
   const grid = new Map<string, { segs: number[]; boxes: number[] }>();
   const cellsOf = (b: Box2, visit: (key: string) => void) => {
@@ -5308,7 +5309,7 @@ function atomNotes(
   const along = ([a, b]: [Vec2, Vec2], q: Vec2) => {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const d = Math.hypot(dx, dy);
+    const d = ownMath.hypot(dx, dy);
     if (d < 1e-9) return false;
     const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / (d * d);
     return t > -1e-6 && t < 1 + 1e-6 && Math.abs((q.x - a.x) * dy - (q.y - a.y) * dx) / d < 1e-6 * d;
@@ -5345,14 +5346,14 @@ function atomNotes(
       const ring = facts!.rings[k];
       const mx = ring.reduce((t, j) => t + atoms[j].x, 0) / ring.length - atoms[i].x;
       const my = ring.reduce((t, j) => t + atoms[j].y, 0) / ring.length - atoms[i].y;
-      const len = Math.hypot(mx, my);
+      const len = ownMath.hypot(mx, my);
       if (len < 1e-9) return [];
       const c = { x: mx / len, y: my / len };
       const at = ring.indexOf(i);
       const near = [ring[(at + 1) % ring.length], ring[(at - 1 + ring.length) % ring.length]].map((j) => {
         const dx = atoms[j].x - atoms[i].x;
         const dy = atoms[j].y - atoms[i].y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = ownMath.hypot(dx, dy) || 1;
         return (dx * c.x + dy * c.y) / d;
       });
       return [{ ...c, least: Math.min(...near) }];
@@ -5379,7 +5380,7 @@ function atomNotes(
     const halfH = size * 0.4;
     // (as far as its box can reach from its atom, whichever way it goes: its label's letters, the gap, and its own letters twice over)
     const lb = label ? labelBox(label, font, set) : null;
-    const reachMost = (lb ? Math.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.35 + 2 * (halfW + halfH + pad);
+    const reachMost = (lb ? ownMath.hypot(Math.max(lb.left, lb.right), Math.max(lb.top, lb.bottom)) : 0) + font * 0.35 + 2 * (halfW + halfH + pad);
     const around = near(a, reachMost);
     // (a group's label - and1, or1 - reads as the ring's where it stands inside the ring its centre is on, beside another centre's R
     //  or S: a way pointing into such a ring costs half a thing covered, so that it goes inside only where nothing outside is clear -
@@ -5458,7 +5459,7 @@ function typicalBond(atoms: Atom[], part: number[]): number {
   let n = 0;
   for (const i of part) {
     let near = Infinity;
-    for (const j of part) if (j !== i) near = Math.min(near, Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y));
+    for (const j of part) if (j !== i) near = Math.min(near, ownMath.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y));
     if (Number.isFinite(near)) {
       sum += near;
       n++;
@@ -5523,7 +5524,7 @@ function sgroupDrawing(atoms: Atom[], bonds: Bond[], opts: LayoutOptions, zoom: 
   const lwPx = Math.max(units === "world" ? opts.lineWidthPx * zoom : opts.lineWidthPx, leastLinePx(opts));
   const fontPx = opts.fontPx * ANNOTATION_SIZE;
   const font = toWorld(opts.fontPx, zoom, opts.units);
-  const lens = bonds.map((b) => Math.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
+  const lens = bonds.map((b) => ownMath.hypot(atoms[b.a1].x - atoms[b.a2].x, atoms[b.a1].y - atoms[b.a2].y)).filter((l) => l > 1e-9).sort((p, q) => p - q);
   const L = lens[lens.length >> 1] ?? font * 3;
   const seg = (p: Vec2, q: Vec2) => lines.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, widthPx: lwPx });
   const note = (at: Vec2, text: string) =>
@@ -5713,20 +5714,20 @@ export function ringOfKey(atoms: readonly Atom[], bonds: readonly Bond[], key: s
 
 /** Points round `c` at radius `r`. */
 function roundOf(c: Vec2, r: number, n = 32): Vec2[] {
-  return Array.from({ length: n }, (_, k) => ({ x: c.x + r * Math.cos((2 * Math.PI * k) / n), y: c.y + r * Math.sin((2 * Math.PI * k) / n) }));
+  return Array.from({ length: n }, (_, k) => ({ x: c.x + r * ownMath.cos((2 * Math.PI * k) / n), y: c.y + r * ownMath.sin((2 * Math.PI * k) / n) }));
 }
 
 /** A band from `p` to `q`, `h` either side of its line, its ends round. */
 function bandOf(p: Vec2, q: Vec2, h: number, n = 12): Vec2[] {
-  const a = Math.atan2(q.y - p.y, q.x - p.x);
+  const a = ownMath.atan2(q.y - p.y, q.x - p.x);
   const out: Vec2[] = [];
   for (let k = 0; k <= n; k++) {
     const t = a - Math.PI / 2 - (Math.PI * k) / n;
-    out.push({ x: p.x + h * Math.cos(t), y: p.y + h * Math.sin(t) });
+    out.push({ x: p.x + h * ownMath.cos(t), y: p.y + h * ownMath.sin(t) });
   }
   for (let k = 0; k <= n; k++) {
     const t = a + Math.PI / 2 - (Math.PI * k) / n;
-    out.push({ x: q.x + h * Math.cos(t), y: q.y + h * Math.sin(t) });
+    out.push({ x: q.x + h * ownMath.cos(t), y: q.y + h * ownMath.sin(t) });
   }
   return out;
 }
@@ -5741,7 +5742,7 @@ function roundedBox(left: number, bottom: number, right: number, top: number, r:
     [right - rr, bottom + rr, (3 * Math.PI) / 2],
   ];
   return corners.flatMap(([cx, cy, from]) =>
-    Array.from({ length: n + 1 }, (_, k) => ({ x: cx + rr * Math.cos(from + (Math.PI / 2) * (k / n)), y: cy + rr * Math.sin(from + (Math.PI / 2) * (k / n)) })),
+    Array.from({ length: n + 1 }, (_, k) => ({ x: cx + rr * ownMath.cos(from + (Math.PI / 2) * (k / n)), y: cy + rr * ownMath.sin(from + (Math.PI / 2) * (k / n)) })),
   );
 }
 

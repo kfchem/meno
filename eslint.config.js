@@ -62,8 +62,88 @@ export default tseslint.config(
     },
   }
 ,
-  ...lookRules()
+  ...lookRules(),
+  sameEverywhere()
 );
+
+/**
+ * The same drawing in every engine (docs/LAYOUT-2D.md, "The same drawing in
+ * every engine"): the language leaves each engine to round Math.sin,
+ * Math.atan2, Math.hypot, x ** y and the like as it will, and the Mac app's
+ * web view rounds them otherwise than the Windows app's and the tests'. The
+ * 2D layout, and what it is handed and hands back on the one door, take them
+ * from src/lib/ownMath instead, which gives the same bits in all; this rule
+ * refuses the engine's own there. Every file the layout reaches is held to
+ * the same by src/lib/layout/sameEverywhere.test.ts, a file new to it too.
+ */
+function sameEverywhere() {
+  const ENGINE_ROUNDED = new Set(["sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "expm1", "log", "log1p", "log2", "log10", "pow", "hypot", "cbrt"]);
+  const rule = {
+    meta: {
+      type: "problem",
+      docs: { description: "Math functions each engine rounds as it will, and **, refused where the drawing must be the same in every engine" },
+      messages: {
+        math: "Math.{{name}} is rounded as each engine will: take ownMath.{{name}} (src/lib/ownMath), which gives the same bits in every engine.",
+        power: "** is rounded as each engine will: take ownMath.sq(x) for x ** 2, ownMath.powInt(x, n) for a whole power, ownMath.pow(x, y) for any other.",
+      },
+      schema: [],
+    },
+    create(context) {
+      const nameOf = (p, computed) => (!computed && p.type === "Identifier" ? p.name : computed && p.type === "Literal" ? String(p.value) : null);
+      return {
+        MemberExpression(node) {
+          const name = node.object.type === "Identifier" && node.object.name === "Math" ? nameOf(node.property, node.computed) : null;
+          if (name && ENGINE_ROUNDED.has(name)) context.report({ node, messageId: "math", data: { name } });
+        },
+        "BinaryExpression[operator='**']"(node) {
+          context.report({ node, messageId: "power" });
+        },
+        "AssignmentExpression[operator='**=']"(node) {
+          context.report({ node, messageId: "power" });
+        },
+      };
+    },
+  };
+  return {
+    files: [
+      "src/lib/ownMath.ts",
+      "src/lib/layout/**/*.ts",
+      // outside it, the files the layout reaches that work out coordinates, and the interface's own on the one door (chem/cleanUp)
+      "src/lib/chem/abbreviationPlace.ts",
+      "src/lib/chem/acs.ts",
+      "src/lib/chem/allylArc.ts",
+      "src/lib/chem/arrangement.ts",
+      "src/lib/chem/doubleSides.ts",
+      "src/lib/chem/glyphHull.ts",
+      "src/lib/chem/identity.ts",
+      "src/lib/chem/layout2d.ts",
+      "src/lib/chem/lonePairsIn3d.ts",
+      "src/lib/chem/perception/projection/chairDrawn.ts",
+      "src/lib/chem/perception/projection/recognise.ts",
+      "src/lib/chem/perception/projection/solids.ts",
+      "src/lib/chem/perception/projection/views.ts",
+      "src/lib/chem/perception/stereo/configuration.ts",
+      "src/lib/chem/perception/stereo/from2d.ts",
+      "src/lib/chem/perception/stereo/from3d.ts",
+      "src/lib/chem/perception/stereo/senses.ts",
+      "src/lib/io/coordinates.ts",
+      "src/ui/features/Workspace/chem/cleanUp.ts",
+      "src/ui/features/Workspace/chem/drawing.ts",
+      "src/ui/features/Workspace/chem/engineLayout.ts",
+      "src/ui/features/Workspace/chem/identityOf.ts",
+      "src/ui/features/Workspace/conversation/rewriteDraft.ts",
+      "src/ui/features/Workspace/document.ts",
+      "src/ui/features/Workspace/projections/haworth.ts",
+      "src/ui/features/Workspace/projections/newman.ts",
+      "src/ui/features/Workspace/utils/expandPlace.ts",
+      "src/ui/features/Workspace/utils/ringBySize.ts",
+      "src/utils/importers.ts",
+    ],
+    ignores: ["**/*.test.ts", "src/lib/layout/testdata/**"],
+    plugins: { meno: { rules: { "same-everywhere": rule } } },
+    rules: { "meno/same-everywhere": "error" },
+  };
+}
 
 /**
  * The look rules as blocks of the config (a later block's no-restricted-syntax

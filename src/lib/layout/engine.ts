@@ -58,6 +58,7 @@ import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
+import * as ownMath from "../ownMath";
 
 export type { LayoutInput } from "./perceive";
 
@@ -239,12 +240,12 @@ function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
   }
   near.forEach((round, m) => {
     if (round.length !== 6 || out.depth[m] != null) return;
-    const angle = (v: number) => Math.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m]);
+    const angle = (v: number) => ownMath.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m]);
     // (the spokes as the upright line sets them: one of them straight up - the six, by their index round from straight up)
     const spokeOf = (t: number) => (((Math.round((t - Math.PI / 2) / (Math.PI / 3)) % 6) + 6) % 6);
     const offOf = (t: number) => {
       const spoke = Math.PI / 2 + (Math.PI / 3) * Math.round((t - Math.PI / 2) / (Math.PI / 3));
-      return Math.atan2(Math.sin(spoke - t), Math.cos(spoke - t));
+      return ownMath.atan2(ownMath.sin(spoke - t), ownMath.cos(spoke - t));
     };
     // (laid out as three lines: four donors or more on their spokes already, each on its own; the others turned onto the spokes left -
     // however far a step after the lines were set moved them, an NH2's H given room, say)
@@ -257,7 +258,7 @@ function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
     const target = new Map<number, number>();
     for (const v of round.filter((w) => !onIt.includes(w)).sort((p, q) => Math.abs(offOf(angle(p))) - Math.abs(offOf(angle(q))))) {
       const a = angle(v);
-      const k = freeSpokes.sort((p, q) => Math.abs(Math.atan2(Math.sin(Math.PI / 2 + (p * Math.PI) / 3 - a), Math.cos(Math.PI / 2 + (p * Math.PI) / 3 - a))) - Math.abs(Math.atan2(Math.sin(Math.PI / 2 + (q * Math.PI) / 3 - a), Math.cos(Math.PI / 2 + (q * Math.PI) / 3 - a))))[0];
+      const k = freeSpokes.sort((p, q) => Math.abs(ownMath.atan2(ownMath.sin(Math.PI / 2 + (p * Math.PI) / 3 - a), ownMath.cos(Math.PI / 2 + (p * Math.PI) / 3 - a))) - Math.abs(ownMath.atan2(ownMath.sin(Math.PI / 2 + (q * Math.PI) / 3 - a), ownMath.cos(Math.PI / 2 + (q * Math.PI) / 3 - a))))[0];
       if (k == null) return;
       freeSpokes.splice(freeSpokes.indexOf(k), 1);
       target.set(v, Math.PI / 2 + (k * Math.PI) / 3);
@@ -265,7 +266,7 @@ function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
     for (const v of round) {
       const a = angle(v);
       const to = target.get(v);
-      const off = to == null ? offOf(a) : Math.atan2(Math.sin(to - a), Math.cos(to - a));
+      const off = to == null ? offOf(a) : ownMath.atan2(ownMath.sin(to - a), ownMath.cos(to - a));
       if (Math.abs(off) < 1e-9) continue;
       // (what it carries, reached not through the atom; none where that reaches another of its donors - a chelate's, held by its ring)
       const side = new Set([v]);
@@ -277,7 +278,7 @@ function onSpokes(input: LayoutInput, out: Layout2D): Layout2D {
         }
       }
       if (round.some((w) => w !== v && side.has(w))) continue;
-      const [c, sn] = [Math.cos(off), Math.sin(off)];
+      const [c, sn] = [ownMath.cos(off), ownMath.sin(off)];
       for (const w of side) {
         const [dx, dy] = [out.x[w] - out.x[m], out.y[w] - out.y[m]];
         [out.x[w], out.y[w]] = [out.x[m] + dx * c - dy * sn, out.y[m] + dx * sn + dy * c];
@@ -326,7 +327,7 @@ function chelatesOpened(input: LayoutInput, out: Layout2D): Layout2D {
   near.forEach((round, m) => {
     if (round.length !== 6 || out.depth[m] != null || !isMetal(input.atoms[m].el)) return;
     // (laid out as three lines: its six spokes 60 degrees apart - a macrocycle's metal, its donors square, is left as it is)
-    const ways = round.map((v) => Math.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m])).sort((p, q) => p - q);
+    const ways = round.map((v) => ownMath.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m])).sort((p, q) => p - q);
     if (!ways.every((t, i) => Math.abs((i + 1 < 6 ? ways[i + 1] : ways[0] + 2 * Math.PI) - t - Math.PI / 3) <= SPOKES_EVEN)) return;
     for (const d1 of round) {
       for (const d2 of round) {
@@ -339,24 +340,24 @@ function chelatesOpened(input: LayoutInput, out: Layout2D): Layout2D {
         // (what a donor carries stops at the metal's other donors: a tridentate's middle donor carries its other ring's atoms, not the
         //  donor at its far end - that ring is set again in its own turn)
         const ring = new Set([m, d1, x1, x2, d2, ...round]);
-        const way = (v: number) => Math.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m]);
+        const way = (v: number) => ownMath.atan2(out.y[v] - out.y[m], out.x[v] - out.x[m]);
         const [t1, t2] = [way(d1), way(d2)];
-        const reach = (d: number) => Math.hypot(out.x[d] - out.x[m], out.y[d] - out.y[m]);
+        const reach = (d: number) => ownMath.hypot(out.x[d] - out.x[m], out.y[d] - out.y[m]);
         if (Math.min(reach(d1), reach(d2)) >= CHELATE_OPENED - 1e-9) continue;
         // (the donors out along their own spokes)
         for (const [d, t] of [[d1, t1], [d2, t2]] as const) {
-          moveWith(d, ring, out.x[m] + CHELATE_OPENED * Math.cos(t) - out.x[d], out.y[m] + CHELATE_OPENED * Math.sin(t) - out.y[d]);
+          moveWith(d, ring, out.x[m] + CHELATE_OPENED * ownMath.cos(t) - out.x[d], out.y[m] + CHELATE_OPENED * ownMath.sin(t) - out.y[d]);
         }
         // (the two between them set again: a bond from each donor and one between, away from the metal, the ring as an even trapezoid)
         const [p, q] = [{ x: out.x[d1], y: out.y[d1] }, { x: out.x[d2], y: out.y[d2] }];
-        const half = Math.hypot(q.x - p.x, q.y - p.y) / 2;
+        const half = ownMath.hypot(q.x - p.x, q.y - p.y) / 2;
         if (half > 1.5) continue;
         const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
         const along = { x: (q.x - p.x) / (2 * half), y: (q.y - p.y) / (2 * half) };
         let outward = { x: -along.y, y: along.x };
         if (outward.x * (mid.x - out.x[m]) + outward.y * (mid.y - out.y[m]) < 0) outward = { x: -outward.x, y: -outward.y };
         // (the two between stand 0.5 either side of the middle across, at the height a bond from each donor reaches)
-        const rise = Math.sqrt(Math.max(0, 1 - (half - 0.5) ** 2));
+        const rise = Math.sqrt(Math.max(0, 1 - ownMath.sq(half - 0.5)));
         const at1 = { x: mid.x - 0.5 * along.x + rise * outward.x, y: mid.y - 0.5 * along.y + rise * outward.y };
         const at2 = { x: mid.x + 0.5 * along.x + rise * outward.x, y: mid.y + 0.5 * along.y + rise * outward.y };
         moveWith(x1, ring, at1.x - out.x[x1], at1.y - out.y[x1]);
@@ -1029,7 +1030,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
             .map((x) => ({ about: p, beyond: sideAtoms(mol, p, x) }))
             .filter((t) => t.beyond.length && !t.beyond.some((y) => sysSet.has(y) || y === t.about)),
     );
-    const lengthOf = (pos: Grown, f: number, t: number) => Math.hypot(pos.get(t)!.x - pos.get(f)!.x, pos.get(t)!.y - pos.get(f)!.y);
+    const lengthOf = (pos: Grown, f: number, t: number) => ownMath.hypot(pos.get(t)!.x - pos.get(f)!.x, pos.get(t)!.y - pos.get(f)!.y);
     const ringBonds = sysAtoms.flatMap((a) => mol.neighbours[a].filter((b) => a < b && sysSet.has(b) && cur.has(a) && cur.has(b)).map((b) => lengthOf(cur, a, b))).sort((p, q) => p - q);
     const bond = ringBonds.length ? ringBonds[ringBonds.length >> 1] : 1;
     const slack = (pos: Grown) => slides.reduce((t, sl) => t + Math.abs(lengthOf(pos, sl.from, sl.to) / bond - 1), 0);
@@ -1049,7 +1050,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
         if (!sl.beyond.some((x) => named.has(x))) continue;
         const F = cur.get(sl.from)!;
         const T = cur.get(sl.to)!;
-        const l0 = Math.hypot(T.x - F.x, T.y - F.y);
+        const l0 = ownMath.hypot(T.x - F.x, T.y - F.y);
         if (l0 < 1e-9) continue;
         for (let l = 0.85; l <= 1.5 + 1e-9; l += 0.05) {
           const k = (l * bond) / l0 - 1;
@@ -1072,7 +1073,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
           const trial = new Map(cur);
           for (const x of t.beyond) {
             const P = cur.get(x);
-            if (P) trial.set(x, { x: O.x + (P.x - O.x) * Math.cos(r) - (P.y - O.y) * Math.sin(r), y: O.y + (P.x - O.x) * Math.sin(r) + (P.y - O.y) * Math.cos(r) });
+            if (P) trial.set(x, { x: O.x + (P.x - O.x) * ownMath.cos(r) - (P.y - O.y) * ownMath.sin(r), y: O.y + (P.x - O.x) * ownMath.sin(r) + (P.y - O.y) * ownMath.cos(r) });
           }
           const key = measureOf(trial).key;
           if (key < bestKey) [bestPos, bestKey, bestSlack] = [trial, key, slack(trial)];
@@ -1621,19 +1622,19 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     if (ll < 1e-12) continue;
     const v = { x: vx / ll, y: vy / ll };
     // (+y is up the page: a lift is nearer where it goes down it)
-    const down = Math.abs(v.y) < 1e-6 * Math.hypot(v.x, v.y) ? 1 : -Math.sign(v.y);
+    const down = Math.abs(v.y) < 1e-6 * ownMath.hypot(v.x, v.y) ? 1 : -Math.sign(v.y);
     const bare = e.ring.length === own.size && e.ring.every((a) => mol.neighbours[a].every((b) => own.has(b) || b === e.star));
     if (bare) {
-      const u = { x: -v.y / Math.hypot(v.x, v.y), y: v.x / Math.hypot(v.x, v.y) };
+      const u = { x: -v.y / ownMath.hypot(v.x, v.y), y: v.x / ownMath.hypot(v.x, v.y) };
       // in its plane: along its axis's square, and across
       const flat = e.ring.map((a) => ({ a, w: (x[a] - s.x) * u.x + (y[a] - s.y) * u.y, l: lifts.get(a) ?? 0 }));
-      const front = Math.atan2(down, 0);
-      const corner = flat.some(({ w, l }) => Math.abs(Math.atan2(Math.sin(Math.atan2(l, w) - front), Math.cos(Math.atan2(l, w) - front))) < 1e-3);
+      const front = ownMath.atan2(down, 0);
+      const corner = flat.some(({ w, l }) => Math.abs(ownMath.atan2(ownMath.sin(ownMath.atan2(l, w) - front), ownMath.cos(ownMath.atan2(l, w) - front))) < 1e-3);
       if (corner) {
         const t = Math.PI / e.ring.length;
         for (const { a, w, l } of flat) {
-          const w2 = w * Math.cos(t) - l * Math.sin(t);
-          const l2 = w * Math.sin(t) + l * Math.cos(t);
+          const w2 = w * ownMath.cos(t) - l * ownMath.sin(t);
+          const l2 = w * ownMath.sin(t) + l * ownMath.cos(t);
           x[a] = s.x + u.x * w2 + v.x * l2;
           y[a] = s.y + u.y * w2 + v.y * l2;
           lifts.set(a, l2);
@@ -1888,7 +1889,7 @@ function byAHair(
         const r = (deg * Math.PI) / 180;
         const v = { x: x[n] - x[c], y: y[n] - y[c] };
         const turned = atoms.map((a, i) =>
-          i === n ? { ...a, x: x[c] + v.x * Math.cos(r) - v.y * Math.sin(r), y: y[c] + v.x * Math.sin(r) + v.y * Math.cos(r) } : a,
+          i === n ? { ...a, x: x[c] + v.x * ownMath.cos(r) - v.y * ownMath.sin(r), y: y[c] + v.x * ownMath.sin(r) + v.y * ownMath.cos(r) } : a,
         );
         if (!reads(turned)) out.add(c);
       }
@@ -1958,9 +1959,9 @@ function standUp(mol: Molecule, piece: number[], pos: Grown): void {
     const up = cluster.cluster!.up;
     const from = up?.from.length ? mid(up.from) : c;
     const t = up?.to.length ? mid(up.to) : pos.get(cluster.metal)!;
-    const turn = Math.PI / 2 - Math.atan2(t.y - from.y, t.x - from.x);
-    const cs = Math.cos(turn);
-    const sn = Math.sin(turn);
+    const turn = Math.PI / 2 - ownMath.atan2(t.y - from.y, t.x - from.x);
+    const cs = ownMath.cos(turn);
+    const sn = ownMath.sin(turn);
     for (const a of piece) {
       const p = sub(pos.get(a)!, c);
       pos.set(a, { x: c.x + p.x * cs - p.y * sn, y: c.y + p.x * sn + p.y * cs });
@@ -1971,9 +1972,9 @@ function standUp(mol: Molecule, piece: number[], pos: Grown): void {
   if (pair) {
     const m = pos.get(pair.metal)!;
     const o = pos.get(pair.pair!.metal)!;
-    const turn = -Math.atan2(o.y - m.y, o.x - m.x);
-    const c = Math.cos(turn);
-    const sn = Math.sin(turn);
+    const turn = -ownMath.atan2(o.y - m.y, o.x - m.x);
+    const c = ownMath.cos(turn);
+    const sn = ownMath.sin(turn);
     for (const a of piece) {
       const p = sub(pos.get(a)!, m);
       pos.set(a, { x: m.x + p.x * c - p.y * sn, y: m.y + p.x * sn + p.y * c });
@@ -1987,11 +1988,11 @@ function standUp(mol: Molecule, piece: number[], pos: Grown): void {
     const [u, v] = d.stars[0].pi.map((a) => pos.get(a)!);
     const m = pos.get(d.metal)!;
     // (either way up: the nearer to how it lies now)
-    const now = Math.atan2(v.y - u.y, v.x - u.x);
-    const up = Math.cos(now - Math.PI / 2) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    const now = ownMath.atan2(v.y - u.y, v.x - u.x);
+    const up = ownMath.cos(now - Math.PI / 2) >= 0 ? Math.PI / 2 : -Math.PI / 2;
     const turn = up - now;
-    const c = Math.cos(turn);
-    const sn = Math.sin(turn);
+    const c = ownMath.cos(turn);
+    const sn = ownMath.sin(turn);
     for (const a of piece) {
       const p = sub(pos.get(a)!, m);
       pos.set(a, { x: m.x + p.x * c - p.y * sn, y: m.y + p.x * sn + p.y * c });
@@ -2003,9 +2004,9 @@ function standUp(mol: Molecule, piece: number[], pos: Grown): void {
   const s = pos.get(e.star)!;
   const under = second ? pos.get(second.star)! : m;
   // (+y is up the page)
-  const turn = Math.PI / 2 - Math.atan2(s.y - under.y, s.x - under.x);
-  const c = Math.cos(turn);
-  const sn = Math.sin(turn);
+  const turn = Math.PI / 2 - ownMath.atan2(s.y - under.y, s.x - under.x);
+  const c = ownMath.cos(turn);
+  const sn = ownMath.sin(turn);
   for (const a of piece) {
     const p = sub(pos.get(a)!, m);
     pos.set(a, { x: m.x + p.x * c - p.y * sn, y: m.y + p.x * sn + p.y * c });
@@ -2644,8 +2645,8 @@ function setLevel(mol: Molecule, chain: readonly number[], pos: Grown): void {
   };
   const turn = -angleOf(sub(mid(best[1] - 1), mid(best[0])));
   if (Math.abs(turn) < 1e-12) return;
-  const c = Math.cos(turn);
-  const sn = Math.sin(turn);
+  const c = ownMath.cos(turn);
+  const sn = ownMath.sin(turn);
   for (const [a, p] of pos) pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
 }
 
@@ -2743,7 +2744,7 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
   const square: Grown[] = [];
   if (fromRing.length === 2) {
     const at = pos.get(r)!;
-    const [u, v] = fromRing.map((q) => sub(pos.get(q)!, at)).map((d) => ({ x: d.x / Math.hypot(d.x, d.y), y: d.y / Math.hypot(d.x, d.y) }));
+    const [u, v] = fromRing.map((q) => sub(pos.get(q)!, at)).map((d) => ({ x: d.x / ownMath.hypot(d.x, d.y), y: d.y / ownMath.hypot(d.x, d.y) }));
     const off = wrap(angleOf({ x: -(u.x + v.x), y: -(u.y + v.y) }) - angleOf(sub(pos.get(tail[0])!, at)));
     if (Math.abs(off) > rad(BENT)) {
       const turned = new Map(pos);
@@ -2768,7 +2769,7 @@ function tailLaid(mol: Molecule, chain: readonly number[], pos: Grown, flaws: Fl
     for (let k = 1; k < alphas.length; k++) {
       const [i, j] = [alphas[k - 1], alphas[k]];
       const [a, b, c, d] = [p.get(path[i])!, p.get(path[i + 1])!, p.get(path[j - 1])!, p.get(path[j])!];
-      const t = Math.abs(Math.atan2(c.y + d.y - a.y - b.y, c.x + d.x - a.x - b.x));
+      const t = Math.abs(ownMath.atan2(c.y + d.y - a.y - b.y, c.x + d.x - a.x - b.x));
       sum += Math.min(t, Math.PI - t);
     }
     return alphas.length > 1 ? sum / (alphas.length - 1) : 0;
@@ -2872,24 +2873,24 @@ function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown)
       if (i + 1 === tail.length) break;
       w += turns[i] * turn[i];
       const p = out.get(tail[i])!;
-      out.set(tail[i + 1], { x: p.x + bond * Math.cos(w), y: p.y + bond * Math.sin(w) });
+      out.set(tail[i + 1], { x: p.x + bond * ownMath.cos(w), y: p.y + bond * ownMath.sin(w) });
     }
     // a point carried from one frame to another: from an atom's place, the way into it and the way it turns as drawn, to the same
     // as laid
     const carry = (v: Point, from: Point, fromWay: number, fromTurn: number, to: Point, toWay: number, toTurn: number): Point => {
       const dx = v.x - from.x;
       const dy = v.y - from.y;
-      const lx = dx * Math.cos(-fromWay) - dy * Math.sin(-fromWay);
-      let ly = dx * Math.sin(-fromWay) + dy * Math.cos(-fromWay);
+      const lx = dx * ownMath.cos(-fromWay) - dy * ownMath.sin(-fromWay);
+      let ly = dx * ownMath.sin(-fromWay) + dy * ownMath.cos(-fromWay);
       if (fromTurn !== toTurn) ly = -ly;
-      return { x: to.x + lx * Math.cos(toWay) - ly * Math.sin(toWay), y: to.y + lx * Math.sin(toWay) + ly * Math.cos(toWay) };
+      return { x: to.x + lx * ownMath.cos(toWay) - ly * ownMath.sin(toWay), y: to.y + lx * ownMath.sin(toWay) + ly * ownMath.cos(toWay) };
     };
     const swing = (atoms: readonly number[], about: Point, by: number) => {
       for (const v of atoms) {
         const p = out.get(v)!;
         const dx = p.x - about.x;
         const dy = p.y - about.y;
-        out.set(v, { x: about.x + dx * Math.cos(by) - dy * Math.sin(by), y: about.y + dx * Math.sin(by) + dy * Math.cos(by) });
+        out.set(v, { x: about.x + dx * ownMath.cos(by) - dy * ownMath.sin(by), y: about.y + dx * ownMath.sin(by) + dy * ownMath.cos(by) });
       }
     };
     for (const g of paired) {
@@ -2933,7 +2934,7 @@ function zigzagOn(mol: Molecule, r: number, tail: readonly number[], pos: Grown)
       const across = angleOf(sub(out.get(root[0])!, to));
       const length = dist(out.get(n)!, to);
       swing(own[0].atoms, to, wrap(along - across));
-      out.set(n, { x: to.x + length * Math.cos(across), y: to.y + length * Math.sin(across) });
+      out.set(n, { x: to.x + length * ownMath.cos(across), y: to.y + length * ownMath.sin(across) });
     }
     return out;
   };
@@ -3003,7 +3004,7 @@ function tetrapyrroleChains(mol: Molecule, piece: readonly number[], pos: Grown,
         .filter((t) => near(t) <= was.near && crossingsOf(bonds, t) <= was.crossings && cis(t).every((v, i) => v === was.cis[i]))
         .map((t) => {
           const axis = angleOf(sub(t.get(tail[tail.length - 1])!, t.get(tail[0])!));
-          return { t, down: -Math.sin(axis), away: Math.cos(axis - out) };
+          return { t, down: -ownMath.sin(axis), away: ownMath.cos(axis - out) };
         })
         .sort((p, q) => q.down - p.down || q.away - p.away);
       if (!ways.length) continue;
@@ -3014,9 +3015,9 @@ function tetrapyrroleChains(mol: Molecule, piece: readonly number[], pos: Grown,
 
 /** The way of the bisector of the larger angle between two ways out of an atom. */
 function way2(p: number, q: number): number {
-  const bx = -(Math.cos(p) + Math.cos(q));
-  const by = -(Math.sin(p) + Math.sin(q));
-  return Math.hypot(bx, by) > 1e-9 ? Math.atan2(by, bx) : p + Math.PI / 2;
+  const bx = -(ownMath.cos(p) + ownMath.cos(q));
+  const by = -(ownMath.sin(p) + ownMath.sin(q));
+  return ownMath.hypot(bx, by) > 1e-9 ? ownMath.atan2(by, bx) : p + Math.PI / 2;
 }
 
 /**
@@ -3043,14 +3044,14 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
     const c = ref.get(held)!;
     const offs = mol.neighbours[held].map((v) => {
       const q = ref.get(v)!;
-      const u = Math.atan2(q.y - c.y, q.x - c.x) - Math.PI / 4;
+      const u = ownMath.atan2(q.y - c.y, q.x - c.x) - Math.PI / 4;
       return u - (Math.PI / 2) * Math.round(u / (Math.PI / 2));
     });
     // (the four a right angle apart as grown: their mean is the turn off the X)
     const turn = offs.reduce((s, u) => s + u, 0) / offs.length;
     if (Math.abs(turn) < 1e-9) return;
-    const cs = Math.cos(-turn);
-    const sn = Math.sin(-turn);
+    const cs = ownMath.cos(-turn);
+    const sn = ownMath.sin(-turn);
     for (const a of piece) {
       const p = pos.get(a)!;
       pos.set(a, { x: p.x * cs - p.y * sn, y: p.x * sn + p.y * cs });
@@ -3061,7 +3062,7 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
     r.every((a, i) => {
       const p = ref.get(a)!;
       const q = ref.get(r[(i + 1) % r.length])!;
-      const u = Math.atan2(q.y - p.y, q.x - p.x);
+      const u = ownMath.atan2(q.y - p.y, q.x - p.x);
       return Math.abs(u - (Math.PI / 6) * Math.round(u / (Math.PI / 6))) < rad(0.5);
     });
   // (a six-membered ring with a one-atom bridge drawn inside it, regular, as well: bridgeInside.ts)
@@ -3098,7 +3099,7 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
     const q = ref.get(b)!;
     const x = xs.has(a) || xs.has(b);
     const tip = tips.has(a) || tips.has(b);
-    dirs.push(Math.atan2(q.y - p.y, q.x - p.x) - (x ? Math.PI / 4 : tip ? Math.PI / 12 : 0));
+    dirs.push(ownMath.atan2(q.y - p.y, q.x - p.x) - (x ? Math.PI / 4 : tip ? Math.PI / 12 : 0));
     steps.push(x ? Math.PI / 2 : Math.PI / 6);
   }
   if (!dirs.length) return;
@@ -3131,8 +3132,8 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
     .filter((t) => Math.abs(t) <= rad(15) + 1e-9);
   if (squaring.length) turn = squaring.reduce((best, t) => (off(t) < off(best) - 1e-9 ? t : best));
   if (Math.abs(turn) < 1e-9) return;
-  const c = Math.cos(-turn);
-  const sn = Math.sin(-turn);
+  const c = ownMath.cos(-turn);
+  const sn = ownMath.sin(-turn);
   for (const a of piece) {
     const p = pos.get(a)!;
     pos.set(a, { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c });
@@ -3163,7 +3164,7 @@ function octahedronUpright(mol: Molecule, piece: number[], pos: Grown): boolean 
     if (mol.neighbours[m].length !== 6) continue;
     const at = pos.get(m);
     if (!at || mol.neighbours[m].some((v) => !pos.has(v))) continue;
-    const spokes = mol.neighbours[m].map((v) => Math.atan2(pos.get(v)!.y - at.y, pos.get(v)!.x - at.x)).sort((p, q) => p - q);
+    const spokes = mol.neighbours[m].map((v) => ownMath.atan2(pos.get(v)!.y - at.y, pos.get(v)!.x - at.x)).sort((p, q) => p - q);
     const even = spokes.every((t, i) => {
       const next = i + 1 < spokes.length ? spokes[i + 1] : spokes[0] + 2 * Math.PI;
       return Math.abs(next - t - Math.PI / 3) <= SPOKES_EVEN;
@@ -3171,11 +3172,11 @@ function octahedronUpright(mol: Molecule, piece: number[], pos: Grown): boolean 
     if (!even) continue;
     // (the turn that brings the spoke nearest upright onto it: within half a spoke's step either way)
     const turn = spokes
-      .map((t) => Math.atan2(Math.sin(Math.PI / 2 - t), Math.cos(Math.PI / 2 - t)))
+      .map((t) => ownMath.atan2(ownMath.sin(Math.PI / 2 - t), ownMath.cos(Math.PI / 2 - t)))
       .reduce((best, u) => (Math.abs(u) < Math.abs(best) ? u : best));
     const turnAbout = (atoms: Iterable<number>, t: number) => {
-      const c = Math.cos(t);
-      const sn = Math.sin(t);
+      const c = ownMath.cos(t);
+      const sn = ownMath.sin(t);
       for (const a of atoms) {
         const p = pos.get(a)!;
         const [dx, dy] = [p.x - at.x, p.y - at.y];
@@ -3188,9 +3189,9 @@ function octahedronUpright(mol: Molecule, piece: number[], pos: Grown): boolean 
     const here = new Set(piece);
     for (const v of mol.neighbours[m]) {
       const p = pos.get(v)!;
-      const t = Math.atan2(p.y - at.y, p.x - at.x);
+      const t = ownMath.atan2(p.y - at.y, p.x - at.x);
       const spoke = Math.PI / 2 + (Math.PI / 3) * Math.round((t - Math.PI / 2) / (Math.PI / 3));
-      const off = Math.atan2(Math.sin(spoke - t), Math.cos(spoke - t));
+      const off = ownMath.atan2(ownMath.sin(spoke - t), ownMath.cos(spoke - t));
       if (Math.abs(off) < 1e-6) continue;
       const side = sideAtoms(mol, m, v);
       if (side.some((a) => a !== v && mol.neighbours[m].includes(a)) || side.some((a) => !here.has(a))) continue;
@@ -3461,15 +3462,15 @@ function turnBlades(mol: Molecule, hub: { x: number; rings: number[] }, phi: num
   for (const c of hub.rings) {
     const side = sideAtoms(mol, hub.x, c);
     const u = sub(trial.get(c)!, at);
-    const len = Math.hypot(u.x, u.y) || 1;
+    const len = ownMath.hypot(u.x, u.y) || 1;
     const ux = u.x / len;
     const uy = u.y / len;
     for (const v of side) {
       const p = sub(trial.get(v)!, at);
       const along = p.x * ux + p.y * uy;
       const across = -p.x * uy + p.y * ux;
-      trial.set(v, { x: at.x + along * ux - across * Math.cos(phi) * uy, y: at.y + along * uy + across * Math.cos(phi) * ux });
-      lift.set(v, across * Math.sin(phi));
+      trial.set(v, { x: at.x + along * ux - across * ownMath.cos(phi) * uy, y: at.y + along * uy + across * ownMath.cos(phi) * ux });
+      lift.set(v, across * ownMath.sin(phi));
     }
   }
 }
@@ -3569,7 +3570,7 @@ function toSegment(h: Point, p: Point, q: Point): number {
   const vy = q.y - p.y;
   const len2 = vx * vx + vy * vy;
   const t = len2 ? Math.max(0, Math.min(1, ((h.x - p.x) * vx + (h.y - p.y) * vy) / len2)) : 0;
-  return Math.hypot(h.x - (p.x + t * vx), h.y - (p.y + t * vy));
+  return ownMath.hypot(h.x - (p.x + t * vx), h.y - (p.y + t * vy));
 }
 
 /**
@@ -3711,7 +3712,7 @@ function openedFlat(mol: Molecule, pos: Grown, a: number): boolean {
   const round = mol.neighbours[a].filter((b) => mol.el[b] !== "H" && pos.has(b));
   if (round.length < 3 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1 || isMetal(mol.el[b]))) return false;
   const p = pos.get(a)!;
-  const way = round.map((b) => Math.atan2(pos.get(b)!.y - p.y, pos.get(b)!.x - p.x));
+  const way = round.map((b) => ownMath.atan2(pos.get(b)!.y - p.y, pos.get(b)!.x - p.x));
   const sorted = [...way].sort((u, v) => u - v);
   const gaps = sorted.map((w, k) => (k + 1 < sorted.length ? sorted[k + 1] : sorted[0] + 2 * Math.PI) - w);
   if (Math.max(...gaps) > Math.PI + 1e-6) return true;
@@ -3719,8 +3720,8 @@ function openedFlat(mol: Molecule, pos: Grown, a: number): boolean {
     for (let j = i + 1; j < way.length; j++) {
       if (Math.abs(wrap(way[i] - way[j])) <= FLAT_OPEN) continue;
       if (round.length === 3) return true;
-      const [ux, uy] = [Math.cos(way[i]) - Math.cos(way[j]), Math.sin(way[i]) - Math.sin(way[j])];
-      const sides = way.filter((_, k) => k !== i && k !== j).map((w) => Math.sign(ux * Math.sin(w) - uy * Math.cos(w)));
+      const [ux, uy] = [ownMath.cos(way[i]) - ownMath.cos(way[j]), ownMath.sin(way[i]) - ownMath.sin(way[j])];
+      const sides = way.filter((_, k) => k !== i && k !== j).map((w) => Math.sign(ux * ownMath.sin(w) - uy * ownMath.cos(w)));
       if (sides.every((t) => t > 0) || sides.every((t) => t < 0)) return true;
     }
   return false;
@@ -3889,7 +3890,7 @@ export function roomForHydrogens(
       const off = hydrogenSpot(
         mol.neighbours[a].map((b) => {
           const v = sub(p.get(b)!, at);
-          const d = Math.hypot(v.x, v.y) || 1;
+          const d = ownMath.hypot(v.x, v.y) || 1;
           return { x: v.x / d, y: v.y / d };
         }),
         // (the side the chemist set; else, its one bond upright, the way it reads best)
@@ -4058,9 +4059,9 @@ export function roomForHydrogens(
       const inRing = nb.filter((w) => mol.ringBonds.has(v < w ? `${v},${w}` : `${w},${v}`));
       if (inRing.length === 2 && nb.length > 2) {
         const out = nb.filter((w) => !inRing.includes(w));
-        const mean = angleOf(out.reduce((m, w) => ({ x: m.x + Math.cos(way(w)), y: m.y + Math.sin(way(w)) }), { x: 0, y: 0 }));
+        const mean = angleOf(out.reduce((m, w) => ({ x: m.x + ownMath.cos(way(w)), y: m.y + ownMath.sin(way(w)) }), { x: 0, y: 0 }));
         const [r1, r2] = inRing.map(way);
-        const bisector = angleOf({ x: -(Math.cos(r1) + Math.cos(r2)), y: -(Math.sin(r1) + Math.sin(r2)) });
+        const bisector = angleOf({ x: -(ownMath.cos(r1) + ownMath.cos(r2)), y: -(ownMath.sin(r1) + ownMath.sin(r2)) });
         return Math.abs(wrap(mean - bisector));
       }
       const ways = nb.map(way).sort((u, w) => u - w);
@@ -4317,7 +4318,7 @@ function sideRingsSquare(mol: Molecule, piece: number[], start: Grown, startScor
   const outward = (p: Grown, c: number, nb: readonly number[]) => {
     const at = p.get(c)!;
     const [u, v] = nb.map((n) => angleOf(sub(p.get(n)!, at)));
-    return Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)) + Math.PI;
+    return ownMath.atan2(ownMath.sin(u) + ownMath.sin(v), ownMath.cos(u) + ownMath.cos(v)) + Math.PI;
   };
   // (how far a way lies off the lattice's bond directions, 30 degrees and every 60 on)
   const lattice = (t: number) => {
@@ -4352,15 +4353,15 @@ function sideRingsSquare(mol: Molecule, piece: number[], start: Grown, startScor
       const bis = outward(pos, ca, caNb);
       const ip0 = pos.get(ip)!;
       const b0 = outward(pos, ip, ipNb);
-      const tip = add(ip0, { x: Math.cos(b0), y: Math.sin(b0) });
+      const tip = add(ip0, { x: ownMath.cos(b0), y: ownMath.sin(b0) });
       const was = { crossings: crossingsOf(bonds, pos), near: nearPairs(mol, piece, pos) };
       const ways: { t: Grown; off: number; crossings: number; near: number }[] = [];
       for (const off of [0, 30, -30]) {
         const theta = bis + off * DEG;
-        const ch2At = add(pos.get(ca)!, { x: len1 * Math.cos(theta), y: len1 * Math.sin(theta) });
+        const ch2At = add(pos.get(ca)!, { x: len1 * ownMath.cos(theta), y: len1 * ownMath.sin(theta) });
         for (const way of [1, -1]) {
           const toIp = theta + (way * Math.PI) / 3;
-          const ipAt = add(ch2At, { x: len2 * Math.cos(toIp), y: len2 * Math.sin(toIp) });
+          const ipAt = add(ch2At, { x: len2 * ownMath.cos(toIp), y: len2 * ownMath.sin(toIp) });
           for (const over of [false, true]) {
             const trial = new Map(pos);
             trial.set(ch2, ch2At);
@@ -4449,7 +4450,7 @@ function sideChainsApart(mol: Molecule, piece: number[], start: Grown, startScor
     if (!near.some(([u, v]) => inSide.has(u) !== inSide.has(v))) continue;
     const at = pos.get(ca)!;
     const [u, v] = nb.map((n) => angleOf(sub(pos.get(n)!, at)));
-    const bis = Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)) + Math.PI;
+    const bis = ownMath.atan2(ownMath.sin(u) + ownMath.sin(v), ownMath.cos(u) + ownMath.cos(v)) + Math.PI;
     const now = angleOf(sub(pos.get(root)!, at));
     const crossed = crossingsOf(bonds, pos);
     let best: { t: Grown; near: number; s: number } | null = null;
@@ -4484,13 +4485,13 @@ function isometryFit(from: readonly Point[], to: readonly Point[], mirrored: boo
     sc += px * qx + py * qy;
     ss += px * qy - py * qx;
   }
-  const t = Math.atan2(ss, sc);
+  const t = ownMath.atan2(ss, sc);
   const map = (p: Point) => {
     const f = flip(p);
     const r = rotate({ x: f.x - ax, y: f.y - ay }, t);
     return { x: r.x + bx, y: r.y + by };
   };
-  const off = Math.sqrt(from.reduce((s, p, i) => s + dist(map(p), to[i]) ** 2, 0) / Math.max(m, 1));
+  const off = Math.sqrt(from.reduce((s, p, i) => s + ownMath.sq(dist(map(p), to[i])), 0) / Math.max(m, 1));
   return { map, off };
 }
 
@@ -4634,12 +4635,12 @@ function splayedOf(mol: Molecule, pos: Grown, atoms: Iterable<number>): Set<numb
     const round = mol.neighbours[a].filter((b) => mol.el[b] !== "H" && pos.has(b));
     if (round.length < 3 || mol.neighbours[a].some((b) => orderOf(mol, a, b) !== 1 || isMetal(mol.el[b]))) continue;
     const p = pos.get(a)!;
-    const way = round.map((b) => Math.atan2(pos.get(b)!.y - p.y, pos.get(b)!.x - p.x));
+    const way = round.map((b) => ownMath.atan2(pos.get(b)!.y - p.y, pos.get(b)!.x - p.x));
     for (let i = 0; i < way.length && !out.has(a); i++)
       for (let j = i + 1; j < way.length; j++) {
         if (Math.abs(wrap(way[i] - way[j])) <= FLAT_OPEN) continue;
-        const [ux, uy] = [Math.cos(way[i]) - Math.cos(way[j]), Math.sin(way[i]) - Math.sin(way[j])];
-        const sides = way.filter((_, k) => k !== i && k !== j).map((w) => Math.sign(ux * Math.sin(w) - uy * Math.cos(w)));
+        const [ux, uy] = [ownMath.cos(way[i]) - ownMath.cos(way[j]), ownMath.sin(way[i]) - ownMath.sin(way[j])];
+        const sides = way.filter((_, k) => k !== i && k !== j).map((w) => Math.sign(ux * ownMath.sin(w) - uy * ownMath.cos(w)));
         if (round.length === 3 || sides.every((t) => t > 0) || sides.every((t) => t < 0)) {
           out.add(a);
           break;
@@ -4747,7 +4748,7 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
   // turn about that middle (a chain between the two, as a polyene's)
   const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
   const along = angleOf(sub(p2, p1)) + Math.PI / 2;
-  const lineB = add(mid, { x: Math.cos(along), y: Math.sin(along) });
+  const lineB = add(mid, { x: ownMath.cos(along), y: ownMath.sin(along) });
   const reflect = (p: Point) => mirror(p, mid, lineB);
   const halfTurn = (p: Point) => ({ x: 2 * mid.x - p.x, y: 2 * mid.y - p.y });
   const onShape = (p: Point) => shape.some((c) => dist(start.get(c)!, p) < 0.1);
@@ -4796,7 +4797,7 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
   };
   const near = () => {
     let k = 0;
-    for (const [u, v] of unbonded) if (Math.hypot(X[u] - X[v], Y[u] - Y[v]) < 0.75) k++;
+    for (const [u, v] of unbonded) if (ownMath.hypot(X[u] - X[v], Y[u] - Y[v]) < 0.75) k++;
     return k;
   };
   // (the atoms whose bonds a trial may turn: the parts' and the roots they hang by)
@@ -4807,11 +4808,11 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
   read(start);
   const crossed = crossings();
   const nearStart = near();
-  const closeStart = new Set(unjoined.filter(([u, v, d]) => Math.hypot(X[u] - X[v], Y[u] - Y[v]) < d).map(([u, v]) => `${u},${v}`));
+  const closeStart = new Set(unjoined.filter(([u, v, d]) => ownMath.hypot(X[u] - X[v], Y[u] - Y[v]) < d).map(([u, v]) => `${u},${v}`));
   // (how many pairs are brought nearer than they may be that were not so near before)
   const fresh = () => {
     let k = 0;
-    for (const [u, v, d] of unjoined) if (Math.hypot(X[u] - X[v], Y[u] - Y[v]) < d && !closeStart.has(`${u},${v}`)) k++;
+    for (const [u, v, d] of unjoined) if (ownMath.hypot(X[u] - X[v], Y[u] - Y[v]) < d && !closeStart.has(`${u},${v}`)) k++;
     return k;
   };
   let best: { pos: Grown; crossings: number; near: number; fresh: number; score: number } | null = null;
@@ -4845,7 +4846,7 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
     // (each link turned over or not - the part beyond it mirrored in its line - and drawn longer or not, by as much as `untangle` may)
     const lens = [0, ...UNTANGLE_STRETCHES];
     const ways: { flips: number; code: number }[] = [];
-    for (let flips = 0; flips < 1 << free.length; flips++) for (let code = 0; code < lens.length ** free.length; code++) ways.push({ flips, code });
+    for (let flips = 0; flips < 1 << free.length; flips++) for (let code = 0; code < ownMath.powInt(lens.length, free.length); code++) ways.push({ flips, code });
     for (const { flips, code } of ways) {
       const trial = new Map(start);
       free.forEach(([u, w], k) => {
@@ -4886,7 +4887,7 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
   };
   const up = sub(centre(parts.atoms.flat()), centre(rest));
   const lineAt = angleOf(sub(lineB, mid));
-  const toward = Math.cos(lineAt) * up.x + Math.sin(lineAt) * up.y >= 0 ? lineAt : lineAt + Math.PI;
+  const toward = ownMath.cos(lineAt) * up.x + ownMath.sin(lineAt) * up.y >= 0 ? lineAt : lineAt + Math.PI;
   const turn = wrap(Math.PI / 2 - toward);
   const out = new Map<number, Point>();
   for (const [a, p] of pos) out.set(a, add(mid, rotate(sub(p, mid), turn)));
@@ -4972,7 +4973,7 @@ function faceSugars(
   const bisector = (p: Grown, c: number) => {
     const at = p.get(c)!;
     const [u, v] = ringOf(c).map((n) => angleOf(sub(p.get(n)!, at)));
-    return Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)) + Math.PI;
+    return ownMath.atan2(ownMath.sin(u) + ownMath.sin(v), ownMath.cos(u) + ownMath.cos(v)) + Math.PI;
   };
   const offRoot = (p: Grown, c: number, o: number) => (ringOf(c).length === 2 ? wrap(angleOf(sub(p.get(o)!, p.get(c)!)) - bisector(p, c)) : 0);
   const ROOT_OFF = rad(30) + 1e-6;
@@ -5050,12 +5051,12 @@ function faceSugars(
     const toO = dist(pos.get(ag)!, pos.get(o)!);
     const toAn = dist(pos.get(o)!, pos.get(an)!);
     const out = bisector(pos, ag);
-    const oAt = add(pos.get(ag)!, { x: toO * Math.cos(out), y: toO * Math.sin(out) });
+    const oAt = add(pos.get(ag)!, { x: toO * ownMath.cos(out), y: toO * ownMath.sin(out) });
     const was = { crossings: crossingsOf(bonds, pos), near: near(pos) };
     const ways: { t: Grown; near: number; crossings: number }[] = [];
     for (const way of [1, -1]) {
       const along = out + Math.PI + way * ((2 * Math.PI) / 3);
-      const anAt = add(oAt, { x: toAn * Math.cos(along), y: toAn * Math.sin(along) });
+      const anAt = add(oAt, { x: toAn * ownMath.cos(along), y: toAn * ownMath.sin(along) });
       const trial = new Map(pos);
       trial.set(o, oAt);
       const c0 = pos.get(an)!;
@@ -5407,7 +5408,7 @@ function restoring(mol: Molecule, here: ReadonlySet<number>, pos: Grown, a: numb
   const at = pos.get(a)!;
   const nb = mol.neighbours[a].filter((b) => here.has(b));
   if (nb.length < 2 || nb.length > 4) return [];
-  const way = (b: number) => Math.atan2(pos.get(b)!.y - at.y, pos.get(b)!.x - at.x);
+  const way = (b: number) => ownMath.atan2(pos.get(b)!.y - at.y, pos.get(b)!.x - at.x);
   // the sides: each neighbour's, those that meet one
   const sides: { nb: number[]; atoms: number[] }[] = [];
   for (const b of nb) {
@@ -5421,10 +5422,10 @@ function restoring(mol: Molecule, here: ReadonlySet<number>, pos: Grown, a: numb
   const free = (s: (typeof sides)[number]) => s !== largest && movable(s.atoms);
   // the bisector of the larger angle between two bonds (on the side of `toward` where they lie in one line)
   const bisector = (p: number, q: number, toward: number) => {
-    const bx = -(Math.cos(p) + Math.cos(q));
-    const by = -(Math.sin(p) + Math.sin(q));
-    if (Math.hypot(bx, by) > 1e-6) return Math.atan2(by, bx);
-    return Math.sin(toward - p) >= 0 ? p + Math.PI / 2 : p - Math.PI / 2;
+    const bx = -(ownMath.cos(p) + ownMath.cos(q));
+    const by = -(ownMath.sin(p) + ownMath.sin(q));
+    if (ownMath.hypot(bx, by) > 1e-6) return ownMath.atan2(by, bx);
+    return ownMath.sin(toward - p) >= 0 ? p + Math.PI / 2 : p - Math.PI / 2;
   };
   // each set of turns: a side's turn, by side
   const plans: Map<(typeof sides)[number], number>[] = [];
@@ -5441,7 +5442,7 @@ function restoring(mol: Molecule, here: ReadonlySet<number>, pos: Grown, a: numb
   if (ringBonds.length === 2 && outs.length >= 1 && outs.length <= 2) {
     // a ring atom: its bonds out on the bisector of the larger angle between its ring bonds
     const [p, q] = ringBonds.map(way);
-    const mean = Math.atan2(outs.reduce((s, b) => s + Math.sin(way(b)), 0), outs.reduce((s, b) => s + Math.cos(way(b)), 0));
+    const mean = ownMath.atan2(outs.reduce((s, b) => s + ownMath.sin(way(b)), 0), outs.reduce((s, b) => s + ownMath.cos(way(b)), 0));
     const bis = bisector(p, q, mean);
     const ring = sideOf(ringBonds[0]);
     if (outs.every((b) => sideOf(b) !== ring)) {
@@ -5754,7 +5755,7 @@ function formsMisread(
  */
 function ruleFaults(input: LayoutInput, out: Layout2D, ruled: readonly { atoms: readonly number[]; rule: FormsInfo }[]): string[] {
   const mol = perceive(input);
-  const lengths = input.bonds.map(({ a, b }) => Math.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).filter((l) => l > 1e-6).sort((p, q) => p - q);
+  const lengths = input.bonds.map(({ a, b }) => ownMath.hypot(out.x[a] - out.x[b], out.y[a] - out.y[b])).filter((l) => l > 1e-6).sort((p, q) => p - q);
   const L = lengths.length ? lengths[lengths.length >> 1] : 1;
   const pos = new Map(out.x.map((x, i) => [i, { x: x / L, y: out.y[i] / L }]));
   const all = [...pos.keys()];

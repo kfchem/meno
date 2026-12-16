@@ -32,6 +32,7 @@ import { readRxnfile } from "../lib/chem/ctfile";
 import { ARROW_LENGTH_BONDS } from "../lib/chem/reactionScheme";
 import { ELEMENTS } from "../lib/chem/elements";
 import { pushAll } from "../lib/chem/lists";
+import * as ownMath from "../lib/ownMath";
 
 /** An atom as the editor holds it: its chemistry (lib/chem/molecule), and where it is. */
 export type EditorAtom = AtomChem & {
@@ -291,7 +292,7 @@ export function computeScaleForMols(mols: ParsedMol[]): number {
       if (!a1 || !a2) continue;
       const dx = a1.x - a2.x;
       const dy = a1.y - a2.y;
-      const d = Math.hypot(dx, dy);
+      const d = ownMath.hypot(dx, dy);
       if (Number.isFinite(d) && d > 1e-9) {
         sumLen += d;
         nLen++;
@@ -645,7 +646,7 @@ export function moleculesToEditorModel(mols: ParsedMol[], { asWritten = false }:
       if (!a1 || !a2) continue;
       const dx = a1.x - a2.x;
       const dy = a1.y - a2.y;
-      const d = Math.hypot(dx, dy);
+      const d = ownMath.hypot(dx, dy);
       if (Number.isFinite(d) && d > 1e-9) {
         sumLen += d;
         nLen++;

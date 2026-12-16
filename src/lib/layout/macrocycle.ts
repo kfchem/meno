@@ -14,6 +14,7 @@
  */
 import { cross, dir, rad, sub, type Point } from "./geometry";
 import { sharesThreeAtoms } from "../chem/perception/rings";
+import * as ownMath from "../ownMath";
 
 const cache = new Map<number, Point[][]>();
 
@@ -245,8 +246,8 @@ function widest(ps: Point[]): Point[] {
   for (const turn of [0, 60, 120]) {
     const t = rad(turn);
     const q = ps.map((p) => ({
-      x: p.x * Math.cos(t) - p.y * Math.sin(t),
-      y: p.x * Math.sin(t) + p.y * Math.cos(t),
+      x: p.x * ownMath.cos(t) - p.y * ownMath.sin(t),
+      y: p.x * ownMath.sin(t) + p.y * ownMath.cos(t),
     }));
     const xs = q.map((p) => p.x);
     const ys = q.map((p) => p.y);
@@ -286,7 +287,7 @@ function walk(turns: readonly number[]): Point[] | null {
     y += v.y;
     d += t;
   }
-  if (Math.hypot(x, y) > 1e-6) return null;
+  if (ownMath.hypot(x, y) > 1e-6) return null;
   return pts;
 }
 
@@ -297,8 +298,8 @@ function shapeCost(ps: readonly Point[]): number {
   let best = Infinity;
   for (const turn of [0, 60, 120]) {
     const t = rad(turn);
-    const xs = ps.map((p) => p.x * Math.cos(t) - p.y * Math.sin(t));
-    const ys = ps.map((p) => p.x * Math.sin(t) + p.y * Math.cos(t));
+    const xs = ps.map((p) => p.x * ownMath.cos(t) - p.y * ownMath.sin(t));
+    const ys = ps.map((p) => p.x * ownMath.sin(t) + p.y * ownMath.cos(t));
     const w = Math.max(...xs) - Math.min(...xs);
     const h = Math.max(...ys) - Math.min(...ys);
     best = Math.min(best, h / Math.max(w, 1e-9));
@@ -312,7 +313,7 @@ function shapeCost(ps: readonly Point[]): number {
   area = Math.abs(area) / 2;
   // a circle's area for this perimeter is n^2 / 4 pi
   const open = area / ((n * n) / (4 * Math.PI));
-  return 4 * (best - 0.55) ** 2 - open - (symmetric(ps) ? 0.1 : 0);
+  return 4 * ownMath.sq(best - 0.55) - open - (symmetric(ps) ? 0.1 : 0);
 }
 
 function evenShapes(n: number): Point[][] {
@@ -434,10 +435,10 @@ function placements(slots: number, count: number): number[][] {
 }
 
 function regular(n: number): Point[] {
-  const r = 1 / (2 * Math.sin(Math.PI / n));
+  const r = 1 / (2 * ownMath.sin(Math.PI / n));
   return Array.from({ length: n }, (_, i) => {
     const a = Math.PI / 2 - (i * 2 * Math.PI) / n;
-    return { x: r * Math.cos(a), y: r * Math.sin(a) };
+    return { x: r * ownMath.cos(a), y: r * ownMath.sin(a) };
   });
 }
 
@@ -469,7 +470,7 @@ function contractAt(base: readonly Point[], drop: number): { ring: Point[]; stra
   const iA = drop % ring.length;
   const dx = ring[iA].x - ring[iB].x;
   const dy = ring[iA].y - ring[iB].y;
-  const d = Math.hypot(dx, dy);
+  const d = ownMath.hypot(dx, dy);
   const k = (d - 1) / (2 * d);
   ring[iB] = { x: ring[iB].x + dx * k, y: ring[iB].y + dy * k };
   ring[iA] = { x: ring[iA].x - dx * k, y: ring[iA].y - dy * k };
@@ -485,7 +486,7 @@ function relaxRing(ps: Point[]): number {
   const pull = (i: number, j: number, target: number, k: number) => {
     const dx = ps[j].x - ps[i].x;
     const dy = ps[j].y - ps[i].y;
-    const d = Math.hypot(dx, dy) || 1e-9;
+    const d = ownMath.hypot(dx, dy) || 1e-9;
     const f = ((d - target) / d) * 0.5 * k;
     ps[i].x += dx * f;
     ps[i].y += dy * f;
@@ -498,9 +499,9 @@ function relaxRing(ps: Point[]): number {
   }
   let strain = 0;
   for (let i = 0; i < n; i++) {
-    strain += (Math.hypot(ps[(i + 1) % n].x - ps[i].x, ps[(i + 1) % n].y - ps[i].y) - 1) ** 2;
+    strain += ownMath.sq(ownMath.hypot(ps[(i + 1) % n].x - ps[i].x, ps[(i + 1) % n].y - ps[i].y) - 1);
     strain +=
-      0.3 * (Math.hypot(ps[(i + 2) % n].x - ps[i].x, ps[(i + 2) % n].y - ps[i].y) - Math.sqrt(3)) ** 2;
+      0.3 * ownMath.sq(ownMath.hypot(ps[(i + 2) % n].x - ps[i].x, ps[(i + 2) % n].y - ps[i].y) - Math.sqrt(3));
   }
   return strain;
 }
