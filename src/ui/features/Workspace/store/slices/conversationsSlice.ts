@@ -182,7 +182,9 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           stop: () => !!get().talking[id]?.stop,
           heard,
           // (a picture of its scope on Export's path, the page as it is then: conversation/look)
-          look: async (scope, names) => (await import("../../conversation/look")).lookAt(get(), scope, names),
+          look: async (scope, asked) => (await import("../../conversation/look")).lookAt(get(), scope, asked),
+          // (one thing in its scope as a file's text, as Export writes it: conversation/written)
+          write: async (scope, thing, as) => (await import("../../conversation/written")).writtenAs(get(), scope, thing, as),
           made: (soFar) => talk(id, shownOf(soFar)),
           signal: end.signal,
           // (clear of all there is on the page, as the page measures it - what the person's own 3D structure and figure read keep clear of)

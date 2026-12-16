@@ -217,12 +217,15 @@ model could ask the person instead.
   - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
   - A set: its rows that lie in scope, by name.
   - A step: its kind, its doer, its options, and whether its last run was done or failed.
+  - A structure or a molecule in 3D as a file's text, asked with `"as"` (`{"id": "structure:12", "as": "molfile"}`): the text Meno's Export writes of it - a structure drawn as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. So an agent hands a structure on to another program as a chemist would export it.
   - Never a job's folder or files, a whole log or output (they can be large, and some programs' outputs carry their licence text), an input file, a wavefunction kept, or anything of where Meno keeps its own.
 - `look`: the picture the person sees - Export's picture of what lies
   inside, those things selected - with each atom's name drawn beside it
   as its number where asked (`{"names": true}`), so that a picture and a
-  reading agree. Offered where the conversation may read and its model is
-  given pictures (*Looking at the frame*, as built).
+  reading agree - or of one thing in it alone, by its name
+  (`{"id": "structure:12"}`), where the frame is crowded. Offered where the
+  conversation may read and its model is given pictures (*Looking at the
+  frame*, as built).
 
 **To search** - Meno's judgements, so core:
 - the same compound, by Meno's identity (`identityKey`);
@@ -379,6 +382,8 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - a thing outside the frame is *no such object*, and in nothing sent; moved in, it is read on the next call;
   - the frame moved alone leaves the page as it was, and what lies inside changes with it;
   - both searches find only what lies inside;
+  - a structure as a file's text (`conversation/written.test.ts`): ethanol drawn writes the molfile measured, its atom block to four places, titled `structure:1`, the same text Export writes of it pointed at, and its SD file the same with `$$$$`; (E)-pent-3-en-2-ol with its wedge, written as a molfile and read back, is the same SMILES with its wedge; water in 3D writes the XYZ and SD files measured; an SVG holds the labels drawn and is Export's; words of its own outside the frame are not written, those inside are; each form a kind is not written in, an arrow, an arrow between atoms, an atom and a thing outside the frame are refused in words; a 5,000-atom molecule's XYZ, 240,016 characters (measured), is refused;
+  - one thing looked at (`conversation/look.test.ts`): a structure beside a "+", an arrow with its words and a set is drawn alone, Export's picture of it pointed at; its words outside the frame are not drawn; an arrow is drawn with its words, a set with its rows in the frame alone; a step is refused, an arrow between atoms points to its structure; the frame's own picture draws no "+" or words lying outside it that Export of the same selection takes along;
   - **one sweep over the table, for every command** (`conversation/table.test.ts`): what it does names every argument it takes; a name outside the frame is *There is no such object* and the page is as it was; without its right it is not offered, and refused; a change is in the turn's one change set - *Discard* gives the page back exactly, *Keep* then undo too; no atom or bond it did not name moves or is renamed; nothing is sent anywhere and no job folder is made; and the page after it is the page after the person's own call;
   - known answers for `set`: a wedge at (E)-pent-3-en-2-ol's C2 reads R, a hashed wedge S; its O labelled NH2 is still R; ethanol's C-O made double is acetaldehyde, its OH read O; pyridine's N one up is pyridinium; ethanol's methyl given an unpaired electron is `[CH2]CO`;
   - known answers for `rewrite` (`conversation/rewrite.test.ts`): the pentenol's OH made a mesylate is `C[C@@H](OS(C)(=O)=O)/C=C/C`, every old atom by its name and in its place, the wedge as drawn, C2 still R; C2 inverted reads S, its own wedge turned and no other mark touched; its OH made NH2 is still R; 1-(methylamino)ethanol's OH made NH2 keeps the arrangement and reads S, as the new priorities say; drawn H's kept by their names where their atom still carries them; an AND group's centre kept where untouched and refused where touched; a map naming another structure's atom, or one outside the frame, refused;
@@ -547,6 +552,11 @@ read with its structure.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
   - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given.
   - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere.
+  - **As a file's text** (`"as"`: `molfile`, `sdf`, `xyz` or `svg`): a structure drawn, or a molecule in 3D, as the text Meno's Export writes of it when the person points at it, nothing selected, and exports it to a file of that kind - written by Export's own writers (fileActions `structureFileText`, and `seenDrawingSvg` for an SVG), so that it is that file, byte for byte, but for what lies outside the frame (conversation/written). Its title, a molfile's first line, is the thing's name (`structure:12`), never a file's. It holds no chemistry of its own:
+    - A structure drawn as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file - its molfile in 3D, with its charge, multiplicity and energy as items - an XYZ file or an SVG picture. Asked in another, it is refused with the forms it is written in, as Export offers them: a drawing has no places in 3D for an XYZ file, and Export writes a molecule's molfile in an SD file.
+    - What goes with it is what Export takes with the structure pointed at: its arrows between atoms, its ring fills, and words of its own (its compound's number, a note tied to it) - those that lie in the frame. Words of its own lying outside it are left out, as in every tool.
+    - Only a structure or a molecule in 3D is written; anything else is refused, to be read as it is. A text longer than 200,000 characters is refused, saying how long it is: a file cut short is no file.
+    - Its line in the exchange says the file (*Read a structure in the frame as a molfile*), and what it gave, how long (*A molfile, 337 characters*, ethanol's), never its rows; the send log gives the thing and how many characters. Once the thing leaves the frame, the answer is withheld.
 
 A thing outside the scope is answered as one that is not on the page, in
 the same words: *There is no such object*. Nothing is learnt of what
@@ -1261,6 +1271,10 @@ pixels (conversation/look). What lies inside that Export does not draw -
 a text sheet, a PDF, a picture on the page, a set, a step - is named in
 its answer as not drawn, to be read. What lies outside the frame is never
 in it, as in every tool.
+
+**One thing.** Asked with a name (`{"id": "structure:12"}`), it draws that thing alone, as Export draws it when the person points at it, nothing selected: a structure (by any of its atoms) with what Export takes with it - its arrows between atoms, its ring fills, its words - and none of its neighbours, however near; a molecule in 3D; a reaction arrow with its words; a "+"; words; or a set's rows that lie in the frame. Of what goes with it, only what lies in the frame is drawn. An arrow between atoms is drawn with its structure, and its name says to ask for that structure; a text, a PDF, a picture or a step is refused as not drawn, to be read. Its answer says it is a picture of that thing.
+
+Neither picture draws a thing lying outside the frame that Export would take along with what lies inside: a "+" just past the frame's edge, an arrow beside a structure, words of a structure's own far off.
 
 **Names.** Asked with `{"names": true}`, each atom's name is drawn beside
 it as its number - 12 for `atom:12`, the name `read` gives it - in Meno's

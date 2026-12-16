@@ -9,7 +9,8 @@ import { COLORS } from "../../../theme/colors";
 import { addConversation, updateConversation } from "./ops";
 import { scriptedModel } from "./scripted";
 import { LOOK_AGAIN, runTurn, saidToSend, scopeOf, toolsFor, WITHHELD } from "./turn";
-import { callTool } from "./tools";
+import { callTool, NO_SUCH } from "./tools";
+import { inScope, NOT_A_THING } from "./scope";
 import { LOOK_SIDE, lookAt, lookDpi, lookSvg, NOT_DRAWN } from "./look";
 import { answerLine, callSaid, foundRows, pictureSentLine } from "./said";
 import { savedSaid } from "./saved";
@@ -74,7 +75,7 @@ function page() {
 describe("look: the picture the person sees", () => {
   it("is the picture Export makes of what lies in the frame, selected - the same SVG - and never of what lies outside it", async () => {
     const { store, scope } = page();
-    const looked = await lookSvg(store.getState(), scope(), false);
+    const looked = await lookSvg(store.getState(), scope(), { names: false });
     if ("why" in looked) throw new Error(looked.why);
     expect(looked.shows).toEqual(["structure:1"]);
     // (the person selects the structure in the frame, and exports it as an SVG: Export's own path - fileActions `exportAs`)
@@ -88,14 +89,33 @@ describe("look: the picture the person sees", () => {
     expect(looked.svg).not.toBe(await seenDrawingSvg(partTaken(both)!.part, both, styleOf(both.docStyle), true));
   });
 
+  it("draws nothing that lies outside the frame, which Export of the same selection takes along: a \"+\" just past its edge, words of a structure's own far off", async () => {
+    const { store, doc, scope } = page();
+    doc.edit("at the edge", (d) => ({ ...d, model: { atoms: [...d.model.atoms, { id: 50, el: "C", x: -4.6, y: 20, r: 0.3 }, { id: 51, el: "N", x: -3.1, y: 20, r: 0.3 }], bonds: [...d.model.bonds, { id: 52, a: 50, b: 51, order: 3 as const }] }, nextId: 60 }));
+    const plus = store.getState().addPlus(-5.3, 20.2);
+    store.getState().addCaption("seen elsewhere", 300, 3, undefined, undefined, undefined, undefined, { of: { atom: 2 } });
+    expect(inScope(store.getState(), scope()).plus).not.toContain(plus);
+    const looked = await lookSvg(store.getState(), scope(), { names: false });
+    if ("why" in looked) throw new Error(looked.why);
+    expect(looked.shows).toEqual(["structure:50", "structure:1"]);
+    // (the person selects what lies in the frame and exports it: the "+" and the words go along)
+    store.setState({ sel: { atoms: new Set([1, 2, 3, 4, 5, 6, 50, 51]), bonds: new Set([7, 8, 9, 16, 17, 52]) } });
+    const state = store.getState();
+    const exported = await seenDrawingSvg(partTaken(state)!.part, state, styleOf(state.docStyle), true);
+    const paths = (svg: string) => svg.split("<path").length - 1;
+    expect(textsOf(exported)).toContain("seen elsewhere");
+    expect(textsOf(looked.svg)).not.toContain("seen elsewhere");
+    expect(paths(exported) - paths(looked.svg)).toBe(1);
+  });
+
   it("draws each atom's name beside it as the number read gives it, near its own atom, in Meno's colour - and no name without being asked", async () => {
     const { store, doc, scope } = page();
     const read = callTool(doc.getState(), scope(), { tool: "read", args: { id: "structure:1" } });
     if (!read.ok) throw new Error(read.why);
     const refs = (read.value as { atoms: { ref: string }[] }).atoms.map((a) => a.ref);
     expect(refs).toEqual(["atom:1", "atom:2", "atom:3", "atom:4", "atom:5", "atom:6"]);
-    const named = await lookSvg(store.getState(), scope(), true);
-    const plain = await lookSvg(store.getState(), scope(), false);
+    const named = await lookSvg(store.getState(), scope(), { names: true });
+    const plain = await lookSvg(store.getState(), scope(), { names: false });
     if ("why" in named || "why" in plain) throw new Error("no picture");
     // (each name a text of its own, in Meno's colour: exactly read's atoms, by their numbers)
     const names = [...named.svg.matchAll(new RegExp(`<text[^>]*fill="${COLORS.base}"[^>]*>([^<]*)</text>`, "g"))].map((m) => m[1]);
@@ -119,7 +139,7 @@ describe("look: the picture the person sees", () => {
   it("says what it shows and what in the frame it does not draw, and gives the picture at the picture setting's resolution, no side past its most", async () => {
     const { store, doc, scope } = page();
     doc.edit("a text", (d) => ({ ...d, texts: [...(d.texts ?? []), { id: 40, text: "A note", at: { x: 20, y: 20 } }] as never }));
-    const seen = await lookAt(store.getState(), scope(), true, drawn);
+    const seen = await lookAt(store.getState(), scope(), { names: true }, drawn);
     if (!seen.ok) throw new Error(seen.why);
     expect(seen.things).toEqual(["structure:1"]);
     expect(seen.answer.shows).toEqual(["structure:1"]);
@@ -133,7 +153,7 @@ describe("look: the picture the person sees", () => {
     expect(lookDpi(1000, 100, 600)).toBe(Math.floor((LOOK_SIDE * 96) / 1000));
     // (a frame with nothing a picture draws: no picture, and why)
     doc.edit("empty the frame", (d) => ({ ...d, model: { atoms: d.model.atoms.filter((a) => a.id >= 10), bonds: d.model.bonds.filter((b) => b.id >= 20) } }));
-    expect(await lookAt(store.getState(), scope(), false, drawn)).toEqual({ ok: false, why: "Nothing in the frame is drawn in a picture: read what lies there" });
+    expect(await lookAt(store.getState(), scope(), { names: false }, drawn)).toEqual({ ok: false, why: "Nothing in the frame is drawn in a picture: read what lies there" });
   });
 });
 
@@ -151,7 +171,7 @@ describe("look in a turn", () => {
     const { doc, store, c } = page();
     const model = scriptedModel(replies, "scripted-test-model", true);
     let t = 1000;
-    const turn = await runTurn({ doc, calls: store.getState(), id: 1, words: "What does it look like?", connection: model, turn: "t1", now: () => t++, look: (scope, names) => lookAt(store.getState(), scope, names, drawn) });
+    const turn = await runTurn({ doc, calls: store.getState(), id: 1, words: "What does it look like?", connection: model, turn: "t1", now: () => t++, look: (scope, asked) => lookAt(store.getState(), scope, asked, drawn) });
     expect(turn).toEqual({ sent: true });
     expect(model.asked[0].tools.map((x) => x.name)).toContain("look");
     const row = c().said.find((x) => x.by === "tool") as Extract<Said, { by: "tool" }>;
@@ -192,7 +212,7 @@ describe("look in a turn", () => {
   it("withholds the picture once what it shows leaves the frame, sends none to a model not given pictures, and is never saved with the file", async () => {
     const { doc, store, c } = page();
     const model = scriptedModel(replies, "scripted-test-model", true);
-    await runTurn({ doc, calls: store.getState(), id: 1, words: "Look", connection: model, turn: "t1", look: (scope, names) => lookAt(store.getState(), scope, names, drawn) });
+    await runTurn({ doc, calls: store.getState(), id: 1, words: "Look", connection: model, turn: "t1", look: (scope, asked) => lookAt(store.getState(), scope, asked, drawn) });
     const sent = (pictures: boolean) => saidToSend(doc.getState(), c(), pictures).find((x) => x.by === "tool") as Extract<Said, { by: "tool" }>;
     expect(sent(true).picture).toBeDefined();
     expect(sent(false).picture).toBeUndefined();
@@ -208,5 +228,117 @@ describe("look in a turn", () => {
     doc.edit("move it out", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id < 10 ? { ...a, x: a.x + 900 } : a)) } }));
     expect(sent(true)).toMatchObject({ answer: WITHHELD });
     expect(sent(true).picture).toBeUndefined();
+  });
+});
+
+/**
+ * The page, crowded: beside the pentenol a "+" and an arrow with its words over it, methanol in a set of its own, and a step's card -
+ * all inside the frame; the set reaching past it, to a nitrile below it.
+ */
+function crowded() {
+  const p = page();
+  // (and a nitrile the set holds too, below the frame: its set reaches past it)
+  p.doc.edit("methanol", (d) => ({
+    ...d,
+    model: {
+      atoms: [...d.model.atoms, { id: 30, el: "C", x: 20, y: 0, r: 0.3 }, { id: 31, el: "O", x: 21.5, y: 0, r: 0.3 }, { id: 33, el: "C", x: 20, y: 46, r: 0.3 }, { id: 34, el: "N", x: 21.5, y: 46, r: 0.3 }],
+      bonds: [...d.model.bonds, { id: 32, a: 30, b: 31, order: 1 as const }, { id: 35, a: 33, b: 34, order: 3 as const }],
+    },
+    nextId: 40,
+  }));
+  const s = p.store.getState();
+  const plus = s.addPlus(5.6, 0.4);
+  const arrow = s.addArrow(9, 0, 0, 3);
+  const words = s.addCaption("NaH", 9, -0.8, arrow);
+  const set = s.addSet({ x0: 18, y0: -3, x1: 24, y1: 50 });
+  const step = s.addStep("energy-window", "meno", 2, 25);
+  return { ...p, plus, arrow, words, set, step };
+}
+
+/** What Export draws of what the person points at, nothing selected: the structure under the pointer, with the words that belong to it. */
+async function pointedAt(store: ReturnType<typeof page>["store"], atom: number, names = false) {
+  const state = { ...store.getState(), hovered: { atomId: atom, bondId: null } };
+  return seenDrawingSvg(partTaken(state)!.part, names ? { ...state, names: true } : state, styleOf(state.docStyle), true);
+}
+
+const textsOf = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+
+describe("look at one thing", () => {
+  it("draws one structure alone, as Export draws it pointed at - none of its neighbours, though they lie beside it", async () => {
+    const { store, scope, plus, arrow, set } = crowded();
+    const whole = await lookSvg(store.getState(), scope(), { names: false });
+    if ("why" in whole) throw new Error(whole.why);
+    expect(whole.shows).toEqual(["structure:1", "structure:30", `arrow:${arrow}`, `plus:${plus}`]);
+    const one = await lookSvg(store.getState(), scope(), { names: false, id: "structure:3" });
+    if ("why" in one) throw new Error(one.why);
+    expect(one.shows).toEqual(["structure:1"]);
+    expect(one.svg).toBe(await pointedAt(store, 1));
+    expect(one.svg).not.toBe(whole.svg);
+    expect(textsOf(one.svg)).toEqual(["O", "H"]);
+    expect(textsOf(whole.svg)).toContain("NaH");
+    // (the set it is not in, not drawn either)
+    expect(one.shows).not.toContain(`set:${set}`);
+  });
+
+  it("never draws what lies outside the frame: words of its own lying outside it are left out, which Export pointed at would draw", async () => {
+    const { store, scope } = crowded();
+    store.getState().addCaption("seen elsewhere", 300, 3, undefined, undefined, undefined, undefined, { of: { atom: 2 } });
+    const near = store.getState().addCaption("crude", 2, 3.5, undefined, undefined, undefined, undefined, { of: { atom: 2 } });
+    expect(textsOf(await pointedAt(store, 1))).toContain("seen elsewhere");
+    const one = await lookSvg(store.getState(), scope(), { names: false, id: "structure:1" });
+    if ("why" in one) throw new Error(one.why);
+    expect(textsOf(one.svg)).not.toContain("seen elsewhere");
+    expect(textsOf(one.svg)).toContain("crude");
+    expect(one.shows).toEqual(["structure:1", `caption:${near}`]);
+    // (a structure outside the frame: no such object - and a name that is an atom's is no thing)
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: "structure:10" })).toEqual({ why: NO_SUCH });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: "atom:2" })).toEqual({ why: NOT_A_THING });
+  });
+
+  it("draws an arrow with its words, a set's rows in the frame; a step it does not draw, and an arrow between atoms it draws with its structure", async () => {
+    const { store, scope, arrow, set, step } = crowded();
+    const drawnArrow = await lookSvg(store.getState(), scope(), { names: false, id: `arrow:${arrow}` });
+    if ("why" in drawnArrow) throw new Error(drawnArrow.why);
+    expect(drawnArrow.shows).toEqual([`arrow:${arrow}`]);
+    expect(textsOf(drawnArrow.svg)).toEqual(["NaH"]);
+    const rows = await lookSvg(store.getState(), scope(), { names: false, id: `set:${set}` });
+    if ("why" in rows) throw new Error(rows.why);
+    // (its rows in the frame alone: never the nitrile it holds below it)
+    expect(inScope(store.getState(), scope())).toMatchObject({ set: [set], step: [step] });
+    expect(rows.shows).toEqual([`set:${set}`, "structure:30"]);
+    expect(rows.svg).toBe(await pointedAt(store, 30));
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `step:${step}` })).toEqual({ why: `step:${step} is not drawn in a picture: read it` });
+    const link = store.getState().addLink({ atom: 3 }, { atom: 6 });
+    expect(await lookSvg(store.getState(), scope(), { names: false, id: `relation:${link}` })).toEqual({ why: "An arrow between atoms is drawn with its structure: ask for structure:1" });
+  });
+
+  it("names the atoms of the one thing alone, and says what it is a picture of", async () => {
+    const { store, scope } = crowded();
+    const named = await lookSvg(store.getState(), scope(), { names: true, id: "structure:31" });
+    if ("why" in named) throw new Error(named.why);
+    expect(named.svg).toBe(await pointedAt(store, 30, true));
+    expect([...named.svg.matchAll(new RegExp(`<text[^>]*fill="${COLORS.base}"[^>]*>([^<]*)</text>`, "g"))].map((m) => m[1]).sort()).toEqual(["30", "31"]);
+    const seen = await lookAt(store.getState(), scope(), { names: true, id: "structure:31" }, drawn);
+    if (!seen.ok) throw new Error(seen.why);
+    expect(seen.answer.picture).toBe(`A picture of structure:30, ${seen.picture.width} by ${seen.picture.height} pixels, as Export draws it`);
+    expect(seen.things).toEqual(["structure:30"]);
+    expect(callSaid({ tool: "look", args: { id: "structure:31", names: true } })).toBe("Looked at a structure in the frame, each atom named");
+    expect(callSaid({ tool: "look", args: { id: "arrow:2" } })).toBe("Looked at an arrow in the frame");
+  });
+
+  it("is asked for in a turn by its name, and its picture withheld once that thing leaves the frame; words it shows counted as sets of words", async () => {
+    const { doc, store, c } = crowded();
+    const near = store.getState().addCaption("crude", 2, 3.5, undefined, undefined, undefined, undefined, { of: { atom: 2 } });
+    const model = scriptedModel([{ text: "", calls: [{ tool: "look", args: { id: "structure:1" } }] }, { text: "A secondary alcohol." }], "scripted-test-model", true);
+    await runTurn({ doc, calls: store.getState(), id: 1, words: "Look at the alcohol", connection: model, turn: "t1", look: (scope, asked) => lookAt(store.getState(), scope, asked, drawn) });
+    const row = c().said.find((x) => x.by === "tool") as Extract<Said, { by: "tool" }>;
+    expect(row).toMatchObject({ tool: "look", ok: true, things: ["structure:1", `caption:${near}`] });
+    expect(foundRows(row)).toEqual(["Shows one structure, one set of words"]);
+    expect(saidToSend(doc.getState(), c(), true).find((x) => x.by === "tool")).toMatchObject({ picture: row.picture });
+    // (the other structure moved out: this picture still sent - it did not show it)
+    doc.edit("methanol out", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id >= 30 ? { ...a, x: a.x + 900 } : a)) } }));
+    expect(saidToSend(doc.getState(), c(), true).find((x) => x.by === "tool")).toMatchObject({ picture: row.picture });
+    doc.edit("pentenol out", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id < 10 ? { ...a, x: a.x + 900 } : a)) } }));
+    expect(saidToSend(doc.getState(), c(), true).find((x) => x.by === "tool")).toMatchObject({ answer: WITHHELD });
   });
 });
