@@ -1113,8 +1113,9 @@ they hang from.
   anomeric carbon to face the way a sugar is drawn (doxorubicin's
   daunosamine, its glycosidic O left straight on from a ring bond); a
   chain turned about its ring atom to clear the rest (okadaic acid's C29);
-  an OH turned to clear a label (ouabain's C10, now left at 150 degrees,
-  the CH2OH beside it drawn longer instead). Rejoining and untangling
+  an OH turned to clear a label (ouabain's C10, now on its bisector: the
+  room it was turned for is made round C-19 beside it, section 4).
+  Rejoining and untangling
   hold such an atom only where it would end opened: they may open one on
   the way where a later step sets it back (kainic acid's C7; a sugar's
   anomeric carbon, its root then set on its bisector), so the drawing is
@@ -1214,6 +1215,46 @@ made after could put an H that was clear into something (`squareUp` in
   right of it. Phenanthrene's third ring goes up and to the right; a
   steroid's A and B rings form the row, with C and D above and to the right
   - the way steroids are always drawn.
+- **A steroid's frame from its skeleton.** Where the core finds a steroid
+  skeleton - seventeen carbons bonded as cyclopenta[a]phenanthrene, each
+  at its locant (`chem/perception/steroids.ts`, read from the table of
+  `locantParents.ts`) - only the ways of drawing the piece that lay it as
+  the steroid rules orient it go on (3S-1.4): ring A to the left of B on
+  a level row, C 60 degrees up from B, D to the right of C, so C-3 is the
+  far lower left and C-17 the upper right (`steroidFrame.ts`). This comes
+  before anything hanging from the skeleton is weighed: a sugar on its O
+  at C-3 takes its place from the steroid, its anomeric carbon toward it,
+  never the steroid from the sugar - ouabain was drawn end for end, its
+  ring D at the lower left, because its rhamnose read better so; a group
+  that crowds another is set right within the frame, never by turning the
+  skeleton round - withaferin A fell to the right for its ring order.
+  Where no way of drawing the piece lays every one of its steroids so,
+  all are weighed as before. A ring fused on (a spiroketal at
+  C-16 and C-17, a 5,6-epoxide), a double bond or an aromatic ring A
+  leaves the skeleton what it is; an N in a ring, a ring made larger or
+  smaller, or a bond across makes it no steroid here.
+- **C-18 and C-19 straight up, the neighbour moved.** The angular carbons
+  stay where the skeleton sets them, straight up from C-13 and C-10:
+  rejoining, untangling and every step after hold them, so none turns a
+  side of the drawing with one in it, nor draws its bond longer to clear
+  something (spironolactone's C-18 was drawn 1.6 bonds long by
+  untangling). Where the drawing as the page will show it still has a
+  fault round one - an atom on an atom or a bond, a crossing, a label's H
+  in the way, the H's on centres counted - room is made by moving the
+  neighbour: the group C-18 or C-19 carries (a 19-CH2OH's O) turned up to
+  75 degrees off straight on and drawn up to 0.4 of a bond longer, the
+  bond to C-18 or C-19 drawn up to 0.3 longer, still upright, and the two
+  groups off the skeleton nearest it (a 1-OH, an 11-OH) each turned whole
+  about its ring atom up to 30 degrees either way, never opening a ring
+  atom past 150 degrees (section 3, *Not opened past 150 degrees*). The
+  way with the fewest faults is kept where it has fewer than the drawing
+  as it stood and states no fewer centres; among as many faults, the one
+  with fewer centres unstated, then fewer labels crowded, then the better
+  score (`roomAtAngular` in `steroidFrame.ts`). Ouabain's 19-CH2OH stands
+  between its 1-OH and 11-OH: its C-19 is drawn 0.3 longer, its O turned
+  45 degrees, the 11-OH 30 degrees off its bisector. Cortisol's 17-OH and
+  side chain are each turned 10 degrees so that its OH reads with its H
+  clear of C-18: C-17's bonds out are then 10 degrees off its bisector.
 - **A fusion H upright.** A stereocentre where rings of five to eight are
   fused (not bridged, not on a macrocycle) gets its H drawn last (section
   6), but the way the molecule is turned is chosen counting it where it
