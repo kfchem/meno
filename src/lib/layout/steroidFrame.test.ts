@@ -131,5 +131,26 @@ describe("a steroid as the rules orient it", () => {
       },
       measured(3000),
     );
+
+    it(
+      "none is measured where even the best, its H's not drawn, has the faults there are now; the first with none is taken, none after it measured",
+      () => {
+        // (every way rough as many faults as the drawing now has, though drawn none: none measured, none taken)
+        const roughAsNow: Flaws = Object.assign((pos: Map<number, Point>) => [pos === start ? 1 : 0, 0, 0, 0], { rough: () => [1, 0, 0] });
+        expect(room(roughAsNow, () => [])).toBe(start);
+        // (the drawing as it stands at C-19, one way only, then the drawing as it then stands at C-18: three measured)
+        let measuredHere = 0;
+        const counted: Flaws = Object.assign(
+          (pos: Map<number, Point>) => {
+            measuredHere++;
+            return onlyStart(pos);
+          },
+          { rough: onlyStart.rough },
+        );
+        expect(room(counted, () => [])).not.toBe(start);
+        expect(measuredHere).toBe(3);
+      },
+      measured(3000),
+    );
   });
 });

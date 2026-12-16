@@ -114,9 +114,11 @@ function crowdingNear(mol: Molecule, atoms: readonly number[]): (pos: Grown) => 
  * skeleton that come nearest - a 1-OH, an 11-OH, a ring spiro at C-17 - are each turned whole about the skeleton's atom they hang
  * from, up to 30 degrees either way, no ring atom opened past 150 degrees by it (`opens`). Each way is judged first by how crowded it
  * leaves the atoms round the angular carbon (`crowdingNear`); the least crowded are measured roughly (`Flaws.rough`: no H's on
- * centres), the best few of those as the page will draw them. Of those, the one with the fewest faults, then the fewest centres not
- * stated, then the fewest labels crowded, then the best measure (`score`) - kept only where it has fewer faults than the drawing as it
- * stands and states no fewer centres. Nothing that holds is moved (`holds`: a peptide's chain, a group drawn by a ring's forms).
+ * centres), the best few of those, in that order then by the measure (`score`), as the page will draw them - none where even the
+ * best has as many faults as the drawing as it stands, before its H's are drawn. Of those, the first with no fault that states every
+ * centre stated now; else the one with the fewest faults, then the fewest centres not stated, then the fewest labels crowded, then
+ * the best measure - kept only where it has fewer faults than the drawing as it stands and states no fewer centres. Nothing that
+ * holds is moved (`holds`: a peptide's chain, a group drawn by a ring's forms).
  */
 export function roomAtAngular(
   mol: Molecule,
@@ -206,13 +208,17 @@ export function roomAtAngular(
         .slice(0, ROUGH)
         .map((w) => ({ pos: w.pos, rough: finished.rough(w.pos)[0], score: score(w.pos) }))
         .sort((p, q) => p.rough - q.rough || p.score - q.score);
+      // (none measured where the best of them, its H's not yet drawn, has already as many faults as there are now: drawn, they add)
+      if (!rough.length || rough[0].rough >= now[0]) continue;
       let best: { pos: Grown; flaws: readonly number[]; score: number } | null = null;
-      // (fewest faults, then fewest centres not stated, then fewest labels crowded, then the best measure)
+      // (fewest faults, then fewest centres not stated, then fewest labels crowded, then the best measure; the first in that order
+      //  that leaves no fault and states every centre now stated is taken, none after it measured)
       const ahead = (f: readonly number[], g: readonly number[]) => f[0] - g[0] || (f[3] ?? 0) - (g[3] ?? 0) || f[1] - g[1];
       for (const w of rough.slice(0, MEASURED)) {
         const f = finished(w.pos);
         const by = best ? ahead(f, best.flaws) : -1;
         if (by < 0 || (by === 0 && w.score < best!.score - 1e-9)) best = { pos: w.pos, flaws: f, score: w.score };
+        if (!f[0] && (f[3] ?? 0) <= (now[3] ?? 0)) break;
       }
       if (best && best.flaws[0] < now[0] && (best.flaws[3] ?? 0) <= (now[3] ?? 0)) pos = best.pos;
     }
