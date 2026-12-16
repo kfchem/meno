@@ -8,7 +8,9 @@
  * written on the page, Typeface is one row that eases open in place, as a
  * choice of one of several does everywhere in Meno (Workspace MenuChoice):
  * the typefaces to set what is selected in, each shown in itself - those
- * offered first, then those on this computer in a list that scrolls.
+ * offered first, then those on this computer in a list that scrolls. On a
+ * link in a Markdown text read, the link's row comes first, a rule under it
+ * (./markdownLinks).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -24,7 +26,8 @@ export default function TextMenuHost() {
   return <AnimatePresence>{at && <TextMenu key={`${at.x},${at.y}`} {...at} />}</AnimatePresence>;
 }
 
-function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.getState>["at"]>) {
+/** The menu itself, where it was asked for, on what (`TextMenuHost`). */
+export function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.getState>["at"]>) {
   const close = useTextMenu((s) => s.close);
   const ref = useRef<HTMLDivElement>(null);
   // (Paste as the clipboard is found to hold text: not to be pressed till then)
@@ -94,6 +97,25 @@ function TextMenu({ x, y, target }: NonNullable<ReturnType<typeof useTextMenu.ge
       onMouseDown={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {/* (right-clicked on a link in a Markdown text read: it followed - a click never follows one - first, a rule under it) */}
+      {target.link && (
+        <>
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            // (where it goes, as the pointer rests on it: a link's address - Workspace components/IconTips)
+            data-tip={target.link.tip}
+            onClick={() => {
+              close();
+              target.link!.run();
+            }}
+            className="w-full h-8 px-3 flex items-center text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base outline-none"
+          >
+            {target.link.name}
+          </button>
+          <div className="my-1 border-t border-gh-line" role="separator" />
+        </>
+      )}
       {items.map((item) => (
         <button
           key={item.kind}
