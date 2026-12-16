@@ -1112,25 +1112,36 @@ they hang from.
   one 30). The steps were taking it there: a sugar turned round its
   anomeric carbon to face the way a sugar is drawn (doxorubicin's
   daunosamine, its glycosidic O left straight on from a ring bond); a
-  chain turned about its ring atom to clear the rest (okadaic acid's C29);
-  an OH turned to clear a label (ouabain's C10, now left at 150 degrees,
-  the CH2OH beside it drawn longer instead). Rejoining and untangling
-  hold such an atom only where it would end opened: they may open one on
-  the way where a later step sets it back (kainic acid's C7; a sugar's
-  anomeric carbon, its root then set on its bisector), so the drawing is
-  made without the hold there, and made again with it where an atom they
-  opened is still opened at the end - each piece from the same finalist
-  as before, so that the drawing faces the way it did (held, okadaic
-  acid's other finalist read best, turned over) - and that drawing kept
-  where it reads as given with no more faults. An atom already so before
-  a step is left as it is - as placed, a group leaned out of a narrow gap
-  may stand so (ginkgolide B's C16 and C22) - and a move that opens one is
-  still taken where it takes away a crossing of bonds, which hides more
-  than a wide angle does (bilobalide's C9, its OH turned off the groups of
-  the tert-butyl's carbon across the gap). A sugar hung on a macrolide is
-  not held: its own steps turn it to its face and set its roots
-  (*Sugars and nucleosides*). A chain's branch points are held the same
-  way by untangling in a cyclic peptide (`openedFlat`).
+  chain turned about its ring atom to clear the rest (okadaic acid's C29).
+  Rejoining and untangling hold such an atom only where it would end
+  opened: they may open one on the way where a later step sets it back
+  (kainic acid's C7; a sugar's anomeric carbon, its root then set on its
+  bisector), so the drawing is made without the hold there, and made again
+  with it where an atom they opened is still opened at the end - each
+  piece from the same finalist as before, so that the drawing faces the
+  way it did (held, okadaic acid's other finalist read best, turned over) -
+  and that drawing kept where it reads as given with no more faults. An
+  atom already so before a step is left as it is - as placed, a group
+  leaned out of a narrow gap may stand so (ginkgolide B's C16 and C22) -
+  and a move that opens one is still taken where it takes away a crossing
+  of bonds, which hides more than a wide angle does (bilobalide's C9, its
+  OH turned off the groups of the tert-butyl's carbon across the gap). A
+  sugar hung on a macrolide is not held: its own steps turn it to its face
+  and set its roots (*Sugars and nucleosides*). A chain's branch points
+  are held the same way by untangling in a cyclic peptide (`openedFlat`).
+- **An OH out of room**: a ring atom's OH stands past 150 degrees, or with
+  its atom's three bonds to one side, only where it has no room within -
+  every place within puts its O on another atom (half a bond) or on a bond,
+  an atom on its bond, its bond across another, or its label within 0.8 of
+  a bond of another label, as the measure has them - and then clear where
+  it stands, at least 30 degrees from each other bond of its atom, no two
+  of them more than 165 apart the shorter way round (`testdata/roomOut.ts`).
+  Ouabain's C10 (the steroid's C1): every place within runs its OH into the
+  CH2OH on C11 or crowds that O's label, so it stands 40 degrees from
+  C9's bond and 160 from C11's, the three to one side; its C25's OH,
+  beside the same crowd but with room within, stands within, 140. That is
+  the present limit: making room within 150 degrees by moving the
+  neighbour in the way is open work.
 - **Opened, and listed**: every atom the engine draws with two bonds more
   than 151 degrees apart on the benchmark and held-out molecules (with
   four bonds, only where the other two lie on one side of that pair) is
@@ -1140,16 +1151,17 @@ they hang from.
   The rest are known faults - a group off its ring atom's bisector;
   junctions where a large ring or many rings meet; atoms of rings of nine
   or more - and leave the list as they are put right. A drawing that opens
-  an atom not listed, or one wider than listed, fails. Not counted at all,
-  by the drawing and its rings alone (`countedApart`): a pair of ring
-  bonds whose angle is the sum of two rings' angles at the atom, within 3
-  degrees, the rings abutting on its bond to a third ring neighbour - two
-  regular rings of eight or fewer sharing that one bond (a three-membered
-  ring fused on another, above; a beta-lactam's four-membered ring on its
-  five-membered one, 90 + 108, 162 the shorter way round), or two
-  six-membered rings sharing two bonds drawn flat, the bridge between them
-  at the middle of one, 120 + 60 (sparteine; GR-3.3.4). No drawing of those
-  rings as they must be opens the pair less.
+  an atom not listed, or one wider than listed, fails. Nor listed, an OH
+  out of room (above). Not counted at all, by the drawing and its rings
+  alone (`countedApart`): a pair of ring bonds whose angle is the sum of
+  two rings' angles at the atom, within 3 degrees, the rings abutting on
+  its bond to a third ring neighbour - two regular rings of eight or fewer
+  sharing that one bond (a three-membered ring fused on another, above; a
+  beta-lactam's four-membered ring on its five-membered one, 90 + 108, 162
+  the shorter way round), or two six-membered rings sharing two bonds
+  drawn flat, the bridge between them at the middle of one, 120 + 60
+  (sparteine; GR-3.3.4). No drawing of those rings as they must be opens
+  the pair less.
 - **Parts joined**: where two parts each with rings of their own meet at a
   single bond - a sugar on its glycosidic oxygen, taxol's side chain on
   its ester - each is drawn well on its own and then joined, the angle at
