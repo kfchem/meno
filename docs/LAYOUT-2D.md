@@ -1247,10 +1247,14 @@ made after could put an H that was clear into something (`squareUp` in
   groups off the skeleton nearest it (a 1-OH, an 11-OH) each turned whole
   about its ring atom up to 30 degrees either way, never opening a ring
   atom past 150 degrees (section 3, *Not opened past 150 degrees*). The
-  way with the fewest faults is kept where it has fewer than the drawing
-  as it stood and states no fewer centres; among as many faults, the one
-  with fewer centres unstated, then fewer labels crowded, then the better
-  score (`roomAtAngular` in `steroidFrame.ts`). Ouabain's 19-CH2OH stands
+  ways are measured in order of their faults before the H's on centres
+  are drawn, then their score, and none where even the first has as many
+  faults as the drawing now; the first that leaves no fault and states
+  every centre stated now is kept. Where none does, the way with the
+  fewest faults is kept where it has fewer than the drawing as it stood
+  and states no fewer centres; among as many faults, the one with fewer
+  centres unstated, then fewer labels crowded, then the better score
+  (`roomAtAngular` in `steroidFrame.ts`). Ouabain's 19-CH2OH stands
   between its 1-OH and 11-OH: its C-19 is drawn 0.3 longer, its O turned
   45 degrees, the 11-OH 30 degrees off its bisector. Cortisol's 17-OH
   crowds C-18 once C-18 stands straight up (it leaned 14 degrees, beside
