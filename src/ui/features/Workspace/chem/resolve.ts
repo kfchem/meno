@@ -129,7 +129,8 @@ function asGroup(typed: string): Resolved {
   const text = typed.normalize("NFKC").trim();
   const no = (problem: string): Resolved => ({ readings: [], problem });
   if (text.includes("*")) {
-    const problem = structureProblem(text);
+    // (judged as typed, so that a place it says is counted in the person's own text)
+    const problem = structureProblem(typed.normalize("NFKC"));
     if (problem) return no(problem);
     const read = readSmiles(text);
     const star = read.atoms.findIndex((a) => a.el === "*");

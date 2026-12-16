@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { structureProblem } from "../../../../lib/chem/abbreviations";
+import { foundRows } from "./said";
 import { createWorkspaceDocument, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
@@ -65,6 +66,8 @@ describe("a SMILES put down whose arrangement the drawing does not show", () => 
     const answer = doc.getState().conversations![0].said.find((s) => s.by === "tool");
     expect(answer).toMatchObject({ ok: true, answer: { notShown: ["its 2nd atom, [As@TB1], is marked with the arrangement of a trigonal bipyramid, which the drawing does not show"] } });
     expect(doc.getState().model.atoms.map((a) => a.el).sort()).toEqual(["As", "Br", "Cl", "F", "N", "S"]);
+    // (and the person is told it too, in the call's row of the conversation, as the session was)
+    expect(foundRows(answer as never)).toContain("Its 2nd atom, [As@TB1], is marked with the arrangement of a trigonal bipyramid, which the drawing does not show");
   });
 
   it("says nothing more of one the drawing shows", { timeout: 60000 }, async () => {

@@ -23,8 +23,7 @@ import { anionStructure, condensedStructure, metalSaltStructure } from "./conden
 import { chainGroup } from "./chain";
 import { complexStructure, DONOR_TEXT_METAL, forgetComplexReadings, LIGAND_UNITS, ligandStructure, namedLigand, type GroupStructure } from "./ligands";
 import { precatalystPicture, precatalystStructure, REAGENT_UNITS, reagentOf, reagentStructure } from "./reagents";
-import { aromaticRefusal, kekuleOrders, outsideRingRefusal } from "./kekulize";
-import { chargedWithH, typedRingRefused } from "./smilesWhy";
+import { kekuleOrders } from "./kekulize";
 import type { TextRun } from "./layout2d";
 import { ELEMENTS as TABLE } from "./elements";
 import { notMetal } from "./perception/elements";
@@ -816,19 +815,16 @@ export function labelProblem(label: string, except?: CustomAbbreviation): string
  * Why a structure cannot be an abbreviation's, or null if it can: SMILES
  * Meno reads, with one "*" - where it is attached - bonded to one atom; and
  * its aromatic rings given single and double bonds as written, never by an
- * H nobody wrote (lib/chem/kekulize `aromaticRefusal`).
+ * H nobody wrote (./smiles `readSmiles` refuses them).
  */
 export function structureProblem(smiles: string): string | null {
   let read: SmilesRead;
   try {
-    read = readSmiles(smiles.trim());
+    // (read as typed, spaces before and after it too, so that a place said is counted in the text the person sees)
+    read = readSmiles(smiles);
   } catch (e) {
     return `The SMILES cannot be read: ${e instanceof Error ? e.message : String(e)}`;
   }
-  const refused = aromaticRefusal(read.atoms, read.bonds);
-  if (refused) return `The SMILES cannot be read: ${typedRingRefused(refused, chargedWithH(read.atoms, read.bonds))}`;
-  const outside = outsideRingRefusal(read.atoms, read.bonds);
-  if (outside) return `The SMILES cannot be read: ${outside}`;
   // (a metal's arrangement is not kept with a group: refused, never dropped unsaid)
   if (read.marks.some((m) => m.class === "SP" || m.class === "OH" || m.class === "TB")) return "A group keeps no arrangement at a metal (@SP, @OH or @TB): leave the mark out.";
   const stars = read.atoms.flatMap((a, i) => (a.el === "*" ? [i] : []));

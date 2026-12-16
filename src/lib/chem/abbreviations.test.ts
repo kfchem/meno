@@ -319,6 +319,8 @@ describe("abbreviations of the user's own", () => {
     expect(structureProblem("C(*)(*)")).toMatch(/one "\*"/);
     expect(structureProblem("*")).toMatch(/at least one atom/);
     expect(structureProblem("*C?")).toMatch(/cannot be read/);
+    // (a place counted in the text as typed, spaces before it too)
+    expect(structureProblem("  *CC O")).toBe("The SMILES cannot be read: there is a space after character 5; a SMILES has none");
   });
 });
 
