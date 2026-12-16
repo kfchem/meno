@@ -1190,10 +1190,16 @@ C:O between two atoms that both have room - oxalate written
 are refused, though one form would close them; write their double
 bonds. Where such a bond is read and not refused - from a file - a lone
 one between two atoms that both have room is read as single for now.
-**A name looked up** (where a plugin fills *A structure found by its name*,
-PLUGINS.md *Roles*; the icon is then named *SMILES or name*): one more row
-is offered under the field, last - `Look up "aspirin" at` the service, by
-its plugin's name - and first only where nothing else reads the text. The
+**A name looked up** (where plugins fill *A structure found by its name*,
+PLUGINS.md *Roles*; the icon is then named *SMILES or name*): where one or
+more of them takes the text - each says what names it takes, English or
+Japanese, say (PLUGINS.md, *A name is looked up at every plugin that takes
+it*) - one more row is offered under the field, last - `Look up "aspirin"
+at` the services that take it, by their plugins' names, "PubChem" or
+"PubChem and …" - and first only where nothing else reads the text. Every
+plugin that takes it is asked, at once, and every answer waited for: none
+is chosen over another, and a plugin that takes nothing of it is asked
+nothing. The
 rows stand on one line, always: where they do not fit, the typed text in
 the lookup's quotes is shortened first, with an ellipsis, the words about it
 whole, and a reading only after that. Nothing
@@ -1201,8 +1207,9 @@ goes out while typing: the name is sent only when that row is chosen, by
 Enter or a click, so that a name not yet published stays on the computer,
 and the requests come at a person's pace. The first time, the person is
 asked whether names may go to the service's hosts ("Each name you choose to
-look up goes there. Nothing else does."), remembered as any purpose and
-withdrawn in Settings, *Network*; a no sends nothing, and says so. While it
+look up goes there. Nothing else does."), for each service in turn,
+remembered as any purpose and withdrawn in Settings, *Network*; a no sends
+nothing there, and says so. While it
 is looked up the row says *Looking up…*; Escape, Quick Add still open,
 lets it go, and an answer that comes after is dropped. Anything else that
 closes Quick Add meanwhile - a press elsewhere, a turn of the wheel, a
@@ -1218,19 +1225,27 @@ gesture or an edit under way - atoms dragged, a bond drawn, a box pulled, a
 label or words typed: it waits for that to end, then comes, its own undo
 step after the gesture's. What comes instead, Quick Add closed, is said on the
 page, in the line that says what was asked for and did not come: "“aspirin”
-was not added:" and why - the service has no compound by this name, the
-error in the plugin's words, or why it was not drawn; several found are
-chosen among only in the field, so it says how many and to look it up
-again (`sendLookUp`, Workspace/quickAddSmiles; `putDownFound`,
-utils/quickAddSmiles). One compound found is drawn
-at once, as a typed SMILES is, one step to undo named by its title and id
-("Add aspirin (CID 2244)"); several are offered in the service's order, none
-chosen for the chemist - each by its title, formula and id, and in words
-what is not plain about it (*1 of 3 stereocentres not defined*, *2 parts*,
-a charge) - with how many more the service has; none is said ("has no
-compound by this name"), and so is an error, in the plugin's words. Before
-anything is drawn the structure Meno reads from the SMILES given must have
-the formula and charge given, compared as element counts: unlike, it is
+was not added:" and why - the services that have no compound by this name,
+each error in its plugin's words, or why it was not drawn; several found,
+by one service or among them, are chosen among only in the field, so it
+says how many and to look it up again (`sendLookUp`,
+Workspace/quickAddSmiles; `putDownFound`, utils/quickAddSmiles). One
+compound found among all the answers is drawn at once, as a typed SMILES
+is, one step to undo named by its title and id ("Add aspirin (CID 2244)");
+several are offered, none chosen for the chemist, in the plugins' order and
+each service's own - under each service's name where more than one found
+any - each by its title, formula and id, and in words what is not plain
+about it (*1 of 3 stereocentres not defined*, *2 parts*, a charge), with
+how many more each service has; the arrows go through them all. The
+services with none are said together ("PubChem and … have no compound by
+this name"), and each error in its plugin's words, after its name where
+several were asked. A service that gives a compound's structure alone, its
+SMILES or MOL block, gives nothing else of it: its formula, charge, parts
+and stereo are Meno's own reading of the structure (PLUGINS.md, *The
+contract*), and where Meno cannot read it, its row says its title and id
+alone. Before anything is drawn the structure Meno reads from the SMILES -
+or MOL block - given must have the formula and charge given, where the
+service gave them, compared as element counts: unlike, it is
 not drawn ("Meno reads …'s structure for aspirin as C9H8O3; …'s formula is
 C9H8O4. Not drawn."), the service's formula quoted as it wrote it. The
 counts tell no isotope apart: D and T count as hydrogen on both sides. A
@@ -1238,10 +1253,12 @@ formula is read as a database writes one, its charge at the end ("Fe+2");
 written as some write an ion ("Fe2+"), it reads as two irons and +1, and
 unlike the record's charge it is not drawn. Stereocentres or double bonds the service leaves
 undefined are drawn open, and said, never given a configuration. Offline,
-the row is dimmed and says the service needs the network. Where no plugin
-looks names up and nothing reads the text, a quiet *Look it up as a name…*
-under what went wrong offers the plugins that do; once one is added, what
-was typed is looked up only on the chemist's Enter. Nothing is kept on
+the row is dimmed and says the services need the network; where those
+that take the text are all taken away, it is dimmed and says to add them.
+Where no plugin here takes the text as a name and nothing reads it, a
+quiet *Look it up as a name…* under what went wrong offers the plugins
+online that look names up; once one is added, what was typed is looked up
+only on the chemist's Enter. Nothing is kept on
 disk: the same name looked up twice goes out twice. Text is
 read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups

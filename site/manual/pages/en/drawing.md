@@ -29,19 +29,20 @@ A structure put down from the field never lies over what is already on the page.
 
 ## A structure by its name {#by-name}
 
-A name is looked up in an online database, through a plugin that does it: add one in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*.
+A name is looked up in online databases, through plugins that do it: add them in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*. Each plugin says which names it takes - one English names, another Japanese names, say - and a name is looked up at every plugin that takes it, together.
 
 1. Double-click empty space and type the name - aspirin, say.
-2. Under the field, the last row reads *Look up “aspirin” at*, then the plugin's name. Nothing leaves the computer while you type: the name goes out only when you choose that row, with a click or with Enter.
-3. The first time, Meno asks whether names may go there: the question names the place and the plugin, and says that each name you choose to look up goes there and nothing else does. *Allow* lets it; *Not now* sends nothing, and says so. Settings, *Network*, lists what you allowed under *Allowed*; *Withdraw* takes it back.
-4. While the name is looked up, the row says *Looking up…*.
+2. Under the field, the last row reads *Look up “aspirin” at*, then the names of the plugins that take it. Nothing leaves the computer while you type: the name goes out only when you choose that row, with a click or with Enter.
+3. The first time, Meno asks whether names may go there, for each plugin in turn: the question names the place and the plugin, and says that each name you choose to look up goes there and nothing else does. *Allow* lets it; *Not now* sends nothing there, and says so. Settings, *Network*, lists what you allowed under *Allowed*; *Withdraw* takes it back.
+4. While the name is looked up, the row says *Looking up…*. Meno waits for every plugin asked.
 
-One compound found is drawn at once, as a typed SMILES is, and one undo takes it away. Several are listed in the database's own order, none chosen for you: each by its name, formula and number in the database, with what is not plain about it, such as *1 of 3 stereocentres not defined*. Click one, or choose it with the arrows and press Enter. Where nothing has that name, the field says so.
+One compound found among all the answers is drawn at once, as a typed SMILES is, and one undo takes it away. Several are listed, none chosen for you: under each database's name where more than one found any, each in that database's own order, by its name, formula and number in the database, with what is not plain about it, such as *1 of 3 stereocentres not defined*. Click one, or choose it with the arrows and press Enter. The databases where nothing has that name are said under the field.
 
-Before anything is drawn, Meno checks the structure it reads against the formula and charge the database gives. Where they differ, nothing is drawn, and the field says both formulas. A stereocentre or a double bond the database leaves undefined is drawn open, and Meno says so.
+Before anything is drawn, Meno checks the structure it reads against the formula and charge the database gives. Where they differ, nothing is drawn, and the field says both formulas. Some databases give the structure alone: then the formula and the rest are Meno's own reading of that structure. A stereocentre or a double bond the database leaves undefined is drawn open, and Meno says so.
 
-- Offline, the row is dimmed and says the plugin needs the network.
-- With no such plugin added, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
+- Offline, the row is dimmed and says the plugins need the network.
+- Settings, *Chemistry*, lists the plugins that look names up and which names each takes.
+- With no plugin added that takes the text, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
 - Nothing is kept: the same name looked up twice goes out twice.
 
 ## Bonds and atoms {#bonds}
