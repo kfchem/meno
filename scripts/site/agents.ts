@@ -157,15 +157,19 @@ export function toolsRead(page: string, where = PAGE): ToolRead[] {
   const lines = page.split("\n");
   const { from, to } = madePart(lines, "tools", where);
   const out: ToolRead[] = [];
+  const last = (line: string) => {
+    if (!out.length) throw new Error(`${where}: a form's line before any tool: ${line}`);
+    return out[out.length - 1];
+  };
   for (const line of lines.slice(from, to)) {
     let m;
     if ((m = /^### `([a-z0-9-]+)` \{#tool-([a-z0-9-]+)\}$/.exec(line))) {
       if (m[1] !== m[2]) throw new Error(`${where}: the section of ${m[1]} has the id of ${m[2]}`);
       out.push({ name: m[1], properties: [], required: [] });
     } else if ((m = /^- `"required": (\[[^\]]*\])/.exec(line))) {
-      out.at(-1)!.required = JSON.parse(m[1]) as string[];
+      last(line).required = JSON.parse(m[1]) as string[];
     } else if ((m = /^- `"([^"]+)": \{/.exec(line))) {
-      out.at(-1)!.properties.push(m[1]);
+      last(line).properties.push(m[1]);
     }
   }
   return out;
