@@ -9,7 +9,7 @@ import { smilesInput } from "../layout/smilesInput";
 
 /** A SMILES's aromatic ring refused as typed - its ring's atoms by place - or none. */
 const refused = (smiles: string) => {
-  const r = readSmiles(smiles);
+  const r = readSmiles(smiles, { aromatic: "lenient" });
   return aromaticRefusal(r.atoms, r.bonds);
 };
 
@@ -67,17 +67,17 @@ describe("an aromatic SMILES that cannot be given single and double bonds as wri
 
   it("is still read leniently from a file's aromatic bonds - the atoms left without their double bond said, the orders as before", () => {
     // (as a MOL file's bond type 4 gives c1ccnc1: the n read as an N-H, and named left)
-    const r = readSmiles("c1ccnc1");
+    const r = readSmiles("c1ccnc1", { aromatic: "lenient" });
     const k = kekulized(r.atoms, r.bonds);
     expect(k.left).toEqual([3]);
     expect(k.orders.filter((o) => o === 2)).toHaveLength(2);
     // (an imidazole's: Meno's choice of which n, as before - and left, as typed input would be refused)
-    const im = readSmiles("c1cncn1");
+    const im = readSmiles("c1cncn1", { aromatic: "lenient" });
     expect(kekulized(im.atoms, im.bonds)).toMatchObject({ hChosen: [4], left: [4] });
   });
 
   it("is refused where Meno lays a typed SMILES out, in smilesWhy's words", () => {
-    expect(() => smilesInput("c1cccc1")).toThrow("This SMILES could not be read: its aromatic ring of 5 atoms (1, 2, 3, 4 and 5) cannot have alternating double bonds: is a charge or an H missing?");
+    expect(() => smilesInput("c1cccc1")).toThrow("its aromatic ring of 5 atoms (1, 2, 3, 4 and 5) cannot have alternating double bonds: is a charge or an H missing?");
     expect(() => smilesInput("c1ccccc1")).not.toThrow();
   });
 });
@@ -125,7 +125,7 @@ describe("a biaryl written with no bond symbol between its rings", () => {
   });
 
   it("keeps a bond written with its symbol between two rings as written - aromatic \":\" or double \"=\" - chain or ring closure", () => {
-    const between = (smiles: string, a1: number, a2: number) => readSmiles(smiles).bonds.find((b) => (b.a1 === a1 && b.a2 === a2) || (b.a1 === a2 && b.a2 === a1))?.order;
+    const between = (smiles: string, a1: number, a2: number) => readSmiles(smiles, { aromatic: "lenient" }).bonds.find((b) => (b.a1 === a1 && b.a2 === a2) || (b.a1 === a2 && b.a2 === a1))?.order;
     // (a chain bond written ":" between two benzene rings: aromatic, as written)
     expect(between("c1ccccc1:c1ccccc1", 5, 6)).toBe(4);
     // (written with no symbol: single)

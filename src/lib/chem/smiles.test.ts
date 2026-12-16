@@ -70,8 +70,8 @@ describe("a double bond's cis or trans, read from SMILES", () => {
     expect(() => readSmiles("C1[N@](C)C1C")).toThrow(/N of three neighbours keeps no configuration of its own/);
     expect(() => readSmiles("C1[N@](c2ccccc2)C1C")).toThrow(/N of three neighbours keeps no configuration of its own/);
     expect(() => readSmiles("C[O@+](CC)CCC")).toThrow(/O of three neighbours keeps no configuration of its own/);
-    expect(() => readSmiles("F[C@@@](Cl)(Br)I")).toThrow(/only @ and @@ are read/);
-    expect(() => readSmiles("C[C@](=C)C")).toThrow(/not four/);
+    expect(() => readSmiles("F[C@@@](Cl)(Br)I")).toThrow(/has a mark SMILES does not have/);
+    expect(() => readSmiles("C[C@](=C)C")).toThrow(/has 3 neighbours; its mark needs 4/);
   });
 
   it("refuses a phosphine's, an arsine's or a sulfonium's centre that closes a ring at itself, and reads a sulfoxide's or a sulfilimine's", () => {
@@ -145,7 +145,7 @@ describe("an allene's axis and an odd cumulene's cis or trans, read from SMILES"
 describe("a metal's square-planar or octahedral mark, read as which neighbours are across (OpenSMILES)", () => {
   /** The pairs across at the one marked metal, each by its two elements, sorted. */
   const across = (smiles: string) => {
-    const s = readSmiles(smiles, { metalMarks: true });
+    const s = readSmiles(smiles);
     expect(s.arrangements).toHaveLength(1);
     return s.arrangements![0].pairs.map(([p, q]) => [s.atoms[p].el, s.atoms[q].el].sort().join("-")).sort();
   };
@@ -171,11 +171,11 @@ describe("a metal's square-planar or octahedral mark, read as which neighbours a
   });
 
   it("a bare @ at a metal of four neighbours is never read as square planar: a tetrahedral mark, it gives the metal no arrangement", () => {
-    expect(readSmiles("[NH3][Pt@](Cl)([NH3])Cl", { metalMarks: true }).arrangements).toBeUndefined();
-    expect(readSmiles("[NH3][Pt@@](Cl)([NH3])Cl", { metalMarks: true }).arrangements).toBeUndefined();
+    expect(readSmiles("[NH3][Pt@](Cl)([NH3])Cl").arrangements).toBeUndefined();
+    expect(readSmiles("[NH3][Pt@@](Cl)([NH3])Cl").arrangements).toBeUndefined();
     // (and another metal's mark in the same text read all the same: Cl0, Cl2, Br3, Br4 round the Pt, @SP1 a U - Cl0 across Br3, Cl2
     //  across Br4, cis)
-    expect(readSmiles("Cl[Pt@SP1-2](Cl)(Br)Br.Cl[Pd@-2](Cl)(Br)Br", { metalMarks: true }).arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
+    expect(readSmiles("Cl[Pt@SP1-2](Cl)(Br)Br.Cl[Pd@-2](Cl)(Br)Br").arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
   });
 
   it("every one of the thirty: an axis from the first and a shape for the other four, three pairs of the six", () => {
@@ -237,20 +237,23 @@ describe("a metal's square-planar or octahedral mark, read as which neighbours a
     expect(across("Cl[Pt@SP3](N)(N)Cl")).toEqual(["Cl-Cl", "N-N"]);
   });
 
-  it("is refused where it cannot be read - not a metal, an H among the neighbours, the wrong count - and without metalMarks, as before", () => {
-    expect(() => readSmiles("F[S@OH1](F)(F)(F)(F)F", { metalMarks: true })).toThrow(/only a metal's/);
-    expect(() => readSmiles("Cl[Pt@SP1H](Cl)N", { metalMarks: true })).toThrow(/own H/);
-    expect(() => readSmiles("Cl[Pt@SP1](Cl)(N)(N)N", { metalMarks: true })).toThrow(/four neighbours are needed/);
-    expect(() => readSmiles("Cl[Pt@SP1](Cl)(N)N")).toThrow(/only @ and @@ are read/);
+  it("is refused where it cannot be read - not a metal, an H among the neighbours, the wrong count - and read wherever a SMILES is read", () => {
+    expect(() => readSmiles("F[S@OH1](F)(F)(F)(F)F")).toThrow(/has a mark Meno reads only on a metal/);
+    expect(() => readSmiles("Cl[Pt@SP1H](Cl)N")).toThrow(/writes an H of its own/);
+    expect(() => readSmiles("Cl[Pt@SP1](Cl)(N)(N)N")).toThrow(/has 5 neighbours; its mark needs 4/);
+    expect(readSmiles("Cl[Pt@SP1](Cl)(N)N").arrangements).toEqual([{ metal: 1, pairs: [[0, 3], [2, 4]] }]);
     expect(pairsMarked("TB1", [0, 1, 2, 3, 4])).toBeNull();
     // (a mark OpenSMILES has none of)
     for (const smiles of ["Cl[Pt@SP4](Cl)(N)N", "Cl[Pt@SP0](Cl)(N)N", "C[Co@OH31](F)(Cl)(Br)(I)S", "C[Co@OH0](F)(Cl)(Br)(I)S"])
-      expect(() => readSmiles(smiles, { metalMarks: true }), smiles).toThrow(/is not a mark OpenSMILES has/);
+      expect(() => readSmiles(smiles), smiles).toThrow(/has a mark SMILES does not have/);
   });
 
   it("refuses a mark that puts a five- or six-membered chelate's two ends across; a larger ring's may be", () => {
     // (ethylenediamine's two N across: its ring of five with the metal cannot span it)
-    expect(() => readSmiles("[Co@OH1+]123456.[NH2]1CC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5", { metalMarks: true })).toThrow(/two ends of one chelate across/);
+    expect(() => readSmiles("[Co@OH1+]123456.[NH2]1CC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5")).toThrow(/two ends of one chelate across/);
+    // (the largest ring that cannot span it, seven with the metal - two N joined by four carbons - refused; one of eight read)
+    expect(() => readSmiles("[Co@OH1+]123456.[NH2]1CCCC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5")).toThrow(/two ends of one chelate across, which a ring of 7 atoms or fewer cannot span/);
+    expect(across("[Co@OH1+]123456.[NH2]1CCCCC[NH2]6.Cl2.Cl3.[NH3]4.[NH3]5")).toEqual(["Cl-N", "Cl-N", "N-N"]);
     // (the same ligand cis, as the mark has it with the N's second and third: read)
     expect(across("[Co@OH1+]123456.Cl1.[NH2]2CC[NH2]3.[NH3]4.[NH3]5.Cl6")).toEqual(["Cl-Cl", "N-N", "N-N"]);
     // (two N joined only by a chain of eight atoms - a ring of ten with the metal, as a porphyrin's opposite N - may be across)
@@ -263,7 +266,7 @@ describe("a ring carbon whose charge and H are stated (a bracket's [cH+], [cH-])
   //  likewise, its lone pair in the ring. Where the rest of the ring cannot then alternate, it is refused, never given a
   //  fourth bond at the cation)
   const ofSmiles = (text: string) => {
-    const s = readSmiles(text);
+    const s = readSmiles(text, { aromatic: "lenient" });
     return { atoms: s.atoms, bonds: s.bonds, at: s.atoms.findIndex((a) => a.charge) };
   };
   const ordersAt = (text: string) => {
@@ -286,7 +289,7 @@ describe("a ring carbon whose charge and H are stated (a bracket's [cH+], [cH-])
     // (typed, it says where to look: the atom written with an H and a charge - its H may be one too many; the phenyl cation
     //  is c1cc[c+]cc1, read with its double bond)
     expect(() => smilesInput("c1cc[cH+]cc1")).toThrow(
-      "This SMILES could not be read: its aromatic ring of 6 atoms (1, 2, 3, 4, 5 and 6) cannot have alternating double bonds as written: atom 4 is written with an H and a charge, which leave no room for a double bond",
+      "its aromatic ring of 6 atoms (1, 2, 3, 4, 5 and 6) cannot have alternating double bonds as written: atom 4 is written with an H and a charge, which leave no room for a double bond",
     );
     expect(() => smilesInput("c1cc[c+]cc1")).not.toThrow();
     // (a pyridinium's [nH+] has room for its double bond: a refused ring holding one beside a pyrrole-type [nH], and no such carbon, keeps the old words)

@@ -48,12 +48,12 @@ export function ordinal(k: number): string {
 }
 
 /** An atom's symbol and charge as written: O-, N+, Fe2+. */
-function withCharge(symbol: string, q: number): string {
+export function withCharge(symbol: string, q: number): string {
   return symbol + (q === 0 ? "" : (Math.abs(q) === 1 ? "" : String(Math.abs(q))) + (q > 0 ? "+" : "-"));
 }
 
 /** The elements of a text that reads like a formula, with their counts, in order - or null. */
-function asFormula(text: string): [string, number][] | null {
+export function asFormula(text: string): [string, number][] | null {
   if (!FORMULA.test(text)) return null;
   const parts = [...text.matchAll(/([A-Z][a-z]?)(\d*)/g)].map((m) => [m[1], m[2] ? Number(m[2]) : 1] as [string, number]);
   const names = parts.map(([name]) => name);
@@ -68,18 +68,23 @@ function asFormula(text: string): [string, number][] | null {
  * (AlCl3 is two in one as a solid).
  */
 async function formulaSaid(parts: [string, number][], read: (smiles: string) => Promise<SmilesRead>): Promise<string> {
-  if (parts.length === 2 && parts[0][1] === 1 && parts[0][0] !== "H" && HALOGENS.has(parts[1][0])) {
-    const [[centre], [x, n]] = parts;
-    let smiles: string | null;
-    const charge = ionic.get(centre);
-    if (charge != null) smiles = n === charge ? `[${centre}+${charge > 1 ? charge : ""}]` + `.[${x}-]`.repeat(n) : null;
-    else {
-      const atom = ORGANIC.has(centre) ? centre : `[${centre}]`;
-      smiles = x + atom + `(${x})`.repeat(Math.max(0, n - 2)) + x;
-    }
-    if (smiles && (await read(smiles)).reads) return `it reads like a formula; a SMILES for it is ${smiles}`;
-  }
-  return "it reads like a formula; a SMILES writes the atoms and how they are bonded, as CCO for ethanol";
+  const smiles = formulaSmiles(parts);
+  return formulaSentence(smiles && (await read(smiles)).reads ? smiles : null);
+}
+
+/** The SMILES `formulaSaid` offers for a formula's parts - a halide's of one atom - before it is read; none for any other. */
+export function formulaSmiles(parts: [string, number][]): string | null {
+  if (!(parts.length === 2 && parts[0][1] === 1 && parts[0][0] !== "H" && HALOGENS.has(parts[1][0]))) return null;
+  const [[centre], [x, n]] = parts;
+  const charge = ionic.get(centre);
+  if (charge != null) return n === charge ? `[${centre}+${charge > 1 ? charge : ""}]` + `.[${x}-]`.repeat(n) : null;
+  const atom = ORGANIC.has(centre) ? centre : `[${centre}]`;
+  return x + atom + `(${x})`.repeat(Math.max(0, n - 2)) + x;
+}
+
+/** What a formula typed is told: a SMILES for it, where one that reads is offered (`formulaSmiles`), else what a SMILES writes. */
+export function formulaSentence(smiles: string | null): string {
+  return smiles ? `it reads like a formula; a SMILES for it is ${smiles}` : "it reads like a formula; a SMILES writes the atoms and how they are bonded, as CCO for ethanol";
 }
 
 /**

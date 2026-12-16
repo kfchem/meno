@@ -208,7 +208,7 @@ export async function ownSmilesPlaced(smiles: string, read: Model, style?: Drawi
 /** The arrangements the marks at a SMILES's metals state (@SP, @OH), as Meno's one reader reads them; none where it refuses the text or a mark. */
 function metalMarksOf(smiles: string): MarkedArrangement[] {
   try {
-    return readSmiles(smiles, { metalMarks: true }).arrangements ?? [];
+    return readSmiles(smiles).arrangements ?? [];
   } catch {
     return [];
   }
@@ -261,7 +261,7 @@ function marksKept<M extends Model>(model: M, marks: readonly { metal: number; p
 export function metalPairsIn(smiles: string, molblock: string): MarkedArrangement[] {
   let own;
   try {
-    own = readSmiles(smiles, { metalMarks: true });
+    own = readSmiles(smiles);
   } catch {
     return [];
   }

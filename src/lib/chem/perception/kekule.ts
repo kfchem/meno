@@ -143,6 +143,18 @@ function chainAtoms(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]):
  * Kekulé form by the same matching as one in a ring.
  */
 export function outsideRingRefusal(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): string | null {
+  const at = outsideRingRefused(atoms, bonds);
+  return at && outsideRingSaid(at);
+}
+
+/** `outsideRingRefusal`'s sentence for the atoms of the bonds it refuses, by index. */
+export function outsideRingSaid(at: readonly number[]): string {
+  const listed = at.length === 1 ? String(at[0] + 1) : `${at.slice(0, -1).map((a) => a + 1).join(", ")} and ${at[at.length - 1] + 1}`;
+  return `its bonds marked aromatic outside a ring (atoms ${listed}) have no form with single and double bonds: is a charge missing?`;
+}
+
+/** The atoms of the first group of bonds marked aromatic outside a ring that `outsideRingRefusal` refuses, by index, in order - or none. */
+export function outsideRingRefused(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): number[] | null {
   const outside = outsideRings(atoms.length, bonds);
   if (!outside.length) return null;
   const { orders, left } = kekulized(atoms, bonds);
@@ -170,8 +182,7 @@ export function outsideRingRefusal(atoms: readonly KekuleAtom[], bonds: readonly
     const at = [...new Set(ks.flatMap((k) => [bonds[k].a1, bonds[k].a2]))].sort((p, q) => p - q);
     const centreOpen = at.some((a) => left.includes(a) || ((chain.get(a) ?? 0) >= 2 && roomLeft(a)));
     if (ks.some((k) => orders[k] === 2) && !centreOpen) continue;
-    const listed = at.length === 1 ? String(at[0] + 1) : `${at.slice(0, -1).map((a) => a + 1).join(", ")} and ${at[at.length - 1] + 1}`;
-    return `its bonds marked aromatic outside a ring (atoms ${listed}) have no form with single and double bonds: is a charge missing?`;
+    return at;
   }
   return null;
 }
@@ -508,7 +519,11 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[])
  * double bond, or carries the H it was written with.
  */
 export function aromaticRefusal(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): number[] | null {
-  const { left } = kekulized(atoms, bonds);
+  return systemLeft(bonds, kekulized(atoms, bonds).left);
+}
+
+/** `aromaticRefusal` from what `kekulized` left (`left`), so that one kekulization serves both: the ring system of the first, or null. */
+export function systemLeft(bonds: readonly KekuleBond[], left: readonly number[]): number[] | null {
   if (!left.length) return null;
   // (the system of aromatic bonds the first of them is in)
   const ring = new Set([left[0]]);
