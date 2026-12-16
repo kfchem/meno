@@ -8,7 +8,8 @@ const VALENCE: Record<string, number> = { C: 4, N: 3, O: 2, S: 2, F: 1, Cl: 1, B
 
 /** A structure from SMILES (Kekulé, no aromatic letters), each atom's hydrogens not written counted as a drawing's are. */
 function of(smiles: string): IdentityInput {
-  const s = readSmiles(smiles);
+  // (read as written: a bridging H, B1[H]B[H]1, has more bonds than the page lets an H take, and a typed SMILES of one is refused)
+  const s = readSmiles(smiles, { overBonded: "read" });
   const bonded = s.atoms.map(() => 0);
   for (const b of s.bonds) {
     bonded[b.a1] += b.order;

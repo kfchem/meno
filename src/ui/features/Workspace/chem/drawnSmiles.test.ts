@@ -185,9 +185,10 @@ describe("a lent bond as Meno writes it from the drawing (drawnWritten)", () => 
 
   it("writes a text that, read back, is the drawing's compound - the same identity", () => {
     // (each text read by Meno's reader, each atom's hydrogens as stated or, written plainly, by its valence, and its identity taken:
-    //  the same as the drawing's own)
+    //  the same as the drawing's own - read as the writer reads its own text back: a CO drawn with its O uncharged has an O of more
+    //  bonds than the page lets it take, and a typed SMILES of one is refused)
     const identityOfText = (text: string): string => {
-      const read = readSmiles(text);
+      const read = readSmiles(text, { overBonded: "read" });
       const sum = (i: number) => read.bonds.reduce((s, b) => s + (b.a1 === i || b.a2 === i ? b.order : 0), 0);
       return identity({
         atoms: read.atoms.map((a, i) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}), hs: a.hs ?? implicitHydrogens(a.el, sum(i), a.charge ?? 0) })),

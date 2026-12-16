@@ -12,7 +12,8 @@ import { metal } from "./perception/elements";
 
 /** A SMILES as drawn atoms, each at its own place, its bonds as single, double or triple as read; the bonds given (by atoms from 1) lent. */
 function drawn(smiles: string, lent: [number, number][] = []): WriterModel {
-  const s = readSmiles(smiles);
+  // (read as written: a CO's O drawn of three bonds, uncharged, has more than the page lets it take, and a typed SMILES of one is refused)
+  const s = readSmiles(smiles, { overBonded: "read" });
   return {
     atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: i, y: (i % 3) * 0.7, ...(a.charge ? { charge: a.charge } : {}) })),
     bonds: s.bonds.map((b, k) => {

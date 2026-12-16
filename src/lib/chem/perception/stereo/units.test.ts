@@ -94,8 +94,21 @@ describe("end chalcogens on P, As, Sb, S, Se, Te: one form whichever is drawn do
   });
 
   it("never at N: an amine N-oxide and a nitro group keep their charges, told from a drawing with N=O", () => {
-    apart("C[N+](C)(C)[O-]", "CN(C)(C)=O");
-    apart("C[N+](=O)[O-]", "CN(=O)=O");
+    // (a drawing with N=O, its N of five bonds: made from the charged form, its charges taken off and its N-O made double - a SMILES
+    //  written CN(=O)=O or CN(C)(C)=O is read charge-separated, the same compound as the charged form, so it draws none)
+    const withNO = (smiles: string) => {
+      const g = smilesInput(smiles);
+      const [n, o] = [g.atoms.findIndex((a) => a.el === "N" && a.charge === 1), g.atoms.findIndex((a) => a.el === "O" && a.charge === -1)];
+      const drawn = {
+        ...g,
+        atoms: g.atoms.map((a, i) => (i === n || i === o ? { ...a, charge: 0 } : a)),
+        bonds: g.bonds.map((b) => ((b.a === n && b.b === o) || (b.a === o && b.b === n) ? { ...b, order: 2 } : b)),
+      };
+      return identity(drawn as unknown as Parameters<typeof identity>[0]).text;
+    };
+    for (const smiles of ["C[N+](C)(C)[O-]", "C[N+](=O)[O-]"]) expect(withNO(smiles), smiles).not.toBe(id(smiles));
+    one("C[N+](C)(C)[O-]", "CN(C)(C)=O");
+    one("C[N+](=O)[O-]", "CN(=O)=O");
   });
 
   it("an iminophosphorane drawn P=N-R and drawn P+-N(-)-R is one identity", () => {
