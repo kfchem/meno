@@ -704,12 +704,19 @@ export function hydrogensMeet(h: { x: number; y: number; count: boolean }, o: { 
   return hydrogenRunsInto({ x: o.x - h.x, y: o.y - h.y }, true, h.count) || hydrogenRunsInto({ x: h.x - o.x, y: h.y - o.y }, true, o.count);
 }
 
+/** How near, at most, an atom lies to a bond's line to count as on it: far above a last bit, far below anything seen (geometry `TIE`). */
+const TOUCH = 1e-9;
+
 function segmentsCross(
   ax: number, ay: number, bx: number, by: number,
   cx: number, cy: number, dx: number, dy: number,
 ): boolean {
-  const o = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) =>
-    Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  // (a point within TOUCH of the other's line, for the lengths, is on it, and does not cross it: a pi system's star laid on its own
+  // C=C, by design, whichever side the last bits put it)
+  const o = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => {
+    const v = (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    return Math.abs(v) <= TOUCH * (Math.abs(qx - px) + Math.abs(qy - py)) * (Math.abs(rx - px) + Math.abs(ry - py)) ? 0 : Math.sign(v);
+  };
   return (
     o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 &&
     o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0
@@ -2417,16 +2424,22 @@ export function layoutMetrics(given: Geometry): LayoutMetrics {
   const bondsByX = (sorted.bonds = sortedBy(sorted.bonds, E, lox));
   let widest = 0;
   for (let e = 0; e < E; e++) widest = Math.max(widest, hix[e] - lox[e]);
+  // (a crossing too: an atom laid on a bond of the atom it is bonded to, the two bonds along one line - a ligand's bond drawn on
+  // through its neighbour's donor - whichever side of that line the last bits of its place put it, so the count and every choice
+  // made by it come out as exact arithmetic has them; not a pi system's star, drawn on the middle of its own bond by design)
+  const onBond = (p: number, u: number, v: number) =>
+    g.elements?.[p] !== "*" && (neighbours[p].includes(u) || neighbours[p].includes(v)) && pointToSegment(x[p], y[p], x[u], y[u], x[v], y[v]) <= TOUCH;
   let crossings = 0;
   for (let s = 0; s < E; s++) {
-    for (let t = s + 1; t < E && !(sweep && lox[bondsByX[t]] > hix[bondsByX[s]]); t++) {
+    // (each box taken TOUCH wider: an atom on a level or upright bond, a last bit outside that bond's box, is on it all the same)
+    for (let t = s + 1; t < E && !(sweep && lox[bondsByX[t]] > hix[bondsByX[s]] + TOUCH); t++) {
       const i = Math.min(bondsByX[s], bondsByX[t]);
       const j = Math.max(bondsByX[s], bondsByX[t]);
       const [a, b] = edges[i];
-      if (lox[j] > hix[i] || hix[j] < lox[i] || loy[j] > hiy[i] || hiy[j] < loy[i]) continue;
+      if (lox[j] > hix[i] + TOUCH || hix[j] < lox[i] - TOUCH || loy[j] > hiy[i] + TOUCH || hiy[j] < loy[i] - TOUCH) continue;
       const [c, d] = edges[j];
       if (a === c || a === d || b === c || b === d) continue;
-      if (!segmentsCross(x[a], y[a], x[b], y[b], x[c], y[c], x[d], y[d])) continue;
+      if (!segmentsCross(x[a], y[a], x[b], y[b], x[c], y[c], x[d], y[d]) && !onBond(c, a, b) && !onBond(d, a, b) && !onBond(a, c, d) && !onBond(b, c, d)) continue;
       if (oneSolid(a, b, c, d) || passes(a, b, c, d)) continue;
       crossings++;
     }
