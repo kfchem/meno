@@ -271,34 +271,34 @@ export default function PushArrows2D() {
     const b = endBase(now.to);
     const gesture = `bend-${performance.now()}`;
     const bend = (first: PointerEvent) => {
-    const onMove = (mv: PointerEvent) => {
-      const p = toWorld(mv.clientX, mv.clientY);
-      // (an arrow between atoms: on the side of the line between its ends the pointer is on - where an arc can stand there)
-      if (link) {
-        const side: 1 | -1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0 ? 1 : -1;
-        const on = store.getState().relations.find((r) => r.id === id);
-        if (on && on.shape?.side !== side && sideStands(on, side)) store.getState().updateLink(id, { side }, gesture);
-      } else store.getState().updatePush(id, { bend: bendThrough(a, b, p) }, gesture);
-    };
-    // Escape lets the bend go, the arrow as it was at the press
-    const onKey = (k: KeyboardEvent) => {
-      if (k.key !== "Escape") return;
-      k.preventDefault();
-      k.stopPropagation();
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("keydown", onKey, true);
-      store.getState().dropPushChange(id, gesture);
-    };
-    // (the view held still from the press, and let go, by the press: utils/pressSelects)
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp, true);
-      window.removeEventListener("keydown", onKey, true);
-    };
-    onMove(first);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp, true);
-    window.addEventListener("keydown", onKey, true);
+      const onMove = (mv: PointerEvent) => {
+        const p = toWorld(mv.clientX, mv.clientY);
+        // (an arrow between atoms: on the side of the line between its ends the pointer is on - where an arc can stand there)
+        if (link) {
+          const side: 1 | -1 = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) >= 0 ? 1 : -1;
+          const on = store.getState().relations.find((r) => r.id === id);
+          if (on && on.shape?.side !== side && sideStands(on, side)) store.getState().updateLink(id, { side }, gesture);
+        } else store.getState().updatePush(id, { bend: bendThrough(a, b, p) }, gesture);
+      };
+      // Escape lets the bend go, the arrow as it was at the press
+      const onKey = (k: KeyboardEvent) => {
+        if (k.key !== "Escape") return;
+        k.preventDefault();
+        k.stopPropagation();
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("keydown", onKey, true);
+        store.getState().dropPushChange(id, gesture);
+      };
+      // (the view held still from the press, and let go, by the press: utils/pressSelects)
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp, true);
+        window.removeEventListener("keydown", onKey, true);
+      };
+      onMove(first);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp, true);
+      window.addEventListener("keydown", onKey, true);
     };
     pressSelects(store, toWorld, ev, toWorld(ev.clientX, ev.clientY), {
       selected: () => store.getState().selPushes.has(id),
