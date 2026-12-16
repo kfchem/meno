@@ -493,7 +493,14 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { 
             onHover!(true);
           }}
           onPointerOut={() => onHover!(false)}
-          onPointerDown={onPress && ((e) => onPress(e.nativeEvent))}
+          onPointerDown={
+            onPress &&
+            ((e) => {
+              // (the wire in front takes the press, as it takes the pointer: one of two lying along one lane, not both)
+              e.stopPropagation();
+              onPress(e.nativeEvent);
+            })
+          }
         />
       )}
     </group>
