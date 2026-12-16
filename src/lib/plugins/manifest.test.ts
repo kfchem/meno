@@ -225,6 +225,14 @@ describe("a plugin's manifest", () => {
     expect(acceptManifest({ ...alone, steps: [{ kind: "optimize" }] })).toBeNull();
     expect(acceptManifest({ ...alone, reads: ["orbitron"], kinds: good.kinds })).toBeNull();
     expect(acceptManifest({ ...alone, writes: [{ kind: "orbitron" }], kinds: good.kinds })).toBeNull();
+    // (what text a plugin that looks names up takes: kept as it reads; amiss, and the role is none, as with hosts amiss; another role's left out)
+    const takes = (accepts: unknown, role = "names") => acceptManifest({ ...good, reads: [], kinds: [], roles: [{ role, hosts: ["names.example.org"], accepts }] })?.roles[0];
+    expect(takes({ characters: ["latin", "greek", "digits"] })?.accepts).toEqual({ characters: ["latin", "greek", "digits"] });
+    expect(takes({ characters: ["kana", "kanji"], alongside: ["latin", "digits"], pattern: "[^a-z]+" })?.accepts).toEqual({ characters: ["kana", "kanji"], alongside: ["latin", "digits"], pattern: "[^a-z]+" });
+    expect(takes(undefined)).toEqual({ role: "names", programs: [], options: [], hosts: ["names.example.org"] });
+    for (const amiss of [{}, { characters: [] }, { pattern: "(a|b)+" }, "latin", null]) expect(takes(amiss), JSON.stringify(amiss)).toBeUndefined();
+    expect(acceptManifest({ ...good, reads: [], kinds: [], roles: [{ role: "smiles", accepts: { characters: ["latin"] } }] })?.roles[0]).toEqual({ role: "smiles", programs: [], options: [] });
+    expect(newerOf({ ...good, reads: [], kinds: [], roles: [{ role: "names", hosts: ["names.example.org"], accepts: { characters: ["latin"] } }] })).toBeNull();
     // (a host is a public name: never an address in another spelling, never this computer - and ordinary names still are)
     for (const h of ["0x7f.1", "0x7f.0.0.1", "0xa.1", "0251.0xfe.0xa9.0xfe", "0x0.0", "10.1", "a.localhost", "localhost.localdomain", "names.localhost.example"])
       expect(talks([h], "names"), h).toBeUndefined();

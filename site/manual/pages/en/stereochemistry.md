@@ -6,7 +6,7 @@ How a drawing states a configuration with wedges, how Meno shows R and S, E and 
 
 A wedge says that the bond comes towards you from the atom at its narrow end; a hashed wedge, that it goes away from you. Each states the configuration of the atom at its narrow end, and only where that atom can be a stereocentre. A plain bond lies in the page and states nothing. A hashed wedge drawn the other way round - narrow at an end group such as a methyl or an OH, wide at the stereocentre - is read at the stereocentre, as going away; a wedge drawn so states nothing.
 
-- Point at a single bond and press 1 again and again: wedge, hashed wedge, plain, and the next wedge narrow at the other atom. A click on the bond goes round the same way ([Drawing](drawing#bonds)).
+- Point at a single bond and press 1 again and again: wedge, hashed wedge, plain, and the next wedge narrow at the other atom. Clicks on the bond go round the same way: the first chooses it, and each click after that turns it ([Drawing](drawing#bonds)).
 - A bond's right-click menu - unless whole structures are selected, when the menu is theirs - has, among the icons at its top, a wedge and a hashed wedge (their tips: *Wedge*, *Hashed wedge*); pressed again, the icon turns the narrow end to the other atom ([Drawing](drawing#menus)).
 - A wedge keeps its narrow end at its atom while you draw on: bonds added at either end do not move it.
 - *Wavy bond*, under *More kinds of bond*, says the configuration at that atom is not known.

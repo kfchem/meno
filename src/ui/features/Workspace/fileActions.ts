@@ -69,6 +69,7 @@ import { layoutByStructure, structureLayouts } from "../../../lib/chem/layoutStr
 import { STYLE_3D, type Style3D } from "../../../lib/chem/style3d";
 import { fragmentOf } from "./chem/cleanUp";
 import { tieRenumbered } from "./utils/tiedCaptions";
+import { mapNumbersWritten } from "./utils/mapNumbersWritten";
 
 /** A file's name without its folder. */
 export function fileNameOf(path: string): string {
@@ -263,7 +264,8 @@ export function structureFileText(given: Drawn, path: string, options: OptionVal
         (captionOf3d.has(k) ? dataItem(SD_CAPTION, wordsLines(captionOf3d.get(k)!)) : "")
       );
     };
-    const atomsOf = (i: number | undefined) => (skeleton ? frameAtoms(m, i).map((a) => ({ ...a, noImplicitH: true })) : frameAtoms(m, i));
+    // (in its own order, each mapped atom's number in that frame in the mapping column: utils/mapNumbersWritten)
+    const atomsOf = (i: number | undefined) => mapNumbersWritten(skeleton ? frameAtoms(m, i).map((a) => ({ ...a, noImplicitH: true })) : frameAtoms(m, i), m, i);
     // (each ring bound to a metal through all its atoms as a file holds one: a star at its centre, a bond to its atoms - lib/chem/molWriter)
     const written = (i: number | undefined) => withRingStars(atomsOf(i), bondsAt(m, i), m.centres ?? []);
     if (options.frames !== "all") {

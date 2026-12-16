@@ -9,7 +9,7 @@ import * as ops from "../document";
 import { createWorkspaceDocument, emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Arrow, ArrowAtomMap, Atom, Bond, Model, Molecule3D } from "../store/types";
-import { atomNumbersOf } from "../utils/atomNumbers";
+import { atomCardHead, atomNumbersOf } from "../utils/atomNumbers";
 import { linkOf, signatureOf } from "../utils/drawnLink";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { beforeNumbers, keptMap, mapMarks, reactionOf, reactionSelected, renumbering, unpairedSaid, type Side3D } from "./atomMap";
@@ -824,5 +824,45 @@ describe("atom numbers on a reaction's drawing and its molecules in 3D, one kind
     expect(back.atoms.every((a: OldAtom & { numberText?: unknown }) => a.numberShown === "map" && a.numberText === undefined && a.mapText === undefined)).toBe(true);
     expect(back.molecules3d.some((m: { mapTexts?: unknown }) => m.mapTexts)).toBe(false);
     expect(save(open(once))).toBe(once);
+  });
+});
+
+describe("the card of an atom pointed at in a reaction's molecules in 3D, mapped from its arrow", () => {
+  /** What the card of a molecule's atom, or bond, says above its results: its title, then each number under its kind's name. */
+  const card = (doc: WorkspaceDocument, id: number, atoms: number[]) => {
+    const h = atomCardHead(doc.molecules3d!.find((m) => m.id === id)!, atoms);
+    return [h.title, ...h.numbers.map((r) => `${r.label} ${r.text}`)].join(" | ");
+  };
+
+  it("says iodoethane's CH2 is a C, second in its molecule and 9 in the map - and the ether's CH2, the same atom after it, eighth and 9", () => {
+    const { doc } = williamsonMapped();
+    expect(card(doc, 2, [1])).toBe("C | Atom order 2 | Atom map 9");
+    expect(card(doc, 2, [2])).toBe("I | Atom order 3 | Atom map 10");
+    expect(card(doc, 2, [1, 2])).toBe("C\u2013I | Atom order 2\u20133 | Atom map 9\u201310");
+    expect(card(doc, 3, [7])).toBe("C | Atom order 8 | Atom map 9");
+    expect(card(doc, 3, [6])).toBe("O | Atom order 7 | Atom map 7");
+    // (HI's I: its first atom, iodoethane's I in the map)
+    expect(card(doc, 4, [0])).toBe("I | Atom order 1 | Atom map 10");
+    // (every atom of the four molecules: its place, and the number its ball shows as the map's)
+    for (const m of doc.molecules3d!) {
+      const map = atomNumbersOf(m, "map");
+      m.atoms.forEach((a, i) => expect(card(doc, m.id, [i]), `molecule ${m.id}, atom ${i + 1}`).toBe(`${a.el} | Atom order ${i + 1} | Atom map ${map[i]}`));
+    }
+  });
+
+  it("says the same with the balls on Atom order or showing none; its Atom order alone once an edit takes the map off - never in its place", () => {
+    const { doc } = williamsonMapped();
+    const onOrder = ops.setAtomNumberKind(doc, [2], "order");
+    expect(onOrder.molecules3d!.find((m) => m.id === 2)!.atomNumbers).toEqual({ kind: "order" });
+    expect(card(onOrder, 2, [1])).toBe("C | Atom order 2 | Atom map 9");
+    expect(card(ops.setAtomNumbers(doc, [{ id: 2 }], false), 2, [1])).toBe("C | Atom order 2 | Atom map 9");
+    // (iodoethane's I made a Br: the map no longer fits, and its numbers leave)
+    const store = createWorkspaceDocument();
+    store.reset(doc);
+    store.edit("element", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === 13 ? { ...a, el: "Br" } : a)) } }));
+    expect(card(store.getState(), 2, [1])).toBe("C | Atom order 2");
+    expect(card(store.getState(), 3, [7])).toBe("C | Atom order 8");
+    store.undo();
+    expect(card(store.getState(), 2, [1])).toBe("C | Atom order 2 | Atom map 9");
   });
 });

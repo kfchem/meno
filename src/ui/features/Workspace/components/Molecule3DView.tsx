@@ -34,7 +34,7 @@ import Surface3D from "./Surface3D";
 import { frameCentre } from "../utils/surfaceMesh";
 import { ballLinesOf, ballNumbersOf, byAtomOf, fadeOf, teachBent, useShading3d } from "./shading3d";
 import { JOINT_NUMBER_A, jointNumbersMesh, jointShare, jointUniforms, setJointAttributes } from "../utils/jointNumbers";
-import { atomGlyphsOf, glyphsWidth, NUMBER_HEIGHT_MOST_A, numberHeight, numberPlaces, numbersShownOn, placesViewKey, setBallNumberPlaces, setBallNumbers, type AtomNumberKind, type AtomNumbersShown } from "../utils/atomNumbers";
+import { atomCardHead, atomGlyphsOf, glyphsWidth, NUMBER_HEIGHT_MOST_A, numberHeight, numberPlaces, numbersShownOn, placesViewKey, setBallNumberPlaces, setBallNumbers, type AtomNumberKind, type AtomNumberRow, type AtomNumbersShown } from "../utils/atomNumbers";
 import { outlineMaterial } from "../utils/outlineMaterial";
 import type { Grid } from "../../../../lib/calc/results";
 import { ISO_ORBITAL, isoOf } from "../../../../lib/calc/grids";
@@ -717,8 +717,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
   // has been pointed at a moment - at once, where something is said already
   const atomResults = useMemo(() => resultsOn(m.calc?.results, "atoms"), [m.calc]);
   const pairResults = useMemo(() => resultsOn(m.calc?.results, "pairs"), [m.calc]);
-  const cardOf = (on: { atom: number } | { bond: number } | { residue: number }): { title: string; groups: CardGroups; atoms: number[] } | null => {
-    const name = (i: number) => `${m.atoms[i]?.el ?? "?"} ${i + 1}`;
+  const cardOf = (on: { atom: number } | { bond: number } | { residue: number }): { title: string; numbers?: AtomNumberRow[]; groups: CardGroups; atoms: number[] } | null => {
     // (a ribbon's residue: its name, number and chain, by its backbone atom)
     if ("residue" in on) {
       const r = m.biopolymer?.residues[on.residue];
@@ -730,7 +729,8 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const i = on.atom;
       if (!atomResults.length || i >= n) return null;
       const groups = cardGroupsOf(atomResults, (r) => ({ text: valueText(r.values[i], r), marked: isMarked(r.values[i], r) }));
-      return { title: name(i), groups, atoms: [i] };
+      // (its element, then its numbers of each kind side by side, in the frame shown)
+      return { ...atomCardHead(m, [i], frame), groups, atoms: [i] };
     }
     const b = m.bonds[on.bond];
     if (!b || !pairResults.length) return null;
@@ -740,11 +740,15 @@ function Molecule3DView(props: Molecule3DViewProps) {
       const v = pairValue(r, b.a1, b.a2)!;
       return { text: valueText(v, r), marked: isMarked(v, r) };
     });
-    return { title: `${name(b.a1)}\u2013${name(b.a2)}`, groups, atoms: [b.a1, b.a2] };
+    return { ...atomCardHead(m, [b.a1, b.a2], frame), groups, atoms: [b.a1, b.a2] };
   };
   const pointedAt = hoverAtom != null ? { atom: hoverAtom } : hoverBond != null ? { bond: hoverBond } : hoverResidue != null ? { residue: hoverResidue } : null;
   const pointedKey = pointedAt ? ("atom" in pointedAt ? `a${pointedAt.atom}` : "bond" in pointedAt ? `b${pointedAt.bond}` : `r${pointedAt.residue}`) : null;
-  const [card, setCard] = useState<{ key: string; title: string; groups: CardGroups; atoms: number[] } | null>(null);
+  // (the numbers its card says, in the frame shown: said afresh when they change - another conformer, a map made or taken off - and only then)
+  const pointedBond = hoverAtom == null && hoverBond != null ? m.bonds[hoverBond] : undefined;
+  const pointedAtoms = hoverAtom != null ? [hoverAtom] : pointedBond ? [pointedBond.a1, pointedBond.a2] : null;
+  const pointedNumbers = pointedAtoms && (atomResults.length || pairResults.length) ? atomCardHead(m, pointedAtoms, frame).numbers.map((r) => `${r.label} ${r.text}`).join("; ") : "";
+  const [card, setCard] = useState<{ key: string; title: string; numbers?: AtomNumberRow[]; groups: CardGroups; atoms: number[] } | null>(null);
   const [cardShown, setCardShown] = useState(false);
   const cardEl = useRef<HTMLDivElement>(null);
   const cardAnchor = useRef<THREE.Group>(null);
@@ -765,9 +769,9 @@ function Molecule3DView(props: Molecule3DViewProps) {
     }
     const t = window.setTimeout(show, CARD_DELAY_MS);
     return () => window.clearTimeout(t);
-    // (said afresh as what is pointed at changes, or what is known of it)
+    // (said afresh as what is pointed at changes, or what is known of it, or its numbers)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pointedKey, atomResults, pairResults]);
+  }, [pointedKey, atomResults, pairResults, pointedNumbers]);
   // (faded out, it is let go)
   useEffect(() => {
     invalidate();
@@ -2010,7 +2014,7 @@ function Molecule3DView(props: Molecule3DViewProps) {
         {card && (
           <group ref={cardAnchor}>
             <PageHtml zIndexRange={[40, 30]} style={{ pointerEvents: "none" }}>
-              <PointedCard3D ref={cardEl} title={card.title} groups={card.groups} />
+              <PointedCard3D ref={cardEl} title={card.title} numbers={card.numbers} groups={card.groups} />
             </PageHtml>
           </group>
         )}

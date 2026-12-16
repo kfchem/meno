@@ -7,7 +7,7 @@
  * MarkdownText). The text itself is written in its source.
  */
 import { caretAt, lineAround, Lines, selFrom, selTo, wordAround, type Sel } from "../../../lib/text/editing";
-import { readMarkdown, type MarkdownDoc } from "../../../lib/text/markdown";
+import { readMarkdown, type Block, type MarkdownDoc } from "../../../lib/text/markdown";
 import { layOut, rowAt, type CodeColours, type Laid, type Piece } from "./markdownLayout";
 import { measureText } from "./markdownType";
 
@@ -118,6 +118,24 @@ export class MarkdownReader {
     if (y == null) return false;
     this.scrollTo(y - 8);
     return true;
+  }
+
+  /** A heading's name as it reads, by the name a link gives it (`#results`): none where the text has no heading so named. */
+  headingNamed(slug: string): string | null {
+    const want = slug.toLowerCase();
+    const find = (blocks: readonly Block[]): string | null => {
+      for (const b of blocks) {
+        if (b.kind === "heading" && b.slug === want) return b.runs.map((r) => r.text).join("").replace(/\s+/g, " ").trim();
+        // (one in a quote or a list's item too, as the layout goes to it)
+        const inner = b.kind === "quote" ? [b.blocks] : b.kind === "list" ? b.items.map((i) => i.blocks) : [];
+        for (const bs of inner) {
+          const found = find(bs);
+          if (found != null) return found;
+        }
+      }
+      return null;
+    };
+    return find(this.doc.blocks);
   }
 
   /** The words drawn on the line nearest a point of the view, in order across: none where the text has none near. */

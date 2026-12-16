@@ -223,7 +223,8 @@ export function kindToShow(doc: NumbersHeld, group: NumberGroup | undefined): At
 
 /** Whether nothing the numbers are worked out from changed between `before` and `next`: atoms moved, say. */
 function sameForNumbers(next: NumbersHeld, before: NumbersHeld): boolean {
-  if (next.model.bonds !== before.model.bonds || next.molecules3d !== before.molecules3d || next.arrows !== before.arrows || next.structureMaps !== before.structureMaps) return false;
+  if (next.model.bonds !== before.model.bonds || next.arrows !== before.arrows || next.structureMaps !== before.structureMaps) return false;
+  if (!sameMoleculesForNumbers(next.molecules3d ?? [], before.molecules3d ?? [])) return false;
   const p = next.model.atoms;
   const q = before.model.atoms;
   if (p.length !== q.length) return false;
@@ -232,6 +233,19 @@ function sameForNumbers(next: NumbersHeld, before: NumbersHeld): boolean {
     const b = q[i];
     if (a === b) continue;
     if (a.id !== b.id || a.el !== b.el || a.charge !== b.charge || a.isotope !== b.isotope || a.abbrev !== b.abbrev || a.map !== b.map || a.numberShown !== b.numberShown || a.numberText !== b.numberText) return false;
+  }
+  return true;
+}
+
+/** Whether the molecules in 3D are the same for their numbers: moved or turned, say - their atoms, ties and numbers as they were. */
+function sameMoleculesForNumbers(p: readonly Molecule3D[], q: readonly Molecule3D[]): boolean {
+  if (p === q) return true;
+  if (p.length !== q.length) return false;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i];
+    const b = q[i];
+    if (a === b) continue;
+    if (a.id !== b.id || a.atoms !== b.atoms || a.drawnFrom !== b.drawnFrom || a.drawnAs !== b.drawnAs || a.atomNumbers !== b.atomNumbers || a.locants !== b.locants || a.mapFrames !== b.mapFrames) return false;
   }
   return true;
 }
@@ -247,17 +261,20 @@ const sameText = (p: NumberText | undefined, q: NumberText | undefined) => p?.ba
  * - A group shows one kind: where its members show two, those this edit set win; else those that showed theirs before; a member made
  *   now - a molecule in 3D made from a structure of it - takes the group's. Nothing falls back to another kind by itself.
  * - Each drawn atom showing a number has it written (`numberText`), of its kind; one whose kind gives it none shows none. A molecule
- *   in 3D showing *Locants* has its drawing's (`Molecule3D.locants`).
+ *   in 3D still its drawing's has its drawing's locants (`Molecule3D.locants`), whatever kind it shows: its balls show them where it
+ *   shows *Locants*, and the card of an atom pointed at says them beside its other numbers (utils/atomNumbers `atomCardHead`); one
+ *   tied to no drawing has none.
  */
 export function numbersSettled<D extends NumbersHeld>(next: D, before: NumbersHeld | null): D {
   if (before && next.model === before.model && next.molecules3d === before.molecules3d && next.arrows === before.arrows && next.structureMaps === before.structureMaps) return next;
+  // (moved, say: nothing to write anew - a new map changes an atom's map number, and so is never this)
+  if (before && sameForNumbers(next, before)) return next;
   const molecules = next.molecules3d ?? [];
   const beforeAtoms = before ? new Map(before.model.atoms.map((a) => [a.id, a])) : null;
   // (a map newly on some drawn atom: none of them had one before)
   const freshMap = !!beforeAtoms && next.model.atoms.some((a) => (a.map ?? 0) > 0 && !(beforeAtoms.get(a.id)?.map ?? 0));
-  const shows = next.model.atoms.some((a) => a.numberShown || a.numberText) || molecules.some((m) => m.atomNumbers || m.locants);
-  if (!freshMap && !shows) return next;
-  if (before && !freshMap && sameForNumbers(next, before)) return next;
+  const shows = next.model.atoms.some((a) => a.numberShown || a.numberText) || molecules.some((m) => m.atomNumbers);
+  if (!freshMap && !shows && !molecules.length) return next;
   const shown = new Map<number, AtomNumberKind | undefined>(next.model.atoms.map((a) => [a.id, a.numberShown]));
   const parts = structuresIn(next.model, next.model.atoms.map((a) => a.id));
   if (beforeAtoms) {
@@ -274,7 +291,7 @@ export function numbersSettled<D extends NumbersHeld>(next: D, before: NumbersHe
   // (one kind in each group: those this edit set win, then those shown before, then those made now)
   const kindOf = new Map<number, AtomNumberKind | undefined>(molecules.map((m) => [m.id, m.atomNumbers?.kind]));
   const beforeMolecules = before ? new Map((before.molecules3d ?? []).map((m) => [m.id, m])) : null;
-  for (const g of numberGroups(next)) {
+  for (const g of shows || freshMap ? numberGroups(next) : []) {
     const kinds = new Set<AtomNumberKind>();
     for (const id of g.atoms) if (shown.get(id)) kinds.add(shown.get(id)!);
     for (const id of g.molecules) if (kindOf.get(id)) kinds.add(kindOf.get(id)!);
@@ -300,7 +317,9 @@ export function numbersSettled<D extends NumbersHeld>(next: D, before: NumbersHe
   const wanted = new Set([...shown.values(), ...kindOf.values()]);
   const own = wanted.has("order") ? ownOrder(next.model, molecules, [...shown].flatMap(([id, k]) => (k === "order" ? [id] : []))) : null;
   const locantIds = [...shown].flatMap(([id, k]) => (k === "locant" ? [id] : []));
-  const lociMolecules = molecules.filter((m) => kindOf.get(m.id) === "locant" && m.drawnFrom && linkOf(m, next.model) === "live");
+  // (the molecules still their drawing's have its locants, whatever kind they show)
+  const lociMolecules = molecules.filter((m) => m.drawnFrom && linkOf(m, next.model) === "live");
+  const lociSet = new Set(lociMolecules);
   for (const m of lociMolecules) for (const id of m.drawnFrom!) if (id != null) locantIds.push(id);
   const loci = locantIds.length ? drawnLocants(next.model, locantIds) : null;
   const textOf = (a: Atom, k: AtomNumberKind | undefined): NumberText | undefined => {
@@ -325,7 +344,7 @@ export function numbersSettled<D extends NumbersHeld>(next: D, before: NumbersHe
   const molecules3d = molecules.map((m) => {
     const k = kindOf.get(m.id);
     const loc =
-      k === "locant" && loci && lociMolecules.includes(m)
+      loci && lociSet.has(m)
         ? m.drawnFrom!.flatMap((id, i): [number, NumberText][] => (id != null && loci.has(id) ? [[i, loci.get(id)!]] : []))
         : [];
     const numbersSame = k === m.atomNumbers?.kind;

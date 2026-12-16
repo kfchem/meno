@@ -12,7 +12,9 @@
  * selected - or, nothing selected, all the letters, as the menu of words
  * not being written does (`letters`) - and their Typeface: what is
  * selected - or, nothing selected, all of them - set in another
- * (`TextTypeface`). The menu itself is TextMenuHost.tsx.
+ * (`TextTypeface`). On a link in a Markdown text read, the link's row
+ * first - the one way to follow it (./markdownLinks). The menu itself is
+ * TextMenuHost.tsx.
  */
 import { create } from "zustand";
 import { IS_MAC } from "../../../lib/doc/shortcuts";
@@ -45,6 +47,11 @@ export type TextMenuTarget = {
   letters?: { has: (side: LetterSide) => boolean; toggle: (side: LetterSide) => void };
   /** Words being written on the page: the typeface of what is selected - or of all of them - to be set otherwise. */
   typeface?: TextTypeface;
+  /**
+   * A Markdown text read, right-clicked on a link in it: the link's row, first - *Open link*, its address the tip, or *Go to
+   * "Results"* - the one way to follow it, as a PDF's is (./markdownLinks).
+   */
+  link?: { name: string; tip?: string; run: () => void };
 };
 
 /** A side of how letters are set: bold, in italics, raised or lowered. */

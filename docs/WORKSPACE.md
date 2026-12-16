@@ -486,7 +486,10 @@ Taken on 2026-10-04:
   the letters selected - or, nothing selected, all of them - and under them
   *Typeface* (the maintainer, 2026-12-11): pointed at, a list beside the
   menu of the typefaces to set those letters in, scrolled in place
-  (docs/EDITOR-2D.md, *Text*). Where nothing is selected, the caret goes
+  (docs/EDITOR-2D.md, *Text*). On a link in a Markdown text read, the
+  link's row first, a rule under it - *Open link*, or *Go to “Results”* -
+  the one way to follow it (docs/PDF.md, *Markdown*). Where nothing is
+  selected, the caret goes
   where the right-click was first. The words keep
   the keys while it is open: Escape closes it alone, and a press elsewhere
   only closes it.
@@ -1322,7 +1325,8 @@ Stages 3a to 3c, built in #143 and checked on a Mac and on Windows on
 - **Seen by pointing.** The chip says what the calculation was, its energy
   and the results ranked for it; its text pointed at, the molecule's and
   the frame's results stand above it. An atom or a bond pointed at a moment
-  says its results on a card beside it. The molecule's menu opens each list
+  says its results on a card beside it, under its element and its numbers
+  of each kind (*Atom numbers*, *On the card*). The molecule's menu opens each list
   under it: a row pointed at outlines its atoms, one chosen moves the
   molecule or shows its frame. A list opened with too little room below it
   glides the view until the molecule and the list are both seen. A chip
@@ -2349,6 +2353,26 @@ as R and S are, cannot be told from its neighbours'.
   later - a molecule in 3D made from a structure of the group - takes the
   group's kind in the step that makes it, and *Show atom numbers* on a
   member shows the kind its group shows, else *Atom order*.
+- **On the card.** The card of an atom pointed at - where a calculation
+  gave results on its atoms - has the element alone for its title, "C",
+  and under it the atom's numbers side by side, a row for each kind it has,
+  in the list's order, each under its kind's name: *Atom order* 2, then
+  *Atom map* 9 - the atom-map number of the conformer shown - then
+  *Locant* 4a, whatever kind its ball shows, or none. A kind the atom has
+  no number of is left out, never filled from another: with no map, or an
+  atom a partial map leaves out, no *Atom map* row; a hydrogen, or an atom
+  of no parent, no *Locant* row. Each row says its own kind's number: on
+  a molecule whose ball shows 4a, *Atom map* still says its plain map
+  number. A molecule in 3D has its locants from its drawing while it is
+  its drawing's (`Molecule3D.locants`, written whatever kind it shows:
+  utils/drawnNumbers `numbersSettled`); one tied to no drawing has none.
+  A bond's card has both elements, "C–I",
+  and each kind's two numbers, *Atom order* 2–3, a kind left out where
+  either atom has none. An element is never joined to a number: "C 9"
+  reads as the ninth carbon (the maintainer, 2026-12-16). One function says
+  an atom's number of a kind (`atomNumberSaid`) and one writes the card's
+  head (`atomCardHead`, utils/atomNumbers); a kind added to the list gets
+  its row there.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they

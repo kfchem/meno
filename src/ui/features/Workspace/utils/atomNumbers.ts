@@ -5,8 +5,9 @@
  * calculations and files number it; its atom-map number, where a map gives
  * it one; or its locant in the parent of its molecule's name, where it is
  * one of the parent's atoms. The kinds never stand in for each other: an
- * atom the kind shown gives no number shows none. The drawing's numbers are
- * utils/drawnNumbers'.
+ * atom the kind shown gives no number shows none. Each kind is said in
+ * words in `atomNumberSaid`, which the card of an atom pointed at writes
+ * them with (`atomCardHead`). The drawing's numbers are utils/drawnNumbers'.
  */
 import * as THREE from "three";
 import type { Molecule3D } from "../store/types";
@@ -17,19 +18,20 @@ export type NumberText = { base: string; sup?: string };
 /** What an atom's number is: its place, counted from 1 (*Atom order*); its atom-map number (*Atom map*); its locant (*Locants*). */
 export type AtomNumberKind = "order" | "map" | "locant";
 
-/** A kind of number: its name on a menu, whether a molecule has it, and each atom's (0 for none). */
-type NumberKindOf = { kind: AtomNumberKind; name: string; has: (m: Pick<Molecule3D, "atoms" | "locants">) => boolean; of: (m: Pick<Molecule3D, "atoms">) => Float32Array };
+/** A kind of number: its name on a menu, its name over one atom's number on a card, whether a molecule has it, and each atom's (0 for none). */
+type NumberKindOf = { kind: AtomNumberKind; name: string; said: string; has: (m: Pick<Molecule3D, "atoms" | "locants">) => boolean; of: (m: Pick<Molecule3D, "atoms">) => Float32Array };
 
 export const ATOM_NUMBER_KINDS: readonly NumberKindOf[] = [
-  { kind: "order", name: "Atom order", has: (m) => m.atoms.length > 0, of: (m) => Float32Array.from(m.atoms, (_, i) => i + 1) },
+  { kind: "order", name: "Atom order", said: "Atom order", has: (m) => m.atoms.length > 0, of: (m) => Float32Array.from(m.atoms, (_, i) => i + 1) },
   {
     kind: "map",
     name: "Atom map",
+    said: "Atom map",
     has: (m) => m.atoms.some((a) => (a.map ?? 0) > 0),
     of: (m) => Float32Array.from(m.atoms, (a) => (a.map && a.map > 0 ? a.map : 0)),
   },
   // (a locant is no number to count by: none here - drawn from its text, `atomGlyphsOf`)
-  { kind: "locant", name: "Locants", has: (m) => !!m.locants?.length, of: (m) => new Float32Array(m.atoms.length) },
+  { kind: "locant", name: "Locants", said: "Locant", has: (m) => !!m.locants?.length, of: (m) => new Float32Array(m.atoms.length) },
 ];
 
 /** A kind's name, as menus and cards say it: *Atom order*, *Atom map*, *Locants*. */
@@ -90,6 +92,49 @@ export function atomGlyphsOf(m: Pick<Molecule3D, "atoms" | "mapFrames" | "locant
     return Float32Array.from(m.atoms, (_, i) => textCode(at.get(i)));
   }
   return Float32Array.from(atomNumbersOf(m, kind, frame), (n) => glyphCode(n));
+}
+
+/**
+ * An atom's number of the kind given, as it is written in words - on the card of an atom pointed at in 3D: in the frame shown (an
+ * atom-map number can differ frame by frame, `atomNumbersOf`), and that kind's own number only - an atom-map number as the number
+ * itself, a locant as its text, 4a, a superscript after it in superscript digits (3a\u00b9). None where the kind gives the atom none
+ * (an atom a partial map leaves out, a conformer the map has not numbered, a hydrogen or an atom of no parent): never another kind's
+ * number in its place. A kind added to `AtomNumberKind` is said here, or this does not compile.
+ */
+export function atomNumberSaid(m: Pick<Molecule3D, "atoms" | "mapFrames" | "locants">, i: number, kind: AtomNumberKind, frame = 0): string | null {
+  switch (kind) {
+    case "order":
+    case "map": {
+      const n = atomNumbersOf(m, kind, frame)[i] ?? 0;
+      return n >= 1 ? String(n) : null;
+    }
+    case "locant": {
+      const l = m.locants?.find(([at]) => at === i)?.[1];
+      return l ? `${l.base}${[...(l.sup ?? "")].map((ch) => SUPERSCRIPT_DIGITS[Number(ch)] ?? ch).join("")}` : null;
+    }
+  }
+}
+
+/** The digits 0 to 9 written as superscripts: a locant's superscript in words. */
+const SUPERSCRIPT_DIGITS = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+
+/** A row of the card of an atom, or a bond, pointed at in 3D: a kind's name, and the atom's number of that kind - a bond's two, "2–3". */
+export type AtomNumberRow = { label: string; text: string };
+
+/**
+ * The head of the card of an atom pointed at in 3D, or of a bond by its two atoms: its title, the element alone - "C"; a bond's two,
+ * "C–O" - never joined to a number; and under it the atom's numbers side by side, a row for each kind it has, in `ATOM_NUMBER_KINDS`'
+ * order - *Atom order* 2, then *Atom map* 9, then *Locant* 4a - each under its kind's name (`atomNumberSaid`, in the frame shown),
+ * whatever kind its ball shows. A kind the atom has no number of is left out - for a bond, one that either atom has none of - never filled from another.
+ */
+export function atomCardHead(m: Pick<Molecule3D, "atoms" | "mapFrames" | "locants">, atoms: readonly number[], frame = 0): { title: string; numbers: AtomNumberRow[] } {
+  const title = atoms.map((i) => m.atoms[i]?.el ?? "?").join("\u2013");
+  const numbers: AtomNumberRow[] = [];
+  for (const k of ATOM_NUMBER_KINDS) {
+    const said = atoms.map((i) => atomNumberSaid(m, i, k.kind, frame));
+    if (said.every((s) => s != null)) numbers.push({ label: k.said, text: said.join("\u2013") });
+  }
+  return { title, numbers };
 }
 
 /** The most digits a number on a ball has: past it, none is drawn. */

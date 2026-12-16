@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { forwardRef, useState } from "react";
 import { EASED } from "../../../theme/motion";
 import { useOpening } from "../../../theme/opening";
+import type { AtomNumberRow } from "../utils/atomNumbers";
 
 /**
  * A card's rows, group by group: each row its name and its value, written;
@@ -18,7 +19,7 @@ export type CardGroups = {
 }[];
 
 /** A group's rows: each its name and value - a value too long for the card goes on to another line, inside it. */
-function Rows({ rows }: { rows: CardGroups[number]["rows"] }) {
+function Rows({ rows }: { rows: readonly CardGroups[number]["rows"][number][] }) {
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
       {rows.map((r, k) => (
@@ -95,11 +96,14 @@ export function ResultGroups({ groups, most }: { groups: CardGroups; most: strin
 
 /**
  * What a calculation found of an atom, or of a bond, said while it is
- * pointed at (lib/calc/results): its name - "C 3", "C 3–C 4" - and its
- * results under it, group by group. Placed beside it by its molecule
- * (Molecule3DView), which fades it in and out; the pointer goes through it.
+ * pointed at (lib/calc/results): its title, the element alone - "C", a
+ * bond's "C–O"; under it the atom's numbers, each under its kind's name
+ * (*Atom order* 2, *Atom map* 9, *Locant* 4a: utils/atomNumbers `atomCardHead`), in the
+ * rows its results are written in; then its results, group by group. Placed
+ * beside it by its molecule (Molecule3DView), which fades it in and out;
+ * the pointer goes through it.
  */
-const PointedCard3D = forwardRef<HTMLDivElement, { title: string; groups: CardGroups }>(function PointedCard3D({ title, groups }, ref) {
+const PointedCard3D = forwardRef<HTMLDivElement, { title: string; numbers?: readonly AtomNumberRow[]; groups: CardGroups }>(function PointedCard3D({ title, numbers, groups }, ref) {
   return (
     <div
       ref={ref}
@@ -108,6 +112,7 @@ const PointedCard3D = forwardRef<HTMLDivElement, { title: string; groups: CardGr
       style={{ opacity: 0 }}
     >
       <div className="text-gh-black font-medium">{title}</div>
+      {numbers && numbers.length > 0 && <Rows rows={numbers} />}
       {/* (the card's most, 18rem, less its sides: px-2.5 and its border, the card being border-box) */}
       <ResultGroups groups={groups} most="16.625rem" />
     </div>

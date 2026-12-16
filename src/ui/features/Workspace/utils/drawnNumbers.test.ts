@@ -4,7 +4,7 @@ import * as ops from "../document";
 import type { Atom, Bond, Model, Molecule3D } from "../store/types";
 import { signatureOf } from "./drawnLink";
 import { drawnFromSmiles } from "./smilesDrawn";
-import { atomGlyphsOf, glyphCode, textCode } from "./atomNumbers";
+import { atomCardHead, atomGlyphsOf, glyphCode, textCode } from "./atomNumbers";
 import { drawnLocants, kindsOffered, numberGroups, numbersSettled, ownOrder } from "./drawnNumbers";
 
 /**
@@ -97,6 +97,38 @@ describe("locants on a drawing", () => {
     // (the O, of no parent: no number - never another kind's)
     expect(glyphs[0]).toBe(0);
   });
+
+  it("are said on the card of an atom pointed at whatever kind its balls show: after Renumber atoms the fusion atom is Atom map 9, Locant 4a", () => {
+    const doc = page("Oc1cccc2ccccc12");
+    const ids = doc.model.atoms.map((a) => a.id);
+    // (the map numbers Renumber atoms gives naphthalen-1-ol, as the app gave them: the parent's order, the fusion atoms 9 and 10, the O 11)
+    const maps = [11, 1, 2, 3, 4, 9, 5, 6, 7, 8, 10];
+    const base = tied(doc, 1, [...doc.model.atoms.map((a) => a.el), "H"], [...ids, null]);
+    const m = { ...base, atoms: base.atoms.map((a, i) => (maps[i] ? { ...a, map: maps[i] } : a)), atomNumbers: { kind: "map" as const } };
+    const store = createWorkspaceDocument();
+    store.reset({ ...doc, molecules3d: [m], nextMolecule3dId: 2 });
+    store.edit("show", (d) => ops.setAtomNumbers(d, [], true, ids));
+    const card = (i: number) => {
+      const h = atomCardHead(store.getState().molecules3d![0], [i]);
+      return [h.title, ...h.numbers.map((r) => `${r.label} ${r.text}`)].join(" | ");
+    };
+    expect(store.getState().molecules3d![0].atomNumbers).toEqual({ kind: "map" });
+    expect(card(5)).toBe("C | Atom order 6 | Atom map 9 | Locant 4a");
+    expect(card(10)).toBe("C | Atom order 11 | Atom map 10 | Locant 8a");
+    expect(card(1)).toBe("C | Atom order 2 | Atom map 1 | Locant 1");
+    // (the O and the H, of no parent, and the H of no map: those kinds left out - never another kind's number in their place)
+    expect(card(0)).toBe("O | Atom order 1 | Atom map 11");
+    expect(card(11)).toBe("H | Atom order 12");
+    // (its balls on Atom map show the plain map number, 9; on Locants, 4a - the card says both, each under its own kind)
+    expect(atomGlyphsOf(store.getState().molecules3d![0], "map")[5]).toBe(glyphCode(9));
+    store.edit("locants", (d) => ops.setAtomNumberKind(d, [1], "locant"));
+    expect(atomGlyphsOf(store.getState().molecules3d![0], "locant")[5]).toBe(textCode({ base: "4a" }));
+    expect(card(5)).toBe("C | Atom order 6 | Atom map 9 | Locant 4a");
+    // (the drawing changed - the O made an S: the molecule is no longer its drawing's, and has no locants)
+    store.edit("element", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.id === ids[0] ? { ...a, el: "S" } : a)) } }));
+    expect(store.getState().molecules3d![0].locants).toBeUndefined();
+    expect(card(5)).toBe("C | Atom order 6 | Atom map 9");
+  });
 });
 
 describe("a group showing numbers", () => {
@@ -119,7 +151,8 @@ describe("a group showing numbers", () => {
     store.undo();
     expect(store.getState().model.atoms.map((a) => a.numberShown)).toEqual(["order", "order", "order"]);
     expect(store.getState().molecules3d![0].atomNumbers).toEqual({ kind: "order" });
-    expect(store.getState().molecules3d![0].locants).toBeUndefined();
+    // (its locants kept whatever kind it shows: the card of an atom says them beside its other numbers)
+    expect(store.getState().molecules3d![0].locants).toEqual([[0, { base: "2" }], [1, { base: "1" }]]);
   });
 
   it("takes a member made later to the group's kind: a molecule in 3D made from a drawing showing order shows order", () => {
