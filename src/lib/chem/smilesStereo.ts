@@ -208,7 +208,7 @@ export function configuration(
   let around = [...neighbours];
   const three = around.length === 3 && !around.includes(-1) && !(atom.hs ?? 0);
   if (three && !at.lonePair && atom.el !== "C" && atom.el !== "Si")
-    throw new SmilesError("centre-count", `${named}, has a mark, but a ${atom.el} of three neighbours keeps no configuration of its own: its lone pair turns it over at room temperature, or it has none`, said.place, index);
+    throw new SmilesError("centre-count", `${named}, has a mark, but ${atom.el.match(/^[AEFHILMNORSX]/) ? "an" : "a"} ${atom.el} of three neighbours keeps no configuration of its own: its lone pair turns it over at room temperature, or it has none`, said.place, index);
   const lonePair = three && at.lonePair;
   if (lonePair && at.first) throw new SmilesError("centre-count", `${named}, is a centre with a lone pair written first, which is read differently by different readers - write an atom before it`, said.place, index);
   if (lonePair && at.closes && !at.double)
