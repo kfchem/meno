@@ -1,5 +1,5 @@
 /**
- * A right drag from an atom or a bond draws an electron-pushing arrow
+ * A right drag from an atom, its charge or a bond draws an electron-pushing arrow
  * (utils/rightDrag): which presses do - and the head they give - and which
  * move the view as before; and the right press held, from its button going
  * down to its coming up: the menu where it never moved, the arrow begun past
@@ -52,7 +52,29 @@ describe("which right presses draw an electron-pushing arrow", () => {
     expect(rightDragPush(st(), right, false)?.half).toBe(false);
   });
 
-  it("none on empty space, on a reaction arrow, on a mark, on a molecule in 3D or its value, during a talk or a gesture", () => {
+  it("on an atom's charge, its radical's dots with it: from the atom, as from the atom itself - a fishhook where it has an unpaired electron", () => {
+    const { store, st, a, b, bond, o } = drawn();
+    // (the mark the pointer is on, not the atom or the bond lit before it)
+    store.setState({ hovered: { atomId: b, bondId: bond }, hoveredMark: { atom: a, kind: "charge" } });
+    expect(rightDragPush(st(), right, false)).toEqual({ from: { atom: a }, half: false });
+    store.setState({ hovered: { atomId: null, bondId: null }, hoveredMark: { atom: o, kind: "charge" } });
+    expect(rightDragPush(st(), right, false)).toEqual({ from: { atom: o }, half: true });
+    // (on a Mac a Ctrl-press on it too)
+    expect(rightDragPush(st(), { button: 0, buttons: 1, ctrlKey: true, pointerType: "mouse" }, true)).toEqual({ from: { atom: o }, half: true });
+    // (a mark of an atom gone: none)
+    store.setState({ hoveredMark: { atom: 999, kind: "charge" } });
+    expect(rightDragPush(st(), right, false)).toBeNull();
+  });
+
+  it("none on an R or S, nor on an E or Z - no electrons' marks - even with the atom or the bond lit", () => {
+    const { store, st, a, bond } = drawn();
+    store.setState({ hovered: { atomId: a, bondId: null }, hoveredMark: { atom: a, kind: "stereo" } });
+    expect(rightDragPush(st(), right, false)).toBeNull();
+    store.setState({ hovered: { atomId: null, bondId: bond }, hoveredMark: { bond } });
+    expect(rightDragPush(st(), right, false)).toBeNull();
+  });
+
+  it("none on empty space, on a reaction arrow, on a molecule in 3D or its value, during a talk or a gesture", () => {
     const { store, st, a } = drawn();
     store.setState({ hovered: { atomId: null, bondId: null } });
     expect(rightDragPush(st(), right, false)).toBeNull();
@@ -61,9 +83,7 @@ describe("which right presses draw an electron-pushing arrow", () => {
     expect(rightDragPush(st(), right, false)).toBeNull();
     store.setState({ hovered: { atomId: a, bondId: null }, hoveredArrow: null });
     expect(rightDragPush(st(), right, false)).not.toBeNull();
-    store.setState({ hoveredMark: { atom: a, kind: "charge" } });
-    expect(rightDragPush(st(), right, false)).toBeNull();
-    store.setState({ hoveredMark: null, hovered3d: { id: 1 } });
+    store.setState({ hovered3d: { id: 1 } });
     expect(rightDragPush(st(), right, false)).toBeNull();
     store.setState({ hovered3d: null, hoveredMeasure3d: { id: 1, measure: 1 } });
     expect(rightDragPush(st(), right, false)).toBeNull();

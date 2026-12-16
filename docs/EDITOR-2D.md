@@ -327,7 +327,7 @@ main movement; everything else moves or zooms the same way in both.
 | | Mouse | Trackpad | 2D | 3D |
 |---|---|---|---|---|
 | Left drag from empty space | left drag | press and drag | move | move (on a molecule in 3D, turns it) |
-| Right or middle drag, anywhere | right or middle drag | two-finger press and drag | move (a right drag from an atom or a bond draws an electron-pushing arrow) | move |
+| Right or middle drag, anywhere | right or middle drag | two-finger press and drag | move (a right drag from an atom, its charge or a bond draws an electron-pushing arrow) | move |
 | Scroll | the wheel zooms | two fingers move | as the device | as the device |
 | Zoom | the wheel | pinch | zoom | zoom |
 
@@ -502,7 +502,9 @@ click on an atom or a bond selects it, after those clicked before in that
 molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
-come up, so a right drag is a move, not a menu.
+come up, so a right drag is a move, not a menu - and so does a Ctrl-click
+on a Mac on an atom, its charge or a bond, where the press is the right
+press's.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
@@ -3071,15 +3073,19 @@ All hover-based, as above.
     a trackpad's two-finger press and drag, on a Mac a Ctrl-press and drag
     too, the system's right-click: past the right drag's 4 px the arrow
     leaves the atom or the bond under the press, as the menu would be of it
-    (an atom before a bond), and follows the pointer, the button held; let
+    (an atom before a bond) - from an atom's charge, its radical's dots
+    with it, the atom's, as a mark is its atom's (2026-12-17) - and
+    follows the pointer, the button held; let
     go over an atom, a bond or a gap it is put down there, one step, and on
     nothing it is let go, the view not moved; Escape lets it go too. Its
     head is a fishhook where it leaves an atom with an unpaired electron (a
     radical's doublet or triplet), full from any other atom or from a bond;
     the arrow's menu changes it after, as any arrow's. No menu opens after
-    the drag; a right-click without moving opens the menu as before. A
-    right drag begun anywhere else - on empty space, a reaction arrow,
-    words, a mark, a PDF, a picture, a card - or on a molecule in 3D moves
+    the drag; a right-click without moving opens the menu as before, as the
+    button comes up - on a Mac a Ctrl-click too, on an atom, its charge or
+    a bond. A right drag begun anywhere else - on empty space, a reaction
+    arrow, words, an R or S, an E or Z, a PDF, a picture, a card - or on a
+    molecule in 3D moves
     the view as it always has, and a middle drag moves it from anywhere; a
     pen's button rubs out as before, and in a talk nothing changes
     (`utils/rightDrag`).

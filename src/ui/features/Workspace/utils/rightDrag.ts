@@ -36,16 +36,18 @@ const bitOf = (button: number) => (button === 1 ? 4 : button === 2 ? 2 : button 
 
 /**
  * The electron-pushing arrow a right drag begun by `press` draws: from the
- * atom of a drawing under the pointer - a fishhook where it has an unpaired
- * electron (a radical's, `Atom.radical` a doublet or a triplet), a full
- * head otherwise - or from the bond under it, a full head; null where it
- * draws none and moves the view as before: begun on empty space, on
- * anything that is not an atom or a bond (an arrow, a "+", words, a mark, a
- * PDF, a picture, a card...), on a molecule in 3D or a measurement's value
- * there, with another button held, by a pen (its button rubs out:
- * InkWriting), during a talk (presenting/Presenter), or with a gesture
- * under way. What is under the pointer is what the menu would be of
- * (Workspace `openMenu`): an atom before a bond.
+ * atom of a drawing under the pointer - or under its charge's mark, the
+ * radical's dots with it, which are the atom's (the maintainer's ruling,
+ * 2026-12-17: a mark belongs to its atom) - a fishhook where it has an
+ * unpaired electron (a radical's, `Atom.radical` a doublet or a triplet),
+ * a full head otherwise; or from the bond under it, a full head. Null
+ * where it draws none and moves the view as before: begun on empty space,
+ * on anything that is not an atom, its charge or a bond (an arrow, a "+",
+ * words, an R or S, an E or Z, a PDF, a picture, a card...), on a molecule
+ * in 3D or a measurement's value there, with another button held, by a pen
+ * (its button rubs out: InkWriting), during a talk (presenting/Presenter),
+ * or with a gesture under way. What is under the pointer is what the menu
+ * would be of (Workspace `openMenu`): an atom before a bond.
  */
 export function rightDragPush(
   st: EditorState,
@@ -55,12 +57,16 @@ export function rightDragPush(
   if (!asksForMenu(press, mac) || press.pointerType === "pen") return null;
   // (the press alone: a chord is no press at all - utils/press `onChord`)
   if (((press.buttons ?? 0) & ~bitOf(press.button)) !== 0) return null;
-  if (st.hovered3d != null || st.hoveredMeasure3d != null || st.hoveredMark != null || st.presenting != null || gestureUnderWay(st)) return null;
-  const { atomId, bondId } = st.hovered;
+  if (st.hovered3d != null || st.hoveredMeasure3d != null || st.presenting != null || gestureUnderWay(st)) return null;
+  const mark = st.hoveredMark;
+  // (a charge's mark, its radical's dots with it, is its atom's; an R or S, an E or Z, is no electrons' and moves the view)
+  if (mark != null && !("atom" in mark && mark.kind === "charge")) return null;
+  const atomId = mark != null && "atom" in mark ? mark.atom : st.hovered.atomId;
   if (atomId != null) {
     const atom = st.model.atoms.find((a) => a.id === atomId);
     return atom ? { from: { atom: atomId }, half: unpairedOf(atom.radical) > 0 } : null;
   }
+  const { bondId } = st.hovered;
   if (bondId != null && st.model.bonds.some((b) => b.id === bondId)) return { from: { bond: bondId }, half: false };
   return null;
 }

@@ -18,6 +18,7 @@ import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import type { MarkOf } from "../document";
 import { useEditorStore, useEditor } from "../store";
 import { pageAt } from "../utils/page";
+import { rightDragPush } from "../utils/rightDrag";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 
 type Pt = { x: number; y: number };
@@ -92,7 +93,8 @@ export function MarkHold({ of, at, halfW, halfH, from, em }: { of: MarkOf; at: P
         }}
         onPointerDown={(e) => {
           const ev = e.nativeEvent;
-          if (ev.button !== 0) return;
+          // (a Mac's Ctrl-press on a charge is the right press's: it draws an electron-pushing arrow from its atom - utils/rightDrag)
+          if (ev.button !== 0 || rightDragPush(store.getState(), ev) != null) return;
           // (its, not the atom's under it)
           e.stopPropagation();
           const st = store.getState();

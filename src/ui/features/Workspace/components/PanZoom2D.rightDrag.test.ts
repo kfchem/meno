@@ -58,7 +58,7 @@ const state = {
   hovered: { atomId: null as number | null, bondId: null as number | null },
   hovered3d: null as { id: number } | null,
   hoveredMeasure3d: null,
-  hoveredMark: null,
+  hoveredMark: null as { atom: number; kind: "charge" | "stereo" } | { bond: number } | null,
   hoveredArrow: null as number | null,
   presenting: null,
   model: { atoms: [{ id: 1, el: "C" }, { id: 2, el: "C" }, { id: 3, el: "O", radical: "doublet" }], bonds: [{ id: 1, a: 1, b: 2, order: 1 }] },
@@ -160,6 +160,17 @@ describe("a right drag on the page: an arrow from an atom or a bond, the view mo
     expect(dragMoves(2)).toBe(false);
     over(null);
     expect(dragMoves(2)).toBe(true);
+  });
+
+  it("moves no view from an atom's charge - the atom's, its drag draws from the atom; moves it from an R or S, and from an E or Z", () => {
+    over(null);
+    state.hoveredMark = { atom: 3, kind: "charge" };
+    expect(dragMoves(2)).toBe(false);
+    state.hoveredMark = { atom: 1, kind: "stereo" };
+    expect(dragMoves(2)).toBe(true);
+    state.hoveredMark = { bond: 1 };
+    expect(dragMoves(2)).toBe(true);
+    state.hoveredMark = null;
   });
 
   it("moves the view from a reaction arrow, and from a molecule in 3D even with an atom of a drawing lit beneath it", () => {

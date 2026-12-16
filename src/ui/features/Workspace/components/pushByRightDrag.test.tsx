@@ -167,6 +167,29 @@ describe("an electron-pushing arrow drawn by a right drag", () => {
     expect(st().relations).toHaveLength(0);
   });
 
+  it("from hydroxide's charge, its mark lit and not the O: from the O, as from the O itself - one step, no menu, the charge where it was", async () => {
+    const { store, st, c, oh, lit, rightDrag, move, up } = await scene();
+    lit(null);
+    store.setState({ hoveredMark: { atom: oh, kind: "charge" } });
+    const r = await rightDrag({ x: -100, y: -10 });
+    expect(st().pushDraw).toMatchObject({ from: { atom: oh }, half: false, to: null, held: 2 });
+    store.setState({ hoveredMark: null });
+    lit(c);
+    await move({ x: 0, y: 0 });
+    expect(await up(r, { x: 0, y: 0 })).toBeNull();
+    expect(st().relations).toEqual([{ id: 1, kind: "electrons", ends: [{ atom: oh }, { atom: c }] }]);
+    expect(st().model.atoms.find((x) => x.id === oh)?.chargeAt).toBeUndefined();
+  });
+
+  it("from an R or S: none drawn - the view's drag", async () => {
+    const { store, st, c, lit, rightDrag } = await scene();
+    lit(c);
+    store.setState({ hoveredMark: { atom: c, kind: "stereo" } });
+    const r = await rightDrag({ x: 0, y: 0 });
+    expect(r?.push ?? null).toBeNull();
+    expect(st().pushDraw).toBeNull();
+  });
+
   it("from a radical's C: a fishhook, put down on the gap to another C where a bond forms", async () => {
     const { st, m1, m2, lit, rightDrag, move, up } = await scene();
     lit(m1);

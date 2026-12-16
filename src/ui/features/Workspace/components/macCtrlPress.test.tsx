@@ -10,6 +10,7 @@ import { DEFAULT_STYLE_CHOICE, styleOf } from "../../../../lib/chem/style";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { Atoms2D } from "./Atoms2D";
 import BondsPick2D from "./BondsPick2D";
+import { MarkHold } from "./MarkHold2D";
 
 // On a Mac a Ctrl-press is the system's right-click (lib/doc/shortcuts `asksForMenu`): on an atom or a bond it is the right press's -
 // its menu, or dragged an electron-pushing arrow from it (utils/rightDrag) - and so it presses, selects and drags nothing of the atom's
@@ -71,8 +72,8 @@ afterEach(async () => {
 
 type Handlers = { onPointerDown?: (e: unknown) => void; onPointerUp?: (e: unknown) => void };
 
-/** A page with C-C-O; one of the page's layers on it, and a Ctrl-press and drag on its atom or bond. */
-async function page(layer: ReactElement) {
+/** A page with C-C-O; one of the page's layers on it (made knowing the atoms), and a Ctrl-press and drag on its atom, bond or mark. */
+async function page(layerOf: ReactElement | ((ids: { a: number; b: number; o: number }) => ReactElement)) {
   (globalThis as { window?: unknown }).window = {
     addEventListener: (t: string, f: Listener) => void (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(f),
     removeEventListener: (t: string, f: Listener) => void listeners.get(t)?.delete(f),
@@ -89,6 +90,7 @@ async function page(layer: ReactElement) {
   const o = st().addAtom(2.25, 1.3, "O");
   st().addBond(a, b, 1);
   st().addBond(b, o, 1);
+  const layer = typeof layerOf === "function" ? layerOf({ a, b, o }) : layerOf;
   const opts = editorLayoutOptions(styleOf(DEFAULT_STYLE_CHOICE));
   const layout = { atoms: [], bonds: [], opts, layout: { texts: [], lines: [] }, laidAt: 1 } as unknown as DrawnLayout;
   const canvas = { style: {}, width: 800, height: 600, addEventListener: () => undefined, removeEventListener: () => undefined } as unknown as HTMLCanvasElement;
@@ -104,6 +106,7 @@ async function page(layer: ReactElement) {
     );
   });
   mounted.push(() => act(async () => void root.unmount()));
+  const mark = typeof layerOf === "function";
   const three = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { scene: THREE.Scene; camera: THREE.OrthographicCamera } } }>).get(canvas)!.store.getState();
   three.camera.zoom = 40;
   three.camera.updateProjectionMatrix();
@@ -111,14 +114,15 @@ async function page(layer: ReactElement) {
   let handlers: Handlers | null = null;
   three.scene.traverse((x) => {
     const h = (x as unknown as { __r3f?: { handlers?: Handlers } }).__r3f?.handlers;
-    if (!handlers && h?.onPointerDown && (x as THREE.InstancedMesh).isInstancedMesh) handlers = h;
+    if (!handlers && h?.onPointerDown && ((x as THREE.InstancedMesh).isInstancedMesh || mark)) handlers = h;
   });
   const at = { x: 400, y: 300 };
   const pointer = (x: number, buttons: number) => ({ clientX: x, clientY: at.y, button: 0, buttons, pointerId: 1, altKey: false, shiftKey: false, metaKey: false, ctrlKey: true });
   /** A Ctrl-press on the thing of index `index` in its layer, at `point` on the page, dragged 60 px across and let go. */
+  let stopped = false;
   const ctrlDrag = async (index: number, point: { x: number; y: number }) => {
     await act(async () => fire("pointerdown", pointer(at.x, 1)));
-    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x, 1) }));
+    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => void (stopped = true), nativeEvent: pointer(at.x, 1) }));
     for (let i = 1; i <= 6; i++) await act(async () => fire("pointermove", pointer(at.x + 10 * i, 1)));
     await act(async () => fire("pointerup", pointer(at.x + 60, 0)));
     await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x + 60, 0) }));
@@ -133,7 +137,7 @@ async function page(layer: ReactElement) {
     await act(async () => void vi.advanceTimersByTime(DOUBLE_CLICK_MS + 400));
   };
   const placed = () => st().model.atoms.map((x) => [x.x, x.y]);
-  return { doc, st, a, b, o, ctrlDrag, ctrlClick, placed, found: handlers != null };
+  return { doc, st, a, b, o, ctrlDrag, ctrlClick, placed, found: handlers != null, stopped: () => stopped };
 }
 
 describe("a Ctrl-press on a Mac, on an atom or a bond: the right press's, nothing of the atom's or the bond's own", () => {
@@ -164,4 +168,30 @@ describe("a Ctrl-press on a Mac, on an atom or a bond: the right press's, nothin
       else expect(w.st().sel.bonds.size).toBe(1);
     });
   }
+});
+
+describe("a Ctrl-press on a Mac, on an atom's charge: the right press's - it draws from the atom - and the charge stays where it is", () => {
+  const charged = (mac: boolean) =>
+    page(({ o }) => <MarkHold of={{ atom: o, kind: "charge" }} at={{ x: 2.6, y: 1.6 }} halfW={0.2} halfH={0.2} from={{ x: 2.25, y: 1.3 }} em={0.4} />).then((w) => {
+      platform.mac = mac;
+      w.st().stepCharge(w.o, -1);
+      // (the pointer on it, as its own pointer-over says)
+      w.st().setHoveredMark({ atom: w.o, kind: "charge" });
+      return w;
+    });
+
+  it("on a Mac: pressed, dragged and let go - the charge not moved, the press left to the page's right press", async () => {
+    const w = await charged(true);
+    expect(w.found).toBe(true);
+    await w.ctrlDrag(0, { x: 2.6, y: 1.6 });
+    expect(w.st().model.atoms.find((x) => x.id === w.o)?.chargeAt).toBeUndefined();
+    expect(w.stopped()).toBe(false);
+  });
+
+  it("off a Mac: Ctrl and a drag, the main press it was - the charge goes where it is dragged", async () => {
+    const w = await charged(false);
+    await w.ctrlDrag(0, { x: 2.6, y: 1.6 });
+    expect(w.st().model.atoms.find((x) => x.id === w.o)?.chargeAt).toBeDefined();
+    expect(w.stopped()).toBe(true);
+  });
 });

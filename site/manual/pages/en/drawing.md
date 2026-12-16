@@ -4,7 +4,7 @@ How to draw structures on the page with the pointer: bonds out of atoms, chains 
 
 ## Moving round the page {#view}
 
-- Drag empty space to move the page; a middle drag moves it from anywhere, and a right drag from anywhere but an atom or a bond, where it draws an [arrow for electrons](#electron-arrows). On a trackpad, two fingers move it.
+- Drag empty space to move the page; a middle drag moves it from anywhere, and a right drag from anywhere but an atom, its charge or a bond, where it draws an [arrow for electrons](#electron-arrows). On a trackpad, two fingers move it.
 - Turn the wheel, or pinch, to zoom in and out.
 - *Fit to content*, on the right-click menu of empty space (⌘1 on a Mac, Ctrl+1 on Windows), brings everything on the page into view.
 
@@ -109,7 +109,7 @@ Right-click an atom or a bond for what can be done to it: a row of icons, each s
 
 A curved arrow shows where electrons go: with a full head for a pair, with a half head - a fishhook - for one.
 
-The quickest way is a right drag: press the right button on the atom or the bond the electrons leave, drag to the atom or the bond they go to, or to the gap between two atoms where a bond forms, and let go there. On a trackpad, press with two fingers and drag; on a Mac, a drag with Ctrl held does the same. An arrow from an atom with an unpaired electron is a fishhook; from any other atom, or from a bond, it has a full head. Let go on nothing, or press Escape, and nothing is put down. Each arrow is one ⌘Z (Ctrl+Z on Windows). A right-click without a drag opens the menu.
+The quickest way is a right drag: press the right button on the atom or the bond the electrons leave (or on the atom's charge or radical dot), drag to the atom or the bond they go to, or to the gap between two atoms where a bond forms, and let go there. On a trackpad, press with two fingers and drag; on a Mac, a drag with Ctrl held does the same. An arrow from an atom with an unpaired electron is a fishhook; from any other atom, or from a bond, it has a full head. Let go on nothing, or press Escape, and nothing is put down. Each arrow is one ⌘Z (Ctrl+Z on Windows). A right-click without a drag opens the menu as the button comes up (on a Mac, a Ctrl-click does the same).
 
 An arrow begun from empty space is put down with a full head; *Fishhook (half head)*, on its right-click menu, makes it a fishhook.
 
