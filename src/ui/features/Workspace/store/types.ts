@@ -2376,6 +2376,11 @@ export type EditorState = {
   clearSel: () => void;
   /** The thing right-clicked, selected alone, whatever was selected let go (docs/EDITOR-2D.md, *Selecting*). */
   selectAlone: (kind: import("./slices/selectionSlice").SelectableKind, id: number) => void;
+  /**
+   * A long press on a thing (docs/EDITOR-2D.md, *A long press*): it with what belongs to it selected - or, all of that selected
+   * already, the selection kept (utils/smartSelect). Not a step of the document.
+   */
+  holdSelect: (p: import("../utils/smartSelect").HeldThing) => void;
   /** An atom or a bond of a molecule in 3D right-clicked, by index: it selected alone, or the selection kept where it is among it. */
   selectAlone3d: (id: number, part: { atom: number } | { bond: number }) => void;
   setBoxSelect: (box: EditorState["boxSelect"]) => void;
@@ -2468,7 +2473,13 @@ export type EditorState = {
    * when it began. Null once it moves, comes up, or has been held long
    * enough.
    */
-  pressHold: { atomId?: number; at?: { x: number; y: number }; start: number } | null;
+  pressHold: {
+    atomId?: number;
+    at?: { x: number; y: number };
+    start: number;
+    /** A long press on any other thing (utils/holdPress): what it would take, lit as it is held from where it was pressed, `from` (HeldGroup2D). */
+    group?: { from: { x: number; y: number }; of: import("../utils/smartSelect").Group };
+  } | null;
   setPressHold: (h: EditorState["pressHold"]) => void;
   /** A press come down on the page, noted: the document and the selection as they were, for `takeBackPress`. */
   notePress: () => void;
