@@ -828,14 +828,14 @@ trackpad that taps to click, a long press is a press of
 the pad held.
 
 **What a long press takes** (a click selects; a long press takes what is
-meant). Held on anything on
-the page, a long press takes the thing with what belongs to it
+meant). Held on anything on the page, a long press takes the thing with
+what belongs to it
 (`utils/smartSelect` `groupOf`, store `holdSelect`): on an atom or a bond,
 its structure (the compound numbers, arrows and "+" signs among it are
 carried by a move, as ever, not selected); on a reaction arrow, the arrow
 and the words over and under it; on words over an arrow, that arrow and
 all its words; on a compound number, or other words of a structure or of a
-molecule in 3D, the words with it; on a catalytic cycle, or the words of
+molecule in 3D, the words with their structure or molecule; on a catalytic cycle, or the words of
 its arrows coming in and going out, the cycle with what lies on it
 (`carriedByCycle`); on a set, the set with what it holds (`setMembers`);
 on a step, it and every step wired to it, however far along - a wire runs
@@ -855,7 +855,8 @@ its structures as over an atom's, over each other thing as over a
 picture's - reaching all of it as it is taken, and going again, eased, if
 it is let go first, moved first, or another button joins it. None with
 Ctrl (⌘), Shift, or Alt (Option) held (longPress `holdsWith`): those
-presses are a click with the key, or a drag with it. The words of an
+presses are a click with the key, or a drag with it - but a molecule in 3D
+held with Ctrl (⌘) is added to the selection, as a click with it adds it. The words of an
 arrow are in the selection only by this explicit hold, and then selected
 themselves: the arrow selected alone afterwards - by a click - and
 deleted, cut or dragged, leaves them (*An arrow and the words over it are
