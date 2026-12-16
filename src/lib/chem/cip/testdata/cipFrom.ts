@@ -1,22 +1,16 @@
 import type { IdentityInput } from "../../identity";
-import { kekuleOrders } from "../../kekulize";
-import { implicitHydrogens } from "../../molecule";
 import { readSmiles, type ReadOptions } from "../../smiles";
 import { cipLabels } from "../index";
 
 /** A structure as its SMILES gives it, for the CIP: its bonds Kekulé as written, each atom's H, charge and mass number, each centre's and double bond's configuration. */
 export function cipInput(smiles: string, read: ReadOptions = {}): IdentityInput {
   const s = readSmiles(smiles, read);
-  const orders = kekuleOrders(s.atoms, s.bonds);
-  const sum = s.atoms.map(() => 0);
-  s.bonds.forEach((b, i) => {
-    sum[b.a1] += orders[i];
-    sum[b.a2] += orders[i];
-  });
+  // (the reader's own single and double bonds for its aromatic ones, and its own H)
+  const orders = s.orders;
   return {
     atoms: s.atoms.map((a, i) => ({
       el: a.el,
-      hs: a.hs ?? implicitHydrogens(a.el, sum[i], a.charge ?? 0),
+      hs: s.hydrogens[i],
       ...(a.charge ? { charge: a.charge } : {}),
       ...(a.isotope ? { isotope: a.isotope } : {}),
       ...(a.tetra ? { tetra: a.tetra } : {}),

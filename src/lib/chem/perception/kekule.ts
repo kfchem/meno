@@ -84,10 +84,10 @@ export function valenceOrders(atoms: readonly KekuleAtom[], bonds: readonly { a:
  * aromatic bonds are read so, leniently; typed input is refused on it
  * (`aromaticRefusal`).
  */
-export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[] } {
+export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[] } {
   // (judged ring system by ring system - its aromatic bonds joined at their atoms, no atom in two - where the molecule as a whole
   // has no Kekule structure: a ring with none leaves the others theirs, and is itself as it would be alone)
-  const whole = kekulizedAs(atoms, bonds);
+  const whole = kekulizedAs(atoms, bonds, stated);
   if (whole.solved) return { orders: whole.orders, hChosen: whole.hChosen, left: whole.left };
   const orders = [...whole.orders];
   let hChosen = whole.hChosen;
@@ -95,7 +95,7 @@ export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBo
   const left: number[] = [];
   for (const system of aromaticSystems(atoms.length, bonds)) {
     // (the system alone: the molecule's other aromatic bonds single, which leaves every atom's bonds as many as they were)
-    const own = kekulizedAs(atoms, bonds.map((b, k) => (b.order === AROMATIC_BOND && !system.has(k) ? { ...b, order: 1 } : b)));
+    const own = kekulizedAs(atoms, bonds.map((b, k) => (b.order === AROMATIC_BOND && !system.has(k) ? { ...b, order: 1 } : b)), stated);
     const at = new Set([...system].flatMap((k) => [bonds[k].a1, bonds[k].a2]));
     for (const k of system) orders[k] = own.orders[k];
     hChosen = [...hChosen.filter((i) => !at.has(i)), ...own.hChosen.filter((i) => at.has(i))];
@@ -119,9 +119,9 @@ export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBo
 export function kekulizedBySystem(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): { orders: (1 | 2 | 3)[]; left: number[]; outside: boolean } {
   const orders: (1 | 2 | 3)[] = bonds.map((b) => (b.order === 2 ? 2 : b.order === 3 ? 3 : 1));
   if (!bonds.some((b) => b.order === AROMATIC_BOND)) return { orders, left: [], outside: false };
-  const { degree, bound, chain, roles, outside } = kekuleRoles(atoms, bonds);
+  const { degree, bound, chain, roles, outside } = kekuleRoles(atoms, bonds, true);
   if (chain.size) {
-    const whole = kekulized(atoms, bonds);
+    const whole = kekulized(atoms, bonds, true);
     return { orders: whole.orders, left: whole.left, outside };
   }
   const near = atoms.map(() => [] as number[]);
@@ -182,7 +182,7 @@ export function kekulizedBySystem(atoms: readonly KekuleAtom[], bonds: readonly 
           subBonds.push({ a1: inSub.get(bonds[k].a1)!, a2: inSub.get(bonds[k].a2)!, order: bonds[k].order });
           from.push(k);
         }
-    const own = kekulized(subAtoms, subBonds);
+    const own = kekulized(subAtoms, subBonds, true);
     own.orders.forEach((o, x) => {
       if (bonds[from[x]].order === AROMATIC_BOND) orders[from[x]] = o;
     });
@@ -296,7 +296,7 @@ function aromaticSystems(n: number, bonds: readonly KekuleBond[]): Set<number>[]
  * not counting that bond (`degree`), whether it has a double or triple bond already, the ring atoms bound to a metal, and the atoms
  * of aromatic bonds outside any ring (`chain`); and whether any aromatic bond lies outside a ring (`outside`).
  */
-export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): { degree: number[]; hasMultiple: boolean[]; bound: Set<number>; chain: Map<number, number>; roles: KekuleRole[]; outside: boolean } {
+export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { degree: number[]; hasMultiple: boolean[]; bound: Set<number>; chain: Map<number, number>; roles: KekuleRole[]; outside: boolean } {
   const degree = new Array<number>(atoms.length).fill(0);
   const hasMultiple = new Array<boolean>(atoms.length).fill(false);
   // (a ring atom bound to a metal: that bond is not among the ring's - the atom may take a double bond in its ring, lending its
@@ -318,7 +318,16 @@ export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly Kekule
       hasMultiple[b.a2] = true;
     }
   }
+  // (`stated`, for a SMILES read strictly: an atom whose H is stated - a bracket's [o+], [n+], [nH+], [c-] - has its bonds fixed by what
+  //  is written, as the specification's *Aromaticity Algorithm* asks valences kept: the room its valence leaves is the double bond it
+  //  needs, and with none left it takes none - never one left open, so c1cc[o+]c1 and C[n+]1cccc1 are refused as c1ccnc1 is. A file's
+  //  atoms, and one bound to a metal, keep "may")
   const role = (i: number): KekuleRole => {
+    const r = roleAsWritten(i);
+    if (r !== "may" || !stated || atoms[i]?.hs == null || bound.has(i) || QUERY_ATOMS.has(atoms[i]?.el ?? "")) return r;
+    return implicitHydrogens(canonical(atoms[i]?.el ?? ""), degree[i] + atoms[i]!.hs!, atoms[i]?.charge ?? 0) > 0 ? "needs" : "never";
+  };
+  const roleAsWritten = (i: number): KekuleRole => {
     if (hasMultiple[i]) return "never"; // already has its double bond, e.g. a pyridone's C=O
     const el = canonical(atoms[i]?.el ?? "");
     const charge = atoms[i]?.charge ?? 0;
@@ -374,7 +383,7 @@ export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly Kekule
 }
 
 /** `kekulized` of the molecule whole; and whether every atom that needs a double bond has one. */
-function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[]; solved: boolean } {
+function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[]; solved: boolean } {
   const out: (1 | 2 | 3)[] = bonds.map((b) =>
     b.order === 2 ? 2 : b.order === 3 ? 3 : 1,
   );
@@ -383,7 +392,7 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[])
     .filter((i) => i >= 0);
   if (aromatic.length === 0) return { orders: out, hChosen: [], left: [], solved: true };
 
-  const { degree, hasMultiple, bound, chain, roles } = kekuleRoles(atoms, bonds);
+  const { degree, hasMultiple, bound, chain, roles } = kekuleRoles(atoms, bonds, stated);
   // (where a centre of such bonds needs one double and more than one of its ends may take it, the double goes to O first, then S and Se,
   //  then N, then C: an amide written CC(:O):N is the amide, C=O, never the imidic acid; a thioamide C=S, a urea C=O. Between two of
   //  one element - an amidine's two N - by rank alone, which makes no claim of which form is the more stable)

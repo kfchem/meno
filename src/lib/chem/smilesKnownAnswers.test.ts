@@ -7,7 +7,6 @@
 import { describe, expect, it } from "vitest";
 import { cipOf, cipInput } from "./cip/testdata/cipFrom";
 import { identityText } from "./identity";
-import { kekuleOrders } from "./kekulize";
 import { octahedralOf, readSmiles, SmilesError, trigonalOf, type SmilesErrorCode } from "./smiles";
 
 /** What a row expects. Every field given is checked; one left out is not. */
@@ -36,6 +35,10 @@ type Expected = {
   notSame?: string;
   /** What the CIP rules say of it ("C1:S" - the element, its atom counted from 0 - "C1=C2:E", "C1=..=C4:Z"). */
   cip?: string[];
+  /** What the CIP rules say of the row's first SMILES alone - its others, the same compound by `same`, count their atoms otherwise. */
+  cipFirst?: string[];
+  /** How many H in all. */
+  hSum?: number;
   /** The pairs of neighbours across at its one metal, each by the two elements. */
   across?: string[];
   /** Its one metal's arrangement, in space, the same as this SMILES's - its hand included. */
@@ -115,17 +118,32 @@ const ROWS: Row[] = [
   { id: "A11a", smiles: ["c1ccnc1", "c1cccc1"], expect: { refused: "ring-cannot-alternate" } },
   { id: "A11b", smiles: ["cc", "C:C"], expect: { refused: "aromatic-no-ring" } },
   { id: "A12", smiles: ["C1=CC=CC=C1"], expect: { doubles: 3, same: "c1ccccc1" } },
+  // (porphine with one ring part written Kekulé: 11 double bonds as the reader gives them, 14 H - the drawing path, which gives a
+  //  file's aromatic bonds theirs, still refuses it until it reads by this reader, as on main)
+  { id: "A13", smiles: ["c1cc2cc3ccc(cc4nc(cc5ccc(cc1n2)[nH]5)C=C4)[nH]3"], expect: { doubles: 11, hSum: 14 } },
+  // (a * in an aromatic ring, *The Wildcard Atomic Symbol*: it may take a double bond or not; a * on a ring is joined by a single bond)
+  { id: "A14", smiles: ["c1ccc*c1", "c1ccc[*]c1", "*1ccccc1"], expect: { n: [6, 6], doubles: 3, hSum: 5 } },
+  { id: "A15", smiles: ["*1cccc1"], expect: { doubles: 2, h: [0, 1, 1, 1, 1] } },
+  { id: "A16", smiles: ["Oc1c(*)cccc1"], expect: { orders: { "3-4": 1 }, doubles: 3 } },
+  // (a single bond written inside an aromatic ring: c1cc-ccc1 is benzene, 1=6, 2=3, 4=5)
+  { id: "A17", smiles: ["c1cc-ccc1"], expect: { orders: { "1-6": 2, "2-3": 2, "4-5": 2, "3-4": 1, "1-2": 1, "5-6": 1 }, h: [1, 1, 1, 1, 1, 1] } },
+  // (a ring with an atom whose H and charge leave it a double bond it cannot have - a valence left open - is refused, as c1ccnc1 is)
+  { id: "A18", smiles: ["c1cc[o+]c1", "C[n+]1cccc1", "c1cc[n]c1", "c1cc[c-]c1"], expect: { refused: "ring-cannot-alternate" } },
+  { id: "A19", smiles: ["c1cc[o+]cc1", "c1cc[nH+]cc1", "C[n+]1ccccc1"], expect: { doubles: 3 } },
+  { id: "A19b", smiles: ["c1cc[cH-]c1"], expect: { doubles: 2, hSum: 5 } },
 
   // tetrahedral, double bond, allene
   { id: "S1", d: true, smiles: ["N[C@@H](C)C(=O)O"], expect: { cip: ["C1:S"] } },
   { id: "S2", d: true, smiles: ["N[C@H](C)C(=O)O"], expect: { cip: ["C1:R"] } },
   { id: "S3", d: true, smiles: ["C[C@H](N)C(=O)O", "[C@H](N)(C)C(=O)O", "C[C@@H](C(=O)O)N"], expect: { same: "N[C@@H](C)C(=O)O" } },
-  { id: "S4", d: true, smiles: ["F[C@](Cl)(Br)I", "[C@](F)(Cl)(Br)I", "F[C@@](Br)(Cl)I", "Cl[C@](F)(I)Br"], expect: { same: "F[C@](Cl)(Br)I", notSame: "F[C@@](Cl)(Br)I" } },
-  { id: "S5a", d: true, smiles: ["[C@TH1](F)(Cl)(Br)I"], expect: { same: "[C@](F)(Cl)(Br)I" } },
-  { id: "S5b", d: true, smiles: ["[C@TH2](F)(Cl)(Br)I"], expect: { same: "[C@@](F)(Cl)(Br)I" } },
+  { id: "S4", d: true, smiles: ["F[C@](Cl)(Br)I", "[C@](F)(Cl)(Br)I", "F[C@@](Br)(Cl)I", "Cl[C@](F)(I)Br"], expect: { same: "F[C@](Cl)(Br)I", notSame: "F[C@@](Cl)(Br)I", cipFirst: ["C1:S"] } },
+  { id: "S5a", d: true, smiles: ["[C@TH1](F)(Cl)(Br)I"], expect: { same: "[C@](F)(Cl)(Br)I", cip: ["C0:S"] } },
+  { id: "S5b", d: true, smiles: ["[C@TH2](F)(Cl)(Br)I"], expect: { same: "[C@@](F)(Cl)(Br)I", cip: ["C0:R"] } },
   { id: "S6", d: true, smiles: ["O[C@H]1CCCC[C@H]1O"], expect: { cip: ["C1:S", "C6:R"] } },
   { id: "S7", d: true, smiles: ["O[C@H]1CCCC[C@@H]1O"], expect: { cip: ["C1:S", "C6:S"] } },
-  { id: "S8", d: true, smiles: ["[C@H](C)C", "C[C@](C)(C)(C)C"], expect: { refused: "centre-count" } },
+  { id: "S8", d: true, smiles: ["[C@H](C)C"], expect: { refused: "centre-count" } },
+  // (a bare @ on five neighbours is @TB1, as the specification's S[As@@](F)(Cl)(Br)N is @TB2: this C of five is refused for its bonds)
+  { id: "S8b", d: true, smiles: ["C[C@](C)(C)(C)C"], expect: { refused: "too-many-bonds" } },
   { id: "D1", d: true, smiles: ["F/C=C/F", "F\\C=C\\F"], expect: { cip: ["C1=C2:E"] } },
   { id: "D1b", d: true, smiles: ["C(\\F)=C/F"], expect: { cip: ["C0=C2:E"] } },
   { id: "D2", d: true, smiles: ["F/C=C\\F"], expect: { cip: ["C1=C2:Z"] } },
@@ -134,11 +152,11 @@ const ROWS: Row[] = [
   { id: "D4", d: true, smiles: ["F/C=C(/Cl)Br"], expect: { cip: ["C1=C2:Z"] } },
   { id: "D5", d: true, smiles: ["FC=CF", "F/C=CF"], expect: { cip: [] } },
   { id: "D6a", d: true, smiles: ["F/C(\\Cl)=C/F"], expect: { refused: "directions-conflict" } },
-  { id: "D6b", d: true, smiles: ["F/C(/Cl)=C/F"], expect: { n: [5, 4] } },
+  { id: "D6b", d: true, smiles: ["F/C(/Cl)=C/F"], expect: { n: [5, 4], cip: ["C1=C3:Z"] } },
   { id: "D7", d: true, smiles: ["C/C=C/1.C1", "C/C=C1.C\\1"], expect: { same: "C/C=C/C", cip: ["C1=C2:E"] } },
   { id: "D8a", d: true, smiles: ["F/C=C=C=C/F"], expect: { cip: ["C1=..=C4:E"] } },
   { id: "D8b", d: true, smiles: ["F/C=C=C=C\\F"], expect: { cip: ["C1=..=C4:Z"] } },
-  { id: "L1", d: true, smiles: ["OC(Cl)=[C@]=C(C)F", "OC(Cl)=[C@@]=C(F)C", "OC(Cl)=[C@AL1]=C(C)F"], expect: { same: "OC(Cl)=[C@]=C(C)F", notSame: "OC(Cl)=[C@@]=C(C)F" } },
+  { id: "L1", d: true, smiles: ["OC(Cl)=[C@]=C(C)F", "OC(Cl)=[C@@]=C(F)C", "OC(Cl)=[C@AL1]=C(C)F"], expect: { same: "OC(Cl)=[C@]=C(C)F", notSame: "OC(Cl)=[C@@]=C(C)F", cipFirst: ["C1~C4:P"] } },
   { id: "L2", d: true, smiles: ["C=[C@]=C(C)F"], expect: { refused: "mark-count" } },
 
   // metal classes
@@ -151,6 +169,9 @@ const ROWS: Row[] = [
   { id: "M4b", smiles: ["O[Co@OH2](F)(Cl)(Br)(I)N"], expect: { across: ["Br-F", "Cl-I", "N-O"], notArranged: "O[Co@OH1](F)(Cl)(Br)(I)N" } },
   { id: "M5", smiles: ["O[Co@OH3](F)(Cl)(Br)(I)N"], expect: { across: ["Br-F", "Cl-N", "I-O"] } },
   { id: "M6", smiles: ["S[As@TB1](F)(Cl)(Br)N", "S[As@TB2](Br)(Cl)(F)N", "S[As@TB3](F)(Cl)(N)Br"], expect: { axis: "N-S", arranged: "S[As@TB1](F)(Cl)(Br)N" } },
+  // (a bare @ or @@ on five neighbours: @TB1 or @TB2, *Trigonal Bipyramidal Centers*' own example)
+  { id: "M6b", smiles: ["S[As@@](F)(Cl)(Br)N"], expect: { axis: "N-S", arranged: "S[As@TB2](F)(Cl)(Br)N", notArranged: "S[As@TB1](F)(Cl)(Br)N" } },
+  { id: "M6c", smiles: ["S[As@](F)(Cl)(Br)N"], expect: { arranged: "S[As@TB1](F)(Cl)(Br)N" } },
   { id: "M7", smiles: ["[Pt@SP4]", "[Co@OH31]", "[As@TB21]", "[C@SP1](F)(Cl)(Br)I"], expect: { refused: "mark-unknown" } },
   // (M8, every OH and TB number: generated below from the specification's two tables, entered apart from the code's)
 
@@ -275,7 +296,8 @@ function check(row: Row, smiles: string) {
     return;
   }
   const r = readSmiles(smiles);
-  const orders = kekuleOrders(r.atoms, r.bonds);
+  // (the single and double bonds the reader itself gives its aromatic ones)
+  const orders = r.orders;
   if (x.n) expect([r.atoms.length, r.bonds.length], what).toEqual(x.n);
   if (x.el) expect(r.atoms.map((a) => a.el), what).toEqual(x.el);
   if (x.h) expect(r.hydrogens, what).toEqual(x.h);
@@ -291,6 +313,8 @@ function check(row: Row, smiles: string) {
   if (x.same) expect(sameAs(smiles), what).toBe(sameAs(x.same));
   if (x.notSame) expect(sameAs(smiles), what).not.toBe(sameAs(x.notSame));
   if (x.cip) expect(cipOf(smiles).sort(), what).toEqual([...x.cip].sort());
+  if (x.cipFirst && smiles === row.smiles[0]) expect(cipOf(smiles).sort(), what).toEqual([...x.cipFirst].sort());
+  if (x.hSum != null) expect(r.hydrogens.reduce((p, q) => p + q, 0), what).toBe(x.hSum);
   if (x.across) {
     expect(r.arrangements, what).toHaveLength(1);
     expect(r.arrangements![0].pairs.map(([p, q]) => [r.atoms[p].el, r.atoms[q].el].sort().join("-")).sort(), what).toEqual(x.across);

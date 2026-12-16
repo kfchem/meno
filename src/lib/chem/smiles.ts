@@ -6,8 +6,9 @@
  * sentence (./smilesError `SmilesError`); it never reads past one, so a wrong SMILES is never drawn as another molecule. Meno's own
  * rules beyond the specification, each named where it is kept: a lent bond, `->` from its donor or `<-` to it, read in the one form
  * Meno writes one in (./perception/lentBond `lentForm`); the five-bond nitrogens read charge-separated (`fiveBondNitrogen`); an atom
- * with more bonds than it takes refused (`tooManyBonds`); a quadruple bond ("$") refused, as Meno has no bond of that order; `si`,
- * `ge` and `te` written aromatic in brackets. An atom class is kept: a ligand's (./ligands) marks the atoms that bind a metal.
+ * with more bonds than it takes refused (`tooManyBonds`); a quadruple bond ("$") refused, as Meno has no bond of that order; `te`
+ * read aromatic in brackets besides the specification's symbols, and `si` and `ge` refused, with the form to write - each place listed
+ * in docs/FILE-IO.md, *Where Meno's reading goes beyond the specification*. An atom class is kept: a ligand's (./ligands) marks the atoms that bind a metal.
  */
 import type { Axial, Cumulated } from "../layout/stereo";
 import { lonePairCentres } from "./lonePairCentres";
@@ -62,13 +63,15 @@ export type MarkedArrangement = { metal: number; pairs: [number, number][] };
 /**
  * A SMILES as read (`readSmiles`): its atoms and bonds, and beside them, in their order, where each is written (`places`: a bond
  * written with no symbol has the place of the atom after it, no characters long); every atom's H, a plain atom's counted by its
- * valence after the aromatic bonds are given single and double bonds (`hydrogens`); every stereo mark as written, its class, number and
+ * valence after the aromatic bonds are given single and double bonds (`hydrogens`), and each bond's order so given (`orders`); every stereo mark as written, its class, number and
  * neighbours in the specification's order (`marks`: -1 the atom's own H); and what of them the drawing does not show, in a sentence
  * each (`notShown`).
  */
 export type SmilesRead = Smiles & {
   places: { atoms: Place[]; bonds: Place[] };
   hydrogens: number[];
+  /** Each bond's order with its aromatic bonds given the single and double bonds the reader found for them, by bond. */
+  orders: number[];
   marks: StereoMark[];
   notShown: NotShown[];
 };
@@ -98,6 +101,7 @@ export function readSmiles(text: string, { after = "refuse", overBonded = "refus
       ...(m.arrangements.length ? { arrangements: m.arrangements } : {}),
       places: { atoms: g.atomPlaces, bonds: g.bondPlaces },
       hydrogens: m.hydrogens,
+      orders: m.orders,
       marks: m.marks,
       notShown: m.notShown,
     };

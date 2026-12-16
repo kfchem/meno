@@ -360,8 +360,9 @@ describe("where the reading goes beyond the specification (docs/FILE-IO.md), eac
     expect(code("C$C")).toBe("quadruple");
     expect(code("c1cc[te]c1")).toBe("read");
   });
-  it("10-12: a / at both ends of a ring bond refused; one at one end of a double bond states nothing; @SP and @OH only at a metal", () => {
+  it("10-12: a / at both ends of a ring bond read where the two agree, refused where they do not; one at one end of a double bond states nothing; @SP and @OH only at a metal", () => {
     expect(code("C/1CCCC/1")).toBe("directions-conflict");
+    expect(code("C/1CCCC\\1")).toBe("read");
     expect(readSmiles("F/C=CF").bonds.find((b) => b.order === 2)!.cisTrans).toBeUndefined();
     expect(code("F[C@SP1](Cl)(Br)I")).toBe("mark-unknown");
     expect(code("C[S@OH1](F)(Cl)(Br)(I)N")).toBe("mark-unknown");
@@ -372,5 +373,52 @@ describe("where the reading goes beyond the specification (docs/FILE-IO.md), eac
     expect(code("C[N@](CC)Cl")).toBe("centre-count");
     expect(code("[C@H2](F)Cl")).toBe("centre-count");
     expect(code("C=[C@]=CC")).toBe("mark-count");
+    expect(code("[C@H](C)C")).toBe("centre-count");
+  });
+  it("15-18: an own H at @SP, @TB or @OH refused; @TH on an allene's middle and @AL off one refused; nothing refused; every element read", () => {
+    expect(code("[Pt@SP1H](F)(Cl)Br")).toBe("mark-count");
+    expect(code("S[As@TB1H](F)(Cl)Br")).toBe("mark-count");
+    expect(code("OC(Cl)=[C@TH1]=C(C)F")).toBe("centre-count");
+    expect(code("F[C@AL1](Cl)(Br)I")).toBe("mark-count");
+    expect(code("")).toBe("empty");
+    for (const smiles of ["[Nh]", "[Mc]", "[Ts]", "[Og]"]) expect(code(smiles), smiles).toBe("read");
+  });
+});
+
+describe("where the reading follows the specification that it once refused or read leniently", () => {
+  it("reads a bare @ or @@ on five neighbours as @TB1 or @TB2, the specification's own S[As@@](F)(Cl)(Br)N", () => {
+    expect(readSmiles("S[As@@](F)(Cl)(Br)N").marks.map((m) => `${m.class}${m.number}`)).toEqual(["TB2"]);
+    expect(readSmiles("S[As@](F)(Cl)(Br)N").marks.map((m) => `${m.class}${m.number}`)).toEqual(["TB1"]);
+    // (four neighbours, a tetrahedral one; six at a metal, an octahedral one: as before)
+    expect(readSmiles("F[C@](Cl)(Br)I").marks[0].class).toBe("TH");
+    expect(readSmiles("C[Co@](F)(Cl)(Br)(I)S").marks[0].class).toBe("OH");
+  });
+  it("reads a * in an aromatic ring, which may take a double bond or not; a * on a ring joined by a single bond", () => {
+    const doubles = (smiles: string) => readSmiles(smiles).orders.filter((o) => o === 2).length;
+    expect(doubles("c1ccc*c1")).toBe(3);
+    expect(doubles("*1cccc1")).toBe(2);
+    expect(readSmiles("c1ccccc1*").bonds[6].order).toBe(1);
+    // (two * side by side in a ring: the bond between them is no aromatic one, as neither is written aromatic)
+    expect(readSmiles("c1c**cc1").bonds[2].order).toBe(1);
+  });
+  it("reads a single or a double bond written between two atoms of an aromatic ring as a bond of that ring", () => {
+    // (its bonds 1-2, 2-3, 3-4 written single, 4-5, 5-6 and the ring's 6-1: the one form, 1=6, 2=3, 4=5)
+    expect(readSmiles("c1cc-ccc1").orders).toEqual([1, 2, 1, 2, 1, 2]);
+    expect(readSmiles("c1=cc=cc=c1").hydrogens).toEqual([1, 1, 1, 1, 1, 1]);
+    // (a biaryl's - between two rings - joins them, and each ring is its own)
+    expect(readSmiles("c1ccccc1-c1ccccc1").orders.filter((o) => o === 2)).toHaveLength(6);
+  });
+  it("refuses an aromatic ring whose atom with its H and charge stated would be left a valence open, as c1ccnc1 is", () => {
+    const said = (smiles: string) => {
+      try {
+        readSmiles(smiles);
+      } catch (e) {
+        return (e as Error).message.replace(/\(.*\)/, "()");
+      }
+      return "read";
+    };
+    for (const smiles of ["c1cc[o+]c1", "C[n+]1cccc1", "c1cc[n]c1", "c1cc[c-]c1"]) expect(said(smiles), smiles).toBe(said("c1ccnc1"));
+    // (each the same ring with what it needs: read)
+    for (const smiles of ["c1cc[o+]cc1", "C[n+]1ccccc1", "c1cc[nH]c1", "c1cc[cH-]c1", "c1cc[nH+]cc1", "[O-][n+]1ccccc1"]) expect(said(smiles), smiles).toBe("read");
   });
 });

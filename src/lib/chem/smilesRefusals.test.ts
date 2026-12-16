@@ -69,7 +69,7 @@ const REFUSALS: Refusal[] = [
   ["ring-bonds-differ", "C=1CCC-1", 6, 2, "ring 1 is opened with = and closed with -"],
   ["ring-percent", "C%1C", 1, 2, "% is followed by two digits: %12"],
   ["directions-conflict", "F/C(\\Cl)=C/F", 4, 1, "the / and \\ at its 2nd atom put two groups on the same side of the double bond"],
-  ["directions-conflict", "C/1CCCC/1", 7, 2, "ring 1 has a / at both ends, which point it opposite ways: write it at one end only"],
+  ["directions-conflict", "C/1CCCC/1", 7, 2, "ring 1 has a / at both ends, which point it opposite ways: write it at one end only, or \\ at the other"],
   ["quadruple", "C$C", 1, 1, "the $ at character 2 is a quadruple bond, which Meno does not draw"],
   ["mark-unknown", "[C@@@H]", 2, 3, "[C@@@H] has a mark SMILES does not have"],
   ["mark-unknown", "[C@TH3]", 2, 4, "[C@TH3] has a mark SMILES does not have"],
@@ -90,7 +90,11 @@ const REFUSALS: Refusal[] = [
   ["too-many-bonds", "CC(C)(C)(C)(C)C", 1, 1, "its 2nd atom, C, has 6 bonds, more than it can take"],
   ["too-many-bonds", "[CH5]", 0, 5, "its 1st atom, C, has 5 bonds, more than it can take"],
   ["ring-cannot-alternate", "c1cccc1", 0, 6, "its aromatic ring of 5 atoms (1, 2, 3, 4 and 5) cannot have alternating double bonds: is a charge or an H missing?"],
-  ["aromatic-no-ring", "cc", 0, 1, "its 1st atom, c, is written aromatic, in lowercase, but is in no ring"],
+  ["aromatic-no-ring", "cc", 0, 1, "its 1st atom, c, is written aromatic, in lowercase, but is in no ring of aromatic atoms"],
+  // (a c in a ring of plain atoms: in a ring, but in none of aromatic atoms - a sentence that is true of both)
+  ["aromatic-no-ring", "C1cCCCC1", 2, 1, "its 2nd atom, c, is written aromatic, in lowercase, but is in no ring of aromatic atoms"],
+  // (a name no element has, named whole)
+  ["not-element", "[Uuo]", 1, 3, "Uuo is not an element"],
   ["charge-range", "[Fe+16]", 3, 3, "[Fe+16] has a charge past 15"],
   ["too-long", "C".repeat(100_001), 100_000, 1, "it is longer than 100,000 characters"],
 ];
@@ -129,7 +133,7 @@ describe("a SMILES refused: its code, its place and its words", () => {
     // (an element that is none before a ring left open)
     expect(refusal("C1C[Xx]C")).toMatchObject({ code: "not-element", at: 4 });
     // (at one atom, the specification's fault before Meno's own: a mark it cannot read before too many bonds)
-    expect(refusal("C[C@](C)(C)(C)C")?.code).toBe("centre-count");
+    expect(refusal("C[C@](C)(C)(C)(C)C")?.code).toBe("centre-count");
   });
 
   it("reads the longest SMILES it takes, 100,000 characters", () => {
@@ -263,10 +267,17 @@ describe("the specification's grammar, kept: ring digits before branches, a ring
     expect(refusal("C(C)%12CC%12")?.code).toBe("ring-after-branch");
   });
 
-  it("reads a ring's / or \\ at one end of it, and refuses one at both", () => {
-    for (const smiles of ["C/1CCCC1", "C1CCCC/1", "F/C=C/1CCCC1"]) expect(refusal(smiles), smiles).toBeNull();
-    expect(refusal("C\\1CCCC\\1")).toMatchObject({ code: "directions-conflict", message: "ring 1 has a \\ at both ends, which point it opposite ways: write it at one end only" });
-    expect(refusal("C/1CCCC\\1")?.code).toBe("ring-bonds-differ");
+  it("reads a ring's / or \\ at one end of it, or at both where they agree; refuses the same mark at both", () => {
+    for (const smiles of ["C/1CCCC1", "C1CCCC/1", "F/C=C/1CCCC1", "C/1CCCC\\1"]) expect(refusal(smiles), smiles).toBeNull();
+    expect(refusal("C\\1CCCC\\1")).toMatchObject({ code: "directions-conflict", message: "ring 1 has a \\ at both ends, which point it opposite ways: write it at one end only, or / at the other" });
+    expect(refusal("C/1CCCC-1")?.code).toBe("ring-bonds-differ");
+    // (the specification's own all-cis cyclooctatetraene: a / at one end and a \ at the other say one direction, read from each atom -
+    //  the same as with the mark at one end only)
+    const cot = (smiles: string) => readSmiles(smiles).bonds.flatMap((b) => (b.order === 2 ? [b.cisTrans?.cis] : []));
+    expect(cot("C/1=C/C=C\\C=C/C=C\\1")).toEqual([true, true, true, true]);
+    expect(cot("C/1=C/C=C\\C=C/C=C1")).toEqual([true, true, true, true]);
+    // (and the closing mark turned over says another compound: the ring bond's double bond trans)
+    expect(cot("C1=C/C=C\\C=C/C=C/1")).toContain(false);
   });
 
   it("reads the specification's aromatic symbols and Meno's te, its cations as their pyrylium; no other", () => {

@@ -188,15 +188,21 @@ function bracketAtom(text: string, open: number, close: number): TextMark | Smil
     symbol = isLower(text[k + 1]) ? text.slice(k, k + 2) : c;
     if (!isElement(symbol)) {
       if (symbol === "D" || symbol === "T") return new SmilesError("D-or-T", `${symbol} is written [${symbol === "D" ? 2 : 3}H]`, { at: k, length: 1 });
-      return new SmilesError("not-element", `${symbol} is not an element`, { at: k, length: symbol.length });
+      // (named whole, every letter that follows it - [Uuo], an old placeholder name - none of which can come after an element)
+      let end = k + 1;
+      while (isLower(text[end])) end++;
+      return new SmilesError("not-element", `${text.slice(k, end)} is not an element`, { at: k, length: end - k });
     }
   } else if (isLower(c)) {
     const run = isLower(text[k + 1]) ? text.slice(k, k + 2) : c;
     if (!AROMATIC_IN_BRACKETS.has(run)) {
       // (an element written in lowercase that a SMILES does not write aromatic - [si], [ge] - is told which are)
       const cap = run[0].toUpperCase() + run.slice(1);
-      const why = isElement(cap) ? `${run} is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [${cap}] with its bonds` : `${run} is not an element`;
-      return new SmilesError("not-element", why, { at: k, length: run.length });
+      let end = k + 1;
+      while (isLower(text[end])) end++;
+      const letters = isElement(cap) ? run : text.slice(k, end);
+      const why = isElement(cap) ? `${run} is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [${cap}] with its bonds` : `${letters} is not an element`;
+      return new SmilesError("not-element", why, { at: k, length: letters.length });
     }
     symbol = run;
   } else return new SmilesError("bracket-inside", `${whole} names no element`, place);

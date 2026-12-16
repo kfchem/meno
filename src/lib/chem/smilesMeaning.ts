@@ -53,6 +53,7 @@ export type Meaning = {
   cumulated: Cumulated[];
   arrangements: MarkedArrangement[];
   hydrogens: number[];
+  orders: number[];
   marks: StereoMark[];
   notShown: NotShown[];
 };
@@ -77,7 +78,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   // An unwritten bond between two aromatic atoms is aromatic only where it is in a ring of them (OpenSMILES, *Aromaticity*): one that
   // joins two rings - a biaryl written c1ccccc1c1ccccc1, 2,2'-bipyridine as c1ccc(nc1)c1ccccn1, or that bipyridine chelating a metal, its
   // two rings in a ring through the metal - is single, and each ring is its own system
-  const bridges = g.unwritten.size ? aromaticBridges(atoms.length, bonds) : new Set<number>();
+  const bridges = g.unwritten.size ? aromaticBridges(atoms, bonds) : new Set<number>();
   for (const k of g.unwritten) if (bridges.has(k)) bonds[k] = { ...bonds[k], order: 1 };
   faults.push(...noRing(text, g));
   const carbonyls = carbonylLigands(atoms, bonds);
@@ -117,7 +118,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   if (overBondedRead === "refuse") faults.push(...tooManyBonds(g, hydrogens, orders).filter((e) => !carbonyls.has(e.atom!)));
   // (the first fault in the text; at one place, the first found)
   if (faults.length) throw faults.reduce((p, q) => (q.at < p.at ? q : p));
-  return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, hydrogens, marks: stereo.marks, notShown: stereo.notShown };
+  return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, hydrogens, orders, marks: stereo.marks, notShown: stereo.notShown };
 }
 
 /**
@@ -134,7 +135,7 @@ function noRing(text: string, g: Graph): SmilesError[] {
     const pair = text.slice(at.at - 1, at.at + 1);
     if (!g.bracket[i] && i > 0 && !g.bracket[i - 1] && before.length === 1 && before.at === at.at - 1 && elementOf(pair) != null)
       return [new SmilesError("needs-brackets", `${pair} is written in brackets: [${pair}]`, { at: at.at - 1, length: 2 }, i - 1)];
-    return [new SmilesError("aromatic-no-ring", `${atomSaid(i, g.written[i])}, is written aromatic, in lowercase, but is in no ring`, at, i)];
+    return [new SmilesError("aromatic-no-ring", `${atomSaid(i, g.written[i])}, is written aromatic, in lowercase, but is in no ring of aromatic atoms`, at, i)];
   });
 }
 
@@ -142,10 +143,14 @@ function noRing(text: string, g: Graph): SmilesError[] {
  * The aromatic bonds (order 4) that lie in no ring of aromatic bonds - each a bridge of the graph of aromatic bonds alone - found in one
  * walk over it, as long as the molecule is large (Tarjan's bridges: a bond is one where no path back reaches above it).
  */
-function aromaticBridges(atoms: number, bonds: readonly SmilesBond[]): Set<number> {
+function aromaticBridges(atomsOf: readonly SmilesAtom[], bonds: readonly SmilesBond[]): Set<number> {
+  const atoms = atomsOf.length;
   const near: { to: number; bond: number }[][] = Array.from({ length: atoms }, () => []);
+  // (its ring may be closed by a single or a double bond written between two of its atoms - c1cc-ccc1, c1=cc=cc=c1 - which is a ring
+  //  bond of it all the same, as the specification's fluorene and biphenylene write theirs)
+  const ringAtom = (i: number) => !!atomsOf[i].aromatic || atomsOf[i].el === "*";
   bonds.forEach((b, k) => {
-    if (b.order !== 4) return;
+    if (b.order !== 4 && !((b.order === 1 || b.order === 2) && !b.coordination && ringAtom(b.a1) && ringAtom(b.a2))) return;
     near[b.a1].push({ to: b.a2, bond: k });
     near[b.a2].push({ to: b.a1, bond: k });
   });
@@ -323,9 +328,9 @@ function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cu
     const neighbours = around[at];
     const count = (needs: number) => new SmilesError("mark-count", `${said.written} has ${neighboursSaid(neighbours.length)}; its mark needs ${needs}`, said.place, at);
     try {
-      // (the class a bare @ or @@ stands for: AL on an allene's middle atom, OH at a metal of six neighbours - the specification's own
-      //  table of octahedral marks writes [Co@] so - else TH)
-      const cls = written.class ?? (runs!.middle(at) ? "AL" : isMetal(atoms[at].el) && neighbours.length === 6 ? "OH" : "TH");
+      // (the class a bare @ or @@ stands for: AL on an allene's middle atom, TB on an atom of five neighbours and OH at a metal of six -
+      //  the specification's own examples write S[As@@](F)(Cl)(Br)N for @TB2 and [Co@] among the octahedral marks - else TH)
+      const cls = written.class ?? (runs!.middle(at) ? "AL" : neighbours.length === 5 ? "TB" : isMetal(atoms[at].el) && neighbours.length === 6 ? "OH" : "TH");
       const turn = written.number === 1 ? "@" : "@@";
       const keep = (n: readonly number[]) => marks.push({ atom: at, class: cls, number: written.number, neighbours: [...n], ...said.place });
       if (cls === "TH") {

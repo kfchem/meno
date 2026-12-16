@@ -46,6 +46,14 @@ type OpenRing = { atom: number; bond: (TextMark & { kind: "bond" }) | null; slot
  * The atoms and bonds `marks` write; throws the first fault in the text - one of how the marks are put together, or else `fault`, the
  * one the text's own walk stopped at (./smilesText), which lies after every mark it gave.
  */
+/**
+ * Whether an unwritten bond between two atoms is aromatic: both written aromatic, in lowercase, or one of them and a `*`, which may be
+ * part of an aromatic ring (OpenSMILES, *The Wildcard Atomic Symbol*) - one that lies in no ring of them is made single by the next pass.
+ */
+function aromaticPair(p: SmilesAtom, q: SmilesAtom): boolean {
+  return (!!p.aromatic && (!!q.aromatic || q.el === "*")) || (!!q.aromatic && p.el === "*");
+}
+
 export function smilesGraph(text: string, marks: readonly TextMark[], fault: SmilesError | null): Graph {
   const g: Graph = { atoms: [], bonds: [], atomPlaces: [], bondPlaces: [], written: [], bracket: [], around: [], first: new Set(), closes: new Set(), unwritten: new Set(), directed: [], marks: new Map() };
   const stack: Branch[] = [];
@@ -77,7 +85,7 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
         g.around[a] = prev >= 0 ? [prev] : [];
         if (m.atom.hs === 1) g.around[a].push(-1);
         if (prev >= 0) {
-          const both = !!(g.atoms[prev].aromatic && m.atom.aromatic);
+          const both = aromaticPair(g.atoms[prev], m.atom);
           const lent = pending && LENT[pending.symbol];
           if (!pending && both) g.unwritten.add(g.bonds.length);
           if (lent) g.bonds.push(lent === "on" ? { a1: prev, a2: a, order: 1, coordination: true } : { a1: a, a2: prev, order: 1, coordination: true });
@@ -124,13 +132,17 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
         const had = joined.get(key(open.atom, prev));
         if (had !== undefined)
           throw new SmilesError("ring-twice", had == null ? `ring ${m.number} joins two atoms that are bonded already` : `rings ${had} and ${m.number} join the same two atoms twice`, place);
-        if (pending && open.bond && pending.symbol !== open.bond.symbol)
+        // (a / or \ at both ends of one ring bond: each is read from the atom it follows, so a / at one end and a \ at the other say
+        //  one direction - the specification's own cyclooctatetraene, C/1=C/C=C\C=C/C=C\1 - and are read; the same mark at both ends
+        //  points the bond two ways - C/1CCCC/1 - and is a conflict, as two marks at one end of a double bond that put its groups on one
+        //  side are. Any other two symbols that differ are refused, as the specification's *Rings* says)
+        const directional = (b: { symbol: string } | null | undefined) => b?.symbol === "/" || b?.symbol === "\\";
+        if (pending && open.bond && directional(pending) && directional(open.bond)) {
+          if (pending.symbol === open.bond.symbol)
+            throw new SmilesError("directions-conflict", `ring ${m.number} has a ${pending.symbol} at both ends, which point it opposite ways: write it at one end only, or ${pending.symbol === "/" ? "\\" : "/"} at the other`, place, prev);
+        } else if (pending && open.bond && pending.symbol !== open.bond.symbol)
           throw new SmilesError("ring-bonds-differ", `ring ${m.number} is opened with ${open.bond.symbol} and closed with ${pending.symbol}`, place);
-        // (a / or \ at both ends of one ring bond: each is read from the atom it follows, so the same mark at both ends points the bond
-        //  two ways - C/1CCCC/1 - and is a conflict, as two marks at one end of a double bond that put its groups on one side are)
-        if (pending && open.bond && (pending.symbol === "/" || pending.symbol === "\\"))
-          throw new SmilesError("directions-conflict", `ring ${m.number} has a ${pending.symbol} at both ends, which point it opposite ways: write it at one end only`, place, prev);
-        const both = !!(g.atoms[open.atom].aromatic && g.atoms[prev].aromatic);
+        const both = aromaticPair(g.atoms[open.atom], g.atoms[prev]);
         const sym = pending ?? open.bond;
         if (!sym && both) g.unwritten.add(g.bonds.length);
         // (a lent bond's symbol read from the atom whose digit carries it to the other: at the closing digit from this atom, at the
