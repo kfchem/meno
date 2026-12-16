@@ -12,7 +12,7 @@
  * of the ring one larger with two atoms drawn together into one, and eased
  * until its bonds are even again.
  */
-import { cross, dir, rad, sub, type Point } from "./geometry";
+import { cross, dir, rad, sub, TIE, type Point } from "./geometry";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import * as ownMath from "../ownMath";
 
@@ -84,7 +84,9 @@ export function macrocycleKeeping(n: number, fixed: readonly RingDouble[], count
         tried = contractAt(pts, drop);
         contracted.set(key, tried);
       }
-      if (tried.strain < bestStrain && keepsDoubles(tried.ring, fixed)) {
+      // (eased alike - two places mirror images of each other on the ring - the first is kept, as in exact arithmetic: one eased
+      // a last bit less does not win)
+      if (tried.strain < bestStrain - TIE && keepsDoubles(tried.ring, fixed)) {
         bestStrain = tried.strain;
         best = tried.ring;
       }
@@ -455,7 +457,8 @@ function contract(base: Point[]): Point[] {
   let bestStrain = Infinity;
   for (let drop = 0; drop < base.length; drop++) {
     const { ring, strain } = contractAt(base, drop);
-    if (strain < bestStrain) {
+    // (the first of those eased alike kept, as above)
+    if (strain < bestStrain - TIE) {
       bestStrain = strain;
       best = ring;
     }
