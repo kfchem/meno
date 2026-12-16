@@ -4,18 +4,26 @@
  * selected - the one right-clicked Before, each other After - and kept on the
  * page, not on an arrow. A map is the same as an arrow's (chem/atomMap
  * `ArrowAtomMap`: Before its reactant side, After its product side); what it
- * shows goes on the drawing as an arrow's does, and on its structures'
- * molecules in 3D too: there, every atom's number, its hydrogens' with it.
+ * shows goes on the drawing and on its structures' molecules in 3D as an
+ * arrow's does: in 3D, every atom's number, its hydrogens' with it - here
+ * worked out for both (`numbers3d`).
  */
 import type { Molecule } from "../../../../lib/chem/molecule";
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { numberedLike } from "../../../../lib/chem/referenceNumbering";
-import type { ArrowAtomMap, Model, Molecule3D } from "../store/types";
+import type { Arrow, ArrowAtomMap, Model, Molecule3D } from "../store/types";
 import { linkOf } from "../utils/drawnLink";
 import { beforeNumbers, mapShows, mapStanding } from "./atomMap";
 
 /** A map kept between two structures on the page, numbered as it was made. */
 export type StructureMap = { id: number; map: ArrowAtomMap };
+
+/**
+ * Any map on the page as what it shows is written from it: an arrow's, with
+ * that arrow's kind and heads - a map of an arrow come to mean no reaction
+ * shows nothing (chem/atomMap `mapStanding`) - or one between structures.
+ */
+export type PageMap = { map: ArrowAtomMap } & Partial<Pick<Arrow, "kind" | "heads">>;
 
 /**
  * Each atom's number on a ready map's sides in 3D: Before's heavy atoms one
@@ -85,24 +93,26 @@ function framesNumbered(m: Molecule3D, side: ArrowAtomMap["reactant"], start: nu
 }
 
 /**
- * What the page's maps put on its molecules in 3D: each atom's number, by
- * molecule id (0 for none), on the molecules of ready maps shown - frame by
- * frame (`framesNumbered`), the first frame's and the rest's apart - and the
- * molecules of any map, shown or not, to be cleared of numbers it put there.
+ * What maps put on the page's molecules in 3D - an arrow's and those
+ * between structures alike (`PageMap`): each atom's number, by molecule id
+ * (0 for none), on the molecules of ready maps shown - frame by frame
+ * (`framesNumbered`), the first frame's and the rest's apart, a later map
+ * over an earlier on a molecule both number - and the molecules of any map,
+ * shown or not, to be cleared of numbers it put there.
  */
 export function numbers3d(
-  maps: readonly StructureMap[],
+  maps: readonly PageMap[],
   molecules3d: readonly Molecule3D[],
   model: Model,
 ): { numbers: Map<number, { first: number[]; rest: (number[] | null)[]; from: number }>; touched: Set<number> } {
   const numbers = new Map<number, { first: number[]; rest: (number[] | null)[]; from: number }>();
   const touched = new Set<number>();
-  for (const [k, { map }] of maps.entries()) {
+  for (const [k, { map, kind, heads }] of maps.entries()) {
     const sides = [
       { side: map.reactant, key: "before" as const },
       { side: map.product, key: "after" as const },
     ];
-    const ready = map.shown && mapShows(mapStanding({ atomMap: map }, model));
+    const ready = map.shown && mapShows(mapStanding({ atomMap: map, kind, heads }, model));
     const n = ready ? sideNumbers(map) : null;
     for (const { side, key } of sides) {
       // (a map of a drawing changed since: its numbers taken off its molecules, whatever their tie to it now)
