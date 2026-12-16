@@ -48,7 +48,7 @@ import { dragWords, onSelected } from "./components/wordsDrag";
 import { dragBox, inBox } from "./components/boxDrag";
 import { figureAt, figuresHad, type Box } from "../../../lib/pdf/figures";
 import { linkAt, linksOf, type PdfLink } from "../../../lib/pdf/reader";
-import { followLink, followsLink, goBack, isBackKey, linkHint, readerOf } from "./components/pdfColumnReader";
+import { goBack, isBackKey, linkHint, readerOf } from "./components/pdfColumnReader";
 import { DOUBLE_CLICK_MS } from "./constants";
 import { atomAtSpot } from "./utils/figures";
 
@@ -863,7 +863,7 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       //  through in idle time from the first move over it)
       if (q.on && sha) indexOnce(sha, reader.sizes.length, pdf?.name);
       lensOver(e, sha, !!structure);
-      // (over a link, what ⌘- or Ctrl-click does - the system's hand only with the key held; over words, the text cursor)
+      // (over a link, what its right-click menu does - the pointer as over the words there, never the hand; over words, the text cursor)
       hovered = e;
       pointerOver(e);
     };
@@ -872,18 +872,18 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       const q = inPdf(e);
       store.getState().setPdfLens(q.on && sha && !onStructure ? lensAt(sha, q.page, q.x, q.y, e.altKey) : null);
     };
-    // (the cursor and the hint where the pointer is: again as ⌘ or Ctrl is pressed or let go)
+    // (the cursor and the hint where the pointer is)
     let hovered: PointerEvent | null = null;
-    const pointerOver = (e: { clientX: number; clientY: number; metaKey: boolean; ctrlKey: boolean }) => {
+    const pointerOver = (e: { clientX: number; clientY: number }) => {
       const q = inPdf(e);
       const link = linkUnder(e);
       const t = q?.on ? lettersOf(q.page) : null;
       const onStructure = !!q?.on && !!store.getState().pdfStructureLit;
-      el.style.cursor = link && followsLink(e) ? "pointer" : onStructure ? "grab" : q && t && (letterNear(t, q.x, q.y) ?? letterInBand(t, q.x, q.y)) != null ? "text" : "";
+      el.style.cursor = onStructure ? "grab" : q && t && (letterNear(t, q.x, q.y) ?? letterInBand(t, q.x, q.y)) != null ? "text" : "";
       el.title = link ? linkHint(link) : "";
     };
+    // (the card where the pointer is, again as ⌥ is pressed or let go)
     const onModifier = (e: KeyboardEvent) => {
-      if (over && hovered && (e.key === "Meta" || e.key === "Control")) pointerOver({ clientX: hovered.clientX, clientY: hovered.clientY, metaKey: e.metaKey, ctrlKey: e.ctrlKey });
       if (over && hovered && e.key === "Alt") {
         const st = store.getState();
         lensOver({ clientX: hovered.clientX, clientY: hovered.clientY, altKey: e.altKey }, st.pdfs.find((x) => x.id === id)?.sha256, !!st.pdfStructureLit);
@@ -1026,9 +1026,10 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
         if (b && (b.box[2] - b.box[0] < MIN_BOX_PT || b.box[3] - b.box[1] < MIN_BOX_PT)) store.getState().setPdfBox(null);
         return;
       }
-      // (let go where it was pressed, in a figure - its figures come since, if they had not - its box; on a link, the link followed)
+      // (let go where it was pressed, in a figure - its figures come since, if they had not - its box: on a link too, which only its
+      //  right-click menu follows)
       const sha = shaOf();
-      const fig = boxed && !(followsLink(e) && linkUnder(e)) ? (boxed.fig ?? (sha ? figureAt(figuresHad(sha, boxed.page) ?? [], boxed.x, boxed.y) : null)) : null;
+      const fig = boxed ? (boxed.fig ?? (sha ? figureAt(figuresHad(sha, boxed.page) ?? [], boxed.x, boxed.y) : null)) : null;
       if (boxed && fig) {
         store.getState().setPdfBox({ id, page: boxed.page, box: fig });
         return;
@@ -1039,13 +1040,10 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       }
       if (e.button !== 0 || !press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_PX) return;
       press = null;
-      // a click: nothing selected - and with ⌘ (Ctrl) on a link, the link followed
-      const link = followsLink(e) ? linkUnder(e) : null;
-      const now = store.getState().pdfs.find((x) => x.id === id);
+      // a click: nothing selected - on a link too, with a key or without one
       if (drawn?.unit === "letter" && !drawn.moved) store.getState().setPdfSel(null);
-      if (link && now) followLink(store, now, link);
     };
-    // (a right-click: the PDF's menu, its words' Copy in it)
+    // (a right-click: the PDF's menu, its words' Copy in it - and on a link, the one way to follow it, first)
     const onMenu = (e: MouseEvent) => {
       e.preventDefault();
       // (on a structure of a figure not picked: it picked, for the menu's Put on the page and Copy)
@@ -1054,7 +1052,8 @@ function PdfBody({ pdf }: { pdf: PdfItem }) {
       const st = store.getState();
       const already = st.pdfStructures?.id === id && st.pdfStructures.picks.some((k) => k.page === under?.pick.page && k.key === under?.pick.key);
       if (under && !already && "model" in under.s.read) st.setPdfStructures({ id, picks: [under.pick] });
-      store.getState().askPdfMenu({ id, clientX: e.clientX, clientY: e.clientY });
+      const link = linkUnder(e);
+      store.getState().askPdfMenu({ id, clientX: e.clientX, clientY: e.clientY, ...(link ? { link } : {}) });
     };
     // (the webview's own Back, on the mouse's back button, is not Meno's)
     const onMouseUp = (e: MouseEvent) => {

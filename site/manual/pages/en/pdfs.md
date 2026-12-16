@@ -21,6 +21,7 @@ Double-click a PDF, or choose *Read* on its right-click menu. It opens in a colu
 
 - Turn the wheel to scroll; pinch, or hold ⌘ (Ctrl on Windows) and turn the wheel, to zoom. On a touch screen, drag with one finger to scroll and pinch with two to zoom. ← and → go a page at a time.
 - Click the page number to go to a page; double-click it to fit the pages to the column's width.
+- A link in a PDF opens only from its right-click menu, in the column and on the page alike: right-click the link and choose *Open link* for a web or mail address, or *Go to page 3* (with its own page number) for a place in the PDF. A click on a link does what a click elsewhere on the PDF does. To come back from a place gone to, press ⌘[ (Alt+← on Windows) or the mouse's back button.
 - *Fill the workspace* (⇧⌘F, or Ctrl+Shift+F) gives the column the whole window; *Back beside the canvas* puts it back.
 - On a touch screen, a finger drags the pages up and down.
 - *Hide texts* closes the column, and the PDF stays on the page. *Show texts*, on the right-click menu of empty space, opens it again.

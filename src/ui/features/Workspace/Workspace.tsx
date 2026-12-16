@@ -200,7 +200,7 @@ import type { Motion } from "./render/renderScene";
 import { savePictureFile } from "./render/savePicture";
 import TextSheets2D from "./components/TextSheets2D";
 import PdfColumn from "./components/PdfColumn";
-import { goBack, isBackKey, readerOf } from "./components/pdfColumnReader";
+import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
 import { setCanvasPlace } from "./components/wordsDrag";
@@ -1077,6 +1077,8 @@ function WorkspaceContent({
       selection: "none",
       // (a molecule in 3D's, asked by its mark: its own menu, it selected - utils/menuOn3d)
       ...(menuAsk.kind === "molecule3d" ? wholeOn3d(store, menuAsk.id) : {}),
+      // (a PDF's, right-clicked on a link in the column: the link, for its row)
+      ...(menuAsk.link ? { link: menuAsk.link } : {}),
       at: pasteTarget(),
       x: menuAsk.clientX - box.left,
       y: menuAsk.clientY - box.top,
@@ -1799,10 +1801,13 @@ function WorkspaceContent({
       onThing("picture", hoveredPicture, selPictures.has(hoveredPicture));
       return;
     }
-    // likewise a PDF, unless it is selected with more (docs/PDF.md)
+    // likewise a PDF, unless it is selected with more (docs/PDF.md) - on a link in it, the link too, which its menu alone follows
     const { hoveredPdf, pdfs, selPdfs } = store.getState();
-    if (!kind && hoveredPdf != null && pdfs.some((p) => p.id === hoveredPdf)) {
-      onThing("pdf", hoveredPdf, selPdfs.has(hoveredPdf));
+    const pdf = !kind && hoveredPdf != null ? pdfs.find((p) => p.id === hoveredPdf) : undefined;
+    if (pdf) {
+      const q = clientToWorld(e.clientX, e.clientY);
+      const link = q ? linkOnPdf(pdf, q) : null;
+      onThing("pdf", pdf.id, selPdfs.has(pdf.id), link ? { link } : {});
       return;
     }
     // likewise a slide's edge or number, unless it is selected with more (docs/PRESENTING.md)
@@ -2983,7 +2988,11 @@ function WorkspaceContent({
             const p = menu.kind === "pdf" ? store.getState().pdfs.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;
             const st = store.getState();
+            // (right-clicked on a link: followed from here alone - opened, or its place gone to, remembered for Back)
+            const link = menu.link;
+            const row = link ? linkRow(link) : null;
             return {
+              ...(link && row ? { link: { ...row, run: () => followLink(store, store.getState().pdfs.find((x) => x.id === p.id) ?? p, link) } } : {}),
               spread: !!p.spread,
               icon: !!p.icon,
               onSpread: () => st.spreadPdfs(ofKind(menu, st.selPdfs, p.id), !p.spread),

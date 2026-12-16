@@ -18,6 +18,7 @@ import type { LabelSide } from "../../../lib/layout/names";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
 import { copying, writeClipboard } from "../../../lib/clipboard";
 import type { ChipCopy, CopyLine } from "./store/types";
+import type { PdfLink } from "../../../lib/pdf/reader";
 import { MENU_MARGIN, MENU_OFF } from "./menuAt";
 import { useMenuAt, type MenuAnchor } from "./useMenuAt";
 import { useIdentitiesAnswered } from "./chem/identityOff";
@@ -45,6 +46,8 @@ export type MenuTarget = {
   copy?: ChipCopy;
   /** A step's: what its card says that its menu copies, each an item of its own. */
   lines?: CopyLine[];
+  /** A PDF right-clicked on a link in it, on the page or in the column: the link, which its menu alone follows. */
+  link?: PdfLink;
   /** A molecule in 3D's atom under the pointer as it was right-clicked, by index: which of its ligands the menu is about. */
   atom?: number;
   /** A molecule in 3D's bond under the pointer as it was right-clicked, by index (no atom under it). */
@@ -106,7 +109,7 @@ export type MenuClipboard = {
  */
 // (`choice`: a set of choices of which one is on, the row it is - MenuChoice - its `run` unused; `more`, what its open row holds
 //  after the choices)
-type Item = { name: string; keys: string; run: () => void; note?: string; divider?: boolean; checked?: boolean; icon?: ReactNode; del?: boolean; disabled?: boolean; press?: (e: React.PointerEvent) => void; compact?: boolean; keep?: boolean; after?: ReactNode; choice?: ChoiceSet; more?: (shut: () => void) => ReactNode };
+type Item = { name: string; keys: string; run: () => void; note?: string; tip?: string; divider?: boolean; checked?: boolean; icon?: ReactNode; del?: boolean; disabled?: boolean; press?: (e: React.PointerEvent) => void; compact?: boolean; keep?: boolean; after?: ReactNode; choice?: ChoiceSet; more?: (shut: () => void) => ReactNode };
 
 /** A set of choices as a menu's item: one row, named as the set is. */
 const choiceItem = (set: ChoiceSet, extra?: Partial<Item>): Item => ({ name: set.name, keys: "", run: () => {}, keep: true, choice: set, ...extra });
@@ -438,6 +441,8 @@ export default function PartMenu({
   };
   /** What a PDF right-clicked can do: read in the column, its pages turned, spread or gathered, made an icon or full size (docs/PDF.md). */
   pdf?: {
+    /** Right-clicked on a link: the link followed - *Open link*, its address the row's tip, or *Go to page 3* - the one way to follow it. */
+    link?: { name: string; tip?: string; run: () => void };
     spread: boolean;
     icon: boolean;
     onSpread: () => void;
@@ -1131,6 +1136,8 @@ export default function PartMenu({
               ]
             : []),
           del("Delete PDF"),
+          // (right-clicked on a link: it followed - a click never follows one - first)
+          ...group(pdf?.link ? [{ name: pdf.link.name, keys: "", run: pdf.link.run, ...(pdf.link.tip ? { tip: pdf.link.tip } : {}) }] : []),
           // (what is picked on it - words selected, structures picked, a box drawn: one of them at a time - copied or put on the
           //  page, each named for what it takes; the key's hint only where the key does it - words copied, as nothing else is
           //  selected then)
@@ -1654,6 +1661,8 @@ export default function PartMenu({
                 }
                 // (one that says how something stands, not done: shown, not taken)
                 disabled={item.disabled}
+                // (where it goes, as the pointer rests on it: a link's address - IconTips)
+                data-tip={item.tip}
                 className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none disabled:text-gh-gray disabled:hover:bg-transparent"
               >
                 <span>{item.name}</span>
