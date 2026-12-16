@@ -1331,8 +1331,10 @@ the person, and its access list - kept from inheriting any entry -
 refusing all access to anyone logged on across a network (`NETWORK`,
 `S-1-5-2`) and giving it to the person, to no one else
 (`O:<sid>D:P(D;;FA;;;NU)(A;;FA;;;<sid>)`). The pipe refuses remote
-clients besides (`PIPE_REJECT_REMOTE_CLIENTS`), and is read and written
-as bytes. Asking where it is makes nothing.
+clients (`PIPE_REJECT_REMOTE_CLIENTS`): that is what refuses an open
+across the network, even through the computer's own share, which the
+access list's network entry does not refuse (measured in CI). It is
+read and written as bytes. Asking where it is makes nothing.
 
 **One Meno at a time.** In the folder, `lock` and `socket`. Before it
 listens, Meno takes the lock on `lock`, without waiting; the system lets
@@ -1577,8 +1579,8 @@ with Windows' own descriptor read otherwise; the pipe there only while a
 code waits or a pair is; in CI, a user made for the test refused each
 way of opening it and making an instance of it, while it opens a pipe
 made with Windows' own descriptor; in CI, an open across the network
-refused, as it is by the access list alone and by refusing remote
-clients alone, while a pipe with neither opens; a second Meno finding
+refused, as it is by refusing remote clients alone, while Meno's access
+list alone and a pipe with neither open; a second Meno finding
 the pipe there making nothing, the first's still joined, and taking it
 once the first ends; listening begun again while a program is connected
 not taken for another Meno; a program the system says is another user's

@@ -3970,11 +3970,12 @@ mod tests {
             let meno = opened(&across(&name), GENERIC_READ | GENERIC_WRITE);
             assert!(meno.is_err(), "{meno:?}");
             assert_eq!(e.connections(), 0);
-            // (each rule alone refuses it - the access list, refusing anyone logged on across a network; the pipe,
-            // refusing remote clients - and with neither it opens: so the refusals are theirs, not the network's)
-            let list = opened(&across(&by_list), GENERIC_READ);
+            // (the refusal is the pipe's own, refusing remote clients: alone it refuses; Meno's access list without it
+            // opens - an open through this computer's own share is not refused by the list's network entry, as
+            // measured on CI's Windows - and with neither it opens)
             let flag = opened(&across(&by_pipe), GENERIC_READ);
-            assert!(list.is_err() && flag.is_err(), "{list:?} {flag:?}");
+            assert!(flag.is_err(), "{flag:?}");
+            assert_eq!(opened(&across(&by_list), GENERIC_READ), Ok(()));
             assert_eq!(opened(&across(&neither), GENERIC_READ), Ok(()));
         }
 
