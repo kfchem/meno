@@ -33,7 +33,9 @@ Click the field at the foot of the card and type your question.
 
 ## What an answer may change {#changes}
 
-Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step, and set a step's options. Nothing is put outside the frame.
+Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step or take a wire away, move or delete steps and sets, put down a procedure you saved, and set a step's options. Nothing is put outside the frame.
+
+A procedure it puts down is one you saved with *Save as procedure…*, by its name, put down wired as from *Calculations*. A setting a step leaves to you - a *Filter*'s *Conditions*, a program's keywords, atoms picked, a switch - is left at its default, and its line in the column, opened, says *Left for you to set*. It deletes no step that is running and no set that holds its own molecules: those are yours to delete.
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
@@ -60,6 +62,16 @@ In the column, the fold under the field counts the requests sent, and lists each
 A conversation talks through a plugin added in Settings, *Plugins* ([Plugins](plugins)). Settings, *Conversations*, shows which plugin does it - *Talking with a model, in a conversation* - and the options it has ([Settings](settings#conversations)).
 
 Where that plugin's service needs a key, type it under *Its key*, in that part of Settings, and choose *Keep*. It is kept in the system's keychain, never shown again, and never written to Meno's log: the field says only *Kept* or *None kept*. *Forget* takes it away.
+
+## A session outside Meno {#outside}
+
+Where the plugin *Sessions outside Meno* is added, a chat of another program on this computer can work in a conversation in place of a model. Settings, *Conversations*, has *Copy the command*: paste it once into that program's own settings ([Settings](settings#conversations)).
+
+- In the column, under *Sees the whole page*, choose *Join a session*. A code shows, with *Copy* and *Cancel*: give it to the chat you want there. It works once, for 5 minutes. While it waits, the conversation's tab says *Waiting for a session*.
+- Once the chat has joined, the tab says *Joined to* and the program's name, by the computer icon - the one sign of it on the page. The field at the foot of the card, and the column's, go while it is joined: you talk with that chat in its own program. What it does inside the frame is shown on the card, and what it changes waits for *Keep* or *Discard*.
+- The column shows the program, the folder it was started in, since when and the code, with *End*. *End* ends it at once, and the fields come back; what it changed still waits for *Keep* or *Discard*. Settings, *Conversations*, lists each session joined now, each with *End*.
+
+What a session reads there it may send on: Meno cannot see where.
 
 ## Clearing and deleting {#clearing}
 

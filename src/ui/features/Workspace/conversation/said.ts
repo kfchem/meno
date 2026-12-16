@@ -62,6 +62,9 @@ const NOUN: Record<string, readonly [string, string]> = {
   relation: ["arrow", "arrows"],
   plus: ['"+"', '"+" signs'],
   caption: ["set of words", "sets of words"],
+  step: ["step", "steps"],
+  set: ["set", "sets"],
+  wire: ["wire", "wires"],
 };
 
 /** Names counted by kind, in words, joined as a sentence: "2 atoms and an arrow". None where it names none it counts. */
@@ -103,6 +106,7 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
   "put text": (a) => `Put down a text${textOf(a, "name") ? `, ${textOf(a, "name")}` : ""}`,
   "put step": (a) => `Added a step${textOf(a, "kind") ? `: ${textOf(a, "kind")}` : ""}`,
   "put wire": () => "Wired a set to a step",
+  "put procedure": (a) => `Put down a procedure${textOf(a, "name") ? `: ${textOf(a, "name")}` : ""}`,
   "put arrow between atoms": () => "Drew an arrow between atoms",
   "put electron arrow": (a) => (a.head === "fishhook" ? "Drew an electron arrow, a fishhook" : "Drew an electron arrow"),
   "put words": (a) => (textOf(a, "text") ? `Wrote words: ${textOf(a, "text")}` : "Wrote words"),
@@ -199,11 +203,15 @@ function goneCounted(xs: readonly unknown[]): string {
     words: ["words", "words"],
     "an arrow to an atom outside the frame went with it": ["an arrow to an atom outside the frame", "arrows to atoms outside the frame"],
     "words outside the frame went with it": ["words outside the frame", "words outside the frame"],
+    set: ["a set", "sets"],
+    wire: ["a wire", "wires"],
   };
   const byWhat = new Map<string, number>();
   for (const x of xs) {
     const o = x && typeof x === "object" ? (x as { kind?: unknown; number?: unknown }) : null;
-    const what = typeof x === "string" ? x : o?.number ? "number" : typeof o?.kind === "string" ? o.kind : "words";
+    // (a workflow's set or wire, by its name: by its kind)
+    const named = typeof x === "string" ? /^(set|wire):\d+$/.exec(x) : null;
+    const what = named ? named[1] : typeof x === "string" ? x : o?.number ? "number" : typeof o?.kind === "string" ? o.kind : "words";
     if (NOUNS[what]) byWhat.set(what, (byWhat.get(what) ?? 0) + 1);
   }
   return [...byWhat].map(([what, n]) => (n === 1 || NOUNS[what][0] === NOUNS[what][1] ? NOUNS[what][0] : `${n} ${NOUNS[what][1]}`)).join(", ");
@@ -262,6 +270,11 @@ function fieldSaid(key: string, v: unknown): string | null {
     case "hydrogens":
     case "labels":
       return readsSaid(key, v);
+    case "leftToPerson": {
+      // (what of a procedure's steps it put down is the person's to set: each option's label, and the step's kind where it is said)
+      const labels = Array.isArray(v) ? v.flatMap((x) => ((x as { options?: unknown } | null)?.options as unknown[] | undefined) ?? []).map(String) : [];
+      return labels.length ? `Left for you to set: ${[...new Set(labels)].join(", ")}` : null;
+    }
     case "options": {
       const parts = Object.entries(v as Record<string, unknown>).filter(([, x]) => x != null && typeof x !== "object").map(([k, x]) => `${k} ${String(x)}`);
       return parts.length ? `Options: ${parts.join(", ")}` : null;

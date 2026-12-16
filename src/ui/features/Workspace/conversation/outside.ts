@@ -610,18 +610,11 @@ export function joinedLine(s: Extract<Outside, { kind: "joined" }>): string {
   return [cut(s.client) || "A session", ...(folder ? [folder] : []), `since ${clockOf(s.at)}`, s.code].join(" · ");
 }
 
-/** What the ask field says while a session outside Meno is joined to its conversation: nothing typed there is asked. */
-export const JOINED_HERE = "A session outside Meno is joined here";
+/** How present a conversation's ask field is, the card's and the column's: away while a session outside Meno is joined there - nothing typed in it is asked then, and its tab says it is joined - there otherwise, a code waiting too. */
+export const askFieldShown = (s: Outside | undefined): 0 | 1 => (s?.kind === "joined" ? 0 : 1);
 
 /** What the scope gives a session, as the row and Settings say it under the joined line. */
 export const SCOPE_LINE = { frame: "Works inside this frame.", page: "Works over the whole page." } as const;
-
-/** The words of a card's mark while it waits or is joined: none otherwise. */
-export function outsideTip(s: Outside): readonly string[] {
-  if (s.kind === "waiting") return ["Waiting for a session to join"];
-  if (s.kind === "joined") return [joinedLine(s), SCOPE_LINE[s.scope]];
-  return [];
-}
 
 /** Every pair this window holds, for Settings: where - the tab's id - which conversation, and its state. */
 export function pairsNow(tabs: Record<string, Record<number, Outside>>): { tab: string; conversation: number; s: Extract<Outside, { kind: "joined" }> }[] {

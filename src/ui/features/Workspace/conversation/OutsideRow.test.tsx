@@ -12,7 +12,7 @@ import ConversationBody from "./ConversationBody";
 import { OutsideRows } from "../../SettingsPanel/ConversationSettings";
 import { scriptedBackend } from "./scriptedBackend";
 import { NO_CONNECTION } from "./turn";
-import { GIVES, JOINED_HERE, LAST_SAID, registerOutside, setOutsideBackend, useOutside, type Outside } from "./outside";
+import { GIVES, LAST_SAID, registerOutside, setOutsideBackend, useOutside, type Outside } from "./outside";
 import { setTabsListed } from "../../../../lib/doc/savers";
 import type { Conversation } from "./types";
 
@@ -98,16 +98,22 @@ describe("the row", () => {
 });
 
 describe("the column while joined", () => {
-  it("has its field off, saying why; the log counts the session's calls", async () => {
+  it("has no message field - its tab on the page says it is joined - and the log counts the session's calls", async () => {
     const sent = [
       { at: 1, to: "a session outside Meno, on this computer", things: [], chars: 3 },
       { at: 2, to: "a session outside Meno, on this computer", things: [], chars: 3 },
     ];
     const h = await html(joined(), (x) => <ConversationBody conversation={x} />, { conversation: c({ sent }) });
-    expect(h).toMatch(new RegExp(`<textarea[^>]*disabled=""[^>]*placeholder="${JOINED_HERE}"`));
+    expect(h).not.toContain("<textarea");
+    expect(h).not.toContain(">Send</button>");
+    expect(h).not.toMatch(/joined here/i);
     expect(h).toContain("2 calls from a session outside Meno");
-    const free = await html(null, (x) => <ConversationBody conversation={x} />);
-    expect(free).not.toContain(JOINED_HERE);
+    // (with none joined - a code waiting too - the field and Send, as ever)
+    for (const s of [null, { kind: "waiting", code: "K7Q2-M9XD", until: 0, scope: "frame" } as Outside]) {
+      const free = await html(s, (x) => <ConversationBody conversation={x} />);
+      expect(free).toMatch(/<textarea[^>]*aria-label="Message"/);
+      expect(free).toContain(">Send</button>");
+    }
   });
 
   it("says no model plugin is added only where no code waits and no session is joined", async () => {

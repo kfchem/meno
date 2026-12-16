@@ -399,3 +399,36 @@ describe("a bond dragged, as the drawing lays it out", () => {
     for (const x of st().model.atoms) expect({ x: x.x, y: x.y }).toEqual(was.get(x.id));
   });
 });
+
+describe("a ring's bond dragged straight out of its ring", () => {
+  /** The ring's top bond, across - nothing else on its two atoms, the ring below it - and a pull up seven tenths of a bond length on the page, and a hair across. */
+  const pull = (w: Awaited<ReturnType<typeof page>>) => ({ id: w.bondOf(w.ring[1], w.ring[2]), dx: 3, dy: -Math.round(0.7 * L * ZOOM) });
+
+  it("put one bond length out, the bond as it was - one undo step", async () => {
+    const w = await page();
+    const { id, dx, dy } = pull(w);
+    const before = w.st().model;
+    const depth = w.doc.history().undoDepth;
+    await w.press(id);
+    await w.move(MOV_PX + 1, 0);
+    await w.move(dx, dy);
+    await w.release(id, dx, dy);
+    movedBy(before, w.st().model, id, { x: 0, y: L });
+    expect(w.doc.history().undoDepth).toBe(depth + 1);
+    w.doc.undo();
+    expect(places(w.st().model)).toEqual(places(before));
+  });
+
+  it("held still a while: freed by the same pause as any bond, to where the pointer is", async () => {
+    const w = await page();
+    const { id, dx, dy } = pull(w);
+    const before = w.st().model;
+    await w.press(id);
+    await w.move(dx, dy);
+    await w.wait(FREE_MS + 10);
+    expect(w.st().moveDrag.mode).toBe("free");
+    await w.move(dx + 1, dy - 2);
+    await w.release(id, dx + 1, dy - 2);
+    movedBy(before, w.st().model, id, pageWay(dx + 1, dy - 2));
+  });
+});

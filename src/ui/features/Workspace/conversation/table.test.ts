@@ -18,6 +18,8 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { planArrow, planPlus, planStep, planStructure, planText } from "./change";
 import { planWords } from "./marks";
+import { planProcedure } from "./procedure";
+import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { planRewrite } from "./rewrite";
 import { setConnectionMaker } from "./connections";
 import { setPrograms } from "./programs";
@@ -122,10 +124,32 @@ type Case = {
   named?: true;
   /** Made on a page with a picture in the frame and one outside (conversation/testPrograms `figurePictures`). */
   figured?: true;
+  /** What the person did on the page first: a wire drawn, a procedure saved. */
+  setup?: (p: Page) => void;
 };
 
-/** A case's page: with its marks where it is made on them. */
-const pageFor = (k: Case, rights?: { read: boolean; propose: boolean }) => page(rights, !!k.marked, !!k.figured);
+/** A case's page: with its marks where it is made on them, and what the person did on it first. */
+const pageFor = (k: Case, rights?: { read: boolean; propose: boolean }) => {
+  const p = page(rights, !!k.marked, !!k.figured);
+  k.setup?.(p);
+  return p;
+};
+
+/** The person's wires, each from a set to a step: one in the frame, one outside it. */
+const wired = (p: Page) => {
+  const s = p.store.getState();
+  s.connect({ set: p.ids.setIn }, p.ids.stepIn);
+  s.connect({ set: p.ids.setOut }, p.ids.stepOut);
+};
+const wireFrom = (p: Page, set: number) => `wire:${p.doc.getState().wires!.find((w) => w.from.set === set)!.id}`;
+
+/** A procedure the person saved: an empty set into Meno's filter, its conditions theirs, its match set to any. */
+const SCREEN = {
+  sets: [{ id: 1, x0: 0, y0: -4, x1: 4, y1: 0 }],
+  steps: [{ id: 2, kind: "filter", x: 6, y: 0, by: "meno", options: { conditions: "energy < 5", match: "any" } }],
+  wires: [{ id: 3, from: { set: 1 }, to: { step: 2, port: "in" } }],
+};
+const saved = () => useAppSettings.setState({ procedures: [{ id: "p-screen", name: "Screen", saved: 0, flow: SCREEN }] });
 
 /** What lies on a page, as the page measures it: what a conversation's 3D structure and figure read keep clear of, as the person's do. */
 const boxesOf = (s: EditorState) => () => pageBoxes(s, styleOf(s.docStyle));
@@ -185,6 +209,16 @@ const CASES: readonly Case[] = [
     args: (p) => put("wire", { from: `set:${p.ids.setIn}`, to: `step:${p.ids.stepIn}` }),
     outside: (p) => put("wire", { from: `set:${p.ids.setOut}`, to: `step:${p.ids.stepIn}` }),
     person: (s, p) => void s.connect({ set: p.ids.setIn }, p.ids.stepIn),
+  },
+  {
+    entry: "put procedure",
+    setup: saved,
+    args: () => put("procedure", { name: "Screen" }),
+    // (Quick Add's, put down where the conversation's goes: its parts as they go down, the person's conditions not among them)
+    person: (s, p) => {
+      const plan = planned(planProcedure(p.doc.getState(), p.scope(), { name: "Screen" }));
+      s.placeProcedure(plan.parts, plan.at.x, plan.at.y);
+    },
   },
   {
     entry: "put arrow between atoms",
@@ -264,6 +298,26 @@ const CASES: readonly Case[] = [
     },
     touches: [3],
   },
+  // (a workflow's, as each one's own menu deletes it)
+  {
+    entry: "change delete",
+    args: (p) => ({ command: "delete", ids: [`step:${p.ids.stepIn}`] }),
+    outside: (p) => ({ command: "delete", ids: [`step:${p.ids.stepOut}`] }),
+    person: (s, p) => s.removeStep(p.ids.stepIn),
+  },
+  {
+    entry: "change delete",
+    args: (p) => ({ command: "delete", ids: [`set:${p.ids.setIn}`] }),
+    outside: (p) => ({ command: "delete", ids: [`set:${p.ids.setOut}`] }),
+    person: (s, p) => s.removeSet(p.ids.setIn),
+  },
+  {
+    entry: "change delete",
+    setup: wired,
+    args: (p) => ({ command: "delete", ids: [wireFrom(p, p.ids.setIn)] }),
+    outside: (p) => ({ command: "delete", ids: [wireFrom(p, p.ids.setOut)] }),
+    person: (s, p) => s.removeWire(Number(wireFrom(p, p.ids.setIn).slice(5))),
+  },
   {
     entry: "change move",
     args: () => ({ command: "move", ids: ["structure:11"], by: { x: 4, y: -2 } }),
@@ -275,6 +329,29 @@ const CASES: readonly Case[] = [
       s.settleMove("drag", new Set(PYRIDINE));
     },
     touches: PYRIDINE,
+  },
+  // (a step's card and a set's tab, dragged and let go: the frames settled as the release settles them)
+  {
+    entry: "change move",
+    setup: wired,
+    args: (p) => ({ command: "move", ids: [`step:${p.ids.stepIn}`], by: { x: 4, y: -2 } }),
+    outside: (p) => ({ command: "move", ids: [`step:${p.ids.stepOut}`], by: { x: 4, y: -2 } }),
+    person: (s, p) => {
+      const down = p.doc.getState();
+      const t = down.steps!.find((x) => x.id === p.ids.stepIn)!;
+      s.moveStep(t.id, t.x + 4, t.y - 2, "drag");
+      s.settleFrames(down);
+    },
+  },
+  {
+    entry: "change move",
+    args: (p) => ({ command: "move", ids: [`set:${p.ids.setIn}`], by: { x: -4, y: -2 } }),
+    outside: (p) => ({ command: "move", ids: [`set:${p.ids.setOut}`], by: { x: -4, y: -2 } }),
+    person: (s, p) => {
+      const down = p.doc.getState();
+      s.moveSet(p.ids.setIn, -4, -2, "drag");
+      s.settleFrames(down);
+    },
   },
   {
     entry: "change turn",
@@ -345,6 +422,7 @@ afterEach(() => {
   setConnectionMaker(() => null);
   setPrograms(null);
   vi.unstubAllGlobals();
+  useAppSettings.setState({ procedures: [] });
 });
 
 describe("the one table of commands, swept", () => {
@@ -362,7 +440,7 @@ describe("the one table of commands, swept", () => {
     // (`put` and `change` given as one tool each, what it puts or how it changes one of its commands')
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
-    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"] } } });
+    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"] } } });
     expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "number"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
@@ -462,8 +540,8 @@ describe("the one table of commands, swept", () => {
     setConnectionMaker(() => scriptedModel([{ text: "", calls }, { text: "." }]));
     await p.store.getState().sendToConversation(p.id, "Go.");
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([
-      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure": {"what": "structure", "smiles": "CCO"}'],
+      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
       [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],

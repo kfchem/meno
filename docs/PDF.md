@@ -782,10 +782,24 @@ again.
   between Chinese and Japanese letters, never before a closing mark nor
   after an opening one; a word wider than the column between its
   letters; a line's end in a paragraph a space, a break where it says.
-- **Links**: a click follows one - to a heading of the text's, by the
-  name GitHub gives it (`#results`), the text moving there; to the web or
-  to mail (`http`, `https`, `mailto`), opened by the system, as a PDF's
-  are; any other, not followed. Over a link, the system's hand.
+- **Links** are followed from their right-click menu alone, as a PDF's
+  are (the maintainer, 2026-12-16: as for a PDF's links, 2026-12-15, a
+  viewer that jumps to a link at a click made by mistake is a nuisance;
+  until then a click followed one). No click follows a link - not a plain
+  click, not one with a key, not a double-click: each does what it does on
+  the words anywhere else, the caret placed, a word or a paragraph
+  selected (`markdownLinks`, TextEditor).
+  - A right-click on a link gives the words' menu with one row more,
+    first, a rule under it: *Open link* for one to the web or to mail
+    (`http`, `https`, `mailto`), opened by the system, the address the
+    row's tip; *Go to “Results”* for one to a heading of the text's, by the
+    name GitHub gives it (`#results`), the heading named as it reads - cut
+    past 40 letters, the whole name its tip - and the text moving there.
+    A link of any other kind, or to a heading the text does not have,
+    gives no row, as it is never followed.
+  - Over a link, the pointer is the text cursor, as over the words there,
+    never the system's hand; a hint says what its menu does - *Right-click
+    to open* the address, *Right-click to go to “Results”*.
 - **Nothing a text names is fetched**: an image is its description in a
   frame. Meno reaches no network for a text, and the text's place on the
   disk is not kept (*Texts*, WORKSPACE.md), so a picture beside it could
@@ -1406,6 +1420,7 @@ Decided while building it, for the maintainer to confirm:
 - **Selected words copy as they read**, not as they are written; the source is there to copy the marks.
 - **The source shown is not saved**: a Markdown text opens formatted.
 - **Rising to the column, the sheet's rows fade before the column's come**, the two laid out at different widths: shown at once, both together read as a blur.
+- **A link's row names the heading it goes to** (*Go to “Results”*), as a PDF's names its page, so the reader knows where it leads before choosing it; a name past 40 letters is cut, the whole of it the row's tip, so that a long heading does not widen the menu. Back does not return from a heading gone to, as it does in a PDF: a Markdown text never had it, and the text can be moved back by the wheel.
 
 Not yet, and where it comes:
 - **Editing in the formatted text** (the maintainer chose read formatted, written in the source).

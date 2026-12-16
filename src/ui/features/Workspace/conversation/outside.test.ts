@@ -32,7 +32,7 @@ import {
   joinedSaid,
   joinSession,
   outsideIdle,
-  outsideTip,
+  askFieldShown,
   outsideTools,
   OUTSIDE_TO,
   registerOutside,
@@ -605,7 +605,7 @@ describe("words", () => {
     expect(commandLine('/q"$r', "/x`y\\z", "/r")).toBe('"/q\\"\\$r" -I "/x\\`y\\\\z" "/r"');
   });
 
-  it("the line Copy gives, for each scope; the joined line; the tab and the mark", () => {
+  it("the line Copy gives, for each scope; the joined line; the tab, which alone says it, and the field away while joined", () => {
     expect(copiedLine("frame", "K7Q2-M9XD")).toBe("Join this chat to a conversation in Meno that works inside its frame: call Meno's join tool with the code K7Q2-M9XD");
     expect(copiedLine("page", "K7Q2-M9XD")).toBe("Join this chat to a conversation in Meno that works over the whole page: call Meno's join tool with the code K7Q2-M9XD");
     const at = new Date(2030, 0, 1, 21, 3).getTime();
@@ -616,10 +616,13 @@ describe("words", () => {
     const c = { id: 1, x0: 0, y0: 0, x1: 1, y1: 1, rights: { read: true, propose: false }, said: [], sent: [] } as never;
     expect(statusOf(c, false, { kind: "waiting", code: "K", until: 0, scope: "frame" })).toBe("Waiting for a session");
     expect(statusOf(c, false, j)).toBe("Joined to Example Client");
-    expect(conversationTabs([c], { hovered: null, shown: null, talking: {}, outside: { 1: j } })[0].tab.icon).toBe("this-computer");
-    expect(outsideTip({ kind: "waiting", code: "K", until: 0, scope: "frame" })).toEqual(["Waiting for a session to join"]);
-    expect(outsideTip(j)).toEqual(["Example Client · meno · since 21:03 · K7Q2-M9XD", "Works inside this frame."]);
-    expect(outsideTip({ kind: "none" })).toEqual([]);
+    expect(statusOf(c, false, { ...j, client: "" })).toBe("Joined to a session");
+    const tab = (s?: Outside) => conversationTabs([c], { hovered: null, shown: null, talking: {}, ...(s ? { outside: { 1: s } } : {}) })[0].tab;
+    expect(tab(j)).toEqual({ icon: "this-computer", status: "Joined to Example Client" });
+    expect(tab({ kind: "waiting", code: "K", until: 0, scope: "frame" })).toEqual({ icon: "this-computer", status: "Waiting for a session" });
+    expect(tab({ kind: "none", last: "left" })).toEqual(tab());
+    // (the ask field, the card's and the column's: away while joined alone - a code waiting, it is there)
+    expect([askFieldShown(j), askFieldShown({ kind: "waiting", code: "K", until: 0, scope: "frame" }), askFieldShown({ kind: "none" }), askFieldShown(undefined)]).toEqual([0, 1, 1, 1]);
   });
 
   it("a list's row gone stays, shut, to ease away, and opens again where it comes back", () => {
@@ -646,6 +649,16 @@ describe("26. structure", () => {
     const s = src("outside.ts");
     for (const no of ["moveConversation", "resizeConversation", "updateConversation", "sizeSet", "setFrame"]) expect(s).not.toContain(no);
     expect(s).not.toMatch(/from "\.\.\/store"/);
+  });
+
+  it("the page says a session waited for or joined on the conversation's tab alone: no mark at its card's corner, no words in its field", () => {
+    const frames = src("ConversationFrames.tsx");
+    for (const no of ["NoticeAt", "NotesMark3D", "closed"]) expect(frames).not.toContain(no);
+    expect(frames).toMatch(/askFieldShown\(outside\[c\.id\]\)/);
+    // (the card's field, eased away: its room as present as it is - the history taking the card - and the field itself as present)
+    expect(frames).toMatch(/askArea\([^;]*\)\.heightPx \* field;/);
+    expect(frames).toMatch(/opacity=\{it\.opacity \* field\}/);
+    expect(src("ConversationBody.tsx")).toMatch(/<Eased open=\{!joined\}>\s*<div[^>]*>\s*<textarea/);
   });
 
   it("every caller of answer outside a test passes the trial, never left out", () => {

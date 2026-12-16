@@ -45,8 +45,10 @@ export type CardOf = {
   layout: CardLayout;
   /** Its scroll offset, in page px; clamped as it is drawn. */
   offset: number;
-  /** How tall its ask area is, in page px (pageGl/askField `askArea`): the card's least where it is left out. */
+  /** How tall its ask area is, in page px (pageGl/askField `askArea`): the card's least where it is left out - as tall as its field is present (`field`). */
   ask?: number;
+  /** How present its ask field is, 0..1: eased away while a session outside Meno is joined to it (conversation/outside `askFieldShown`), the hairline over its room with it. */
+  field?: number;
   /**
    * How present its scroll's parts are, each 0 to 1 and eased by the caller: its track's thumb, as it is pointed at (0 at rest, 1 pointed
    * at or dragged), its *Earlier* and *Latest* chips - and whether *Latest* carries a dot, for what is new below.
@@ -80,7 +82,7 @@ export const SCROLL_ICONS = { earlier: "scroll-earlier", latest: "scroll-latest"
 /**
  * The card `c`: its box, lighter than a step's card and solid where its frame is dashed; what lies in its history's view at its offset - a
  * question's ground, lines of words, the chips for the changes waiting - each as present as `edgeFade` leaves it; its ask field's room at
- * its foot, set off by a hairline. It takes the pointer over its box, and its chips over that.
+ * its foot, set off by a hairline - none while a session outside Meno is joined (`field`). It takes the pointer over its box, and its chips over that.
  */
 export function cardParts(c: CardOf): ConversationCardDrawn {
   const rect = cardRect(c.frame);
@@ -185,6 +187,6 @@ export function cardParts(c: CardOf): ConversationCardDrawn {
     chip(chips[1], c.scroll.dot);
   }
   // (its ask field's room at its foot: set off from the history by a hairline - the field itself is drawn over it)
-  shapes.push({ kind: "box", key: `${c.key}:ask`, x0: rect.x0, x1: rect.x1, y0: rect.y0 + P(askPx), y1: rect.y0 + P(askPx) + P(1), radiusPx: 0, fill: COLORS.hairline, opacity: o, z: z + 1 });
+  shapes.push({ kind: "box", key: `${c.key}:ask`, x0: rect.x0, x1: rect.x1, y0: rect.y0 + P(askPx), y1: rect.y0 + P(askPx) + P(1), radiusPx: 0, fill: COLORS.hairline, opacity: o * (c.field ?? 1), z: z + 1 });
   return { shapes, texts, icons, regions, rect, offset: w.offset, max: w.max, view, trackPx };
 }

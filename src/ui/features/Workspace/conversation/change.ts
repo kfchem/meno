@@ -86,6 +86,13 @@ export type PageCalls = Pick<
   | "rewriteStructure"
   | "riseMolecules3d"
   | "placeRead"
+  | "removeStep"
+  | "removeSet"
+  | "removeWire"
+  | "moveStep"
+  | "moveSet"
+  | "settleFrames"
+  | "placeProcedure"
 >;
 
 const MARGIN = 1.5;
