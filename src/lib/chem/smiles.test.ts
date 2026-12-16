@@ -443,6 +443,9 @@ describe("a ring of lowercase atoms with bonds written in it, a boron anion, an 
     for (const smiles of left) expect(refused(smiles)?.code, smiles).toBe("ring-cannot-alternate");
     // (the whole ring named, through the bonds written in it)
     expect(refused("c1c=ccc=c1")?.message).toContain("its aromatic ring of 6 atoms (1, 2, 3, 4, 5 and 6)");
+    // (and beside a group of aromatic bonds outside any ring, which sends the molecule to the whole search: the same)
+    expect(refused("CC(:O):[O-]")).toBeNull();
+    expect(refused("c1c=ccc=c1.CC(:O):[O-]")?.code).toBe("ring-cannot-alternate");
     // (where every atom still has its double bond, read: the bonds written are the form's)
     for (const smiles of ["c1cc-ccc1", "c1cc=ccc1", "c1c-cc-cc1", "c1c=cc=cc1", "c=1c=cc=cc=1", "O=c1c=cc(=O)c=c1", "c1cc(=O)[nH]cc1"]) expect(refused(smiles), smiles).toBeNull();
     expect(readSmiles("c1c=cc=cc1").hydrogens).toEqual([1, 1, 1, 1, 1, 1]);
@@ -469,5 +472,7 @@ describe("a ring of lowercase atoms with bonds written in it, a boron anion, an 
     for (const smiles of ["c1cc[nH+]cc1", "c1cc[cH]cc1", "c1cc[nH]c1", "[K][n]1cccc1", "[c:1]1ccccc1-c1cccc[n:2]1"]) expect(refused(smiles), smiles).toBeNull();
     // (nor are a ring CH anion's four neighbours with the metal it binds counted against it)
     expect(refused("[Fe][cH-]1cccc1")).toBeNull();
+    // (a pyridine's [n] on a metal, its double bond in the ring and its bond to the metal lent: not a bond short, nor one over)
+    expect(refused("[Pt][n]1ccccc1")).toBeNull();
   });
 });
