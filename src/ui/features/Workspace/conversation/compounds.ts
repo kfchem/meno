@@ -1,7 +1,8 @@
 /**
  * A PDF's compounds as a set, put by a conversation (docs/CONVERSATIONS.md, *A PDF's compounds as a set*): as the person's *Compounds
  * as a set* puts them (utils/compoundSetFill) - each row the structure its figures number, drawn as it was read, with its sources - but
- * of the numbers the conversation names, as `read` gives them: from what Meno holds of the PDF now, nothing more of it read for them.
+ * of the numbers the conversation names, as `read` gives them. The PDF's pages are read for their numbers first, as the person's menu
+ * reads them (`readAwhile`), and the call answers from what Meno holds of it once they have been, or once it has waited long enough.
  * Put whole at once, as one step (store `putCompounds`): in the set of that PDF's compounds where there is one, else in one made where
  * the person's goes - beside the PDF, where that lies in the frame; else in the clear room in the frame nearest the PDF. It does not
  * open the set in the column, nor go on filling it as the PDF is read: the column and what is read next are the person's.
@@ -10,8 +11,8 @@ import { pdfRoom } from "../../../../lib/pdf/layout";
 import type { WorkspaceDocument } from "../document";
 import type { PdfItem } from "../store/types";
 import { rowNumbers, type CompoundRow } from "../utils/compoundSet";
-import { compoundRowsNow, compoundSetPlace } from "../utils/compoundRowsNow";
-import { numbersRead, type LabelPlace } from "../utils/compoundIndex";
+import { compoundRowsNow, compoundSetPlace, readCompounds } from "../utils/compoundRowsNow";
+import { indexGoing, indexProgress, numbersRead, type LabelPlace } from "../utils/compoundIndex";
 import { familyOf } from "../utils/pageStructures";
 import { compoundsFilled, compoundSetAdded, compoundSetOf, compoundsName } from "../utils/compoundSetPage";
 import { findSet } from "../workflow/flow";
@@ -23,6 +24,27 @@ import { NO_SUCH } from "./tools";
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
 export const COMPOUNDS_EXAMPLE = '{"what": "compounds as a set", "of": "pdf:2", "numbers": ["1", "4a"]}';
+
+/** How long a call waits for a PDF's pages to be read for their numbers before it answers from what Meno holds of it: chosen, not measured. */
+export const READING_WAIT_MS = 30_000;
+
+/**
+ * PDF `p`'s pages read for their compounds' numbers, as the person's *Compounds as a set* reads them (utils/compoundRowsNow
+ * `readCompounds`) - none read again that has been - and waited for till every page has been gone through, or `READING_WAIT_MS` has
+ * passed: whether it is still being read. Its reading goes on after, as the person's does.
+ */
+export async function readAwhile(p: Pick<PdfItem, "sha256" | "name" | "pages">): Promise<boolean> {
+  let stop: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<void>((go) => {
+    stop = setTimeout(go, READING_WAIT_MS);
+  });
+  try {
+    await Promise.race([readCompounds(p.sha256, p.name, p.pages.length), waited]);
+  } finally {
+    clearTimeout(stop);
+  }
+  return indexGoing(p.sha256);
+}
 
 /** What putting a PDF's compounds will do: the rows of the numbers named, and where a set made for them goes; the numbers named whose structures could not be read. */
 export type CompoundsPlan = { pdf: number; rows: CompoundRow[]; at: { x: number; y: number }; unread: string[] };
@@ -40,10 +62,11 @@ const inReadOrder = (u: LabelPlace, v: LabelPlace) => u.page - v.page || u.figur
 const boxOfSet = (b: { x0: number; y0: number; x1: number; y1: number }): Box => ({ x0: Math.min(b.x0, b.x1), x1: Math.max(b.x0, b.x1), y0: Math.min(b.y0, b.y1), y1: Math.max(b.y0, b.y1) });
 
 /**
- * Putting PDF `of`'s compounds numbered `numbers` planned: the PDF in scope, each number one Meno holds of it now - as `read` gives them
- * - and the rows they are on, worked out as the person's set works them out (utils/compoundRowsNow); where a set made
- * for them goes. Refused, saying why: a name not in scope, what is not a PDF, a number named twice or one Meno does not hold, none of
- * them read as a structure, the set of its compounds outside the frame or holding them already, and no room in the frame.
+ * Putting PDF `of`'s compounds numbered `numbers` planned: the PDF in scope, its pages read for their numbers (`readAwhile`), each
+ * number one Meno holds of it then - as `read` gives them - and the rows they are on, worked out as the person's set works them out
+ * (utils/compoundRowsNow); where a set made for them goes. Refused, saying why: a name not in scope, what is not a PDF, a number named
+ * twice, one Meno does not hold - while the PDF is still being read, said so - none of them read as a structure, the set of its
+ * compounds outside the frame or holding them already, and no room in the frame.
  */
 export async function planCompounds(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, boxes?: () => Box[]): Promise<Planned<CompoundsPlan>> {
   const named = nameRead(String(args.of));
@@ -56,15 +79,22 @@ export async function planCompounds(page: WorkspaceDocument, scope: Scope, args:
   const name = seenId("pdf", pdf.id);
   const asked = (args.numbers as unknown[]).map((n) => String(n).trim());
   if (new Set(asked).size !== asked.length) return { ok: false, why: `Name each number once: ${COMPOUNDS_EXAMPLE}` };
+  // (its pages read for their numbers first, as the person's Compounds as a set reads them - for a while, then what is held)
+  const reading = await readAwhile(pdf);
   const held = numbersRead(pdf.sha256);
   const not = asked.filter((n) => !held.has(n));
   if (not.length) {
+    const numbers = not.map((n) => `"${n}"`).join(", ");
+    if (reading) {
+      const so = indexProgress(pdf.sha256);
+      return { ok: false, why: `Meno is still reading ${name}${so ? ` (${so.read} of ${so.of} pages read)` : ""} and has found no compound numbered ${numbers} in it yet: read it again shortly for the numbers it holds` };
+    }
     // (the first numbers in the order read gives them: by page, then figure, top down and left to right)
     const first = (ps: readonly LabelPlace[]) => [...ps].sort(inReadOrder)[0];
     const some = [...held].sort(([a, pa], [b, pb]) => inReadOrder(first(pa), first(pb)) || a.localeCompare(b)).slice(0, 3);
     return {
       ok: false,
-      why: `${name} has no compound numbered ${not.map((n) => `"${n}"`).join(", ")} as Meno holds its compounds now: read gives the numbers it holds, ${held.size ? `such as ${some.map(([n]) => `"${n}"`).join(", ")}` : "none yet - Meno finds a PDF's numbers once it is open and the pointer has been over its words: ask the person to open it"}`,
+      why: `${name} has no compound numbered ${numbers} as Meno holds its compounds now: ${held.size ? `read gives the numbers it holds, such as ${some.map(([n]) => `"${n}"`).join(", ")}` : "Meno found no numbered compound in it"}`,
     };
   }
   const { rows, unread } = await compoundRowsNow(pdf.sha256, pdf.pages.length);

@@ -14,8 +14,13 @@ import type { Said, ToolCall } from "./types";
 // (each numbered structure as its figure was read, by page and key; the PDF's pages as the column reads them: each page's figures)
 const structures = new Map<string, { read: { model: Model }; box: Box }>();
 let pages: { figure: Box; labels: CompoundLabel[] }[][] = [];
+// (what reading a page waits on first: nothing, but where a test holds a page back)
+let readFirst: (page: number) => Promise<void> = async () => undefined;
 vi.mock("../utils/pdfStructures", () => ({
-  pdfPageLabels: () => async (page: number) => pages[page] ?? [],
+  pdfPageLabels: () => async (page: number) => {
+    await readFirst(page);
+    return pages[page] ?? [];
+  },
   pickedStructure: (_sha: string, at: { page: number; key: string }) => structures.get(`${at.page}:${at.key}`) ?? null,
   structuresKept: (_sha: string, page: number) => [...structures].filter(([k]) => k.startsWith(`${page}:`)).map(([k, s]) => ({ ...s, key: k.slice(k.indexOf(":") + 1) })),
 }));
@@ -28,13 +33,15 @@ const { connectStoreToDocument, storeOf } = await import("../store");
 const { cardRect } = await import("../pageGl/conversationCard");
 const { compoundsAsSet, forgetCompoundFills } = await import("../utils/compoundSetFill");
 const { fillOf, useCompoundFills } = await import("../utils/compoundFills");
-const { forgetIndex, indexPdf } = await import("../utils/compoundIndex");
+const { forgetIndex, indexGoing, indexPdf, indexProgress } = await import("../utils/compoundIndex");
+const { useNotices } = await import("../../../notices");
+const { noteBusy } = await import("../../../../lib/core/calm");
 const { setConnectionMaker } = await import("./connections");
 const { scriptedModel } = await import("./scripted");
 const { callSaid } = await import("./said");
 const { NO_SUCH } = await import("./tools");
 const { NO_ROOM } = await import("./change");
-const { rowsNamed } = await import("./compounds");
+const { READING_WAIT_MS, rowsNamed } = await import("./compounds");
 const { compoundRowsNow } = await import("../utils/compoundRowsNow");
 
 const SHA = "c".repeat(64);
@@ -102,6 +109,8 @@ afterEach(() => {
   forgetIndex(SHA);
   structures.clear();
   pages = [];
+  readFirst = async () => undefined;
+  useNotices.setState({ notices: [] });
 });
 
 describe("a PDF's compounds put as a set by a conversation", () => {
@@ -247,6 +256,75 @@ describe("a PDF's compounds put as a set by a conversation", () => {
   });
 });
 
+describe("a PDF's pages read first, as the person's Compounds as a set reads them", () => {
+  it("read and put on a PDF none of whose numbers Meno has found yet: its pages read, and the call answered from them", async () => {
+    twoPages();
+    const p = page();
+    expect(indexProgress(SHA)).toBeNull();
+    await sent(p, { tool: "read", args: { id: "pdf:1" } });
+    const read = answers(p)[0] as { compounds: { number: string }[]; compoundsFrom: string };
+    expect(read.compounds.map((c) => c.number)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(read.compoundsFrom).toBe("the whole PDF");
+    // (said in the corner as the person's reading is, by the PDF's name)
+    expect(useNotices.getState().notices.map((n) => [n.title, n.text])).toEqual([["Finished reading made-up.pdf", "All 2 pages read."]]);
+    // (a put with no read before it reads the pages too)
+    forgetIndex(SHA);
+    const q = page();
+    await sent(q, put(["2", "4"]));
+    expect(q.tools()[0].ok).toBe(true);
+    expect(held(q, q.sets()[0].id)).toEqual([
+      { atoms: 4, numbers: ["2"] },
+      { atoms: 6, numbers: ["4"] },
+    ]);
+  });
+
+  it("a PDF still being read once the call has waited long enough: what is held is given and put, a number not found yet said so", async () => {
+    twoPages();
+    // (its second page held back until the calls have been answered)
+    let release = () => {};
+    const held2 = new Promise<void>((go) => (release = go));
+    readFirst = (page) => (page === 1 ? held2 : Promise.resolve());
+    vi.useFakeTimers();
+    try {
+      const p = page();
+      const going = sent(p, { tool: "read", args: { id: "pdf:1" } }, put(["2"]), put(["4"]));
+      // (the read waits 30 seconds for the rest, then answers from what is held)
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(p.tools()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(p.tools()).toHaveLength(1);
+      for (let k = 0; k < 3; k++) await vi.advanceTimersByTimeAsync(READING_WAIT_MS);
+      await going;
+      const read = answers(p)[0] as { compounds: { number: string }[]; compoundsFrom: string };
+      expect(read.compounds.map((c) => c.number)).toEqual(["1", "2", "3"]);
+      expect(read.compoundsFrom).toBe("the figures read so far, the rest of the PDF still being read");
+      expect(p.tools()[1].ok).toBe(true);
+      expect(answers(p)[2]).toBe('Meno is still reading pdf:1 (1 of 2 pages read) and has found no compound numbered "4" in it yet: read it again shortly for the numbers it holds');
+      expect(held(p, p.sets()[0].id)).toEqual([{ atoms: 4, numbers: ["2"] }]);
+      expect(indexGoing(SHA)).toBe(true);
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
+    await vi.waitFor(() => expect(indexGoing(SHA)).toBe(false));
+  });
+
+  it("reads while the hands are busy: hurried, as the menu's reading is, it never waits for them to rest", async () => {
+    twoPages();
+    // (input heard all the while: what waits for the hands to rest waits on)
+    noteBusy();
+    const busy = setInterval(noteBusy, 50);
+    try {
+      const p = page();
+      await sent(p, put(["4"]));
+      expect(p.tools()[0].ok).toBe(true);
+      expect(held(p, p.sets()[0].id)).toEqual([{ atoms: 6, numbers: ["4"] }]);
+    } finally {
+      clearInterval(busy);
+    }
+  });
+});
+
 describe("refused, with why", () => {
   it("what is not a PDF in scope, a number named twice or not held, none read, and the frame with no room", async () => {
     twoPages();
@@ -292,13 +370,22 @@ describe("refused, with why", () => {
     expect(answers(q)).toEqual(["The set of pdf:1's compounds lies outside the frame, and they go in it: ask the person to bring it into the frame"]);
   });
 
-  it("a PDF none of whose numbers Meno has found yet: the person is asked to open it, and nothing is put", async () => {
-    twoPages();
+  it("a PDF whose pages Meno has read and found no number on: said so, and nothing is put", async () => {
+    pages = [[{ figure: FIGURE, labels: [] }], []];
     const p = page();
     const was = pageOf(p);
     await sent(p, put(["1"]));
-    expect(answers(p)).toEqual(['pdf:1 has no compound numbered "1" as Meno holds its compounds now: read gives the numbers it holds, none yet - Meno finds a PDF\'s numbers once it is open and the pointer has been over its words: ask the person to open it']);
+    expect(answers(p)).toEqual(['pdf:1 has no compound numbered "1" as Meno holds its compounds now: Meno found no numbered compound in it']);
     expect(pageOf(p)).toEqual(was);
+  });
+
+  it("a PDF outside the frame: nothing of it read for read or put", async () => {
+    twoPages();
+    const p = page({ x0: 20, y0: -40, x1: 120, y1: 10 });
+    await sent(p, { tool: "read", args: { id: "pdf:1" } }, put(["1"]));
+    expect(answers(p)).toEqual([NO_SUCH, NO_SUCH]);
+    expect(indexProgress(SHA)).toBeNull();
+    expect(useNotices.getState().notices).toEqual([]);
   });
 
   it("a frame with no room left for the set", async () => {

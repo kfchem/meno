@@ -43,7 +43,7 @@ import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove,
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
-import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, type CompoundsPlan } from "./compounds";
+import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, readAwhile, type CompoundsPlan } from "./compounds";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
@@ -152,9 +152,18 @@ export const TABLE: readonly Entry[] = [
       "of its own: what it says is in the chemist's words, if anywhere.",
     ].join(" "),
     example: '{"id": "structure:12"}',
-    plan: (c, args) => {
-      const a = callTool(c.page(), c.scope(), { tool: "read", args });
+    plan: async (c, args) => {
+      let a = callTool(c.page(), c.scope(), { tool: "read", args });
       if (!a.ok) return { ok: false, why: a.why };
+      // (a PDF in scope: its pages read for their numbers first, as the person's Compounds as a set reads them - for a while - and
+      //  read again)
+      const ref = (a.value as { ref?: unknown }).ref;
+      const pdf = typeof ref === "string" ? c.page().pdfs?.find((p) => seenId("pdf", p.id) === ref) : undefined;
+      if (pdf) {
+        await readAwhile(pdf);
+        a = callTool(c.page(), c.scope(), { tool: "read", args });
+        if (!a.ok) return { ok: false, why: a.why };
+      }
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
       return { ok: true, answer: a.value, gave: [{ id: String((a.value as { ref?: unknown }).ref ?? args.id), chars: JSON.stringify(a.value ?? null).length }] };
     },

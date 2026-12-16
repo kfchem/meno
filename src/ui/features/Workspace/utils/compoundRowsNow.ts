@@ -1,7 +1,9 @@
 /**
  * A PDF's compounds as rows of a set, as Meno holds them now (docs/PDF.md, *A PDF's compounds as a set*): what the set the PDF's menu
  * makes is filled with (./compoundSetFill), and what a conversation puts by the numbers it names (conversation/compounds) - and where
- * such a set is made. It reads nothing more of the PDF but, for a family's number once every page has been read, its text.
+ * such a set is made; and the reading of the PDF's pages for their numbers that the menu starts, which a conversation's call starts
+ * too (`readCompounds`). Working out the rows reads nothing more of the PDF but, for a family's number once every page has been read,
+ * its text.
  */
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { isNotStatedText } from "../../../../lib/chem/ligandsNotStated";
@@ -12,18 +14,32 @@ import type { PdfItem } from "../store/types";
 import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import { structureInputOf } from "../workflow/entries";
 import { GAP } from "../workflow/look";
-import { figuresRead, indexPlaces, indexWhole, type LabelPlace } from "./compoundIndex";
+import { figuresRead, hurryIndex, indexPdf, indexPlaces, indexWhole, type LabelPlace } from "./compoundIndex";
 import { compoundRows, mentionedOn, type CompoundRows, type Named, type StructureRead } from "./compoundSet";
 import { COMPOUND_SET_SIZE } from "./compoundSetPage";
 import { freePlace } from "./freePlace";
 import type { Box as PageBox } from "./extent";
-import { pickedStructure, structuresKept } from "./pdfStructures";
+import { pdfNamed } from "./pdfReadingNotice";
+import { pdfPageLabels, pickedStructure, structuresKept } from "./pdfStructures";
 
 /** Where a set of PDF `p`'s compounds is made, its top left: to the PDF's right and level with its top, where that is clear of `taken` - else the clear room nearest. */
 export function compoundSetPlace(taken: readonly PageBox[], p: PdfItem): { x: number; y: number } {
   const room = pdfRoom(p);
   const { w, h } = COMPOUND_SET_SIZE;
   return freePlace(taken, { x0: 0, x1: w, y0: -h, y1: 0 }, { x: room.x1 + GAP, y: room.y1 }, NOMINAL_BOND_LENGTH);
+}
+
+/**
+ * A PDF's pages read for its compounds' numbers now, as its menu's *Compounds as a set* reads them (./compoundSetFill): named for the
+ * corner's words while it reads (./pdfReadingNotice), gone through - the pages left, each page's figures read as the column reads them
+ * (./pdfStructures `pdfPageLabels`) - and hurried, never waiting for the hands to rest (./compoundIndex `hurryIndex`). Done once every
+ * page has been gone through.
+ */
+export function readCompounds(sha256: string, name: string, pages: number): Promise<void> {
+  pdfNamed(sha256, name);
+  const done = indexPdf(sha256, pages, pdfPageLabels(sha256));
+  hurryIndex(sha256);
+  return done;
 }
 
 /** A structure numbered in a PDF as it was read, with its identity where that is worked out in full: none where it was not read. */

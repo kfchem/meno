@@ -45,7 +45,7 @@ import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
 import { labelTextOf } from "../utils/labelTyping";
-import { indexWhole, numbersRead } from "../utils/compoundIndex";
+import { indexGoing, indexWhole, numbersRead } from "../utils/compoundIndex";
 import { inScope, nameRead, seenId, selectedIn, structureHolding, wordsSeen, type InScope, type Scope, type Selected, type SeenId, type SeenKind } from "./scope";
 import { linkHeads, relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { refPageOf } from "../utils/relations";
@@ -302,7 +302,8 @@ function relationsRead(d: WorkspaceDocument, s: InScope | undefined, ids: readon
 /**
  * A PDF's compounds as Meno holds them now (utils/compoundIndex `numbersRead`): each number, where a structure in its figures is
  * numbered so, with the region of that figure and of the caption that gave the number - each place, a number drawn twice twice - in
- * the order of its pages; and how much of the PDF they are from. Read only: nothing is read of the PDF to answer.
+ * the order of its pages; and how much of the PDF they are from - the rest of it still being read, where it is. Nothing is read of the
+ * PDF here: the table's `read` has its pages read first (./compounds `readAwhile`), as the person's Compounds as a set reads them.
  */
 function compoundsRead(sha256: string) {
   const region = (page: number, box: readonly number[]) => refText({ pdf: sha256, page, box: box.map((v) => Math.round(v * 10) / 10) as [number, number, number, number] });
@@ -318,7 +319,7 @@ function compoundsRead(sha256: string) {
   return {
     compounds,
     ...(all.length > COMPOUNDS_MOST ? { moreCompounds: all.length - COMPOUNDS_MOST } : {}),
-    compoundsFrom: indexWhole(sha256) ? "the whole PDF" : "the figures read so far",
+    compoundsFrom: indexWhole(sha256) ? "the whole PDF" : indexGoing(sha256) ? "the figures read so far, the rest of the PDF still being read" : "the figures read so far",
   };
 }
 
