@@ -853,6 +853,17 @@ one of the kinds of calculation it does (decided: 16):
   dragging its end off a port and letting go on nothing deletes it too.
   Of several into one input, a press on the port picks up the one wired
   in last.
+- **Selected** as anything on the page is (docs/EDITOR-2D.md,
+  *Electron-pushing arrows, marks and wires are selected*): a click on
+  it selects it alone, Ctrl/⌘ and a click adds it or takes it out, a long
+  press selects it and takes hold of it, and a right-click selects it
+  with its menu. A box or a lasso takes a wire both of whose ends it
+  takes - the step it goes into, and the set it comes out of or the step
+  that made that set; Select All takes every wire. Selected, it is in the
+  colour of what is picked, and Delete takes it away with the rest of the
+  selection, one undo step. A drag from a wire moves the view, selected
+  or not, and the arrow keys do not move one selected alone: a wire goes
+  where its ends are.
 
 ### Several wires into one input
 

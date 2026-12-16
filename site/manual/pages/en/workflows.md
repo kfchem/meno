@@ -34,6 +34,7 @@ A step takes on its card's left edge and gives on its right: a port for each inp
 - A wire to an input that does not take what it carries is not made, and the card says why.
 - One exit can feed several steps. An input takes one wire: a new one replaces it.
 - To delete a wire, point at it and press Delete, or use its menu. Dragging a wire's end off its input and letting go on nothing deletes it too.
+- Click a wire to choose it, or hold ⌘ (Ctrl on Windows) and click to add it to what is chosen or take it out. A box takes a wire when both its ends are taken, and ⌘A (Ctrl+A) takes every wire. A chosen wire is in the colour of what is chosen, and Delete takes it away with the rest. A drag from a wire still moves the page.
 
 ## A step added from a port {#adding}
 
