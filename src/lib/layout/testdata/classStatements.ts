@@ -1,13 +1,23 @@
 /**
- * The classes as ruled today, as statements to assert on main's drawing of a benchmark molecule (../classesToday*.test.ts): each a
- * molecule, the statement in words, and the test of it on the drawing. Atoms by their index in the molecule's SMILES; the page's y runs up.
+ * The classes as ruled today, as statements to assert on main's drawing of a molecule of the benchmark, of the held-out list, or of
+ * those written here (../classesToday*.test.ts): each a molecule, the statement in words, and the test of it on the drawing. Atoms by
+ * their index in the molecule's SMILES; the page's y runs up.
  */
 import benchmark from "../../../../scripts/layout/molecules.json";
+import heldOut from "../../../../scripts/layout/heldout.json";
 import { layout2D, type Layout2D } from "../engine";
 import { smallestRings } from "../rings";
 import { fromSmiles } from "./fromSmiles";
 
-const smilesOf = (name: string) => (benchmark.molecules as { name: string; smiles: string }[]).find((m) => m.name === name)!.smiles;
+/** Molecules on neither list that a statement is asserted on, by their SMILES. */
+const MORE: Record<string, string> = {
+  Progesterone: "CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C",
+  Digitoxigenin: "C[C@]12CC[C@@H](C[C@H]1CC[C@@H]3[C@@H]2CC[C@]4([C@@]3(CC[C@@H]4C5=CC(=O)OC5)O)C)O",
+  Diosgenin: "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1",
+};
+
+const smilesOf = (name: string) =>
+  MORE[name] ?? [...benchmark.molecules, ...heldOut.molecules].find((m: { name: string; smiles?: string }) => m.name === name)!.smiles!;
 
 const drawings = new Map<string, Seen>();
 
@@ -117,6 +127,24 @@ export function faces(molecule: string, groups: [number, number, "front" | "back
     molecule,
     says: `a group above the ring on a solid wedge, below on a hashed one: ${groups.map(([c, g, f]) => `${c}-${g} ${f}`).join(", ")}`,
     holds: (s) => groups.every(([c, g, f]) => s.face(c, g) === f),
+  };
+}
+
+/** A flat ring's H's drawn on its centres: each in front on a solid wedge, or behind on a hashed one - each [centre, face]. */
+export function hydrogenFaces(molecule: string, hydrogens: [number, "front" | "back"][]): Statement {
+  return {
+    molecule,
+    says: `the H drawn at each centre in front on a solid wedge, behind on a hashed one: ${hydrogens.map(([c, f]) => `${c} ${f}`).join(", ")}`,
+    holds: (s) => hydrogens.every(([c, f]) => s.d.wedges.some((w) => w.from === c && w.to < 0 && w.stereo === (f === "front" ? "up" : "down"))),
+  };
+}
+
+/** A sugar on a steroid's O at C-3: the sugar's ring to the left of C-3, its anomeric carbon on the ring's side toward it. */
+export function sugarOnSteroid(molecule: string, c3: number, ring: number[], anomeric: number): Statement {
+  return {
+    molecule,
+    says: `the sugar on C-3 ${c3} to its left, its anomeric carbon ${anomeric} on the side toward it`,
+    holds: (s) => s.right(c3, s.mid(ring)) && s.right(anomeric, s.mid(ring)),
   };
 }
 

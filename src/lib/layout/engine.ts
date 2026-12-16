@@ -57,6 +57,7 @@ import { drawnOf, misreadCentres, notAsGiven, turnedDoubleBonds } from "./readBa
 import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
+import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
 
 export type { LayoutInput } from "./perceive";
@@ -1227,6 +1228,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // cyclic peptide's): that is laid as ever, its ring where its own drawing sets it, and only a tail leaving the ring laid as a
     // zigzag after, on from the bond it leaves by (`tailLaid`, below).
     const chainHere = levelChainOf(mol, piece);
+    // (its steroids, by the core's numbering: their frame and their C-18 and C-19 - ./steroidFrame)
+    const steroidsHere = steroidsIn(mol, piece);
     const onMacrocycle = piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE));
     const level = onMacrocycle ? null : chainHere;
     // (a cyclic peptide's piece is squared by its tail's bonds, where it has one and its ring is drawn by its class: such a ring, odd,
@@ -1239,14 +1242,17 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const branchesHeld = peptideRings(mol, piece).length > 0 || lengthsHeld;
     const inner = new Set(level ? level.chain.filter((a) => !level.free.includes(a)) : []);
     const beside = new Set(level ? level.chain.flatMap((a) => [a, ...mol.neighbours[a]]) : []);
-    const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v));
+    // (and a steroid's C-18 and C-19 stand straight up where the skeleton sets them: nothing that moves one of them is tried - what
+    // crowds it is moved instead)
+    const angular = new Set(angularCarbons(steroidsHere));
+    const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v) || angular.has(v));
     const turnsOver = (a: number, b: number) => {
       const [from, to] = (sides.get(`${a}>${b}`) ?? 0) <= (sides.get(`${b}>${a}`) ?? 0) ? [a, b] : [b, a];
       return sideAtoms(mol, from, to).some((v) => v !== to && inner.has(v));
     };
     const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
     const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
-    const heldHere = beside.size ? new Set([...onChair, ...beside]) : onChair;
+    const heldHere = beside.size || angular.size ? new Set([...onChair, ...beside, ...angular]) : onChair;
     // the measures, as the drawing has its depth - with blades turned as
     // a propeller's (below), as it has them too
     const measuresFor = (lift: Map<number, number> | null): Measures => {
@@ -1321,7 +1327,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const amined = levelled.filter((c) => hanging(c.pos) === mostHanging);
     const first = level ? level.chain.findIndex((a, k) => mol.systemOf[a] < 0 && level.chain[k + 1] === mol.residues.get(a)?.carbonyl) : -1;
     const low = (pos: Grown) => first < 0 || pos.get(level!.chain[first + 1])!.y > pos.get(level!.chain[first])!.y;
-    const tried = amined.some((c) => low(c.pos)) ? amined.filter((c) => low(c.pos)) : amined;
+    const lowered = amined.some((c) => low(c.pos)) ? amined.filter((c) => low(c.pos)) : amined;
+    // (a steroid's frame set by its skeleton before anything that hangs from it is weighed: only the frames that lay each steroid of
+    // the piece as the steroid rules orient it go on - rings A and B a level row, C and D above and to the right - and of what is set
+    // right after, only what still lays it so: `steroidsLaid`)
+    const tried = steroidsLaid(steroidsHere, lowered);
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
@@ -1359,18 +1369,21 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // blades are tried turned too)
     const finalists = starts.flatMap((start) => {
       const grown = tried.find((c) => c.start === start)!;
-      const own = deeper.filter((c) => c.start === start);
+      const own = steroidsLaid(steroidsHere, deeper.filter((c) => c.start === start));
       const pool = own.some((d) => d.score <= grown.score + 1e-9) ? own : [grown, ...own];
-      return pool.sort(bestFirst(mol, piece)).slice(0, piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
+      return steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece))).slice(0, piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
     });
     const opening = pickedBefore ? undefined : ringsOpened;
-    const set = finalists
-      .map((cand, k) => {
-        const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds, opening);
-        const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, opening, lengthsHeld);
-        return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored, k };
-      })
-      .sort(bestFirst(mol, piece));
+    const set = steroidsLaid(
+      steroidsHere,
+      finalists
+        .map((cand, k) => {
+          const joined = rejoin(mol, piece, cand.pos, cand.score, cand.m.score, holds, opening);
+          const done = untangle(mol, piece, joined.pos, joined.score, cand.m.score, holds, heldHere, branchesHeld, opening, lengthsHeld);
+          return { ...done, flaws: cand.m.flaws(done.pos), m: cand.m, start: cand.start, mirrored: cand.mirrored, k };
+        })
+        .sort(bestFirst(mol, piece)),
+    );
     // (each set right to the end - its sugars faced, room made for its
     // H's and names, its fans settled)
     const finish = (cand: (typeof set)[number]) => {
@@ -1378,7 +1391,11 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const sugared = faceSugars(mol, piece, cand.pos, scoreH(cand.pos), scoreH, sides, holds);
       // (a cyclic peptide's aromatic side chains laid square, and its side chains that meet turned apart)
       const squaredRings = sideRingsSquare(mol, piece, sugared.pos, sugared.score, scoreH);
-      const faced = { ...sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH), m: cand.m, mirrored: cand.mirrored };
+      const apart = sideChainsApart(mol, piece, squaredRings.pos, squaredRings.score, scoreH);
+      const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti);
+      // (and a steroid's C-18 and C-19 kept straight up: a fault by one cleared by moving what crowds it - `roomAtAngular`)
+      const roomed = steroidsHere.length ? roomAtAngular(mol, steroidsHere, apart.pos, scoreRoom, finished, holds, ringOpener(mol, piece)) : apart.pos;
+      const faced = { pos: roomed, score: roomed === apart.pos ? apart.score : scoreH(roomed), m: cand.m, mirrored: cand.mirrored };
       // (the drawing as it stands before room is made for labels: what sets
       // it square, below - a label's bond turned to clear another's ink does
       // not turn the whole)
@@ -1409,7 +1426,6 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       };
       // (a piece with a sugar drawn as a chair: a label left in the way on it draws the sugar flat)
       const chaired = !!chairs && mol.sugars.units.some((u) => chairs.has(mol.systemOf[u.c1]) && here.has(u.c1));
-      const finished = drawnFlaws(mol, piece, depth, solid, keepsAnti);
       const landing = landingIn(mol, piece, solid, cand.m.readings);
       // (and a label on a bare vertex given room with the H's - an acid's O
       // on the corner of a ring - but not counted in turning a sugar to its face)
