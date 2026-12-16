@@ -55,7 +55,7 @@ Point at an atom, and it lights up: what comes next is done to it.
 - Lead a bond onto an atom already there, and it closes the ring.
 - Point at a bond and press 1, 2 or 3 to make it single, double or triple. Press 1 again on a single bond for a wedge, again for a hashed wedge, and again for a plain bond; the next wedge then has its narrow end at the other atom. Press 2 again on a double bond to move its second line. A key changes only the bond under the pointer.
 - Double-click a bond to make it double; triple-click it to make it triple. Double-click a double bond to move its second line.
-- Click a bond to turn it: a double or triple bond becomes single; a single bond goes round wedge, hashed wedge, and plain with its other end narrow.
+- Click a bond to choose it, and click it again to turn it: a double or triple bond becomes single; a single bond goes round wedge, hashed wedge, and plain with its other end narrow. Each click after that turns it again.
 - Where two bonds of a structure cross, right-click one of them near the crossing, click *Crossing* and choose *In front* or *Behind*. The bond behind is drawn with a gap where it passes the other. *No gap* takes the gap away.
 
 ## Chains and rings {#chains}
@@ -85,7 +85,7 @@ Beside *Chair*, *Projections* has a Haworth ring of six atoms (a pyranose); doub
 
 ## Labels {#labels}
 
-Point at an atom and type: O, NH2, OMe, Ph. The label is written where it stands, and kept when the pointer moves on. To change a label, choose *Edit label* on the atom's right-click menu.
+Point at an atom and type: O, NH2, OMe, Ph. The label is written where it stands, and kept when the pointer moves on. To change a label, click the atom to choose it, then click it again: the atom pulses, and a moment later its label opens with its text selected, so what you type replaces it; a carbon drawn as a corner opens empty. Press Enter to keep it, or Escape to leave it as it was; kept unchanged, it adds no step to undo. A second click within that moment draws a bond instead, and a key pressed then does what it always does. *Edit label* on the atom's right-click menu opens it too.
 
 With several atoms chosen, point at one of them or at empty space and just type: the label goes to every chosen atom, and a small count says how many. Press Enter to keep it, Escape to let it go. One atom chosen takes the label the same way. Pointing at an atom that is not chosen, that atom alone takes the label, whatever is chosen. With a whole molecule chosen, only the atom you point at takes the label; pointing at empty space, typing does nothing.
 
@@ -117,7 +117,7 @@ A click on nothing, or Escape, lets it go. The arrow stays with its atoms as the
 
 ## Choosing what to work on {#selecting}
 
-- Click an atom to choose it alone. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is chosen with ⌘ (Ctrl), a right-click, a box or a lasso.
+- Click once to choose, and again to change. A click on an atom or a bond chooses it alone, without anything else; a click on one atom or bond of several chosen chooses it alone. A click again on what is chosen alone changes it: a bond turns, and an atom's label opens. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is also chosen with a right-click, a box or a lasso.
 - Press and hold on an atom or a bond to choose its whole structure; drag from there to move it.
 - Hold Option (Ctrl on Windows) and drag from something to drag a copy of it: from an atom or a bond, a copy of its whole structure; from what is chosen, a copy of all of it. The original stays where it is; the copy is chosen when you let go. ⌘Z (Ctrl+Z) takes the copy away; Escape before you let go puts nothing down. You can also press Option (Ctrl) while you are already moving something: the copy appears under the pointer and the original slides back to where it started. Let go of the key and it is a move again. Shift, too, works from the moment you press it or let go of it during a drag. This holds for arrows, words and 3D views dragged on their own as well, but not for a single atom or bond pulled out of its structure.
 - Hold Shift and drag to keep a move straight across or straight up and down. While anything is moved, hold ⌘ (Alt on Windows) to move it without the guide lines.
