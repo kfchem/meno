@@ -26,6 +26,7 @@ A step is one kind of calculation, done by Meno or by a plugin. Double-click emp
 - Right-click a card for its menu. Its icons along the top, such as *Run*, *Run from here*, *Options…* and *Delete step*, say their names when pointed at.
 - A step starts with the defaults in Settings, *Calculations*. What you change on its card changes that step alone.
 - A number or text option of a plugin's step, and the strength of *Torsion restraints*, can be taken from a property each entry carries - a named value, such as an energy an earlier step worked out - so that each entry has its own. Press the small button at the right end of the field, *From a property*, and type the property's name; press it again to go back to the value on the card. An entry that does not carry that property leaves by *Failed*, saying why.
+- Press and hold a card to choose the step with every step wired to it, however far along, then drag from there to move them all; press and hold a set's tab to choose the set with what it holds. The wires between them come along as the steps move.
 
 ## Wires and ports {#wires}
 

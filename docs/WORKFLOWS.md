@@ -2643,6 +2643,15 @@ Decided while building it, for the maintainer to confirm:
 - **A box or a lasso takes a set or a step whose middle is inside it**,
   as it takes a molecule in 3D by its centre. A set taken takes what it
   holds along when it is moved or copied, selected or not.
+- **A long press takes a set or a step with what belongs to it**
+  (docs/EDITOR-2D.md, *What a long press takes*): held on a set's tab,
+  the set with what it holds; held on a step's card, the step with every
+  step wired to it, however far along - a wire joining the step that made
+  the set it comes from to the step it feeds, a set the chemist drew
+  joining none - and the result sets of those steps drawn nowhere. Where
+  all of that is selected already, the selection is kept; a drag from
+  there moves it as one step. The wires between them are not selectable
+  yet, and are not taken.
 - **What a step did is not copied**: a pasted step is as it is set - its
   kind, who does it, its options - and has not run (its runs and their
   jobs are the step's own). A result set copied with the step that made

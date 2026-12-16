@@ -642,7 +642,7 @@ under the table):
 | A lasso: what it encloses | the box's gesture with Alt held | the box's gesture with Option held |
 | A whole structure | a long press on an atom or a bond (and a drag from there moves it); or a box or a lasso round it | the same |
 | A conversation, by its card (one of the whole page has none, and is not selected): a click on the card selects it alone, and a drag from the card moves the selection, it selected alone first where it was not; Ctrl/⌘ and a click on the card or its tab adds it or takes it out; a box or a lasso takes it by its card's middle. Selected, its card's line is in the colour of what is picked, eased in and out; its tab, pressed, drags the selection | a click on its card | the same |
-| A catalytic cycle, by its line: a click on its line selects it alone, and holding still on it a moment takes hold of it alone; selected, a drag from its line moves the selection; Ctrl/⌘ and a click on its line adds it or takes it out; a box or a lasso takes it when its whole circle is inside, its arrows coming in and going out not counted (*Catalytic cycles*) | a click on its line | the same |
+| A catalytic cycle, by its line: a click on its line selects it alone, and holding still on it a moment takes hold of it with what lies on it (*What a long press takes*); selected, a drag from its line moves the selection; Ctrl/⌘ and a click on its line adds it or takes it out; a box or a lasso takes it when its whole circle is inside, its arrows coming in and going out not counted (*Catalytic cycles*) | a click on its line | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
 
@@ -826,6 +826,42 @@ centre, 2026-10-14: before, the long press went on and selected the
 structure the right-click had been meant for). On a
 trackpad that taps to click, a long press is a press of
 the pad held.
+
+**What a long press takes** (a click selects; a long press takes what is
+meant). Held on anything on
+the page, a long press takes the thing with what belongs to it
+(`utils/smartSelect` `groupOf`, store `holdSelect`): on an atom or a bond,
+its structure (the compound numbers, arrows and "+" signs among it are
+carried by a move, as ever, not selected); on a reaction arrow, the arrow
+and the words over and under it; on words over an arrow, that arrow and
+all its words; on a compound number, or other words of a structure or of a
+molecule in 3D, the words with it; on a catalytic cycle, or the words of
+its arrows coming in and going out, the cycle with what lies on it
+(`carriedByCycle`); on a set, the set with what it holds (`setMembers`);
+on a step, it and every step wired to it, however far along - a wire runs
+from a set a step made to the step it feeds, and a set the chemist drew
+joins no two steps, being a thing of its own that its own hold takes; on a
+conversation's card, the conversation with what lies inside its frame -
+what it sees (conversation/scope `inScope`), an arrow there with its
+words; on a 3D molecule, the whole molecule; on a shape, a picture, a
+sheet of text, ink or a slide, itself. Where all of that is already
+selected - with more or not - the selection is kept and taken hold of;
+else the selection becomes that group, whatever else was selected let go
+(`smartSelection`). A drag from there moves the selection, as one step;
+let go where it was held, its release is no click. No selection is a step
+of undo. As it is held, the selection's shade spreads from where it is
+pressed over all it would take (`pressHold.group`, `HeldGroup2D`) - over
+its structures as over an atom's, over each other thing as over a
+picture's - reaching all of it as it is taken, and going again, eased, if
+it is let go first, moved first, or another button joins it. None with
+Ctrl (⌘), Shift, or Alt (Option) held (longPress `holdsWith`): those
+presses are a click with the key, or a drag with it. The words of an
+arrow are in the selection only by this explicit hold, and then selected
+themselves: the arrow selected alone afterwards - by a click - and
+deleted, cut or dragged, leaves them (*An arrow and the words over it are
+two things*). A conversation's tab, a PDF, an electron-pushing arrow, a mark
+and a wire are not held this way; a wire is not yet selectable at all, so
+a step's hold takes the steps and not the wires between them.
 
 A double-click and a drag that starts on an atom draws one bond out of it.
 
@@ -3436,9 +3472,9 @@ All hover-based, as above.
     too; inside the box, its middle. Its words stay upright, as all words
     do, and it eases with the structure as an undo or redo takes it back.
     It is copied, cut, pasted and deleted with it - in a selection, on a
-    slide, in a set - however far from it; dragged by itself (held still
-    a moment, then dragged, as any text) it stays where it is put and
-    still belongs to it, near an arrow or not: the next change of the
+    slide, in a set - however far from it; dragged by itself it stays
+    where it is put and still belongs to it (a long press takes it with its
+    structure: *What a long press takes*), near an arrow or not: the next change of the
     structure reads its side from there. Its menu's *Free from its structure* makes it free text where
     it is, one undo step. The atom it is tied by deleted, it belongs to the
     nearest atom left of its structure; the whole structure deleted, it
@@ -3662,7 +3698,10 @@ All hover-based, as above.
     or takes them out; Select all takes them. Selected, they are deleted,
     cut and copied with the rest of the selection, pasted selected; words
     alone go on the clipboard as Meno's own record. Deleted by Delete or
-    Backspace under the pointer or from their menu, too.
+    Backspace under the pointer or from their menu, too. The long press
+    takes free words alone; words over an arrow it takes with that arrow
+    and all its words, a compound number with its structure (*What a long
+    press takes*).
   - Made wider or narrower by their edges, shown as they are lit (the
     maintainer, 2026-10-09): dragged sideways, with Meno's own pointer for
     it - kept through the drag, over the words too - the other edge staying where it is, their words are broken at
