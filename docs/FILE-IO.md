@@ -460,20 +460,28 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - the organic subset, each atom's H by the specification's rule;
         atoms in brackets with isotope, H, charge (-15 to +15) and class;
         `*`;
-      - aromatic atoms (`b c n o p s`, and in brackets `se as`, with `si`,
-        `ge` and `te` besides), given single and double bonds as written
-        and never an H nobody wrote: a ring that cannot alternate, or an
-        aromatic atom in no ring, is refused;
+      - aromatic atoms (`b c n o p s`, and in brackets `se as`, with `te`
+        besides - no other lowercase symbol: `[si]` is refused, with the
+        form to write), given single and double bonds as written and
+        never an H nobody wrote: a ring that cannot alternate, or an
+        aromatic atom in no ring, is refused. Whether they can is asked
+        ring system by ring system (`kekulizedBySystem`), so a long chain
+        of rings reads in time that grows with its length;
       - branches, ring closures (digits and `%nn`, a number used again
-        once closed, a bond symbol on either end) and `.`;
+        once closed, a bond symbol on either end) and `.`. An atom's ring
+        digits come before its branches, as the grammar has them: `C1(C)`,
+        never `C(C)1`. A `/` or `\` on a ring bond is written at one end
+        of it only;
       - every stereo mark, each kept with its neighbours in the order
         written: `@` and `@@`, `@TH1-2`, `@AL1-2` on an allene's middle
         atom, `/` and `\`, `@SP1-3`, `@OH1-30` and `@TB1-20`. A bare `@`
         on a metal of six neighbours is `@OH1`, as the specification's own
-        table writes it.
-    - A SMILES ends at a space. In a field a person types in, text after
-      a space is refused; where a SMILES is pasted or listed with a name
-      after it, the rest is ignored (`after`).
+        table writes it. A centre's own H is placed only by a tetrahedral
+        mark; at `@TB`, `@SP` or `@OH` it is written as an atom, `[H]`.
+    - A SMILES ends at a space, a tab or a line break. In a field a person
+      types in, text after one is refused, naming which it is; where a
+      SMILES is pasted or listed with a name after it, the rest is
+      ignored (`after`).
     - Meno's own rules besides the specification's, each in one place:
       - a lent bond, `->` lent by the atom before it and `<-` by the atom
         after it, at a ring's digit too: to a metal a coordination bond,
@@ -483,26 +491,36 @@ Each point is resolved by the plan below (see *Every point resolved*).
       - an N written with five bonds as a nitro group, an N-oxide as N=O,
         a nitrone, a diazo group, an azide or a nitrate ester is read
         charge-separated, `[N+](=O)[O-]` (`fiveBondNitrogen`);
+      - a neutral C#O bonded by its C to a metal - written as Meno writes
+        it, `[Ni]<-[C]#O`, or plainly, `O#C[Ni]` - is the page's carbonyl
+        ligand: its C lends its pair to the metal, and its O is not
+        refused for its three bonds (`carbonylLigands`); a C#O written
+        with its charges, `[C-]#[O+]`, is read as written;
       - any other atom with more bonds than the page lets it take is
         refused, named (`tooManyBonds`);
       - a centre with a lone pair in an H's place is read by Meno's rule
         (`lib/chem/lonePairCentres.ts`).
     - A SMILES not read is refused for one fault, the first in the text:
       a code, its place (first character and length), and one sentence,
-      as "the = at character 2 joins no atom". A field puts "This SMILES
+      as "the = at character 2 joins no atom" - counted in the text as
+      it was typed, spaces before it included. A field puts "This SMILES
       could not be read:" before it; a conversation is told the same
       sentence and "(character 2)".
     - What the drawing cannot show yet - a trigonal bipyramid's
-      arrangement, which of two mirror images an octahedron is - is read,
-      the structure drawn, and said in one sentence (`notShown`). A
-      rewrite and a group refuse a metal's arrangement, which they do not
-      keep.
+      arrangement, which of two mirror images an octahedron is, where its
+      mirror image is another arrangement - is read, the structure drawn,
+      and said in one sentence (`notShown`), to the conversation and in
+      the row of its put-down that the person reads. A rewrite and a
+      group refuse a metal's arrangement, which they do not keep.
     - Meno also writes SMILES itself, for an abbreviation made from a
       selection - a lent bond inside it in the same form, so an
       amine-borane on a CH2 is saved as `*C[NH2+][BH3-]` and a phosphine
       on a gold chloride as `*C[PH2]->[Au]Cl`, which comes back with its
-      coordination bond. It reads back what it writes, an atom of too
-      many bonds drawn so included.
+      coordination bond. Every SMILES it writes for a drawing the page
+      holds reads back to the same atoms, bonds, charges and H; a
+      carbonyl drawn on a metal with a plain line comes back as the
+      carbonyl ligand, its bond lent by the C. An atom of too many bonds
+      drawn so is read back as drawn.
 14. **The clipboard has gaps.** XYZ text is not recognised. The EMF and DIB
     flavours are written but never read.
 15. **An RXN cannot be dragged in on Windows** (`drop.rs`'s kinds).
