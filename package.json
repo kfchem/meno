@@ -24,6 +24,7 @@
     "layout-many": "tsx scripts/layout/many.ts",
     "layout-drawings": "tsx scripts/layout/drawings.ts",
     "layout-timing": "tsx scripts/layout/timing.ts",
+    "layout-engines": "tsx scripts/layout/engines.ts",
     "layout-timing-command": "vitest run --config scripts/layout/vitest.timing.config.ts",
     "layout-one-door": "vitest run --config scripts/layout/vitest.door.config.ts --silent=false",
     "roundtrip": "vitest run --config scripts/figure/roundtrip/vitest.config.ts",
