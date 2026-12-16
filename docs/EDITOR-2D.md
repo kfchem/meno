@@ -569,7 +569,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), bring to front, send to back |
 | Writing by hand | colour, cut, copy; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, export |
-| A conversation's tab or frame line - "This conversation" | read (in the column, as a click on its tab does); Delete (not while it talks) | |
+| A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
 | An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
@@ -640,6 +640,7 @@ under the table):
 | A conversation, by its card (one of the whole page has none, and is not selected): a click on the card selects it alone, and a drag from the card moves the selection, it selected alone first where it was not; Ctrl/⌘ and a click on the card or its tab adds it or takes it out; a box or a lasso takes it by its card's middle. Selected, its card's line is in the colour of what is picked, eased in and out; its tab, pressed, drags the selection | a click on its card | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
+| A workflow's step, a set or a conversation: a click on a step's card, a set's tab, or a conversation's card or tab selects it alone - one of more selected too, as a file browser does - and does no more; a click on it again, where it was the whole selection as it was pressed, opens a step to its options and makes a set the current one, and does no more on a conversation; Enter on a step selected alone opens it. A double-click does as before: a step's opens or shuts it, a chemist's set's renames it, and a conversation's - on its tab or its card - reads it in the column, which shows a conversation only when it is opened there (docs/WORKFLOWS.md, *Selected, then opened*; docs/CONVERSATIONS.md) | a click, then a click again | the same |
 
 In 3D (docs/WORKSPACE.md, *Selecting*) a click on an atom or a bond of a
 molecule selects it after those clicked before, in their order, up to four
