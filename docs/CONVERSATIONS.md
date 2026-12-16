@@ -106,7 +106,9 @@ The same holds for the exchange as it is saved and opened again.
   the hosts its model plugin's manifest names - those its consent names
   and Meno holds it to - *Stays on this computer* for Meno's scripted
   test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
-  out of it, or a computer.
+  out of it, or a computer - or, while a session outside Meno waits for its
+  code or is joined, that alone (*A session outside Meno, on the page*). What
+  it says, changed, fades in over what it said, never swapped at once.
 - **Selected by its card, as the page's other things are**: a click on
   its card selects it alone; Ctrl
   (⌘ on a Mac) and a click on its card or its tab adds it to the
@@ -1290,7 +1292,7 @@ program outside Meno, on one local socket, and only while a conversation
 waits with a code or holds a pair: from the first code made until no
 code lives and no pair is left. A program's connection reaches nothing
 until it gives a live code. Nothing of it is on a screen yet: the
-conversation's row for it and the card's mark come with the page's part.
+conversation's row for it and its tab's words come with the page's part.
 
 **The plugin.** A code is made, and the bridge copied, only where a
 plugin in place - its manifest on disk, read by the backend, never the
@@ -1536,7 +1538,9 @@ says nothing listens yet. In CI they run on Windows and on macOS.
 
 The page's side of the entrance (`conversation/outside.ts`, `OutsideRow.tsx`). Where a plugin fills the role, a conversation's column has a row under *Sees the whole page*: *A session outside Meno* and *Join a session*, off while a model's turn runs there. Pressed, the bridge and its tools are written (`entrance_command`), then a code is asked for that conversation, with what it reaches now (`entrance_code`). The row eases open: the code, large; *Give this to the session you want here. It works once, for 5 minutes.*; what it gives (*It lets that session work inside this conversation's frame.*, or over the whole page in the colour of attention); *Copy*, which puts one line on the clipboard naming the scope and the code; *Cancel*; and *What a session reads here it may send on: Meno cannot see where.* A refusal is said where the code would be, *Not waiting: <why>*.
 
-Joined, the row says the program's name (*A session* where it said none), the last part of the folder it was started in, since when, and the code: two chats of one program in one folder show the same name and folder, and the code tells them apart, as each chat names it in its own answers. Under it, what the conversation reaches; beside it, *End*. The card has one small mark beside its frame's top right corner while a code waits or a session is joined - the this-computer sign, a state and not a warning - its words in its tip; a whole-page conversation, having no card, says it on its tab alone (*Waiting for a session*, *Joined to <name>*). The ask field, the card's and the column's, is off while a session is joined: *A session outside Meno is joined here*.
+Joined, the row says the program's name (*A session* where it said none), the last part of the folder it was started in, since when, and the code: two chats of one program in one folder show the same name and folder, and the code tells them apart, as each chat names it in its own answers. Under it, what the conversation reaches; beside it, *End*.
+
+On the page, the conversation's tab alone says it (the maintainer, 2026-12-16: the state is gathered into the tab), a card's and a whole-page conversation's alike: its icon the computer, and its words *Waiting for a session* while a code waits, then *Joined to <name>* - the program's name, cut to 40 characters, *a session* where it said none - in place of where what lies inside may go. Nothing else on the page says it. Each change of what a conversation's tab says - this, or a model's *Talking…* - fades in over Meno's base time where it said what it said before, which fades out as it does; an icon still the same stays whole, and a whole-page conversation's tab, a box of its own, widens or narrows with its words, never jumping (`pageGl/frameParts`: `tabSaidAt`, `tabSaidOf`, `tabCrossed`). While a session is joined nothing typed in the conversation is asked, so its ask field, the card's and the column's, eases away with its room - the card's history taking the whole card, the hairline over the field going with it - and back as the pair ends (`askFieldShown`); while a code only waits, the field is there.
 
 Several conversations may each hold a pair at once, on one connection or several. A call is taken only for a pair the page itself holds live, by the backend's number for it, for its own workspace and conversation; any other is dropped unanswered. Each call is answered by the same `answer` a model's call goes through (`turn.ts`), with the conversation's rights and reach read at that call, and each change tried first on a copy of the page (`tryOn`, required there): what a model in the frame may not move, stretch or take away, a session may not either, and nothing it is given moves, sizes or rights a frame. Its changes go into a change set of the conversation's, `conversation:<id>:outside:<n>`, open while its key is the one the card shows and the step on top of the history is its own: *Keep*, *Discard*, the person's own edit and the person's undo each close it. The call and its answer are kept in what was said, marked, and never sent to a model; the log counts them apart: *12 calls from a session outside Meno*.
 

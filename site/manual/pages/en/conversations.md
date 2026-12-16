@@ -60,6 +60,16 @@ A conversation talks through a plugin added in Settings, *Plugins* ([Plugins](pl
 
 Where that plugin's service needs a key, type it under *Its key*, in that part of Settings, and choose *Keep*. It is kept in the system's keychain, never shown again, and never written to Meno's log: the field says only *Kept* or *None kept*. *Forget* takes it away.
 
+## A session outside Meno {#outside}
+
+Where the plugin *Sessions outside Meno* is added, a chat of another program on this computer can work in a conversation in place of a model. Settings, *Conversations*, has *Copy the command*: paste it once into that program's own settings ([Settings](settings#conversations)).
+
+- In the column, under *Sees the whole page*, choose *Join a session*. A code shows, with *Copy* and *Cancel*: give it to the chat you want there. It works once, for 5 minutes. While it waits, the conversation's tab says *Waiting for a session*.
+- Once the chat has joined, the tab says *Joined to* and the program's name, by the computer icon - the one sign of it on the page. The field at the foot of the card, and the column's, go while it is joined: you talk with that chat in its own program. What it does inside the frame is shown on the card, and what it changes waits for *Keep* or *Discard*.
+- The column shows the program, the folder it was started in, since when and the code, with *End*. *End* ends it at once, and the fields come back; what it changed still waits for *Keep* or *Discard*. Settings, *Conversations*, lists each session joined now, each with *End*.
+
+What a session reads there it may send on: Meno cannot see where.
+
 ## Clearing and deleting {#clearing}
 
 What was said and sent is saved with the workspace, in its file.
