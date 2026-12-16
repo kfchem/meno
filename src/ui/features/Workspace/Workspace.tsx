@@ -55,6 +55,7 @@ import {
 import { ArrowPathIcon, ExclamationTriangleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { chordedPress } from "./utils/press";
+import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
@@ -1671,17 +1672,13 @@ function WorkspaceContent({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowMenu, store]);
-  // A right-drag moves the view, so the menu waits for the button to come
-  // up without having travelled. macOS asks for the menu as the button goes
-  // down, Windows as it comes up: either way it opens only then.
-  const rightPress = useRef<{
-    x: number;
-    y: number;
-    down: boolean;
-    moved: boolean;
-    /** The menu to open on the way up, made then: what it selects is selected only as it opens - never by a right-drag that pans. */
-    pending: (() => MenuTarget) | null;
-  } | null>(null);
+  // A right-drag moves the view - or, from an atom or a bond, draws an
+  // electron-pushing arrow (utils/rightDrag) - so the menu waits for the
+  // button to come up without having travelled. macOS asks for the menu as
+  // the button goes down, Windows as it comes up: either way it opens only
+  // then. (The menu to open on the way up is made then: what it selects is
+  // selected only as it opens - never by a right-drag.)
+  const rightPress = useRef<RightPress<MenuTarget> | null>(null);
   // The buttons held, as the last pointer event had them: a right press
   // while the primary button is held - an atom, the selection or the view
   // being dragged - comes as a move with both held (a chorded press), and
@@ -1695,30 +1692,16 @@ function WorkspaceContent({
       for (const type of ["pointerdown", "pointermove", "pointerup"] as const) window.removeEventListener(type, note, true);
     };
   }, []);
+  // (any other press starts afresh - a Ctrl-click on a Mac that draws no arrow too, its menu opened as the system asks for it)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 2) {
-      rightPress.current = null; // a Ctrl-click on a Mac starts afresh
-      return;
-    }
-    rightPress.current = {
-      x: e.clientX,
-      y: e.clientY,
-      down: true,
-      moved: false,
-      pending: null,
-    };
+    rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
   };
-  const onRightMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = rightPress.current;
-    if (!r?.down || r.moved) return;
-    if (Math.hypot(e.clientX - r.x, e.clientY - r.y) > 4) r.moved = true;
-  };
+  // (past the drag's threshold: from an atom or a bond, its electron-pushing arrow begun, following the pointer - PushDraw2D
+  //  puts it down where the button comes up, or lets it go on nothing)
+  const onRightMove = (e: React.PointerEvent<HTMLDivElement>) => rightPressMoved(rightPress.current, e, store, clientToWorld);
   const onRightUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = rightPress.current;
-    if (e.button !== 2 || !r) return;
-    r.down = false;
-    if (r.pending && !r.moved) setMenu(r.pending());
-    r.pending = null;
+    const open = rightPressUp(rightPress.current, e, store);
+    if (open) setMenu(open());
   };
   const openMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     // A card's text field keeps the system's own menu - cut, copy, paste.

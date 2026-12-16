@@ -1683,9 +1683,11 @@ export type EditorState = {
    * An electron-pushing arrow being drawn - or, `link`, an arrow between
    * atoms: from where - none yet, begun from Quick Add, until an atom (or,
    * for an electron-pushing arrow, a bond) is pressed - with a half head or a
-   * full one, to where the pointer is, or the end under it (`to`).
+   * full one, to where the pointer is, or the end under it (`to`). `held`:
+   * drawn by a right drag (utils/rightDrag), the button held - put down as
+   * it comes up, or let go on nothing.
    */
-  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null; link?: true } | null;
+  pushDraw: { from: Ref | null; half: boolean; pointer: { x: number; y: number } | null; to: Ref | null; link?: true; held?: number } | null;
   setPushDraw: (draw: EditorState["pushDraw"]) => void;
   /** An electron-pushing arrow added, as one step; its id. */
   addPush: (from: Ref, to: Ref, half: boolean) => number;
