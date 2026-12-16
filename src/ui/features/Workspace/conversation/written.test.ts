@@ -141,7 +141,7 @@ describe("read in a form: a file's text, as Export writes it", () => {
   });
 
   it("writes a molecule in 3D as an XYZ file and an SD file, in its own places - as measured", async () => {
-    const { water, write } = page();
+    const { doc, water, write } = page();
     const xyz = await write(water, "xyz");
     if (!xyz.ok) throw new Error(xyz.why);
     expect(xyz.answer.text).toBe(["3", water, "O      0.00000000     0.00000000     0.00000000", "H      0.00000000     0.76000000     0.59000000", "H      0.00000000    -0.76000000     0.59000000", ""].join("\n"));
@@ -169,6 +169,11 @@ describe("read in a form: a file's text, as Export writes it", () => {
         "",
       ].join("\n"),
     );
+    // (one with a name of its own, as from the file it was opened from: titled with it, as Export titles it)
+    doc.edit("named water", (d) => addMolecule3d(d, { ...WATER, name: "water.xyz", at: { x: 30, y: 3 } } as Parameters<typeof addMolecule3d>[1]));
+    const named = await write(`molecule:${doc.getState().molecules3d![1].id}`, "xyz");
+    if (!named.ok) throw new Error(named.why);
+    expect(named.answer.text.split("\n").slice(0, 2)).toEqual(["3", "water"]);
   });
 
   it("writes a structure as Export's SVG picture: its labels drawn as text - the same picture Export makes of it", async () => {

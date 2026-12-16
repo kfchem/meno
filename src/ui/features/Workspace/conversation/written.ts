@@ -11,7 +11,8 @@ import type { FileForm, Written } from "./types";
  * `read` in a form (docs/CONVERSATIONS.md, *Meno's tools to read*; its entry in conversation/table): one structure or molecule in 3D
  * in a conversation's scope as a file's text - a molfile, an SD file, an XYZ file or an SVG picture - as Export writes that file of it,
  * taken as Export takes it alone (conversation/oneThing), on Export's own path (fileActions `structureFileText`, `seenDrawingSvg`):
- * the same text, titled with the thing's own name. Nothing of its own: no chemistry, no writer, no plugin.
+ * the same text, titled with the thing's own name where Export would title it with the file's (a molecule in 3D with a name of its
+ * own keeps it, as Export writes it). Nothing of its own: no chemistry, no writer, no plugin.
  */
 
 /** The most characters a form's text is given at: past it, none - a file cut short is no file - and said why. */
