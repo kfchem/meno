@@ -80,18 +80,42 @@ and in particular:
     While the key is held and the pointer is on an atom, a thin line in the
     highlight's colour shows where the bond would go, easing in, and out as
     the key is let go (`ClickBondPreview2D`).
-  - A click alone selects the atom, alone, at once: its shade spreads out
+  - **A click selects, a click again edits** (the maintainer, 2026-12-16).
+    A click on an atom selects it, alone, at once - whatever else was
+    selected, a picture or an arrow too, let go: its shade spreads out
     from the atom in 160 ms (`SPREAD_MS`, eased). The second click of a
     double-click, within DOUBLE_CLICK_MS (half a second), takes it back -
-    the selection as it was, the shade drawing back into the atom in 140 ms
-    (`DRAW_BACK_MS`) - as it draws the bond (`clickSelectAtom`,
-    `clickTakeBack`; the maintainer, 2026-10-18: a click with no answer
-    looked broken. Before, a click edited the label once the double-click
-    time had passed). An atom selected already is not spread again. The
-    end of a drag is not a click, though the browser fires one wherever the
-    button comes up: a bond let go on the atom it has just drawn does not
-    go on to select that atom (utils/press). A label is written by typing
-    over the atom, or from its menu (*Labels typed in place*, below).
+    the selection as it was, every kind of it, the shade drawing back into
+    the atom in 140 ms (`DRAW_BACK_MS`) - as it draws the bond
+    (`clickSelectAtom`, `clickTakeBack`). An atom selected already is not
+    spread again. A click on one atom of a larger selection selects it
+    alone as the button comes up, and edits nothing. A click again on the
+    atom that was the whole selection as it was pressed edits it: its ring
+    pulses at once - narrower and brighter and back in 0.16 s, as a bond's
+    band does at a click that changes it (`atomPulse`) - and its label
+    opens once DOUBLE_CLICK_MS has passed since the press with no second
+    press (`labelWaitMs`, utils/clickAgain): quiet, with a caret, a carbon
+    drawn as a corner showing no C and its bonds where they are until a
+    key is typed, a label's letters selected so the first key replaces
+    them (*Labels typed in place*, below). A second press within that time
+    lets the wait go and draws the bond, as on an atom not selected, the
+    atom staying selected and no field coming at all; so does any other
+    press, and any key but one that does nothing alone (Shift, Ctrl, Alt,
+    ⌘), which then acts as it always does - 1 over the atom draws a bond
+    out of it, a letter begins its label - for keys go to the field only
+    once it is open. Held on the atom selected, the long press wins: the
+    wait begins only at a release that was no long press. A click again
+    on an atom of a Newman pair does nothing, as neither has a label of
+    its own; while an arrow is drawn, a chain traced, a question on the
+    page answered or ink drawn, those have the press. This reverses
+    2026-10-18, when the label a click opened once the double-click time
+    had passed was taken away because a click with no answer looked
+    broken: now the first click answers at once with its shade, the click
+    again at once with its pulse. The end of a drag is not a click, though
+    the browser fires one wherever the button comes up: a bond let go on
+    the atom it has just drawn does not go on to select that atom
+    (utils/press). A label is also written by typing over the atom, or
+    from its menu (*Labels typed in place*, below).
   - A pause in a drag (FREE_MS) lets a bond or a moved atom go exactly
     where the pointer is, off the grid.
   - A bond led within reach of an atom closes onto it, and so does one led
@@ -408,16 +432,24 @@ held still before it is let go stays where it was put. (It used to glide on
 by its last move whatever came after - a drag held still went on drifting
 when it was let go.)
 
-**A click keeps each view's own meaning**: in 2D a click on an atom selects
-it, and a click on a bond turns its kind as the key 1 does - a double or
-triple bond made single; a single bond round its wedge, its hashed wedge
-and plain with its other end narrow - once no second click has come (the
-maintainer, 2026-11-17, giving back the click of 2026-09-27; from
-2026-11-14 to 2026-11-17 a click selected the bond and changed nothing). A
-bond is selected by Cmd or Ctrl and a click, which adds it or takes it
+**A click keeps each view's own meaning**: in 2D a click selects, and a
+click again edits (the maintainer, 2026-12-16). A click on an atom selects
+it (above); a click on a bond selects it alone - no atoms, whatever else
+was selected let go - and changes nothing, and a click again on the bond
+that was the whole selection as it was pressed turns its kind as the key 1
+does - a double or triple bond made single; a single bond round its wedge,
+its hashed wedge and plain with its other end narrow - once no second click
+has come (`clickSelectBond`; BondsPick2D `aloneAtPress`). Each click after
+that turns it again, one undo step each; the key 1 over a bond is still the
+one-step way, selected or not. A click on a bond in a larger selection
+selects it alone and turns nothing. Its band pulses at a press that changes
+it, and at no other. (The click turned the bond whether it was selected or
+not from 2026-11-17, giving back the click of 2026-09-27; from 2026-11-14 to
+2026-11-17 a click selected the bond and changed nothing.) A
+bond is also selected by Cmd or Ctrl and a click, which adds it or takes it
 out, by a right-click, which selects what it is on as it opens its menu,
 by the box and by the lasso; Shift and a click are as before. A bond
-chosen by itself - by Cmd or Ctrl and a click, or by a right-click - is
+chosen by itself - by a click, by Cmd or Ctrl and a click, or by a right-click - is
 selected alone, without its two atoms, and shaded alone - its band as
 any bond's, ending round at its atoms (LOOK.md) - (the maintainer,
 2026-12-11; until then its atoms were selected with it): atoms and bonds
@@ -437,7 +469,9 @@ moves its second line one step round - its own side, the middle, the other
 side, and its own side again; one Meno draws centred, a C=O, goes the
 middle, the left, the right - so three bring it back where it was, each one
 undo step (`doubleClickPatch`) - its first click
-turning nothing; a slower one, its second click within a double-click's time
+turning nothing, and, on a bond not selected, the selection its first click
+made taken back, the selection as it was (`clickTakeBackBond`); on the bond
+selected alone, a slower one, its second click within a double-click's time
 of the first but after the first had turned the bond, takes that turn back
 and makes the bond double from what it was, as one step. A click is never
 lost: one still waiting is turned at once as the next press lands anywhere
@@ -492,7 +526,7 @@ again they go on round, 2026-11-04). With the pointer on a bond, 1, 2
 and 3 set its kind, and a key pressed again goes on round:
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
-  a click on a bond goes this round too).
+  a click again on a bond selected alone goes this round too).
 - **2** makes a bond double, on the side Meno chooses; on a double bond it
   moves the second line to the next side as a double-click does - its own
   side, the middle, the other side, and its own again, three presses round,
@@ -630,6 +664,7 @@ under the table):
 
 | | Windows | macOS |
 |---|---|---|
+| One atom or one bond alone - a bond without its atoms - everything else let go; a click again on what is selected alone edits it: a bond turns as the key 1 does, an atom's label opens once the double-click time has passed (*How it is worked*) | click | the same |
 | Add or take out one atom or bond - a bond alone, without its atoms (an atom taken out takes its bonds with it) | Ctrl+click | ⌘+click |
 | Everything along the bonds from the last atom chosen to this one, atoms and bonds | Shift+click | Shift+click |
 | A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down. Pressed during a move, the move turns into a copy, the original gliding back; let go, a move again (below) | Ctrl+drag from the thing, or Ctrl pressed during the drag | Option+drag from the thing, or Option pressed during the drag |
@@ -2181,7 +2216,8 @@ All hover-based, as above.
 - Selection: Ctrl/⌘ and a click on an atom or a bond adds it or takes it
   out, Shift and a click everything along the bonds to it, a long press a
   whole structure, a box or a lasso what it holds, a click alone the atom
-  alone; move, rotate and flip what is selected.
+  or the bond alone, and a click again on it edits it (*How it is worked*);
+  move, rotate and flip what is selected.
   (PR #66, as above.)
 - Elements without typing; charges, radicals and isotopes, drawn as
   superscripts and carried through the model, the files and the hydrogen
@@ -2264,7 +2300,20 @@ All hover-based, as above.
   - Begun by a letter typed over an atom - O, then the pointer moved on,
     is O - or from the atom's menu, *Edit label*, holding what it says,
     the caret at its end; a carbon drawn as a corner opens with a C,
-    selected, to be typed over. A click on an atom no longer begins one.
+    selected, to be typed over. Or by a click again on the atom selected
+    alone, once the double-click time has passed (the maintainer,
+    2026-12-16, reversing 2026-10-18, when a click stopped beginning one -
+    *How it is worked*, above): it opens quiet (`labelEdit.quiet`) - what
+    the label says, all selected, so the first key typed replaces it as a
+    letter typed over the atom does, and an arrow key or a click in it
+    places the caret; a carbon drawn as a corner opens with a caret and no
+    C, its bonds staying where they are until the first key - and kept as
+    it was, by Enter, a press elsewhere or the pointer leaving, it writes
+    nothing: no undo step, nothing done to a ring drawn as a Haworth
+    projection, and no Enter after it armed to draw it out. Kept changed,
+    it is one undo step, as any label; Escape lets it go. A field open on
+    one atom and a press on another keeps the first, and that same click
+    selects the other.
   - Nothing jumps (the maintainer, 2026-10-18). Begun by a letter, the
     letter grows out of the atom, from 0.4 of its size, as it comes into
     view, while the atom's bonds draw back to make room for it - both in
