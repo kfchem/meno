@@ -218,6 +218,8 @@ function lentRead(atoms: SmilesAtom[], bonds: SmilesBond[]): void {
  * each such O, by index.
  */
 export function carbonylLigands(atoms: SmilesAtom[], bonds: SmilesBond[]): Set<number> {
+  const oxygens = new Set<number>();
+  if (!atoms.some((a) => metal.has(a.el))) return oxygens;
   const at = atoms.map(() => [] as number[]);
   bonds.forEach((b, k) => {
     at[b.a1].push(k);
@@ -225,7 +227,6 @@ export function carbonylLigands(atoms: SmilesAtom[], bonds: SmilesBond[]): Set<n
   });
   const other = (k: number, i: number) => (bonds[k].a1 === i ? bonds[k].a2 : bonds[k].a1);
   const bare = (i: number, el: string) => atoms[i].el === el && !atoms[i].charge && !atoms[i].hs && !atoms[i].aromatic;
-  const oxygens = new Set<number>();
   atoms.forEach((_, c) => {
     if (!bare(c, "C") || at[c].length !== 2) return;
     const triple = at[c].find((k) => bonds[k].order === 3 && bare(other(k, c), "O") && at[other(k, c)].length === 1);

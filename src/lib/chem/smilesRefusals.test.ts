@@ -310,6 +310,8 @@ describe("SO-Q6 (B): a carbonyl on a metal - as Meno writes it, [Ni]<-[C]#O, or 
     // (on an atom that is no metal - a metalloid's Si, a P - as on a C)
     expect(refusal("O#C[Si]")).toMatchObject({ code: "too-many-bonds", at: 0, message: "its 1st atom, O, has 3 bonds, more than it can take" });
     expect(refusal("O#CP")?.code).toBe("too-many-bonds");
+    // (and with a metal elsewhere in the text, not on the C)
+    expect(refusal("[Ni].CC#O")).toMatchObject({ code: "too-many-bonds", message: "its 4th atom, O, has 3 bonds, more than it can take" });
   });
 
   it("changes only such a C#O, in place: its plain bond to the metal made lent by the C; each such O, by index", () => {

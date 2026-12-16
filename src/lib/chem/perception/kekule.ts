@@ -130,9 +130,10 @@ export function kekulizedBySystem(atoms: readonly KekuleAtom[], bonds: readonly 
     near[b.a2].push(k);
   });
   const other = (k: number, i: number) => (bonds[k].a1 === i ? bonds[k].a2 : bonds[k].a1);
-  // (an atom's partners: its aromatic bonds to atoms that can take a double bond; and those that must have one of them, as `kekulizedAs`
-  //  counts them - one with no partner is not among them)
-  const partners = (i: number) => near[i].filter((k) => bonds[k].order === AROMATIC_BOND && roles[other(k, i)] !== "never");
+  // (an atom's partners: its aromatic bonds to atoms that can take a double bond, found once; and those that must have one of them, as
+  //  `kekulizedAs` counts them - one with no partner is not among them)
+  const partnersOf: (number[] | undefined)[] = [];
+  const partners = (i: number) => (partnersOf[i] ??= near[i].filter((k) => bonds[k].order === AROMATIC_BOND && roles[other(k, i)] !== "never"));
   const carrier = (i: number) => PNICTOGENS.has(canonical(atoms[i].el)) && degree[i] === 2 && (atoms[i].charge ?? 0) === 0 && atoms[i].hs == null && !bound.has(i);
   const must = (i: number) => (roles[i] === "needs" || (roles[i] === "may" && carrier(i))) && partners(i).length > 0;
   const hangs = (i: number) => roles[i] === "may" && !carrier(i) && atoms[i].hs == null && !QUERY_ATOMS.has(atoms[i].el) && partners(i).length > 0;
@@ -302,13 +303,16 @@ export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly Kekule
   // pair to the metal as a pyridine's N does, or be left without one, the bond its own as a pyrrolide's or a porphyrin's N-metal
   // is; which, the ring decides, as it does a pyrrole-type N's H - and left without, it carries no H: the metal is where one would be)
   const aromaticAt = new Set(bonds.flatMap((b) => (b.order === AROMATIC_BOND ? [b.a1, b.a2] : [])));
-  const lends = (i: number, other: number) => aromaticAt.has(i) && isMetalEl(atoms[other]?.el) && !isMetalEl(atoms[i]?.el);
+  // (each atom's metal or not, found once: a bond asks it of both its ends)
+  const metalAt = atoms.map((a) => isMetalEl(a?.el));
+  const lends = (i: number, other: number) => aromaticAt.has(i) && !!metalAt[other] && !metalAt[i];
   const bound = new Set<number>();
   for (const b of bonds) {
-    if (lends(b.a1, b.a2)) bound.add(b.a1);
-    if (lends(b.a2, b.a1)) bound.add(b.a2);
-    if (!lends(b.a1, b.a2)) degree[b.a1]++;
-    if (!lends(b.a2, b.a1)) degree[b.a2]++;
+    const [one, two] = [lends(b.a1, b.a2), lends(b.a2, b.a1)];
+    if (one) bound.add(b.a1);
+    if (two) bound.add(b.a2);
+    if (!one) degree[b.a1]++;
+    if (!two) degree[b.a2]++;
     if (b.order === 2 || b.order === 3) {
       hasMultiple[b.a1] = true;
       hasMultiple[b.a2] = true;
