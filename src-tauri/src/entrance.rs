@@ -13,10 +13,8 @@
 //! that it hears in the state's order. A wrong code or key is answered after a second, waited for once the lock
 //! is let go.
 //!
-//! Windows: a named pipe open to the person alone is to come; until then every command says so (`NOT_YET`).
-
-// (on Windows nothing listens, so what reads a connection is not used there yet)
-#![cfg_attr(not(unix), allow(dead_code))]
+//! The place is a local socket in a folder of the person's alone on macOS and Linux (`Local`), and a named pipe open to
+//! the person alone on Windows (`Pipe`); nothing above the place knows the system.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
@@ -33,11 +31,7 @@ pub const ROLE: &str = "outside-entrance";
 /// What a command is told where no plugin in place fills the role.
 pub const NOT_THE_ROLE: &str = "no plugin in place lets a program outside Meno connect";
 
-/// Windows, for now: no named pipe yet, so nothing listens.
-#[cfg(any(not(unix), test))]
-pub const NOT_YET: &str = "A program outside Meno cannot connect on Windows yet";
-
-/// What `entrance_code` is told where another Meno of this user's holds the place (its lock).
+/// What `entrance_code` is told where another Meno of this user's holds the place (its lock; on Windows, its pipe).
 pub const ANOTHER_MENO: &str = "another Meno on this computer is taking sessions";
 
 /// The largest whole number the page holds exactly (JavaScript's `Number.MAX_SAFE_INTEGER`).
@@ -808,8 +802,8 @@ impl State {
 /// How the page is told an event: to a window, by its label.
 pub type Tell = Box<dyn Fn(&str, &'static str, Value) + Send + Sync>;
 
-/// Where Meno listens: a local socket of the person's alone on macOS and Linux (`Local`); nowhere yet on Windows
-/// (`NotYet`); in memory in a test.
+/// Where Meno listens: a local socket of the person's alone on macOS and Linux (`Local`); a named pipe of the person's
+/// alone on Windows (`Pipe`); in memory in a test.
 pub trait Place: Send + Sync {
     /// Whether a program outside Meno can connect here at all: in words where not.
     fn here(&self) -> Result<(), String>;
@@ -911,12 +905,12 @@ impl Entrance {
         }))
     }
 
-    /// The system's place: a local socket on macOS and Linux; none yet on Windows.
+    /// The system's place: a local socket on macOS and Linux; a named pipe on Windows.
     pub fn system(tell: Tell) -> Self {
         #[cfg(unix)]
         let place: Box<dyn Place> = Box::new(Local::system());
-        #[cfg(not(unix))]
-        let place: Box<dyn Place> = Box::new(NotYet);
+        #[cfg(windows)]
+        let place: Box<dyn Place> = Box::new(Pipe::system());
         Entrance::new(place, tell, true)
     }
 
@@ -1224,27 +1218,6 @@ fn serve(e: &Entrance, conn: u64, input: impl Read) {
     e.closed(conn);
 }
 
-/// Windows, for now: nothing listens, and every command says so.
-#[cfg(any(not(unix), test))]
-pub struct NotYet;
-
-#[cfg(any(not(unix), test))]
-impl Place for NotYet {
-    fn here(&self) -> Result<(), String> {
-        Err(NOT_YET.into())
-    }
-
-    fn root(&self) -> String {
-        String::new()
-    }
-
-    fn open(&self, _e: &Entrance) -> Result<Box<dyn Open>, String> {
-        Err(NOT_YET.into())
-    }
-
-    fn sweep(&self) {}
-}
-
 /// Plugin `id`'s folder, where its manifest in place fills the role.
 fn role_dir(data: &Path, id: &str) -> Result<PathBuf, String> {
     let dir = crate::installed::dir(&crate::installed::root(data), id).map_err(|_| NOT_THE_ROLE.to_string())?;
@@ -1309,9 +1282,41 @@ pub fn bridge(data: &Path, plugin: &str, tools: &Value) -> Result<PathBuf, Strin
     Ok(folder.join("bridge.py"))
 }
 
-#[cfg(not(unix))]
-pub fn bridge(_data: &Path, _plugin: &str, _tools: &Value) -> Result<PathBuf, String> {
-    Err(NOT_YET.into())
+/// `entrance_command` on Windows: as on macOS and Linux, each file written whole under another name and renamed into
+/// place, the bridge and each folder read without following a link (nor any other reparse point). No access list is
+/// set: Meno's local data folder lies in the person's own profile, which the system makes theirs.
+#[cfg(windows)]
+pub fn bridge(data: &Path, plugin: &str, tools: &Value) -> Result<PathBuf, String> {
+    use std::io::Write;
+    use std::os::windows::fs::OpenOptionsExt;
+    if !tools.is_object() {
+        return Err("the tools are given as one JSON object".into());
+    }
+    let source = role_dir(data, plugin)?.join("bridge.py");
+    let mut bytes = Vec::new();
+    let mut f = std::fs::OpenOptions::new().read(true).custom_flags(pipe::NOT_FOLLOWED).open(&source).map_err(|e| pipe::said(&source, e))?;
+    if !f.metadata().is_ok_and(|m| pipe::plain(&m, false)) {
+        return Err(pipe::said(&source, "not a file"));
+    }
+    f.read_to_end(&mut bytes).map_err(|e| pipe::said(&source, e))?;
+    let folder = data.join(FOLDER);
+    pipe::own_dir(&folder)?;
+    let folder = folder.join(plugin);
+    pipe::own_dir(&folder)?;
+    let tools = serde_json::to_vec(tools).map_err(|e| e.to_string())?;
+    for (name, bytes) in [("bridge.py", &bytes), ("tools.json", &tools)] {
+        let (at, beside) = (folder.join(name), folder.join(format!(".{name}.new")));
+        let _ = std::fs::remove_file(&beside);
+        let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(&beside).map_err(|e| pipe::said(&beside, e))?;
+        let written = out.write_all(bytes).and_then(|()| out.sync_all());
+        drop(out);
+        if let Err(e) = written {
+            let _ = std::fs::remove_file(&beside);
+            return Err(pipe::said(&beside, e));
+        }
+        std::fs::rename(&beside, &at).map_err(|e| pipe::said(&at, e))?;
+    }
+    Ok(folder.join("bridge.py"))
 }
 
 #[cfg(unix)]
@@ -1653,6 +1658,546 @@ mod local {
         }
         let reading = e.clone();
         if std::thread::Builder::new().name("entrance-read".into()).spawn(move || super::serve(&reading, conn, stream)).is_err() {
+            e.closed(conn);
+        }
+    }
+}
+
+#[cfg(windows)]
+pub use pipe::Pipe;
+
+/// Windows: a named pipe the person's alone.
+#[cfg(windows)]
+mod pipe {
+    use std::ffi::c_void;
+    use std::fs::{self, Metadata};
+    use std::io::{self, ErrorKind, Read};
+    use std::os::windows::fs::MetadataExt;
+    use std::path::Path;
+    use std::ptr::{null, null_mut};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GetLastError, LocalFree, ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_IO_PENDING, ERROR_PIPE_CONNECTED, HANDLE, INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+    };
+    use windows_sys::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
+    use windows_sys::Win32::Security::{CopySid, EqualSid, GetLengthSid, GetTokenInformation, IsValidSid, TokenUser, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER};
+    use windows_sys::Win32::Storage::FileSystem::{
+        ReadFile, WriteFile, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAG_OVERLAPPED, PIPE_ACCESS_DUPLEX,
+    };
+    use windows_sys::Win32::System::Pipes::{
+        ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES,
+        PIPE_WAIT,
+    };
+    use windows_sys::Win32::System::Threading::{
+        CreateEventW, GetCurrentProcess, OpenProcess, OpenProcessToken, ResetEvent, SetEvent, WaitForMultipleObjects, WaitForSingleObject, INFINITE, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
+
+    use super::{lock, Entrance, Now, Open, Place, Shut, ANOTHER_MENO};
+
+    /// The pipe's name, the user's security identifier after it (`\\.\pipe\meno-entrance-S-1-5-21-...`): pipes are
+    /// named in one space for the whole computer, so the name says whose it is - and only the person's own Meno can make
+    /// it theirs (`descriptor`).
+    pub const ROOT: &str = r"\\.\pipe\meno-entrance-";
+
+    /// What a command is told where the system did not say which user this Meno runs as.
+    const NO_USER: &str = "the user this Meno runs as is not known";
+
+    /// Each instance's buffers, each way, in bytes: what the system holds before a writer waits.
+    const BUFFER: u32 = 64 * 1024;
+
+    /// How long an answer's writing may wait on a program that does not read it, in milliseconds (as on macOS and Linux).
+    const WRITE_WAIT: u32 = 60_000;
+
+    /// A file opened as itself where it is a link or another reparse point, not where it points.
+    pub(crate) const NOT_FOLLOWED: u32 = FILE_FLAG_OPEN_REPARSE_POINT;
+
+    pub(crate) fn said(path: &Path, why: impl std::fmt::Display) -> String {
+        format!("{}: {why}", path.display())
+    }
+
+    /// Whether what `m` says of a thing - read without following a link - makes it a plain file (or, `folder`, a plain
+    /// folder): no link, nor any other reparse point.
+    pub(crate) fn plain(m: &Metadata, folder: bool) -> bool {
+        m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 && if folder { m.is_dir() } else { m.is_file() }
+    }
+
+    /// A folder made where nothing is there, and refused where what is there is not a plain folder.
+    pub(crate) fn own_dir(path: &Path) -> Result<(), String> {
+        match fs::symlink_metadata(path) {
+            Err(e) if e.kind() == ErrorKind::NotFound => match fs::create_dir(path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(said(path, e)),
+            },
+            Err(e) => return Err(said(path, e)),
+            Ok(_) => {}
+        }
+        let m = fs::symlink_metadata(path).map_err(|e| said(path, e))?;
+        if plain(&m, true) {
+            Ok(())
+        } else {
+            Err(said(path, "not a folder Meno made"))
+        }
+    }
+
+    /// `text`, as the system's functions take it: UTF-16, a zero after it.
+    pub(crate) fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(Some(0)).collect()
+    }
+
+    /// A handle of the system's, closed as it is dropped.
+    pub(crate) struct Handle(pub(crate) HANDLE);
+
+    // SAFETY: a handle names a kernel object, which may be used and closed from any thread.
+    unsafe impl Send for Handle {}
+    unsafe impl Sync for Handle {}
+
+    impl Drop for Handle {
+        fn drop(&mut self) {
+            // SAFETY: a handle this value alone holds, closed once.
+            unsafe { CloseHandle(self.0) };
+        }
+    }
+
+    /// An event of its own, to be told by when an operation is over: reset by hand, not set.
+    pub(crate) fn event() -> io::Result<Handle> {
+        // SAFETY: a nameless event, made with nothing else given.
+        let h = unsafe { CreateEventW(null(), 1, 0, null()) };
+        if h.is_null() {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(Handle(h))
+        }
+    }
+
+    /// A user's security identifier, copied whole from where the system gave it.
+    #[derive(Clone)]
+    pub struct Sid(Vec<u32>);
+
+    impl Sid {
+        /// The identifier at `sid`, where the system says it is one.
+        ///
+        /// # Safety
+        /// `sid` is null or points at an identifier the system gave, alive for this call.
+        pub(crate) unsafe fn copy(sid: *mut c_void) -> Option<Sid> {
+            if sid.is_null() || IsValidSid(sid) == 0 {
+                return None;
+            }
+            let n = GetLengthSid(sid);
+            let mut words = vec![0u32; (n as usize).div_ceil(4)];
+            (CopySid(n, words.as_mut_ptr().cast(), sid) != 0).then_some(Sid(words))
+        }
+
+        fn ptr(&self) -> *mut c_void {
+            self.0.as_ptr() as *mut c_void
+        }
+
+        /// Whether it is the same user's as `other`.
+        pub fn is(&self, other: &Sid) -> bool {
+            // SAFETY: two whole identifiers, read alone.
+            unsafe { EqualSid(self.ptr(), other.ptr()) != 0 }
+        }
+
+        /// Its standard form, `S-1-5-21-...`.
+        pub fn text(&self) -> Option<String> {
+            let mut s: *mut u16 = null_mut();
+            // SAFETY: a whole identifier; the text the system gives freed below, once.
+            if unsafe { ConvertSidToStringSidW(self.ptr(), &mut s) } == 0 {
+                return None;
+            }
+            // SAFETY: text the system ended with a zero.
+            let text = unsafe {
+                let n = (0..).take_while(|&i| *s.add(i) != 0).count();
+                String::from_utf16_lossy(std::slice::from_raw_parts(s, n))
+            };
+            unsafe { LocalFree(s.cast()) };
+            Some(text)
+        }
+
+        /// From its standard form.
+        #[cfg(test)]
+        pub fn parse(text: &str) -> Option<Sid> {
+            let w = wide(text);
+            let mut sid = null_mut();
+            // SAFETY: text ended with a zero; the identifier the system gives copied, then freed once.
+            if unsafe { windows_sys::Win32::Security::Authorization::ConvertStringSidToSidW(w.as_ptr(), &mut sid) } == 0 {
+                return None;
+            }
+            let copied = unsafe { Sid::copy(sid) };
+            unsafe { LocalFree(sid) };
+            copied
+        }
+    }
+
+    /// The user `token` is for.
+    fn token_user(token: HANDLE) -> Option<Sid> {
+        let mut size = 0u32;
+        // SAFETY: asked only how much room the answer takes; nothing written.
+        unsafe { GetTokenInformation(token, TokenUser, null_mut(), 0, &mut size) };
+        if size == 0 {
+            return None;
+        }
+        let mut room = vec![0u64; (size as usize).div_ceil(8)];
+        // SAFETY: room of the size asked for, aligned for what is written in it.
+        if unsafe { GetTokenInformation(token, TokenUser, room.as_mut_ptr().cast(), size, &mut size) } == 0 {
+            return None;
+        }
+        // SAFETY: the system wrote a TOKEN_USER at the start, its identifier within the same room.
+        unsafe { Sid::copy((*room.as_ptr().cast::<TOKEN_USER>()).User.Sid) }
+    }
+
+    /// The user process `process` runs as.
+    fn process_user(process: HANDLE) -> Option<Sid> {
+        let mut token = null_mut();
+        // SAFETY: a process handle of this process's; the token's handle closed as it drops.
+        if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 {
+            return None;
+        }
+        let token = Handle(token);
+        token_user(token.0)
+    }
+
+    /// The user this process runs as.
+    pub fn me() -> Option<Sid> {
+        // SAFETY: this process's own handle, which needs no closing.
+        process_user(unsafe { GetCurrentProcess() })
+    }
+
+    /// The pipe's security descriptor, for user `me` (in its standard form): theirs, and its access list lets in no one
+    /// else - one entry refusing all access to anyone logged on across a network, then one giving it to the person -
+    /// protected from any entry it might inherit. Without one, Windows lets everyone read a pipe.
+    pub(crate) fn descriptor(me: &str) -> String {
+        format!("O:{me}D:P(D;;FA;;;NU)(A;;FA;;;{me})")
+    }
+
+    /// A security descriptor made from its text (`descriptor`), freed as it drops.
+    pub(crate) struct Descriptor(PSECURITY_DESCRIPTOR);
+
+    // SAFETY: read alone, by any thread, while it lives.
+    unsafe impl Send for Descriptor {}
+    unsafe impl Sync for Descriptor {}
+
+    impl Descriptor {
+        pub(crate) fn new(text: &str) -> io::Result<Descriptor> {
+            let w = wide(text);
+            let mut d = null_mut();
+            // SAFETY: text ended with a zero; the descriptor the system gives freed as this drops.
+            if unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(w.as_ptr(), SDDL_REVISION_1, &mut d, null_mut()) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Descriptor(d))
+        }
+    }
+
+    impl Drop for Descriptor {
+        fn drop(&mut self) {
+            // SAFETY: the system's, freed once.
+            unsafe { LocalFree(self.0) };
+        }
+    }
+
+    /// An instance of the pipe `name` made: with `descriptor` (or as Windows makes one where none is given); the
+    /// first of its name or refused (`first`); remote clients refused (`local`). Read and written as bytes, each
+    /// operation on its own (overlapped), so that one connection is read and written at once. The system's error where
+    /// it is not made.
+    pub(crate) fn create(name: &[u16], descriptor: Option<&Descriptor>, first: bool, local: bool) -> Result<HANDLE, u32> {
+        let attributes = descriptor.map(|d| SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: d.0, bInheritHandle: 0 });
+        let open = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | if first { FILE_FLAG_FIRST_PIPE_INSTANCE } else { 0 };
+        let mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | if local { PIPE_REJECT_REMOTE_CLIENTS } else { 0 };
+        // SAFETY: a name ended with a zero, and attributes - where given - alive for the call.
+        let h = unsafe { CreateNamedPipeW(name.as_ptr(), open, mode, PIPE_UNLIMITED_INSTANCES, BUFFER, BUFFER, 0, attributes.as_ref().map_or(null(), |a| a)) };
+        if h == INVALID_HANDLE_VALUE {
+            // SAFETY: no precondition.
+            Err(unsafe { GetLastError() })
+        } else {
+            Ok(h)
+        }
+    }
+
+    /// One overlapped operation on `h`, begun by `begin`, waited for - for `limit` ms at most, then cancelled -
+    /// and over, whichever way, before what it was given goes: the bytes it moved.
+    pub(crate) fn moved(h: HANDLE, ev: &Handle, limit: u32, begin: impl FnOnce(*mut OVERLAPPED) -> i32) -> io::Result<usize> {
+        // SAFETY: an OVERLAPPED may be all zeros; its event set below.
+        let mut ov: OVERLAPPED = unsafe { std::mem::zeroed() };
+        ov.hEvent = ev.0;
+        // SAFETY: an event of the caller's own.
+        unsafe { ResetEvent(ev.0) };
+        if begin(&mut ov) == 0 {
+            // SAFETY: no precondition.
+            let error = unsafe { GetLastError() };
+            if error != ERROR_IO_PENDING {
+                return Err(io::Error::from_raw_os_error(error as i32));
+            }
+            // SAFETY: the operation's own event; cancelled where it is not over in time.
+            if unsafe { WaitForSingleObject(ev.0, limit) } != WAIT_OBJECT_0 {
+                unsafe { CancelIoEx(h, &ov) };
+            }
+        }
+        let mut n = 0u32;
+        // SAFETY: waits till the operation is over - done, failed or cancelled - so `ov` and its buffer outlive it.
+        if unsafe { GetOverlappedResult(h, &ov, &mut n, 1) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(n as usize)
+    }
+
+    /// A named pipe on Windows: `\\.\pipe\meno-entrance-<the user's security identifier>`, owned by the person and open
+    /// to them alone (`descriptor`), remote clients refused. The first instance is made only where no pipe of that name
+    /// is there - another Meno's, or anyone's - so one Meno listens at a time. Only a program of the person's own
+    /// (`peers`) is taken.
+    pub struct Pipe {
+        name: String,
+        /// This Meno's user, and in its standard form.
+        me: Option<(Sid, String)>,
+        peers: Option<Sid>,
+        /// How many instances of the pipe this Meno holds - listening or connected: while it holds one, the pipe is
+        /// its own, and the next is made as another of it.
+        held: Arc<Mutex<usize>>,
+    }
+
+    impl Pipe {
+        pub fn system() -> Self {
+            let me = me();
+            let text = me.as_ref().and_then(Sid::text);
+            let name = text.as_ref().map(|t| format!("{ROOT}{t}")).unwrap_or_default();
+            Pipe { name, peers: me.clone(), me: me.zip(text), held: Arc::default() }
+        }
+
+        /// A pipe named `name`, made by this user, taking connections of user `peers`'s alone.
+        #[cfg(test)]
+        pub fn at(name: String, peers: Sid) -> Self {
+            let me = me().unwrap();
+            let text = me.text().unwrap();
+            Pipe { name, me: Some((me, text)), peers: Some(peers), held: Arc::default() }
+        }
+    }
+
+    impl Place for Pipe {
+        fn here(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn root(&self) -> String {
+            self.name.clone()
+        }
+
+        fn open(&self, e: &Entrance) -> Result<Box<dyn Open>, String> {
+            let (Some((_, me)), Some(peers)) = (&self.me, &self.peers) else { return Err(NO_USER.into()) };
+            let at = Path::new(&self.name);
+            let descriptor = Arc::new(Descriptor::new(&descriptor(me)).map_err(|e| said(at, e))?);
+            let name = Arc::new(wide(&self.name));
+            let waiting = Instance::make(&name, &descriptor, &self.held).map_err(|(error, first)| {
+                if first && error == ERROR_ACCESS_DENIED {
+                    ANOTHER_MENO.to_string()
+                } else {
+                    said(at, io::Error::from_raw_os_error(error as i32))
+                }
+            })?;
+            let stop = Arc::new(event().map_err(|e| e.to_string())?);
+            let stopped = Arc::new(AtomicBool::new(false));
+            let listening = Listening { stop: stop.clone(), stopped: stopped.clone() };
+            let (e, peers, held) = (e.clone(), peers.clone(), self.held.clone());
+            std::thread::Builder::new()
+                .name("entrance-listen".into())
+                .spawn(move || listen(waiting, &name, &descriptor, &held, &e, &peers, &stop, &stopped))
+                .map_err(|e| e.to_string())?;
+            Ok(Box::new(listening))
+        }
+
+        /// Nothing to take away: a pipe is gone as its last handle closes, Meno's ending included.
+        fn sweep(&self) {}
+    }
+
+    /// One instance of the pipe, counted among those this Meno holds while it is open.
+    struct Instance {
+        h: HANDLE,
+        held: Arc<Mutex<usize>>,
+    }
+
+    // SAFETY: its handle may be used from any thread; it is closed once, as the last holder drops it.
+    unsafe impl Send for Instance {}
+    unsafe impl Sync for Instance {}
+
+    impl Instance {
+        /// The next instance: the first of its name - refused where a pipe of that name is there - where this Meno holds
+        /// none, another of its own pipe where it does. The count held while it is made, so that none of Meno's own
+        /// closes in between. Where not made, the system's error, and whether it was to be the first.
+        fn make(name: &[u16], descriptor: &Descriptor, held: &Arc<Mutex<usize>>) -> Result<Instance, (u32, bool)> {
+            let mut n = lock(held);
+            let first = *n == 0;
+            let h = create(name, Some(descriptor), first, true).map_err(|error| (error, first))?;
+            *n += 1;
+            Ok(Instance { h, held: held.clone() })
+        }
+
+        /// Waits for a program to connect, or for `stop`: whether one is connected; None where told to stop.
+        fn connect(&self, connecting: &Handle, stop: &Handle) -> Option<bool> {
+            // SAFETY: an OVERLAPPED may be all zeros; its event set below.
+            let mut ov: OVERLAPPED = unsafe { std::mem::zeroed() };
+            ov.hEvent = connecting.0;
+            // SAFETY: the event of this listening's own; `ov` outlives the operation, waited for below whichever way.
+            unsafe { ResetEvent(connecting.0) };
+            if unsafe { ConnectNamedPipe(self.h, &mut ov) } != 0 {
+                return Some(true);
+            }
+            match unsafe { GetLastError() } {
+                // (one connected between the instance's making and this)
+                ERROR_PIPE_CONNECTED => Some(true),
+                ERROR_IO_PENDING => {
+                    let both = [connecting.0, stop.0];
+                    let woke = unsafe { WaitForMultipleObjects(2, both.as_ptr(), 0, INFINITE) };
+                    if woke != WAIT_OBJECT_0 {
+                        unsafe { CancelIoEx(self.h, &ov) };
+                    }
+                    let mut n = 0;
+                    let connected = unsafe { GetOverlappedResult(self.h, &ov, &mut n, 1) } != 0;
+                    (woke == WAIT_OBJECT_0).then_some(connected)
+                }
+                // (one came and went)
+                _ => Some(false),
+            }
+        }
+
+        /// The user the program connected to this instance runs as, as the system says: the user of the process it
+        /// names as the client's.
+        fn client(&self) -> Option<Sid> {
+            let mut pid = 0u32;
+            // SAFETY: a connected instance of Meno's own, and a place for the number.
+            if unsafe { GetNamedPipeClientProcessId(self.h, &mut pid) } == 0 {
+                return None;
+            }
+            // SAFETY: asks only what any process of the person's may be asked; closed as it drops.
+            let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+            if process.is_null() {
+                return None;
+            }
+            let process = Handle(process);
+            process_user(process.0)
+        }
+
+        /// Shut from Meno's side: the program's end closed, and what is under way on Meno's ended - its reader then
+        /// reads nothing more, and its writer fails.
+        fn shut(&self) {
+            // SAFETY: an instance of Meno's own, still open.
+            unsafe {
+                DisconnectNamedPipe(self.h);
+                CancelIoEx(self.h, null());
+            }
+        }
+    }
+
+    impl Drop for Instance {
+        fn drop(&mut self) {
+            let mut n = lock(&self.held);
+            // SAFETY: closed once, as the last holder drops it.
+            unsafe { CloseHandle(self.h) };
+            *n -= 1;
+        }
+    }
+
+    /// Listening: told to stop as it drops - the thread that waits for programs then closes the instance it waited
+    /// with, and so the pipe, where Meno holds no other; never waited for here (this may be the window's own thread).
+    struct Listening {
+        stop: Arc<Handle>,
+        stopped: Arc<AtomicBool>,
+    }
+
+    impl Open for Listening {}
+
+    impl Drop for Listening {
+        fn drop(&mut self) {
+            self.stopped.store(true, Ordering::SeqCst);
+            // SAFETY: the event this listening shares with its thread.
+            unsafe { SetEvent(self.stop.0) };
+        }
+    }
+
+    /// Programs taken till `stop`, one instance waiting at a time: as one connects, the next instance is made while it
+    /// is still held - so that the pipe is never let go of in between - and then it is handed on, or closed before a
+    /// line of it is read where its program is another user's. One that connected as listening was told to stop is
+    /// still taken, the last.
+    #[allow(clippy::too_many_arguments)]
+    fn listen(first: Instance, name: &[u16], descriptor: &Descriptor, held: &Arc<Mutex<usize>>, e: &Entrance, peers: &Sid, stop: &Handle, stopped: &AtomicBool) {
+        let Ok(connecting) = event() else { return };
+        let mut waiting = Some(first);
+        while let Some(this) = waiting.take() {
+            let Some(came) = this.connect(&connecting, stop) else { return };
+            if !stopped.load(Ordering::SeqCst) {
+                match Instance::make(name, descriptor, held) {
+                    Ok(next) => waiting = Some(next),
+                    Err((error, _)) => crate::logfile::line("meno", &format!("outside entrance: listening ended: {}", io::Error::from_raw_os_error(error as i32))),
+                }
+            }
+            if came && this.client().is_some_and(|c| c.is(peers)) {
+                connected(e, this);
+            } else if !came {
+                drop(this);
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+
+    /// A connection's lines, read as they come.
+    struct Reading {
+        pipe: Arc<Instance>,
+        ev: Handle,
+    }
+
+    impl Read for Reading {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let (h, len) = (self.pipe.h, buf.len().min(u32::MAX as usize) as u32);
+            // SAFETY: a buffer that outlives the operation (`moved` waits for it).
+            match moved(h, &self.ev, INFINITE, |ov| unsafe { ReadFile(h, buf.as_mut_ptr(), len, null_mut(), ov) }) {
+                // (the program closed its end)
+                Err(e) if e.raw_os_error() == Some(ERROR_BROKEN_PIPE as i32) => Ok(0),
+                r => r,
+            }
+        }
+    }
+
+    /// `bytes` written whole to `pipe`, each part waited for `WRITE_WAIT` at most.
+    fn write_all(pipe: &Instance, ev: &Handle, mut bytes: &[u8]) -> io::Result<()> {
+        while !bytes.is_empty() {
+            let (h, len) = (pipe.h, bytes.len().min(u32::MAX as usize) as u32);
+            // SAFETY: bytes that outlive the operation (`moved` waits for it).
+            let n = moved(h, ev, WRITE_WAIT, |ov| unsafe { WriteFile(h, bytes.as_ptr(), len, null_mut(), ov) })?;
+            if n == 0 {
+                return Err(ErrorKind::WriteZero.into());
+            }
+            bytes = &bytes[n..];
+        }
+        Ok(())
+    }
+
+    /// A connection of the person's own: given a number, or closed at once; its lines read on one thread, its answers
+    /// written on another, each in its turn, from a queue of `MOST_QUEUED` at most. Shut from Meno's side, both ways
+    /// at once: the reader then reads its end, and the writer fails.
+    fn connected(e: &Entrance, pipe: Instance) {
+        let (Ok(reading), Ok(writing)) = (event(), event()) else { return };
+        let pipe = Arc::new(pipe);
+        let shutting = pipe.clone();
+        let shut: Shut = Box::new(move || shutting.shut());
+        let Some((conn, queue)) = e.admit(shut, Now::system()) else { return };
+        let out = pipe.clone();
+        let writer = std::thread::Builder::new().name("entrance-write".into()).spawn(move || {
+            for line in queue {
+                if write_all(&out, &writing, format!("{line}\n").as_bytes()).is_err() {
+                    break;
+                }
+            }
+            // (its connection closed, or a line not taken: the reader ends too, and the connection with it)
+            out.shut();
+        });
+        if writer.is_err() {
+            e.closed(conn);
+            return;
+        }
+        let r = e.clone();
+        if std::thread::Builder::new().name("entrance-read".into()).spawn(move || super::serve(&r, conn, Reading { pipe, ev: reading })).is_err() {
             e.closed(conn);
         }
     }
@@ -2442,29 +2987,6 @@ mod tests {
         assert_eq!((row.client.chars().count(), row.folder.as_str()), (200, ""));
     }
 
-    // 16
-    #[test]
-    fn where_no_program_can_connect_yet_every_command_says_so() {
-        let (tell, told) = recorder();
-        let e = Entrance::new(Box::new(NotYet), tell, false);
-        let no = Err(NOT_YET.to_string());
-        assert_eq!(e.here(), no);
-        assert_eq!(e.code("main", "ws", 1, Scope::Frame, Now::system()).unwrap_err(), NOT_YET);
-        assert_eq!(e.cancel("main", "ws", 1), no);
-        assert_eq!(e.end("main", "ws", 1, Now::system()), no);
-        assert_eq!(e.answer("main", 1, 1, true, "x", None), Err(NOT_YET.to_string()));
-        assert_eq!(e.reset("main", Now::system()), no);
-        e.window_gone("main", Now::system());
-        e.sweep();
-        e.quit();
-        assert!(told.lock().unwrap().is_empty());
-        #[cfg(not(unix))]
-        {
-            assert_eq!(bridge(Path::new("."), "outside", &json!({})).unwrap_err(), NOT_YET);
-            assert_eq!(Entrance::system(Box::new(|_: &str, _: &'static str, _: Value| {})).here(), no);
-        }
-    }
-
     // 17, and the maintainer's answer that a whole-page conversation may be joined
     #[test]
     fn a_whole_page_conversation_joins_and_says_so() {
@@ -3186,6 +3708,437 @@ mod tests {
             fs::write(&source, "print('four')\n").unwrap();
             assert!(bridge(&data, "outside", &json!([1])).is_err());
             assert_eq!(fs::read_to_string(&at).unwrap(), "print('two')\n");
+        }
+    }
+
+    #[cfg(windows)]
+    mod pipe_place {
+        use super::*;
+        use std::fs;
+        use std::os::windows::fs::{symlink_dir, symlink_file, OpenOptionsExt};
+        use std::os::windows::io::AsRawHandle;
+        use std::process::{Command, Stdio};
+        use std::ptr::{null, null_mut};
+        use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, LocalFree, ERROR_ACCESS_DENIED, ERROR_SEM_TIMEOUT, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Security::Authorization::{GetSecurityInfo, SE_KERNEL_OBJECT};
+        use windows_sys::Win32::Security::{
+            GetAce, GetSecurityDescriptorControl, ImpersonateLoggedOnUser, LogonUserW, RevertToSelf, ACCESS_ALLOWED_ACE, ACL, DACL_SECURITY_INFORMATION, LOGON32_LOGON_INTERACTIVE,
+            LOGON32_PROVIDER_DEFAULT, OWNER_SECURITY_INFORMATION, SE_DACL_PROTECTED,
+        };
+        use windows_sys::Win32::Storage::FileSystem::{CreateFileW, ReadFile, WriteFile, FILE_ALL_ACCESS, FILE_FLAG_OVERLAPPED, OPEN_EXISTING};
+        use windows_sys::Win32::System::Pipes::WaitNamedPipeW;
+        use windows_sys::Win32::System::SystemServices::{ACCESS_ALLOWED_ACE_TYPE, ACCESS_DENIED_ACE_TYPE};
+
+        /// A pipe's name of its own, for one test.
+        fn fresh() -> String {
+            format!(r"\\.\pipe\meno-entrance-test-{}", uuid::Uuid::new_v4().simple())
+        }
+
+        fn me() -> pipe::Sid {
+            pipe::me().unwrap()
+        }
+
+        /// An entrance at pipe `name`, taking connections of user `peers`'s alone.
+        fn entrance(name: &str, peers: pipe::Sid) -> (Entrance, Arc<Mutex<Vec<Told>>>) {
+            let (tell, told) = recorder();
+            (Entrance::new(Box::new(Pipe::at(name.to_string(), peers)), tell, false), told)
+        }
+
+        fn code(e: &Entrance, conversation: u64) -> Result<String, String> {
+            e.code("main", "ws", conversation, Scope::Frame, Now::system()).map(|m| m.code)
+        }
+
+        /// Whether `f` comes true within 5 s.
+        fn soon(mut f: impl FnMut() -> bool) -> bool {
+            for _ in 0..500 {
+                if f() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            false
+        }
+
+        /// The person's own descriptor, as Meno makes its pipe with it.
+        fn theirs() -> pipe::Descriptor {
+            pipe::Descriptor::new(&pipe::descriptor(&me().text().unwrap())).unwrap()
+        }
+
+        /// A pipe named `name` made outside any entrance - with `descriptor` or as Windows makes one, remote clients
+        /// refused or not - closed as it drops.
+        fn made(name: &str, descriptor: Option<&pipe::Descriptor>, local: bool) -> pipe::Handle {
+            pipe::Handle(pipe::create(&pipe::wide(name), descriptor, true, local).unwrap())
+        }
+
+        /// Pipe `name` opened with `access` by this thread's user, as a program opens it, and closed at once: the
+        /// system's error where refused.
+        fn opened(name: &str, access: u32) -> Result<(), u32> {
+            let w = pipe::wide(name);
+            // SAFETY: a name ended with a zero; the handle closed at once.
+            let h = unsafe { CreateFileW(w.as_ptr(), access, 0, null(), OPEN_EXISTING, 0, null_mut()) };
+            if h == INVALID_HANDLE_VALUE {
+                return Err(unsafe { GetLastError() });
+            }
+            unsafe { CloseHandle(h) };
+            Ok(())
+        }
+
+        /// Whether no pipe named `name` is there: as the system says at once where there is none to wait for, without
+        /// connecting to one.
+        fn gone(name: &str) -> bool {
+            let w = pipe::wide(name);
+            // SAFETY: a name ended with a zero.
+            unsafe { WaitNamedPipeW(w.as_ptr(), 1) == 0 && GetLastError() != ERROR_SEM_TIMEOUT }
+        }
+
+        /// A program's end of a connection: its lines written, Meno's read, each within 5 s.
+        struct Program {
+            pipe: fs::File,
+            ev: pipe::Handle,
+            got: Vec<u8>,
+        }
+
+        impl Program {
+            fn connect(name: &str) -> Program {
+                let pipe = fs::OpenOptions::new().read(true).write(true).custom_flags(FILE_FLAG_OVERLAPPED).open(name).unwrap();
+                Program { pipe, ev: pipe::event().unwrap(), got: Vec::new() }
+            }
+
+            fn h(&self) -> HANDLE {
+                self.pipe.as_raw_handle()
+            }
+
+            fn say(&mut self, line: Value) {
+                let bytes = format!("{line}\n").into_bytes();
+                let h = self.h();
+                // SAFETY: bytes that outlive the operation (`moved` waits for it).
+                let _ = pipe::moved(h, &self.ev, 5000, |ov| unsafe { WriteFile(h, bytes.as_ptr(), bytes.len() as u32, null_mut(), ov) });
+            }
+
+            fn hear(&mut self) -> Option<Value> {
+                loop {
+                    if let Some(end) = self.got.iter().position(|&b| b == b'\n') {
+                        let line: Vec<u8> = self.got.drain(..=end).collect();
+                        return Some(serde_json::from_slice(&line).unwrap());
+                    }
+                    let mut buf = [0u8; 4096];
+                    let h = self.h();
+                    // SAFETY: a buffer that outlives the operation (`moved` waits for it).
+                    match pipe::moved(h, &self.ev, 5000, |ov| unsafe { ReadFile(h, buf.as_mut_ptr(), buf.len() as u32, null_mut(), ov) }) {
+                        Ok(0) | Err(_) => return None,
+                        Ok(n) => self.got.extend_from_slice(&buf[..n]),
+                    }
+                }
+            }
+        }
+
+        /// What pipe `name`'s security descriptor says, as a program that opened it reads it: its owner; whether its
+        /// access list is kept from inheriting any entry; and each entry's kind, rights and user, in their order.
+        fn guarded(name: &str) -> (pipe::Sid, bool, Vec<(u32, u32, String)>) {
+            let p = Program::connect(name);
+            let (mut owner, mut dacl, mut sd) = (null_mut(), null_mut::<ACL>(), null_mut());
+            // SAFETY: an open handle; what the system gives read, then freed once.
+            unsafe {
+                assert_eq!(GetSecurityInfo(p.h(), SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, &mut owner, null_mut(), &mut dacl, null_mut(), &mut sd), 0);
+                let owner = pipe::Sid::copy(owner).unwrap();
+                let (mut control, mut revision) = (0u16, 0u32);
+                assert_ne!(GetSecurityDescriptorControl(sd, &mut control, &mut revision), 0);
+                assert!(!dacl.is_null());
+                let mut entries = Vec::new();
+                for i in 0..(*dacl).AceCount {
+                    let mut ace = null_mut();
+                    assert_ne!(GetAce(dacl, i.into(), &mut ace), 0);
+                    // (an entry refusing is laid out as one allowing is: its kind, its rights, then its user)
+                    let ace = ace.cast::<ACCESS_ALLOWED_ACE>();
+                    let user = pipe::Sid::copy(std::ptr::addr_of_mut!((*ace).SidStart).cast()).unwrap();
+                    entries.push(((*ace).Header.AceType.into(), (*ace).Mask, user.text().unwrap()));
+                }
+                LocalFree(sd);
+                (owner, control & SE_DACL_PROTECTED != 0, entries)
+            }
+        }
+
+        /// A local user of its own, made for one test and taken away after - where this test's user may make one, as
+        /// in CI - and logged on as on this computer.
+        struct Other {
+            name: String,
+            token: pipe::Handle,
+        }
+
+        impl Other {
+            fn new() -> Other {
+                let id = uuid::Uuid::new_v4().simple().to_string();
+                let name = format!("menotest{}", &id[..8]);
+                // (14 characters: so that `net` asks nothing more)
+                let password = format!("Mn1!{}", &uuid::Uuid::new_v4().simple().to_string()[..10]);
+                let net = Command::new("net").args(["user", &name, &password, "/add"]).stdin(Stdio::null()).output().unwrap();
+                assert!(net.status.success(), "{}{}", String::from_utf8_lossy(&net.stdout), String::from_utf8_lossy(&net.stderr));
+                let mut token = null_mut();
+                let (user, at, word) = (pipe::wide(&name), pipe::wide("."), pipe::wide(&password));
+                // SAFETY: names ended with a zero, and a place for the token, closed as it drops.
+                let logged = unsafe { LogonUserW(user.as_ptr(), at.as_ptr(), word.as_ptr(), LOGON32_LOGON_INTERACTIVE, LOGON32_PROVIDER_DEFAULT, &mut token) };
+                let why = std::io::Error::last_os_error();
+                let other = Other { name, token: pipe::Handle(token) };
+                assert_ne!(logged, 0, "{why}");
+                other
+            }
+
+            /// `f` run as this user, on this thread; nothing in it may fail.
+            fn run<T>(&self, f: impl FnOnce() -> T) -> T {
+                // SAFETY: the user's own token; this thread itself again after.
+                assert_ne!(unsafe { ImpersonateLoggedOnUser(self.token.0) }, 0, "{}", std::io::Error::last_os_error());
+                let t = f();
+                assert_ne!(unsafe { RevertToSelf() }, 0);
+                t
+            }
+        }
+
+        impl Drop for Other {
+            fn drop(&mut self) {
+                let _ = Command::new("net").args(["user", &self.name, "/delete"]).stdin(Stdio::null()).output();
+            }
+        }
+
+        // 13, on Windows
+        #[test]
+        fn the_pipe_is_named_for_the_person_theirs_and_there_only_while_waited_for() {
+            let me_text = me().text().unwrap();
+            assert!(me_text.starts_with("S-1-5-"), "{me_text}");
+            assert_eq!(Pipe::system().root(), format!(r"\\.\pipe\meno-entrance-{me_text}"));
+            let name = fresh();
+            let (e, _) = entrance(&name, me());
+            // (where it is, given without anything made)
+            assert_eq!(e.root(), name);
+            assert!(gone(&name));
+            code(&e, 1).unwrap();
+            assert!(!gone(&name));
+            // (the person's, protected from inheriting: anyone across a network refused all, the person given all)
+            let mine = vec![(ACCESS_DENIED_ACE_TYPE, FILE_ALL_ACCESS, "S-1-5-2".to_string()), (ACCESS_ALLOWED_ACE_TYPE, FILE_ALL_ACCESS, me_text.clone())];
+            let (owner, protected, entries) = guarded(&name);
+            assert_eq!(owner.text(), Some(me_text.clone()));
+            assert!(protected);
+            assert_eq!(entries, mine);
+            // (no code, no pair: the pipe gone)
+            e.cancel("main", "ws", 1).unwrap();
+            assert!(soon(|| gone(&name)));
+            // (a pipe Windows makes where no descriptor is given reads otherwise: what is read above is Meno's own)
+            let loose = fresh();
+            let _h = made(&loose, None, true);
+            let (_, protected, entries) = guarded(&loose);
+            assert!(!protected || entries != mine, "{entries:?}");
+        }
+
+        #[test]
+        fn another_user_on_this_computer_cannot_open_the_pipe_nor_make_one_of_its_instances() {
+            // (in CI alone, where this test's user may make a user of its own)
+            if std::env::var_os("CI").is_none() {
+                return;
+            }
+            let other = Other::new();
+            let name = fresh();
+            let (e, _) = entrance(&name, me());
+            code(&e, 1).unwrap();
+            let loose = fresh();
+            let _h = made(&loose, None, true);
+            let (read, write, both, instance, loose_read) = other.run(|| {
+                let instance = pipe::create(&pipe::wide(&name), None, false, true).map(|h| drop(pipe::Handle(h)));
+                (opened(&name, GENERIC_READ), opened(&name, GENERIC_WRITE), opened(&name, GENERIC_READ | GENERIC_WRITE), instance, opened(&loose, GENERIC_READ))
+            });
+            let refused = Err(ERROR_ACCESS_DENIED);
+            assert_eq!((read, write, both, instance), (refused, refused, refused, refused));
+            assert_eq!(e.connections(), 0);
+            // (a pipe as Windows makes it where no descriptor is given: theirs to read - so the refusals above are the
+            // descriptor's)
+            assert_eq!(loose_read, Ok(()));
+            // (the person: let in)
+            assert_eq!(opened(&name, GENERIC_READ | GENERIC_WRITE), Ok(()));
+        }
+
+        #[test]
+        fn a_program_across_a_network_cannot_open_the_pipe() {
+            // (in CI alone, where this computer's own pipes are reached across its network)
+            if std::env::var_os("CI").is_none() {
+                return;
+            }
+            let across = |name: &str| name.replacen(r"\\.\", r"\\localhost\", 1);
+            let name = fresh();
+            let (e, _) = entrance(&name, me());
+            code(&e, 1).unwrap();
+            let d = theirs();
+            let (by_list, by_pipe, neither) = (fresh(), fresh(), fresh());
+            let _held = [made(&by_list, Some(&d), false), made(&by_pipe, None, true), made(&neither, None, false)];
+            let meno = opened(&across(&name), GENERIC_READ | GENERIC_WRITE);
+            assert!(meno.is_err(), "{meno:?}");
+            assert_eq!(e.connections(), 0);
+            // (each rule alone refuses it - the access list, refusing anyone logged on across a network; the pipe,
+            // refusing remote clients - and with neither it opens: so the refusals are theirs, not the network's)
+            let list = opened(&across(&by_list), GENERIC_READ);
+            let flag = opened(&across(&by_pipe), GENERIC_READ);
+            assert!(list.is_err() && flag.is_err(), "{list:?} {flag:?}");
+            assert_eq!(opened(&across(&neither), GENERIC_READ), Ok(()));
+        }
+
+        #[test]
+        fn a_second_meno_does_not_take_the_firsts_pipe() {
+            let name = fresh();
+            let (a, _) = entrance(&name, me());
+            let (b, _) = entrance(&name, me());
+            let first = code(&a, 1).unwrap();
+            // (a second finds the pipe there: no code, and nothing of it made)
+            assert_eq!(code(&b, 2).unwrap_err(), ANOTHER_MENO);
+            let mut p = Program::connect(&name);
+            p.say(json!({"op": "join", "n": 1, "code": first}));
+            assert!(p.hear().unwrap()["text"].as_str().unwrap().starts_with("Joined with the code"));
+            // (made as another instance, not the first, it would be one more of the first's pipe, taking its programs:
+            // what the rule keeps a second Meno from)
+            let d = theirs();
+            assert_eq!(pipe::create(&pipe::wide(&name), Some(&d), true, true).err(), Some(ERROR_ACCESS_DENIED));
+            drop(pipe::Handle(pipe::create(&pipe::wide(&name), Some(&d), false, true).unwrap()));
+            drop(p);
+            a.quit();
+            assert!(soon(|| gone(&name)));
+            // (the first ended: the second takes it)
+            let second = code(&b, 2).unwrap();
+            let mut p = Program::connect(&name);
+            p.say(json!({"op": "join", "n": 1, "code": second}));
+            assert!(p.hear().unwrap()["text"].as_str().unwrap().starts_with("Joined with the code"));
+        }
+
+        #[test]
+        fn listening_again_while_a_program_is_connected_is_not_taken_for_another_meno() {
+            let name = fresh();
+            let (e, _) = entrance(&name, me());
+            code(&e, 1).unwrap();
+            // (a program connected, joined to nothing, as listening stops: its instance - so the pipe - still held)
+            let mut idle = Program::connect(&name);
+            idle.say(json!({"op": "hello", "v": 1}));
+            assert!(soon(|| e.connections() == 1));
+            e.cancel("main", "ws", 1).unwrap();
+            // (listening again: the next instance made as another of Meno's own pipe)
+            let second = code(&e, 2).unwrap();
+            let mut p = Program::connect(&name);
+            p.say(json!({"op": "join", "n": 1, "code": second}));
+            assert!(p.hear().unwrap()["text"].as_str().unwrap().starts_with("Joined with the code"));
+            assert_eq!(e.connections(), 2);
+        }
+
+        // 14, on Windows
+        #[test]
+        fn another_users_program_is_closed_before_a_line_of_it_is_read() {
+            let name = fresh();
+            // (Meno told to take the system account's connections alone: to it, this test's program is another user's)
+            let (e, told) = entrance(&name, pipe::Sid::parse("S-1-5-18").unwrap());
+            let first = code(&e, 1).unwrap();
+            let mut p = Program::connect(&name);
+            p.say(json!({"op": "hello", "v": 1}));
+            p.say(json!({"op": "join", "n": 1, "code": first}));
+            assert_eq!(p.hear(), None);
+            assert_eq!(e.connections(), 0);
+            assert!(e.rows().is_empty());
+            assert!(told.lock().unwrap().iter().all(|t| t.event != JOINED));
+            e.quit();
+            // (the person's own: taken)
+            let name = fresh();
+            let (e, _) = entrance(&name, me());
+            let second = code(&e, 1).unwrap();
+            let mut p = Program::connect(&name);
+            p.say(json!({"op": "join", "n": 1, "code": second}));
+            assert!(p.hear().unwrap()["text"].as_str().unwrap().starts_with("Joined with the code"));
+        }
+
+        #[test]
+        fn a_session_on_this_computer_end_to_end() {
+            let name = fresh();
+            let (e, told) = entrance(&name, me());
+            let first = code(&e, 1).unwrap();
+            let mut p = Program::connect(&name);
+            p.say(json!({"op": "hello", "v": 1, "client": "A program", "folder": r"C:\somewhere"}));
+            p.say(json!({"op": "join", "n": 1, "code": first}));
+            let joined = p.hear().unwrap();
+            assert_eq!((joined["op"].clone(), joined["n"].clone(), joined["ok"].clone()), (json!("answer"), json!(1), json!(true)));
+            let key = key_in(joined["text"].as_str().unwrap());
+            let event = |name: &str| told.lock().unwrap().iter().find(|t| t.event == name).map(|t| t.payload.clone());
+            let j = event(JOINED).unwrap();
+            assert_eq!((j["client"].clone(), j["folder"].clone(), j["code"].clone()), (json!("A program"), json!(r"C:\somewhere"), json!(first)));
+            // (a call: to the page; its answer, picture and all, back to the program)
+            p.say(json!({"op": "call", "n": 2, "key": key, "tool": "read", "args": {}}));
+            assert!(soon(|| event(CALL).is_some()));
+            let pair = event(CALL).unwrap()["pair"].as_u64().unwrap();
+            let picture = json!({"mime": "image/png", "base64": "AAAA"});
+            assert_eq!(e.answer("main", pair, 2, true, "one structure", Some(picture.clone())), Ok(true));
+            assert_eq!(p.hear(), Some(json!({"op": "answer", "n": 2, "ok": true, "text": "one structure", "picture": picture})));
+            // (a wrong key: answered after a second)
+            let asked = Instant::now();
+            p.say(json!({"op": "call", "n": 3, "key": "pair-2222-2222", "tool": "read"}));
+            assert_eq!(p.hear().unwrap()["text"], json!(NOT_THIS_CHAT));
+            assert!(asked.elapsed() >= WAIT);
+            // (the program gone: its pair ended, said; nothing left to wait for - the pipe gone)
+            drop(p);
+            assert!(soon(|| event(ENDED).is_some_and(|p| p["why"] == json!("closed"))));
+            assert!(soon(|| gone(&name)));
+            assert_eq!(e.connections(), 0);
+        }
+
+        /// A folder of its own for one test, taken away after.
+        struct Top(PathBuf);
+
+        impl Drop for Top {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        // 15, on Windows
+        #[test]
+        fn the_bridge_is_copied_with_its_tools_beside_it() {
+            let top = Top(std::env::temp_dir().join(format!("meno-entrance-{}", uuid::Uuid::new_v4().simple())));
+            let data = top.0.join("data");
+            fs::create_dir_all(&data).unwrap();
+            let plugins = crate::installed::root(&data);
+            // (no plugin of the role in place: refused)
+            crate::installed::tests::in_place(&plugins, "smiles-x", "1.0.0", r#"{"roles":[{"role":"smiles"}]}"#);
+            assert_eq!(bridge(&data, "smiles-x", &json!({})).unwrap_err(), NOT_THE_ROLE);
+            assert_eq!(any_fills(&data).unwrap_err(), NOT_THE_ROLE);
+            assert!(!data.join("entrance").exists());
+            // (the role's: copied, the tools beside it as given)
+            let dir = crate::installed::tests::in_place(&plugins, "outside", "1.0.0", r#"{"roles":[{"role":"outside-entrance"}]}"#);
+            let source = dir.join("bridge.py");
+            fs::write(&source, "print('one')\n").unwrap();
+            let tools = json!({"greeting": "Meno", "tools": [{"name": "read"}]});
+            let at = bridge(&data, "outside", &tools).unwrap();
+            let folder = data.join("entrance").join("outside");
+            assert_eq!(at, folder.join("bridge.py"));
+            assert_eq!(fs::read_to_string(&at).unwrap(), "print('one')\n");
+            assert_eq!(serde_json::from_slice::<Value>(&fs::read(folder.join("tools.json")).unwrap()).unwrap(), tools);
+            assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+            // (asked again: both replaced whole)
+            fs::write(&source, "print('two')\n").unwrap();
+            let fewer = json!({"greeting": "Meno", "tools": []});
+            bridge(&data, "outside", &fewer).unwrap();
+            assert_eq!(fs::read_to_string(&at).unwrap(), "print('two')\n");
+            assert_eq!(serde_json::from_slice::<Value>(&fs::read(folder.join("tools.json")).unwrap()).unwrap(), fewer);
+            // (tools that are no JSON object: refused)
+            assert!(bridge(&data, "outside", &json!([1])).is_err());
+            assert_eq!(fs::read_to_string(&at).unwrap(), "print('two')\n");
+            // (a link in the source's place, or in the folder's - where this test's user may make one, as in CI:
+            // refused, the copy as it was, nothing written where the link points)
+            let elsewhere = top.0.join("elsewhere");
+            fs::create_dir(&elsewhere).unwrap();
+            fs::write(elsewhere.join("bridge.py"), "print('three')\n").unwrap();
+            fs::remove_file(&source).unwrap();
+            match symlink_file(elsewhere.join("bridge.py"), &source) {
+                Err(why) => assert!(std::env::var_os("CI").is_none(), "{why}"),
+                Ok(()) => {
+                    assert!(bridge(&data, "outside", &tools).is_err());
+                    assert_eq!(fs::read_to_string(&at).unwrap(), "print('two')\n");
+                    fs::remove_file(&source).unwrap();
+                    fs::write(&source, "print('four')\n").unwrap();
+                    fs::remove_dir_all(&folder).unwrap();
+                    symlink_dir(&elsewhere, &folder).unwrap();
+                    assert!(bridge(&data, "outside", &tools).is_err());
+                    assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 1);
+                }
+            }
         }
     }
 }
