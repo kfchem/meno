@@ -239,10 +239,12 @@ export function boat(): Solid {
   const free = atoms.flatMap((_, k): FreePosition[] => {
     const [d1, d2] = completing(...ringArms(atoms, bonds, k));
     if (k === 0 || k === 3) {
-      // (the one nearer the plane of the other four - the less steep - is the bowsprit)
+      // (the one nearer the plane of the other four - the less steep - is the bowsprit; it lies level with that plane, its z 0 in exact
+      // arithmetic and a last bit either way here, so its face is by rule the side the out-of-plane atoms lie on, the axis's - never the
+      // sign of a rounding)
       const [low, high] = Math.abs(d1[2]) < Math.abs(d2[2]) ? [d1, d2] : [d2, d1];
       return [
-        { at: k, direction: low, kind: "bowsprit", face: low[2] >= 0 ? 1 : -1 },
+        { at: k, direction: low, kind: "bowsprit", face: 1 },
         { at: k, direction: high, kind: "flagpole", face: high[2] >= 0 ? 1 : -1 },
       ];
     }
