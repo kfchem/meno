@@ -2048,6 +2048,11 @@ export type EditorState = {
   placeTable: (table: Table, at: { x: number; y: number }, name?: string) => number;
   /** A procedure saved, put down with its middle at (x, y), as one step - selected. */
   putDownProcedure: (id: string, x: number, y: number) => void;
+  /**
+   * A procedure's parts put down with their middle at (x, y), as one step (`putDownProcedure`'s, and a conversation's `put` of one):
+   * the sets and steps they were given, in order - none, where nothing was put down. The selection is left as it is.
+   */
+  placeProcedure: (parts: FlowParts, x: number, y: number) => { sets: number[]; steps: number[] } | null;
   /** A set moved with all it holds: a run of it in one gesture one step. */
   moveSet: (id: number, dx: number, dy: number, gesture?: string) => void;
   /** A set's frame sized by a side or a corner to `asked` (workflow/fitFrames `setSized`): never inside its members' room; a run of it in one gesture one step. */
