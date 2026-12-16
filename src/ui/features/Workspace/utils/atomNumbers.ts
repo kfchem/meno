@@ -3,7 +3,8 @@
  * (utils/occlusionMaterial), of the kind chosen - its place in the
  * molecule, counted from 1, as calculations and files number it; or its
  * atom-map number, where a reaction's map gives it one. More kinds are
- * added to `ATOM_NUMBER_KINDS`.
+ * added to `ATOM_NUMBER_KINDS` - and said in words in `atomNumberSaid`,
+ * which the card of an atom pointed at writes them with (`atomCardHead`).
  */
 import * as THREE from "three";
 import type { Molecule3D } from "../store/types";
@@ -77,6 +78,41 @@ export function atomGlyphsOf(m: Pick<Molecule3D, "atoms" | "mapFrames" | "mapTex
   const nums = atomNumbersOf(m, kind, frame);
   const texts = kind === "map" && m.mapTexts?.length ? new Map(m.mapTexts) : null;
   return Float32Array.from(nums, (n) => glyphCode(n, texts?.get(n)));
+}
+
+/**
+ * An atom's number of the kind given, as it is written in words - on the card of an atom pointed at in 3D: in the frame shown (an
+ * atom-map number can differ frame by frame, `atomNumbersOf`), and that kind's own number only - an atom-map number as the number
+ * itself. None where the kind gives the atom none (an atom a partial map leaves out, a conformer the map has not numbered): never
+ * another kind's number in its place. A kind added to `AtomNumberKind` is said here, or this does not compile.
+ */
+export function atomNumberSaid(m: Pick<Molecule3D, "atoms" | "mapFrames">, i: number, kind: AtomNumberKind, frame = 0): string | null {
+  switch (kind) {
+    case "order":
+    case "map": {
+      const n = atomNumbersOf(m, kind, frame)[i] ?? 0;
+      return n >= 1 ? String(n) : null;
+    }
+  }
+}
+
+/** A row of the card of an atom, or a bond, pointed at in 3D: a kind's name, and the atom's number of that kind - a bond's two, "2–3". */
+export type AtomNumberRow = { label: string; text: string };
+
+/**
+ * The head of the card of an atom pointed at in 3D, or of a bond by its two atoms: its title, the element alone - "C"; a bond's two,
+ * "C–O" - never joined to a number; and under it the atom's numbers side by side, a row for each kind it has, in `ATOM_NUMBER_KINDS`'
+ * order - *Atom order* 2, then *Atom map* 9 - each under its kind's name (`atomNumberSaid`, in the frame shown), whatever kind its
+ * ball shows. A kind the atom has no number of is left out - for a bond, one that either atom has none of - never filled from another.
+ */
+export function atomCardHead(m: Pick<Molecule3D, "atoms" | "mapFrames">, atoms: readonly number[], frame = 0): { title: string; numbers: AtomNumberRow[] } {
+  const title = atoms.map((i) => m.atoms[i]?.el ?? "?").join("\u2013");
+  const numbers: AtomNumberRow[] = [];
+  for (const k of ATOM_NUMBER_KINDS) {
+    const said = atoms.map((i) => atomNumberSaid(m, i, k.kind, frame));
+    if (said.every((s) => s != null)) numbers.push({ label: k.name, text: said.join("\u2013") });
+  }
+  return { title, numbers };
 }
 
 /** The most digits a number on a ball has: past it, none is drawn. */

@@ -21,9 +21,11 @@ import { relationAtoms, type Relation } from "../../../../lib/chem/relation";
 import { refPageOf } from "../utils/relations";
 import { atomsMiddle } from "../utils/turnBy";
 import { turned } from "../utils/selection";
-import { inside } from "../workflow/entries";
+import { stepBox } from "../utils/frameAlone";
+import type { Box } from "../utils/extent";
+import { holdsOwn, inside, setMembers } from "../workflow/entries";
 import { readsOtherwise, type Changed, type Lit, type PageCalls, type Planned, type ReadNow } from "./change";
-import { inScope, placingFrameOf, SEEN_KINDS, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
+import { inScope, placingFrameOf, SEEN_KINDS, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
 import { NO_SUCH, RELATION_KIND, structureRead } from "./tools";
 import { triedNow } from "../../../tried";
 
@@ -98,18 +100,32 @@ function litAround(page: WorkspaceDocument, atoms: ReadonlySet<number>): Lit {
 // --- delete ------------------------------------------------------------------------
 
 /** What `delete` will do, planned: what is named, each by kind - a structure by its atoms - and the names as given. */
-export type DeletePlan = { atoms: number[]; bonds: number[]; arrows: number[]; pluses: number[]; captions: number[]; relations: number[]; names: string[] };
+export type DeletePlan = {
+  atoms: number[];
+  bonds: number[];
+  arrows: number[];
+  pluses: number[];
+  captions: number[];
+  relations: number[];
+  /** A workflow's steps, sets and wires named. */
+  steps?: number[];
+  sets?: number[];
+  wires?: number[];
+  names: string[];
+};
 
 /**
  * `delete` planned: each name a thing in scope - an atom, a bond or a structure of a drawing; a reaction arrow, a "+" or words; an
- * arrow between atoms or an electron arrow (`relation:5`), seen where all its ends are. Refused, saying which, where a name is not
- * there, names the H's written in a label (written anew by `set`), a part that is no thing (a ring, a gap), or a kind of thing not
- * deleted from here (a molecule in 3D, a picture, a text, a PDF, a set, a step: the person's).
+ * arrow between atoms or an electron arrow (`relation:5`), seen where all its ends are; a workflow's step, set, or wire (`wire:14`)
+ * from a set in scope to a step in scope. Refused, saying which, where a name is not there, names the H's written in a label (written
+ * anew by `set`), a part that is no thing (a ring, a gap), a kind of thing not deleted from here (a molecule in 3D, a picture, a text,
+ * a PDF: the person's), a step that is running or a set that holds its molecules itself - each deleted only on the person's yes, as
+ * their own Delete asks them first.
  */
 export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<DeletePlan> {
   const s = inScope(page, scope);
   const relations = seenRelations(page, s);
-  const plan: DeletePlan = { atoms: [], bonds: [], arrows: [], pluses: [], captions: [], relations: [], names: [] };
+  const plan: DeletePlan = { atoms: [], bonds: [], arrows: [], pluses: [], captions: [], relations: [], steps: [], sets: [], wires: [], names: [] };
   const add = (xs: number[], id: number) => void (xs.includes(id) || xs.push(id));
   for (const name of new Set(args.ids as string[])) {
     const read = readRef(name);
@@ -134,8 +150,22 @@ export function planDelete(page: WorkspaceDocument, scope: Scope, args: Record<s
         // (words over an arrow, seen with it)
         if (r.thing === "caption" ? !wordsSeen(page, s, r.id) : !s[r.thing].includes(r.id)) return notThere(name, DELETE_EXAMPLE);
         add(r.thing === "arrow" ? plan.arrows : r.thing === "plus" ? plan.pluses : plan.captions, r.id);
+      } else if (r.thing === "step") {
+        const step = page.steps?.find((x) => x.id === r.id);
+        if (!step || !s.step.includes(r.id)) return notThere(name, DELETE_EXAMPLE);
+        if (step.running) return no("A step that is running is deleted only on the person's yes: ask them to delete it", `${name} is running`, DELETE_EXAMPLE);
+        add(plan.steps!, r.id);
+      } else if (r.thing === "set") {
+        const set = page.sets?.find((x) => x.id === r.id);
+        if (!set || !s.set.includes(r.id)) return notThere(name, DELETE_EXAMPLE);
+        if (holdsOwn(set)) return no("A set that holds its molecules itself is deleted only on the person's yes, as they go with it: ask them to delete it", `${name} holds them`, DELETE_EXAMPLE);
+        add(plan.sets!, r.id);
+      } else if (r.thing === "wire") {
+        const w = page.wires?.find((x) => x.id === r.id);
+        if (!w || !s.set.includes(w.from.set) || !s.step.includes(w.to.step)) return notThere(name, DELETE_EXAMPLE);
+        add(plan.wires!, r.id);
       } else if ((SEEN_KINDS as readonly string[]).includes(r.thing)) {
-        return no("Only a drawing's atoms, bonds and structures, its arrows, \"+\" signs and words are deleted from here: ask the person to delete the rest", `${name} is not one`, DELETE_EXAMPLE);
+        return no("Only a drawing's atoms, bonds and structures, its arrows, \"+\" signs and words, and a workflow's steps, sets and wires are deleted from here: ask the person to delete the rest", `${name} is not one`, DELETE_EXAMPLE);
       } else return notThere(name, DELETE_EXAMPLE);
     } else return no("Only whole things are deleted, and a drawing's atoms and bonds", `${name} names a part of a drawing`, DELETE_EXAMPLE);
     plan.names.push(name);
@@ -194,10 +224,25 @@ export function wentWith(
 }
 
 /**
+ * What of a workflow went with a change beyond what it named, by name: each set - the empty set of a step's exit - and each wire. All
+ * of it lies in the frame: a change that takes away a set or a wire outside it is refused (conversation/reach `reachedPast`).
+ */
+function flowGone(before: WorkspaceDocument, after: WorkspaceDocument, named: Pick<DeletePlan, "sets" | "wires">): string[] {
+  const setsNow = new Set((after.sets ?? []).map((b) => b.id));
+  const wiresNow = new Set((after.wires ?? []).map((w) => w.id));
+  return [
+    ...(before.sets ?? []).filter((b) => !setsNow.has(b.id) && !named.sets?.includes(b.id)).map((b) => seenId("set", b.id)),
+    ...(before.wires ?? []).filter((w) => !wiresNow.has(w.id) && !named.wires?.includes(w.id)).map((w) => refText({ thing: "wire", id: w.id })),
+  ];
+}
+
+/**
  * `delete` made, as the Delete key deletes those things selected and nothing else (store `deleteNamed`), and each arrow between atoms
- * or electron arrow named as its own menu deletes it (`removePush`) - one change set. Its answer: what was named and went; what went
- * with it by the page's rules (`alsoDeleted`: a carbon left with no bond; `removed`: arrows between atoms and electron arrows whose end
- * went, words and numbers that went with their structure); words now tied to another atom of their structure (`retied`); what is left
+ * or electron arrow named as its own menu deletes it (`removePush`), and each step, set and wire as its own menu deletes it
+ * (`removeStep`, `removeSet`, `removeWire`) - one change set. Its answer: what was named and went; what went with it by the page's
+ * rules (`alsoDeleted`: a carbon left with no bond; `removed`: arrows between atoms and electron arrows whose end went, words and
+ * numbers that went with their structure, a step's wires and the empty sets of its exits, a set's wires); words now tied to another
+ * atom of their structure (`retied`); what is left
  * of each structure it took from, by name - a structure named by an atom deleted named anew, one split in two each piece (`left`); and
  * what reads otherwise in what is left.
  */
@@ -212,6 +257,11 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   if (p.atoms.length || p.bonds.length || p.arrows.length || p.pluses.length || p.captions.length)
     calls.deleteNamed({ atoms: p.atoms, bonds: p.bonds, arrows: p.arrows, pluses: p.pluses, captions: p.captions });
   for (const id of p.relations) if (d().relations?.some((r) => r.id === id)) calls.removePush(id);
+  // (a workflow's, each as its own menu's Delete takes it away: a wire; a step, the wires into it and the sets of its exits that hold
+  //  nothing with it; a set, the wires out of it with it - what it holds stays where it is)
+  for (const id of p.wires ?? []) if (d().wires?.some((w) => w.id === id)) calls.removeWire(id);
+  for (const id of p.steps ?? []) if (d().steps?.some((x) => x.id === id)) calls.removeStep(id);
+  for (const id of p.sets ?? []) if (d().sets?.some((b) => b.id === id)) calls.removeSet(id);
   const after = d();
   if (after === before) return { ok: false, why: "It could not be deleted" };
   const s1 = inScope(after, scope);
@@ -219,7 +269,9 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
   const bondsNow = new Set(after.model.bonds.map((b) => b.id));
   // (what of the drawing went that was not named: a carbon left with no bond goes with it, as for the person)
   const alsoDeleted = touchedAtoms.filter((a) => !atomsNow.has(a) && !p.atoms.includes(a)).map((a) => refText({ atom: a }));
-  const { removed, retied, relationsGone } = wentWith(before, after, s0, s1, p);
+  const went = wentWith(before, after, s0, s1, p);
+  const { retied, relationsGone } = went;
+  const removed = [...went.removed, ...flowGone(before, after, p)];
   // (each structure left of those it took from, by its name now - and what it was named, where that differs)
   const leftIds = new Set(touchedAtoms.filter((a) => atomsNow.has(a)).flatMap((a) => (structureHolding(s1, a) !== undefined ? [structureHolding(s1, a)!] : [])));
   const left = (triedNow() ? [] : [...leftIds]).map((id) => {
@@ -251,8 +303,12 @@ export function makeDelete(d: () => WorkspaceDocument, calls: PageCalls, scope: 
 
 // --- move --------------------------------------------------------------------------
 
-/** What `move` will do, planned: the atoms it moves, and by how much - or each to its place - and the names as given. */
-export type MovePlan = { atoms: number[]; by?: Pt; places?: { id: number; x: number; y: number }[]; names: string[] };
+/**
+ * What `move` will do, planned: the atoms it moves, and by how much - or each to its place - and the names as given; and the steps and
+ * sets of a workflow it moves by as much, each as its own drag moves it - but those a Repeat or a set named takes along already.
+ * `carried`: the atoms of the structures those sets hold, that go with them.
+ */
+export type MovePlan = { atoms: number[]; by?: Pt; places?: { id: number; x: number; y: number }[]; steps?: number[]; sets?: number[]; carried?: number[]; names: string[] };
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const pointOf = (v: unknown): Pt | null => {
@@ -262,9 +318,11 @@ const pointOf = (v: unknown): Pt | null => {
 };
 
 /**
- * `move` planned: names - structures, atoms, bonds (their two atoms) of a drawing in scope - moved together `by` so much; or atoms
- * each to its own place (`places`), as `read` gives places. Never out of the frame, nor under its card: refused, saying the room
- * there is. Not to tidy a structure: that is Clean-up's, the person's. Arrows, "+" signs and words are not moved from here yet.
+ * `move` planned: names - structures, atoms, bonds (their two atoms) of a drawing in scope, and a workflow's steps and sets - moved
+ * together `by` so much; or atoms each to its own place (`places`), as `read` gives places. A step goes as its card is dragged - a
+ * Repeat with the steps it holds and the sets they give - and a set as its tab is, with what it holds. Never out of the frame, nor
+ * under its card: refused, saying the room there is. Not to tidy a structure: that is Clean-up's, the person's. Arrows, "+" signs and
+ * words are not moved from here yet.
  */
 export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<MovePlan> {
   const s = inScope(page, scope);
@@ -295,6 +353,8 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
   if (!by) return no('"by" is how far, along the page and up it', 'Give it as {"x": number, "y": number}', MOVE_EXAMPLE);
   if (!by.x && !by.y) return no("It would not move: nothing was moved", "", MOVE_EXAMPLE);
   const atoms = new Set<number>();
+  const steps = new Set<number>();
+  const sets = new Set<number>();
   const names: string[] = [];
   for (const name of new Set(args.ids as string[])) {
     const read = readRef(name);
@@ -311,11 +371,45 @@ export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<str
       if (!b || structureHolding(s, b.a) === undefined || structureHolding(s, b.b) === undefined) return notThere(name, MOVE_EXAMPLE);
       atoms.add(b.a);
       atoms.add(b.b);
-    } else return no("Only a drawing's structures, atoms and bonds are moved from here", `${name} is not one`, MOVE_EXAMPLE);
+    } else if ("thing" in r && (r.thing === "step" || r.thing === "set")) {
+      if (!s[r.thing].includes(r.id)) return notThere(name, MOVE_EXAMPLE);
+      (r.thing === "step" ? steps : sets).add(r.id);
+    } else return no("Only a drawing's structures, atoms and bonds, and a workflow's steps and sets, are moved from here", `${name} is not one`, MOVE_EXAMPLE);
     names.push(name);
   }
-  const to = [...atoms].map((id) => ({ x: at.get(id)!.x + by.x, y: at.get(id)!.y + by.y }));
-  return outOfRoom(scope, to, MOVE_EXAMPLE) ?? { ok: true, plan: { atoms: [...atoms], by, names } };
+  // (what goes along already, moved once: the steps a Repeat named holds, the sets they give, and the structures each set holds)
+  const flow = flowCarried(page, steps, sets);
+  const carried = new Set(flow.atoms);
+  const moving = [...atoms].filter((id) => !carried.has(id));
+  const shift = (p: Pt) => ({ x: p.x + by.x, y: p.y + by.y });
+  const to = [
+    ...[...atoms, ...carried].map((id) => shift(at.get(id)!)),
+    ...flow.boxes.flatMap((b) => [shift({ x: b.x0, y: b.y0 }), shift({ x: b.x1, y: b.y1 })]),
+  ];
+  const plan: MovePlan = { atoms: moving, by, names, ...(flow.steps.length ? { steps: flow.steps } : {}), ...(flow.sets.length ? { sets: flow.sets } : {}), ...(carried.size ? { carried: [...carried] } : {}) };
+  return outOfRoom(scope, to, MOVE_EXAMPLE) ?? { ok: true, plan };
+}
+
+/**
+ * The steps and sets named, each moved by itself - those a Repeat named takes along left out, and the sets its steps give - with the
+ * atoms of the structures the sets that move hold (workflow/model `moveSet`, `moveStep`), and the boxes of all that moves: each step's
+ * card, a Repeat's frame with it, and each set's frame.
+ */
+function flowCarried(page: WorkspaceDocument, steps: ReadonlySet<number>, sets: ReadonlySet<number>): { steps: number[]; sets: number[]; atoms: number[]; boxes: Box[] } {
+  const named = (page.steps ?? []).filter((t) => steps.has(t.id));
+  const held = new Set(named.flatMap((t) => (t.kind === "repeat" ? (t.holds ?? []) : [])));
+  const own = named.filter((t) => !held.has(t.id));
+  // (the sets the steps a Repeat holds give, moved with it)
+  const along = (page.sets ?? []).filter((b) => b.made && held.has(b.made.step));
+  const alongIds = new Set(along.map((b) => b.id));
+  const moved = (page.sets ?? []).filter((b) => sets.has(b.id) && !alongIds.has(b.id));
+  const atoms = new Set([...moved, ...along].flatMap((b) => setMembers(page, b).structures.flat()));
+  return {
+    steps: own.map((t) => t.id),
+    sets: moved.map((b) => b.id),
+    atoms: [...atoms],
+    boxes: [...own.map((t) => stepBox(t)), ...[...moved, ...along].map((b) => ({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }))],
+  };
 }
 
 /** A move made by a call: a step of its own, never coalesced with a gesture of the pointer. */
@@ -324,23 +418,37 @@ let moves = 0;
 /**
  * `move` made: names moved by how far as a drag moves them selected and nothing else (store `moveDrawn`) - the arrows, "+" signs and
  * words among them with them; atoms each put at its place as a drag puts them (`moveAtoms`, then `settleMove`) - in the change set.
+ * A set is moved as its tab's drag moves it, with what it holds (`moveSet`), and a step as its card's (`moveStep`) - then the frames
+ * settled as the drag's release settles them (`settleFrames`): each set's frame fitted to what it holds, a Repeat's to its steps.
  * The atoms moved and their bonds are lit. Its answer: what moved, and what reads otherwise now - a centre an atom moved across, which
  * H a drawn H is - as `set`'s says it.
  */
 export function makeMove(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: MovePlan): Changed {
   const before = d();
-  const readBefore = readsOf(before, inScope(before, scope), p.atoms);
+  const all = [...p.atoms, ...(p.carried ?? [])];
+  const readBefore = readsOf(before, inScope(before, scope), all);
   const moving = new Set(p.atoms);
-  if (p.by) calls.moveDrawn(moving, p.by);
-  else {
+  const flow = !!(p.steps?.length || p.sets?.length);
+  if (p.by) {
+    const by = p.by;
+    const gesture = `conversation-move-${++moves}`;
+    // (the sets first, by what each holds as the move was planned; then the steps; then what is named of the drawing)
+    for (const id of p.sets ?? []) calls.moveSet(id, by.x, by.y, gesture);
+    for (const id of p.steps ?? []) {
+      const t = d().steps?.find((x) => x.id === id);
+      if (t) calls.moveStep(id, t.x + by.x, t.y + by.y, gesture);
+    }
+    if (moving.size) calls.moveDrawn(moving, by);
+    if (flow) calls.settleFrames(before);
+  } else {
     const gesture = `conversation-move-${++moves}`;
     calls.moveAtoms(p.places!, gesture);
     calls.settleMove(gesture, moving);
   }
   const after = d();
-  if (after.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };
-  const reads = readsOtherwise(readBefore, readsOf(after, inScope(after, scope), p.atoms));
-  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...reads }, lit: litAround(after, moving) };
+  if (flow ? after === before : after.model.atoms === before.model.atoms) return { ok: false, why: "It could not be moved" };
+  const reads = readsOtherwise(readBefore, readsOf(after, inScope(after, scope), all));
+  return { ok: true, value: { moved: p.names, ...(p.by ? { by: p.by } : {}), ...reads }, lit: litAround(after, new Set(all)) };
 }
 
 // --- turn --------------------------------------------------------------------------

@@ -5,9 +5,13 @@
  * render already holding it - in a box that is there, its size given, before
  * it is drawn; it is looked for near the view in the box it scrolls in, not
  * only in the window, and one in view is drawn before one only near it.
+ * The page's timer is the test's: a drawing waits its turn (setTimeout) until
+ * a test lets it, so what is looked at before the wait is the same on every
+ * runner - not drawn yet - whichever of its own timers and React's would
+ * have come first there.
  */
 import { container, type FakeNode } from "../../test/fakeDom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -23,8 +27,12 @@ vi.mock("../features/Workspace/fileActions", () => ({
 
 const BOX = "flex h-32 items-center justify-center";
 const roots: Root[] = [];
+beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 afterEach(async () => {
   for (const r of roots.splice(0)) await act(async () => r.unmount());
+  // (a drawing a failed test left waiting let through, so that the next test's is not held behind it)
+  vi.runAllTimers();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   drawn.atoms.length = 0;
 });
@@ -37,7 +45,7 @@ async function mount(at: FakeNode, el: React.ReactNode): Promise<Root> {
 }
 
 /** The page's own work let through: the drawing waiting its turn (setTimeout) done, and what it changed rendered. */
-const drawingDone = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+const drawingDone = () => act(async () => void vi.advanceTimersByTime(30));
 
 describe("a kept picture", () => {
   it("is drawn once: mounted again, it is shown in its first render and drawn no more", async () => {

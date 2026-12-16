@@ -65,7 +65,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
+import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -102,6 +102,7 @@ import type { Conformers } from "../../../lib/roles/client";
 import { runAllNote, runNote } from "./workflow/earlierRuns";
 import { madeByRun, ranBy, untouchedSince, type PageNow } from "./workflow/runShown";
 import { allToRun, heldByRepeats, stepsAfter } from "./workflow/flow";
+import { stepEnterOpens } from "./workflow/clickAgain";
 import { actsSoFar, pressHeld, typing } from "./components/pressHeld";
 import { buttonHeld } from "./components/buttonHeld";
 import { arrowMoveOf, arrowMoves, arrowsSelected, isArrowKey } from "./utils/arrowMove";
@@ -191,6 +192,7 @@ import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import QuickAdd from "./QuickAdd";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
+import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
@@ -1328,10 +1330,17 @@ function WorkspaceContent({
         // looking for words in the PDFs (docs/PDF.md, *Search*)
         e.preventDefault();
         openFind();
+      } else if (rewritesWords(e) && !e.defaultPrevented && !busy && !menu && !st.presenting && rewriteSelectedWords(st)) {
+        // words selected alone written anew, the caret at their end - as a click on them again does, at the click (utils/wordsPress)
+        e.preventDefault();
       } else if (isSelectAllKey(e) && !busy) {
         e.preventDefault();
         // (with the charges, R and S, E and Z shown: utils/markPlaces)
         st.selectAll(marksShown(store).keys());
+      } else if (stepEnterOpens(e, st) != null && !busy && !st.presenting && !menu && document.querySelector('[role="menu"]') == null) {
+        // Enter on a step selected alone: opened to its options, as a click again on it opens it (workflow/clickAgain)
+        e.preventDefault();
+        st.setWorkflowView({ openStep: stepEnterOpens(e, st) });
       } else if (isDeselectKey(e) && st.pdfFind && !menu) {
         // (Esc closes the search of PDFs, wherever the keys are)
         st.setPdfFind(null);
@@ -2441,9 +2450,10 @@ function WorkspaceContent({
               putDownSmiles(store, quickAdd, namedDrawn(label));
             }}
             onFound={async (found, service, ask) => {
-              // (a compound found by its name: its SMILES drawn as a typed one is - but only where Meno reads it as the service's
-              //  formula and charge; its stereo left undefined there drawn open, and said, never given: chem/nameLookup)
-              const read = await structureFromSmiles(found.smiles, style);
+              // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
+              //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
+              //  drawn open, and said, never given: chem/nameLookup)
+              const read = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style) : await structureFromMolblock(found.molblock ?? "", style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");
@@ -2496,13 +2506,13 @@ function WorkspaceContent({
                 const seen = viewBox();
                 if (seen) st.addSlide(slideOfView(seen, WIDE));
               }
-              // (a conversation's frame, empty, in free room nearest where Quick Add was opened, read in the column: what lies inside it is
-              //  what it sees, and the chemist puts things in: store/slices/conversationsSlice `freeFrame`)
+              // (a conversation's frame, empty, in free room nearest where Quick Add was opened: what lies inside it is what it sees, and
+              //  the chemist puts things in - store/slices/conversationsSlice `freeFrame`. Not read in the column: a conversation is read
+              //  there only when it is opened there, as a PDF is - a double-click on its tab or card, or *Read* on its menu)
               else if (what === "conversation") {
                 const w = CONVERSATION_FRAME.w * NOMINAL_BOND_LENGTH;
                 const h = CONVERSATION_FRAME.h * NOMINAL_BOND_LENGTH;
-                const id = st.addConversation({ x0: at.x - w / 2, y0: at.y - h / 2, x1: at.x + w / 2, y1: at.y + h / 2 });
-                if (id != null) st.readConversation(id);
+                st.addConversation({ x0: at.x - w / 2, y0: at.y - h / 2, x1: at.x + w / 2, y1: at.y + h / 2 });
               }
               // (a chair put down where Quick Add was opened, as drawn atoms and bonds that carry their depth; clicked again while it is as it was
               // put down, the view from the other side)
@@ -3002,8 +3012,8 @@ function WorkspaceContent({
             };
           })()}
           conversation={(() => {
-            // (a conversation right-clicked on its frame: read in the column, as a click on its tab reads it; deleted, as the key
-            //  on its tab deletes it - not while it talks)
+            // (a conversation right-clicked on its frame: read in the column, as a double-click on its tab or its card reads it;
+            //  deleted, as the key on its tab deletes it - not while it talks)
             const st = store.getState();
             const c = menu.kind === "conversation" ? st.conversations.find((x) => x.id === menu.id) : undefined;
             if (!c) return undefined;

@@ -4,13 +4,14 @@ import { StoreApi } from "zustand";
 import { fragmentOf } from "../../chem/cleanUp";
 import { atomsTaken, pathBetween } from "../../utils/selection";
 import { selectable } from "../../conversation/selected";
+import { selectionHeld } from "../oneSelection";
 
 type SetState = StoreApi<EditorState>["setState"];
 
 const none = (): Sel => ({ atoms: new Set(), bonds: new Set() });
 
 /** Nothing selected, every kind of it. */
-const clearedSel = () => ({ sel: none(), selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() });
+const clearedSel = () => ({ ...nothingSelected(), sel: none(), selAnchor: null });
 
 /**
  * Whether anything is selected - atoms or bonds, molecules in 3D, a
@@ -50,6 +51,12 @@ export function selectionIsAtom(st: Parameters<typeof selectedOf>[0], id: number
   return !selectedOf({ ...st, sel: { ...st.sel, atoms: new Set(), bonds: new Set() } }).any;
 }
 
+/** Whether the selection is the bond `id` alone: no atom, no other bond, nothing else selected. */
+export function selectionIsBond(st: Parameters<typeof selectedOf>[0], id: number): boolean {
+  if (st.sel.bonds.size !== 1 || !st.sel.bonds.has(id) || st.sel.atoms.size > 0) return false;
+  return !selectedOf({ ...st, sel: { atoms: new Set(), bonds: new Set() } }).any;
+}
+
 /**
  * Whether a drag of the atom `id` moves the selection: the atom is in it,
  * or is an end of a bond in it, with anything else - another atom, or a
@@ -73,6 +80,9 @@ export function selectionMoves(st: Parameters<typeof selectedOf>[0]): boolean {
   return selectedOf({ ...st, selPushes: undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
 }
 
+/** Nothing selected, of every kind the page selects (but `sel` and its anchor, set by who uses it). */
+const nothingSelected = () => ({ sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() });
+
 /** The things a right-click selects alone (`selectAlone`): each kind the page selects. */
 export type SelectableKind = "atom" | "bond" | "molecule3d" | "arrow" | "plus" | "caption" | "text" | "ink" | "cycle" | "shape" | "picture" | "pdf" | "slide" | "set" | "step" | "conversation" | "push" | "wire";
 
@@ -86,14 +96,17 @@ export function createSelectionSlice(set: SetState) {
     setSel: (sel: Sel, anchor: number | null = null) =>
       set((prev: EditorState) => ({ ...prev, sel, selAnchor: anchor })),
 
+    // (alone: whatever else was selected - a picture, an arrow, words - let go, as the bond's click does; a double-click's
+    // second puts all of it back)
     clickSelectAtom: (id: number) =>
       set((prev: EditorState) => {
         if (!prev.model.atoms.some((a) => a.id === id)) return prev;
         return {
           ...prev,
+          ...nothingSelected(),
           sel: { atoms: new Set([id]), bonds: new Set<number>() },
           selAnchor: id,
-          clickShade: { atomId: id, at: performance.now(), was: prev.sel, anchor: prev.selAnchor, fresh: !prev.sel.atoms.has(id), back: false },
+          clickShade: { atomId: id, at: performance.now(), was: selectionHeld(prev), fresh: !prev.sel.atoms.has(id), back: false },
         };
       }),
 
@@ -102,9 +115,28 @@ export function createSelectionSlice(set: SetState) {
       set((prev: EditorState) => {
         const c = prev.clickShade;
         // (the click's selection as it left it: nothing chosen since)
-        if (!c || c.back || c.atomId !== id || prev.sel.atoms.size !== 1 || !prev.sel.atoms.has(id) || prev.sel.bonds.size) return prev;
+        if (!c || c.back || c.atomId !== id || !selectionIsAtom(prev, id)) return prev;
         taken = true;
-        return { ...prev, sel: c.was, selAnchor: c.anchor, clickShade: { ...c, at: performance.now(), back: true } };
+        return { ...prev, ...c.was, clickShade: { ...c, at: performance.now(), back: true } };
+      });
+      return taken;
+    },
+
+    clickSelectBond: (id: number) =>
+      set((prev: EditorState) => {
+        const b = prev.model.bonds.find((x) => x.id === id);
+        if (!b) return prev;
+        return { ...prev, ...nothingSelected(), sel: { atoms: new Set<number>(), bonds: new Set([id]) }, selAnchor: b.a, clickBond: { bondId: id, was: selectionHeld(prev) } };
+      }),
+
+    clickTakeBackBond: (id: number) => {
+      let taken = false;
+      set((prev: EditorState) => {
+        const c = prev.clickBond;
+        // (the click's selection as it left it: nothing chosen since)
+        if (!c || c.bondId !== id || !selectionIsBond(prev, id)) return prev;
+        taken = true;
+        return { ...prev, ...c.was, clickBond: null };
       });
       return taken;
     },

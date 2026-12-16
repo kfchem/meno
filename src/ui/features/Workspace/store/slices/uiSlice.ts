@@ -57,7 +57,7 @@ export function createUiSlice(
     markOpenedOver: (name: string) =>
       set((prev: EditorState) => ({ ...prev, savedPath: null, openedName: name })),
 
-    beginLabelEdit: (atomId: number, initial = "", how?: { select?: boolean; atoms?: readonly number[] }) =>
+    beginLabelEdit: (atomId: number, initial = "", how?: { select?: boolean; atoms?: readonly number[]; quiet?: boolean }) =>
       set((prev: EditorState) => {
         const base = prev.model.atoms.find((a) => a.id === atomId);
         // (an atom no longer drawn has no label to write)
@@ -79,6 +79,8 @@ export function createUiSlice(
             n: ++labelEdits,
             grow: initial.length > 0 && !how?.select,
             selectAll: !!how?.select,
+            // (opened by a click again on the atom: a corner's with no C, and kept as it was, nothing done - `commitLabelEdit`)
+            ...(how?.quiet ? { quiet: true } : {}),
             // (on the selection's atoms: those of them still drawn, the one begun on among them)
             ...(how?.atoms && how.atoms.length > 1 ? { atoms: [...new Set([atomId, ...how.atoms])].filter((x) => prev.model.atoms.some((a) => a.id === x)) } : {}),
           },
@@ -216,7 +218,10 @@ export function createUiSlice(
       const ids = labelEdit.atoms && labelEdit.atoms.length > 1 ? [id, ...labelEdit.atoms.filter((x) => x !== id)] : [id];
       // (not the C a corner opens with from the menu, kept as it was with nothing typed: that carbon stays as it is drawn)
       const untouched = !!labelEdit.selectAll && value === labelEdit.opened?.value;
-      const changed = !!value && !!atom && get().writeLabel(ids, value, { typed, untouched });
+      // (opened by a click again and left as it was: nothing written - no step, a ring's drawing as it was - and nothing armed
+      // for an Enter after it; what was typed, read as it was typed, where it is given)
+      const unchanged = !!labelEdit.quiet && (typed ?? labelEdit.value).trim() === (labelEdit.opened?.value ?? "").trim();
+      const changed = !unchanged && !!value && !!atom && get().writeLabel(ids, value, { typed, untouched });
       set((prev: EditorState) => ({
         ...prev,
         labelEdit: { active: false, atomId: null, value: "" },
@@ -225,7 +230,7 @@ export function createUiSlice(
         labelLeft: changed && labelEdit.n != null ? { atomId: id, n: labelEdit.n, text: value } : prev.labelLeft,
         // (kept by Enter - changed or as it was: a label typed over one that already said it, as a structure read from a
         // figure has its groups - an Enter straight after draws it out; the drawing and its selection as they are now, to tell nothing came between)
-        labelKept: byEnter && atom ? { atomId: id, model: prev.model, sel: prev.sel } : null,
+        labelKept: byEnter && atom && !unchanged ? { atomId: id, model: prev.model, sel: prev.sel } : null,
       }));
     },
 

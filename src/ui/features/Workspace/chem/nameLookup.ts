@@ -1,13 +1,17 @@
 /**
  * A structure found by its name, in a database outside Meno: the names role
- * (docs/PLUGINS.md, *Roles*; docs/EDITOR-2D.md, *Quick Add*). What a plugin
- * that fills it answers is read here strictly - never guessed at - and what
- * it gives is checked before anything is drawn: the structure Meno reads
- * from its SMILES must have the formula and charge it gives. Plain, to be
- * tested without a page. The service is named by its plugin's own name:
- * Meno's core names none.
+ * (docs/PLUGINS.md, *Roles*; docs/EDITOR-2D.md, *Quick Add*). Several
+ * plugins may fill it: each says what text it takes (lib/plugins/accepts),
+ * and a name is asked of every one that takes it (`fitting`). What a plugin
+ * answers is read here strictly - never guessed at - and what it gives is
+ * checked before anything is drawn: where it gives a formula and charge, the
+ * structure Meno reads must have them. A plugin may give the structure alone
+ * - its SMILES or MOL block - and Meno then works the rest out from it
+ * (./foundWorkedOut). Plain, to be tested without a page. The service is
+ * named by its plugin's own name: Meno's core names none.
  */
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
+import { fits } from "../../../../lib/plugins/accepts";
 import type { ConsentRequest } from "../../../../lib/net/network";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import type { Model } from "../store/types";
@@ -22,17 +26,18 @@ export const NAMES_ROLE = "names" as const;
  */
 export const MOST_NAMED = 8;
 
-/** The longest name sent, and the longest title and SMILES taken back. */
+/** The longest name sent, and the longest title, SMILES and MOL block taken back. */
 export const NAME_MOST = 300;
 const TITLE_MOST = 300;
 const SMILES_MOST = 4000;
+const MOLBLOCK_MOST = 200_000;
 const FORMULA_MOST = 300;
 const ID_MOST = 100;
 /** The most stereocentres, double bonds or parts a record may say it has: anything more is no record. */
 const COUNT_MOST = 100_000;
 
 /** Names in words: "a", "a and b", "a, b and c". */
-const listSaid = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+export const listSaid = (names: readonly string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /**
  * The purpose a names plugin uses the network under, its hosts in it, in
@@ -56,6 +61,15 @@ export function lookupConsentOf(p: PythonPlugin): ConsentRequest {
   };
 }
 
+/**
+ * The plugins of `finders` (those that fill the role, in Meno's order) a text is asked of: each whose declaration it fits - every
+ * one that declares none - never one for an empty text.
+ */
+export const fitting = (text: string, finders: readonly PythonPlugin[]): PythonPlugin[] => finders.filter((p) => fits(text, p.roleAccepts?.[NAMES_ROLE]));
+
+/** Defined and undefined, each a count. */
+type Pair = { defined: number; undefined: number };
+
 /** A compound found by its name, as the service gives it. */
 export type NamedStructure = {
   /** The service's own id for it, as the service writes it: "CID 2244". */
@@ -64,19 +78,35 @@ export type NamedStructure = {
   page: string;
   /** What the service calls it. */
   title: string;
-  /** With its configurations and isotopes, as the service gives it. */
-  smiles: string;
-  /** The service's formula. */
-  formula: string;
-  charge: number;
-  centres: { defined: number; undefined: number };
-  doubleBonds: { defined: number; undefined: number };
+  /** Its structure, one of the two: with its configurations and isotopes, as the service gives it. */
+  smiles?: string;
+  /** Its structure as a MOL block, a drawing - where the service gives that rather than a SMILES. */
+  molblock?: string;
+  /** Its formula: the service's - or, where it gave the structure alone (`structureOnly`), Meno's reading of it, where Meno could read it. */
+  formula?: string;
+  charge?: number;
+  centres?: Pair;
+  doubleBonds?: Pair;
   /** Covalently bound units. */
-  parts: number;
+  parts?: number;
+  /** The service gave its structure alone: what else is said of it Meno worked out (./foundWorkedOut) - nothing to check it against. */
+  structureOnly?: true;
 };
 
 /** What a lookup found: the first matches, and how many more the service has; none by this name; or an error, in the plugin's words. */
 export type NameFound = { found: NamedStructure[]; more: number } | { none: true } | { error: string };
+
+/** Who answered: a plugin that looks names up, by its id and name. */
+export type Finder = { id: string; name: string };
+
+/** One plugin's answer to a name looked up of several: who, and what it found. */
+export type Answer = { by: Finder; found: NameFound };
+
+/** A compound found, with who found it. */
+export type FoundBy = { f: NamedStructure; by: Finder };
+
+/** Every compound the answers found, in the plugins' order, each in its service's order. */
+export const foundIn = (answers: readonly Answer[]): FoundBy[] => answers.flatMap((a) => ("found" in a.found ? a.found.found.map((f) => ({ f, by: a.by })) : []));
 
 /** What Meno does not read of a plugin's answer. */
 export const NOT_READ = "The plugin that looks names up gave what Meno does not read";
@@ -96,19 +126,35 @@ function pageOk(page: unknown, hosts: readonly string[]): page is string {
   }
 }
 
-/** Defined and undefined, each a count. */
-function pairOf(v: unknown): { defined: number; undefined: number } | null {
+/** Defined and undefined, each a count, as read. */
+function pairOf(v: unknown): Pair | null {
   return isRecord(v) && count(v.defined) && count(v.undefined) ? { defined: v.defined, undefined: v.undefined } : null;
 }
 
-/** One compound, read strictly; null where anything of it is amiss. */
+/** What the service may say of a compound besides its structure: all of it, or none. */
+const TOLD = ["formula", "charge", "centres", "doubleBonds", "parts"] as const;
+
+/**
+ * One compound, read strictly; null where anything of it is amiss. Its
+ * structure is a SMILES or a MOL block, one of them; what is said of it
+ * besides - formula, charge, stereo and parts - all given, or none
+ * (`structureOnly`): a record with some of it is amiss.
+ */
 function namedOf(v: unknown, hosts: readonly string[]): NamedStructure | null {
   if (!isRecord(v)) return null;
+  if (!text(v.id, ID_MOST) || !pageOk(v.page, hosts) || !text(v.title, TITLE_MOST)) return null;
+  const smiles = v.smiles !== undefined;
+  const block = v.molblock !== undefined;
+  if (smiles === block || (smiles && !text(v.smiles, SMILES_MOST)) || (block && !text(v.molblock, MOLBLOCK_MOST))) return null;
+  const structure = smiles ? { smiles: v.smiles as string } : { molblock: v.molblock as string };
+  const given = TOLD.filter((k) => v[k] !== undefined).length;
+  if (!given) return { id: v.id, page: v.page, title: v.title, ...structure, structureOnly: true };
+  // (some given and not all: refused below, each read strictly)
   const centres = pairOf(v.centres);
   const doubleBonds = pairOf(v.doubleBonds);
-  if (!text(v.id, ID_MOST) || !pageOk(v.page, hosts) || !text(v.title, TITLE_MOST) || !text(v.smiles, SMILES_MOST) || !text(v.formula, FORMULA_MOST)) return null;
+  if (!text(v.formula, FORMULA_MOST)) return null;
   if (typeof v.charge !== "number" || !Number.isInteger(v.charge) || Math.abs(v.charge) > COUNT_MOST || !centres || !doubleBonds || !count(v.parts) || v.parts < 1) return null;
-  return { id: v.id, page: v.page, title: v.title, smiles: v.smiles, formula: v.formula, charge: v.charge, centres, doubleBonds, parts: v.parts };
+  return { id: v.id, page: v.page, title: v.title, ...structure, formula: v.formula, charge: v.charge, centres, doubleBonds, parts: v.parts };
 }
 
 /**
@@ -198,6 +244,8 @@ const alike = (a: Formula, b: Formula) => a.charge === b.charge && a.counts.size
  * Meno cannot read is said so, never "unlike".
  */
 export function notDrawnWhy(drawn: Model, found: NamedStructure, service: string): string | null {
+  // (its structure alone given: what is said of it is Meno's own reading - nothing of the service's to compare)
+  if (found.structureOnly || found.formula === undefined || found.charge === undefined) return null;
   // (their formula quoted as they wrote it - spaces about it aside - never as Meno would write it)
   const written = found.formula.trim();
   const theirs = formulaRead(written);
@@ -218,12 +266,12 @@ const chargeSaid = (c: number) => (c ? `${c > 0 ? "+" : "−"}${Math.abs(c)}` : 
 
 /** What is not plain about a compound found, in words: its stereo left undefined, its parts, its charge. */
 export function foundNotes(f: NamedStructure): string[] {
-  const of = (p: { defined: number; undefined: number }, one: string, many: string) =>
-    p.undefined ? `${p.undefined} of ${p.defined + p.undefined} ${p.defined + p.undefined === 1 ? one : many} not defined` : "";
+  const of = (p: Pair | undefined, one: string, many: string) =>
+    p?.undefined ? `${p.undefined} of ${p.defined + p.undefined} ${p.defined + p.undefined === 1 ? one : many} not defined` : "";
   return [
     of(f.centres, "stereocentre", "stereocentres"),
     of(f.doubleBonds, "stereo double bond", "stereo double bonds"),
-    f.parts > 1 ? `${f.parts} parts` : "",
+    (f.parts ?? 1) > 1 ? `${f.parts} parts` : "",
     f.charge ? `charge ${chargeSaid(f.charge)}` : "",
   ].filter(Boolean);
 }
