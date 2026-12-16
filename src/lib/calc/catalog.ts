@@ -16,6 +16,7 @@ import type { Option } from "../options";
 import { listedName, MANIFESTS, onPluginsChanged, PLUGINS_ROOT } from "../plugins/known";
 import { dependencyOrder, dependentsOf, dependsRefused, filesRefused, filesTaken, missingWhy, stoppedWhy, type DependDecl, type InterfaceDecl } from "../plugins/depends";
 import type { RoleId } from "../plugins/roles";
+import type { AcceptsDecl } from "../plugins/accepts";
 import { MENO_READS } from "./menoReads";
 import { cataloguedKinds, kindById, MENO_KINDS, registered, type Kind } from "../io/kinds";
 
@@ -72,6 +73,8 @@ export type PythonPlugin = ReaderBase &
     roleUnsure: Partial<Record<RoleId, number>>;
     /** The hosts it talks to for a role, by role, where the role has them (Talking with a model): its only way out, read again by the backend from its manifest in place. */
     roleHosts?: Partial<Record<RoleId, readonly string[]>>;
+    /** What text it takes for a role, by role, where it declares it (A structure found by its name: lib/plugins/accepts); none declared, every name. */
+    roleAccepts?: Partial<Record<RoleId, AcceptsDecl>>;
     /** The roles whose model is given a picture as a picture (`pictures`: lib/plugins/manifest `RoleDecl.pictures`) - Talking with a model's alone. */
     rolePictures?: readonly RoleId[];
     /** The kinds of a workflow's step it fills (docs/WORKFLOWS.md). */
@@ -136,6 +139,7 @@ export const pluginOf = (m: Manifest): Plugin => {
     rolePrograms: Object.fromEntries(m.roles.filter((r) => r.programs.length).map((r) => [r.role, r.programs])),
     roleUnsure: Object.fromEntries(m.roles.filter((r) => r.unsure).map((r) => [r.role, r.unsure!.below])),
     ...(m.roles.some((r) => r.hosts) ? { roleHosts: Object.fromEntries(m.roles.filter((r) => r.hosts).map((r) => [r.role, r.hosts!])) } : {}),
+    ...(m.roles.some((r) => r.accepts) ? { roleAccepts: Object.fromEntries(m.roles.filter((r) => r.accepts).map((r) => [r.role, r.accepts!])) } : {}),
     ...(m.roles.some((r) => r.pictures) ? { rolePictures: m.roles.filter((r) => r.pictures).map((r) => r.role) } : {}),
     profile: `plugin-${m.id}`,
     // (in the folder of its version in use, in Meno's local data folder: lib/plugins/known)

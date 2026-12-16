@@ -19,17 +19,17 @@ import { togglesOn } from "./utils/press";
 import { quickAddLeaves, typedIntoQuickAdd } from "./quickAddLeave";
 import type { CoordinateStructure } from "../../../lib/io/coordinates";
 import { pastedAs } from "./quickAddPaste";
-import { chemistryLine, offerDone, enterDoes, fieldReadings, fieldRows, lookedUpNotAdded, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type QuickAddAsk, type Refused } from "./quickAddSmiles";
-import { failureSaid } from "../../../lib/plugins/failureSaid";
+import { answersSaid, chemistryLine, offerDone, enterDoes, fieldReadings, fieldRows, notDrawnSaid, quickAddAsk, quickAddClosed, readingParts, readingSaid, readSmiles, sendLookUp, type GroupTyped, type QuickAddAsk, type Refused } from "./quickAddSmiles";
 import { useDownloads } from "../../../lib/pyEnv";
 import { calcMadeWith, toggledPanel, type QuickPanel } from "./quickAddPanel";
 import type { Reading } from "./chem/resolve";
 import { FormulaText } from "../../abbreviations/FormulaText";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useNetwork } from "../../../lib/net/network";
-import { foundNotes, type NameFound, type NamedStructure } from "./chem/nameLookup";
-import { lookUpName, notAddedSaid, offlineSaid } from "./chem/nameLookupRun";
+import { fitting, foundIn, foundNotes, listSaid, NAMES_ROLE, type Answer, type FoundBy, type NamedStructure } from "./chem/nameLookup";
+import { lookUpNames, notAddedSaid, offlineSaid } from "./chem/nameLookupRun";
 import { useReaders } from "../../../lib/calc/workers";
+import { pluginsFilling } from "../../../lib/calc/catalog";
 
 /** What Quick Add puts down where it was opened. */
 export type QuickAddChoice = "bond" | "text" | "arrow" | "plus" | "push" | "link" | "cycle" | "slide" | "pen" | "conversation" | "chair" | "haworth" | "newman";
@@ -298,7 +298,7 @@ export default function QuickAdd({
   /** A molecule the dictionary has, typed in the SMILES field and drawn as the dictionary's (chem/resolve): by its label. */
   onNamed?: (label: string) => void;
   /**
-   * A compound found by its name through the plugin filling the names role (`service`, its name), chosen to be drawn: done, or
+   * A compound found by its name through a plugin filling the names role (`service`, its name), chosen to be drawn: done, or
    * failing with what to say (chem/nameLookup) - put down where Quick Add was opened, should it have closed meanwhile by anything but
    * Escape (`ask`: utils/quickAddSmiles `putDownFound`).
    */
@@ -315,7 +315,7 @@ export default function QuickAdd({
 }) {
   const [open, setOpen] = useState<QuickPanel>(wired ? "calculations" : typed ? "smiles" : "none");
   // (the SMILES icon named for names too, once a plugin looks them up)
-  const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && rolePlugin("names") ? "SMILES or name" : c.name);
+  const rowName = (c: { id: string; name: string }) => (c.id === "smiles" && onFound && pluginsFilling(NAMES_ROLE).length ? "SMILES or name" : c.name);
   const calcOpen = open === "calculations";
   // (the Calculations rows made the first time they are opened - not as Quick Add opens, where they are shut and would
   //  only add to its first frame - and kept from then on, so that they ease shut whole)
@@ -521,10 +521,12 @@ export default function QuickAdd({
  * SMILES first, and Enter draws the one chosen - by a click, or the up and
  * down arrows (chem/resolve).
  *
- * Where a plugin looks names up (the names role), one more row is offered,
- * last - first only where nothing else reads: the text looked up there.
- * Nothing goes out while typing: only that row chosen, by Enter or a click,
- * sends it (chem/nameLookup, docs/EDITOR-2D.md *Quick Add*).
+ * Where plugins look names up (the names role) and one or more of them
+ * takes the text (each says what it takes: lib/plugins/accepts), one more
+ * row is offered, last - first only where nothing else reads: the text
+ * looked up at every one of them that takes it, together. Nothing goes out
+ * while typing: only that row chosen, by Enter or a click, sends it
+ * (chem/nameLookup, docs/EDITOR-2D.md *Quick Add*).
  */
 function SmilesField({
   width,
@@ -573,13 +575,17 @@ function SmilesField({
   //  dictionary's molecules are, as it goes where the field is aimed; refused where it cannot go there: its chip says why, and Enter
   //  draws nothing - ./quickAddSmiles `fieldReadings`)
   const { readings, group, refused } = useMemo(() => fieldReadings(text, named, onGroup), [text, named, onGroup]);
-  // (the plugin that looks names up, where one does; the network's state, for a lookup that cannot go out)
-  const finder = onFound ? rolePlugin("names") : undefined;
+  // (the plugins that look names up, and of them those that take the text; the network's state, for a lookup that cannot go out)
+  const finders = onFound ? pluginsFilling(NAMES_ROLE) : [];
+  const fit = fitting(text, finders);
   const offline = useNetwork((n) => n.offline);
-  // (one known not to be added - taken away, or its set-up not done - offered as such: nothing asked of the network for it)
-  const finderAway = useReaders((r) => (finder ? r.state[finder.id] === "absent" || r.state[finder.id] === "removing" : false));
+  // (those known not to be added - taken away, or their set-up not done - left out; none else, and the lookup is offered as such: nothing asked of the network for it)
+  const readers = useReaders((r) => r.state);
+  const away = (id: string) => readers[id] === "absent" || readers[id] === "removing";
+  const reach = fit.filter((p) => !away(p.id));
+  const finderAway = fit.length > 0 && !reach.length;
   // (a group typed is no name to look up)
-  const lookable = !!finder && text.trim().length > 0 && !group && !refused;
+  const lookable = fit.length > 0 && text.trim().length > 0 && !group && !refused;
   // (with a lookup offered, every reading is offered beside it - a SMILES alone too - and the lookup last: ./quickAddSmiles)
   const shown = fieldRows(readings, lookable, group);
   const { offered, rows } = shown;
@@ -588,16 +594,18 @@ function SmilesField({
   const lookupChosen = lookable && at === offered.length;
   const chosen: Reading | undefined = lookupChosen ? undefined : offered[at];
   // (what a lookup came to - going, found several to choose from, or said - for the text it was asked for; and which found is chosen)
-  const [looked, setLooked] = useState<{ name: string; going: true } | { name: string; found: NameFound } | null>(null);
+  const [looked, setLooked] = useState<{ name: string; going: true } | { name: string; answers: Answer[] } | null>(null);
   const [pick, setPick] = useState(0);
-  const several = looked && "found" in looked && "found" in looked.found && looked.found.found.length > 1 ? looked.found : null;
+  const answers = looked && "answers" in looked ? looked.answers : null;
+  const all = useMemo(() => (answers ? foundIn(answers) : []), [answers]);
+  const several = all.length > 1 ? all : null;
   // (each lookup's own number: one asked again, or the text changed, and an answer that comes after is dropped - not Quick Add
   //  closed, but by Escape: a look-up sent arrives where it was asked for: ./quickAddSmiles `sendLookUp`)
   const asked = useRef(0);
   // (a SMILES being read: a second Enter as quick as the first finds it so, though React has not drawn the first's yet)
   const reading = useRef(false);
   // (a compound found that a plugin missing kept from being drawn: drawn once that plugin is added, not looked up again)
-  const foundAgain = useRef<NamedStructure | null>(null);
+  const foundAgain = useRef<FoundBy | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (open) input.current?.focus();
@@ -629,21 +637,21 @@ function SmilesField({
       });
   };
   /** A compound found (by the name `name`) drawn; or why not, said under the field - or, Quick Add closed since, on the page. */
-  const draw = (f: NamedStructure, name: string) => {
-    if (!finder || !onFound) return;
+  const draw = (found: FoundBy, name: string) => {
+    if (!onFound) return;
     foundAgain.current = null;
     reading.current = true;
     setBusy(true);
     setError(null);
-    void onFound(f, finder.name, ask)
+    void onFound(found.f, found.by.name, ask)
       .catch((e: unknown) => {
         // (said as a SMILES not drawn is - a plugin missing offered as there, and drawn once it is added: `foundAgain`)
         const r = notDrawnSaid(e, "compound", rolePlugin("smiles")?.name ?? "Its plugin");
         if (ask.closed) {
-          if (!ask.cancelled) onSaid?.(lookedUpNotAdded(name, r, finder.name));
+          if (!ask.cancelled) onSaid?.(`“${name}” was not added: ${r.error}`);
           return;
         }
-        foundAgain.current = r.needs ? f : null;
+        foundAgain.current = r.needs ? found : null;
         setError(r.error);
         setNeeds(r.needs);
       })
@@ -652,9 +660,10 @@ function SmilesField({
         setBusy(false);
       });
   };
-  /** The text looked up, as the chemist chose: one found drawn at once, several offered, none or an error said - or, Quick Add closed since, said on the page. */
+  /** The text looked up at every plugin that takes it, as the chemist chose: one found among them all drawn at once, several offered, none or errors said - or, Quick Add closed since, said on the page. */
   const lookUp = (name: string) => {
-    if (!finder || offline || finderAway) return;
+    const asking = fitting(name, finders).filter((p) => !away(p.id));
+    if (!asking.length || offline) return;
     const mine = ++asked.current;
     setError(null);
     setNeeds(null);
@@ -662,14 +671,14 @@ function SmilesField({
     setLooked({ name, going: true });
     void sendLookUp(
       name,
-      finder.name,
-      () => lookUpName(finder, name).catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", finder.name) })),
+      () => lookUpNames(asking, name),
       ask,
       () => asked.current === mine,
       {
-        inField: (found) => {
-          setLooked({ name, found });
-          if ("found" in found && found.found.length === 1) draw(found.found[0], name);
+        inField: (answers) => {
+          setLooked({ name, answers });
+          const found = foundIn(answers);
+          if (found.length === 1) draw(found[0], name);
         },
         draw: (f) => draw(f, name),
         say: (words) => onSaid?.(words),
@@ -677,11 +686,13 @@ function SmilesField({
     );
   };
   const going = !!looked && "going" in looked;
-  // (the lines under the field, each said once here)
-  const nothingFound = !!looked && "found" in looked && !!finder && "none" in looked.found;
-  const lookupError = looked && "found" in looked && "error" in looked.found ? looked.found.error : null;
+  // (the lines under the field, each said once here: the services with none by this name, together; each error)
+  const said = answers ? answersSaid(answers) : null;
+  const nothingFound = said?.none ?? null;
+  const lookupErrors = said?.errors ?? [];
   const standing = !error && !needs ? chemistryLine(chem, share, busy, card) : null;
-  const offerName = !!error && !needs && !!onFound && !finder && !readings.length;
+  // (nothing here takes it as a name, and nothing reads it: the plugins online that look names up offered)
+  const offerName = !!error && !needs && !!onFound && !fit.length && !readings.length;
   return (
     <form
       className={alone ? "pb-0.5" : "mt-1 pt-1 pb-0.5 border-t border-gh-line"}
@@ -693,7 +704,7 @@ function SmilesField({
         if (!smiles || busy || going || reading.current || refused) return;
         const does = enterDoes(shown, choice, !!several, group);
         if (does === "group" && chosen) onGroup!.draw(chosen);
-        else if (does === "found") draw(several!.found[Math.min(pick, several!.found.length - 1)], looked!.name);
+        else if (does === "found") draw(several![Math.min(pick, several!.length - 1)], looked!.name);
         else if (does === "look up") lookUp(smiles);
         else if (does === "named" && chosen?.as === "label") onNamed!(chosen.label);
         else read(smiles);
@@ -716,7 +727,7 @@ function SmilesField({
           const step = e.key === "ArrowDown" ? 1 : -1;
           if (several) {
             e.preventDefault();
-            const n = several.found.length;
+            const n = several.length;
             setPick((p) => (Math.min(p, n - 1) + step + n) % n);
             return;
           }
@@ -731,8 +742,8 @@ function SmilesField({
           if ("output" in as) onOutput!(as.output);
           else onCoordinates!(as.structures);
         }}
-        placeholder={finder ? (onCoordinates ? "SMILES, name or coordinates" : "SMILES or name") : onCoordinates ? "SMILES or coordinates" : "SMILES"}
-        aria-label={finder ? "SMILES or name" : "SMILES"}
+        placeholder={finders.length ? (onCoordinates ? "SMILES, name or coordinates" : "SMILES or name") : onCoordinates ? "SMILES or coordinates" : "SMILES"}
+        aria-label={finders.length ? "SMILES or name" : "SMILES"}
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="off"
@@ -746,9 +757,9 @@ function SmilesField({
           chosen={chosen}
           onChoose={setChoice}
           lookup={
-            lookable && finder
+            lookable
               ? {
-                  text: going ? "Looking up…" : offline ? offlineSaid(finder) : finderAway ? notAddedSaid(finder) : `Look up “${text.trim()}” at ${finder.name}`,
+                  text: going ? "Looking up…" : offline ? offlineSaid(reach.length ? reach : fit) : finderAway ? notAddedSaid(fit) : `Look up “${text.trim()}” at ${listSaid(reach.map((p) => p.name))}`,
                   typed: going || offline || finderAway ? undefined : text.trim(),
                   chosen: lookupChosen,
                   dim: (offline || finderAway) && !going,
@@ -763,22 +774,29 @@ function SmilesField({
       </Under>
       {/* (a group typed that cannot go where the field is aimed: why, in its chip - nothing to choose, and Enter draws nothing) */}
       <Under shown={!!refused && !several}>{refused && <RefusedChip refused={refused} />}</Under>
-      <Under shown={!!several && !!finder}>
-        {several && finder && (
+      <Under shown={!!several && !!answers}>
+        {several && answers && (
           <FoundRows
-            found={several}
-            chosen={Math.min(pick, several.found.length - 1)}
-            service={finder.name}
+            answers={answers}
+            chosen={Math.min(pick, several.length - 1)}
             onChoose={(i) => {
               setPick(i);
               // (one drawn at a time: a second chosen while the first is read is not drawn over it)
-              if (!reading.current) draw(several.found[i], looked!.name);
+              if (!reading.current) draw(several[i], looked!.name);
             }}
           />
         )}
       </Under>
-      <Under shown={nothingFound}>{nothingFound && <div className="px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">{finder!.name} has no compound by this name</div>}</Under>
-      <Under shown={!!lookupError}>{lookupError && <div className="px-0.5 pt-1 text-[11px] leading-snug text-accel-accent break-words">{lookupError}</div>}</Under>
+      <Under shown={!!nothingFound}>{nothingFound && <div className="px-0.5 pt-1 text-[11px] leading-snug text-gh-gray">{nothingFound}</div>}</Under>
+      <Under shown={lookupErrors.length > 0}>
+        {lookupErrors.length > 0 && (
+          <div className="px-0.5 pt-1 text-[11px] leading-snug text-accel-accent break-words">
+            {lookupErrors.map((e, i) => (
+              <div key={i}>{e}</div>
+            ))}
+          </div>
+        )}
+      </Under>
       {/* (where chemistry stands, while it is got ready or started - many seconds on a first start: said here, where it is typed) */}
       <Under shown={!!standing}>
         {standing && (
@@ -824,45 +842,67 @@ function SmilesField({
 }
 
 /**
- * The compounds a name was found as, in the service's order, none chosen for
- * the chemist: each by its title, formula and id, and in words what is not
- * plain about it; how many more the service has, where it has more. Enter,
- * or a click, draws the one chosen.
+ * The compounds a name was found as, by each service that found any, in
+ * the plugins' order and each in its service's order, none chosen for the
+ * chemist: each by its title, formula and id - what a service gave its
+ * structure alone for, its formula as Meno reads it, or none where Meno
+ * could not - and in words what is not plain about it; how many more each
+ * service has, where it has more. Where more than one service found any,
+ * each one's are under its name. Enter, or a click, draws the one chosen;
+ * the arrows go through them all.
  */
-function FoundRows({ found, chosen, service, onChoose }: { found: { found: NamedStructure[]; more: number }; chosen: number; service: string; onChoose: (i: number) => void }) {
+function FoundRows({ answers, chosen, onChoose }: { answers: readonly Answer[]; chosen: number; onChoose: (i: number) => void }) {
+  const by = answers.filter((a) => "found" in a.found && a.found.found.length > 0);
+  const named = by.length > 1;
+  let at = 0;
   return (
     <div className="pt-1">
-      <div role="radiogroup" aria-label={`Found at ${service}`} className="flex flex-col gap-0.5">
-        {found.found.map((f, i) => {
-          const notes = foundNotes(f);
+      <div role="radiogroup" aria-label={`Found at ${listSaid(by.map((a) => a.by.name))}`} className="flex flex-col gap-0.5">
+        {by.map((a) => {
+          if (!("found" in a.found)) return null;
+          const { found, more } = a.found;
           return (
-            <button
-              key={f.id}
-              type="button"
-              role="radio"
-              aria-checked={i === chosen}
-              aria-label={[`${f.title} · ${f.formula} · ${f.id}`, ...(notes.length ? [notes.join(", ")] : [])].join(", ")}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChoose(i)}
-              className={`w-full rounded-md border px-2 py-1 text-left text-[11px] leading-snug transition-colors duration-150 ease-meno ${i === chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
-            >
-              <span className="block truncate">
-                {f.title}
-                {" · "}
-                <FormulaText text={f.formula} />
-                {" · "}
-                {f.id}
-              </span>
-              {notes.length > 0 && <span className="block truncate text-gh-gray">{notes.join(", ")}</span>}
-            </button>
+            <div key={a.by.id} role="group" aria-label={named ? a.by.name : undefined} className="flex flex-col gap-0.5">
+              {named && <div className="px-0.5 pt-0.5 text-[11px] font-medium text-gh-gray">{a.by.name}</div>}
+              {found.map((f) => {
+                const i = at++;
+                const notes = foundNotes(f);
+                const head = [f.title, ...(f.formula ? [f.formula] : []), f.id].join(" · ");
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={i === chosen}
+                    aria-label={[head, ...(notes.length ? [notes.join(", ")] : [])].join(", ")}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => onChoose(i)}
+                    className={`w-full rounded-md border px-2 py-1 text-left text-[11px] leading-snug transition-colors duration-150 ease-meno ${i === chosen ? "border-accel-base bg-accel-lightbase text-gh-black" : "border-gh-line text-gh-gray hover:bg-gh-base"}`}
+                  >
+                    <span className="block truncate">
+                      {f.title}
+                      {f.formula && (
+                        <>
+                          {" · "}
+                          <FormulaText text={f.formula} />
+                        </>
+                      )}
+                      {" · "}
+                      {f.id}
+                    </span>
+                    {notes.length > 0 && <span className="block truncate text-gh-gray">{notes.join(", ")}</span>}
+                  </button>
+                );
+              })}
+              {more > 0 && (
+                <div className="px-0.5 pt-1 text-[11px] text-gh-gray">
+                  and {more} more at {a.by.name}
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
-      {found.more > 0 && (
-        <div className="px-0.5 pt-1 text-[11px] text-gh-gray">
-          and {found.more} more at {service}
-        </div>
-      )}
     </div>
   );
 }

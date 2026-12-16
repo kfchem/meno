@@ -65,7 +65,7 @@ import ArrowStylePanel from "./ArrowStylePanel";
 import SaveAbbreviationPanel from "./SaveAbbreviationPanel";
 import { abbreviationFromSelection } from "./chem/abbreviationFromSelection";
 import { chainFrom } from "./components/chainFrom";
-import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
+import { asCameSaid, openCentresAmong, stereoOpenSaid, structureFromMolblock, structureFromSmiles, withoutStereoOpen, type StereoOpen } from "./chem/fromSmiles";
 import ExportCard from "./ExportCard";
 import { pdbLeavesOut } from "../../../lib/chem/pdb";
 import { xyzLeavesOut } from "../../../lib/chem/xyzWriter";
@@ -2411,9 +2411,10 @@ function WorkspaceContent({
               putDownSmiles(store, quickAdd, namedDrawn(label));
             }}
             onFound={async (found, service, ask) => {
-              // (a compound found by its name: its SMILES drawn as a typed one is - but only where Meno reads it as the service's
-              //  formula and charge; its stereo left undefined there drawn open, and said, never given: chem/nameLookup)
-              const read = await structureFromSmiles(found.smiles, style);
+              // (a compound found by its name: its SMILES drawn as a typed one is, or its MOL block as a plugin's drawing is - but only
+              //  where Meno reads it as the service's formula and charge, where the service gave those; its stereo left undefined there
+              //  drawn open, and said, never given: chem/nameLookup)
+              const read = found.smiles !== undefined ? await structureFromSmiles(found.smiles, style) : await structureFromMolblock(found.molblock ?? "", style);
               const why = notDrawnWhy(read, found, service);
               if (why) throw new Error(why);
               const said = [stereoOpenSaid(read.stereoOpen), asCameSaid(read)].filter(Boolean).join(" ");

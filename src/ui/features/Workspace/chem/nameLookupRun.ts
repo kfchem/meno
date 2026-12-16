@@ -1,17 +1,21 @@
 /**
- * A name looked up through the plugin filling the names role, as the
- * chemist chose to look it up (./nameLookup; docs/EDITOR-2D.md, *Quick
- * Add*): the person asked first, the first time, whether names may go to its
- * hosts - a no sends nothing - and its worker, started before that yes,
- * started again so that it may go out. Nothing is kept on disk: the same
- * name looked up twice goes out twice.
+ * A name looked up through the plugins filling the names role that take
+ * it, as the chemist chose to look it up (./nameLookup; docs/EDITOR-2D.md,
+ * *Quick Add*): each asked at once, every answer waited for; the person
+ * asked first, the first time, whether names may go to each one's hosts -
+ * a no sends nothing there - and a worker started before that yes started
+ * again so that it may go out. Nothing is kept on disk: the same name
+ * looked up twice goes out twice.
  */
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import { askToConnect, useNetwork, type ConsentRequest } from "../../../../lib/net/network";
 import { stopWorker, workerOf, workerRunning, type PluginWorker } from "../../../../lib/plugins/process";
 import { pyEnvReady } from "../../../../lib/pyEnv";
-import { offlineWords, startFailure } from "../../../../lib/plugins/failureSaid";
-import { foundOf, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, type NameFound } from "./nameLookup";
+import { failureSaid, offlineWords, startFailure } from "../../../../lib/plugins/failureSaid";
+import { chemAtHand, chemWorker } from "../../../../lib/roles/worker";
+import { foundOf, listSaid, lookupConsentOf, lookupHosts, lookupPurpose, MOST_NAMED, NAME_MOST, type Answer, type NameFound, type NamedStructure } from "./nameLookup";
+import { workedOut, type WorkOutSteps } from "./foundWorkedOut";
+import { molblockOfSmiles, STEREO_ASK_MS } from "./fromSmiles";
 
 /**
  * How long a lookup may take, whole: two requests to the service, each
@@ -30,13 +34,21 @@ export type LookupSteps = {
   worker: (p: PythonPlugin) => Promise<PluginWorker>;
   running: (plugin: string) => boolean;
   stop: (plugin: string, why: string) => Promise<void>;
+  /** How what is said of a compound whose service gave its structure alone is worked out (./foundWorkedOut); none, and it stays as it came. */
+  workOut?: WorkOutSteps;
 };
 
-/** Where Meno is offline: what the lookup row says, before anything is asked. */
-export const offlineSaid = (p: PythonPlugin) => offlineWords(p.name);
+/** Where Meno is offline: what the lookup row says, before anything is asked - of one plugin, or of several. */
+export const offlineSaid = (p: PythonPlugin | readonly PythonPlugin[]) => {
+  const ps: readonly PythonPlugin[] = Array.isArray(p) ? p : [p as PythonPlugin];
+  return ps.length === 1 ? offlineWords(ps[0].name) : `${listSaid(ps.map((q) => q.name))} need the network; Meno is offline`;
+};
 
-/** Where the plugin is not added (taken away, or its set-up not done): what the lookup row says, before anything is asked. */
-export const notAddedSaid = (p: PythonPlugin) => `${p.name} is not added: add it in Settings, Plugins`;
+/** Where the plugin is not added (taken away, or its set-up not done) - or none of several: what the lookup row says, before anything is asked. */
+export const notAddedSaid = (p: PythonPlugin | readonly PythonPlugin[]) => {
+  const ps: readonly PythonPlugin[] = Array.isArray(p) ? p : [p as PythonPlugin];
+  return ps.length === 1 ? `${ps[0].name} is not added: add it in Settings, Plugins` : `${listSaid(ps.map((q) => q.name))} are not added: add them in Settings, Plugins`;
+};
 
 /**
  * `name` looked up through `p`: what it found, none, or why not, in words -
@@ -58,8 +70,41 @@ export async function lookUpName(p: PythonPlugin, name: string, steps: LookupSte
   const worker = await steps.worker(p).catch((e: unknown) => {
     throw startFailure(p.name, e);
   });
-  return foundOf(await worker.chem.request("find_name", { name: asked, most: MOST_NAMED }, LOOKUP_MS), MOST_NAMED, hosts);
+  const found = foundOf(await worker.chem.request("find_name", { name: asked, most: MOST_NAMED }, LOOKUP_MS), MOST_NAMED, hosts);
+  // (a structure given alone: what is said of it worked out by Meno, each at once)
+  const workOut = steps.workOut;
+  if (!("found" in found) || !workOut) return found;
+  return { found: await Promise.all(found.found.map((f: NamedStructure) => workedOut(f, workOut))), more: found.more };
 }
+
+/**
+ * `name` looked up through each of `plugins` at once (`lookUpName`): every
+ * answer waited for, each with who gave it, in the plugins' order - one
+ * that fails, its failure in words as that plugin's answer, never the
+ * others' end.
+ */
+export async function lookUpNames(plugins: readonly PythonPlugin[], name: string, steps: LookupSteps = MENO_STEPS): Promise<Answer[]> {
+  return Promise.all(
+    plugins.map(async (p) => ({
+      by: { id: p.id, name: p.name },
+      found: await lookUpName(p, name, steps).catch((e: unknown): NameFound => ({ error: failureSaid(e, "look-up", p.name) })),
+    })),
+  );
+}
+
+/** A wait for the page's next frame - or a moment, where frames are not drawn. */
+const nextFrame = () =>
+  new Promise<void>((go) => {
+    const timer = setTimeout(go, 50);
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => (clearTimeout(timer), go()));
+  });
+
+/** Meno's way of working out a structure given alone: its SMILES read by the plugin that reads SMILES, only where that is at hand - nothing set up or asked for it. */
+const MENO_WORK_OUT: WorkOutSteps = {
+  molblock: async (smiles) => ((await chemAtHand("smiles").catch(() => false)) ? (await molblockOfSmiles(await chemWorker("smiles"), smiles)).molblock : null),
+  pause: nextFrame,
+  ms: STEREO_ASK_MS,
+};
 
 const MENO_STEPS: LookupSteps = {
   ask: askToConnect,
@@ -69,4 +114,5 @@ const MENO_STEPS: LookupSteps = {
   worker: workerOf,
   running: workerRunning,
   stop: stopWorker,
+  workOut: MENO_WORK_OUT,
 };
