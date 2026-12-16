@@ -18,6 +18,11 @@ export type Role = {
   /** Whether a plugin that fills it names, as data, the hosts it talks to (`RoleDecl.hosts`): its only way out, through Meno's network gate, and what the consent names. A plugin fills at most one such role (lib/plugins/manifest `acceptManifest`): what its worker goes out for is never in doubt. */
   hosts?: true;
   /**
+   * Whether a plugin that fills it may declare, as data, what text it takes (`RoleDecl.accepts`: lib/plugins/accepts) - and then
+   * is asked only that, and every plugin that fills it and takes a text is asked it, not one chosen: A structure found by its name's.
+   */
+  accepts?: true;
+  /**
    * Whether a plugin that fills it fills nothing else - no other role, no step, no file read or written - and names no hosts, or it
    * is none (lib/plugins/manifest `acceptManifest`): what it brings serves that role alone, and goes out nowhere.
    */
@@ -40,7 +45,7 @@ export const ROLES = {
   drawing: { name: "A molecule in 3D drawn as a formula", where: "molecules3d" },
   render: { name: "Pictures and films of molecules in 3D, rendered", where: "molecules3d", options: true },
   "language-model": { name: "Talking with a model, in a conversation", where: "conversations", options: true, hosts: true },
-  names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true },
+  names: { name: "A structure found by its name, in a database outside Meno", where: "chemistry", hosts: true, accepts: true },
   /**
    * The outside entrance (docs/CONVERSATIONS.md, *The outside entrance, as built*): Meno's backend listens, while a conversation
    * waits with a code or holds a pair, and hands each call a program outside Meno makes on to core, which answers it as it answers a

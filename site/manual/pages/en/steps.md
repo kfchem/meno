@@ -8,7 +8,7 @@ Double-click empty space and choose *Calculations*. There is a row for Meno, the
 
 - Meno's row is there from the start. The steps that run a program are under the plugin that runs it ([Plugins](plugins#adding)).
 - Let a wire go on empty space, and only the steps that take what it carries are offered ([Workflows](workflows#adding)).
-- A step put down while it still needs a value of its options opens its card at once; any other, click its card to open its options. At the top, *Calculation* changes the step to another one the same row offers. A step with nothing to set says *No options*.
+- A step put down while it still needs a value of its options opens its card at once; any other, click its card to choose it, and click it again to open its options. At the top, *Calculation* changes the step to another one the same row offers. A step with nothing to set says *No options*.
 - A card says *No input* until something is wired into it, then *Ready*. Where a step still needs something before it can run, its card says what in place of *Ready*: "Give the window, in kcal/mol", "Name the property to rank by".
 - Most steps have a second exit for what they set aside, such as *The rest*, *Alike* or *Failed*. Each entry there says why - all but the conformers *Choose one* did not choose - so nothing is dropped unseen ([Workflows](workflows#results)).
 

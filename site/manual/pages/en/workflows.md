@@ -22,7 +22,7 @@ A set holds what lay inside its frame when it was made, in the order they lie on
 A step is one kind of calculation, done by Meno or by a plugin. Double-click empty space and choose *Calculations*, the last icon in Quick Add's row, after a divider (pointed at, it says *Calculations*); then choose a step. Each line is a plugin you added, or Meno, with the kinds of step it does.
 
 - A step's card shows what it does and how, and what it is doing: *Ready*, *Waiting*, *Running*, *Done*, *Failed*, *Stopped*, or *Changed · run again*.
-- Click a card to open its options, or right-click it and choose *Options…*. A double-click on the card, *Close* or Escape closes them.
+- Click a card to choose the step, and click it again - or press Enter - to open its options; or right-click it and choose *Options…*. A double-click on the card, *Close* or Escape closes them; a double-click on a closed card opens them.
 - Right-click a card for its menu. Its icons along the top, such as *Run*, *Run from here*, *Options…* and *Delete step*, say their names when pointed at.
 - A step starts with the defaults in Settings, *Calculations*. What you change on its card changes that step alone.
 - A number or text option of a plugin's step, and the strength of *Torsion restraints*, can be taken from a property each entry carries - a named value, such as an energy an earlier step worked out - so that each entry has its own. Press the small button at the right end of the field, *From a property*, and type the property's name; press it again to go back to the value on the card. An entry that does not carry that property leaves by *Failed*, saying why.
@@ -76,7 +76,7 @@ Its card stands at the frame's top left.
 
 A step is in a Repeat when the middle of its card is inside the frame: drag a card in or out to add it or take it away. Wires cross the frame only through these ports; a wire that would cross it otherwise is not made, and the card says why.
 
-Click its card for its options:
+Click its card to choose it, and click it again for its options:
 
 - *Repeat*: *A number of times*, with *Passes*; *Until none goes again*, with *At most, passes*; or *Over values*, with *Values, one to a line*.
 - *Variable (blank: none)*: a name. With *A number of times* or *Until none goes again*, *From* and *Step* give its first value and how much it changes; with *Over values*, its values are those lines. *Unit (blank: none)* gives their unit. Each entry carries the variable under its name, a property that a step inside can take an option from (see [steps](#steps)).

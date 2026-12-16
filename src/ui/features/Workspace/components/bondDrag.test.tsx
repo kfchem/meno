@@ -11,6 +11,7 @@ import { DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { bondMoveSnap } from "../utils/moveSnap";
+import { selectionIsBond } from "../store/slices/selectionSlice";
 import type { Model } from "../store/types";
 import BondsPick2D from "./BondsPick2D";
 import { DrawnLayoutProvider } from "./DrawnLayout";
@@ -282,9 +283,24 @@ describe("a bond dragged without being selected", () => {
     expect(w.doc.history().undoDepth).toBe(depth);
   });
 
-  it("moved less far than a drag begins: the bond's click, the bond turned and nothing moved", async () => {
+  it("moved less far than a drag begins: the bond's click, the bond selected alone, turned by none and nothing moved", async () => {
     const w = await page();
     const id = w.bondOf(w.c1, w.c2);
+    const before = w.st().model;
+    await w.press(id);
+    await w.move(MOV_PX - 2, 0);
+    expect(w.st().moveDrag.active).toBe(false);
+    await w.release(id, MOV_PX - 2, 0);
+    await w.wait(DOUBLE_CLICK_MS + 400);
+    expect(places(w.st().model)).toEqual(places(before));
+    expect(w.st().model.bonds.find((b) => b.id === id)).toEqual(before.bonds.find((b) => b.id === id));
+    expect(selectionIsBond(w.st(), id)).toBe(true);
+  });
+
+  it("moved less far than a drag begins on the bond selected alone: its click again, the bond turned and nothing moved", async () => {
+    const w = await page();
+    const id = w.bondOf(w.c1, w.c2);
+    w.st().toggleBondSel(id);
     const before = w.st().model;
     await w.press(id);
     await w.move(MOV_PX - 2, 0);
