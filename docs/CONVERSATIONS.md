@@ -203,7 +203,7 @@ or drawing rule of its own.
 | `search` | read | - |
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
-| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `procedure`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure` |
+| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `procedure`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure`, `compounds as a set` |
 | `change` | propose | `set`, `delete`, `move`, `turn`, `rewrite`, `number` |
 
 A thing only the person does is refused as that - *Running is the person's
@@ -247,6 +247,7 @@ model could ask the person instead.
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
+- Put a PDF's compounds in a set by their numbers as `read` gives them (`put`'s `compounds as a set`), as the person's *Compounds as a set* puts them, from what Meno holds of the PDF (*A PDF's compounds as a set*, as built).
 - Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
@@ -407,6 +408,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
   - a turn that reaches its limit stops and says so;
   - a structure in 3D and a figure read (`conversation/made3d.test.ts`, the plugins stood in for): ethanol in the frame made in 3D waits faint, *Keep* keeps it and one undo then takes it away, *Discard* leaves the page as it was; the card's line says *Making the 3D structure…* while it is made, and *Stop* puts nothing down; butan-2-ol drawn without a wedge is asked about first, then made as both; a structure outside the frame, a picture outside it and a PDF outside it are each refused in words, and no plugin is asked; a picture and a PDF's region in the frame each give a structure waiting as a change set; a conversation cannot reach a step's *Run*.
+  - a PDF's compounds put as a set (`conversation/compounds.test.ts`, the figures' reading stood in for): of a made-up PDF's five numbers, 2 and 4 are put as two rows, butane and hexane, each with its source, in a set named "Compounds of made-up.pdf" - one step, its ten atoms lit, the card saying *Put down 2 structures and added a set, as one undo step.*; every number put gives the set, its place and its structures the person's *Compounds as a set* gives, the one whose structure was not read said (`unread`); *Discard*, and *Keep* then undo, leave the page as it was; a second call puts 3 below 1 in the same set, and a third is refused as held already; a frame whose room ends short of the person's place puts the set below the PDF, inside the frame; a PDF outside the frame, a name not a PDF's, a number named twice, numbers not held (the first held named in `read`'s order), none of a PDF's numbers found yet (the person asked to open it), none read, no room, the set of its compounds outside the frame and a conversation that may only read are each refused in words, the page as it was.
 
 ## Stage 1, as pull requests
 
@@ -1145,6 +1147,53 @@ card saying *Put down 2 3D structures, as one undo step*. *Keep*, and they
 are drawn as any other. Asked for the compound in the figure on a PDF's
 fourth page, it reads the region `read` gave, and the structure is put
 beside the PDF, lit; *Discard* takes it away.
+
+### A PDF's compounds as a set
+
+What a chemist makes of a PDF's compounds by its menu's *Compounds as a
+set* (PDF.md, *A PDF's compounds as a set*), a conversation makes of the
+compounds it names, under *may propose changes* (`conversation/compounds`).
+
+- `{"what": "compounds as a set", "of": "pdf:2", "numbers": ["1", "4a"]}`:
+  a PDF in scope, and the numbers of its compounds as `read` gives them.
+  Each row is worked out as the person's set works it out
+  (`utils/compoundRowsNow`): one row for one structure by Meno's identity,
+  drawn as its figure was read, its numbers and every place the PDF draws
+  it as its sources; a family's number whose members the text names gives
+  those members. Every row a number named stands on is put, with all its
+  numbers.
+- From what Meno holds of the PDF now: nothing more of it is read for the
+  call - no page gone through, no figure read. A number Meno does not hold
+  is refused, naming it, with the first it holds in the order `read` gives
+  them; holding none yet, the refusal asks the person to open the PDF, as
+  Meno finds a PDF's numbers once it is open and the pointer has been over
+  its words. A number held whose structure was not read is said in the
+  answer (`unread`) and the rest are put; none read, nothing is put.
+- Put in the set of that PDF's compounds where there is one, below what it
+  holds, as its filling puts rows - a row it holds already is not put
+  again, and where it holds them all the call is refused as that; else in
+  a set made as the menu makes one, named "Compounds of" the PDF's name,
+  to the PDF's right and level with its top, where that lies in the frame
+  as filled; else in the clear room in the frame nearest the PDF, a bond in
+  from the frame's edge and from what lies there; else nothing is put and
+  it says so. The set of its compounds outside the frame is not reached:
+  the call is refused, asking the person to bring it in.
+- One step (store `putCompounds`): the set made and its rows put together,
+  lit till kept or discarded. *Keep* keeps them, *Discard* takes them away,
+  and one undo after *Keep* does the same. The card says *Put down 2
+  structures and added a set, as one undo step.*, the exchange *Put
+  compounds of a PDF in a set*. Its answer names the set, the PDF and each
+  structure put with its numbers.
+- Unlike the menu's, the set is not opened in the column - the column is
+  the person's - and it is not filled on as the PDF is read: chosen from
+  the menu, the same set is opened and filled on. A row the person took out
+  of the set is put again where a conversation names its number.
+
+How it is used: a chemist frames a PDF and asks for compounds 3 and 7 as a
+set. The conversation reads the PDF, finds both numbers, and puts their two
+structures in a set beside it, lit; the card says *Put down 2 structures
+and added a set, as one undo step.* *Keep*, and the set is the PDF's set of
+compounds: *Compounds as a set* on its menu opens it and fills it on.
 
 ### Keep and Discard
 

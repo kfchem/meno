@@ -38,6 +38,8 @@ A procedure it puts down is one you saved with *Save as procedure…*, by its na
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
+It may also put compounds of a PDF in the frame in a set, by their numbers: each structure as Meno read it from the PDF's figures, with where it was read. They go in the set of that PDF's compounds where you have one in the frame, else in a new set beside the PDF, as *Compounds as a set* in the PDF's right-click menu makes one. It reads nothing more of the PDF for them, and says which numbers Meno has not found: Meno finds a PDF's numbers once you have opened it and moved the pointer over its words, so open the PDF before you ask. The set is not opened in the column, and does not fill on as the PDF is read: choose *Compounds as a set* on the PDF for that. What it put is highlighted until you choose *Keep* or *Discard*.
+
 All that one turn changed is one step to undo. The card, and the column, say *It changed the page, as one undo step.*, with *Keep* and *Discard*.
 
 - *Keep* keeps the changes.

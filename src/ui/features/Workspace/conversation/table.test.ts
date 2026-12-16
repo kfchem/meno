@@ -9,6 +9,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoked = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>()), invoke: invoked }));
+// (each structure a PDF's figure was read as, by the PDF, its page and its key: as the column keeps them once read)
+const figureReads = vi.hoisted(() => new Map<string, { read: { model: import("../store/types").Model }; box: [number, number, number, number] }>());
+vi.mock("../utils/pdfStructures", async (actual) => {
+  const real = await actual<typeof import("../utils/pdfStructures")>();
+  const mine = (sha: string, page: number) => [...figureReads].filter(([k]) => k.startsWith(`${sha}:${page}:`)).map(([k, s]) => ({ ...s, key: k.split(":").slice(2).join(":") }));
+  return {
+    ...real,
+    pickedStructure: (sha: string, at: { page: number; key: string }) => figureReads.get(`${sha}:${at.page}:${at.key}`) ?? null,
+    structuresKept: (sha: string, page: number) => mine(sha, page),
+  };
+});
 
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
@@ -23,6 +34,8 @@ import { setConnectionMaker } from "./connections";
 import { setPrograms } from "./programs";
 import { plan3d } from "./made3d";
 import { planFigure } from "./figure";
+import { planCompounds } from "./compounds";
+import { labelsRead } from "../utils/compoundIndex";
 import { FIGURE_PICTURE, FIGURE_PICTURE_OUT, figurePictures, testPrograms } from "../../../../testing/conversationPrograms";
 import { pageBoxes } from "../utils/freePlace";
 import { styleOf } from "../../../../lib/chem/style";
@@ -152,6 +165,20 @@ const boxesOf = (s: EditorState) => () => pageBoxes(s, styleOf(s.docStyle));
 
 const PYRIDINE = [11, 12, 13, 14, 15, 16];
 
+/** A PDF in the frame and one outside it, made up, each with its one figure read: compound 1, ethanol. */
+const PDF_IN = "d".repeat(64);
+const PDF_OUT = "f".repeat(64);
+function pdfs(p: Page) {
+  const s = p.store.getState();
+  s.addPdfs([{ name: "in.pdf", sha256: PDF_IN, pages: [[595, 842]] }], { x: 25, y: 10 });
+  s.addPdfs([{ name: "out.pdf", sha256: PDF_OUT, pages: [[595, 842]] }], { x: 300, y: 100 });
+  for (const sha of [PDF_IN, PDF_OUT]) {
+    figureReads.set(`${sha}:0:0:0`, { read: { model: { atoms: drawing().atoms.slice(0, 3), bonds: drawing().bonds.slice(0, 2) } }, box: [120, 120, 200, 180] });
+    labelsRead(sha, 0, [100, 100, 300, 250], [{ label: "1", key: "0:0", box: [150, 200, 160, 210] }]);
+  }
+}
+const pdfOf = (p: Page, sha: string) => `pdf:${p.doc.getState().pdfs!.find((x) => x.sha256 === sha)!.id}`;
+
 const put = (what: string, more: Args = {}) => ({ what, ...more });
 const set = (more: Args) => ({ command: "set", ...more });
 const planned = <P,>(r: { ok: true; plan: P } | { ok: false; why: string }): P => {
@@ -251,6 +278,17 @@ const CASES: readonly Case[] = [
     person: async (s, p) => {
       const read = planned(await planFigure(p.doc.getState(), p.scope(), { from: `picture:${FIGURE_PICTURE}` }, boxesOf(s)));
       s.putRead(read.model, read.scheme);
+    },
+  },
+  {
+    entry: "put compounds as a set",
+    setup: pdfs,
+    args: (p) => put("compounds as a set", { of: pdfOf(p, PDF_IN), numbers: ["1"] }),
+    outside: (p) => put("compounds as a set", { of: pdfOf(p, PDF_OUT), numbers: ["1"] }),
+    // (the same compounds, put in a set by the page's own call)
+    person: async (s, p) => {
+      const plan = planned(await planCompounds(p.doc.getState(), p.scope(), { of: pdfOf(p, PDF_IN), numbers: ["1"] }, boxesOf(s)));
+      s.putCompounds(plan.pdf, plan.rows, plan.at);
     },
   },
   { entry: "change set", args: () => set({ id: "bond:4", drawn: "wavy" }), outside: () => set({ id: "bond:34", drawn: "wavy" }), person: (s) => void s.setBondsKind([4], "wavy") },
@@ -417,7 +455,7 @@ describe("the one table of commands, swept", () => {
     // (`put` and `change` given as one tool each, what it puts or how it changes one of its commands')
     const given = toolsFor({ rights: { read: true, propose: true } }, true);
     expect(given.map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask", "put", "change"]);
-    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"] } } });
+    expect(given.find((t) => t.name === "put")!.takes).toMatchObject({ required: ["what"], properties: { what: { enum: ["structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"] } } });
     expect(given.find((t) => t.name === "change")!.takes).toMatchObject({ required: ["command"], properties: { command: { enum: ["set", "delete", "move", "turn", "rewrite", "number"] } } });
     // (what Meno tells the model each go: still short, and now that its changes wait, names last, and to read first)
     expect(TOLD.split("\n")).toHaveLength(4);
@@ -517,8 +555,8 @@ describe("the one table of commands, swept", () => {
     setConnectionMaker(() => scriptedModel([{ text: "", calls }, { text: "." }]));
     await p.store.getState().sendToConversation(p.id, "Go.");
     expect(p.tools().map((t) => [t.ok, t.answer])).toEqual([
-      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure": {"what": "structure", "smiles": "CCO"}'],
+      [false, 'Say what to put: "what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set": {"what": "structure", "smiles": "CCO"}'],
       [false, 'It takes no "at": only "what", "smiles", as {"what": "structure", "smiles": "CCO"}'],
       [false, 'Say what to change: "command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
       [false, '"charge" is a whole number from -15 to 15: {"command": "set", "id": "atom:3", "charge": -1}'],

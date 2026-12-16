@@ -43,12 +43,13 @@ import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove,
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
+import { COMPOUNDS_EXAMPLE, makeCompounds, planCompounds, type CompoundsPlan } from "./compounds";
 import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
-import { callTool, listed } from "./tools";
+import { callTool, COMPOUNDS_MOST, listed } from "./tools";
 import type { Conversation, Look, Picture, ToolCall } from "./types";
 
 /** The seven tools, in the order a model is given them. */
@@ -385,6 +386,29 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planFigure(c.page(), c.scope(), args, c.boxes),
     make: (c, p) => makeFigure(c.page, c.calls, p),
     said: SAID["put structure from a figure"],
+  }),
+  changing<CompoundsPlan>({
+    tool: "put",
+    command: "compounds as a set",
+    right: "propose",
+    takes: object(
+      {
+        what: one("compounds as a set"),
+        of: text(200, "A PDF as list names it: pdf:2"),
+        numbers: { type: "array", items: text(40), minItems: 1, maxItems: COMPOUNDS_MOST, description: "Compound numbers as read gives a PDF's compounds: 1, 4a, 12b" },
+      },
+      ["what", "of", "numbers"],
+    ),
+    does: [
+      '"compounds as a set": a PDF\'s compounds put in a set, as the person\'s Compounds as a set puts them, {"what": "compounds as a set", "of": "pdf:2", "numbers": ["1", "4a"]} -',
+      'the PDF in scope "of", and the "numbers" of its compounds as read gives them: each structure drawn as its figure was read, with where it was read. Put in the set of that PDF\'s compounds where there is one, else in one made beside the PDF.',
+      "Gives the set's name and the structures put, with their numbers.",
+    ].join(" "),
+    example: COMPOUNDS_EXAMPLE,
+    examples: { numbers: COMPOUNDS_EXAMPLE },
+    plan: (c, args) => planCompounds(c.page(), c.scope(), args, c.boxes),
+    make: (c, p) => makeCompounds(c.page, c.calls, p),
+    said: SAID["put compounds as a set"],
   }),
   changing<AnySetPlan>({
     tool: "change",

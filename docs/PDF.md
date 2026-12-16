@@ -2770,6 +2770,11 @@ from its *To check*.
   results do, with no undo step of its own. A row taken out of the set
   (deleted, or dragged out) is not put back while the workspace is open;
   an edited row keeps the chemist's drawing and only gains places.
+- **Asked of a conversation.** A conversation that may propose changes puts
+  the compounds it names by their numbers in the same set - or one made as
+  this one is - as one step that waits for *Keep* or *Discard*, from what
+  Meno holds of the PDF then; the column is left as it is
+  (docs/CONVERSATIONS.md, *A PDF's compounds as a set*).
 
 **What makes a row.**
 
