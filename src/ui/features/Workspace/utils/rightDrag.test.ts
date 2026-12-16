@@ -116,9 +116,9 @@ describe("a right press held", () => {
     expect(r!.moved).toBe(true);
     expect(st().pushDraw).toEqual({ from: { atom: a }, half: false, pointer: { x: 10.5, y: -10 }, to: null, held: 2 });
     // (once: later moves are the drawing's own)
-    st().setPushDraw({ ...st().pushDraw!, pointer: { x: 20, y: -10 } });
-    rightPressMoved(r, at(200, 100), store, toWorld);
-    expect(st().pushDraw?.pointer).toEqual({ x: 20, y: -10 });
+    st().setPushDraw({ ...st().pushDraw!, pointer: { x: 20, y: -10 }, to: { atom: a } });
+    rightPressMoved(r, at(300, 140), store, toWorld);
+    expect(st().pushDraw).toMatchObject({ pointer: { x: 20, y: -10 }, to: { atom: a } });
     expect(rightPressUp(r, { button: 2 }, store)).toBeNull();
   });
 
