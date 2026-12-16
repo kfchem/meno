@@ -611,7 +611,9 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             g.held = true;
             g.timer = null;
             setHold(null);
-            store.getState().selectMolecules3d([g.id], g.add);
+            // (with Ctrl or ⌘, added to the selection; else it alone, whatever else was selected let go: utils/smartSelect)
+            if (g.add) store.getState().selectMolecules3d([g.id], true);
+            else store.getState().holdSelect({ kind: "molecule3d", id: g.id });
           }, longPressMs());
       if (!selected) {
         const from = atom ?? (bond != null ? m.bonds[bond].a1 : nearestAtom(pose, eyeOf(camera), p.x, p.y));

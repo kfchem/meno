@@ -15,6 +15,8 @@ import { copyTakesOver, pressWithKeys, withKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { strokeTriangles } from "../../../../lib/chem/shapes";
 import { dragSelection } from "../utils/dragSelection";
+import { holdOrMove, watchHold } from "../utils/holdPress";
+import { pressMovedUnder } from "./viewGoal";
 import { guideMove } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import ReactionArrow2D from "./ReactionArrow2D";
@@ -186,12 +188,16 @@ export default function Arrows2D() {
     const a = st.arrows.find((x) => x.id === id);
     if (!a) return;
     st.beginPanHold(ev.pointerId ?? null);
+    const from = { x: ev.clientX, y: ev.clientY };
     if (carriedWithMore(store, "arrow", id)) {
-      dragSelection(store, toWorld, { x: ev.clientX, y: ev.clientY }, (u) => {
+      const ended = (u: PointerEvent) => {
         const s = store.getState();
         s.endPanHold(u.pointerId);
         s.suppressDoubleClick(DOUBLE_CLICK_MS);
-      });
+      };
+      // (dragged, the selection goes; held still, the arrow with its words taken - or the selection kept, all of that in it:
+      //  utils/holdPress)
+      holdOrMove(store, toWorld, ev, { kind: "arrow", id }, { moved: (m) => dragSelection(store, toWorld, from, ended, { first: m }), click: ended }, { still: () => !pressMovedUnder(camera) });
       return;
     }
     const p = toWorld(ev.clientX, ev.clientY);
@@ -213,10 +219,12 @@ export default function Arrows2D() {
     const onMove = (m: PointerEvent) => {
       if (!moved && Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < MOV_PX) return;
       moved = true;
+      stopHold();
       last = m;
       store.getState().moveArrowAlone(id, at(m), letGo, gesture);
     };
     const quit = () => {
+      stopHold();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("keydown", onKey, true);
@@ -258,6 +266,20 @@ export default function Arrows2D() {
         s.suppressDoubleClick(DOUBLE_CLICK_MS);
       }
     };
+    // (held still, it with its words taken, and dragged from there with them - utils/holdPress: none with a key held)
+    const stopHold = watchHold(
+      store,
+      toWorld,
+      ev,
+      { kind: "arrow", id },
+      () => {
+        if (moved) return false;
+        quit();
+        guide.end();
+        return true;
+      },
+      { still: () => !pressMovedUnder(camera) },
+    );
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("keydown", onKey, true);

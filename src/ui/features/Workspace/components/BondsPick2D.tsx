@@ -337,7 +337,8 @@ export default function BondsPick2D() {
         const tPress = performance.now();
         const count = pressOnBond(lastBondPress.current, { id: b.id, t: tPress }, DOUBLE_CLICK_MS);
         lastBondPress.current = { id: b.id, t: tPress, count };
-        if (count === 1) {
+        // (with Option or Alt held, no long press: longPress `holdsWith`)
+        if (count === 1 && !native?.altKey) {
           const ev0 = (e as any).nativeEvent ?? e;
           const sx = ev0.clientX;
           const sy = ev0.clientY;
@@ -399,9 +400,8 @@ export default function BondsPick2D() {
             // (no click of the bond's, now)
             clickState.current.armed = false;
             clickState.current.downBondId = null;
-            // (the structure alone: what else was selected let go, as a hold on words or a shape does)
-            store.getState().clearSel();
-            store.getState().selectStructure(b.a);
+            // (its structure, what else was selected let go - or, all of it selected already, the selection kept: utils/smartSelect)
+            store.getState().holdSelect({ kind: "bond", id: b.id });
             store.getState().setPressHold(null);
           }, longPressMs());
           // (another button pressed with it: no press at all, nor a click of the bond's - utils/press#onChord; held already, no drag)

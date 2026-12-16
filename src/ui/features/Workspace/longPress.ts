@@ -11,3 +11,11 @@ export const longPressMs = (): number => LONG_PRESSES[useAppSettings.getState().
  * maintainer's ruling).
  */
 export const atomLongPressMs = (press: { altKey?: boolean } | null | undefined): number | null => (press?.altKey ? null : longPressMs());
+
+/**
+ * Whether a press may be a long press that takes a thing with what belongs
+ * to it (utils/holdPress): none with Ctrl or ⌘, Shift, or Option or Alt
+ * held - those presses are a click with the key, or a drag with it.
+ */
+export const holdsWith = (press: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): boolean =>
+  !press.ctrlKey && !press.metaKey && !press.shiftKey && !press.altKey;

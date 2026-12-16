@@ -436,9 +436,9 @@ export function Atoms2D() {
         if (!cand.current.active || cand.current.started || pressMovedUnder(camera)) return;
         held = true;
         forgetPresses();
-        // (the structure alone: what else was selected let go, as a hold on words or a shape does)
-        store.getState().clearSel();
-        store.getState().selectStructure(a.id);
+        // (its structure, what else was selected let go - or, all of it selected already, the selection kept, to be dragged whole:
+        //  utils/smartSelect)
+        store.getState().holdSelect({ kind: "atom", id: a.id });
         store.getState().setPressHold(null);
       }, holdMs);
       // (another button pressed with it: no press at all - utils/press#onChord)
