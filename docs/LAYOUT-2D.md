@@ -2362,6 +2362,22 @@ to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath
   search more or less than before: Krische's catalyst about twice as long,
   microcystin-LR about half; over the benchmark the search measures 1.6%
   more drawings.
+- **Ties broken by rule.** The same bits everywhere are not yet the right
+  drawing: where exact arithmetic puts a choice at a tie, which way it goes
+  still rides on a last bit, only the same one everywhere. So each such tie
+  the benchmark and the tests met is broken by a stated rule, with a
+  tolerance far above a last bit and far below anything a reader sees (`TIE`
+  in `geometry.ts`, `TOUCH` in `metrics.ts`, 1e-9 of a bond or a degree): an
+  atom laid on a bond of an atom it is bonded to, along one line - a ligand
+  laid on the ray of a donor of a macrocycle round a six-bond metal -
+  touches that bond, and counts as crossing it, whichever side the last bits
+  put it, while a pi system's star, drawn on its own C=C by design, touches
+  nothing; a sugar ring laid 30 degrees off the lattice reads 30 degrees
+  off, each bond at 30 counted +30 as in exact arithmetic, never some +30
+  and some -30, cancelling; of the places a macrocycle can be drawn together
+  at, eased alike (mirror images on the ring), the first is kept, one eased
+  a last bit less not winning; and a boat's bowsprit, level with the plane
+  of the other four, faces by rule the side its axis does.
 - **How it is held.** eslint refuses `Math.sin` and the rest, and `**`, in
   the files the layout runs (`eslint.config.js`, *sameEverywhere*);
   `src/lib/layout/sameEverywhere.test.ts` follows every import from the
