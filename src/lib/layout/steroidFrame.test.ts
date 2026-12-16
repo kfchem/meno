@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { measured } from "../../testing/timeouts";
 import { factsOf } from "../chem/perception/facts";
 import type { Point } from "./geometry";
-import { layout2D, measureLaidOut, type Layout2D } from "./engine";
-import { liesAsSteroid } from "./steroidFrame";
+import { layout2D, measureLaidOut, type Flaws, type Layout2D } from "./engine";
+import { perceive } from "./perceive";
+import { liesAsSteroid, roomAtAngular } from "./steroidFrame";
 import { fromSmiles } from "./testdata/fromSmiles";
 
 // A steroid laid as the steroid rules orient it (./steroidFrame): the frame set by the skeleton before anything hanging from it, and
@@ -94,5 +95,41 @@ describe("a steroid as the rules orient it", () => {
     const [s] = factsOf(g).steroids;
     const d = layout2D(g);
     expect(bond(d, s.at[12], s.c18, bondLength(g, d)).length).toBeCloseTo(1, 1);
+  });
+
+  describe("room made round C-19: what is moved, and what never is", () => {
+    // (ouabain as drawn, with every drawing but this one said to have no fault: so a way is taken wherever one is tried)
+    const g = fromSmiles(smilesOf("Ouabain"));
+    const mol = perceive(g);
+    const [s] = mol.steroids;
+    const d = layout2D(g);
+    const start = positions(d);
+    const faults = (n: (pos: Map<number, Point>) => number): Flaws => Object.assign((pos: Map<number, Point>) => [n(pos), 0, 0, 0], { rough: (pos: Map<number, Point>) => [n(pos), 0, 0] });
+    const onlyStart = faults((pos) => (pos === start ? 1 : 0));
+    const room = (finished: Flaws, opens: () => number[], holds: (atoms: readonly number[]) => boolean = () => false) =>
+      roomAtAngular(mol, [s], start, () => 0, finished, holds, opens);
+    const direction = (pos: Map<number, Point>, a: number, b: number) => (Math.atan2(pos.get(b)!.y - pos.get(a)!.y, pos.get(b)!.x - pos.get(a)!.x) * 180) / Math.PI;
+
+    it(
+      "a way with fewer faults is taken: the skeleton and C-19's direction as they were",
+      () => {
+        const out = room(onlyStart, () => []);
+        expect(out).not.toBe(start);
+        for (const a of s.at) expect(out.get(a), `C-${s.at.indexOf(a) + 1}`).toEqual(start.get(a));
+        expect(direction(out, s.at[9], s.c19)).toBeCloseTo(direction(start, s.at[9], s.c19), 6);
+        expect(direction(out, s.at[12], s.c18)).toBeCloseTo(direction(start, s.at[12], s.c18), 6);
+      },
+      measured(3000),
+    );
+
+    it(
+      "none is taken that opens a ring atom past 150 degrees, nor one no better, nor any where there is no fault",
+      () => {
+        expect(room(onlyStart, () => [s.at[0]])).toBe(start);
+        expect(room(faults(() => 1), () => [])).toBe(start);
+        expect(room(faults(() => 0), () => [])).toBe(start);
+      },
+      measured(3000),
+    );
   });
 });

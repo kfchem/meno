@@ -1252,9 +1252,11 @@ made after could put an H that was clear into something (`squareUp` in
   with fewer centres unstated, then fewer labels crowded, then the better
   score (`roomAtAngular` in `steroidFrame.ts`). Ouabain's 19-CH2OH stands
   between its 1-OH and 11-OH: its C-19 is drawn 0.3 longer, its O turned
-  45 degrees, the 11-OH 30 degrees off its bisector. Cortisol's 17-OH and
-  side chain are each turned 10 degrees so that its OH reads with its H
-  clear of C-18: C-17's bonds out are then 10 degrees off its bisector.
+  45 degrees, the 11-OH 30 degrees off its bisector. Cortisol's 17-OH
+  crowds C-18 once C-18 stands straight up (it leaned 14 degrees, beside
+  the 11-OH): the 17-OH and the side chain beside it are each turned 10
+  degrees, and C-17's two bonds out then lie 10 degrees off its bisector,
+  where they lay on it before.
 - **A fusion H upright.** A stereocentre where rings of five to eight are
   fused (not bridged, not on a macrocycle) gets its H drawn last (section
   6), but the way the molecule is turned is chosen counting it where it
