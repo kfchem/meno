@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { longPressMs } from "../longPress";
+import { holdsWith, longPressMs } from "../longPress";
 import { setCursor } from "../../../theme/cursors";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -600,9 +600,10 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
       const pose = poseNow(m);
       const { atom, bond } = partAt(m, e);
       const press: Press = { id: m.id, group: [m.id], pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, atom, bond, add: addsToSelection(e, IS_MAC), copy: copiesOnDrag(e, IS_MAC), moved: false };
-      // held still, it selects the molecule - spreading out from the atom pressed on
+      // held still, it selects the molecule - spreading out from the atom pressed on; with Shift or Alt (Option) held, never
+      // (longPress `holdsWith`) - with Ctrl or ⌘, as a click with it does: added
       const selected = st.sel3d.has(m.id);
-      const timer = selected
+      const timer = selected || !(press.add || holdsWith(e))
         ? null
         : window.setTimeout(() => {
             const g = gesture.current;
@@ -615,7 +616,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
             if (g.add) store.getState().selectMolecules3d([g.id], true);
             else store.getState().holdSelect({ kind: "molecule3d", id: g.id });
           }, longPressMs());
-      if (!selected) {
+      if (timer != null) {
         const from = atom ?? (bond != null ? m.bonds[bond].a1 : nearestAtom(pose, eyeOf(camera), p.x, p.y));
         setHold({ id: m.id, from, start: performance.now() });
       }
