@@ -5,6 +5,7 @@ import PageHtml from "./PageHtml";
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState, StepRunKept, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { pageAt } from "../utils/page";
+import { pressSelects } from "../utils/pressSelects";
 import { colourHex, COLORS, rgbOf } from "../../../theme/colors";
 import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
@@ -408,7 +409,7 @@ function useFade(material: React.RefObject<THREE.Material | null>, leaving: bool
 }
 
 /** A wire drawn from `p` to `q`; where it can be pointed at, a wider band round it that the pointer takes. It fades in as it comes, and out as it goes (`leaving`). */
-function WireLine({ target, color, zoom, onHover, leaving = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; leaving?: boolean }) {
+function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; onPress?: (ev: PointerEvent) => void; leaving?: boolean }) {
   // (as wide as the page draws it, fainter where thinner than a device pixel - `wireWidth`; taken by the pointer as wide on the screen at any zoom)
   const pts = useEasedPoints(target, zoom);
   const line = useMemo(() => ribbon(pts), [pts]);
@@ -487,6 +488,7 @@ function WireLine({ target, color, zoom, onHover, leaving = false }: { target: P
             onHover!(true);
           }}
           onPointerOut={() => onHover!(false)}
+          onPointerDown={onPress && ((e) => onPress(e.nativeEvent))}
         />
       )}
     </group>
@@ -1706,6 +1708,22 @@ export default function Workflow2D() {
     const name = inputs.length > 1 ? inputs.find((p) => p.id === port)?.name : undefined;
     return name ? { lead: inputLead(name) } : {};
   };
+  /**
+   * A press on a wire: a click selects it, as a click selects anything (docs/WORKFLOWS.md, *Wires*); Ctrl (⌘) with it adds it to the
+   * selection or takes it out; held still, it is taken hold of. A drag from it moves the view, as on the page beside it - selected,
+   * too: a wire goes where its ends are, and moves only with them.
+   */
+  const pressWire = (id: number, ev: PointerEvent) => {
+    if (ev.button !== 0) return;
+    pressSelects(store, worldOf, ev, worldOf(ev.clientX, ev.clientY), {
+      selected: () => !!store.getState().selFlow.wires?.has(id),
+      alone: () => store.getState().selectAlone("wire", id),
+      toggle: () => store.getState().toggleFlowSel({ wire: id }),
+      drag: () => {},
+      holdsView: false,
+      movesSelected: false,
+    });
+  };
   const wireParts = [
     ...wires.flatMap((w) => {
       if (w.id === wireDrag?.was) return [];
@@ -1723,15 +1741,16 @@ export default function Workflow2D() {
           q: stepTakes(s, w.to.port),
           ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }),
           moving: !!s.running && hoveredWire !== w.id,
-          color: hoveredWire === w.id ? COLORS.highlight : failed ? ATTENTION : WIRE,
+          color: hoveredWire === w.id || selFlow.wires?.has(w.id) ? COLORS.highlight : failed ? ATTENTION : WIRE,
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
+          onPress: (ev: PointerEvent) => pressWire(w.id, ev),
         },
       ];
     }),
     ...onPage.flatMap((b) => {
       const s = b.made ? stepById.get(b.made.step) : undefined;
       const p = exitGives(b);
-      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }), moving: false, color: WIRE, onHover: undefined }] : [];
+      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);
@@ -1750,7 +1769,7 @@ export default function Workflow2D() {
         return item.moving && !leaving ? (
           <MovingWire key={key} target={target} color={WIRE} zoom={zoom} />
         ) : (
-          <WireLine key={key} target={target} color={item.color} zoom={zoom} onHover={leaving ? undefined : item.onHover} leaving={leaving} />
+          <WireLine key={key} target={target} color={item.color} zoom={zoom} onHover={leaving ? undefined : item.onHover} onPress={leaving ? undefined : item.onPress} leaving={leaving} />
         );
       })}
       {drawn && wirePoints.get("drawn") && <WireLine target={wirePoints.get("drawn")!} color={ACCENT} zoom={zoom} />}

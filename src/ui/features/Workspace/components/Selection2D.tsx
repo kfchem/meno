@@ -41,6 +41,9 @@ import { labelReach } from "../workflow/selectionSet";
 import { HANDLE_PX, handleOf, selectionExtent, type Extent } from "./selectionExtent";
 import { keptBeside, seenBox } from "./keepInView";
 import { conversationsIn } from "../conversation/selected";
+import { pushesIn, pushesShown } from "../utils/pushesShown";
+import { marksIn, marksShown } from "../utils/markPlaces";
+import { wiresIn } from "../workflow/parts";
 
 /** Nothing selected, where it is drawn. */
 const NO_MODEL: Model = { atoms: [], bonds: [] };
@@ -200,6 +203,12 @@ export default function Selection2D({ make3d, asking = false }: { make3d: (atoms
         s.selectFlow(flowIn(s, kind, points), add);
         // (and conversations, by their cards' middles - a step's card is taken by its own: conversation/selected)
         s.selectConversations(conversationsIn(s.conversations, kind, points), add);
+        // (and the arrows on the atoms - electron-pushing arrows, arrows between atoms - whose two ends and the top of whose bend it
+        //  holds; a workflow's wires both of whose ends it takes, of the selection's sets and steps; and charges, R and S, E and Z, by
+        //  their middles: docs/EDITOR-2D.md, *Selecting*)
+        s.selectPushes(pushesIn(pushesShown(store), kind, points), add);
+        s.selectWires(wiresIn(s, store.getState().selFlow), add);
+        s.selectMarks(marksIn(marksShown(store).values(), kind, points), add);
         s.setSel({ atoms, bonds }, taken.length ? taken[taken.length - 1] : s.selAnchor);
         // the box's end is no double-click's, and no click on nothing
         s.suppressDoubleClick(DOUBLE_CLICK_MS);

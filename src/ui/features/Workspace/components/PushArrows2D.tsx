@@ -6,7 +6,8 @@ import { bendThrough, endBase, linkOutlines, pointAt, pushMeasures, pushOutlines
 import { linkMeasures } from "../../../../lib/chem/relationArrow";
 import { ALPHA, COLORS } from "../../../theme/colors";
 import { DURATION, EASE, TAU, eased, follow } from "../../../theme/motion";
-import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS } from "../constants";
+import { ATOM_HOVER_RING_RADIUS_RATIO, ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, MOV_PX } from "../constants";
+import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { useEditor, useEditorStore, type Relation } from "../store";
 import { linkHeads } from "../../../../lib/chem/relation";
 import type { Ref } from "../../../../lib/chem/reference";
@@ -20,6 +21,9 @@ import { useConversationLit } from "./conversationLit";
 import { useDrawingStyle } from "../useDrawingStyle";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
+import { pressSelects } from "../utils/pressSelects";
+import { showPushes } from "../utils/pushesShown";
+import { SHADE } from "./selectionShade";
 
 type P = { x: number; y: number };
 /** An arrow as it is laid: an electron-pushing arrow, or an arrow between atoms. */
@@ -33,6 +37,8 @@ const HANDLE_PX = 6;
 const HOLD = 0.16;
 /** How strongly the light behind an arrow under the pointer shows. */
 const LIT = 0.18;
+/** How strongly the shade behind a selected arrow shows: as all else selected is shaded (components/selectionShade). */
+const CHOSEN = ALPHA.highlight * SHADE;
 
 /** Outlines and dots as one geometry of triangles. */
 function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number }[] = []): THREE.BufferGeometry {
@@ -61,6 +67,10 @@ function shapesGeometry(polys: readonly P[][], dots: readonly { c: P; r: number 
  * (utils/pushHandle) - each handle is taken hold of there lit or not, but an
  * end beside the atom it is on leaves that atom its whole disc until the
  * arrow is lit.
+ *
+ * A click on one selects it, as a click selects anything (docs/EDITOR-2D.md, *Selecting*); Ctrl (⌘) with it adds it to the
+ * selection or takes it out; held still, it is taken hold of. Selected, it is shaded as all that is selected is, and shows its
+ * handles; dragged, it still bends - it has no place of its own to move to, its ends being its atoms'.
  *
  * The arrows between atoms (docs/EDITOR-2D.md, *Arrows between atoms*) are drawn and held here too, as these are: lit under the
  * pointer, a menu of their own, their ends dragged onto another atom; their middle dragged sets the side their arc stands on, and two
@@ -190,6 +200,8 @@ export default function PushArrows2D() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- settleTick: a frame of the way
   }, [shapes, settleTick]);
   shownLast.current = shown.now;
+  // (as they are drawn, for a box or a lasso to take: utils/pushesShown)
+  useEffect(() => showPushes(store, shown.now.map((x) => ({ id: x.push.id, shape: x.shape }))), [store, shown]);
   // (one mesh for each colour they are drawn in: the bonds' ink, unless an arrow is given its own - an arrow between atoms, the
   // style's for them where it sets one - and, settling, one for those fading out and one for those coming in, each as opaque as
   // it has come)
@@ -232,7 +244,9 @@ export default function PushArrows2D() {
 
   /**
    * A press on an arrow's line, or on its middle where the middle takes it
-   * (`handleTakes`, `held`): it bends through the pointer as it goes, one step.
+   * (`handleTakes`, `held`): a click selects it, held still it is taken hold
+   * of (utils/pressSelects); dragged, it bends through the pointer as it
+   * goes, one step.
    */
   const startBend = (id: number, e: { nativeEvent: PointerEvent; stopPropagation: () => void }, held = false) => {
     const ev = e.nativeEvent;
@@ -256,12 +270,8 @@ export default function PushArrows2D() {
     const a = endBase(now.from);
     const b = endBase(now.to);
     const gesture = `bend-${performance.now()}`;
-    const start = { x: ev.clientX, y: ev.clientY };
-    let went = false;
-    s.beginPanHold(ev.pointerId);
+    const bend = (first: PointerEvent) => {
     const onMove = (mv: PointerEvent) => {
-      if (!went && Math.hypot(mv.clientX - start.x, mv.clientY - start.y) < 3) return;
-      went = true;
       const p = toWorld(mv.clientX, mv.clientY);
       // (an arrow between atoms: on the side of the line between its ends the pointer is on - where an arc can stand there)
       if (link) {
@@ -279,22 +289,32 @@ export default function PushArrows2D() {
       window.removeEventListener("keydown", onKey, true);
       store.getState().dropPushChange(id, gesture);
     };
-    const onUp = (up: PointerEvent) => {
+    // (the view held still from the press, and let go, by the press: utils/pressSelects)
+    const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("keydown", onKey, true);
-      const st = store.getState();
-      st.endPanHold(up.pointerId);
-      // (the button coming up here is no click on empty space)
-      st.suppressDoubleClick(DOUBLE_CLICK_MS);
     };
+    onMove(first);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("keydown", onKey, true);
+    };
+    pressSelects(store, toWorld, ev, toWorld(ev.clientX, ev.clientY), {
+      selected: () => store.getState().selPushes.has(id),
+      alone: () => store.getState().selectAlone("push", id),
+      toggle: () => store.getState().togglePushSel(id),
+      drag: bend,
+      holdsView: true,
+      movesSelected: false,
+    });
   };
   const lastPress = useRef<{ id: number; t: number } | null>(null);
 
-  /** A press on an end's handle: that end follows the pointer, and goes where it is let go - onto an atom, a bond or a gap - one step. */
+  /**
+   * A press on an end's handle: that end follows the pointer, and goes where it is let go - onto an atom, a bond or a gap - one step.
+   * Let go where it was pressed, a click: the arrow selected, as a click on its line selects it.
+   */
   const startEnd = (id: number, end: "from" | "to", e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
     const ev = e.nativeEvent;
     if (ev.button !== 0) return;
@@ -302,7 +322,11 @@ export default function PushArrows2D() {
     const s = store.getState();
     s.beginPanHold(ev.pointerId);
     setMoving({ of: id, end, at: toWorld(ev.clientX, ev.clientY) });
-    const onMove = (mv: PointerEvent) => setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
+    let went = false;
+    const onMove = (mv: PointerEvent) => {
+      went ||= Math.hypot(mv.clientX - ev.clientX, mv.clientY - ev.clientY) >= MOV_PX;
+      setMoving({ of: id, end, at: toWorld(mv.clientX, mv.clientY) });
+    };
     // Escape lets the end go back where it was: nothing is changed, and the release after it does nothing
     let letGo = false;
     const onKey = (k: KeyboardEvent) => {
@@ -322,6 +346,12 @@ export default function PushArrows2D() {
       st.endPanHold(up.pointerId);
       st.suppressDoubleClick(DOUBLE_CLICK_MS);
       if (letGo) return;
+      if (!went) {
+        setMoving(null);
+        if (addsToSelection(ev)) st.togglePushSel(id);
+        else st.selectAlone("push", id);
+        return;
+      }
       const at = toWorld(up.clientX, up.clientY);
       if (st.relations.find((r) => r.id === id)?.kind === "link") {
         const target = linkTargetAt(at, st.hovered, atoms, layout, opts, opts.fontPx, NOMINAL_BOND_LENGTH);
@@ -341,17 +371,27 @@ export default function PushArrows2D() {
   // change waiting to be kept or discarded (no handles: nothing is under the pointer)
   const level = useRef(new Map<number, number>());
   const litBy = useRef(new Map<number, number>());
+  // (and how far each is shaded as selected)
+  const chosenBy = useRef(new Map<number, number>());
+  const chosen = useEditor((s) => s.selPushes);
   const lit = useConversationLit().relations;
   const [, setTick] = useState(0);
   useFrame((_, dt) => {
     let changed = false;
     const d = Math.min(dt, 1 / 20);
     for (const { push } of shapes) {
-      const to = hoveredPush === push.id || moving?.of === push.id ? 1 : 0;
+      const to = hoveredPush === push.id || moving?.of === push.id || chosen.has(push.id) ? 1 : 0;
       const was = level.current.get(push.id) ?? 0;
       if (was !== to) {
         const n = follow(was, to, d, TAU.quick);
         level.current.set(push.id, Math.abs(n - to) < 0.01 ? to : n);
+        changed = true;
+      }
+      const toChosen = chosen.has(push.id) ? 1 : 0;
+      const wasChosen = chosenBy.current.get(push.id) ?? 0;
+      if (wasChosen !== toChosen) {
+        const n = follow(wasChosen, toChosen, d, TAU.quick);
+        chosenBy.current.set(push.id, Math.abs(n - toChosen) < 0.01 ? toChosen : n);
         changed = true;
       }
       const toLit = lit.has(push.id) ? 1 : 0;
@@ -367,7 +407,7 @@ export default function PushArrows2D() {
       invalidate();
     }
   });
-  useEffect(() => invalidate(), [hoveredPush, lit, invalidate]);
+  useEffect(() => invalidate(), [hoveredPush, lit, chosen, invalidate]);
 
   // (the view's zoom as the drawing takes it up, for the handles' size on the screen: drawn again as it changes -
   // drawnLayoutContext `useDrawnZoom` - only while an arrow shows its handles; with none lit, a zoom draws nothing
@@ -412,6 +452,7 @@ export default function PushArrows2D() {
           shape={shape}
           level={level.current.get(push.id) ?? 0}
           shade={litBy.current.get(push.id) ?? 0}
+          chosen={chosenBy.current.get(push.id) ?? 0}
           handle={k}
           moving={moving?.of === push.id ? moving.end : undefined}
           onEnter={() => store.getState().setHoveredPush(push.id)}
@@ -445,6 +486,7 @@ function PushHold({
   shape,
   level,
   shade,
+  chosen,
   handle,
   moving,
   onEnter,
@@ -460,6 +502,8 @@ function PushHold({
   level: number;
   /** How far its light alone is in view: a conversation's change to it waiting to be kept or discarded. */
   shade: number;
+  /** How far it is shaded as selected. */
+  chosen: number;
   handle: number;
   /** The end being drawn out, if one is: its grab under the pointer, which goes on to what it is let go on. */
   moving?: "from" | "to";
@@ -523,7 +567,7 @@ function PushHold({
       >
         {/* (taking the pointer always, drawn only while lit: unlit, it is nothing to see, and drawing it cost every frame) */}
         <mesh geometry={band} position={[0, 0, -0.01]} renderOrder={-1} frustumCulled={false} onPointerDown={onBend}>
-          <meshBasicMaterial color={COLORS.highlight} transparent opacity={LIT * Math.max(level, shade)} visible={level > 0 || shade > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+          <meshBasicMaterial color={COLORS.highlight} transparent opacity={Math.max(LIT * Math.max(level, shade), CHOSEN * chosen)} visible={level > 0 || shade > 0 || chosen > 0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
         {/* (the handles' grabs, taking the pointer lit or not, as large as a lit handle's - never drawn) */}
         {handles.map(([key, at]) => (
