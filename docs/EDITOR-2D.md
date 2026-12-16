@@ -759,7 +759,8 @@ press of the pointer or leaving the window ends it). What moves is shown at
 once, as under a drag, with no easing (`movedByKeys` beside `buttonHeld`). The
 keys stay with their owners: a text field or an editor, an open list or menu,
 the presenter, a PDF under the pointer and not selected for Left and Right
-(its pages; a PDF selected is moved by them, the pointer over it or not), a
+(its pages; a PDF selected, or a page of it spread, is moved by them, the
+pointer over it or not), a
 conversation card's Alt-arrows and Alt+Left for back, any key with Ctrl, ⌘ or
 Alt, and a key some other part of the page has already taken. With nothing
 selected they do what they did.

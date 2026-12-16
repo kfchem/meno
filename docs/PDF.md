@@ -256,9 +256,10 @@ stops being part of the work.
 
 - **In the column, a drag that starts on text selects text**, as in any
   reader: a double-click selects a word, a triple-click a line. On a
-  stack, a drag moves the view, and a long press on its words selects
-  from the word under it (*As built*, step 3). ⌘C copies it, and the
-  right-click menu has *Copy words*, the key beside it.
+  stack, a drag moves the view, and a drag with ⌘ held as it is pressed
+  (Alt on Windows) selects its words, from the word under the press
+  (*As built*, step 3). ⌘C copies it, and the right-click menu has
+  *Copy words*, the key beside it.
 - **A line's band is its words'** (2026-10-23): a press in the white
   between two lines - half way to each - or up to a line's height past its
   ends selects from the line it is in, so a press between the rows of a
@@ -1218,7 +1219,9 @@ Built:
   - where a search finds something.
 - **Selecting words**, in the column and on a stack or its pages spread.
   - In the column, a drag on words selects them at once; two clicks select a word, three a line. A selection can run across pages, and the column moves on as the pointer nears its top or foot.
-  - On a stack at full size, a drag moves the view, as a drag on empty space does. Held still a moment on its words - as a box begins on empty space, the same ring spreading - the word under the press is selected, and the selection is drawn on from it as the pointer goes. A click selected nothing then (it selects the PDF since: *With the rest of the page*, below); two read the PDF in the column.
+  - On a stack at full size, or its pages spread, a drag moves the view, as a drag on empty space does. With the select key held as it is pressed - ⌘ on a Mac, Alt on Windows - a drag on its words selects them: the word under the press first, the selection drawn on from it by letters as the pointer goes. Over its words with the key held, the pointer is the text cursor; nothing is drawn on the PDF. (Before, the words were selected by a press held still on them, the ring of a box begun on empty space spreading; a hold now takes the PDF whole, *Moving a stack*.) A click selected nothing then (it selects the PDF since: *With the rest of the page*, below); two read the PDF in the column.
+  - The key is the one that holds the guides off once a move is under way (⌘ on a Mac, Alt on Windows), so the two match by Meno's own keys; Option on a Mac stays the copy key, and ⌥ (Alt) over a compound's number still shows its card. With the key and a click, not a drag, a PDF is put in the selection or taken out on a Mac, as ⌘ and a click does on anything; on Windows, Alt and a click is a click.
+  - From the press with the key until the button comes up, a compound's card is let go, easing out, and comes again where the pointer is after.
   - A press between two lines, or just past a line's end, counts as on the line beside it.
   - The words selected are marked in Meno's light, the same on the stack and in the column.
   - Cmd/Ctrl+C copies them, or *Copy words* in the PDF's menu, the key beside it; a right-click in the column opens that menu too. They are copied as a PDF viewer copies them (2026-10-15): each of the page's lines on a line of its own, a blank line where the next stands further below than a line is tall (a paragraph's end, a heading set apart), a word broken at a line's end whole, and each page's on from the last's. Before, a line's end was copied as a space.
@@ -1234,11 +1237,11 @@ Built:
   - Let go on the canvas, they settle onto it and are words on the page there, in the drawing's type, as one step. Taken from more than one line, they are as wide as their lines were (at the size the page is printed: a point is a fourteenth and a half of a bond), broken into lines at it (EDITOR-2D.md, *Text*), and lie as those lines did: spread to both edges, to the left, to the right or about the middle.
   - Let go anywhere else, or on the PDF they came from, each word goes back down onto the word it was.
   - The words keep where they came from. *Show in the PDF*, in their menu, reads that PDF in the column, goes there, and marks the words for a moment.
-- **Moving a stack.** At full size, a drag on it moves the view, as on empty space. Held still a moment on its rim - by its pages' edges, on the pages under the top one, or on its name - the PDF is taken hold of and selected alone: the selection's shade spreads over it from the pointer, as over a structure held, and the drag then moves it, as one step. An icon is moved by a drag at once; held still a moment instead, it is taken hold of and selected alone in the same way, as every other thing on the page is.
+- **Moving a stack.** At full size, a drag on it moves the view, as on empty space. Held still a moment anywhere on it - its words, a figure, its pages' edges, its name, a page of its pages spread - the PDF is taken hold of whole and selected alone: the selection's shade spreads over it from the pointer, as over a structure held, and the drag then moves it, as one step. (Before, only its rim - 16 pixels in from a page's edge - took it, a hold elsewhere selecting words or drawing a box, and a page spread was taken hold of alone.) An icon is moved by a drag at once; held still a moment instead, it is taken hold of and selected alone in the same way, as every other thing on the page is.
 
 Decided while building it, for the maintainer to confirm:
-- **On a stack, words are selected by a long press** (the maintainer), as a box is begun on empty space, and only where they can be read: a point at least 0.6 pixels on the screen. In the column, a drag selects at once (the maintainer).
-- **A full-size stack is moved by a long press on its rim** (the maintainer), and a drag on it moves the view. The rim reaches 16 pixels in from a page's edge on the screen. Where its words are too small to be selected, a long press anywhere on it takes hold of it, there being nothing else for a hold to do there.
+- **On a stack, words are selected by a drag with the select key held as it is pressed** (the maintainer: ⌘ on a Mac, Alt on Windows - before, a long press), and only where they can be read: a point at least 0.6 pixels on the screen; smaller, the drag draws a box. In the column, a drag selects at once (the maintainer).
+- **A full-size stack is moved by a long press anywhere on it** (the maintainer: a long press takes the whole thing, as on a structure), and a drag on it moves the view.
 - **How words taken out lie is read from the lines about them too**: the paragraph they come from and those before and after it in the same column, of the same size and as far apart. Most reaching both edges is spread, most starting at the left is to the left, and so on; a line ending in a word broken by PDFium's hyphen is not counted at its right. From two lines alone, a paragraph's last line short, they lie to the left.
 - **Copying and searching treat line ends and hyphens alike.** A line's end reads as a space. A word PDFium marks as broken at a line's end (U+0002) reads whole, and a search with its hyphen finds it too. A hyphen PDFium left at a line's end is a word's own, as in Diels-Alder, and is kept.
 - **The search field lies over the top of what is read**, as a browser's does, so that the pages stay where the canvas draws them.
@@ -1295,7 +1298,7 @@ Built:
   - Let go where it was pressed, in a figure, it is that figure's box, labels and all - on a link too, with a key or without one.
   - Dragged, the box is drawn by hand from the press to the pointer, on that page. The column moves on as the pointer nears its top or foot.
   - Two clicks and three still select a word and a line.
-- **A box, on a stack at full size.** A drag there moves the view, so a box begins with a long press - in a figure, or where no word is near - with the same ring spreading as words are selected with. In a figure, the figure's box comes at once; dragged on, a box is drawn by hand.
+- **A box, on a stack at full size.** A drag there moves the view, so a box is drawn by a drag with the select key held as it is pressed (⌘ on a Mac, Alt on Windows) - in a figure, where no word is near, or where the words are too small to read - by hand, from the press to the pointer, on that page. Over a figure with the key held, the pointer is a cross. (Before, a box began with a long press, the figure's box coming at once.)
 - **The box** is outlined, and shaded in Meno's light, on the stack and in the column alike. A box smaller than 6 points either way is let go. Esc, a click elsewhere, or anything else selected lets it go.
 - **Carried out.** The box pressed and dragged lifts off the page toward the viewer: a white sheet, a soft shadow falling under it, its picture coming into it as soon as it has been drawn. Held where it was pressed, it follows the pointer; over the canvas it is as large as the canvas shows the page. It is drawn in the column's last pass, as words carried out are, over the column too.
   - Let go on the canvas, it settles there and is a picture on the page, just where it was let go, selected, as one step.
@@ -1307,7 +1310,7 @@ Built:
 
 Decided while building it, for the maintainer to confirm:
 - **In the column, a click in a figure takes it whole; a drag draws a box by hand.** The click is the quick way for the common case; the drag stays for part of a figure, or for one Meno does not see as one.
-- **On a stack, a box begins with a long press**, as words are selected there: a drag on a full-size stack moves the view (the maintainer).
+- **On a stack, a box is drawn with the select key**, as words are selected there: a drag on a full-size stack moves the view (the maintainer).
 - **A figure's caption is not part of it.** It is words, to be taken out as words.
 - **The box lifts as a white sheet**, its picture fading in once drawn: a picture of the screen's resolution for the flight, drawn in a moment, and the one at the copy resolution drawn beside it for the page.
 - **A picture carried out lies just where it was let go**, over another picture if it was let go there; one opened or put on the page is put clear of the rest.
@@ -1417,8 +1420,8 @@ Not yet, and where it comes:
 ### With the rest of the page (2026-10-11)
 
 Built (the maintainer's choice of the *Not yet* items):
-- **A PDF is selected as a picture is.** A click on it selects it alone - on a link too; Ctrl/Cmd and a click adds it to the selection or takes it out, on a link too (a link is followed from its right-click menu alone, *Links*); a box or a lasso takes it by the middle of what it covers; *Select all* takes it. A PDF spread is selected whole, its pages with it; a page is still moved alone by a long press on its rim. Selected, it is framed in the selection's colour, round each of its pages where they are spread.
-- **Selected, it goes with the rest.** A drag on it moves the whole selection - the view no longer - and a press held still on it does what it does on any PDF (words selected, a box drawn, a page or the stack taken hold of). Delete, Cut, Copy and Paste take it with the rest, each as one step. The selection's handle carries it round, upright, by its place. Selecting words in a PDF, or drawing a box on one, lets the PDFs selected go, and selecting a PDF lets them go: one selection.
+- **A PDF is selected as a picture is.** A click on it selects it alone - on a link too; Ctrl/Cmd and a click adds it to the selection or takes it out, on a link too (a link is followed from its right-click menu alone, *Links*); a box or a lasso takes it by the middle of what it covers; *Select all* takes it. A PDF spread is selected whole by a click on its name, its pages with it; a click on a page of it selects that page alone (*Pages placed one by one*, below). Selected, it is framed in the selection's colour, round each of its pages where they are spread.
+- **Selected, it goes with the rest.** A drag on it moves the whole selection - the view no longer - and a press held still on it takes it hold of, as on any PDF; a drag with the select key still selects its words or draws a box. Delete, Cut, Copy and Paste take it with the rest, each as one step. The selection's handle carries it round, upright, by its place. Selecting words in a PDF, or drawing a box on one, lets the PDFs selected go, and selecting a PDF lets them go: one selection.
 - **Copied**, a PDF goes in Meno's record by its file's SHA-256, as it lies - full size or an icon, spread, its pages' own places - but not where it was read; it is pasted from Meno's cache, where every PDF opened is kept, in any tab. Export is not offered for PDFs and texts' sheets alone, which it does not write.
 - **Texts' sheets too**: copied and pasted with the selection - each text whole, a sheet of its own where it is pasted, not read in the column; a sheet alone also goes to other programs as its words - and carried round by the selection's handle, upright.
 - **Files copied in the Finder or Explorer are pasted** as they would be dropped where the paste goes: PDFs, pictures, texts, workspaces and structures' files (`clipboard_file_names`, `clipboard_file`: the app reads the files the clipboard holds - the Finder's file URLs, Explorer's list of files - and the page names no path).
@@ -1427,8 +1430,8 @@ Built (the maintainer's choice of the *Not yet* items):
 
 Decided while building it, for the maintainer to confirm:
 - **A click on a full-size PDF selects it** (the maintainer), on a link too: the link is followed from its right-click menu alone.
-- **A PDF spread is selected whole** (the maintainer).
-- **Selected, a drag moves the selection** at once, as for a picture; a press held still keeps its meaning.
+- **A PDF spread is selected whole** (the maintainer), by a click on its name, a box, a lasso or a long press anywhere on it; a click on a page selects that page.
+- **Selected, a drag moves the selection** at once, as for a picture; a press held still keeps its meaning, and so does the select key.
 
 Not yet, and where it comes:
 - **A PDF copied to another program** goes as nothing yet; its file could go, as the Finder copies one.
@@ -1436,7 +1439,8 @@ Not yet, and where it comes:
 ### Pages placed one by one (2026-10-10)
 
 Built:
-- **A page spread is moved alone.** Held still a moment on its rim - or anywhere on it, where its words are too small to read - a page spread is taken hold of, the selection's shade spreading over it alone from the pointer, and the drag moves it to a place of its own, as one step. It then lies over the other pages; of those put in places of their own, the last put there lies on top. Held so on its name, the PDF is taken hold of whole, and all its pages move together.
+- **A page spread is selected alone, and moved.** A click on a page spread selects it alone, framed in the selection's colour - the rest of the selection let go, as anything selected lets a page go; a click on it again does nothing more. A drag on it then moves it to a place of its own, as one step, lined up as it goes with what is near - the PDF's other pages each, and the rest of the page - and the arrow keys move it as they move any selection. It then lies over the other pages; of those put in places of their own, the last put there lies on top. A drag on a page not selected moves the view; a long press anywhere on the PDF, its name or a page, takes it hold of whole, and all its pages move together.
+- **Delete, on a page selected, puts it back in its row** - nothing is deleted - as one step; on one in its row already, it does nothing. Copy and Cut take its PDF, and the menu counts it as one PDF. A box or a lasso takes the PDF, never a page. The page selected is let go as its PDF is gathered, made an icon or taken away.
 - **Where each lies is kept from the PDF's place** (`placed` in `workspace.json`'s `pdfs`: each page's middle from where the PDF lies, in the order they were put there), so the pages go with the PDF wherever it is moved. A page in a place of its own leaves its place in its row empty; the others keep theirs.
 - **Gathered, they go back to the stack's own place**, as before, and their places are kept: spread again, each page goes back to where it was put. *Put pages in rows*, in the PDF's menu while some lie in places of their own, puts them all back in their rows, as one step.
 - **A page in a place of its own shows its number under it** (*3 / 12*), as small on the screen as the PDF's name, which stays under the pages left in their rows - under the first page, where none is left there.
@@ -1444,7 +1448,7 @@ Built:
 - **They glide.** Put back in their rows, or moved by an undo or a redo, the pages glide to where they now lie (320 ms), lying over one another as they did until they are there, a page's number fading as it leaves its own place or comes to one; the one being dragged follows the pointer, on top.
 
 Decided while building it, for the maintainer to confirm:
-- **A page is taken hold of as the stack is**, by a long press on its rim; its words are still selected by a long press on them, and a box drawn in a figure.
+- **A page is selected by a click and moved by a drag** (the maintainer), as a thing on the page is; a long press takes the whole PDF. Its words are selected, and a box drawn, with the select key. (Before, a page was taken hold of alone by a long press on its rim.)
 - **The number under a page is *3 / 12***, as the column's page number reads.
 
 Not yet, and where it comes:
@@ -1509,8 +1513,8 @@ structures they hold before any is placed in 3D (docs/FILE-IO.md,
 ### A figure read (part A, built 2026-10-11)
 
 *Read as structure* is in the PDF's menu when a box is drawn on it (a click
-in a figure in the column, or a long press in one on the stack, draws the
-figure's box), and in a picture's menu when it was cut out of a PDF this
+in a figure in the column draws the figure's box, a drag with the select
+key one on the stack), and in a picture's menu when it was cut out of a PDF this
 workspace holds. What it reads is put on the page beside the PDF or the
 picture, to the right, clear of all there is on the page - structures,
 words, arrows and signs, pictures, PDFs, sheets, shapes, molecules in 3D,
