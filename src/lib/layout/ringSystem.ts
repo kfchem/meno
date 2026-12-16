@@ -37,6 +37,7 @@ import { acrossOf, acrossOutlines } from "./ringClasses";
 import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
 import { oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
+import { insideRings } from "./bridgeInside";
 
 /** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
 export const MACROCYCLE = 9;
@@ -1271,11 +1272,13 @@ function easeRings(
   shaped: number[][],
   misfit: (r: number[]) => number,
 ): void {
-  const atoms = sys.atoms;
+  // (a one-atom bridge drawn inside its ring is left out: set again inside the ring as eased - bridgeInside `setInside`)
+  const inside = new Set(insideRings(mol, sys).map((u) => u.bridge));
+  const atoms = sys.atoms.filter((a) => !inside.has(a));
   const bonds: [number, number][] = [];
   for (const [k] of mol.bondIndex) {
     const [a, b] = k.split(",").map(Number);
-    if (pos.has(a) && pos.has(b) && sys.atoms.includes(a) && sys.atoms.includes(b)) bonds.push([a, b]);
+    if (pos.has(a) && pos.has(b) && atoms.includes(a) && atoms.includes(b)) bonds.push([a, b]);
   }
   // (a metal two chelates or more close at, and its donors, held where its
   // geometry put them: the chelates' rings give round them)

@@ -438,14 +438,33 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   100). Of maps that pair the heavy atoms alike, and so show the same
   numbers, only the first is kept, its hydrogens as ACCeL ranked them.
   Also kept: the map in use (the best, unless *Other map* stepped on), and
-  whether it is shown. What it shows is put on the drawing in the same undo step:
+  whether it is shown. What it shows is put on the drawing and on its
+  structures' molecules in 3D in the same undo step:
   - each heavy atom's map number, the reactants' numbered one after
     another, a product atom given its reactant atom's;
   - each bond the map makes or breaks marked as a reacting centre (CTfile
-    code 4), and each whose order it changes (8).
-  Hydrogens are in the map, not numbered on the drawing.
-- **Show / Hide atom map** puts the numbers and centres on the drawing or
-  takes them off; the map is kept either way.
+    code 4), and each whose order it changes (8);
+  - on each structure's molecule in 3D still its drawing's, **every atom's
+    number, hydrogens too**: the reactants' heavy atoms as the drawing
+    numbers them, then their hydrogens; each product atom its reactant
+    atom's. They are shown as the molecule's atom-map numbers
+    (docs/WORKSPACE.md, *Atom numbers*), turned on where the map is the
+    first to number the molecule; a molecule whose numbers were hidden by
+    hand keeps them hidden. (Whether they show at once is decided in one
+    place, `numbersOnceMapped` in document.ts.)
+  Hydrogens are in the map, not numbered on the drawing. The drawing and
+  the molecules in 3D are written by one function from the maps that
+  number them - an arrow's and those between structures alike - so an atom
+  never shows one number beside its drawn atom and another on its ball.
+- **Conformers, and 3D made later.** Each frame of a mapped structure's
+  molecule in 3D is numbered onto the geometry the map was made on, as for
+  a map between structures (below, *Conformers*): alike atoms that changed
+  places swap numbers, and a frame not resolved shows none. A molecule in
+  3D made after the map - *3D structure* on a mapped structure, or made
+  again - or reshaped is numbered in the step that makes it.
+- **Show / Hide atom map** puts the numbers and centres on the drawing and
+  the numbers on its molecules in 3D, or takes them off both; the map is
+  kept either way.
 - **Other map** takes the next of the maps kept, round again after the
   last; the best stays first. The menu stays open on it and says which of
   how many is in use ("2 of 4"). Each pairs the heavy atoms its own way,
@@ -489,9 +508,20 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
     a number and named as not mapped (`chem/atomMap`, `pairedOf`).
 - **Changed since: it fails closed.** An edit to the drawing of a mapped
   reaction (an atom, a bond, a charge) takes the map's numbers and reacting
-  centres off it in the same step: numbers that no longer match the
-  structure are never shown as if they did. The map is kept, and undo of the
-  edit shows it again. The menu offers *Atom map* again.
+  centres off it, and the numbers off its molecules in 3D, in the same
+  step: numbers that no longer match the structure are never shown as if
+  they did. The map is kept, and undo of the edit shows it again. The menu
+  offers *Atom map* again. So does an arrow that comes to mean no reaction
+  (above): its map shows nothing on either until it means one again.
+- **A structure in two maps** (the middle of A -> B -> C, each arrow
+  mapped) shows the numbers of the map written last - on the drawing and in
+  3D alike, never one map's on one and the other's on the other. Where that
+  map is hidden or no longer fits, it shows none until a map that numbers
+  it is shown again.
+- **A workspace saved before** an arrow's map numbered its molecules in 3D
+  opens with them numbered: what each map shows is written again as the
+  workspace is opened, as it is after every edit, from the map the arrow
+  keeps. No field of the file is new, and none means anything new.
 
 ## Between structures on the page
 

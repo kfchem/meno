@@ -134,6 +134,8 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     moveDrag.active && moveDrag.preview ? moveDrag.atomId : null;
   const dragX = moveDrag.preview?.x;
   const dragY = moveDrag.preview?.y;
+  // (a bond dragged: its other atom laid out with the one previewed, as far from it as it is - docs/EDITOR-2D.md, *A bond dragged*)
+  const withId = draggedId != null ? (moveDrag.bond?.with ?? null) : null;
   // A stroke under way: the atoms it has laid down, and the bond the pointer
   // is leading, to a new atom or onto one already there.
   const stroke = extend.active ? extend.stroke : null;
@@ -181,8 +183,10 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
   const takenBonds = useRef(new WeakMap<Bond, LBond>());
   const atoms: LAtom[] = useMemo(() => {
     const kept = takenAtoms.current;
+    const dragged = withId != null ? model.atoms.find((a) => a.id === draggedId) : undefined;
     const out: LAtom[] = model.atoms.map((a) => {
       if (a.id === draggedId && dragX != null && dragY != null) return layoutAtomOf(a, { x: dragX, y: dragY });
+      if (a.id === withId && dragged && dragX != null && dragY != null) return layoutAtomOf(a, { x: a.x + dragX - dragged.x, y: a.y + dragY - dragged.y });
       let l = kept.get(a);
       if (!l) kept.set(a, (l = layoutAtomOf(a)));
       return l;
@@ -201,7 +205,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       out.push({ id: EXTENDING_ATOM_ID - 1000, x: preview.x, y: preview.y, el: "C" });
     }
     return out;
-  }, [model.atoms, draggedId, dragX, dragY, stroke, preview, growStep]);
+  }, [model.atoms, draggedId, withId, dragX, dragY, stroke, preview, growStep]);
   // Where each atom is drawn: where it is, or - after a Clean-up, an undo, a
   // snap - on its way there, each structure turning as a whole and settling
   // into its new shape (utils/glide) rather than jumping. An atom being
@@ -240,7 +244,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
       const moved = new Set<number>();
       for (let i = 0; i < atoms.length; i++) {
         const a = atoms[i];
-        const s = a.id === draggedId || a.id < 0 ? undefined : was(a, i);
+        const s = a.id === draggedId || a.id === withId || a.id < 0 ? undefined : was(a, i);
         if (!s || s === a) continue;
         const dx = a.x - s.x;
         const dy = a.y - s.y;
@@ -263,7 +267,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
         for (let i = 0; i < atoms.length; i++) {
           const a = atoms[i];
           const s = was(a, i);
-          if (!s || a.id === draggedId || a.id < 0) continue;
+          if (!s || a.id === draggedId || a.id === withId || a.id < 0) continue;
           from.set(a.id, { x: s.x, y: s.y, ...(s.z != null ? { z: s.z } : {}) });
           to.set(a.id, { x: a.x, y: a.y, ...(a.z != null ? { z: a.z } : {}) });
         }
@@ -296,7 +300,7 @@ export function DrawnLayoutProvider({ children }: { children: ReactNode }) {
     // (a haptic bond's star at its ring's centre as the ring is drawn - dragged, on its way - chem/eta)
     return starsAtTheirAtoms(out, model);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- step: a frame of the way there; model: its structures, and fullModel, where what comes into sight stood, read as the way is planned
-  }, [atoms, draggedId, step]);
+  }, [atoms, draggedId, withId, step]);
   // A chain's bonds on their way out (or back): drawn again every frame until they are.
   useFrame(() => {
     if (!growing.current) return;

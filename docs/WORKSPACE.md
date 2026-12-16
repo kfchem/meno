@@ -2367,6 +2367,14 @@ as R and S are, cannot be told from its neighbours'.
   where its reaction arrow's map is shown (*Show atom map* on the arrow's
   menu; lib/chem/layout2d `atomNotes`). The 3D menu's words follow it:
   *Show atom numbers*, and *Atom map* for that kind.
+- **A map numbers its molecules in 3D.** A reaction's map - its arrow's, or
+  one between structures - puts its numbers on its structures' molecules
+  in 3D in the step it puts them on the drawing, every atom's, hydrogens
+  too, and the same numbers on both: the drawn atom and the ball made from
+  it show one number. A molecule the map is the first to number shows them
+  at once, as *Atom map*; one whose numbers were hidden by hand stays so.
+  They leave both together, where the map is hidden or an edit makes it no
+  longer fit (docs/ATOM-MAPPING.md, *On a drawn scheme*).
 
 ## Ribbons
 

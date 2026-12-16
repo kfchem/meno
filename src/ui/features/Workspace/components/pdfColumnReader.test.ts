@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import { createWorkspaceDocument } from "../document";
-import { followLink, followsLink, goBack, isBackKey, linkHint, readerOf, ZOOM_LEAST, ZOOM_MOST } from "./pdfColumnReader";
+import { followLink, goBack, isBackKey, linkHint, linkRow, readerOf, ZOOM_LEAST, ZOOM_MOST } from "./pdfColumnReader";
 import { pointOn } from "../../../../lib/pdf/column";
 import { lensGoesWhenMoved } from "../utils/compoundLens";
 
@@ -207,20 +207,21 @@ describe("the column's reader", () => {
 });
 
 describe("a PDF's links", () => {
-  it("are followed only by ⌘-click on a Mac, Ctrl+click elsewhere - a plain click is a click on the page", () => {
-    const plain = { metaKey: false, ctrlKey: false };
-    expect(followsLink(plain, true)).toBe(false);
-    expect(followsLink(plain, false)).toBe(false);
-    expect(followsLink({ metaKey: true, ctrlKey: false }, true)).toBe(true);
-    expect(followsLink({ metaKey: false, ctrlKey: true }, true)).toBe(false);
-    expect(followsLink({ metaKey: false, ctrlKey: true }, false)).toBe(true);
-    expect(followsLink({ metaKey: true, ctrlKey: false }, false)).toBe(false);
+  it("are offered on their right-click menu: a web page or a mail opened, its address the tip; a place in the PDF gone to; any other, nothing", () => {
+    expect(linkRow({ rect: [0, 0, 1, 1], uri: " https://example.com/ " })).toEqual({ name: "Open link", tip: "https://example.com/" });
+    expect(linkRow({ rect: [0, 0, 1, 1], uri: "mailto:someone@example.com" })).toEqual({ name: "Open link", tip: "mailto:someone@example.com" });
+    expect(linkRow({ rect: [0, 0, 1, 1], page: 2, y: 120 })).toEqual({ name: "Go to page 3" });
+    expect(linkRow({ rect: [0, 0, 1, 1], page: 0 })).toEqual({ name: "Go to page 1" });
+    expect(linkRow({ rect: [0, 0, 1, 1], uri: "javascript:alert(1)" })).toBeNull();
+    expect(linkRow({ rect: [0, 0, 1, 1], uri: "file:///etc/passwd" })).toBeNull();
+    expect(linkRow({ rect: [0, 0, 1, 1] })).toBeNull();
   });
 
-  it("say over them what that click does", () => {
-    expect(linkHint({ rect: [0, 0, 1, 1], uri: " https://example.com/ " }, true)).toBe("\u2318-click to open https://example.com/");
-    expect(linkHint({ rect: [0, 0, 1, 1], page: 2 }, false)).toBe("Ctrl+click to go to page 3");
-    expect(linkHint({ rect: [0, 0, 1, 1] }, true)).toBe("");
+  it("say over them that a right-click opens them - no click, with a key or without one - and nothing over one that is never followed", () => {
+    expect(linkHint({ rect: [0, 0, 1, 1], uri: " https://example.com/ " })).toBe("Right-click to open https://example.com/");
+    expect(linkHint({ rect: [0, 0, 1, 1], page: 2 })).toBe("Right-click to go to page 3");
+    expect(linkHint({ rect: [0, 0, 1, 1], uri: "file:///etc/passwd" })).toBe("");
+    expect(linkHint({ rect: [0, 0, 1, 1] })).toBe("");
   });
 });
 

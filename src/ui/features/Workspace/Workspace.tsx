@@ -171,6 +171,7 @@ import { CleanUpRefused, cleanUp, failureSaid, fragmentOf, fragmentsHolding, par
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
+import { registerOutside } from "./conversation/outside";
 import { useReadings } from "../../../lib/calc/readings";
 import { useCanvasRatio } from "./canvasRatio";
 import { editorLayoutOptions, startingZoom } from "./layoutOptions";
@@ -201,7 +202,7 @@ import type { Motion } from "./render/renderScene";
 import { savePictureFile } from "./render/savePicture";
 import TextSheets2D from "./components/TextSheets2D";
 import PdfColumn from "./components/PdfColumn";
-import { goBack, isBackKey, readerOf } from "./components/pdfColumnReader";
+import { followLink, goBack, isBackKey, linkOnPdf, linkRow, readerOf } from "./components/pdfColumnReader";
 import { boxedPlaced, ordered, selectedPlaced, selectedText, selectedWords, selects } from "./utils/pdfSelection";
 import { runFind } from "./components/pdfFind";
 import { setCanvasPlace } from "./components/wordsDrag";
@@ -1078,6 +1079,8 @@ function WorkspaceContent({
       selection: "none",
       // (a molecule in 3D's, asked by its mark: its own menu, it selected - utils/menuOn3d)
       ...(menuAsk.kind === "molecule3d" ? wholeOn3d(store, menuAsk.id) : {}),
+      // (a PDF's, right-clicked on a link in the column: the link, for its row)
+      ...(menuAsk.link ? { link: menuAsk.link } : {}),
       at: pasteTarget(),
       x: menuAsk.clientX - box.left,
       y: menuAsk.clientY - box.top,
@@ -1254,6 +1257,11 @@ function WorkspaceContent({
         // a molecule in 3D under the pointer
         e.preventDefault();
         st.removeMolecule3d(st.hovered3d.id);
+      } else if (isDeleteKey(e) && !busy && st.hoveredCycle != null && st.cycles.some((c) => c.id === st.hoveredCycle)) {
+        // a catalytic cycle's line under the pointer, likewise: the cycle, what lay on it left where it is and the words of its
+        // arrows free text, as when it is deleted selected (lib/chem/cycle)
+        e.preventDefault();
+        st.removeCycle(st.hoveredCycle);
       } else if (isDeleteKey(e) && !busy && st.hoveredPdf != null && st.pdfs.some((p) => p.id === st.hoveredPdf)) {
         // a PDF under the pointer, and nothing else
         e.preventDefault();
@@ -1804,10 +1812,13 @@ function WorkspaceContent({
       onThing("picture", hoveredPicture, selPictures.has(hoveredPicture));
       return;
     }
-    // likewise a PDF, unless it is selected with more (docs/PDF.md)
+    // likewise a PDF, unless it is selected with more (docs/PDF.md) - on a link in it, the link too, which its menu alone follows
     const { hoveredPdf, pdfs, selPdfs } = store.getState();
-    if (!kind && hoveredPdf != null && pdfs.some((p) => p.id === hoveredPdf)) {
-      onThing("pdf", hoveredPdf, selPdfs.has(hoveredPdf));
+    const pdf = !kind && hoveredPdf != null ? pdfs.find((p) => p.id === hoveredPdf) : undefined;
+    if (pdf) {
+      const q = clientToWorld(e.clientX, e.clientY);
+      const link = q ? linkOnPdf(pdf, q) : null;
+      onThing("pdf", pdf.id, selPdfs.has(pdf.id), link ? { link } : {});
       return;
     }
     // likewise a slide's edge or number, unless it is selected with more (docs/PRESENTING.md)
@@ -2988,7 +2999,11 @@ function WorkspaceContent({
             const p = menu.kind === "pdf" ? store.getState().pdfs.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;
             const st = store.getState();
+            // (right-clicked on a link: followed from here alone - opened, or its place gone to, remembered for Back)
+            const link = menu.link;
+            const row = link ? linkRow(link) : null;
             return {
+              ...(link && row ? { link: { ...row, run: () => followLink(store, store.getState().pdfs.find((x) => x.id === p.id) ?? p, link) } } : {}),
               spread: !!p.spread,
               icon: !!p.icon,
               onSpread: () => st.spreadPdfs(ofKind(menu, st.selPdfs, p.id), !p.spread),
@@ -3671,6 +3686,11 @@ function TabFiles({
   // (and saved under a name asked for, from the save icon's menu at the top right)
   useEffect(() => (ownTab ? setSaverAs(tabId, saveAs) : undefined), [ownTab, tabId, saveAs]);
   const store = useEditorStore();
+  // (its conversations may be joined to a session outside Meno while it is shown in its tab; each pair ended, each code taken away, as it goes)
+  useEffect(() => {
+    const doc = documentOf(store);
+    return ownTab && doc ? registerOutside(tabId, store, doc) : undefined;
+  }, [ownTab, tabId, store]);
   // (where its workspace is saved, read as a file is opened: the same file opened again brings this tab forward)
   useEffect(() => (ownTab ? setSavedPathOf(tabId, () => store.getState().savedPath) : undefined), [ownTab, tabId, store]);
   useEffect(() => {

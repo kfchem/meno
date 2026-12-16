@@ -21,6 +21,8 @@ import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { addPageIcon } from "../pageGl/icons";
+import { NoticeAt } from "../components/NotesMark3D";
+import { JOINED_HERE, outsideTip, tabOf, useOutside, type Outside } from "./outside";
 import { FRAME_CURSOR, LEVEL, type FrameTab } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
 import { fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
@@ -31,6 +33,7 @@ import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
 import { conversationTabs } from "./tabs";
 import { clickConversation, pressCard, pressTab } from "./cardPress";
+import { guidedAlone } from "../utils/guiding";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon(SCROLL_ICONS.latest, (size) => <ArrowDownIcon width={size} height={size} strokeWidth={1.5} />);
@@ -64,6 +67,9 @@ const LEAST = { w: pagePx(FRAME_LEAST.w), h: pagePx(FRAME_LEAST.h) };
  * inside left where it is, as its tab drags it; selected, its card's line is
  * in the colour of what is picked, eased in and out.
  */
+const NO_OUTSIDE: Readonly<Record<number, Outside>> = {};
+const NO_NOTES: readonly string[] = [];
+
 export default function ConversationFrames() {
   const store = useEditorStore();
   const conversations = useEditor((s) => s.conversations);
@@ -91,7 +97,9 @@ export default function ConversationFrames() {
   const nowOf = useRef(new Map<number, { height: number; view: number; trackPx: number; shown: number; top: number }>());
   // (each frame as it is drawn: on its way to where the document has it, as a set's is - one that grew to hold its card eased out to it)
   const framesShown = useShownFrames(conversations);
-  const live = useMemo(() => conversationTabs(conversations, { hovered, shown, talking, frames: framesShown }), [conversations, hovered, shown, talking, framesShown]);
+  // (each conversation's state as far as a session outside Meno goes: its tab, its card's mark and its field say it)
+  const outside = useOutside((s) => s.tabs[tabOf(store) ?? ""] ?? NO_OUTSIDE);
+  const live = useMemo(() => conversationTabs(conversations, { hovered, shown, talking, frames: framesShown, outside }), [conversations, hovered, shown, talking, framesShown, outside]);
   const frameOf = (c: Conversation) => framesShown.get(c.id) ?? { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 };
   // (each coming in and going out over Meno's base time - one gone drawn as it last was till it has: pageGl/presence)
   const present = useRef<Map<string, Present<FrameTab>> | null>(null);
@@ -235,24 +243,33 @@ export default function ConversationFrames() {
   };
   /** Where a point of the screen is on the page. */
   const toWorld = (cx: number, cy: number) => pageOf({ clientX: cx, clientY: cy });
-  /** A press followed till its button comes up: each move told where the pointer is on the page; at the end, whether it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost. */
-  const follow = (start: PagePointer, move: (at: { x: number; y: number }) => void, end: (moved: boolean) => void, held?: CursorName) => {
+  /**
+   * A press followed till its button comes up: each move told where the pointer is on the page, and the move itself; at the end, whether
+   * it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost.
+   * `lost`: told if the press is lost - the window left, the pointer taken away - before then.
+   */
+  const follow = (start: PagePointer, move: (at: { x: number; y: number }, e: PointerEvent) => void, end: (moved: boolean) => void, held?: CursorName, lost?: () => void) => {
     const from = start.screen;
     let moved = false;
     const letCursorGo = held ? holdCursor(held) : null;
     const onMove = (e: PointerEvent) => {
       if (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < MOV_PX) return;
       moved = true;
-      move(pageOf(e));
+      move(pageOf(e), e);
     };
+    const onLost = () => lost?.();
     const onUp = () => {
       letCursorGo?.();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onLost);
+      window.removeEventListener("blur", onLost);
       end(moved);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onLost);
+    window.addEventListener("blur", onLost);
   };
 
   return (
@@ -317,6 +334,12 @@ export default function ConversationFrames() {
           },
         }}
       />
+      {/* (a card waiting for a session outside Meno, or joined to one: one small mark beside its frame's top right corner, eased in and out, its words in its tip) */}
+      {shownCards.map(({ it, c }) => {
+        const s = outside[c.id];
+        const frame = frameOf(c);
+        return <NoticeAt key={`${it.key}:outside`} at={[frame.x1, frame.y1, 0]} notes={NO_NOTES} info={s ? outsideTip(s) : NO_NOTES} sign="this-computer" />;
+      })}
       {fields.map(({ it, c, rect, widthPx, running }) => (
         <PageAsk
           key={it.key}
@@ -327,6 +350,7 @@ export default function ConversationFrames() {
           onValue={(v) => setDrafts((d) => (d[c.id] === v ? d : { ...d, [c.id]: v }))}
           running={running}
           noModel={!connectionFor(c)}
+          {...(outside[c.id]?.kind === "joined" ? { closed: JOINED_HERE } : {})}
           opacity={it.opacity}
           noHits={it.noHits}
           onAsk={(text) => void store.getState().sendToConversation(c.id, text)}
@@ -336,22 +360,25 @@ export default function ConversationFrames() {
       <FrameTabs
         items={items}
         on={{
-          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, selected alone, and
-          //  double-clicked, read in the column (./cardPress `clickConversation`); with Ctrl or Cmd, it added to the selection or taken
-          //  out, and selected, the selection dragged with it - as a set's tab)
+          // (its tab: the frame dragged alone - what lies inside it is what then lies there - lined up with what is near as it goes, as a
+          //  set's tab is (utils/guiding `guidedAlone`); or, clicked, selected alone, and double-clicked, read in the column (./cardPress
+          //  `clickConversation`); with Ctrl or Cmd, it added to the selection or taken out, and selected, the selection dragged with it -
+          //  as a set's tab)
           tabDown: (key, e) => {
             const c = byKey(key);
             if (!c) return;
             if (pressTab(store, toWorld, c.id, e.event as PointerEvent, () => store.getState().readConversation(c.id))) return;
-            let last = e.page;
             const gesture = `${performance.now()}`;
+            const guide = guidedAlone(store, toWorld, e.screen, { conversation: c.id }, (by, was) => store.getState().moveConversation(c.id, by.x - was.x, by.y - was.y, gesture));
             follow(
               e,
-              (p) => {
-                store.getState().moveConversation(c.id, p.x - last.x, p.y - last.y, gesture);
-                last = p;
+              (_at, ev) => guide.move(ev),
+              (moved) => {
+                guide.end();
+                if (!moved) clickConversation(store, c.id, () => store.getState().readConversation(c.id));
               },
-              (moved) => !moved && clickConversation(store, c.id, () => store.getState().readConversation(c.id)),
+              undefined,
+              guide.end,
             );
           },
           // (an edge or a corner: its frame sized - what it sees is what then lies inside it)

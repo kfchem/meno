@@ -5,7 +5,7 @@ import { COLORS } from "../../../theme/colors";
 import { TAU, follow } from "../../../theme/motion";
 import { usePresence } from "../../../theme/presence";
 import { signLift } from "../utils/cornerMarks";
-import { INFO_SIGN, NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX, noticeOf } from "../utils/molecule3d";
+import { NOTES_SIGN, NOTES_HIT_PX, NOTES_MARK_GAP_PX, NOTES_MARK_PX, NOTES_SIGN_PX, noticeOf } from "../utils/molecule3d";
 import { PAGE_PX, pagePx } from "../utils/pageScale";
 import { useFaded } from "../pageGl/faded";
 import type { Region } from "../pageGl/hits";
@@ -54,13 +54,17 @@ export default function NotesMark3D({
   info = NONE,
   inRow = false,
   onMenu,
+  sign: own,
 }: {
   notes: readonly string[];
   info?: readonly string[];
   inRow?: boolean;
   onMenu?: (e: MouseEvent) => void;
+  /** Where it only says how the thing is (no `notes`), a sign of the page's set table in place of the grey one: a state, not a warning (a conversation joined to a session outside Meno: `this-computer`). */
+  sign?: string;
 }) {
-  const notice = noticeOf(notes, info);
+  const said_ = noticeOf(notes, info);
+  const notice = said_ && own && !notes.length ? { ...said_, sign: own } : said_;
   const words = notice?.words ?? null;
   // (kept while the sign fades out: its words for a screen reader, and its room, till it has gone)
   const shown = usePresence(words ? [words] : [], () => "notes", FADE_MS);
@@ -78,7 +82,7 @@ export default function NotesMark3D({
   //  into the other as a warning comes or goes)
   const sign = useFaded(notice ? [notice.sign] : [], (k) => k, true);
   const icons = useMemo(
-    () => sign.map((s) => ({ key: s.key, icon: s.key, x: ax, y: at, sizePx: NOTES_SIGN_PX, color: s.key === INFO_SIGN ? COLORS.quiet : COLORS.attention, opacity: s.opacity })),
+    () => sign.map((s) => ({ key: s.key, icon: s.key, x: ax, y: at, sizePx: NOTES_SIGN_PX, color: s.key === NOTES_SIGN ? COLORS.attention : COLORS.quiet, opacity: s.opacity })),
     [sign, ax, at],
   );
   const group = useRef<THREE.Group>(null);
@@ -136,12 +140,12 @@ export default function NotesMark3D({
  * page - there only while it says anything, or while its sign fades out: a
  * picture, a PDF, a step's card, a render, each with what it says now.
  */
-export function NoticeAt({ at, notes, info = NONE, onMenu }: { at: readonly [number, number, number]; notes: readonly string[]; info?: readonly string[]; onMenu?: (e: MouseEvent) => void }) {
+export function NoticeAt({ at, notes, info = NONE, onMenu, sign }: { at: readonly [number, number, number]; notes: readonly string[]; info?: readonly string[]; onMenu?: (e: MouseEvent) => void; sign?: string }) {
   const there = usePresence(notes.length || info.length ? ["notice"] : [], (k) => k, FADE_MS).length > 0;
   if (!there) return null;
   return (
     <group position={at as [number, number, number]}>
-      <NotesMark3D notes={notes} info={info} onMenu={onMenu} />
+      <NotesMark3D notes={notes} info={info} onMenu={onMenu} sign={sign} />
     </group>
   );
 }

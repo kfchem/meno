@@ -18,6 +18,14 @@ export function createCyclesSlice(doc: DocumentStore<WorkspaceDocument>, set: Se
     setHoveredCycle: (id: number | null) => set((prev: EditorState) => (prev.hoveredCycle === id ? prev : { ...prev, hoveredCycle: id })),
     selectCycles: (ids: Iterable<number>, add = false) =>
       set((prev: EditorState) => ({ ...prev, selCycles: new Set([...(add ? prev.selCycles : []), ...[...ids].filter((id) => prev.cycles.some((c) => c.id === id))]) })),
+    // (added to the selection or taken out of it - Ctrl/⌘ and a click on its line - the rest of the selection kept)
+    toggleCycleSel: (id: number) =>
+      set((prev: EditorState) => {
+        if (!prev.cycles.some((c) => c.id === id)) return prev;
+        const selCycles = new Set(prev.selCycles);
+        if (!selCycles.delete(id)) selCycles.add(id);
+        return { ...prev, selCycles };
+      }),
     addCycle: (cycle: Omit<Cycle, "id">) => {
       const id = doc.getState().nextCycleId ?? 1;
       return doc.edit("add cycle", (d) => ops.addCycle(d, cycle)) ? id : null;

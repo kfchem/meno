@@ -178,6 +178,38 @@ export function createInteractionSlice(set: SetState, get: GetState) {
         };
       }),
 
+    beginBondDrag: (bondId: number, from: { x: number; y: number }) =>
+      set((prev: EditorState) => {
+        const bond = prev.model.bonds.find((b) => b.id === bondId);
+        const a = bond && prev.model.atoms.find((x) => x.id === bond.a);
+        if (!bond || !a) return prev;
+        // (no hover left on what moves: the bond, its atoms and their bonds)
+        const ends = new Set([bond.a, bond.b]);
+        let hovered = prev.hovered;
+        if (hovered.atomId != null && ends.has(hovered.atomId)) hovered = { atomId: null, bondId: hovered.bondId };
+        if (hovered.bondId != null && prev.model.bonds.some((b) => b.id === hovered.bondId && (ends.has(b.a) || ends.has(b.b))))
+          hovered = { atomId: hovered.atomId, bondId: null };
+        return {
+          ...prev,
+          moveDrag: {
+            active: true,
+            atomId: bond.a,
+            pointer: { x: from.x, y: from.y },
+            mode: "snap",
+            preview: { x: a.x, y: a.y },
+            bond: { id: bond.id, with: bond.b, from: { x: from.x, y: from.y }, shift: false, free: false },
+          },
+          hovered,
+        };
+      }),
+
+    setBondDragKeys: (shift: boolean, free: boolean) =>
+      set((prev: EditorState) => {
+        const bond = prev.moveDrag.active ? prev.moveDrag.bond : null;
+        if (!bond || (bond.shift === shift && bond.free === free)) return prev;
+        return { ...prev, moveDrag: { ...prev.moveDrag, bond: { ...bond, shift, free } } };
+      }),
+
     /**
      * Preview position of the dragged atom, written by MovePreview2D once per
      * frame. Ignore sub-pixel jitter so the layers reading it do not re-render

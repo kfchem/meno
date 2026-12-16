@@ -493,7 +493,12 @@ its card:
 - a drag from the card moves the selection, it selected alone first where
   it was not; a press on its tab, it selected, drags the selection too -
   a click there is as on the card - and, not selected, drags its
-  frame alone as before.
+  frame alone as before, lined up as it goes by its frame with what is
+  near, what lies inside it too (docs/PRESENTING.md, *Guides*). Dragged
+  with the selection, its frame is part of the selection's box, which
+  lines up as a whole; and whatever is moved lines up with a
+  conversation's frame near it, but not with one it lies inside as the
+  move begins.
 - the arrow keys move it with the rest (docs/EDITOR-2D.md, *Moving by the
   arrow keys*): one mover (`selectionMover`) carries its frame for both.
 
@@ -1538,3 +1543,19 @@ a line is read (in CI, a program run as another user indeed, where the
 runner lets it); the bridge copied the person's alone, a link in its
 place refused; and a session end to end. On Windows, that every command
 says nothing listens yet. In CI they run on Windows and on macOS.
+
+### A session outside Meno, on the page
+
+The page's side of the entrance (`conversation/outside.ts`, `OutsideRow.tsx`). Where a plugin fills the role, a conversation's column has a row under *Sees the whole page*: *A session outside Meno* and *Join a session*, off while a model's turn runs there. Pressed, the bridge and its tools are written (`entrance_command`), then a code is asked for that conversation, with what it reaches now (`entrance_code`). The row eases open: the code, large; *Give this to the session you want here. It works once, for 5 minutes.*; what it gives (*It lets that session work inside this conversation's frame.*, or over the whole page in the colour of attention); *Copy*, which puts one line on the clipboard naming the scope and the code; *Cancel*; and *What a session reads here it may send on: Meno cannot see where.* A refusal is said where the code would be, *Not waiting: <why>*.
+
+Joined, the row says the program's name (*A session* where it said none), the last part of the folder it was started in, since when, and the code: two chats of one program in one folder show the same name and folder, and the code tells them apart, as each chat names it in its own answers. Under it, what the conversation reaches; beside it, *End*. The card has one small mark beside its frame's top right corner while a code waits or a session is joined - the this-computer sign, a state and not a warning - its words in its tip; a whole-page conversation, having no card, says it on its tab alone (*Waiting for a session*, *Joined to <name>*). The ask field, the card's and the column's, is off while a session is joined: *A session outside Meno is joined here*.
+
+Several conversations may each hold a pair at once, on one connection or several. A call is taken only for a pair the page itself holds live, by the backend's number for it, for its own workspace and conversation; any other is dropped unanswered. Each call is answered by the same `answer` a model's call goes through (`turn.ts`), with the conversation's rights and reach read at that call, and each change tried first on a copy of the page (`tryOn`, required there): what a model in the frame may not move, stretch or take away, a session may not either, and nothing it is given moves, sizes or rights a frame. Its changes go into a change set of the conversation's, `conversation:<id>:outside:<n>`, open while its key is the one the card shows and the step on top of the history is its own: *Keep*, *Discard*, the person's own edit and the person's undo each close it. The call and its answer are kept in what was said, marked, and never sent to a model; the log counts them apart: *12 calls from a session outside Meno*.
+
+*End* and *Cancel* act at the press: a call of an ended pair come after is dropped. A pair also ends where the session leaves, its program closes the connection (each pair on it), the conversation is deleted or its making undone, the page loads again, the window closes or Meno quits; the row comes back, saying why where the session left or its program closed, and a question put to the person by that session is answered none. A code not used in 5 minutes takes the row back with *The code was not used in 5 minutes.* What a session changed stays waiting for *Keep* or *Discard* after its pair ends: the set is the conversation's, never the pair's.
+
+*Sees the whole page* may be turned while a code waits or a session is joined. A caution eases open under it first, saying what the session will reach from its next call; *Change it* turns it, *Leave it* leaves it. The pair, or the code, goes on, and the backend is told (`entrance_scope`), so that `joined` says the new scope. A call under way keeps the reach it began with; the next call has the new one, and its answer begins by telling the session so, once. An undo or a redo of the switch turns it without the caution, with the same effect.
+
+Settings, Conversations, copies the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings; Meno registers nothing in any program. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
+
+Known limits: a program that keeps one key for two chats makes them one session to Meno; and every program run by the same user on this computer can reach the entrance, as the backend's own section says.

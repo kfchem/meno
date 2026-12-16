@@ -117,6 +117,39 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 240000);
 
+  it("a one-atom bridge inside its ring (solanoeclepin A, benzonorbornen-7-one): placed, after the key, put by a conversation and drawn from 3D, one drawing, the bridge inside", async () => {
+    // (their ring round the bridge and the bridge, by the order the SMILES gives the atoms: the bridge 0.3 of a bond off its
+    // bridgeheads' line, toward the ring's middle - lib/layout/bridgeInside)
+    const cases = [
+      { smiles: "C[C@@]12CCC3=C([C@@]14[C@H](C[C@@]2(C4=O)[C@@H]5C[C@H]5C(=O)O)O)C(=O)C(=C6[C@@]7([C@H]3O)CC(=O)[C@@H](C6(C)C)O7)OC", ring: [9, 8, 7, 6, 1], heads: [9, 6], bridge: 10 },
+      { smiles: "O=C1C2CCC1c1ccccc12", ring: [2, 3, 4, 5, 6, 11], heads: [2, 5], bridge: 1 },
+    ];
+    for (const { smiles, ring, heads, bridge } of cases) {
+      const P = await placed(smiles);
+      const heavy = P.atoms.filter((a) => a.el !== "H");
+      const [p, q, x] = [heavy[heads[0]], heavy[heads[1]], heavy[bridge]];
+      const bond = ring.reduce((s, a, k) => s + Math.hypot(heavy[a].x - heavy[ring[(k + 1) % ring.length]].x, heavy[a].y - heavy[ring[(k + 1) % ring.length]].y), 0) / ring.length;
+      const off = Math.abs((q.x - p.x) * (x.y - p.y) - (q.y - p.y) * (x.x - p.x)) / Math.hypot(q.x - p.x, q.y - p.y) / bond;
+      expect(off, smiles).toBeCloseTo(0.3, 2);
+      let within = false;
+      for (let k = 0, j = ring.length - 1; k < ring.length; j = k++) {
+        const [u, v] = [heavy[ring[k]], heavy[ring[j]]];
+        if (u.y > x.y !== v.y > x.y && x.x < ((v.x - u.x) * (x.y - u.y)) / (v.y - u.y) + u.x) within = !within;
+      }
+      expect(within, smiles).toBe(true);
+      for (const [path, m] of [
+        ["key", await keyed(P)],
+        ["conversation", await planStructure(emptyWorkspaceDocument(), ROOMY, smiles).then((put) => (put.ok ? put.plan : null))],
+        ["3D", await seedIn3d(smiles).then(async ({ molecule, chem }) => (await formulaOf(chem as never, molecule as never, 0, style)).model)],
+        ["placed again", await placed(smiles)],
+      ] as const) {
+        expect(m, `${smiles}: ${path}`).not.toBeNull();
+        const d = apart(P, m!);
+        expect(same(d), `${smiles}: ${path}: ${JSON.stringify(d)}`).toBe(true);
+      }
+    }
+  }, 240000);
+
   it("cholesterol turned a quarter either way, then the key: as it was placed", async () => {
     const P = await placed(smilesOf("Cholesterol"));
     for (const angle of [Math.PI / 2, -Math.PI / 2]) {

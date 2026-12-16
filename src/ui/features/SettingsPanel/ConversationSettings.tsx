@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import RoleChoices from "./RoleChoices";
 import { rolePlugin } from "../../../lib/roles/worker";
 import { useReaders } from "../../../lib/calc/workers";
 import { forgetKey, keepKey, keyHeld } from "../../../lib/roles/modelKey";
+import type { PythonPlugin } from "../../../lib/calc/catalog";
+import { ensurePyEnv } from "../../../lib/pyEnv";
+import { writeClipboard } from "../../../lib/clipboard";
+import { tabLabel } from "../../../lib/doc/savers";
+import { commandLine, endPairIn, entranceCommand, heldAlong, joinedLine, pairsNow, SCOPE_LINE, useOutside } from "../Workspace/conversation/outside";
+import { Eased } from "../Workspace/conversation/OutsideRow";
 
 const BUTTON = "h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text-xs text-gh-black hover:bg-gh-base disabled:opacity-50";
 
@@ -15,11 +21,75 @@ const BUTTON = "h-7 shrink-0 rounded-md border border-gh-line bg-white px-3 text
 export default function ConversationSettings() {
   useReaders((s) => s.state);
   const p = rolePlugin("language-model");
+  const outside = rolePlugin("outside-entrance");
   return (
     <>
       <RoleChoices where="conversations" />
       {p && <KeyRow plugin={p.id} name={p.name} />}
+      {outside && <OutsideRows plugin={outside} />}
     </>
+  );
+}
+
+/**
+ * A session outside Meno (docs/CONVERSATIONS.md, *A session outside Meno, on the page*): the command its program is given once, in
+ * its own settings - copied, never registered anywhere by Meno - and each session joined now in this window, where, and *End*.
+ */
+export function OutsideRows({ plugin }: { plugin: PythonPlugin }) {
+  const tabs = useOutside((s) => s.tabs);
+  const pairs = pairsNow(tabs);
+  // (a session ended eases out of the list, and the list itself once none is left)
+  const rows = heldAlong(useRef(new Map<string, (typeof pairs)[number]>()).current, pairs, (p) => `${p.tab}:${p.conversation}`);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const copy = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const python = await ensurePyEnv(plugin.profile);
+      const { bridge, root } = await entranceCommand();
+      await writeClipboard([{ flavor: "text", text: commandLine(python, bridge, root) }]);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="mt-6">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-gh-gray">A session outside Meno</h3>
+      <div className="mt-2 rounded-lg border border-gh-line bg-white px-3 py-2.5 text-sm flex flex-col gap-2">
+        <p className="text-gh-gray">A session is joined to one conversation, by a code you give it there.</p>
+        <div className="flex items-center gap-3">
+          <span className="flex-1 text-gh-gray">Paste it once into the program&apos;s settings, as the command for its tools.</span>
+          <button type="button" className={BUTTON} disabled={busy} onClick={() => void copy()}>
+            Copy the command
+          </button>
+        </div>
+        {problem && <p className="text-accel-accent">{problem}</p>}
+        <Eased open={pairs.length > 0}>
+          <div className="flex flex-col gap-1.5">
+            <h4 className="text-xs text-gh-black">Sessions joined now</h4>
+            {rows.map(({ key, item: { tab, conversation, s }, open }) => (
+              <Eased key={key} open={open}>
+                <div className="flex items-center gap-3 text-xs meno-fade-in">
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="text-gh-black truncate">{tabLabel(tab) ?? "A workspace"}</span>
+                    <span className="text-gh-black truncate" title={s.folder || undefined}>
+                      {joinedLine(s)}
+                    </span>
+                    <span className={s.scope === "page" ? "text-accel-accent" : "text-gh-gray"}>{SCOPE_LINE[s.scope]}</span>
+                  </span>
+                  <button type="button" className={BUTTON} disabled={!open} onClick={() => endPairIn(tab, conversation)}>
+                    End
+                  </button>
+                </div>
+              </Eased>
+            ))}
+          </div>
+        </Eased>
+      </div>
+    </section>
   );
 }
 
