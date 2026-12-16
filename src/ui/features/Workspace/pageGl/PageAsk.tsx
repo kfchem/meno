@@ -39,7 +39,6 @@ export default function PageAsk({
   onValue,
   running,
   noModel,
-  closed,
   opacity,
   noHits,
   onAsk,
@@ -54,8 +53,6 @@ export default function PageAsk({
   onValue: (value: string) => void;
   running: boolean;
   noModel: boolean;
-  /** Why nothing is asked here now, said in the field: nothing typed there is asked. */
-  closed?: string;
   opacity: number;
   noHits?: boolean;
   /** Enter, with something typed: ask it. Told what was typed; the field is then emptied. */
@@ -185,7 +182,6 @@ export default function PageAsk({
     caret: active ? caret : 0,
     running,
     noModel,
-    ...(closed ? { closed } : {}),
     opacity,
   });
   const spot = caretSpot(value, area.lines, end, first.current, widthPx, area.heightPx);
@@ -257,7 +253,7 @@ export default function PageAsk({
                 const k = askKey(e.nativeEvent);
                 if (k === "ask") {
                   e.preventDefault();
-                  if (noModel || closed || !el.value.trim()) return;
+                  if (noModel || !el.value.trim()) return;
                   const text = el.value;
                   el.value = "";
                   onValue("");
