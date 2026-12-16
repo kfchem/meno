@@ -6,6 +6,10 @@ import { selectedOf } from "../store/slices/selectionSlice";
 import { addConversation } from "./ops";
 import { inScope } from "./scope";
 import { cardRect } from "../pageGl/conversationCard";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DOUBLE_CLICK_MS } from "../constants";
+import { clickConversation } from "./cardPress";
 import { arrowMoveOf, arrowMoves, type ArrowOwners } from "../utils/arrowMove";
 import { dragSelection } from "../utils/dragSelection";
 import { pressedSelected } from "../utils/dragCopy";
@@ -175,7 +179,7 @@ describe("a press on its card", () => {
     expect([...st().sel.atoms].sort()).toEqual([1, 2]);
   });
 
-  it("clicked, selected with more: the selection stays as it is", () => {
+  it("clicked, selected with more: it selected alone, as a file browser does; selected alone, a click changes nothing", async () => {
     const fire = withWindow();
     const { store, st } = page();
     st().selectStructure(1);
@@ -183,7 +187,25 @@ describe("a press on its card", () => {
     pressCard(store, toWorld, 1, press(46, -14) as PointerEvent, false);
     fire("pointerup", 46, -14);
     expect([...st().selConversations]).toEqual([1]);
-    expect([...st().sel.atoms].sort()).toEqual([1, 2]);
+    expect(st().sel.atoms.size).toBe(0);
+    // (a click again, past a double-click's reach: it stays selected alone, and is not read in the column)
+    await new Promise((r) => setTimeout(r, DOUBLE_CLICK_MS + 20));
+    const was = st().selConversations;
+    pressCard(store, toWorld, 1, press(46, -14) as PointerEvent, false);
+    fire("pointerup", 46, -14);
+    expect(st().selConversations).toBe(was);
+    expect(st().conversationShown).toBeNull();
+  });
+
+  it("double-clicked: read in the column - selected by the first click, read by the second; one of the column's at a time", () => {
+    const fire = withWindow();
+    const { store, st } = page();
+    pressCard(store, toWorld, 1, press(46, -14) as PointerEvent, false);
+    fire("pointerup", 46, -14);
+    expect([[...st().selConversations], st().conversationShown]).toEqual([[1], null]);
+    pressCard(store, toWorld, 1, press(46, -14) as PointerEvent, false);
+    fire("pointerup", 46, -14);
+    expect([[...st().selConversations], st().conversationShown, st().textsOpen]).toEqual([[1], 1, true]);
   });
 
   it("dragged, not selected: it selected alone and moved by as much as the pointer, as one step; selected with more, all of it moved", () => {
@@ -224,7 +246,7 @@ describe("a press on its tab", () => {
     expect(pressTab(store, toWorld, 1, press(0, 0), () => {}, false)).toBe(false);
   });
 
-  it("selected: a drag moves the selection, a click reads it in the column", () => {
+  it("selected: a drag moves the selection; a click selects it alone, and a double-click reads it - never one click", () => {
     const fire = withWindow();
     const { store, st } = page();
     st().selectStructure(1);
@@ -238,7 +260,70 @@ describe("a press on its tab", () => {
     expect(read).toBe(0);
     pressTab(store, toWorld, 1, press(0, 0), () => (read += 1), false);
     fire("pointerup", 0, 0);
+    expect([read, [...st().selConversations], st().sel.atoms.size]).toEqual([0, [1], 0]);
+    pressTab(store, toWorld, 1, press(0, 0), () => (read += 1), false);
+    fire("pointerup", 0, 0);
+    expect([read, [...st().selConversations]]).toEqual([1, [1]]);
+  });
+
+  it("clicked, not selected: it selected alone, not read; one of the whole page, which has no card, is not selected but is read by a double-click", () => {
+    const { store, st } = page();
+    st().selectStructure(1);
+    let read = 0;
+    clickConversation(store, 1, () => (read += 1), 1000);
+    expect([read, [...st().selConversations], st().sel.atoms.size]).toEqual([0, [1], 0]);
+    st().clearSel();
+    st().selectStructure(1);
+    clickConversation(store, 2, () => (read += 1), 5000);
+    expect([read, st().selConversations.size, st().sel.atoms.size]).toEqual([0, 0, 2]);
+    clickConversation(store, 2, () => (read += 1), 5000 + DOUBLE_CLICK_MS);
     expect(read).toBe(1);
+  });
+});
+
+describe("a double-click on its card or tab", () => {
+  it("is two clicks on one conversation within DOUBLE_CLICK_MS; a third begins another; two on two conversations are none", () => {
+    const { store } = page();
+    const reads: number[] = [];
+    const click = (id: number, at: number) => clickConversation(store, id, () => reads.push(at), at);
+    click(1, 1000);
+    click(1, 1000 + DOUBLE_CLICK_MS + 1);
+    expect(reads).toEqual([]);
+    click(1, 1000 + DOUBLE_CLICK_MS + 1 + DOUBLE_CLICK_MS);
+    expect(reads).toEqual([1000 + 2 * DOUBLE_CLICK_MS + 1]);
+    // (a third click soon after the double-click begins another pair: it reads nothing)
+    click(1, 1000 + 2 * DOUBLE_CLICK_MS + 101);
+    expect(reads).toHaveLength(1);
+    click(1, 3000);
+    expect(reads).toHaveLength(1);
+    click(2, 3100);
+    click(1, 3200);
+    expect(reads).toHaveLength(1);
+    // (each page its own: a click on another page's conversation makes no double-click here)
+    const other = page();
+    clickConversation(other.store, 1, () => reads.push(-1), 3300);
+    click(1, 3400);
+    expect(reads).toEqual([1000 + 2 * DOUBLE_CLICK_MS + 1, 3400]);
+  });
+});
+
+describe("the column", () => {
+  it("shows a conversation only when it is opened there: a conversation put down from Quick Add is not read in it", () => {
+    // (Quick Add's conversation is put down by the workspace: read as written - added, and nothing read)
+    const workspace = readFileSync(join(__dirname, "../Workspace.tsx"), "utf8");
+    const quickAdd = workspace.match(/else if \(what === "conversation"\) \{[\s\S]*?\n {14}\}/)?.[0] ?? "";
+    expect(quickAdd).toMatch(/st\.addConversation\(/);
+    expect(quickAdd).not.toMatch(/readConversation|showText|showPdf/);
+    // (its tab, not selected, clicked: as its card is - selected alone, read only by a double-click; the tab is drawn by WebGL, its
+    //  presses handed on by the page's regions: read as written)
+    const frames = readFileSync(join(__dirname, "./ConversationFrames.tsx"), "utf8");
+    const tab = frames.match(/tabDown: \(key, e\) => \{[\s\S]*?\n {10}\},/)?.[0] ?? "";
+    expect(tab).toMatch(/!moved\)?\s*(?:&&\s*)?clickConversation\(store, c\.id, \(\) => store\.getState\(\)\.readConversation\(c\.id\)\)/);
+    expect(tab).not.toMatch(/!moved\)?\s*(?:&&\s*)?store\.getState\(\)\.readConversation/);
+    // (a conversation added by the store: nothing in the column)
+    const { st } = page();
+    expect(st().addConversation({ x0: 0, y0: 30, x1: 30, y1: 44 })).toBe(3);
+    expect([st().conversationShown, st().textsOpen]).toEqual([null, false]);
   });
 });
 

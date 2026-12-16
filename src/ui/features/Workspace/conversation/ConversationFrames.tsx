@@ -30,7 +30,7 @@ import type { Shape } from "../pageGl/shapes";
 import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
 import { conversationTabs } from "./tabs";
-import { pressCard, pressTab } from "./cardPress";
+import { clickConversation, pressCard, pressTab } from "./cardPress";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon(SCROLL_ICONS.latest, (size) => <ArrowDownIcon width={size} height={size} strokeWidth={1.5} />);
@@ -54,10 +54,12 @@ const LEAST = { w: pagePx(FRAME_LEAST.w), h: pagePx(FRAME_LEAST.h) };
  * Meno's colour, never a set's hairline - what lies inside it is what it
  * sees, and may be sent away (the maintainer, 2026-11-07) - its tab along
  * its top, saying where to,
- * which drags the frame alone and, clicked, reads it in the column; its
+ * which drags the frame alone and, clicked, selects it as its card does; its
  * edges and corners size it. One of the whole page: its tab alone, saying
  * so in Meno's warning colour. Its card is what selects it (./selected): a
- * click selects it alone, Ctrl or Cmd and a click adds it or takes it out, and
+ * click selects it alone, a double-click on it or its tab reads it in the
+ * column - which shows a conversation only when it is opened there (./cardPress) -
+ * Ctrl or Cmd and a click adds it or takes it out, and
  * a drag from it moves the selection - its frame with its card, what lies
  * inside left where it is, as its tab drags it; selected, its card's line is
  * in the colour of what is picked, eased in and out.
@@ -334,8 +336,9 @@ export default function ConversationFrames() {
       <FrameTabs
         items={items}
         on={{
-          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, read in the column; with Ctrl
-          //  or Cmd, it added to the selection or taken out, and selected, the selection dragged with it - as a set's tab)
+          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, selected alone, and
+          //  double-clicked, read in the column (./cardPress `clickConversation`); with Ctrl or Cmd, it added to the selection or taken
+          //  out, and selected, the selection dragged with it - as a set's tab)
           tabDown: (key, e) => {
             const c = byKey(key);
             if (!c) return;
@@ -348,7 +351,7 @@ export default function ConversationFrames() {
                 store.getState().moveConversation(c.id, p.x - last.x, p.y - last.y, gesture);
                 last = p;
               },
-              (moved) => !moved && store.getState().readConversation(c.id),
+              (moved) => !moved && clickConversation(store, c.id, () => store.getState().readConversation(c.id)),
             );
           },
           // (an edge or a corner: its frame sized - what it sees is what then lies inside it)
