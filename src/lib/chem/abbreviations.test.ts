@@ -37,9 +37,9 @@ describe("SMILES, read", () => {
   });
 
   it("says what it cannot read", () => {
-    expect(() => readSmiles("C(C")).not.toThrow();
-    expect(() => readSmiles("C1CC")).toThrow(/Unclosed ring/);
-    expect(() => readSmiles("C?")).toThrow(/Cannot read/);
+    expect(() => readSmiles("C(C")).toThrow("a ( is not closed");
+    expect(() => readSmiles("C1CC")).toThrow("a ring is left open: 1 is opened and not closed");
+    expect(() => readSmiles("C?")).toThrow("the ? at character 2 is not part of a SMILES");
   });
 });
 

@@ -17,7 +17,7 @@
  * (2,6-diMeBz, 4-MeOC6H4: ./substitutedAryl).
  */
 import { metalNotStated } from "./ligandsNotStated";
-import { readSmiles, type Smiles } from "./smiles";
+import { readSmiles, type Smiles, type SmilesRead } from "./smiles";
 import { substitutedAryl } from "./substitutedAryl";
 import { anionStructure, condensedStructure, metalSaltStructure } from "./condensed";
 import { chainGroup } from "./chain";
@@ -819,7 +819,7 @@ export function labelProblem(label: string, except?: CustomAbbreviation): string
  * H nobody wrote (lib/chem/kekulize `aromaticRefusal`).
  */
 export function structureProblem(smiles: string): string | null {
-  let read: Smiles;
+  let read: SmilesRead;
   try {
     read = readSmiles(smiles.trim());
   } catch (e) {
@@ -829,6 +829,8 @@ export function structureProblem(smiles: string): string | null {
   if (refused) return `The SMILES cannot be read: ${typedRingRefused(refused, chargedWithH(read.atoms, read.bonds))}`;
   const outside = outsideRingRefusal(read.atoms, read.bonds);
   if (outside) return `The SMILES cannot be read: ${outside}`;
+  // (a metal's arrangement is not kept with a group: refused, never dropped unsaid)
+  if (read.marks.some((m) => m.class === "SP" || m.class === "OH" || m.class === "TB")) return "A group keeps no arrangement at a metal (@SP, @OH or @TB): leave the mark out.";
   const stars = read.atoms.flatMap((a, i) => (a.el === "*" ? [i] : []));
   if (stars.length !== 1) return 'Mark where it is attached with one "*".';
   if (read.atoms.length < 2) return "Give it at least one atom besides the *.";

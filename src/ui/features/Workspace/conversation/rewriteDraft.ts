@@ -22,7 +22,7 @@
  *
  * Drafted off the drawing's thread (conversation/rewriteWorker), and only read here: it changes nothing, and takes the drawing as data.
  */
-import { readSmiles, type Smiles } from "../../../../lib/chem/smiles";
+import { readSmiles, SmilesError, type Smiles, type SmilesRead } from "../../../../lib/chem/smiles";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { layout2D } from "../../../../lib/layout/engine";
 import { key, perceive, type LayoutInput } from "../../../../lib/layout/perceive";
@@ -134,16 +134,20 @@ export function rewritten(model: Model, nextId: number, ids: readonly number[], 
   if (part.atoms.some((a) => a.z != null)) return refused("A structure drawn in perspective is not rewritten in place", `${name} is - ${stepwise}`, SET_EXAMPLE);
 
   // the form, read by Meno's own reader - its bonds Kekule (lib/layout/smilesInput)
-  let s: Smiles;
+  let s: SmilesRead;
   let input: LayoutInput;
   try {
     s = readSmiles(text);
     input = smilesInput(text);
   } catch (e) {
-    return refused("Meno does not read that as a SMILES", `${JSON.stringify(text.slice(0, 80))}: ${(e instanceof Error ? e.message : String(e)).replace(/\. /g, "; ")}`);
+    // (why, and where: "... joins no atom (character 2)")
+    const why = (e instanceof Error ? e.message : String(e)).replace(/\. /g, "; ");
+    return refused("Meno does not read that as a SMILES", `${JSON.stringify(text.slice(0, 80))}: ${why}${e instanceof SmilesError && e.code !== "empty" ? ` (character ${e.at + 1})` : ""}`);
   }
   if (!s.atoms.length) return refused("That SMILES holds no atom");
   if (s.bonds.some((b) => b.coordination)) return refused("A rewrite writes no dative or coordination bond", stepwise, SET_EXAMPLE);
+  // (a metal's arrangement - square planar, octahedral, trigonal bipyramidal - is not redrawn by a rewrite: refused, never dropped unsaid)
+  if (s.marks.some((m) => m.class === "SP" || m.class === "OH" || m.class === "TB")) return refused("A rewrite writes no arrangement at a metal (@SP, @OH or @TB)", stepwise, SET_EXAMPLE);
 
   // each atom of the form: one of the structure's by its map, else new
   const { el: elementOf, groups } = elementsOf(part);
