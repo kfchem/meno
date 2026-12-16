@@ -72,7 +72,7 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
   let held = false;
   let dragged = false;
   const hold = plain
-    ? window.setTimeout(() => {
+    ? setTimeout(() => {
         store.getState().setPressHold(null);
         held = true;
         // (taken hold of: the selection kept where it holds it already, else it alone)
@@ -91,7 +91,7 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
     if (Math.hypot(m.clientX - from.x, m.clientY - from.y) < MOV_PX) return;
     // (its own drag from here: the button's coming up still heard here, to let the view go)
     dragged = true;
-    if (hold != null) window.clearTimeout(hold);
+    if (hold != null) clearTimeout(hold);
     if (plain && !held) store.getState().setPressHold(null);
     window.removeEventListener("pointermove", onMove);
     thing.drag(m);
@@ -104,7 +104,7 @@ export function pressSelects(store: EditorStore, toWorld: (cx: number, cy: numbe
     else thing.alone();
   };
   const stop = () => {
-    if (hold != null) window.clearTimeout(hold);
+    if (hold != null) clearTimeout(hold);
     if (plain && !held && !dragged) store.getState().setPressHold(null);
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp, true);
