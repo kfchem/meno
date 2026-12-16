@@ -106,11 +106,11 @@ export type AtomNumberRow = { label: string; text: string };
  * ball shows. A kind the atom has no number of is left out - for a bond, one that either atom has none of - never filled from another.
  */
 export function atomCardHead(m: Pick<Molecule3D, "atoms" | "mapFrames">, atoms: readonly number[], frame = 0): { title: string; numbers: AtomNumberRow[] } {
-  const title = atoms.map((i) => m.atoms[i]?.el ?? "?").join("–");
+  const title = atoms.map((i) => m.atoms[i]?.el ?? "?").join("\u2013");
   const numbers: AtomNumberRow[] = [];
   for (const k of ATOM_NUMBER_KINDS) {
     const said = atoms.map((i) => atomNumberSaid(m, i, k.kind, frame));
-    if (said.every((s) => s != null)) numbers.push({ label: k.name, text: said.join("–") });
+    if (said.every((s) => s != null)) numbers.push({ label: k.name, text: said.join("\u2013") });
   }
   return { title, numbers };
 }

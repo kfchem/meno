@@ -29,7 +29,7 @@ describe("The card of an atom pointed at in 3D", () => {
 
   it("says a bond's two elements and both atoms' numbers of each kind", () => {
     const html = renderToString(<PointedCard3D {...atomCardHead(iodoethane, [1, 2])} groups={groups} />);
-    expect(words(html)).toBe("C–I Atom order 2–3 Atom map 9–10 Partial charges Mulliken -0.231");
+    expect(words(html)).toBe("C\u2013I Atom order 2\u20133 Atom map 9\u201310 Partial charges Mulliken -0.231");
   });
 
   it("leaves out a kind the atom has no number of, and has no rows for a card with none (a residue's)", () => {
