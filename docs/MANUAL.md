@@ -86,6 +86,30 @@ one, and the manual does not mind.
 `npm test` builds the real pages along with the tests, so a page the build
 would refuse fails there - and in CI, on every pull request.
 
+## Sections made from the code
+
+The page for agents (`agents`) says what a session of a program outside
+Meno may do. Two of its sections are not written by hand: *The tools*
+(`#tools`) is made from `outsideTools()` (`conversation/outside.ts`) - what
+a session is told first, then each tool with its words and its form, as
+the program is given them in `tools.json` - and *When it is not joined*
+(`#answers`) from the backend's answers given in place of one
+(`src-tauri/src/entrance.rs`). In each, the heading and the first
+paragraph are the page's own words, in its language; what follows, to the
+next section, is made by `scripts/site/agents.ts`, the same in both
+languages, the tools' and the answers' words in English, as the session is
+given them. After a tool or an answer changes, run
+
+```
+npm run manual-agents
+```
+
+and commit the pages; `scripts/site/agents.test.ts` fails until they are
+made again, and reads the tools back from each page to check them against
+`outsideTools()`: the same names in the same order, the same properties,
+the same ones required. The page names no program: how to register the
+command in one is on the plugin's own page.
+
 ## Finding it
 
 Every page names its own address (canonical) and the same page in the other

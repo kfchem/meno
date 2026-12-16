@@ -1546,4 +1546,6 @@ Several conversations may each hold a pair at once, on one connection or several
 
 Settings, Conversations, copies the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings; Meno registers nothing in any program. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
 
+The tools a program is given (`outsideTools()`: `join`, `joined`, `leave`, then the table's seven, each with `key`) and the backend's answers given in place of one are in the manual's page for agents, made from this code and never typed there (MANUAL.md, *Sections made from the code*).
+
 Known limits: a program that keeps one key for two chats makes them one session to Meno; and every program run by the same user on this computer can reach the entrance, as the backend's own section says.
