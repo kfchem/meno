@@ -418,6 +418,11 @@ describe("where the reading follows the specification that it once refused or re
       return "read";
     };
     for (const smiles of ["c1cc[o+]c1", "C[n+]1cccc1", "c1cc[n]c1", "c1cc[c-]c1"]) expect(said(smiles), smiles).toBe(said("c1ccnc1"));
+    // (the cation written last, where a first pass through the carbons alone pairs them all: refused as well)
+    for (const smiles of ["c1ccc[n+]1C", "c1ccccc[o+]1"]) expect(said(smiles), smiles).not.toBe("read");
+    // (an H stated that leaves no room - a borole's [bH], an [oH+] - takes no double bond, and the ring is read; an [n] bound to a metal,
+    //  the bond its own, may be left without one)
+    for (const smiles of ["c1cc[bH]c1", "c1cc[oH+]c1", "[K][n]1cccc1", "[Zn]([n]1cccc1)[n]1cccc1"]) expect(said(smiles), smiles).toBe("read");
     // (each the same ring with what it needs: read)
     for (const smiles of ["c1cc[o+]cc1", "C[n+]1ccccc1", "c1cc[nH]c1", "c1cc[cH-]c1", "c1cc[nH+]cc1", "[O-][n+]1ccccc1"]) expect(said(smiles), smiles).toBe("read");
   });
