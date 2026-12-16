@@ -246,7 +246,8 @@ describe("a ring and the bridge across it, drawn", () => {
       for (let a = 0; a < d.mol.n; a++) {
         const heavy = d.mol.neighbours[a].filter((v) => d.mol.el[v] !== "H");
         if (heavy.length !== 3 || d.mol.neighbours[a].some((v) => d.mol.bonds[d.mol.bondIndex.get(a < v ? `${a},${v}` : `${v},${a}`)!].order !== 1)) continue;
-        heavy.forEach((p, i) => heavy.slice(i + 1).forEach((q) => expect(angleAt(d, a, p, q), `${name}: at ${a}`).toBeLessThanOrEqual(150)));
+        // (150 to within 1e-9 degrees: an angle laid at 150 exactly measures a last bit either side of it)
+        heavy.forEach((p, i) => heavy.slice(i + 1).forEach((q) => expect(angleAt(d, a, p, q), `${name}: at ${a}`).toBeLessThanOrEqual(150 + 1e-9)));
       }
     }
   });
