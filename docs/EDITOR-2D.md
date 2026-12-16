@@ -833,7 +833,9 @@ what belongs to it
 (`utils/smartSelect` `groupOf`, store `holdSelect`): on an atom or a bond,
 its structure (the compound numbers, arrows and "+" signs among it are
 carried by a move, as ever, not selected); on a reaction arrow, the arrow
-and the words over and under it; on words over an arrow, that arrow and
+and the words over and under it - on the handles it shows under the pointer
+too, the handle's own reshaping, bending or corner taken back where it is
+held still (`Arrows2D` `heldOnHandle`); on words over an arrow, that arrow and
 all its words; on a compound number, or other words of a structure or of a
 molecule in 3D, the words with their structure or molecule; on a catalytic cycle, or the words of
 its arrows coming in and going out, the cycle with what lies on it

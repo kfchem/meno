@@ -286,6 +286,40 @@ export default function Arrows2D() {
     window.addEventListener("keyup", onKey, true);
   };
 
+  /**
+   * A press on one of an arrow's handles held still: the arrow with its words
+   * taken, as a long press on the arrow itself takes them, and dragged from
+   * there with them (utils/holdPress) - the handle's own gesture let go
+   * (`quit`) and what it did under the press taken back, as if never made.
+   * Moved past a click's wobble first, the handle's own: no hold. None with a
+   * key held. Returns the end of the watching.
+   */
+  const heldOnHandle = (id: number, ev: Pointerish, gesture: string, quit: () => void): (() => void) => {
+    const onFar = (m: PointerEvent) => {
+      if (Math.hypot(m.clientX - ev.clientX, m.clientY - ev.clientY) < MOV_PX) return;
+      end();
+    };
+    const stop = watchHold(
+      store,
+      toWorld,
+      ev,
+      { kind: "arrow", id },
+      () => {
+        end();
+        quit();
+        store.getState().dropGesture(`arrow:${id}:${gesture}`);
+        return true;
+      },
+      { still: () => !pressMovedUnder(camera) },
+    );
+    const end = () => {
+      stop();
+      window.removeEventListener("pointermove", onFar);
+    };
+    window.addEventListener("pointermove", onFar);
+    return end;
+  };
+
   /** A press on an end's handle: that end follows the pointer, the other stays. */
   const startReshape = (id: number, end: "head" | "tail", e: { stopPropagation: () => void }) => {
     const ev = native(e);
@@ -322,13 +356,19 @@ export default function Arrows2D() {
         apply();
       }, FREE_MS);
     };
-    const onUp = (u: PointerEvent) => {
+    const quit = () => {
+      stopHold();
       if (pause != null) window.clearTimeout(pause);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
-      store.getState().endPanHold(u.pointerId);
       setReshaping(null);
     };
+    const onUp = (u: PointerEvent) => {
+      quit();
+      store.getState().endPanHold(u.pointerId);
+    };
+    // (held still on it, the arrow with its words taken, as on the arrow itself - what a tremor did to its end taken back)
+    const stopHold = heldOnHandle(id, ev, gesture, quit);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
   };
@@ -369,6 +409,7 @@ export default function Arrows2D() {
       }, FREE_MS);
     };
     const onUp = (u: PointerEvent) => {
+      stopHold();
       if (pause != null) window.clearTimeout(pause);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
@@ -384,6 +425,14 @@ export default function Arrows2D() {
         store.getState().updateArrow(id, { corners: corners.length ? corners : undefined }, gesture);
       }
     };
+    // (held still on it, the arrow with its words taken, as on the arrow itself - the corner the press put in taken back)
+    const stopHold = heldOnHandle(id, ev, gesture, () => {
+      stopHold();
+      if (pause != null) window.clearTimeout(pause);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp, true);
+      setReshaping(null);
+    });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);
   };

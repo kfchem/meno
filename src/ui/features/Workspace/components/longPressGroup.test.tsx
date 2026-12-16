@@ -104,7 +104,28 @@ async function page() {
   const wait = async (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
   const move = async (dx: number) => act(async () => fire("pointermove", 400 + dx, 300));
   const up = async (dx = 0) => act(async () => fire("pointerup", 400 + dx, 300));
-  return { doc, st, arrow, over, under, plus, press, wait, move, up, found: down != null };
+  /**
+   * Its handles, shown as the pointer comes over it (eased in, frame by frame): where each is on the page, and a press on it in the
+   * screen's middle.
+   */
+  const handles = async () => {
+    await act(async () => st().setHoveredArrow(arrow));
+    const root = (_roots as unknown as Map<HTMLCanvasElement, { store: { getState(): { advance: (t: number) => void } } }>).get(canvas)!.store.getState();
+    for (let f = 1; f <= 60; f++) await act(async () => root.advance(f * 16));
+    const found: { x: number; y: number; press: (keys?: Keys) => Promise<void> }[] = [];
+    three.scene.traverse((o) => {
+      const h = (o as unknown as { __r3f?: { handlers?: { onPointerDown?: (e: unknown) => void } } }).__r3f?.handlers?.onPointerDown;
+      if (!h || o.type !== "Group" || o.userData.level == null) return;
+      found.push({
+        x: o.position.x,
+        y: o.position.y,
+        press: async (keys: Keys = {}) =>
+          act(async () => h({ stopPropagation: () => undefined, nativeEvent: { clientX: 400, clientY: 300, button: 0, buttons: 1, pointerId: 1, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...keys } })),
+      });
+    });
+    return found;
+  };
+  return { doc, st, arrow, over, under, plus, press, wait, move, up, handles, found: down != null };
 }
 
 const sorted = (s: Set<number>) => [...s].sort((a, b) => a - b);
@@ -188,6 +209,66 @@ describe("a long press on a reaction arrow", () => {
       expect(st().selCaptions.size).toBe(0);
     });
   }
+
+  it("held still on one of its handles - its middle's, where a press puts in a corner, or its head's: taken as on the arrow, the handle's own gesture taken back, no undo step; a drag from there moves all three as one step", async () => {
+    const { doc, st, arrow, over, under, plus, wait, move, up, handles } = await page();
+    const hs = await handles();
+    // (its tail, its head and the middle of its stretch)
+    expect(hs.length).toBe(3);
+    const a0 = st().arrows[0];
+    const middle = hs.find((h) => Math.hypot(h.x - a0.x, h.y - a0.y) < 1e-6)!;
+    expect(middle).toBeDefined();
+    st().selectPluses([plus]);
+    const depth = doc.history().undoDepth;
+    const shape = JSON.stringify(st().arrows[0]);
+    await middle.press();
+    expect(st().pressHold?.group?.of.captions).toEqual([over, under].sort((a, b) => a - b));
+    await wait(longPressMs() + 10);
+    expect(sorted(st().selArrows)).toEqual([arrow]);
+    expect(sorted(st().selCaptions)).toEqual([over, under].sort((a, b) => a - b));
+    expect(st().selPluses.size).toBe(0);
+    expect(JSON.stringify(st().arrows[0])).toBe(shape);
+    expect(doc.history().undoDepth).toBe(depth);
+    const xs = () => [st().arrows[0].x, ...st().captions.map((c) => c.x)];
+    const before = xs();
+    await move(40);
+    await move(80);
+    await up(80);
+    xs().forEach((x, i) => expect(x - before[i]).toBeCloseTo(2, 5));
+    expect(st().arrows[0].corners ?? []).toEqual([]);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+    // (its head's handle, held still: the same, the arrow as it was)
+    await act(async () => st().clearSel());
+    const head = (await handles()).sort((p, q) => q.x - p.x)[0];
+    const now = JSON.stringify(st().arrows[0]);
+    await head.press();
+    await wait(longPressMs() + 10);
+    await up();
+    expect(sorted(st().selCaptions)).toEqual([over, under].sort((a, b) => a - b));
+    expect(JSON.stringify(st().arrows[0])).toBe(now);
+    expect(doc.history().undoDepth).toBe(depth + 1);
+  });
+
+  it("on a handle, moved first: the handle's own - a corner put in where it is let go, no hold; with a key held, no hold", async () => {
+    const { st, wait, up, handles } = await page();
+    const a0 = st().arrows[0];
+    const middle = (await handles()).find((h) => Math.hypot(h.x - a0.x, h.y - a0.y) < 1e-6)!;
+    await middle.press();
+    // (80 px up the screen: 2 units off its line)
+    await act(async () => fire("pointermove", 400, 260));
+    await act(async () => fire("pointermove", 400, 220));
+    await wait(longPressMs() + 10);
+    expect(st().selCaptions.size).toBe(0);
+    await act(async () => fire("pointerup", 400, 220));
+    expect(st().arrows[0].corners?.length).toBe(1);
+    for (const key of ["shiftKey", "metaKey", "altKey"] as const) {
+      await middle.press({ [key]: true });
+      expect(st().pressHold).toBeNull();
+      await wait(longPressMs() + 10);
+      await up();
+      expect(st().selCaptions.size).toBe(0);
+    }
+  });
 
   it("moved first: no hold - it goes alone, its words where they stand", async () => {
     const { st, press, wait, move, up } = await page();
