@@ -503,8 +503,8 @@ molecule, for a measurement; a click elsewhere on the molecule leaves the
 selection as it is (a long press selects it whole). A right-click, or a press with two fingers,
 opens the menu for what is under the pointer; it waits for the button to
 come up, so a right drag is a move, not a menu - and so does a Ctrl-click
-on a Mac on an atom, its charge or a bond, where the press is the right
-press's.
+on a Mac on an atom, its charge, the tail of an arrow leaving it, or a
+bond, where the press is the right press's.
 
 **Menus on the page** (the maintainer). Quick Add, and the menu a right-click
 opens - a part's, a step's card's, a frames chip's - stand where they were
@@ -3086,8 +3086,8 @@ All hover-based, as above.
     radical's doublet or triplet), full from any other atom or from a bond;
     the arrow's menu changes it after, as any arrow's. No menu opens after
     the drag; a right-click without moving opens the menu as before, as the
-    button comes up - on a Mac a Ctrl-click too, on an atom, its charge or
-    a bond. A right drag begun anywhere else - on empty space, a reaction
+    button comes up - on a Mac a Ctrl-click too, on an atom, its charge,
+    the tail of an arrow leaving it, or a bond. A right drag begun anywhere else - on empty space, a reaction
     arrow, words, an R or S, an E or Z, a PDF, a picture, a card - or on a
     molecule in 3D moves
     the view as it always has, and a middle drag moves it from anywhere; a
