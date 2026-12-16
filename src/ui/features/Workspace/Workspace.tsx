@@ -190,6 +190,7 @@ import Molecules3D from "./components/Molecules3D";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import QuickAdd from "./QuickAdd";
 import { useSpaceTwice } from "./hooks/useSpaceTwice";
+import { rewriteSelectedWords, rewritesWords } from "./utils/wordsPress";
 import Captions2D from "./components/Captions2D";
 import Pdfs2D from "./components/Pdfs2D";
 import Pictures2D from "./components/Pictures2D";
@@ -1327,6 +1328,9 @@ function WorkspaceContent({
         // looking for words in the PDFs (docs/PDF.md, *Search*)
         e.preventDefault();
         openFind();
+      } else if (rewritesWords(e) && !e.defaultPrevented && !busy && !menu && !st.presenting && rewriteSelectedWords(st)) {
+        // words selected alone written anew, the caret at their end - as a click on them again does, at the click (utils/wordsPress)
+        e.preventDefault();
       } else if (isSelectAllKey(e) && !busy) {
         e.preventDefault();
         st.selectAll();

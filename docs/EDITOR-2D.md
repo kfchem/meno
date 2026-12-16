@@ -3493,15 +3493,25 @@ All hover-based, as above.
     none. So it is kept as the numbers are, saved with them, and a
     scheme numbered from 5 is offered 5 when asked again; asked from 1,
     its numbers are written anew where they stand, 1, 2, 3.
-  - Written in place, from Quick Add; written anew as words are anywhere
-    (the maintainer, 2026-10-10): a click on them puts the caret there, a drag on them
-    selects letters from where it pressed, a second click selects a word
-    and a third a line - the click that opened them counted among those -
-    and their menu's *Edit text* puts the caret at their end. Enter keeps
-    them, Shift+Enter starts another line, Escape lets them go, a press
-    elsewhere keeps them; written away, they are gone. As they are
-    written, undo is their own; kept, one undo step. Over them the pointer
-    is the system's text pointer.
+  - Written in place, from Quick Add; written anew once selected, as any
+    thing on the page is changed (the maintainer, 2026-12-16;
+    `utils/wordsPress`): a click on them selects them alone, at once, with
+    the selection's shade, and changes nothing; a click on them selected
+    alone - the whole selection as the button went down - writes them anew,
+    the caret where it was pressed; so does a double-click, its first click
+    having selected them; Enter with them selected alone writes them anew
+    too, the caret at their end, as their menu's *Edit text* does. A click
+    on them selected with more selects them alone and writes nothing, so
+    that they are written only after they alone were selected. (From
+    2026-10-10 until then a first click wrote them, and a drag on them
+    selected letters.) As they are written, a click among them puts the
+    caret, two select a word, three a line, a drag selects letters from
+    where it pressed - the click that opened them counted among those.
+    Enter keeps them, Shift+Enter starts another line, Escape lets them go,
+    a press elsewhere keeps them; written away, they are gone. As they are
+    written, undo is their own; kept, one undo step; opened and kept
+    unchanged, none. Over words selected alone - where a click writes them
+    - the pointer is the system's text pointer; over the others, the page's.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
     they are written, with the caret, what is selected and what an input
@@ -3654,7 +3664,14 @@ All hover-based, as above.
       that does not hold the arrow, or by the arrow moved alone along
       under them - the arrow goes back to the length it was made, gently;
       brought back over its middle, it is drawn out for them again.
-  - Lit from behind under the pointer. Held still a moment (a long press,
+  - Lit from behind under the pointer. Dragged, they move at once (the
+    maintainer, 2026-12-16): not selected, or the whole selection, they go
+    alone, the selection left as it is, lined up with all else on the page
+    - what is selected too - as an arrow or a "+" dragged by itself
+    (docs/PRESENTING.md, *Guides*), and put down near an arrow go over it
+    or under it, as above; selected with more - or among a structure
+    selected, as its number is - the whole selection goes; each one undo
+    step. Held still a moment (a long press,
     as on a structure), they are taken hold of - lit from the pointer out -
     and selected, as one thing, with the selection's shade; a drag on from
     there moves them, or the whole selection where they are selected with
