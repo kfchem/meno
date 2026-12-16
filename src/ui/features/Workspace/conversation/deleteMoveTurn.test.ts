@@ -230,7 +230,7 @@ describe("a conversation deletes", () => {
     expect(said).toEqual([
       [false, "The H's written in a label go when the label is written anew"],
       [false, "Only whole things are deleted, and a drawing's atoms and bonds"],
-      [false, "Only a drawing's atoms, bonds and structures, its arrows, \"+\" signs and words are deleted from here: ask the person to delete the rest"],
+      [false, "Only a drawing's atoms, bonds and structures, its arrows, \"+\" signs and words, and a workflow's steps, sets and wires are deleted from here: ask the person to delete the rest"],
       [false, "There is no such object"],
       [false, expect.stringMatching(/^"ids" is a list/)],
     ]);

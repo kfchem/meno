@@ -2687,6 +2687,10 @@ Decided while building it, for the maintainer to confirm:
 - **Quick Add offers every procedure saved**: one that needs a plugin
   not added is shown, but cannot be put down, and says what it needs.
   A wire let go on empty space offers none.
+- **A conversation puts one down by its name** (CONVERSATIONS.md, *A
+  procedure put down*): as Quick Add does, inside its frame, never
+  selected; what a step leaves to the person goes down at its default,
+  for them to set; one that needs a plugin not added is refused.
 - **A plugin not here is named as Settings, Plugins names it**, never by
   its id: on a step's card, in a procedure's line and what it needs
   ("Screen - needs Tool: add it in Settings, Plugins"), in what a step

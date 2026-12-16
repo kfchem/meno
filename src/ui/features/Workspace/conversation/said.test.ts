@@ -163,6 +163,10 @@ describe("what a call found, unfolded", () => {
     expect(foundRows(tool("change", split))).toEqual(["Now in two: SMILES CC; SMILES O"]);
     expect([...foundRows(tool("change", rewrote)), ...foundRows(tool("change", split))].join(" ")).not.toMatch(/[{}"]|structure:\d|atom:\d|:\d+\]/);
     expect(foundRows(tool("change", deleted)).join(" ")).not.toMatch(/[{}[\]"]|structure:\d|atom:\d|relation:\d|caption:\d/);
+    // (a workflow's step deleted: the sets and wire that went with it, counted, never by name; a procedure put down: what is the person's to set)
+    expect(foundRows(tool("change", { deleted: ["step:7"], removed: ["set:8", "set:9", "wire:12"] }))).toEqual(["Went with it: 2 sets, a wire"]);
+    expect(foundRows(tool("put", { put: "Screen", steps: [{ id: "step:20", kind: "Filter" }], sets: ["set:19", "set:21", "set:22"], leftToPerson: [{ step: "step:20", options: ["Conditions"] }] }))).toEqual(["Left for you to set: Conditions"]);
+    expect(foundRows(tool("read", { ref: "step:7", kind: "Filter", by: "meno", box: { x0: 1, y0: 2, x1: 3, y1: 4 }, inputs: [{ port: "in", name: "In", wires: [{ id: "wire:12", from: "set:8" }] }], exits: [{ exit: "out", name: "Filtered", set: "set:9" }] }))).toEqual(["Kind: Filter", "By: meno"]);
     // (a piece put down: nothing more than its line)
     expect(foundRows(tool("put", { id: "arrow:1" }))).toEqual([]);
     // (refused: its why is its line, nothing below it)
