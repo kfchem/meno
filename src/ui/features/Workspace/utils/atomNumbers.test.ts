@@ -92,11 +92,14 @@ describe("a number on a ball as its glyphs: digits, a locant's letters, primes a
     expect(Math.fround(code)).toBe(code);
   });
 
-  it("gives a molecule's atom-map numbers its texts in every frame, by number; the order's numbers none", () => {
-    const m = { atoms: [{ el: "C", x: 0, y: 0, z: 0, map: 9 }, { el: "C", x: 1, y: 0, z: 0, map: 1 }], mapFrames: [[1, 9]], mapTexts: [[9, { base: "4a" }]] as [number, { base: string }][] };
-    expect([...atomGlyphsOf(m, "map")]).toEqual([glyphCode(9, { base: "4a" }), glyphCode(1)]);
-    expect([...atomGlyphsOf(m, "map", 1)]).toEqual([glyphCode(1), glyphCode(9, { base: "4a" })]);
-    expect([...atomGlyphsOf(m, "order")]).toEqual([glyphCode(1), glyphCode(2)]);
+  it("gives a molecule's map numbers as plain numbers in every frame, its locants as written, and each kind only its own", () => {
+    const m = { atoms: [{ el: "C", x: 0, y: 0, z: 0, map: 9 }, { el: "C", x: 1, y: 0, z: 0, map: 1 }, { el: "O", x: 2, y: 0, z: 0 }], mapFrames: [[1, 9, 0]], locants: [[0, { base: "4a" }], [1, { base: "1" }]] as [number, { base: string }][] };
+    expect([...atomGlyphsOf(m, "map")]).toEqual([glyphCode(9), glyphCode(1), 0]);
+    expect([...atomGlyphsOf(m, "map", 1)]).toEqual([glyphCode(1), glyphCode(9), 0]);
+    expect([...atomGlyphsOf(m, "order")]).toEqual([glyphCode(1), glyphCode(2), glyphCode(3)]);
+    // (locants: 4a as two cells; the O, of no parent, none - never its map number or its place)
+    expect([...atomGlyphsOf(m, "locant")]).toEqual([glyphCode(9, { base: "4a" }), glyphCode(1, { base: "1" }), 0]);
+    expect(glyphsWidth(atomGlyphsOf(m, "locant")[0])).toBe(2);
   });
 });
 

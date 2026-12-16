@@ -2,7 +2,7 @@
  * An atom's name in what the page says of configuration - a note's "C2: S, now R" (configuration/changes `changeWords`): its element and
  * its number in its own molecule, never its place among all the page's atoms (docs/EDITOR-2D.md, *When an edit changes a configuration*).
  * The number, the first of these that the molecule has:
- * - the number the page shows by the atom, where a reaction's atom map shows one (`Atom.map`, its text where not a plain number: 4a);
+ * - its number in a reaction's atom map, where a shown map gives it one (`Atom.map`);
  * - IUPAC's numbering of the molecule (lib/chem/perception/locants, level 2: its parent's locants, the principal characteristic group
  *   leading, then the rest in its order - as *Renumber atoms* numbers it, chem/atomMap), where the molecule is not over the numbering's
  *   budget (`NUMBERING_ATOMS_BUDGET` heavy atoms) and the rules read it;
@@ -21,9 +21,8 @@ function partOf(model: Model, ids: ReadonlySet<number>): Model {
   return { atoms: model.atoms.filter((a) => ids.has(a.id)), bonds: model.bonds.filter((b) => ids.has(b.a) && ids.has(b.b)) };
 }
 
-/** The number a reaction's map shows by an atom, as the page writes it: its text where it has one (4a; 3a with a superscript 1 as 3a1). */
+/** The number a reaction's map gives an atom (`Atom.map`): a plain number. */
 function mapShown(a: Atom): string | null {
-  if (a.mapText) return `${a.mapText.base}${a.mapText.sup ?? ""}`;
   return a.map ? String(a.map) : null;
 }
 

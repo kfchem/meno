@@ -5242,7 +5242,7 @@ export function segmentMeetsBox(p: Vec2, q: Vec2, b: Box2): boolean {
 
 /**
  * What is said about an atom, set small in the most open space beside it:
- * its atom-atom mapping number, its configuration inverted or retained, the
+ * its atom number shown (`numberText`: of whatever kind), its configuration inverted or retained, the
  * change on it exact, its enhanced stereo group where that is labelled at
  * its centre (IUPAC GR-11.1: close to the atom, about half a capital's
  * height clear of it, smaller than its label).
@@ -5362,10 +5362,10 @@ function atomNotes(
   const labelOf = new Map<number, TextItem>();
   for (const t of labels) if (t.atom != null && !t.beside && !labelOf.has(t.atom)) labelOf.set(t.atom, t);
   atoms.forEach((a, i) => {
-    // (a mapping number shown as its IUPAC locant, where it has one: 4a, 1' - a superscript after it, smaller and higher, where it has one)
-    const supOf = a.map ? a.mapText?.sup : undefined;
+    // (its atom number, of whatever kind its structure shows - a locant with a superscript after it, smaller and higher, where it has one)
+    const supOf = a.numberText?.sup;
     const parts = [
-      a.map ? (a.mapText?.base ?? String(a.map)) : "",
+      a.numberText?.base ?? "",
       a.invRet === "invert" ? "inv" : a.invRet === "retain" ? "ret" : "",
       a.exactChange ? "exact" : "",
       groupsAt.has(i) && a.stereoGroup ? groupText(a.stereoGroup) : "",

@@ -223,7 +223,7 @@ export function piSystems(part: Model, drawing: ReturnType<typeof drawingOf>): M
 }
 
 /** What of an atom's chemistry the core's test of a plain hydrogen reads (perception/fold `FoldedAtom`): any more keeps an H an atom. */
-const READ_BY_THE_CORE: ReadonlySet<string> = new Set(["charge", "isotope", "radical", "map", "mapText"]);
+const READ_BY_THE_CORE: ReadonlySet<string> = new Set(["charge", "isotope", "radical", "map"]);
 
 /**
  * Which atoms of `part` are plain hydrogens, by their places, as the core tells one (perception/fold `plainHydrogenAtoms`): an H with no
@@ -991,6 +991,7 @@ function drawnAs(m: Model, style: DrawingStyle) {
     ...(a.z != null ? { z: a.z } : {}),
     ...(a.chargeAt ? { chargeAt: a.chargeAt } : {}),
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
+    ...(a.numberText ? { numberText: a.numberText } : {}),
   }));
   const bonds = layoutBonds(m.bonds, new Map(m.atoms.map((a, i) => [a.id, i])));
   // (at the style's own size on the page, as a picture of it is made)

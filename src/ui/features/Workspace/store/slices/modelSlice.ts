@@ -458,11 +458,11 @@ export const createModelSlice = (
     });
   },
 
-  setAtomNumbers: (of: Parameters<typeof ops.setAtomNumbers>[1], show: boolean) => {
-    doc.edit(show ? "show atom numbers" : "hide atom numbers", (d) => ops.setAtomNumbers(d, of, show));
+  setAtomNumbers: (of: Parameters<typeof ops.setAtomNumbers>[1], show: boolean, drawn: readonly number[] = []) => {
+    doc.edit(show ? "show atom numbers" : "hide atom numbers", (d) => ops.setAtomNumbers(d, of, show, drawn));
   },
-  setAtomNumberKind: (molecules: readonly number[], kind: Parameters<typeof ops.setAtomNumberKind>[2]) => {
-    doc.edit("change atom numbering", (d) => ops.setAtomNumberKind(d, molecules, kind));
+  setAtomNumberKind: (molecules: readonly number[], kind: Parameters<typeof ops.setAtomNumberKind>[2], drawn: readonly number[] = []) => {
+    doc.edit("change atom numbering", (d) => ops.setAtomNumberKind(d, molecules, kind, drawn));
   },
 
   setAtomMap: (arrowId: number, map: ArrowAtomMap | null) => {

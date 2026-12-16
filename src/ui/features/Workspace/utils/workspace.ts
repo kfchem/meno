@@ -12,6 +12,7 @@
  */
 import type { Conversation } from "../conversation/types";
 import { tieRenumbered } from "./tiedCaptions";
+import { numberTextOff } from "./atomNumbers";
 import { readConversations, savedSaid } from "../conversation/saved";
 import { carriedDrawing, hiddenInStacks } from "./stacks";
 import { acceptStyleChoice } from "../../../../lib/chem/styleFields";
@@ -183,7 +184,8 @@ export function workspaceText(given: Saved, kept: ReadonlySet<string> = new Set(
       version: WORKSPACE_VERSION,
       // (the page's counter of ids: an id it has given - to what was taken away since, too - is not given again once it is opened)
       ...(state.nextId ? { nextId: state.nextId } : {}),
-      atoms: drawing.atoms,
+      // (each atom's number as shown, not: it is written again from the kind it shows - utils/drawnNumbers)
+      atoms: drawing.atoms.map(numberTextOff),
       bonds: drawing.bonds,
       ...(state.relations?.length ? { relations: state.relations } : {}),
       // (the fills of rings still drawn)
