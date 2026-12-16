@@ -124,7 +124,9 @@ specification writes it, except at these places, each by one rule:
 15. An H written inside the bracket of an `@SP`, `@TB` or `@OH` centre,
     `[Pt@SP1H]`, is refused, asking for it as an atom, `[H]`, so that its
     place among the neighbours is written. The specification counts a
-    bracket's H as the first neighbour at any centre.
+    bracket's H as the first neighbour at a tetrahedral centre, and says
+    nothing of one at the other centres; refusing it there is Meno's
+    choice.
 16. `@TH1` and `@TH2` on an allene's middle atom, and `@AL1` and `@AL2` on
     any other atom, are refused: each class is read only where it is one.
     The specification does not say.
@@ -133,6 +135,14 @@ specification writes it, except at these places, each by one rule:
 18. All 118 elements are read in brackets, `[Nh]`, `[Mc]`, `[Ts]` and
     `[Og]` among them, which the specification's list of symbols does not
     have.
+19. A ring of lowercase atoms that can be read only with an atom in
+    brackets a bond short - a radical as written, `c1cc[n+]cc1`,
+    `c1cc[c]cc1`, `c1cc[n]c1`, `c1cc[o+]c1` - is refused, saying which
+    atom: a radical is written with the ring's single and double bonds,
+    which say where it is, and an H meant is written in the brackets. An
+    atom bound to a metal, and one with an atom class, which marks a
+    ligand's atom that binds a metal, are not refused so. The
+    specification reads the radical as written.
 
 Everything else follows the specification.
 

@@ -521,7 +521,8 @@ describe("a group's double bond, cis or trans", () => {
     for (const r of [...REAGENTS, ...LIGANDS]) {
       if (!r.smiles) continue;
       const s = abbreviationStructure(r.label);
-      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles.replace(/\[(\w+):\d+\]/g, "[$1]")));
+      // (read with its atom classes, which mark the atoms that bind a metal: a cyclometalating [c:1] is a bond short for its metal)
+      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles));
     }
   });
 });

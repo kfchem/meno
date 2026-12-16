@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pairsMarked, readSmiles } from "./smiles";
+import { pairsMarked, readSmiles, type SmilesError } from "./smiles";
 import { aromaticRefusal, kekuleOrders } from "./kekulize";
 import { smilesInput } from "../layout/smilesInput";
 import { identityText } from "./identity";
@@ -417,7 +417,7 @@ describe("where the reading follows the specification that it once refused or re
       }
       return "read";
     };
-    for (const smiles of ["c1cc[o+]c1", "C[n+]1cccc1", "c1cc[n]c1", "c1cc[c-]c1"]) expect(said(smiles), smiles).toBe(said("c1ccnc1"));
+    for (const smiles of ["C[n+]1cccc1", "c1cc[nH+]c1", "c1cc[bH-]c1"]) expect(said(smiles), smiles).toBe(said("c1ccnc1"));
     // (the cation written last, where a first pass through the carbons alone pairs them all: refused as well)
     for (const smiles of ["c1ccc[n+]1C", "c1ccccc[o+]1"]) expect(said(smiles), smiles).not.toBe("read");
     // (an H stated that leaves no room - a borole's [bH], an [oH+] - takes no double bond, and the ring is read; an [n] bound to a metal,
@@ -425,5 +425,49 @@ describe("where the reading follows the specification that it once refused or re
     for (const smiles of ["c1cc[bH]c1", "c1cc[oH+]c1", "[K][n]1cccc1", "[Zn]([n]1cccc1)[n]1cccc1"]) expect(said(smiles), smiles).toBe("read");
     // (each the same ring with what it needs: read)
     for (const smiles of ["c1cc[o+]cc1", "C[n+]1ccccc1", "c1cc[nH]c1", "c1cc[cH-]c1", "c1cc[nH+]cc1", "[O-][n+]1ccccc1"]) expect(said(smiles), smiles).toBe("read");
+  });
+});
+
+describe("a ring of lowercase atoms with bonds written in it, a boron anion, an atom of four neighbours, and a radical as written", () => {
+  const refused = (smiles: string) => {
+    try {
+      readSmiles(smiles);
+    } catch (e) {
+      return e as SmilesError;
+    }
+    return null;
+  };
+  it("keeps a bond written in a ring of lowercase atoms as written, and refuses the ring where an atom of it is then left without its double bond", () => {
+    const left = ["c1c=ccc=c1", "c1=ccc=cc1", "c1c=cnc=c1", "n1c=ccc=c1", "c1c=c[nH]c=c1", "c1c=cn(C)c=c1", "c1c=coc=c1", "o1c=ccc=c1"];
+    left.push("c1c=cc=c1", "c1=cc=cc1", "c1=ccc=c1", "c1c=cc(=O)[nH]1", "c1c-ccc-c1", "c1-ccc-cc1", "c1c-cnc-c1", "c1c=c*c=c1");
+    for (const smiles of left) expect(refused(smiles)?.code, smiles).toBe("ring-cannot-alternate");
+    // (the whole ring named, through the bonds written in it)
+    expect(refused("c1c=ccc=c1")?.message).toContain("its aromatic ring of 6 atoms (1, 2, 3, 4, 5 and 6)");
+    // (where every atom still has its double bond, read: the bonds written are the form's)
+    for (const smiles of ["c1cc-ccc1", "c1cc=ccc1", "c1c-cc-cc1", "c1c=cc=cc1", "c=1c=cc=cc=1", "O=c1c=cc(=O)c=c1", "c1cc(=O)[nH]cc1"]) expect(refused(smiles), smiles).toBeNull();
+    expect(readSmiles("c1c=cc=cc1").hydrogens).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+  it("reads a boron anion of an aromatic ring with carbon's valence", () => {
+    for (const smiles of ["[bH-]1ccccc1", "C[b-]1ccccc1", "[Li+].[bH-]1ccccc1"]) expect(readSmiles(smiles).orders.filter((o) => o === 2), smiles).toHaveLength(3);
+    expect(refused("c1cc[bH-]c1")?.code).toBe("ring-cannot-alternate");
+  });
+  it("reads an atom whose ring bonds are written single where the ring alternates as written, and says an all-single ring cannot", () => {
+    for (const smiles of ["c1cc-n(C)-c1", "c1cc-o-c1", "c1cc-[nH]-c1"]) expect(readSmiles(smiles).orders.filter((o) => o === 2), smiles).toHaveLength(2);
+    expect(refused("c1-c-c-c-c-c-1")?.message).toMatch(/^its aromatic ring of 6 atoms .* cannot have alternating double bonds/);
+    expect(refused("Cc")?.code).toBe("aromatic-no-ring");
+    expect(refused("C1cCCCC1")?.code).toBe("aromatic-no-ring");
+  });
+  it("refuses an atom written aromatic with four neighbours counting its H, each alike", () => {
+    for (const [smiles, written] of [["c1cc[cH2]c1", "[cH2]"], ["c1cc[n+](C)(C)c1", "[n+]"], ["c1cc[nH2+]c1", "[nH2+]"]])
+      expect(refused(smiles), smiles).toMatchObject({ code: "ring-cannot-alternate", at: 4, message: `its 4th atom, ${written}, is written aromatic, in lowercase, but has 4 neighbours counting its H, and an atom of an aromatic ring has at most 3: write its ring in uppercase, with its single and double bonds` });
+  });
+  it("refuses a ring that is read only with an atom in brackets a bond short - a radical as written - alike in five and six rings, saying where", () => {
+    expect(refused("c1cc[n+]cc1")).toMatchObject({ code: "ring-cannot-alternate", at: 4, message: "its 4th atom, [n+], is left a bond short in its aromatic ring, a radical as written: to mean a radical, write the ring with its single and double bonds, which say where it is; if an H was meant, write it, [nH+]" });
+    for (const [smiles, at, withH] of [["c1cc[n]c1", 4, "[nH]"], ["c1cc[c]cc1", 4, "[cH]"], ["c1cc[o+]c1", 4, "[oH+]"], ["c1c[c-]cc1", 3, "[cH-]"]] as const)
+      expect(refused(smiles), smiles).toMatchObject({ at, message: expect.stringMatching(new RegExp(`a radical as written: .* write it, ${withH.replace(/[[\]+-]/g, "\\$&")}$`)) });
+    // (with the H: read; an atom bound to a metal, or a ligand's binding atom marked by its class, is a bond short for the metal)
+    for (const smiles of ["c1cc[nH+]cc1", "c1cc[cH]cc1", "c1cc[nH]c1", "[K][n]1cccc1", "[c:1]1ccccc1-c1cccc[n:2]1"]) expect(refused(smiles), smiles).toBeNull();
+    // (nor are a ring CH anion's four neighbours with the metal it binds counted against it)
+    expect(refused("[Fe][cH-]1cccc1")).toBeNull();
   });
 });

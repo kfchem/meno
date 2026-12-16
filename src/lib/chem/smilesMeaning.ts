@@ -78,9 +78,14 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   // An unwritten bond between two aromatic atoms is aromatic only where it is in a ring of them (OpenSMILES, *Aromaticity*): one that
   // joins two rings - a biaryl written c1ccccc1c1ccccc1, 2,2'-bipyridine as c1ccc(nc1)c1ccccn1, or that bipyridine chelating a metal, its
   // two rings in a ring through the metal - is single, and each ring is its own system
-  const bridges = g.unwritten.size ? aromaticBridges(atoms, bonds) : new Set<number>();
+  const bridges = aromaticBridges(atoms, bonds);
+  // (the bonds of rings of lowercase atoms - aromatic ones, and single and double bonds written between two such atoms - and their atoms)
+  const ringBond = bonds.map((b, k) => lowercaseEdge(atoms, b) && !bridges.has(k));
+  const inRing = new Set(bonds.flatMap((b, k) => (ringBond[k] ? [b.a1, b.a2] : [])));
   for (const k of g.unwritten) if (bridges.has(k)) bonds[k] = { ...bonds[k], order: 1 };
-  faults.push(...noRing(text, g));
+  faults.push(...noRing(text, g, inRing));
+  const sp3 = aromaticRead === "refuse" ? fourAtAromatic(atoms, bonds, g) : [];
+  faults.push(...sp3);
   const carbonyls = carbonylLigands(atoms, bonds);
   if (bonds.some((b) => b.coordination)) lentRead(atoms, bonds);
   fiveBondNitrogen(atoms, bonds);
@@ -91,12 +96,14 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
     return { at: from, length: to - from };
   };
   let orders = bonds.map((b) => b.order);
-  if (bonds.some((b) => b.order === 4)) {
+  if (!sp3.length && (bonds.some((b) => b.order === 4) || (aromaticRead === "refuse" && inRing.size))) {
     // (one kekulization for both the refusal and the orders, system by system where they are refused: the reader keeps its aromatic
     //  bonds, and asks only whether they can be given single and double bonds as written, and each atom's H)
-    const k = aromaticRead === "refuse" ? kekulizedBySystem(atoms, bonds) : kekulized(atoms, bonds);
-    const ring = aromaticRead === "refuse" ? systemLeft(bonds, k.left) : null;
-    if (ring) faults.push(new SmilesError("ring-cannot-alternate", typedRingRefused(ring, chargedWithH(atoms, bonds)), place(ring), ring[0]));
+    const k = aromaticRead === "refuse" ? kekulizedBySystem(atoms, bonds, inRing) : kekulized(atoms, bonds);
+    const ring = aromaticRead === "refuse" ? systemLeft(bonds, k.left, (b) => ringBond[b]) : null;
+    const radical = aromaticRead === "refuse" ? radicalAsWritten(atoms, bonds, k.orders, ring, inRing) : null;
+    if (radical != null) faults.push(new SmilesError("ring-cannot-alternate", radicalSaid(radical, g.written[radical]), g.atomPlaces[radical], radical));
+    else if (ring) faults.push(new SmilesError("ring-cannot-alternate", typedRingRefused(ring, chargedWithH(atoms, bonds)), place(ring), ring[0]));
     const outside = aromaticRead === "refuse" && "outside" in k && k.outside ? outsideRingRefused(atoms, bonds) : null;
     if (outside) faults.push(new SmilesError("aromatic-no-ring", outsideRingSaid(outside), place(outside), outside[0]));
     orders = k.orders;
@@ -126,8 +133,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
  * one of a ring). Where it is one letter after a capital that make an element together - Co, Cs, Sn, Pb, read as C and o - that
  * element, which is written in brackets.
  */
-function noRing(text: string, g: Graph): SmilesError[] {
-  const ringed = new Set(g.bonds.flatMap((b) => (b.order === 4 ? [b.a1, b.a2] : [])));
+function noRing(text: string, g: Graph, ringed: ReadonlySet<number>): SmilesError[] {
   return g.atoms.flatMap((a, i) => {
     if (!a.aromatic || ringed.has(i)) return [];
     const at = g.atomPlaces[i];
@@ -140,17 +146,80 @@ function noRing(text: string, g: Graph): SmilesError[] {
 }
 
 /**
+ * A bond of a ring of lowercase atoms, if it is in a ring: an aromatic one (order 4), or a single or a double bond written between two
+ * atoms written aromatic or `*` - c1cc-ccc1, c1=cc=cc=c1, c1cc-o-c1 - a ring bond all the same, as the specification's fluorene and
+ * biphenylene write theirs.
+ */
+function lowercaseEdge(atoms: readonly SmilesAtom[], b: SmilesBond): boolean {
+  const ringAtom = (i: number) => !!atoms[i].aromatic || atoms[i].el === "*";
+  return b.order === 4 || ((b.order === 1 || b.order === 2) && !b.coordination && ringAtom(b.a1) && ringAtom(b.a2));
+}
+
+/**
+ * An atom written aromatic, in lowercase, with four neighbours counting its own H - c1cc[cH2]c1, c1cc[n+](C)(C)c1, c1cc[nH2+]c1 - which
+ * no atom of an aromatic ring has (the specification: a lowercase atom is one in the sp2 configuration), each refused alike. A bond to a
+ * metal is not counted.
+ */
+function fourAtAromatic(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond[], g: Graph): SmilesError[] {
+  const neighbours = atoms.map(() => 0);
+  for (const b of bonds) {
+    if (b.coordination || isMetal(atoms[b.a1].el) || isMetal(atoms[b.a2].el)) continue;
+    neighbours[b.a1]++;
+    neighbours[b.a2]++;
+  }
+  return atoms.flatMap((a, i) =>
+    a.aromatic && a.hs != null && neighbours[i] + a.hs >= 4
+      ? [new SmilesError("ring-cannot-alternate", `${atomSaid(i, g.written[i])}, is written aromatic, in lowercase, but has ${neighbours[i] + a.hs} neighbours counting its H, and an atom of an aromatic ring has at most 3: write its ring in uppercase, with its single and double bonds`, g.atomPlaces[i], i)]
+      : [],
+  );
+}
+
+/**
+ * The first atom in brackets of a ring of lowercase atoms that is left a bond short as written - a radical: c1cc[n+]cc1's N+ of three
+ * bonds, c1cc[c]cc1's C; or, where the ring cannot alternate (`ring`), one that alternates it once it carries the H its brackets leave out
+ * (c1cc[n]c1, c1cc[o+]c1). Never an atom bound to a metal, nor a `*`, nor one with an atom class, which marks a ligand's atom that binds
+ * a metal (./ligands: [c:1], a cyclometalating C, is a bond short for the metal it binds). (A question for the maintainer, built as
+ * recommended and kept here alone: read each as the radical written, or refuse them alike; refused.)
+ */
+function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond[], orders: readonly number[], ring: readonly number[] | null, inRing: ReadonlySet<number>): number | null {
+  const sum = atoms.map(() => 0);
+  const neighbours = atoms.map(() => 0);
+  const toMetal = new Set<number>();
+  bonds.forEach((b, k) => {
+    for (const [p, q] of [[b.a1, b.a2], [b.a2, b.a1]]) {
+      sum[p] += orders[k];
+      neighbours[p]++;
+      if (b.coordination || isMetal(atoms[q].el)) toMetal.add(p);
+    }
+  });
+  const bracketed = (i: number) => inRing.has(i) && !!atoms[i].aromatic && atoms[i].hs != null && atoms[i].el !== "*" && atoms[i].cls == null && !toMetal.has(i);
+  if (!ring) {
+    for (const i of inRing) if (bracketed(i) && implicitHydrogens(atoms[i].el, sum[i] + atoms[i].hs!, atoms[i].charge ?? 0) > 0) return i;
+    return null;
+  }
+  for (const i of ring) {
+    if (!bracketed(i) || neighbours[i] + atoms[i].hs! + 1 > 3) continue;
+    const withH = atoms.map((a, j) => (j === i ? { ...a, hs: a.hs! + 1 } : a));
+    if (!kekulizedBySystem(withH, bonds, inRing).left.some((j) => ring.includes(j))) return i;
+  }
+  return null;
+}
+
+/** What `radicalAsWritten` says of its atom, and the H its brackets would carry if one was meant. */
+export function radicalSaid(i: number, written: string): string {
+  const withH = written.replace(/^(\[\d*[a-z]+)/, "$1H");
+  return `${atomSaid(i, written)}, is left a bond short in its aromatic ring, a radical as written: to mean a radical, write the ring with its single and double bonds, which say where it is; if an H was meant, write it, ${withH}`;
+}
+
+/**
  * The aromatic bonds (order 4) that lie in no ring of aromatic bonds - each a bridge of the graph of aromatic bonds alone - found in one
  * walk over it, as long as the molecule is large (Tarjan's bridges: a bond is one where no path back reaches above it).
  */
 function aromaticBridges(atomsOf: readonly SmilesAtom[], bonds: readonly SmilesBond[]): Set<number> {
   const atoms = atomsOf.length;
   const near: { to: number; bond: number }[][] = Array.from({ length: atoms }, () => []);
-  // (its ring may be closed by a single or a double bond written between two of its atoms - c1cc-ccc1, c1=cc=cc=c1 - which is a ring
-  //  bond of it all the same, as the specification's fluorene and biphenylene write theirs)
-  const ringAtom = (i: number) => !!atomsOf[i].aromatic || atomsOf[i].el === "*";
   bonds.forEach((b, k) => {
-    if (b.order !== 4 && !((b.order === 1 || b.order === 2) && !b.coordination && ringAtom(b.a1) && ringAtom(b.a2))) return;
+    if (!lowercaseEdge(atomsOf, b)) return;
     near[b.a1].push({ to: b.a2, bond: k });
     near[b.a2].push({ to: b.a1, bond: k });
   });
