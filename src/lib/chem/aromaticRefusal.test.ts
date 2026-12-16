@@ -61,8 +61,10 @@ describe("an aromatic SMILES that cannot be given single and double bonds as wri
     }
   });
 
-  it("reads a ring of arsenic, silicon or boron as written, as nitrogen's and carbon's are - arsabenzene, a silabenzene, borabenzene", () => {
-    for (const smiles of ["c1cc[as]cc1", "c1cc[siH]cc1", "c1ccbcc1"]) expect(refused(smiles), smiles).toBeNull();
+  it("reads a ring of arsenic or boron as written, as nitrogen's and carbon's are - arsabenzene, borabenzene; a silabenzene with its double bonds", () => {
+    for (const smiles of ["c1cc[as]cc1", "c1ccbcc1", "C1=CC=[SiH]C=C1"]) expect(refused(smiles), smiles).toBeNull();
+    // (si is not among the specification's aromatic symbols: refused, with the form to write)
+    expect(() => readSmiles("c1cc[siH]cc1")).toThrow("si is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [Si] with its bonds");
   });
 
   it("is still read leniently from a file's aromatic bonds - the atoms left without their double bond said, the orders as before", () => {
@@ -131,10 +133,10 @@ describe("a biaryl written with no bond symbol between its rings", () => {
     // (written with no symbol: single)
     expect(between("c1ccccc1c1ccccc1", 5, 6)).toBe(1);
     // (a ring-closure bond between the two, its ":" on the opening digit, or before the closing one: aromatic, as written)
-    expect(between("c1ccc(cc1):2.c23ccccc3", 3, 6)).toBe(4);
-    expect(between("c1ccc(cc1)2.c:23ccccc3", 3, 6)).toBe(4);
+    expect(between("c1ccc:2(cc1).c23ccccc3", 3, 6)).toBe(4);
+    expect(between("c1ccc2(cc1).c:23ccccc3", 3, 6)).toBe(4);
     // (and with no symbol on either: single)
-    expect(between("c1ccc(cc1)2.c23ccccc3", 3, 6)).toBe(1);
+    expect(between("c1ccc2(cc1).c23ccccc3", 3, 6)).toBe(1);
     // ("=" between two rings: as written)
     expect(between("c1ccc2c(c1)C=C2", 6, 7)).toBe(2);
   });

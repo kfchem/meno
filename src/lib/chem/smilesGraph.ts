@@ -58,7 +58,10 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
   // (the atoms since the text's start or its last dot - none: a dot here separates nothing; and the mark before this one)
   let since = 0;
   let last: TextMark | null = null;
+  let lastBefore: TextMark | null = null;
   let lastDot: TextMark | null = null;
+  // (where each atom's first branch opens: C1(C)(C) offered for C(C)(C)1)
+  const firstBranch = new Map<number, number>();
   const top = () => stack[stack.length - 1];
 
   for (const m of marks) {
@@ -101,6 +104,13 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
           const where = lastDot && !since ? " after the ." : top() && !top().atoms ? " inside the ( before it" : "";
           throw new SmilesError("ring-first", `the ${m.label} at ${character(m.at)} comes before any atom${where}`, m);
         }
+        // (an atom's ring digits come before its branches, *Formal Grammar*: `branched_atom ::= atom ringbond* branch*` - C1(C), never
+        //  C(C)1, whose digit, after the ")", would close at the atom before the branch)
+        if (last?.kind === ")" || (last?.kind === "bond" && lastBefore?.kind === ")")) {
+          const branchAt = firstBranch.get(prev)!;
+          const fixed = `${text.slice(0, branchAt)}${text.slice(pending?.at ?? m.at, m.at + m.length)}${text.slice(branchAt, pending?.at ?? m.at)}${text.slice(m.at + m.length)}`.trim();
+          throw new SmilesError("ring-after-branch", `the ${m.label} at ${character(m.at)} comes after a branch; an atom's ring digits are written before its branches: ${fixed}`, m, prev);
+        }
         const open = rings.get(m.number);
         if (!open) {
           g.around[prev].push(-2);
@@ -116,6 +126,10 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
           throw new SmilesError("ring-twice", had == null ? `ring ${m.number} joins two atoms that are bonded already` : `rings ${had} and ${m.number} join the same two atoms twice`, place);
         if (pending && open.bond && pending.symbol !== open.bond.symbol)
           throw new SmilesError("ring-bonds-differ", `ring ${m.number} is opened with ${open.bond.symbol} and closed with ${pending.symbol}`, place);
+        // (a / or \ at both ends of one ring bond: each is read from the atom it follows, so the same mark at both ends points the bond
+        //  two ways - C/1CCCC/1 - and is a conflict, as two marks at one end of a double bond that put its groups on one side are)
+        if (pending && open.bond && (pending.symbol === "/" || pending.symbol === "\\"))
+          throw new SmilesError("directions-conflict", `ring ${m.number} has a ${pending.symbol} at both ends, which point it opposite ways: write it at one end only`, place, prev);
         const both = !!(g.atoms[open.atom].aromatic && g.atoms[prev].aromatic);
         const sym = pending ?? open.bond;
         if (!sym && both) g.unwritten.add(g.bonds.length);
@@ -149,6 +163,7 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
           const where = lastDot && !since ? " after the ." : top() && !top().atoms && last?.kind === "(" ? " inside the ( before it" : "";
           throw new SmilesError("branch-first", where ? `the ( at ${character(m.at)} comes before any atom${where}` : "a ( comes before any atom", m);
         }
+        if (!firstBranch.has(prev)) firstBranch.set(prev, m.at);
         stack.push({ atom: prev, at: m.at, atoms: 0 });
         since = 1;
         lastDot = null;
@@ -177,6 +192,7 @@ export function smilesGraph(text: string, marks: readonly TextMark[], fault: Smi
         break;
       }
     }
+    lastBefore = last;
     last = m;
   }
   if (fault) throw fault;

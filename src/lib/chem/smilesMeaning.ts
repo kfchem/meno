@@ -12,7 +12,8 @@ import { lonePairCentres } from "./lonePairCentres";
 import { implicitHydrogens } from "./molecule";
 import { metal } from "./perception/elements";
 import { NORMAL_VALENCES, valenceOrder } from "./perception/hydrogens";
-import { kekulized, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
+import { kekulized, kekulizedBySystem, outsideRingRefused, outsideRingSaid, systemLeft } from "./perception/kekule";
+import { symmetryClasses } from "./perception/symmetry";
 import { lentForm } from "./perception/lentBond";
 import { overBonded } from "./perception/overBonded";
 import { runsOf } from "./perception/stereo/runs";
@@ -22,11 +23,11 @@ import type { Graph } from "./smilesGraph";
 import {
   CLASS_NEIGHBOURS,
   alleneAxis,
+  handMatters,
   atomSaid,
   chelateAcross,
   configuration,
   neighboursSaid,
-  octahedralOf,
   pairsMarked,
   trigonalOf,
   type StereoMark,
@@ -79,6 +80,7 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   const bridges = g.unwritten.size ? aromaticBridges(atoms.length, bonds) : new Set<number>();
   for (const k of g.unwritten) if (bridges.has(k)) bonds[k] = { ...bonds[k], order: 1 };
   faults.push(...noRing(text, g));
+  const carbonyls = carbonylLigands(atoms, bonds);
   if (bonds.some((b) => b.coordination)) lentRead(atoms, bonds);
   fiveBondNitrogen(atoms, bonds);
   // (its aromatic bonds given single and double bonds, where they can be as written - never with an H nobody wrote)
@@ -89,11 +91,12 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
   };
   let orders = bonds.map((b) => b.order);
   if (bonds.some((b) => b.order === 4)) {
-    // (one kekulization for both the refusal and the orders: it takes the most time of any step on a large aromatic system)
-    const k = kekulized(atoms, bonds);
+    // (one kekulization for both the refusal and the orders, system by system where they are refused: the reader keeps its aromatic
+    //  bonds, and asks only whether they can be given single and double bonds as written, and each atom's H)
+    const k = aromaticRead === "refuse" ? kekulizedBySystem(atoms, bonds) : kekulized(atoms, bonds);
     const ring = aromaticRead === "refuse" ? systemLeft(bonds, k.left) : null;
     if (ring) faults.push(new SmilesError("ring-cannot-alternate", typedRingRefused(ring, chargedWithH(atoms, bonds)), place(ring), ring[0]));
-    const outside = aromaticRead === "refuse" ? outsideRingRefused(atoms, bonds) : null;
+    const outside = aromaticRead === "refuse" && "outside" in k && k.outside ? outsideRingRefused(atoms, bonds) : null;
     if (outside) faults.push(new SmilesError("aromatic-no-ring", outsideRingSaid(outside), place(outside), outside[0]));
     orders = k.orders;
   }
@@ -108,10 +111,10 @@ export function smilesMeaning(text: string, g: Graph, overBondedRead: OverBonded
     if (metal.has(atoms[b.a1].el)) toMetals[b.a2] += orders[k];
   });
   const hydrogens = atoms.map((a, i) => a.hs ?? implicitHydrogens(a.el, sum[i], a.charge ?? 0, undefined, toMetals[i]));
-  const stereo = stereoRead(g);
+  const stereo = stereoRead(g, hydrogens);
   faults.push(...stereo.faults);
   // (Meno's own rule after the specification's: at one place, a mark that cannot be read is said before too many bonds - C[C@](C)(C)(C)C)
-  if (overBondedRead === "refuse") faults.push(...tooManyBonds(g, hydrogens, orders));
+  if (overBondedRead === "refuse") faults.push(...tooManyBonds(g, hydrogens, orders).filter((e) => !carbonyls.has(e.atom!)));
   // (the first fault in the text; at one place, the first found)
   if (faults.length) throw faults.reduce((p, q) => (q.at < p.at ? q : p));
   return { atoms, bonds, axes: stereo.axes, cumulated: stereo.cumulated, arrangements: stereo.arrangements, hydrogens, marks: stereo.marks, notShown: stereo.notShown };
@@ -207,6 +210,34 @@ function lentRead(atoms: SmilesAtom[], bonds: SmilesBond[]): void {
 }
 
 /**
+ * The carbonyl ligands (SO-Q6, B; and the form Meno writes one in): a C#O bonded by its C, and by nothing else, to a metal, the C and
+ * the O uncharged and with no H, the O of no other bond - written as Meno writes it, [Ni]<-[C]#O, or plainly, O#C[Ni] - read as the page
+ * holds a carbonyl on a metal: a neutral C#O whose C lends its pair to the metal, the plain bond made a lent one. Its O, of three bonds,
+ * is not refused as one with more than it takes (`tooManyBonds`): the drawing holds it so, as written, with the page's mark. Any other
+ * C#O on a metal - charged, [C-]#[O+], is read as written; one bonded to two metals, or lent by the metal, is no such ligand. In place;
+ * each such O, by index.
+ */
+export function carbonylLigands(atoms: SmilesAtom[], bonds: SmilesBond[]): Set<number> {
+  const at = atoms.map(() => [] as number[]);
+  bonds.forEach((b, k) => {
+    at[b.a1].push(k);
+    at[b.a2].push(k);
+  });
+  const other = (k: number, i: number) => (bonds[k].a1 === i ? bonds[k].a2 : bonds[k].a1);
+  const bare = (i: number, el: string) => atoms[i].el === el && !atoms[i].charge && !atoms[i].hs && !atoms[i].aromatic;
+  const oxygens = new Set<number>();
+  atoms.forEach((_, c) => {
+    if (!bare(c, "C") || at[c].length !== 2) return;
+    const triple = at[c].find((k) => bonds[k].order === 3 && bare(other(k, c), "O") && at[other(k, c)].length === 1);
+    const toMetal = at[c].find((k) => k !== triple && bonds[k].order === 1 && metal.has(atoms[other(k, c)].el) && (!bonds[k].coordination || bonds[k].a1 === c));
+    if (triple == null || toMetal == null) return;
+    bonds[toMetal] = { ...bonds[toMetal], a1: c, a2: other(toMetal, c), coordination: true };
+    oxygens.add(other(triple, c));
+  });
+  return oxygens;
+}
+
+/**
  * The five-bond nitrogens Meno reads charge-separated (SO-Q1, B): an uncharged N with no H whose bonds' orders sum to five, written as
  * many write a nitro group - a nitro N(=O)=O, a nitrate ester's, an N-oxide's N=O, a nitrone's - has one double bond to an O of no
  * other bond made single, the N +1 and the O -1: C[N+](=O)[O-]. One with a triple bond to an N of no other bond, a diazo compound's or
@@ -268,23 +299,24 @@ export function notShownSaid(mark: Pick<StereoMark, "atom" | "class">, written: 
  * trigonal bipyramid's axis and turn; and a double bond's cis or trans and an odd cumulene's, from the directional bonds at its ends -
  * two at one end that put their groups on one side refused. Each fault kept with its place.
  */
-function stereoRead(g: Graph): { axes: Axial[]; cumulated: Cumulated[]; arrangements: MarkedArrangement[]; marks: StereoMark[]; notShown: NotShown[]; faults: SmilesError[] } {
+function stereoRead(g: Graph, hydrogens: readonly number[]): { axes: Axial[]; cumulated: Cumulated[]; arrangements: MarkedArrangement[]; marks: StereoMark[]; notShown: NotShown[]; faults: SmilesError[] } {
   const { atoms, bonds, around } = g;
   const faults: SmilesError[] = [];
   const axes: Axial[] = [];
   const arrangements: MarkedArrangement[] = [];
   const marks: StereoMark[] = [];
   const notShown: NotShown[] = [];
+  let classes: number[] | undefined;
   const keepsPyramid = g.marks.size
     ? lonePairCentres(
         atoms.map((a) => ({ el: a.el, charge: a.charge, hs: a.hs ?? 0 })),
         bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })),
       )
     : () => false;
-  const orderOf = new Map(bonds.map((b) => [b.a1 < b.a2 ? `${b.a1},${b.a2}` : `${b.a2},${b.a1}`, b.order]));
-  const order = (a: number, b: number) => orderOf.get(a < b ? `${a},${b}` : `${b},${a}`) ?? 0;
-  // (its runs of cumulated double bonds: perception/stereo/runs, the reader's rule of what a run goes on through)
-  const runs = runsOf({ atoms, bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) });
+  let orderOf: Map<string, number> | undefined;
+  const order = (a: number, b: number) => (orderOf ??= new Map(bonds.map((x) => [x.a1 < x.a2 ? `${x.a1},${x.a2}` : `${x.a2},${x.a1}`, x.order]))).get(a < b ? `${a},${b}` : `${b},${a}`) ?? 0;
+  // (its runs of cumulated double bonds: perception/stereo/runs, the reader's rule of what a run goes on through - found only where a mark or a / or \ asks for them)
+  const runs = g.marks.size || g.directed.length ? runsOf({ atoms, bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) }) : null;
   for (const [at, written] of g.marks) {
     const said = { written: g.written[at], place: g.atomPlaces[at] };
     const neighbours = around[at];
@@ -292,7 +324,7 @@ function stereoRead(g: Graph): { axes: Axial[]; cumulated: Cumulated[]; arrangem
     try {
       // (the class a bare @ or @@ stands for: AL on an allene's middle atom, OH at a metal of six neighbours - the specification's own
       //  table of octahedral marks writes [Co@] so - else TH)
-      const cls = written.class ?? (runs.middle(at) ? "AL" : isMetal(atoms[at].el) && neighbours.length === 6 ? "OH" : "TH");
+      const cls = written.class ?? (runs!.middle(at) ? "AL" : isMetal(atoms[at].el) && neighbours.length === 6 ? "OH" : "TH");
       const turn = written.number === 1 ? "@" : "@@";
       const keep = (n: readonly number[]) => marks.push({ atom: at, class: cls, number: written.number, neighbours: [...n], ...said.place });
       if (cls === "TH") {
@@ -303,13 +335,19 @@ function stereoRead(g: Graph): { axes: Axial[]; cumulated: Cumulated[]; arrangem
         continue;
       }
       if (cls === "AL") {
-        if (!runs.middle(at)) throw new SmilesError("mark-count", `${atomSaid(at, said.written)}, is not the middle atom of an allene, which its mark needs`, said.place, at);
-        const { axis, four } = alleneAxis(at, turn, atoms, around, order, runs, said);
+        if (!runs!.middle(at)) throw new SmilesError("mark-count", `${atomSaid(at, said.written)}, is not the middle atom of an allene, which its mark needs`, said.place, at);
+        const { axis, four } = alleneAxis(at, turn, atoms, around, order, runs!, said);
         axes.push(axis);
         keep(four);
         continue;
       }
+      const own = atoms[at].hs ?? 0;
+      const ownH = () =>
+        new SmilesError("mark-count", own === 1 ? `${said.written} writes an H of its own, which its mark does not place: write it as an atom, [H]` : `${said.written} writes ${own} H of its own, which its mark does not place: write each as an atom, [H]`, said.place, at);
       if (cls === "TB") {
+        // (the specification places a centre's own H only for a tetrahedral mark: a trigonal bipyramid's neighbours, as a square's and an
+        //  octahedron's, are its atoms as written - an H of its own is written as one, [H])
+        if (own) throw ownH();
         if (neighbours.length !== CLASS_NEIGHBOURS.TB) throw count(CLASS_NEIGHBOURS.TB);
         trigonalOf(written.number, neighbours);
         keep(neighbours);
@@ -318,7 +356,7 @@ function stereoRead(g: Graph): { axes: Axial[]; cumulated: Cumulated[]; arrangem
       }
       // (a metal's @SP or @OH: its neighbours across, from the order they are written in - none of them its own H)
       if (!isMetal(atoms[at].el)) throw new SmilesError("mark-unknown", `${said.written} has a mark Meno reads only on a metal`, said.place, at);
-      if (neighbours.includes(-1)) throw new SmilesError("mark-count", `${said.written} writes an H of its own, which its mark does not place: write it as an atom, [H]`, said.place, at);
+      if (own) throw ownH();
       if (neighbours.length !== CLASS_NEIGHBOURS[cls]) throw count(CLASS_NEIGHBOURS[cls]);
       const pairs = pairsMarked(`${cls}${written.number}`, neighbours)!;
       // (two ends of one chelate across - joined, not through the metal, by a ring of CHELATE_RING atoms or fewer, which cannot span it)
@@ -326,10 +364,10 @@ function stereoRead(g: Graph): { axes: Axial[]; cumulated: Cumulated[]; arrangem
         throw new SmilesError("mark-count", `${said.written} puts two ends of one chelate across, which a ring of ${CHELATE_RING} atoms or fewer cannot span`, said.place, at);
       arrangements.push({ metal: at, pairs });
       keep(neighbours);
-      if (cls === "OH") {
-        octahedralOf(written.number, neighbours);
+      // (an octahedron's hand, said only where its mirror image is another arrangement: not where its groups, alike by the molecule's
+      //  symmetry and joined as its chelates join them, give it a mirror plane - cis-[Co(NH3)4Cl2] - but [Co(en)3]'s, and six unlike)
+      if (cls === "OH" && handMatters(written.number, neighbours, at, (classes ??= symmetryClasses({ atoms: atoms.map((a, i) => ({ el: a.el, charge: a.charge, hs: hydrogens[i] })), bonds: bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) })), around))
         notShown.push({ atom: at, said: notShownSaid({ atom: at, class: cls }, said.written)!, ...said.place });
-      }
     } catch (e) {
       if (!(e instanceof SmilesError)) throw e;
       faults.push(e);
@@ -361,7 +399,7 @@ function stereoRead(g: Graph): { axes: Axial[]; cumulated: Cumulated[]; arrangem
   }
   // and an odd cumulene's, likewise, at its two ends (F/C=C=C=C/F trans, F/C=C=C=C\F cis)
   const cumulated: Cumulated[] = [];
-  for (const { atoms: run, odd } of runs.all) {
+  for (const { atoms: run, odd } of runs?.all ?? []) {
     if (!odd) continue;
     const [t1, c1] = [run[0], run[1]];
     const [t2, c2] = [run[run.length - 1], run[run.length - 2]];

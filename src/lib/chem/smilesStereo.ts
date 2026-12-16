@@ -223,3 +223,44 @@ export function configuration(
   around = h < 0 ? around : [...around.filter((n) => n !== -1), ...(lonePair ? [] : [-1])];
   return { neighbours: around, volume: sign as 1 | -1 };
 }
+
+/**
+ * Whether an octahedral mark's hand says anything: whether its arrangement's mirror image is another one - no reflection of the
+ * octahedron takes each place to one whose group is alike (`classes`, the molecule's symmetry classes) and keeps the groups joined
+ * as they are (two neighbours joined other than through the metal, as a chelate's two ends are). cis-[Co(NH3)4Cl2] has a mirror
+ * plane, and its hand says nothing; [Co(en)3]'s and six unlike groups' does. Each of the octahedron's 24 reflections and
+ * rotary reflections tried: three axes, permuted, each kept or turned.
+ */
+export function handMatters(number: number, neighbours: readonly number[], metal: number, classes: readonly number[], around: readonly number[][]): boolean {
+  const oh = octahedralOf(number, neighbours);
+  if (!oh) return true;
+  const who = [oh.axis[0], oh.axis[1], ...oh.around];
+  const place: [number, number, number][] = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]];
+  // (the part of the molecule each neighbour lies in with the metal taken out: two in one part are joined)
+  const part = new Map<number, number>([[metal, -1]]);
+  for (const start of who) {
+    if (part.has(start)) continue;
+    const stack = [start];
+    part.set(start, start);
+    while (stack.length)
+      for (const y of around[stack.pop()!] ?? [])
+        if (y >= 0 && !part.has(y)) {
+          part.set(y, start);
+          stack.push(y);
+        }
+  }
+  const joined = (p: number, q: number) => part.get(who[p]) === part.get(who[q]);
+  const key = (v: readonly number[]) => v.join(",");
+  const index = new Map(place.map((v, k) => [key(v), k]));
+  const perms = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [1, 0, 2], [0, 2, 1], [2, 1, 0]];
+  for (const [n, perm] of perms.entries())
+    for (let signs = 0; signs < 8; signs++) {
+      const s = [0, 1, 2].map((d) => ((signs >> d) & 1 ? -1 : 1));
+      // (a reflection or a rotary reflection: an odd number of turns with an even permutation, or an even number with an odd one)
+      if ((n < 3 ? 1 : -1) * s[0] * s[1] * s[2] !== -1) continue;
+      const to = place.map((v) => index.get(key([0, 1, 2].map((d) => s[d] * v[perm[d]])))!);
+      const alike = to.every((t, k) => classes[who[t]] === classes[who[k]]);
+      if (alike && to.every((t, p) => to.every((u, q) => joined(p, q) === joined(t, u)))) return false;
+    }
+  return true;
+}

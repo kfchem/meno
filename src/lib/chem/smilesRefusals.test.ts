@@ -10,7 +10,7 @@ import { identityText } from "./identity";
 import { cipInput } from "./cip/testdata/cipFrom";
 import { readSmiles, SmilesError, smilesErrorSaid, type SmilesErrorCode } from "./smiles";
 import { SMILES_ERROR_CODES } from "./smilesError";
-import { fiveBondNitrogen, notShownSaid } from "./smilesMeaning";
+import { carbonylLigands, fiveBondNitrogen, notShownSaid } from "./smilesMeaning";
 
 /** One refusal: the code, the SMILES, the place - first character, zero-based, and how many - and the why. */
 type Refusal = [SmilesErrorCode, string, number, number, string];
@@ -37,7 +37,8 @@ const REFUSALS: Refusal[] = [
   ["not-element", "X", 0, 1, "X is not an element"],
   ["not-element", "C?", 1, 1, "the ? at character 2 is not part of a SMILES"],
   ["not-element", "C[q]", 2, 1, "q is not an element"],
-  ["not-element", "C[cl]", 2, 2, "cl is not an element"],
+  ["not-element", "C[cl]", 2, 2, "cl is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [Cl] with its bonds"],
+  ["not-element", "[si]1cccc1", 1, 2, "si is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [Si] with its bonds"],
   ["needs-brackets", "Na", 0, 2, "Na is written in brackets: [Na]"],
   ["needs-brackets", "CZn", 1, 2, "Zn is written in brackets: [Zn]"],
   ["needs-brackets", "CK", 1, 1, "K is written in brackets: [K]"],
@@ -62,11 +63,13 @@ const REFUSALS: Refusal[] = [
   ["ring-open", "C1CC", 1, 1, "a ring is left open: 1 is opened and not closed"],
   ["ring-open", "C1CC1C1", 6, 1, "a ring is left open: 1 is opened and not closed"],
   ["ring-first", "1CC1", 0, 1, "the 1 at character 1 comes before any atom"],
+  ["ring-after-branch", "C(C)1CC1", 4, 1, "the 1 at character 5 comes after a branch; an atom's ring digits are written before its branches: C1(C)CC1"],
   ["ring-self", "C11", 1, 2, "ring 1 opens and closes on one atom"],
   ["ring-twice", "C12CC12", 6, 1, "rings 1 and 2 join the same two atoms twice"],
   ["ring-bonds-differ", "C=1CCC-1", 6, 2, "ring 1 is opened with = and closed with -"],
   ["ring-percent", "C%1C", 1, 2, "% is followed by two digits: %12"],
   ["directions-conflict", "F/C(\\Cl)=C/F", 4, 1, "the / and \\ at its 2nd atom put two groups on the same side of the double bond"],
+  ["directions-conflict", "C/1CCCC/1", 7, 2, "ring 1 has a / at both ends, which point it opposite ways: write it at one end only"],
   ["quadruple", "C$C", 1, 1, "the $ at character 2 is a quadruple bond, which Meno does not draw"],
   ["mark-unknown", "[C@@@H]", 2, 3, "[C@@@H] has a mark SMILES does not have"],
   ["mark-unknown", "[C@TH3]", 2, 4, "[C@TH3] has a mark SMILES does not have"],
@@ -78,7 +81,12 @@ const REFUSALS: Refusal[] = [
   ["centre-count", "FC=[C@TH1]=CF", 3, 7, "[C@TH1] has 2 neighbours; its mark needs 4"],
   ["mark-count", "[As@TB1](F)(Cl)Br", 0, 8, "[As@TB1] has 3 neighbours; its mark needs 5"],
   ["mark-count", "F[C@AL1](Cl)(Br)I", 1, 7, "its 2nd atom, [C@AL1], is not the middle atom of an allene, which its mark needs"],
+  ["mark-count", "F[As@TB1H](Cl)(Br)I", 1, 9, "[As@TB1H] writes an H of its own, which its mark does not place: write it as an atom, [H]"],
+  ["mark-count", "[Pt@SP1H2](Cl)Cl", 0, 10, "[Pt@SP1H2] writes 2 H of its own, which its mark does not place: write each as an atom, [H]"],
   ["space", "CC O", 2, 1, "there is a space after character 2; a SMILES has none"],
+  ["space", "CC\tO", 2, 1, "there is a tab after character 2; a SMILES has none"],
+  ["space", "CC\nO", 2, 1, "there is a line break after character 2; a SMILES has none"],
+  ["space", "[C\tH4]", 2, 1, "there is a tab after character 2; a SMILES has none"],
   ["too-many-bonds", "CC(C)(C)(C)(C)C", 1, 1, "its 2nd atom, C, has 6 bonds, more than it can take"],
   ["too-many-bonds", "[CH5]", 0, 5, "its 1st atom, C, has 5 bonds, more than it can take"],
   ["ring-cannot-alternate", "c1cccc1", 0, 6, "its aromatic ring of 5 atoms (1, 2, 3, 4 and 5) cannot have alternating double bonds: is a charge or an H missing?"],
@@ -111,7 +119,7 @@ describe("a SMILES refused: its code, its place and its words", () => {
 
   it("has an example for every code, and no code without one", () => {
     expect([...new Set(REFUSALS.map(([code]) => code))].sort()).toEqual([...SMILES_ERROR_CODES].sort());
-    expect(SMILES_ERROR_CODES).toHaveLength(35);
+    expect(SMILES_ERROR_CODES).toHaveLength(36);
   });
 
   it("gives the first fault in the text, where there are two", () => {
@@ -210,6 +218,19 @@ describe("SO-Q3 (B): an arrangement the drawing does not show, read and said in 
     expect(r.arrangements).toHaveLength(1);
   });
 
+  it("says an octahedron's hand only where its mirror image is another arrangement", () => {
+    const said = (smiles: string) => readSmiles(smiles).notShown.length > 0;
+    // (cis- and trans-[Co(NH3)4Cl2], [CoCl6] 3-, trans-[Co(en)2Cl2]: each its own mirror image - the pairs across say it all)
+    expect(said("[Co@OH1]([NH3])([NH3])([NH3])([NH3])(Cl)Cl")).toBe(false);
+    expect(said("[Co@OH1]([NH3])(Cl)([NH3])([NH3])([NH3])Cl")).toBe(false);
+    expect(said("[Co@OH1](Cl)(Cl)(Cl)(Cl)(Cl)Cl")).toBe(false);
+    expect(said("Cl[Co@OH1]1234Cl.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4")).toBe(false);
+    // (cis-[Co(en)2Cl2], [Co(en)3], six unlike groups: two mirror images, which the drawing does not tell apart)
+    expect(said("[Co@OH1]12345Cl.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.Cl5")).toBe(true);
+    expect(said("[Co@OH1]123456.[NH2]1CC[NH2]2.[NH2]3CC[NH2]4.[NH2]5CC[NH2]6")).toBe(true);
+    expect(said("C[Co@OH1](F)(Cl)(Br)(I)S")).toBe(true);
+  });
+
   it("says nothing of a square plane's, a centre's, an allene's: the drawing shows them", () => {
     for (const smiles of ["Cl[Pt@SP1](Cl)(N)N", "F[C@](Cl)(Br)I", "OC(Cl)=[C@]=C(C)F"]) expect(readSmiles(smiles).notShown, smiles).toEqual([]);
     expect(notShownSaid({ atom: 0, class: "SP" }, "[Pt@SP1]")).toBeNull();
@@ -231,5 +252,76 @@ describe("SO-Q4 (A): text after a space - refused where a person types, ignored 
   it("reads a SMILES with spaces only before or after it", () => {
     expect(readSmiles("  CCO").atoms).toHaveLength(3);
     expect(readSmiles("CCO \n").atoms).toHaveLength(3);
+  });
+});
+
+describe("the specification's grammar, kept: ring digits before branches, a ring's / or \\ at one end, its aromatic symbols", () => {
+  it("reads an atom's ring digits before its branches, and refuses them after, offering the order to write", () => {
+    expect(readSmiles("C1(C)CC1").atoms).toHaveLength(4);
+    expect(refusal("C(C)(C)1CC1")?.message).toBe("the 1 at character 8 comes after a branch; an atom's ring digits are written before its branches: C1(C)(C)CC1");
+    expect(refusal("CC(C)=1CCCC=1")).toMatchObject({ code: "ring-after-branch", at: 6, message: "the 1 at character 7 comes after a branch; an atom's ring digits are written before its branches: CC=1(C)CCCC=1" });
+    expect(refusal("C(C)%12CC%12")?.code).toBe("ring-after-branch");
+  });
+
+  it("reads a ring's / or \\ at one end of it, and refuses one at both", () => {
+    for (const smiles of ["C/1CCCC1", "C1CCCC/1", "F/C=C/1CCCC1"]) expect(refusal(smiles), smiles).toBeNull();
+    expect(refusal("C\\1CCCC\\1")).toMatchObject({ code: "directions-conflict", message: "ring 1 has a \\ at both ends, which point it opposite ways: write it at one end only" });
+    expect(refusal("C/1CCCC\\1")?.code).toBe("ring-bonds-differ");
+  });
+
+  it("reads the specification's aromatic symbols and Meno's te, its cations as their pyrylium; no other", () => {
+    for (const smiles of ["c1cc[se+]cc1", "c1cc[te+]cc1", "c1cc[o+]cc1", "c1cc[s+]cc1"]) expect(readSmiles(smiles).hydrogens, smiles).toEqual([1, 1, 1, 0, 1, 1]);
+    expect(readSmiles("[te]1cccc1").hydrogens).toEqual([0, 1, 1, 1, 1]);
+    expect(refusal("[ge]1cccc1")?.message).toBe("ge is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [Ge] with its bonds");
+  });
+
+  it("reads any charge from -15 to +15 as written, a non-metal's too, as the specification has it: the page marks what it does not take", () => {
+    expect(readSmiles("[C+5]").atoms[0].charge).toBe(5);
+    expect(readSmiles("C[N-5]").atoms[1].charge).toBe(-5);
+  });
+});
+
+describe("SO-Q6 (B): a carbonyl on a metal - as Meno writes it, [Ni]<-[C]#O, or plainly, O#C[Ni] - read as the page's carbonyl ligand", () => {
+  /** A SMILES read, as its atoms - element, charge, H - and its bonds, each lent one by its donor. */
+  const graph = (smiles: string) => {
+    const r = readSmiles(smiles);
+    const atoms = r.atoms.map((a, i) => `${a.el}${a.charge ?? 0}H${r.hydrogens[i]}`);
+    return { atoms: [...atoms].sort(), bonds: r.bonds.map((b) => [atoms[b.a1], atoms[b.a2]].sort().join(b.coordination ? ` lent by ${atoms[b.a1]} ` : ` ${b.order} `)).sort() };
+  };
+
+  it("reads the form Meno writes, its O of three bonds not refused", () => {
+    const r = readSmiles("[Ni](<-[C]#O)(<-[C]#O)(<-[C]#O)<-[C]#O");
+    expect(r.bonds.filter((b) => b.coordination).map((b) => [r.atoms[b.a1].el, r.atoms[b.a2].el])).toEqual(Array(4).fill(["C", "Ni"]));
+    expect(r.atoms.every((a) => !a.charge)).toBe(true);
+  });
+
+  it("reads a neutral C#O on a metal by a plain bond as the same drawing", () => {
+    expect(graph("O#C[Ni](C#O)(C#O)C#O")).toEqual(graph("[Ni](<-[C]#O)(<-[C]#O)(<-[C]#O)<-[C]#O"));
+    expect(graph("O#C[Fe](C#O)(C#O)(C#O)C#O")).toEqual(graph("[Fe](<-[C]#O)(<-[C]#O)(<-[C]#O)(<-[C]#O)<-[C]#O"));
+    expect(graph("Cl[Ir](C#O)(<-[P](C)(C)C)<-[P](C)(C)C")).toEqual(graph("Cl[Ir](<-[C]#O)(<-[P](C)(C)C)<-[P](C)(C)C"));
+  });
+
+  it("reads any other C#O as written: charged, on two metals, lent by the metal, on no metal", () => {
+    expect(readSmiles("[Ni][C-]#[O+]").bonds.some((b) => b.coordination)).toBe(false);
+    expect(refusal("[Ni]C(#O)[Ni]")).toMatchObject({ code: "too-many-bonds", message: "its 3rd atom, O, has 3 bonds, more than it can take" });
+    expect(refusal("[Ni]->[C]#O")?.code).toBe("too-many-bonds");
+    expect(refusal("O#C")).toMatchObject({ code: "too-many-bonds", at: 0, message: "its 1st atom, O, has 3 bonds, more than it can take" });
+    expect(refusal("CC#O")).toMatchObject({ code: "too-many-bonds", at: 3, message: "its 3rd atom, O, has 3 bonds, more than it can take" });
+    // (on an atom that is no metal - a metalloid's Si, a P - as on a C)
+    expect(refusal("O#C[Si]")).toMatchObject({ code: "too-many-bonds", at: 0, message: "its 1st atom, O, has 3 bonds, more than it can take" });
+    expect(refusal("O#CP")?.code).toBe("too-many-bonds");
+  });
+
+  it("changes only such a C#O, in place: its plain bond to the metal made lent by the C; each such O, by index", () => {
+    const atoms = [{ el: "O" }, { el: "C" }, { el: "Ni" }, { el: "C" }, { el: "O", charge: 1 }];
+    const bonds = [
+      { a1: 0, a2: 1, order: 3 },
+      { a1: 2, a2: 1, order: 1 },
+      { a1: 2, a2: 3, order: 1 },
+      { a1: 3, a2: 4, order: 3 },
+    ];
+    expect([...carbonylLigands(atoms, bonds)]).toEqual([0]);
+    expect(bonds[1]).toEqual({ a1: 1, a2: 2, order: 1, coordination: true });
+    expect(bonds[2]).toEqual({ a1: 2, a2: 3, order: 1 });
   });
 });

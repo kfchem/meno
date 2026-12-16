@@ -29,6 +29,7 @@ export const SMILES_ERROR_CODES = [
   "dot-nothing",
   "ring-open",
   "ring-first",
+  "ring-after-branch",
   "ring-self",
   "ring-twice",
   "ring-bonds-differ",

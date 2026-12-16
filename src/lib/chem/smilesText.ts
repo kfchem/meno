@@ -35,17 +35,18 @@ export type AfterSpace = "refuse" | "ignore";
 const ORGANIC = ["Cl", "Br", "B", "C", "N", "O", "P", "S", "F", "I"];
 const AROMATIC = new Set(["b", "c", "n", "o", "p", "s"]);
 /**
- * The atoms written aromatic, in lowercase, in brackets: the specification's `b c n o p s se as` (*Atomic Symbol*), and Meno's own
- * three beyond it, each a ring Meno gives its double bonds by the rule it has for it (./perception/kekule): a silabenzene's `si` and a
- * germabenzene's `ge` as carbon, a tellurophene's `te` as a selenophene's `se`.
+ * The atoms written aromatic, in lowercase, in brackets: the specification's `b c n o p s se as` (*Atomic Symbol*), and Meno's one
+ * addition beyond it, a tellurophene's or a telluropyrylium's `te`, given its double bonds as `se` is (./perception/kekule).
  */
-const AROMATIC_IN_BRACKETS = new Set(["b", "c", "n", "o", "p", "s", "se", "as", "si", "ge", "te"]);
+const AROMATIC_IN_BRACKETS = new Set(["b", "c", "n", "o", "p", "s", "se", "as", "te"]);
 const BONDS = new Set(["-", "=", "#", ":", "/", "\\"]);
 
 const isDigit = (c: string | undefined): boolean => c != null && c >= "0" && c <= "9";
 const isUpper = (c: string | undefined): boolean => c != null && c >= "A" && c <= "Z";
 const isLower = (c: string | undefined): boolean => c != null && c >= "a" && c <= "z";
 const isSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r";
+/** A space, a tab or a line break, named as what it is: "a tab". */
+const spaceSaid = (c: string): string => (c === "\t" ? "a tab" : c === " " ? "a space" : "a line break");
 const isElement = (symbol: string): boolean => elementOf(symbol) != null;
 
 /**
@@ -64,7 +65,7 @@ export function smilesText(text: string, after: AfterSpace): { marks: TextMark[]
     if (isSpace(c)) {
       let j = i;
       while (isSpace(text[j])) j++;
-      if (j < text.length && after === "refuse") return stop(new SmilesError("space", `there is a space after ${character(i - 1)}; a SMILES has none`, { at: i, length: 1 }));
+      if (j < text.length && after === "refuse") return stop(new SmilesError("space", `there is ${spaceSaid(c)} after ${character(i - 1)}; a SMILES has none`, { at: i, length: 1 }));
       break;
     }
     if (c === "(" || c === ")" || c === ".") {
@@ -102,7 +103,7 @@ export function smilesText(text: string, after: AfterSpace): { marks: TextMark[]
       while (j < text.length && text[j] !== "]" && text[j] !== "[" && !isSpace(text[j])) j++;
       // (a space inside a bracket closed after it: the space is the fault, in typed text; else the SMILES ends there, its [ not closed)
       if (isSpace(text[j]) && after === "refuse" && text.indexOf("]", j) > 0 && !text.slice(j, text.indexOf("]", j)).includes("["))
-        return stop(new SmilesError("space", `there is a space after ${character(j - 1)}; a SMILES has none`, { at: j, length: 1 }));
+        return stop(new SmilesError("space", `there is ${spaceSaid(text[j])} after ${character(j - 1)}; a SMILES has none`, { at: j, length: 1 }));
       if (text[j] !== "]") return stop(new SmilesError("bracket-open", "a [ is not closed", { at: i, length: j - i }));
       if (j === i + 1) return stop(new SmilesError("bracket-empty", "[] names no atom", { at: i, length: 2 }));
       const read = bracketAtom(text, i, j);
@@ -191,7 +192,12 @@ function bracketAtom(text: string, open: number, close: number): TextMark | Smil
     }
   } else if (isLower(c)) {
     const run = isLower(text[k + 1]) ? text.slice(k, k + 2) : c;
-    if (!AROMATIC_IN_BRACKETS.has(run)) return new SmilesError("not-element", `${run} is not an element`, { at: k, length: run.length });
+    if (!AROMATIC_IN_BRACKETS.has(run)) {
+      // (an element written in lowercase that a SMILES does not write aromatic - [si], [ge] - is told which are)
+      const cap = run[0].toUpperCase() + run.slice(1);
+      const why = isElement(cap) ? `${run} is not written aromatic: only b, c, n, o, p, s, se, as and te are, so write [${cap}] with its bonds` : `${run} is not an element`;
+      return new SmilesError("not-element", why, { at: k, length: run.length });
+    }
     symbol = run;
   } else return new SmilesError("bracket-inside", `${whole} names no element`, place);
   const aromatic = isLower(symbol[0]);
