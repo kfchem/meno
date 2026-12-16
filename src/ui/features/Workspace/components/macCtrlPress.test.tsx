@@ -18,6 +18,7 @@ import BondsPick2D from "./BondsPick2D";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 extend(THREE as never);
 
+// (the system the press is on, whatever system the tests run on: every reading of it that a press goes through)
 const platform = vi.hoisted(() => ({ mac: true }));
 vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
   const real = await actual<typeof import("../../../../lib/doc/shortcuts")>();
@@ -26,6 +27,9 @@ vi.mock("../../../../lib/doc/shortcuts", async (actual) => {
     get IS_MAC() {
       return platform.mac;
     },
+    asksForMenu: (e: Parameters<typeof real.asksForMenu>[0], mac = platform.mac) => real.asksForMenu(e, mac),
+    addsToSelection: (e: Parameters<typeof real.addsToSelection>[0], mac = platform.mac) => real.addsToSelection(e, mac),
+    copiesOnDrag: (e: Parameters<typeof real.copiesOnDrag>[0], mac = platform.mac) => real.copiesOnDrag(e, mac),
   };
 });
 
@@ -120,8 +124,16 @@ async function page(layer: ReactElement) {
     await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x + 60, 0) }));
     await act(async () => void vi.advanceTimersByTime(DOUBLE_CLICK_MS + 400));
   };
+  /** A Ctrl-click, no move, on the thing of index `index` in its layer, at `point` on the page. */
+  const ctrlClick = async (index: number, point: { x: number; y: number }) => {
+    await act(async () => fire("pointerdown", pointer(at.x, 1)));
+    await act(async () => handlers!.onPointerDown!({ instanceId: index, point, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x, 1) }));
+    await act(async () => fire("pointerup", pointer(at.x, 0)));
+    await act(async () => handlers!.onPointerUp?.({ instanceId: index, pointerId: 1, stopPropagation: () => undefined, nativeEvent: pointer(at.x, 0) }));
+    await act(async () => void vi.advanceTimersByTime(DOUBLE_CLICK_MS + 400));
+  };
   const placed = () => st().model.atoms.map((x) => [x.x, x.y]);
-  return { doc, st, a, b, o, ctrlDrag, placed, found: handlers != null };
+  return { doc, st, a, b, o, ctrlDrag, ctrlClick, placed, found: handlers != null };
 }
 
 describe("a Ctrl-press on a Mac, on an atom or a bond: the right press's, nothing of the atom's or the bond's own", () => {
@@ -138,13 +150,18 @@ describe("a Ctrl-press on a Mac, on an atom or a bond: the right press's, nothin
       expect(w.doc.history().undoDepth).toBe(depth);
     });
 
-    it(`off a Mac, on ${on === "atom" ? "an atom" : "a bond"}: Ctrl and a drag, the main press it was - something moved or selected`, async () => {
+    it(`on a Mac, on ${on === "atom" ? "an atom" : "a bond"}: a Ctrl-click selects nothing of its own - its menu does that`, async () => {
+      const w = await page(on === "atom" ? <Atoms2D /> : <BondsPick2D />);
+      await w.ctrlClick(0, on === "atom" ? { x: 0, y: 0 } : { x: 0.75, y: 0 });
+      expect(w.st().sel.atoms.size + w.st().sel.bonds.size).toBe(0);
+    });
+
+    it(`off a Mac, on ${on === "atom" ? "an atom" : "a bond"}: Ctrl and a click, the main press it was - it is added to the selection`, async () => {
       platform.mac = false;
       const w = await page(on === "atom" ? <Atoms2D /> : <BondsPick2D />);
-      const before = w.placed();
-      await w.ctrlDrag(0, on === "atom" ? { x: 0, y: 0 } : { x: 0.75, y: 0 });
-      const changed = w.st().sel.atoms.size + w.st().sel.bonds.size > 0 || JSON.stringify(w.placed()) !== JSON.stringify(before) || w.st().model.atoms.length !== before.length;
-      expect(changed).toBe(true);
+      await w.ctrlClick(0, on === "atom" ? { x: 0, y: 0 } : { x: 0.75, y: 0 });
+      if (on === "atom") expect([...w.st().sel.atoms]).toEqual([w.a]);
+      else expect(w.st().sel.bonds.size).toBe(1);
     });
   }
 });
