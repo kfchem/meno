@@ -2234,6 +2234,14 @@ export type EditorState = {
      * by MovePreview2D so other layers - the label, for one - can follow it.
      */
     preview?: { x: number; y: number } | null;
+    /**
+     * A bond dragged by itself (docs/EDITOR-2D.md, *A bond dragged*): `atomId`
+     * is one of its atoms, previewed at `preview`, and `with` the other, laid
+     * out as far from it as it is; `from`, where the pointer took the bond (on
+     * the page); `shift` and `free`, Shift and the key that holds the guides
+     * off (`holdsGuidesOff`), held now. None for an atom dragged.
+     */
+    bond?: { id: number; with: number; from: { x: number; y: number }; shift: boolean; free: boolean } | null;
   };
   extend: {
     active: boolean;
@@ -2512,6 +2520,10 @@ export type EditorState = {
   ) => void;
   updateMovePointer: (x: number, y: number) => void;
   setMoveDragPreview: (x: number, y: number) => void;
+  /** A bond dragged by itself begins (`moveDrag.bond`): the pointer took it at `from`, on the page. Nothing is moved until it is let go. */
+  beginBondDrag: (bondId: number, from: { x: number; y: number }) => void;
+  /** Shift, and the key that holds the guides off, as held now during a bond's drag. */
+  setBondDragKeys: (shift: boolean, free: boolean) => void;
   /**
    * The file this canvas was last saved to, which Save writes to again; none
    * until it has been saved once.

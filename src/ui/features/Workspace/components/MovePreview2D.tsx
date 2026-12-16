@@ -6,11 +6,11 @@ import { useEditor } from "../store";
 import { COLORS, ALPHA } from "../../../theme/colors";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { useDrawnLayout } from "./drawnLayoutContext";
-import { computeMoveSnap, onAnotherAtom, snapAngleAbout } from "../utils/moveSnap";
+import { bondMoveSnap, computeMoveSnap, onAnotherAtom, onOneAxis, snapAngleAbout } from "../utils/moveSnap";
 import { projectionDrop } from "../projections/extend";
 import { mergeTarget } from "../utils/dropMerge";
 import { bondLengthFrom } from "../utils/magnified";
-import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle } from "../utils/angleSpring";
+import { FREE_BLEND_S, MOVE_SPRING, SNAP_SPRING, easeOutCubic, springAngle, springPoint } from "../utils/angleSpring";
 import { TAU, follow } from "../../../theme/motion";
 
 // Preview for moving an atom without mutating coordinates during drag.
@@ -20,6 +20,11 @@ import { TAU, follow } from "../../../theme/motion";
 //   exactly as the drop will be.
 // - Draws only what is not the drawing: thin highlight lines from the
 //   neighbours to the pointer, and a dot at the pointer.
+// - A bond dragged by itself (`moveDrag.bond`): the shift its two atoms go
+//   by springs to where it snaps (utils/moveSnap `bondMoveSnap`) and eases
+//   onto the pointer's way where it goes freely; published as where its first
+//   atom is, the other laid out with it. The thin lines go from its atoms'
+//   other neighbours to where the pointer holds its atoms, and between those.
 export default function MovePreview2D() {
   const { model, moveDrag } = useEditor();
   const setMoveDragPreview = useEditor((s) => s.setMoveDragPreview);
@@ -60,6 +65,11 @@ export default function MovePreview2D() {
   // out of it; `mergeOnto` is the atom, kept while it eases out.
   const mergeOnto = useRef<{ x: number; y: number } | null>(null);
   const mergeSeenRef = useRef(0);
+  // A bond dragged: the shift shown, its speed, and the way to the pointer's
+  // being eased onto - from where (`from`), since when (`t0`) - where it goes freely.
+  const bondShift = useRef({ x: 0, y: 0 });
+  const bondVel = useRef({ x: 0, y: 0 });
+  const bondFollow = useRef<{ from: { x: number; y: number }; t0: number } | null>(null);
 
   useFrame((_, dtRaw) => {
     // Preview follows the pointer while dragging (on-demand rendering).
@@ -102,6 +112,12 @@ export default function MovePreview2D() {
     const ptr = moveDrag.pointer;
     if (!moving || !ptr) {
       mThin.instanceMatrix.needsUpdate = true;
+      return;
+    }
+    if (moveDrag.bond) {
+      drawBond(moveDrag.bond, moving, ptr, dtRaw);
+      lastActiveRef.current = true;
+      lastAtomIdRef.current = moving.id;
       return;
     }
 
@@ -300,6 +316,75 @@ export default function MovePreview2D() {
     lastActiveRef.current = true;
     lastAtomIdRef.current = moving.id;
   });
+
+  /** A frame of a bond dragged by itself (`moveDrag.bond`): its shift sprung or eased toward where it goes, published, and its thin lines. */
+  function drawBond(
+    drag: NonNullable<typeof moveDrag.bond>,
+    first: { id: number; x: number; y: number },
+    ptr: { x: number; y: number },
+    dtRaw: number,
+  ) {
+    const mThin = thinInst.current;
+    const other = model.atoms.find((x) => x.id === drag.with);
+    if (!other) return;
+    const way = { x: ptr.x - drag.from.x, y: ptr.y - drag.from.y };
+    const free = moveDrag.mode === "free" || drag.free;
+    const goal = bondMoveSnap(model, drag.id, way, { free, shift: drag.shift });
+    if (!lastActiveRef.current || lastAtomIdRef.current !== first.id) {
+      bondShift.current = { x: 0, y: 0 };
+      bondVel.current = { x: 0, y: 0 };
+      bondFollow.current = null;
+    }
+    const dt = Math.min(Math.max(dtRaw || 0.016, 0.001), 0.05);
+    if (goal.follows) {
+      // (going freely: eased from where it was shown onto the pointer's way, then with it - as an atom freed)
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (!bondFollow.current) bondFollow.current = { from: { ...bondShift.current }, t0: now };
+      const e = easeOutCubic(Math.min(1, (now - bondFollow.current.t0) / FREE_DUR_MS));
+      const f = bondFollow.current.from;
+      bondShift.current = { x: f.x + (goal.shift.x - f.x) * e, y: f.y + (goal.shift.y - f.y) * e };
+      bondVel.current = { x: 0, y: 0 };
+    } else {
+      // (to a place of the drawing's: sprung there from where it is shown, as an atom)
+      bondFollow.current = null;
+      const sprung = springPoint(bondShift.current, bondVel.current, goal.shift, dt, MOVE_SPRING);
+      bondShift.current = sprung.at;
+      bondVel.current = sprung.velocity;
+    }
+    const s = bondShift.current;
+    if (Number.isFinite(s.x) && Number.isFinite(s.y)) setMoveDragPreview(first.x + s.x, first.y + s.y);
+    // the thin lines: from each atom's other neighbours to where the pointer holds it, and between the two
+    const held = onOneAxis(way, drag.shift);
+    const ends = [
+      { atom: first, far: other.id, at: { x: first.x + held.x, y: first.y + held.y } },
+      { atom: other, far: first.id, at: { x: other.x + held.x, y: other.y + held.y } },
+    ];
+    const lines: [{ x: number; y: number }, { x: number; y: number }][] = [[ends[0].at, ends[1].at]];
+    for (const end of ends) {
+      for (const b of model.bonds) {
+        const nb = b.a === end.atom.id && b.b !== end.far ? b.b : b.b === end.atom.id && b.a !== end.far ? b.a : null;
+        const n = nb != null ? model.atoms.find((x) => x.id === nb) : undefined;
+        if (n) lines.push([n, end.at]);
+      }
+    }
+    const zoom = (camera as any)?.zoom || 1;
+    const thinLn = thinLine(lineWidthWorld, devicePx(zoom, gl.getPixelRatio()));
+    const matThin = mThin.material as THREE.MeshBasicMaterial | undefined;
+    thinOpacityRef.current = Math.max(0.18, Math.min(ALPHA.highlight, ALPHA.highlight / Math.sqrt(lines.length))) * thinLn.ink;
+    if (matThin) matThin.opacity = thinOpacityRef.current * seenRef.current;
+    let count = 0;
+    for (const [p, q] of lines) {
+      if (count >= countCap) break;
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      tmpQ.current.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.atan2(dy, dx));
+      tmpM.current.compose(new THREE.Vector3(p.x + dx * 0.5, p.y + dy * 0.5, -0.04), tmpQ.current, new THREE.Vector3(Math.max(1e-6, Math.hypot(dx, dy)), thinLn.width, 1));
+      mThin.setMatrixAt(count++, tmpM.current);
+    }
+    mThin.count = count;
+    mThin.visible = count > 0;
+    mThin.instanceMatrix.needsUpdate = true;
+  }
 
   return (
     <group>
