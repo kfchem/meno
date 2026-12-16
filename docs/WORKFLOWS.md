@@ -341,12 +341,16 @@ pointer does; put back by an undo, they glide back.
   that grows; what is drawn in its empty room is a chemist's set's
   member, as what is drawn in any of its frames is. A step's result set is sized the same way, its
   step's other exits kept under it; a set holding a table, a number, a
-  chart, or what was not read is not sized by hand. Its tab drags it, with all it holds - except where
+  chart, or what was not read is not sized by hand. Its tab drags it, with all it holds, lined up as
+  it goes by its frame with what is near (docs/PRESENTING.md, *Guides*) - except where
   something of a member lies on the tab or the frame's edge (an atom, a
   bond, the selection's turn handle): a press there is the member's, so a
   member's handle on the frame's top edge turns it, an atom on a side is
   the atom's, not the side's, and a double-click on
-  an atom under the tab's words draws on it (`pageGl/PageHits`);
+  an atom under the tab's words draws on it (`pageGl/PageHits`). Selected,
+  it is dragged with the selection, its frame part of the selection's box;
+  and whatever is moved near a frame on the page lines up with it, but not
+  what lies inside it as the move begins;
 - **nothing lies half over a frame.** While a member is dragged its frame
   stays where it is, so that it can be dragged out. Let go, a member with
   any of it still in the frame is its member, and the frame grows round it
@@ -3597,7 +3601,10 @@ page could not be read after one run.
     what it does on four lines and its state on two, what its program said,
     its bar) - not as tall as its ports reach (`CARD_H`), which its words
     can outgrow. A card the chemist drags lands
-    where they let it go. Put down
+    where they let it go, lined up as it goes with what is near - other
+    cards, sets and all else on the page (docs/PRESENTING.md, *Guides*);
+    dragged with the selection, by its card as part of the selection's
+    box; and whatever else is moved lines up with the cards near it. Put down
     near the window's edge, or moved lower, it is brought into view with
     the sets it will give, as what is put down is shown.
 - **How many it shows** (look `DRAWN_ON_PAGE`, the maintainer,

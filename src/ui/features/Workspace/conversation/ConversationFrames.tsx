@@ -31,6 +31,7 @@ import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
 import { conversationTabs } from "./tabs";
 import { pressCard, pressTab } from "./cardPress";
+import { guidedAlone } from "../utils/guiding";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon(SCROLL_ICONS.latest, (size) => <ArrowDownIcon width={size} height={size} strokeWidth={1.5} />);
@@ -233,24 +234,33 @@ export default function ConversationFrames() {
   };
   /** Where a point of the screen is on the page. */
   const toWorld = (cx: number, cy: number) => pageOf({ clientX: cx, clientY: cy });
-  /** A press followed till its button comes up: each move told where the pointer is on the page; at the end, whether it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost. */
-  const follow = (start: PagePointer, move: (at: { x: number; y: number }) => void, end: (moved: boolean) => void, held?: CursorName) => {
+  /**
+   * A press followed till its button comes up: each move told where the pointer is on the page, and the move itself; at the end, whether
+   * it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost.
+   * `lost`: told if the press is lost - the window left, the pointer taken away - before then.
+   */
+  const follow = (start: PagePointer, move: (at: { x: number; y: number }, e: PointerEvent) => void, end: (moved: boolean) => void, held?: CursorName, lost?: () => void) => {
     const from = start.screen;
     let moved = false;
     const letCursorGo = held ? holdCursor(held) : null;
     const onMove = (e: PointerEvent) => {
       if (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < MOV_PX) return;
       moved = true;
-      move(pageOf(e));
+      move(pageOf(e), e);
     };
+    const onLost = () => lost?.();
     const onUp = () => {
       letCursorGo?.();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onLost);
+      window.removeEventListener("blur", onLost);
       end(moved);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onLost);
+    window.addEventListener("blur", onLost);
   };
 
   return (
@@ -334,21 +344,24 @@ export default function ConversationFrames() {
       <FrameTabs
         items={items}
         on={{
-          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, read in the column; with Ctrl
-          //  or Cmd, it added to the selection or taken out, and selected, the selection dragged with it - as a set's tab)
+          // (its tab: the frame dragged alone - what lies inside it is what then lies there - lined up with what is near as it goes, as a
+          //  set's tab is (utils/guiding `guidedAlone`); or, clicked, read in the column; with Ctrl or Cmd, it added to the selection or
+          //  taken out, and selected, the selection dragged with it - as a set's tab)
           tabDown: (key, e) => {
             const c = byKey(key);
             if (!c) return;
             if (pressTab(store, toWorld, c.id, e.event as PointerEvent, () => store.getState().readConversation(c.id))) return;
-            let last = e.page;
             const gesture = `${performance.now()}`;
+            const guide = guidedAlone(store, toWorld, e.screen, { conversation: c.id }, (by, was) => store.getState().moveConversation(c.id, by.x - was.x, by.y - was.y, gesture));
             follow(
               e,
-              (p) => {
-                store.getState().moveConversation(c.id, p.x - last.x, p.y - last.y, gesture);
-                last = p;
+              (_at, ev) => guide.move(ev),
+              (moved) => {
+                guide.end();
+                if (!moved) store.getState().readConversation(c.id);
               },
-              (moved) => !moved && store.getState().readConversation(c.id),
+              undefined,
+              guide.end,
             );
           },
           // (an edge or a corner: its frame sized - what it sees is what then lies inside it)
