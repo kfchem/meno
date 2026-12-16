@@ -19,14 +19,14 @@ export function createHoverSlice(set: SetState) {
       set((prev: EditorState) => {
         if (!id) return hovering(prev, null, null);
         // Suppress hover on the moving atom and bonds directly connected to it
+        // (a bond dragged: both its atoms, and their bonds)
         const movingId = prev.moveDrag.active ? prev.moveDrag.atomId : null;
+        const withId = prev.moveDrag.active ? (prev.moveDrag.bond?.with ?? null) : null;
         if (movingId != null) {
-          const isMovingAtom = prev.model.atoms.some(
-            (a) => a.id === id && a.id === movingId,
-          );
-          if (isMovingAtom) return prev;
+          const moves = (atom: number) => atom === movingId || atom === withId;
+          if (moves(id) && prev.model.atoms.some((a) => a.id === id)) return prev;
           const isMovingBond = prev.model.bonds.some(
-            (b) => b.id === id && (b.a === movingId || b.b === movingId),
+            (b) => b.id === id && (moves(b.a) || moves(b.b)),
           );
           if (isMovingBond) return prev;
         }

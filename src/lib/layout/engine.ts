@@ -34,10 +34,11 @@ import { landingOf } from "./labelsRead";
 import { isMetal, key, METAL_BOND, orderOf, perceive, threeRingTip, type LayoutInput, type Molecule, type RingSystem } from "./perceive";
 import { drawnAcross, extendRingSystem, isMacrocycle, MACROCYCLE, metalHub, misshapen, narrowGap, placeRingSystem, regularize, ringSystemVariants } from "./ringSystem";
 import { bridgeAcross } from "./bridge";
+import { bridgesInside, insideBridges, insideDepth, insideExits, insideUnits, mainRingIndex, onMainRings, setInside, type BridgeInside, type HeldExit } from "./bridgeInside";
 import { drawnByClass, ringStood } from "./ringClasses";
 import { nsMiddle, tetrapyrroleIn, tetrapyrroleMirrored, tetrapyrroleUpright } from "./tetrapyrrole";
 import { metal as metalElement } from "../chem/perception/elements";
-import { drawnRingSets, keptFlat } from "./ringSets";
+import { drawnRingSets, keptFlat, keptFlatsFor } from "./ringSets";
 import { schlegel, schlegelFaces } from "./schlegel";
 import type { RingDrawnAsSugar } from "../chem/perception/sugars";
 import { onAglycone, sugarChairs } from "./sugarChairs";
@@ -206,6 +207,12 @@ const byForms = { on: true };
 
 /** Whether two systems drawn in perspective and joined by a bond are turned apart where they lie over each other (joinedCages): off only for tests that compare. */
 const turningApart = { on: true };
+
+/**
+ * Whether a one-atom bridge across a ring of five or six, in a system drawn flat with a ring more, is drawn inside the ring it spans
+ * (bridgeInside.ts) - off while a molecule is laid out again without, to compare (`layoutInOrder`) - and whether one was.
+ */
+const inside = { on: true, engaged: false };
 
 /** The drawings with a ring system drawn by its forms in them: each such system's atoms, and what its drawing says. */
 const drawnByForms = new WeakMap<Layout2D, readonly { atoms: readonly number[]; rule: FormsInfo }[]>();
@@ -396,6 +403,24 @@ export function layout2DWithoutTurningApart(input: LayoutInput): Layout2D {
   }
 }
 
+/**
+ * `input` laid out as `layout2D` lays it out with no one-atom bridge drawn inside its ring (bridgeInside.ts) - the drawing it had
+ * before - nothing kept from earlier layouts and nothing kept for later: for tests that compare the two.
+ */
+export function layout2DWithoutBridgesInside(input: LayoutInput): Layout2D {
+  const kept = [new Map(laidOutAsGiven), new Map(laidOutBefore)] as const;
+  inside.on = false;
+  forgetLaidOut();
+  try {
+    return layout2D(input);
+  } finally {
+    inside.on = true;
+    forgetLaidOut();
+    kept[0].forEach((v, k) => laidOutAsGiven.set(k, v));
+    kept[1].forEach((v, k) => laidOutBefore.set(k, v));
+  }
+}
+
 /** Forget the molecules `layout2D` keeps laid out (for tests that lay the same molecule out in several orders). */
 export function forgetLaidOut(): void {
   laidOutAsGiven.clear();
@@ -453,21 +478,46 @@ function laidOutKeepingToday(input: LayoutInput): Layout2D {
 
 /** Of `input` laid out by the rules (`fresh`) and by today's choices (`today`), the one kept (`laidOutKeepingToday`). */
 function keptOrToday(input: LayoutInput, fresh: Layout2D, today: Layout2D): Layout2D {
-  // (each count apart, none to be traded for another: a centre no longer
-  // shown, a double bond turned, the faults, and last a ring's double bond
-  // drawn trans inside a ring of six or fewer, which reads as a ring)
-  const counts = (out: Layout2D) => {
-    const turned = turnedDoubleBonds(input, out);
-    const inRing = turned.filter((t) => / in a \d+-membered ring/.test(t)).length;
-    return [misreadCentres(input, out).length, turned.length - inRing, faultsIn(measureLaidOut(input, out)), inRing];
-  };
-  const [f, t] = [counts(fresh), counts(today)];
+  const [f, t] = [readerCounts(input, fresh), readerCounts(input, today)];
   const noWorse = f.every((c, k) => c <= t[k]);
   const better = f.some((c, k) => c < t[k]);
   return noWorse && better ? fresh : today;
 }
 
+/**
+ * What a reader cannot miss in a drawing, each counted apart, none to be traded for another: a centre not shown as given, a double
+ * bond turned, the faults, and last a ring's double bond drawn trans inside a ring of six or fewer, which reads as a ring.
+ */
+function readerCounts(input: LayoutInput, out: Layout2D): number[] {
+  const turned = turnedDoubleBonds(input, out);
+  const inRing = turned.filter((t) => / in a \d+-membered ring/.test(t)).length;
+  return [misreadCentres(input, out).length, turned.length - inRing, faultsIn(measureLaidOut(input, out)), inRing];
+}
+
+/**
+ * `input` laid out (`laidInOrder`), and where a one-atom bridge was drawn inside its ring (bridgeInside.ts) laid out again with each
+ * such bridge where it was before: the drawing with the bridges inside kept only where it is no worse on anything a reader cannot
+ * miss (`readerCounts`), each count apart - never a drawing that gains a fault for the bridge's sake.
+ */
 function layoutInOrder(input: LayoutInput): Layout2D {
+  if (!inside.on) return laidInOrder(input);
+  const was = { ...inside };
+  inside.engaged = false;
+  try {
+    const drawn = laidInOrder(input);
+    if (!inside.engaged) return drawn;
+    inside.on = false;
+    const before = laidInOrder(input);
+    const [d, b] = [readerCounts(input, drawn), readerCounts(input, before)];
+    return d.every((c, k) => c <= b[k]) ? drawn : before;
+  } finally {
+    inside.on = was.on;
+    inside.engaged = was.engaged;
+  }
+}
+
+/** `input` laid out in its own order, each kind of drawing tried (`layoutInOrder`). */
+function laidInOrder(input: LayoutInput): Layout2D {
   // The sugars as chairs where they are drawn so (sugarChairs), and else, or where a chair keeps a label on a label or on a bond
   // (chairTurns), or that drawing has a fault the flat drawing of the same structure has not, or does not read back as the compound:
   // flat, every unit (one kind per structure)
@@ -715,8 +765,9 @@ function laidOut(input: LayoutInput, redo: Redo): LaidOut {
 
 /** `pickedBefore`: each piece's finalist to draw (`picked`), rejoined and untangled with its ring atoms with one group out held (`laidOut`). */
 function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<number, number>): LaidOut {
-  // (each bridged system with its rings the smallest set it lies flat from best)
-  const mol = drawnRingSets(perceive(input), layoutFlat);
+  // (each bridged system with its rings the smallest set it lies flat from best, and with a one-atom bridge drawn inside its ring
+  // the ring round it: bridgeInside.ts)
+  const mol = withBridgesInside(drawnRingSets(perceive(input), layoutFlat));
   // (the ring atoms with one group out rejoining or untangling opened, where they are not held, and each piece's finalist drawn:
   // `laidOut`)
   const ringsOpened = new Set<number>();
@@ -833,6 +884,10 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     local.set(i, laid.pos);
     laid.depth?.forEach((d, a) => (depth[a] = d));
     laid.hints?.forEach((m, a) => hints.set(a, m));
+    for (const x of laid.exits ?? []) {
+      heldExits.set(x.to, x.from);
+      exitLengths.set(x.to, x.len);
+    }
     if (laid.depth?.size && !laid.solid && !laid.solidAtoms) bridgedFlat.add(i);
     if (laid.solid || laid.solidAtoms) {
       upright.add(i);
@@ -1700,7 +1755,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
   // (a centre its wedge does not say as Meno reads wedges - left unread, or read only by luck - its
   // H drawn in the widest gap and wedged instead: drawn.ts hydrogensWhereUnread)
   const drawnAtoms: DrawnAtom[] = input.atoms.map((a, i) => ({ x: x[i], y: y[i], el: a.el, hs: mol.hs[i], ...(a.charge ? { charge: a.charge } : {}) }));
-  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged), 1);
+  // (and of a bridge drawn inside its ring, the bridgeheads marked on their bonds into it first: bridgeInside.ts)
+  const insideHeads = new Set([...bridgedFlat].flatMap((i) => (bridged.has(mol.systems[i].atoms[0]) ? insideUnits(mol, mol.systems[i]).flatMap((u) => u.heads) : [])));
+  const stereo = hydrogensWhereUnread(drawnAtoms, input.bonds.map(({ a, b, order }) => ({ a, b, order })), tetra, bridgeheadsMarked(input, mol, x, y, depth, solid, final, tetra, bridged, insideHeads), 1);
   // (none for an allene's axis that sets nothing - an end of two alike groups, 2-methylpenta-2,3-diene's, given by a SMILES or
   //  read from 3D: such a wedge states nothing, and Meno reads none there - chem/perception/symmetry `settingCisTrans`)
   for (const axis of settingAxes(input)) {
@@ -1743,9 +1800,10 @@ function bridgeheadsMarked(
   pos: Map<number, Point>,
   tetra: ReadonlyMap<number, Tetrahedral>,
   bridged: ReadonlyMap<number, number>,
+  insideHeads: ReadonlySet<number> = new Set(),
 ): Stereo {
   if (!bridged.size) return placeStereo(mol, pos, tetra);
-  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged);
+  const marked = placeStereo(mol, pos, tetra, undefined, undefined, bridged, insideHeads);
   const intoBridge = marked.wedges.some((w) => w.to >= 0 && bridged.has(w.from) && bridged.has(w.to) && bridged.get(w.from) !== bridged.get(w.to));
   if (!intoBridge) return marked;
   const plain = placeStereo(mol, pos, tetra);
@@ -1975,6 +2033,8 @@ type SystemLayout = {
   wholeToo?: boolean;
   /** Drawn ring by ring in its forms (cageForms): what that drawing says. */
   rule?: FormsInfo;
+  /** Groups' first bonds held as the drawing set them, each its direction (`hints`) and length: on a one-atom bridge inside its ring (bridgeInside.ts). */
+  exits?: HeldExit[];
 };
 
 /** A system drawn as a cage (`layoutSystem`): one the engine takes for a cage (`isCage`), or a polyhedron drawn as its ideal solid up to twenty atoms - dodecahedrane. */
@@ -2246,10 +2306,14 @@ function keepsDoubleBonds(mol: Molecule, pos: ReadonlyMap<number, Point>): boole
   });
 }
 
-export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): SystemLayout {
+export function layoutFlat(given: Molecule, sys: RingSystem, variant?: number): SystemLayout {
   // (as laid out already in choosing its rings)
-  const kept = variant == null ? keptFlat(mol, sys) : null;
+  const kept = variant == null ? keptFlat(given, sys) : null;
   if (kept) return kept;
+  // (a one-atom bridge across a ring of five or six drawn inside it, the ring round it regular: bridgeInside.ts)
+  const mol = bridgedInside(given, sys);
+  const units = insideUnits(mol, sys);
+  if (units.length) return laidInside(mol, sys, units, variant);
   let flat = placeRingSystem(mol, sys, variant ?? 0);
   const rings = sys.rings.map((r) => mol.rings[r]);
   const bridged = bridgedRings(rings);
@@ -2299,6 +2363,63 @@ export function layoutFlat(mol: Molecule, sys: RingSystem, variant?: number): Sy
     }
   }
   return { pos: flat };
+}
+
+/**
+ * Whether the bond from `from` to `to` keeps the length the drawing of its ring system gave it while the rest is moved clear: a
+ * group's first bond off a one-atom bridge drawn inside its ring, held straight out across the ring (bridgeInside `insideExits`).
+ */
+function lengthHeld(mol: Molecule, from: number, to: number): boolean {
+  return heldExits.get(to) === from && exitLengths.has(to) && insideBridges(mol).has(from);
+}
+
+/**
+ * The molecule with the system's rings those it is drawn from with each one-atom bridge across a ring of five or six inside that ring
+ * (bridgeInside `onMainRings`): where such bridges are drawn so - not in a system drawn as a cage - and the system has one; else the
+ * molecule as it is.
+ */
+function bridgedInside(mol: Molecule, sys: RingSystem): Molecule {
+  if (!inside.on || insideUnits(mol, sys).length || drawnAsCage(mol, sys)) return mol;
+  const units = bridgesInside(mol, sys);
+  if (units.length) inside.engaged = true;
+  return onMainRings(mol, sys, units);
+}
+
+/** The molecule with every system that has a one-atom bridge to draw inside its ring given its main ring (`bridgedInside`), each system's flat drawing kept for it. */
+function withBridgesInside(mol: Molecule): Molecule {
+  const out = mol.systems.reduce((m, sys) => bridgedInside(m, sys), mol);
+  if (out !== mol) keptFlatsFor(mol, out);
+  return out;
+}
+
+/**
+ * A system with one-atom bridges across rings of five or six laid flat with each inside its ring (bridgeInside.ts): from each of its
+ * rings but the small ones inside in turn - which ring the rest is fused onto decides whether it reads - the main rings regular,
+ * each bridge `BRIDGE_IN` inside, eased where it has a fault, the one that reads best kept, its rings' shapes and the room its bonds
+ * out leave counted, as a bridged system's. Each bridge in front of its ring or behind it as its stereocentres say, and a group on
+ * one held straight out from it across the ring.
+ */
+function laidInside(mol: Molecule, sys: RingSystem, units: readonly BridgeInside[], variant?: number): SystemLayout {
+  const cost = (pos: Map<number, Point>) => flatCost(mol, sys, pos) + 20 * misshapen(mol, sys, pos) + 3 * narrowGap(mol, sys, pos);
+  const roomed = (pos: Map<number, Point>) => cost(pos) + flatCost(mol, sys, pos, undefined, true) - flatCost(mol, sys, pos);
+  const eased = (pos: Map<number, Point>) => {
+    if (flatCost(mol, sys, pos) < 1 && !narrowGap(mol, sys, pos)) return pos;
+    const trial = new Map(pos);
+    regularize(mol, sys, trial);
+    setInside(units, trial);
+    return cost(trial) < cost(pos) - 1e-9 ? trial : pos;
+  };
+  const inner = new Set(units.map((u) => u.kept));
+  const mains = units.map((u) => mainRingIndex(mol, sys, u));
+  let flat: Map<number, Point> | null = null;
+  let least = Infinity;
+  for (const r of [...mains, ...sys.rings.filter((r) => !inner.has(r) && !mains.includes(r))]) {
+    const trial = eased(setInside(units, placeRingSystem(mol, sys, variant ?? 0, r)));
+    const c = roomed(trial);
+    if (c < least - 1e-9) [flat, least] = [trial, c];
+  }
+  const { hints, exits } = insideExits(mol, sys, units, flat!);
+  return { pos: flat!, depth: insideDepth(mol, sys, units, flat!, exits), hints, exits };
 }
 
 /**
@@ -2943,6 +3064,7 @@ function squareUp(mol: Molecule, piece: number[], pos: Grown, ref: Grown = pos, 
       const u = Math.atan2(q.y - p.y, q.x - p.x);
       return Math.abs(u - (Math.PI / 6) * Math.round(u / (Math.PI / 6))) < rad(0.5);
     });
+  // (a six-membered ring with a one-atom bridge drawn inside it, regular, as well: bridgeInside.ts)
   const square = mol.rings.some(
     (r) =>
       here.has(r[0]) &&
@@ -3546,7 +3668,7 @@ export function untangle(
         // many rounds stretch it)
         const own = isMetal(mol.el[from]) !== isMetal(mol.el[to]) && mol.el[from] !== "*" && mol.el[to] !== "*" ? METAL_BOND : 1;
         const now = dist(pos.get(from)!, pos.get(to)!);
-        for (const by of lengthsHeld || side.some((v) => held.has(v)) ? [] : UNTANGLE_STRETCHES) {
+        for (const by of lengthsHeld || side.some((v) => held.has(v)) || lengthHeld(mol, from, to) ? [] : UNTANGLE_STRETCHES) {
           if (now + by > own + UNTANGLE_STRETCHES[UNTANGLE_STRETCHES.length - 1] + 1e-6) continue;
           moves.push([{ kind: 1, atoms: [from, to], step: by }, (p) => stretchSide(p, side, p.get(from)!, p.get(to)!, by)]);
         }
@@ -4001,7 +4123,7 @@ export function roomForHydrogens(
       for (const t of turns(wide)) {
         for (const [i, by] of stretches.entries()) {
           // (a ring or group moved whole keeps the bond it hangs from as it is)
-          if ((!t && !by) || (!plain && by)) continue;
+          if ((!t && !by) || (!plain && by) || (by && lengthHeld(mol, from, to))) continue;
           const trial = new Map(pos);
           if (t) turnSide(trial, side, trial.get(from)!, (t * Math.PI) / 180);
           if (by) stretchSide(trial, side, trial.get(from)!, trial.get(to)!, by);
@@ -4733,8 +4855,8 @@ function symmetryShown(mol: Molecule, piece: number[], start: Grown, score: (pos
       });
       for (let k = 0, c = code; k < free.length; k++, c = Math.floor(c / lens.length)) {
         const amount = lens[c % lens.length];
-        if (!amount) continue;
         const [u, w] = free[k];
+        if (!amount || lengthHeld(mol, u, w)) continue;
         stretchSide(trial, beyond[k], trial.get(u)!, trial.get(w)!, amount);
       }
       src.forEach((v, i) => trial.set(dst[i], image(trial.get(v)!)));

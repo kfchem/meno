@@ -1,0 +1,676 @@
+/**
+ * A session outside Meno joined to a conversation on the page (conversation/outside; docs/CONVERSATIONS.md, *A session outside
+ * Meno, on the page*): known answers through a scripted backend - its events handed in as the backend sends them, what the page asks
+ * of it kept - and no real plugin. A's frame holds (R,E)-pent-3-en-2-ol, C[C@@H](O)/C=C/C, its mesylate keeping R; B's frame holds
+ * benzaldehyde. Each pair reaches its own conversation and no other; each end leaves the others; what a session changes waits for
+ * Keep or Discard and outlives its pair; and what a conversation reaches may be changed under a pair, after a caution, from the
+ * session's next call on, the session told in the next answer it gets.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createWorkspaceDocument } from "../document";
+import { connectStoreToDocument, createEditorStore } from "../store";
+import { setConnectionMaker } from "./connections";
+import { scriptedModel } from "./scripted";
+import { scriptedBackend } from "./scriptedBackend";
+import { callTool, NO_SUCH } from "./tools";
+import { SEES, saidToSend, scopeOf, TOLD_REST, toldFor } from "./turn";
+import { readConversations } from "./saved";
+import { conversationTabs, statusOf } from "./tabs";
+import { TOOL_NAMES, toolsFor } from "./table";
+import {
+  cancelSession,
+  callScope,
+  cautionOf,
+  commandLine,
+  copiedLine,
+  endPairIn,
+  endSession,
+  heldAlong,
+  joinedLine,
+  joinedSaid,
+  joinSession,
+  outsideIdle,
+  outsideTip,
+  outsideTools,
+  OUTSIDE_TO,
+  registerOutside,
+  sentHead,
+  setOutsideBackend,
+  stateOf,
+  SWITCHED,
+  type Outside,
+} from "./outside";
+
+const TAB = "tab-1";
+const FA = { x0: -10, y0: -10, x1: 90, y1: 40 };
+const FB = { x0: 200, y0: -10, x1: 300, y1: 40 };
+const ALCOHOL = "C[C@@H](O)/C=C/C";
+const MESYLATE = "C[C@@H](OS(C)(=O)=O)/C=C/C";
+const ALDEHYDE = "O=Cc1ccccc1";
+/** The rewrite to the mesylate, by the names of A's atoms: its first six kept, R kept. */
+const TO_MESYLATE = "[CH3:1][C@@H:2]([O:3]S(C)(=O)=O)/[CH:4]=[CH:5]/[CH3:6]";
+/** Benzaldehyde as Meno reads it back. */
+const ALDEHYDE_READ = "O=CC1=CC=CC=C1";
+/** A change in B's frame: its O taken away. */
+const B_CHANGE = { command: "delete", ids: ["atom:12"] };
+
+afterEach(async () => {
+  setConnectionMaker(() => null);
+  await setOutsideBackend(null);
+});
+
+type Rig = Awaited<ReturnType<typeof rig>>;
+
+/** A page with A and B, each with its structure put by the page's own model and kept, A with an arrow in its frame; registered in its tab, its backend scripted. */
+async function rig(o: { wholeA?: boolean; refuse?: string; plugin?: string | null } = {}) {
+  const b = scriptedBackend({ refuse: o.refuse, plugin: o.plugin });
+  await setOutsideBackend(b.backend);
+  const doc = createWorkspaceDocument();
+  const store = createEditorStore(doc);
+  connectStoreToDocument(store, doc);
+  const A = store.getState().addConversation(FA)!;
+  const B = store.getState().addConversation(FB)!;
+  for (const id of [A, B]) store.getState().updateConversation(id, { rights: { read: true, propose: true } });
+  for (const [id, smiles] of [
+    [A, ALCOHOL],
+    [B, ALDEHYDE],
+  ] as const) {
+    setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool: "put", args: { what: "structure", smiles } }] }, { text: "There." }]));
+    await store.getState().sendToConversation(id, "Put it.");
+    store.getState().keepConversationChanges(id);
+  }
+  setConnectionMaker(() => null);
+  // (each structure set down by the person in the middle of its frame, with room round it; an arrow in A's frame)
+  doc.edit("placed", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => ({ ...a, x: a.x + 30, y: a.y + 20 })) } }))
+  doc.edit("arrow", (d) => ({ ...d, arrows: [...d.arrows, { id: 1, x: 10, y: 30, angle: 0, length: 5 }], nextArrowId: 2 }));
+  if (o.wholeA) store.getState().updateConversation(A, { wholePage: true });
+  registerOutside(TAB, store, doc);
+  let n = 0;
+  const conv = (id: number) => doc.getState().conversations!.find((c) => c.id === id)!;
+  const structureOf = (id: number) => (conv(id).said.find((s) => s.by === "tool" && s.tool === "put") as { answer: { id: string } }).answer.id;
+  return {
+    b,
+    doc,
+    store,
+    A,
+    B,
+    conv,
+    structureOf,
+    join: async (id: number, more: { client?: string; folder?: string } = {}) => {
+      await joinSession(store, id);
+      return b.join(TAB, id, more);
+    },
+    /** Call `n` of a pair handed in, and every call served: its answer, if one was given. */
+    call: async (pair: number, id: number, tool: string, args: Record<string, unknown> = {}) => {
+      const k = ++n;
+      b.call(pair, TAB, id, k, tool, args);
+      await outsideIdle();
+      return b.answers().find((x) => x.n === k && x.pair === pair);
+    },
+    /** Handed in, not waited on. */
+    send: (pair: number, id: number, tool: string, args: Record<string, unknown> = {}) => {
+      const k = ++n;
+      b.call(pair, TAB, id, k, tool, args);
+      return k;
+    },
+    state: (id: number) => stateOf(TAB, id),
+    /** The page, all of it but the conversations and the counters of names - a name is never given twice: to the byte. */
+    page: () => JSON.stringify(Object.fromEntries(Object.entries({ ...doc.getState(), conversations: undefined }).filter(([k]) => !/^next[A-Z]/.test(k)))),
+    smilesIn: (id: number, ref: string) => {
+      const r = callTool(doc.getState(), scopeOf(conv(id)), { tool: "read", args: { id: ref } });
+      return r.ok ? (r.value as { smiles: string; atoms: { rs?: string }[] }) : null;
+    },
+  };
+}
+
+const parsed = (t: string | undefined) => JSON.parse(t ?? "null") as unknown;
+
+/** What of B the page holds: its structure's atoms and bonds, and its conversation. */
+const bPart = (r: Rig) => {
+  const d = r.doc.getState();
+  const atoms = d.model.atoms.filter((a) => a.x > 150);
+  const ids = new Set(atoms.map((a) => a.id));
+  const s = r.smilesIn(r.B, r.structureOf(r.B));
+  return JSON.stringify({ s, conv: { ...r.conv(r.B), said: undefined, sent: undefined }, atoms, bonds: d.model.bonds.filter((b) => ids.has(b.a) || ids.has(b.b)) });
+};
+
+describe("a session joined to a conversation", () => {
+  it("1. reads as the page's model reads: the same answer, byte for byte", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const ref = r.structureOf(r.A);
+    const got = await r.call(p, r.A, "read", { id: ref });
+    const direct = callTool(r.doc.getState(), scopeOf(r.conv(r.A)), { tool: "read", args: { id: ref } });
+    expect(got?.ok).toBe(true);
+    expect(got?.text).toBe(JSON.stringify(direct.ok && direct.value));
+    expect(parsed(got?.text)).toMatchObject({ smiles: ALCOHOL });
+    expect((parsed(got?.text) as { atoms: { rs?: string }[] }).atoms.some((a) => a.rs === "R")).toBe(true);
+  });
+
+  it("2. makes its changes in one set: one key, one step, both counted; one Discard gives the page back", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const was = r.page();
+    const depth = r.doc.history().undoDepth;
+    expect((await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE }))?.ok).toBe(true);
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
+    const t = r.store.getState().talking[r.A]!;
+    expect(t.changed).toBe(`conversation:${r.A}:outside:1`);
+    expect(r.doc.history()).toMatchObject({ undoDepth: depth + 1, undoBy: "a session outside Meno" });
+    expect(t.changes).toMatch(/atoms.*arrow/);
+    expect(r.smilesIn(r.A, r.structureOf(r.A))?.smiles).toBe(MESYLATE);
+    r.store.getState().discardConversationChanges(r.A);
+    expect(r.page()).toBe(was);
+  });
+
+  it("3. after Keep, a change opens a set of its own; undo takes back that one only", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
+    r.store.getState().keepConversationChanges(r.A);
+    const kept = r.page();
+    await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+    expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:2`);
+    r.doc.undo();
+    expect(r.page()).toBe(kept);
+  });
+
+  it("4. the person's own edit, or their undo, between two changes closes the set: Discard drops the second only", async () => {
+    for (const between of ["edit", "undo"] as const) {
+      const r = await rig();
+      const p = await r.join(r.A);
+      await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
+      expect(r.store.getState().talking[r.A]?.lit).toBeTruthy();
+      if (between === "edit") r.doc.edit("the person's", (d) => ({ ...d, pluses: [...d.pluses, { id: 9, x: 400, y: 400 }], nextPlusId: 10 }));
+      else r.doc.undo();
+      const mid = r.page();
+      await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+      expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:2`);
+      r.store.getState().discardConversationChanges(r.A);
+      expect(r.page()).toBe(mid);
+    }
+  });
+
+  it("5. ask gives the atom the person picks by its name; look's picture is handed on as it was given", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const ref = r.structureOf(r.A);
+    const k = r.send(p, r.A, "ask", { id: ref, question: "Which atom is the oxygen?" });
+    await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+    r.store.getState().answerAsk(3);
+    await outsideIdle();
+    const got = r.b.answers().find((a) => a.n === k);
+    expect(parsed(got?.text)).toEqual({ atom: "atom:3", el: "O" });
+    // (look: the picture as look gave it, its bytes as base64 under its type)
+    const look = await import("./look");
+    const picture = { type: "image/png" as const, data: "iVBORw0KGgo=", width: 2, height: 1 };
+    const spy = vi.spyOn(look, "lookAt").mockResolvedValue({ ok: true, answer: { things: [ref] }, things: [ref], picture } as never);
+    const seen = await r.call(p, r.A, "look");
+    spy.mockRestore();
+    expect(seen?.ok).toBe(true);
+    expect(seen?.picture).toEqual({ mime: "image/png", base64: "iVBORw0KGgo=" });
+    expect(r.conv(r.A).sent[r.conv(r.A).sent.length - 1]).toMatchObject({ to: OUTSIDE_TO, pictures: [{ width: 2, height: 1, bytes: 8, of: [ref] }] });
+  });
+
+  it("6. a name outside its frame is no such object; a call without its right, or not of its form, is refused in a model's words", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const was = r.page();
+    const other = r.structureOf(r.B);
+    for (const [tool, args] of [
+      ["read", { id: other }],
+      ["ask", { id: other, question: "Which?" }],
+      ["change", { command: "move", ids: [other], by: { x: 1, y: 0 } }],
+      ["change", { command: "delete", ids: [other] }],
+      ["change", { command: "set", id: "bond:20", order: "double" }],
+      ["change", { command: "turn", id: other, angle: 90 }],
+      ["change", { command: "rewrite", id: other, smiles: "OCc1ccccc1" }],
+    ] as const) {
+      const got = await r.call(p, r.A, tool, args);
+      expect(got?.ok).toBe(false);
+      expect(got?.text).toContain(NO_SUCH);
+    }
+    expect(r.page()).toBe(was);
+    r.store.getState().updateConversation(r.A, { rights: { read: false } });
+    expect((await r.call(p, r.A, "read", { id: r.structureOf(r.A) }))?.ok).toBe(false);
+    expect((await r.call(p, r.A, "change", { command: "move", ids: [r.structureOf(r.A)], by: "far" }))?.ok).toBe(false);
+    expect(r.page()).toBe(was);
+  });
+});
+
+describe("a whole-page conversation joined", () => {
+  it("8. its code gives the whole page; it reaches all of it, as its own model does; without its right it is refused", async () => {
+    const r = await rig({ wholeA: true });
+    const p = await r.join(r.A);
+    expect(r.b.of("entrance_code")[0]).toEqual({ workspace: TAB, conversation: r.A, scope: "page" });
+    expect(r.state(r.A)).toMatchObject({ kind: "joined", scope: "page" });
+    const other = r.structureOf(r.B);
+    expect((await r.call(p, r.A, "change", { command: "move", ids: [other], by: { x: 5, y: 0 } }))?.ok).toBe(true);
+    r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+    const no = await r.call(p, r.A, "change", { command: "move", ids: [other], by: { x: 5, y: 0 } });
+    expect(no?.ok).toBe(false);
+  });
+});
+
+describe("several pairs at once", () => {
+  it("9. each reaches its own conversation and no other, even by another's real name", async () => {
+    const r = await rig();
+    const pa = await r.join(r.A);
+    const pb = await r.join(r.B);
+    expect([pa, pb]).toEqual([1, 2]);
+    expect(parsed((await r.call(pa, r.A, "read", { id: r.structureOf(r.A) }))?.text)).toMatchObject({ smiles: ALCOHOL });
+    expect(parsed((await r.call(pb, r.B, "read", { id: r.structureOf(r.B) }))?.text)).toMatchObject({ smiles: ALDEHYDE_READ });
+    expect((await r.call(pa, r.A, "read", { id: r.structureOf(r.B) }))?.text).toContain(NO_SUCH);
+    expect((await r.call(pb, r.B, "read", { id: r.structureOf(r.A) }))?.text).toContain(NO_SUCH);
+    const b = bPart(r);
+    expect((await r.call(pa, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE }))?.ok).toBe(true);
+    expect(r.smilesIn(r.A, r.structureOf(r.A))?.smiles).toBe(MESYLATE);
+    expect(r.smilesIn(r.A, r.structureOf(r.A))?.atoms.some((a) => a.rs === "R")).toBe(true);
+    expect(bPart(r)).toBe(b);
+    // (and the reverse: B's change leaves A as it is)
+    const a = JSON.stringify(r.smilesIn(r.A, r.structureOf(r.A)));
+    expect((await r.call(pb, r.B, "change", B_CHANGE))?.ok).toBe(true);
+    expect(JSON.stringify(r.smilesIn(r.A, r.structureOf(r.A)))).toBe(a);
+    // (a call naming one conversation with the other's pair is dropped: the page's own record decides)
+    expect(await r.call(pa, r.B, "read", { id: r.structureOf(r.B) })).toBeUndefined();
+  });
+
+  it("10. two chats of one program in one folder: told apart by their codes alone", async () => {
+    const r = await rig();
+    await r.join(r.A, { client: "Example Client", folder: "/a/b/meno" });
+    await r.join(r.B, { client: "Example Client", folder: "/a/b/meno" });
+    const [a, b] = [r.state(r.A), r.state(r.B)] as Extract<Outside, { kind: "joined" }>[];
+    expect(joinedLine(a)).not.toBe(joinedLine(b));
+    expect(joinedLine(a).replace(a.code, "")).toBe(joinedLine(b).replace(b.code, ""));
+  });
+});
+
+describe("ends", () => {
+  it("11. a pair's end keeps its waiting changes - and a call under way at its end is not answered, what it changed kept", async () => {
+    for (const then of ["discard", "keep"] as const) {
+      const r = await rig();
+      const was = r.page();
+      const p = await r.join(r.A);
+      await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
+      await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+      const counted = r.store.getState().talking[r.A]?.changes;
+      r.b.ended(p, TAB, r.A, "left");
+      expect(r.state(r.A)).toEqual({ kind: "none", last: "left" });
+      expect(r.store.getState().talking[r.A]).toMatchObject({ changed: `conversation:${r.A}:outside:1`, changes: counted });
+      if (then === "discard") {
+        r.store.getState().discardConversationChanges(r.A);
+        expect(r.page()).toBe(was);
+      } else {
+        r.store.getState().keepConversationChanges(r.A);
+        expect(r.smilesIn(r.A, r.structureOf(r.A))?.smiles).toBe(MESYLATE);
+      }
+    }
+    const r = await rig();
+    const p = await r.join(r.A);
+    await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
+    const k = r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which?" });
+    await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+    r.b.ended(p, TAB, r.A, "closed");
+    await outsideIdle();
+    expect(r.store.getState().asked).toBeNull();
+    expect(r.b.answers().some((a) => a.n === k)).toBe(false);
+    expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
+  });
+
+  it("12. each of the six ends: the row back, a question answered none; why said for left and closed alone", async () => {
+    for (const why of ["left", "ended", "closed", "reset", "window", "quit"]) {
+      const r = await rig();
+      const p = await r.join(r.A);
+      r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which?" });
+      await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+      r.b.ended(p, TAB, r.A, why);
+      await outsideIdle();
+      expect(r.state(r.A)).toEqual(why === "left" || why === "closed" ? { kind: "none", last: why } : { kind: "none" });
+      expect(r.store.getState().asked).toBeNull();
+    }
+  });
+
+  it("13. a connection closed ends each of its pairs, their sets kept; a third pair goes on", async () => {
+    const r = await rig();
+    const C = r.store.getState().addConversation({ x0: 400, y0: -10, x1: 500, y1: 40 })!;
+    r.store.getState().updateConversation(C, { rights: { read: true } });
+    const [pa, pb, pc] = [await r.join(r.A), await r.join(r.B), await r.join(C)];
+    await r.call(pa, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+    await r.call(pb, r.B, "change", B_CHANGE);
+    r.b.ended(pa, TAB, r.A, "closed");
+    r.b.ended(pb, TAB, r.B, "closed");
+    expect([r.state(r.A), r.state(r.B)]).toEqual([
+      { kind: "none", last: "closed" },
+      { kind: "none", last: "closed" },
+    ]);
+    expect([r.store.getState().talking[r.A]?.changed, r.store.getState().talking[r.B]?.changed]).toEqual([`conversation:${r.A}:outside:1`, `conversation:${r.B}:outside:1`]);
+    expect(r.state(C).kind).toBe("joined");
+    expect((await r.call(pc, C, "list"))?.ok).toBe(true);
+  });
+
+  it("14. ending A, each way, leaves B as it would be with A never there", async () => {
+    for (const how of ["event", "End", "deleted", "undone"] as const) {
+      const r = await rig();
+      const C = r.store.getState().addConversation({ x0: 400, y0: -10, x1: 500, y1: 40 })!;
+      r.store.getState().updateConversation(C, { rights: { read: true, propose: true } });
+      const pc = await r.join(C);
+      const pb = await r.join(r.B);
+      await r.call(pb, r.B, "change", B_CHANGE);
+      await r.call(pc, C, "list");
+      const kb = r.send(pb, r.B, "list");
+      if (how === "event") r.b.ended(pc, TAB, C, "left");
+      else if (how === "End") endSession(r.store, C);
+      else if (how === "deleted") r.store.getState().removeConversation(C);
+      else {
+        // (C's making undone: what came after it - its rights - first)
+        while (r.doc.getState().conversations!.some((c) => c.id === C)) r.doc.undo();
+      }
+      await outsideIdle();
+      expect(r.state(C).kind).toBe("none");
+      expect(r.state(r.B)).toMatchObject({ kind: "joined", pair: pb });
+      expect(r.store.getState().talking[r.B]?.changed).toBe(`conversation:${r.B}:outside:1`);
+      expect(r.b.answers().find((a) => a.n === kb)?.ok).toBe(true);
+      if (how !== "event") expect(r.b.of("entrance_end")).toEqual([{ workspace: TAB, conversation: C }]);
+    }
+  });
+
+  it("15. End counts from the press: a call of that pair come after is dropped, nothing answered, nothing kept", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    endSession(r.store, r.A);
+    const said = r.conv(r.A).said.length;
+    const was = r.page();
+    expect(await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] })).toBeUndefined();
+    expect(r.b.answers()).toEqual([]);
+    expect(r.conv(r.A).said.length).toBe(said);
+    expect(r.page()).toBe(was);
+    expect(r.state(r.A)).toEqual({ kind: "none" });
+  });
+
+  it("16. events are checked against the page's own record", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    expect(await r.call(p + 7, r.A, "list")).toBeUndefined();
+    expect(await r.call(p, r.B, "list")).toBeUndefined();
+    r.b.call(p, "another-tab", r.A, 99, "list");
+    await outsideIdle();
+    expect(r.b.answers()).toEqual([]);
+    // (a join for a conversation not waiting, or with another scope than the one waiting: ended at once, nothing changed)
+    r.b.emit("entrance:joined", { pair: 9, workspace: TAB, conversation: r.B, scope: "frame", client: "", folder: "", code: "K7Q2-XXXX", at: 1 });
+    expect(r.b.of("entrance_end")).toEqual([{ workspace: TAB, conversation: r.B }]);
+    expect(r.state(r.B)).toEqual({ kind: "none" });
+    await joinSession(r.store, r.B);
+    r.b.join(TAB, r.B, { scope: "page" } as never);
+    expect(r.state(r.B).kind).toBe("waiting");
+    expect(r.b.of("entrance_end")).toHaveLength(2);
+  });
+
+  it("17. selecting, reading in the column, a code asked and cancelled elsewhere: no pair changes", async () => {
+    const r = await rig();
+    const [pa, pb] = [await r.join(r.A), await r.join(r.B)];
+    const C = r.store.getState().addConversation({ x0: 400, y0: -10, x1: 500, y1: 40 })!;
+    const before = [r.state(r.A), r.state(r.B)];
+    r.store.getState().readConversation(r.B);
+    await joinSession(r.store, C);
+    cancelSession(r.store, C);
+    expect(r.b.of("entrance_end")).toEqual([]);
+    expect([r.state(r.A), r.state(r.B)]).toEqual(before);
+    expect((await r.call(pa, r.A, "list"))?.ok).toBe(true);
+    expect(pb).toBe(2);
+  });
+});
+
+describe("what a session reaches is read at each call", () => {
+  it("18. a structure moved out of A's frame is gone from its next list; the frame sized round another, it is listed", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const ids = (t?: string) => (parsed(t) as { things: { id: string }[] }).things.map((x) => x.id);
+    const ref = r.structureOf(r.A);
+    expect(ids((await r.call(p, r.A, "list"))?.text)).toContain(ref);
+    r.doc.edit("moved", (d) => ({ ...d, model: { ...d.model, atoms: d.model.atoms.map((a) => (a.x < 100 ? { ...a, x: a.x + 600 } : a)) } }));
+    expect(ids((await r.call(p, r.A, "list"))?.text)).not.toContain(ref);
+    r.store.getState().resizeConversation(r.A, { x0: -10, y0: -10, x1: 330, y1: 40 });
+    expect(ids((await r.call(p, r.A, "list"))?.text)).toContain(r.structureOf(r.B));
+  });
+
+  it("19. the whole-page switch under a pair: the pair goes on, the backend told; from the next call the new reach, the session told once", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const other = r.structureOf(r.B);
+    expect((await r.call(p, r.A, "read", { id: other }))?.text).toContain(NO_SUCH);
+    // (the caution comes before: what the session would reach, from its next call)
+    expect(cautionOf(r.state(r.A), true)).toMatch(/all that lies on the page, from its next call on/);
+    r.store.getState().updateConversation(r.A, { wholePage: true });
+    expect(r.state(r.A)).toMatchObject({ kind: "joined", pair: p, scope: "page" });
+    expect(r.b.of("entrance_scope")).toEqual([{ workspace: TAB, conversation: r.A, scope: "page" }]);
+    expect(r.b.of("entrance_end")).toEqual([]);
+    const next = await r.call(p, r.A, "read", { id: other });
+    expect(next?.ok).toBe(true);
+    expect(next?.text.startsWith(`${SWITCHED.page}\n\n`)).toBe(true);
+    expect(parsed(next?.text.slice(SWITCHED.page.length + 2))).toMatchObject({ smiles: ALDEHYDE_READ });
+    // (told once: the call after says nothing of it)
+    expect((await r.call(p, r.A, "list"))?.text.startsWith("{")).toBe(true);
+    // (and back to its frame: told, and held to it)
+    r.store.getState().updateConversation(r.A, { wholePage: false });
+    const back = await r.call(p, r.A, "read", { id: other });
+    expect(back?.text.startsWith(SWITCHED.frame)).toBe(true);
+    expect(back?.text).toContain(NO_SUCH);
+    expect(back?.ok).toBe(false);
+  });
+
+  it("19. a call under way keeps the reach it began with; the next is told", async () => {
+    // (the reach a call is given, by the kind it began with and the frame as it is now)
+    const c = { id: 1, x0: 0, y0: 0, x1: 10, y1: 5, rights: { read: true, propose: true }, said: [], sent: [] };
+    expect(callScope("frame", { ...c, wholePage: true })).toEqual({ frame: { x0: 0, y0: 0, x1: 10, y1: 5 } });
+    expect(callScope("page", c)).toEqual({ page: true });
+    for (const to of [true, false]) {
+      const r = await rig({ wholeA: !to });
+      const p = await r.join(r.A);
+      const k = r.send(p, r.A, "ask", { id: r.structureOf(r.A), question: "Which?" });
+      await vi.waitFor(() => expect(r.store.getState().asked).not.toBeNull());
+      r.store.getState().updateConversation(r.A, { wholePage: to });
+      r.store.getState().answerAsk(3);
+      await outsideIdle();
+      // (the answer to the call under way says nothing of it; the next call's does, once)
+      expect(parsed(r.b.answers().find((a) => a.n === k)?.text)).toEqual({ atom: "atom:3", el: "O" });
+      expect((await r.call(p, r.A, "list"))?.text.startsWith(to ? SWITCHED.page : SWITCHED.frame)).toBe(true);
+      expect((await r.call(p, r.A, "list"))?.text.startsWith("{")).toBe(true);
+    }
+  });
+
+  it("19. a code waiting: the switch keeps it, its words and the backend's scope follow, and a join with the new scope is taken", async () => {
+    const r = await rig();
+    await joinSession(r.store, r.A);
+    expect(cautionOf(r.state(r.A), true)).toMatch(/code/);
+    r.store.getState().updateConversation(r.A, { wholePage: true });
+    expect(r.state(r.A)).toMatchObject({ kind: "waiting", scope: "page" });
+    expect(r.b.of("entrance_cancel")).toEqual([]);
+    expect(r.b.of("entrance_scope")).toEqual([{ workspace: TAB, conversation: r.A, scope: "page" }]);
+    const p = r.b.join(TAB, r.A);
+    expect(r.state(r.A)).toMatchObject({ kind: "joined", pair: p, scope: "page" });
+    // (no switch since the join: nothing to tell)
+    expect((await r.call(p, r.A, "list"))?.text.startsWith("{")).toBe(true);
+  });
+
+  it("20. rights are read at each call; joined's words follow them", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    r.store.getState().updateConversation(r.A, { rights: { propose: false } });
+    const no = await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+    expect(no?.ok).toBe(false);
+    expect((await r.call(p, r.A, "joined"))?.text).toContain("This session may read here.");
+    r.store.getState().updateConversation(r.A, { rights: { propose: true } });
+    expect((await r.call(p, r.A, "change", { command: "delete", ids: ["arrow:1"] }))?.ok).toBe(true);
+    expect((await r.call(p, r.A, "joined"))?.text).toContain("may read and propose changes");
+  });
+
+  it("21. joined again with changes waiting: the open set goes on where nothing came between", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    await r.call(p, r.A, "change", { command: "rewrite", id: r.structureOf(r.A), smiles: TO_MESYLATE });
+    r.b.ended(p, TAB, r.A, "left");
+    const q = await r.join(r.A);
+    await r.call(q, r.A, "change", { command: "delete", ids: ["arrow:1"] });
+    expect(r.store.getState().talking[r.A]?.changed).toBe(`conversation:${r.A}:outside:1`);
+  });
+});
+
+describe("the start and the codes", () => {
+  it("22. reset at the start; a press asks for the command then a code; refusals, Cancel and the code's end", async () => {
+    const r = await rig();
+    expect(r.b.asked[0]).toEqual({ cmd: "entrance_reset" });
+    await joinSession(r.store, r.A);
+    expect(r.b.asked.slice(-2).map((a) => a.cmd)).toEqual(["entrance_command", "entrance_code"]);
+    expect(r.b.of("entrance_command")[0]).toEqual({ plugin: "example-entrance", tools: outsideTools() });
+    expect(r.b.of("entrance_code")[0]).toEqual({ workspace: TAB, conversation: r.A, scope: "frame" });
+    const w = r.state(r.A) as Extract<Outside, { kind: "waiting" }>;
+    expect(w).toMatchObject({ kind: "waiting", code: "K7Q2-M9X1", until: r.b.now() + 300_000 });
+    cancelSession(r.store, r.A);
+    expect(r.state(r.A)).toEqual({ kind: "none" });
+    expect(r.b.of("entrance_cancel")).toEqual([{ workspace: TAB, conversation: r.A }]);
+    // (timed out: before its time - an older code's, come late - and replaced change nothing; at its time the row comes back, said)
+    await joinSession(r.store, r.A);
+    r.b.codeEnded(TAB, r.A, "timed out");
+    r.b.codeEnded(TAB, r.A, "replaced");
+    expect(r.state(r.A).kind).toBe("waiting");
+    r.b.later(300_000);
+    r.b.codeEnded(TAB, r.A, "timed out");
+    expect(r.state(r.A)).toEqual({ kind: "none", last: "timed out" });
+    const f = await rig({ refuse: "Meno could not start listening here" });
+    await joinSession(f.store, f.A);
+    expect(f.state(f.A)).toEqual({ kind: "failed", why: "Meno could not start listening here" });
+  });
+
+  it("23. the tools: join first, ten in all, each but join keyed; nothing names a conversation, card, workspace, pair or frame", () => {
+    const t = outsideTools();
+    expect(Object.keys(t)).toEqual(["greeting", "tools"]);
+    expect(t.tools.map((x) => x.name)).toEqual(["join", "joined", "leave", ...TOOL_NAMES]);
+    const table = new Map(toolsFor({ rights: { read: true, propose: true } }, true).map((x) => [x.name, x.takes]));
+    const added = new Set<string>();
+    for (const x of t.tools) {
+      if (x.name !== "join") expect(x.inputSchema.required).toContain("key");
+      const own = Object.keys(table.get(x.name as never)?.properties ?? {});
+      for (const k of Object.keys(x.inputSchema.properties ?? {})) if (!own.includes(k)) added.add(k);
+    }
+    expect([...added].sort()).toEqual(["code", "key"]);
+    const words = JSON.stringify(t.tools.map((x) => [x.name, Object.keys(x.inputSchema.properties ?? {})]));
+    for (const w of ["conversation", "card", "workspace", "pair", "frame"]) expect(words).not.toContain(w);
+    // (all seven given, whatever any conversation's rights - held to at each call)
+    expect(t.tools.filter((x) => (TOOL_NAMES as readonly string[]).includes(x.name))).toHaveLength(7);
+  });
+
+  it("24. the log counts calls from a session; a model is never sent a session's rows; saved and read back they keep their mark", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    await r.call(p, r.A, "list");
+    await r.call(p, r.A, "read", { id: r.structureOf(r.A) });
+    const sent = r.conv(r.A).sent;
+    expect(sent.filter((s) => s.to === OUTSIDE_TO)).toHaveLength(2);
+    expect(sentHead(sent.filter((s) => s.to === OUTSIDE_TO))).toBe("2 calls from a session outside Meno");
+    expect(sentHead(sent)).toBe("2 requests to the model · 2 calls from a session outside Meno");
+    const outside = r.conv(r.A).said.filter((s) => "outside" in s && s.outside);
+    expect(outside).toHaveLength(4);
+    expect(JSON.stringify(saidToSend(r.doc.getState(), r.conv(r.A)))).not.toContain('"list"');
+    const back = readConversations(JSON.parse(JSON.stringify(r.doc.getState().conversations)))[r.A - 1];
+    expect(back.said.filter((s) => "outside" in s && s.outside)).toHaveLength(4);
+  });
+
+  it("a conversation joined to a session takes no turn of its model; ended, it does again", async () => {
+    const r = await rig();
+    const p = await r.join(r.A);
+    const model = scriptedModel([{ text: "Seen." }]);
+    setConnectionMaker(() => model);
+    const said = r.conv(r.A).said.length;
+    await r.store.getState().sendToConversation(r.A, "What is there?");
+    expect(model.asked).toHaveLength(0);
+    expect(r.conv(r.A).said).toHaveLength(said);
+    r.b.ended(p, TAB, r.A, "left");
+    await outsideIdle();
+    await r.store.getState().sendToConversation(r.A, "What is there?");
+    expect(model.asked).toHaveLength(1);
+  });
+});
+
+describe("words", () => {
+  it("25. the command: four parts, each path quoted, and what a shell reads in quotes escaped", () => {
+    expect(commandLine("/a b/python", "/a b/entrance/x/bridge.py", "/t/meno-entrance-501")).toBe('"/a b/python" -I "/a b/entrance/x/bridge.py" "/t/meno-entrance-501"');
+    expect(commandLine('/q"$r', "/x`y\\z", "/r")).toBe('"/q\\"\\$r" -I "/x\\`y\\\\z" "/r"');
+  });
+
+  it("the line Copy gives, for each scope; the joined line; the tab and the mark", () => {
+    expect(copiedLine("frame", "K7Q2-M9XD")).toBe("Join this chat to a conversation in Meno that works inside its frame: call Meno's join tool with the code K7Q2-M9XD");
+    expect(copiedLine("page", "K7Q2-M9XD")).toBe("Join this chat to a conversation in Meno that works over the whole page: call Meno's join tool with the code K7Q2-M9XD");
+    const at = new Date(2030, 0, 1, 21, 3).getTime();
+    const j: Extract<Outside, { kind: "joined" }> = { kind: "joined", pair: 1, scope: "frame", client: "Example Client", folder: "/a/b/meno", code: "K7Q2-M9XD", at };
+    expect(joinedLine(j)).toBe("Example Client · meno · since 21:03 · K7Q2-M9XD");
+    expect(joinedLine({ ...j, client: "" })).toBe("A session · meno · since 21:03 · K7Q2-M9XD");
+    expect(joinedSaid(j, "page", { read: true, propose: false })).toBe("Joined with the code K7Q2-M9XD since 21:03, started in /a/b/meno. This conversation works over the whole page. This session may read here.");
+    const c = { id: 1, x0: 0, y0: 0, x1: 1, y1: 1, rights: { read: true, propose: false }, said: [], sent: [] } as never;
+    expect(statusOf(c, false, { kind: "waiting", code: "K", until: 0, scope: "frame" })).toBe("Waiting for a session");
+    expect(statusOf(c, false, j)).toBe("Joined to Example Client");
+    expect(conversationTabs([c], { hovered: null, shown: null, talking: {}, outside: { 1: j } })[0].tab.icon).toBe("this-computer");
+    expect(outsideTip({ kind: "waiting", code: "K", until: 0, scope: "frame" })).toEqual(["Waiting for a session to join"]);
+    expect(outsideTip(j)).toEqual(["Example Client · meno · since 21:03 · K7Q2-M9XD", "Works inside this frame."]);
+    expect(outsideTip({ kind: "none" })).toEqual([]);
+  });
+
+  it("a list's row gone stays, shut, to ease away, and opens again where it comes back", () => {
+    const held = new Map<string, { k: string }>();
+    const rows = (...ks: string[]) => heldAlong(held, ks.map((k) => ({ k })), (x) => x.k).map((r) => `${r.key}${r.open ? "+" : "-"}`);
+    expect(rows("a", "b")).toEqual(["a+", "b+"]);
+    expect(rows("a")).toEqual(["a+", "b-"]);
+    expect(rows()).toEqual(["a-", "b-"]);
+    expect(rows("b", "c")).toEqual(["a-", "b+", "c+"]);
+  });
+
+  it("Settings' End ends that pair alone", async () => {
+    const r = await rig();
+    await r.join(r.A, { client: "Example Client", folder: "/a/b/meno" });
+    await r.join(r.B, { client: "Example Client", folder: "/a/b/meno" });
+    endPairIn(TAB, r.B);
+    expect([r.state(r.A).kind, r.state(r.B).kind]).toEqual(["joined", "none"]);
+  });
+});
+
+describe("26. structure", () => {
+  const src = (f: string) => readFileSync(join(__dirname, f), "utf8");
+  it("outside.ts calls nothing that moves, sizes or rights a frame, and never answers a call untried", () => {
+    const s = src("outside.ts");
+    for (const no of ["moveConversation", "resizeConversation", "updateConversation", "sizeSet", "setFrame"]) expect(s).not.toContain(no);
+    expect(s).not.toMatch(/from "\.\.\/store"/);
+  });
+
+  it("every caller of answer outside a test passes the trial, never left out", () => {
+    for (const f of ["turn.ts", "outside.ts"]) {
+      const calls = src(f).match(/\banswer\((?:ctx|c)[^;]*?\);/gs) ?? [];
+      expect(calls.length).toBeGreaterThan(0);
+      for (const c of calls) expect(c).toMatch(/tryOn/);
+    }
+  });
+});
+
+describe("what a model is told it sees", () => {
+  it("says the frame for a conversation in its frame, the whole page for one of the whole page", () => {
+    expect(toldFor({ frame: FA })).toBe([SEES.frame, ...TOLD_REST].join("\n"));
+    expect(toldFor({ page: true })).toBe([SEES.page, ...TOLD_REST].join("\n"));
+    expect(SEES.page).not.toMatch(/frame/);
+    expect(SEES.frame).toMatch(/inside this conversation's frame/);
+  });
+
+  it("is sent so in a turn, by the scope the conversation has as the turn starts", async () => {
+    for (const wholePage of [false, true]) {
+      const doc = createWorkspaceDocument();
+      const store = createEditorStore(doc);
+      connectStoreToDocument(store, doc);
+      const id = store.getState().addConversation(FA)!;
+      store.getState().updateConversation(id, { wholePage, rights: { read: true } });
+      const model = scriptedModel([{ text: "Seen." }]);
+      setConnectionMaker(() => model);
+      await store.getState().sendToConversation(id, "What is there?");
+      expect(model.asked[0].told).toBe(toldFor(wholePage ? { page: true } : { frame: FA }));
+      expect(model.asked[0].told.split("\n")[0]).toBe(wholePage ? SEES.page : SEES.frame);
+    }
+  });
+});

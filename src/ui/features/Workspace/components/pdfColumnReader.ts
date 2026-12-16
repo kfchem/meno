@@ -9,8 +9,9 @@
  * Kept with the PDF (`reading`) once it has come to rest; the page most in
  * view is the page on top of it on the page as it goes.
  *
- * A link followed - in the column, or on the stack - is remembered, so
- * that Back comes back to where it was (`followLink`, `goBack`).
+ * A link followed - from its menu, in the column or on the stack - is
+ * remembered, so that Back comes back to where it was (`followLink`,
+ * `goBack`).
  */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { follow, TAU } from "../../../theme/motion";
@@ -18,8 +19,8 @@ import type { EditorStore } from "../store";
 import type { PdfItem } from "../store/types";
 import { atOf, columnLayout, deepest, keptWithin, pageInView, pinchedColumn, pointOf, pointOn, topOf, type ColumnLayout, type ColumnView } from "../../../../lib/pdf/column";
 import type { Pt } from "../../../../lib/input/pinch";
-import { isWebAddress, type PdfLink } from "../../../../lib/pdf/reader";
-import { IS_MAC } from "../../../../lib/doc/shortcuts";
+import { isWebAddress, linkAt, linksOf, type PdfLink } from "../../../../lib/pdf/reader";
+import { pointOnPage, type PdfPlace } from "../../../../lib/pdf/layout";
 
 /** The column's header, its names and buttons, over the top of it: what is read begins under it, in CSS pixels. */
 export const HEADER_PX = 44;
@@ -366,20 +367,31 @@ export class ColumnReader {
 }
 
 /**
- * Whether a click follows a link it is on (docs/WORKSPACE.md, *PDFs*): only
- * with ⌘ held on a Mac, Ctrl elsewhere, as the system's own links are -
- * a plain click does what it does on the page anywhere else (the
- * maintainer, 2026-10-18: a link opened at a plain click was a surprise).
+ * What a link in a PDF does, as its right-click menu offers it: a web page
+ * or a mail opened (*Open link*, its address the row's tip), or a place in
+ * the PDF gone to (*Go to page 3*) - none for any other, which is never
+ * followed. No click follows a link, with a key or without one, on the
+ * page or in the column (docs/PDF.md, *Links*: the maintainer, 2026-12-15:
+ * a viewer that jumps to a link at a click made by mistake is a nuisance).
  */
-export function followsLink(e: { metaKey: boolean; ctrlKey: boolean }, mac = IS_MAC): boolean {
-  return mac ? e.metaKey : e.ctrlKey;
+export function linkRow(link: PdfLink): { name: string; tip?: string } | null {
+  if (link.uri) return isWebAddress(link.uri) ? { name: "Open link", tip: link.uri.trim() } : null;
+  return link.page != null ? { name: `Go to page ${link.page + 1}` } : null;
 }
 
-/** What a link does, as it is shown over it: ⌘-click (Ctrl-click) and where it goes. */
-export function linkHint(link: PdfLink, mac = IS_MAC): string {
-  const how = mac ? "\u2318-click" : "Ctrl+click";
-  if (link.uri) return `${how} to open ${link.uri.trim()}`;
-  return link.page != null ? `${how} to go to page ${link.page + 1}` : "";
+/** What is said over a link, as the pointer rests on it: where its menu takes it. */
+export function linkHint(link: PdfLink): string {
+  const row = linkRow(link);
+  if (!row) return "";
+  return row.tip ? `Right-click to open ${row.tip}` : `Right-click to go to page ${(link.page ?? 0) + 1}`;
+}
+
+/** The link, if any, under a point of the page on a PDF at full size - its top page, or a page of it spread; `came` once a page's links, asked for, have come. */
+export function linkOnPdf(p: PdfPlace & { sha256: string }, q: { x: number; y: number }, came?: () => void): PdfLink | null {
+  const at = pointOnPage(p, q);
+  if (!at) return null;
+  const links = linksOf(p.sha256, at.page, came);
+  return links ? linkAt(links, at.x, at.y) : null;
 }
 
 /**

@@ -108,6 +108,9 @@ export function setTabsListed(list: () => readonly ListedTab[]): () => void {
   };
 }
 
+/** The label of tab `id`, as the tab bar shows it, where the window lists it. */
+export const tabLabel = (id: string): string | undefined => listed().find((t) => t.id === id)?.label;
+
 /**
  * The label of the tab - other than `own`, the tab asking - that holds the
  * workspace saved at `path`, a file's one true path (`tabHolding`), if one

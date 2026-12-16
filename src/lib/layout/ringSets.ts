@@ -23,6 +23,7 @@ import type { Point } from "./geometry";
 import type { Molecule, RingSystem } from "./perceive";
 import { misshapen, narrowGap } from "./ringSystem";
 import { schlegelFaces } from "./schlegel";
+import type { HeldExit } from "./bridgeInside";
 
 /** At most this many smallest sets tried for one system; one with more tries those whose rings are least bridged. */
 export const MOST_SETS_TRIED = 8;
@@ -74,8 +75,11 @@ export function withRingSet(mol: Molecule, sys: RingSystem, set: readonly (reado
   return { ...mol, rings, ringsOf };
 }
 
-/** A system laid flat: its atoms' places, and how near the viewer each is where a bridge is drawn across a ring. */
-type Flat = { pos: Map<number, Point>; depth?: Map<number, number> };
+/**
+ * A system laid flat: its atoms' places, how near the viewer each is where a bridge is drawn across a ring, and the groups' first
+ * bonds the drawing holds (bridgeInside.ts).
+ */
+type Flat = { pos: Map<number, Point>; depth?: Map<number, number>; hints?: Map<number, Map<number, Point>>; exits?: HeldExit[] };
 
 /**
  * The molecule with each of its ring systems that has more than one
@@ -128,4 +132,12 @@ export function keptFlat(mol: Molecule, sys: RingSystem): Flat | null {
   const flat = flats?.get(sys) ?? null;
   flats?.delete(sys);
   return flat;
+}
+
+/** Each system's flat drawing `drawnRingSets` kept for `from` kept for `to` instead: the same molecule, its rings given otherwise for drawing. */
+export function keptFlatsFor(from: Molecule, to: Molecule): void {
+  const flats = kept.get(from);
+  if (!flats) return;
+  kept.delete(from);
+  kept.set(to, flats);
 }

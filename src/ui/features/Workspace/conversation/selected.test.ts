@@ -12,6 +12,7 @@ import { pressedSelected } from "../utils/dragCopy";
 import { selectionCount } from "../utils/menuScope";
 import { cardMiddle, conversationsIn, selectable } from "./selected";
 import { pressCard, pressTab } from "./cardPress";
+import { IS_MAC } from "../../../../lib/doc/shortcuts";
 
 // A conversation is selected by its card as the page's other things are, and moves with the rest of the selection - by the arrow keys
 // and by a drag - as its tab drags it: its frame with its card, what lies inside left where it is, and what the card comes to cover eased
@@ -318,14 +319,15 @@ describe("moved by the arrow keys", () => {
 });
 
 describe("dragged with the selection", () => {
-  it("lands as the arrows put it, and as its tab's drag does: the card's cover eased as the pointer is let go", async () => {
+  it("lands, the guides held off, as the arrows put it, and as its tab's drag does: the card's cover eased as the pointer is let go", async () => {
     const fire = withWindow();
     const { doc, store, st } = page(31);
     const stop = st().watchFrames();
     st().selectConversations([1]);
     fire("pointerdown", 0, 0);
     dragSelection(store, toWorld, { x: 0, y: 0 }, () => {});
-    fire("pointermove", 4, 0);
+    // (the guides held off - Alt, or Cmd on a Mac: guided, its frame's right would line up with the structure's right, 0.25 short)
+    fire("pointermove", 4, 0, IS_MAC ? { metaKey: true } : { altKey: true });
     fire("pointerup", 4, 0);
     await nextTurn();
     stop();

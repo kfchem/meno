@@ -549,6 +549,19 @@ impl State {
         self.codes.retain(|c| !(c.window == window && c.workspace == workspace && c.conversation == conversation));
     }
 
+    /// What one conversation of `window`'s reaches, changed by the person while a code of its waits or a pair of its
+    /// holds: the code's and the pair's scope set to it, so that the join's answer and the answer to `joined` say what
+    /// it reaches now. Nothing else of either is touched, and nothing is told.
+    fn rescope(&mut self, window: &str, workspace: &str, conversation: u64, scope: Scope) {
+        let this = |w: &str, ws: &str, c: u64| w == window && ws == workspace && c == conversation;
+        for code in self.codes.iter_mut().filter(|c| this(&c.window, &c.workspace, c.conversation)) {
+            code.scope = scope;
+        }
+        for row in self.rows.values_mut().filter(|r| this(&r.window, &r.workspace, r.conversation)) {
+            row.scope = scope;
+        }
+    }
+
     /// Pair `pair` ended at `now`, said to the page once, `why`; each of its calls that waited for the page's
     /// answer answered, not done, saying why; and where it was ended from Meno's side, what its session's next
     /// line for it is told (`note`).
@@ -1046,6 +1059,14 @@ impl Entrance {
         self.here()?;
         self.change(|s, _| s.cancel(window, workspace, conversation));
         self.tend();
+        Ok(())
+    }
+
+    /// What one conversation of `window`'s reaches, changed by the person while its code waits or its pair holds:
+    /// the code and the pair go on, saying the new scope from then on.
+    pub fn rescope(&self, window: &str, workspace: &str, conversation: u64, scope: Scope) -> Result<(), String> {
+        self.here()?;
+        self.change(|s, _| s.rescope(window, workspace, conversation, scope));
         Ok(())
     }
 
@@ -2479,6 +2500,33 @@ mod tests {
         );
         // (the page names one of the two, or none is made)
         assert_eq!((Scope::parse("frame"), Scope::parse("page"), Scope::parse("whole"), Scope::parse("")), (Some(Scope::Frame), Some(Scope::Page), None, None));
+    }
+
+    // the maintainer's answer that a conversation's scope may be changed while a code waits or a pair holds
+    #[test]
+    fn a_scope_changed_goes_on_with_the_code_and_the_pair_saying_it() {
+        let mut r = Rig::new();
+        let (c1, c2) = (r.conn(), r.conn());
+        let first = r.code_in("main", "ws", 1, Scope::Frame);
+        let h = r.join(c1, &first);
+        let key = key_in(&text(&h));
+        let second = r.code_in("main", "ws", 2, Scope::Frame);
+        let other = r.code_in("other", "ws", 1, Scope::Frame);
+        // (the pair of conversation 1 and the code of conversation 2 now over the whole page; another window's code as it was)
+        assert_eq!(r.e.rescope("main", "ws", 1, Scope::Page), Ok(()));
+        assert_eq!(r.e.rescope("main", "ws", 2, Scope::Page), Ok(()));
+        assert_eq!(r.e.rows().iter().map(|row| (row.conversation, row.scope)).collect::<Vec<_>>(), vec![(1, Scope::Page)]);
+        assert!(text(&r.join(c2, &second)).starts_with(&format!("Joined with the code {second} to a conversation over the whole page.")));
+        // (nothing told of a scope changed; the pair goes on, its answer to `joined` saying the scope now)
+        assert_eq!(r.events(ENDED), Vec::<Value>::new());
+        r.keyed(c1, "joined", Some(&key));
+        assert_eq!(r.e.answer("main", 1, 7, true, "now", None), Ok(true));
+        assert_eq!(r.written(c1), vec![json!({"op": "answer", "n": 7, "ok": true, "text": "now", "scope": "page"})]);
+        // (and back again, to its frame; another window's code untouched by either)
+        assert_eq!(r.e.rescope("main", "ws", 1, Scope::Frame), Ok(()));
+        assert_eq!(r.e.rows()[0].scope, Scope::Frame);
+        let c3 = r.conn();
+        assert!(text(&r.join(c3, &other)).starts_with(&format!("Joined with the code {other} to a conversation that works inside its frame.")));
     }
 
     #[test]

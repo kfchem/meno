@@ -13,7 +13,9 @@ import { dragSelection } from "../utils/dragSelection";
 import { onChord } from "../utils/press";
 import { commitInstanceMatrices } from "./instances";
 import { addsToSelection, copiesOnDrag } from "../../../../lib/doc/shortcuts";
-import { dragCopy, pressWithKeys } from "../utils/dragCopy";
+import { dragCopy, pressedSelected, pressWithKeys } from "../utils/dragCopy";
+import { dragBond } from "../utils/dragBond";
+import { newmansIn } from "../projections/newman";
 import { onMoveOrClick } from "../utils/pressKeys";
 import { bondTakesPress, flushesClick, releaseClicksBond, turnTakenBack, type TurnedBond } from "../utils/press";
 import { atomLitAt } from "../utils/labelHits";
@@ -308,7 +310,8 @@ export default function BondsPick2D() {
           return;
         }
         // (Option held: a click is the bond's as ever; a drag moves a copy of its structure, or of the selection it is in)
-        if (native && copiesOnDrag(native)) {
+        const copies = !!native && copiesOnDrag(native);
+        if (native && copies) {
           const from = { x: native.clientX, y: native.clientY };
           onMoveOrClick(from, {
             moved: (m) => {
@@ -330,7 +333,9 @@ export default function BondsPick2D() {
         if (pid != null) beginPanHold(pid);
         // Held still, the press selects the whole structure, the selection
         // spreading out from the bond as it is held (HoldProgress2D); a drag
-        // from there moves it. A click or a drag before then is the bond's.
+        // from there moves it. A click or a drag before then is the bond's:
+        // dragged, the bond moves, its two atoms with it, to where it snaps
+        // (utils/dragBond) - or the selection, the bond in it.
         // (Not the second press of a double-click, as on an atom.) Held, it
         // is a long press as on an atom (Atoms2D): the structure selected
         // and nothing else - not dragged until the pointer goes as far as a
@@ -359,12 +364,33 @@ export default function BondsPick2D() {
           const onEarlyMove = (ev: PointerEvent) => {
             if (chorded || Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOV_PX) return;
             letGo();
+            const ended = (up: PointerEvent) => {
+              store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
+              endPanHold(up.pointerId ?? pid);
+            };
             // (held: a drag from there moves the structure, as from an atom held)
-            if (held)
-              dragSelection(store, toWorld, { x: sx, y: sy }, (up) => {
-                store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
-                endPanHold(up.pointerId ?? pid);
-              });
+            if (held) return dragSelection(store, toWorld, { x: sx, y: sy }, ended);
+            // (the copy key at the press: the copy's drag, above)
+            if (copies) return;
+            // (no click of the bond's, now - one waiting turned first: none is lost to a drag - nor a double-click after it)
+            const cs = clickState.current;
+            cs.armed = false;
+            cs.downBondId = null;
+            if (cs.timer != null && cs.count === 1) {
+              cs.holdEnded = true;
+              fireSingle();
+            }
+            store.getState().suppressDoubleClick(600);
+            // (a bond of a Newman pair, or with an end in one: its whole structure, as an atom of a pair - Atoms2D)
+            const st = store.getState();
+            const ofPair = newmansIn(st.model).some((p) => [b.a, b.b].includes(p.front) || [b.a, b.b].includes(p.back));
+            if (ofPair && !pressedSelected(st, { kind: "bond", id: b.id })) {
+              st.clearSel();
+              st.selectStructure(b.a);
+            }
+            // (selected: the selection, its two atoms with it - else the bond by itself)
+            if (ofPair || pressedSelected(store.getState(), { kind: "bond", id: b.id })) dragSelection(store, toWorld, { x: sx, y: sy }, ended);
+            else dragBond(store, toWorld, b.id, { x: sx, y: sy }, ev, ended);
           };
           const onEarlyUp = (ev: PointerEvent) => {
             letGo();
@@ -542,8 +568,10 @@ export default function BondsPick2D() {
         if (idx == null || idx < 0) return;
         const b = model.bonds[idx];
         if (!b) return;
+        // (none on what is moving: the atom dragged, or a bond dragged's two, and their bonds)
         const movingId = moveDrag.active ? moveDrag.atomId : null;
-        if (movingId != null && (b.a === movingId || b.b === movingId)) return;
+        const withId = moveDrag.active ? (moveDrag.bond?.with ?? null) : null;
+        if (movingId != null && [movingId, withId].some((m) => b.a === m || b.b === m)) return;
         setHoveredFromId((b as any).id);
       }}
       onPointerOut={() => clearBondHover()}
