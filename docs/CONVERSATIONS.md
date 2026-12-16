@@ -1218,8 +1218,9 @@ on its card:
 - **Counted in words.** The card's waiting line counts what the turn did by
   what each thing is, never by name, never by how it was made: *Removed 3
   atoms and an arrow between atoms*, *Moved a structure*, *Turned a
-  structure over*, *Changed an atom and a bond*, *Coloured an atom* - then
-  *as one undo step*
+  structure over*, *Changed an atom and a bond*, *Coloured an atom*, *Added
+  2 rows to a set* - a row a set there was gained, as a set added is
+  counted - then *as one undo step*
   (`changesSaid.ts` `changesCounted`, from the page before the turn's first
   change and after its last).
 - *Keep* lets the light and the faint drawing go, eased out; *Discard*

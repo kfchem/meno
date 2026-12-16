@@ -216,7 +216,8 @@ describe("a PDF's compounds put as a set by a conversation", () => {
     // (the one put below the one it held)
     const pentane = p.doc.getState().model.atoms.filter((a) => a.id > 3);
     expect(Math.max(...pentane.map((a) => a.y))).toBeLessThan(top);
-    expect(p.store.getState().talking[p.id].changes).toBe("Put down a structure, as one undo step.");
+    // (the card says the set grew, as it says a set made)
+    expect(p.store.getState().talking[p.id].changes).toBe("Put down a structure and added a row to a set, as one undo step.");
     p.store.getState().keepConversationChanges(p.id);
     await sent(p, put(["3"]));
     expect(answers(p)[2]).toBe(`Those compounds are in set:${id} already: nothing was changed`);
