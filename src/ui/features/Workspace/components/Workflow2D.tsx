@@ -6,6 +6,7 @@ import { useEditor, useEditorStore } from "../store";
 import type { EditorState, StepRunKept, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { pageAt } from "../utils/page";
 import { pressSelects } from "../utils/pressSelects";
+import { wireRaycast } from "../workflow/wireTaken";
 import { colourHex, COLORS, rgbOf } from "../../../theme/colors";
 import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
@@ -469,6 +470,8 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { 
   const material = useRef<THREE.MeshBasicMaterial>(drawn);
   material.current = drawn;
   useFade(material, leaving);
+  // (taking the pointer within its band of the line, as wide on the screen at any zoom: workflow/wireTaken)
+  const takes = useMemo(() => wireRaycast(pts, hitHalf), [pts, hitHalf]);
   const { camera, gl } = useThree();
   useFrame(() => {
     const z = (camera as THREE.OrthographicCamera).zoom || 1;
@@ -484,6 +487,7 @@ function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { 
         <mesh
           geometry={hit}
           material={taken}
+          raycast={takes}
           onPointerOver={(e) => {
             e.stopPropagation();
             onHover!(true);
