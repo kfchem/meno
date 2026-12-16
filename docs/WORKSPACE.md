@@ -1322,7 +1322,8 @@ Stages 3a to 3c, built in #143 and checked on a Mac and on Windows on
 - **Seen by pointing.** The chip says what the calculation was, its energy
   and the results ranked for it; its text pointed at, the molecule's and
   the frame's results stand above it. An atom or a bond pointed at a moment
-  says its results on a card beside it. The molecule's menu opens each list
+  says its results on a card beside it, under its element and its numbers
+  of each kind (*Atom numbers*, *On the card*). The molecule's menu opens each list
   under it: a row pointed at outlines its atoms, one chosen moves the
   molecule or shows its frame. A list opened with too little room below it
   glides the view until the molecule and the list are both seen. A chip
@@ -2334,6 +2335,20 @@ as R and S are, cannot be told from its neighbours'.
   showing numbers has both, the menu offers both on one row, *Numbers*,
   which says the one shown.
   More kinds go in one list (`ATOM_NUMBER_KINDS`, utils/atomNumbers).
+- **On the card.** The card of an atom pointed at - where a calculation
+  gave results on its atoms - has the element alone for its title, "C",
+  and under it the atom's numbers side by side, a row for each kind it has,
+  in the list's order, each under its kind's name: *Atom order* 2, then
+  *Atom map* 9 - the atom-map number of the conformer shown - whatever
+  kind its ball shows, or none. A kind the atom has no number of is left
+  out, never filled from another: with no map, or an atom a partial map
+  leaves out, *Atom order* alone. A bond's card has both elements, "C–I",
+  and each kind's two numbers, *Atom order* 2–3, a kind left out where
+  either atom has none. An element is never joined to a number: "C 9"
+  reads as the ninth carbon (the maintainer, 2026-12-16). One function says
+  an atom's number of a kind (`atomNumberSaid`) and one writes the card's
+  head (`atomCardHead`, utils/atomNumbers); a kind added to the list gets
+  its row there.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they
