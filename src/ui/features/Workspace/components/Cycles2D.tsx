@@ -9,6 +9,8 @@ import { useEditor, useEditorStore } from "../store";
 import { pageAt } from "../utils/page";
 import { pageLength, reachAt } from "../utils/pageScale";
 import { dragSelection } from "../utils/dragSelection";
+import { pressWithKeys } from "../utils/dragCopy";
+import { waitsToSee } from "../utils/pressKeys";
 import { carriedByCycle, CycleChange, CycleEase, cyclePointed, cycleThings, membersOn, thingKey, wordsFollowing, wordsOfBranches } from "../utils/cycles";
 import { DOUBLE_CLICK_MS } from "../constants";
 import { COLORS } from "../../../theme/colors";
@@ -31,8 +33,10 @@ const HANDLE_AT = -Math.PI / 4;
  * The catalytic cycles on the page (lib/chem/cycle; docs/EDITOR-2D.md,
  * *Catalytic cycles*): each drawn as its arrows - the stretches between what
  * lies on it, and its arrows coming in and going out - in the drawing
- * style's reaction arrows' look. A click on its line selects it; held still
- * a moment there, it is taken hold of; selected, a drag moves it with all
+ * style's reaction arrows' look. A click on its line selects it; Ctrl (⌘)
+ * and a click adds it to the selection or takes it out; the copy key and a
+ * drag drags a copy; held still a moment there, it is taken hold of;
+ * selected, a drag moves it with all
  * that lies on it, and its handle sizes it, what lies on it kept on its line;
  * a handle at each end of its arrows sets how far that end stops short of
  * what it points at (its menu gives it back the cycle's own).
@@ -122,6 +126,23 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
     if (ev.button !== 0 || drawingHas() || !onLine({ x: e.point.x, y: e.point.y })) return;
     e.stopPropagation();
     const st = store.getState();
+    // (Ctrl or ⌘, Shift or the copy key held: a click as the button comes up - added or taken out, or as with no key - and a drag a
+    //  move kept on one axis with Shift, or of a copy with the copy key - of it with what lies on it, or of the selection it is in:
+    //  utils/pressKeys, utils/dragCopy - as for any other thing selected)
+    if (waitsToSee(ev)) {
+      pressWithKeys(store, toWorld, ev, { kind: "cycle", id: c.id }, {
+        click: (kind) => {
+          const sk = store.getState();
+          if (kind === "toggle") sk.toggleCycleSel(c.id);
+          else if (!sk.selCycles.has(c.id)) {
+            sk.clearSel();
+            sk.selectCycles([c.id]);
+          }
+          sk.suppressDoubleClick(DOUBLE_CLICK_MS);
+        },
+      });
+      return;
+    }
     // selected: a drag moves it, with what lies on it
     if (st.selCycles.has(c.id)) return move(ev);
     // else a click selects it; held still a moment, it is taken hold of; a drag moves the view

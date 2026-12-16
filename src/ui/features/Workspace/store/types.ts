@@ -1816,6 +1816,8 @@ export type EditorState = {
   hoveredCycle: number | null;
   setHoveredCycle: (id: number | null) => void;
   selectCycles: (ids: Iterable<number>, add?: boolean) => void;
+  /** A cycle added to the selection, or taken out of it where it was in it; the rest of the selection kept. */
+  toggleCycleSel: (id: number) => void;
   /** A cycle put on the page, as one step; its id, or null where none was. */
   addCycle: (cycle: Omit<Cycle, "id">) => number | null;
   /** A cycle turned round, given arrows coming in and going out, or a colour - the words by its arrows put where `captions` says - one step, or one a gesture's changes make together. */

@@ -1255,6 +1255,11 @@ function WorkspaceContent({
         // a molecule in 3D under the pointer
         e.preventDefault();
         st.removeMolecule3d(st.hovered3d.id);
+      } else if (isDeleteKey(e) && !busy && st.hoveredCycle != null && st.cycles.some((c) => c.id === st.hoveredCycle)) {
+        // a catalytic cycle's line under the pointer, likewise: the cycle, what lay on it left where it is and the words of its
+        // arrows free text, as when it is deleted selected (lib/chem/cycle)
+        e.preventDefault();
+        st.removeCycle(st.hoveredCycle);
       } else if (isDeleteKey(e) && !busy && st.hoveredPdf != null && st.pdfs.some((p) => p.id === st.hoveredPdf)) {
         // a PDF under the pointer, and nothing else
         e.preventDefault();
