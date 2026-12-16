@@ -361,6 +361,41 @@ export function onOneAxis(way: Point, shift: boolean): Point {
 export type BondMoveSnap = { shift: Point; follows: boolean };
 
 /**
+ * The way a bond `a` to `b` held from one side only - a ring's bond, or a cis chain's, with no other bond at either end going the other way -
+ * is pulled straight out (docs/EDITOR-2D.md, *A bond dragged*): across the bond, to the side none of its ends' other bonds goes to. Neither
+ * end can follow round its neighbour that way, for the neighbours lie behind it. None where an end has no other bond (it goes round as an
+ * atom does), where the other bonds go to both sides - a zigzag chain's bond, one two rings share, an end bearing a bond out of the ring -
+ * or where they all lie along the bond.
+ */
+export function heldFromOneSide(model: Model, a: { id: number; x: number; y: number }, b: { id: number; x: number; y: number }, L: number): Point | null {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len <= SAME * L) return null;
+  // (the left of a -> b: a quarter turn anticlockwise from it)
+  const n = { x: -(b.y - a.y) / len, y: (b.x - a.x) / len };
+  let left = false;
+  let right = false;
+  for (const [end, far] of [
+    [a, b.id],
+    [b, a.id],
+  ] as const) {
+    let held = false;
+    for (const bd of model.bonds) {
+      const other = bd.a === end.id && bd.b !== far ? bd.b : bd.b === end.id && bd.a !== far ? bd.a : null;
+      const o = other == null ? undefined : model.atoms.find((x) => x.id === other);
+      if (!o) continue;
+      held = true;
+      // (a bond along the bond, as far as a hair, goes to neither side)
+      const side = (o.x - end.x) * n.x + (o.y - end.y) * n.y;
+      if (side > SAME * L) left = true;
+      else if (side < -SAME * L) right = true;
+    }
+    if (!held) return null;
+  }
+  if (left === right) return null;
+  return left ? { x: -n.x, y: -n.y } : n;
+}
+
+/**
  * The shifts that put `end`, one end of a dragged bond, where it snaps to as if it were dragged alone toward where the pointer's `way` takes
  * it, the bond's other end `far` left out of its neighbours: about its one other neighbour at one bond length `L` on the drawing's 30-degree
  * steps, or among two or more as an atom with those bonds snaps (`snapPlaces`). None where it has no other bond.
@@ -387,6 +422,9 @@ function endShifts(model: Model, end: { id: number; x: number; y: number }, far:
  * - Each end asks where it would snap to, dragged alone with the other end left out of its neighbours (`endShifts`); the bond takes the
  *   place nearest the pointer's way of all those - one end's other bonds at the drawing's lengths and angles - and a place where both ends
  *   are so, a ring's bond back in its ring, where there is one within `BOTH_ENDS_REACH`.
+ * - A bond held from one side only - a ring's bond, a cis chain's (`heldFromOneSide`) - has places of its own on the other side too, out
+ *   of its ring: straight out from where it is, every bond length (`L`, `2L`, ...), the bonds to its neighbours stretched alike where the
+ *   ring is regular - a benzene's then on the drawing's 15-degree half steps, a square's at right angles.
  * - Never an end on another atom: the places clear of every atom first, then those not on one (as an atom's: `SNAP_CLEAR`, `DROP_REACH`);
  *   none left, it stays where it is.
  * - `shift` (Shift held): kept across or up and down, the way it has gone most (`onOneAxis`) - to a place of the drawing's on that line
@@ -420,6 +458,16 @@ export function bondMoveSnap(model: Model, bondId: number, way: Point, how: { fr
     ...fromA.map((s) => ({ ...s, both: fromB.some((t) => same(s, t)) })),
     ...fromB.filter((s) => !fromA.some((t) => same(s, t))).map((s) => ({ ...s, both: false })),
   ];
+  // (a bond held from one side only, pulled out to the other - a ring's bond out of its ring: no end can follow round its neighbour that
+  //  way, so the bond has places of its own there, straight out every bond length, as far as the pointer has gone)
+  const out = heldFromOneSide(model, A, B, L);
+  if (out) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(way.x, way.y) / L));
+    for (let k = 1; k <= steps; k++) {
+      const s = { x: k * L * out.x, y: k * L * out.y };
+      if (!places.some((p) => same(p, s))) places.push({ ...s, both: false });
+    }
+  }
   // (as far along the pointer's way as it goes with no end on an atom: up against the one in its way)
   const upTo = (to: Point): BondMoveSnap => {
     const n = Math.min(200, Math.ceil(Math.hypot(to.x, to.y) / (0.05 * L)));
