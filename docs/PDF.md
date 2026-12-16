@@ -135,12 +135,13 @@ stops being part of the work.
 - **A finger on a touch screen moves them** as the wheel does: dragged
   up or down, or across, the pages go with it, and let go while still
   moving, they go on and slow, as the page does under a finger. A finger
-  put down and taken up where it was is a click: on a link, a structure
-  of a figure, words selected or empty space, it does what a click does
-  there, and two in quick succession select a word. A finger's drag never
-  selects words - a mouse or a pen does. (Until 2026-11-27 a finger there
-  moved nothing: the pages are drawn on the canvas under the column, with
-  no box of the web view's own to scroll, and only the wheel moved them.
+  put down and taken up where it was is a click: on a structure of a
+  figure, words selected, words or empty space - a link among them - it
+  does what a click does there, and two in quick succession select a
+  word. A finger's drag never selects words - a mouse or a pen does.
+  (Until 2026-11-27 a finger there moved nothing: the pages are drawn on
+  the canvas under the column, with no box of the web view's own to
+  scroll, and only the wheel moved them.
   A text and a Markdown text read in the column were the same, and move
   under a finger now as well; a conversation and a table there scroll in
   a box of their own, and always did.)
@@ -163,11 +164,12 @@ stops being part of the work.
   text's name chosen there shows that text at once, the PDF kept where it
   was read for when its name is chosen again (until 2026-11-27 the PDF's
   pages went on showing under a text chosen after it).
-- **Links in the PDF** work:
-  - one to a figure, a reference or a section goes there, in the column
-    or on the stack, and back with the system's Back keys (⌘[ on a Mac,
-    Alt+← on Windows) or the mouse's back button;
-  - one to a web page opens in the system's browser when it is clicked.
+- **Links in the PDF** work from their right-click menu, never from a
+  click (*Links*, under *Step 2*, below):
+  - one to a figure, a reference or a section goes there - *Go to page
+    3* - in the column or on the stack, and back with the system's Back
+    keys (⌘[ on a Mac, Alt+← on Windows) or the mouse's back button;
+  - one to a web page opens in the system's browser - *Open link*.
 
 ### Quick, then sharp
 
@@ -1012,8 +1014,8 @@ A PDF is a file from anywhere, and is treated as such.
   and Meno runs no form, action or launch a PDF holds.
 - **Nothing a PDF names is fetched.** Its fonts and images are its own,
   read from the file, or the system's; there is no remote content. A
-  web link opens in the system's browser only when it is ⌘-clicked
-  (Ctrl+clicked on Windows).
+  web link opens in the system's browser only when *Open link* is chosen
+  on its right-click menu; no click opens it.
 - **PDFium runs apart** (*Where it runs*, above), so a PDF made to break
   the reader takes nothing else with it.
 - **Its text and pictures go no further than the page, the column and
@@ -1176,7 +1178,9 @@ Built:
   - A page under the pointer in the column lights the stack, as the stack is lit when hovered on the page.
 - **The page number** (*3 / 12*) shows at the column's foot as it moves, and while the pointer is over it. A click asks for a page to go to; a double-click makes the pages as wide as the column again.
 - **Links.**
-  - A link is followed only by ⌘-click on a Mac, Ctrl+click on Windows, as the system's own are (the maintainer, 2026-10-18: a link opened at a plain click was a surprise). A plain click does what it does anywhere else on the page: the caret, a word, a box. Over a link, a hint says what ⌘-click does - *⌘-click to open* the address, *⌘-click to go to page 3* - and the pointer is the system's hand only while ⌘ (Ctrl) is held (`followsLink`, `linkHint`).
+  - A link is followed only from its right-click menu, in the column and on the page alike - at full size, its pages spread, and in the column; an icon shows none (the maintainer, 2026-12-15: a viewer that jumps to a link at a click made by mistake is a nuisance. From 2026-10-18 until then a ⌘-click, Ctrl+click on Windows, followed one). No click follows a link: not a plain click, not ⌘ or Ctrl with it, not a double-click - each does what it does anywhere else there: in the column the caret, a word, a box; on the page the PDF selected, or with ⌘ (Ctrl) taken into the selection or out of it.
+  - A right-click on a link gives the PDF's menu with one row more, first among its rows: *Open link* for a web page or a mail, the address its tip; *Go to page 3* for a place in the PDF (`linkRow`, `followLink`). A link of any other kind gives no row, as it is never followed.
+  - Over a link, the pointer is as over the words there (the text cursor in the column), never the system's hand, and nothing is drawn over the PDF; a hint says what its menu does - *Right-click to open* the address, *Right-click to go to page 3* (`linkHint`).
   - A link to a place in the PDF goes there: in the column where the column shows the PDF, else on the stack, its page turned.
   - Back returns to where it was: ⌘[ on a Mac, Alt+← on Windows, or the mouse's back button.
   - A link to a web page opens in the system's browser.
@@ -1195,7 +1199,7 @@ Decided while building it, for the maintainer to confirm:
 - **Reading is not a step to undo**, as where a text is scrolled to is not. The page the column brings on top of the stack is not one either. Turns made on the stack still are, and undoing them goes back past the column's pages, not through them.
 - **Closing a PDF in the column** forgets where it was read; read again, it opens at its page on top.
 - **Only the web's and mail's links open** (`http`, `https`, `mailto`). Any other a PDF holds (a file, a script, another program) is not followed.
-- **Links on the stack** are followed by a ⌘-click (Ctrl+click on Windows) that does not move it; a plain click on one selects the PDF, as anywhere else on it. Over a link, a hint says what ⌘-click does; the pointer is the system's hand only while ⌘ (Ctrl) is held.
+- **Links on the stack** are followed from their right-click menu, as in the column (`linkOnPdf`: the link under the right-click, on its top page or a page of it spread); a click on one, with ⌘ (Ctrl) or without, does what it does anywhere else on the PDF.
 - **An icon at first** (the maintainer chose it, the full-size page being too large to put down among the drawing), its size set by its name's type (the maintainer suggested the labels' size). An icon gathers a PDF's pages first; it shows its top page's small picture alone (no tiles), and its corners do not turn. A full-size stack's name stays as small on the screen as before.
 - **The look:** the column's pages on Meno's pale grey, 12-pixel margins and 10-pixel gaps; the page number a chip at the foot of the column.
 
@@ -1288,7 +1292,7 @@ Built:
   - Words over a figure or within 6 points of it, each narrower than six tenths of it, are its labels, and its box takes them in. A short word under a figure or over it, such as a compound's number, can be up to 14 points off. The words over and under an arrow, its conditions, can be up to 24 points off, a line or two of them. A counter-ion - a short word with its charge drawn by it, a "+" or "-" in a ring or set high, as Na+ or Br- beside a structure - can be up to 30 points off, or as far from the ion before it in a row of them (three K+); a short word with no charge by it is not taken so far. Its caption is not a label, nor is a column's line beside it: no line wider than three tenths of the page (and than 150 points) is ever one. Labels are taken a line at a time, two lines at most: each word is judged against the figure as it stood before that line was taken (2026-11-18; taken word by word, each against the box the words before it had widened, a column's lines under a scheme were taken one after another, down to the page's foot). No word is taken across a rule that lies between it and the figure, over all the width they share: the rule a journal sets under a scheme, with the column beyond it.
   - A page's figures are worked out once, when its words are first wanted: as it comes into the column, or onto the screen at a size its words can be read.
 - **A box, in the column.** A press in a figure, or where no word is near, begins a box.
-  - Let go where it was pressed, in a figure, it is that figure's box, labels and all - on a link too; with ⌘ (Ctrl) held, the link is followed instead.
+  - Let go where it was pressed, in a figure, it is that figure's box, labels and all - on a link too, with a key or without one.
   - Dragged, the box is drawn by hand from the press to the pointer, on that page. The column moves on as the pointer nears its top or foot.
   - Two clicks and three still select a word and a line.
 - **A box, on a stack at full size.** A drag there moves the view, so a box begins with a long press - in a figure, or where no word is near - with the same ring spreading as words are selected with. In a figure, the figure's box comes at once; dragged on, a box is drawn by hand.
@@ -1413,7 +1417,7 @@ Not yet, and where it comes:
 ### With the rest of the page (2026-10-11)
 
 Built (the maintainer's choice of the *Not yet* items):
-- **A PDF is selected as a picture is.** A click on it selects it alone - on a link too; ⌘-click (Ctrl+click on Windows) on a link follows it; Ctrl/Cmd and a click adds it to the selection or takes it out; a box or a lasso takes it by the middle of what it covers; *Select all* takes it. A PDF spread is selected whole, its pages with it; a page is still moved alone by a long press on its rim. Selected, it is framed in the selection's colour, round each of its pages where they are spread.
+- **A PDF is selected as a picture is.** A click on it selects it alone - on a link too; Ctrl/Cmd and a click adds it to the selection or takes it out, on a link too (a link is followed from its right-click menu alone, *Links*); a box or a lasso takes it by the middle of what it covers; *Select all* takes it. A PDF spread is selected whole, its pages with it; a page is still moved alone by a long press on its rim. Selected, it is framed in the selection's colour, round each of its pages where they are spread.
 - **Selected, it goes with the rest.** A drag on it moves the whole selection - the view no longer - and a press held still on it does what it does on any PDF (words selected, a box drawn, a page or the stack taken hold of). Delete, Cut, Copy and Paste take it with the rest, each as one step. The selection's handle carries it round, upright, by its place. Selecting words in a PDF, or drawing a box on one, lets the PDFs selected go, and selecting a PDF lets them go: one selection.
 - **Copied**, a PDF goes in Meno's record by its file's SHA-256, as it lies - full size or an icon, spread, its pages' own places - but not where it was read; it is pasted from Meno's cache, where every PDF opened is kept, in any tab. Export is not offered for PDFs and texts' sheets alone, which it does not write.
 - **Texts' sheets too**: copied and pasted with the selection - each text whole, a sheet of its own where it is pasted, not read in the column; a sheet alone also goes to other programs as its words - and carried round by the selection's handle, upright.
@@ -1422,7 +1426,7 @@ Built (the maintainer's choice of the *Not yet* items):
 - **A stack moved by an undo or a redo glides there** (320 ms), as pages spread do; one dragged, or moved with the selection, follows the pointer.
 
 Decided while building it, for the maintainer to confirm:
-- **A click on a full-size PDF selects it** (the maintainer), and a click on a link follows the link, not selecting it.
+- **A click on a full-size PDF selects it** (the maintainer), on a link too: the link is followed from its right-click menu alone.
 - **A PDF spread is selected whole** (the maintainer).
 - **Selected, a drag moves the selection** at once, as for a picture; a press held still keeps its meaning.
 

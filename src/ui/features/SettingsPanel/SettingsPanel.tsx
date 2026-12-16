@@ -165,7 +165,8 @@ export default function SettingsPanel() {
           <section className={SECTION}>
             <h2 className="text-base font-semibold text-gh-black">Conversations</h2>
             <p className="mt-1 mb-4 text-sm text-gh-gray">
-              Who talks with a model for a conversation on the page, its options, and the key for its service. Nothing
+              Who talks with a model for a conversation on the page, its options, and the key for its service; and what lets a
+              session outside Meno be joined to a conversation. Nothing
               is sent until a plugin that does it is added, and Meno asks before a conversation first goes to its
               service.
             </p>

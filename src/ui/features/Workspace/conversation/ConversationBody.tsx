@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import Switch from "../../../controls/Switch";
-import { useEditor } from "../store";
+import { useEditor, useEditorStore } from "../store";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { CHANGED_SAID, runningSaid } from "../pageGl/conversationCard";
 import { connectionFor } from "./connections";
 import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
 import Fold from "./Fold";
+import OutsideRow, { Eased, WholePageSwitch } from "./OutsideRow";
+import { JOINED_HERE, sentHead, useOutsideOf } from "./outside";
 import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
 
@@ -74,6 +76,11 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   const [discardSaid, setDiscardSaid] = useState<string | null>(null);
   const connection = connectionFor(c);
   const running = !!talking?.running;
+  // (a session outside Meno joined here: the field is off, the session's calls being what is answered here)
+  const outside = useOutsideOf(useEditorStore(), c.id).kind;
+  const joined = outside === "joined";
+  // (no model plugin said only where a model is in play: never while a code waits or a session is joined, nothing going to a model then)
+  const noModelSaid = !connection && outside !== "joined" && outside !== "waiting";
   const end = useRef<HTMLDivElement>(null);
   // (the last thing said kept in view as more is said - and as the bar for its changes comes or goes, which takes room from the exchange: eased there)
   const changed = !!talking?.changed;
@@ -84,7 +91,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
     void end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [c.said.length, changed, running, heard?.length]);
   const go = () => {
-    if (!words.trim() || running) return;
+    if (!words.trim() || running || joined) return;
     void send(c.id, words);
     setWords("");
   };
@@ -92,10 +99,21 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   return (
     <div className="absolute inset-0 flex flex-col bg-white">
       <div className="px-4 py-3 border-b border-gh-line flex flex-col gap-2 text-xs">
-        <div className={clsx(connection ? "text-gh-gray" : "text-accel-accent", "flex items-start gap-1.5")}>
-          {!connection && <ExclamationTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />}
-          <span>{connection ? `Talks through ${connection.id}, ${connection.to === "this computer" ? "on this computer" : `sending to ${connection.to}`}.` : NO_CONNECTION}</span>
-        </div>
+        {connection ? (
+          <div className="text-gh-gray flex items-start gap-1.5">
+            <span>{`Talks through ${connection.id}, ${connection.to === "this computer" ? "on this computer" : `sending to ${connection.to}`}.`}</span>
+          </div>
+        ) : (
+          // (its own room below it, taken back from the column's gap: none left where it is shut)
+          <div className="-mb-2">
+            <Eased open={noModelSaid}>
+              <div className="text-accel-accent flex items-start gap-1.5 pb-2">
+                <ExclamationTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />
+                <span>{NO_CONNECTION}</span>
+              </div>
+            </Eased>
+          </div>
+        )}
         <label className="flex items-center gap-3">
           <span className="flex-1 text-gh-black">May read what lies inside its frame</span>
           <Switch on={c.rights.read} label="May read" onChange={(on) => update(c.id, { rights: { read: on } })} />
@@ -104,10 +122,8 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
           <span className="flex-1 text-gh-black">May propose changes there</span>
           <Switch on={c.rights.propose} label="May propose changes" onChange={(on) => update(c.id, { rights: { propose: on } })} />
         </label>
-        <label className="flex items-center gap-3">
-          <span className={clsx("flex-1", c.wholePage ? "text-accel-accent" : "text-gh-black")}>Sees the whole page</span>
-          <Switch on={!!c.wholePage} tone="attention" label="Sees the whole page" onChange={(on) => update(c.id, { wholePage: on })} />
-        </label>
+        <WholePageSwitch c={c} />
+        <OutsideRow c={c} />
         <div className="text-gh-gray">
           At most {LIMITS.replies} replies and {LIMITS.calls} tool calls for each message. It never runs a step: a step it adds runs when you run it.
         </div>
@@ -167,7 +183,8 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
             }
           }}
           rows={2}
-          placeholder={connection ? "Ask about what lies inside the frame" : "Nothing is sent without a model plugin"}
+          disabled={joined}
+          placeholder={joined ? JOINED_HERE : connection ? "Ask about what lies inside the frame" : "Nothing is sent without a model plugin"}
           className="flex-1 min-w-0 resize-none rounded-md border border-gh-line bg-white px-2 py-1 text-sm text-gh-black outline-none focus:border-accel-base"
         />
         {running ? (
@@ -175,12 +192,12 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
             Stop
           </button>
         ) : (
-          <button onClick={go} disabled={!connection || !words.trim()} className="h-8 px-3 rounded-md bg-accel-base text-xs text-white hover:opacity-90 disabled:opacity-50">
+          <button onClick={go} disabled={!connection || !words.trim() || joined} className="h-8 px-3 rounded-md bg-accel-base text-xs text-white hover:opacity-90 disabled:opacity-50">
             Send
           </button>
         )}
       </div>
-      <Fold className="px-4 py-2 border-t border-gh-line text-xs text-gh-gray" head={c.sent.length === 1 ? "One request to the model" : `${c.sent.length} requests to the model`}>
+      <Fold className="px-4 py-2 border-t border-gh-line text-xs text-gh-gray" head={sentHead(c.sent)}>
         <div className="mt-1 flex flex-col gap-1">
           <span>What is sent cannot be recalled. A thing moved out of the frame is not sent again, but what went is gone.</span>
           {c.sent.map((s, k) => (

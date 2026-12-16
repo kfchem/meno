@@ -808,7 +808,7 @@ export const createModelSlice = (
           nextSlideId: (drawn.slides ?? []).length + 1,
           inks: (drawn.inks ?? []).map((k, i) => ({ ...k, id: i + 1 })),
           nextInkId: (drawn.inks ?? []).length + 1,
-          // (its atom maps between structures, as it was saved: what they show is on its drawing and its molecules already)
+          // (its atom maps between structures, as it was saved: what they show is written again below, as every edit's settling writes it)
           ...(ws.structureMaps?.length ? { structureMaps: ws.structureMaps, nextStructureMapId: ws.structureMaps.length + 1 } : {}),
           conversations: (ws.conversations ?? []).map((c, i) => ({ ...c, id: i + 1 })),
           nextConversationId: (ws.conversations ?? []).length + 1,
@@ -819,8 +819,11 @@ export const createModelSlice = (
         // (and its styles in 3D - a file saved before workspaces carried them: Settings' as it opens, fixed from then on)
         ws.style3d ?? workspace3dOf(useAppSettings.getState().style3d),
       ));
+      // (and what its atom maps show on its drawing and its molecules in 3D, as every edit's settling writes it: a file saved before an
+      //  arrow's map numbered its molecules in 3D gets their numbers as it opens - no form of its own, the same code as after an edit)
+      const mapped = ops.mapsSettledAsOpened(found);
       // (and each frame its members' room, as an edit leaves it: a file saved with frames sized by hand, or before molecules were drawn as they are now, is fitted as it opens)
-      return framesFitted(heldSettled(found, undefined, extentIn(found)), undefined, extentIn(found));
+      return framesFitted(heldSettled(mapped, undefined, extentIn(mapped)), undefined, extentIn(mapped));
     };
     if (start) doc.reset(opened(doc.getState()), "open workspace");
     else doc.edit("open workspace", opened);

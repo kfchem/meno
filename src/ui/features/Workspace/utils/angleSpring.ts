@@ -39,3 +39,17 @@ export const springSettled = (angle: number, velocity: number, target: number) =
 
 /** The angle letting go of the steps shows `t` (0 to 1) of the way from `from`, the snapped angle, to `to`, the pointer's: eased out. */
 export const freedAngle = (from: number, to: number, t: number) => from + wrapPi(to - from) * easeOutCubic(Math.min(1, Math.max(0, t)));
+
+/** One frame of the spring for a point (where a dragged bond has got to): its place and speed after `dt` s, heading straight to `target`. */
+export function springPoint(
+  at: { x: number; y: number },
+  velocity: { x: number; y: number },
+  target: { x: number; y: number },
+  dt: number,
+  spring: Spring = MOVE_SPRING
+): { at: { x: number; y: number }; velocity: { x: number; y: number } } {
+  const c = 2 * Math.sqrt(spring.k) * spring.zeta;
+  const vx = velocity.x + (-spring.k * (at.x - target.x) - c * velocity.x) * dt;
+  const vy = velocity.y + (-spring.k * (at.y - target.y) - c * velocity.y) * dt;
+  return { at: { x: at.x + vx * dt, y: at.y + vy * dt }, velocity: { x: vx, y: vy } };
+}

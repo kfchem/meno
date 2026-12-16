@@ -1052,6 +1052,14 @@ fn entrance_cancel(window: tauri::Window, entrance: State<'_, entrance::Entrance
     entrance.cancel(window.label(), &workspace, conversation)
 }
 
+/// What one conversation of the asking window's reaches, changed by the person while its code waits or its pair holds:
+/// `scope`, `frame` or `page`. The code and the pair go on, saying it from then on.
+#[tauri::command]
+fn entrance_scope(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64, scope: String) -> Result<(), String> {
+    let scope = entrance::Scope::parse(&scope).ok_or(entrance::NO_SCOPE)?;
+    entrance.rescope(window.label(), &workspace, conversation, scope)
+}
+
 /// The pair of one conversation of the asking window's ended by the person.
 #[tauri::command]
 fn entrance_end(window: tauri::Window, entrance: State<'_, entrance::Entrance>, workspace: String, conversation: u64) -> Result<(), String> {
@@ -1525,6 +1533,7 @@ pub fn run() {
             entrance_command,
             entrance_code,
             entrance_cancel,
+            entrance_scope,
             entrance_end,
             entrance_answer,
             entrance_reset,

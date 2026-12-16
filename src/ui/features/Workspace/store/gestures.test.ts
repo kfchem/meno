@@ -52,6 +52,25 @@ describe("a stroke's nodes", () => {
   });
 });
 
+describe("a bond's drag whose bond an undo takes away", () => {
+  it("is let go; one whose bond stays goes on", () => {
+    const { doc, st } = editor();
+    const a = st().addAtom(0, 0, "C");
+    const b = st().addAtom(L, 0, "C");
+    const id = st().addBond(a, b, 1);
+    st().beginBondDrag(id, { x: 0.5 * L, y: 0 });
+    expect(st().moveDrag.bond?.with).toBe(b);
+    // (something else taken back: the drag goes on)
+    st().addAtom(5, 5, "N");
+    doc.undo();
+    expect(st().moveDrag.active).toBe(true);
+    // (the bond taken back, its atoms still there: let go)
+    doc.undo();
+    expect(st().model.atoms.some((x) => x.id === a)).toBe(true);
+    expect(st().moveDrag.active).toBe(false);
+  });
+});
+
 describe("a gesture whose atom an undo takes away", () => {
   it("is let go: a bond being drawn out of it, or the atom being dragged", () => {
     const { doc, st } = editor();

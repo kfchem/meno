@@ -39,6 +39,7 @@ import type { ChartValue } from "../../../../lib/chart";
 import type { DiagramValue } from "../../../../lib/energyDiagram";
 import type { EntryStatus, Property } from "../../../../lib/entry";
 import type { PictureMedia } from "../../../../lib/picture/image";
+import type { PdfLink } from "../../../../lib/pdf/reader";
 import type { Matte } from "../../../../lib/picture/matte";
 import type { JobState, KeptRole } from "../../../../lib/jobs";
 import type { PagePlace } from "../../../../lib/pdf/layout";
@@ -725,14 +726,14 @@ export type Molecule3D = {
   /** The numbers shown on its atoms (utils/atomNumbers): of what kind, and on which of them - all, given none; unset, none. */
   atomNumbers?: AtomNumbersShown;
   /**
-   * Each of its frames after the first, as an atom map on the page numbers
-   * it (chem/structureMaps): its atoms' map numbers in that frame - a
+   * Each of its frames after the first, as an atom map numbers it - an
+   * arrow's, or one between structures (chem/structureMaps): its atoms' map numbers in that frame - a
    * conformer may put two alike atoms each in the other's place - or null
    * where its numbering could not be resolved, and it shows none.
    */
   mapFrames?: (number[] | null)[];
   /**
-   * The atom-map numbers an atom map on the page shows as IUPAC locants rather than as themselves (4a, 1' - chem/atomMap
+   * The atom-map numbers an atom map - an arrow's, or one between structures - shows as IUPAC locants rather than as themselves (4a, 1' - chem/atomMap
    * `iupacNumbering`), by number: in every frame alike, as the drawing shows them.
    */
   mapTexts?: [number, MapText][];
@@ -1340,9 +1341,13 @@ export type EditorState = {
   pdfSel: PdfSelection | null;
   setPdfSel: (sel: PdfSelection | null) => void;
   /** The canvas asked to open a PDF's menu where the column was right-clicked, in the window's pixels. */
-  /** A menu asked for from outside the canvas: a PDF's, by the column it is read in; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click on it selects it; or a conversation's, by its frame - never selected. */
-  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation" } | null;
-  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation" } | null) => void;
+  /**
+   * A menu asked for from outside the canvas: a PDF's, by the column it is read in - on a link there, the link, its menu the one way
+   * to follow it; a structure's, by the mark beside it (an atom of it); a molecule in 3D's, by its mark - it selected, as a right-click
+   * on it selects it; or a conversation's, by its frame - never selected.
+   */
+  menuAsk: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null;
+  askPdfMenu: (ask: { id: number; clientX: number; clientY: number; kind?: "atom" | "molecule3d" | "conversation"; link?: PdfLink } | null) => void;
   /** The structures of these atoms said to have been checked against the figure they were read from, or not: one step to undo. */
   setFigureChecked: (atoms: readonly number[], checked: boolean) => void;
   /** Words being carried out of a PDF, as Meno's own, peeling off it. */
@@ -1825,6 +1830,8 @@ export type EditorState = {
   hoveredCycle: number | null;
   setHoveredCycle: (id: number | null) => void;
   selectCycles: (ids: Iterable<number>, add?: boolean) => void;
+  /** A cycle added to the selection, or taken out of it where it was in it; the rest of the selection kept. */
+  toggleCycleSel: (id: number) => void;
   /** A cycle put on the page, as one step; its id, or null where none was. */
   addCycle: (cycle: Omit<Cycle, "id">) => number | null;
   /** A cycle turned round, given arrows coming in and going out, or a colour - the words by its arrows put where `captions` says - one step, or one a gesture's changes make together. */
@@ -2252,6 +2259,14 @@ export type EditorState = {
      * by MovePreview2D so other layers - the label, for one - can follow it.
      */
     preview?: { x: number; y: number } | null;
+    /**
+     * A bond dragged by itself (docs/EDITOR-2D.md, *A bond dragged*): `atomId`
+     * is one of its atoms, previewed at `preview`, and `with` the other, laid
+     * out as far from it as it is; `from`, where the pointer took the bond (on
+     * the page); `shift` and `free`, Shift and the key that holds the guides
+     * off (`holdsGuidesOff`), held now. None for an atom dragged.
+     */
+    bond?: { id: number; with: number; from: { x: number; y: number }; shift: boolean; free: boolean } | null;
   };
   extend: {
     active: boolean;
@@ -2533,6 +2548,10 @@ export type EditorState = {
   ) => void;
   updateMovePointer: (x: number, y: number) => void;
   setMoveDragPreview: (x: number, y: number) => void;
+  /** A bond dragged by itself begins (`moveDrag.bond`): the pointer took it at `from`, on the page. Nothing is moved until it is let go. */
+  beginBondDrag: (bondId: number, from: { x: number; y: number }) => void;
+  /** Shift, and the key that holds the guides off, as held now during a bond's drag. */
+  setBondDragKeys: (shift: boolean, free: boolean) => void;
   /**
    * The file this canvas was last saved to, which Save writes to again; none
    * until it has been saved once.

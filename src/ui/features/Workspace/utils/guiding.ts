@@ -4,6 +4,7 @@ import { IS_MAC } from "../../../../lib/doc/shortcuts";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { GUIDE_HOLD_PX, GUIDE_PX, guided, nearOf, sidesLike, sizedLike, widthLike, type Box, type GuideMarks } from "../presenting/guides";
 import { arrowBoxOf, besidesBoxes, selectedBox } from "./extent";
+import { frameAlone, framesBesides, framesSelected, type FrameAlone } from "./frameAlone";
 
 type Pt = { x: number; y: number };
 /** The keys held at a step of a move: Alt (⌘ on a Mac) holds the guides off; Shift keeps the move across or up and down. */
@@ -24,13 +25,74 @@ function noneSelected(st: EditorState): EditorState {
   return { ...st, sel: { atoms: NONE, bonds: NONE }, sel3d: NONE, selCaptions: NONE, selArrows: NONE, selPluses: NONE, selPictures: NONE, selPdfs: NONE, selTexts: NONE, selSlides: NONE, selShapes: NONE, selInks: NONE, selCycles: NONE, selConversations: NONE };
 }
 
-/** One thing moved by itself (`guideMove`): an arrow, a "+" or a PDF. */
-export type Alone = { arrow: number } | { plus: number } | { pdf: number };
+/** One thing moved by itself (`guideMove`): an arrow, a "+" or a PDF; or a step, a set or a conversation (./frameAlone). */
+export type Alone = { arrow: number } | { plus: number } | { pdf: number } | FrameAlone;
+
+/**
+ * A step, a set or a conversation moved by itself (./frameAlone): its own
+ * box, and all else on the page to line up with - what is selected too, as
+ * the selection stays where it is - but what moves with it: the other
+ * steps, sets and conversations, and the rest of the page as `besidesBoxes`
+ * has it. None where it has no box.
+ */
+function framedMove(st: EditorState, style: DrawingStyle, alone: FrameAlone): { moving: Box; besides: Box[] } | null {
+  const f = frameAlone(st, alone);
+  if (!f) return null;
+  const page = { ...noneSelected(st), sel: { atoms: f.carried.atoms, bonds: NONE }, sel3d: f.carried.molecules, selPictures: f.carried.pictures };
+  return { moving: f.box, besides: [...besidesBoxes(page, style), ...f.frames] };
+}
+
+/** The box round all of `boxes`, or null where there are none. */
+function around(boxes: Box[]): Box | null {
+  if (!boxes.length) return null;
+  return { x0: Math.min(...boxes.map((b) => b.x0)), y0: Math.min(...boxes.map((b) => b.y0)), x1: Math.max(...boxes.map((b) => b.x1)), y1: Math.max(...boxes.map((b) => b.y1)) };
+}
+
+/**
+ * The selection moved (utils/dragSelection `selectionMover`): its box - what
+ * is selected as it is drawn, with each step, set and conversation selected
+ * as it is moved by itself (./frameAlone `framesSelected`): a mixed selection
+ * lines up as a whole - and all else on the page to line up with: what the
+ * sets selected hold, moving with them, left out; and the steps, sets and
+ * conversations that do not move, a frame round it left out.
+ */
+function selectionMove(st: EditorState, style: DrawingStyle, px: number): { moving: Box | null; besides: Box[] } {
+  const { boxes, moving: m } = framesSelected(st);
+  const drawn = selectedBox(st, style, 1 / px, undefined, true);
+  const moving = around(drawn ? [drawn, ...boxes] : boxes);
+  const c = m.carried;
+  const page = c.atoms.size || c.molecules.size || c.pictures.size ? { ...st, sel: { atoms: new Set([...st.sel.atoms, ...c.atoms]), bonds: st.sel.bonds }, sel3d: new Set([...st.sel3d, ...c.molecules]), selPictures: new Set([...st.selPictures, ...c.pictures]) } : st;
+  return { moving, besides: [...besidesBoxes(page, style), ...framesBesides(st, moving, m)] };
+}
 
 /** The page `st` as if only this "+" or PDF were selected. */
 function onlySelected(st: EditorState, alone: { plus: number } | { pdf: number }): EditorState {
   const none = noneSelected(st);
   return "plus" in alone ? { ...none, selPluses: new Set([alone.plus]) } : { ...none, selPdfs: new Set([alone.pdf]) };
+}
+
+/**
+ * What a move lines up, and with what: the selection's box and all else on
+ * the page (`selectionMove`); or, of one thing moved by itself, its own box
+ * and all else - an arrow's with its words; a "+" or a PDF as the selection
+ * would be with it alone selected; a step, a set or a conversation with what
+ * moves with it left out (`framedMove`). All else is the steps', sets' and
+ * conversations' boxes too (./frameAlone `framesBesides`). Nothing moves,
+ * lined up, where there is no box.
+ */
+function movedAndBesides(st: EditorState, style: DrawingStyle, px: number, alone?: Alone): { moving: Box | null; besides: Box[] } {
+  if (!alone) return selectionMove(st, style, px);
+  if ("arrow" in alone) {
+    const moving = arrowBoxOf(st, alone.arrow);
+    return { moving, besides: [...besidesBoxes(noneSelected(st), style, undefined, alone), ...framesBesides(st, moving)] };
+  }
+  // (a "+" or a PDF alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
+  if ("plus" in alone || "pdf" in alone) {
+    const only = onlySelected(st, alone);
+    const moving = selectedBox(only, style, 1 / px, undefined, true);
+    return { moving, besides: [...besidesBoxes(only, style), ...framesBesides(st, moving)] };
+  }
+  return framedMove(st, style, alone) ?? { moving: null, besides: [] };
 }
 
 /** The style the canvas is drawn in: the document's own, or the app's. */
@@ -69,16 +131,14 @@ function showGuides(store: EditorStore, guides: GuideMarks | null): void {
  * what moves, and it is no other's to line up with - all else on the page
  * is, what is selected too, as the selection does not move with it. An
  * arrow; or a "+" or a PDF, lined up as the selection would be with it
- * alone selected.
+ * alone selected; or a step, a set or a conversation, with what moves with
+ * it (./frameAlone) - and the other steps, sets and conversations besides.
  */
 export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone?: Alone): { step: (dx: number, dy: number, keys: Held) => Pt; end: () => void } {
   const st = store.getState();
   const style = styleNow(store);
   const px = pixelOn(toWorld, from);
-  // (a "+" or a PDF alone: the page as if it alone were selected - its box as the selection's, all else to line up with)
-  const only = alone && !("arrow" in alone) ? onlySelected(st, alone) : null;
-  const moving = only ? selectedBox(only, style, 1 / px, undefined, true) : alone && "arrow" in alone ? arrowBoxOf(st, alone.arrow) : selectedBox(st, style, 1 / px, undefined, true);
-  const besides = only ? besidesBoxes(only, style) : alone && "arrow" in alone ? besidesBoxes(noneSelected(st), style, undefined, alone) : besidesBoxes(st, style);
+  const { moving, besides } = movedAndBesides(st, style, px, alone);
   const others = moving ? nearOf(moving, besides, NEAR_SIDES * Math.max(moving.x1 - moving.x0, moving.y1 - moving.y0) + NEAR_PX * px) : [];
   // (an axis it is snapped on is held to a longer distance than takes it: no flicker as it passes the edge)
   let heldX = false;
@@ -101,6 +161,60 @@ export function guideMove(store: EditorStore, toWorld: (cx: number, cy: number) 
     return { x: g.dx, y: g.dy };
   };
   return { step, end: () => showGuides(store, null) };
+}
+
+/** How near two places it is put at must be to be the same, in the page's units: where they differ only as sums of the same numbers taken in another order do. */
+const SAME_PLACE = 1e-9;
+
+/**
+ * One thing dragged by itself by a way of its own - a step by its card, a
+ * Repeat, a set or a conversation by its tab - lined up with what is near as
+ * it goes (`guideMove`'s `alone`; docs/PRESENTING.md, *Guides*), from the
+ * press at `from` on the screen. `move` at each move of the pointer that
+ * moves it - past a click's wobble; `put` is told how far it goes from where
+ * it was at the press (`by`), and how far it had gone (`was`) - only where
+ * that changes: a move held on a guide puts nothing. Shift and the key that
+ * holds the guides off count from the moment they are pressed or let go, the
+ * pointer still or not, as for the selection (utils/dragSelection). `end` as
+ * the button comes up, or the press is lost: the guides gone.
+ */
+export function guidedAlone(store: EditorStore, toWorld: (cx: number, cy: number) => Pt, from: Pt, alone: Alone, put: (by: Pt, was: Pt) => void): { move: (ev: PointerEvent) => void; end: () => void } {
+  const p0 = toWorld(from.x, from.y);
+  // (begun as it first moves: a click lines nothing up)
+  let guide: ReturnType<typeof guideMove> | null = null;
+  let last: { clientX: number; clientY: number } | null = null;
+  let at: Pt = { x: 0, y: 0 };
+  let ended = false;
+  const go = (p: { clientX: number; clientY: number }, keys: Held) => {
+    if (ended) return;
+    if (!guide) {
+      guide = guideMove(store, toWorld, from, alone);
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keyup", onKey, true);
+    }
+    const q = toWorld(p.clientX, p.clientY);
+    const by = guide.step(q.x - p0.x, q.y - p0.y, keys);
+    if (Math.abs(by.x - at.x) < SAME_PLACE && Math.abs(by.y - at.y) < SAME_PLACE) return;
+    const was = at;
+    at = by;
+    put(by, was);
+  };
+  // (Shift and the guides held off from the moment they are pressed or let go, the pointer still or not)
+  const onKey = (k: KeyboardEvent) => {
+    if (last) go(last, k);
+  };
+  return {
+    move: (ev: PointerEvent) => {
+      last = { clientX: ev.clientX, clientY: ev.clientY };
+      go(last, ev);
+    },
+    end: () => {
+      ended = true;
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
+      guide?.end();
+    },
+  };
 }
 
 /**

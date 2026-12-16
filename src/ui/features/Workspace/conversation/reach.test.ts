@@ -5,7 +5,7 @@
  * one with nothing outside going along is made as before; a conversation of the whole page makes each of them. And what a change
  * moves, turns or makes ends inside the frame, as a move's own room check holds it: else it is refused likewise, in words of its own.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
@@ -20,6 +20,8 @@ import { leftRoom, reachedPast } from "./reach";
 import { partsBounds } from "../workflow/parts";
 import { refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
+import { scriptedBackend } from "./scriptedBackend";
+import { joinSession, outsideIdle, registerOutside, setOutsideBackend } from "./outside";
 
 /** The refusal, word for word: the person reads it whole on the card, as the model is given it. */
 const OUTSIDE = "Something outside the frame is tied to this or drawn with it: nothing was changed. Ask the person to do it, or to bring that into the frame first.";
@@ -63,6 +65,10 @@ const ARROW_IN = { arrows: [{ id: 1, x: -9.7, y: 10.2, angle: Math.PI / 2, lengt
 /** Words tied to ethanol's middle carbon, inside the frame by its edge. */
 const WORDS_EDGE = { captions: [{ id: 1, x: 11.5, y: -9.3, text: "crude", of: { atom: 2 } }], nextCaptionId: 2 };
 
+/** Whom each change comes from: the page's model in a turn, or a session outside Meno joined to the conversation (conversation/outside) - the same cases, the same words, either way. */
+const VIA = ["a model's turn", "a session outside Meno"] as const;
+let via: (typeof VIA)[number] = VIA[0];
+
 function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = false) {
   const doc = createWorkspaceDocument();
   doc.reset({ ...doc.getState(), model, nextId: 100, ...more });
@@ -72,7 +78,29 @@ function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = f
   store.getState().updateConversation(id, { frame: FRAME, wholePage, rights: { read: true, propose: true } });
   const conversation = () => doc.getState().conversations!.find((x) => x.id === id)!;
   const answers = () => conversation().said.flatMap((s) => (s.by === "tool" ? [{ ok: s.ok, answer: s.answer as unknown }] : []));
+  // (through a pair: the page registered in its tab, a code asked for and joined with, each change a call of the session's)
+  let pair: { b: ReturnType<typeof scriptedBackend>; pair: number; n: number } | null = null;
+  const joined = async () => {
+    if (pair) return pair;
+    const b = scriptedBackend();
+    await setOutsideBackend(b.backend);
+    registerOutside("reach", store, doc);
+    await joinSession(store, id);
+    pair = { b, pair: b.join("reach", id), n: 0 };
+    return pair;
+  };
   const change = async (args: Record<string, unknown>, tool = "change") => {
+    if (via === VIA[1]) {
+      const p = await joined();
+      const depth = doc.history().undoDepth;
+      p.b.call(p.pair, "reach", id, ++p.n, tool, args);
+      await outsideIdle();
+      const got = answers()[answers().length - 1];
+      // (given to the session as the page keeps it; a refusal leaving no step in the history)
+      expect(p.b.answers().pop()).toEqual({ pair: p.pair, n: p.n, ok: got.ok, text: typeof got.answer === "string" ? got.answer : JSON.stringify(got.answer) });
+      if (!got.ok) expect(doc.history().undoDepth).toBe(depth);
+      return got;
+    }
     setConnectionMaker(() => scriptedModel([{ text: "", calls: [{ tool, args }] }, { text: "Done." }]));
     await store.getState().sendToConversation(id, "Go.");
     return answers()[answers().length - 1];
@@ -82,7 +110,10 @@ function page(model: Model, more: Partial<WorkspaceDocument> = {}, wholePage = f
   return { doc, store, change, bytes };
 }
 
-afterEach(() => setConnectionMaker(() => null));
+afterEach(async () => {
+  setConnectionMaker(() => null);
+  await setOutsideBackend(null);
+});
 
 /** `args` refused, the page to the byte as it was, the person shown the refusal whole. */
 async function refused(p: ReturnType<typeof page>, args: Record<string, unknown>) {
@@ -100,6 +131,11 @@ async function pastFrame(p: ReturnType<typeof page>, args: Record<string, unknow
   expect(refusalSaid(PAST)).toBe(PAST);
   expect(p.bytes()).toBe(was);
 }
+
+describe.each(VIA)("through %s", (v) => {
+  beforeAll(() => {
+    via = v;
+  });
 
 describe("a conversation in a frame refuses, nothing changed,", () => {
   it("a move of a structure whose words lie outside the frame", async () => {
@@ -265,6 +301,7 @@ describe("a conversation of the whole page", () => {
     expect((await q.change({ command: "delete", ids: ["atom:3"] })).ok).toBe(true);
     expect(q.doc.getState().relations ?? []).toEqual([]);
   });
+});
 });
 
 describe("reachedPast", () => {

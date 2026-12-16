@@ -37,7 +37,6 @@ import type { PdfItem, PdfLens } from "../store/types";
 import {
   ICON_NAME_WIDTH,
   iconScale,
-  onSheet,
   pdfBounds,
   pdfRoom,
   placedOwn,
@@ -45,6 +44,7 @@ import {
   pointOf,
   scaleOf,
   rowSheets,
+  sheetUnder,
   shownSheet,
   spreadOrder,
   spreadPageAt,
@@ -59,8 +59,7 @@ import { labelFont } from "../../../../lib/chem/labelFonts";
 import { COLORS } from "../../../theme/colors";
 import { BASE, FADE_MS, GRAY, levelFor, LINE, MOVING_ASK_MS, MOVING_KEEP_MS, Page, QUICK, TILE, usePictures, type Mark, type Pic, type Tile } from "./pdfPictures";
 import { FLASH_MS, marksOn } from "./pdfMarks";
-import { followLink, followsLink, linkHint, readerOf } from "./pdfColumnReader";
-import { linkAt, linksOf, type PdfLink } from "../../../../lib/pdf/reader";
+import { linkHint, linkOnPdf, readerOf } from "./pdfColumnReader";
 import { letterNear, placeAt, textHad, wordAt, type PageText } from "../../../../lib/pdf/text";
 import { placeBefore, selects } from "../utils/pdfSelection";
 import { dragWords, onSelected, type OnScreen } from "./wordsDrag";
@@ -418,21 +417,6 @@ export default function Pdfs2D() {
     window.addEventListener("pointerup", onUp, true);
   };
 
-  /** The page of a PDF full size under a point of the page, and its sheet: its top page, or of its pages spread the one on top there. */
-  const sheetUnder = (p: PdfItem, q: { x: number; y: number }): { s: Sheet; page: number } | null => {
-    if (p.icon) return null;
-    if (!p.spread) return onSheet(topSheet(p), q) ? { s: topSheet(p), page: p.page } : null;
-    const page = spreadPageAt(p, q);
-    return page == null ? null : { s: spreadSheets(p)[page], page };
-  };
-  /** The link, if any, at a point of the page on a PDF's page in view: its top page, or one of its pages spread. */
-  const linkOn = (p: PdfItem, q: { x: number; y: number }): PdfLink | null => {
-    if (p.icon) return null;
-    const hit = sheetUnder(p, q);
-    if (!hit) return null;
-    const links = linksOf(p.sha256, hit.page, invalidate);
-    return links ? linkAt(links, (q.x - (hit.s.x - hit.s.w / 2)) / pointOf(p), (hit.s.y + hit.s.h / 2 - q.y) / pointOf(p)) : null;
-  };
   /**
    * The words, if any can be read there, under a point of the page on a
    * PDF: on its top page, or a page spread - at a size they can be read on
@@ -451,22 +435,20 @@ export default function Pdfs2D() {
     return { page: hit.page, x: (q.x - (hit.s.x - hit.s.w / 2)) / pointOf(p), y: (hit.s.y + hit.s.h / 2 - q.y) / pointOf(p), sheet: hit.s };
   };
   /**
-   * Over a link on a PDF, what ⌘- or Ctrl-click does, and the system's hand
-   * only with the key held (followsLink; its words are selected by a long
-   * press, not the text cursor's drag) - again as the key is pressed or let go.
+   * Whether ⌥ (Alt) is held: over a compound's number, its card takes any
+   * number in the index (utils/compoundLens) - shown again as the key is
+   * pressed or let go.
    */
-  const keys = useRef({ metaKey: false, ctrlKey: false, altKey: false });
+  const keys = useRef({ altKey: false });
   const hovering = useRef<{ p: PdfItem | null; q?: { x: number; y: number } }>({ p: null });
   /** Whether the compound's card is the canvas's: let go as the view moves, its word moving away under it. */
   const lensHere = useRef(false);
   const hoverNow = useRef<(p: PdfItem | null, q?: { x: number; y: number }) => void>(() => {});
   useEffect(() => {
     const note = (e: KeyboardEvent | PointerEvent) => {
-      const was = followsLink(keys.current);
       const alt = keys.current.altKey;
-      keys.current = { metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey };
-      // (and the compound's card: ⌥ widens it to any number in the index)
-      if ((followsLink(keys.current) !== was || e.altKey !== alt) && hovering.current.p) hoverNow.current(hovering.current.p, hovering.current.q);
+      keys.current = { altKey: e.altKey };
+      if (e.altKey !== alt && hovering.current.p) hoverNow.current(hovering.current.p, hovering.current.q);
     };
     window.addEventListener("keydown", note, true);
     window.addEventListener("keyup", note, true);
@@ -479,10 +461,9 @@ export default function Pdfs2D() {
   }, []);
   const hoverAt = (p: PdfItem | null, q?: { x: number; y: number }) => {
     hovering.current = { p, q };
-    const link = p && q ? linkOn(p, q) : null;
-    const want = link && followsLink(keys.current) ? "pointer" : "";
+    // (over a link: what its right-click menu does, said - the pointer as anywhere on the page, nothing drawn over the PDF; no click follows it)
+    const link = p && q ? linkOnPdf(p, q, invalidate) : null;
     const dom = gl.domElement as HTMLCanvasElement;
-    if (dom.style.cursor !== want) dom.style.cursor = want;
     const hint = link ? linkHint(link) : "";
     if (dom.title !== hint) dom.title = hint;
     hoverNow.current = hoverAt;
@@ -546,8 +527,9 @@ export default function Pdfs2D() {
    * its rim, or anywhere on it where its words are too small to read, it is
    * taken hold of - lit from the pointer out, as a structure is - selected,
    * and the drag then moves it, as one step. An icon follows a drag at once,
-   * and held still is lit and selected likewise. Let go
-   * where it was pressed, on a link, the link is followed.
+   * and held still is lit and selected likewise. Let go where it was
+   * pressed, it is selected - on a link too, which only its right-click
+   * menu follows.
    */
   const startMove = (p: PdfItem, e: { stopPropagation: () => void }) => {
     const ev = native(e);
@@ -761,13 +743,9 @@ export default function Pdfs2D() {
         return;
       }
       if (mode === "selecting" || mode === "panned" || away >= CLICK_PX || (mode === "moving" && !p.icon) || heldDone) return;
-      // a click: the words selected let go, a link followed - or else the PDF selected, alone
+      // a click: the words selected let go, and the PDF selected, alone - on a link too, with a key or without one
       store.getState().setPdfSel(null);
-      const now = store.getState().pdfs.find((x) => x.id === p.id);
-      // (only with ⌘ or Ctrl held: a plain click on a link is a click on the page)
-      const link = now && followsLink(u) ? linkOn(now, toWorld(u.clientX, u.clientY)) : null;
-      if (now && link) followLink(store, now, link);
-      else if (now) {
+      if (store.getState().pdfs.some((x) => x.id === p.id)) {
         const s2 = store.getState();
         s2.clearSel();
         s2.selectPdfs([p.id]);

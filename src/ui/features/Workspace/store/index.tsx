@@ -263,7 +263,12 @@ export function connectStoreToDocument(
         // (a bond or a chain being drawn out of an atom, or an atom being dragged, that an undo
         // took away: let go - drawn on, it was a bond from nowhere, its new atom a lone CH4)
         extend: prev.extend.active && prev.extend.atomId != null && !mirrored.model.atoms.some((a) => a.id === prev.extend.atomId) ? noStroke : prev.extend,
-        moveDrag: prev.moveDrag.active && !mirrored.model.atoms.some((a) => a.id === prev.moveDrag.atomId) ? noMoveDrag : prev.moveDrag,
+        moveDrag:
+          prev.moveDrag.active &&
+          (!mirrored.model.atoms.some((a) => a.id === prev.moveDrag.atomId) ||
+            (prev.moveDrag.bond != null && !mirrored.model.bonds.some((b) => b.id === prev.moveDrag.bond!.id)))
+            ? noMoveDrag
+            : prev.moveDrag,
         selFlow: flowHeld(prev.selFlow, mirrored.sets, mirrored.steps, mirrored.wires),
         // (the arrows on the atoms and the marks selected, kept to those still there)
         selPushes: picturesHeld(prev.selPushes, mirrored.relations),
