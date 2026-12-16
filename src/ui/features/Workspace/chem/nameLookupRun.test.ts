@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { PluginWorker } from "../../../../lib/plugins/process";
-import { lookUpName, type LookupSteps } from "./nameLookupRun";
+import { lookUpName, lookUpNames, notAddedSaid, offlineSaid, type LookupSteps } from "./nameLookupRun";
 
 // (a hand-written record in the answer's shape: no answer fetched from any service)
 const HOST = "names.example.org";
@@ -78,5 +78,52 @@ describe("a name looked up", () => {
   it("refuses an answer it does not read, whole", async () => {
     const { s } = steps({}, { found: [{ ...record, page: "https://elsewhere.example.net/x" }], more: 0 });
     await expect(lookUpName(plugin, "aspirin", s)).rejects.toThrow("The plugin that looks names up gave what Meno does not read");
+  });
+
+  it("works out what is said of a structure given alone, each at once - and leaves one the service told all of as it came", async () => {
+    const { formula: _f, charge: _c, centres: _s, doubleBonds: _d, parts: _p, ...alone } = record;
+    const worked: string[] = [];
+    const workOut = { molblock: async (smiles: string) => (worked.push(smiles), null), pause: async () => undefined, ms: 3000 };
+    const { s } = steps({ workOut }, { found: [alone, { ...record, id: "ID 1" }], more: 0 });
+    // (no MOL block for its SMILES here: nothing more to say of it, so it comes as given, marked as given alone)
+    expect(await lookUpName(plugin, "aspirin", s)).toEqual({ found: [{ ...alone, structureOnly: true }, { ...record, id: "ID 1" }], more: 0 });
+    expect(worked).toEqual([record.smiles]);
+  });
+});
+
+describe("a name looked up at several plugins", () => {
+  const other = { id: "other", name: "Other Names", roleHosts: { names: ["other.example.org"] } } as unknown as PythonPlugin;
+
+  it("asks each at once and waits for every answer, each with who gave it, in the plugins' order - a failure one plugin's answer, not the others' end", async () => {
+    const order: string[] = [];
+    const { s } = steps({
+      worker: vi.fn(async (p: PythonPlugin) => ({
+        chem: {
+          request: async () => {
+            if (p.id === "other") throw new Error("The service is busy.");
+            await new Promise((go) => setTimeout(go, 5));
+            order.push(p.id);
+            return { found: [record], more: 0 };
+          },
+        },
+      })) as unknown as LookupSteps["worker"],
+    });
+    const answers = await lookUpNames([plugin, other], "aspirin", s);
+    expect(answers.map((a) => a.by)).toEqual([
+      { id: "finder", name: "Names Service" },
+      { id: "other", name: "Other Names" },
+    ]);
+    expect(answers[0].found).toEqual({ found: [record], more: 0 });
+    expect(answers[1].found).toEqual({ error: "The service is busy." });
+    expect(order).toEqual(["finder"]);
+    // (each asked whether names may go to its own hosts, one question each)
+    expect((s.ask as ReturnType<typeof vi.fn>).mock.calls.map(([r]) => (r as { purpose: string }).purpose)).toEqual(["lookup:finder@names.example.org", "lookup:other@other.example.org"]);
+  });
+
+  it("says, before anything is asked, that they need the network or are not added - each by its name", () => {
+    expect(offlineSaid([plugin])).toBe("Names Service needs the network; Meno is offline");
+    expect(offlineSaid([plugin, other])).toBe("Names Service and Other Names need the network; Meno is offline");
+    expect(notAddedSaid([plugin])).toBe("Names Service is not added: add it in Settings, Plugins");
+    expect(notAddedSaid([plugin, other])).toBe("Names Service and Other Names are not added: add them in Settings, Plugins");
   });
 });

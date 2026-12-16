@@ -7,7 +7,8 @@ import { pressMovedUnder } from "./viewGoal";
 import { useEditor, useEditorStore } from "../store";
 import { dragSelection } from "../utils/dragSelection";
 import { onChord } from "../utils/press";
-import { dragsSelection } from "../store/slices/selectionSlice";
+import { dragsSelection, selectionIsAtom } from "../store/slices/selectionSlice";
+import { keyEndsLabelWait, labelOpensOnClick, labelWaitMs } from "../utils/clickAgain";
 import { newmanTurnGesture, newmanTurnable } from "../utils/newmanTurn";
 import { NEWMAN_CIRCLE, newmansIn } from "../projections/newman";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -93,6 +94,32 @@ export function Atoms2D() {
     lasty: 0,
   });
   const endedByInteractive = useRef(false);
+  // A click again on the atom that was the whole selection at its press: its label opened, quiet - a caret, no C, its bonds
+  // where they are - once a double-click can no longer be coming (`labelWaitMs`): a second press before then draws a bond, the
+  // atom staying selected, and no field comes; any other press, or a key, lets the wait go, the key acting as ever
+  // (docs/EDITOR-2D.md, *Labels typed in place*). `editClick`, the atom whose last click was such a click: its second press
+  // has no selection of its click's to take back.
+  const labelWait = useRef<{ atomId: number; timer: number } | null>(null);
+  const editClick = useRef<number | null>(null);
+  const forgetLabelWait = () => {
+    const w = labelWait.current;
+    if (!w) return;
+    window.clearTimeout(w.timer);
+    labelWait.current = null;
+  };
+  useEffect(() => {
+    const onPress = () => forgetLabelWait();
+    const onKey = (e: KeyboardEvent) => {
+      if (keyEndsLabelWait(e)) forgetLabelWait();
+    };
+    window.addEventListener("pointerdown", onPress, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPress, true);
+      window.removeEventListener("keydown", onKey, true);
+      forgetLabelWait();
+    };
+  }, []);
   const holdTimer = useRef<number | null>(null);
   const clearHold = () => {
     if (holdTimer.current != null) {
@@ -380,6 +407,9 @@ export function Atoms2D() {
       // (a third click is a click like the first: a double-click is two, and a press after it starts again)
       const count = bondByClick || keyed ? 1 : pressNumber(lastDown.current, a.id, now, DBL_MS);
       const second = count === 2;
+      // (the atom the whole selection as it is pressed - no label being written: its click, let go, is a click again - R2)
+      const st0 = store.getState();
+      const aloneAtPress = !second && !keyed && !bondByClick && !st0.labelEdit.active && selectionIsAtom(st0, a.id);
       cand.current = {
         active: true,
         atomId: a.id,
@@ -399,8 +429,10 @@ export function Atoms2D() {
         // double-click does that). (Chains, a bond laid down for every
         // bond length the pointer goes, are not drawn this way for now:
         // utils/stroke still knows them.)
-        // (the first click's selection taken back, its shade drawing back in, as the bond is drawn)
-        store.getState().clickTakeBack(a.id);
+        // (the first click's selection taken back, its shade drawing back in, as the bond is drawn - none where the first was a
+        //  click again on the atom selected alone: it selected nothing, and the atom stays selected)
+        if (editClick.current !== a.id) store.getState().clickTakeBack(a.id);
+        editClick.current = null;
         // (a third click may follow)
         lastDown.current = { t: now, id: a.id, x: cx, y: cy, count: 2 };
         strokeGesture(a.id, "bond", pid, (ev) => {
@@ -423,6 +455,7 @@ export function Atoms2D() {
       }
       if (bondByClick || keyed) forgetPresses();
       else lastDown.current = { t: now, id: a.id, x: cx, y: cy, count: 1 };
+      editClick.current = null;
       // A drag moves the atom - or, the atom selected with others, the
       // selection; a click selects it. Held still, the press selects
       // the whole structure, the selection spreading out from the atom as
@@ -512,6 +545,23 @@ export function Atoms2D() {
         if (bondByClick) {
           store.getState().bondOut(a.id, toWorld(ev.clientX, ev.clientY));
           suppressDoubleClick?.(DOUBLE_CLICK_MS);
+          return;
+        }
+        // A click again on the atom selected alone: its ring pulses at once, and its label opens once no second click has
+        // come (`labelWait`) - none while a click is being held off (`suppressDoubleClick`: the pick of a question asked on
+        // the page, a drag's end), and none on an atom of a Newman pair.
+        if (aloneAtPress) {
+          const st = store.getState();
+          if (performance.now() < (st.suppressDblClickUntil ?? 0) || !labelOpensOnClick(st, a.id)) return;
+          editClick.current = a.id;
+          st.pulseAtom(a.id);
+          forgetLabelWait();
+          const timer = window.setTimeout(() => {
+            labelWait.current = null;
+            const s = store.getState();
+            if (labelOpensOnClick(s, a.id)) s.beginLabelEdit(a.id, "", { select: true, quiet: true });
+          }, labelWaitMs(now, performance.now()));
+          labelWait.current = { atomId: a.id, timer };
           return;
         }
         // A click: the atom selected, alone, at once, its shade spreading

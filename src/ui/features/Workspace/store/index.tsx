@@ -460,6 +460,7 @@ export function createEditorStore(
     askDeleteSet: null,
     askUndo: null,
     hoverPulse: { id: null, nonce: 0, until: 0 },
+    atomPulse: { id: null, nonce: 0 },
     pressHold: null,
     fitNonce: 0,
     showRequest: null,
@@ -470,6 +471,7 @@ export function createEditorStore(
     labelKept: null,
     labelEnd: null,
     clickShade: null,
+    clickBond: null,
     moveDrag: {
       active: false,
       atomId: null,

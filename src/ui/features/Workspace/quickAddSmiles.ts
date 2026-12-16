@@ -5,7 +5,7 @@ import { firstSetUpStep, type FirstSetUpCard } from "../../../lib/plugins/firstS
 import { groupFormula, resolve, ringReading, sameFormula, type Reading } from "./chem/resolve";
 import { structureFormula, type GroupStructure } from "../../../lib/chem/ligands";
 import { failureSaid } from "../../../lib/plugins/failureSaid";
-import type { NameFound, NamedStructure } from "./chem/nameLookup";
+import { foundIn, listSaid, type Answer, type FoundBy } from "./chem/nameLookup";
 
 /** What came of it: drawn (null), or why not - and, where no plugin here reads it, the role the plugins online are offered for (./RoleOffer). */
 export type SmilesRead = null | { error: string; needs: RoleId | null };
@@ -206,37 +206,62 @@ export function quickAddClosed(ask: QuickAddAsk, by: "escape" | "elsewhere"): vo
 
 /**
  * A name sent to be looked up from Quick Add's field (docs/EDITOR-2D.md
- * *Quick Add*). Its answer is dropped where another has been asked since
- * (`current`), or Escape let it go. With the field still open, it is the
- * field's (`inField`: one found drawn, several offered, none or an error
- * said under it). With Quick Add closed by anything else, one compound
- * found is drawn (`draw`) - put down where Quick Add was opened
- * (utils/quickAddSmiles `putDownFound`) - and anything else is said on the
- * page, as the chemistry's line says what was asked and did not come
- * (`say`; `lookedUpNotAdded`).
+ * *Quick Add*), of every plugin that takes it, their answers come together
+ * (`look`). Dropped where another has been asked since (`current`), or
+ * Escape let it go. With the field still open, it is the field's
+ * (`inField`: one compound found among them all drawn, several offered,
+ * none or errors said under it). With Quick Add closed by anything else,
+ * one compound found among them all is drawn (`draw`) - put down where
+ * Quick Add was opened (utils/quickAddSmiles `putDownFound`) - and anything
+ * else is said on the page, as the chemistry's line says what was asked and
+ * did not come (`say`; `lookedUpNotAdded`).
  */
 export async function sendLookUp(
   name: string,
-  service: string,
-  look: () => Promise<NameFound>,
+  look: () => Promise<Answer[]>,
   ask: QuickAddAsk,
   current: () => boolean,
-  to: { inField: (found: NameFound) => void; draw: (found: NamedStructure) => void; say: (words: string) => void },
+  to: { inField: (answers: Answer[]) => void; draw: (found: FoundBy) => void; say: (words: string) => void },
 ): Promise<void> {
-  const found = await look();
+  const answers = await look();
   if (!current() || ask.cancelled) return;
-  if (!ask.closed) return to.inField(found);
-  if ("found" in found && found.found.length === 1) return to.draw(found.found[0]);
-  to.say(lookedUpNotAdded(name, "found" in found ? { several: found.found.length + found.more } : found, service));
+  if (!ask.closed) return to.inField(answers);
+  const found = foundIn(answers);
+  if (found.length === 1) return to.draw(found[0]);
+  to.say(lookedUpNotAdded(name, answers));
+}
+
+/** "has" of one, "have" of several. */
+const has = (names: readonly string[]) => (names.length === 1 ? "has" : "have");
+
+/**
+ * What is said of the answers to a name looked up, besides the compounds
+ * found (`foundIn`): which services have none by this name - "PubChem has
+ * no compound by this name", "PubChem and Nikkaji have …" - and each error,
+ * in its plugin's words, after its name where several were asked. Each a
+ * line under the field, in the order of the answers: none first, then
+ * errors.
+ */
+export function answersSaid(answers: readonly Answer[]): { none: string | null; errors: string[] } {
+  const none = answers.filter((a) => "none" in a.found).map((a) => a.by.name);
+  const errors = answers.flatMap((a) => ("error" in a.found ? [answers.length > 1 ? `${a.by.name}: ${a.found.error}` : a.found.error] : []));
+  return { none: none.length ? `${listSaid(none)} ${has(none)} no compound by this name` : null, errors };
 }
 
 /**
  * What is said on the page where a name looked up from a Quick Add closed
  * since brought no structure: none by that name, several - to be chosen
  * among only in the field, so looked up again - or why not, in the words the
- * field would say it in.
+ * field would say it in; of each service asked, by its name.
  */
-export function lookedUpNotAdded(name: string, came: { none: true } | { several: number } | { error: string }, service: string): string {
-  const why = "none" in came ? `${service} has no compound by this name.` : "several" in came ? `${service} has ${came.several} compounds by this name; look it up again to choose one.` : came.error;
-  return `“${name}” was not added: ${why}`;
+export function lookedUpNotAdded(name: string, answers: readonly Answer[]): string {
+  const found = answers.filter((a) => "found" in a.found);
+  if (found.length) {
+    const count = found.reduce((n, a) => n + ("found" in a.found ? a.found.found.length + a.found.more : 0), 0);
+    const by = found.map((a) => a.by.name);
+    return `“${name}” was not added: ${listSaid(by)} ${has(by)} ${count} compounds by this name; look it up again to choose one.`;
+  }
+  const { none, errors } = answersSaid(answers);
+  const said = [...(none ? [`${none}.`] : []), ...errors];
+  return `“${name}” was not added: ${said.join(" ")}`;
 }

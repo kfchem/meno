@@ -1,4 +1,5 @@
 import type { Conversation } from "../conversation/types";
+import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
@@ -2048,6 +2049,11 @@ export type EditorState = {
   placeTable: (table: Table, at: { x: number; y: number }, name?: string) => number;
   /** A procedure saved, put down with its middle at (x, y), as one step - selected. */
   putDownProcedure: (id: string, x: number, y: number) => void;
+  /**
+   * A procedure's parts put down with their middle at (x, y), as one step (`putDownProcedure`'s, and a conversation's `put` of one):
+   * the sets and steps they were given, in order - none, where nothing was put down. The selection is left as it is.
+   */
+  placeProcedure: (parts: FlowParts, x: number, y: number) => { sets: number[]; steps: number[] } | null;
   /** A set moved with all it holds: a run of it in one gesture one step. */
   moveSet: (id: number, dx: number, dy: number, gesture?: string) => void;
   /** A set's frame sized by a side or a corner to `asked` (workflow/fitFrames `setSized`): never inside its members' room; a run of it in one gesture one step. */
@@ -2148,6 +2154,8 @@ export type EditorState = {
   /** A wire picked up off its step and let go on another's port: into that one instead, as one step. */
   rewire: (id: number, to: number, port?: string) => void;
   hoverPulse: { id: number | null; nonce: number; until: number };
+  /** The atom a click again on it pulses, as a click that changes a bond pulses its band (`pulseAtom`): its ring narrower, brighter, and back. */
+  atomPulse: { id: number | null; nonce: number };
   arrows: Arrow[];
   pluses: Plus[];
   fitNonce: number;
@@ -2198,8 +2206,13 @@ export type EditorState = {
     n?: number;
     /** Begun by a letter typed over the atom: its first letter grows out of the atom (LabelTyping2D). */
     grow?: boolean;
-    /** Begun with what it says selected: the atom's menu's *Edit label* on a carbon drawn as a corner. */
+    /** Begun with what it says selected: the atom's menu's *Edit label* on a carbon drawn as a corner, or a click on the atom selected alone. */
     selectAll?: boolean;
+    /**
+     * Begun by a click on the atom selected alone (Atoms2D): opened quiet - a carbon drawn as a corner with a caret and no C, its
+     * bonds where they are - and, left as it was, kept with no step and nothing armed for an Enter after it (`commitLabelEdit`).
+     */
+    quiet?: boolean;
     /**
      * Begun on the selection's atoms - a letter typed with atoms selected, wherever the pointer is: every atom it is written on,
      * the one with the caret among them (docs/EDITOR-2D.md, *Labels typed in place*). Unset, the one atom's alone.
@@ -2354,20 +2367,29 @@ export type EditorState = {
   ) => void;
   setSel: (sel: Sel, anchor?: number | null) => void;
   /**
-   * An atom clicked: selected alone at once, its shade spreading from it -
-   * and, the second click of a double-click following, taken back, the
-   * selection as it was, its shade drawn back in (`clickTakeBack`).
+   * An atom clicked: selected alone at once - whatever else was selected let go - its shade spreading from it,
+   * and, the second click of a double-click following, taken back, the selection as it was, its shade drawn back in
+   * (`clickTakeBack`).
    */
   clickSelectAtom: (id: number) => void;
   /** The click on `id` taken back by a double-click's second (`clickSelectAtom`): false where nothing was. */
   clickTakeBack: (id: number) => boolean;
   /**
-   * The atom a click selected last, when, what was selected before, whether
+   * The atom a click selected last, when, the whole selection before it (`was`), whether
    * it was not selected then (`fresh`: its shade spreads from it, and draws
    * back in, taken back - SelectionShade2D) and whether it has been taken
    * back since.
    */
-  clickShade: { atomId: number; at: number; was: Sel; anchor: number | null; fresh: boolean; back: boolean } | null;
+  clickShade: { atomId: number; at: number; was: SelectionHeld; fresh: boolean; back: boolean } | null;
+  /**
+   * A bond clicked that was not the whole selection: selected alone at once, whatever else was selected let go - and,
+   * the second click of a double-click following, taken back, the selection as it was (`clickTakeBackBond`).
+   */
+  clickSelectBond: (id: number) => void;
+  /** The click on bond `id` taken back by a double-click's second (`clickSelectBond`): false where nothing was. */
+  clickTakeBackBond: (id: number) => boolean;
+  /** The bond a click selected last, and the whole selection before it: what a double-click's second puts back. */
+  clickBond: { bondId: number; was: SelectionHeld } | null;
   toggleAtomSel: (id: number) => void;
   toggleBondSel: (id: number) => void;
   selectPathTo: (id: number) => void;
@@ -2498,6 +2520,8 @@ export type EditorState = {
   drawStrokeAt: (start: { x: number; y: number }, nodes: readonly StrokeNode[]) => void;
   suppressDoubleClick: (ms?: number) => void;
   triggerHoverPulse: (bondId: number) => void;
+  /** The ring of atom `id` pulsed (`atomPulse`). */
+  pulseAtom: (id: number) => void;
   beginPanHold: (pointerId: number | null) => void;
   endPanHold: (pointerId?: number | null) => void;
   /**
@@ -2653,7 +2677,7 @@ export type EditorState = {
     excludeId?: number | null,
   ) => number | null;
   /** An atom's label opened to be written: as it is, or begun with `initial`, a letter typed over it. */
-  beginLabelEdit: (atomId: number, initial?: string, how?: { select?: boolean; atoms?: readonly number[] }) => void;
+  beginLabelEdit: (atomId: number, initial?: string, how?: { select?: boolean; atoms?: readonly number[]; quiet?: boolean }) => void;
   setLabelEditValue: (value: string) => void;
   /** The label written kept; `typed`, what was typed for it, where it is read as something else; `byEnter`, where Enter kept it. */
   commitLabelEdit: (typed?: string, byEnter?: boolean) => void;

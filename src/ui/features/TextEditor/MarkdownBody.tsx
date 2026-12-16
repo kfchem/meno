@@ -3,22 +3,22 @@
  * PDF.md, *Markdown*): see-through, over the canvas, which draws it under
  * it (Workspace components/MarkdownText). It takes the wheel - the text
  * moves - and the pointer: a drag selects its words, two clicks a word,
- * three a paragraph, and a click on a link follows it - a heading of the
- * text's, gone to; the web's and mail's, opened by the system - and the
- * keys: Cmd/Ctrl+C copies what is selected, Cmd/Ctrl+A selects it all, the
- * arrows, Page Up and Down, Home and End move it.
+ * three a paragraph - on a link too, which only its right-click menu
+ * follows (./markdownLinks: a heading of the text's, gone to; the web's and
+ * mail's, opened by the system) - and the keys: Cmd/Ctrl+C copies what is
+ * selected, Cmd/Ctrl+A selects it all, the arrows, Page Up and Down, Home
+ * and End move it.
  */
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { writeClipboard } from "../../../lib/clipboard";
 import { useTextMenu } from "./textMenu";
-import { isWebAddress } from "../../../lib/pdf/reader";
+import { followMarkdownLink, markdownLinkHint, markdownLinkRow } from "./markdownLinks";
 import type { ColumnTextEntry } from "./columnText";
 import type { MarkdownReader } from "./markdownReader";
 import { LINE } from "./markdownLayout";
 import { fingerScroll } from "../Workspace/components/fingerScroll";
 
-/** How far a press may move and still be a click on a link, in pixels. */
+/** How far a press may move and still be a click, in pixels: past it, a drag that selects. */
 const CLICK_PX = 4;
 /** How far an arrow key moves the text, in pixels; Page Up or Down, as a share of what is seen. */
 const ARROW_PX = 3 * LINE;
@@ -66,20 +66,11 @@ export default function MarkdownBody({ entry, reader, value, name = "Text" }: Pr
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
-  /** A link followed: a heading of the text's gone to; the web's and mail's opened by the system; any other not. */
-  const follow = (href: string) => {
-    if (href.startsWith("#")) {
-      let slug = href.slice(1);
-      try {
-        slug = decodeURIComponent(slug);
-      } catch {
-        // (as written)
-      }
-      reader.goToHeading(slug);
-    } else if (isWebAddress(href)) void openUrl(href.trim()).catch(() => {});
-  };
+  /** A heading of the text's named by a link to it: its name as it reads. */
+  const headingNamed = (slug: string) => reader.headingNamed(slug);
 
-  // (a press: what is selected let go, or drawn on with Shift; a drag selects on, the text moving on past its edges; a click on a link follows it)
+  // (a press: what is selected let go, or drawn on with Shift; a drag selects on, the text moving on past its edges - on a link
+  //  too, with a key or without one: its right-click menu alone follows it)
   const onMouseDown = (e: ReactMouseEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -87,7 +78,6 @@ export default function MarkdownBody({ entry, reader, value, name = "Text" }: Pr
     reader.focused = true;
     const p0 = point(e);
     const clicks = Math.min(e.detail || 1, 3);
-    const link = clicks === 1 && !e.shiftKey ? reader.linkAt(p0.x, p0.y) : null;
     const from = reader.pressAt(p0.x, p0.y, clicks, e.shiftKey);
     let moved = false;
     const onMove = (m: MouseEvent) => {
@@ -101,17 +91,17 @@ export default function MarkdownBody({ entry, reader, value, name = "Text" }: Pr
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
-      if (link && !moved) follow(link);
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
 
-  // (over a link, the system's hand)
+  // (over a link, what its right-click menu does, said - the pointer the text cursor, as over the words there, never the hand)
   const onMouseMove = (e: ReactMouseEvent) => {
     const p = point(e);
-    const want = reader.linkAt(p.x, p.y) ? "pointer" : "text";
-    if (boxRef.current!.style.cursor !== want) boxRef.current!.style.cursor = want;
+    const link = reader.linkAt(p.x, p.y);
+    const hint = link ? markdownLinkHint(link, headingNamed) : "";
+    if (boxRef.current!.title !== hint) boxRef.current!.title = hint;
   };
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
@@ -154,10 +144,15 @@ export default function MarkdownBody({ entry, reader, value, name = "Text" }: Pr
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onKeyDown={onKeyDown}
-      // (a right-click: Meno's menu for the words - read, so Copy and Select All alone)
+      // (a right-click: Meno's menu for the words - read, so Copy and Select All alone - and on a link, the one way to follow it,
+      //  first)
       onContextMenu={(e) => {
         e.preventDefault();
+        const p = point(e);
+        const link = reader.linkAt(p.x, p.y);
+        const row = link ? markdownLinkRow(link, headingNamed) : null;
         useTextMenu.getState().open(e.clientX, e.clientY, {
+          ...(link && row ? { link: { ...row, run: () => followMarkdownLink(link, reader) } } : {}),
           selected: () => reader.selected,
           hasText: () => value.length > 0,
           selectAll: () => reader.selectAll(),
