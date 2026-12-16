@@ -177,22 +177,21 @@ function fourAtAromatic(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond
 /**
  * The first atom in brackets of a ring of lowercase atoms that is left a bond short as written - a radical: c1cc[n+]cc1's N+ of three
  * bonds, c1cc[c]cc1's C; or, where the ring cannot alternate (`ring`), one that alternates it once it carries the H its brackets leave out
- * (c1cc[n]c1, c1cc[o+]c1). Never an atom bound to a metal, nor a `*`, nor one with an atom class, which marks a ligand's atom that binds
+ * (c1cc[n]c1, c1cc[o+]c1). Its bond to a metal is counted as any other ([K][n]1cccc1, [Pt][n]1ccccc1 are not a bond short). Never a
+ * `*`, nor an atom with an atom class, which marks a ligand's atom that binds
  * a metal (./ligands: [c:1], a cyclometalating C, is a bond short for the metal it binds). (A question for the maintainer, built as
  * recommended and kept here alone: read each as the radical written, or refuse them alike; refused.)
  */
 function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond[], orders: readonly number[], ring: readonly number[] | null, inRing: ReadonlySet<number>): number | null {
   const sum = atoms.map(() => 0);
   const neighbours = atoms.map(() => 0);
-  const toMetal = new Set<number>();
   bonds.forEach((b, k) => {
-    for (const [p, q] of [[b.a1, b.a2], [b.a2, b.a1]]) {
+    for (const p of [b.a1, b.a2]) {
       sum[p] += orders[k];
       neighbours[p]++;
-      if (b.coordination || isMetal(atoms[q].el)) toMetal.add(p);
     }
   });
-  const bracketed = (i: number) => inRing.has(i) && !!atoms[i].aromatic && atoms[i].hs != null && atoms[i].el !== "*" && atoms[i].cls == null && !toMetal.has(i);
+  const bracketed = (i: number) => inRing.has(i) && !!atoms[i].aromatic && atoms[i].hs != null && atoms[i].el !== "*" && atoms[i].cls == null;
   if (!ring) {
     for (const i of inRing) if (bracketed(i) && implicitHydrogens(atoms[i].el, sum[i] + atoms[i].hs!, atoms[i].charge ?? 0) > 0) return i;
     return null;

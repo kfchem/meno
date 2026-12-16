@@ -139,9 +139,9 @@ specification writes it, except at these places, each by one rule:
     brackets a bond short - a radical as written, `c1cc[n+]cc1`,
     `c1cc[c]cc1`, `c1cc[n]c1`, `c1cc[o+]c1` - is refused, saying which
     atom: a radical is written with the ring's single and double bonds,
-    which say where it is, and an H meant is written in the brackets. An
-    atom bound to a metal, and one with an atom class, which marks a
-    ligand's atom that binds a metal, are not refused so. The
+    which say where it is, and an H meant is written in the brackets. A
+    bond to a metal counts as any other, and an atom with an atom class,
+    which marks a ligand's atom that binds a metal, is not refused so. The
     specification reads the radical as written.
 
 Everything else follows the specification.
