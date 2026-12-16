@@ -26,6 +26,9 @@ const chargeSaid = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 /** A thing a `set` is set on, by its name's kind, as the exchange says it. */
 const THING_SAID: Record<string, string> = { atom: "an atom", bond: "a bond", structure: "a structure", arrow: "an arrow", relation: "an arrow", caption: "words" };
 
+/** A measurement by how many atoms it is of, as the exchange says it. */
+const MEASURE_SAID: Record<number, string> = { 2: "a distance", 3: "an angle", 4: "a torsion angle" };
+
 /** A reaction arrow's kind, as the exchange says what one was made. */
 const KIND_SAID: Record<string, string> = { "reaction arrow": "a reaction arrow", equilibrium: "an equilibrium arrow", retrosynthetic: "a retrosynthetic arrow", "no reaction": "a no-reaction arrow" };
 
@@ -39,6 +42,9 @@ function setSaid(a: Args): string {
   if (a.radical === true) return "Gave an atom an unpaired electron";
   if (a.radical === false) return "Took an atom's unpaired electron away";
   if (own("options")) return "Set a step's options";
+  if (own("turn")) return "Turned a 3D structure";
+  if (own("show")) return "Showed another frame of a 3D structure";
+  if (Array.isArray(a.measure) && MEASURE_SAID[a.measure.length]) return own("value") ? `Set ${MEASURE_SAID[a.measure.length]} in a 3D structure` : `Measured ${MEASURE_SAID[a.measure.length]} in a 3D structure`;
   const thing = THING_SAID[textOf(a, "id").split(":")[0]] ?? "a thing";
   const its = thing === "words" ? "the words'" : `${thing.replace(/^an? /, "the ")}'s`;
   if (own("colour")) return textOf(a, "colour").toLowerCase() === "none" ? `Took ${its} colour away` : `Coloured ${thing}`;

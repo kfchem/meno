@@ -7,6 +7,7 @@ import { connectionFor } from "../../conversation/connections";
 import { runTurn, type Connection, type Trial, type Turn } from "../../conversation/turn";
 import { changesCounted, goneOf, type Gone } from "../../conversation/changesSaid";
 import type { Lit } from "../../conversation/change";
+import type { View3D } from "../../conversation/tools";
 import type { EditorState } from "../types";
 import { framedForCard } from "../../pageGl/conversationCard";
 import { freePlace, pageBoxes } from "../../utils/freePlace";
@@ -28,10 +29,10 @@ type GetState = StoreApi<EditorState>["getState"];
 export type Talking = { running: boolean; stop?: true; heard?: string; changed?: string; lit?: Lit; gone?: Gone; changes?: string; runsAgain?: string[]; said?: string; working?: string };
 
 /** What a turn's changes so far show: lit, deleted and drawn faint, and counted in words. */
-const shownOf = (soFar: Pick<Turn, "lit" | "pages">): Pick<Talking, "lit" | "gone" | "changes"> => ({
+const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">): Pick<Talking, "lit" | "gone" | "changes"> => ({
   lit: soFar.lit,
   gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
-  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now),
+  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
 });
 
 /** None of a turn's changes shown: kept, discarded, or a new turn begun. */
@@ -73,7 +74,7 @@ function nextFrame(show: () => void): () => void {
  * read in the column; and talked to, a turn at a time (conversation/turn) -
  * each change tried first on a copy of the page, `trialOf` it (conversation/reach).
  */
-export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, trialOf: (doc: DocumentStore<WorkspaceDocument>) => Trial) {
+export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetState, get: GetState, trialOf: (doc: DocumentStore<WorkspaceDocument>, view: View3D) => Trial) {
   // (each turn's connection while it runs: Stop ends a reply it has under way)
   const live = new Map<number, Connection>();
   // (each turn's end while it runs: Stop lets go of a program a command waits on - a 3D structure being made)
@@ -81,7 +82,7 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
   // (the question before the person, waiting on their answer: one at a time)
   let answering: ((picked: number | null) => void) | null = null;
   // (a session outside Meno's changes tried on the very copy a turn's are: conversation/outside)
-  setTrial(doc, () => trialOf(doc));
+  setTrial(doc, () => trialOf(doc, get()));
   const talk = (id: number, patch: Partial<Talking> | null) =>
     set((prev: EditorState) => {
       const talking = { ...prev.talking };
@@ -188,8 +189,10 @@ export function createConversationsSlice(doc: DocumentStore<WorkspaceDocument>, 
           // (clear of all there is on the page, as the page measures it - what the person's own 3D structure and figure read keep clear of)
           boxes: () => pageBoxes(get(), styleOf(get().docStyle)),
           // (each change tried first on a copy of the page: nothing outside the frame goes with it - conversation/reach)
-          tryOn: () => trialOf(doc),
+          tryOn: () => trialOf(doc, get()),
           working: (what) => talk(id, { working: what ?? undefined }),
+          // (how the page shows its molecules in 3D at each moment it is asked: what read gives of them, and a turn or a frame is set from)
+          view: () => get(),
           // (what the person has selected when list is asked: never what lies outside the frame - conversation/scope `selectedIn`)
           selected: () => {
             const st = get();

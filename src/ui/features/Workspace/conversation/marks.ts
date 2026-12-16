@@ -29,7 +29,8 @@ import { drawnStructureBox, tiedCaptionOf } from "../utils/tiedCaptions";
 import { clearSpot, frameOf, makeSet, NO_ROOM, planSet, SET_WHAT, taken, type Changed, type Lit, type PageCalls, type Planned, type SetPlan } from "./change";
 import { no, notThere, seenRelations } from "./deleteMoveTurn";
 import { inScope, placingFrameOf, seenId, structureHolding, wordsSeen, type InScope, type Scope } from "./scope";
-import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour } from "./tools";
+import { arrowFormSaid, laidRelations, NO_SUCH, relationMiddle, relationSaid, structureRead, wordsColour, type View3D } from "./tools";
+import { makeView3d, planView3d, VIEW_KEYS, type View3DPlan, type ViewKey } from "./view3d";
 
 const LINK_EXAMPLE = '{"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"}';
 const PUSH_EXAMPLE = '{"what": "electron arrow", "from": "bond:7", "to": "atom:3"}';
@@ -557,19 +558,27 @@ export function makeMark(d: () => WorkspaceDocument, calls: PageCalls, p: MarkPl
   }
 }
 
-/** Every key `set` takes, the atom's, bond's and step's first: what "set one thing at a time" names. */
-export const SET_KEYS = [...Object.keys(SET_WHAT), ...MARK_KEYS];
+/** Every key `set` takes, the atom's, bond's and step's first, then a mark's and a molecule in 3D's: what "set one thing at a time" names. */
+export const SET_KEYS = [...Object.keys(SET_WHAT), ...MARK_KEYS, ...VIEW_KEYS];
 
-/** What `set` will do: of an atom, bond or step (conversation/change), or of a mark. */
-export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan };
+/** What `set` will do: of an atom, bond or step (conversation/change), of a mark, or of a molecule in 3D (conversation/view3d). */
+export type AnySetPlan = SetPlan | { what: "mark"; mark: MarkPlan } | { what: "3d"; plan: View3DPlan };
 
-/** `set` planned: one key, of an atom, bond or step, or of a mark - refused where none is set, or more than one. */
-export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<AnySetPlan> {
+/**
+ * `set` planned: one key, of an atom, bond or step, of a mark, or of a molecule in 3D as the page shows it now (`view`) - refused where
+ * none is set, or more than one, or a value with no measurement.
+ */
+export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>, view?: View3D): Planned<AnySetPlan> {
   const asked = readRef(String(args.id));
   if ("problem" in asked) return { ok: false, why: `Not a name: ${asked.problem}` };
+  if (args.value !== undefined && args.measure === undefined) return { ok: false, why: 'Only a measurement is set to a value: give its atoms with it, {"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}' };
   const keys = SET_KEYS.filter((k) => args[k] !== undefined);
   if (keys.length !== 1) return { ok: false, why: `Set one thing at a time, one of ${SET_KEYS.map((k) => `"${k}"`).join(", ")}: {"command": "set", "id": "bond:7", "order": "double"}` };
   const key = keys[0];
+  if ((VIEW_KEYS as readonly string[]).includes(key)) {
+    const planned = planView3d(page, scope, asked.ref, args, key as ViewKey, view);
+    return planned.ok ? { ok: true, plan: { what: "3d", plan: planned.plan } } : planned;
+  }
   if (!(MARK_KEYS as string[]).includes(key)) return planSet(page, scope, args);
   const planned = planMark(page, scope, args, key as MarkKey);
   return planned.ok ? { ok: true, plan: { what: "mark", mark: planned.plan } } : planned;
@@ -577,5 +586,5 @@ export function planAnySet(page: WorkspaceDocument, scope: Scope, args: Record<s
 
 /** `set` made: of a mark, or of an atom, bond or step. */
 export function makeAnySet(d: () => WorkspaceDocument, calls: PageCalls, scope: Scope, p: AnySetPlan): Changed {
-  return p.what === "mark" ? makeMark(d, calls, p.mark) : makeSet(d, calls, scope, p);
+  return p.what === "mark" ? makeMark(d, calls, p.mark) : p.what === "3d" ? makeView3d(d, calls, p.plan) : makeSet(d, calls, scope, p);
 }
