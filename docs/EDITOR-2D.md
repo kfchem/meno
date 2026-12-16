@@ -691,8 +691,22 @@ takes the place nearest the pointer of all of them; a place where both ends
 are so - a ring's bond back in its ring, a cis chain's bond turned over to
 the other side - is taken while the pointer is within 0.35 bond lengths of
 it (`BOTH_ENDS_REACH`), so that a ring's bond pulled a little stays in the
-ring. Never with an end on another atom: the places clear of every atom
-first, then those not on one, as an atom's (`SNAP_CLEAR`, `DROP_REACH`). A
+ring. A bond held from one side only - a ring's bond with nothing else on its
+two atoms, a cis chain's: every other bond of both its ends on one side of it
+(`heldFromOneSide`) - has places of its own on the other side too, where
+neither end could follow round its neighbour: straight out from where it is,
+every bond length, as far as the pointer has gone. So a ring's bond pulled
+straight out of its ring goes out a whole bond length at a time, once the
+pointer is nearer that place than home (the maintainer asked for more snap
+places there, the way to free it staying as for any bond). Its neighbours'
+bonds are then stretched alike where the ring is regular: a benzene's by one
+bond length lie on the drawing's 15-degree half steps, a cyclopropane's
+corner closes to 30 degrees, a cyclobutane's sides stay upright. An end
+bearing a bond out of the ring - a substituent, a ring fused there - gives
+none: going out would fold that bond back over the ring or put the end all
+but on its atom. Never with an end on another atom: the places clear of
+every atom first, then those not on one, as an atom's (`SNAP_CLEAR`,
+`DROP_REACH`). A
 bond with no other bond at either end - a structure of two atoms - goes as
 the pointer goes, up against an atom in its way. Nothing is moved until it
 is let go: the preview springs the bond to its place as the pointer goes
