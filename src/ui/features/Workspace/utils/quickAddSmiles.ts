@@ -74,7 +74,7 @@ export function putDownFound(store: FoundStore, asked: EditorState["quickAdd"], 
 export type FoundStore = { getState(): EditorState; setState(partial: Partial<EditorState>): void; subscribe(listener: (st: EditorState) => void): () => void };
 
 /** The selection, all of it: what an arrival keeps as it was (`putDownFound`). */
-const SELECTION = ["sel", "sel3d", "selPictures", "selPdfs", "selSlides", "selShapes", "selInks", "selCycles", "selConversations", "selArrows", "selPluses", "selTexts", "selCaptions", "selFlow", "chosen3d", "selAnchor"] as const;
+const SELECTION = ["sel", "sel3d", "selPictures", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selInks", "selCycles", "selConversations", "selArrows", "selPluses", "selTexts", "selCaptions", "selFlow", "chosen3d", "selAnchor"] as const;
 
 /** Put down at `at`, the view left where it is; selected where nothing was, else the selection kept as it was. */
 function arrivedAt(store: FoundStore, at: { x: number; y: number }, drawn: Model, step: string): void {

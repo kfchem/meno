@@ -51,7 +51,7 @@ const NAMES = {
 export type ScopedKind = keyof typeof NAMES;
 
 type Held = Pick<EditorState, "sel" | "sel3d" | "selArrows" | "selPluses" | "selCaptions" | "selTexts" | "selInks" | "selCycles" | "selShapes" | "selPictures" | "selPdfs" | "selSlides" | "selFlow" | "model"> &
-  Partial<Pick<EditorState, "captions" | "selConversations">>;
+  Partial<Pick<EditorState, "captions" | "selConversations" | "selPdfPage">>;
 
 /** How many of each kind are selected, in the order a first line says them. */
 function counts(st: Held): [ScopedKind, number][] {
@@ -67,7 +67,8 @@ function counts(st: Held): [ScopedKind, number][] {
     ["cycle", st.selCycles.size],
     ["shape", st.selShapes.size],
     ["picture", st.selPictures.size],
-    ["pdf", st.selPdfs.size],
+    // (a page of one spread, selected: its PDF, as Copy and Cut take it)
+    ["pdf", st.selPdfs.size + (st.selPdfPage ? 1 : 0)],
     ["slide", st.selSlides.size],
     ["set", st.selFlow.sets.size],
     ["step", st.selFlow.steps.size],

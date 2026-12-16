@@ -136,7 +136,7 @@ function added(start: number, model: Model): EditorState["sel"] {
  * in a row - those share a coalesce key so a drag stays one step.
  */
 /** What a press may change that a pinch begun with it takes back (`notePress`, `takeBackPress`): the selection, besides the document. */
-const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks"] as const;
+const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selArrows", "selPluses", "selInks"] as const;
 type PressNote = { depth: number; state: WorkspaceDocument; selection: Pick<EditorState, (typeof SELECTION_KEYS)[number]> };
 /** The press noted last, by its document: none once taken back. */
 const pressNotes = new WeakMap<DocumentStore<WorkspaceDocument>, PressNote>();
@@ -400,6 +400,12 @@ export const createModelSlice = (
   },
 
   deleteSelection: () => {
+    // (a page of a PDF spread selected: put back in its row, where Meno lays it - nothing taken away; one step, none where it lies there)
+    const page = get().selPdfPage;
+    if (page) {
+      doc.edit("put page back", (d) => ops.unplacePdfPage(d, page.id, page.page));
+      return;
+    }
     const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, selConversations, steps, talking } = get();
     if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size && !selConversations.size) return;
     // the arrows and pluses among it go with it, as with a cut, and those

@@ -4,6 +4,7 @@ import { setMembers } from "../workflow/entries";
 import { selectionScheme, wordsLeft } from "./selectionScheme";
 import { guideMove, type Held } from "./guiding";
 import { shapePlace } from "../document";
+import { spreadSheets } from "../../../../lib/pdf/layout";
 import { strokeMoved } from "../../../../lib/chem/ink";
 import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
@@ -26,7 +27,7 @@ type Pt = { x: number; y: number };
 export const selectionMoving = { active: false, apart: false };
 
 /** What is selected, every kind of it: to be put back as it was, should a copy dragged be let go of. */
-const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles", "selConversations"] as const;
+const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles", "selConversations"] as const;
 export type Selection = Pick<EditorState, (typeof SELECTION)[number]>;
 export const selectionOf = (st: EditorState): Selection => Object.fromEntries(SELECTION.map((k) => [k, st[k]])) as Selection;
 
@@ -275,7 +276,7 @@ type Mover = ReturnType<typeof selectionMover>;
 /**
  * What a move of the selection carries, taken as the move begins - the atoms
  * selected (a bond's two with it), the arrows, "+" signs and words among them,
- * the molecules in 3D, pictures, texts' sheets, PDFs, slides, shapes, writing
+ * the molecules in 3D, pictures, texts' sheets, PDFs - or a page of one spread, alone - slides, shapes, writing
  * by hand, catalytic cycles with what lies on them, a workflow's sets with
  * what they hold, and steps, and conversations by their cards (their frames,
  * not what lies inside) - and how it is put: `to` puts all of it (dx, dy)
@@ -320,6 +321,10 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
   const pictures = st.pictures.filter((p) => st.selPictures.has(p.id) || heldPictures.has(p.id)).map((p) => ({ id: p.id, x: p.x, y: p.y }));
   const texts = st.texts.flatMap((t) => (t.at && st.selTexts.has(t.id) ? [{ id: t.id, x: t.at.x, y: t.at.y }] : []));
   const pdfs = st.pdfs.filter((p) => st.selPdfs.has(p.id)).map((p) => ({ id: p.id, x: p.x, y: p.y }));
+  // (a page of a PDF spread selected: it alone, from where its middle lies - into a place of its own)
+  const pageOf = st.selPdfPage ? st.pdfs.find((p) => p.id === st.selPdfPage!.id) : undefined;
+  const sheet = pageOf && st.selPdfPage ? spreadSheets(pageOf)[st.selPdfPage.page] : undefined;
+  const pdfPages = sheet && st.selPdfPage ? [{ ...st.selPdfPage, x: sheet.x, y: sheet.y }] : [];
   const slides = st.slides.filter((s) => st.selSlides.has(s.id)).map((s) => ({ id: s.id, x: s.x, y: s.y }));
   const shapes = st.shapes.filter((s) => st.selShapes.has(s.id));
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
@@ -339,6 +344,7 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
       pictures: pictures.map(by),
       texts: texts.map(by),
       pdfs: pdfs.map(by),
+      pdfPages: pdfPages.map((q) => ({ ...q, x: q.x + dx, y: q.y + dy })),
       slides: slides.map(by),
       shapes: shapes.map((s) => shapePlace(s, { x: dx, y: dy })),
       inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),

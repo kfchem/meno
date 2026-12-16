@@ -45,6 +45,7 @@ function selectingScope(state: EditorState, scope: Scope): { state: EditorState;
       selCaptions: captions,
       selPictures: none,
       selPdfs: none,
+      selPdfPage: null,
       selTexts: none,
       selSlides: none,
       selShapes: none,

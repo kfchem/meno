@@ -7,7 +7,9 @@ import type { EditorState } from "./types";
  * (`chosen3d`) are it, or everything else selected is - never both. Every
  * change of the store passes `oneSelection`: atoms or bonds selected in 3D,
  * started or grown, let go of everything else selected; anything else
- * selected lets go of them.
+ * selected lets go of them. A page of a PDF spread selected (`selPdfPage`,
+ * docs/PDF.md, *Pages placed one by one*) is selected alone likewise: it
+ * lets go of everything else, and anything else selected lets go of it.
  */
 
 /** Each kind selected besides the atoms and bonds selected in 3D, with nothing of it selected. */
@@ -21,6 +23,7 @@ const NONE = {
   selTexts: () => new Set<number>(),
   selCaptions: () => new Set<number>(),
   selPdfs: () => new Set<number>(),
+  selPdfPage: () => null,
   selSlides: () => new Set<number>(),
   selShapes: () => new Set<number>(),
   selArrows: () => new Set<number>(),
@@ -45,10 +48,37 @@ function held(v: Held[Other]): boolean {
 /**
  * What a change from `prev` to `next` lets go of besides, for the page to keep one selection; null, nothing. Atoms or
  * bonds selected in 3D anew (started, grown or changed) let go of every other kind; another kind selected anew lets go of
- * them. (`next` read by key: a change names only what it changes.)
+ * them. A page of a PDF spread selected anew lets go of every other kind, and any other selected anew lets go of it.
+ * (`next` read by key: a change names only what it changes.)
  */
 export function oneSelectionOf(prev: Held, next: Partial<Held>): Partial<EditorState> | null {
-  const at = <K extends keyof Held>(k: K): Held[K] => (k in next ? (next[k] as Held[K]) : prev[k]);
+  const page = pageAlone(prev, next);
+  const chosen = chosenAlone(prev, page ? { ...next, ...page } : next);
+  return page || chosen ? { ...page, ...chosen } : null;
+}
+
+/** A change's own value of `k`, or else what it was. */
+const valueOf = <K extends keyof Held>(prev: Held, next: Partial<Held>, k: K): Held[K] => (k in next ? (next[k] as Held[K]) : prev[k]);
+
+/**
+ * What a change lets go of for a page of a PDF selected: the rest, the page selected anew; the page, anything else selected
+ * anew. (The atoms and bonds selected in 3D, either way, are `chosenAlone`'s: the page is one of the kinds besides them.)
+ */
+function pageAlone(prev: Held, next: Partial<Held>): Partial<EditorState> | null {
+  const at = <K extends keyof Held>(k: K): Held[K] => valueOf(prev, next, k);
+  const page = at("selPdfPage");
+  if (!page) return null;
+  if (page !== prev.selPdfPage) {
+    const out: Partial<EditorState> = {};
+    for (const k of OTHERS) if (k !== "selPdfPage" && held(at(k))) Object.assign(out, { [k]: NONE[k]() }, k === "sel" ? { selAnchor: null } : {});
+    return Object.keys(out).length ? out : null;
+  }
+  return OTHERS.some((k) => k !== "selPdfPage" && at(k) !== prev[k] && held(at(k))) ? { selPdfPage: null } : null;
+}
+
+/** What a change lets go of for the atoms and bonds selected in 3D (`chosen3d`), or for the rest. */
+function chosenAlone(prev: Held, next: Partial<Held>): Partial<EditorState> | null {
+  const at = <K extends keyof Held>(k: K): Held[K] => valueOf(prev, next, k);
   const chosen = at("chosen3d");
   if (!chosen) return null;
   if (chosen !== prev.chosen3d) {

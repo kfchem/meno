@@ -20,7 +20,7 @@ function arrowBox(a: Parameters<typeof arrowPoints>[0]): { x0: number; y0: numbe
   const ys = pts.map((p) => p.y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
-import { pdfRoom } from "../../../../lib/pdf/layout";
+import { pdfRoom, spreadSheets } from "../../../../lib/pdf/layout";
 import type { DrawingStyle } from "../../../../lib/chem/style";
 import { editorLayoutOptions, layoutBonds } from "../layoutOptions";
 import { style3dOf } from "../style3dOf";
@@ -38,7 +38,7 @@ type Selected = Pick<
   EditorState,
   "model" | "sel" | "sel3d" | "selCaptions" | "selArrows" | "selPluses" | "selPictures" | "selPdfs" | "selTexts" | "selSlides" | "selShapes" | "selInks" | "arrows" | "pluses" | "captions" | "molecules3d" | "turns3d" | "frames3d" | "pictures" | "pdfs" | "texts" | "slides" | "shapes" | "inks"
 > &
-  Partial<Pick<EditorState, "selCycles" | "cycles" | "docStyle3d">>;
+  Partial<Pick<EditorState, "selCycles" | "cycles" | "docStyle3d" | "selPdfPage">>;
 
 /** The box round what is selected, as it is drawn - or null with nothing selected. `zoom`: the view's (labels' sizes do not depend on it). */
 export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeight?: number, frames = false): Box | null {
@@ -91,6 +91,9 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
     const r = pdfRoom(p);
     take(r.x0, r.y0, r.x1, r.y1);
   }
+  // (a page of a PDF spread, selected alone: its sheet)
+  const page = pageSelected(st);
+  if (page) take(page.x - page.w / 2, page.y - page.h / 2, page.x + page.w / 2, page.y + page.h / 2);
   for (const t of st.texts) if (st.selTexts.has(t.id)) {
     const r = sheetRoom(t);
     if (r) take(r.x0, r.y0, r.x1, r.y1);
@@ -111,6 +114,13 @@ export function selectedBox(st: Selected, style: DrawingStyle, zoom = 1, eyeHeig
   // (a catalytic cycle: its circle)
   for (const c of st.cycles ?? []) if (st.selCycles?.has(c.id)) take(c.x - c.r, c.y - c.r, c.x + c.r, c.y + c.r);
   return Number.isFinite(b.x0) && Number.isFinite(b.y0) ? b : null;
+}
+
+/** The sheet of the page of a PDF spread selected, where it lies: none, with none selected. */
+function pageSelected(st: Pick<Selected, "pdfs" | "selPdfPage">): { x: number; y: number; w: number; h: number } | null {
+  const sel = st.selPdfPage;
+  const p = sel ? st.pdfs.find((x) => x.id === sel.id) : undefined;
+  return sel && p?.spread && !p.icon ? (spreadSheets(p)[sel.page] ?? null) : null;
 }
 
 /** The room words take on the page: at their own size, their letters as they are marked - as the page measures what lies on it. */
@@ -181,7 +191,13 @@ export function besidesBoxes(st: Selected, style: DrawingStyle, eyeHeight?: numb
     const q = cornersOf(p);
     out.push({ x0: Math.min(...q.map((v) => v.x)), y0: Math.min(...q.map((v) => v.y)), x1: Math.max(...q.map((v) => v.x)), y1: Math.max(...q.map((v) => v.y)) });
   }
-  for (const p of st.pdfs) if (!st.selPdfs.has(p.id)) out.push(pdfRoom(p));
+  // (a PDF a page of which is selected: its other pages, each its own - the page lines up with them, not with where it lay)
+  const page = st.selPdfPage;
+  for (const p of st.pdfs) {
+    if (st.selPdfs.has(p.id)) continue;
+    if (page?.id === p.id && p.spread && !p.icon) out.push(...spreadSheets(p).flatMap((s, i) => (i === page.page ? [] : [{ x0: s.x - s.w / 2, y0: s.y - s.h / 2, x1: s.x + s.w / 2, y1: s.y + s.h / 2 }])));
+    else out.push(pdfRoom(p));
+  }
   for (const t of st.texts) {
     if (st.selTexts.has(t.id)) continue;
     const r = sheetRoom(t);
