@@ -462,6 +462,20 @@ describe("the one table of commands, swept", () => {
     expect(TOLD).toContain("keep or discard");
   });
 
+  it("says put's one \"of\" as each command that takes it reads it: a structure for words and a 3D structure, a PDF for its compounds - its names past the card's sentence", () => {
+    const of = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "put")!.takes.properties!.of;
+    expect(of.description).toBe('A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
+    // (every command that takes it named in it, and each taking it as said)
+    const taking = TABLE.filter((e) => e.tool === "put" && e.takes.properties?.of);
+    expect(taking.map((e) => e.command)).toEqual(["words", "3D structure", "compounds as a set"]);
+    for (const e of taking) {
+      expect(of.description, e.command).toContain(`"${e.command}"`);
+      expect(e.takes.properties!.of).toEqual(of);
+    }
+    // (a refusal of it: the card says its first sentence, never a name)
+    expect(refusalSaid(`"of" is a string - ${of.description}: {"what": "compounds as a set", "of": "pdf:2", "numbers": ["1"]}`)).toBe('"of" is a string - A name as list and read give it');
+  });
+
   it("offers each command only with its right, and refuses it called without - the page untouched", async () => {
     expect(toolsFor({ rights: { read: false, propose: false } }, true)).toEqual([]);
     expect(toolsFor({ rights: { read: true, propose: false } }, true).map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask"]);

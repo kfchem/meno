@@ -111,6 +111,8 @@ const object = (properties: Record<string, Form>, required: readonly string[] = 
 const text = (maxLength?: number, description?: string): Form => ({ type: "string", ...(maxLength ? { maxLength } : {}), ...(description ? { description } : {}) });
 // (its sorts of name after a sentence of its own: the card says the first, never a name - said `refusalSaid`)
 const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
+// ("of", as each command of put that takes it reads it: the model is given one "of" for them all, so each is said)
+const OF = text(200, 'A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
 const one = (v: string): Form => ({ type: "string", enum: [v] });
 const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
@@ -331,7 +333,7 @@ export const TABLE: readonly Entry[] = [
         at: { type: "object", description: 'A place on the page, as read gives places: {"x": 12.5, "y": 8}' },
         over: NAME,
         under: NAME,
-        of: NAME,
+        of: OF,
       },
       ["what", "text"],
     ),
@@ -350,7 +352,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "3D structure",
     right: "propose",
-    takes: object({ what: one("3D structure"), of: NAME, stereoisomers: { type: "string", enum: ["one", "all"] } }, ["what", "of"]),
+    takes: object({ what: one("3D structure"), of: OF, stereoisomers: { type: "string", enum: ["one", "all"] } }, ["what", "of"]),
     does: [
       '"3D structure": a structure in scope made in 3D, as the person\'s 3D structure makes one, {"what": "3D structure", "of": "structure:12"} - its conformers as Settings has them,',
       'put down beside it. It takes a while: a large one minutes. Where the drawing leaves its stereo open, say which to make: "stereoisomers" "one", or "all", each its own molecule.',
@@ -394,7 +396,7 @@ export const TABLE: readonly Entry[] = [
     takes: object(
       {
         what: one("compounds as a set"),
-        of: text(200, "A PDF as list names it: pdf:2"),
+        of: OF,
         numbers: { type: "array", items: text(40), minItems: 1, maxItems: COMPOUNDS_MOST, description: "Compound numbers as read gives a PDF's compounds: 1, 4a, 12b" },
       },
       ["what", "of", "numbers"],

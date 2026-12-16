@@ -185,7 +185,12 @@ Each command is one entry of one table (`conversation/table`):
 
 The tools a model is given are written from these entries, with what each
 takes (`converse`'s `takes`, docs/PLUGINS.md), so that what a model is told
-and what Meno checks cannot drift apart. Meno checks every argument against
+and what Meno checks cannot drift apart. `put` and `change` are each given
+as one form, every argument their commands take in it once, as the first
+command to take it describes it: an argument several commands read apart is
+described for each in the one description they share - `put`'s `"of"` a
+structure or any of its atoms for `words` and `3D structure`, a PDF for
+`compounds as a set`. Meno checks every argument against
 its form itself, whatever a plugin sent: an argument it does not take, one
 missing, or one of another kind is refused in one sentence, then the form
 that works (*"charge" is a whole number from -15 to 15: ...*). The exchange

@@ -128,7 +128,7 @@ Works inside the conversation this chat is joined to. To add a thing that is not
 - `"at": {"type": "object"}` - A place on the page, as read gives places: `{"x": 12.5, "y": 8}`
 - `"over": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"under": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
-- `"of": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
+- `"of": {"type": "string", "maxLength": 200}` - A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2
 - `"stereoisomers": {"type": "string", "enum": ["one", "all"]}`
 - `"numbers": {"type": "array", "items": {"type": "string", "maxLength": 40}, "minItems": 1, "maxItems": 200}` - Compound numbers as read gives a PDF's compounds: 1, 4a, 12b
 - `"key": {"type": "string"}` - The key join gave this chat.
