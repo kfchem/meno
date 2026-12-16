@@ -20,6 +20,7 @@ import { onMoveOrClick } from "../utils/pressKeys";
 import { bondTakesPress, flushesClick, releaseClicksBond, turnTakenBack, type TurnedBond } from "../utils/press";
 import { atomLitAt } from "../utils/labelHits";
 import { typedIntoField } from "./pageField";
+import { selectionIsBond } from "../store/slices/selectionSlice";
 
 export default function BondsPick2D() {
   const { camera, gl } = useThree();
@@ -109,6 +110,8 @@ export default function BondsPick2D() {
     turned: TurnedBond | null; // the last click's turn, applied: taken back by a second click soon after (utils/press `turnTakenBack`)
     flushCheck: boolean; // a press landed while a click waits: applied unless that press was on the same bond (`flushesClick`)
     holdEnded: boolean; // the waiting click's hold on the view already let go (by the next press, before it begins its own)
+    aloneAtPress: boolean; // the bond the whole selection as the last press on it came down: its click turns it, else selects it
+    selecting: boolean; // the click waiting selected its bond, and turns nothing: a second soon after takes that back (`clickTakeBackBond`)
   }>({
     lastAt: 0,
     count: 0,
@@ -123,6 +126,8 @@ export default function BondsPick2D() {
     turned: null,
     flushCheck: false,
     holdEnded: false,
+    aloneAtPress: false,
+    selecting: false,
   });
   const CLICK_MS = 350;
   const SINGLE_DELAY_MS = 200;
@@ -141,7 +146,9 @@ export default function BondsPick2D() {
       st.timer = null;
     }
     const was = store.getState().model;
-    const turning = st.count === 1 && st.bondId != null ? st.bondId : null;
+    // (a click that selected its bond turns nothing: only a click again on the bond selected alone does)
+    const turning = st.count === 1 && st.bondId != null && !st.selecting ? st.bondId : null;
+    st.selecting = false;
     if (turning != null) store.getState().bondClicked(turning, 1);
     // (its hold on the view let go here - unless the next press let it go already, before beginning its own, which this must not end)
     if (!st.holdEnded) {
@@ -459,9 +466,12 @@ export default function BondsPick2D() {
         } catch {
           clickState.current.downPos = null;
         }
+        // (the bond the whole selection as it is pressed: its click turns it; else the click selects it alone - R2)
+        clickState.current.aloneAtPress = selectionIsBond(store.getState(), b.id);
         (e as any).stopPropagation?.();
+        // (its band pulses where the click changes it: on the bond selected alone - a click again, or a double-click's second)
         try {
-          if (hovered.bondId === b.id) triggerHoverPulse(b.id);
+          if (hovered.bondId === b.id && clickState.current.aloneAtPress) triggerHoverPulse(b.id);
         } catch {}
       }}
       onPointerUp={(e) => {
@@ -526,6 +536,7 @@ export default function BondsPick2D() {
           }
           st.count = 0;
           st.graceUntil = null;
+          st.selecting = false;
         }
         st.bondId = b.id;
         st.lastAt = now;
@@ -535,11 +546,21 @@ export default function BondsPick2D() {
           window.clearTimeout(st.timer);
           st.timer = null;
         }
-        if (st.count === 1) {
-          // A click turns the bond's kind as the key 1 does - once no second click has come, so a double-click only makes it
+        if (st.count === 1 && !st.aloneAtPress) {
+          // A click on a bond not the whole selection selects it alone, at once, and turns nothing - a second click soon after,
+          // a double-click's, takes that back and makes it double (the maintainer, 2026-12-16; docs/EDITOR-2D.md, *How it is
+          // worked*); the series waits as long as a turn's does to be taken back (CLICK_MS)
+          st.selecting = true;
+          store.getState().clickSelectBond(b.id);
+          st.timer = window.setTimeout(fireSingle, CLICK_MS) as unknown as number;
+        } else if (st.count === 1) {
+          // A click again turns the bond's kind as the key 1 does - once no second click has come, so a double-click only makes it
           // double (the maintainer, 2026-11-17, as it was until 2026-11-14; docs/EDITOR-2D.md, *How it is worked*)
           st.timer = window.setTimeout(fireSingle, SINGLE_DELAY_MS) as unknown as number;
         } else if (st.count === 2) {
+          // (the first click's selection taken back, where it made one: the selection as it was, the bond made double)
+          if (st.selecting) store.getState().clickTakeBackBond(st.bondId!);
+          st.selecting = false;
           store.getState().bondClicked(st.bondId!, 2);
           st.graceUntil = now + TRIPLE_GRACE_MS;
           if (st.graceTimer != null) {

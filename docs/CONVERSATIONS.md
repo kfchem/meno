@@ -73,7 +73,10 @@ The same holds for the exchange as it is saved and opened again.
   opened goes (`utils/freePlace`) - so that it sees nothing the person did
   not put in it. Where it is not seen whole, the view eases to it
   (`utils/viewShow`). What is selected is not taken in: things go in by
-  being moved inside. One undo takes it away.
+  being moved inside. One undo takes it away. It is not read in the
+  column: the column shows a conversation only when it is opened there -
+  a double-click on its tab or its card, or *Read* on its menu - as a PDF
+  is.
 - **The frame is its scope.** What lies inside the frame is what the
   conversation may see and change. The rule is the one sets use: a thing
   lies inside where its middle does (`lyingIn`), extended to the kinds a
@@ -106,9 +109,13 @@ The same holds for the exchange as it is saved and opened again.
   the hosts its model plugin's manifest names - those its consent names
   and Meno holds it to - *Stays on this computer* for Meno's scripted
   test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
-  out of it, or a computer.
+  out of it, or a computer - or, while a session outside Meno waits for its
+  code or is joined, that alone (*A session outside Meno, on the page*). What
+  it says, changed, fades in over what it said, never swapped at once.
 - **Selected by its card, as the page's other things are**: a click on
-  its card selects it alone; Ctrl
+  its card or its tab selects it alone, one of more selected too, and a
+  click on it again does no more; a double-click on either reads it in
+  the column; Ctrl
   (⌘ on a Mac) and a click on its card or its tab adds it to the
   selection or takes it out; a box or a lasso round its card's middle,
   and Select All, take it; Esc or a click on empty space lets it go.
@@ -119,11 +126,12 @@ The same holds for the exchange as it is saved and opened again.
   the arrows among them. A conversation of the whole page has no card,
   and is never selected.
 - **Its tab or its line, right-clicked, gives its own menu**, its first
-  line *This conversation*: *Read*, which reads it in the column as a click
-  on its tab does, and *Delete conversation*, which takes it away with what
-  was said, as Delete with the pointer on its tab does - greyed while it
-  talks. Inside the frame is the page, and a right-click there gives the
-  page's menu (`PartMenu` kind `conversation`; docs/EDITOR-2D.md).
+  line *This conversation*: *Read*, which reads it in the column as a
+  double-click on its tab or its card does, and *Delete conversation*,
+  which takes it away with what was said, as Delete with the pointer on
+  its tab does - greyed while it talks. Inside the frame is the page, and
+  a right-click there gives the page's menu (`PartMenu` kind
+  `conversation`; docs/EDITOR-2D.md).
 - **Each conversation is apart.** Two frames never share what was said or
   sent.
 - **A conversation of the whole page** is a flag on its card, not a frame
@@ -195,7 +203,7 @@ or drawing rule of its own.
 | `search` | read | - |
 | `look` | read | - (where its model is given pictures) |
 | `ask` | read | - |
-| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure` |
+| `put` | propose | `structure`, `arrow`, `plus`, `text`, `step`, `wire`, `procedure`, `arrow between atoms`, `electron arrow`, `words`, `3D structure`, `structure from a figure` |
 | `change` | propose | `set`, `delete`, `move`, `turn`, `rewrite`, `number` |
 
 A thing only the person does is refused as that - *Running is the person's
@@ -215,8 +223,8 @@ model could ask the person instead.
   - Words: what they say, where they lie, the arrow they go with or the structure they belong to, whether they are its compound's number, and their colour.
   - A molecule in 3D: its atoms, its charge and multiplicity, its energies with the level they were found at, and its imaginary frequencies.
   - A text: its words. A PDF: the words of the pages asked for, as Meno reads them; its compounds' numbers as Meno holds them.
-  - A set: its rows that lie in scope, by name.
-  - A step: its kind, its doer, its options, and whether its last run was done or failed.
+  - A set: its rows that lie in scope, by name; its frame; its wires to steps in scope.
+  - A step: its kind, its doer, its options, and whether its last run was done or failed; where its card lies; each input with the wires into it from sets in scope; the set each of its exits gives.
   - Never a job's folder or files, a whole log or output (they can be large, and some programs' outputs carry their licence text), an input file, a wavefunction kept, or anything of where Meno keeps its own.
 - `look`: the picture the person sees - Export's picture of what lies
   inside, those things selected - with each atom's name drawn beside it
@@ -234,12 +242,12 @@ model could ask the person instead.
 
 **To change**
 - Put a structure, from SMILES, inside the frame and clear of what is there; put an arrow, a plus or a text sheet (`put`).
-- Delete atoms, bonds, structures, reaction arrows, "+" signs, words and arrows between atoms (`change`'s `delete`); move structures or atoms (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
+- Delete atoms, bonds, structures, reaction arrows, "+" signs, words and arrows between atoms, and a workflow's steps, sets and wires (`change`'s `delete`); move structures or atoms, steps and sets (`move`); turn a structure, or turn it over (`turn`) - each as the person's own key, drag or menu does it (*To delete, move and turn*, as built).
 - Rewrite a structure in place (`change`'s `rewrite`): its mapped SMILES, edited, made the structure in one step - a group swapped, a ring added, a centre inverted - every atom mapped kept by its name and in its place, every configuration the SMILES states drawn as it states it (*To rewrite a structure*, as built).
 - Set one thing of one atom, bond or step where it is (`change`'s `set`), by the name `read` gives it: a single bond drawn anew - a wedge or a hashed wedge narrow at the end named, a wavy, bold, hashed or dashed line, or a plain one - a bond's order (single, double, triple), an atom's label, written as the person types one, its charge, or an unpaired electron on it; a step's options. Nothing else moves, and every name stays. Its answer says what Meno now reads where it differs.
 - Put an arrow between two atoms, an electron arrow, or words (`put`); number a scheme's compounds (`change`'s `number`); colour an atom, a bond, a structure, an arrow or words, highlight an atom, a bond or a structure, set an arrow's kind, heads, line or dashes, and write words anew (`set`) - each as the person's own menu, card or typing does it (*Arrows, words, numbers and colours*, as built). Never the workspace's style.
 - Make a structure in 3D (`put`'s `3D structure`), and read a structure out of a picture or a figure on a PDF's page (`put`'s `structure from a figure`) - as the person's own *3D structure* and *Read as structure* do, through the same plugins asked the same way, on this computer (*3D structures and figures read*, as built).
-- Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire, move, put down a procedure, and set a step's options.
+- Build a workflow's steps through the page's own calls: add a step (with Settings' defaults for its role), wire, unwire (`delete` of a wire), move, delete, put down a procedure (`put`'s `procedure`, *A procedure put down*, as built), and set a step's options.
   - A step's kind is changed only among those its doer fills.
   - Options are checked as the step's card checks them, and what its manifest refuses is refused in words: choices, least and most, types.
   - A step that is running is removed only on the person's yes.
@@ -383,6 +391,7 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - known answers for `set`: a wedge at (E)-pent-3-en-2-ol's C2 reads R, a hashed wedge S; its O labelled NH2 is still R; ethanol's C-O made double is acetaldehyde, its OH read O; pyridine's N one up is pyridinium; ethanol's methyl given an unpaired electron is `[CH2]CO`;
   - known answers for `rewrite` (`conversation/rewrite.test.ts`): the pentenol's OH made a mesylate is `C[C@@H](OS(C)(=O)=O)/C=C/C`, every old atom by its name and in its place, the wedge as drawn, C2 still R; C2 inverted reads S, its own wedge turned and no other mark touched; its OH made NH2 is still R; 1-(methylamino)ethanol's OH made NH2 keeps the arrangement and reads S, as the new priorities say; drawn H's kept by their names where their atom still carries them; an AND group's centre kept where untouched and refused where touched; a map naming another structure's atom, or one outside the frame, refused;
   - nothing outside the frame goes with a change (`conversation/reach.test.ts`): a move, a turn by an angle and over, a delete of an atom and of a structure, a label set and a rewrite, each with words tied to the structure outside the frame, an arrow drawn to an atom outside it, or an arrow or "+" outside it that the move or turn would carry, is refused in the same words, the page as it was to the byte; the same with what lies outside tied to nothing, or with the words inside the frame, is made as before; a conversation of the whole page makes each; tried, a label set refused shows no notice and leaves the history, the saved state and the selection as they were, made it shows its notice once, and no trial, made or refused, sets a timer, asks anything of the network, writes to the console or leaves a listener on its copy; and all a change moves, turns or makes ends inside the frame: a turn over that would take an atom past the frame's edge or under its card, and a move that would carry a "+", a reaction arrow or words out of it, are refused in words of their own, the page as it was to the byte; a turn over and a move carrying a "+" that stays inside, a colour set on a structure reaching under the card, and a step put down, its card and sets inside the frame, are made; a conversation of the whole page makes the refused ones;
+  - known answers for a workflow's editing (`conversation/workflowEdits.test.ts`): a step's read gives its card's box, its input with the wire into it by name and its two exits' sets by the page's names, a wire from a set outside the frame not given; a wire deleted unwires the set from the step, both left, the card saying *Unwired a set from a step*; a step deleted takes its wire and its two exits' empty sets, named, and is refused while a wire into it comes from outside the frame; a set deleted takes its wire, what it holds staying; a running step, a set holding its molecules itself and a wire from outside are refused, the page as it was; a step moved by (10, 4) is there, its wires and the set it takes from as they were; a set moved takes its ethanol once, named with it or not, its frame fitted as the person's drag fits it; a Repeat moved takes the step it holds and that step's sets, each once; a move past the frame is refused with the room there is; *Screen* put down by its name in another case keeps its match, leaves its conditions to the person and named so, all of it inside the frame and the selection as it was; one not saved, one of two by a name, one needing a plugin not added, and one with no room are each refused, the page as it was;
   - `put` of a structure names its atoms in the SMILES's order; a question by that structure returns the atom picked by that name, and none on Escape; one by a structure outside the frame is refused; the pick leaves the drawing's history as it was;
   - two structures and an arrow placed are one undo, said to be the conversation's, never joined to the person's drag before or after;
   - *Discard* of a change set with a running step asks the person;
@@ -472,16 +481,27 @@ A conversation is selected by its card (`conversation/selected`,
 `conversation/cardPress`; the store's `selConversations`), as a step is by
 its card:
 
-- a click on the card selects it alone - on one already selected with
-  more, the selection stays as it is; Ctrl (⌘) and a click on the card or
-  on its tab adds it or takes it out; a box or a lasso takes it where its
-  card's middle lies inside (`conversationsIn`); Select All takes every
-  one with a card. A conversation of the whole page has no card and is
-  never selected, and one taken away lets go of its selection.
+- a click on the card or on its tab selects it alone - on one selected
+  with more too, what else was selected let go, as a file browser does
+  (docs/EDITOR-2D.md, *Selecting*), and on one selected alone it does no
+  more, a conversation having nothing a click again changes; a
+  double-click on either - two clicks on it within `DOUBLE_CLICK_MS`, the
+  first selecting it - reads it in the column (`clickConversation`), which
+  shows a conversation only when it is opened there; Ctrl (⌘) and a click
+  on the card or on its tab adds it or takes it out; a box or a lasso
+  takes it where its card's middle lies inside (`conversationsIn`);
+  Select All takes every one with a card. A conversation of the whole
+  page has no card and is never selected - a double-click on its tab
+  still reads it - and one taken away lets go of its selection.
 - a drag from the card moves the selection, it selected alone first where
   it was not; a press on its tab, it selected, drags the selection too -
-  a click still reads it in the column - and, not selected, drags its
-  frame alone as before.
+  a click there is as on the card - and, not selected, drags its
+  frame alone as before, lined up as it goes by its frame with what is
+  near, what lies inside it too (docs/PRESENTING.md, *Guides*). Dragged
+  with the selection, its frame is part of the selection's box, which
+  lines up as a whole; and whatever is moved lines up with a
+  conversation's frame near it, but not with one it lies inside as the
+  move begins.
 - the arrow keys move it with the rest (docs/EDITOR-2D.md, *Moving by the
   arrow keys*): one mover (`selectionMover`) carries its frame for both.
 
@@ -540,8 +560,8 @@ read with its structure.
   - A reaction arrow: its kind (*reaction arrow*, *equilibrium*, *retrosynthetic*, *no reaction*), its heads and line as its menu names them, whether it is dashed, its colour, its tail and its point, the words that go with it by name, and the structures at its tail and past its point, as *Number compounds* reads them.
   - Words on the page: their text, where their middle lies, the arrow they go with or the structure they belong to - in scope - whether they are its compound's number, and their colour where all of them are one.
   - An arrow between atoms or an electron arrow (`relation:5`): as the structure its ends lie in gives it, and where its middle is laid.
-  - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given.
-  - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere.
+  - A set: its name, and its rows that lie in scope - its structures, molecules and pictures - by name. A set's frame may reach past the conversation's, its middle inside it; a row that lies outside is not given. Its frame's corners, and each wire out of it into a step in scope, by name (`wire:14`), with the step and the input it goes into.
+  - A step: its kind, who does it, its options, whether its last run was done or failed, and whether it is running. Never its run's line, which may give a program's or the system's own words, a folder's path among them, and sums up sets that may lie anywhere. Where its card lies (`box`, a Repeat's frame with it); each input it takes, by its port and name, with the wires into it from a set in scope, by name; and the set each of its exits gives, by the name the page gives it, where that set lies in scope. A wire from a set outside the frame is not given.
 
 A thing outside the scope is answered as one that is not on the page, in
 the same words: *There is no such object*. Nothing is learnt of what
@@ -659,6 +679,8 @@ Given only where the person has let the conversation propose changes
 - `put` a step (`"what": "step"`) adds a step, with Settings' defaults, of a
   kind its doer fills, in the frame's room, or is refused likewise;
 - `put` a wire (`"what": "wire"`) wires a set to a step, both in scope;
+- `put` a procedure (`"what": "procedure"`) puts down one the person saved,
+  by its name, in the frame's room (*A procedure put down*, below);
 - `put` an arrow between atoms, an electron arrow or words, and `change`'s
   `number` (*Arrows, words, numbers and colours*, below);
 - `change`'s `set` sets one thing of one atom, bond or step in scope where
@@ -783,15 +805,30 @@ one change set.
     it is left, they stay, on another of its atoms (`retied`);
   - a reaction arrow deleted leaves its words standing; an arrow between
     atoms deleted leaves its atoms.
+  And a workflow's steps, sets and wires (`wire:14`, as `read` gives a
+  step's inputs and a set's wires), each as its own menu's *Delete* takes
+  it: a wire taken away is the set unwired from the step, both left; a
+  step takes the wires into it and the sets of its exits that hold nothing
+  with it, a set holding anything staying, emptied of what the step made;
+  a set takes its wires, what it holds staying drawn where it was. A step
+  that is running, and a set that holds its molecules itself, are deleted
+  only on the person's yes, as their own *Delete* asks them first: refused,
+  the model told to ask the person. A wire from a set outside the frame is
+  not there; a step or a set whose wires reach outside it is refused as
+  anything else tied outside (below).
   Its answer names what it took (`deleted`), what went with it (`removed`:
   each arrow by its name, kind and ends; words and numbers by their name,
-  their words and what they were tied to), what is left of each structure
+  their words and what they were tied to; a set or a wire by its name), what is left of each structure
   it took from by its name now - one whose naming atom went renamed, one
   split each piece (`left`) - and what reads otherwise in what is left. A
   deleted name is never given again.
 - **Move**, `{"command": "move", "ids": ["structure:12"], "by": {"x": 4,
   "y": 0}}`: structures, atoms or bonds moved together by how far, as a
-  drag moves them selected - or atoms each put at its own place,
+  drag moves them selected - steps and sets with them, a step as its
+  card's drag moves it (a Repeat with the steps it holds and the sets they
+  give), a set as its tab's drag moves it, with what it holds, each moved
+  once, then the frames settled as the drag's release settles them: each
+  set's frame fitted to what it holds - or atoms each put at its own place,
   `{"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}`, as
   `read` gives places. To place things, never to tidy a structure: that is
   Clean-up's, the person's. A structure's words and number go with it, and
@@ -809,8 +846,8 @@ one change set.
   ("There is no such object" - the model told which); the H's of a label
   (`atom:12/h`), written anew by `set` instead; a part of a drawing that is
   no thing (a ring, a gap); a kind of thing not deleted or moved from here
-  (a molecule in 3D, a picture, a text, a PDF, a set, a step - the
-  person's); a move or a turn that would reach outside the frame or under
+  (a molecule in 3D, a picture, a text, a PDF - the person's); a step that
+  is running or a set holding its molecules itself, deleted; a move or a turn that would reach outside the frame or under
   its card (the model told the room there is); one that would not move or
   turn anything. The card says the first sentence only: no name, no form.
 - **Nothing outside the frame goes with it.** What the page's own rules
@@ -854,6 +891,50 @@ one change set.
   inside it." What a change sets where it is - a colour, a label - is not
   judged. A step put down is planned with room for its card and its sets.
   A conversation of the whole page holds to no frame.
+
+How it is used: the chemist has a set wired into *Filter* and asks, in the
+frame round them, for the filter taken out and the set wired straight into
+*Rank*. The conversation reads the step, finds the wire into it by name,
+deletes `step:7` - its wire and its two empty exits' sets go with it,
+named in its answer - and wires the set to *Rank*. The card counts *Wired
+a set to a step and removed a step and 2 sets*; *Discard* puts the filter back,
+wired as it was.
+
+### A procedure put down
+
+`put`'s `procedure` (`conversation/procedure`) puts down a procedure the
+person saved (docs/WORKFLOWS.md, *Procedures*), by its name as Quick Add
+lists it, `{"what": "procedure", "name": "Screen"}`: its steps as they were
+set, the wires among them and the sets they take their input from, with
+each step's exits, in the frame's room - as Quick Add puts one down (store
+`placeProcedure`), the person's selection left as it is. In the turn's one
+change set.
+
+- **What a step leaves to the person is not carried over.** An option that
+  a conversation may not set (*Left to the person*, above) - one its plugin
+  marks as the person's, free text, atoms, a switch, a number with no
+  bounds - is put down with no value of the step's own, so that the step
+  runs with Settings' default for it, or none; its answer lists them by
+  label (`leftToPerson`), and its line in the column, opened, says *Left for you to set*. Every
+  other option is as saved: a choice, a bounded number.
+- **Its name is the person's.** Matched as written, else in any case. Two
+  saved by one name are the person's to choose between: refused, never
+  guessed. None by that name is refused, the model told the names saved.
+- **One that needs a plugin not added is refused**, naming it: Quick Add
+  shows it but does not put it down; the person adds the plugin in
+  Settings, *Plugins*.
+- **Room for all of it**, its exits' sets too, inside the frame and clear of
+  what is there, else refused as a step is.
+- Its answer: its name, each step by name and kind, each set by name.
+- It runs only when the person runs it.
+
+How it is used: the chemist has saved *Screen* - an empty set into
+*Filter*, its conditions written and its match set to any. In a
+conversation over an empty corner, they ask for the screen put down. The
+conversation puts down `Screen`: the set, the filter wired from it and its
+two exits' sets, the match as saved, and says the conditions are theirs to
+write. The filter's card shows its conditions empty; the chemist writes
+them and runs it.
 
 ### To rewrite a structure
 
@@ -1285,7 +1366,7 @@ program outside Meno, on one local socket, and only while a conversation
 waits with a code or holds a pair: from the first code made until no
 code lives and no pair is left. A program's connection reaches nothing
 until it gives a live code. Nothing of it is on a screen yet: the
-conversation's row for it and the card's mark come with the page's part.
+conversation's row for it and its tab's words come with the page's part.
 
 **The plugin.** A code is made, and the bridge copied, only where a
 plugin in place - its manifest on disk, read by the backend, never the
@@ -1526,3 +1607,23 @@ a line is read (in CI, a program run as another user indeed, where the
 runner lets it); the bridge copied the person's alone, a link in its
 place refused; and a session end to end. On Windows, that every command
 says nothing listens yet. In CI they run on Windows and on macOS.
+
+### A session outside Meno, on the page
+
+The page's side of the entrance (`conversation/outside.ts`, `OutsideRow.tsx`). Where a plugin fills the role, a conversation's column has a row under *Sees the whole page*: *A session outside Meno* and *Join a session*, off while a model's turn runs there. Pressed, the bridge and its tools are written (`entrance_command`), then a code is asked for that conversation, with what it reaches now (`entrance_code`). The row eases open: the code, large; *Give this to the session you want here. It works once, for 5 minutes.*; what it gives (*It lets that session work inside this conversation's frame.*, or over the whole page in the colour of attention); *Copy*, which puts one line on the clipboard naming the scope and the code; *Cancel*; and *What a session reads here it may send on: Meno cannot see where.* A refusal is said where the code would be, *Not waiting: <why>*.
+
+Joined, the row says the program's name (*A session* where it said none), the last part of the folder it was started in, since when, and the code: two chats of one program in one folder show the same name and folder, and the code tells them apart, as each chat names it in its own answers. Under it, what the conversation reaches; beside it, *End*.
+
+On the page, the conversation's tab alone says it (the maintainer, 2026-12-16: the state is gathered into the tab), a card's and a whole-page conversation's alike: its icon the computer, and its words *Waiting for a session* while a code waits, then *Joined to <name>* - the program's name, cut to 40 characters, *a session* where it said none - in place of where what lies inside may go. Nothing else on the page says it. Each change of what a conversation's tab says - this, or a model's *Talking…* - fades in over Meno's base time where it said what it said before, which fades out as it does; an icon still the same stays whole, and a whole-page conversation's tab, a box of its own, widens or narrows with its words, never jumping (`pageGl/frameParts`: `tabSaidAt`, `tabSaidOf`, `tabCrossed`). While a session is joined nothing typed in the conversation is asked, so its ask field, the card's and the column's, eases away with its room - the card's history taking the whole card, the hairline over the field going with it - and back as the pair ends (`askFieldShown`); while a code only waits, the field is there.
+
+Several conversations may each hold a pair at once, on one connection or several. A call is taken only for a pair the page itself holds live, by the backend's number for it, for its own workspace and conversation; any other is dropped unanswered. Each call is answered by the same `answer` a model's call goes through (`turn.ts`), with the conversation's rights and reach read at that call, and each change tried first on a copy of the page (`tryOn`, required there): what a model in the frame may not move, stretch or take away, a session may not either, and nothing it is given moves, sizes or rights a frame. Its changes go into a change set of the conversation's, `conversation:<id>:outside:<n>`, open while its key is the one the card shows and the step on top of the history is its own: *Keep*, *Discard*, the person's own edit and the person's undo each close it. The call and its answer are kept in what was said, marked, and never sent to a model; the log counts them apart: *12 calls from a session outside Meno*.
+
+*End* and *Cancel* act at the press: a call of an ended pair come after is dropped. A pair also ends where the session leaves, its program closes the connection (each pair on it), the conversation is deleted or its making undone, the page loads again, the window closes or Meno quits; the row comes back, saying why where the session left or its program closed, and a question put to the person by that session is answered none. A code not used in 5 minutes takes the row back with *The code was not used in 5 minutes.* What a session changed stays waiting for *Keep* or *Discard* after its pair ends: the set is the conversation's, never the pair's.
+
+*Sees the whole page* may be turned while a code waits or a session is joined. A caution eases open under it first, saying what the session will reach from its next call; *Change it* turns it, *Leave it* leaves it. The pair, or the code, goes on, and the backend is told (`entrance_scope`), so that `joined` says the new scope. A call under way keeps the reach it began with; the next call has the new one, and its answer begins by telling the session so, once. An undo or a redo of the switch turns it without the caution, with the same effect.
+
+Settings, Conversations, copies the command for the program's tools - `"<python>" -I "<bridge>" "<root>"`, each path in double quotes, no secret, no conversation and no code in it - to be pasted once into the program's own settings; Meno registers nothing in any program. Under it, each session joined now in this window, where, its joined line and what it reaches, with *End*.
+
+The tools a program is given (`outsideTools()`: `join`, `joined`, `leave`, then the table's seven, each with `key`) and the backend's answers given in place of one are in the manual's page for agents, made from this code and never typed there (MANUAL.md, *Sections made from the code*).
+
+Known limits: a program that keeps one key for two chats makes them one session to Meno; and every program run by the same user on this computer can reach the entrance, as the backend's own section says.

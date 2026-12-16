@@ -21,16 +21,18 @@ import type { PageIcon } from "../pageGl/icons";
 import { useEasedValues } from "../pageGl/faded";
 import { discardedSaid, runsAgainSaid } from "./changesSaid";
 import { addPageIcon } from "../pageGl/icons";
-import { FRAME_CURSOR, LEVEL, type FrameTab } from "../pageGl/frameParts";
+import { askFieldShown, tabOf, useOutside, type Outside } from "./outside";
+import { FRAME_CURSOR, LEVEL, lookShaped, tabSaidAt, tabSaidOf, type FrameTab, type TabSaid } from "../pageGl/frameParts";
 import { holdCursor, type CursorName } from "../../../theme/cursors";
-import { fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
+import { FADE_MS, fading, presenceAt, presentAt, type Present } from "../pageGl/presence";
 import type { PagePointer } from "../pageGl/PageHits";
 import type { Rect, Region, Side } from "../pageGl/hits";
 import type { Shape } from "../pageGl/shapes";
 import type { PageText } from "../pageGl/texts";
 import type { Conversation, Said } from "./types";
 import { conversationTabs } from "./tabs";
-import { pressCard, pressTab } from "./cardPress";
+import { clickConversation, pressCard, pressTab } from "./cardPress";
+import { guidedAlone } from "../utils/guiding";
 
 addPageIcon(SCROLL_ICONS.earlier, (size) => <ArrowUpIcon width={size} height={size} strokeWidth={1.5} />);
 addPageIcon(SCROLL_ICONS.latest, (size) => <ArrowDownIcon width={size} height={size} strokeWidth={1.5} />);
@@ -54,14 +56,18 @@ const LEAST = { w: pagePx(FRAME_LEAST.w), h: pagePx(FRAME_LEAST.h) };
  * Meno's colour, never a set's hairline - what lies inside it is what it
  * sees, and may be sent away (the maintainer, 2026-11-07) - its tab along
  * its top, saying where to,
- * which drags the frame alone and, clicked, reads it in the column; its
+ * which drags the frame alone and, clicked, selects it as its card does; its
  * edges and corners size it. One of the whole page: its tab alone, saying
  * so in Meno's warning colour. Its card is what selects it (./selected): a
- * click selects it alone, Ctrl or Cmd and a click adds it or takes it out, and
+ * click selects it alone, a double-click on it or its tab reads it in the
+ * column - which shows a conversation only when it is opened there (./cardPress) -
+ * Ctrl or Cmd and a click adds it or takes it out, and
  * a drag from it moves the selection - its frame with its card, what lies
  * inside left where it is, as its tab drags it; selected, its card's line is
  * in the colour of what is picked, eased in and out.
  */
+const NO_OUTSIDE: Readonly<Record<number, Outside>> = {};
+
 export default function ConversationFrames() {
   const store = useEditorStore();
   const conversations = useEditor((s) => s.conversations);
@@ -89,13 +95,18 @@ export default function ConversationFrames() {
   const nowOf = useRef(new Map<number, { height: number; view: number; trackPx: number; shown: number; top: number }>());
   // (each frame as it is drawn: on its way to where the document has it, as a set's is - one that grew to hold its card eased out to it)
   const framesShown = useShownFrames(conversations);
-  const live = useMemo(() => conversationTabs(conversations, { hovered, shown, talking, frames: framesShown }), [conversations, hovered, shown, talking, framesShown]);
+  // (each conversation's state as far as a session outside Meno goes: its tab alone says it - its icon and words - its card's field away while one is joined)
+  const outside = useOutside((s) => s.tabs[tabOf(store) ?? ""] ?? NO_OUTSIDE);
+  const live = useMemo(() => conversationTabs(conversations, { hovered, shown, talking, frames: framesShown, outside }), [conversations, hovered, shown, talking, framesShown, outside]);
   const frameOf = (c: Conversation) => framesShown.get(c.id) ?? { x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 };
   // (each coming in and going out over Meno's base time - one gone drawn as it last was till it has: pageGl/presence)
   const present = useRef<Map<string, Present<FrameTab>> | null>(null);
   const [, redraw] = useState(0);
   const now = performance.now();
   present.current = presentAt(present.current ?? new Map(), live, now, present.current == null);
+  // (each tab's icon and words: what it says now - a session waited for, joined, ended; a model talking - fades in over what it said, never swapped at once)
+  const said = useRef<Map<string, Present<TabSaid>> | null>(null);
+  said.current = tabSaidAt(said.current, live, now);
   // (each frame's tone eased to where it goes - a level a quick time - as a colour is: its line never jumps)
   const levels = useRef(new Map<string, number>());
   const last = useRef(now);
@@ -114,12 +125,13 @@ export default function ConversationFrames() {
   }
   useFrame(() => {
     const t = performance.now();
-    if (easing || (present.current && fading(present.current, t)) || [...glides.current.values()].some((g) => gliding(g, t))) redraw((n) => n + 1);
+    if (easing || (present.current && fading(present.current, t)) || (said.current && fading(said.current, t)) || [...glides.current.values()].some((g) => gliding(g, t))) redraw((n) => n + 1);
   });
   const items = [...present.current.values()].map((p) => ({
     ...p.item,
     opacity: presenceAt(p, now),
     level: levels.current.get(p.item.key) ?? LEVEL[p.item.tone],
+    ...(p.gone == null ? tabSaidOf(said.current!, p.item.key, now) : {}),
     ...(p.gone != null ? { noHits: true as const } : {}),
   }));
   const byKey = (key: string) => conversations.find((c) => `conversation:${c.id}` === key);
@@ -146,12 +158,17 @@ export default function ConversationFrames() {
     const had = laid.current.get(c.id);
     if (!had || had.said !== c.said || had.key !== key) laid.current.set(c.id, { said: c.said, key, layout: cardLayout(cardBlocks(c.said, { running, heard, working, changed, changes, notes }), width) });
   }
+  // (each card's ask field as present as it is: eased away, with its room, while a session outside Meno is joined - nothing typed there
+  //  is asked then, and its tab says it is joined - and back as the pair ends)
+  const fieldsWanted = new Map(shownCards.map(({ it, c }) => [it.key, askFieldShown(outside[c.id])]));
+  const fieldLevels = useEasedValues(fieldsWanted, FADE_MS);
   // (a card's scroll: where it goes - the end, unless it was left scrolled up - and where it is, gliding there; its track, Earlier and Latest as present as they are wanted, eased)
   const scrolled = shownCards.map(({ it, c }) => {
     const frame = frameOf(c);
-    // (its ask area as tall as its field has grown: what the history's view gives up to it)
+    const field = lookShaped(fieldLevels.get(it.key) ?? 1, fieldsWanted.get(it.key) ?? 1);
+    // (its ask area as tall as its field has grown, and as present as its field is: what the history's view gives up to it)
     const widthPx = cardWidth(frame) ?? CARD.w;
-    const ask = askArea(drafts[c.id] ?? "", widthPx, !!talking[c.id]?.running).heightPx;
+    const ask = askArea(drafts[c.id] ?? "", widthPx, !!talking[c.id]?.running).heightPx * field;
     const view = cardView(frame, ask) ?? 0;
     const height = laid.current.get(c.id)?.layout.height ?? 0;
     const target = clampScroll(c.scroll ?? Infinity, height, view);
@@ -163,7 +180,7 @@ export default function ConversationFrames() {
     glides.current.set(c.id, g);
     // (a card at its latest keeps up with what grows it: what it saw when it was last scrolled by hand is its own height now)
     if (c.scroll == null) saw.current.set(c.id, height);
-    return { it, c, view, ask, widthPx, height, shown: glideAt(g, now) };
+    return { it, c, view, ask, field, widthPx, height, shown: glideAt(g, now) };
   });
   for (const id of [...glides.current.keys()]) if (!scrolled.some((x) => x.c.id === id)) glides.current.delete(id);
   const wanted = new Map<string, number>();
@@ -175,9 +192,9 @@ export default function ConversationFrames() {
     wanted.set(`${it.key}:selected`, selected.has(c.id) ? 1 : 0);
   }
   const scrollLevels = useEasedValues(wanted, DURATION.quick * 1000);
-  const fields: { it: (typeof items)[number]; c: Conversation; rect: Rect; widthPx: number; running: boolean }[] = [];
+  const fields: { it: (typeof items)[number]; c: Conversation; rect: Rect; widthPx: number; running: boolean; field: number }[] = [];
   const parts = { shapes: [] as Shape[], texts: [] as PageText[], icons: [] as PageIcon[], regions: [] as Region[] };
-  for (const { it, c, view, ask, widthPx, height, shown } of scrolled) {
+  for (const { it, c, view, ask, field, widthPx, height, shown } of scrolled) {
     const had = laid.current.get(c.id)!;
     const running = !!talking[c.id]?.running;
     const drawn = cardParts({
@@ -186,6 +203,7 @@ export default function ConversationFrames() {
       layout: had.layout,
       offset: shown,
       ask,
+      field,
       scroll: { track: scrollLevels.get(`${it.key}:track`) ?? 0, earlier: scrollLevels.get(`${it.key}:earlier`) ?? 0, latest: scrollLevels.get(`${it.key}:latest`) ?? 0, dot: newBelow(c.scroll, saw.current.get(c.id), height, view) },
       opacity: it.opacity,
       selected: scrollLevels.get(`${it.key}:selected`) ?? 0,
@@ -195,7 +213,7 @@ export default function ConversationFrames() {
     parts.texts.push(...drawn.texts);
     parts.icons.push(...drawn.icons);
     if (!it.noHits) parts.regions.push(...drawn.regions);
-    if (drawn.rect) fields.push({ it, c, rect: drawn.rect, widthPx, running });
+    if (drawn.rect && field > 0) fields.push({ it, c, rect: drawn.rect, widthPx, running, field });
   }
 
   /** A card left scrolled to `offset` (or at its latest, where that is the end): kept as the view's, and what it held then told. */
@@ -233,24 +251,33 @@ export default function ConversationFrames() {
   };
   /** Where a point of the screen is on the page. */
   const toWorld = (cx: number, cy: number) => pageOf({ clientX: cx, clientY: cy });
-  /** A press followed till its button comes up: each move told where the pointer is on the page; at the end, whether it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost. */
-  const follow = (start: PagePointer, move: (at: { x: number; y: number }) => void, end: (moved: boolean) => void, held?: CursorName) => {
+  /**
+   * A press followed till its button comes up: each move told where the pointer is on the page, and the move itself; at the end, whether
+   * it moved past a click's reach. `held`: Meno's pointer kept over the whole page till then (theme/cursors) - or till the press is lost.
+   * `lost`: told if the press is lost - the window left, the pointer taken away - before then.
+   */
+  const follow = (start: PagePointer, move: (at: { x: number; y: number }, e: PointerEvent) => void, end: (moved: boolean) => void, held?: CursorName, lost?: () => void) => {
     const from = start.screen;
     let moved = false;
     const letCursorGo = held ? holdCursor(held) : null;
     const onMove = (e: PointerEvent) => {
       if (!moved && Math.hypot(e.clientX - from.x, e.clientY - from.y) < MOV_PX) return;
       moved = true;
-      move(pageOf(e));
+      move(pageOf(e), e);
     };
+    const onLost = () => lost?.();
     const onUp = () => {
       letCursorGo?.();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onLost);
+      window.removeEventListener("blur", onLost);
       end(moved);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onLost);
+    window.addEventListener("blur", onLost);
   };
 
   return (
@@ -315,7 +342,7 @@ export default function ConversationFrames() {
           },
         }}
       />
-      {fields.map(({ it, c, rect, widthPx, running }) => (
+      {fields.map(({ it, c, rect, widthPx, running, field }) => (
         <PageAsk
           key={it.key}
           fieldKey={it.key}
@@ -325,8 +352,8 @@ export default function ConversationFrames() {
           onValue={(v) => setDrafts((d) => (d[c.id] === v ? d : { ...d, [c.id]: v }))}
           running={running}
           noModel={!connectionFor(c)}
-          opacity={it.opacity}
-          noHits={it.noHits}
+          opacity={it.opacity * field}
+          noHits={it.noHits || field < 1}
           onAsk={(text) => void store.getState().sendToConversation(c.id, text)}
           onStop={() => store.getState().stopConversation(c.id)}
         />
@@ -334,21 +361,25 @@ export default function ConversationFrames() {
       <FrameTabs
         items={items}
         on={{
-          // (its tab: the frame dragged alone - what lies inside it is what then lies there - or, clicked, read in the column; with Ctrl
-          //  or Cmd, it added to the selection or taken out, and selected, the selection dragged with it - as a set's tab)
+          // (its tab: the frame dragged alone - what lies inside it is what then lies there - lined up with what is near as it goes, as a
+          //  set's tab is (utils/guiding `guidedAlone`); or, clicked, selected alone, and double-clicked, read in the column (./cardPress
+          //  `clickConversation`); with Ctrl or Cmd, it added to the selection or taken out, and selected, the selection dragged with it -
+          //  as a set's tab)
           tabDown: (key, e) => {
             const c = byKey(key);
             if (!c) return;
             if (pressTab(store, toWorld, c.id, e.event as PointerEvent, () => store.getState().readConversation(c.id))) return;
-            let last = e.page;
             const gesture = `${performance.now()}`;
+            const guide = guidedAlone(store, toWorld, e.screen, { conversation: c.id }, (by, was) => store.getState().moveConversation(c.id, by.x - was.x, by.y - was.y, gesture));
             follow(
               e,
-              (p) => {
-                store.getState().moveConversation(c.id, p.x - last.x, p.y - last.y, gesture);
-                last = p;
+              (_at, ev) => guide.move(ev),
+              (moved) => {
+                guide.end();
+                if (!moved) clickConversation(store, c.id, () => store.getState().readConversation(c.id));
               },
-              (moved) => !moved && store.getState().readConversation(c.id),
+              undefined,
+              guide.end,
             );
           },
           // (an edge or a corner: its frame sized - what it sees is what then lies inside it)

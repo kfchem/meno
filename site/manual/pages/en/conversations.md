@@ -5,7 +5,7 @@ How to ask a language model about what you put in a frame on the page: it reads 
 ## Putting one down {#putting-down}
 
 1. Double-click empty space, and choose *Conversation* in the row of icons ([Starting on empty space](drawing#quick-add)).
-2. An empty frame is put down in free room near where you double-clicked, with a card against its right edge: the card is where you ask, and where what was said is shown. The conversation opens in the column on the right as well.
+2. An empty frame is put down in free room near where you double-clicked, with a card against its right edge: the card is where you ask, and where what was said is shown. The column on the right stays as it was: a conversation is read there only when you open it there.
 
 Nothing on the page is in it yet, even what you had selected. One undo takes it away; moving it, sizing it and each switch turned are steps to undo of their own, taken back first.
 
@@ -13,10 +13,10 @@ Nothing on the page is in it yet, even what you had selected. One undo takes it 
 
 The frame is what the conversation sees. Drag a structure, a molecule in 3D, a text, a PDF, an arrow or a workflow's steps into the frame, to the left of the card: it can read them. Move them out, and it can no longer.
 
-- Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it.
+- Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it. As it moves, the frame lines up with the edges and middles of what is near it, as anything moved does; hold ⌘ (Alt on Windows) to move it without the guide lines. Anything else you move lines up with the frame too, unless it lay inside the frame when you started to move it.
 - Drag an edge or a corner to size the frame.
-- Click the tab to read the conversation in the column on the right.
-- Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it, and Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
+- Double-click the tab or the card to read the conversation in the column on the right. A click on the tab chooses the conversation, as a click on the card does; a click on it again does nothing more.
+- Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it; dragged, all that is chosen lines up with what is near as one. Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
 
 In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*.
 
@@ -32,7 +32,9 @@ Click the field at the foot of the card and type your question.
 
 ## What an answer may change {#changes}
 
-Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step, and set a step's options. Nothing is put outside the frame.
+Where you let it propose changes, an answer may put structures, arrows, pluses and texts inside the frame, add a workflow's steps, wire a set to a step or take a wire away, move or delete steps and sets, put down a procedure you saved, and set a step's options. Nothing is put outside the frame.
+
+A procedure it puts down is one you saved with *Save as procedure…*, by its name, put down wired as from *Calculations*. A setting a step leaves to you - a *Filter*'s *Conditions*, a program's keywords, atoms picked, a switch - is left at its default, and its line in the column, opened, says *Left for you to set*. It deletes no step that is running and no set that holds its own molecules: those are yours to delete.
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
@@ -60,12 +62,22 @@ A conversation talks through a plugin added in Settings, *Plugins* ([Plugins](pl
 
 Where that plugin's service needs a key, type it under *Its key*, in that part of Settings, and choose *Keep*. It is kept in the system's keychain, never shown again, and never written to Meno's log: the field says only *Kept* or *None kept*. *Forget* takes it away.
 
+## A session outside Meno {#outside}
+
+Where the plugin *Sessions outside Meno* is added, a chat of another program on this computer can work in a conversation in place of a model. Settings, *Conversations*, has *Copy the command*: paste it once into that program's own settings ([Settings](settings#conversations)).
+
+- In the column, under *Sees the whole page*, choose *Join a session*. A code shows, with *Copy* and *Cancel*: give it to the chat you want there. It works once, for 5 minutes. While it waits, the conversation's tab says *Waiting for a session*.
+- Once the chat has joined, the tab says *Joined to* and the program's name, by the computer icon - the one sign of it on the page. The field at the foot of the card, and the column's, go while it is joined: you talk with that chat in its own program. What it does inside the frame is shown on the card, and what it changes waits for *Keep* or *Discard*.
+- The column shows the program, the folder it was started in, since when and the code, with *End*. *End* ends it at once, and the fields come back; what it changed still waits for *Keep* or *Discard*. Settings, *Conversations*, lists each session joined now, each with *End*.
+
+What a session reads there it may send on: Meno cannot see where.
+
 ## Clearing and deleting {#clearing}
 
 What was said and sent is saved with the workspace, in its file.
 
 - *Clear what was said and sent*, in the fold at the foot of the column, empties both. Undo does not bring them back.
-- To delete a conversation, point at its frame's tab and press Delete, or right-click the tab or the frame's line and choose *Delete conversation*. What was said with it goes too. A conversation that is talking is not deleted: the menu's *Delete conversation* is greyed while it talks. The same menu has *Read*, which reads it in the column; a right-click inside the frame gives the page's menu.
+- To delete a conversation, point at its frame's tab and press Delete, or right-click the tab or the frame's line and choose *Delete conversation*. What was said with it goes too. A conversation that is talking is not deleted: the menu's *Delete conversation* is greyed while it talks. The same menu has *Read*, which reads it in the column, as a double-click on the tab or the card does; a right-click inside the frame gives the page's menu.
 
 ## What it never does {#never}
 

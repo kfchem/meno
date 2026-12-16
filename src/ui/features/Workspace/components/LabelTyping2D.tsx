@@ -179,7 +179,8 @@ function Typing({ session }: { session: Session }) {
     // (as it is typed: its letters' case as they are meant - nh2 NH2 - or, so set, as typed)
     e.reading = (t) => (useAppSettings.getState().labels.smart ? liveLabel(t, labelReading) : t);
     e.read();
-    // (from the atom's menu on a carbon drawn as a corner: what it says, selected, to be typed over)
+    // (from the atom's menu on a carbon drawn as a corner, or by a click again on the atom selected alone: what it says, selected,
+    //  to be typed over - nothing, a caret, on a corner opened by the click: uiSlice `beginLabelEdit`'s `quiet`)
     if (store.getState().labelEdit.selectAll) e.sel = { anchor: 0, head: e.text.length };
     return e;
   });

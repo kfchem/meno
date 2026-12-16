@@ -1175,7 +1175,9 @@ the kinds the plugins here or on offer online (their catalogue entries'
   and the frame's shown - above the frames chip, as its text is pointed at,
   its line saying the ranked ones (`Frames3D`); an atom's, or a bond's, on a
   card beside it once it has been pointed at a moment (`PointedCard3D`,
-  placed each frame by `Molecule3DView`); and each list from the
+  placed each frame by `Molecule3DView`; its title the element, its first
+  rows the atom's numbers of each kind, utils/atomNumbers `atomCardHead`);
+  and each list from the
   molecule's menu, under it (`CalcList3D`; the view's `lists3d`, by
   molecule, with the row chosen and the row pointed at). Opened with too
   little room below it, a list asks for room, and the view glides - zooming
@@ -1679,11 +1681,12 @@ closing quits Meno once they have been asked to stop.
 | `ext_kill` | `lib/plugins/process.ts` | Kill a sidecar and emit `ext:exit`. |
 | `ext_converse` | `lib/plugins/process.ts` | A converse request to a model plugin's worker, the person's key added from the keychain; the one way such a request reaches it (`model.rs`). |
 | `model_key_set`, `model_key_forget`, `model_key_held` | `lib/roles/modelKey.ts` | A model plugin's key kept in the system's keychain, forgotten, or whether one is kept - never read back (`model.rs`). |
-| `entrance_command` | - | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and the folder Meno listens in, given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
-| `entrance_code` | - | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
-| `entrance_cancel`, `entrance_end` | - | A conversation's live code taken away; its pair ended by the person. |
-| `entrance_answer` | - | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
-| `entrance_reset` | - | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
+| `entrance_command` | `conversation/outside.ts` | The bridge of a plugin that fills the outside entrance, copied the person's alone to `<local data>/entrance/<plugin>/bridge.py`, the tools given written beside it as `tools.json`; and the folder Meno listens in, given, nothing made there (`entrance.rs`; CONVERSATIONS.md, *The outside entrance, as built*). |
+| `entrance_code` | `conversation/outside.ts` | A code for one conversation of the asking window's, its scope `frame` or `page`: its signs, shown as `K7Q2-M9XD`, and its end (ms); refused, said why, where no plugin in place fills the role, where the conversation holds a pair, or where another Meno is taking sessions. |
+| `entrance_cancel`, `entrance_end` | `conversation/outside.ts` | A conversation's live code taken away; its pair ended by the person. |
+| `entrance_scope` | `conversation/outside.ts` | What a conversation reaches, `frame` or `page`, changed by the person while its code waits or its pair holds: the code and the pair go on, saying it from then on; nothing is told. |
+| `entrance_answer` | `conversation/outside.ts` | The page's answer to a pair's call, `{n, ok, text, picture?}`, written to that pair's connection; dropped where the pair is gone or the call never asked. |
+| `entrance_reset` | `conversation/outside.ts` | The asking window's codes and pairs ended, as its page loads (the backend does so too as any page starts loading, and as a window closes). |
 | `pdf_hold_path`, `pdf_hold_bytes` | `lib/pdf/reader.ts` | A PDF held in Meno's cache by its SHA-256; its pages' sizes (`pdf.rs`). |
 | `pdf_bytes` | `utils/workspace.ts` | A PDF held, as its bytes, for a workspace's file. |
 | `pdf_render` | `lib/pdf/reader.ts` | A part of a page drawn by PDFium, as a PNG. |

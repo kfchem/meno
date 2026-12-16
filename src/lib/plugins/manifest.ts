@@ -21,7 +21,10 @@
  * told by marks - text a file's start holds - never by a pattern or code: a
  * pattern can be written so that matching it never ends, and would hold the
  * page up. A kind told only by how it is laid out is told by its plugin when
- * asked (`probe`).
+ * asked (`probe`). The one pattern a manifest may give - the form of a name a
+ * plugin that looks names up takes (`RoleDecl.accepts`) - is of a small part
+ * of that syntax, with no group and no choice, matched by Meno itself in time
+ * that grows only with the text (./accepts).
  *
  * The plugins Meno carries for now (./known) are each read here as one
  * fetched would be.
@@ -30,6 +33,7 @@ import { rangeOf, type DependDecl, type InterfaceDecl, type UsedInterface, type 
 import { acceptOptions, type Option } from "../options";
 import { TONE_NAMES, type Tone } from "../text/tones";
 import { isRole, ROLES, type RoleId } from "./roles";
+import { acceptsOf, type AcceptsDecl } from "./accepts";
 import { HELD_KINDS, HOLDS_RESTRAINTS, isStepKind, LONE_ATOM_PASSES, MENO_ONLY, VALUE_KINDS, type HeldKind, type StepKind, type ValueKind } from "./steps";
 
 /** Text a file's start holds, which tells a kind: anywhere, or at a line's start; runs of spaces counted as one. */
@@ -237,6 +241,12 @@ export type RoleDecl = {
    * conversation through it is not offered `look`.
    */
   pictures?: true;
+  /**
+   * Where the role takes it (A structure found by its name): what text it takes - the kinds of character its names are written
+   * in, the form the whole text has, or both (lib/plugins/accepts) - so that Meno asks it only that, and asks every plugin that
+   * takes a text. Not declared, it is asked every name. Declared amiss, the role is none.
+   */
+  accepts?: AcceptsDecl;
 };
 
 /** A model's confidence below which what it reads is unsure, and on what that was set. */
@@ -1143,6 +1153,9 @@ export function acceptManifest(raw: unknown): Manifest | null {
           // (the hosts it talks to, where the role has them - and then it is none without them; no other role names any)
           const hosts = "hosts" in ROLES[r.role] ? hostsOf(r.hosts) : r.hosts === undefined ? undefined : null;
           if (hosts === null || ("hosts" in ROLES[r.role] && !hosts)) return null;
+          // (what text it takes, where the role has it - amiss, and it is none; another role's is left out, as options are)
+          const accepts = "accepts" in ROLES[r.role] && r.accepts !== undefined ? acceptsOf(r.accepts) : undefined;
+          if (accepts === null) return null;
           return {
             role: r.role,
             programs,
@@ -1154,6 +1167,7 @@ export function acceptManifest(raw: unknown): Manifest | null {
             ...(unsure ? { unsure } : {}),
             ...(hosts ? { hosts } : {}),
             ...(r.role === "language-model" && r.pictures === true ? { pictures: true as const } : {}),
+            ...(accepts ? { accepts } : {}),
           };
         },
         (r) => r.role,

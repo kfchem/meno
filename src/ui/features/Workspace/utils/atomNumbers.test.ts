@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { atomGlyphsOf, atomNumbersOf, glyphCode, glyphsWidth, PRIME_WIDTH, SUP_SIZE, numberHeight, numberPlaces, numbersLeftOut, NUMBER_HEIGHT, NUMBER_LEAST_PX, ballNumberUniforms, placesViewKey } from "./atomNumbers";
+import { atomCardHead, atomGlyphsOf, atomNumberSaid, atomNumbersOf, glyphCode, glyphsWidth, PRIME_WIDTH, SUP_SIZE, numberHeight, numberPlaces, numbersLeftOut, NUMBER_HEIGHT, NUMBER_LEAST_PX, ballNumberUniforms, placesViewKey } from "./atomNumbers";
 
 describe("atom numbers", () => {
   it("are each atom's place, counted from 1, or its atom-map number where it has one", () => {
@@ -145,5 +145,73 @@ describe("where the numbers go, as the page zooms and pans", () => {
     expect(placesViewKey(view(1, 0, 0, -5, turned))).not.toBe(key);
     // (a mirror image is not the molecule turned)
     expect(placesViewKey(new THREE.Matrix4().makeScale(1, 1, -1).multiply(view(1, 0, 0, -5)))).not.toBe(key);
+  });
+});
+
+describe("the numbers on the card of an atom pointed at in 3D", () => {
+  const atom = (el: string, map?: number) => ({ el, x: 0, y: 0, z: 0, ...(map ? { map } : {}) });
+  // (iodoethane as the map of cyclohexanol + iodoethane -> the ethyl ether + HI numbers it: its CH3 8, CH2 9, I 10 - after
+  //  cyclohexanol's seven heavy atoms - and its hydrogens 23 to 27, after cyclohexanol's 11 to 22)
+  const mapped = { atoms: [atom("C", 8), atom("C", 9), atom("I", 10), ...[23, 24, 25, 26, 27].map((k) => atom("H", k))] };
+  const unmapped = { atoms: mapped.atoms.map(({ el, x, y, z }) => ({ el, x, y, z })) };
+  /** Every word the head says, as one line: its title, then each row's name and number. */
+  const said = (h: ReturnType<typeof atomCardHead>) => [h.title, ...h.numbers.map((r) => `${r.label} ${r.text}`)].join(" | ");
+
+  it("titles it by its element alone, and writes its Atom order and its Atom map side by side, each under its kind's name", () => {
+    expect(atomCardHead(mapped, [1])).toEqual({ title: "C", numbers: [{ label: "Atom order", text: "2" }, { label: "Atom map", text: "9" }] });
+    expect(said(atomCardHead(mapped, [2]))).toBe("I | Atom order 3 | Atom map 10");
+    expect(said(atomCardHead(mapped, [7]))).toBe("H | Atom order 8 | Atom map 27");
+    // (a bond: both elements, and each kind's two numbers, in the order the atoms are given)
+    expect(atomCardHead(mapped, [1, 0])).toEqual({ title: "C\u2013C", numbers: [{ label: "Atom order", text: "2\u20131" }, { label: "Atom map", text: "9\u20138" }] });
+    expect(said(atomCardHead(mapped, [1, 2]))).toBe("C\u2013I | Atom order 2\u20133 | Atom map 9\u201310");
+  });
+
+  it("leaves out a kind the atom has no number of - never filling it from another kind", () => {
+    // (no map: its Atom order alone)
+    expect(atomCardHead(unmapped, [1])).toEqual({ title: "C", numbers: [{ label: "Atom order", text: "2" }] });
+    // (a partial map that leaves out the CH2: its Atom order alone; a bond to it, too - its partner's map number is not said half)
+    const partial = { atoms: [atom("C", 8), atom("C"), atom("I", 10)] };
+    expect(said(atomCardHead(partial, [1]))).toBe("C | Atom order 2");
+    expect(said(atomCardHead(partial, [0, 1]))).toBe("C\u2013C | Atom order 1\u20132");
+    expect(said(atomCardHead(partial, [0]))).toBe("C | Atom order 1 | Atom map 8");
+    expect(atomNumberSaid(partial, 1, "map")).toBeNull();
+    expect(atomNumberSaid(partial, 1, "order")).toBe("2");
+  });
+
+  it("is the same whichever kind the balls show, or none", () => {
+    const head = atomCardHead(mapped, [1]);
+    for (const atomNumbers of [{ kind: "map" as const }, { kind: "order" as const }, { kind: "order" as const, atoms: [0] }, undefined]) {
+      expect(atomCardHead({ ...mapped, atomNumbers } as typeof mapped, [1]), JSON.stringify(atomNumbers)).toEqual(head);
+    }
+  });
+
+  it("says the atom-map number of the conformer shown; none where the map has not numbered that conformer", () => {
+    // (a methyl's two hydrogens in each other's places in the second frame: their map numbers swap there, their Atom order never)
+    const methyl = { atoms: [atom("C", 1), atom("H", 2), atom("H", 3)], mapFrames: [[1, 3, 2], [1]] };
+    expect(said(atomCardHead(methyl, [1], 0))).toBe("H | Atom order 2 | Atom map 2");
+    expect(said(atomCardHead(methyl, [1], 1))).toBe("H | Atom order 2 | Atom map 3");
+    expect(said(atomCardHead(methyl, [2], 1))).toBe("H | Atom order 3 | Atom map 2");
+    // (the third frame not numbered - its list not one a frame: its Atom order alone)
+    expect(said(atomCardHead(methyl, [1], 2))).toBe("H | Atom order 2");
+  });
+
+  it("says an atom-map number as the number itself - a locant the ball may show for it is not an atom-map number", () => {
+    const renumbered = { atoms: [atom("C", 1), atom("C", 12)], mapTexts: [[12, { base: "4a" }]] as [number, { base: string }][] };
+    expect(said(atomCardHead(renumbered, [1]))).toBe("C | Atom order 2 | Atom map 12");
+    expect(atomGlyphsOf(renumbered, "map")[1]).toBe(glyphCode(12, { base: "4a" }));
+  });
+
+  it("never joins an element to a number: the title is the element, every number stands under its kind's name", () => {
+    const molecules = [mapped, unmapped, { atoms: [atom("Cl", 11), atom("O", 3), atom("Br")] }];
+    for (const m of molecules) {
+      for (let i = 0; i < m.atoms.length; i++) {
+        for (const atoms of [[i], [i, (i + 1) % m.atoms.length]]) {
+          const h = atomCardHead(m, atoms);
+          expect(h.title, said(h)).toMatch(/^[A-Z][a-z]?(\u2013[A-Z][a-z]?)?$/);
+          expect(h.numbers.map((r) => r.label).every((l) => l === "Atom order" || l === "Atom map"), said(h)).toBe(true);
+          expect(h.numbers[0], said(h)).toEqual({ label: "Atom order", text: atoms.map((k) => k + 1).join("\u2013") });
+        }
+      }
+    }
   });
 });

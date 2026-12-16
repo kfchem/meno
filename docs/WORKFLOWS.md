@@ -341,12 +341,16 @@ pointer does; put back by an undo, they glide back.
   that grows; what is drawn in its empty room is a chemist's set's
   member, as what is drawn in any of its frames is. A step's result set is sized the same way, its
   step's other exits kept under it; a set holding a table, a number, a
-  chart, or what was not read is not sized by hand. Its tab drags it, with all it holds - except where
+  chart, or what was not read is not sized by hand. Its tab drags it, with all it holds, lined up as
+  it goes by its frame with what is near (docs/PRESENTING.md, *Guides*) - except where
   something of a member lies on the tab or the frame's edge (an atom, a
   bond, the selection's turn handle): a press there is the member's, so a
   member's handle on the frame's top edge turns it, an atom on a side is
   the atom's, not the side's, and a double-click on
-  an atom under the tab's words draws on it (`pageGl/PageHits`);
+  an atom under the tab's words draws on it (`pageGl/PageHits`). Selected,
+  it is dragged with the selection, its frame part of the selection's box;
+  and whatever is moved near a frame on the page lines up with it, but not
+  what lies inside it as the move begins;
 - **nothing lies half over a frame.** While a member is dragged its frame
   stays where it is, so that it can be dragged out. Let go, a member with
   any of it still in the frame is its member, and the frame grows round it
@@ -899,8 +903,9 @@ one of the kinds of calculation it does (decided: 16):
 
 ![A step's options](workflows/4-options.svg)
 
-A click on a step opens it, in place, to its options - as a molecule's
-frames chip opens to its slider:
+A step selected alone opens, in place, to its options by a click on it
+again, or by Enter - as a molecule's frames chip opens to its slider
+(*Selected, then opened*, below):
 
 - what it does: another of the kinds of calculation its plugin does,
   where it does more than one (*Calculation*; *Who does a step*) - the
@@ -918,11 +923,38 @@ are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
 run.
 
-A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open (workflow/cardOpen). Zoomed out, its options stay open and keep their words, scaled with the page. The
+A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open (workflow/cardOpen). Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
 *Calculations*, has for its kind done by its plugin, and what is changed
 in it changes it alone - the defaults are set in Settings and nowhere
 else (decided: 17).
+
+### Selected, then opened
+
+A step and a set are selected by a click, as everything on the page is,
+and changed by a click on them again (docs/EDITOR-2D.md, *Selecting*;
+`workflow/clickAgain`):
+
+- **A click selects.** A click on a step's card, or on a set's tab, that
+  is not selected selects it alone - what else was selected let go - and
+  does no more: a step's options stay shut, a set is not made the current
+  one. A click on one of more selected selects it alone too, as a file
+  browser does, and does no more.
+- **A click again changes.** A click on a step or a set that was the
+  whole selection as it was pressed - nothing else selected, of any kind -
+  opens a step to its options (*Its options*), and makes a set the
+  current one (the store's `chosenSet`: let go by a press anywhere but
+  its tab, or Escape). Enter on a step selected alone opens it as well -
+  Enter on its own, not while a field, a button or a menu has the keys.
+- **A double-click does as before.** On a step: an open one shut, a shut
+  one opened and left open - the first click selecting it, the second
+  its click again (`workflow/cardOpen`). On a chemist's set's tab: its
+  name written anew.
+- **No step to undo.** A selection, options opened or shut and a set made
+  the current one are the view's, not the document's.
+- **Ctrl (⌘ on a Mac) and a click** still takes one into the selection or
+  out of it; a selected one dragged still moves the whole selection, and
+  one not selected, dragged, moves alone, as before.
 
 ### Options from a property
 
@@ -2655,6 +2687,10 @@ Decided while building it, for the maintainer to confirm:
 - **Quick Add offers every procedure saved**: one that needs a plugin
   not added is shown, but cannot be put down, and says what it needs.
   A wire let go on empty space offers none.
+- **A conversation puts one down by its name** (CONVERSATIONS.md, *A
+  procedure put down*): as Quick Add does, inside its frame, never
+  selected; what a step leaves to the person goes down at its default,
+  for them to set; one that needs a plugin not added is refused.
 - **A plugin not here is named as Settings, Plugins names it**, never by
   its id: on a step's card, in a procedure's line and what it needs
   ("Screen - needs Tool: add it in Settings, Plugins"), in what a step
@@ -3597,7 +3633,10 @@ page could not be read after one run.
     what it does on four lines and its state on two, what its program said,
     its bar) - not as tall as its ports reach (`CARD_H`), which its words
     can outgrow. A card the chemist drags lands
-    where they let it go. Put down
+    where they let it go, lined up as it goes with what is near - other
+    cards, sets and all else on the page (docs/PRESENTING.md, *Guides*);
+    dragged with the selection, by its card as part of the selection's
+    box; and whatever else is moved lines up with the cards near it. Put down
     near the window's edge, or moved lower, it is brought into view with
     the sets it will give, as what is put down is shown.
 - **How many it shows** (look `DRAWN_ON_PAGE`, the maintainer,

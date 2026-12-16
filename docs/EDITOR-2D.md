@@ -83,18 +83,42 @@ and in particular:
     While the key is held and the pointer is on an atom, a thin line in the
     highlight's colour shows where the bond would go, easing in, and out as
     the key is let go (`ClickBondPreview2D`).
-  - A click alone selects the atom, alone, at once: its shade spreads out
+  - **A click selects, a click again edits** (the maintainer, 2026-12-16).
+    A click on an atom selects it, alone, at once - whatever else was
+    selected, a picture or an arrow too, let go: its shade spreads out
     from the atom in 160 ms (`SPREAD_MS`, eased). The second click of a
     double-click, within DOUBLE_CLICK_MS (half a second), takes it back -
-    the selection as it was, the shade drawing back into the atom in 140 ms
-    (`DRAW_BACK_MS`) - as it draws the bond (`clickSelectAtom`,
-    `clickTakeBack`; the maintainer, 2026-10-18: a click with no answer
-    looked broken. Before, a click edited the label once the double-click
-    time had passed). An atom selected already is not spread again. The
-    end of a drag is not a click, though the browser fires one wherever the
-    button comes up: a bond let go on the atom it has just drawn does not
-    go on to select that atom (utils/press). A label is written by typing
-    over the atom, or from its menu (*Labels typed in place*, below).
+    the selection as it was, every kind of it, the shade drawing back into
+    the atom in 140 ms (`DRAW_BACK_MS`) - as it draws the bond
+    (`clickSelectAtom`, `clickTakeBack`). An atom selected already is not
+    spread again. A click on one atom of a larger selection selects it
+    alone as the button comes up, and edits nothing. A click again on the
+    atom that was the whole selection as it was pressed edits it: its ring
+    pulses at once - narrower and brighter and back in 0.16 s, as a bond's
+    band does at a click that changes it (`atomPulse`) - and its label
+    opens once DOUBLE_CLICK_MS has passed since the press with no second
+    press (`labelWaitMs`, utils/clickAgain): quiet, with a caret, a carbon
+    drawn as a corner showing no C and its bonds where they are until a
+    key is typed, a label's letters selected so the first key replaces
+    them (*Labels typed in place*, below). A second press within that time
+    lets the wait go and draws the bond, as on an atom not selected, the
+    atom staying selected and no field coming at all; so does any other
+    press, and any key but one that does nothing alone (Shift, Ctrl, Alt,
+    ⌘), which then acts as it always does - 1 over the atom draws a bond
+    out of it, a letter begins its label - for keys go to the field only
+    once it is open. Held on the atom selected, the long press wins: the
+    wait begins only at a release that was no long press. A click again
+    on an atom of a Newman pair does nothing, as neither has a label of
+    its own; while an arrow is drawn, a chain traced, a question on the
+    page answered or ink drawn, those have the press. This reverses
+    2026-10-18, when the label a click opened once the double-click time
+    had passed was taken away because a click with no answer looked
+    broken: now the first click answers at once with its shade, the click
+    again at once with its pulse. The end of a drag is not a click, though
+    the browser fires one wherever the button comes up: a bond let go on
+    the atom it has just drawn does not go on to select that atom
+    (utils/press). A label is also written by typing over the atom, or
+    from its menu (*Labels typed in place*, below).
   - A pause in a drag (FREE_MS) lets a bond or a moved atom go exactly
     where the pointer is, off the grid.
   - A bond led within reach of an atom closes onto it, and so does one led
@@ -411,22 +435,30 @@ held still before it is let go stays where it was put. (It used to glide on
 by its last move whatever came after - a drag held still went on drifting
 when it was let go.)
 
-**A click keeps each view's own meaning**: in 2D a click on an atom selects
-it, and a click on a bond turns its kind as the key 1 does - a double or
-triple bond made single; a single bond round its wedge, its hashed wedge
-and plain with its other end narrow - once no second click has come (the
-maintainer, 2026-11-17, giving back the click of 2026-09-27; from
-2026-11-14 to 2026-11-17 a click selected the bond and changed nothing).
-A press on a bond let go off it before a drag has begun - a quick flick, a
-short lead off it, the second press of a double-click led off it - is no
-click and holds nothing: the view moves under the next drag at once, and
-undo is the document's again (`letGoOfHold`, BondsPick2D; such a press
-used to keep the view held, and every undo after it was taken for a
+**A click keeps each view's own meaning**: in 2D a click selects, and a
+click again edits (the maintainer, 2026-12-16). A click on an atom selects
+it (above); a click on a bond selects it alone - no atoms, whatever else
+was selected let go - and changes nothing, and a click again on the bond
+that was the whole selection as it was pressed turns its kind as the key 1
+does - a double or triple bond made single; a single bond round its wedge,
+its hashed wedge and plain with its other end narrow - once no second click
+has come (`clickSelectBond`; BondsPick2D `aloneAtPress`). Each click after
+that turns it again, one undo step each; the key 1 over a bond is still the
+one-step way, selected or not. A click on a bond in a larger selection
+selects it alone and turns nothing. Its band pulses at a press that changes
+it, and at no other. (The click turned the bond whether it was selected or
+not from 2026-11-17, giving back the click of 2026-09-27; from 2026-11-14 to
+2026-11-17 a click selected the bond and changed nothing.) A press on a bond
+let go off it before a drag has begun - a quick flick, a short lead off it,
+the second press of a double-click led off it - is no click, selects and
+turns nothing, and holds nothing: the view moves under the next drag at
+once, and undo is the document's again (`letGoOfHold`, BondsPick2D; such a
+press used to keep the view held, and every undo after it was taken for a
 gesture still under way). A
-bond is selected by Cmd or Ctrl and a click, which adds it or takes it
+bond is also selected by Cmd or Ctrl and a click, which adds it or takes it
 out, by a right-click, which selects what it is on as it opens its menu,
 by the box and by the lasso; Shift and a click are as before. A bond
-chosen by itself - by Cmd or Ctrl and a click, or by a right-click - is
+chosen by itself - by a click, by Cmd or Ctrl and a click, or by a right-click - is
 selected alone, without its two atoms, and shaded alone - its band as
 any bond's, ending round at its atoms (LOOK.md) - (the maintainer,
 2026-12-11; until then its atoms were selected with it): atoms and bonds
@@ -447,7 +479,9 @@ moves its second line one step round - its own side, the middle, the other
 side, and its own side again; one Meno draws centred, a C=O, goes the
 middle, the left, the right - so three bring it back where it was, each one
 undo step (`doubleClickPatch`) - its first click
-turning nothing; a slower one, its second click within a double-click's time
+turning nothing, and, on a bond not selected, the selection its first click
+made taken back, the selection as it was (`clickTakeBackBond`); on the bond
+selected alone, a slower one, its second click within a double-click's time
 of the first but after the first had turned the bond, takes that turn back
 and makes the bond double from what it was, as one step. A click is never
 lost: one still waiting is turned at once as the next press lands anywhere
@@ -502,7 +536,7 @@ again they go on round, 2026-11-04). With the pointer on a bond, 1, 2
 and 3 set its kind, and a key pressed again goes on round:
 - **1** makes a double or triple bond single; on a single bond it goes round
   - wedge, hashed wedge, plain with the other end narrow (`singleRoundPatch`;
-  a click on a bond goes this round too).
+  a click again on a bond selected alone goes this round too).
 - **2** makes a bond double, on the side Meno chooses; on a double bond it
   moves the second line to the next side as a double-click does - its own
   side, the middle, the other side, and its own again, three presses round,
@@ -579,7 +613,7 @@ which looks like no other part of Meno and was not shown in every view).
 | A shape | colour, cut, copy; Delete | line - as bonds, 1 pt or 2 pt (one row), dashed line, corners (a rectangle), bring to front, send to back |
 | Writing by hand | colour, cut, copy; Delete | |
 | A slide's edge or number | present from here, earlier, later, show the page around it, cut, copy; Delete | shape - 16:9 or 4:3 (one row), select what is on it, export |
-| A conversation's tab or frame line - "This conversation" | read (in the column, as a click on its tab does); Delete (not while it talks) | |
+| A conversation's tab or frame line - "This conversation" | read (in the column, as a double-click on its tab or its card does); Delete (not while it talks) | |
 | Conversations selected by their cards, with the rest - "1 conversation" in the selection's count | Delete selection takes them with the rest, but not one whose turn is running, which stays selected; cut, copy, copy-drag and paste never carry a conversation | |
 | A step | run and run from here (or stop, while it runs), options; Delete | show log, show files, save as procedure |
 | An arrow | colour, cut, copy; Delete | kind - reaction arrow, equilibrium, retrosynthetic or no reaction; heads - at the end or at both ends (an equilibrium: half or full; a retrosynthetic: none, and no row); line - thin, regular or thick (each one row); dashed line; straighten (where it turns); atom map (a reaction drawn on either side of it: made; then show or hide it, other map, export reaction in 3D - or said incomplete); number compounds (a scheme's compounds by it, from the number typed in the field it opens); arrow style |
@@ -640,6 +674,7 @@ under the table):
 
 | | Windows | macOS |
 |---|---|---|
+| One atom or one bond alone - a bond without its atoms - everything else let go; a click again on what is selected alone edits it: a bond turns as the key 1 does, an atom's label opens once the double-click time has passed (*How it is worked*) | click | the same |
 | Add or take out one atom or bond - a bond alone, without its atoms (an atom taken out takes its bonds with it) | Ctrl+click | ⌘+click |
 | Everything along the bonds from the last atom chosen to this one, atoms and bonds | Shift+click | Shift+click |
 | A copy, dragged: what Copy would take - pressed on what is selected, the selection; on an atom or a bond not selected, its whole structure; on anything else, it alone. The copy follows the pointer and is selected; the original stays; one undo takes the copy away, and Esc during the drag puts nothing down. Pressed during a move, the move turns into a copy, the original gliding back; let go, a move again (below) | Ctrl+drag from the thing, or Ctrl pressed during the drag | Option+drag from the thing, or Option pressed during the drag |
@@ -651,6 +686,7 @@ under the table):
 | A catalytic cycle, by its line: a click on its line selects it alone, and holding still on it a moment takes hold of it alone; selected, a drag from its line moves the selection; Ctrl/⌘ and a click on its line adds it or takes it out; a box or a lasso takes it when its whole circle is inside, its arrows coming in and going out not counted (*Catalytic cycles*) | a click on its line | the same |
 | Everything | Ctrl+A | ⌘A |
 | Nothing | click empty space, or Esc | the same |
+| A workflow's step, a set or a conversation: a click on a step's card, a set's tab, or a conversation's card or tab selects it alone - one of more selected too, as a file browser does - and does no more; a click on it again, where it was the whole selection as it was pressed, opens a step to its options and makes a set the current one, and does no more on a conversation; Enter on a step selected alone opens it. A double-click does as before: a step's opens or shuts it, a chemist's set's renames it, and a conversation's - on its tab or its card - reads it in the column, which shows a conversation only when it is opened there (docs/WORKFLOWS.md, *Selected, then opened*; docs/CONVERSATIONS.md) | a click, then a click again | the same |
 
 In 3D (docs/WORKSPACE.md, *Selecting*) a click on an atom or a bond of a
 molecule selects it after those clicked before, in their order, up to four
@@ -671,7 +707,16 @@ larger takes another's width or height, and words made wider another's width.
 Alt (Windows) or ⌘ (macOS) held holds them off; Shift keeps a move across or
 up and down, held from the press or pressed during it. A "+" or a PDF dragged
 by itself, selected or not, lines up as the selection would with it alone
-selected - a "+" between two structures onto their middle, say. An atom dragged alone
+selected - a "+" between two structures onto their middle, say. A step dragged
+by its card, or a Repeat, a set or a conversation by its tab, by itself lines up
+by its card or frame with what is near and with the other steps, sets and
+conversations - not with what moves with it, such as a set's members. Steps, sets
+and conversations take part in every other move too: in the selection, each by its
+card or frame, so a structure and a step's card dragged together line up as a whole;
+and a structure, a "+", an arrow or a PDF moved lines up with the steps' cards and the
+sets' and conversations' frames near it - not with a frame it lies inside as the move
+begins, nor with a set drawn nowhere. The arrow keys move by their step, lined up with
+nothing (*Moving by the arrow keys*). An atom dragged alone
 snaps as before, to the drawing's lengths and angles, Shift held or not.
 An atom of a three-, four- or five-membered ring snaps only to the places one
 bond from both its neighbours in that ring - for a four- or five-membered ring
@@ -697,8 +742,22 @@ takes the place nearest the pointer of all of them; a place where both ends
 are so - a ring's bond back in its ring, a cis chain's bond turned over to
 the other side - is taken while the pointer is within 0.35 bond lengths of
 it (`BOTH_ENDS_REACH`), so that a ring's bond pulled a little stays in the
-ring. Never with an end on another atom: the places clear of every atom
-first, then those not on one, as an atom's (`SNAP_CLEAR`, `DROP_REACH`). A
+ring. A bond held from one side only - a ring's bond with nothing else on its
+two atoms, a cis chain's: every other bond of both its ends on one side of it
+(`heldFromOneSide`) - has places of its own on the other side too, where
+neither end could follow round its neighbour: straight out from where it is,
+every bond length, as far as the pointer has gone. So a ring's bond pulled
+straight out of its ring goes out a whole bond length at a time, once the
+pointer is nearer that place than home (the maintainer asked for more snap
+places there, the way to free it staying as for any bond). Its neighbours'
+bonds are then stretched alike where the ring is regular: a benzene's by one
+bond length lie on the drawing's 15-degree half steps, a cyclopropane's
+corner closes to 30 degrees, a cyclobutane's sides stay upright. An end
+bearing a bond out of the ring - a substituent, a ring fused there - gives
+none: going out would fold that bond back over the ring or put the end all
+but on its atom. Never with an end on another atom: the places clear of
+every atom first, then those not on one, as an atom's (`SNAP_CLEAR`,
+`DROP_REACH`). A
 bond with no other bond at either end - a structure of two atoms - goes as
 the pointer goes, up against an atom in its way. Nothing is moved until it
 is let go: the preview springs the bond to its place as the pointer goes
@@ -1152,10 +1211,16 @@ C:O between two atoms that both have room - oxalate written
 are refused, though one form would close them; write their double
 bonds. Where such a bond is read and not refused - from a file - a lone
 one between two atoms that both have room is read as single for now.
-**A name looked up** (where a plugin fills *A structure found by its name*,
-PLUGINS.md *Roles*; the icon is then named *SMILES or name*): one more row
-is offered under the field, last - `Look up "aspirin" at` the service, by
-its plugin's name - and first only where nothing else reads the text. The
+**A name looked up** (where plugins fill *A structure found by its name*,
+PLUGINS.md *Roles*; the icon is then named *SMILES or name*): where one or
+more of them takes the text - each says what names it takes, English or
+Japanese, say (PLUGINS.md, *A name is looked up at every plugin that takes
+it*) - one more row is offered under the field, last - `Look up "aspirin"
+at` the services that take it, by their plugins' names, "PubChem" or
+"PubChem and …" - and first only where nothing else reads the text. Every
+plugin that takes it is asked, at once, and every answer waited for: none
+is chosen over another, and a plugin that takes nothing of it is asked
+nothing. The
 rows stand on one line, always: where they do not fit, the typed text in
 the lookup's quotes is shortened first, with an ellipsis, the words about it
 whole, and a reading only after that. Nothing
@@ -1163,8 +1228,9 @@ goes out while typing: the name is sent only when that row is chosen, by
 Enter or a click, so that a name not yet published stays on the computer,
 and the requests come at a person's pace. The first time, the person is
 asked whether names may go to the service's hosts ("Each name you choose to
-look up goes there. Nothing else does."), remembered as any purpose and
-withdrawn in Settings, *Network*; a no sends nothing, and says so. While it
+look up goes there. Nothing else does."), for each service in turn,
+remembered as any purpose and withdrawn in Settings, *Network*; a no sends
+nothing there, and says so. While it
 is looked up the row says *Looking up…*; Escape, Quick Add still open,
 lets it go, and an answer that comes after is dropped. Anything else that
 closes Quick Add meanwhile - a press elsewhere, a turn of the wheel, a
@@ -1180,19 +1246,27 @@ gesture or an edit under way - atoms dragged, a bond drawn, a box pulled, a
 label or words typed: it waits for that to end, then comes, its own undo
 step after the gesture's. What comes instead, Quick Add closed, is said on the
 page, in the line that says what was asked for and did not come: "“aspirin”
-was not added:" and why - the service has no compound by this name, the
-error in the plugin's words, or why it was not drawn; several found are
-chosen among only in the field, so it says how many and to look it up
-again (`sendLookUp`, Workspace/quickAddSmiles; `putDownFound`,
-utils/quickAddSmiles). One compound found is drawn
-at once, as a typed SMILES is, one step to undo named by its title and id
-("Add aspirin (CID 2244)"); several are offered in the service's order, none
-chosen for the chemist - each by its title, formula and id, and in words
-what is not plain about it (*1 of 3 stereocentres not defined*, *2 parts*,
-a charge) - with how many more the service has; none is said ("has no
-compound by this name"), and so is an error, in the plugin's words. Before
-anything is drawn the structure Meno reads from the SMILES given must have
-the formula and charge given, compared as element counts: unlike, it is
+was not added:" and why - the services that have no compound by this name,
+each error in its plugin's words, or why it was not drawn; several found,
+by one service or among them, are chosen among only in the field, so it
+says how many and to look it up again (`sendLookUp`,
+Workspace/quickAddSmiles; `putDownFound`, utils/quickAddSmiles). One
+compound found among all the answers is drawn at once, as a typed SMILES
+is, one step to undo named by its title and id ("Add aspirin (CID 2244)");
+several are offered, none chosen for the chemist, in the plugins' order and
+each service's own - under each service's name where more than one found
+any - each by its title, formula and id, and in words what is not plain
+about it (*1 of 3 stereocentres not defined*, *2 parts*, a charge), with
+how many more each service has; the arrows go through them all. The
+services with none are said together ("PubChem and … have no compound by
+this name"), and each error in its plugin's words, after its name where
+several were asked. A service that gives a compound's structure alone, its
+SMILES or MOL block, gives nothing else of it: its formula, charge, parts
+and stereo are Meno's own reading of the structure (PLUGINS.md, *The
+contract*), and where Meno cannot read it, its row says its title and id
+alone. Before anything is drawn the structure Meno reads from the SMILES -
+or MOL block - given must have the formula and charge given, where the
+service gave them, compared as element counts: unlike, it is
 not drawn ("Meno reads …'s structure for aspirin as C9H8O3; …'s formula is
 C9H8O4. Not drawn."), the service's formula quoted as it wrote it. The
 counts tell no isotope apart: D and T count as hydrogen on both sides. A
@@ -1200,10 +1274,12 @@ formula is read as a database writes one, its charge at the end ("Fe+2");
 written as some write an ion ("Fe2+"), it reads as two irons and +1, and
 unlike the record's charge it is not drawn. Stereocentres or double bonds the service leaves
 undefined are drawn open, and said, never given a configuration. Offline,
-the row is dimmed and says the service needs the network. Where no plugin
-looks names up and nothing reads the text, a quiet *Look it up as a name…*
-under what went wrong offers the plugins that do; once one is added, what
-was typed is looked up only on the chemist's Enter. Nothing is kept on
+the row is dimmed and says the services need the network; where those
+that take the text are all taken away, it is dimmed and says to add them.
+Where no plugin here takes the text as a name and nothing reads it, a
+quiet *Look it up as a name…* under what went wrong offers the plugins
+online that look names up; once one is added, what was typed is looked up
+only on the chemist's Enter. Nothing is kept on
 disk: the same name looked up twice goes out twice. Text is
 read as a structure by one reader wherever it is typed (`chem/resolve`):
 here as a whole molecule, in Enumerate's lists and Substituents' groups
@@ -2234,7 +2310,8 @@ All hover-based, as above.
 - Selection: Ctrl/⌘ and a click on an atom or a bond adds it or takes it
   out, Shift and a click everything along the bonds to it, a long press a
   whole structure, a box or a lasso what it holds, a click alone the atom
-  alone; move, rotate and flip what is selected.
+  or the bond alone, and a click again on it edits it (*How it is worked*);
+  move, rotate and flip what is selected.
   (PR #66, as above.)
 - Elements without typing; charges, radicals and isotopes, drawn as
   superscripts and carried through the model, the files and the hydrogen
@@ -2317,7 +2394,20 @@ All hover-based, as above.
   - Begun by a letter typed over an atom - O, then the pointer moved on,
     is O - or from the atom's menu, *Edit label*, holding what it says,
     the caret at its end; a carbon drawn as a corner opens with a C,
-    selected, to be typed over. A click on an atom no longer begins one.
+    selected, to be typed over. Or by a click again on the atom selected
+    alone, once the double-click time has passed (the maintainer,
+    2026-12-16, reversing 2026-10-18, when a click stopped beginning one -
+    *How it is worked*, above): it opens quiet (`labelEdit.quiet`) - what
+    the label says, all selected, so the first key typed replaces it as a
+    letter typed over the atom does, and an arrow key or a click in it
+    places the caret; a carbon drawn as a corner opens with a caret and no
+    C, its bonds staying where they are until the first key - and kept as
+    it was, by Enter, a press elsewhere or the pointer leaving, it writes
+    nothing: no undo step, nothing done to a ring drawn as a Haworth
+    projection, and no Enter after it armed to draw it out. Kept changed,
+    it is one undo step, as any label; Escape lets it go. A field open on
+    one atom and a press on another keeps the first, and that same click
+    selects the other.
   - Nothing jumps (the maintainer, 2026-10-18). Begun by a letter, the
     letter grows out of the atom, from 0.4 of its size, as it comes into
     view, while the atom's bonds draw back to make room for it - both in
@@ -3490,15 +3580,25 @@ All hover-based, as above.
     none. So it is kept as the numbers are, saved with them, and a
     scheme numbered from 5 is offered 5 when asked again; asked from 1,
     its numbers are written anew where they stand, 1, 2, 3.
-  - Written in place, from Quick Add; written anew as words are anywhere
-    (the maintainer, 2026-10-10): a click on them puts the caret there, a drag on them
-    selects letters from where it pressed, a second click selects a word
-    and a third a line - the click that opened them counted among those -
-    and their menu's *Edit text* puts the caret at their end. Enter keeps
-    them, Shift+Enter starts another line, Escape lets them go, a press
-    elsewhere keeps them; written away, they are gone. As they are
-    written, undo is their own; kept, one undo step. Over them the pointer
-    is the system's text pointer.
+  - Written in place, from Quick Add; written anew once selected, as any
+    thing on the page is changed (the maintainer, 2026-12-16;
+    `utils/wordsPress`): a click on them selects them alone, at once, with
+    the selection's shade, and changes nothing; a click on them selected
+    alone - the whole selection as the button went down - writes them anew,
+    the caret where it was pressed; so does a double-click, its first click
+    having selected them; Enter with them selected alone writes them anew
+    too, the caret at their end, as their menu's *Edit text* does. A click
+    on them selected with more selects them alone and writes nothing, so
+    that they are written only after they alone were selected. (From
+    2026-10-10 until then a first click wrote them, and a drag on them
+    selected letters.) As they are written, a click among them puts the
+    caret, two select a word, three a line, a drag selects letters from
+    where it pressed - the click that opened them counted among those.
+    Enter keeps them, Shift+Enter starts another line, Escape lets them go,
+    a press elsewhere keeps them; written away, they are gone. As they are
+    written, undo is their own; kept, one undo step; opened and kept
+    unchanged, none. Over words selected alone - where a click writes them
+    - the pointer is the system's text pointer; over the others, the page's.
   - Written where they stand, drawn by Meno as they will be kept - set as
     below, broken into lines as wide as they are made - lit round while
     they are written, with the caret, what is selected and what an input
@@ -3651,7 +3751,14 @@ All hover-based, as above.
       that does not hold the arrow, or by the arrow moved alone along
       under them - the arrow goes back to the length it was made, gently;
       brought back over its middle, it is drawn out for them again.
-  - Lit from behind under the pointer. Held still a moment (a long press,
+  - Lit from behind under the pointer. Dragged, they move at once (the
+    maintainer, 2026-12-16): not selected, or the whole selection, they go
+    alone, the selection left as it is, lined up with all else on the page
+    - what is selected too - as an arrow or a "+" dragged by itself
+    (docs/PRESENTING.md, *Guides*), and put down near an arrow go over it
+    or under it, as above; selected with more - or among a structure
+    selected, as its number is - the whole selection goes; each one undo
+    step. Held still a moment (a long press,
     as on a structure), they are taken hold of - lit from the pointer out -
     and selected, as one thing, with the selection's shade; a drag on from
     there moves them, or the whole selection where they are selected with

@@ -16,6 +16,7 @@ import { useRunningMotion } from "../pageGl/useRunningMotion";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
+import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain";
 import { positionMarks } from "../workflow/substituents";
 import { schemeSaid } from "../workflow/schemeRoles";
 import { countOf, countSaid, numberedOn, recordHow, recordNumber, recordWhy, type Frame } from "../workflow/entries";
@@ -51,6 +52,7 @@ import { diagramKept, diagramNeeds, diagramOptions, diagramValues } from "../wor
 import { lookFor, useInstalled } from "../../../../lib/plugins/installed";
 import { addsToSelection } from "../../../../lib/doc/shortcuts";
 import { dragSelection } from "../utils/dragSelection";
+import { guidedAlone } from "../utils/guiding";
 import PageField from "../pageGl/PageField";
 import PageLayer from "../pageGl/PageLayer";
 import { FRAME_CURSOR, FRAME_PX, lookShaped, tabStart } from "../pageGl/frameParts";
@@ -797,8 +799,11 @@ export default function Workflow2D() {
   // (a card or a set being dragged: the wires not on it kept in their lanes till it is let go - `useWirePoints`)
   const [moving, setMoving] = useState(false);
 
-  /** A press followed: each move past MOV_PX, at its place on the page, and the button coming up - whether it moved; or lost, without a click (`onCancel`). `held`: Meno's pointer kept over the whole page till it ends (theme/cursors). */
-  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void, held?: CursorName) => {
+  /**
+   * A press followed: each move past MOV_PX, at its place on the page, and the button coming up - whether it moved; or lost, without a
+   * click (`onCancel`), `lost` told. `held`: Meno's pointer kept over the whole page till it ends (theme/cursors).
+   */
+  const follow = (e: ReactPointerEvent, move: (p: Pt, ev: PointerEvent) => void, up: (moved: boolean, ev: PointerEvent) => void, held?: CursorName, lost?: () => void) => {
     e.stopPropagation();
     const sx = e.clientX;
     const sy = e.clientY;
@@ -827,6 +832,7 @@ export default function Workflow2D() {
     //  what was dragged stays where it was last moved; a wire being drawn let go, as Escape does)
     const onCancel = () => {
       stop();
+      lost?.();
       setMoving(false);
       if (store.getState().wireDrag) store.getState().setWorkflowView({ wireDrag: null });
       invalidate();
@@ -931,13 +937,23 @@ export default function Workflow2D() {
   };
 
   /**
+   * A click on a set or a step that was not the whole selection as it was pressed - not selected, or one of more selected: it selected
+   * alone, and nothing more (docs/WORKFLOWS.md, *Selected, then opened*); a step's click kept for a double-click (workflow/clickAgain).
+   */
+  const selectedByClick = (part: FlowPart) => {
+    const step = selectedAlone(store, part, performance.now());
+    if (step) clicked.current = step;
+  };
+
+  /**
    * A press on a selected set or step, or with Ctrl (⌘ on a Mac): as on an
    * atom - Ctrl or ⌘ and a click takes it into the selection or out of it;
    * a selected one dragged drags the whole selection. Whether it was the
-   * selection's; `click` is told of a press on a selected one let go where
-   * it was.
+   * selection's; `click` - a step opened, a set made the current one - is
+   * told of a press let go where it was on one that was the whole selection
+   * as it was pressed: a click again. On one of more, it is selected alone.
    */
-  const asSelected = (e: ReactPointerEvent, part: { set: number } | { step: number }, click: () => void): boolean => {
+  const asSelected = (e: ReactPointerEvent, part: FlowPart, click: () => void): boolean => {
     const st = store.getState();
     if (addsToSelection(e)) {
       e.stopPropagation();
@@ -947,29 +963,35 @@ export default function Workflow2D() {
     const selected = "set" in part ? st.selFlow.sets.has(part.set) : st.selFlow.steps.has(part.step);
     if (!selected) return false;
     e.stopPropagation();
+    const again = flowAlone(st, part);
     dragSelection(store, worldOf, { x: e.clientX, y: e.clientY }, (_ev, moved) => {
-      if (!moved) click();
+      if (moved) return;
+      if (again) click();
+      else selectedByClick(part);
     });
     return true;
   };
 
-  /** A set dragged by its tab, with all it holds; clicked, chosen. */
+  /** A set dragged by its tab, with all it holds, lined up with what is near as it goes (utils/guiding `guidedAlone`); clicked, chosen. */
   const dragSet = (e: ReactPointerEvent, set: WorkflowSet) => {
     if (e.button !== 0) return;
+    // (clicked again - the whole selection as it was pressed - made the current set; any other click selects it alone: selectedByClick)
     if (asSelected(e, { set: set.id }, () => store.getState().setWorkflowView({ chosenSet: set.id }))) return;
-    let last = worldOf(e.clientX, e.clientY);
     const gesture = `${performance.now()}`;
+    const guide = guidedAlone(store, worldOf, { x: e.clientX, y: e.clientY }, { set: set.id }, (by, was) => store.getState().moveSet(set.id, by.x - was.x, by.y - was.y, gesture));
     follow(
       e,
-      (p) => {
+      (_p, ev) => {
         setMoving(true);
-        store.getState().moveSet(set.id, p.x - last.x, p.y - last.y, gesture);
-        last = p;
+        guide.move(ev);
       },
       (moved) => {
+        guide.end();
         setMoving(false);
-        if (!moved) store.getState().setWorkflowView({ chosenSet: set.id });
+        if (!moved) selectedByClick({ set: set.id });
       },
+      undefined,
+      guide.end,
     );
   };
 
@@ -996,9 +1018,11 @@ export default function Workflow2D() {
     );
   };
 
-  /** A step dragged by its card; clicked, opened to its options, or shut. */
+  /** A step dragged by its card - a Repeat by its tab, with the steps it holds - lined up with what is near as it goes (utils/guiding `guidedAlone`); clicked, opened to its options, or shut. */
   const dragStep = (e: ReactPointerEvent, step: WorkflowStep) => {
     if (e.button !== 0) return;
+    // (clicked again - the whole selection as it was pressed - opened to its options, or, the second of a double-click on it open, shut;
+    //  any other click selects it alone: selectedByClick)
     const open = () => {
       const s = store.getState();
       const now = performance.now();
@@ -1007,18 +1031,21 @@ export default function Workflow2D() {
       if (next !== s.openStep) s.setWorkflowView(next == null ? { openStep: null, choosingAtoms: null } : { openStep: next });
     };
     if (asSelected(e, { step: step.id }, open)) return;
-    const start = worldOf(e.clientX, e.clientY);
     const gesture = `${performance.now()}`;
+    const guide = guidedAlone(store, worldOf, { x: e.clientX, y: e.clientY }, { step: step.id }, (by) => store.getState().moveStep(step.id, step.x + by.x, step.y + by.y, gesture));
     follow(
       e,
-      (p) => {
+      (_p, ev) => {
         setMoving(true);
-        store.getState().moveStep(step.id, step.x + p.x - start.x, step.y + p.y - start.y, gesture);
+        guide.move(ev);
       },
       (moved) => {
+        guide.end();
         setMoving(false);
-        if (!moved) open();
+        if (!moved) selectedByClick({ step: step.id });
       },
+      undefined,
+      guide.end,
     );
   };
 

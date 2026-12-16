@@ -38,7 +38,9 @@ import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { readRef } from "../../../../lib/chem/reference";
 import { editorLayoutOptions, layoutAtomOf, layoutBonds } from "../layoutOptions";
 import { nameOf, setMembers } from "../workflow/entries";
-import { kindInfo } from "../workflow/kinds";
+import { exitsOf, kindInfo } from "../workflow/kinds";
+import { inputsFor, setName } from "../workflow/doers";
+import { stepBox } from "../utils/frameAlone";
 import { degrees, narrowEnd, undrawnHydrogens } from "../chem/drawing";
 import { drawnSmiles, drawnWritten } from "../chem/drawnSmiles";
 import { cipAnswersOf, cipJobsOf, cipMarksFrom, cipSaid } from "../chem/cipMarks";
@@ -437,6 +439,8 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
       const b = d.sets!.find((x) => x.id === id)!;
       const members = setMembers({ model: d.model, molecules3d: d.molecules3d, pictures: d.pictures }, b);
       const structures = new Set(members.structures.flatMap((ids) => ids.flatMap((a) => structureHolding(s, a) ?? [])));
+      // (the wires out of it into a step in scope, by name: those a conversation may take away)
+      const wires = (d.wires ?? []).filter((w) => w.from.set === id && s.step.includes(w.to.step));
       return {
         ref,
         ...(b.name ? { name: b.name } : {}),
@@ -445,20 +449,45 @@ export function readOne(d: WorkspaceDocument, s: InScope, kind: SeenKind, id: nu
           ...members.molecules.filter((m) => s.molecule.includes(m)).map((n) => seenId("molecule", n)),
           ...members.pictures.filter((p) => s.picture.includes(p)).map((n) => seenId("picture", n)),
         ],
+        frame: boxPlaced(b),
+        ...(wires.length ? { wires: wires.map((w) => ({ id: refText({ thing: "wire", id: w.id }), to: seenId("step", w.to.step), port: w.to.port })) } : {}),
       };
     }
-    case "step": {
-      const t = d.steps!.find((x) => x.id === id)!;
-      return {
-        ref,
-        kind: kindInfo(t.kind).name,
-        by: t.by ?? "meno",
-        options: { ...t.options },
-        ...(t.ran ? { ran: t.ran.ok ? "done" : "failed" } : {}),
-        ...(t.running ? { running: true } : {}),
-      };
-    }
+    case "step":
+      return stepRead(d, s, id);
   }
+}
+
+/** A box as a tool gives it: its corners in order, each to a hundredth. */
+const boxPlaced = (b: { x0: number; y0: number; x1: number; y1: number }) => ({ x0: placed(Math.min(b.x0, b.x1)), y0: placed(Math.min(b.y0, b.y1)), x1: placed(Math.max(b.x0, b.x1)), y1: placed(Math.max(b.y0, b.y1)) });
+
+/**
+ * A step in full: its kind, its doer, its options and whether its last run was done or failed - never its run's line; where its card
+ * lies (a Repeat's frame with it); each input it takes, by its port, with the wires into it from a set in scope, by name; and the set
+ * each of its exits gives, where it lies in scope. A wire from a set outside the frame is not given.
+ */
+function stepRead(d: WorkspaceDocument, s: InScope, id: number) {
+  const t = d.steps!.find((x) => x.id === id)!;
+  const by = t.by ?? "meno";
+  const into = (d.wires ?? []).filter((w) => w.to.step === id && s.set.includes(w.from.set));
+  const exits = exitsOf(t.kind).flatMap((e) => {
+    const b = (d.sets ?? []).find((x) => x.made?.step === id && x.made.exit === e.id && s.set.includes(x.id));
+    return b ? [{ exit: e.id, name: setName(b, d.steps ?? []), set: seenId("set", b.id) }] : [];
+  });
+  return {
+    ref: seenId("step", id),
+    kind: kindInfo(t.kind).name,
+    by,
+    options: { ...t.options },
+    ...(t.ran ? { ran: t.ran.ok ? "done" : "failed" } : {}),
+    ...(t.running ? { running: true } : {}),
+    box: boxPlaced(stepBox(t)),
+    inputs: inputsFor(t.kind, by).map((p) => {
+      const wires = into.filter((w) => w.to.port === p.id);
+      return { port: p.id, name: p.name, ...(wires.length ? { wires: wires.map((w) => ({ id: refText({ thing: "wire", id: w.id }), from: seenId("set", w.from.set) })) } : {}) };
+    }),
+    ...(exits.length ? { exits } : {}),
+  };
 }
 
 /**
