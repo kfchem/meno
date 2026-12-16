@@ -158,6 +158,18 @@ export function flowIn(doc: Flow, kind: "box" | "lasso", points: readonly Pt[]):
   };
 }
 
+/**
+ * The wires a box or a lasso takes, of those it takes of a workflow (`taken`: `flowIn`, or the selection it leaves): each both of whose
+ * ends are taken - the step it goes into, and the set it comes out of or the step that made that set (docs/WORKFLOWS.md, *Wires*).
+ */
+export function wiresIn(doc: Flow, taken: { sets: Iterable<number>; steps: Iterable<number> }): number[] {
+  const sets = new Set(taken.sets);
+  const steps = new Set(taken.steps);
+  const madeBy = new Map((doc.sets ?? []).flatMap((b) => (b.made ? [[b.id, b.made.step] as const] : [])));
+  const fromTaken = (set: number) => sets.has(set) || (madeBy.has(set) && steps.has(madeBy.get(set)!));
+  return (doc.wires ?? []).filter((w) => steps.has(w.to.step) && fromTaken(w.from.set)).map((w) => w.id);
+}
+
 /** How far parts reach on the page: their frames, and their steps' cards closed. Null where they hold nothing. */
 export function partsBounds(parts: FlowParts): { x0: number; y0: number; x1: number; y1: number } | null {
   const xs: number[] = [];

@@ -47,7 +47,8 @@ import { resultKey } from "../../../../../lib/calc/results";
 import type { SavedText, Workspace } from "../../utils/workspace";
 import { StoreApi } from "zustand";
 import { nextIdAfter } from "../../workflow/saved";
-import { membersFound } from "../../workflow/model";
+import { membersFound, removeWire } from "../../workflow/model";
+import { markOfKey } from "../../utils/markPlaces";
 import { heldSettled } from "../../workflow/held";
 import { framesFitted } from "../../workflow/fitFrames";
 import { appendParts, carriedRenumbered, NO_PARTS, removeParts } from "../../workflow/parts";
@@ -136,7 +137,7 @@ function added(start: number, model: Model): EditorState["sel"] {
  * in a row - those share a coalesce key so a drag stays one step.
  */
 /** What a press may change that a pinch begun with it takes back (`notePress`, `takeBackPress`): the selection, besides the document. */
-const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks"] as const;
+const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selPushes", "selMarks"] as const;
 type PressNote = { depth: number; state: WorkspaceDocument; selection: Pick<EditorState, (typeof SELECTION_KEYS)[number]> };
 /** The press noted last, by its document: none once taken back. */
 const pressNotes = new WeakMap<DocumentStore<WorkspaceDocument>, PressNote>();
@@ -157,7 +158,7 @@ const haworthPuts = new WeakMap<Model, HaworthPut>();
 const CHAIR_TURN_REACH = 2;
 
 /** Nothing selected but what a call names: the page's selection of every other kind left out of what it carries. */
-const NOTHING_ELSE_SELECTED = { selArrows: new Set<number>(), selPluses: new Set<number>(), selCaptions: new Set<number>(), selPictures: new Set<number>(), selTexts: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), sel3d: new Set<number>() };
+const NOTHING_ELSE_SELECTED = { selArrows: new Set<number>(), selPluses: new Set<number>(), selCaptions: new Set<number>(), selPictures: new Set<number>(), selTexts: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), sel3d: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() };
 
 /** Each move or turn made by a call, not a gesture of the pointer: a step of its own. */
 let drawnMoves = 0;
@@ -400,8 +401,8 @@ export const createModelSlice = (
   },
 
   deleteSelection: () => {
-    const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, selConversations, steps, talking } = get();
-    if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size && !selConversations.size) return;
+    const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, selConversations, selPushes, selMarks, steps, talking } = get();
+    if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selFlow.wires?.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size && !selConversations.size && !selPushes.size && !selMarks.size) return;
     // the arrows and pluses among it go with it, as with a cut, and those
     // selected for themselves - but not the words over an arrow, unless
     // they are in it themselves: they stay where they stand, over none
@@ -415,6 +416,16 @@ export const createModelSlice = (
     const gone = steps.filter((s) => idle.includes(s.id));
     // (the conversations selected by their cards, as a card's Delete takes one - but not one whose turn runs: kept, as its Delete is refused)
     const quiet = [...selConversations].filter((id) => !talking[id]?.running);
+    // (the arrows on the atoms and the wires selected for themselves, taken away; the marks selected put back where the drawing puts
+    //  them, first, while their atoms are there - a mark is not taken away: docs/EDITOR-2D.md, *Selecting*)
+    const freed = (d: WorkspaceDocument) =>
+      [...selMarks].reduce(
+        (x, key) => {
+          const of = markOfKey(key);
+          return of ? ops.putMark(x, of, null) : x;
+        },
+        [...(selFlow.wires ?? [])].reduce((x, id) => removeWire(x, id), [...selPushes].reduce((x, id) => ops.removePush(x, id), d)),
+      );
     const deleted = doc.edit("delete selection", (d) =>
       removeConversations(
       removeParts(
@@ -424,7 +435,7 @@ export const createModelSlice = (
         ops.removeSlides(
           ops.removePdfs(
             ops.removeTexts(
-              ops.removePictures(ops.removeMolecules3d(ops.deleteDrawn(d, sel.atoms, sel.bonds, ids(among.arrows), ids(among.pluses), ids(among.captions)), sel3d), selPictures),
+              ops.removePictures(ops.removeMolecules3d(ops.deleteDrawn(freed(d), sel.atoms, sel.bonds, ids(among.arrows), ids(among.pluses), ids(among.captions)), sel3d), selPictures),
               selTexts,
             ),
             selPdfs,
@@ -446,6 +457,8 @@ export const createModelSlice = (
     );
     // (those asked about: the selection's sets that hold their molecules themselves - so a selection of nothing else asks, not nothing)
     if (held.length) set({ askDeleteSet: held });
+    // (the marks put back let go of, as all that Delete takes is)
+    if (selMarks.size) set({ selMarks: new Set<string>() });
     if (!deleted) return;
     forgetDeleted(set);
     // (the steps' jobs stopped, as when a step is deleted on its own)
@@ -1248,7 +1261,8 @@ export const createModelSlice = (
         ops.removePictures(
           ops.removeMolecules3d(
             ops.deleteDrawn(
-              d,
+              // (the arrows on the atoms it holds: those cut with their atoms go with them; one selected for itself goes alone)
+              (part.relations ?? []).reduce((x, r) => ops.removePush(x, r.id), d),
               new Set(part.atoms.map((a) => a.id)),
               new Set(part.bonds.map((b) => b.id)),
               new Set((part.arrows ?? []).map((a) => a.id)),

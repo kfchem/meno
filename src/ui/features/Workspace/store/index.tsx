@@ -20,6 +20,7 @@ import type { StructureMap } from "../chem/structureMaps";
 import { createModelSlice } from "./slices/modelSlice";
 import { createSelectionSlice } from "./slices/selectionSlice";
 import { oneSelection } from "./oneSelection";
+import { markOfKey } from "../utils/markPlaces";
 import { createHoverSlice } from "./slices/hoverSlice";
 import { createInteractionSlice, ended as noStroke, noMoveDrag } from "./slices/interactionSlice";
 import { createUiSlice } from "./slices/uiSlice";
@@ -112,13 +113,24 @@ function drawingHeld(sel: Sel, model: Pick<Model, "atoms" | "bonds">): Sel {
   return { atoms: new Set([...sel.atoms].filter((id) => atoms.has(id))), bonds: new Set([...sel.bonds].filter((id) => bonds.has(id))) };
 }
 
-/** The sets and steps selected, kept to those the document still has. */
-function flowHeld(sel: SelFlow, sets: readonly WorkflowSet[], steps: readonly WorkflowStep[]): SelFlow {
-  if (!sel.sets.size && !sel.steps.size) return sel;
+/** The sets, steps and wires selected, kept to those the document still has. */
+function flowHeld(sel: SelFlow, sets: readonly WorkflowSet[], steps: readonly WorkflowStep[], wires: readonly { id: number }[]): SelFlow {
+  if (!sel.sets.size && !sel.steps.size && !sel.wires?.size) return sel;
   const setIds = new Set(sets.map((b) => b.id));
   const stepIds = new Set(steps.map((s) => s.id));
-  if ([...sel.sets].every((id) => setIds.has(id)) && [...sel.steps].every((id) => stepIds.has(id))) return sel;
-  return { sets: new Set([...sel.sets].filter((id) => setIds.has(id))), steps: new Set([...sel.steps].filter((id) => stepIds.has(id))) };
+  const wireIds = new Set(wires.map((w) => w.id));
+  if ([...sel.sets].every((id) => setIds.has(id)) && [...sel.steps].every((id) => stepIds.has(id)) && [...(sel.wires ?? [])].every((id) => wireIds.has(id))) return sel;
+  return { sets: new Set([...sel.sets].filter((id) => setIds.has(id))), steps: new Set([...sel.steps].filter((id) => stepIds.has(id))), wires: new Set([...(sel.wires ?? [])].filter((id) => wireIds.has(id))) };
+}
+
+/** The marks selected, kept to those whose atom or bond the drawing still has (utils/markPlaces `markOfKey`). */
+function marksHeld(sel: Set<string>, model: { atoms: readonly { id: number }[]; bonds: readonly { id: number }[] }): Set<string> {
+  if (!sel.size) return sel;
+  const there = (key: string) => {
+    const of = markOfKey(key);
+    return !!of && ("bond" in of ? model.bonds.some((b) => b.id === of.bond) : model.atoms.some((a) => a.id === of.atom));
+  };
+  return [...sel].every(there) ? sel : new Set([...sel].filter(there));
 }
 
 const NO_TEXTS: WorkspaceText[] = [];
@@ -252,7 +264,10 @@ export function connectStoreToDocument(
         // took away: let go - drawn on, it was a bond from nowhere, its new atom a lone CH4)
         extend: prev.extend.active && prev.extend.atomId != null && !mirrored.model.atoms.some((a) => a.id === prev.extend.atomId) ? noStroke : prev.extend,
         moveDrag: prev.moveDrag.active && !mirrored.model.atoms.some((a) => a.id === prev.moveDrag.atomId) ? noMoveDrag : prev.moveDrag,
-        selFlow: flowHeld(prev.selFlow, mirrored.sets, mirrored.steps),
+        selFlow: flowHeld(prev.selFlow, mirrored.sets, mirrored.steps, mirrored.wires),
+        // (the arrows on the atoms and the marks selected, kept to those still there)
+        selPushes: picturesHeld(prev.selPushes, mirrored.relations),
+        selMarks: marksHeld(prev.selMarks, mirrored.model),
         // (a step's options card, or a set chosen, an undo took away: shut - a redo
         // brought the card back, and a step pasted into the id it freed opened with it)
         openStep: prev.openStep != null && !mirrored.steps.some((x) => x.id === prev.openStep) ? null : prev.openStep,
@@ -395,7 +410,9 @@ export function createEditorStore(
     growing3d: NO_GROWING,
     recordSwaps: {},
     sel3d: new Set<number>(),
-    selFlow: { sets: new Set<number>(), steps: new Set<number>() },
+    selFlow: { sets: new Set<number>(), steps: new Set<number>(), wires: new Set<number>() },
+    selPushes: new Set<number>(),
+    selMarks: new Set<string>(),
     chosen3d: null,
     pressed3d: null,
     hoveredMeasure3d: null,

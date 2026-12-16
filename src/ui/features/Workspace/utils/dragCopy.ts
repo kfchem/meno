@@ -66,6 +66,10 @@ export function pressedSelected(st: EditorState, p: Pressed): boolean {
       return st.selFlow.steps.has(p.id);
     case "conversation":
       return st.selConversations.has(p.id);
+    case "push":
+      return st.selPushes.has(p.id);
+    case "wire":
+      return !!st.selFlow.wires?.has(p.id);
   }
 }
 

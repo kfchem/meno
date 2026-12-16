@@ -14,7 +14,7 @@ import type { EditorState } from "./types";
 const NONE = {
   sel: () => ({ atoms: new Set<number>(), bonds: new Set<number>() }),
   sel3d: () => new Set<number>(),
-  selFlow: () => ({ sets: new Set<number>(), steps: new Set<number>() }),
+  selFlow: () => ({ sets: new Set<number>(), steps: new Set<number>(), wires: new Set<number>() }),
   pdfSel: () => null,
   pdfBox: () => null,
   selPictures: () => new Set<number>(),
@@ -28,6 +28,8 @@ const NONE = {
   selInks: () => new Set<number>(),
   selCycles: () => new Set<number>(),
   selConversations: () => new Set<number>(),
+  selPushes: () => new Set<number>(),
+  selMarks: () => new Set<string>(),
 } as const;
 type Other = keyof typeof NONE;
 const OTHERS = Object.keys(NONE) as Other[];
@@ -38,7 +40,7 @@ function held(v: Held[Other]): boolean {
   if (v == null) return false;
   if (v instanceof Set) return v.size > 0;
   if ("atoms" in v && v.atoms instanceof Set) return v.atoms.size > 0 || (v as { bonds: Set<number> }).bonds.size > 0;
-  if ("sets" in v && v.sets instanceof Set) return v.sets.size > 0 || (v as { steps: Set<number> }).steps.size > 0;
+  if ("sets" in v && v.sets instanceof Set) return v.sets.size > 0 || (v as { steps: Set<number> }).steps.size > 0 || ((v as { wires?: Set<number> }).wires?.size ?? 0) > 0;
   return true;
 }
 

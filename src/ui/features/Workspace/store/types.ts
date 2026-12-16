@@ -199,8 +199,11 @@ import type { GuideMarks } from "../presenting/guides";
 export type ConfigurationNote = { id: number; text: string; at: { x: number; y: number }; since: number };
 
 export type Sel = { atoms: Set<number>; bonds: Set<number> };
-/** A workflow's parts selected, as the drawing's are (docs/WORKFLOWS.md, *Copying*): sets and steps, by id - the wires among them with them. */
-export type SelFlow = { sets: Set<number>; steps: Set<number> };
+/**
+ * A workflow's parts selected, as the drawing's are (docs/WORKFLOWS.md, *Copying*): sets and steps, by id - the wires among them with them -
+ * and wires selected for themselves (`wires`; none where it is not there), which a Delete takes and nothing moves.
+ */
+export type SelFlow = { sets: Set<number>; steps: Set<number>; wires?: Set<number> };
 
 export type Model = { atoms: Atom[]; bonds: Bond[] };
 /** Rings filled with a colour (#rrggbb), behind the drawing, by each ring's key: its atoms' ids, ascending, joined by "-" (utils/rings). */
@@ -1509,8 +1512,10 @@ export type EditorState = {
   sel3d: Set<number>;
   /** The sets and steps selected, with the rest - by a box, a lasso, Ctrl or ⌘ and a click, or Select all. */
   selFlow: SelFlow;
-  /** A set or a step added to the selection, or taken out of it. */
-  toggleFlowSel: (part: { set: number } | { step: number }) => void;
+  /** A set, a step or a wire added to the selection, or taken out of it. */
+  toggleFlowSel: (part: { set: number } | { step: number } | { wire: number }) => void;
+  /** These wires selected: alone, or (`add`) besides those already - only those on the page. */
+  selectWires: (ids: Iterable<number>, add?: boolean) => void;
   /** The sets and steps selected: these, or (`add`) these besides those already. */
   selectFlow: (flow: { sets: Iterable<number>; steps: Iterable<number> }, add?: boolean) => void;
   /**
@@ -1693,6 +1698,15 @@ export type EditorState = {
   updateLink: (id: number, patch: LinkPatch, gesture?: string) => void;
   /** An arrow taken away - an electron-pushing arrow, or an arrow between atoms - as one step. */
   removePush: (id: number) => void;
+  /**
+   * The electron-pushing arrows and arrows between atoms selected for themselves (docs/EDITOR-2D.md, *Selecting*): a Delete takes
+   * them, a copy takes them with the atoms they are drawn on, and nothing moves them - they follow what they join. The view's.
+   */
+  selPushes: Set<number>;
+  /** These arrows selected: alone, or (`add`) besides those already - only those on the page. */
+  selectPushes: (ids: Iterable<number>, add?: boolean) => void;
+  /** An arrow on the atoms added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
+  togglePushSel: (id: number) => void;
   /** The reaction arrow under the pointer: its menu is the one a right-click opens. */
   hoveredArrow: number | null;
   /** The "+" under the pointer, likewise. */
@@ -1898,6 +1912,15 @@ export type EditorState = {
   /** The mark under the pointer: a charge or an R or S of an atom, or an E or Z of a bond. */
   hoveredMark: MarkOf | null;
   setHoveredMark: (mark: MarkOf | null) => void;
+  /**
+   * The marks selected for themselves, each by its key (utils/markPlaces `markKey`): the arrow keys and a drag of the selection move
+   * them, a Delete puts them back where the drawing puts them. The view's.
+   */
+  selMarks: Set<string>;
+  /** These marks selected: alone, or (`add`) besides those already. */
+  selectMarks: (keys: Iterable<string>, add?: boolean) => void;
+  /** A mark added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
+  toggleMarkSel: (key: string) => void;
   /** Words on the page. */
   captions: Caption[];
   nextCaptionId: number;
@@ -2357,10 +2380,13 @@ export type EditorState = {
   toggleBondSel: (id: number) => void;
   selectPathTo: (id: number) => void;
   selectStructure: (id: number) => void;
-  selectAll: () => void;
+  /** Everything on the page selected - and the marks shown (`marks`, by their keys), which the view knows. */
+  selectAll: (marks?: Iterable<string>) => void;
   clearSel: () => void;
   /** The thing right-clicked, selected alone, whatever was selected let go (docs/EDITOR-2D.md, *Selecting*). */
   selectAlone: (kind: import("./slices/selectionSlice").SelectableKind, id: number) => void;
+  /** A mark (by its key) selected alone, whatever was selected let go. */
+  selectMarkAlone: (key: string) => void;
   /** An atom or a bond of a molecule in 3D right-clicked, by index: it selected alone, or the selection kept where it is among it. */
   selectAlone3d: (id: number, part: { atom: number } | { bond: number }) => void;
   setBoxSelect: (box: EditorState["boxSelect"]) => void;
