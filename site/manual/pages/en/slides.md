@@ -31,6 +31,9 @@ A film rendered with its *Background* set to *Transparent* lies on the slide wit
 
 *Text*, from what a double-click on empty space offers, puts words there. Type them: Enter keeps them, Shift+Enter starts a new line, and Escape lets them go.
 
+- A click on words chooses them. Click them again, or double-click them, to write them anew with the caret where you clicked; with them chosen alone, Enter does the same, the caret at their end. Clicked while chosen with more, they are chosen alone.
+- Drag words to move them at once. Dragged by themselves, they line up with what is near along the guide lines, and what was chosen stays chosen; chosen with more, everything chosen moves with them.
+
 - Chemical formulas set themselves as they are typed: the numbers of K2CO3 go down, the plus of NH4+ goes up, and the t of t-BuOK slants.
 - Typed shorthand becomes what it means, such as 60dc for 60 °C, while Settings, *General*, *Write words on the page as they are meant* is on.
 - Words put down beside an arrow stand above or below it, and the arrow grows to fit them.
