@@ -16,6 +16,12 @@ export const cross = (a: Point, b: Point): number => a.x * b.y - a.y * b.x;
 export const len = (a: Point): number => ownMath.hypot(a.x, a.y);
 export const dist = (a: Point, b: Point): number => ownMath.hypot(a.x - b.x, a.y - b.y);
 export const angleOf = (a: Point): number => ownMath.atan2(a.y, a.x);
+/**
+ * How near two measures of a drawing - two strains, an angle and its limit - may come and still be one, a tie that exact arithmetic
+ * would make and a stated rule breaks, not the last bits of how each was worked out: far above a last bit, far below anything seen
+ * (docs/LAYOUT-2D.md, *The same drawing in every engine*).
+ */
+export const TIE = 1e-9;
 /** The unit vector at `angle` radians. */
 export const dir = (angle: number): Point => ({ x: ownMath.cos(angle), y: ownMath.sin(angle) });
 export const rad = (deg: number): number => (deg * Math.PI) / 180;

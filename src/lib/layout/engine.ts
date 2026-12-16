@@ -27,7 +27,7 @@ import {
   type Grown,
   squareXAt,
 } from "./assemble";
-import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, wrap } from "./geometry";
+import { add, angleOf, dist, mirror, mirrorLines, MIRROR_TOL, rad, rotate, segmentsCross, sub, TIE, wrap } from "./geometry";
 import { bisectorMisses, hydrogenRunsInto, hydrogensMeet, hydrogenSpot, hydrogenWritten, LABEL_ROOM, labelsCrowding, labelsOnVertices, layoutMetrics, readingsChosen, trigonalBends, type Geometry, type LayoutMetrics } from "./metrics";
 import { atomDepth, boxesDepth, isName, namesLaid, segmentMeetsBox } from "./names";
 import { landingOf } from "./labelsRead";
@@ -5037,7 +5037,9 @@ function faceSugars(
     for (let i = 0; i < ring.length; i++) {
       const t = (angleOf(sub(p.get(ring[(i + 1) % ring.length])!, p.get(ring[i])!)) * 180) / Math.PI;
       const r = (((t - 30) % 60) + 60) % 60;
-      sum += r > 30 ? r - 60 : r;
+      // (a bond 30 degrees off, as far off as one can be, counts +30 - as in exact arithmetic - whichever side of 30 the last bits
+      // put it: a ring laid 30 degrees off reads 30 off in every engine, not some of its bonds +30 and some -30, cancelling)
+      sum += r > 30 + TIE ? r - 60 : r;
     }
     return sum / ring.length;
   };
