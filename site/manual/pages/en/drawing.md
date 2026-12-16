@@ -109,7 +109,7 @@ Right-click an atom or a bond for what can be done to it: a row of icons, each s
 
 A curved arrow shows where electrons go: with a full head for a pair, with a half head - a fishhook - for one.
 
-The quickest way is a right drag: press the right button on the atom or the bond the electrons leave (or on the atom's charge or radical dot), drag to the atom or the bond they go to, or to the gap between two atoms where a bond forms, and let go there. On a trackpad, press with two fingers and drag; on a Mac, a drag with Ctrl held does the same. An arrow from an atom with an unpaired electron is a fishhook; from any other atom, or from a bond, it has a full head. Let go on nothing, or press Escape, and nothing is put down. Each arrow is one ⌘Z (Ctrl+Z on Windows). A right-click without a drag opens the menu as the button comes up (on a Mac, a Ctrl-click does the same).
+The quickest way is a right drag: press the right button on the atom or the bond the electrons leave (or on the atom's charge, its radical dot, or the lone-pair dots at the tail of an arrow already leaving it), drag to the atom or the bond they go to, or to the gap between two atoms where a bond forms, and let go there. On a trackpad, press with two fingers and drag; on a Mac, a drag with Ctrl held does the same. An arrow from an atom with an unpaired electron is a fishhook; from any other atom, or from a bond, it has a full head. Let go on nothing, or press Escape, and nothing is put down. Each arrow is one ⌘Z (Ctrl+Z on Windows). A right-click without a drag opens the menu as the button comes up (on a Mac, a Ctrl-click does the same).
 
 An arrow begun from empty space is put down with a full head; *Fishhook (half head)*, on its right-click menu, makes it a fishhook.
 

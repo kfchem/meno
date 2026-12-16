@@ -1678,7 +1678,15 @@ export type EditorState = {
   structureMaps: StructureMap[];
   /** The electron-pushing arrow, or the arrow between atoms, under the pointer: its menu is the one a right-click opens. */
   hoveredPush: number | null;
-  setHoveredPush: (id: number | null) => void;
+  /**
+   * Which of its handles' places has the pointer, where one takes it - its
+   * tail (`from`), its middle or its head (`to`) - or null, on its line: a
+   * right drag from the tail of one that leaves an atom - the lone pair's
+   * dots, the charge or the radical's dot there - draws from the atom
+   * (utils/rightDrag).
+   */
+  hoveredPushGrip: "from" | "middle" | "to" | null;
+  setHoveredPush: (id: number | null, grip?: "from" | "middle" | "to") => void;
   /**
    * An electron-pushing arrow being drawn - or, `link`, an arrow between
    * atoms: from where - none yet, begun from Quick Add, until an atom (or,

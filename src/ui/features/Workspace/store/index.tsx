@@ -408,6 +408,7 @@ export function createEditorStore(
     copied3d: null,
     hoveredArrow: null,
     hoveredPush: null,
+    hoveredPushGrip: null,
     pushDraw: null,
     hoveredPlus: null,
     hoveredCaption: null,

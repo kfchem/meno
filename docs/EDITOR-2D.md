@@ -3074,8 +3074,12 @@ All hover-based, as above.
     too, the system's right-click: past the right drag's 4 px the arrow
     leaves the atom or the bond under the press, as the menu would be of it
     (an atom before a bond) - from an atom's charge, its radical's dots
-    with it, the atom's, as a mark is its atom's (2026-12-17) - and
-    follows the pointer, the button held; let
+    with it, or from the tail of an electron-pushing arrow leaving an atom
+    where its handle takes the pointer (a lone pair's dots there, or the
+    charge or the radical's dot it leaves), the atom's, as a mark is its
+    atom's (2026-12-17); from the tail of one leaving a bond, or its line,
+    middle or head, the view moves - and follows the pointer, the button
+    held; let
     go over an atom, a bond or a gap it is put down there, one step, and on
     nothing it is let go, the view not moved; Escape lets it go too. Its
     head is a fishhook where it leaves an atom with an unpaired electron (a

@@ -66,6 +66,23 @@ describe("which right presses draw an electron-pushing arrow", () => {
     expect(rightDragPush(st(), right, false)).toBeNull();
   });
 
+  it("on the tail of an electron-pushing arrow leaving an atom - its lone pair's dots there - from the atom; not on its line, middle or head, a bond's tail, nor an arrow between atoms", () => {
+    const { store, st, a, b, bond, o } = drawn();
+    const electrons = { id: 7, kind: "electrons" as const, ends: [{ atom: o }, { bond }] };
+    const fromBond = { id: 8, kind: "electrons" as const, ends: [{ bond }, { atom: o }] };
+    const link = { id: 9, kind: "link" as const, ends: [{ atom: a }, { atom: b }] };
+    store.setState({ relations: [electrons, fromBond, link], hovered: { atomId: null, bondId: null }, hoveredPush: 7, hoveredPushGrip: "from" });
+    expect(rightDragPush(st(), right, false)).toEqual({ from: { atom: o }, half: true });
+    for (const grip of [null, "middle", "to"] as const) {
+      store.setState({ hoveredPushGrip: grip });
+      expect(rightDragPush(st(), right, false)).toBeNull();
+    }
+    store.setState({ hoveredPush: 8, hoveredPushGrip: "from" });
+    expect(rightDragPush(st(), right, false)).toBeNull();
+    store.setState({ hoveredPush: 9, hoveredPushGrip: "from" });
+    expect(rightDragPush(st(), right, false)).toBeNull();
+  });
+
   it("none on an R or S, nor on an E or Z - no electrons' marks - even with the atom or the bond lit", () => {
     const { store, st, a, bond } = drawn();
     store.setState({ hovered: { atomId: a, bondId: null }, hoveredMark: { atom: a, kind: "stereo" } });
