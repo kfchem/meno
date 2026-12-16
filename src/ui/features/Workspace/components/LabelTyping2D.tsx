@@ -34,7 +34,7 @@ import { LabelWords } from "../utils/labelWords";
 import { pageAt } from "../utils/page";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { WholeTexts2D } from "./Labels2D";
-import { keyAfterKept, pageField } from "./pageField";
+import { keyAfterKept, pageField, typedIntoField } from "./pageField";
 import { leaveWatch, pastLabel } from "../utils/labelLeave";
 import { WRITE_MS, writtenLetters } from "../utils/writtenLetters";
 import PageHtml from "./PageHtml";
@@ -89,8 +89,7 @@ export default function LabelTyping2D() {
       if (edit.active) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // (typing into a box elsewhere - a setting beside the canvas - is not typing a label)
-      const t = e.target as HTMLElement | null;
-      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.dataset.textField != null)) return;
+      if (typedIntoField(e.target)) return;
       const s = store.getState();
       if (!s.sel.atoms.size && !s.sel.bonds.size && hoveredAtom == null) return;
       const ch = labelKey(e);

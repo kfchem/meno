@@ -19,6 +19,7 @@ import { newmansIn } from "../projections/newman";
 import { onMoveOrClick } from "../utils/pressKeys";
 import { bondTakesPress, flushesClick, releaseClicksBond, turnTakenBack, type TurnedBond } from "../utils/press";
 import { atomLitAt } from "../utils/labelHits";
+import { typedIntoField } from "./pageField";
 
 export default function BondsPick2D() {
   const { camera, gl } = useThree();
@@ -49,8 +50,7 @@ export default function BondsPick2D() {
       const id = s.hovered.bondId;
       const atom = s.hovered.atomId;
       if ((id == null && atom == null) || s.labelEdit.active) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || t.dataset.textField != null)) return;
+      if (typedIntoField(e.target)) return;
       e.preventDefault();
       if (id != null) {
         s.bondKey(id, key);
@@ -127,6 +127,10 @@ export default function BondsPick2D() {
   const CLICK_MS = 350;
   const SINGLE_DELAY_MS = 200;
   const TRIPLE_GRACE_MS = 180;
+  // (the last press's release, taken by the bond's own release below - a click, which may keep the press's hold on the view while it
+  //  waits - or not; and the press let go, its hold to be ended once the release has gone round the page: `letGoOfHold`)
+  const pressTaken = useRef<{ taken: boolean } | null>(null);
+  const holdLetGo = useRef<(() => void) | null>(null);
 
   // A click waiting to turn its bond, turned now: when its wait is over, or as the next press lands elsewhere, or a drag begins - no click
   // is lost (the maintainer, 2026-11-17). The turn is kept with when its click was let go, for a second click soon after to take back.
@@ -161,10 +165,41 @@ export default function BondsPick2D() {
     st.downPos = null;
     st.graceUntil = null;
   };
+  // The press's hold on the view, ended however it is let go (`pid` its pointer): where the bond's own release takes it as a click, the
+  // click keeps it while it waits, as ever; anywhere else - off the bond, its release never the bond's, whether led away less far than a
+  // drag begins or let go before the page saw it move, or the second press of a double-click led off - it ends with the release, once
+  // that has gone round the page (or as the next press comes, before it begins its own). A drag ends it as it ends, as before. Else
+  // every undo after was taken for a gesture under way, and the view could not be moved.
+  const letGoOfHold = (pid: number) => {
+    const press = { taken: false };
+    pressTaken.current = press;
+    const onRelease = (ev: PointerEvent) => {
+      if (ev.pointerId !== pid) return;
+      window.removeEventListener("pointerup", onRelease, true);
+      window.removeEventListener("pointercancel", onRelease, true);
+      const end = () => {
+        if (holdLetGo.current !== end) return;
+        holdLetGo.current = null;
+        if (press.taken) return;
+        const cs = clickState.current;
+        // (its arming used up: no release on the bond later taken for its click)
+        cs.armed = false;
+        cs.downBondId = null;
+        endPanHold(pid);
+      };
+      holdLetGo.current = end;
+      window.setTimeout(end, 0);
+    };
+    window.addEventListener("pointerup", onRelease, true);
+    window.addEventListener("pointercancel", onRelease, true);
+  };
+
   // (a press anywhere while a click waits: applied once the press is seen not to be on that bond - the bond's own handler, run in the
   //  same event, says so)
   useEffect(() => {
     const onDown = () => {
+      // (a press let go whose hold is still to end: ended now, before this press begins its own)
+      holdLetGo.current?.();
       const st = clickState.current;
       if (st.timer == null || st.count !== 1) return;
       // (the waiting click's hold let go now, before this press's own handlers begin theirs)
@@ -323,7 +358,10 @@ export default function BondsPick2D() {
         clickState.current.downBondId = b.id;
         const pid =
           (e as any).pointerId ?? (e as any).nativeEvent?.pointerId ?? null;
-        if (pid != null) beginPanHold(pid);
+        if (pid != null) {
+          beginPanHold(pid);
+          letGoOfHold(pid);
+        }
         // Held still, the press selects the whole structure, the selection
         // spreading out from the bond as it is held (HoldProgress2D); a drag
         // from there moves it. A click or a drag before then is the bond's:
@@ -434,6 +472,8 @@ export default function BondsPick2D() {
         const st = clickState.current;
         const ev = (e as any).nativeEvent ?? e;
         if (!releaseClicksBond(st, b.id, ev?.button ?? 0)) return;
+        // (the press's release the bond's own: its hold kept or ended here - `letGoOfHold`)
+        if (pressTaken.current) pressTaken.current.taken = true;
         // (the press's arming used up: the next click arms again with its own)
         st.armed = false;
         st.downBondId = null;
