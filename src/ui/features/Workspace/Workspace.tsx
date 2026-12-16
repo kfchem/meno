@@ -35,6 +35,7 @@ import {
   ExtendPreview2D,
   ClickBondPreview2D,
   HoldProgress2D,
+  HeldGroup2D,
   ChainGuide2D,
   MovePreview2D,
   Arrows2D,
@@ -3512,6 +3513,8 @@ function WorkspaceContent({
           <Selection2D make3d={make3d} asking={ask3d != null} />
           {/* a press held, for a long press: the selection spreading, or a ring */}
           <HoldProgress2D />
+          {/* a long press held on any other thing: what it takes, lit as it spreads */}
+          <HeldGroup2D />
           {/* the honeycomb a chain is traced on */}
           <ChainGuide2D />
           {/* A label's font is read before it is drawn: the rest of the

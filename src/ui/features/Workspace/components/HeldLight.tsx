@@ -37,9 +37,11 @@ void main() {
  * structure is: the selection's shade, over the box `b`, spreading out from
  * `at`, where it is held, as the press is held - reaching all of it just as
  * it is taken hold of - and going once it is let go. `b` and `at` are in
- * the frame of what it is drawn in, turned with it; `z`, how far over it.
+ * the frame of what it is drawn in, turned with it; `z`, how far over it;
+ * `reach`, how far from `at` the light goes as the hold is done, where it
+ * is one of many lit together.
  */
-export function HeldLight({ b, at, held, now, z = 0.45 }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number }) {
+export function HeldLight({ b, at, held, now, z = 0.45, reach }: { b: { x0: number; x1: number; y0: number; y1: number }; at: { x: number; y: number }; held: Held; now: number; z?: number; reach?: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -61,8 +63,8 @@ export function HeldLight({ b, at, held, now, z = 0.45 }: { b: { x0: number; x1:
     [],
   );
   useEffect(() => () => material.dispose(), [material]);
-  // (the farthest of it reached just as it is taken hold of)
-  const far = Math.max(...[b.x0, b.x1].flatMap((x) => [b.y0, b.y1].map((y) => Math.hypot(x - at.x, y - at.y))));
+  // (the farthest of it reached just as it is taken hold of - or of all a hold takes, `reach`, lit at once: HeldGroup2D)
+  const far = reach ?? Math.max(...[b.x0, b.x1].flatMap((x) => [b.y0, b.y1].map((y) => Math.hypot(x - at.x, y - at.y))));
   const u = held.done ? 1 : holdProgress(held.start, now, held.let);
   const soft = 0.12 * far;
   const fade = held.let == null ? 1 : Math.max(0, 1 - (now - held.let) / HELD_FADE_MS);
