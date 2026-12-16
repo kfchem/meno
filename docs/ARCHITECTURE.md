@@ -58,6 +58,12 @@ src/
   lib/jobs.ts             jobs: programs run for a workflow's steps, apart from Meno (src-tauri/src/jobs.rs)
   lib/log.ts              the page's errors and warnings into Meno's log (see *Meno's log*)
   lib/chem/elements.ts    the one element table: symbol, number, name, colour, van der Waals and covalent radii, each column's source cited
+  lib/ownMath.ts          Meno's own sin, cos, tan, atan, atan2, asin, acos, hypot, cbrt and pow, built only from + - * /, Math.sqrt and
+                          BigInt, so that they give the same bits in every JavaScript engine: the engines round their own Math.sin and
+                          the rest differently in the last bit, and the 2D layout, which weighs near-ties, drew differently on the Mac
+                          and on Windows by it. Everything the layout runs takes these, and no ** (ownMath.sq, ownMath.powInt); eslint
+                          (sameEverywhere) and src/lib/layout/sameEverywhere.test.ts hold it, `npm run layout-engines` measures it on a
+                          Mac (docs/LAYOUT-2D.md, *The same drawing in every engine*)
   lib/chem/reactionMap.ts a reaction's full atom map in 3D, hydrogens included (accelMapper.ts: ACCeL's mapper, ported; docs/ATOM-MAPPING.md)
   lib/chem/reference.ts   a reference: the one way to name a thing on a page - an atom, its written H's, a bond, a gap, a ring and
                           its faces, a group, a structure, any other thing, a region of a PDF's page - its text, and how it is kept
@@ -72,7 +78,7 @@ src/
                           tetrahedron's free corners; the layout imports them back), symmetry.ts (a structure's symmetry classes,
                           its orbits under the automorphisms found, and its canonical ranks and text: the one refinement and search,
                           which identity and the layout's own orders (lib/layout/canonical) take). Two rules, each kept by a test: it imports nothing of the layout's,
-                          the UI's or any other lib/chem file but the element table (boundary.test.ts), and a concept it is to define
+                          the UI's or any other lib/chem file but the element table, and of the rest of lib nothing but lib/ownMath, arithmetic as pure as it is (boundary.test.ts), and a concept it is to define
                           has no new copy outside it (oneDefinition.test.ts: the copies still standing are listed, each with the part
                           that moves it, and the list only shrinks). The layout and the rest of lib/chem import from it, never the reverse.
   lib/scene/              gltf.ts: a scene written as glTF 2.0, for a renderer; shapes.ts: the ball and stick it is made of (docs/RENDER.md)

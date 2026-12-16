@@ -2324,6 +2324,58 @@ placement, the same structure from 3D and from a conversation, and a ring
 by its size. It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
 
+## The same drawing in every engine
+
+The Mac app's web view runs one JavaScript engine; the Windows app's web
+view, the tests and CI run another. The language leaves each engine to
+round `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot`, `x ** 3` and the
+rest of its elementary functions as it will, and the two round them
+differently in the last bit. The layout weighs near-ties everywhere - an
+angle against another, a score against the best so far - so a last bit can
+turn a choice, and the drawing with it: before, 42 of the benchmark's 183
+drawings came out differently in the two engines (by more than a millionth
+of a bond; 169 in the last bit), by up to 23 bond lengths (actinomycin D),
+caffeine by 4.
+
+So everything the layout runs takes Meno's own elementary functions
+(`src/lib/ownMath.ts`): sin, cos, tan, atan, atan2, asin, acos, hypot, cbrt
+and pow, built only from what every engine does exactly alike - `+ - * /`
+and `Math.sqrt`, each rounded to nearest, comparisons, and BigInt - so each
+gives the same bits in any engine. Each is the true value rounded to
+nearest but in the rarest near-ties: at most 0.5000 of an ulp off over
+thousands of samples a function, where the tests' engine's own atan2 is up
+to 1.2 ulps off and its hypot up to 1.8 (measured). `x ** 2` is written `ownMath.sq(x)`, a whole power
+`ownMath.powInt(x, n)`, each a plain product in a fixed order.
+
+- **How.** An angle is reduced by pi/2 in four pieces whose products are
+  exact, or, past a million, exactly in BigInt; then taken to the nearest
+  point of a small table (sin and cos at j/32, atan at j/16), and the rest
+  summed by a short series, all carried in two doubles - a value and what
+  it leaves out - and rounded once at the end. hypot squares exactly in two
+  doubles and corrects the square root by one Newton step; pow is worked
+  out in BigInt.
+- **What it costs.** Each takes about twice as long as the engine's own
+  (sin 25 ns against 14, atan2 26 against 15; hypot, 8 against 10, less),
+  measured: the whole benchmark lays out about a tenth slower (67.8 s
+  against 61.3 s; the median molecule 8% slower), on the worker, never on
+  the page's thread. A molecule whose near-ties now fall another way can
+  search more or less than before: Krische's catalyst about twice as long,
+  microcystin-LR about half; over the benchmark the search measures 1.6%
+  more drawings.
+- **How it is held.** eslint refuses `Math.sin` and the rest, and `**`, in
+  the files the layout runs (`eslint.config.js`, *sameEverywhere*);
+  `src/lib/layout/sameEverywhere.test.ts` follows every import from the
+  layout's doors and fails on one in any file they reach, so that a file
+  newly reached is held too; `src/lib/ownMath.test.ts` holds known answers
+  bit for bit, every answer against the true value worked out in BigInt,
+  and the tables worked out again. On a Mac, `npm run layout-engines`
+  draws the whole benchmark in both engines and compares every number bit
+  for bit: 183 of 183 the same.
+- **What it leaves.** The rest of the app - the 3D, how a bond's lines and a
+  label's letters are drawn round the places the layout gives - still takes
+  the engine's own functions: what differs there is in the last bit of a
+  line's end, below anything seen, and is never weighed against anything.
+
 ## How the engine goes about it
 
 1. Find the rings (smallest set of smallest rings) and the ring systems -
