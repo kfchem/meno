@@ -99,9 +99,12 @@ specification writes it, except at these places, each by one rule:
    specification has it.
 9. `te` is read as an aromatic symbol in brackets. The specification's list
    ends at `se` and `as`.
-10. A `/` or `\` written at both ends of one ring bond is refused: read from
-    each atom, it points the bond two ways. The specification allows the
-    same symbol at both ends.
+10. A `/` or `\` at both ends of one ring bond is read by what it says at
+    each end: a `/` at one and a `\` at the other say one direction, as the
+    specification's own cyclooctatetraene, `C/1=C/C=C\C=C/C=C\1`, writes
+    them, and are read; the same symbol at both ends points the bond two
+    ways and is refused. The specification's *Rings* asks for the same
+    symbol at both ends.
 11. A `/` or `\` at one end of a double bond only is read as stating no
     configuration. The specification counts it invalid unless the reader is
     asked to relax its rules.
@@ -114,8 +117,22 @@ specification writes it, except at these places, each by one rule:
     none, as an amine's N does, and where readers read the same text
     differently: the lone pair written first, or a ring closed at the
     centre itself with no double bond.
-14. A mark that cannot state a configuration - a centre with two H, an
-    allene with two H on one end - is refused. The specification allows it.
+14. A mark that cannot state a configuration - a tetrahedral mark on a
+    centre of three neighbours with its own H among them, `[C@H](C)C`, a
+    centre with two H, an allene with two H on one end - is refused. The
+    specification allows it.
+15. An H written inside the bracket of an `@SP`, `@TB` or `@OH` centre,
+    `[Pt@SP1H]`, is refused, asking for it as an atom, `[H]`, so that its
+    place among the neighbours is written. The specification counts a
+    bracket's H as the first neighbour at any centre.
+16. `@TH1` and `@TH2` on an allene's middle atom, and `@AL1` and `@AL2` on
+    any other atom, are refused: each class is read only where it is one.
+    The specification does not say.
+17. An empty SMILES is refused: there is nothing to draw. The
+    specification's grammar allows one.
+18. All 118 elements are read in brackets, `[Nh]`, `[Mc]`, `[Ts]` and
+    `[Og]` among them, which the specification's list of symbols does not
+    have.
 
 Everything else follows the specification.
 
