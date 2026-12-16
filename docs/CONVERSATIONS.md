@@ -73,7 +73,10 @@ The same holds for the exchange as it is saved and opened again.
   opened goes (`utils/freePlace`) - so that it sees nothing the person did
   not put in it. Where it is not seen whole, the view eases to it
   (`utils/viewShow`). What is selected is not taken in: things go in by
-  being moved inside. One undo takes it away.
+  being moved inside. One undo takes it away. It is not read in the
+  column: the column shows a conversation only when it is opened there -
+  a double-click on its tab or its card, or *Read* on its menu - as a PDF
+  is.
 - **The frame is its scope.** What lies inside the frame is what the
   conversation may see and change. The rule is the one sets use: a thing
   lies inside where its middle does (`lyingIn`), extended to the kinds a
@@ -108,7 +111,9 @@ The same holds for the exchange as it is saved and opened again.
   test model, run here, or *Sends nothing* without one; its icon a cloud with an arrow
   out of it, or a computer.
 - **Selected by its card, as the page's other things are**: a click on
-  its card selects it alone; Ctrl
+  its card or its tab selects it alone, one of more selected too, and a
+  click on it again does no more; a double-click on either reads it in
+  the column; Ctrl
   (⌘ on a Mac) and a click on its card or its tab adds it to the
   selection or takes it out; a box or a lasso round its card's middle,
   and Select All, take it; Esc or a click on empty space lets it go.
@@ -119,11 +124,12 @@ The same holds for the exchange as it is saved and opened again.
   the arrows among them. A conversation of the whole page has no card,
   and is never selected.
 - **Its tab or its line, right-clicked, gives its own menu**, its first
-  line *This conversation*: *Read*, which reads it in the column as a click
-  on its tab does, and *Delete conversation*, which takes it away with what
-  was said, as Delete with the pointer on its tab does - greyed while it
-  talks. Inside the frame is the page, and a right-click there gives the
-  page's menu (`PartMenu` kind `conversation`; docs/EDITOR-2D.md).
+  line *This conversation*: *Read*, which reads it in the column as a
+  double-click on its tab or its card does, and *Delete conversation*,
+  which takes it away with what was said, as Delete with the pointer on
+  its tab does - greyed while it talks. Inside the frame is the page, and
+  a right-click there gives the page's menu (`PartMenu` kind
+  `conversation`; docs/EDITOR-2D.md).
 - **Each conversation is apart.** Two frames never share what was said or
   sent.
 - **A conversation of the whole page** is a flag on its card, not a frame
@@ -472,15 +478,21 @@ A conversation is selected by its card (`conversation/selected`,
 `conversation/cardPress`; the store's `selConversations`), as a step is by
 its card:
 
-- a click on the card selects it alone - on one already selected with
-  more, the selection stays as it is; Ctrl (⌘) and a click on the card or
-  on its tab adds it or takes it out; a box or a lasso takes it where its
-  card's middle lies inside (`conversationsIn`); Select All takes every
-  one with a card. A conversation of the whole page has no card and is
-  never selected, and one taken away lets go of its selection.
+- a click on the card or on its tab selects it alone - on one selected
+  with more too, what else was selected let go, as a file browser does
+  (docs/EDITOR-2D.md, *Selecting*), and on one selected alone it does no
+  more, a conversation having nothing a click again changes; a
+  double-click on either - two clicks on it within `DOUBLE_CLICK_MS`, the
+  first selecting it - reads it in the column (`clickConversation`), which
+  shows a conversation only when it is opened there; Ctrl (⌘) and a click
+  on the card or on its tab adds it or takes it out; a box or a lasso
+  takes it where its card's middle lies inside (`conversationsIn`);
+  Select All takes every one with a card. A conversation of the whole
+  page has no card and is never selected - a double-click on its tab
+  still reads it - and one taken away lets go of its selection.
 - a drag from the card moves the selection, it selected alone first where
   it was not; a press on its tab, it selected, drags the selection too -
-  a click still reads it in the column - and, not selected, drags its
+  a click there is as on the card - and, not selected, drags its
   frame alone as before, lined up as it goes by its frame with what is
   near, what lies inside it too (docs/PRESENTING.md, *Guides*). Dragged
   with the selection, its frame is part of the selection's box, which

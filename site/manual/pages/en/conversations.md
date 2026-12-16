@@ -5,7 +5,7 @@ How to ask a language model about what you put in a frame on the page: it reads 
 ## Putting one down {#putting-down}
 
 1. Double-click empty space, and choose *Conversation* in the row of icons ([Starting on empty space](drawing#quick-add)).
-2. An empty frame is put down in free room near where you double-clicked, with a card against its right edge: the card is where you ask, and where what was said is shown. The conversation opens in the column on the right as well.
+2. An empty frame is put down in free room near where you double-clicked, with a card against its right edge: the card is where you ask, and where what was said is shown. The column on the right stays as it was: a conversation is read there only when you open it there.
 
 Nothing on the page is in it yet, even what you had selected. One undo takes it away; moving it, sizing it and each switch turned are steps to undo of their own, taken back first.
 
@@ -15,7 +15,7 @@ The frame is what the conversation sees. Drag a structure, a molecule in 3D, a t
 
 - Drag the frame's tab to move the frame. What lay inside stays where it is, so what the conversation sees changes with it. As it moves, the frame lines up with the edges and middles of what is near it, as anything moved does; hold ⌘ (Alt on Windows) to move it without the guide lines. Anything else you move lines up with the frame too, unless it lay inside the frame when you started to move it.
 - Drag an edge or a corner to size the frame.
-- Click the tab to read the conversation in the column on the right.
+- Double-click the tab or the card to read the conversation in the column on the right. A click on the tab chooses the conversation, as a click on the card does; a click on it again does nothing more.
 - Click the card to choose the conversation, as you choose anything else on the page; ⌘-click (Ctrl-click on Windows) the card or the tab to add it to what is chosen or take it out. Chosen, it moves with the rest of what is chosen - dragged, or with the arrow keys - just as dragging its tab moves it; dragged, all that is chosen lines up with what is near as one. Delete deletes it with the rest, unless it is talking. What you type in the card keeps its keys.
 
 In the column, three switches say what it may do: *May read what lies inside its frame*, on for a new one; *May propose changes there*, off until you turn it on; and *Sees the whole page*, off unless you turn it on. Turned on, the conversation sees everything on the page: the frame and its card go, and only the tab stays, saying *Sees the whole page*.
@@ -65,7 +65,7 @@ Where that plugin's service needs a key, type it under *Its key*, in that part o
 What was said and sent is saved with the workspace, in its file.
 
 - *Clear what was said and sent*, in the fold at the foot of the column, empties both. Undo does not bring them back.
-- To delete a conversation, point at its frame's tab and press Delete, or right-click the tab or the frame's line and choose *Delete conversation*. What was said with it goes too. A conversation that is talking is not deleted: the menu's *Delete conversation* is greyed while it talks. The same menu has *Read*, which reads it in the column; a right-click inside the frame gives the page's menu.
+- To delete a conversation, point at its frame's tab and press Delete, or right-click the tab or the frame's line and choose *Delete conversation*. What was said with it goes too. A conversation that is talking is not deleted: the menu's *Delete conversation* is greyed while it talks. The same menu has *Read*, which reads it in the column, as a double-click on the tab or the card does; a right-click inside the frame gives the page's menu.
 
 ## What it never does {#never}
 
