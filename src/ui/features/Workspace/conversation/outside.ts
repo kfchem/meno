@@ -458,6 +458,7 @@ async function served(ws: Ws, live: Live, n: number, tool: string, args: Record<
       selected: () => selectedOf(st()),
       signal: live.end.signal,
       boxes: () => pageBoxes(st(), styleOf(st().docStyle)),
+      view: () => st(),
     };
     const tryOn = trials.get(ws.doc);
     // (no trial known for this page: nothing is changed in a frame untried - a change is refused, as nothing could be tried)
@@ -501,10 +502,10 @@ function talk(ws: Ws, id: number, patch: Partial<EditorState["talking"][number]>
 }
 
 /** What a set's changes so far show: lit, deleted and drawn faint, and counted in words - as a turn's do. */
-const shownOf = (soFar: Pick<Turn, "lit" | "pages">) => ({
+const shownOf = (soFar: Pick<Turn, "lit" | "pages" | "shown">) => ({
   lit: soFar.lit,
   gone: soFar.pages && goneOf(soFar.pages.was, soFar.pages.now),
-  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now),
+  changes: soFar.pages && changesCounted(soFar.pages.was, soFar.pages.now, soFar.shown),
 });
 
 /**

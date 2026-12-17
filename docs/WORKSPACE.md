@@ -417,7 +417,10 @@ Taken while stage 1 was built, on 2026-10-03:
     conformer set.
   - Its atoms go over to another frame rather than jump.
 - **What is the view's.** How a molecule is turned and which frame it
-  shows are not undone, save a turn by the selection's handle. They are kept by a copy and by the workspace file,
+  shows are not undone, save a turn by the selection's handle - and a
+  turn or a frame a conversation sets, which waits in its change set for
+  *Keep* or *Discard* as all it changes does (docs/CONVERSATIONS.md, *A
+  molecule in 3D*). They are kept by a copy and by the workspace file,
   so that what is pasted or opened looks as it did.
 - **Saving.**
   - `.meno` is a zip (since 2026-10-06, #158: docs/FILE-IO.md, *The

@@ -9,6 +9,7 @@ import {
 import type { Conversation } from "../conversation/types";
 import { selectable } from "../conversation/selected";
 import type { Trial } from "../conversation/turn";
+import type { View3D } from "../conversation/tools";
 import { tried } from "../../../tried";
 import type { DocumentStore } from "../../../../lib/doc";
 import { createWorkspaceDocument, opensReadingFilled, type WorkspaceDocument } from "../document";
@@ -341,14 +342,16 @@ export function connectStoreToDocument(
 
 /**
  * A copy of `doc`'s page that a conversation's change is tried on before it is made (conversation/turn `Trial`): the document forked -
- * made as it was, its present state, none of its history - and a store of its own over it, whose calls are the page's own calls.
+ * made as it was, its present state, none of its history - and a store of its own over it, whose calls are the page's own calls, its molecules in 3D shown as `view` shows them.
  * Nothing done to it reaches `doc`, its history or its store; what the calls would say - a notice - goes unshown, and what only the model
  * would read of it is not worked out, while it is tried (../../../tried); its store's only tie to the copy is let go of once tried. The calls set no timer and add no listener.
  */
-function trialOf(doc: DocumentStore<WorkspaceDocument>): Trial {
+function trialOf(doc: DocumentStore<WorkspaceDocument>, view: View3D): Trial {
   const copy = doc.fork();
   const store = createEditorStore(copy);
   const done = connectStoreToDocument(store, copy);
+  // (its molecules in 3D shown as the page shows them - turned, at the frame shown - for what is worked out from them: a value set in the frame shown)
+  store.setState({ turns3d: view.turns3d, frames3d: view.frames3d });
   return { page: copy.getState, calls: store.getState(), run: tried, done };
 }
 

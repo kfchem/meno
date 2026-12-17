@@ -1615,6 +1615,14 @@ export type EditorState = {
   /** A molecule in 3D turned back to face as its file has it. */
   resetTurn3d: (id: number) => void;
   setFrame3d: (id: number, frame: number) => void;
+  /**
+   * The frames shown by molecules in 3D, as they now are, kept as a step of
+   * the document's: what is in the page stays as it was, and an undo or a
+   * redo across the step puts the frames back too (frameJournal) - as
+   * `keepTurns3d` keeps turns. A conversation's frame shown, kept with its
+   * change set (conversation/view3d).
+   */
+  keepFrames3d: (framesBefore: Record<number, number | undefined>, framesAfter: Record<number, number>) => void;
   /** Molecules in 3D selected, alone or (`add`) with what is selected already. */
   selectMolecules3d: (ids: Iterable<number>, add?: boolean) => void;
   /** A molecule in 3D taken into the selection, or out of it. */
@@ -1679,6 +1687,13 @@ export type EditorState = {
   switchLook3d: (id: number) => void;
   /** A measurement of the atoms and bonds selected in 3D, which are then let go. */
   measureChosen3d: () => void;
+  /**
+   * A measurement of a molecule in 3D's atoms, by index, in the order given,
+   * as one undo step: a new one - or, `ordered`, one of the same atoms
+   * either way along put in this order (*Set distance…*'s). The
+   * measurement's id; null where there is none, or none new is made.
+   */
+  measure3d: (id: number, atoms: readonly number[], ordered?: boolean) => number | null;
   removeMeasure3d: (id: number, measure: number) => void;
   /** The relations on the page: its electron-pushing arrows and its arrows between atoms (lib/chem/relation). */
   relations: readonly Relation[];
