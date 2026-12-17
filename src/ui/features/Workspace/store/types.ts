@@ -1249,6 +1249,11 @@ export type Drawn = Model & {
   leftOut?: LeftOut;
   /** Of what is exported, the structures each set selected holds off the page, by the set's id (`WorkflowSet.drawnCollection`): written with it, after those it shows - holding is for the page only. */
   held?: Record<number, DrawnModel[]>;
+  /**
+   * Of what is exported or copied from the page, each arrow's map's Before numbers as a file of its one step writes them, by the arrow's id
+   * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
+   */
+  mapNumbers?: Record<number, number[]>;
 };
 
 export type EditorState = {

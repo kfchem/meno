@@ -275,9 +275,9 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
-import { conformerPairs, conformersSaid } from "./chem/structureMaps";
+import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
@@ -3328,20 +3328,26 @@ function WorkspaceContent({
               ...((() => {
                 const sides = reactionOf(st.model, a, st.pluses);
                 if (!mapOffered(a, sides)) return {};
+                // (its map in its scheme - the maps that hold the same drawn atoms, numbered along them all: chem/schemeNumbers)
+                const scheme = a.atomMap ? schemeOfMap(pageSchemes(st), { arrow: a.id }) : null;
+                const numbering = scheme ? numberingWords(scheme.own) : null;
+                const sideWords = ["the reactants", "the products"] as const;
                 return {
                   atomMap: {
                     standing: mapStanding(a, st.model),
                     onRemove: () => store.getState().setAtomMap(a.id, null),
-                    shown: !!a.atomMap?.shown,
+                    shown: scheme ? scheme.shown : !!a.atomMap?.shown,
                     maps: a.atomMap?.maps.length ?? 0,
                     chosen: a.atomMap?.chosen ?? 0,
                     onMake: () => void atomMaps.makeAtomMap(a.id),
                     onShow: (shown: boolean) => store.getState().showAtomMap(a.id, shown),
                     onOther: () => store.getState().otherAtomMap(a.id),
                     onRenumber: () => store.getState().renumberAtomMap(a.id),
-                    ...(a.atomMap && numberingSaid(a.atomMap) ? { numbering: numberingSaid(a.atomMap)! } : {}),
+                    ...(numbering ? { numbering } : {}),
                     onExport: () => void files.exportReaction3d({ arrow: a.id }),
-                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, ["the reactants", "the products"]) ?? undefined } : {}),
+                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined } : {}),
+                    ...(scheme && closingSaid(scheme.closing) ? { closing: closingSaid(scheme.closing)! } : {}),
+                    ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                   },
                 };
               })()),
@@ -3377,8 +3383,14 @@ function WorkspaceContent({
             const first = maps[0];
             // (a map between structures has no arrow: never refused)
             const standing = first ? (mapStanding({ atomMap: first.map }, st.model) as Exclude<ReturnType<typeof mapStanding>, "refused">) : "none";
-            if (!makes && (!first || standing === "none")) return undefined;
+            // (its scheme - the maps that hold the same drawn atoms, an arrow's or between structures: chem/schemeNumbers - shown or
+            //  hidden as one from any of its structures; that of an arrow's map only, where no map between structures holds it)
+            const schemes = pageSchemes(st);
+            const inScheme = schemes.maps.findIndex((m, k) => schemes.of[k] && [...mapAtoms(m.map)].some((id) => before.has(id)));
+            const scheme = first ? schemeOfMap(schemes, { structureMap: first.id }) : inScheme >= 0 ? schemes.of[inScheme] : null;
+            if (!makes && (!first || standing === "none") && !scheme) return undefined;
             const ids = maps.map((m) => m.id);
+            const sideWords = ["Before", "After"] as const;
             // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
             //  together onto the products together - chem/atomMap `reactionSelected`)
             const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked) : null;
@@ -3394,19 +3406,32 @@ function WorkspaceContent({
                             ),
                   }
                 : {}),
+              ...(!first && scheme
+                ? (() => {
+                    const key = schemes.maps[inScheme].key;
+                    return {
+                      scheme: {
+                        shown: scheme.shown,
+                        onShow: (shown: boolean) => ("arrow" in key ? store.getState().showAtomMap(key.arrow, shown) : store.getState().showStructureMaps([key.structureMap], shown)),
+                      },
+                    };
+                  })()
+                : {}),
               ...(first && standing !== "none"
                 ? {
                     held: {
                       standing,
-                      shown: maps.some((m) => m.map.shown),
+                      shown: scheme ? scheme.shown : maps.some((m) => m.map.shown),
                       maps: first.map.maps.length,
                       chosen: first.map.chosen,
                       onShow: (shown: boolean) => store.getState().showStructureMaps(ids, shown),
                       onOther: () => store.getState().otherStructureMaps(ids),
                       onRenumber: () => store.getState().renumberStructureMaps(ids),
-                      ...(numberingSaid(first.map) ? { numbering: numberingSaid(first.map)! } : {}),
+                      ...(scheme && numberingWords(scheme.own) ? { numbering: numberingWords(scheme.own)! } : {}),
                       onExport: () => void files.exportReaction3d({ structureMap: first.id }),
-                      unpaired: unpairedSaid(first.map, ["Before", "After"]) ?? undefined,
+                      unpaired: unpairedSaid(first.map, sideWords) ?? undefined,
+                      ...(scheme && closingSaid(scheme.closing) ? { closing: closingSaid(scheme.closing)! } : {}),
+                      ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                       conformers: conformersSaid(first.map, st.molecules3d, st.model),
                       ...(first.map.pairs ? { paired: first.map.pairs.before.length * first.map.pairs.after.length } : {}),
                       pair: (() => {

@@ -3,11 +3,12 @@ import type { Molecule, ParsedAtom, ParsedBond } from "../../../../lib/chem/mole
 import { writeMolfile3d } from "../../../../lib/chem/molWriter";
 import { bondChanges, type ReactionMap } from "../../../../lib/chem/reactionMap";
 import { arrowEnds, reactionMeant, reactionRoles } from "../../../../lib/chem/reactionScheme";
-import type { Arrow, ArrowAtomMap, Model, Plus, EditorState } from "../store/types";
+import type { Arrow, ArrowAtomMap, Model, Molecule3D, Plus, EditorState } from "../store/types";
 import { signatureOf } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
 import { locants } from "../../../../lib/chem/perception/locants";
+import { aloneNumbers, schemeNumbers } from "./schemeNumbers";
 
 /**
  * A drawn reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
@@ -108,6 +109,21 @@ export function noMapSaid(arrow: Partial<Pick<Arrow, "kind" | "heads">>): string
 export type Side3D = { molecule: Molecule; drawnFrom: (number | null)[] };
 
 /**
+ * A molecule in 3D on the page as a side is mapped from it: as it stands in the frame shown, its atoms without the numbers maps put on
+ * them - the mapper is asked the same whatever other maps hold it (docs/ATOM-MAPPING.md, *Along a scheme*: each step mapped for itself).
+ */
+export function sideOfMolecule(made: Pick<Molecule3D, "atoms" | "bonds" | "frames" | "drawnFrom">, frame: number): Side3D {
+  const xyz = frame > 0 && made.frames?.[frame - 1] ? made.frames[frame - 1] : null;
+  return {
+    molecule: {
+      atoms: made.atoms.map(({ map: _map, ...a }, i) => (xyz ? { ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] } : a)),
+      bonds: made.bonds,
+    },
+    drawnFrom: made.drawnFrom!,
+  };
+}
+
+/**
  * What an arrow keeps of a mapped reaction: each side in 3D as one
  * structure, its atoms' drawn atoms, and the complete maps, best first - or,
  * where none is complete, the partial ones (`complete` false: each product
@@ -204,6 +220,14 @@ function pairedOf(map: ArrowAtomMap, mapping: readonly number[]): Set<number> {
   return new Set(map.complete ? map.reactant.atoms.map((_, i) => i) : mapping.filter((r, j) => pairs(map, r, j)));
 }
 
+/** Atoms by their elements, each counted, in Hill's order ("C, 2 H, O"): with carbon, C, H, then the rest alphabetically; without, all alphabetically. */
+function elementsSaid(els: readonly string[]): string {
+  const n = new Map<string, number>();
+  for (const el of els) n.set(el, (n.get(el) ?? 0) + 1);
+  const rank = (el: string) => (n.has("C") ? (el === "C" ? "0" : el === "H" ? "1" : `2${el}`) : el);
+  return [...n].sort(([p], [q]) => (rank(p) < rank(q) ? -1 : 1)).map(([el, k]) => (k > 1 ? `${k} ${el}` : el)).join(", ");
+}
+
 /**
  * The atoms a partial map does not pair, by element and side - each heavy
  * atom by its element, each counted, in Hill's order ("C, 2 H, O") - in words, of
@@ -214,47 +238,40 @@ export function unpairedSaid(map: ArrowAtomMap, sides: readonly [string, string]
   const mapping = map.maps[map.chosen] ?? map.maps[0];
   if (map.complete || !mapping) return null;
   const paired = pairedOf(map, mapping);
-  const words = (els: string[]) => {
-    const n = new Map<string, number>();
-    for (const el of els) n.set(el, (n.get(el) ?? 0) + 1);
-    // (in Hill's order: with carbon, C, H, then the rest alphabetically; without, all alphabetically)
-    const rank = (el: string) => (n.has("C") ? (el === "C" ? "0" : el === "H" ? "1" : `2${el}`) : el);
-    return [...n].sort(([p], [q]) => (rank(p) < rank(q) ? -1 : 1)).map(([el, k]) => (k > 1 ? `${k} ${el}` : el)).join(", ");
-  };
   const before = map.reactant.atoms.flatMap((a, i) => (paired.has(i) ? [] : [a.el]));
   const after = map.product.atoms.flatMap((a, j) => (pairs(map, mapping[j], j) ? [] : [a.el]));
-  const said = [before.length ? `${words(before)} of ${sides[0]}` : null, after.length ? `${words(after)} of ${sides[1]}` : null].filter(Boolean);
+  const said = [before.length ? `${elementsSaid(before)} of ${sides[0]}` : null, after.length ? `${elementsSaid(after)} of ${sides[1]}` : null].filter(Boolean);
   return said.length ? `Not mapped: ${said.join("; ")}` : null;
 }
 
 /**
- * What a ready map shows on the drawing: each heavy atom's number - the
- * reactants' numbered one after another as they stand in 3D, a product's
- * atom given its reactant atom's - and each bond's reacting centre, CTfile
- * Formats' code: 4 for one made or broken, 8 for one whose order changes.
+ * What a ready map shows on the drawing: each heavy atom's number - its
+ * scheme's (chem/schemeNumbers), `numbers`; as a scheme of its own where none
+ * is given - and each bond's reacting centre, CTfile Formats' code: 4 for one
+ * made or broken, 8 for one whose order changes.
  */
 export function mapMarks(
   map: ArrowAtomMap,
   model: Pick<Model, "bonds">,
+  numbers: { before: readonly number[]; after: readonly number[] } = aloneNumbers(map),
 ): { numbers: Map<number, number>; centres: Map<number, number> } {
-  const numbers = new Map<number, number>();
+  const out = new Map<number, number>();
   const mapping = map.maps[map.chosen] ?? map.maps[0];
   const centres = new Map<number, number>();
-  if (!mapping) return { numbers, centres };
+  if (!mapping) return { numbers: out, centres };
   // (a partial map: only the atoms it pairs numbered, and no bond's change told - which bonds change is the whole map's to say)
   const paired = pairedOf(map, mapping);
-  const number = beforeNumbers(map);
   map.reactant.atoms.forEach((a, i) => {
     const id = map.reactant.drawnFrom[i];
-    if (a.el === "H" || id == null || !paired.has(i) || !number[i]) return;
-    numbers.set(id, number[i]);
+    if (a.el === "H" || id == null || !paired.has(i) || !numbers.before[i]) return;
+    out.set(id, numbers.before[i]);
   });
   mapping.forEach((r, j) => {
     const id = map.product.drawnFrom[j];
-    if (id == null || !pairs(map, r, j) || map.product.atoms[j].el === "H" || !number[r]) return;
-    numbers.set(id, number[r]);
+    if (id == null || !pairs(map, r, j) || map.product.atoms[j].el === "H" || !numbers.after[j]) return;
+    out.set(id, numbers.after[j]);
   });
-  if (!map.complete) return { numbers, centres };
+  if (!map.complete) return { numbers: out, centres };
   // the bonds' changes, in the reactants' numbering, back to the drawn bonds
   const changes = bondChanges(map.reactant as Molecule, map.product as Molecule, mapping);
   const productOf = new Array<number>(map.reactant.atoms.length).fill(-1);
@@ -274,35 +291,19 @@ export function mapMarks(
   for (const c of changes.orderChanged) {
     for (const b of [onReactant(c.a1, c.a2), onProduct(c.a1, c.a2)]) if (b) centres.set(b.id, 8);
   }
-  return { numbers, centres };
+  return { numbers: out, centres };
 }
 
 /**
- * Each of Before's atoms' numbers, by its atom, 0 for none: those renumbered
- * (`numbers`), on a complete map; else its drawn heavy atoms one after
- * another as it holds them - the numbers the drawing shows - then the rest,
- * its hydrogens, after them in the same order. Of a partial map, only those
- * it pairs, each with the number it has in the whole: an atom's number is
- * Before's own, the same in every map made of it, and never another atom's.
+ * Each of Before's atoms' numbers, by its atom, 0 for none, as a map alone
+ * numbers them (chem/schemeNumbers): those renumbered (`numbers`), on a
+ * complete map; else its drawn heavy atoms one after another as it holds
+ * them - the numbers the drawing shows - then the rest, its hydrogens, after
+ * them in the same order. Of a partial map, only those it pairs, each with the
+ * number it has in the whole.
  */
 export function beforeNumbers(map: ArrowAtomMap): number[] {
-  const n = map.reactant.atoms.length;
-  if (map.complete && map.numbers?.length === n) return [...map.numbers];
-  const out = new Array<number>(n).fill(0);
-  const mapping = map.maps[map.chosen] ?? map.maps[0];
-  if (!mapping) return out;
-  const paired = pairedOf(map, mapping);
-  const drawnHeavy = (i: number) => map.reactant.atoms[i].el !== "H" && map.reactant.drawnFrom[i] != null;
-  // (every atom counted, paired or not: a partial map's numbers have gaps where its unpaired atoms stand, so that the maps of one
-  //  Before onto several Afters number it alike, as the drawing shows them together)
-  let next = 1;
-  const count = (i: number) => {
-    const k = next++;
-    if (paired.has(i)) out[i] = k;
-  };
-  for (let i = 0; i < n; i++) if (drawnHeavy(i)) count(i);
-  for (let i = 0; i < n; i++) if (!drawnHeavy(i)) count(i);
-  return out;
+  return aloneNumbers(map).before;
 }
 
 /**
@@ -430,17 +431,41 @@ export function renumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, n
  * What a renumbered map says of its numbering, under *Renumber atoms*: "IUPAC numbering" where a rule decided every number;
  * "IUPAC numbering, except 7, 8 and 12 (Meno's own order)" where it did not - the atoms by the numbers they show - or "except 14
  * atoms" where more than six. None where the map was not renumbered so (Before's numbers are then the drawing's order, or a version's
- * before this, which said nothing of IUPAC's).
+ * before this, which said nothing of IUPAC's). A map alone; one in a scheme says its scheme's (`numberingWords`).
  */
 export function numberingSaid(map: ArrowAtomMap): string | null {
-  const n = map.reactant.atoms.length;
-  if (!map.complete || map.numbers?.length !== n || !map.own) return null;
-  const own = map.own.filter((i) => Number.isInteger(i) && i >= 0 && i < n);
+  return numberingWords(schemeNumbers([{ map, at: { x: 0, y: 0 } }]).schemes[0].own);
+}
+
+/** What a scheme says of its numbering, from the numbers whose order is Meno's own (chem/schemeNumbers): as `numberingSaid`; none where it was not renumbered. */
+export function numberingWords(own: readonly number[] | null): string | null {
+  if (!own) return null;
   if (!own.length) return "IUPAC numbering";
   if (own.length > 6) return `IUPAC numbering, except ${own.length} atoms (Meno's own order)`;
-  const shown = own.map((i) => map.numbers![i]).sort((p, q) => p - q);
-  const listed = shown.length === 1 ? `${shown[0]}` : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
-  return `IUPAC numbering, except ${listed} (Meno's own order)`;
+  return `IUPAC numbering, except ${listed(own)} (Meno's own order)`;
+}
+
+/** Numbers in words: "4", "4 and 6", "4, 5 and 6". */
+const listed = (ns: readonly number[]) => (ns.length === 1 ? `${ns[0]}` : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
+
+/**
+ * What a map that brings a scheme back to a structure numbered already says, where its pairs set atoms of it against other numbers
+ * (chem/schemeNumbers `closing`): "Back at the start: 4 and 6 have changed places", or past six atoms "Back at the start: 14 atoms under
+ * other numbers". None where every atom comes back under its own number. Nothing is drawn for it.
+ */
+export function closingSaid(closing: readonly number[]): string | null {
+  if (!closing.length) return null;
+  if (closing.length > 6) return `Back at the start: ${closing.length} atoms under other numbers`;
+  return `Back at the start: ${listed(closing)} ${closing.length === 1 ? "has" : "have"} changed places`;
+}
+
+/**
+ * The atoms a map pairs that have no number - hydrogens of a structure not tied to its copy in another map of the scheme
+ * (chem/schemeNumbers `notNumbered`) - in words, as `unpairedSaid` names atoms: "Not numbered: 3 H of the products". None where every one has.
+ */
+export function notNumberedSaid(notNumbered: { before: readonly string[]; after: readonly string[] }, sides: readonly [string, string]): string | null {
+  const said = [notNumbered.before.length ? `${elementsSaid(notNumbered.before)} of ${sides[0]}` : null, notNumbered.after.length ? `${elementsSaid(notNumbered.after)} of ${sides[1]}` : null].filter(Boolean);
+  return said.length ? `Not numbered: ${said.join("; ")}` : null;
 }
 
 /** Before's numbers from its heavy atoms in `order`: each heavy atom its place there, then each H after them, by the number of the atom it is on. */
@@ -464,6 +489,17 @@ function numbersOf(map: ArrowAtomMap, order: readonly number[]): number[] {
   return number;
 }
 
+/**
+ * Each atom's line in a file of one step, from 0: in the order of its number, lowest first - an atom without one (a hydrogen not
+ * numbered) after them, as it stands - so that a step whose numbers have gaps is still written one atom to a line.
+ */
+export function linesOf(numbers: readonly number[]): number[] {
+  const order = numbers.map((_, i) => i).sort((p, q) => (numbers[p] || Infinity) - (numbers[q] || Infinity) || p - q);
+  const out = new Array<number>(numbers.length);
+  order.forEach((i, k) => (out[i] = k));
+  return out;
+}
+
 /** The drawn atoms a kept map is of: those its marks may be on. */
 export function mapAtoms(map: ArrowAtomMap): Set<number> {
   return new Set([...map.reactant.drawnFrom, ...map.product.drawnFrom].filter((id): id is number => id != null));
@@ -475,11 +511,12 @@ export function mapAtoms(map: ArrowAtomMap): Set<number> {
  * the same atom of the first is - for a calculation that goes from one to
  * the other (a nudged elastic band, QST2, an IRC's ends).
  */
-export function mappedPairSdf(map: ArrowAtomMap, title: string): string {
+export function mappedPairSdf(map: ArrowAtomMap, title: string, numbers: readonly number[] = aloneNumbers(map).file.before): string {
   const mapping = map.maps[map.chosen] ?? map.maps[0];
-  // (each atom written at its number's place: the reactants' numbering, as the drawing and 3D show it)
-  const number = beforeNumbers(map);
-  const at = (i: number) => number[i] - 1;
+  // (each atom written in its number's order, lowest first: the reactants' numbering, as the drawing and 3D show it - a scheme's numbers
+  //  have gaps in one step, chem/schemeNumbers)
+  const line = linesOf(numbers);
+  const at = (i: number) => line[i];
   const reactant = {
     atoms: (() => {
       const out: ParsedAtom[] = new Array(map.reactant.atoms.length);

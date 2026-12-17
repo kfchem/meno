@@ -200,11 +200,17 @@ function mapShownItems(
     pair?: { name: string; run: () => void };
     /** How many pairs of conformers it keeps, paired: what its export writes. */
     paired?: number;
+    /** Where it brings its scheme back to a structure numbered already, the atoms its pairs set against other numbers (chem/atomMap `closingSaid`). */
+    closing?: string;
+    /** The atoms it pairs that have no number in 3D (chem/atomMap `notNumberedSaid`). */
+    notNumbered?: string;
   },
   divider: boolean,
 ): Item[] {
   return [
     { name: m.shown ? "Hide atom map" : "Show atom map", keys: "", run: () => m.onShow(!m.shown), divider },
+    // (a ring closed: said, under it, nothing drawn on the page)
+    ...(m.closing ? [{ name: m.closing, keys: "", run: () => {}, disabled: true }] : []),
     ...(m.maps > 1 ? [{ name: "Other map", keys: `${m.chosen + 1} of ${m.maps}`, run: m.onOther, keep: true }] : []),
     // (Before's atoms numbered as IUPAC numbers each molecule, the rest following - a complete map's only - and, once so, a line saying
     //  whether a rule decided every number)
@@ -217,7 +223,9 @@ function mapShownItems(
           { name: m.unpaired ?? "Not every atom mapped", keys: "", run: () => {}, disabled: true },
           { name: "Export reaction in 3D… (needs every atom mapped)", keys: "", run: () => {}, disabled: true },
         ]),
-    // (the sides' conformers, said: how many pairs there are, before any is made; those not numbered; then paired, as said)
+    // (the atoms it pairs that have no number in 3D; the sides' conformers, said: how many pairs there are, before any is made; those not
+    //  numbered; then paired, as said)
+    ...(m.notNumbered ? [{ name: m.notNumbered, keys: "", run: () => {}, disabled: true }] : []),
     ...(m.conformers ?? []).map((name) => ({ name, keys: "", run: () => {}, disabled: true })),
     ...(m.pair ? [{ name: m.pair.name, keys: "", run: m.pair.run }] : []),
   ];
@@ -584,6 +592,10 @@ export default function PartMenu({
       onExport: () => void;
       /** A partial map's atoms that do not pair, in words. */
       unpaired?: string;
+      /** Where it brings its scheme back to a structure numbered already: the atoms under other numbers, in words. */
+      closing?: string;
+      /** The atoms it pairs that have no number in 3D, in words. */
+      notNumbered?: string;
     };
   };
   /**
@@ -602,6 +614,8 @@ export default function PartMenu({
   parts?: { onJoin?: () => void; onSeparate?: () => void };
   pageMap?: {
     onMake?: () => void;
+    /** The scheme of arrows' maps its structure is in, where no map between structures holds it: shown or hidden as one (chem/schemeNumbers). */
+    scheme?: { shown: boolean; onShow: (shown: boolean) => void };
     held?: {
       standing: "changed" | "incomplete" | "ready";
       shown: boolean;
@@ -619,6 +633,8 @@ export default function PartMenu({
       pair?: { name: string; run: () => void };
       /** How many pairs of conformers it keeps, paired. */
       paired?: number;
+      closing?: string;
+      notNumbered?: string;
     };
   };
   /** The part - an atom, a bond, a ring, the selection - given a colour, a highlight or a fill, in a card where the menu was. */
@@ -785,6 +801,8 @@ export default function PartMenu({
   ];
   const pageMapItems: Item[] = [
     ...(pageMap?.onMake ? [{ name: "Atom map", keys: "", run: pageMap.onMake, divider: true }] : []),
+    // (a structure of a scheme of arrows' maps: the whole scheme's numbers and reacting centres shown or hidden from it)
+    ...(pageMap?.scheme ? [{ name: pageMap.scheme.shown ? "Hide atom map" : "Show atom map", keys: "", run: () => pageMap.scheme!.onShow(!pageMap.scheme!.shown), divider: !pageMap.onMake }] : []),
     ...(mapsHeld?.standing === "ready" || mapsHeld?.standing === "incomplete"
       ? mapShownItems({ ...mapsHeld, standing: mapsHeld.standing }, !pageMap?.onMake)
       : mapsHeld?.standing === "changed"
