@@ -16,7 +16,7 @@ import { turnsOf } from "../../../lib/doc/saveTurns";
 import { heldElsewhere, writingTo } from "../../../lib/doc/savers";
 import { whileSaving } from "../../../lib/pageBack";
 import { exportOf, mappedPairSdf } from "./chem/atomMap";
-import { pairedSdf } from "./chem/structureMaps";
+import { pageSchemes, pairedSdf, schemeOfMap } from "./chem/structureMaps";
 import { useCallback, useRef, useState } from "react";
 import { NOMINAL_BOND_LENGTH } from "../../../lib/chem/acs";
 import { asBonds, bondLinePtOf, fillOutline, flattenedCurve, lineWidthOf, outlineCurve, shapeBounds, strokePieces } from "../../../lib/chem/shapes";
@@ -1229,8 +1229,10 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         const from = state.savedPath ?? state.openedName;
         const base = from ? withExtension(from, "sdf").replace(/\.sdf$/i, "") : "reaction";
         const name = fileNameOf(base);
-        // (a map's conformers paired: each pair written, as the map's own two are - else the map's own two)
-        const paired = map.pairs ? pairedSdf(map, state.molecules3d, state.model, name) : null;
+        // (a map's conformers paired: each pair written, as the map's own two are - else the map's own two; in its scheme's numbering,
+        //  lowest first: chem/schemeNumbers)
+        const numbers = schemeOfMap(pageSchemes(state), "arrow" in of ? { arrow: of.arrow } : { structureMap: of.structureMap })?.file.before;
+        const paired = map.pairs ? pairedSdf(map, state.molecules3d, state.model, name, numbers) : null;
         if (map.pairs && paired == null) throw new Error("The conformers paired have changed since they were paired: pair them again.");
         const picked = await saveDialog({
           title: "Export reaction in 3D",
@@ -1239,12 +1241,27 @@ export function useFileActions(nameTab?: (label: string) => void, tabId?: string
         });
         if (!picked) return;
         const path = picked.toLowerCase().endsWith(".sdf") ? picked : `${picked}.sdf`;
-        await writeDocument(path, paired ?? mappedPairSdf(map, name));
+        await writeDocument(path, paired ?? mappedPairSdf(map, name, numbers));
       }),
     [attempt, store],
   );
 
   return { save, saveAs, exportAs, exportReaction3d, error, dismissError: () => setError(null), sizeAsked };
+}
+
+/**
+ * Each arrow's map's Before numbers as a file of its one step writes them, in its scheme (chem/schemeNumbers `file`), by the arrow's id:
+ * where a map of the page is in a scheme with another; none where every map stands alone, as it then numbers itself.
+ */
+function schemeFileNumbers(state: Pick<EditorState, "model" | "arrows"> & Partial<Pick<EditorState, "structureMaps">>): Record<number, number[]> | undefined {
+  if (!state.arrows.some((a) => a.atomMap) || state.arrows.filter((a) => a.atomMap).length + (state.structureMaps?.length ?? 0) < 2) return undefined;
+  const schemes = pageSchemes(state);
+  const out: Record<number, number[]> = {};
+  schemes.maps.forEach((m, k) => {
+    const n = schemes.of[k];
+    if ("arrow" in m.key && n && m.map.complete) out[m.key.arrow] = n.file.before;
+  });
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A workspace's Save, Save As and Export, and what went wrong with one (useFileActions). */
@@ -1253,8 +1270,10 @@ export type FileActions = ReturnType<typeof useFileActions>;
 const NO_RECORDS: Record<number, number> = {};
 
 /** Everything the canvas draws: its structures - their electron-pushing arrows and their rings' fills with them - arrows and "+" signs, words, and shapes. */
-export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown">>): Drawn {
+export function drawnOf(state: Pick<EditorState, "model" | "arrows" | "pluses" | "captions"> & Partial<Pick<EditorState, "relations" | "ringFills" | "shapes" | "inks" | "cycles" | "fullModel" | "recordsShown" | "structureMaps">>): Drawn {
+  const mapNumbers = schemeFileNumbers(state);
   return {
+    ...(mapNumbers ? { mapNumbers } : {}),
     // (every record of each stack of drawings, the one it shows marked: utils/stacks)
     ...carriedDrawing(state.fullModel ?? state.model, state.recordsShown ?? NO_RECORDS),
     ...(state.relations?.length ? { relations: state.relations } : {}),

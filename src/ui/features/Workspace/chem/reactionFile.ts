@@ -78,11 +78,17 @@ export function reactionFileText(drawn: Drawn, title?: string, version: "V3000" 
   );
 }
 
-/** The drawing with what the arrow's atom map shows written on its atoms and bonds, where the map is of it as it is drawn; else as it is. */
-function withMapMarks(drawn: Drawn, arrow: Pick<NonNullable<Drawn["arrows"]>[number], "atomMap">): Drawn {
+/**
+ * The drawing with what the arrow's atom map shows written on its atoms and bonds, where the map is of it as it is drawn; else as it is.
+ * The numbers are its scheme's where the page gave them (`Drawn.mapNumbers`), each of the products' atoms the number of the reactants'
+ * atom it is made from - where a ring closes, not the number the drawing shows there; else the map's own alone.
+ */
+function withMapMarks(drawn: Drawn, arrow: Pick<NonNullable<Drawn["arrows"]>[number], "atomMap" | "id">): Drawn {
   const map = arrow.atomMap;
   if (!map || mapStanding(arrow, drawn) !== "ready") return drawn;
-  const { numbers, centres } = mapMarks(map, drawn);
+  const given = drawn.mapNumbers?.[arrow.id];
+  const mapping = map.maps[map.chosen] ?? map.maps[0] ?? [];
+  const { numbers, centres } = mapMarks(map, drawn, given?.length === map.reactant.atoms.length ? { before: given, after: mapping.map((r) => (r >= 0 ? (given[r] ?? 0) : 0)) } : undefined);
   return {
     ...drawn,
     atoms: drawn.atoms.map((a) => (numbers.has(a.id) ? { ...a, map: numbers.get(a.id) } : a)),
