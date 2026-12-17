@@ -42,7 +42,7 @@ import { firstSetUpWait } from "../roles/worker";
 import { pypi, UV } from "./setUpSources";
 import type { RoleId } from "./roles";
 
-/** The role the card sets up a plugin for: Meno's everyday drawing rests on it. */
+/** The role the card sets up a plugin for: the plugin that fills it makes Meno's 3D structures, and draws a SMILES Meno's own layout cannot. */
 export const FIRST_ROLE: RoleId = "smiles";
 
 /** What the card names before the click, line by line: the only sources its yes covers. */
@@ -53,7 +53,7 @@ export const CARD_HOSTS: readonly string[] = [...new Set([...CATALOGUE_HOSTS, ..
 
 /** What the card asks first. */
 export const CARD_TITLE = "Set up chemistry?";
-export const CARD_DETAIL = "Meno draws structures from SMILES, and writes SMILES, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.";
+export const CARD_DETAIL = "Meno makes structures in 3D, finds their conformers and stereoisomers, and draws a SMILES its own layout cannot, with a plugin it gets from the list of plugins online and sets up once. Nothing else is fetched without asking.";
 
 /** A question the card shows in its place, where the set-up needs more than the card named. */
 export type CardQuestion = { title: string; detail: string; sources: readonly string[] };
