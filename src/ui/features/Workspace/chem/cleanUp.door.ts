@@ -22,11 +22,12 @@
 //       as the key draws it (a ring system the engine draws in perspective, a cage, stays so: Chairs is about sugars).
 //   For G7 and G8 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
 //   (`optionsRead` of its JSON) - and the two must be one record, before it is laid out once.
-//   W1  P turned a quarter turn by hand, then Clean up with options, Way round As it lies: the same as the key's drawing turned a quarter
-//       turn (chem/wayRound), where the screen offers As it lies - not for a structure in perspective, which is counted.
-//   W2  P, then Way round This bond level, and This bond upright, of its first bond between two atoms the key's drawing shows: that
-//       bond level (upright) within a millionth of a radian, and the rest the same as the key's drawing turned by the smaller turn
-//       that lays it so, where the screen offers it.
+//   W1  P turned a quarter turn by hand, then Clean up with options, Way round As it lies: each piece Clean-up lays out (a lone ion is
+//       not one) the same as the key's drawing of it turned a quarter turn (chem/wayRound), where the screen offers As it lies - not for
+//       a structure in perspective, which is counted.
+//   W2  P, then Way round This bond level, and This bond upright, of its first bond between two atoms the key's drawing shows by
+//       their element (not a label): that bond level (upright) within a millionth of a radian, its piece the same as the key's drawing
+//       of it turned by the smaller turn that lays it so, and every other piece as the key draws it, where the screen offers it.
 //   For W1 and W2 the screen's record is its row picked as the chemist picks it (cleanUpChoices `rowSet`, of the rows the screen lists
 //   for that structure and bond - chem/cleanUpRows `cleanUpRowsAt`), and the form's the JSON a conversation gives naming the bond
 //   (`{"wayRound": {"bond": "bond:12", "lies": "level"}}`), read; one record, laid out once.
@@ -46,6 +47,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
+import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
 import { askedOf, rowSet, type Picks } from "../cleanUpChoices";
 import { planStructure } from "../conversation/change";
@@ -53,7 +55,7 @@ import { createWorkspaceDocument, emptyWorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Model } from "../store/types";
 import { layRing, namedDrawn } from "../utils/quickAddSmiles";
-import { cleanUp, CleanUpRefused, laidOut } from "./cleanUp";
+import { cleanUp, CleanUpRefused, fragmentsOf, laidOut } from "./cleanUp";
 import { cleanUpRowsAt, sugarRingAtoms } from "./cleanUpRows";
 import { nextFree } from "./engineLayout";
 import { structureFromSmiles, withoutStereoOpen } from "./fromSmiles";
@@ -154,6 +156,31 @@ function turnedBy(m: Model, rad: number): Model {
   return { ...m, atoms: m.atoms.map((a) => ({ ...a, x: cx + (a.x - cx) * cos - (a.y - cy) * sin, y: cy + (a.x - cx) * sin + (a.y - cy) * cos })) };
 }
 
+/** Each piece Clean-up lays out of `m` (`fragmentsOf`, a lone atom not one) turned about its own middle by `turn` of it. */
+function piecesTurned(m: Model, turn: (piece: Set<number>) => number): Model {
+  const at = new Map(m.atoms.map((a) => [a.id, a]));
+  for (const piece of fragmentsOf(m, false)) {
+    const t = turn(piece);
+    if (t === 0) continue;
+    const turned = turnedBy({ atoms: m.atoms.filter((a) => piece.has(a.id)), bonds: [] }, t);
+    for (const a of turned.atoms) at.set(a.id, a);
+  }
+  return { ...m, atoms: m.atoms.map((a) => at.get(a.id)!) };
+}
+
+/** `apart` piece by piece (the pieces of `a` Clean-up lays out), each brought together by its own translation: a piece is laid out alone. */
+function apartByPiece(a: Model, b: Model): Apart {
+  const of = (m: Model, piece: Set<number>): Model => ({ ...m, atoms: m.atoms.filter((x) => piece.has(x.id)), bonds: m.bonds.filter((o) => piece.has(o.a) && piece.has(o.b)) });
+  const out: Apart = { shared: 0, move: 0, worst: null, marks: [] };
+  for (const piece of fragmentsOf(a, false)) {
+    const d = apart(of(a, piece), of(b, piece));
+    out.shared += d.shared;
+    out.marks.push(...d.marks);
+    if (d.move > out.move) [out.move, out.worst] = [d.move, d.worst];
+  }
+  return out;
+}
+
 /**
  * The record one Clean-up with options asks with *Way round* at `choice`, of `P` - opened on the bond `bond`, where one is named - as the
  * screen's row picked asks it and as the JSON `json` a conversation gives does: one record, else said; null where the screen does not
@@ -185,9 +212,9 @@ async function wayRound(label: string, P: Model, K: Model) {
   const T = turnedBy(P, Math.PI / 2);
   const w1 = wayAsked(T, "As it lies", '{"wayRound": "asItLies"}');
   if (w1 === null) (unturned.W1 ??= []).push(label);
-  else check("W1 given", label, typeof w1 === "string" ? w1 : apart(turnedBy(K, Math.PI / 2), await keyed(T, w1)));
-  // (the first bond, by id, between two atoms the key's drawing shows - neither an H drawn nor hidden by a label)
-  const shown = new Map(K.atoms.filter((a) => a.el !== "H").map((a) => [a.id, a]));
+  else check("W1 given", label, typeof w1 === "string" ? w1 : apartByPiece(piecesTurned(K, () => Math.PI / 2), await keyed(T, w1)));
+  // (the first bond, by id, between two atoms the key's drawing shows by their element - not an H, not a label)
+  const shown = new Map(K.atoms.filter((a) => a.el !== "H" && elementOf(a.el)).map((a) => [a.id, a]));
   const bond = K.bonds.find((b) => shown.has(b.a) && shown.has(b.b));
   if (!bond) return void (unturned.W2 ??= []).push(`${label}: no bond`);
   for (const lies of ["level", "upright"] as const) {
@@ -203,7 +230,7 @@ async function wayRound(label: string, P: Model, K: Model) {
     const X = await keyed(P, w2);
     const off = offLying(X, bond.id, lies);
     const t = bondTurn(shown.get(bond.a)!, shown.get(bond.b)!, lies);
-    check("W2 given", `${label} ${lies}`, off > 1e-6 ? `bond ${bond.id} lies ${off} radians off ${lies}` : apart(turnedBy(K, t), X));
+    check("W2 given", `${label} ${lies}`, off > 1e-6 ? `bond ${bond.id} lies ${off} radians off ${lies}` : apartByPiece(piecesTurned(K, (piece) => (piece.has(bond.a) ? t : 0)), X));
   }
 }
 

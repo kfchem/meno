@@ -2462,9 +2462,10 @@ placement, the same structure from 3D and from a conversation, and a ring
 by its size; *Clean up with options*' choices asked by the screen and by
 a conversation's JSON, one record - *Way round* among them: a structure
 turned a quarter turn by hand, then *As it lies*, is the key's drawing
-turned a quarter turn (W1), and a bond named lies level or upright within
-a millionth of a radian, the rest the key's drawing turned by the smaller
-turn (W2). It says the ways agree, not that the drawing is right; that
+turned a quarter turn, each piece Clean-up lays out about its own middle
+(W1), and a bond named lies level or upright within a millionth of a
+radian, its piece the key's drawing turned by the smaller turn and every
+other piece as the key draws it (W2). It says the ways agree, not that the drawing is right; that
 stays with the benchmark.
 
 ## The same drawing in every engine
