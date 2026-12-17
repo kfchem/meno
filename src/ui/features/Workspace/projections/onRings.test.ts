@@ -151,6 +151,16 @@ describe("Draw as chair on some rings: those alone drawn as chairs, every other 
     expect(shown(now)).toEqual([]);
   }, measured(8000));
 
+  it("cellotetraose, all four rings at once: drawn one by one from the reducing end outward, as Clean-up's own chairs are drawn", () => {
+    const all = page(CELLOTETRAOSE, "flat");
+    asChairs(all, all.rings);
+    // (the units in the SMILES's order: the last is the reducing end)
+    const one = page(CELLOTETRAOSE, "flat");
+    for (const k of [3, 2, 1, 0]) asChairs(one, [one.rings[k]]);
+    // (measured: the same drawing, 0 apart; from the other end it lies 5.37 out of shape)
+    expect(offShift(one.model(), all.model(), all.model().atoms.map((a) => a.id))).toBe(0);
+  }, measured(15000));
+
   it("a selection crossing two rings: only the ring it holds whole is drawn as a chair", () => {
     const p = page(MALTOSE, "flat");
     const [a, b] = p.rings;
@@ -297,6 +307,36 @@ describe("Draw flat on some rings: those alone laid flat, every other ring keepi
     expect(compound(back)).toEqual(compound(start));
     expect(shown(back)).toEqual([]);
   }, measured(20000));
+
+  it("cellotetraose, its second unit laid flat: the side holding two chairs stays where it is, the one holding one moved along whole", async () => {
+    const p = page(CELLOTETRAOSE, "chairs");
+    const was = p.model();
+    await flat(p, [p.rings[1]]);
+    const now = p.model();
+    expect(forms(now, p.rings)).toEqual(["chair", "flat", "chair", "chair"]);
+    // (measured: rings 3 and 4 not moved at all, ring 1 moved 8.71 and as one)
+    expect(moved(was, now, [...p.rings[2], ...p.rings[3]])).toBe(0);
+    expect(moved(was, now, p.rings[0])).toBeGreaterThan(1);
+    expect(offShift(was, now, p.rings[0])).toBeLessThan(1e-9);
+    expect(compound(now)).toEqual(compound(was));
+  }, measured(15000));
+
+  it("maltotriose, its rings drawn as chairs and the middle one laid flat: turned until its links hold and the rings stand apart", async () => {
+    const p = page(MALTOTRIOSE, "flat");
+    asChairs(p, p.rings);
+    const was = p.model();
+    await flat(p, [p.rings[1]]);
+    const now = p.model();
+    expect(forms(now, p.rings)).toEqual(["chair", "flat", "chair"]);
+    // (measured: links at 150 and 105 degrees, the rings 1.59 bonds apart; laid as the door lays it, unturned, a link at 15 degrees and
+    //  the rings 0.20 apart)
+    for (const angle of linkAngles(now, p.rings)) {
+      expect(angle).toBeGreaterThanOrEqual(75 - 1e-6);
+      expect(angle).toBeLessThanOrEqual(150 + 1e-6);
+    }
+    expect(ringsApart(now, p.rings)).toBeGreaterThan(1.5);
+    expect(compound(now)).toEqual(compound(was));
+  }, measured(15000));
 
   it("the last ring in depth of a structure: laid out flat whole, as Clean-up's Draw flat lays it out", async () => {
     const p = page(MALTOSE, "flat");
