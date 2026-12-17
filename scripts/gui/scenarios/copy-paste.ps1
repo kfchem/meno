@@ -5,7 +5,7 @@
 # - Cmd+V pastes a copy where the pointer is, selected; Cmd+X cuts it again,
 #   and a paste from the empty space's menu brings it back there.
 # - A SMILES another program put on the clipboard as plain text pastes as
-#   the structure it says (RDKit reads it, as for Quick Add's SMILES).
+#   the structure it says (Meno reads it, as for Quick Add's SMILES).
 # - The last copy is left on the clipboard, for a look at what it holds.
 #
 # The pointer is put over empty space by coordinates read off a Mac's shots
