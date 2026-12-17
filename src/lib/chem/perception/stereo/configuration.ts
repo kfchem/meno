@@ -8,6 +8,7 @@
  * axes a drawing states go beside the structure, not in a configuration (Workspace/chem/menoIsomers `axesSent`).
  */
 import { parity } from "./geometry";
+import * as ownMath from "../../../ownMath";
 
 /** A centre's configuration: its neighbours, in the order named, and the sign of the volume the first three span seen from it. */
 export type ConfiguredCentre = { atom: number; neighbours: number[]; sense: 1 | -1 };
@@ -77,7 +78,7 @@ export type Half = { configured: Configuration; turned: number[] };
  */
 export function halves(c: Configuration): Half[] {
   const out: Half[] = [];
-  for (let k = 0; k < 2 ** c.groups.length; k++) {
+  for (let k = 0; k < ownMath.powInt(2, c.groups.length); k++) {
     const turned = c.groups.flatMap((_, g) => ((k >> g) & 1 ? [g] : []));
     out.push({ configured: turned.reduce(inverted, c), turned });
   }

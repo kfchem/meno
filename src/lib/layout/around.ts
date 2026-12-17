@@ -22,6 +22,7 @@ import { layout2D, measureLaidOut, type Layout2D } from "./engine";
 import { angleOf, cross, dist, dot, rotate, sub, wrap, type Point } from "./geometry";
 import { isMetal, key, perceive, type LayoutAtom, type LayoutBond, type LayoutInput, type Molecule } from "./perceive";
 import { placeStereo, type Stereo, type Tetrahedral, type Wedge } from "./stereo";
+import * as ownMath from "../ownMath";
 
 /**
  * The rest of a structure as the chemist drew it: where each atom not in the part is (any unit; the part's own are not read), and its
@@ -186,7 +187,7 @@ function inOwnOrder(input: LayoutInput, asked: Set<number>, at: (Point | null)[]
       c += dot(u, v);
       s += cross(u, v);
     });
-    return Math.abs(Math.atan2(s, c));
+    return Math.abs(ownMath.atan2(s, c));
   };
   for (const p of drawings) {
     for (const placed of setDown(mol, p, attachments, attachments.map(({ a }) => sub2.get(a)!), inPart.length, rest, part)) {
@@ -397,7 +398,7 @@ function setDown(
       c += dot(u, v);
       s += cross(u, v);
     }
-    return motion(Math.atan2(s, c), pc, qc);
+    return motion(ownMath.atan2(s, c), pc, qc);
   };
   // (a bond at the standard: from its part atom, as long as a bond and along the way the part's own drawing has it)
   const judged = (move: (q: Point) => Point): SetDown => {
@@ -435,7 +436,7 @@ function branchTurn(mol: Molecule, f: number, a: number, rest: readonly (Point |
 
 /** `v` reflected in the line through the origin at angle `axis`. */
 function reflected(v: Point, axis: number): Point {
-  const [c, s] = [Math.cos(2 * axis), Math.sin(2 * axis)];
+  const [c, s] = [ownMath.cos(2 * axis), ownMath.sin(2 * axis)];
   return { x: c * v.x + s * v.y, y: s * v.x - c * v.y };
 }
 

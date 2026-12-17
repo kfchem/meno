@@ -5,6 +5,7 @@
  * than rules for one molecule or another.
  */
 import { orderOf, type Molecule } from "./perceive";
+import * as ownMath from "../ownMath";
 
 type Vec3 = [number, number, number];
 
@@ -43,7 +44,7 @@ export function heights(P: readonly Vec3[]): number[] {
     const v = sub(P[(i + 1) % n], c);
     nrm = [nrm[0] + u[1] * v[2] - u[2] * v[1], nrm[1] + u[2] * v[0] - u[0] * v[2], nrm[2] + u[0] * v[1] - u[1] * v[0]];
   }
-  const l = Math.hypot(...nrm) || 1;
+  const l = ownMath.hypotOf(nrm) || 1;
   return P.map((p) => dot(sub(p, c), nrm) / l);
 }
 

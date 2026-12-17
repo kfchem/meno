@@ -21,6 +21,7 @@
  */
 import { ringSidesOf } from "./aromaticSides";
 import { symmetryClasses } from "./perception/symmetry";
+import * as ownMath from "../ownMath";
 
 export type SideAtom = { x: number; y: number; el: string; charge?: number; hs?: number };
 export type SideBond = { a1: number; a2: number; order: number; doubleMode?: "auto" | "center" | "left" | "right" };
@@ -35,7 +36,7 @@ type V = { x: number; y: number };
 const sub = (p: V, q: V): V => ({ x: p.x - q.x, y: p.y - q.y });
 const dot = (p: V, q: V) => p.x * q.x + p.y * q.y;
 const unit = (p: V): V => {
-  const l = Math.hypot(p.x, p.y);
+  const l = ownMath.hypot(p.x, p.y);
   return l > 1e-12 ? { x: p.x / l, y: p.y / l } : { x: 0, y: 0 };
 };
 
@@ -101,7 +102,7 @@ export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly Side
     const p2 = atoms[b.a2];
     if (!p1 || !p2) return;
     const axis = sub(p2, p1);
-    const L0 = Math.hypot(axis.x, axis.y);
+    const L0 = ownMath.hypot(axis.x, axis.y);
     const dir = L0 > 1e-9 ? { x: axis.x / L0, y: axis.y / L0 } : { x: 1, y: 0 };
     const n = { x: -dir.y, y: dir.x }; // +n: the left
     const ring = ringSide.get(i);
@@ -119,7 +120,7 @@ export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly Side
     const neigh2 = others(b.a2);
     // A double bond into an atom it runs straight through - an allene's, a ketene's or a carbodiimide's middle - has its lines
     // either side of the line they make, as the next one does: not one to a side, which reads as a bend
-    const straightOn = (end: number, list: number[], along: V) => list.length === 1 && dot(unit(sub(atoms[list[0]], atoms[end])), along) > Math.cos((2 * Math.PI) / 180);
+    const straightOn = (end: number, list: number[], along: V) => list.length === 1 && dot(unit(sub(atoms[list[0]], atoms[end])), along) > ownMath.cos((2 * Math.PI) / 180);
     if (straightOn(b.a1, neigh1, { x: -dir.x, y: -dir.y }) || straightOn(b.a2, neigh2, dir)) {
       out.set(i, undefined);
       return;
@@ -167,7 +168,7 @@ export function doubleBondSides(atoms: readonly SideAtom[], bonds: readonly Side
           for (const o of list) {
             const v = unit(sub(atoms[o], from));
             if (dot(v, n) * side <= 0) continue;
-            worst = Math.min(worst, Math.acos(Math.max(-1, Math.min(1, dot(v, along)))));
+            worst = Math.min(worst, ownMath.acos(Math.max(-1, Math.min(1, dot(v, along)))));
           }
         }
         return worst;

@@ -32,7 +32,7 @@ export type DrawnBond = { a: number; b: number; order: number; stereo?: boolean 
  * ends up: a ring drawn unevenly is the regular one however far off it is drawn (the maintainer, 2026-10-27).
  */
 export const MOST_MOVED = 0.5;
-const MOST_TURNED = 2 * Math.asin(MOST_MOVED / 2);
+const MOST_TURNED = 2 * ownMath.asin(MOST_MOVED / 2);
 /**
  * The narrowest two bonds at an atom may come out at, made regular: the narrowest Meno draws is 60 deg, a three-membered
  * ring's, or two groups on one ring atom. Narrower, where the drawing has them wider, it is none.
@@ -44,12 +44,13 @@ const DEG = Math.PI / 180;
 /** How near straight a double bond's end must be drawn to be taken as drawn straight: its way round not given. */
 const STRAIGHT = 165 * DEG;
 
-const angleOf = (p: Point, q: Point) => Math.atan2(q.y - p.y, q.x - p.x);
-const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const angleOf = (p: Point, q: Point) => ownMath.atan2(q.y - p.y, q.x - p.x);
+const turn = (a: number) => ownMath.atan2(ownMath.sin(a), ownMath.cos(a));
 const apart = (a: number, b: number) => Math.abs(turn(a - b));
 
 import { drawnAsChair } from "../chem/perception/projection/recognise";
 import { bridgedRings } from "../chem/perception/cages";
+import * as ownMath from "../ownMath";
 export { drawnAsChair };
 
 /** A ring's atoms in order round it. */
@@ -100,14 +101,14 @@ function fitted(mol: Molecule, sysAt: number, drawn: readonly DrawnAtom[], bond:
 }
 
 /** How far from straight a corner must be, drawn and laid out, for the way it turns to count. */
-const TURNS = Math.sin(10 * DEG);
+const TURNS = ownMath.sin(10 * DEG);
 
 /** Whether any corner among `ids` - two bonds meeting at one of them, all three atoms among them - turns the other way laid out (`place`) than drawn. */
 function turnsAnother(mol: Molecule, ids: readonly number[], drawn: readonly DrawnAtom[], place: ReadonlyMap<number, Point>): boolean {
   const cross = (p: Point, q: Point, r: Point) => {
     const u = { x: q.x - p.x, y: q.y - p.y };
     const v = { x: r.x - q.x, y: r.y - q.y };
-    return (u.x * v.y - u.y * v.x) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1);
+    return (u.x * v.y - u.y * v.x) / (ownMath.hypot(u.x, u.y) * ownMath.hypot(v.x, v.y) || 1);
   };
   for (const q of ids) {
     const ns = mol.neighbours[q].filter((n) => place.has(n));
@@ -130,7 +131,7 @@ function fittedAs(mol: Molecule, sys: Molecule["systems"][number], variant: numb
   if (ids.some((i) => !laid.pos.has(i))) return [];
   // (at `bond`: the engine's ring bonds the length it lays them at)
   const ringBonds = mol.bonds.filter((b) => mol.ringBonds.has(b.a < b.b ? `${b.a},${b.b}` : `${b.b},${b.a}`) && laid.pos.has(b.a) && laid.pos.has(b.b));
-  const lengths = ringBonds.map((b) => Math.hypot(laid.pos.get(b.a)!.x - laid.pos.get(b.b)!.x, laid.pos.get(b.a)!.y - laid.pos.get(b.b)!.y)).sort((p, q) => p - q);
+  const lengths = ringBonds.map((b) => ownMath.hypot(laid.pos.get(b.a)!.x - laid.pos.get(b.b)!.x, laid.pos.get(b.a)!.y - laid.pos.get(b.b)!.y)).sort((p, q) => p - q);
   const unit = lengths[lengths.length >> 1];
   if (!unit) return [];
   const w = ids.map((i) => (drawn[i].unsure ? 0 : 1));
@@ -149,9 +150,9 @@ function fittedAs(mol: Molecule, sys: Molecule["systems"][number], variant: numb
         sin += weights[k] * (p.x * q.y - p.y * q.x);
         cos += weights[k] * (p.x * q.x + p.y * q.y);
       });
-      const r = Math.atan2(sin, cos);
-      const place = t.map((p) => ({ x: dc.x + (p.x - tc.x) * Math.cos(r) - (p.y - tc.y) * Math.sin(r), y: dc.y + (p.x - tc.x) * Math.sin(r) + (p.y - tc.y) * Math.cos(r) }));
-      const worst = Math.max(...ids.map((i, k) => (weights[k] ? Math.hypot(place[k].x - drawn[i].x, place[k].y - drawn[i].y) : 0)));
+      const r = ownMath.atan2(sin, cos);
+      const place = t.map((p) => ({ x: dc.x + (p.x - tc.x) * ownMath.cos(r) - (p.y - tc.y) * ownMath.sin(r), y: dc.y + (p.x - tc.x) * ownMath.sin(r) + (p.y - tc.y) * ownMath.cos(r) }));
+      const worst = Math.max(...ids.map((i, k) => (weights[k] ? ownMath.hypot(place[k].x - drawn[i].x, place[k].y - drawn[i].y) : 0)));
       return { place, worst };
     })
 ;
@@ -304,7 +305,7 @@ export function regularised(atoms: readonly DrawnAtom[], bonds: readonly DrawnBo
         if (opposite) ways = drawnAt;
       }
       next.forEach((v, k) => {
-        const p = { x: at.x + bond * Math.cos(ways[k]), y: at.y + bond * Math.sin(ways[k]) };
+        const p = { x: at.x + bond * ownMath.cos(ways[k]), y: at.y + bond * ownMath.sin(ways[k]) };
         const s = mol.systemOf[v];
         if (s < 0) {
           put(v, p);
@@ -319,7 +320,7 @@ export function regularised(atoms: readonly DrawnAtom[], bonds: readonly DrawnBo
         const r = out1 == null ? 0 : turn(angleOf(p, at) - out1);
         for (const [i, f] of fit) {
           const d = { x: f.x - q.x, y: f.y - q.y };
-          put(i, { x: p.x + d.x * Math.cos(r) - d.y * Math.sin(r), y: p.y + d.x * Math.sin(r) + d.y * Math.cos(r) });
+          put(i, { x: p.x + d.x * ownMath.cos(r) - d.y * ownMath.sin(r), y: p.y + d.x * ownMath.sin(r) + d.y * ownMath.cos(r) });
         }
       });
     }
@@ -382,9 +383,9 @@ function inTheWay(placed: readonly Point[], drawn: readonly Point[], bonds: read
   const bonded = new Set(bonds.map((b) => (b.a < b.b ? `${b.a},${b.b}` : `${b.b},${b.a}`)));
   for (let i = 0; i < placed.length; i++)
     for (let j = i + 1; j < placed.length; j++) {
-      if (bonded.has(`${i},${j}`) || Math.hypot(placed[i].x - placed[j].x, placed[i].y - placed[j].y) >= NEAREST * bond) continue;
+      if (bonded.has(`${i},${j}`) || ownMath.hypot(placed[i].x - placed[j].x, placed[i].y - placed[j].y) >= NEAREST * bond) continue;
       // (two drawn as near - a chair's, in perspective - are as drawn)
-      if (Math.hypot(drawn[i].x - drawn[j].x, drawn[i].y - drawn[j].y) >= NEAREST * bond) return "crowded";
+      if (ownMath.hypot(drawn[i].x - drawn[j].x, drawn[i].y - drawn[j].y) >= NEAREST * bond) return "crowded";
     }
   for (let i = 0; i < bonds.length; i++)
     for (let j = i + 1; j < bonds.length; j++) {

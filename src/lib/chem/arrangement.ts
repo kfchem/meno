@@ -21,6 +21,7 @@ import { AROMATIC_BOND, kekuleOrders } from "./kekulize";
 import { isMetal, type Arranged } from "../layout/perceive";
 import { lonePairsIn3d } from "./lonePairsIn3d";
 import { cisAt, senseAt } from "./perception/stereo/from3d";
+import * as ownMath from "../ownMath";
 
 /** The elements that are no metal and stand at the middle of six bonds as an octahedron (SF6, PF6-, TeCl6, IF6+): `arrangedCentre`. */
 const SIX_BOND_ELEMENTS = new Set(["Si", "Ge", "P", "As", "Sb", "S", "Se", "Te", "Cl", "Br", "I", "Xe"]);
@@ -49,7 +50,7 @@ const acrossDrawn = (off: number) => off < (ACROSS_DRAWN * Math.PI) / 180 - 1e-6
  * more off straight - side by side - say they are not (found in the chemistry check).
  */
 export function pairsDrawnAcross(angle: readonly number[], partner: readonly number[]): boolean {
-  const off = (i: number, j: number) => Math.abs(Math.PI - Math.abs(Math.atan2(Math.sin(angle[i] - angle[j]), Math.cos(angle[i] - angle[j]))));
+  const off = (i: number, j: number) => Math.abs(Math.PI - Math.abs(ownMath.atan2(ownMath.sin(angle[i] - angle[j]), ownMath.cos(angle[i] - angle[j]))));
   return partner.every((j, i) => off(i, j) < Math.PI / 2);
 }
 /** The least angle at the metal, in degrees, between two of four donors across in 3D: lower would take a flattened tetrahedron's (found in the chemistry check). */
@@ -67,7 +68,7 @@ export const ACROSS_MARGIN = 15;
  * within `DRAWN_TIE` degrees of it. Four or six donors.
  */
 export function pairingDrawn(angle: readonly number[]): number[] | null {
-  const off = (i: number, j: number) => Math.abs(Math.PI - Math.abs(Math.atan2(Math.sin(angle[i] - angle[j]), Math.cos(angle[i] - angle[j]))));
+  const off = (i: number, j: number) => Math.abs(Math.PI - Math.abs(ownMath.atan2(ownMath.sin(angle[i] - angle[j]), ownMath.cos(angle[i] - angle[j]))));
   const all: { partner: number[]; offs: number[] }[] = [];
   const pair = (left: number[], partner: number[], offs: number[]) => {
     if (!left.length) return void all.push({ partner: [...partner], offs: [...offs].sort((p, q) => p - q) });
@@ -104,7 +105,7 @@ export function pairingDrawn(angle: readonly number[]): number[] | null {
  */
 export function earlierPicture(angle: readonly number[]): number[][] | null {
   if (angle.length !== 6) return null;
-  const off = (i: number, j: number) => Math.abs(Math.PI - Math.abs(Math.atan2(Math.sin(angle[i] - angle[j]), Math.cos(angle[i] - angle[j]))));
+  const off = (i: number, j: number) => Math.abs(Math.PI - Math.abs(ownMath.atan2(ownMath.sin(angle[i] - angle[j]), ownMath.cos(angle[i] - angle[j]))));
   const straight: [number, number][] = [];
   for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) if (acrossDrawn(off(i, j))) straight.push([i, j]);
   // (two lines, apart, and the two left side by side)
@@ -135,10 +136,10 @@ export function pairingIn3d(metal: readonly number[], donors: readonly (readonly
   const n = donors.length;
   if (n !== 4 && n !== 6) return null;
   const v = donors.map((d) => d.map((x, k) => x - metal[k]));
-  if (v.some((p) => p.some((x) => !Number.isFinite(x)) || Math.hypot(...p) === 0)) return null;
+  if (v.some((p) => p.some((x) => !Number.isFinite(x)) || ownMath.hypotOf(p) === 0)) return null;
   const angle = (i: number, j: number) => {
-    const cos = (v[i][0] * v[j][0] + v[i][1] * v[j][1] + v[i][2] * v[j][2]) / (Math.hypot(...v[i]) * Math.hypot(...v[j]));
-    return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+    const cos = (v[i][0] * v[j][0] + v[i][1] * v[j][1] + v[i][2] * v[j][2]) / (ownMath.hypotOf(v[i]) * ownMath.hypotOf(v[j]));
+    return (ownMath.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
   };
   const least = n === 4 ? ACROSS_FOUR : ACROSS_SIX;
   const partner = v.map((_, i) => {
@@ -246,8 +247,8 @@ function configurationsIn3d(
 
 /** The angle between two bonds from one atom, in degrees. */
 function angleOf(p: readonly number[], q: readonly number[]): number {
-  const cos = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (Math.hypot(...p) * Math.hypot(...q));
-  return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+  const cos = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / (ownMath.hypotOf(p) * ownMath.hypotOf(q));
+  return (ownMath.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
 }
 
 function aroundOf(n: number, bonds: readonly BondIn3d[]): number[][] {

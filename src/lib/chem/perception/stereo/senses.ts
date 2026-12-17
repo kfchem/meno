@@ -6,6 +6,7 @@
  */
 import type { Axial } from "./types";
 import { torsionSense } from "./geometry";
+import * as ownMath from "../../../ownMath";
 
 type Point = { x: number; y: number };
 type Vec3 = [number, number, number];
@@ -13,7 +14,7 @@ const det = (a: Vec3, b: Vec3, c: Vec3) =>
   a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: Vec3): Vec3 => {
-  const l = Math.hypot(...a) || 1;
+  const l = ownMath.hypotOf(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
@@ -43,14 +44,14 @@ export function drawnVolume(
   neighbours: readonly (Point | null)[],
   lift: readonly number[],
 ): number {
-  const drawn = neighbours.flatMap((p, i) => (p ? [{ i, angle: Math.atan2(p.y - at.y, p.x - at.x) }] : []));
+  const drawn = neighbours.flatMap((p, i) => (p ? [{ i, angle: ownMath.atan2(p.y - at.y, p.x - at.x) }] : []));
   const lean = -drawn.reduce((s, { i }) => s + lift[i], 0) / 3;
   drawn.sort((p, q) => p.angle - q.angle);
   const round = new Map(drawn.map(({ i, angle }, k) => [i, drawn.length >= 4 ? (2 * Math.PI * k) / drawn.length : angle]));
   const v = neighbours.map((p, i): Vec3 | null => {
     if (!p) return null;
     const a = round.get(i)!;
-    return [Math.cos(a), Math.sin(a), lift[i] || (drawn.length >= 4 ? lean : 0)];
+    return [ownMath.cos(a), ownMath.sin(a), lift[i] || (drawn.length >= 4 ? lean : 0)];
   });
   if (v[0] && v[1] && v[2]) {
     const d = det(v[0], v[1], v[2]);
@@ -94,8 +95,8 @@ export function freeCorners(us: readonly Vec3[]): Vec3[] {
   const away = unit(us.reduce((s, u) => [s[0] - u[0], s[1] - u[1], s[2] - u[2]] as Vec3, [0, 0, 0] as Vec3));
   if (us.length !== 2) return [away];
   const across = unit(cross(us[0], us[1]));
-  const k = Math.cos((54.75 * Math.PI) / 180);
-  const j = Math.sin((54.75 * Math.PI) / 180);
+  const k = ownMath.cos((54.75 * Math.PI) / 180);
+  const j = ownMath.sin((54.75 * Math.PI) / 180);
   return [
     [0, 1, 2].map((c) => away[c] * k + across[c] * j) as Vec3,
     [0, 1, 2].map((c) => away[c] * k - across[c] * j) as Vec3,

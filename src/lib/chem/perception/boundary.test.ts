@@ -1,7 +1,8 @@
 /**
  * The core's boundary, kept by a test (docs/ARCHITECTURE.md, `lib/chem/perception/`; after lib/plugins/boundary.test.ts).
  *
- * The core is pure TypeScript: no DOM, no Tauri, no network, and nothing from `lib/layout`, `ui`, or any other `lib/chem` file but a data table.
+ * The core is pure TypeScript: no DOM, no Tauri, no network, and nothing from `lib/layout`, `ui`, or any other `lib/chem` file but a data table
+ * (and from the rest of `lib`, `lib/ownMath`'s arithmetic alone).
  * `lib/layout` and the rest of `lib/chem` import from it; it imports from neither - which cuts the loops of today (drawn -> lonePairCentres ->
  * perceive; readBack -> identity -> canonical). This reads every non-test file under `perception/` and fails on an import that is not inside it
  * or on the short named list below, and on any reach for the window, the document or Tauri. Comments may say anything.
@@ -17,10 +18,12 @@ const slash = (p: string) => p.split(sep).join("/");
 
 /**
  * What a core file may import from outside it, by its path from `src/`: data tables, each with why. A new entry is a decision, made in a review.
- * `lib/chem/elements` is the element table (symbol, number, name, radii): data, imported by name.
+ * `lib/chem/elements` is the element table (symbol, number, name, radii): data, imported by name. `lib/ownMath` is no table but arithmetic
+ * alone, pure as the core is: what the core works out from 2D and 3D coordinates feeds the drawing, which must be the same in every engine.
  */
 export const ALLOWED_OUTSIDE: { path: string; why: string }[] = [
   { path: "lib/chem/elements", why: "the element table: data" },
+  { path: "lib/ownMath", why: "Meno's own sin, cos, atan2 and the rest: the same bits in every engine, so that a drawing is too" },
 ];
 
 /** The module names a file's code imports, from its static `import`s and `export ... from`s and its dynamic `import()`s, comments left out: string-literal module names only. */
@@ -61,7 +64,7 @@ function files(dir: string): string[] {
 }
 
 describe("the core's boundary", () => {
-  it("imports nothing but itself, and the element table", () => {
+  it("imports nothing but itself, the element table and Meno's own arithmetic", () => {
     const problems = files(CORE).flatMap((f) => importsOf(readFileSync(f, "utf8")).flatMap((spec) => refusedImport(f, spec) ?? []).map((why) => `${slash(relative(SRC, f))}: ${why}`));
     expect(problems).toEqual([]);
   });

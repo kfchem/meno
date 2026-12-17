@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layout2D, type Layout2D } from "../engine";
 import { perceive, type LayoutInput } from "../perceive";
 import { fromSmiles } from "./fromSmiles";
+import { outOfRoom, roomOut } from "./roomOut";
 import { measured } from "../../../testing/timeouts";
 
 /** How far apart two bonds of an atom are drawn before it counts as opened (`splayed`), in degrees. */
@@ -54,9 +55,10 @@ export function countedApart(input: LayoutInput, rings: readonly (readonly numbe
  * quaternary carbon drawn as a cross is its own drawing - by its element and index as given ("C9"), with its widest such angle in
  * whole degrees. A chain atom's three bonds are drawn about 120 degrees apart (IUPAC 2008 GR-4.1.2); a ring atom's bond out on
  * its ring bonds' outward bisector (GR-4.2.1, GR-4.2.2). Opened further, two of them run nearly straight on and read as one line.
- * A pair of ring bonds whose angle is the sum of two rings' angles drawn as they must be does not open it (`countedApart`).
+ * A pair of ring bonds whose angle is the sum of two rings' angles drawn as they must be does not open it (`countedApart`); nor
+ * does a ring atom's OH standing out of 150 degrees where every place within crowds it, as it may there (`outOfRoom`).
  */
-export function splayed(input: LayoutInput, out: Pick<Layout2D, "x" | "y">): Map<string, number> {
+export function splayed(input: LayoutInput, out: Pick<Layout2D, "x" | "y" | "hydrogens">): Map<string, number> {
   const heavy = (i: number) => input.atoms[i].el !== "H";
   const around = input.atoms.map(() => [] as number[]);
   const plain = input.atoms.map(() => true);
@@ -85,7 +87,10 @@ export function splayed(input: LayoutInput, out: Pick<Layout2D, "x" | "y">): Map
         widest = Math.max(widest, apart);
       }
     }
-    if (widest) found.set(`${atom.el}${i}`, Math.round((widest * 180) / Math.PI));
+    if (!widest) continue;
+    const room = roomOut(input, out, i, (rings ??= perceive(input).rings));
+    if (room && outOfRoom(room)) continue;
+    found.set(`${atom.el}${i}`, Math.round((widest * 180) / Math.PI));
   }
   return found;
 }
