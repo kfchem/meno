@@ -64,7 +64,7 @@ describe("what Meno holds a metal complex to", () => {
     const thirteen = graph(`[U](F)(F)(F)(F)(F)(F)(F)(F)(F)(F)(F)(F)F`);
     expect(floorPairs(thirteen.atoms, thirteen.bonds)).toEqual([]);
     // (an alkene bound side on - Zeise's anion - none: its carbon and the cis Cl come near 71 degrees)
-    const zeise = graph("Cl[Pt-](Cl)(Cl)1CC1");
+    const zeise = graph("Cl[Pt-]1(Cl)(Cl)CC1");
     expect(floorPairs(zeise.atoms, zeise.bonds)).toEqual([]);
     // (a ring bound through a star at its centre, two Cl beside it - a half-sandwich: none, its ring's atoms spread round)
     const half: HoldsAtom[] = [{ el: "Fe", charge: 0 }, { el: "Cl", charge: 0 }, { el: "Cl", charge: 0 }, ...[1, 2, 3, 4, 5].map(() => ({ el: "C", charge: 0 })), { el: "*", charge: 0 }];

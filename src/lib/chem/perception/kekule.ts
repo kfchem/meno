@@ -39,7 +39,7 @@ export const AROMATIC_BOND = 4;
 export type KekuleAtom = { el: string; hs?: number; charge?: number };
 export type KekuleBond = { a1: number; a2: number; order: number };
 
-type Role = "needs" | "may" | "never";
+export type KekuleRole = "needs" | "may" | "never";
 
 /** The ring atoms that take a double bond, or carry an H in its place, as nitrogen does: N, P, As, Sb. */
 const PNICTOGENS = new Set(["N", "P", "As", "Sb"]);
@@ -84,10 +84,10 @@ export function valenceOrders(atoms: readonly KekuleAtom[], bonds: readonly { a:
  * aromatic bonds are read so, leniently; typed input is refused on it
  * (`aromaticRefusal`).
  */
-export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[] } {
+export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[] } {
   // (judged ring system by ring system - its aromatic bonds joined at their atoms, no atom in two - where the molecule as a whole
   // has no Kekule structure: a ring with none leaves the others theirs, and is itself as it would be alone)
-  const whole = kekulizedAs(atoms, bonds);
+  const whole = kekulizedAs(atoms, bonds, stated);
   if (whole.solved) return { orders: whole.orders, hChosen: whole.hChosen, left: whole.left };
   const orders = [...whole.orders];
   let hChosen = whole.hChosen;
@@ -95,7 +95,7 @@ export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBo
   const left: number[] = [];
   for (const system of aromaticSystems(atoms.length, bonds)) {
     // (the system alone: the molecule's other aromatic bonds single, which leaves every atom's bonds as many as they were)
-    const own = kekulizedAs(atoms, bonds.map((b, k) => (b.order === AROMATIC_BOND && !system.has(k) ? { ...b, order: 1 } : b)));
+    const own = kekulizedAs(atoms, bonds.map((b, k) => (b.order === AROMATIC_BOND && !system.has(k) ? { ...b, order: 1 } : b)), stated);
     const at = new Set([...system].flatMap((k) => [bonds[k].a1, bonds[k].a2]));
     for (const k of system) orders[k] = own.orders[k];
     hChosen = [...hChosen.filter((i) => !at.has(i)), ...own.hChosen.filter((i) => at.has(i))];
@@ -105,6 +105,101 @@ export function kekulized(atoms: readonly KekuleAtom[], bonds: readonly KekuleBo
 }
 
 /** A metal, by its symbol: an element not among the nonmetals and metalloids (perception/elements `notMetal`). */
+
+/**
+ * `kekulized`'s orders and the atoms it leaves without the double bond they need (`left`), found ring system by ring system, in time
+ * that grows with the molecule, not with its square - for a reader that keeps its aromatic bonds and asks only whether they can be given
+ * single and double bonds as written, and each atom's H, never which of a ring's forms is drawn. In each system, every atom that needs
+ * a double bond and every N, P, As or Sb whose H is not stated (`kekuleRoles`) is given one by a first pass through them in order, each
+ * to its first partner still free: where that pass gives each its own, it is a form, and the system is read. A system it does not close,
+ * or one with an atom that may take a double bond or be left without and whose H hangs on which, is given them by `kekulized`, from
+ * that system's atoms and their own bonds alone. A molecule with aromatic bonds outside any ring is given them whole by `kekulized`.
+ * With them, whether any aromatic bond lies outside a ring (`outside`: only then can `outsideRingRefused` refuse one).
+ */
+export function kekulizedBySystem(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], inRing: ReadonlySet<number> = new Set()): { orders: (1 | 2 | 3)[]; left: number[]; outside: boolean } {
+  const orders: (1 | 2 | 3)[] = bonds.map((b) => (b.order === 2 ? 2 : b.order === 3 ? 3 : 1));
+  if (!bonds.some((b) => b.order === AROMATIC_BOND) && !inRing.size) return { orders, left: [], outside: false };
+  const { degree, bound, chain, roles, outside } = kekuleRoles(atoms, bonds, true);
+  // (every atom written in lowercase in a ring of such atoms that needs a double bond has one at the end, the bonds written between
+  //  them kept as written: one left without - c1c=ccc=c1's C4, or c1c-ccc-c1's, its ring of aromatic bonds cut in two by the bonds
+  //  written - is left, never given an H nobody wrote)
+  const unalternated = (o: readonly number[], left: readonly number[]) => {
+    const doubled = new Set(bonds.flatMap((b, k) => (o[k] === 2 || o[k] === 3 ? [b.a1, b.a2] : [])));
+    const more = [...inRing].filter((i) => roles[i] === "needs" && !chain.has(i) && !doubled.has(i) && !left.includes(i));
+    return [...left, ...more].sort((p, q) => p - q);
+  };
+  if (chain.size) {
+    const whole = kekulized(atoms, bonds, true);
+    return { orders: whole.orders, left: unalternated(whole.orders, whole.left), outside };
+  }
+  const near = atoms.map(() => [] as number[]);
+  bonds.forEach((b, k) => {
+    near[b.a1].push(k);
+    near[b.a2].push(k);
+  });
+  const other = (k: number, i: number) => (bonds[k].a1 === i ? bonds[k].a2 : bonds[k].a1);
+  // (an atom's partners: its aromatic bonds to atoms that can take a double bond, found once; and those that must have one of them, as
+  //  `kekulizedAs` counts them - one with no partner is not among them)
+  const partnersOf: (number[] | undefined)[] = [];
+  const partners = (i: number) => (partnersOf[i] ??= near[i].filter((k) => bonds[k].order === AROMATIC_BOND && roles[other(k, i)] !== "never"));
+  const carrier = (i: number) => PNICTOGENS.has(canonical(atoms[i].el)) && degree[i] === 2 && (atoms[i].charge ?? 0) === 0 && atoms[i].hs == null && !bound.has(i);
+  const must = (i: number) => (roles[i] === "needs" || (roles[i] === "may" && carrier(i))) && partners(i).length > 0;
+  const hangs = (i: number) => roles[i] === "may" && !carrier(i) && atoms[i].hs == null && !QUERY_ATOMS.has(atoms[i].el) && partners(i).length > 0;
+  // (each system: its atoms, found by a walk over aromatic bonds)
+  const system = new Int32Array(atoms.length).fill(-1);
+  const systems: number[][] = [];
+  for (let s0 = 0; s0 < atoms.length; s0++) {
+    if (system[s0] >= 0 || !near[s0].some((k) => bonds[k].order === AROMATIC_BOND)) continue;
+    const members = [s0];
+    system[s0] = systems.length;
+    for (let n = 0; n < members.length; n++)
+      for (const k of near[members[n]]) {
+        const j = other(k, members[n]);
+        if (bonds[k].order !== AROMATIC_BOND || system[j] >= 0) continue;
+        system[j] = systems.length;
+        members.push(j);
+      }
+    systems.push(members.sort((p, q) => p - q));
+  }
+  const matched = new Int32Array(atoms.length).fill(-1);
+  const left: number[] = [];
+  for (const members of systems) {
+    let closed = !members.some(hangs);
+    for (const i of members) {
+      if (!closed) break;
+      if (matched[i] >= 0 || !must(i)) continue;
+      const k = partners(i).find((x) => matched[other(x, i)] < 0);
+      if (k == null) closed = false;
+      else matched[i] = matched[other(k, i)] = k;
+    }
+    if (closed) {
+      for (const i of members) if (matched[i] >= 0) orders[matched[i]] = 2;
+      continue;
+    }
+    // (the system alone: its atoms, the atoms bonded to them, and their bonds)
+    const inSub = new Map<number, number>();
+    const add = (i: number) => inSub.has(i) || inSub.set(i, inSub.size);
+    members.forEach(add);
+    for (const i of members) for (const k of near[i]) add(other(k, i));
+    const subAtoms = [...inSub.keys()].map((i) => atoms[i]);
+    const subBonds: KekuleBond[] = [];
+    const from: number[] = [];
+    for (const [i] of inSub)
+      for (const k of near[i])
+        if (bonds[k].a1 === i && (system[i] === system[members[0]] || system[bonds[k].a2] === system[members[0]])) {
+          subBonds.push({ a1: inSub.get(bonds[k].a1)!, a2: inSub.get(bonds[k].a2)!, order: bonds[k].order });
+          from.push(k);
+        }
+    const own = kekulized(subAtoms, subBonds, true);
+    own.orders.forEach((o, x) => {
+      if (bonds[from[x]].order === AROMATIC_BOND) orders[from[x]] = o;
+    });
+    const back = [...inSub.keys()];
+    left.push(...own.left.map((x) => back[x]));
+  }
+  return { orders, left: unalternated(orders, left), outside };
+}
+
 function isMetalEl(el: string | undefined): boolean {
   const s = canonical(el ?? "");
   return /^[A-Z][a-z]?$/.test(s) && !notMetal.has(s) && !QUERY_ATOMS.has(s);
@@ -121,8 +216,7 @@ function outsideRings(atoms: number, bonds: readonly KekuleBond[]): number[] {
 }
 
 /** The atoms whose aromatic bonds all lie in no ring, each with how many it has. */
-function chainAtoms(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): Map<number, number> {
-  const outside = new Set(outsideRings(atoms.length, bonds));
+function chainAtoms(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], outside = new Set(outsideRings(atoms.length, bonds))): Map<number, number> {
   const count = new Map<number, number>();
   const inside = new Set<number>();
   bonds.forEach((b, k) => {
@@ -143,6 +237,18 @@ function chainAtoms(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]):
  * Kekulé form by the same matching as one in a ring.
  */
 export function outsideRingRefusal(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): string | null {
+  const at = outsideRingRefused(atoms, bonds);
+  return at && outsideRingSaid(at);
+}
+
+/** `outsideRingRefusal`'s sentence for the atoms of the bonds it refuses, by index. */
+export function outsideRingSaid(at: readonly number[]): string {
+  const listed = at.length === 1 ? String(at[0] + 1) : `${at.slice(0, -1).map((a) => a + 1).join(", ")} and ${at[at.length - 1] + 1}`;
+  return `its bonds marked aromatic outside a ring (atoms ${listed}) have no form with single and double bonds: is a charge missing?`;
+}
+
+/** The atoms of the first group of bonds marked aromatic outside a ring that `outsideRingRefusal` refuses, by index, in order - or none. */
+export function outsideRingRefused(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): number[] | null {
   const outside = outsideRings(atoms.length, bonds);
   if (!outside.length) return null;
   const { orders, left } = kekulized(atoms, bonds);
@@ -170,8 +276,7 @@ export function outsideRingRefusal(atoms: readonly KekuleAtom[], bonds: readonly
     const at = [...new Set(ks.flatMap((k) => [bonds[k].a1, bonds[k].a2]))].sort((p, q) => p - q);
     const centreOpen = at.some((a) => left.includes(a) || ((chain.get(a) ?? 0) >= 2 && roomLeft(a)));
     if (ks.some((k) => orders[k] === 2) && !centreOpen) continue;
-    const listed = at.length === 1 ? String(at[0] + 1) : `${at.slice(0, -1).map((a) => a + 1).join(", ")} and ${at[at.length - 1] + 1}`;
-    return `its bonds marked aromatic outside a ring (atoms ${listed}) have no form with single and double bonds: is a charge missing?`;
+    return at;
   }
   return null;
 }
@@ -191,35 +296,48 @@ function aromaticSystems(n: number, bonds: readonly KekuleBond[]): Set<number>[]
   return [...by.values()];
 }
 
-/** `kekulized` of the molecule whole; and whether every atom that needs a double bond has one. */
-function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[]; solved: boolean } {
-  const out: (1 | 2 | 3)[] = bonds.map((b) =>
-    b.order === 2 ? 2 : b.order === 3 ? 3 : 1,
-  );
-  const aromatic = bonds
-    .map((b, i) => (b.order === AROMATIC_BOND ? i : -1))
-    .filter((i) => i >= 0);
-  if (aromatic.length === 0) return { orders: out, hChosen: [], left: [], solved: true };
 
+/**
+ * What each atom of a ring of aromatic bonds is to its double bonds (`kekulizedAs`): one it needs ("needs" - a carbon, an atom of a
+ * centre of aromatic bonds outside a ring), one it may take or be left without ("may" - a pyridine-type N, a ring cation), or none
+ * ("never" - a furan's O, a pyrrole's stated N-H); with the counts that decide it: each atom's bonds, a ring atom bound to a metal
+ * not counting that bond (`degree`), whether it has a double or triple bond already, the ring atoms bound to a metal, and the atoms
+ * of aromatic bonds outside any ring (`chain`); and whether any aromatic bond lies outside a ring (`outside`).
+ */
+export function kekuleRoles(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { degree: number[]; hasMultiple: boolean[]; bound: Set<number>; chain: Map<number, number>; roles: KekuleRole[]; outside: boolean } {
   const degree = new Array<number>(atoms.length).fill(0);
   const hasMultiple = new Array<boolean>(atoms.length).fill(false);
   // (a ring atom bound to a metal: that bond is not among the ring's - the atom may take a double bond in its ring, lending its
   // pair to the metal as a pyridine's N does, or be left without one, the bond its own as a pyrrolide's or a porphyrin's N-metal
   // is; which, the ring decides, as it does a pyrrole-type N's H - and left without, it carries no H: the metal is where one would be)
   const aromaticAt = new Set(bonds.flatMap((b) => (b.order === AROMATIC_BOND ? [b.a1, b.a2] : [])));
-  const lends = (i: number, other: number) => aromaticAt.has(i) && isMetalEl(atoms[other]?.el) && !isMetalEl(atoms[i]?.el);
+  // (each atom's metal or not, found once: a bond asks it of both its ends)
+  const metalAt = atoms.map((a) => isMetalEl(a?.el));
+  const lends = (i: number, other: number) => aromaticAt.has(i) && !!metalAt[other] && !metalAt[i];
   const bound = new Set<number>();
   for (const b of bonds) {
-    if (lends(b.a1, b.a2)) bound.add(b.a1);
-    if (lends(b.a2, b.a1)) bound.add(b.a2);
-    if (!lends(b.a1, b.a2)) degree[b.a1]++;
-    if (!lends(b.a2, b.a1)) degree[b.a2]++;
+    const [one, two] = [lends(b.a1, b.a2), lends(b.a2, b.a1)];
+    if (one) bound.add(b.a1);
+    if (two) bound.add(b.a2);
+    if (!one) degree[b.a1]++;
+    if (!two) degree[b.a2]++;
     if (b.order === 2 || b.order === 3) {
       hasMultiple[b.a1] = true;
       hasMultiple[b.a2] = true;
     }
   }
-  const role = (i: number): Role => {
+  // (`stated`, for a SMILES read strictly: an atom whose H is stated - a bracket's [o+], [n+], [nH+], [c-] - has its bonds fixed by what
+  //  is written, as the specification's *Aromaticity Algorithm* asks valences kept: the room its valence leaves is the double bond it
+  //  needs, and with none left it takes none - never one left open, so c1cc[o+]c1 and C[n+]1cccc1 are refused as c1ccnc1 is. A file's
+  //  atoms, and one bound to a metal, keep "may")
+  const role = (i: number): KekuleRole => {
+    // (a boron anion, [bH-] or [b-] - a boratabenzene's - stated: of carbon's valence, 4, and so given a double bond as its room says)
+    const boronAnion = stated && canonical(atoms[i]?.el ?? "") === "B" && atoms[i]?.charge === -1 && atoms[i]?.hs != null && !hasMultiple[i] && !bound.has(i);
+    const r = boronAnion ? "may" : roleAsWritten(i);
+    if (r !== "may" || !stated || atoms[i]?.hs == null || bound.has(i) || QUERY_ATOMS.has(atoms[i]?.el ?? "")) return r;
+    return implicitHydrogens(canonical(atoms[i]?.el ?? ""), degree[i] + atoms[i]!.hs!, atoms[i]?.charge ?? 0) > 0 ? "needs" : "never";
+  };
+  const roleAsWritten = (i: number): KekuleRole => {
     if (hasMultiple[i]) return "never"; // already has its double bond, e.g. a pyridone's C=O
     const el = canonical(atoms[i]?.el ?? "");
     const charge = atoms[i]?.charge ?? 0;
@@ -240,8 +358,8 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[])
       // pyridinium's
       if (degree[i] === 2 || (degree[i] === 3 && charge > 0)) return "may";
     }
-    // a pyrylium's or a thiopyrylium's
-    if ((el === "O" || el === "S") && degree[i] === 2 && charge > 0) return "may";
+    // a pyrylium's, a thiopyrylium's, a selenopyrylium's or a telluropyrylium's
+    if ((el === "O" || el === "S" || el === "Se" || el === "Te") && degree[i] === 2 && charge > 0) return "may";
     // (a borabenzene's B, of two ring bonds: as the ring needs, as a pyridine's N)
     if (el === "B" && degree[i] === 2 && !charge) return "may";
     // a query atom - any atom (A, *), any but C (Q), one of a list (L) -
@@ -252,8 +370,9 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[])
   // (an atom whose aromatic bonds all lie outside any ring - a carboxyl written C(:O):O, a nitro N(:O):O - takes its form by the same
   //  matching, by the room its valence leaves with its H and its charge: two or more such bonds, it needs a double bond; at an end, it
   //  may take one; no room, none. Never a ring's count of electrons, and never an H to fill what no form closes: `outsideRingRefusal`)
-  const chain = chainAtoms(atoms, bonds);
-  const chainRole = (i: number): Role => {
+  const outside = new Set(outsideRings(atoms.length, bonds));
+  const chain = chainAtoms(atoms, bonds, outside);
+  const chainRole = (i: number): KekuleRole => {
     if (hasMultiple[i]) return "never";
     const hs = atoms[i]?.hs;
     let sum = hs ?? 0;
@@ -270,6 +389,20 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[])
     return (chain.get(i) ?? 0) >= 2 || hs != null ? "needs" : "may";
   };
   const roles = atoms.map((_, i) => (chain.has(i) ? chainRole(i) : role(i)));
+  return { degree, hasMultiple, bound, chain, roles, outside: outside.size > 0 };
+}
+
+/** `kekulized` of the molecule whole; and whether every atom that needs a double bond has one. */
+function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[], stated = false): { orders: (1 | 2 | 3)[]; hChosen: number[]; left: number[]; solved: boolean } {
+  const out: (1 | 2 | 3)[] = bonds.map((b) =>
+    b.order === 2 ? 2 : b.order === 3 ? 3 : 1,
+  );
+  const aromatic = bonds
+    .map((b, i) => (b.order === AROMATIC_BOND ? i : -1))
+    .filter((i) => i >= 0);
+  if (aromatic.length === 0) return { orders: out, hChosen: [], left: [], solved: true };
+
+  const { degree, hasMultiple, bound, chain, roles } = kekuleRoles(atoms, bonds, stated);
   // (where a centre of such bonds needs one double and more than one of its ends may take it, the double goes to O first, then S and Se,
   //  then N, then C: an amide written CC(:O):N is the amide, C=O, never the imidic acid; a thioamide C=S, a urea C=O. Between two of
   //  one element - an amidine's two N - by rank alone, which makes no claim of which form is the more stable)
@@ -508,14 +641,18 @@ function kekulizedAs(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[])
  * double bond, or carries the H it was written with.
  */
 export function aromaticRefusal(atoms: readonly KekuleAtom[], bonds: readonly KekuleBond[]): number[] | null {
-  const { left } = kekulized(atoms, bonds);
+  return systemLeft(bonds, kekulized(atoms, bonds).left);
+}
+
+/** `aromaticRefusal` from what `kekulized` left (`left`), so that one kekulization serves both: the ring system of the first, or null. */
+export function systemLeft(bonds: readonly KekuleBond[], left: readonly number[], through: (k: number) => boolean = () => false): number[] | null {
   if (!left.length) return null;
   // (the system of aromatic bonds the first of them is in)
   const ring = new Set([left[0]]);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const b of bonds) {
-      if (b.order !== AROMATIC_BOND || ring.has(b.a1) === ring.has(b.a2)) continue;
+    for (const [k, b] of bonds.entries()) {
+      if ((b.order !== AROMATIC_BOND && !through(k)) || ring.has(b.a1) === ring.has(b.a2)) continue;
       ring.add(ring.has(b.a1) ? b.a2 : b.a1);
       grew = true;
     }

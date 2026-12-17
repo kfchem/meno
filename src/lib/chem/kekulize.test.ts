@@ -167,7 +167,7 @@ describe("kekuleOrders", () => {
   it("gives porphine written with no H on its nitrogens two N-H: 26 pi electrons over its ring system whole, not 24", () => {
     // (how many N carry an H is counted over the ring system whole. By the rule's rings and pairs (lib/chem/aromaticity),
     //  all four N double-bonded would pass too: each pyrrole with the inner ring makes 18 - two hydrogens fewer)
-    const s = readSmiles("c1cc2cc3ccc(cc4ccc(cc5ccc(cc1n2)n5)n4)n3");
+    const s = readSmiles("c1cc2cc3ccc(cc4ccc(cc5ccc(cc1n2)n5)n4)n3", { aromatic: "lenient" });
     const { orders, hChosen } = kekulized(s.atoms, s.bonds);
     expect(orders.filter((o) => o === 2)).toHaveLength(11);
     expect(hChosen.map((i) => s.atoms[i].el)).toEqual(["N", "N"]);
@@ -184,7 +184,7 @@ describe("kekuleOrders", () => {
   // (an aromatic SMILES with no H stated on its nitrogens - as a MOL file of aromatic bonds gives them - read, and
   // its formula counted with each atom's H by valence; each against RDKit's formula of the molecule's own SMILES)
   const formulaOf = (smiles: string) => {
-    const s = readSmiles(smiles);
+    const s = readSmiles(smiles, { aromatic: "lenient" });
     const orders = kekuleOrders(s.atoms, s.bonds);
     const sum = s.atoms.map(() => 0);
     s.bonds.forEach((b, i) => {
@@ -223,7 +223,7 @@ describe("kekuleOrders", () => {
     // (5-phenyltetrazole, and the same atoms written backwards: the H on the tetrazole's same nitrogen - the one
     // next to its carbon, 1H - wherever the file put it first)
     const nhOf = (smiles: string) => {
-      const s = readSmiles(smiles);
+      const s = readSmiles(smiles, { aromatic: "lenient" });
       const orders = kekuleOrders(s.atoms, s.bonds);
       const sum = s.atoms.map(() => 0);
       s.bonds.forEach((b, i) => {
@@ -242,7 +242,7 @@ describe("kekuleOrders", () => {
 describe("which atom carries an H the input did not place (kekulized hChosen)", () => {
   // (aromatic SMILES with no H stated on their nitrogens, as a MOL file of aromatic bonds gives them)
   const chosen = (smiles: string) => {
-    const s = readSmiles(smiles);
+    const s = readSmiles(smiles, { aromatic: "lenient" });
     return kekulized(s.atoms, s.bonds).hChosen.map((i) => s.atoms[i].el);
   };
 
@@ -269,7 +269,7 @@ describe("which atom carries an H the input did not place (kekulized hChosen)", 
    * N" (a purine's C4, by N3 or N9) or "fused by C=X" (its C5, by C6). So each of a purine's N1, N3, N7 and N9 reads differently.
    */
   const placed = (smiles: string) => {
-    const s = readSmiles(smiles);
+    const s = readSmiles(smiles, { aromatic: "lenient" });
     const near = (i: number) => s.bonds.flatMap((b) => (b.a1 === i ? [{ to: b.a2, order: b.order }] : b.a2 === i ? [{ to: b.a1, order: b.order }] : []));
     const kind = (i: number) => {
       if (s.atoms[i].el === "N") return "N";

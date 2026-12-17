@@ -249,6 +249,10 @@ function fieldSaid(key: string, v: unknown): string | null {
     case "rows":
       // (a set's rows in the frame, by kind)
       return Array.isArray(v) ? (v.length ? `In the frame: ${kindsCounted(v)}` : "None in the frame") : null;
+    case "notShown":
+      // (what a structure put down marks that its drawing does not show - a trigonal bipyramid, an octahedron's hand - said to the
+      //  person as it is to the session that put it down)
+      return Array.isArray(v) && v.length ? v.map((x) => String(x).charAt(0).toUpperCase() + String(x).slice(1)).join(". ") : null;
     case "notInSmiles":
       return Array.isArray(v) && v.length ? `Not written in the SMILES: the stereo at ${counted(v.length, "place")}` : null;
     case "compounds":

@@ -37,9 +37,9 @@ describe("SMILES, read", () => {
   });
 
   it("says what it cannot read", () => {
-    expect(() => readSmiles("C(C")).not.toThrow();
-    expect(() => readSmiles("C1CC")).toThrow(/Unclosed ring/);
-    expect(() => readSmiles("C?")).toThrow(/Cannot read/);
+    expect(() => readSmiles("C(C")).toThrow("a ( is not closed");
+    expect(() => readSmiles("C1CC")).toThrow("a ring is left open: 1 is opened and not closed");
+    expect(() => readSmiles("C?")).toThrow("the ? at character 2 is not part of a SMILES");
   });
 });
 
@@ -319,6 +319,8 @@ describe("abbreviations of the user's own", () => {
     expect(structureProblem("C(*)(*)")).toMatch(/one "\*"/);
     expect(structureProblem("*")).toMatch(/at least one atom/);
     expect(structureProblem("*C?")).toMatch(/cannot be read/);
+    // (a place counted in the text as typed, spaces before it too)
+    expect(structureProblem("  *CC O")).toBe("The SMILES cannot be read: there is a space after character 5; a SMILES has none");
   });
 });
 
@@ -511,7 +513,7 @@ describe("a group's double bond, cis or trans", () => {
   });
 
   it("is kept by every group, reagent and ligand Meno has: each structure says what its SMILES says", () => {
-    const said = (smiles: string) => readSmiles(smiles).bonds.filter((b) => b.cisTrans).length;
+    const said = (smiles: string, options: { attachmentClasses?: boolean } = {}) => readSmiles(smiles, options).bonds.filter((b) => b.cisTrans).length;
     for (const a of ABBREVIATIONS) {
       const s = abbreviationStructure(a.label);
       if (s) expect(s.bonds.filter((b) => b.cisTrans).length, a.label).toBe(said(a.smiles));
@@ -519,7 +521,8 @@ describe("a group's double bond, cis or trans", () => {
     for (const r of [...REAGENTS, ...LIGANDS]) {
       if (!r.smiles) continue;
       const s = abbreviationStructure(r.label);
-      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles.replace(/\[(\w+):\d+\]/g, "[$1]")));
+      // (read as the dictionary reads it, its atom classes marking the atoms that bind a metal: a cyclometalating [c:1] is a bond short for it)
+      if (s) expect(s.bonds.filter((b) => b.cisTrans).length, r.label).toBe(said(r.smiles, { attachmentClasses: true }));
     }
   });
 });

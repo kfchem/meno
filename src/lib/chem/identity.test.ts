@@ -6,6 +6,7 @@ import type { LayoutAtom, LayoutBond, LayoutInput } from "../layout/perceive";
 import type { Axial } from "../layout/stereo";
 import { aromaticForm, automorphismGroup, filledIn, hydrogensFolded, identity, identityKey, identityText, symmetryOrbits, type IdentityAtom, type IdentityInput } from "./identity";
 import { measured } from "../../testing/timeouts";
+import { cipInput } from "./cip/testdata/cipFrom";
 
 /** How many distinct values a list has. */
 const distinct = (xs: readonly number[]) => new Set(xs).size;
@@ -351,7 +352,8 @@ describe("a hydrogen atom kept an atom in a structure's identity", () => {
   });
 
   it("bridging two atoms: diborane's bridges stay", () => {
-    const g = fromSmiles("B1[H]B[H]1");
+    // (read as written: an H of two bonds has more than the page lets an H take, and a typed SMILES of one is refused)
+    const g = cipInput("B1[H]B[H]1", { overBonded: "read" });
     expect(hydrogensFolded(g).atoms).toHaveLength(4);
   });
 

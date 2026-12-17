@@ -326,7 +326,7 @@ export const LIGAND_UNITS = LIGANDS.filter((l) => !l.formula && !l.inComplex).fl
  * chiral one: without one, none.
  */
 export function ligandStructure(l: Ligand, descriptor: string | null = null): GroupStructure & { anionic: boolean[]; double: boolean[] } {
-  const read = readSmiles(l.smiles);
+  const read = readSmiles(l.smiles, { attachmentClasses: true });
   const orders = kekuleOrders(read.atoms, read.bonds);
   const atoms: SmilesAtom[] = withConfiguration(
     read.atoms.map(({ aromatic: _aromatic, cls: _cls, ...a }) => a),

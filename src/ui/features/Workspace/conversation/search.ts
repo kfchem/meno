@@ -13,6 +13,7 @@ import { identitiesAsked, identityKnown } from "../chem/identityOff";
 import type { Model } from "../store/types";
 import { structureInputOf } from "../workflow/entries";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { SmilesError, smilesErrorSaid } from "../../../../lib/chem/smiles";
 import { seenId, type InScope, type SeenId } from "./scope";
 
 /** How many structures a search looks through; past that, how many it did not. */
@@ -60,8 +61,8 @@ export function search(d: WorkspaceDocument, s: InScope, smiles: string, how: "s
   let query: Input;
   try {
     query = structureInputOf(drawnFromSmiles(smiles)).input;
-  } catch {
-    return { why: `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
+  } catch (e) {
+    return { why: e instanceof SmilesError ? smilesErrorSaid(e) : `Meno does not read ${JSON.stringify(smiles.slice(0, 80))} as a SMILES` };
   }
   const looked = s.structure.slice(0, SEARCH_MOST);
   const found: SeenId[] = [];

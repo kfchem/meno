@@ -27,8 +27,9 @@ function directions(m: Model): number[] {
 describe("a square-planar centre with no arrangement given", () => {
   it("is the upright cross, marked, from a SMILES: cisplatin, PdCl2(PPh3)2 - and the X, unmarked, where the donors lie one way only", { timeout: 120000 }, () => {
     forgetLaidOut();
-    // (a carbonyl among the donors counts nought, a neutral donor: Vaska's-type RhCl(CO)(PMe3)2 is Rh(I))
-    for (const smiles of ["[NH3][Pt](Cl)(Cl)[NH3]", "Cl[Pd](Cl)(P(c1ccccc1)(c1ccccc1)c1ccccc1)P(c1ccccc1)(c1ccccc1)c1ccccc1", "Cl[Rh](C#O)(P(C)(C)C)P(C)(C)C"]) {
+    // (a carbonyl among the donors counts nought, a neutral donor: Vaska's-type RhCl(CO)(PMe3)2 is Rh(I) - its CO written with its
+    //  charges, as Meno writes one: C#O's uncharged O has more bonds than the page lets it take, and a typed SMILES of one is refused)
+    for (const smiles of ["[NH3][Pt](Cl)(Cl)[NH3]", "Cl[Pd](Cl)(P(c1ccccc1)(c1ccccc1)c1ccccc1)P(c1ccccc1)(c1ccccc1)c1ccccc1", "Cl[Rh]([C-]#[O+])(P(C)(C)C)P(C)(C)C"]) {
       const m = drawnFromSmiles(smiles);
       expect(directions(m), smiles).toEqual([-180, -90, 0, 90]);
       expect(readMarks(m).atoms.get(metalOf(m).id), smiles).toBe(ARRANGEMENT_SAID);

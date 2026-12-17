@@ -5,7 +5,7 @@ import { implicitHydrogens } from "./molecule";
 
 /** The orders and each atom's H of `smiles`, its aromatic bonds written out (smilesInput's way). */
 function kekule(smiles: string) {
-  const s = readSmiles(smiles);
+  const s = readSmiles(smiles, { aromatic: "lenient" });
   const orders = kekuleOrders(s.atoms, s.bonds);
   const sum = s.atoms.map(() => 0);
   s.bonds.forEach((b, i) => {
@@ -103,7 +103,7 @@ describe("an aromatic ring bound to a metal by its N", () => {
   it("chooses no N-H for an N bound to a metal: the metal is where the H would be", () => {
     // (the metal written first, and after its N - the N the bond's first atom)
     for (const smiles of ["C1=Cc2cc3ccc4cc5nc(cc6ccc(cc1n2)[n]6[Zn][n]34)C=C5", "[Cu]n1ccnc1", "n1([Cu])ccnc1", "[Na]n1nnnc1C", "n1([Na])nnnc1C"]) {
-      const s = readSmiles(smiles);
+      const s = readSmiles(smiles, { aromatic: "lenient" });
       expect(kekulized(s.atoms, s.bonds).hChosen, smiles).toEqual([]);
     }
   });
@@ -113,8 +113,8 @@ describe("an aromatic ring bound to a metal by its N", () => {
       ["c1cncn1.c1cccc1", "c1cncn1", 0], // an imidazole, no H written, beside a ring with none
       ["c1cccc1.c1cncn1", "c1cccc1", 0], // the ring with none, as it is alone
     ] as const) {
-      const m = readSmiles(mixed);
-      const a = readSmiles(alone);
+      const m = readSmiles(mixed, { aromatic: "lenient" });
+      const a = readSmiles(alone, { aromatic: "lenient" });
       const km = kekulized(m.atoms, m.bonds);
       const ka = kekulized(a.atoms, a.bonds);
       expect(km.orders.slice(at, at + a.bonds.length), mixed).toEqual(ka.orders);
