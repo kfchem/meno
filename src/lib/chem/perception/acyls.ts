@@ -46,6 +46,14 @@ export type Acyl = {
   readonly kind: AcylKind;
   /** Whether the carbon is an atom of a ring (a lactone's, a lactam's, a cyclic peptide's, a ring ketone's): worked out on its first asking, the rings waiting until then as the facts' do. */
   readonly inRing: boolean;
+  /**
+   * Its own chain, where the acyl is a straight chain's - a fatty acyl's: the acyl carbon and the carbons on from it, in order to the
+   * chain's end, where the acyl carbon has one carbon on it and that carbon starts a chain of carbons in no ring, each bonded to no
+   * atom but the carbon before it, the carbon after it and H's - single, double or triple bonds between them - the last to the one
+   * before it alone. A palmitoyl's, an oleoyl's, an acetyl's (the acyl carbon and its methyl); not a branched or substituted chain's,
+   * nor one ending in a ring (a benzoyl's, a hydroxyl's or an amino acid's). Null otherwise. Worked out on its first asking.
+   */
+  readonly chain: readonly number[] | null;
 };
 
 /** The acyl carbons of a graph, each with its reading, by the carbon, in the order of the atoms. */
@@ -113,7 +121,27 @@ export function acylsOf(g: ChemGraph, f: Facts): Acyls {
       get inRing() {
         return f.sizeAt(c) > 0;
       },
+      get chain() {
+        return chainOf(c);
+      },
     });
   }
   return acyls;
+
+  // (the acyl carbon's straight chain, or null: on from its one carbon, each carbon bonded to the one before, at most one carbon after and
+  //  nothing else but H's, in no ring - a carbon with no carbon after it the end)
+  function chainOf(c: number): number[] | null {
+    const carbons = f.around[c].filter((v) => el(v) === "C");
+    if (carbons.length !== 1) return null;
+    const chain = [c];
+    let [before, at] = [c, carbons[0]];
+    for (;;) {
+      if (f.sizeAt(at) > 0) return null;
+      const on = f.around[at].filter((v) => v !== before && el(v) !== "H");
+      if (on.some((v) => el(v) !== "C") || on.length > 1) return null;
+      chain.push(at);
+      if (!on.length) return chain;
+      [before, at] = [at, on[0]];
+    }
+  }
 }
