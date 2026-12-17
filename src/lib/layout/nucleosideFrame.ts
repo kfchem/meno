@@ -4,9 +4,9 @@
  * Which atoms are C-1', C-4', C-5' and the base's N is the core's (`Molecule.nucleosides`); here only where they lie.
  *
  * The furanose's frame is set before its base is: each piece with a nucleoside is grown as well from the furanose's ring system with
- * its ring O straight up from the ring's middle, both ways round (`apexFrames`) - a ring of five lies on the lattice no way round, and
- * of the frames that set an atom with bonds out of it straight up none puts the O at the apex. Of the ways a piece is grown and set
- * right, only those that lay the most of its nucleosides so go on (`nucleosidesLaid`) - within a larger molecule as on its own.
+ * its ring O straight up from the system's middle, both ways round (`apexFrames`) - a ring of five lies on the lattice no way round, and
+ * of the frames that set an atom with bonds out of it straight up none puts the O at the apex. Of the ways a piece is grown, only
+ * those that lay the most of its nucleosides so go on to be set right (`nucleosidesLaid`) - within a larger molecule as on its own.
  */
 import { sideAtoms, type Frame, type Grown } from "./assemble";
 import { add, dir, dist, rad, type Point } from "./geometry";
@@ -45,11 +45,10 @@ export function liesAsNucleoside(s: Nucleoside, pos: Grown): boolean {
  * stacked counted as well (`liesStacked`) - all of them, where none does.
  */
 export function nucleosidesLaid<T extends { pos: Grown }>(mol: Molecule, nucleosides: readonly Nucleoside[], drawings: T[]): T[] {
-  if (!nucleosides.length || !drawings.length) return drawings;
   const pairs = dinucleotidesAmong(mol, nucleosides);
   const counts = drawings.map((c) => nucleosides.filter((s) => liesAsNucleoside(s, c.pos)).length + pairs.filter((d) => liesStacked(mol, d, c.pos)).length);
   const most = Math.max(...counts);
-  return most ? drawings.filter((_, k) => counts[k] === most) : drawings;
+  return drawings.filter((_, k) => counts[k] === most);
 }
 
 /** The dinucleotides of a molecule whose nucleosides are among `nucleosides`. */
@@ -58,19 +57,9 @@ function dinucleotidesAmong(mol: Molecule, nucleosides: readonly Nucleoside[]): 
 }
 
 /**
- * The atoms of a piece's nucleosides held where their frame sets them: each furanose's ring, its C-5' and its base's N - and of a
- * dinucleotide stacked, the diphosphate's upright: each O5', each P and the O between them.
- */
-export function furanoseHeld(mol: Molecule, nucleosides: readonly Nucleoside[]): Set<number> {
-  const own = nucleosides.flatMap((s) => [...s.atoms, s.c5, s.base]);
-  const upright = dinucleotidesAmong(mol, nucleosides).flatMap((d) => [mol.nucleosides[d.one], mol.nucleosides[d.other]].flatMap((n) => [n.o5, n.p]).concat(d.bridge));
-  return new Set([...own, ...upright].filter((a) => a >= 0));
-}
-
-/**
- * The frames that grow a piece from each of its nucleosides' furanoses, its ring O straight up from the ring's middle, both ways round
- * - and turned a tenth of a half turn, 18 degrees, either way: the bond from C-1' to the base then level, a pyrimidine's ring square
- * on it with no bond bent, the O still above every other ring atom.
+ * The frames that grow a piece from each of its nucleosides' furanoses, its ring O straight up from the middle of the furanose's ring
+ * system, both ways round - and turned a tenth of a half turn, 18 degrees, clockwise, the O toward C-1': the bond from C-1' to the base
+ * then level, a pyrimidine's ring square on it with no bond bent, the O still above every other ring atom.
  */
 export function apexFrames(mol: Molecule, piece: readonly number[]): Frame[] {
   return nucleosidesIn(mol, piece).flatMap((s) => apexFramesOf(mol, s));
@@ -78,11 +67,11 @@ export function apexFrames(mol: Molecule, piece: readonly number[]): Frame[] {
 
 /** The frames that grow a piece from one nucleoside's furanose (`apexFrames`). */
 function apexFramesOf(mol: Molecule, s: Nucleoside): Frame[] {
-  return [false, true].flatMap((mirrored) => APEX_TURNS.map((turn): Frame => ({ turn, mirrored, root: mol.systemOf[s.o], ref: s.o, about: s.atoms })));
+  return [false, true].flatMap((mirrored) => APEX_TURNS.map((turn): Frame => ({ turn, mirrored, root: mol.systemOf[s.o], ref: s.o })));
 }
 
 /** The turns of a furanose's frame from its ring O straight up (`apexFrames`). */
-const APEX_TURNS = [0, -Math.PI / 10, Math.PI / 10];
+const APEX_TURNS = [0, -Math.PI / 10];
 
 /**
  * Whether a dinucleotide lies stacked: its two P one straight above the other, the O between them on that line, both left of each
@@ -105,7 +94,7 @@ const STACKED_WITHIN = 0.05;
  * O away from the other - and the O between them straight between the two P. The two stacked as near as they may be with no atom of
  * one within a bond and a half of an atom of the other - the bonds to the O between the P drawn longer to span it - and a half and a
  * whole bond further apart; each way up, from each way the frames lay each nucleoside (`apexFrames`). `grownIn` grows the piece in a
- * frame. None where the piece has no dinucleotide, or where a P has other than four atoms on it.
+ * frame. None where the piece has no dinucleotide, where a P has other than four atoms on it, or where more hangs off a P's O.
  */
 export function stackedDinucleotides(mol: Molecule, piece: readonly number[], grownIn: (frame: Frame) => Grown): Grown[] {
   const out: Grown[] = [];
@@ -146,8 +135,8 @@ function stacked(mol: Molecule, piece: readonly number[], bridge: number, top: N
     const moved = at(gap);
     return above.some((a) => moved.some((m) => dist(upper.get(a)!, m) < STACKED_ROOM));
   };
-  let least = 2;
-  while (near(least) && least < STACKED_MOST) least += 0.25;
+  let least = 0;
+  while (near(least)) least += 0.25;
   const out: Grown[] = [];
   for (const more of STACKED_MORE) {
     const gap = least + more;
@@ -172,6 +161,3 @@ function stacked(mol: Molecule, piece: readonly number[], bridge: number, top: N
   }
   return out;
 }
-
-/** How far apart the two P of a dinucleotide stacked are set at most, in bond lengths (`stackedDinucleotides`). */
-const STACKED_MOST = 8;

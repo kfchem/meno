@@ -59,7 +59,7 @@ import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrb
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
-import { apexFrames, furanoseHeld, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
+import { apexFrames, nucleosidesIn, nucleosidesLaid, stackedDinucleotides } from "./nucleosideFrame";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
 import * as ownMath from "../ownMath";
@@ -1253,15 +1253,13 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // (and a steroid's C-18 and C-19 stand straight up where the skeleton sets them: nothing that moves one of them is tried - what
     // crowds it is moved instead)
     const angular = new Set(angularCarbons(steroidsHere));
-    // (and so too a nucleoside's furanose, its C-5' and its base's N where its frame sets them: nothing that moves one is tried)
-    const furanose = furanoseHeld(mol, nucleosidesHere);
-    const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v) || angular.has(v) || furanose.has(v));
+    const holds = (atoms: readonly number[]) => fixed(atoms) || atoms.some((v) => beside.has(v) || angular.has(v));
     // (and what may not be drawn longer: a peptide's main chain and what is bonded to it, and nothing with a ring drawn with a bridge
     // across it - a steroid's C-18 and C-19 may be, upright still)
     const holdsLength = (atoms: readonly number[]) => lengthsHeld || fixed(atoms) || atoms.some((v) => beside.has(v));
     const turnsOver = (a: number, b: number) => {
       const [from, to] = (sides.get(`${a}>${b}`) ?? 0) <= (sides.get(`${b}>${a}`) ?? 0) ? [a, b] : [b, a];
-      return sideAtoms(mol, from, to).some((v) => v !== to && (inner.has(v) || furanose.has(v)));
+      return sideAtoms(mol, from, to).some((v) => v !== to && inner.has(v));
     };
     const flipsHere = flips.filter(([a, b]) => here.has(a) && !turnsOver(a, b));
     const swapsHere = swaps.filter(([a, b, c]) => here.has(a) && !holds([...sideAtoms(mol, a, b), ...sideAtoms(mol, a, c)]));
@@ -1293,8 +1291,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // phenyl, and what sets them right then goes by hairs)
     const hubs = bladeHubs(mol, piece);
     // (and from each nucleoside's furanose, its ring O at the apex - ./nucleosideFrame)
-    const framesHere = [...framesFor(mol, piece), ...apexFrames(mol, piece)];
-    const grownAll = framesHere
+    const grownAll = [...framesFor(mol, piece), ...apexFrames(mol, piece)]
       .flatMap((frame) => {
         const { L, H } = setUp(frame);
         const pos = grow(mol, piece, L, frame, sides, H, upright, onChair);
@@ -1359,7 +1356,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // every frame tried the other way where it helps, for a small piece;
     // the most promising few for a large one - shared among the starts
     // (as many in all as there are frames, the best few of each)
-    const worth = piece.length <= 80 ? Math.max(FINALISTS, Math.ceil(framesHere.length / starts.length)) : 4;
+    const worth = piece.length <= 80 ? Math.max(FINALISTS, Math.ceil(framesFor(mol, piece).length / starts.length)) : 4;
     const improved = ofEach(tried, worth)
       .map((cand) => ({
         ...improve(mol, cand.pos, cand.score, flipsHere, sides, cand.m.score, false, swapsHere),
