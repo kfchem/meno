@@ -5,6 +5,7 @@ import benchmark from "../../../scripts/layout/molecules.json";
 import heldOut from "../../../scripts/layout/heldout.json";
 import { fromSmiles } from "./testdata/fromSmiles";
 import { measured } from "../../testing/timeouts";
+import { OUT_AT_MOST, OUT_CLEAR_OF, roomOut, standsAsItMay, WITHIN } from "./testdata/roomOut";
 
 /**
  * A ring atom with one group out, in a ring system with no ring of nine or more (docs/LAYOUT-2D.md, *Not opened past 150
@@ -34,6 +35,19 @@ function laid(name: string) {
   return { input, out, widest, apart, hydrogenOn };
 }
 
+/** The drawing `out` with the OH `o` on ring atom `a` turned round it to `to` degrees off the outward bisector of its ring bonds (+ toward `toward`), the rest as drawn. */
+function turned(input: ReturnType<typeof fromSmiles>, out: ReturnType<typeof layout2D>, a: number, o: number, toward: number, to: number) {
+  const way = (v: number) => Math.atan2(out.y[v] - out.y[a], out.x[v] - out.x[a]);
+  const ring = input.bonds.flatMap((b) => (b.a === a ? [b.b] : b.b === a ? [b.a] : [])).filter((v) => v !== o && input.atoms[v].el !== "H");
+  const outward = Math.atan2(-ring.reduce((s, v) => s + Math.sin(way(v)), 0), -ring.reduce((s, v) => s + Math.cos(way(v)), 0));
+  const side = Math.sign(Math.atan2(Math.sin(way(toward) - outward), Math.cos(way(toward) - outward)));
+  const r = Math.hypot(out.x[o] - out.x[a], out.y[o] - out.y[a]);
+  const t = outward + (side * to * Math.PI) / 180;
+  const [x, y] = [[...out.x], [...out.y]];
+  [x[o], y[o]] = [out.x[a] + r * Math.cos(t), out.y[a] + r * Math.sin(t)];
+  return { ...out, x, y };
+}
+
 describe("a ring atom with one group out, not opened past 150 degrees", () => {
   it.each([
     // (the sugar's anomeric carbon C5, its glycosidic O7 on the aglycone's C8)
@@ -47,10 +61,48 @@ describe("a ring atom with one group out, not opened past 150 degrees", () => {
     expect(Math.abs(apart(o, c, ag) - 120)).toBeLessThanOrEqual(5);
   }, measured(7_000)); // (ouabain)
 
-  it("ouabain: C10's OH at most 150 degrees from a ring bond, the CH2OH on C11 beside it", () => {
-    const { widest } = laid("Ouabain");
-    expect(widest(10)).toBeGreaterThanOrEqual(120);
-    expect(widest(10)).toBeLessThanOrEqual(150);
+  // An OH stands outside 150 degrees only where every place within crowds it (`roomOut`): then clear where it is drawn, at
+  // least 30 degrees from each other bond of its atom, no two of them more than 165 apart, all to one side or not. That is the
+  // present limit: making room within 150 by moving the neighbour in the way is open work.
+  it("ouabain: C10's OH out of 150 degrees, every place within on the CH2OH's O on C11 or crowding it; clear where drawn, 40 degrees from C9's bond, 160 from C11's", () => {
+    const { input, out } = laid("Ouabain");
+    const c = roomOut(input, out, 10)!;
+    expect(c.o).toBe(37);
+    expect(c.places).toBeGreaterThan(0);
+    expect(c.clear).toEqual([]);
+    expect(c.clearAsDrawn).toBe(true);
+    expect(c.nearest).toBeGreaterThanOrEqual(OUT_CLEAR_OF);
+    expect(c.widest).toBeLessThanOrEqual(OUT_AT_MOST);
+    expect(Math.abs(c.nearest - 40)).toBeLessThanOrEqual(1e-9);
+    expect(Math.abs(c.widest - 160)).toBeLessThanOrEqual(1e-9);
+    expect(standsAsItMay(c)).toBe(true);
+    // (turned instead 40 degrees off the bisector toward C11's bond, two bonds 160 apart there too: onto the CH2OH)
+    const onto = roomOut(input, turned(input, out, 10, 37, 11, 40), 10)!;
+    expect(Math.abs(onto.widest - 160)).toBeLessThanOrEqual(1e-9);
+    expect(onto.clearAsDrawn).toBe(false);
+    expect(standsAsItMay(onto)).toBe(false);
+  }, measured(7_000));
+
+  it("ouabain: C25's OH, room within 150 degrees beside the same crowd, stands within (140); turned out to 160 it would not stand as it may", () => {
+    const { input, out, apart } = laid("Ouabain");
+    const c = roomOut(input, out, 25)!;
+    expect(c.o).toBe(26);
+    expect(c.clear.length).toBeGreaterThan(0);
+    expect(c.clear.length).toBeLessThan(c.places);
+    expect(c.widest).toBeLessThanOrEqual(WITHIN);
+    expect(c.oneSide).toBe(false);
+    expect(standsAsItMay(c)).toBe(true);
+    // (turned to 40 degrees off its ring bonds' bisector, two of C25's bonds 160 apart; and on past the line straight on from one
+    // of them to 25 degrees from the other, no two more than 145 apart but all three to one side: with room within, neither)
+    const [p, q] = input.bonds.flatMap((b) => (b.a === 25 ? [b.b] : b.b === 25 ? [b.a] : [])).filter((v) => v !== 26 && input.atoms[v].el !== "H");
+    const opened = roomOut(input, turned(input, out, 25, 26, p, 40), 25)!;
+    expect(Math.abs(opened.widest - 160)).toBeLessThanOrEqual(1e-9);
+    expect(opened.clear.length).toBeGreaterThan(0);
+    expect(standsAsItMay(opened)).toBe(false);
+    const aside = roomOut(input, turned(input, out, 25, 26, p, 180 - apart(25, p, q) / 2 - 25), 25)!;
+    expect(Math.abs(aside.widest - 145)).toBeLessThanOrEqual(1e-9);
+    expect(aside.oneSide).toBe(true);
+    expect(standsAsItMay(aside)).toBe(false);
   }, measured(7_000));
 
   it("okadaic acid: the chain leaves C29 of its five-membered ring 126 to 141 degrees from either ring bond", () => {

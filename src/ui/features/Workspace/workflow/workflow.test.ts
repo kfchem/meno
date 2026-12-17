@@ -1072,14 +1072,15 @@ describe("a workflow's parts in the selection", () => {
 
   it("are taken by Select all, by Ctrl or ⌘ and a click - in, and out again - and let go with the rest", () => {
     const { st } = selecting();
+    // (and the wire from the set into the step: a wire is selected as the rest is - docs/WORKFLOWS.md, *Wires*)
     st().selectAll();
-    expect(st().selFlow).toEqual({ sets: new Set([1, 3, 4]), steps: new Set([2]) });
+    expect(st().selFlow).toEqual({ sets: new Set([1, 3, 4]), steps: new Set([2]), wires: new Set([5]) });
     st().clearSel();
-    expect(st().selFlow).toEqual({ sets: new Set(), steps: new Set() });
+    expect(st().selFlow).toEqual({ sets: new Set(), steps: new Set(), wires: new Set() });
     st().toggleFlowSel({ step: 2 });
     st().toggleFlowSel({ set: 1 });
     st().toggleFlowSel({ set: 1 });
-    expect(st().selFlow).toEqual({ sets: new Set(), steps: new Set([2]) });
+    expect(st().selFlow).toEqual({ sets: new Set(), steps: new Set([2]), wires: new Set() });
   });
 
   it("are deleted with the rest, as one step to undo - and what was deleted leaves the selection", () => {
@@ -1090,7 +1091,7 @@ describe("a workflow's parts in the selection", () => {
     expect(st().steps).toEqual([]);
     expect(st().wires).toEqual([]);
     expect(st().molecules3d).toEqual([]);
-    expect(st().selFlow).toEqual({ sets: new Set(), steps: new Set() });
+    expect(st().selFlow).toEqual({ sets: new Set(), steps: new Set(), wires: new Set() });
     doc.undo();
     expect(st().steps.map((s) => s.kind)).toEqual(["optimise"]);
     expect(st().wires).toHaveLength(1);

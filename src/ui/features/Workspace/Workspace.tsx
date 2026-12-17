@@ -129,6 +129,7 @@ import WordsFont from "./WordsFont";
 import { WordsEditor } from "./utils/wordsEditor";
 import { ringAt, ringsAmong, ringsOf } from "./utils/rings";
 import { atomsTaken } from "./utils/selection";
+import { markKey, marksShown } from "./utils/markPlaces";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
@@ -1335,7 +1336,8 @@ function WorkspaceContent({
         e.preventDefault();
       } else if (isSelectAllKey(e) && !busy) {
         e.preventDefault();
-        st.selectAll();
+        // (with the charges, R and S, E and Z shown: utils/markPlaces)
+        st.selectAll(marksShown(store).keys());
       } else if (stepEnterOpens(e, st) != null && !busy && !st.presenting && !menu && document.querySelector('[role="menu"]') == null) {
         // Enter on a step selected alone: opened to its options, as a click again on it opens it (workflow/clickAgain)
         e.preventDefault();
@@ -1746,10 +1748,24 @@ function WorkspaceContent({
       open(() => ({ ...menuOn3d(store, hovered3d.id), ...place }));
       return;
     }
-    // on an electron-pushing arrow, and nothing else: its menu
+    // on a charge, an R or S, an E or Z: its atom's menu - its bond's - the mark selected alone, unless it is in the selection
+    const { hoveredMark } = store.getState();
+    if (hoveredMark) {
+      const key = markKey(hoveredMark);
+      const of = "bond" in hoveredMark ? { kind: "bond" as const, id: hoveredMark.bond } : { kind: "atom" as const, id: hoveredMark.atom };
+      open(() => {
+        if (!store.getState().selMarks.has(key)) store.getState().selectMarkAlone(key);
+        return { ...of, selection: "none", ...place };
+      });
+      return;
+    }
+    // on an electron-pushing arrow, and nothing else: its menu - it selected alone, unless it is in the selection
     const { hoveredPush, relations } = store.getState();
     if (!kind && hoveredPush != null && relations.some((p) => p.id === hoveredPush)) {
-      open({ kind: "push", id: hoveredPush, selection: "none", ...place });
+      open(() => {
+        if (!store.getState().selPushes.has(hoveredPush)) store.getState().selectAlone("push", hoveredPush);
+        return { kind: "push", id: hoveredPush, selection: "none", ...place };
+      });
       return;
     }
     // on an arrow, and nothing else - or selected alone - the arrow's menu
@@ -1761,7 +1777,10 @@ function WorkspaceContent({
     // likewise a workflow's wire
     const { hoveredWire, wires } = store.getState();
     if (!kind && hoveredWire != null && wires.some((w) => w.id === hoveredWire)) {
-      open({ kind: "wire", id: hoveredWire, selection: "none", ...place });
+      open(() => {
+        if (!store.getState().selFlow.wires?.has(hoveredWire)) store.getState().selectAlone("wire", hoveredWire);
+        return { kind: "wire", id: hoveredWire, selection: "none", ...place };
+      });
       return;
     }
     // likewise words on the page
@@ -3141,11 +3160,18 @@ function WorkspaceContent({
           })()}
           numbers={(() => {
             const st = store.getState();
-            const got = numbersItemsFor(st, menu);
+            // (what the menu's own rows reach: the structures selected, the atoms selected, or the thing - utils/menuScope)
+            const reach =
+              menu.selection !== "here" || menu.parts3d
+                ? undefined
+                : menu.kind != null && menu.id != null && isScopedKind(menu.kind)
+                  ? menuScope(st, menu.kind, menu.id).menu
+                  : (pageScope(st)?.menu ?? undefined);
+            const got = numbersItemsFor({ ...st, molecules3d: st.molecules3d, model: st.fullModel }, { ...menu, ...(reach ? { reach } : {}) });
             if (!got) return undefined;
             return {
-              items: got.items.map((it) => ({ name: it.name, run: () => st.setAtomNumbers(it.of, it.show) })),
-              kinds: got.kinds.map((k) => ({ name: k.name, checked: k.checked, run: () => st.setAtomNumberKind(k.molecules, k.kind) })),
+              items: got.items.map((it) => ({ name: it.name, run: () => st.setAtomNumbers(it.of, it.show, it.drawn) })),
+              kinds: got.kinds.map((k) => ({ name: k.name, checked: k.checked, run: () => st.setAtomNumberKind(k.molecules, k.kind, k.drawn) })),
             };
           })()}
           onTurnOver={(axis) => store.getState().turnSelectionOver(axis)}
@@ -3420,7 +3446,7 @@ function WorkspaceContent({
             onCopy: () => void clip.copy(),
             onCopySmiles: () => void clip.copySmiles(),
             onPaste: () => void whileOnItsWay(tabId, () => clip.paste(menu.at)),
-            onSelectAll: () => store.getState().selectAll(),
+            onSelectAll: () => store.getState().selectAll(marksShown(store).keys()),
           }}
         />
       )}

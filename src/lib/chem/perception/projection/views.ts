@@ -3,6 +3,7 @@
  * the viewer, so a larger z is nearer - and the textbook's standard views of each solid. No page units: the tools scale.
  */
 import { cross, distance, dot, type FreePosition, type Solid, type V3, scale, sub } from "./solids";
+import * as ownMath from "../../../ownMath";
 
 /** A rotation from the solid's space to the page: three unit vectors, as rows - the page's right, its up, and the way toward the viewer. */
 export type View = { readonly right: V3; readonly up: V3; readonly toward: V3 };
@@ -35,9 +36,9 @@ export function seenFree(solid: Solid, view: View): { free: FreePosition; seen: 
 export function fromAbove(elevation: number, turn = 0): View {
   const e = elevation * DEG;
   const t = turn * DEG;
-  const [s, c] = [Math.sin(e), Math.cos(e)];
+  const [s, c] = [ownMath.sin(e), ownMath.cos(e)];
   // (the solid turned about z by `turn`: the rows turned the other way)
-  const [ct, st] = [Math.cos(t), Math.sin(t)];
+  const [ct, st] = [ownMath.cos(t), ownMath.sin(t)];
   const turned = (v: V3): V3 => [ct * v[0] + st * v[1], -st * v[0] + ct * v[1], v[2]];
   const right = turned([1, 0, 0]);
   const up = turned([0, s, c]);
@@ -61,7 +62,7 @@ export const CHAIR_ELEVATION_DEG = 15;
  * degrees, as first built, a six-ring is as tall as an up bond is long, and a front atom's up group lands on the back atom above it.)
  */
 export const HAWORTH_SIN = 2 / 3;
-export const HAWORTH_ELEVATION_DEG = Math.asin(HAWORTH_SIN) / DEG;
+export const HAWORTH_ELEVATION_DEG = ownMath.asin(HAWORTH_SIN) / DEG;
 
 /** Where a Haworth ring's atom stands: on the front edge (the lowest on the page), the back (the highest) or a side. */
 export type HaworthPlace = "front" | "side" | "back";
@@ -98,7 +99,7 @@ export const HAWORTH_LABEL_TRIM = 0.173;
  * at that turn the six atoms, atoms 0 to 5, stand across the page at x = R cos(60 k + turn) in the ratio 3, 1, -2, -3, -1, 2, so -3, -2, -1, 1, 2
  * and 3 in order of x, equally spaced, which is the textbook's far seat line offset toward the foot.
  */
-export const CHAIR_TURN_DEG = 30 - Math.atan(Math.sqrt(3) / 5) / DEG;
+export const CHAIR_TURN_DEG = 30 - ownMath.atan(Math.sqrt(3) / 5) / DEG;
 
 /**
  * A solid's textbook view: the view that gives the DEPTH of a chair, and what `seen` shows.
@@ -179,7 +180,7 @@ export function drawn(solid: Solid, form = 0): Drawn | null {
   const classes = [...ring, axis];
   // (where the view puts each of the ring's three, as an angle on the page; the axis stands vertical)
   const true2d = ring.map((v) => project(view, v));
-  const angles = true2d.map((p) => Math.atan2(p.y, p.x) / DEG);
+  const angles = true2d.map((p) => ownMath.atan2(p.y, p.x) / DEG);
   // (the lines of the convention, or - for a chair seen in a mirror picture of them - their reflection in the page's vertical: whichever
   // the view's own picture lies nearer; one line to each of the three, the pairing that leaves the least total gap)
   const lines = [CHAIR_GENTLE_DEG, CHAIR_SEAT_DEG, CHAIR_STEEP_DEG];
@@ -187,7 +188,7 @@ export function drawn(solid: Solid, form = 0): Drawn | null {
   const { set, o: pairing } = choices.sort((p, q) => p.gap - q.gap)[0];
   const images: [number, number][] = true2d.map((p, k) => {
     const a = set[pairing[k]] * DEG;
-    const along: [number, number] = [Math.cos(a), Math.sin(a)];
+    const along: [number, number] = [ownMath.cos(a), ownMath.sin(a)];
     // (pointing as the view points it)
     return along[0] * p.x + along[1] * p.y >= 0 ? along : [-along[0], -along[1]];
   });
@@ -222,7 +223,7 @@ export function drawn(solid: Solid, form = 0): Drawn | null {
   // (every bond is drawn along its own direction's image: the rings close on the page, whichever way they were reached)
   for (const [a, b] of solid.bonds) {
     const d = step(sub(solid.atoms[b], solid.atoms[a]));
-    if (!d || Math.hypot(places[b]![0] - places[a]![0] - d[0], places[b]![1] - places[a]![1] - d[1]) > 1e-9) return null;
+    if (!d || ownMath.hypot(places[b]![0] - places[a]![0] - d[0], places[b]![1] - places[a]![1] - d[1]) > 1e-9) return null;
   }
   const centre = [0, 1, 2, 3, 4, 5].reduce<[number, number]>((c, k) => [c[0] + places[k]![0] / 6, c[1] + places[k]![1] / 6], [0, 0]);
   const atoms = solid.atoms.map((p, k): Seen => ({ x: places[k]![0] - centre[0], y: places[k]![1] - centre[1], z: dot(view.toward, p) }));

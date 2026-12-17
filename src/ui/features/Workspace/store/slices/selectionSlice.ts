@@ -10,13 +10,16 @@ type SetState = StoreApi<EditorState>["setState"];
 
 const none = (): Sel => ({ atoms: new Set(), bonds: new Set() });
 
+/** Nothing selected, every kind of it. */
+const clearedSel = () => ({ ...nothingSelected(), sel: none(), selAnchor: null });
+
 /**
  * Whether anything is selected - atoms or bonds, molecules in 3D, a
- * workflow's sets or steps, pictures, texts' sheets, PDFs, slides, shapes,
- * arrows and "+" signs, conversations by their cards - and whether any of it is the drawing's: what the
+ * workflow's sets, steps or wires, pictures, texts' sheets, PDFs, slides, shapes,
+ * arrows and "+" signs, conversations by their cards, the arrows on the atoms and the marks - and whether any of it is the drawing's: what the
  * keys act on, and whose menu a right-click on empty space opens.
  */
-export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "selPictures" | "selTexts" | "selCaptions" | "selPdfs"> & Partial<Pick<EditorState, "selSlides" | "selShapes" | "selArrows" | "selPluses" | "selInks" | "selCycles" | "selConversations">>): { any: boolean; drawing: boolean } {
+export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "selPictures" | "selTexts" | "selCaptions" | "selPdfs"> & Partial<Pick<EditorState, "selSlides" | "selShapes" | "selArrows" | "selPluses" | "selInks" | "selCycles" | "selConversations" | "selPushes" | "selMarks">>): { any: boolean; drawing: boolean } {
   const drawing = st.sel.atoms.size > 0 || st.sel.bonds.size > 0;
   return {
     drawing,
@@ -35,7 +38,10 @@ export function selectedOf(st: Pick<EditorState, "sel" | "sel3d" | "selFlow" | "
       (st.selPluses?.size ?? 0) > 0 ||
       (st.selInks?.size ?? 0) > 0 ||
       (st.selCycles?.size ?? 0) > 0 ||
-      (st.selConversations?.size ?? 0) > 0,
+      (st.selConversations?.size ?? 0) > 0 ||
+      (st.selFlow.wires?.size ?? 0) > 0 ||
+      (st.selPushes?.size ?? 0) > 0 ||
+      (st.selMarks?.size ?? 0) > 0,
   };
 }
 
@@ -64,13 +70,21 @@ export function dragsSelection(st: Parameters<typeof selectedOf>[0] & { model: P
   if (taken.size > 1) return true;
   return selectedOf({ ...st, sel: { atoms: new Set(), bonds: new Set() } }).any;
 }
-const noFlow = (): SelFlow => ({ sets: new Set(), steps: new Set() });
+const noFlow = (): SelFlow => ({ sets: new Set(), steps: new Set(), wires: new Set() });
+
+/**
+ * Whether the selection holds anything with a place of its own - what the arrow keys or a drag move: all but the arrows on the atoms
+ * and the wires, which follow what they join (docs/EDITOR-2D.md, *Selecting*).
+ */
+export function selectionMoves(st: Parameters<typeof selectedOf>[0]): boolean {
+  return selectedOf({ ...st, selPushes: undefined, selFlow: { sets: st.selFlow.sets, steps: st.selFlow.steps } }).any;
+}
 
 /** Nothing selected, of every kind the page selects (but `sel` and its anchor, set by who uses it). */
-const nothingSelected = () => ({ sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>() });
+const nothingSelected = () => ({ sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() });
 
 /** The things a right-click selects alone (`selectAlone`): each kind the page selects. */
-export type SelectableKind = "atom" | "bond" | "molecule3d" | "arrow" | "plus" | "caption" | "text" | "ink" | "cycle" | "shape" | "picture" | "pdf" | "slide" | "set" | "step" | "conversation";
+export type SelectableKind = "atom" | "bond" | "molecule3d" | "arrow" | "plus" | "caption" | "text" | "ink" | "cycle" | "shape" | "picture" | "pdf" | "slide" | "set" | "step" | "conversation" | "push" | "wire";
 
 /**
  * What is selected, and the last atom chosen - where a Shift+click's path
@@ -184,8 +198,11 @@ export function createSelectionSlice(set: SetState) {
         return { ...prev, sel: { atoms, bonds }, selAnchor: id };
       }),
 
-    /** Everything on the canvas, the molecules in 3D, the pictures, texts' sheets, PDFs, slides, shapes, arrows, "+" signs, catalytic cycles, the words, the workflow's sets and steps and the conversations' cards with it. */
-    selectAll: () =>
+    /**
+     * Everything on the canvas, the molecules in 3D, the pictures, texts' sheets, PDFs, slides, shapes, arrows, "+" signs, catalytic cycles,
+     * the words, the workflow's sets, steps and wires, the conversations' cards, the arrows on the atoms, and the marks shown (`marks`) with it.
+     */
+    selectAll: (marks: Iterable<string> = []) =>
       set((prev: EditorState) => {
         // (of a stack, the one it shows: utils/stacks)
         const outOfSight = hiddenInStacks(prev.molecules3d, prev.stacksShown);
@@ -203,17 +220,19 @@ export function createSelectionSlice(set: SetState) {
           selPluses: new Set(prev.pluses.map((p) => p.id)),
           selInks: new Set(prev.inks.map((k) => k.id)),
           selCycles: new Set(prev.cycles.map((c) => c.id)),
-          selFlow: { sets: new Set(prev.sets.map((b) => b.id)), steps: new Set(prev.steps.map((s) => s.id)) },
+          selFlow: { sets: new Set(prev.sets.map((b) => b.id)), steps: new Set(prev.steps.map((s) => s.id)), wires: new Set(prev.wires.map((w) => w.id)) },
           // (each conversation by its card: one of the whole page has none, and is no thing on the page to select)
           selConversations: new Set(prev.conversations.filter(selectable).map((c) => c.id)),
+          selPushes: new Set(prev.relations.map((r) => r.id)),
+          selMarks: new Set(marks),
         };
       }),
 
     /** Nothing selected: the atoms and bonds selected in a molecule in 3D let go with the rest. */
     clearSel: () =>
       set((prev: EditorState) =>
-        prev.sel.atoms.size || prev.sel.bonds.size || prev.sel3d.size || prev.chosen3d || prev.selFlow.sets.size || prev.selFlow.steps.size || prev.pdfSel || prev.pdfBox || prev.selPictures.size || prev.selTexts.size || prev.selCaptions.size || prev.selPdfs.size || prev.selSlides.size || prev.selShapes.size || prev.selArrows.size || prev.selPluses.size || prev.selInks.size || prev.selCycles.size || prev.selConversations.size
-          ? { ...prev, sel: none(), selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>() }
+        prev.sel.atoms.size || prev.sel.bonds.size || prev.sel3d.size || prev.chosen3d || prev.selFlow.sets.size || prev.selFlow.steps.size || prev.selFlow.wires?.size || prev.pdfSel || prev.pdfBox || prev.selPictures.size || prev.selTexts.size || prev.selCaptions.size || prev.selPdfs.size || prev.selSlides.size || prev.selShapes.size || prev.selArrows.size || prev.selPluses.size || prev.selInks.size || prev.selCycles.size || prev.selConversations.size || prev.selPushes.size || prev.selMarks.size
+          ? { ...prev, sel: none(), selAnchor: null, sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() }
           : prev,
       ),
 
@@ -224,7 +243,7 @@ export function createSelectionSlice(set: SetState) {
      */
     selectAlone: (kind: SelectableKind, id: number) =>
       set((prev: EditorState) => {
-        const cleared = { ...nothingSelected(), sel: none(), selAnchor: null };
+        const cleared = clearedSel();
         const one = new Set([id]);
         switch (kind) {
           case "atom":
@@ -262,8 +281,14 @@ export function createSelectionSlice(set: SetState) {
             return { ...prev, ...cleared, selFlow: { sets: new Set<number>(), steps: one } };
           case "conversation":
             return prev.conversations.some((c) => c.id === id && selectable(c)) ? { ...prev, ...cleared, selConversations: one } : prev;
+          case "push":
+            return prev.relations.some((r) => r.id === id) ? { ...prev, ...cleared, selPushes: one } : prev;
+          case "wire":
+            return prev.wires.some((w) => w.id === id) ? { ...prev, ...cleared, selFlow: { sets: new Set<number>(), steps: new Set<number>(), wires: one } } : prev;
         }
       }),
+
+    selectMarkAlone: (key: string) => set((prev: EditorState) => ({ ...prev, ...clearedSel(), selMarks: new Set([key]) })),
 
     /**
      * An atom or a bond of a molecule in 3D right-clicked (by index): it selected alone, everything else let go - or, where
@@ -305,26 +330,54 @@ export function createSelectionSlice(set: SetState) {
         return { ...prev, selPluses };
       }),
 
-    /** A set or a step of a workflow added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
-    toggleFlowSel: (part: { set: number } | { step: number }) =>
+    /** A set, a step or a wire of a workflow added to the selection, or taken out of it (Ctrl or ⌘ and a click). */
+    toggleFlowSel: (part: { set: number } | { step: number } | { wire: number }) =>
       set((prev: EditorState) => {
         const sets = new Set(prev.selFlow.sets);
         const steps = new Set(prev.selFlow.steps);
-        const [ids, id] = "set" in part ? [sets, part.set] : [steps, part.step];
+        const wires = new Set(prev.selFlow.wires);
+        const [ids, id] = "set" in part ? [sets, part.set] : "step" in part ? [steps, part.step] : [wires, part.wire];
         if (ids.has(id)) ids.delete(id);
         else ids.add(id);
-        return { ...prev, selFlow: { sets, steps } };
+        return { ...prev, selFlow: { sets, steps, wires } };
       }),
 
-    /** The sets and steps selected: these, or (`add`) these besides those already. */
+    /** The sets and steps selected: these, or (`add`) these besides those already - the wires selected kept only so. */
     selectFlow: (flow: { sets: Iterable<number>; steps: Iterable<number> }, add = false) =>
       set((prev: EditorState) => ({
         ...prev,
         selFlow: {
           sets: new Set([...(add ? prev.selFlow.sets : []), ...flow.sets]),
           steps: new Set([...(add ? prev.selFlow.steps : []), ...flow.steps]),
+          wires: new Set(add ? prev.selFlow.wires : []),
         },
       })),
+
+    /** The wires selected for themselves: these, or (`add`) these besides those already - only those on the page. */
+    selectWires: (ids: Iterable<number>, add = false) =>
+      set((prev: EditorState) => ({
+        ...prev,
+        selFlow: { ...prev.selFlow, wires: new Set([...(add ? (prev.selFlow.wires ?? []) : []), ...[...ids].filter((id) => prev.wires.some((w) => w.id === id))]) },
+      })),
+
+    /** The arrows on the atoms selected for themselves: these, or (`add`) these besides those already - only those on the page. */
+    selectPushes: (ids: Iterable<number>, add = false) =>
+      set((prev: EditorState) => ({ ...prev, selPushes: new Set([...(add ? prev.selPushes : []), ...[...ids].filter((id) => prev.relations.some((r) => r.id === id))]) })),
+    togglePushSel: (id: number) =>
+      set((prev: EditorState) => {
+        const selPushes = new Set(prev.selPushes);
+        if (!selPushes.delete(id)) selPushes.add(id);
+        return { ...prev, selPushes };
+      }),
+
+    /** The marks selected for themselves, by their keys: these, or (`add`) these besides those already. */
+    selectMarks: (keys: Iterable<string>, add = false) => set((prev: EditorState) => ({ ...prev, selMarks: new Set([...(add ? prev.selMarks : []), ...keys]) })),
+    toggleMarkSel: (key: string) =>
+      set((prev: EditorState) => {
+        const selMarks = new Set(prev.selMarks);
+        if (!selMarks.delete(key)) selMarks.add(key);
+        return { ...prev, selMarks };
+      }),
 
     setBoxSelect: (box: EditorState["boxSelect"]) => set((prev: EditorState) => ({ ...prev, boxSelect: box })),
   };

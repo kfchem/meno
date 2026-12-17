@@ -12,6 +12,7 @@ import { CHAIR_R, ECLIPSED_OFFSET_DEG, newman } from "../../../../lib/chem/perce
 import { seen, seenFree, standardView } from "../../../../lib/chem/perception/projection/views";
 import type { Atom, Bond } from "../store/types";
 import type { ChairDrawing } from "./chair";
+import * as ownMath from "../../../../lib/ownMath";
 
 const DEG = Math.PI / 180;
 
@@ -47,7 +48,7 @@ export type SpokeSet = "A" | "B";
 const baseOf = (s: SpokeSet): number => (s === "A" ? 90 : 30);
 
 /** The angle, in degrees mod 360, a group at (dx, dy) from the centre lies at. */
-const angleOf = (dx: number, dy: number): number => (((Math.atan2(dy, dx) / DEG) % 360) + 360) % 360;
+const angleOf = (dx: number, dy: number): number => (((ownMath.atan2(dy, dx) / DEG) % 360) + 360) % 360;
 export const apart = (p: number, q: number): number => {
   const d = Math.abs((((p - q) % 360) + 360) % 360);
   return d > 180 ? 360 - d : d;
@@ -104,7 +105,7 @@ export function turnedTo(opts: { held: number; pointer: { x: number; y: number }
 
 /** A point `at` turned `degrees` counter-clockwise about `centre` (page units, y up). */
 export function turnedAbout(p: { x: number; y: number }, centre: { x: number; y: number }, degrees: number): { x: number; y: number } {
-  const [c, s] = [Math.cos(degrees * DEG), Math.sin(degrees * DEG)];
+  const [c, s] = [ownMath.cos(degrees * DEG), ownMath.sin(degrees * DEG)];
   const [dx, dy] = [p.x - centre.x, p.y - centre.y];
   return { x: centre.x + dx * c - dy * s, y: centre.y + dx * s + dy * c };
 }
@@ -175,7 +176,7 @@ export function newmanExtension(model: { atoms: readonly Atom[]; bonds: readonly
       if (!best || off < best.off) best = { angle, off };
     }
     if (!best) return null;
-    return { end: { x: found.at.x + length * Math.cos(best.angle * DEG), y: found.at.y + length * Math.sin(best.angle * DEG) }, name: back ? "back" : "front" };
+    return { end: { x: found.at.x + length * ownMath.cos(best.angle * DEG), y: found.at.y + length * ownMath.sin(best.angle * DEG) }, name: back ? "back" : "front" };
   }
   return null;
 }
@@ -202,7 +203,7 @@ export function nextSpoke(model: { atoms: readonly Atom[]; bonds: readonly Bond[
       .filter((a) => !held.some((g) => apart(g.angle, a) < 1e-3))
       .sort((p, q) => from(p) - from(q))[0];
     if (angle == null) return "full";
-    return { x: found.at.x + length * Math.cos(angle * DEG), y: found.at.y + length * Math.sin(angle * DEG) };
+    return { x: found.at.x + length * ownMath.cos(angle * DEG), y: found.at.y + length * ownMath.sin(angle * DEG) };
   }
   return null;
 }

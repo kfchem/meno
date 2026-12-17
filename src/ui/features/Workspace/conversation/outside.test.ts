@@ -212,6 +212,10 @@ describe("a session joined to a conversation", () => {
     expect(seen?.ok).toBe(true);
     expect(seen?.picture).toEqual({ mime: "image/png", base64: "iVBORw0KGgo=" });
     expect(r.conv(r.A).sent[r.conv(r.A).sent.length - 1]).toMatchObject({ to: OUTSIDE_TO, pictures: [{ width: 2, height: 1, bytes: 8, of: [ref] }] });
+    // (read in a form: the structure as Export writes its file, handed on as text)
+    const written = await r.call(p, r.A, "read", { id: ref, as: "molfile" });
+    expect(written?.ok).toBe(true);
+    expect(parsed(written?.text)).toMatchObject({ ref, as: "molfile", text: expect.stringContaining(" V2000\n") });
   });
 
   it("6. a name outside its frame is no such object; a call without its right, or not of its form, is refused in a model's words", async () => {
@@ -221,6 +225,8 @@ describe("a session joined to a conversation", () => {
     const other = r.structureOf(r.B);
     for (const [tool, args] of [
       ["read", { id: other }],
+      ["read", { id: other, as: "molfile" }],
+      ["look", { id: other }],
       ["ask", { id: other, question: "Which?" }],
       ["change", { command: "move", ids: [other], by: { x: 1, y: 0 } }],
       ["change", { command: "delete", ids: [other] }],

@@ -172,7 +172,7 @@ describe("a Ctrl-press on a Mac, on an atom or a bond: the right press's, nothin
 
 describe("a Ctrl-press on a Mac, on an atom's charge: the right press's - it draws from the atom - and the charge stays where it is", () => {
   const charged = (mac: boolean) =>
-    page(({ o }) => <MarkHold of={{ atom: o, kind: "charge" }} at={{ x: 2.6, y: 1.6 }} halfW={0.2} halfH={0.2} from={{ x: 2.25, y: 1.3 }} em={0.4} />).then((w) => {
+    page(({ o }) => <MarkHold of={{ atom: o, kind: "charge" }} at={{ x: 2.6, y: 1.6 }} halfW={0.2} halfH={0.2} from={{ x: 2.25, y: 1.3 }} em={0.4} own={() => null} />).then((w) => {
       platform.mac = mac;
       w.st().stepCharge(w.o, -1);
       // (the pointer on it, as its own pointer-over says)

@@ -10,6 +10,7 @@ import { DEFAULT_STYLE_CHOICE, layoutOptionsFor, styleOf } from "../chem/style";
 import { NOMINAL_BOND_LENGTH } from "../chem/acs";
 import type { LabelSide } from "./names";
 import type { Point } from "./geometry";
+import * as ownMath from "../ownMath";
 
 const OPTIONS = layoutOptionsFor(styleOf(DEFAULT_STYLE_CHOICE), NOMINAL_BOND_LENGTH, { units: "world", minLinePx: 0 });
 const ZOOM = 40;
@@ -185,5 +186,5 @@ function toSegment(p: Point, a: Point, b: Point): number {
   const vx = b.x - a.x;
   const vy = b.y - a.y;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
-  return Math.hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
+  return ownMath.hypot(p.x - a.x - t * vx, p.y - a.y - t * vy);
 }

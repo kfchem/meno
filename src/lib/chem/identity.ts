@@ -35,6 +35,7 @@ import { smallRingSidesDropped } from "./perception/stereo/candidates";
 import { alikeIn, type AlikeTest } from "./perception/stereo/alike";
 import { openIn, type Place as OpenPlace, type Places } from "./perception/stereo/open";
 import { notStatedAt, notStatedText } from "./ligandsNotStated";
+import * as ownMath from "../ownMath";
 
 // (identity's fill of what sets nothing: the core's, perception/stereo/units)
 export { filledIn };
@@ -364,12 +365,12 @@ function grouped(g: LayoutInput, input: IdentityInput): { text: string; complete
     .filter((x) => x.atoms.length);
   const ors = groups.filter((x) => x.kind === "or");
   const ands = groups.filter((x) => x.kind === "and");
-  if (2 ** groups.length > GROUP_WRITINGS) return { ...written(g), complete: false };
+  if (ownMath.powInt(2, groups.length) > GROUP_WRITINGS) return { ...written(g), complete: false };
   let complete = true;
   const ways = new Set<string>();
-  for (let or = 0; or < 2 ** ors.length; or++) {
+  for (let or = 0; or < ownMath.powInt(2, ors.length); or++) {
     const texts = new Set<string>();
-    for (let and = 0; and < 2 ** ands.length; and++) {
+    for (let and = 0; and < ownMath.powInt(2, ands.length); and++) {
       const over = [...ors.flatMap((x, b) => (or & (1 << b) ? x.atoms : [])), ...ands.flatMap((x, b) => (and & (1 << b) ? x.atoms : []))];
       const w = written(turned(g, over));
       complete &&= w.complete;

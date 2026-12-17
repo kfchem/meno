@@ -169,6 +169,8 @@ export function editorModelOf(mdl: { atoms: any[]; bonds: any[] }): Model {
     r: a.r ?? 0.9,
     el: a.el ?? "C",
     ...chemistry(a),
+    // (a file's map numbers shown, as a map made on the page shows its own at once: docs/WORKSPACE.md, *Atom numbers*)
+    ...(a.map ? { numberShown: "map" as const } : {}),
     // (of a stack of drawings, its stack and record: utils/stacks)
     ...(a.stack ? { stack: a.stack } : {}),
   }));

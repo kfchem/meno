@@ -1,5 +1,7 @@
 /** Plane geometry for the layout engine: points, turns and mirrors. */
 
+import * as ownMath from "../ownMath";
+
 export type Point = { x: number; y: number };
 
 // (the sign of a volume as drawn is the core's: lib/chem/perception/stereo/senses)
@@ -11,11 +13,17 @@ export const sub = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y 
 export const scale = (a: Point, k: number): Point => ({ x: a.x * k, y: a.y * k });
 export const dot = (a: Point, b: Point): number => a.x * b.x + a.y * b.y;
 export const cross = (a: Point, b: Point): number => a.x * b.y - a.y * b.x;
-export const len = (a: Point): number => Math.hypot(a.x, a.y);
-export const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
-export const angleOf = (a: Point): number => Math.atan2(a.y, a.x);
+export const len = (a: Point): number => ownMath.hypot(a.x, a.y);
+export const dist = (a: Point, b: Point): number => ownMath.hypot(a.x - b.x, a.y - b.y);
+export const angleOf = (a: Point): number => ownMath.atan2(a.y, a.x);
+/**
+ * How near two measures of a drawing - two strains, an angle and its limit - may come and still be one, a tie that exact arithmetic
+ * would make and a stated rule breaks, not the last bits of how each was worked out: far above a last bit, far below anything seen
+ * (docs/LAYOUT-2D.md, *The same drawing in every engine*).
+ */
+export const TIE = 1e-9;
 /** The unit vector at `angle` radians. */
-export const dir = (angle: number): Point => ({ x: Math.cos(angle), y: Math.sin(angle) });
+export const dir = (angle: number): Point => ({ x: ownMath.cos(angle), y: ownMath.sin(angle) });
 export const rad = (deg: number): number => (deg * Math.PI) / 180;
 export const deg = (r: number): number => (r * 180) / Math.PI;
 
@@ -25,8 +33,8 @@ export function norm(a: Point): Point {
 }
 
 export function rotate(a: Point, angle: number): Point {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
+  const c = ownMath.cos(angle);
+  const s = ownMath.sin(angle);
   return { x: a.x * c - a.y * s, y: a.x * s + a.y * c };
 }
 

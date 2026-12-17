@@ -19,7 +19,7 @@ import { addSaid } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { argsRefusal, entryOf, pageMoved, rightOf, toolsFor as tableTools, type Context, type Offered } from "./table";
-import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall } from "./types";
+import { pictureBytes, type Conversation, type Look, type Picture, type Said, type Sent, type SentPicture, type ToolCall, type Write } from "./types";
 
 /** What is sent to a model, a turn's each go: what Meno tells it, all that was said, and its tools. */
 export type ModelRequest = { told: string; said: readonly Said[]; tools: readonly Offered[] };
@@ -286,8 +286,10 @@ export async function runTurn(o: {
   stop?: () => boolean;
   /** The model's words so far, as its reply comes - "" once it has come whole, or not at all. */
   heard?: (soFar: string) => void;
-  /** A picture of the conversation's scope, as Export draws it (conversation/look `lookAt`): `look`, where the connection gives its model pictures. */
+  /** A picture of the conversation's scope, or of one thing in it, as Export draws it (conversation/look `lookAt`): `look`, where the connection gives its model pictures. */
   look?: Look;
+  /** One thing in the scope as a file's text, as Export writes it (conversation/written `writtenAs`): `read` in a form. */
+  write?: Write;
   /** What it has changed so far, told after each change it makes: lit, and what it deleted drawn faint, as it goes. */
   made?: (soFar: Pick<Turn, "lit" | "pages">) => void;
   /** What the person has selected, as the page holds it when it is asked: what `list` gives of it inside the frame. */
@@ -374,6 +376,7 @@ export async function runTurn(o: {
           conversation: id,
           calls: o.calls,
           ...(looks ? { look: o.look } : {}),
+          ...(o.write ? { write: o.write } : {}),
           ...(o.selected ? { selected: o.selected } : {}),
           ...(o.signal ? { signal: o.signal } : {}),
           ...(o.boxes ? { boxes: o.boxes } : {}),

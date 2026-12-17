@@ -29,6 +29,7 @@ import { isMacrocycle, MACROCYCLE } from "./ringSystem";
 import { bridgedRings } from "../chem/perception/cages";
 import { byStructure, ringKey, ringRank } from "./ranks";
 import { backboneOnward, residueRuns } from "../chem/perception/residues";
+import * as ownMath from "../ownMath";
 
 /** How the frame is set: turned by a multiple of 60 degrees, and mirrored or not. */
 /**
@@ -634,9 +635,9 @@ function assign(
         const taken = placed.map((v) => angleOf(sub(pos.get(v)!, at)));
         const spokes = Array.from({ length: nSpokes }, (_, k) => ownAt[0] + k * grid).filter((t) => taken.every((u) => Math.abs(wrap(t - u)) > grid / 2));
         if (spokes.length >= k) {
-          const mid = Math.atan2(
-            spokes.reduce((t, u) => t + Math.sin(u), 0),
-            spokes.reduce((t, u) => t + Math.cos(u), 0),
+          const mid = ownMath.atan2(
+            spokes.reduce((t, u) => t + ownMath.sin(u), 0),
+            spokes.reduce((t, u) => t + ownMath.cos(u), 0),
           );
           const byCentre = [...spokes].sort((p, q) => Math.abs(wrap(p - mid)) - Math.abs(wrap(q - mid)));
           return byWeight.map((c, i) => [c, byCentre[i]]);
@@ -700,7 +701,7 @@ function assign(
       const order = (c: number) => orderOf(mol, a, c);
       const [first, ...rest] = [...children].sort((u, v) => weight(v) - weight(u) || order(u) - order(v) || same(u, v));
       const [hi, lo] = rest.sort((u, v) => order(v) - order(u) || same(u, v));
-      const up = Math.sin(slots[1]) >= Math.sin(slots[2]) ? slots[1] : slots[2];
+      const up = ownMath.sin(slots[1]) >= ownMath.sin(slots[2]) ? slots[1] : slots[2];
       return [
         [first, slots[0]],
         [hi, up],
@@ -758,7 +759,7 @@ function assign(
     // free: the way that runs the chain nearest level
     const level = (t: number) => {
       const axis = add(dir(angleOf(bond)), dir(t));
-      return Math.abs(Math.sin(angleOf(axis)));
+      return Math.abs(ownMath.sin(angleOf(axis)));
     };
     carryOn = level(both[0]) <= level(both[1]) + 1e-9 ? both[0] : both[1];
   }
@@ -769,7 +770,7 @@ function assign(
   if (resumed) {
     const along = (t: number) => {
       const axis = add(dir(angleOf(bond)), dir(t));
-      return Math.cos(angleOf(axis) - angleOf(resumed));
+      return ownMath.cos(angleOf(axis) - angleOf(resumed));
     };
     carryOn = along(both[0]) >= along(both[1]) ? both[0] : both[1];
   }
@@ -782,7 +783,7 @@ function assign(
     // else straight on
     const turns = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
     const open = turns.filter(opens);
-    const level = open.find((t) => Math.abs(Math.cos(t)) > 0.5);
+    const level = open.find((t) => Math.abs(ownMath.cos(t)) > 0.5);
     const into = level ?? open[0] ?? turns.find((t) => angleAt(t) > Math.PI - 1e-6);
     if (into != null) return [[children[0], into]];
   }
@@ -840,7 +841,7 @@ function atMetal(
       let cost = 0;
       for (let u = 0; u < placedAt.length; u++) {
         for (let v = u + 1; v < placedAt.length; v++) {
-          cost += weight(placedAt[u][0]) * weight(placedAt[v][0]) * Math.cos(placedAt[u][1] - placedAt[v][1]);
+          cost += weight(placedAt[u][0]) * weight(placedAt[v][0]) * ownMath.cos(placedAt[u][1] - placedAt[v][1]);
         }
       }
       if (!best || cost < best.cost - 1e-9) best = { cost, out };
@@ -1126,7 +1127,7 @@ function placeChild(
       : isMetal(mol.el[a]) !== isMetal(mol.el[child]) && mol.el[a] !== "*" && mol.el[child] !== "*"
         ? METAL_BOND
         : 1;
-  const at = add(pos.get(a)!, { x: Math.cos(t) * length, y: Math.sin(t) * length });
+  const at = add(pos.get(a)!, { x: ownMath.cos(t) * length, y: ownMath.sin(t) * length });
   const s = mol.systemOf[child];
   if (s < 0) {
     pos.set(child, at);
@@ -1314,7 +1315,7 @@ export function turnSide(pos: Grown, side: readonly number[], pivot: Point, angl
     const from = heldExits.get(v);
     if (from == null || side.includes(from)) continue;
     const at = pos.get(from);
-    if (at && Math.hypot(at.x - pivot.x, at.y - pivot.y) < 1e-9) return;
+    if (at && ownMath.hypot(at.x - pivot.x, at.y - pivot.y) < 1e-9) return;
   }
   for (const v of side) pos.set(v, add(pivot, rotate(sub(pos.get(v)!, pivot), angle)));
 }
