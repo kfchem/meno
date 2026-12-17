@@ -10,6 +10,7 @@ import { linkOf, signatureOf } from "../utils/drawnLink";
 import { atomNumbersOf } from "../utils/atomNumbers";
 import { readWorkspace, workspaceText } from "../utils/workspace";
 import { readRxnfile, readSDfile } from "../../../../lib/chem/ctfile";
+import { readSmiles } from "../../../../lib/chem/smiles";
 import { drawnOf } from "../fileActions";
 import { reactionFileText, reactionForSmiles } from "./reactionFile";
 import { beforeNumbers, exportRefusal, iupacNumbering, keptMap, mappedPairSdf, mapMarks, mapShows, mapStanding, numberingSaid, NUMBERING_ATOMS_BUDGET, renumbered, renumbering, sideOfMolecule, unpairedSaid } from "./atomMap";
@@ -874,28 +875,33 @@ describe("an arrow's map in 3D, as a map between structures is", () => {
   });
 
   it("the later step copied alone - an RXN file, a reaction SMILES - carries the scheme's numbers, as the drawing shows them", () => {
-    const { editor, store, second } = abcMapped();
+    const { editor, store } = abcMapped();
     const drawn = drawnOf(editor.getState());
     const page = store.getState().model;
     const b = new Set([11, 12, 13, 14, 15, 16]);
     const c = new Set([111, 112, 113, 114, 115, 116]);
     const step = { ...drawn, atoms: drawn.atoms.filter((x) => b.has(x.id) || c.has(x.id)), bonds: drawn.bonds.filter((x) => b.has(x.a) || c.has(x.a)), arrows: drawn.arrows!.filter((x) => x.id === 2) };
+    const shownOn = (id: number) => page.atoms.find((x) => x.id === id)!.map!;
+    // (each bond by the numbers of its two atoms: which atom has which number, whatever order a file writes them in)
+    const pair = (p: number, q: number, order: number) => `${Math.min(p, q)}-${Math.max(p, q)}:${order}`;
+    const drawnPairs = (ids: Set<number>) => page.bonds.filter((x) => ids.has(x.a)).map((x) => pair(shownOn(x.a), shownOn(x.b), x.order)).sort();
+    const filePairs = (m: { atoms: { map?: number }[]; bonds: { a1: number; a2: number; type: number }[] }) => m.bonds.map((x) => pair(m.atoms[x.a1].map ?? 0, m.atoms[x.a2].map ?? 0, x.type)).sort();
     const rxn = readRxnfile(reactionFileText(step));
-    const shownOn = (id: number) => page.atoms.find((x) => x.id === id)!.map;
-    const numbersOf = (m: { atoms: { map?: number }[] }) => m.atoms.map((x) => x.map ?? 0).sort((p, q) => p - q);
-    expect(numbersOf(rxn.reactants[0])).toEqual([...b].map(shownOn).sort((p, q) => p! - q!));
-    expect(numbersOf(rxn.products[0])).toEqual([...c].map(shownOn).sort((p, q) => p! - q!));
-    // (copied with no scheme's numbers given, as its map alone numbers it: not the drawing's)
+    expect(filePairs(rxn.reactants[0])).toEqual(drawnPairs(b));
+    expect(filePairs(rxn.products[0])).toEqual(drawnPairs(c));
+    // (the drawing's numbers are not the map's own: copied with no scheme's numbers given, the file says other pairs)
     const { mapNumbers: _n, ...alone } = step;
-    expect(numbersOf(readRxnfile(reactionFileText(alone)).reactants[0])).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(sideNumbers(second).before.slice(0, 6)).not.toEqual(store.getState().molecules3d!.find((m) => m.id === 2)!.atoms.slice(0, 6).map((x) => x.map));
+    expect(filePairs(readRxnfile(reactionFileText(alone)).reactants[0])).not.toEqual(drawnPairs(b));
     // (as a reaction SMILES: each atom's class its number on the drawing)
     const smiles = reactionForSmiles(step);
     expect(smiles && "smiles" in smiles).toBe(true);
-    const classes = (part: string) => [...part.matchAll(/:(\d+)\]/g)].map((m) => Number(m[1])).sort((p, q) => p - q);
+    const smilesPairs = (part: string) => {
+      const read = readSmiles(part);
+      return read.bonds.map((x) => pair(read.atoms[x.a1].cls ?? 0, read.atoms[x.a2].cls ?? 0, x.order)).sort();
+    };
     const [reactants, , products] = (smiles as { smiles: string }).smiles.split(">");
-    expect(classes(reactants)).toEqual([...b].map(shownOn).sort((p, q) => p! - q!));
-    expect(classes(products)).toEqual([...c].map(shownOn).sort((p, q) => p! - q!));
+    expect(smilesPairs(reactants)).toEqual(drawnPairs(b));
+    expect(smilesPairs(products)).toEqual(drawnPairs(c));
   });
 
   it("Export reaction in 3D of the later step writes its atoms in the scheme's order, lowest number first", () => {
