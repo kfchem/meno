@@ -185,6 +185,18 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 600000);
 
+  // (measured: 4 s on a quiet Mac)
+  it("macrocyclic lactones, laid by their lactone or as their rings set them: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const macrolides = ["Erythromycin", "Epothilone B", "Sirolimus", "Tacrolimus", "Ivermectin", "Amphotericin B", "Nystatin", "Brefeldin A", "Bryostatin 1", "Zearalenone"];
+    for (const name of macrolides) {
+      const P = await placed(smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 240000);
+
   it("a ring by its size is the ring placed from its SMILES, three to eight", async () => {
     for (let n = 3; n <= 8; n++) {
       const ring = await layRing(n, createWorkspaceDocument().getState().style);

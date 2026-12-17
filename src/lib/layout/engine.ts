@@ -60,6 +60,7 @@ import { atomClasses, byStructure, canonicalRanks } from "./ranks";
 import { canonicalRanks as canonicalOrderRanks, reordered, restored, symmetryOrbits, walkOrder } from "./canonical";
 import { greatest, least } from "../chem/lists";
 import { angularCarbons, roomAtAngular, steroidsIn, steroidsLaid } from "./steroidFrame";
+import { lactonesIn, lactonesLaid } from "./lactoneFrame";
 import { firstAndLaid, ringRowsIn, rowsLaid } from "./ringRows";
 import { openedAt, roomWithin } from "./roomWithin";
 import { canonicalSearched, settingCisTrans } from "../chem/perception/symmetry";
@@ -1235,6 +1236,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     const chainHere = levelChainOf(mol, piece);
     // (its steroids, by the core's numbering: their frame and their C-18 and C-19 - ./steroidFrame)
     const steroidsHere = steroidsIn(mol, piece);
+    // (its macrolides, by the core's ring esters and their numbering: which way round each ring lies - ./lactoneFrame)
+    const lactonesHere = lactonesIn(mol, piece);
     // (its rows of fused rings and its pair of ring systems on one bond, by the core's pairs: which way round they lie - ./ringRows)
     const rowsHere = ringRowsIn(mol, piece);
     const onMacrocycle = piece.some((v) => mol.ringsOf[v].some((r) => mol.rings[r].length >= MACROCYCLE));
@@ -1361,7 +1364,9 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       return Math.abs(angleOf(sub(c, alpha)) - Math.PI / 6) < LEVEL_WITHIN && n.y < alpha.y;
     };
     const laid = lowered.some((c) => rising(c.pos)) ? lowered.filter((c) => rising(c.pos)) : lowered;
-    const tried = steroidsLaid(steroidsHere, laid);
+    // (and a macrolide's frame set by its lactone, as a steroid's by its skeleton: only the frames that lay each such ring's ester at
+    // its lower left, its numbering from C-1 counterclockwise, go on - or those that breach that least: `lactonesLaid`)
+    const tried = steroidsLaid(steroidsHere, lactonesLaid(lactonesHere, laid));
     let best: { pos: Grown; score: number; m: Measures; mirrored: boolean; drafted?: Grown; k?: number };
     // (each start - flat, turned at each angle - carried through the steps
     // below on its own, its best few at each: a start that grows a little
