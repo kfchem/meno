@@ -170,7 +170,9 @@ import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
 import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { cleanUpRowsAt } from "./chem/cleanUpRows";
+import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
@@ -278,9 +280,9 @@ import { useTiedSaying } from "./utils/tiedSaying";
 import { afterPaint, beforeLanding, undoEndsMaking } from "./utils/making3d";
 import { holdSteps } from "../../../lib/doc/takeSteps";
 import { Remake3D } from "./components/remake3d";
-import { mapAtoms, mapOffered, mapStanding, numberingSaid, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
+import { closingSaid, mapAtoms, mapOffered, mapStanding, notNumberedSaid, numberingWords, reactionOf, reactionSelected, unpairedSaid } from "./chem/atomMap";
 import { structuresOf } from "./workflow/entries";
-import { conformerPairs, conformersSaid } from "./chem/structureMaps";
+import { conformerPairs, conformersSaid, pageSchemes, schemeOfMap } from "./chem/structureMaps";
 import { partsOffered } from "./utils/joinedParts";
 import { useAtomMaps } from "./chem/useAtomMaps";
 import { turnOnto } from "./utils/align3d";
@@ -544,11 +546,11 @@ function WorkspaceContent({
   const offerRole = useRoleOffer((s) => s.role);
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
   const runCleanUp = useCallback(
-    (aroundAtom: number | Iterable<number> | null, flat = false, asked: CleanUpAsked = {}) => {
+    (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      cleanUp(store, aroundAtom, flat, asked)
+      cleanUp(store, aroundAtom, options, asked)
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
           //  by the chemist, nothing said; anything else, a failure)
@@ -1215,7 +1217,7 @@ function WorkspaceContent({
         e.preventDefault();
         // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
         // (a bond selected by its two atoms: utils/selection `atomsTaken`)
-        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
+        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), CLEAN_UP_DEFAULTS, drawingSelected ? { part: sel } : {});
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -1503,6 +1505,15 @@ function WorkspaceContent({
     if (!ids || ids.length !== 6) return null;
     return chairOffered(model, { kind: "atom", id: ids[0], at: ids[0] });
   }, [menu, model]);
+  // (what the menu's Clean-up cleans up, cleaned up once as the chemist sets it - CleanUpWithOptions: offered where an option can change
+  //  anything there, worked out as the menu opens and not on each frame it is open)
+  const cleanUpWithAtMenu = useMemo(() => {
+    if (!menu) return undefined;
+    const around = menu.selection === "here" ? atomsTaken(model, store.getState().sel) : structureAt(menu.kind, menu.id);
+    if (around == null) return undefined;
+    const rows = cleanUpRowsAt(model, around);
+    return rows.length ? { rows, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
+  }, [menu, model, store, structureAt, runCleanUp]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
     menuStack && recordsOf(store.getState().fullModel, menuStack.id).length > 1
@@ -3082,6 +3093,7 @@ function WorkspaceContent({
                 : structureAt(menu.kind, menu.id),
             )
           }
+          cleanUpWith={cleanUpWithAtMenu}
           keyCleansPart={(() => {
             // (the key, with a selection, cleans each structure it holds only some of by its part)
             const { model, sel } = store.getState();
@@ -3095,7 +3107,7 @@ function WorkspaceContent({
             const { model, sel } = store.getState();
             const [structure] = fragmentsHolding(model, [at], false);
             if (!structure || !partSelected(model, structure, sel.atoms, sel.bonds)) return undefined;
-            return () => runCleanUp(at, false, { part: store.getState().sel });
+            return () => runCleanUp(at, CLEAN_UP_DEFAULTS, { part: store.getState().sel });
           })()}
           onMake3d={() => {
             const around = menu.selection === "here" ? atomsTaken(store.getState().model, store.getState().sel) : structureAt(menu.kind, menu.id);
@@ -3120,7 +3132,7 @@ function WorkspaceContent({
             if (!offered) return undefined;
             const { flip, fuseOn: bondId } = offered;
             return {
-              flat: () => runCleanUp(at, true),
+              flat: () => runCleanUp(at, DRAWN_FLAT),
               ...(bondId != null
                 ? {
                     fuse: FUSE_WAYS.map(({ how, name }) => ({
@@ -3315,20 +3327,26 @@ function WorkspaceContent({
               ...((() => {
                 const sides = reactionOf(st.model, a, st.pluses);
                 if (!mapOffered(a, sides)) return {};
+                // (its map in its scheme - the maps that hold the same drawn atoms, numbered along them all: chem/schemeNumbers)
+                const scheme = a.atomMap ? schemeOfMap(pageSchemes(st), { arrow: a.id }) : null;
+                const numbering = scheme ? numberingWords(scheme.own) : null;
+                const sideWords = ["the reactants", "the products"] as const;
                 return {
                   atomMap: {
                     standing: mapStanding(a, st.model),
                     onRemove: () => store.getState().setAtomMap(a.id, null),
-                    shown: !!a.atomMap?.shown,
+                    shown: scheme ? scheme.shown : !!a.atomMap?.shown,
                     maps: a.atomMap?.maps.length ?? 0,
                     chosen: a.atomMap?.chosen ?? 0,
                     onMake: () => void atomMaps.makeAtomMap(a.id),
                     onShow: (shown: boolean) => store.getState().showAtomMap(a.id, shown),
                     onOther: () => store.getState().otherAtomMap(a.id),
                     onRenumber: () => store.getState().renumberAtomMap(a.id),
-                    ...(a.atomMap && numberingSaid(a.atomMap) ? { numbering: numberingSaid(a.atomMap)! } : {}),
+                    ...(numbering ? { numbering } : {}),
                     onExport: () => void files.exportReaction3d({ arrow: a.id }),
-                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, ["the reactants", "the products"]) ?? undefined } : {}),
+                    ...(a.atomMap ? { unpaired: unpairedSaid(a.atomMap, sideWords) ?? undefined } : {}),
+                    ...(scheme && closingSaid(scheme.closing, scheme.ring) ? { closing: closingSaid(scheme.closing, scheme.ring)! } : {}),
+                    ...(scheme && notNumberedSaid(scheme.notNumbered, sideWords) ? { notNumbered: notNumberedSaid(scheme.notNumbered, sideWords)! } : {}),
                   },
                 };
               })()),
@@ -3364,8 +3382,20 @@ function WorkspaceContent({
             const first = maps[0];
             // (a map between structures has no arrow: never refused)
             const standing = first ? (mapStanding({ atomMap: first.map }, st.model) as Exclude<ReturnType<typeof mapStanding>, "refused">) : "none";
-            if (!makes && (!first || standing === "none")) return undefined;
+            // (its scheme - the maps that hold the same drawn atoms, an arrow's or between structures: chem/schemeNumbers - shown or
+            //  hidden as one from any of its structures; that of an arrow's map only, where no map between structures holds it)
+            const schemes = pageSchemes(st);
+            const inScheme = schemes.maps.findIndex((m, k) => schemes.of[k] && [...mapAtoms(m.map)].some((id) => before.has(id)));
+            const scheme = first ? schemeOfMap(schemes, { structureMap: first.id }) : inScheme >= 0 ? schemes.of[inScheme] : null;
+            if (!makes && (!first || standing === "none") && !scheme) return undefined;
             const ids = maps.map((m) => m.id);
+            const sideWords = ["Before", "After"] as const;
+            // (what its maps say of their scheme's numbers - a step back at the start, atoms not numbered - from whichever of them says
+            //  it: the step that closes a ring is seldom the first map of the structure right-clicked)
+            const said = (words: (n: NonNullable<typeof scheme>) => string | null) =>
+              maps.map((m) => schemeOfMap(schemes, { structureMap: m.id })).map((n) => (n ? words(n) : null)).find((w) => w != null) ?? null;
+            const closing = said((n) => closingSaid(n.closing, n.ring));
+            const notNumbered = said((n) => notNumberedSaid(n.notNumbered, sideWords));
             // (a drawn reaction selected whole, the structure right-clicked one of it: mapped as its arrow maps it, the reactants
             //  together onto the products together - chem/atomMap `reactionSelected`)
             const reaction = makes ? reactionSelected(st.model, st.arrows, st.pluses, before, picked) : null;
@@ -3381,19 +3411,32 @@ function WorkspaceContent({
                             ),
                   }
                 : {}),
+              ...(!first && scheme
+                ? (() => {
+                    const key = schemes.maps[inScheme].key;
+                    return {
+                      scheme: {
+                        shown: scheme.shown,
+                        onShow: (shown: boolean) => ("arrow" in key ? store.getState().showAtomMap(key.arrow, shown) : store.getState().showStructureMaps([key.structureMap], shown)),
+                      },
+                    };
+                  })()
+                : {}),
               ...(first && standing !== "none"
                 ? {
                     held: {
                       standing,
-                      shown: maps.some((m) => m.map.shown),
+                      shown: scheme ? scheme.shown : maps.some((m) => m.map.shown),
                       maps: first.map.maps.length,
                       chosen: first.map.chosen,
                       onShow: (shown: boolean) => store.getState().showStructureMaps(ids, shown),
                       onOther: () => store.getState().otherStructureMaps(ids),
                       onRenumber: () => store.getState().renumberStructureMaps(ids),
-                      ...(numberingSaid(first.map) ? { numbering: numberingSaid(first.map)! } : {}),
+                      ...(scheme && numberingWords(scheme.own) ? { numbering: numberingWords(scheme.own)! } : {}),
                       onExport: () => void files.exportReaction3d({ structureMap: first.id }),
-                      unpaired: unpairedSaid(first.map, ["Before", "After"]) ?? undefined,
+                      unpaired: unpairedSaid(first.map, sideWords) ?? undefined,
+                      ...(closing ? { closing } : {}),
+                      ...(notNumbered ? { notNumbered } : {}),
                       conformers: conformersSaid(first.map, st.molecules3d, st.model),
                       ...(first.map.pairs ? { paired: first.map.pairs.before.length * first.map.pairs.after.length } : {}),
                       pair: (() => {

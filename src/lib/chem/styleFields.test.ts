@@ -151,6 +151,17 @@ describe("reading a style choice back", () => {
   });
 });
 
+describe("a style saved with how sugars are laid out", () => {
+  it("opens without it, all else kept: how sugars are drawn is asked of each Clean-up (Clean up with options), not of the style", () => {
+    const choice = acceptStyleChoice({ preset: "meno", changes: { sugars: "flat", lineThickness: pt(0.8) } });
+    expect(choice).toEqual({ preset: "meno", changes: { lineThickness: pt(0.8) } });
+    const own = acceptDrawingStyle({ ...STYLE_PRESETS[0].style, sugars: "chairs", lineThickness: pt(0.8) });
+    expect("sugars" in own).toBe(false);
+    expect(own).toEqual({ ...STYLE_PRESETS[0].style, lineThickness: pt(0.8) });
+    expect(STYLE_FIELDS.some((f) => (f.key as string) === "sugars")).toBe(false);
+  });
+});
+
 describe("changing one setting", () => {
   it("records a change, and drops it again once it is the preset's own value", () => {
     const acs = { preset: "acs1996", changes: {} };

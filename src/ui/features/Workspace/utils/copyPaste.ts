@@ -84,6 +84,8 @@ export function partToCopy(drawn: Drawn, sel: Sel, around: number | null): Drawn
   const { arrows, pluses, captions } = schemeAmong(drawn, atoms);
   return {
     ...part,
+    // (its arrows' maps numbered as on the page, in their schemes: for a reaction file of it, never kept)
+    ...(arrows.length && drawn.mapNumbers ? { mapNumbers: drawn.mapNumbers } : {}),
     ...(arrows.length ? { arrows } : {}),
     ...(pluses.length ? { pluses } : {}),
     ...(captions.length ? { captions } : {}),

@@ -8,7 +8,7 @@ import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { useNotices } from "../../../notices";
 import type { EditorState, Model } from "../store/types";
 import { linkOf, signatureOf } from "../utils/drawnLink";
-import { keptMap, noMapSaid, reactionOf, type Side3D } from "./atomMap";
+import { keptMap, noMapSaid, reactionOf, sideOfMolecule, type Side3D } from "./atomMap";
 import { bareAtomsOf, blocksOf, conformersOnPage, moleculeOf } from "./make3d";
 import { mapAtoms, MappingStopped } from "./mapAtoms";
 
@@ -45,15 +45,7 @@ export function useAtomMaps(store: Store, setChemError: (e: string | null) => vo
         (m) => linkOf(m, model) === "live" && m.drawnFrom!.filter((id) => id != null).length === atoms.size && m.drawnFrom!.every((id) => id == null || atoms.has(id)),
       );
       if (made) {
-        const frame = st.frames3d[made.id] ?? 0;
-        const xyz = frame > 0 && made.frames?.[frame - 1] ? made.frames[frame - 1] : null;
-        out.push({
-          molecule: {
-            atoms: made.atoms.map((a, i) => (xyz ? { ...a, x: xyz[3 * i], y: xyz[3 * i + 1], z: xyz[3 * i + 2] } : a)),
-            bonds: made.bonds,
-          },
-          drawnFrom: made.drawnFrom!,
-        });
+        out.push(sideOfMolecule(made, st.frames3d[made.id] ?? 0));
         continue;
       }
       chem ??= (await chemWorker("conformers")).asking({ signal });

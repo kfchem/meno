@@ -48,7 +48,7 @@ async function cleanedUp(m: Model): Promise<{ ms: number; refused?: string }> {
   forgetLaidOut();
   const t = performance.now();
   try {
-    await cleanUp(store, null, false);
+    await cleanUp(store, null);
   } catch (e) {
     if (!(e instanceof CleanUpRefused)) throw e;
     return { ms: performance.now() - t, refused: e.message };

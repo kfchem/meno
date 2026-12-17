@@ -15,10 +15,10 @@ and in particular:
 - **Drawing style as settings**: bond length, line width, double-bond
   spacing, wedge shape, hash spacing, rounding at ends and joins, label font
   and size - adjustable, with ACS 1996 as the preset rather than the only
-  option. One setting is read when a structure is laid out rather than when
-  it is drawn: *Sugars*, *As chairs* (the first setting) or *Flat*
-  (docs/LAYOUT-2D.md, *Sugars and nucleosides*); a style that does not have
-  it draws sugars as chairs.
+  option. How a structure is laid out - its sugars as chairs or flat, its
+  groups written by name or drawn out - is no setting of the style: it is
+  asked of one Clean-up at a time (*Clean up with options*, below). A style
+  saved with a *Sugars* item opens without it, all else as it was.
 - **SVG export**, drawn exactly as on the canvas.
 - **Pasting into Word and PowerPoint** as an object.
 
@@ -598,11 +598,11 @@ which looks like no other part of Meno and was not shown in every view).
 |---|---|---|
 | An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
-| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), use as input, save as abbreviation |
+| Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), use as input, save as abbreviation |
 | Atoms and bonds selected, part of a structure, and one of them right-clicked | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row) |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
-| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | make one structure, an atom map, copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
+| The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
 | Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not) |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
@@ -1527,6 +1527,25 @@ on a page), and the **Newman projection** (`newman`).
   asked the same question before it is offered, so it is greyed with that line rather than offered and then refused. Offered on a single
   ring of single bonds at saturated atoms, nothing fused, spiro or bridged on it, not yet drawn with depth: no cyclohexanone or cyclohexene,
   no fused rings yet. Groups that come to lie over each other are left for the chemist.
+  On a structure that holds a projection already - another of its rings drawn as a chair, a chair drawn by hand, a Haworth ring - it is
+  offered on each ring still flat, never on one that holds the projection (`ringMenu` `chairOffered`, `projection` `projectedAtoms`), so
+  every ring of an oligosaccharide can be drawn as a chair, one after another, in any order. What hangs from the ring and holds a
+  projection is never turned with its bond: the side holding the most of it stays where it lies, the new chair set level beside it with the bond to it
+  on the chair's place and one bond long; any other such side is moved along whole, its depth kept (`heldSides`). The new chair lies with
+  C1 at its right-hand end, as any pyranose's; where a link to a chair already drawn would then run straight through its atom or fold
+  back - its angle out of a link's bounds, 75 to 150 degrees (`chairTurns` `LINK_ANGLE`) - it is the same chair seen from its other side,
+  its ring O in front, as Clean-up turns a unit over on its link (`linkHeld`). A ring joined at one of its atoms to a chair drawn before
+  (a bicyclohexyl) has the bond between them still on that chair's place, turned no more than a group is read on its place by (`chairTurns`
+  `GROUP_TURN`), else the second chair would be read as another compound; all that tied, the new chair lies with the fewest of its atoms
+  within half a bond of the other side's (`meetsHeld`). So a chain drawn from its reducing end outward has
+  Clean-up's chairs, up to a shift: every ring atom, its depth and every link's atom (`chainChairsByHand.test.ts`: cellotetraose, its
+  beta(1->4) links at 150 degrees and its units turned over in turn; maltotriose, its alpha(1->4) links at 75 degrees and every unit
+  standard). Drawn from the other end, the faces alternate from the first chair drawn instead. A group of a chair drawn earlier keeps
+  the turn it was given then, so it may stand otherwise than Clean-up, which turns the groups of every chair at once, stands it
+  (lactose drawn from its reducing end: the glucose's C3 OH 21 degrees apart); and a CH2OH's O, which hangs beyond its first atom, is
+  not turned clear (maltotriose: C1 of one unit and O6 of the next 0.45 bond apart), left for the chemist as other groups that come to
+  lie over each other are - as is a ring joined at a ring atom where the first chair's bond leaves the second no clear place
+  (4,4'-dimethylbicyclohexyl: the methyl of one 0.06 bond from a ring atom of the other).
 - **Clean-up keeps a chair as drawn**, its groups laid out onto it, as it keeps any ring in perspective (*Clean-up keeps a projection*,
   below); *Draw flat* is `cleanUp` asked to lay it out flat, ring and all (`relayoutFrom`'s `flat`: no ring kept). **3D** from a chair takes its
   configuration through the wedges a flat reader is given (`forFlatReaders`) - a 2D block with every z zero, the places of the picture a start for
@@ -1632,7 +1651,8 @@ on a page), and the **Newman projection** (`newman`).
   Not yet checked in the sweep of what reads a bond's length or direction: label places for a labelled or charged atom of the pair.
 - **Limits.** No five-ring or bridged ring from the tools beyond the Haworth furanose; a ring is fused only on a chair that stands
   alone (no three-ring system from the tool yet); no boat or twist from a tool (one can be drawn bond by bond); a flat ring is drawn as
-  a chair only where it is a six-ring of single bonds standing alone (*Draw as chair*, above); a fused system is not flipped by the tool;
+  a chair only where it is a six-ring of single bonds standing alone (*Draw as chair*, above); a fused system is not flipped by the tool,
+  nor a structure holding two chairs or more - a sugar chain drawn ring by ring (`flipOf`);
   the icon puts form 0 down only on its second click, not on a chair already edited - *Flip chair* draws the form whose end atoms lie
   nearest where they were (`chair`, `flipChairMoves`), and *Draw as chair* either form, as above.
 
@@ -2761,6 +2781,39 @@ All hover-based, as above.
     why ("This part cannot be cleaned up alone: it is joined to the rest by
     a double bond"). A projection is still kept as drawn; one undo step; no
     notice for what was done.
+  - **Clean up with options**: one screen, one run, nothing kept.
+    Right-click whole structures - one, several, or the
+    page beside a selection that holds them - and under the Clean-up icon
+    the list starts with *Clean up with options*, no key beside it. Pressed,
+    it eases open in place under itself, as a row of choices does, to one
+    row for each option that can change something for those structures and
+    a last row, *Clean up*. Each option's row shows the choice it stands at
+    and eases open to its choices, one row open at a time; a choice picked
+    shuts the row, which then says it, and moves nothing on the page.
+    *Clean up* closes the menu and cleans those structures up once, as
+    asked, one undo step; where something cannot be drawn so, nothing of
+    that structure moves and Meno says why, as for any Clean-up. Pressed
+    again, another row of the menu opened, Escape or a press elsewhere:
+    the screen shuts, nothing run and nothing kept. Every time it opens,
+    every option is back at its first choice, which is what the key does;
+    nothing of it is saved in the file or the style, and the next plain
+    Clean-up gives the usual drawing. The options:
+    - *Labels*: *Auto* (the key's: groups a chemist would write by name
+      written so, where that hides less) or *Drawn out* (no group written:
+      the drawing a structure placed from its SMILES gets - paclitaxel
+      stays 64 atoms, as placed). A label already on the page stays a
+      label in both. Listed for whole structures.
+    - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
+      which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
+      sugar ring flat with wedges, and a chair or Haworth ring of the
+      chemist's laid flat, as *Draw flat* lays one; a cage drawn in
+      perspective stays so in both). Listed only where the structures hold
+      a sugar unit.
+    The options are one table (lib/chem/cleanUpOptions): its rows on this
+    screen, the form a conversation is told them in, and the record the
+    one door takes (docs/LAYOUT-2D.md, *One door*) all come from it, so a
+    choice is drawn by one path whoever asks. A part selected is not
+    offered it: no option yet changes how a part is drawn.
   - **A four- or six-bond metal keeps its donors opposite each other as
     drawn** (`oppositesKept`), and so does a main-group atom of six bonds
     (S, Se, Te, P, As, Sb, Si, Ge, a halogen or Xe: lib/chem/arrangement
@@ -4322,9 +4375,10 @@ lipids each have their own way of being drawn, which it should know.
        the ring reads as none. Where every sugar unit's ring in depth is
        Meno's own chair or reads as none, the compound the drawing
        states is drawn as the layout draws it (docs/LAYOUT-2D.md, *Sugars
-       and nucleosides*): where a ring reads as none, or the style's
-       *Sugars* is *Flat*, no sugar ring is kept, every unit alike - all
-       chairs, or all flat; otherwise an own chair is kept as it lies
+       and nucleosides*): where a ring reads as none, no sugar ring is
+       kept, every unit alike - all chairs, or all flat (and *Clean up with
+       options* with *Chairs* *Flat* lays every ring flat, as *Draw flat*
+       does); otherwise an own chair is kept as it lies
        where the layout draws the structure flat for a reason of its own
        (a mannose chair put by *Draw as chair*) - the stored depth read for its
        configuration only (`projections/projection` `sugarDepthLost`,

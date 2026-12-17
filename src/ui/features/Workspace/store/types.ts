@@ -3,6 +3,7 @@ import type { SelectionHeld } from "./oneSelection";
 import type { Asked, Picked } from "../conversation/ask";
 import type { Asker } from "../workflow/configurations";
 import type { ConversationPatch } from "../conversation/ops";
+import type { CompoundRow } from "../utils/compoundSet";
 import type { Talking } from "./slices/conversationsSlice";
 import type { Failure, FailureKind } from "../workflow/failures";
 import type { Converged } from "../workflow/converged";
@@ -1252,6 +1253,11 @@ export type Drawn = Model & {
   leftOut?: LeftOut;
   /** Of what is exported, the structures each set selected holds off the page, by the set's id (`WorkflowSet.drawnCollection`): written with it, after those it shows - holding is for the page only. */
   held?: Record<number, DrawnModel[]>;
+  /**
+   * Of what is exported or copied from the page, each arrow's map's Before numbers as a file of its one step writes them, by the arrow's id
+   * (chem/schemeNumbers `file`): its scheme's, worked out on the whole page. Never kept or pasted; where none is given, the map's own alone.
+   */
+  mapNumbers?: Record<number, number[]>;
 };
 
 export type EditorState = {
@@ -2128,6 +2134,13 @@ export type EditorState = {
   settleFrames: (down: WorkspaceDocument) => void;
   /** Settles frames (`settleFrames`) as each pointer is let go; the call that stops it. */
   watchFrames: () => () => void;
+  /**
+   * Rows of PDF `pdf`'s compounds (utils/compoundSet `compoundRows`) put in the set of its compounds, as one step: the one there is
+   * (utils/compoundSetPage `compoundSetOf`), else one made with its top left at `at`, named by its PDF - each row put as the set's
+   * filling puts it (`compoundsFilled`), a row it holds given its sources. The set's id; none where there is no such PDF, no row, or
+   * nothing changes.
+   */
+  putCompounds: (pdf: number, rows: readonly CompoundRow[], at: { x: number; y: number }) => number | null;
   /** A set deleted, or several in one step - one that holds its molecules itself, on no page, which go with it, only once asked about (`askDeleteSet`), `asked`. */
   removeSet: (id: number | readonly number[], asked?: boolean) => void;
   /** Sets that hold their molecules themselves asked to be deleted - by a key, or a selection that held them: the question asked (Workspace). */

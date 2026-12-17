@@ -138,6 +138,12 @@ function added(start: number, model: Model): EditorState["sel"] {
  */
 /** What a press may change that a pinch begun with it takes back (`notePress`, `takeBackPress`): the selection, besides the document. */
 const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selPushes", "selMarks"] as const;
+/**
+ * *Renumber atoms* on a map of a scheme, for each of its maps (document `schemeMapsChanged`): every complete one's Before put in IUPAC's
+ * order (chem/atomMap `renumbering`) - what each first numbers is then numbered so - and every one shown.
+ */
+const renumberedIn = (drawn: ReadonlyMap<number, number>) => (map: ArrowAtomMap): ArrowAtomMap => (map.complete ? { ...map, ...renumbering(map, drawn), shown: true } : map.shown ? map : { ...map, shown: true });
+
 type PressNote = { depth: number; state: WorkspaceDocument; selection: Pick<EditorState, (typeof SELECTION_KEYS)[number]> };
 /** The press noted last, by its document: none once taken back. */
 const pressNotes = new WeakMap<DocumentStore<WorkspaceDocument>, PressNote>();
@@ -485,11 +491,19 @@ export const createModelSlice = (
   },
 
   setAtomMap: (arrowId: number, map: ArrowAtomMap | null) => {
-    doc.edit("map atoms", (d) => ops.setAtomMap(d, arrowId, map));
+    // (a map made shown with the scheme it joins: its scheme's maps hidden shown with it - one numbering, shown or hidden as one)
+    doc.edit("map atoms", (d) => {
+      const out = ops.setAtomMap(d, arrowId, map);
+      return map?.shown ? ops.schemeShownWith(out, { arrow: arrowId }) : out;
+    });
   },
 
   addStructureMaps: (maps: readonly ArrowAtomMap[], replacing: readonly number[] = []) => {
-    if (maps.length) doc.edit("map atoms", (d) => ops.addStructureMaps(d, maps, replacing).doc);
+    if (maps.length)
+      doc.edit("map atoms", (d) => {
+        const { doc: out, ids } = ops.addStructureMaps(d, maps, replacing);
+        return ids.reduce((x, id) => (x.structureMaps?.find((m) => m.id === id)?.map.shown ? ops.schemeShownWith(x, { structureMap: id }) : x), out);
+      });
   },
 
   joinStructures: (ids: Iterable<number>) => {
@@ -502,29 +516,23 @@ export const createModelSlice = (
     doc.edit("separate structures", (d) => ops.separateStructures(d, atoms));
   },
 
+  // (a scheme's maps shown or hidden, renumbered or stepped on as one: chem/schemeNumbers - from any of its structures' menus)
   showStructureMaps: (ids: readonly number[], shown: boolean) => {
-    const of = new Set(ids);
-    doc.edit(shown ? "show atom map" : "hide atom map", (d) => ops.setStructureMaps(d, (d.structureMaps ?? []).map((m) => (of.has(m.id) ? { ...m, map: { ...m.map, shown } } : m))));
+    doc.edit(shown ? "show atom map" : "hide atom map", (d) => ops.schemeMapsChanged(d, ids.map((id) => ({ structureMap: id })), (map) => (map.shown === shown ? map : { ...map, shown })));
   },
 
   otherStructureMaps: (ids: readonly number[]) => {
-    const of = new Set(ids);
     doc.edit("show another atom map", (d) =>
-      ops.setStructureMaps(
-        d,
-        (d.structureMaps ?? []).map((m) => (of.has(m.id) && m.map.maps.length > 1 ? { ...m, map: { ...m.map, chosen: (m.map.chosen + 1) % m.map.maps.length, shown: true } } : m)),
+      ops.schemeMapsChanged(d, ids.map((id) => ({ structureMap: id })), (map, named) =>
+        named && map.maps.length > 1 ? { ...map, chosen: (map.chosen + 1) % map.maps.length, shown: true } : map.shown ? map : { ...map, shown: true },
       ),
     );
   },
 
   renumberStructureMaps: (ids: readonly number[]) => {
-    const of = new Set(ids);
     doc.edit("renumber atoms", (d) => {
       const drawn = new Map(d.model.atoms.map((a, i) => [a.id, i]));
-      return ops.setStructureMaps(
-        d,
-        (d.structureMaps ?? []).map((m) => (of.has(m.id) && m.map.complete ? { ...m, map: { ...m.map, ...renumbering(m.map, drawn), shown: true } } : m)),
-      );
+      return ops.schemeMapsChanged(d, ids.map((id) => ({ structureMap: id })), renumberedIn(drawn));
     });
   },
 
@@ -537,18 +545,21 @@ export const createModelSlice = (
     if (!map?.complete) return;
     doc.edit("renumber atoms", (d) => {
       const drawn = new Map(d.model.atoms.map((a, i) => [a.id, i]));
-      return ops.setAtomMap(d, arrowId, { ...map, ...renumbering(map, drawn), shown: true });
+      return ops.schemeMapsChanged(d, [{ arrow: arrowId }], renumberedIn(drawn));
     });
   },
 
   showAtomMap: (arrowId: number, shown: boolean) => {
     const map = get().arrows.find((a) => a.id === arrowId)?.atomMap;
-    if (map) doc.edit(shown ? "show atom map" : "hide atom map", (d) => ops.setAtomMap(d, arrowId, { ...map, shown }));
+    if (map) doc.edit(shown ? "show atom map" : "hide atom map", (d) => ops.schemeMapsChanged(d, [{ arrow: arrowId }], (m) => (m.shown === shown ? m : { ...m, shown })));
   },
 
   otherAtomMap: (arrowId: number) => {
     const map = get().arrows.find((a) => a.id === arrowId)?.atomMap;
-    if (map && map.maps.length > 1) doc.edit("show another atom map", (d) => ops.setAtomMap(d, arrowId, { ...map, chosen: (map.chosen + 1) % map.maps.length, shown: true }));
+    if (map && map.maps.length > 1)
+      doc.edit("show another atom map", (d) =>
+        ops.schemeMapsChanged(d, [{ arrow: arrowId }], (m, named) => (named ? { ...m, chosen: (m.chosen + 1) % m.maps.length, shown: true } : m.shown ? m : { ...m, shown: true })),
+      );
   },
 
   setStereoShown: (of: Parameters<typeof ops.setStereoShown>[1], show: boolean) => {
