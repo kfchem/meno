@@ -7,6 +7,7 @@ import { givenOf, type Given } from "./givenConfiguration";
 import type { ConfiguredCentre, IsomerConfiguration } from "../../../../lib/chem/stereoOpen";
 import { arrangementsMarked } from "./arrangementsMarked";
 import { arrangementSaid } from "../utils/arrangement";
+import * as ownMath from "../../../../lib/ownMath";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { openDoubleBonds, readStereo } from "../../../../lib/layout/drawn";
 import { readSmiles, SmilesError, type ReadOptions, type SmilesRead } from "../../../../lib/chem/smiles";
@@ -323,8 +324,8 @@ function marksSet(model: Model, marks: readonly MarkById[]): Model {
     const first = donors.length === 4 ? Math.PI / 4 : 0;
     mark.pairs.forEach(([p, q], j) => {
       const t = first + j * step;
-      at.set(p, { x: o.x + NOMINAL_BOND_LENGTH * Math.cos(t), y: o.y + NOMINAL_BOND_LENGTH * Math.sin(t) });
-      at.set(q, { x: o.x - NOMINAL_BOND_LENGTH * Math.cos(t), y: o.y - NOMINAL_BOND_LENGTH * Math.sin(t) });
+      at.set(p, { x: o.x + NOMINAL_BOND_LENGTH * ownMath.cos(t), y: o.y + NOMINAL_BOND_LENGTH * ownMath.sin(t) });
+      at.set(q, { x: o.x - NOMINAL_BOND_LENGTH * ownMath.cos(t), y: o.y - NOMINAL_BOND_LENGTH * ownMath.sin(t) });
     });
   });
   return at.size ? { ...model, atoms: model.atoms.map((a) => (at.has(a.id) ? { ...a, ...at.get(a.id)! } : a)) } : model;
