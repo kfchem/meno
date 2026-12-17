@@ -60,29 +60,6 @@ function residuesOfGeometry(g: Geometry): Residues {
   return residues;
 }
 
-/** The N ends of a geometry's peptide main chains laid level, kept with its bonds, as its residues are (`levelChainEnds`). */
-const levelChainEndsAsked = new WeakMap<readonly Edge[], ReadonlySet<number>>();
-
-/**
- * The atoms that begin a peptide's main chain laid level (assemble `levelStretchOf`), of each run of residues on no macrocycle: the N
- * end's N where the chain runs from it.
- */
-function levelChainEnds(g: Geometry, residues: Residues, rings: readonly (readonly number[])[]): ReadonlySet<number> {
-  const had = levelChainEndsAsked.get(g.edges);
-  if (had) return had;
-  const ringsOfAtom = new Map<number, (readonly number[])[]>();
-  for (const ring of rings) for (const a of ring) ringsOfAtom.set(a, [...(ringsOfAtom.get(a) ?? []), ring]);
-  const macrocycled = new Set(rings.filter((r) => r.length > 8).flat());
-  const ends = new Set<number>();
-  for (const run of residueRuns(residues)) {
-    if (run.some((alpha) => macrocycled.has(alpha))) continue;
-    const stretch = levelStretchOf(residues, run, (v) => ringsOfAtom.get(v) ?? []);
-    if (stretch) ends.add(stretch[0]);
-  }
-  levelChainEndsAsked.set(g.edges, ends);
-  return ends;
-}
-
 export type Geometry = {
   x: readonly number[];
   y: readonly number[];
@@ -1196,6 +1173,29 @@ function readStructure(g: Geometry): Structure {
     ownOf,
     sorted: { atoms: null, bonds: null },
   };
+}
+
+/** The N ends of a geometry's peptide main chains laid level, kept with its bonds, as its residues are (`levelChainEnds`). */
+const levelChainEndsAsked = new WeakMap<readonly Edge[], ReadonlySet<number>>();
+
+/**
+ * The atoms that begin a peptide's main chain laid level (assemble `levelStretchOf`), of each run of residues on no macrocycle: the N
+ * end's N where the chain runs from it.
+ */
+function levelChainEnds(g: Geometry, residues: Residues, rings: readonly (readonly number[])[]): ReadonlySet<number> {
+  const had = levelChainEndsAsked.get(g.edges);
+  if (had) return had;
+  const ringsOfAtom = new Map<number, (readonly number[])[]>();
+  for (const ring of rings) for (const a of ring) ringsOfAtom.set(a, [...(ringsOfAtom.get(a) ?? []), ring]);
+  const macrocycled = new Set(rings.filter((r) => r.length > 8).flat());
+  const ends = new Set<number>();
+  for (const run of residueRuns(residues)) {
+    if (run.some((alpha) => macrocycled.has(alpha))) continue;
+    const stretch = levelStretchOf(residues, run, (v) => ringsOfAtom.get(v) ?? []);
+    if (stretch) ends.add(stretch[0]);
+  }
+  levelChainEndsAsked.set(g.edges, ends);
+  return ends;
 }
 
 /**
