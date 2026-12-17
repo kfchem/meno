@@ -1547,11 +1547,12 @@ the flat drawing has not, or where they do not read back as the compound. A ring
 in depth that reads as no projection any more, an atom of it moved off its place by a tenth of a bond or by half a bond, states no
 projection the chemist chose, and nor does Meno's own chair of a unit: where every sugar unit's ring in depth is one of these two,
 Clean-up of the whole structure asks for the compound the drawing states as this section draws it, its depth read for the
-configuration only (`projections/projection` `sugarDepthLost`). Where a ring was moved off its places, or the style says *Flat*, it is
-so drawn, every unit alike - all chairs, or all flat. Otherwise a unit's own chair stays as it lies where the layout draws the
+configuration only (`projections/projection` `sugarDepthLost`). Where a ring was moved off its places, it is so drawn, every unit
+alike - all chairs, or all flat. Otherwise a unit's own chair stays as it lies where the layout draws the
 structure flat for a reason of its own (beta-D-mannose, a label it cannot clear): only *Draw as chair* puts such a chair there. Where an atom was pulled so far that the drawing states another configuration at the centres beside it (the page
-says so as it happens), that is the compound drawn. Any other ring in perspective is kept as it lies. The workspace's drawing style can
-draw sugars flat always (*Sugars*: *Flat*), and *Draw flat* draws them flat for that once.
+says so as it happens), that is the compound drawn. Any other ring in perspective is kept as it lies. One Clean-up can be asked to draw
+every sugar flat (*Clean up with options*, *Chairs*: *Flat*; docs/EDITOR-2D.md), and *Draw flat* draws them flat the same way; nothing of
+that is kept for the next Clean-up, and the drawing style has no say in it.
 
 This departs from the recommendations, said as one: for carbohydrates they prefer the Haworth projection (GR-3.3.1) and keep
 perspective mostly for bridged ring systems (ST-3.1), while both accept the chair (GR-3.3.1, ST-3.3); the ground for the chair is
@@ -2384,13 +2385,29 @@ its SMILES writes, by a mark of its own.
 
 A whole structure is laid out by one door, by whichever way it comes
 (`drawnAfresh`, `src/ui/features/Workspace/chem/cleanUp.ts`): the Clean-up
-key, *Clean up this structure* and *Draw flat*; and a structure placed -
+key, *Clean up this structure*, *Clean up with options* and *Draw flat*;
+and a structure placed -
 a SMILES typed into Quick Add, a name looked up, a paste, a molecule from
 3D drawn as a formula, a workflow step's structure drawn, a conversation's
 new structure, a ring by its size. The door lays the structure out once,
 on the structure with the groups a chemist would write by name written so
 (OAc, OBz, NHBz, PPh3), reading what is given and what its text leaves
-open the same way for both kinds, its sugars as the style draws them.
+open the same way for both kinds.
+
+- **What it is asked: one record** (`src/lib/chem/cleanUpOptions.ts`),
+  given by whoever asks and kept nowhere - not in the style, not in the
+  file. Its options and their choices are one table; the first choice of
+  each is the key's. *Labels*: *Auto*, the groups written by name where
+  that hides less, or *Drawn out*, every placement's. *Chairs*: *Auto*,
+  each sugar a chair where it is known which and a ring in perspective
+  kept, or *Flat*, every sugar flat and a chair or Haworth ring the
+  chemist drew laid out flat - *Draw flat*'s; a cage the engine draws in
+  perspective stays so in both. *Clean up with options* asks the chemist's picks;
+  the same table gives the form a conversation is told (a JSON Schema,
+  `optionsForm`) and reads what it gives (`optionsRead`: an option left
+  out is its first choice; an unknown option or value is refused, named),
+  so one choice is one drawing whichever way it was asked. The door
+  never asks who called.
 
 - **What a placement and the key share: the drawing.** The key writes the
   groups by name. A placement never makes a label: it draws each of those

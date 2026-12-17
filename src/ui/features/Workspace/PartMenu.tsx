@@ -13,6 +13,8 @@ import { BOND_KIND_KEYS, BOND_KIND_NAMES, COMMON_BOND_KINDS, OTHER_BOND_KINDS, t
 import { swallowPress } from "./utils/press";
 import { guideNotice } from "../../../lib/guide/guide";
 import MenuChoice, { ChoicesOpen, type ChoiceSet } from "./MenuChoice";
+import CleanUpWithOptions, { CLEAN_UP_WITH_OPTIONS } from "./CleanUpWithOptions";
+import type { CleanUpOptions, CleanUpRow } from "../../../lib/chem/cleanUpOptions";
 import { alignChoice, arrowChoices, crossingChoice, cycleGapChoice, labelSideChoice, linkChoices, magnifyChoice, numberKindChoice, pushSourceChoice, shapeLineChoice, slideShapeChoice } from "./menuChoices";
 import type { LabelSide } from "../../../lib/layout/names";
 import { arrowMovesMenu, enterGives, wheelClosesMenu } from "./utils/menuKeys";
@@ -108,8 +110,8 @@ export type MenuClipboard = {
  * where `divider` says.
  */
 // (`choice`: a set of choices of which one is on, the row it is - MenuChoice - its `run` unused; `more`, what its open row holds
-//  after the choices)
-type Item = { name: string; keys: string; run: () => void; note?: string; tip?: string; divider?: boolean; checked?: boolean; icon?: ReactNode; del?: boolean; disabled?: boolean; press?: (e: React.PointerEvent) => void; compact?: boolean; keep?: boolean; after?: ReactNode; choice?: ChoiceSet; more?: (shut: () => void) => ReactNode };
+//  after the choices; `own`, a row that draws itself and does what it does - CleanUpWithOptions - its `run` unused)
+type Item = { name: string; keys: string; run: () => void; note?: string; tip?: string; divider?: boolean; checked?: boolean; icon?: ReactNode; del?: boolean; disabled?: boolean; press?: (e: React.PointerEvent) => void; compact?: boolean; keep?: boolean; after?: ReactNode; choice?: ChoiceSet; more?: (shut: () => void) => ReactNode; own?: ReactNode };
 
 /** A set of choices as a menu's item: one row, named as the set is. */
 const choiceItem = (set: ChoiceSet, extra?: Partial<Item>): Item => ({ name: set.name, keys: "", run: () => {}, keep: true, choice: set, ...extra });
@@ -275,6 +277,7 @@ export default function PartMenu({
   numbers,
   onDelete,
   onCleanUp,
+  cleanUpWith,
   onCleanUpPart,
   keyCleansPart,
   onMake3d,
@@ -352,6 +355,11 @@ export default function PartMenu({
 
   /** The part's structure cleaned up, or the selection's structures. */
   onCleanUp: () => void;
+  /**
+   * What `onCleanUp` cleans up, cleaned up once as the chemist sets it (CleanUpWithOptions): the options that can change anything for
+   * those structures (lib/chem/cleanUpOptions `rowsFor`), and that one Clean-up run. Unset where none can.
+   */
+  cleanUpWith?: { rows: readonly CleanUpRow[]; run: (options: CleanUpOptions) => void };
   /**
    * The selected part of the structure under the pointer cleaned up alone, the rest of it as it is: where two or more of its atoms or
    * bonds are selected and the part they make is less than the whole (chem/cleanUp `partSelected`). An icon next to the
@@ -756,6 +764,27 @@ export default function PartMenu({
 
   const deleteKey = MAC ? "⌫" : "Del";
   const cleanUpKey = MAC ? "⇧⌘K" : "Ctrl+Shift+K";
+  // (whole structures cleaned up once as the chemist sets it: under the Clean-up that cleans them up, no key beside it -
+  //  CleanUpWithOptions; it closes the menu as it runs)
+  const withOptions: Item[] = cleanUpWith
+    ? [
+        {
+          name: CLEAN_UP_WITH_OPTIONS,
+          keys: "",
+          run: () => {},
+          keep: true,
+          own: (
+            <CleanUpWithOptions
+              rows={cleanUpWith.rows}
+              run={(options) => {
+                onClose();
+                cleanUpWith.run(options);
+              }}
+            />
+          ),
+        },
+      ]
+    : [];
   const shortcut = (key: string) => (MAC ? `⌘${key}` : `Ctrl+${key}`);
   // (a key acts on the selection: shown beside an item only where the item acts on it too - as every menu's items do, the
   //  thing's own reaching the selected of its kind: docs/EDITOR-2D.md, *Selecting*)
@@ -980,6 +1009,7 @@ export default function PartMenu({
   const structureOwn: Item[] = [
     ...(fromPage ? [paste] : []),
     { name: oneStructure ? "Clean up this structure" : "Clean up these structures", keys: keyCleansPart ? "" : cleanUpKey, run: onCleanUp, icon: MENU_ICONS.cleanUp },
+    ...withOptions,
     { name: oneStructure ? "3D structure" : "3D structures", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
     ...colour,
     del(oneStructure ? "Delete structure" : "Delete"),
@@ -1340,6 +1370,7 @@ export default function PartMenu({
           ...[
             { name: "Clean up this structure", keys: keys && !onCleanUpPart && !keyCleansPart ? cleanUpKey : "", run: onCleanUp, icon: MENU_ICONS.cleanUp },
             ...(onCleanUpPart ? [{ name: "Clean up this part", keys: keys ? cleanUpKey : "", run: onCleanUpPart, icon: MENU_ICONS.cleanUp }] : []),
+            ...withOptions,
             { name: "3D structure", keys: "", run: onMake3d, icon: MENU_ICONS.make3d },
             ...pushFrom,
             ...linkFrom,
@@ -1413,6 +1444,8 @@ export default function PartMenu({
   ).filter((i) => !ownNames.has(i.name));
   const selList: Item[] = listsSelection
     ? [
+        // (on empty space: the selection's own clean up with options first, under its Clean-up among the icons)
+        ...(fromPage && !structures && drawing ? withOptions : []),
         ...(structures ? [] : partsItems),
         ...(structures ? [] : pageMapItems),
         ...(drawing ? [{ name: "Copy as SMILES", keys: "", run: clipboard.onCopySmiles }] : []),
@@ -1647,7 +1680,7 @@ export default function PartMenu({
             className="overflow-hidden"
           >
             {item.divider && <div role="separator" className="my-1 border-t border-gh-line" />}
-            {item.choice ? (
+            {item.own ?? (item.choice ? (
               <MenuChoice set={item.choice} more={item.more} />
             ) : (
               <button
@@ -1679,7 +1712,7 @@ export default function PartMenu({
                   <kbd className="font-sans text-xs text-gh-gray">{item.keys}</kbd>
                 )}
               </button>
-            )}
+            ))}
             {item.note && (
               <div className="px-3 pb-1.5 -mt-1 text-[11px] leading-4 text-gh-gray whitespace-normal" style={{ width: 0, minWidth: "100%" }}>
                 {item.note}
@@ -1692,7 +1725,7 @@ export default function PartMenu({
       {/* the selection's listed items, after a rule */}
       {selRules.map((item, k) => [
         (item.divider || (k === 0 && list.length > 0)) && <div key={`${item.name}-sel-divider`} role="separator" className="my-1 border-t border-gh-line" />,
-        <button
+        item.own ? <div key={`sel-${item.name}`}>{item.own}</div> : <button
           key={`sel-${item.name}`}
           role="menuitem"
           onClick={run(item)}

@@ -417,18 +417,18 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set()): 
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
 
 /**
- * `job` with its sugars laid out flat, where they are to be: the style says so, *Draw flat* asks it (`flat`), or a sugar's ring of the part
- * is drawn in perspective already - kept as it lies (chem/projectionKept), and not drawn again as Meno's chair. A depth that holds no
- * projection the chemist chose (`LayoutJob.depthLost`, `depthOwn`: a ring off its places, Meno's own chair of every unit) keeps nothing. Else as it
- * is: each sugar a chair where it is known which (lib/layout/sugarChairs).
+ * `job` with its sugars laid out flat, where they are to be: this Clean-up asks it (`flat`: *Chairs* *Flat*, or *Draw flat* -
+ * lib/chem/cleanUpOptions), or a sugar's ring of the part is drawn in perspective already - kept as it lies (chem/projectionKept), and not
+ * drawn again as Meno's chair. A depth that holds no projection the chemist chose (`LayoutJob.depthLost`, `depthOwn`: a ring off its
+ * places, Meno's own chair of every unit) keeps nothing. Else as it is: each sugar a chair where it is known which (lib/layout/sugarChairs).
  */
-export function withSugarsAsStyled(job: LayoutJob, part: Model, style: Pick<DrawingStyle, "sugars"> | undefined, flat = false): LayoutJob {
+export function withSugarsAsAsked(job: LayoutJob, part: Model, flat = false): LayoutJob {
   // (in depth: a depth stored that still holds a projection, or a ring read as drawn in perspective with none - `LayoutJob.recognised`)
   const stored = (id: number) => part.atoms.find((a) => a.id === id)?.z != null && !job.depthLost?.has(id) && !job.depthOwn?.has(id);
   const inDepth = job.ids.flatMap((id, i) => (stored(id) || job.recognised?.has(i) ? [i] : []));
   const units = inDepth.length ? factsOf(job.input).sugars.unitAt : new Map<number, number>();
   const kept = inDepth.some((i) => units.has(i));
-  return flat || kept || style?.sugars === "flat" ? { ...job, input: { ...job.input, sugarsFlat: true } } : job;
+  return flat || kept ? { ...job, input: { ...job.input, sugarsFlat: true } } : job;
 }
 
 /**
