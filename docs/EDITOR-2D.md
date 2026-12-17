@@ -4148,6 +4148,37 @@ All hover-based, as above.
     kept by a copy's record, drawn in an exported SVG and in the pictures a
     copy puts on the clipboard; taken into a fit. An RXN or MOL file has no
     place for them, and does not keep them.
+  - **Made an atom label** (`chem/wordsAsLabel`): words that name one
+    atom's label - PF6- written as words beside a cation, a counter-ion
+    or a group a scheme was given as text - are made that label by
+    *Make atom label* on their menu, last of their own group (after
+    *Free from its structure*, *As wide as its words* and *Show in the
+    PDF*, where those are offered; a rule above it where it is the first).
+    The words are read as a label typed on an atom is read
+    (`utils/labelTyping`, *Labels*): full-width letters as the ordinary
+    ones, a minus sign as the hyphen a keyboard types - the label Meno
+    writes of an ion itself, so a Clean-up after finds it as it would
+    write it - and spaces at either end dropped. Read so - an element
+    with its charge or mass number (Na+, 13C), a group (OMe, Ac), an ion
+    written whole (PF6-, BF4-), a formula, a reagent, an Rgroup (R1), or
+    a label of any other letters - the words are replaced, where they
+    stand, by one atom carrying it: a structure of its own, bonded to
+    nothing, the same atom the same label typed on a lone atom makes,
+    counted in formulas and SMILES, selected and made 3D as any. The
+    middle of the label's ink stands at the words' middle; their marks
+    (a raised minus, a lowered 6), colour and size are not kept - the
+    label is drawn as labels are. Only the words right-clicked are made a
+    label, whatever else is selected, and nothing is selected after. One
+    step: one undo brings the words back as they were, where they were.
+    Words that read as no label leave the row grey, why in its tip - the
+    words quoted, up to 24 letters on one line, "These words" otherwise:
+    words read as nothing - "cat.", "rt", a sentence, two lines - are
+    *not an element, a group or a formula Meno reads*; a charge alone
+    ("+", "2-") is *a charge alone, with no atom to carry it*; a formula
+    Meno does not read as written (`labelRefused`) is *not read as
+    written: draw it to give it its structure*. A grey row of a list is
+    named from round it, as a grey icon is: a disabled button is not
+    sent the pointer in every engine. Nothing is said as it is done.
 - Copy and paste, within Meno and between tabs. (PR #68, as above; and
   between Meno and other programs, through the system clipboard.)
   A copy or a cut with nothing selected and no structure under the
