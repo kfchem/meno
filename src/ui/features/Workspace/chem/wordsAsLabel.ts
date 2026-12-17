@@ -1,5 +1,5 @@
 /**
- * Words on the page made an atom label (docs/EDITOR-2D.md, *Text*, *Make atom label*): the words of a text box read as a label typed
+ * Words on the page made an atom label (docs/EDITOR-2D.md, *Text*, *Made an atom label*): the words of a text box read as a label typed
  * on an atom is read (utils/labelTyping `readLabel`, store `writeLabel`) - an element with its charge, a group, a formula, an ion
  * written whole (PF6-), a reagent - and, where they read so, the text box replaced at its place by one atom carrying that label: a
  * structure of its own, counted in formulas and SMILES as any label is. One step, which one undo takes back, the words as they were.

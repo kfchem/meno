@@ -1,5 +1,5 @@
 /**
- * Words on the page made an atom label (docs/EDITOR-2D.md, *Text*, *Make atom label*; chem/wordsAsLabel): known answers - PF6 with a
+ * Words on the page made an atom label (docs/EDITOR-2D.md, *Text*, *Made an atom label*; chem/wordsAsLabel): known answers - PF6 with a
  * minus, BF4-, OMe - the words read as a label typed on an atom is, one atom made where they were, one step that one undo takes back;
  * and words that read as no label - "cat." - not made one, why said.
  */
