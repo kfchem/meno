@@ -7,14 +7,16 @@
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { canonicalRanks } from "../../../../lib/layout/canonical";
-import { GROUP_TURN, LINK_ANGLE, linkAngleHeld } from "../../../../lib/layout/chairTurns";
+import { chairFaults, GROUP_TURN, LINK_ANGLE, linkAngleHeld } from "../../../../lib/layout/chairTurns";
+import { implicitHydrogens } from "../../../../lib/chem/molecule";
+import { isName } from "../../../../lib/layout/names";
 import { fragmentOf, fragmentsHolding, partOf } from "../chem/cleanUp";
-import { drawingOf } from "../chem/drawing";
+import { drawingOf, readAs } from "../chem/drawing";
 import { sameStereo } from "../chem/engineLayout";
 import { identityInputOf } from "../chem/identityOf";
 import type { Atom, Bond, Model } from "../store/types";
 import { ringsOf } from "../utils/rings";
-import { chairOf, depthRings, ringAlone, type Moves } from "./chair";
+import { chairDrawing, chairOf, depthRings, placeHeld, ringAlone, type Moves } from "./chair";
 import { flipBeside, FLIP_CHANGED, type Flip } from "./flip";
 import { chairAsked, chairFromFlat, graphOf, withChair, type FromFlat } from "./fromFlat";
 import { newmansIn } from "./newman";
@@ -160,10 +162,14 @@ export function flipsAsked(model: Model, rings: readonly (readonly number[])[]):
   return rings.some((r) => r.length === 6 && chairOf(model, r) != null && ringAlone(model, r));
 }
 
+/** What is said where the chairs flipped would lie on top of each other at a link that cannot be set again: nothing moved. */
+export const LINK_FOLDED = "Flipped, these chairs would lie on top of each other at their link, so nothing was moved.";
+
 /**
  * *Flip chair* on every chair of the tool's among `rings`, one after another, each beside every other projection of its structure
  * (`flipBeside`): one change, guarded - the compound the same after it, or nothing moved and Meno says so. None where none of them is a
- * chair that can be flipped. Then every link the flips have bent out of a link's bounds is opened (`linksOpened`).
+ * chair that can be flipped. Then every link the flips have bent out of a link's bounds is set again (`linksOpened`); where one cannot be
+ * and its rings would come nearer than a bond, nothing moves and Meno says so (`LINK_FOLDED`).
  */
 export function flipsOn(model: Model, rings: readonly (readonly number[])[]): Flip | null {
   let m = model;
@@ -180,8 +186,9 @@ export function flipsOn(model: Model, rings: readonly (readonly number[])[]): Fl
       for (const id of moves.keys()) moved.add(id);
     }
     const opened = linksOpened(model, m, s.ids, flipped);
-    m = placed(m, opened);
-    for (const id of opened.keys()) moved.add(id);
+    if (opened.folded) return { refused: LINK_FOLDED };
+    m = placed(m, opened.moves);
+    for (const id of opened.moves.keys()) moved.add(id);
   }
   if (!moved.size) return null;
   if (!sameStereo(model, m)) return { refused: FLIP_CHANGED };
@@ -191,17 +198,30 @@ export function flipsOn(model: Model, rings: readonly (readonly number[])[]): Fl
 
 /**
  * The links between units (an atom of two bonds out of every ring, a glycosidic O) that the flip of the chairs `flipped` has bent out of a
- * link's bounds (lib/layout/chairTurns `LINK_ANGLE`) - two chairs flipped side by side hang their link O on two axial bonds, drawn straight
- * up or down, the two rings on one point - opened: each of its two bonds turned off its place by at most the turn Meno still reads a bond
- * on its place by (`GROUP_TURN`), the link moved and the side of it farther from the first of the rings (the reducing end) moved along whole.
- * Of the turns the one whose angle is nearest the bounds, then whose moved side meets the rest least, then the least turned; none where
- * none is nearer than as drawn. Only a link held before the flip (`was`), on a flipped chair, whose far side is reached through it alone.
+ * link's bounds (lib/layout/chairTurns `LINK_ANGLE`), set again. An axial bond of a link is never turned: it stays upright, parallel to
+ * its chair's other axial bonds. Any other bond of it may turn off its place by at most the turn Meno still reads a bond on its place by
+ * (`GROUP_TURN`), the link's atom moved with it and the side of the link farther from the first chair flipped (from the reducing end
+ * outward) moved along whole. That side may also be turned over - the same chairs seen from their other side, mirrored top to bottom with
+ * every depth negated, a half turn about the page's horizontal, as Clean-up turns a sugar over on its link - where every atom of it drawn
+ * with depth is of a chair or bound to one and no bond of it carries a stereo mark (a wedge, hashes, a wavy bond) or is drawn in
+ * perspective, so that it reads the same from its other side; where only the other side does (a reducing end's open C1 on its wavy
+ * bond), the other side is the one moved. Of the ways, the one whose angle is nearest the bounds; then the one whose moved side comes
+ * within half a bond of the rest the fewest times; then whose ring atoms come nearer than a bond to another ring's the fewest times; then
+ * the least turned; then, for a link set straight before, the one turned over, else the one not. None where none is nearer than as drawn.
+ * So two chairs flipped side by side that hang their link O on two axial bonds pointing the same way, which would put the rings on one
+ * point, are set one above the other: both bonds upright, the link straight through its O, the rings two bonds apart. A link set straight
+ * so (its two bonds axial, at 180 degrees) is set again on the next flip of one of its chairs, turned back over where that does as well:
+ * flipped back, the chairs side by side again. A link the flips leave within its bounds is left as they draw it, every group at it
+ * too. After a link is set, what hangs from a ring atom of either unit at it with no ring in it (a CH2OH) is drawn mirrored across its
+ * bond to that atom where that leaves fewer labels meeting a label or a bond (chairTurns `chairFaults`, Clean-up's own check) and the
+ * compound the same (`sameStereo`).
+ * `folded`: a link that cannot be set nearer whose two rings lie nearer than a bond - nothing is flipped then (`LINK_FOLDED`).
  */
-function linksOpened(was: Model, now: Model, ids: ReadonlySet<number>, flipped: readonly number[][]): Moves {
+function linksOpened(was: Model, now: Model, ids: ReadonlySet<number>, flipped: readonly number[][]): { moves: Moves; folded: boolean } {
   const out: Moves = new Map();
-  if (!flipped.length) return out;
   const before = new Map(was.atoms.map((a) => [a.id, a]));
-  const at = new Map(now.atoms.filter((a) => ids.has(a.id)).map((a) => [a.id, { x: a.x, y: a.y, z: a.z }]));
+  const atom = new Map(now.atoms.map((a) => [a.id, a]));
+  const at = new Map(now.atoms.filter((a) => ids.has(a.id)).map((a) => [a.id, { x: a.x, y: a.y, ...(a.z != null ? { z: a.z } : {}) }]));
   const near = new Map<number, number[]>();
   for (const b of now.bonds) {
     if (!ids.has(b.a) || !ids.has(b.b)) continue;
@@ -210,9 +230,10 @@ function linksOpened(was: Model, now: Model, ids: ReadonlySet<number>, flipped: 
   }
   const lengths = now.bonds.filter((b) => at.has(b.a) && at.has(b.b)).map((b) => Math.hypot(at.get(b.a)!.x - at.get(b.b)!.x, at.get(b.a)!.y - at.get(b.b)!.y));
   const length = lengths.sort((p, q) => p - q)[lengths.length >> 1] ?? 1;
-  const inRing = new Set(ringsOf(now).flatMap((r) => r.ids));
-  const onFlipped = new Set(flipped.flat());
+  const rings = ringsOf(now).map((r) => r.ids);
+  const inRing = new Set(rings.flat());
   const first = new Set(flipped[0]);
+  const gap = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y);
   const angleAt = (o: { x: number; y: number }, p: { x: number; y: number }, q: { x: number; y: number }) =>
     (Math.abs(Math.atan2((p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x), (p.x - o.x) * (q.x - o.x) + (p.y - o.y) * (q.y - o.y))) * 180) / Math.PI;
   const off = (deg: number) => Math.max(0, LINK_ANGLE.least - deg, deg - LINK_ANGLE.most);
@@ -232,44 +253,131 @@ function linksOpened(was: Model, now: Model, ids: ReadonlySet<number>, flipped: 
     const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
     return { x: v.x * c - v.y * s, y: v.x * s + v.y * c };
   };
+  // (a six-ring that is a chair with the atoms at `m`; whether the bond from ring atom `r` to `x` lies on its axial place on one)
+  const chairAt = (ring: readonly number[], m: ReadonlyMap<number, { x: number; y: number; z?: number }>) =>
+    ring.length === 6 ? chairOf({ atoms: ring.map((id) => ({ ...atom.get(id)!, ...m.get(id)! })) }, ring) : null;
+  const chairNow = (ring: readonly number[]) => !!chairAt(ring, at);
+  const axial = (r: number, x: number, m: ReadonlyMap<number, { x: number; y: number; z?: number }> = at) =>
+    rings.some((ring) => {
+      const found = ring.includes(r) ? chairAt(ring, m) : null;
+      if (!found) return false;
+      const drawn = chairDrawing({ at: found.at, form: found.form, flip: found.flip, firstId: 1, firstBondId: 1, length: found.scale });
+      return placeHeld(drawn, found.index.get(r)!, m.get(r)!, m.get(x)!)?.free.kind === "axial";
+    });
+  // (whether a side reads the same turned over)
+  const overAllowed = (side: ReadonlySet<number>) => {
+    const chairs = new Set(rings.filter((ring) => ring.some((id) => side.has(id)) && chairNow(ring)).flat());
+    return (
+      [...side].every((id) => at.get(id)!.z == null || chairs.has(id) || near.get(id)!.some((n) => chairs.has(n))) &&
+      now.bonds.every((b) => !side.has(b.a) || ((!b.stereo || b.stereo === "none") && (!b.display || b.display === "plain")))
+    );
+  };
+  // (how many labels meet another label or a bond on the chairs as the atoms stand now - lib/layout/chairTurns, Clean-up's own check)
+  const index = new Map([...at.keys()].map((id, i) => [id, i]));
+  const orders = new Map<number, number>();
+  for (const b of now.bonds) if (index.has(b.a) && index.has(b.b)) for (const e of [b.a, b.b]) orders.set(e, (orders.get(e) ?? 0) + b.order);
+  const labels = [...index.keys()].map((id) => {
+    const a = atom.get(id)!;
+    const el = readAs(a);
+    return { el, hs: isName(el) ? 0 : implicitHydrogens(el, orders.get(id) ?? 0, a.charge ?? 0, a.radical) };
+  });
+  const faults = () =>
+    chairFaults({
+      x: [...index.keys()].map((id) => at.get(id)!.x),
+      y: [...index.keys()].map((id) => at.get(id)!.y),
+      el: labels.map((l) => l.el),
+      hs: labels.map((l) => l.hs),
+      neighbours: [...index.keys()].map((id) => (near.get(id) ?? []).map((n) => index.get(n)!)),
+      sides: [...index.keys()].map((id) => atom.get(id)!.labelSide),
+      L: length,
+      units: rings.filter(chairNow).map((ring) => ring.map((id) => index.get(id)!)),
+    }).length;
+  let folded = false;
   for (const o of [...ids].sort((p, q) => p - q)) {
     const ends = near.get(o) ?? [];
-    if (inRing.has(o) || ends.length !== 2 || !ends.every((e) => inRing.has(e)) || !ends.some((e) => onFlipped.has(e))) continue;
-    const [p, q] = ends.map((e) => before.get(e)!);
-    if (!linkAngleHeld(angleAt(before.get(o)!, p, q))) continue;
-    const sides = ends.map((e) => sideOf(e, o));
-    if (sides[0].has(ends[1])) continue;
-    const k = [...sides[1]].some((id) => first.has(id)) ? 1 : 0;
-    const [root, far, farSide] = [ends[k], ends[1 - k], sides[1 - k]];
+    if (inRing.has(o) || ends.length !== 2 || !ends.every((e) => inRing.has(e))) continue;
+    // (a link on a cycle is in a ring of its own, so the two sides of one reached here are apart)
+    const angle0 = angleAt(before.get(o)!, before.get(ends[0])!, before.get(ends[1])!);
+    // (set straight by a flip before: its two bonds axial, at 180 degrees)
+    const straight = Math.abs(angle0 - 180) < 1e-6 && ends.every((e) => axial(e, o, before));
+    if (!straight && !linkAngleHeld(angle0)) continue;
+    // (the side that moves: the one farther from the first chair flipped - or the other where only that one reads the same turned over)
+    let k = [...sideOf(ends[1], o)].some((id) => first.has(id)) ? 1 : 0;
+    if (!overAllowed(sideOf(ends[1 - k], o)) && overAllowed(sideOf(ends[k], o))) k = 1 - k;
+    const [root, far] = [ends[k], ends[1 - k]];
+    const farSide = sideOf(far, o);
     const [O, R, F] = [at.get(o)!, at.get(root)!, at.get(far)!];
-    const now0 = off(angleAt(O, R, F));
-    if (!now0) continue;
+    // (how far out of its bounds the link is, in millionths of a degree)
+    const now0 = Math.round(off(angleAt(O, R, F)) * 1e6);
+    if (!now0 && !straight) continue;
+    const [lr, lf] = [gap(O, R), gap(O, F)];
+    const turnsOf = (r: number) => (axial(r, o) ? [0] : [-GROUP_TURN, 0, GROUP_TURN]);
     const rest = [...at.keys()].filter((id) => id !== o && !farSide.has(id));
-    const [lr, lf] = [Math.hypot(O.x - R.x, O.y - R.y), Math.hypot(O.x - F.x, O.y - F.y)];
-    const ways = [-GROUP_TURN, 0, GROUP_TURN].flatMap((tr) =>
-      [-GROUP_TURN, 0, GROUP_TURN].map((tf) => {
-        const ur = turned({ x: (O.x - R.x) / lr, y: (O.y - R.y) / lr }, tr);
-        const o2 = { x: R.x + ur.x * lr, y: R.y + ur.y * lr };
-        const uf = turned({ x: (O.x - F.x) / lf, y: (O.y - F.y) / lf }, tf);
-        const shift = { x: o2.x - uf.x * lf - F.x, y: o2.y - uf.y * lf - F.y };
-        const moved = [...farSide].map((id) => ({ x: at.get(id)!.x + shift.x, y: at.get(id)!.y + shift.y }));
-        const meets = moved.filter((m) => rest.some((id) => Math.hypot(at.get(id)!.x - m.x, at.get(id)!.y - m.y) < length / 2)).length;
-        const angle = angleAt(o2, R, { x: F.x + shift.x, y: F.y + shift.y });
-        return { o2, shift, key: [Math.round(off(angle) * 1e6), meets, Math.abs(tr) + Math.abs(tf)] };
-      }),
+    const restRings = rest.filter((id) => inRing.has(id));
+    const ways = (overAllowed(farSide) ? [false, true] : [false]).flatMap((over) =>
+      turnsOf(root).flatMap((tr) =>
+        turnsOf(far).map((tf) => {
+          const ur = turned({ x: (O.x - R.x) / lr, y: (O.y - R.y) / lr }, tr);
+          const o2 = { x: R.x + ur.x * lr, y: R.y + ur.y * lr };
+          // (turned over: mirrored top to bottom, every depth negated - a half turn about the page's horizontal, the configuration kept)
+          const base = (id: number) => {
+            const a = at.get(id)!;
+            return over ? { x: a.x, y: 2 * F.y - a.y, ...(a.z != null ? { z: -a.z } : {}) } : a;
+          };
+          const fo = base(o);
+          const uf = turned({ x: (fo.x - F.x) / lf, y: (fo.y - F.y) / lf }, tf);
+          const shift = { x: o2.x - uf.x * lf - F.x, y: o2.y - uf.y * lf - F.y };
+          const places = new Map(
+            [...farSide].map((id) => {
+              const b = base(id);
+              return [id, { x: b.x + shift.x, y: b.y + shift.y, ...(b.z != null ? { z: b.z } : {}) }];
+            }),
+          );
+          const angle = angleAt(o2, R, { x: F.x + shift.x, y: F.y + shift.y });
+          // (how many atoms of the far side come within half a bond of the rest; how many ring atoms of the far side come nearer than a
+          //  bond to a ring atom of the rest)
+          const meets = [...places.values()].filter((q) => rest.some((id) => gap(at.get(id)!, q) < length / 2)).length;
+          const ringsNear = [...places].filter(([id, q]) => inRing.has(id) && restRings.some((r) => gap(at.get(r)!, q) < length - 1e-9)).length;
+          return { o2, places, over, key: [Math.round(off(angle) * 1e6), meets, ringsNear, Math.abs(tr) + Math.abs(tf), over === straight ? 0 : 1] };
+        }),
+      ),
     );
-    ways.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2]);
+    ways.sort((a, b) => a.key.reduce((d, k, i) => d || k - b.key[i], 0));
     const best = ways[0];
-    if (best.key[0] >= Math.round(now0 * 1e6)) continue;
+    if (best.key[0] > now0 || (best.key[0] === now0 && !(straight && best.over))) {
+      // (a link that cannot be set nearer, folded back: its rings nearer than a bond)
+      const [ringR, ringF] = [root, far].map((e) => rings.find((ring) => ring.includes(e))!);
+      if (ringR.some((x) => ringF.some((y) => gap(at.get(x)!, at.get(y)!) < length - 1e-9))) folded = true;
+      continue;
+    }
     at.set(o, { ...O, x: best.o2.x, y: best.o2.y });
     out.set(o, at.get(o)!);
-    for (const id of farSide) {
-      const a = at.get(id)!;
-      at.set(id, { ...a, x: a.x + best.shift.x, y: a.y + best.shift.y });
-      out.set(id, at.get(id)!);
+    for (const [id, place] of best.places) {
+      at.set(id, place);
+      out.set(id, place);
+    }
+    // (what hangs from a ring atom of the two units at the link, mirrored across its bond to that atom where that leaves fewer labels
+    //  meeting and the compound the same - a CH2OH, never a group whose centre a wedge draws)
+    for (const r of rings.filter((ring) => ring.includes(root) || ring.includes(far)).flat()) {
+      for (const g of near.get(r)!) {
+        const part = sideOf(g, r);
+        if ([...part].some((h) => inRing.has(h))) continue;
+        const hanging = [...part].filter((h) => h !== g);
+        const was0 = faults();
+        const [a, f] = [at.get(r)!, at.get(g)!];
+        const [ux, uy] = [f.x - a.x, f.y - a.y];
+        const kept = new Map(hanging.map((h) => [h, at.get(h)!]));
+        for (const h of hanging) {
+          const m = at.get(h)!;
+          const t = ((m.x - a.x) * ux + (m.y - a.y) * uy) / (ux * ux + uy * uy);
+          at.set(h, { ...m, x: 2 * (a.x + t * ux) - m.x, y: 2 * (a.y + t * uy) - m.y });
+        }
+        if (faults() < was0 && sameStereo(now, placed(now, at))) for (const h of hanging) out.set(h, at.get(h)!);
+        else for (const [h, m] of kept) at.set(h, m);
+      }
     }
   }
-  return out;
+  return { moves: out, folded };
 }
 
 /** `model` with the atoms moved as `moves` says - a depth where it gives one. */
