@@ -28,6 +28,7 @@ import { pageAt } from "../utils/page";
 import { holdsGuidesOff } from "../utils/guiding";
 import { hideMark, markKey, markLines, marksShown, markSnapped, showMark, type MarkShown } from "../utils/markPlaces";
 import { pressSelects } from "../utils/pressSelects";
+import { rightDragPush } from "../utils/rightDrag";
 import { GUIDE_HOLD_PX, GUIDE_PX } from "../presenting/guides";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { SHADE } from "./selectionShade";
@@ -117,7 +118,8 @@ export function MarkHold({ of, at, halfW, halfH, from, em, own }: { of: MarkOf; 
         }}
         onPointerDown={(e) => {
           const ev = e.nativeEvent;
-          if (ev.button !== 0) return;
+          // (a Mac's Ctrl-press on a charge is the right press's: it draws an electron-pushing arrow from its atom - utils/rightDrag)
+          if (ev.button !== 0 || rightDragPush(store.getState(), ev) != null) return;
           // (its, not the atom's under it)
           e.stopPropagation();
           const p0 = toWorld(ev.clientX, ev.clientY);

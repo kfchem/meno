@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { longPressMs } from "../longPress";
+import { holdsWith, longPressMs } from "../longPress";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import { captionPlace, wordsFontPx, wordsSet, type CaptionSet } from "../../../../lib/chem/captions";
@@ -17,6 +17,7 @@ import { useConversationLit } from "./conversationLit";
 import type { Caption } from "../store/types";
 import { guideMove, guideWidth } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
+import { holdLight } from "../utils/holdPress";
 import { seenWithWordsAlone, wordsClick, wordsDrag, wordsFound, wordsSelectedAlone, type WordsFound } from "../utils/wordsPress";
 import { pageAt } from "../utils/page";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
@@ -419,35 +420,45 @@ function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected
     const t = performance.now();
     // (the view held still from here until the button comes up, whatever the press turns out to be)
     st.beginPanHold(ev.pointerId);
-    setHeld({ x: at.x - c.x, y: at.y - c.y, start: t });
-    invalidate();
     let was: "press" | "moved" | "held" = "press";
+    // (what else the hold would take lit as it spreads - the words light themselves: utils/holdPress. None with a key held)
+    const holds = holdsWith(ev);
+    if (holds) {
+      setHeld({ x: at.x - c.x, y: at.y - c.y, start: t });
+      invalidate();
+    }
+    const unlight = holds ? holdLight(store, toWorld, ev, { kind: "caption", id: c.id }, true) : () => {};
     const stop = () => {
       window.clearTimeout(hold);
+      unlight();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp, true);
     };
     const letGo = () => setHeld((h) => (h && h.let == null ? { ...h, let: performance.now() } : h));
-    // held still: taken hold of - selected as one thing - and a drag from here moves it, or the selection it is in
-    const hold = window.setTimeout(() => {
-      if (was !== "press") return;
-      was = "held";
-      stop();
-      const s = store.getState();
-      setHeld((h) => (h ? { ...h, done: true } : h));
-      if (s.selCaptions.has(c.id) && (s.selCaptions.size > 1 || selectedOf({ ...s, selCaptions: new Set() }).any)) {
-        dragSelection(store, toWorld, from, (u) => {
-          const s2 = store.getState();
-          s2.endPanHold(u.pointerId);
-          s2.suppressDoubleClick(DOUBLE_CLICK_MS);
-          letGo();
-        });
-        return;
-      }
-      s.clearSel();
-      s.selectCaptions([c.id]);
-      moveFrom(from.x, from.y);
-    }, longPressMs());
+    // held still: taken hold of with what they belong to - their arrow and its other words, their structure, their cycle - or,
+    // all of that selected already, the selection kept (utils/smartSelect); a drag from here moves them, or the selection
+    const hold = holds
+      ? window.setTimeout(() => {
+          if (was !== "press") return;
+          was = "held";
+          stop();
+          const s = store.getState();
+          setHeld((h) => (h ? { ...h, done: true } : h));
+          s.holdSelect({ kind: "caption", id: c.id });
+          const now = store.getState();
+          // (they alone: moved as they move, put down by an arrow within reach)
+          if (now.selCaptions.size === 1 && now.selCaptions.has(c.id) && !selectedOf({ ...now, selCaptions: new Set() }).any) {
+            moveFrom(from.x, from.y);
+            return;
+          }
+          dragSelection(store, toWorld, from, (u) => {
+            const s2 = store.getState();
+            s2.endPanHold(u.pointerId);
+            s2.suppressDoubleClick(DOUBLE_CLICK_MS);
+            letGo();
+          });
+        }, longPressMs())
+      : undefined;
     // (a drag before then moves them at once - alone, or the selection they are in with more; their letters are selected only as they are written)
     const onMove = (m: PointerEvent) => {
       if (was !== "press" || Math.hypot(m.clientX - from.x, m.clientY - from.y) < MOV_PX) return;

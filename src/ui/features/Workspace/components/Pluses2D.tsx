@@ -10,6 +10,8 @@ import { DOUBLE_CLICK_MS, MOV_PX } from "../constants";
 import { pressWithKeys } from "../utils/dragCopy";
 import { waitsToSee } from "../utils/pressKeys";
 import { dragSelection } from "../utils/dragSelection";
+import { holdOrMove, watchHold } from "../utils/holdPress";
+import { pressMovedUnder } from "./viewGoal";
 import { guideMove, type Held } from "../utils/guiding";
 import { carriedWithMore } from "../utils/selectionScheme";
 import { useDrawingStyle } from "../useDrawingStyle";
@@ -99,10 +101,12 @@ export default function Pluses2D() {
             }
             beginPanHold((e as any).pointerId ?? (e as any).nativeEvent?.pointerId ?? null);
             if (carriedWithMore(store, "plus", p.id)) {
-              dragSelection(store, toWorld, { x: cx, y: cy }, (u) => {
+              const ended = (u: PointerEvent) => {
                 endPanHold(u.pointerId);
                 store.getState().suppressDoubleClick(DOUBLE_CLICK_MS);
-              });
+              };
+              // (dragged, the selection goes; held still, the "+" taken - or the selection kept, it in it: utils/holdPress)
+              holdOrMove(store, toWorld, e.nativeEvent ?? { clientX: cx, clientY: cy }, { kind: "plus", id: p.id }, { moved: (m) => dragSelection(store, toWorld, { x: cx, y: cy }, ended, { first: m }), click: ended }, { still: () => !pressMovedUnder(camera) });
               return;
             }
             const at = toWorld(cx, cy);
@@ -122,6 +126,7 @@ export default function Pluses2D() {
               if (!dragRef.current) return;
               if (!moved && Math.hypot(ev.clientX - cx, ev.clientY - cy) < MOV_PX) return;
               moved = true;
+              stopHold();
               last = ev;
               put(ev, ev);
             };
@@ -129,13 +134,17 @@ export default function Pluses2D() {
             const onKey = (k: KeyboardEvent) => {
               if (moved && last && k.key !== "Escape") put(last, k);
             };
-            const onUp = (ev: PointerEvent) => {
+            const quit = () => {
+              stopHold();
               dragRef.current = null;
               guide.end();
               window.removeEventListener("pointermove", onMove);
               window.removeEventListener("pointerup", onUp, true);
               window.removeEventListener("keydown", onKey, true);
               window.removeEventListener("keyup", onKey, true);
+            };
+            const onUp = (ev: PointerEvent) => {
+              quit();
               try {
                 endPanHold(ev.pointerId);
               } catch {
@@ -149,6 +158,19 @@ export default function Pluses2D() {
                 s.suppressDoubleClick(DOUBLE_CLICK_MS);
               }
             };
+            // (held still, it taken alone and dragged from there - utils/holdPress: none with a key held)
+            const stopHold = watchHold(
+              store,
+              toWorld,
+              e.nativeEvent ?? { clientX: cx, clientY: cy },
+              { kind: "plus", id: p.id },
+              () => {
+                if (moved) return false;
+                quit();
+                return true;
+              },
+              { still: () => !pressMovedUnder(camera) },
+            );
             window.addEventListener("pointermove", onMove);
             window.addEventListener("pointerup", onUp, true);
             window.addEventListener("keydown", onKey, true);

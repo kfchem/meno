@@ -23,6 +23,7 @@ import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { polyTriangles } from "./polyTriangles";
 import { pressSelects } from "../utils/pressSelects";
 import { showPushes } from "../utils/pushesShown";
+import { rightDragPush } from "../utils/rightDrag";
 import { SHADE } from "./selectionShade";
 
 type P = { x: number; y: number };
@@ -307,6 +308,7 @@ export default function PushArrows2D() {
       drag: bend,
       holdsView: true,
       movesSelected: false,
+      held: { kind: "push", id },
     });
   };
   const lastPress = useRef<{ id: number; t: number } | null>(null);
@@ -465,15 +467,20 @@ export default function PushArrows2D() {
             const litNow = s.hoveredPush === push.id || moving?.of === push.id;
             return handleTakes(p, at, atoms, reach, key === "middle" || litNow ? [] : atomOf(push.ends[key === "from" ? 0 : 1]));
           }}
-          onTake={() => {
+          onTake={(key) => {
             const s = store.getState();
             s.clearHovered();
-            if (s.hoveredPush !== push.id) s.setHoveredPush(push.id);
+            if (s.hoveredPush !== push.id || s.hoveredPushGrip !== key) s.setHoveredPush(push.id, key);
           }}
           onGive={() => {
             if (store.getState().hoveredPush === push.id) store.getState().setHoveredPush(null);
           }}
-          onHold={(key, e) => (key === "middle" ? startBend(push.id, e, true) : startEnd(push.id, key, e))}
+          onHold={(key, e) => {
+            // (a Mac's Ctrl-press on the tail where it leaves an atom is the right press's: it draws from the atom - utils/rightDrag)
+            if (rightDragPush(store.getState(), e.nativeEvent) != null) return;
+            if (key === "middle") startBend(push.id, e, true);
+            else startEnd(push.id, key, e);
+          }}
         />
       ))}
     </group>
@@ -513,7 +520,7 @@ function PushHold({
   /** Whether the handle `key` at `at` takes the pointer at `p`, rather than an atom beside it (utils/pushHandle). */
   takes: (p: P, at: P, key: Grip) => boolean;
   /** The pointer on a handle where the handle takes it: the arrow lit, and nothing behind it. */
-  onTake: () => void;
+  onTake: (key: Grip) => void;
   /** The pointer on a handle where an atom takes it: the arrow not lit by it. */
   onGive: () => void;
   /** A press on a handle where the handle takes it: its middle bends the arrow, an end is taken where it is let go. */
@@ -544,9 +551,10 @@ function PushHold({
     <group
       onPointerMove={(e) => {
         if (!grabbed(e)) return;
-        if (takenAt(e)) {
+        const key = takenAt(e);
+        if (key) {
           e.stopPropagation();
-          onTake();
+          onTake(key);
         } else onGive();
       }}
       onPointerDown={(e) => {

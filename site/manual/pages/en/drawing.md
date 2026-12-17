@@ -4,7 +4,7 @@ How to draw structures on the page with the pointer: bonds out of atoms, chains 
 
 ## Moving round the page {#view}
 
-- Drag empty space to move the page; a right or middle drag moves it from anywhere. On a trackpad, two fingers move it.
+- Drag empty space to move the page; a middle drag moves it from anywhere, and a right drag from anywhere but an atom, its charge or a bond, where it draws an [arrow for electrons](#electron-arrows). On a trackpad, two fingers move it.
 - Turn the wheel, or pinch, to zoom in and out.
 - *Fit to content*, on the right-click menu of empty space (⌘1 on a Mac, Ctrl+1 on Windows), brings everything on the page into view.
 
@@ -107,7 +107,11 @@ Right-click an atom or a bond for what can be done to it: a row of icons, each s
 
 ## Arrows for electrons {#electron-arrows}
 
-A curved arrow shows where electrons go: with a full head for a pair, with a half head - a fishhook - for one. Each is put down with a full head; *Fishhook (half head)*, on its right-click menu, makes it a fishhook.
+A curved arrow shows where electrons go: with a full head for a pair, with a half head - a fishhook - for one.
+
+The quickest way is a right drag: press the right button on the atom or the bond the electrons leave (or on the atom's charge, its radical dot, or the lone-pair dots at the tail of an arrow already leaving it), drag to the atom or the bond they go to, or to the gap between two atoms where a bond forms, and let go there. On a trackpad, press with two fingers and drag; on a Mac, a drag with Ctrl held does the same. An arrow from an atom with an unpaired electron is a fishhook; from any other atom, or from a bond, it has a full head. Let go on nothing, or press Escape, and nothing is put down. Each arrow is one ⌘Z (Ctrl+Z on Windows). A right-click without a drag opens the menu as the button comes up (on a Mac, a Ctrl-click does the same).
+
+An arrow begun from empty space is put down with a full head; *Fishhook (half head)*, on its right-click menu, makes it a fishhook.
 
 1. Double-click empty space, open *Scheme*, and choose *Electron-pushing arrow*.
 2. Click the atom or the bond the electrons leave.
@@ -120,6 +124,7 @@ A click on nothing, or Escape, lets it go. The arrow stays with its atoms as the
 
 - Click once to choose, and again to change. A click on an atom or a bond chooses it alone, without anything else; a click on one atom or bond of several chosen chooses it alone. A click again on what is chosen alone changes it: a bond turns, and an atom's label opens. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is also chosen with a right-click, a box or a lasso.
 - Press and hold on an atom or a bond to choose its whole structure; drag from there to move it.
+- Press and hold anything else on the page to choose it with what belongs to it, then drag from there to move all of it: a reaction arrow with the words over and under it; words over an arrow with that arrow and all its words; a compound number with its structure; a catalytic cycle with what lies on it; a set with what it holds; a workflow step with every step wired to it and the wires between them; a conversation's card with what lies in its frame. Where all of that is chosen already, along with more, a long press - on an atom or a bond too - keeps what is chosen, and the drag moves all of it. While you hold, the colour of what is chosen spreads over what it will take. Holding ⌘, Shift or Option (Ctrl, Shift or Alt on Windows) makes no long press. A click on an arrow still chooses the arrow alone, so moving or deleting it leaves its words where they are.
 - Hold Option (Ctrl on Windows) and drag from something to drag a copy of it: from an atom or a bond, a copy of its whole structure; from what is chosen, a copy of all of it. The original stays where it is; the copy is chosen when you let go. ⌘Z (Ctrl+Z) takes the copy away; Escape before you let go puts nothing down. You can also press Option (Ctrl) while you are already moving something: the copy appears under the pointer and the original slides back to where it started. Let go of the key and it is a move again. Shift, too, works from the moment you press it or let go of it during a drag. This holds for arrows, words and 3D views dragged on their own as well, but not for a single atom or bond pulled out of its structure.
 - Hold Shift and drag to keep a move straight across or straight up and down. While anything is moved, hold ⌘ (Alt on Windows) to move it without the guide lines.
 - ←, →, ↑ and ↓ move what is chosen - a structure or part of one, arrows, words, pictures, 3D views, PDFs, workflow steps, conversations, anything on the page; atoms chosen in a 3D view move the whole view - by one pixel of the screen at any zoom, or by ten with Shift held. Hold a key to keep it moving; one press, or one hold until every key is let go, is one ⌘Z (Ctrl+Z). When you let go, things settle as they do when you let go of a drag: a set's frame fits what it holds, and what you left across a frame's edge or on a conversation's card moves off it - in the same ⌘Z. In a text field or an open menu the keys are the field's or the menu's, and with the pointer over a PDF that is not chosen, ← and → turn its pages.

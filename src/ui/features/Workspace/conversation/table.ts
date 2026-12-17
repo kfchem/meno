@@ -49,7 +49,7 @@ import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
-import { callTool, COMPOUNDS_MOST, listed } from "./tools";
+import { callTool, COMPOUNDS_MOST, listed, type View3D } from "./tools";
 import { FORMS, type Conversation, type FileForm, type Look, type Picture, type ToolCall, type Write } from "./types";
 
 /** The seven tools, in the order a model is given them. */
@@ -78,6 +78,8 @@ export type Context = {
   signal?: AbortSignal;
   /** What lies on the page, each by its box as the page measures it (utils/freePlace `pageBoxes`): what a thing put down keeps clear of. */
   boxes?: () => { x0: number; y0: number; x1: number; y1: number }[];
+  /** How the page shows its molecules in 3D now - each one's turn and the frame it shows (conversation/tools `View3D`): what `read` gives of them, and `set` turns and shows from. */
+  view?: () => View3D;
 };
 
 /** A reading command's answer: what it found - the things of the page it gave, a picture it made - or why not. */
@@ -156,6 +158,7 @@ export const TABLE: readonly Entry[] = [
       "its SMILES with its atoms in the order written (smilesOrder), and what the SMILES does not write (notInSmiles);",
       "and its mapped SMILES (mappedSmiles), each atom mapped by its name - [CH3:12] is atom:12, a drawn H [H:15], a label standing for a group [*:9] - ready to edit for rewrite.",
       "A set gives its rows by name; a PDF its compounds' numbers with regions of its pages (pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>).",
+      "A molecule in 3D gives its atoms in their order, numbered from 1 as measure names them, how it is turned (turn, a quaternion [x, y, z, w]), the frame it shows of how many (frame, frames), and its measures with their values in that frame.",
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
       "of its own: what it says is in the chemist's words, if anywhere.",
@@ -166,7 +169,7 @@ export const TABLE: readonly Entry[] = [
     examples: { as: '{"id": "structure:12", "as": "molfile"}' },
     plan: async (c, args) => {
       if (args.as !== undefined) return writtenRead(c, args.id as string, args.as as FileForm);
-      let a = callTool(c.page(), c.scope(), { tool: "read", args });
+      let a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
       if (!a.ok) return { ok: false, why: a.why };
       // (a PDF in scope: its pages read for their numbers first, as the person's Compounds as a set reads them - for a while - and
       //  read again)
@@ -174,7 +177,7 @@ export const TABLE: readonly Entry[] = [
       const pdf = typeof ref === "string" ? c.page().pdfs?.find((p) => seenId("pdf", p.id) === ref) : undefined;
       if (pdf) {
         await readAwhile(pdf);
-        a = callTool(c.page(), c.scope(), { tool: "read", args });
+        a = callTool(c.page(), c.scope(), { tool: "read", args }, undefined, c.view?.());
         if (!a.ok) return { ok: false, why: a.why };
       }
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
@@ -462,11 +465,15 @@ export const TABLE: readonly Entry[] = [
         line: { type: "string", enum: LINE_WORDS },
         dash: { type: "boolean" },
         text: text(WORDS_MOST),
+        turn: { type: "object", description: 'Degrees about the page\'s axes - x to the right, y up, z toward the person - from how it is turned now: {"y": 90}; or as first seen, {"first": true}' },
+        show: { type: "integer", minimum: 1, description: "The frame to show, counted from 1 as its chip counts them, of the frames read gives" },
+        measure: { type: "array", items: { type: "integer", minimum: 1 }, minItems: 2, maxItems: 4, description: "Its atoms by number from 1, in the order read lists them" },
+        value: { type: "number", description: "With measure: a distance in angstroms, an angle or a torsion angle in degrees" },
       },
       ["command", "id"],
     ),
     does: [
-      '"set": one thing of one atom, bond, step, arrow or words you can name, set where it is: {"command": "set", "id": "bond:7", "order": "double"}.',
+      '"set": one thing of one atom, bond, step, arrow, words or molecule in 3D you can name, set where it is: {"command": "set", "id": "bond:7", "order": "double"}.',
       "The cheapest change: nothing else moves, and every name stays. One of:",
       `"drawn" - a single bond drawn anew, ${Object.keys(DRAWN_KINDS).map((k) => `"${k}"`).join(" | ")}, a wedge narrow at the atom "narrow" names;`,
       `"order" - a bond's order, ${Object.keys(ORDERS).map((k) => `"${k}"`).join(" | ")}, the H's of its atoms following;`,
@@ -479,6 +486,10 @@ export const TABLE: readonly Entry[] = [
       '"heads" - a reaction arrow\'s "at the end" | "at both ends", an equilibrium\'s "half" | "full"; an arrow between atoms\' "at both ends" | "at the first end" | "at the second end" | "none";',
       '"head" - an arrow between atoms\' "open" | "filled", an electron arrow\'s "full" | "fishhook"; "dash" - true dashes a reaction arrow\'s or an arrow between atoms\' line, false makes it whole;',
       '"text" - words written anew, as the person types them.',
+      'Of a molecule in 3D, as the person\'s handle, frames chip and Measure do: "turn" - turned by degrees about the page\'s axes (x to the right, y up, z toward the person; a positive turn anticlockwise as seen from the axis\'s positive end), x then y then z, from how it is turned now, or from as first seen with "first": true;',
+      '"show" - which of its frames is shown, counted from 1; "measure" - a distance, an angle or a torsion angle of its atoms, numbered from 1 as read lists them, measured in the frame shown;',
+      'with "value", set to it as the person types one: the side of the last atom named moves, and a result - a conformer set, a calculation\'s - is never changed: the answer names the copy made beside it.',
+      'Read gives back its "turn" (a quaternion [x, y, z, w]), the "frame" it shows and its "measures".',
       "The answer says what Meno now reads where it differs.",
     ].join(" "),
     example: '{"command": "set", "id": "bond:7", "order": "double"}',
@@ -490,8 +501,12 @@ export const TABLE: readonly Entry[] = [
       radical: '{"command": "set", "id": "atom:3", "radical": true}',
       options: '{"command": "set", "id": "step:7", "options": {...}}',
       ...MARK_EXAMPLES,
+      turn: '{"command": "set", "id": "molecule:3", "turn": {"y": 90}}',
+      show: '{"command": "set", "id": "molecule:3", "show": 2}',
+      measure: '{"command": "set", "id": "molecule:3", "measure": [1, 2, 3, 4], "value": 180}',
+      value: '{"command": "set", "id": "molecule:3", "measure": [1, 2], "value": 1.5}',
     },
-    plan: (c, args) => planAnySet(c.page(), c.scope(), args),
+    plan: (c, args) => planAnySet(c.page(), c.scope(), args, c.view?.()),
     make: (c, p) => makeAnySet(c.page, c.calls, c.scope(), p),
     said: SAID["change set"],
   }),
