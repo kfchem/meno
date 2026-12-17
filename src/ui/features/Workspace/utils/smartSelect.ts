@@ -5,6 +5,7 @@ import { styleOf } from "../../../../lib/chem/style";
 import { carriedByCycle, cycleThings } from "./cycles";
 import { setMembers } from "../workflow/entries";
 import { unseenSets } from "../workflow/onPage";
+import { wiresIn } from "../workflow/parts";
 import { inScope } from "../conversation/scope";
 import { selectable } from "../conversation/selected";
 
@@ -35,7 +36,9 @@ export type Group = {
   cycles: number[];
   sets: number[];
   steps: number[];
+  wires: number[];
   conversations: number[];
+  pushes: number[];
 };
 
 /** Where in a group each kind of thing pressed is. */
@@ -55,7 +58,9 @@ export const GROUP_KEY: Record<SelectableKind, keyof Group> = {
   cycle: "cycles",
   set: "sets",
   step: "steps",
+  wire: "wires",
   conversation: "conversations",
+  push: "pushes",
 };
 
 /** A group without the thing pressed: what is lit for it where the thing lights itself as it is held. */
@@ -67,13 +72,13 @@ export function others(g: Group, p: HeldThing): Group {
 /** What of the page a group is found in. */
 export type GroupPage = Pick<
   EditorState,
-  "model" | "molecules3d" | "pictures" | "texts" | "pdfs" | "captions" | "arrows" | "pluses" | "shapes" | "inks" | "slides" | "cycles" | "sets" | "steps" | "wires" | "conversations" | "docStyle"
+  "model" | "molecules3d" | "pictures" | "texts" | "pdfs" | "captions" | "arrows" | "pluses" | "shapes" | "inks" | "slides" | "cycles" | "sets" | "steps" | "wires" | "conversations" | "relations" | "docStyle"
 >;
 
 /** The selection, as a group is held against it and as a hold puts it. */
 export type HeldSelection = Pick<
   EditorState,
-  "sel" | "selAnchor" | "sel3d" | "chosen3d" | "selFlow" | "pdfSel" | "pdfBox" | "selPictures" | "selTexts" | "selCaptions" | "selPdfs" | "selSlides" | "selShapes" | "selArrows" | "selPluses" | "selInks" | "selCycles" | "selConversations"
+  "sel" | "selAnchor" | "sel3d" | "chosen3d" | "selFlow" | "pdfSel" | "pdfBox" | "selPictures" | "selTexts" | "selCaptions" | "selPdfs" | "selSlides" | "selShapes" | "selArrows" | "selPluses" | "selInks" | "selCycles" | "selConversations" | "selPushes" | "selMarks"
 >;
 
 const NONE: Group = {
@@ -92,7 +97,9 @@ const NONE: Group = {
   cycles: [],
   sets: [],
   steps: [],
+  wires: [],
   conversations: [],
+  pushes: [],
 };
 
 /** Groups put together, each kind's ids ascending and once. */
@@ -130,10 +137,13 @@ function arrowGroup(page: GroupPage, id: number): Group | null {
 
 /**
  * The steps wired to a step, however far along, as a molecule's atoms are
- * to an atom: a wire runs from a set a step made (one of its exits) to the
- * step it feeds. A set the chemist drew joins no two steps - it is a thing
- * of its own, which its own hold takes. The sets a step made that are drawn
- * nowhere go with it, as a box takes them (workflow/parts `flowIn`).
+ * to an atom, and the wires between them, as a molecule's bonds: a wire
+ * runs from a set a step made (one of its exits) to the step it feeds. A
+ * set the chemist drew joins no two steps - it is a thing of its own, which
+ * its own hold takes, and its wires into the chain are not taken with it.
+ * The sets a step made that are drawn nowhere go with it, as a box takes
+ * them (workflow/parts `flowIn`); the wires, as a box takes them, each with
+ * both its ends taken (workflow/parts `wiresIn`).
  */
 function chainOf(page: GroupPage, id: number): Group | null {
   if (!page.steps.some((s) => s.id === id)) return null;
@@ -158,7 +168,8 @@ function chainOf(page: GroupPage, id: number): Group | null {
     }
   }
   const unseen = unseenSets(page);
-  return joined({ steps: [...steps], sets: page.sets.filter((b) => unseen.has(b.id) && b.made && steps.has(b.made.step)).map((b) => b.id) });
+  const sets = page.sets.filter((b) => unseen.has(b.id) && b.made && steps.has(b.made.step)).map((b) => b.id);
+  return joined({ steps: [...steps], sets, wires: wiresIn(page, { sets, steps }) });
 }
 
 /** A set and what it holds: its structures drawn, molecules in 3D and pictures (workflow/entries `setMembers`). */
@@ -217,8 +228,10 @@ function alone(there: boolean, part: Partial<Group>): Group | null {
  * What a long press on a thing takes (docs/EDITOR-2D.md, *A long press*):
  * an atom or a bond, its structure; a reaction arrow, it and its words;
  * words, with what they belong to; a catalytic cycle, it and what goes with
- * it; a set, it and what it holds; a step, it and every step wired to it; a
- * conversation, it and what lies inside its frame; anything else, itself.
+ * it; a set, it and what it holds; a step, it and every step wired to it
+ * with the wires between them; a conversation, it and what lies inside its
+ * frame; anything else - an electron-pushing arrow and a wire among them -
+ * itself.
  * None where the thing is not on the page.
  */
 export function groupOf(page: GroupPage, p: HeldThing): Group | null {
@@ -257,8 +270,14 @@ export function groupOf(page: GroupPage, p: HeldThing): Group | null {
       return alone(page.inks.some((x) => x.id === p.id), { inks: [p.id] });
     case "slide":
       return alone(page.slides.some((x) => x.id === p.id), { slides: [p.id] });
+    case "push":
+      return alone(page.relations.some((r) => r.id === p.id), { pushes: [p.id] });
+    case "wire":
+      return alone(page.wires.some((w) => w.id === p.id), { wires: [p.id] });
   }
 }
+
+const NO_IDS: ReadonlySet<number> = new Set();
 
 /** Each kind of a group, with what of the selection holds it. */
 const HELD_BY: [keyof Group, (s: HeldSelection) => ReadonlySet<number>][] = [
@@ -277,7 +296,9 @@ const HELD_BY: [keyof Group, (s: HeldSelection) => ReadonlySet<number>][] = [
   ["cycles", (s) => s.selCycles],
   ["sets", (s) => s.selFlow.sets],
   ["steps", (s) => s.selFlow.steps],
+  ["wires", (s) => s.selFlow.wires ?? NO_IDS],
   ["conversations", (s) => s.selConversations],
+  ["pushes", (s) => s.selPushes],
 ];
 
 /** Whether every thing of a group is selected itself - not only carried by a move, as a structure's arrows are. */
@@ -292,7 +313,7 @@ export function groupSelection(g: Group, anchor: number | null): HeldSelection {
     selAnchor: anchor,
     sel3d: new Set(g.molecules),
     chosen3d: null,
-    selFlow: { sets: new Set(g.sets), steps: new Set(g.steps) },
+    selFlow: { sets: new Set(g.sets), steps: new Set(g.steps), wires: new Set(g.wires) },
     pdfSel: null,
     pdfBox: null,
     selPictures: new Set(g.pictures),
@@ -306,6 +327,9 @@ export function groupSelection(g: Group, anchor: number | null): HeldSelection {
     selInks: new Set(g.inks),
     selCycles: new Set(g.cycles),
     selConversations: new Set(g.conversations),
+    selPushes: new Set(g.pushes),
+    // (a mark is never in a group: one selected is let go with the rest)
+    selMarks: new Set(),
   };
 }
 

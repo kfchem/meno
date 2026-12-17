@@ -74,6 +74,20 @@ describe("layoutMetrics", () => {
     expect(m.overlaps).toBeGreaterThanOrEqual(1);
   });
 
+  it("counts an atom laid on a bond of the atom it is bonded to as crossing it, whichever side a last bit puts it; a pi system's star on its own C=C not", () => {
+    // a metal 0 with a bond to 1 two bonds long, and a donor 2 laid half way along it, a last bit above or below its line, its own
+    // bond 2-3 going up: the two bonds of the metal along one line, as a ligand laid on the ray of a donor is
+    for (const off of [1e-16, -1e-16, 0]) {
+      const m = layoutMetrics({ x: [0, 2, 1, 1], y: [0, 0, off, 1], edges: [[0, 1], [0, 2], [2, 3]] });
+      expect(m.crossings, `${off}`).toBe(1);
+    }
+    // a star 2 on the middle of the C=C 0-1 that it stands for, bonded to both, its bond to the metal 3 going up: on that bond by design
+    for (const off of [1e-16, -1e-16, 0]) {
+      const star = { x: [0, 1, 0.5, 0.5], y: [0, 0, off, 1], edges: [[0, 1], [0, 2], [1, 2], [2, 3]] as [number, number][] };
+      expect(layoutMetrics({ ...star, elements: ["C", "C", "*", "Pd"] }).crossings, `${off}`).toBe(0);
+    }
+  });
+
   it("counts a label on a bare vertex, half as much on the sheet, more the nearer", () => {
     // an O 0.55 of a bond from the end of another bond, and 0.8 from it
     const near = { x: [0, 1, 1.55, 2.55], y: [0, 0, 0, 0], edges: [[0, 1], [2, 3]] as [number, number][], labelled: [false, false, true, false] };

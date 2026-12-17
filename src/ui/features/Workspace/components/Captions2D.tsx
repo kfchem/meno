@@ -18,6 +18,7 @@ import type { Caption } from "../store/types";
 import { guideMove, guideWidth } from "../utils/guiding";
 import { dragSelection } from "../utils/dragSelection";
 import { holdLight } from "../utils/holdPress";
+import { seenWithWordsAlone, wordsClick, wordsDrag, wordsFound, wordsSelectedAlone, type WordsFound } from "../utils/wordsPress";
 import { pageAt } from "../utils/page";
 import { useDrawnLayout, useDrawnZoom } from "./drawnLayoutContext";
 import { GLIDE_MS } from "./DrawnLayout";
@@ -58,12 +59,15 @@ type Laid = { c: Caption; fs: number } & CaptionSet;
  * The words on the page (lib/chem/captions), set as the drawing sets its
  * labels, each lit from behind while the pointer is on it - as what is
  * under the pointer is - and with the selection's shade while it is
- * selected. Pressed as words are anywhere: a click puts the caret there, a
- * drag selects letters from there, two clicks a word, three a line - each
- * written anew in place (CaptionTyping2D). Held still a moment, they are
- * taken hold of - lit from the pointer out, as a structure is - and
- * selected, as one thing; a drag then moves them, put down near an arrow to
- * go over it or under it - or, selected with more, moves the selection.
+ * selected. Pressed as any thing on the page is (utils/wordsPress): a click
+ * selects them alone; a click on them selected alone - or a double-click,
+ * its first click having selected them - writes them anew in place, the
+ * caret where it was pressed (CaptionTyping2D), the text pointer over them
+ * only then. A drag moves them at once: alone, the selection left as it
+ * is, lined up with what is near and put down near an arrow to go over it
+ * or under it - or, selected with more, the selection. Held still a moment,
+ * they are taken hold of - lit from the pointer out, as a structure is -
+ * and selected, as one thing; a drag then moves them as above.
  * Their edges, shown as they are lit, are dragged to make them wider or
  * narrower: their words broken into lines as wide as they are made, the
  * other edge staying where it was. Those being written are not drawn once
@@ -81,6 +85,8 @@ export default function Captions2D() {
   const lit = useConversationLit().captions;
   // (the one under the pointer, asked here once rather than by each)
   const hovered = useEditor((s) => s.hoveredCaption);
+  // (the words selected alone, where a click writes them anew: utils/wordsPress)
+  const alone = useEditor(wordsSelectedAlone);
   const { opts } = useDrawnLayout();
   const set = useMemo(() => labelSetOf(opts), [opts]);
   // (words that belong to a structure travel as it eases to a new place - an undo, a redo, a clean-up - on its curve and in its time,
@@ -117,7 +123,7 @@ export default function Captions2D() {
         {captions
           .filter((c) => c.id !== hidden && c.id !== landing)
           .map((c) => (
-            <CaptionWords key={c.id} c={shownOf(c)} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} />
+            <CaptionWords key={c.id} c={shownOf(c)} set={set} selected={selCaptions.has(c.id) || lit.has(c.id)} hovered={hovered === c.id} writes={alone === c.id} />
           ))}
       </group>
     </PartFramesProvider>
@@ -126,7 +132,7 @@ export default function Captions2D() {
 
 /** One caption: its words - each set drawn whole, about its middle - and where it is taken hold of. */
 // (drawn again only as it changes: a pointer coming onto one caption leaves the others as they were)
-const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered }: { c: Caption; set: LabelSet; selected: boolean; hovered: boolean }) {
+const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered, writes }: { c: Caption; set: LabelSet; selected: boolean; hovered: boolean; writes: boolean }) {
   const store = useEditorStore();
   const { opts } = useDrawnLayout();
   // (at its own size, or the labels'; its letters as they were marked)
@@ -181,7 +187,7 @@ const CaptionWords = memo(function CaptionWords({ c, set, selected, hovered }: {
           onDrawn={f.font === face ? () => store.getState().captionShown(c.id) : undefined}
         />
       ))}
-      <CaptionHold laid={laid} selected={selected} hovered={hovered} />
+      <CaptionHold laid={laid} selected={selected} hovered={hovered} writes={writes} />
       {lines !== toLines && <Eased from={lines} to={toLines} onStep={setLines} />}
       {going && (
         <Eased
@@ -212,8 +218,8 @@ function Eased({ from, to, onStep }: { from: number; to: number; onStep: (v: num
   return null;
 }
 
-/** Where a caption is taken hold of: the room round its words, lit while the pointer is on it, shaded while it is selected. */
-function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolean; hovered: boolean }) {
+/** Where a caption is taken hold of: the room round its words, lit while the pointer is on it, shaded while it is selected; `writes`, selected alone - a click on it writes it anew. */
+function CaptionHold({ laid, selected, hovered, writes }: { laid: Laid; selected: boolean; hovered: boolean; writes: boolean }) {
   const { c, halfW, halfH, fs } = laid;
   const store = useEditorStore();
   const { opts } = useDrawnLayout();
@@ -230,20 +236,26 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
   // taken hold of by a press held on it: where, from its middle, lit from there
   const [held, setHeld] = useState<(Held & Pt) | null>(null);
   useEffect(() => invalidate(), [held, invalidate]);
-  // the pointer over its words, its edge or both, and the pointer for that (captionPointer)
+  // the pointer over its words, its edge or both, and the pointer for that (captionPointer) - the text pointer over its words only where a click writes them
   const over = useRef({ words: false, edge: false });
+  const writing = useRef(writes);
+  writing.current = writes;
   // (the canvas's pointer changed only where it is to be: others ask for theirs on it and write theirs too)
   const pointerOn = useCallback(
     (part: "words" | "edge" | "both", on: boolean) => {
       if (part === "both") over.current = { words: on, edge: on };
       else over.current[part] = on;
       const el = gl.domElement;
-      const { asked, own } = captionPointer(over.current, { asked: el.dataset.cursor, own: el.style.cursor });
+      const { asked, own } = captionPointer(over.current, { asked: el.dataset.cursor, own: el.style.cursor }, writing.current);
       if (asked !== el.dataset.cursor) setCursor(el, (asked ?? null) as CursorName | null);
       if (own !== el.style.cursor) el.style.cursor = own;
     },
     [gl],
   );
+  // (selected alone, or no longer, the pointer on its words: the pointer there as a click on them now does)
+  useEffect(() => {
+    if (over.current.words) pointerOn("words", true);
+  }, [writes, pointerOn]);
   const onEdge = useCallback((on: boolean) => pointerOn("edge", on), [pointerOn]);
   // gone from under the pointer without the pointer leaving it - its words
   // written in its place: no longer under it
@@ -261,14 +273,19 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
     return { x: p.x, y: p.y };
   };
 
-  /** Taken hold of, held still: moved as the pointer goes - put down near an arrow, over it or under it - as one step. */
-  const moveFrom = (sx: number, sy: number) => {
+  /**
+   * Moved by themselves as the pointer goes, from the press at (`sx`, `sy`) -
+   * put down near an arrow, over it or under it - as one step: held still
+   * first, or dragged at once, whether selected or not, the selection left
+   * as it is. `first`: the move that began it, gone with at once.
+   */
+  const moveFrom = (sx: number, sy: number, first?: PointerEvent) => {
     const at = toWorld(sx, sy);
     const off = { x: c.x - at.x, y: c.y - at.y };
     const gesture = `move-${performance.now()}`;
     let moved = false;
-    // (lined up with what is near as they go: docs/PRESENTING.md, *Guides*)
-    const guide = guideMove(store, toWorld, { x: sx, y: sy });
+    // (lined up with what is near as they go - their own box, all else on the page, what is selected too: docs/PRESENTING.md, *Guides*)
+    const guide = guideMove(seenWithWordsAlone(store, c.id), toWorld, { x: sx, y: sy });
     const goes = (ev: PointerEvent) => {
       const q = toWorld(ev.clientX, ev.clientY);
       const d = guide.step(q.x - at.x, q.y - at.y, ev);
@@ -338,6 +355,31 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("keyup", onKey, true);
+    if (first) onMove(first);
+  };
+
+  /** A click on them, as the button comes up, the press found them so (utils/wordsPress): selected alone - or, selected alone already, written anew, the caret where it was pressed. */
+  const clicked = (found: WordsFound, client: Pt, at: Pt, t: number) => {
+    const s = store.getState();
+    s.clearSel();
+    if (wordsClick(found) === "rewrite") s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, press: { at, client, t, drag: false } });
+    else s.selectCaptions([c.id]);
+  };
+
+  /** A drag from the press at `from`, gone past a click's wobble by `first`, the press found them so: the selection they are in with more moved, else they alone. */
+  const dragged = (found: WordsFound, from: Pt, first: PointerEvent) => {
+    if (wordsDrag(found) === "alone") return moveFrom(from.x, from.y, first);
+    dragSelection(
+      store,
+      toWorld,
+      from,
+      (u) => {
+        const s = store.getState();
+        s.endPanHold(u.pointerId);
+        s.suppressDoubleClick(DOUBLE_CLICK_MS);
+      },
+      { first },
+    );
   };
 
   const onDown = (e: { nativeEvent: PointerEvent; stopPropagation: () => void }) => {
@@ -347,8 +389,10 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
     // (one press, one thing: not the arrow under the words as well)
     e.stopPropagation();
     const st = store.getState();
+    // (what they are to the selection as the button goes down - the whole of it, in it with more, or not in it: what a click and a drag do)
+    const found = wordsFound(st, c.id);
     // (Ctrl, or ⌘: added to the selection, or taken out of it - as the button comes up; Shift or the copy key held, a click as with
-    //  no key. Moved first: the words moved, kept on one axis with Shift - or a copy of them, with the copy key: utils/pressKeys,
+    //  no key. Moved first: moved as with no key, kept on one axis with Shift - or a copy of them, with the copy key: utils/pressKeys,
     //  utils/dragCopy)
     if (waitsToSee(ev)) {
       const pressed = { x: ev.clientX, y: ev.clientY };
@@ -365,24 +409,9 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
             sk.selectCaptions(now);
             return;
           }
-          sk.clearSel();
-          sk.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, press: { at, client: pressed, t, drag: false } });
+          clicked(found, pressed, at, t);
         },
-        // (as a long press's drag moves them: with the selection they are in, or alone)
-        move: () => {
-          const sk = store.getState();
-          if (sk.selCaptions.has(c.id) && (sk.selCaptions.size > 1 || selectedOf({ ...sk, selCaptions: new Set() }).any)) {
-            dragSelection(store, toWorld, pressed, (u) => {
-              const s2 = store.getState();
-              s2.endPanHold(u.pointerId);
-              s2.suppressDoubleClick(DOUBLE_CLICK_MS);
-            });
-            return;
-          }
-          sk.clearSel();
-          sk.selectCaptions([c.id]);
-          moveFrom(pressed.x, pressed.y);
-        },
+        move: (m) => dragged(found, pressed, m),
       });
       return;
     }
@@ -391,7 +420,7 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
     const t = performance.now();
     // (the view held still from here until the button comes up, whatever the press turns out to be)
     st.beginPanHold(ev.pointerId);
-    let was: "press" | "letters" | "held" = "press";
+    let was: "press" | "moved" | "held" = "press";
     // (what else the hold would take lit as it spreads - the words light themselves: utils/holdPress. None with a key held)
     const holds = holdsWith(ev);
     if (holds) {
@@ -430,19 +459,15 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
           });
         }, longPressMs())
       : undefined;
-    // (a drag before then selects letters, from where it pressed - the words written anew in place)
+    // (a drag before then moves them at once - alone, or the selection they are in with more; their letters are selected only as they are written)
     const onMove = (m: PointerEvent) => {
       if (was !== "press" || Math.hypot(m.clientX - from.x, m.clientY - from.y) < MOV_PX) return;
-      was = "letters";
-      window.clearTimeout(hold);
-      unlight();
-      window.removeEventListener("pointermove", onMove);
+      was = "moved";
+      stop();
       letGo();
-      const s = store.getState();
-      s.clearSel();
-      s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, press: { at, client: from, t, drag: true } });
+      dragged(found, from, m);
     };
-    // (let go before then: the caret where it was pressed)
+    // (let go before then: a click - selected alone, or written anew where they were selected alone)
     const onUp = (u: PointerEvent) => {
       stop();
       letGo();
@@ -450,8 +475,7 @@ function CaptionHold({ laid, selected, hovered }: { laid: Laid; selected: boolea
       s.endPanHold(u.pointerId);
       s.suppressDoubleClick(DOUBLE_CLICK_MS);
       if (was !== "press") return;
-      s.clearSel();
-      s.setCaptionEdit({ id: c.id, at: { x: c.x, y: c.y }, press: { at, client: from, t, drag: false } });
+      clicked(found, from, at, t);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, true);

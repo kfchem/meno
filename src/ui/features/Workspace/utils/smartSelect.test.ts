@@ -47,7 +47,9 @@ const only = (g: Partial<Group>): Group => ({
   cycles: [],
   sets: [],
   steps: [],
+  wires: [],
   conversations: [],
+  pushes: [],
   ...g,
 });
 
@@ -63,7 +65,10 @@ const read = (s: ReturnType<typeof groupSelection>) => ({
   cycles: [...s.selCycles],
   sets: [...s.selFlow.sets],
   steps: [...s.selFlow.steps],
+  wires: [...(s.selFlow.wires ?? [])].sort((a, b) => a - b),
   conversations: [...s.selConversations],
+  pushes: [...s.selPushes],
+  marks: [...s.selMarks],
   anchor: s.selAnchor,
 });
 
@@ -139,7 +144,7 @@ describe("what a long press takes", () => {
     expect(g.atoms).not.toContain(lone);
   });
 
-  it("a step: it and every step wired to it, however far along - a set the chemist drew joining none", () => {
+  it("a step: it and every step wired to it, however far along, with the wires between them - a set the chemist drew joining none", () => {
     const { st } = page();
     const step = (id: number) => ({ id, kind: "conformers", x: id * 20, y: 0 }) as WorkflowStep;
     const set = (id: number, made?: number) => ({ id, x0: id, y0: 0, x1: id + 1, y1: 1, ...(made != null ? { made: { step: made, exit: "out" } } : {}) }) as unknown as WorkflowSet;
@@ -152,8 +157,23 @@ describe("what a long press takes", () => {
     };
     const on = { ...st(), ...flow };
     for (const id of [1, 2, 3]) expect(groupOf(on, { kind: "step", id })!.steps).toEqual([1, 2, 3]);
-    expect(groupOf(on, { kind: "step", id: 4 })!.steps).toEqual([4]);
-    expect(groupOf(on, { kind: "step", id: 5 })!.steps).toEqual([5]);
+    // (the wires 11 -> 2 and 12 -> 3 join the chain; 10 -> 1 and 10 -> 4 come out of the set the chemist drew, which is not taken)
+    for (const id of [1, 2, 3]) expect(groupOf(on, { kind: "step", id })!.wires).toEqual([2, 3]);
+    expect(groupOf(on, { kind: "step", id: 4 })!).toMatchObject({ steps: [4], wires: [] });
+    expect(groupOf(on, { kind: "step", id: 5 })!).toMatchObject({ steps: [5], wires: [] });
+  });
+
+  it("an electron-pushing arrow and a wire: themselves alone - they belong to what they join, not the other way round", () => {
+    const { st, ring, tail } = page();
+    const push = st().addPush({ atom: tail }, { atom: ring[0] }, false);
+    const set = st().addSet({ x0: -60 * B, y0: -60 * B, x1: -40 * B, y1: -40 * B });
+    const step = st().addStep("conformers", "sketchkit", -100 * B, 0);
+    st().connect({ set }, step);
+    const wire = st().wires[0].id;
+    expect(groupOf(st(), { kind: "push", id: push })).toEqual(only({ pushes: [push] }));
+    expect(groupOf(st(), { kind: "wire", id: wire })).toEqual(only({ wires: [wire] }));
+    expect(groupOf(st(), { kind: "push", id: 999 })).toBeNull();
+    expect(groupOf(st(), { kind: "wire", id: 999 })).toBeNull();
   });
 
   it("a conversation: it and what lies inside its frame, an arrow there with its words; not what lies outside, nor on its card", () => {
@@ -211,6 +231,41 @@ describe("the selection a long press leaves", () => {
     expect(read(smartSelection(alone, { kind: "arrow", id: arrow })!)).toMatchObject({ arrows: [arrow], captions: [over, under], atoms: [] });
     const both = { ...alone, selCaptions: new Set([over, under]) };
     expect(smartSelection(both, { kind: "arrow", id: arrow })).toBeNull();
+  });
+
+  it("an electron-pushing arrow, a mark and a wire selected are let go of by a hold on anything else, as the rest is", () => {
+    const { st, ring, tail, structure, bonds } = page();
+    const push = st().addPush({ atom: tail }, { atom: ring[0] }, false);
+    const was = { ...st(), selPushes: new Set([push]), selMarks: new Set(["charge:1"]), selFlow: { sets: new Set<number>(), steps: new Set<number>(), wires: new Set([7]) } };
+    expect(read(smartSelection(was, { kind: "atom", id: ring[0] })!)).toEqual({ ...read(groupSelection(only({}), null)), atoms: structure, bonds, anchor: ring[0] });
+  });
+
+  it("an electron-pushing arrow or a wire held: selected alone; selected already with more, kept", () => {
+    const { st, ring, tail } = page();
+    const push = st().addPush({ atom: tail }, { atom: ring[0] }, false);
+    const set = st().addSet({ x0: -60 * B, y0: -60 * B, x1: -40 * B, y1: -40 * B });
+    const step = st().addStep("conformers", "sketchkit", -100 * B, 0);
+    st().connect({ set }, step);
+    const wire = st().wires[0].id;
+    const withAtom = { ...st(), sel: { atoms: new Set([ring[0]]), bonds: new Set<number>() } };
+    expect(read(smartSelection(withAtom, { kind: "push", id: push })!)).toEqual({ ...read(groupSelection(only({}), null)), pushes: [push] });
+    expect(read(smartSelection(withAtom, { kind: "wire", id: wire })!)).toEqual({ ...read(groupSelection(only({}), null)), wires: [wire] });
+    expect(smartSelection({ ...withAtom, selPushes: new Set([push]) }, { kind: "push", id: push })).toBeNull();
+    expect(smartSelection({ ...withAtom, selFlow: { sets: new Set<number>(), steps: new Set<number>(), wires: new Set([wire]) } }, { kind: "wire", id: wire })).toBeNull();
+  });
+
+  it("a chain of steps selected without its wires: held, the wires join it; with them, kept", () => {
+    const { st } = page();
+    const first = st().addStep("conformers", "sketchkit", 0, 0);
+    const second = st().addStep("conformers", "sketchkit", 40 * B, 0);
+    const made = st().sets.find((b) => b.made?.step === first)!.id;
+    st().connect({ set: made }, second);
+    const wire = st().wires.find((w) => w.to.step === second)!.id;
+    const steps = { ...st(), selFlow: { sets: new Set<number>(), steps: new Set([first, second]), wires: new Set<number>() } };
+    const g = read(smartSelection(steps, { kind: "step", id: first })!);
+    expect(g).toMatchObject({ steps: [first, second].sort((a, b) => a - b), wires: [wire] });
+    const all = { ...steps, selFlow: { sets: new Set(g.sets), steps: new Set(g.steps), wires: new Set([wire]) } };
+    expect(smartSelection(all, { kind: "step", id: second })).toBeNull();
   });
 
   it("a structure carried by a move is not selected: its compound number held takes it in", () => {

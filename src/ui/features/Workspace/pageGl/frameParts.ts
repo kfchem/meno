@@ -9,6 +9,7 @@ import type { Region, Side } from "./hits";
 import type { Shape } from "./shapes";
 import { pagePx } from "./units";
 import { frameSignShapes, lineUnder, type FrameSign } from "./frameSign";
+import { FADE_MS, presentAt, presenceAt, type Present } from "./presence";
 
 /**
  * A frame on the page with a tab along its top, as a set's is drawn
@@ -36,6 +37,10 @@ export type FrameTab = {
   /** A set's or a Repeat's line as far as each look has come, each eased on its own, 0..1: pointed at, and chosen - so that letting go of a chosen frame fades straight to rest (or to pointed at, if the pointer is on it), never by way of the other. */
   look?: { pointed: number; chosen: number };
   tab: { icon: string; name?: string; status?: string; warn?: string };
+  /** How present its tab's icon and status are, 0..1, fading in over those they replace (`was`): 1 where nothing changed (`tabSaidOf`). */
+  tabIn?: number;
+  /** Its tab's icon and status as they were, each fading out where the new ones fade in - crossed, never swapped at once (`tabSaidOf`). */
+  was?: readonly { icon: string; status?: string; opacity: number }[];
   /** Its name alone, with no icon before it: a set's tab. */
   nameOnly?: true;
   edges?: true;
@@ -122,9 +127,13 @@ export function frameTabParts(items: readonly FrameTab[]): { shapes: Shape[]; te
     const { x0, y0, x1, y1 } = it.box;
     const line = frameLine(it);
     const fade = it.opacity != null ? { opacity: it.opacity } : {};
+    // (its icon and status as present as they are, over what they replace - each icon or status still the same not crossed with itself)
+    const crossed = tabCrossed(it);
+    const seen = (k: number) => (it.opacity != null || k !== 1 ? { opacity: (it.opacity ?? 1) * k } : {});
     const top = y1;
     const { x: left, y: mid } = tabStart(it.box);
-    const tabRight = left + pagePx(tabWidthPx(it.tab, it.nameOnly)) + TAB_INSET;
+    // (as wide as its status is, eased from what it said to what it says: a tab of its own - of the whole page - widens or narrows, never jumps)
+    const tabRight = left + pagePx(tabWidthPx(it.tab, it.nameOnly) - statusWidthPx(it.tab.status) + crossed.statusPx) + TAB_INSET;
     // (its frame - or, of the whole page, its tab alone, a box of its own)
     if (it.tabOnly) shapes.push({ kind: "box", key: `${it.key}:tab`, x0, y0: top - BAND, x1: tabRight, y1: top, radiusPx: FRAME_PX.radius, fill: FRAME_COLORS.fill, line, z: 1, ...fade });
     else {
@@ -134,18 +143,23 @@ export function frameTabParts(items: readonly FrameTab[]): { shapes: Shape[]; te
     // (its tab's words: its icon, then its name, its status, its warning)
     let x = left;
     if (!it.nameOnly) {
-      icons.push({ key: `${it.key}:icon`, icon: it.tab.icon, x: x + pagePx(FRAME_PX.icon / 2), y: mid, sizePx: FRAME_PX.icon, color: it.outward ? OUTWARD_LINE.color : FRAME_COLORS.quiet, ...fade });
+      const iconColor = it.outward ? OUTWARD_LINE.color : FRAME_COLORS.quiet;
+      icons.push({ key: `${it.key}:icon`, icon: it.tab.icon, x: x + pagePx(FRAME_PX.icon / 2), y: mid, sizePx: FRAME_PX.icon, color: iconColor, ...seen(crossed.iconIn) });
+      for (const [icon, k] of crossed.icons) icons.push({ key: `${it.key}:was-icon:${icon}`, icon, x: x + pagePx(FRAME_PX.icon / 2), y: mid, sizePx: FRAME_PX.icon, color: iconColor, ...seen(k) });
       x += pagePx(FRAME_PX.icon);
     } else x -= pagePx(FRAME_PX.gap);
     {
-      const words = (part: string, text: string | undefined, colour: string, weight: 400 | 500 = 400) => {
+      const words = (part: string, text: string | undefined, colour: string, weight: 400 | 500 = 400, k = 1) => {
         if (!text) return;
         x += pagePx(FRAME_PX.gap);
-        texts.push({ key: `${it.key}:${part}`, x, y: mid, anchor: "start", baseline: "middle", text, sizePx: FRAME_PX.words, color: colour, weight, ...fade });
+        texts.push({ key: `${it.key}:${part}`, x, y: mid, anchor: "start", baseline: "middle", text, sizePx: FRAME_PX.words, color: colour, weight, ...seen(k) });
         x += pagePx(textWidth(text, FRAME_PX.words, weight));
       };
       words("name", it.tab.name, FRAME_COLORS.words, 500);
-      words("status", it.tab.status, FRAME_COLORS.quiet);
+      const from = x;
+      words("status", it.tab.status, FRAME_COLORS.quiet, 400, crossed.statusIn);
+      for (const [status, k] of crossed.statuses) texts.push({ key: `${it.key}:was-status:${status}`, x: from + pagePx(FRAME_PX.gap), y: mid, anchor: "start", baseline: "middle", text: status, sizePx: FRAME_PX.words, color: FRAME_COLORS.quiet, weight: 400, ...seen(k) });
+      x = from + pagePx(crossed.statusPx);
       if (it.tab.warn) {
         x += pagePx(FRAME_PX.gap);
         icons.push({ key: `${it.key}:warn-icon`, icon: "warning", x: x + pagePx(FRAME_PX.icon / 2), y: mid, sizePx: FRAME_PX.icon, color: FRAME_COLORS.warn, ...fade });
@@ -159,4 +173,58 @@ export function frameTabParts(items: readonly FrameTab[]): { shapes: Shape[]; te
     if (it.edges && !it.tabOnly) for (const side of SIDES) regions.push({ key: it.key, part: `edge:${side}`, band: { x0, y0, x1, y1, widthPx: FRAME_PX.edge, side }, z: 0, cursor: FRAME_CURSOR[side] });
   }
   return { shapes, texts, icons, regions };
+}
+
+/** How wide a tab's status takes, in page pixels: its gap and its words; none where it has none. */
+const statusWidthPx = (status: string | undefined): number => (status ? FRAME_PX.gap + textWidth(status, FRAME_PX.words) : 0);
+
+/**
+ * A tab's icon and status crossed from what they were (`FrameTab.was`) to what they are (`tabIn`): how present its own icon and
+ * status are - an old one the same as the new counted with it, never faded out under it - each other icon and status still
+ * fading out, and how wide its status is as drawn: the widths of all, by how present each is.
+ */
+export function tabCrossed(it: Pick<FrameTab, "tab" | "tabIn" | "was">): { iconIn: number; statusIn: number; icons: Map<string, number>; statuses: Map<string, number>; statusPx: number } {
+  const tabIn = it.tabIn ?? 1;
+  const was = it.was ?? [];
+  const icons = new Map<string, number>();
+  const statuses = new Map<string, number>();
+  let iconIn = tabIn;
+  let statusIn = tabIn;
+  for (const w of was) {
+    if (w.icon === it.tab.icon) iconIn += w.opacity;
+    else icons.set(w.icon, Math.min(1, (icons.get(w.icon) ?? 0) + w.opacity));
+    if ((w.status ?? "") === (it.tab.status ?? "")) statusIn += w.opacity;
+    else if (w.status) statuses.set(w.status, Math.min(1, (statuses.get(w.status) ?? 0) + w.opacity));
+  }
+  const all = tabIn + was.reduce((sum, w) => sum + w.opacity, 0);
+  const statusPx = all > 0 ? (statusWidthPx(it.tab.status) * tabIn + was.reduce((sum, w) => sum + statusWidthPx(w.status) * w.opacity, 0)) / all : statusWidthPx(it.tab.status);
+  return { iconIn: Math.min(1, iconIn), statusIn: Math.min(1, statusIn), icons, statuses, statusPx };
+}
+
+/** A frame's tab's icon and status, as one: what is crossed as a whole when either changes (`tabSaidAt`). */
+export type TabSaid = { key: string; tab: string; icon: string; status?: string };
+
+/**
+ * Each frame's tab's icon and status present at `now` (./presence), from those before (`was`; none the first time, when all are
+ * there already): one changed fades in over Meno's base time while the one it replaces fades out. A frame new to the page has its
+ * words there at once - the frame fades in as a whole - and one gone has none crossed: it fades out as it last was.
+ */
+export function tabSaidAt(was: ReadonlyMap<string, Present<TabSaid>> | null, items: readonly Pick<FrameTab, "key" | "tab">[], now: number): Map<string, Present<TabSaid>> {
+  const said = items.map((t) => ({ key: `${t.key}\n${t.tab.icon}\n${t.tab.status ?? ""}`, tab: t.key, icon: t.tab.icon, ...(t.tab.status ? { status: t.tab.status } : {}) }));
+  const next = presentAt(was ?? new Map(), said, now, was == null);
+  const before = new Set([...(was?.values() ?? [])].map((p) => p.item.tab));
+  for (const p of next.values()) if (p.gone == null && p.born === now && !before.has(p.item.tab)) p.born = now - FADE_MS;
+  return next;
+}
+
+/** A frame's tab's words as `tabSaidAt` has them at `now`: how present its own are, and those they replace, each still fading out - none for a frame going. */
+export function tabSaidOf(present: ReadonlyMap<string, Present<TabSaid>>, tab: string, now: number): { tabIn: number; was: { icon: string; status?: string; opacity: number }[] } {
+  let tabIn: number | null = null;
+  const was: { icon: string; status?: string; opacity: number }[] = [];
+  for (const p of present.values()) {
+    if (p.item.tab !== tab) continue;
+    if (p.gone == null) tabIn = presenceAt(p, now);
+    else was.push({ icon: p.item.icon, ...(p.item.status ? { status: p.item.status } : {}), opacity: presenceAt(p, now) });
+  }
+  return tabIn == null ? { tabIn: 1, was: [] } : { tabIn, was };
 }

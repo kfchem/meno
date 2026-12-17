@@ -15,6 +15,7 @@ import { add, angleOf, centroid, dir, rotate, sub, type Point } from "./geometry
 import { METAL_BOND, type DieneRing, type EtaRing, type MetalUnit, type Molecule } from "./perceive";
 import { placeCluster } from "./cluster";
 import { placeRingSystem } from "./ringSystem";
+import * as ownMath from "../ownMath";
 
 /**
  * Seen from a little above its plane, a ring is drawn this much as deep as
@@ -94,7 +95,7 @@ function spinsOf(mol: Molecule, eta: EtaRing): number[] {
   const toward = angleOf(sub(flat.get(first[0])!, c));
   const offsets = out.map(([a]) => angleOf(sub(flat.get(a)!, c)) - toward);
   // (the metal is along +y, at a quarter turn)
-  const gap = (t: number) => Math.abs(Math.atan2(Math.sin(t - Math.PI / 2), Math.cos(t - Math.PI / 2)));
+  const gap = (t: number) => Math.abs(ownMath.atan2(ownMath.sin(t - Math.PI / 2), ownMath.cos(t - Math.PI / 2)));
   const clear = SPINS.map((spin) => Math.min(...offsets.map((o) => gap(spin + o))));
   // (60 degrees clear is clear enough: dppf's P to either side, as well as away)
   const enough = Math.min(Math.max(...clear), Math.PI / 3);
@@ -162,7 +163,7 @@ export function placeEta(mol: Molecule, eta: EtaRing, spin = 0): EtaLayout {
     const radial = angleOf(sub(flat.get(a)!, from));
     const spread = bs.length === 1 ? [0] : bs.map((_, k) => ((k - (bs.length - 1) / 2) * Math.PI) / 3);
     bs.forEach((b, k) => {
-      const end = add(flat.get(a)!, { x: Math.cos(radial + spread[k]), y: Math.sin(radial + spread[k]) });
+      const end = add(flat.get(a)!, { x: ownMath.cos(radial + spread[k]), y: ownMath.sin(radial + spread[k]) });
       hint(a, b, seen(inPlane(end)));
     });
   }
@@ -241,7 +242,7 @@ export function placeUnit(
     const at = order.map((k, i) => ({ angle: otherSlots[k], w: weight(others[i]) }));
     const all = [...ringsAt, ...at];
     let cost = 0;
-    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) cost += all[i].w * all[k].w * Math.cos(all[i].angle - all[k].angle);
+    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) cost += all[i].w * all[k].w * ownMath.cos(all[i].angle - all[k].angle);
     if (!best || cost < best.cost - 1e-9) best = { cost, order };
   }
   const toMetal = new Map<number, Point>();
@@ -296,7 +297,7 @@ export function placeTub(d: DieneRing): { pos: Map<number, Point>; lift: Map<num
     const k = atoms.length;
     if (!k) return;
     const at3 = (t: number, s: number): V3 => {
-      const b = Math.sin(Math.PI * t) * s;
+      const b = ownMath.sin(Math.PI * t) * s;
       return [from[0] + (to[0] - from[0]) * t + side * 0.5 * b, from[1] + (to[1] - from[1]) * t, b];
     };
     const mean = (s: number) => {
@@ -304,7 +305,7 @@ export function placeTub(d: DieneRing): { pos: Map<number, Point>; lift: Map<num
       for (let i = 0; i <= k; i++) {
         const p = at3(i / (k + 1), s);
         const q = at3((i + 1) / (k + 1), s);
-        sum += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        sum += ownMath.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
       }
       return sum / (k + 1);
     };
@@ -374,7 +375,7 @@ function placeTubs(mol: Molecule, unit: MetalUnit, chelateAt?: ReadonlyMap<numbe
   if (bonded.length && chelateAt && at) {
     // its atoms bonded to the metal toward where their slots go, together
     const toward = bonded.reduce((v, _, i) => add(v, dir(angles[i])), { x: 0, y: 0 });
-    const want = Math.hypot(toward.x, toward.y) > 1e-6 ? angleOf(toward) : angles[0];
+    const want = ownMath.hypot(toward.x, toward.y) > 1e-6 ? angleOf(toward) : angles[0];
     const has = angleOf(sub(centroid(bonded.map((l) => chelateAt.get(l)!)), at));
     for (const a of unit.chelate!.atoms) if (a !== m) pos.set(a, rotate(sub(chelateAt.get(a)!, at), want - has));
   }

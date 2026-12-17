@@ -5,6 +5,8 @@ import PageHtml from "./PageHtml";
 import { useEditor, useEditorStore } from "../store";
 import type { EditorState, StepRunKept, WireEnd, WireTo, WorkflowSet, WorkflowStep } from "../store/types";
 import { pageAt } from "../utils/page";
+import { pressSelects } from "../utils/pressSelects";
+import { wireRaycast } from "../workflow/wireTaken";
 import { colourHex, COLORS, rgbOf } from "../../../theme/colors";
 import { MOV_PX } from "../constants";
 import { useStyle3D } from "../style3d";
@@ -16,6 +18,7 @@ import { useRunningMotion } from "../pageGl/useRunningMotion";
 import { positionBadge, recordLabel } from "../pageGl/workflowMarks";
 import StepCard, { Port, lineOf, shareOf, type PortLook, type RunRow, type RunView } from "../workflow/StepCard";
 import { clickedOpen, type CardClick } from "../workflow/cardOpen";
+import { flowAlone, selectedAlone, type FlowPart } from "../workflow/clickAgain";
 import { positionMarks } from "../workflow/substituents";
 import { schemeSaid } from "../workflow/schemeRoles";
 import { countOf, countSaid, numberedOn, recordHow, recordNumber, recordWhy, type Frame } from "../workflow/entries";
@@ -415,7 +418,7 @@ function useFade(material: React.RefObject<THREE.Material | null>, leaving: bool
 }
 
 /** A wire drawn from `p` to `q`; where it can be pointed at, a wider band round it that the pointer takes. It fades in as it comes, and out as it goes (`leaving`). */
-function WireLine({ target, color, zoom, onHover, leaving = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; leaving?: boolean }) {
+function WireLine({ target, color, zoom, onHover, onPress, leaving = false }: { target: Pt[]; color: string; zoom: number; onHover?: (on: boolean) => void; onPress?: (ev: PointerEvent) => void; leaving?: boolean }) {
   // (as wide as the page draws it, fainter where thinner than a device pixel - `wireWidth`; taken by the pointer as wide on the screen at any zoom)
   const pts = useEasedPoints(target, zoom);
   const line = useMemo(() => ribbon(pts), [pts]);
@@ -474,6 +477,8 @@ function WireLine({ target, color, zoom, onHover, leaving = false }: { target: P
   const material = useRef<THREE.MeshBasicMaterial>(drawn);
   material.current = drawn;
   useFade(material, leaving);
+  // (taking the pointer within its band of the line, as wide on the screen at any zoom: workflow/wireTaken)
+  const takes = useMemo(() => wireRaycast(pts, hitHalf), [pts, hitHalf]);
   const { camera, gl } = useThree();
   useFrame(() => {
     const z = (camera as THREE.OrthographicCamera).zoom || 1;
@@ -489,11 +494,20 @@ function WireLine({ target, color, zoom, onHover, leaving = false }: { target: P
         <mesh
           geometry={hit}
           material={taken}
+          raycast={takes}
           onPointerOver={(e) => {
             e.stopPropagation();
             onHover!(true);
           }}
           onPointerOut={() => onHover!(false)}
+          onPointerDown={
+            onPress &&
+            ((e) => {
+              // (the wire in front takes the press, as it takes the pointer: one of two lying along one lane, not both)
+              e.stopPropagation();
+              onPress(e.nativeEvent);
+            })
+          }
         />
       )}
     </group>
@@ -942,16 +956,27 @@ export default function Workflow2D() {
   };
 
   /**
+   * A click on a set or a step that was not the whole selection as it was pressed - not selected, or one of more selected: it selected
+   * alone, and nothing more (docs/WORKFLOWS.md, *Selected, then opened*); a step's click kept for a double-click (workflow/clickAgain).
+   */
+  const selectedByClick = (part: FlowPart) => {
+    const step = selectedAlone(store, part, performance.now());
+    if (step) clicked.current = step;
+  };
+
+  /**
    * A press on a set or step, as on an atom - Ctrl or ⌘ and a click takes
    * it into the selection or out of it; a selected one dragged drags the
    * whole selection; held still, it is taken with what belongs to it - a
    * set with what it holds, a step with every step wired to it - or the
    * selection kept, all of that in it (utils/holdPress). Whether it was
-   * dealt with here; `click` is told of a press let go where it was. An
-   * unselected one dragged first is its own drag, by the press again
-   * (`passing`), from the move that showed it.
+   * dealt with here. Let go where it was, `click` - a step opened, a set
+   * made the current one - is told of a press on one that was the whole
+   * selection as it was pressed: a click again; any other is selected
+   * alone. An unselected one dragged first is its own drag, by the press
+   * again (`passing`), from the move that showed it.
    */
-  const asSelected = (e: ReactPointerEvent, part: { set: number } | { step: number }, click: () => void): boolean => {
+  const asSelected = (e: ReactPointerEvent, part: FlowPart, click: () => void): boolean => {
     const st = store.getState();
     if (addsToSelection(e)) {
       e.stopPropagation();
@@ -964,8 +989,13 @@ export default function Workflow2D() {
     if (!selected && !holds) return false;
     e.stopPropagation();
     const from = { x: e.clientX, y: e.clientY };
+    const again = flowAlone(st, part);
+    const letGo = () => {
+      if (again) click();
+      else selectedByClick(part);
+    };
     const done = (_ev: PointerEvent, moved: boolean) => {
-      if (!moved) click();
+      if (!moved) letGo();
     };
     if (!holds) {
       dragSelection(store, worldOf, from, done);
@@ -984,13 +1014,14 @@ export default function Workflow2D() {
         passing = false;
       }
     };
-    holdOrMove(store, worldOf, e, thing, { moved: (m) => (selected ? dragSelection(store, worldOf, from, done, { first: m }) : own()), click: () => click() }, { still: () => !pressMovedUnder(camera) });
+    holdOrMove(store, worldOf, e, thing, { moved: (m) => (selected ? dragSelection(store, worldOf, from, done, { first: m }) : own()), click: letGo }, { still: () => !pressMovedUnder(camera) });
     return true;
   };
 
   /** A set dragged by its tab, with all it holds, lined up with what is near as it goes (utils/guiding `guidedAlone`); clicked, chosen. */
   const dragSet = (e: ReactPointerEvent, set: WorkflowSet) => {
     if (e.button !== 0) return;
+    // (clicked again - the whole selection as it was pressed - made the current set; any other click selects it alone: selectedByClick)
     if (asSelected(e, { set: set.id }, () => store.getState().setWorkflowView({ chosenSet: set.id }))) return;
     const gesture = `${performance.now()}`;
     const guide = guidedAlone(store, worldOf, { x: e.clientX, y: e.clientY }, { set: set.id }, (by, was) => store.getState().moveSet(set.id, by.x - was.x, by.y - was.y, gesture));
@@ -1003,7 +1034,7 @@ export default function Workflow2D() {
       (moved) => {
         guide.end();
         setMoving(false);
-        if (!moved) store.getState().setWorkflowView({ chosenSet: set.id });
+        if (!moved) selectedByClick({ set: set.id });
       },
       undefined,
       guide.end,
@@ -1036,6 +1067,8 @@ export default function Workflow2D() {
   /** A step dragged by its card - a Repeat by its tab, with the steps it holds - lined up with what is near as it goes (utils/guiding `guidedAlone`); clicked, opened to its options, or shut. */
   const dragStep = (e: ReactPointerEvent, step: WorkflowStep) => {
     if (e.button !== 0) return;
+    // (clicked again - the whole selection as it was pressed - opened to its options, or, the second of a double-click on it open, shut;
+    //  any other click selects it alone: selectedByClick)
     const open = () => {
       const s = store.getState();
       const now = performance.now();
@@ -1055,7 +1088,7 @@ export default function Workflow2D() {
       (moved) => {
         guide.end();
         setMoving(false);
-        if (!moved) open();
+        if (!moved) selectedByClick({ step: step.id });
       },
       undefined,
       guide.end,
@@ -1746,6 +1779,23 @@ export default function Workflow2D() {
     const name = inputs.length > 1 ? inputs.find((p) => p.id === port)?.name : undefined;
     return name ? { lead: inputLead(name) } : {};
   };
+  /**
+   * A press on a wire: a click selects it, as a click selects anything (docs/WORKFLOWS.md, *Wires*); Ctrl (⌘) with it adds it to the
+   * selection or takes it out; held still, it is taken hold of. A drag from it moves the view, as on the page beside it - selected,
+   * too: a wire goes where its ends are, and moves only with them.
+   */
+  const pressWire = (id: number, ev: PointerEvent) => {
+    if (ev.button !== 0) return;
+    pressSelects(store, worldOf, ev, worldOf(ev.clientX, ev.clientY), {
+      selected: () => !!store.getState().selFlow.wires?.has(id),
+      alone: () => store.getState().selectAlone("wire", id),
+      toggle: () => store.getState().toggleFlowSel({ wire: id }),
+      drag: () => {},
+      holdsView: false,
+      movesSelected: false,
+      held: { kind: "wire", id },
+    });
+  };
   const wireParts = [
     ...wires.flatMap((w) => {
       if (w.id === wireDrag?.was) return [];
@@ -1763,15 +1813,16 @@ export default function Workflow2D() {
           q: stepTakes(s, w.to.port),
           ends: endsNear(p, stepTakes(s, w.to.port), { ...(by ? { from: cardFrame(by) } : from ? { from: shownOf(from) } : {}), to: cardFrame(s), ...leadInto(s, w.to.port) }),
           moving: !!s.running && hoveredWire !== w.id,
-          color: hoveredWire === w.id ? COLORS.highlight : failed ? ATTENTION : WIRE,
+          color: hoveredWire === w.id || selFlow.wires?.has(w.id) ? COLORS.highlight : failed ? ATTENTION : WIRE,
           onHover: (on: boolean) => (on ? hover({ hoveredWire: w.id }) : unhover("hoveredWire", w.id)),
+          onPress: (ev: PointerEvent) => pressWire(w.id, ev),
         },
       ];
     }),
     ...onPage.flatMap((b) => {
       const s = b.made ? stepById.get(b.made.step) : undefined;
       const p = exitGives(b);
-      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }), moving: false, color: WIRE, onHover: undefined }] : [];
+      return s && p ? [{ key: `m${b.id}`, p, q: setTakes(shownOf(b)), ends: endsNear(p, setTakes(shownOf(b)), { from: cardFrame(s), to: shownOf(b) }), moving: false, color: WIRE, onHover: undefined, onPress: undefined }] : [];
     }),
   ];
   const shownWires = usePresence(wireParts, (w) => w.key);
@@ -1790,7 +1841,7 @@ export default function Workflow2D() {
         return item.moving && !leaving ? (
           <MovingWire key={key} target={target} color={WIRE} zoom={zoom} />
         ) : (
-          <WireLine key={key} target={target} color={item.color} zoom={zoom} onHover={leaving ? undefined : item.onHover} leaving={leaving} />
+          <WireLine key={key} target={target} color={item.color} zoom={zoom} onHover={leaving ? undefined : item.onHover} onPress={leaving ? undefined : item.onPress} leaving={leaving} />
         );
       })}
       {drawn && wirePoints.get("drawn") && <WireLine target={wirePoints.get("drawn")!} color={ACCENT} zoom={zoom} />}

@@ -46,7 +46,7 @@ built* below.
 | **Office re-edit** (Windows OLE: Word or PowerPoint opens Meno) | always a record; named `office.meno` to reach it (`App.tsx`) | `readRecord` | a tab linked to the object |
 | **Calculation output**, through Open or a drop | `outputKindOf` (`lib/calc/catalog.ts`) - by content only, and only once `detectFormat` has found no structure format | every reader added that reads the kind (`readOutput`, `lib/calc/read.ts`) | a molecule in 3D with what the calculation found |
 | **A promise asked for** (a list row chosen) | the result's key | the reader that gave the promise, sent the output again (`askFor`, `lib/calc/asks.ts`) | a grid, drawn as a surface |
-| **`.meno`** (Open, drop) | the extension | `readWorkspace` (every version up to 4, older ones converted as they are read: *Files saved by earlier builds*); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
+| **`.meno`** (Open, drop) | the extension | `readWorkspace` (every version up to 5, older ones converted as they are read: *Files saved by earlier builds*); its results checked as a reader's answers are | the workspace, in a tab of its own - dropped too. Dropped from the Finder, or pasted from the Finder or Explorer, it is opened by its path, as from the system, and Save writes it back (`open_workspaces_from`, `src-tauri/src/clipboard.rs`); one already open in a tab, by where it is saved - its one true path, however the path it came by was written (*One file, one tab*) - brings that tab forward rather than a second one (`tabHolding`, `lib/doc/savers.ts`); a drop on Windows is read by what it holds, the webview naming no path, and Save asks where |
 | **`.meno` from the system** (double-clicked, dropped on Meno's icon) | the extension (`src-tauri/src/opened.rs`) | as Open (`openPaths`, `App.tsx`) | a tab of its own, as Open opens a `.meno` |
 | **SMILES** typed or pasted | the panel; text that looks like SMILES | RDKit (chem worker), back as a molfile | added to the page - and, where it leaves stereocentres or double bonds without a configuration, said where a paste says what it left out: "1 stereocentre not specified", "2 stereocentres and 1 double bond not specified", "1 axis not specified" - a run of cumulated double bonds one element, an allene's axis or a butatriene's cis or trans (`stereoOpenSaid`, by Meno's candidates read from the molfile itself - chem/openStereo, the one definition a step refusing a structure for open stereo uses; nothing said where it cannot be read or has not answered within 3 s). With the pointer on that notice, the stereocentres it counts are ringed on the canvas, the rings easing in and out. Drawn as it is, nothing chosen for it; a word made into a structure from Meno's own dictionary is not looked at |
 
@@ -59,7 +59,7 @@ built* below.
 | RXN (V2000/V3000) | `readRxnfile` via `buildEditorModelFromRXN` | Save, Copy a molecule with no coordinates laid out, the same, before the scheme is |
 | XYZ, many frames | `xyzFrames` (`utils/structureParsers.ts`) via `readStructures`; bonds from covalent radii (their single-bond radii together and a fifth over - a tenth before 2026-10-22, which left out every peroxide's O-O - or 0.15 Å over where that is more, as for H2; none between atoms within 0.1 Å), the first frame's (frame by frame where drawn) | Export: molecules in 3D only (`writeXyz`, `lib/chem/xyzWriter.ts`; *XYZ written*, below); it holds elements and positions only, so the Export card says, with counts, the charges, radicals, isotopes and bonds not written (`xyzLeavesOut`, 2026-10-22) | each frame's energy from its comment line, where it gives one - Meno's own `E = <n> Eh`, with no plugin, and the patterns of the plugins added (`utils/xyzEnergies.ts`; *XYZ written*, below); each frame's name, its comment line less Meno's own energy (`xyzFrameName`); an element in any case or as its atomic number; a frame cut short or with a place that does not read as a number (not Fortran's D, "nan", "Infinity" or hexadecimal) left out, with its energy, and the molecule says how many (`wholeXyzFrames`); blank lines between frames, and a line that is ">" alone (as in ORCA's .allxyz), passed over; a line after the frames that is no count of atoms (a separator, text at the end) ends the reading, and what follows is said as a frame left out (2026-10-14); a file a plugin knows as an optimisation's steps (`xyzSteps`: by its name - xtb's `xtbopt.log`, ORCA's `*_trj.xyz` - or, renamed, by its frames' comment lines) gives no entry, "No frame is an entry (convergence not stated in this file)" (docs/WORKFLOWS.md); none whole, the file refused, saying why of its first frame ("w.xyz could not be read: its first frame ends before its atoms do (it says 3, and gives 2).", "w.xyz could not be read: line 4 gives C a place that is not a number: …"); atoms in one place said too |
 | SMILES | the plugin that fills the role (RDKit's, `plugin-rdkit`); abbreviations' SMILES by Meno's own `lib/chem/smiles.ts` | Copy as SMILES (Meno's own `lib/chem/smiles.ts`, the text the structures table writes: `chem/drawnSmiles.ts`) | |
-| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 4: a conversation's calls and answers said by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 3 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
+| `.meno` | `readWorkspace` (`workspace.ts`) | Save | version 5: each drawn atom's kind of number shown (`numberShown`: `order`, `map` or `locant`; docs/WORKSPACE.md, *Atom numbers*), the number itself written again as it opens; a map's numbers plain numbers. Version 4 said a conversation's calls and answers by its seven tools (CONVERSATIONS.md, *Saved with the workspace*). Version 3 held electron-pushing arrows as relations (docs/REFERENCES.md) and kept the page's counter of ids (`nextId`). Version 2 added each set's members - a structure by its atoms' ids, a molecule in 3D or a picture by its place in its list - and a result set kept out of the file by its count and collection hash (`notKept`). Version 1, whose sets kept no members, is read once: each set holds what lies inside its frame as it opens. Files of versions 1 to 4 are converted as they open (*Files saved by earlier builds*). A file of a version does not open in a Meno before it |
 | Meno record | `readRecord` (`utils/copyPaste.ts`) | Copy, Office | in the clipboard's own flavour, an EMF comment, a PNG text chunk, OLE streams; version 2, its electron-pushing arrows held as relations - a record of version 1, made by an earlier build, converted as it is read (*Files saved by earlier builds*) |
 | PDB | `readPdb` (`lib/chem/pdb.ts`) via `readStructures`, in Meno's worker: every atom, MODELs as frames, bonds from CONECT and distances | Export: molecules in 3D only (`writePdb`); a mass number but hydrogen's D and T, and a charge past 9 either way, are left out, and the Export card says so before it is written, with how many atoms lose each (`pdbLeavesOut`, 2026-10-22) | wwPDB Format v3.3; see *As step 7 was built* |
 | KET | not read | never | Open does not offer it; one dropped says "not supported yet" |
@@ -269,6 +269,46 @@ A saved workspace keeps each molecule's results and, for a promise, the
 output's name and SHA-256: the value of the one shown is kept; the others
 are asked for again only once that output is opened in the session, by the
 reader that gave them, added.
+
+### Atom numbers in files
+
+A molecule is written in its own order, always: the order its file gave
+it, or its making gave it (a drawing's atoms in its structure's order,
+then their hydrogens) - the order *Atom order* numbers on its balls, and
+the one a calculation's output numbers its atoms by. A map never reorders
+it: mapped or not, its rows are the same, line for line. Its atom-map
+numbers go in the format's own field for them, where the format has one:
+
+- **A MOL file, an SD file's records and a molfile copied**, drawn or in
+  3D: the atom block's atom-atom mapping field - V2000's mmm, V3000's aamap
+  ("CTfile Formats") - 0 for an atom with none. A molecule in 3D's numbers
+  are those of the frame written, as its balls show them (one place gives
+  them: utils/atomNumbers `atomNumbersOf`, through
+  utils/mapNumbersWritten): each record of an SD file of every frame
+  carries its own conformer's - two alike hydrogens swapped with their
+  places - and a conformer whose numbering was not resolved carries none,
+  never the first frame's. A number past 999 is written in V3000, as V2000's
+  three columns cannot hold it (lib/chem/molWriter `needsV3000In3d`).
+  Before, a molecule in 3D's records carried no map numbers at all.
+- **An RXN file**: the same field, the arrow's map's numbers
+  (docs/ATOM-MAPPING.md).
+- **A SMILES** (*Copy as SMILES*): the atom's class, `[CH3:9]`.
+- **An XYZ file** holds elements and places only: no number is written,
+  and a mapped molecule's file is the same as the molecule's unmapped.
+- **What a plugin is handed** is written as before: its own order, and no
+  map numbers.
+
+Meno's own readers read them back: a MOL or SD file's mapping field gives
+the atoms of a drawing, and of a molecule in 3D, their map numbers - shown
+on the molecule's balls under *Numbers*, *Atom map* - and Meno's SMILES
+reader reads a class (lib/chem/smiles `readSmiles`). Tested both ways,
+writer to reader, in `ui/features/Workspace/mapNumbersInFiles.test.ts`.
+
+Two writers put a molecule in map order on purpose: *Export reaction in
+3D...* and a workflow's *Atom map* step (`lib/steps/reaction.ts`). A
+program that goes from one side to the other - a nudged elastic band,
+QST2, an IRC's ends - needs line k to be atom k on both; what they write
+is a new record whose own order is the map's (docs/ATOM-MAPPING.md).
 
 ### XYZ written
 
@@ -1298,7 +1338,10 @@ opens: it is converted to the form this build saves as it is read, once.
   | --- | --- | --- | --- |
   | Workspace | 1 | 2 | nothing in the data: a set saved with no members has them found from its frame as it opens |
   | Workspace | 2 | 3 | each electron-pushing arrow (`pushes`) becomes a relation (`relations`, docs/REFERENCES.md), its two ends in order and what the chemist chose of it kept |
-  | Record | 1 | 2 | the same, for the arrows a copy carries |
+  | Workspace | 3 | 4 | a conversation's calls and answers said by its seven tools, each call moved as it was |
+  | Workspace | 4 | 5 | each drawn atom with a map number shows it (`numberShown: "map"`), as the drawing showed it; what an atom, a molecule in 3D or a renumbered map held in a number's place - a locant, 4a (`mapText`, `mapTexts`, `texts`) - leaves: a map's numbers are plain numbers, the locants a kind of their own |
+  | Record | 1 | 2 | the same as workspace 2 to 3, for the arrows a copy carries |
+  | Record | 2 | 3 | the same as workspace 4 to 5, for the atoms, molecules and maps a copy carries |
 
   A workspace of form 3 also keeps the page's counter of ids (`nextId`),
   so an id is never given twice (docs/REFERENCES.md, *Ids*). A file of

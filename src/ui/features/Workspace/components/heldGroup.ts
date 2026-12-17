@@ -11,7 +11,7 @@ type Pt = { x: number; y: number };
 /** What of a group a hold lights, on the page: its structures' atoms and bonds, and a box for each other thing - a set's frame, a step's card, a conversation's card. */
 export type HeldParts = { atoms: { id: number; x: number; y: number }[]; bonds: { id: number; a: Pt; b: Pt }[]; boxes: Box[] };
 
-const NOTHING: Group = { atoms: [], bonds: [], molecules: [], pictures: [], texts: [], pdfs: [], captions: [], arrows: [], pluses: [], shapes: [], inks: [], slides: [], cycles: [], sets: [], steps: [], conversations: [] };
+const NOTHING: Group = { atoms: [], bonds: [], molecules: [], pictures: [], texts: [], pdfs: [], captions: [], arrows: [], pluses: [], shapes: [], inks: [], slides: [], cycles: [], sets: [], steps: [], wires: [], conversations: [], pushes: [] };
 
 const within = (a: Box, b: Box) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.y0 >= b.y0 && a.y1 <= b.y1;
 

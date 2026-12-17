@@ -951,9 +951,10 @@ export function writeRxnfile(
 /**
  * An atom in 3D as a molfile writes it. `noImplicitH`: an atom of a
  * skeleton (lib/chem/skeleton) - its hydrogens not there - written with its
- * valence set to the bonds it has, so that no reader adds any.
+ * valence set to the bonds it has, so that no reader adds any. `map`: its
+ * atom-map number, written in the atom-atom mapping field; none, 0 there.
  */
-export type Atom3D = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; isotope?: number; noImplicitH?: boolean };
+export type Atom3D = { el: string; x: number; y: number; z: number; charge?: number; radical?: Radical; isotope?: number; noImplicitH?: boolean; map?: number };
 /** A bond of a molecule in 3D, by its atoms' numbers from 0 - and, for a bond to several atoms at once (V3000 ENDPTS), those atoms, bound to all of them. */
 export type Bond3D = { a1: number; a2: number; order: number; endpoints?: number[] };
 
@@ -982,23 +983,30 @@ const PROGRAM_LINE_3D = "  Meno    " + " ".repeat(10) + "3D";
 /**
  * Whether V2000 cannot hold a molecule in 3D: past 999 atoms or bonds - the
  * counts line's fields and the bond block's atom numbers are three columns
- * - a coordinate past xxxxx.xxxx or a symbol past aaa ("CTfile Formats",
- * automatic V3000 output: long fields); or a bond of a type V2000 has not,
- * its types stopping at 8: a coordination (9) or a hydrogen (10) bond; or a
- * bond to several atoms at once (ENDPTS), which V2000 has not.
+ * - a mapping number past 999 (mmm, three columns too), a coordinate past
+ * xxxxx.xxxx or a symbol past aaa ("CTfile Formats", automatic V3000
+ * output: long fields); or a bond of a type V2000 has not, its types
+ * stopping at 8: a coordination (9) or a hydrogen (10) bond; or a bond to
+ * several atoms at once (ENDPTS), which V2000 has not.
  */
 export function needsV3000In3d(atoms: readonly Atom3D[], bonds: readonly Bond3D[]): boolean {
   return (
     atoms.length > 999 ||
     bonds.length > 999 ||
     bonds.some((b) => b.order > 8 || b.endpoints?.length) ||
-    atoms.some((a) => a.el.length > 3 || !fitsF10(a.x) || !fitsF10(a.y) || !fitsF10(a.z))
+    atoms.some((a) => (a.map ?? 0) > 999 || a.el.length > 3 || !fitsF10(a.x) || !fitsF10(a.y) || !fitsF10(a.z))
   );
 }
 
+/** An atom's atom-map number as a molfile's mapping field holds it: a whole number from 1, or 0 for none. */
+const mapField = (a: Atom3D): number => (a.map != null && Number.isInteger(a.map) && a.map > 0 ? a.map : 0);
+
 /**
  * A molecule in 3D as a molfile: its atoms where they are, in ångströms,
- * its bonds by type as given, its charges, radicals and isotopes, and a
+ * in the order given - the molecule's own, which a map never changes -
+ * each atom's atom-map number in the atom-atom mapping field (V2000's mmm,
+ * V3000's aamap; 0 where it has none), its bonds by type as given, its
+ * charges, radicals and isotopes, and a
  * header that says it is 3D ("CTfile Formats"). V2000 - charges, radicals
  * and isotopes as M  CHG, M  RAD and M  ISO lines - wherever V2000 holds
  * it, and V3000 - CHG, RAD and MASS on the atoms - where it cannot
@@ -1054,7 +1062,7 @@ export function writeMolfile3d(
     ];
     atoms.forEach((a, i) =>
       lines.push(
-        `M  V30 ${i + 1} ${v30String(a.el)} ${v30Number(a.x)} ${v30Number(a.y)} ${v30Number(a.z)} 0` +
+        `M  V30 ${i + 1} ${v30String(a.el)} ${v30Number(a.x)} ${v30Number(a.y)} ${v30Number(a.z)} ${mapField(a)}` +
           (a.charge ? ` CHG=${a.charge}` : "") +
           (a.radical ? ` RAD=${RADICAL_CODE[a.radical]}` : "") +
           (a.isotope ? ` MASS=${a.isotope}` : "") +
@@ -1076,13 +1084,14 @@ export function writeMolfile3d(
     return lines.flatMap(fitV3000).join("\n") + "\n";
   }
   const lines = [...head, `${i3(atoms.length)}${i3(bonds.length)}  0  0  0  0  0  0  0  0999 V2000`];
-  // (aaaddcccssshhhbbbvvvHHH...: the mass difference dd and charge ccc in the old range, and the valence, vvv, the sixth field after the symbol)
+  // (aaaddcccssshhhbbbvvvHHHrrriiimmmnnneee: the mass difference dd and charge ccc in the old range, the valence, vvv, the sixth field
+  //  after the symbol, and the atom-atom mapping number, mmm, the tenth)
   atoms.forEach((a, i) => {
     const { dd, ccc } = oldRangeFields(a);
     // (past 14 the field cannot say it: left unmarked)
     const v = valenceWritten(i) ? valenceOf(i) : -1;
     const vvv = v === 0 ? " 15" : v >= 1 && v <= 14 ? i3(v) : "  0";
-    lines.push(`${f10(a.x)}${f10(a.y)}${f10(a.z)} ${a.el.padEnd(3)}${String(dd).padStart(2)}${i3(ccc)}  0  0  0${vvv}  0  0  0  0  0  0`);
+    lines.push(`${f10(a.x)}${f10(a.y)}${f10(a.z)} ${a.el.padEnd(3)}${String(dd).padStart(2)}${i3(ccc)}  0  0  0${vvv}  0  0  0${i3(mapField(a))}  0  0`);
   });
   for (const b of bonds) lines.push(`${i3(b.a1 + 1)}${i3(b.a2 + 1)}${i3(b.order)}  0  0  0  0`);
   // (eight to a line)

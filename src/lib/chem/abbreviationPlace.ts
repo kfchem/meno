@@ -7,6 +7,7 @@ import { kekuleOrders } from "./kekulize";
 import { implicitHydrogens, valenceOrder, type AbbreviationStructure, type AtomChem } from "./molecule";
 import { readSmiles, type SmilesAtom } from "./smiles";
 import { movedBond } from "./structureBonds";
+import * as ownMath from "../ownMath";
 
 type P = { x: number; y: number };
 
@@ -151,7 +152,7 @@ function placedFrom(
   neighbour: P | readonly P[] | null,
   bondLength: number,
 ): AbbreviationStructure {
-  const around = (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as P] : []).filter((d) => Math.hypot(d.x, d.y) > 1e-9);
+  const around = (Array.isArray(neighbour) ? neighbour : neighbour ? [neighbour as P] : []).filter((d) => ownMath.hypot(d.x, d.y) > 1e-9);
   const stars = new Map((s.haptic ?? []).map((h) => [h.star, h.atoms]));
   const head = s.attach[0] ?? 0;
   const from = s.atoms.length;
@@ -218,8 +219,8 @@ function placedFrom(
   // attached through a pi system: its centre as far again from the bond's
   // other end as the system is wide, so that its atoms keep clear of it
   const pi = stars.get(head);
-  const reach = pi && around.length ? Math.max(...pi.map((k) => Math.hypot(laid.x[k] - laid.x[head], laid.y[k] - laid.y[head]))) : 0;
-  const away = Math.hypot(into.x, into.y) || 1;
+  const reach = pi && around.length ? Math.max(...pi.map((k) => ownMath.hypot(laid.x[k] - laid.x[head], laid.y[k] - laid.y[head]))) : 0;
+  const away = ownMath.hypot(into.x, into.y) || 1;
   // attached by nothing: its middle where the label was
   const xs = atoms.map((a) => a.at.x);
   const ys = atoms.map((a) => a.at.y);
@@ -234,9 +235,9 @@ function placedFrom(
   const own = among ? ownWay(bonds, atoms, head) ?? into : into;
   const back = around.length > 1 ? together(around) ?? around[0] : around[0];
   const want = among ? widestOpening(around) : back && s.attach.length ? { x: -back.x, y: -back.y } : into;
-  const turn = s.attach.length ? Math.atan2(want.y, want.x) - Math.atan2(own.y, own.x) : 0;
-  const cos = Math.cos(turn) * bondLength;
-  const sin = Math.sin(turn) * bondLength;
+  const turn = s.attach.length ? ownMath.atan2(want.y, want.x) - ownMath.atan2(own.y, own.x) : 0;
+  const cos = ownMath.cos(turn) * bondLength;
+  const sin = ownMath.sin(turn) * bondLength;
   return {
     atoms: atoms.map(({ at: p, chem, depth, shown }) => {
       const dx = p.x - at.x;
@@ -262,7 +263,7 @@ function ownWay(bonds: AbbreviationStructure["bonds"], atoms: readonly { at: P }
   const out = bonds.flatMap((b) => {
     if (b.endpoints || (b.a1 !== at && b.a2 !== at)) return [];
     const q = atoms[b.a1 === at ? b.a2 : b.a1].at;
-    return Math.hypot(q.x - p.x, q.y - p.y) > 1e-9 ? [{ x: q.x - p.x, y: q.y - p.y }] : [];
+    return ownMath.hypot(q.x - p.x, q.y - p.y) > 1e-9 ? [{ x: q.x - p.x, y: q.y - p.y }] : [];
   });
   return together(out);
 }
@@ -270,22 +271,22 @@ function ownWay(bonds: AbbreviationStructure["bonds"], atoms: readonly { at: P }
 /** These directions together: the sum of them each as long as the other, or nothing where they cancel. */
 function together(ds: readonly P[]): P | null {
   const sum = ds.reduce((t, d) => {
-    const l = Math.hypot(d.x, d.y);
+    const l = ownMath.hypot(d.x, d.y);
     return { x: t.x + d.x / l, y: t.y + d.y / l };
   }, { x: 0, y: 0 });
-  return Math.hypot(sum.x, sum.y) > 1e-6 ? sum : null;
+  return ownMath.hypot(sum.x, sum.y) > 1e-6 ? sum : null;
 }
 
 /** The bisector of the widest opening between these directions. */
 function widestOpening(ds: readonly P[]): P {
-  const t = ds.map((d) => Math.atan2(d.y, d.x)).sort((a, b) => a - b);
+  const t = ds.map((d) => ownMath.atan2(d.y, d.x)).sort((a, b) => a - b);
   let widest = -1;
   let at = 0;
   t.forEach((a, k) => {
     const gap = (k + 1 < t.length ? t[k + 1] : t[0] + 2 * Math.PI) - a;
     if (gap > widest + 1e-9) [widest, at] = [gap, a + gap / 2];
   });
-  return { x: Math.cos(at), y: Math.sin(at) };
+  return { x: ownMath.cos(at), y: ownMath.sin(at) };
 }
 
 /** An atom of a structure, with what a drawing needs said of it besides. */

@@ -673,7 +673,7 @@ export default function PartMenu({
   fischer?: { run: () => void };
   /** The structure right-clicked read from a figure (utils/figureNotes): where it came from - and, not yet said to be checked against it, saying so. */
   figure?: { from: string; run?: () => void };
-  /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there - or the atom right-clicked: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
+  /** Atom numbers on the molecules in 3D right-clicked, or chosen or selected there, and on the structures or drawn atoms the menu is on: shown or hidden, in the words each says, and the kinds offered (utils/atomNumbersShown); unset, where there is none. */
   numbers?: { items: { name: string; run: () => void }[]; kinds: { name: string; checked: boolean; run: () => void }[] };
   /** A measurement right-clicked that can be set: how many atoms it is of, and its value opened to be typed. */
   measure3d?: { atoms: number; onSet: () => void };
@@ -795,15 +795,18 @@ export default function PartMenu({
             ]
           : []),
   ];
+  // (atom numbers shown or hidden, and the kind shown - under R and S where it is offered, a line over them where not)
+  const numberItems = (over: boolean): Item[] =>
+    numbers
+      ? [
+          ...numbers.items.map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !over ? { divider: true } : {}) })),
+          ...(numbers.kinds.length ? [choiceItem(numberKindChoice(numbers.kinds))] : []),
+        ]
+      : [];
   const stereoItem: Item[] = [
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...(fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, ...(stereo ? {} : { divider: true }) }] : []),
-    ...(numbers
-      ? [
-          ...numbers.items.map((it, k) => ({ name: it.name, keys: "", run: it.run, ...(k === 0 && !stereo ? { divider: true } : {}) })),
-          ...(numbers.kinds.length ? [choiceItem(numberKindChoice(numbers.kinds))] : []),
-        ]
-      : []),
+    ...numberItems(!!stereo),
   ];
   // a molecule in 3D: its look and its turn, as icons; a measurement of the atoms selected in it, its frames, what its calculation gave and its drawing, listed
   const measureName = ["", "", "Measure distance", "Measure angle", "Measure torsion angle"];
@@ -929,6 +932,7 @@ export default function PartMenu({
     ...(onExpand ? [{ name: "Expand abbreviation", keys: "", run: onExpand }] : []),
     ...(asTyped ? [{ name: `As typed: ${asTyped.typed}`, keys: "", run: asTyped.run }] : []),
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
+    ...numberItems(!!stereo),
   ];
   // a bond's own: its kinds first, as icons - the other ways it is drawn as a compact row under them - its colour; the arrows
   // that leave it, listed; which of two crossing bonds is in front; a chair fused on it
@@ -969,6 +973,7 @@ export default function PartMenu({
     del("Delete", keys),
     { name: radical ? "No unpaired electron" : "Unpaired electron", keys: "", run: onRadical },
     ...magnifyItems,
+    ...numberItems(false),
   ];
   // whole structures' own: cleaned up, made in 3D, coloured, deleted - Paste first on the page beside them - then what is about the
   // structure, and what is about one structure only where the menu is one's
@@ -982,6 +987,7 @@ export default function PartMenu({
     ...magnifyItems,
     ...(stereo ? [{ name: stereo.name, keys: "", run: stereo.run, divider: true }] : []),
     ...(oneStructure && fischer ? [{ name: "Read as Fischer projection", keys: "", run: fischer.run, divider: !stereo }] : []),
+    ...numberItems(!!stereo || (oneStructure && !!fischer)),
     ...(oneStructure && projection
       ? [
           ...(projection.flip ? [{ name: "Flip chair", keys: "", run: projection.flip, divider: true }] : []),

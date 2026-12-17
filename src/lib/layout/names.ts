@@ -12,6 +12,7 @@
  */
 import { ELEMENTS } from "../chem/elements";
 import type { Edge } from "./rings";
+import * as ownMath from "../ownMath";
 
 export type Box = { x0: number; x1: number; y0: number; y1: number };
 
@@ -33,9 +34,9 @@ export const HELD_NAME = "\u2060";
 export const heldName = (label: string) => (ELEMENT_SYMBOLS.has(label) ? label + HELD_NAME : label);
 
 /** A bond within this of straight up or down (its sine) is read rightward, the usual way; within */
-const BAND = Math.sin((10 * Math.PI) / 180);
+const BAND = ownMath.sin((10 * Math.PI) / 180);
 /** this, either way, as there is room. */
-const UPRIGHT = Math.sin((35 * Math.PI) / 180);
+const UPRIGHT = ownMath.sin((35 * Math.PI) / 180);
 
 /**
  * Where a name's letters lie from its atom, in bond lengths, running
@@ -127,7 +128,7 @@ export const LABEL_SIDES: readonly LabelSide[] = ["left", "right", "above", "bel
 export function hydrogenSpot(ways: readonly { x: number; y: number }[], side?: LabelSide): { x: number; y: number } {
   // (the side the chemist set: there, whatever the bonds)
   if (side) return side === "left" ? { x: -0.5, y: 0 } : side === "right" ? { x: 0.5, y: 0 } : { x: 0, y: side === "above" ? 0.6 : -0.6 };
-  const band = Math.sin((10 * Math.PI) / 180);
+  const band = ownMath.sin((10 * Math.PI) / 180);
   const sx = ways.reduce((sum, w) => sum + w.x, 0);
   const sy = ways.reduce((sum, w) => sum + w.y, 0);
   if (ways.some((w) => w.x < -band) && ways.some((w) => w.x > band)) {
@@ -136,12 +137,12 @@ export function hydrogenSpot(ways: readonly { x: number; y: number }[], side?: L
     if (!rowClearer(ways)) return { x: 0, y: sy >= 0 ? -0.6 : 0.6 };
     return { x: clearRowSide(ways) === "before" ? -0.5 : 0.5, y: 0 };
   }
-  return { x: sx > Math.hypot(sx, sy) * band ? -0.5 : 0.5, y: 0 };
+  return { x: sx > ownMath.hypot(sx, sy) * band ? -0.5 : 0.5, y: 0 };
 }
 
 /** How far, in radians, an atom's bonds leave the way `v` (a unit vector) clear: the angle to the nearest. */
 function clearOf(ways: readonly { x: number; y: number }[], vx: number, vy: number): number {
-  return Math.min(...ways.map((w) => Math.acos(Math.max(-1, Math.min(1, w.x * vx + w.y * vy)))));
+  return Math.min(...ways.map((w) => ownMath.acos(Math.max(-1, Math.min(1, w.x * vx + w.y * vy)))));
 }
 
 /**
@@ -155,11 +156,11 @@ function clearOf(ways: readonly { x: number; y: number }[], vx: number, vy: numb
  */
 export function bondsFromRight(ways: readonly { x: number; y: number }[]): boolean {
   const unit = ways.map((w) => {
-    const l = Math.hypot(w.x, w.y) || 1;
+    const l = ownMath.hypot(w.x, w.y) || 1;
     return { x: w.x / l, y: w.y / l };
   });
   const sum = unit.reduce((t, w) => ({ x: t.x + w.x, y: t.y + w.y }), { x: 0, y: 0 });
-  return unit.length > 0 && !unit.some((w) => w.x < -BAND) && sum.x > Math.hypot(sum.x, sum.y) * BAND;
+  return unit.length > 0 && !unit.some((w) => w.x < -BAND) && sum.x > ownMath.hypot(sum.x, sum.y) * BAND;
 }
 
 /**
@@ -223,12 +224,12 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
     if (!isName(g.elements[a])) continue;
     const one = next[a].length === 1 ? next[a][0] : -1;
     const d = one >= 0 ? { x: g.x[one] - g.x[a], y: g.y[one] - g.y[a] } : null;
-    const len = d ? Math.hypot(d.x, d.y) || 1 : 1;
+    const len = d ? ownMath.hypot(d.x, d.y) || 1 : 1;
     // (read outward from its bonds where they come in from the right - all of them together, none leaving to the left: one
     // bond, or a ring's atom on its left side)
     const ways = next[a].map((b) => {
       const w = { x: g.x[b] - g.x[a], y: g.y[b] - g.y[a] };
-      const l = Math.hypot(w.x, w.y) || 1;
+      const l = ownMath.hypot(w.x, w.y) || 1;
       return { x: w.x / l, y: w.y / l };
     });
     // (the side the chemist set: left or right, whatever the bonds - a name has no line above or below)
@@ -251,14 +252,14 @@ export function namesLaid(g: NameGeometry, L: number): Map<number, { left: boole
   for (let b = 0; b < n; b++) {
     if (!labelled(b) || isName(g.elements[b]) || !((g.hydrogens?.[b] ?? 0) > 0) || !next[b].length) continue;
     const ways = next[b].map((c) => {
-      const d = Math.hypot(g.x[c] - g.x[b], g.y[c] - g.y[b]) || 1;
+      const d = ownMath.hypot(g.x[c] - g.x[b], g.y[c] - g.y[b]) || 1;
       return { x: (g.x[c] - g.x[b]) / d, y: (g.y[c] - g.y[b]) / d };
     });
     const side = g.sides?.[b];
     const spot = hydrogenSpot(ways, side);
     // (a label put to read one way where its one bond is upright: HO, or OH)
     const put = g.reads?.[b];
-    const h = !side && put && ways.length === 1 && Math.abs(ways[0].x) <= Math.sin((10 * Math.PI) / 180) ? { x: put === "left" ? -0.5 : 0.5, y: 0 } : spot;
+    const h = !side && put && ways.length === 1 && Math.abs(ways[0].x) <= ownMath.sin((10 * Math.PI) / 180) ? { x: put === "left" ? -0.5 : 0.5, y: 0 } : spot;
     spots.push({ x: g.x[b] + h.x * L, y: g.y[b] + h.y * L });
   }
   const runsInto = (a: number, box: Box) => {

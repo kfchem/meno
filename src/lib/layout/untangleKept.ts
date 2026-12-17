@@ -22,6 +22,7 @@
 import { scorer, untangle } from "./engine";
 import type { Point } from "./geometry";
 import { key, perceive, type LayoutInput, type Molecule } from "./perceive";
+import * as ownMath from "../ownMath";
 
 /** How far a ring system may be moved whole, in bonds. */
 export const MOST_SLID = 0.6;
@@ -30,7 +31,7 @@ const NARROWEST = (100 * Math.PI) / 180;
 const NARROWEST_SP2 = (110 * Math.PI) / 180;
 
 /** How near a straight line, as a sine, two of an atom's bonds may be and count as in line. */
-const STRAIGHT = Math.sin((10 * Math.PI) / 180);
+const STRAIGHT = ownMath.sin((10 * Math.PI) / 180);
 
 /** Which way round `w` lies from `v` about `u`: -1, 1, or 0 for along its line. */
 function sideOf(u: Point, v: Point, w: Point): number {
@@ -38,7 +39,7 @@ function sideOf(u: Point, v: Point, w: Point): number {
   const ay = v.y - u.y;
   const bx = w.x - u.x;
   const by = w.y - u.y;
-  const s = (ax * by - ay * bx) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1);
+  const s = (ax * by - ay * bx) / (ownMath.hypot(ax, ay) * ownMath.hypot(bx, by) || 1);
   return Math.abs(s) < STRAIGHT ? 0 : Math.sign(s);
 }
 
@@ -97,7 +98,7 @@ export function untangledKeeping(
         const ring = group.some((a) => mol.systemOf[a] >= 0);
         const dx = pos.get(group[0])!.x - start.get(group[0])!.x;
         const dy = pos.get(group[0])!.y - start.get(group[0])!.y;
-        if (ring ? Math.hypot(dx, dy) > MOST_SLID + 1e-9 : dx !== 0 || dy !== 0) return false;
+        if (ring ? ownMath.hypot(dx, dy) > MOST_SLID + 1e-9 : dx !== 0 || dy !== 0) return false;
         return group.every((a) => Math.abs(pos.get(a)!.x - start.get(a)!.x - dx) < 1e-9 && Math.abs(pos.get(a)!.y - start.get(a)!.y - dy) < 1e-9);
       });
     // (and no two of an atom's bonds next to each other left narrower than
@@ -151,7 +152,7 @@ export function anglesHeld(start: ReadonlyMap<number, Point>, a: number, ns: rea
 function besideEachOther(at: ReadonlyMap<number, Point>, a: number, ns: readonly number[]): [number, number][] {
   if (ns.length < 2) return [];
   const o = at.get(a)!;
-  const round = [...ns].sort((p, q) => Math.atan2(at.get(p)!.y - o.y, at.get(p)!.x - o.x) - Math.atan2(at.get(q)!.y - o.y, at.get(q)!.x - o.x));
+  const round = [...ns].sort((p, q) => ownMath.atan2(at.get(p)!.y - o.y, at.get(p)!.x - o.x) - ownMath.atan2(at.get(q)!.y - o.y, at.get(q)!.x - o.x));
   return ns.length === 2 ? [[round[0], round[1]]] : round.map((v, i) => [v, round[(i + 1) % round.length]]);
 }
 
@@ -160,7 +161,7 @@ function between(at: ReadonlyMap<number, Point>, a: number, v: number, w: number
   const o = at.get(a)!;
   const p = at.get(v)!;
   const q = at.get(w)!;
-  return Math.abs(Math.atan2((p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x), (p.x - o.x) * (q.x - o.x) + (p.y - o.y) * (q.y - o.y)));
+  return Math.abs(ownMath.atan2((p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x), (p.x - o.x) * (q.x - o.x) + (p.y - o.y) * (q.y - o.y)));
 }
 
 /** Whether an atom has a double bond. */
