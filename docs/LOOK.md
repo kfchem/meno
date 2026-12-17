@@ -157,8 +157,10 @@ source of its measures):
   (`ConversationLit2D`), till *Keep* or *Discard*; words it wrote, the
   selection's shade behind them; a reaction arrow it changed, the light of
   a selected one; an arrow between atoms or an electron arrow, the light
-  round its line it has under the pointer, without its handles - each
-  eased in and out.
+  round its line it has under the pointer, without its handles; a
+  molecule in 3D it put or changed, the selected one's broad outline
+  under it, the molecule itself at full strength - each eased in and out.
+  Only what it deleted is drawn faint (`ConversationGone2D`).
 
 Never a rectangle, a ring or a colour of its own round a structure.
 

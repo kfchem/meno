@@ -201,7 +201,7 @@ export default function Molecules3D({ style = STYLE_3D }: { style?: Style3D }) {
   const frames = useEditor((s) => s.frames3d);
   const hovered = useEditor((s) => s.hovered3d);
   const sel3d = useEditor((s) => s.sel3d);
-  // (made by a conversation, its changes waiting: faint and outlined till kept or discarded)
+  // (made or changed by a conversation, its changes waiting: lit under it, at full strength, till kept or discarded)
   const waiting = useConversationLit().molecules3d;
   const chosen = useEditor((s) => s.chosen3d);
   const hoveredMeasure = useEditor((s) => s.hoveredMeasure3d);

@@ -419,7 +419,8 @@ going on with it is shown the tools it has (`conversationToolsAsOneTable`).
   - a reply holding HTML, a picture or a link is shown as text, and nothing is fetched for it;
   - a turn that reaches its limit stops and says so;
   - a molecule in 3D (`conversation/view3d.test.ts`): four carbons a bond of 1.5 Å apart along x, y and z read a distance of 1.5 Å, an angle of 90° and a torsion angle of 90°, each measured as *Measure* adds it, in one step; set to 1.54 Å, 120° and 180° in place, read back so, and one undo after *Keep* puts the atoms back; set on a conformer set showing its third frame, a copy of that frame is made beside it, read back so, both lit; a turn of 90° about y reads `[0, 0.7071, 0, 0.7071]`, 90° about x then y `[0.5, 0.5, -0.5, 0.5]`, `"first": true` the turn *Reset orientation* gives; the second of three frames shown, its measurements read in it; *Discard*, and *Keep* then undo, turn it back and show the frame it showed; tried in the frame shown, a copy that would lie under the card is refused where the first frame's ring would have let nothing turn; a molecule outside the frame, a frame or an atom it has not, an atom named twice, a measurement there already, a value past its limits, a torsion angle about a ring bond or two atoms not bonded, a value with no measurement and the right to propose withheld are each refused in words, the page as it was;
-  - a structure in 3D and a figure read (`conversation/made3d.test.ts`, the plugins stood in for): ethanol in the frame made in 3D waits faint, *Keep* keeps it and one undo then takes it away, *Discard* leaves the page as it was; the card's line says *Making the 3D structure…* while it is made, and *Stop* puts nothing down; butan-2-ol drawn without a wedge is asked about first, then made as both; a structure outside the frame, a picture outside it and a PDF outside it are each refused in words, and no plugin is asked; a picture and a PDF's region in the frame each give a structure waiting as a change set; a conversation cannot reach a step's *Run*.
+  - a structure in 3D and a figure read (`conversation/made3d.test.ts`, the plugins stood in for): ethanol in the frame made in 3D waits lit, *Keep* keeps it and one undo then takes it away, *Discard* leaves the page as it was; the card's line says *Making the 3D structure…* while it is made, and *Stop* puts nothing down; butan-2-ol drawn without a wedge is asked about first, then made as both; a structure outside the frame, a picture outside it and a PDF outside it are each refused in words, and no plugin is asked; a picture and a PDF's region in the frame each give a structure waiting as a change set; a conversation cannot reach a step's *Run*.
+  - a molecule in 3D a change waits on, as it is drawn (`components/waiting3d.test.tsx`, chloroethanol drawn into a scene without WebGL, a frame a sixtieth of a second): its balls and sticks at full strength in each of 60 frames waiting and 60 once kept; lit under it as wide as a selected one and of its colour, `#dee8ff` (measured); the light eased in, 0.2119 of its width after the first frame and wider each frame, and out once kept, 0.7881 left after the first and not shown at the end (measured; a time constant of 0.07 s). Each rule broken alone - drawn half faint, not lit, lit or let go at a jump, lit narrower than the selection - fails it.
   - a PDF's compounds put as a set (`conversation/compounds.test.ts`, the figures' reading stood in for): of a made-up PDF's five numbers, 2 and 4 are put as two rows, butane and hexane, each with its source, in a set named "Compounds of made-up.pdf" - one step, its ten atoms lit, the card saying *Put down 2 structures and added a set, as one undo step.*; every number put gives the set, its place and its structures the person's *Compounds as a set* gives, the one whose structure was not read said (`unread`); *Discard*, and *Keep* then undo, leave the page as it was; a second call puts 3 below 1 in the same set - the card saying *Put down a structure and added a row to a set, as one undo step.* - and a third is refused as held already; with none of its numbers found before, `read` and `put` read the PDF's pages first and answer from them, the corner saying *Finished reading made-up.pdf*, hurried while the hands are busy; its second page held back, `read` answers after 30 seconds with the first page's 1, 2 and 3, saying the rest is still being read, 2 is put, and 4 is refused as not found yet while the PDF is still read (1 of 2 pages); a PDF outside the frame is never read; a frame whose room ends short of the person's place puts the set below the PDF, inside the frame; a PDF outside the frame, a name not a PDF's, a number named twice, numbers not held (the first held named in `read`'s order), a PDF read whole with no number found, none read, no room, the set of its compounds outside the frame and a conversation that may only read are each refused in words, the page as it was.
 
 ## Stage 1, as pull requests
@@ -1138,10 +1139,10 @@ own is started, and nothing goes out.
   - Its search is made whole before it is put down: none goes on on the
     page after, as the person's may, so that what waits for *Keep* is what
     is kept.
-  - Waiting, each molecule is drawn faint and outlined; *Keep* lets it be
-    drawn as any other, *Discard* takes it away, and one undo after *Keep*
-    does the same. Its answer names each molecule and how many conformers
-    it holds.
+  - Waiting, each molecule is drawn at full strength, lit under it as a
+    selected one is; *Keep* lets the light go, *Discard* takes it away,
+    and one undo after *Keep* does the same. Its answer names each
+    molecule and how many conformers it holds.
   - A search that fails says why, in the plugin's words, as the person's
     does: *No 3D structure could be made: ...*.
 - **A structure from a figure**, `{"what": "structure from a figure",
@@ -1171,9 +1172,9 @@ own is started, and nothing goes out.
 How it is used: the chemist asks, in a frame round butan-2-ol drawn
 without a wedge, for it in 3D. The card says *Making the 3D structure…*,
 then the conversation asks which of the two to make; told both, it makes
-them, and two molecules rise beside the drawing, faint and outlined, the
-card saying *Put down 2 3D structures, as one undo step*. *Keep*, and they
-are drawn as any other. Asked for the compound in the figure on a PDF's
+them, and two molecules rise beside the drawing, lit under them, the
+card saying *Put down 2 3D structures, as one undo step*. *Keep*, and the
+light goes. Asked for the compound in the figure on a PDF's
 fourth page, it reads the region `read` gave, and the structure is put
 beside the PDF, lit; *Discard* takes it away.
 
@@ -1267,12 +1268,12 @@ value set moves atoms as the person's typed one does.
   is set only about a bond between its middle two atoms that is in no
   ring. Its answer gives the measurement's value as `read` does: a
   distance in Å to three places, an angle to one.
-- **Waiting**: a molecule measured or edited is drawn faint and outlined,
-  as all a conversation changes is, and its card counts it - *Added a
-  measurement*, *changed a 3D structure's shape*, *put down a 3D
-  structure*. A turn and a frame shown are the view's: they are not drawn
-  faint, and the card says *Turned a 3D structure* and *Showed another
-  frame of a 3D structure*. *Discard*, or *Keep* then one undo, puts all
+- **Waiting**: a molecule measured or edited is drawn at full strength,
+  lit under it as a selected one is, as all a conversation changes is lit
+  (*Keep and Discard*), and its card counts it - *Added a measurement*,
+  *changed a 3D structure's shape*, *put down a 3D structure*. A turn and
+  a frame shown are the view's: they are not lit, and the card says
+  *Turned a 3D structure* and *Showed another frame of a 3D structure*. *Discard*, or *Keep* then one undo, puts all
   back: the atoms, the measurements, the turn, the frame shown.
 - **Refused in words**: a molecule outside the frame is *There is no such
   object*; a frame or an atom it has not, an atom named twice, a
@@ -1299,13 +1300,16 @@ on its card:
 - **Lit.** What a command changed or put - a bond and its atoms set anew, a
   structure put, moved, turned or rewritten, words, an arrow of any kind -
   is lit under the drawing in the selection's shade as it is made
-  (docs/LOOK.md, *Highlights*), eased in. A molecule in 3D put is drawn
-  faint and outlined as a selected one is, eased in
+  (docs/LOOK.md, *Highlights*), eased in. A molecule in 3D put or changed
+  is lit so too - under it, the selection's broad light, eased in - and
+  drawn at full strength, as the drawing is
   (`components/Molecule3DView` `waiting`).
 - **Deleted, drawn faint.** What it deleted - atoms, bonds and their
   labels, reaction arrows, "+" signs, words, arrows between atoms - stays
   drawn where it stood, faint, eased from as it stood to faint as it goes
-  (`components/ConversationGone2D`). Nothing of it is taken hold of.
+  (`components/ConversationGone2D`). Nothing of it is taken hold of. Only
+  what is deleted is drawn faint; a conversation deletes no molecule in
+  3D, which is the person's to delete, so none is.
 - **Counted in words.** The card's waiting line counts what the turn did by
   what each thing is, never by name, never by how it was made: *Removed 3
   atoms and an arrow between atoms*, *Moved a structure*, *Turned a
