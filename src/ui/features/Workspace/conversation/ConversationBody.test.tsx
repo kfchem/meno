@@ -1,0 +1,36 @@
+/**
+ * A call's line in the column (conversation/ConversationBody; docs/CONVERSATIONS.md, *Seven tools, one table of commands*): made, what
+ * it did and what came of it; refused, that it was not done and why, in the attention colour - never what it would have done. Vitest
+ * runs in Node, with no page to mount on: the column as the server's renderer writes it.
+ */
+import { describe, expect, it } from "vitest";
+import { renderToString } from "react-dom/server";
+import { createWorkspaceDocument } from "../document";
+import { EditorProvider } from "../store";
+import ConversationBody from "./ConversationBody";
+import type { Conversation, Said } from "./types";
+
+const said: Said[] = [
+  { by: "person", text: "Charge the phenyl, then put a plus", at: 1 },
+  { by: "model", text: "", calls: [{ tool: "change", args: { command: "set", id: "atom:1", charge: 1 } }, { tool: "put", args: { what: "plus" } }], at: 2 },
+  { by: "tool", tool: "change", ok: false, answer: 'Ph is a group: its H\'s and charge are written in its label. Write the label anew: {"command": "set", "id": "atom:1", "label": "..."}', at: 3 },
+  { by: "tool", tool: "put", ok: true, answer: { id: "plus:4" }, at: 4 },
+];
+
+const conversation: Conversation = { id: 1, x0: 0, y0: 0, x1: 100, y1: 50, rights: { read: true, propose: true }, said, sent: [] };
+
+const column = () =>
+  renderToString(
+    <EditorProvider tabId="body-tab" document={createWorkspaceDocument()}>
+      <ConversationBody conversation={conversation} />
+    </EditorProvider>,
+  );
+
+describe("a call's line in the column", () => {
+  it("says a refused call was not done, and why, in the attention colour - never what it would have done; a call made, what it did", () => {
+    const html = column();
+    expect(html).toMatch(/<span class="text-accel-accent">Not done: Ph is a group: its H&#x27;s and charge are written in its label<\/span>/);
+    expect(html).not.toContain("Gave an atom a charge of +1");
+    expect(html).toMatch(/<span class="">Put down a &quot;\+&quot; · Done<\/span>|<span>Put down a &quot;\+&quot; · Done<\/span>/);
+  });
+});

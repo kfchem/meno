@@ -18,7 +18,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
 import { setConnectionMaker } from "./connections";
 import { changesCounted } from "./changesSaid";
-import { refusalSaid } from "./said";
+import { callLine, refusalSaid } from "./said";
 import { scriptedModel } from "./scripted";
 import { callTool } from "./tools";
 import { scopeOf } from "./turn";
@@ -245,6 +245,8 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
       await p.cleanUpCalled(args);
       const a = p.answers()[0] as { ok: boolean; answer: string };
       expect([a.ok, refusalSaid(a.answer)], JSON.stringify(args)).toEqual([false, said]);
+      // (the line the card and the column say of it: not done, and why - never what it would have done)
+      expect(callLine({ tool: "change", args: { command: "clean_up", ...args } }, { by: "tool", tool: "change", ok: false, answer: a.answer, at: 1 }), JSON.stringify(args)).toBe(`Not done: ${said}`);
       expect(p.doc.getState().model, JSON.stringify(args)).toBe(before.model);
     }
     // (a record the screen's options take: Labels for a part's structure named whole, at its first choice for a part)

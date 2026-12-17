@@ -12,7 +12,7 @@
  * only `cardRect` gives world units, y up, as the frame has them.
  */
 import { COLORS } from "../../../theme/colors";
-import { answerLine, callSaid, exchangeRows } from "../conversation/said";
+import { callLine, exchangeRows } from "../conversation/said";
 import type { Said } from "../conversation/types";
 import { baselineIn, textWidth, wrapRuns, type Run } from "./texts";
 import { pagePx } from "./units";
@@ -149,7 +149,7 @@ export function cardBlocks(said: readonly Said[], state: CardState = {}): CardBl
   const blocks: CardBlock[] = [];
   for (const r of exchangeRows(said)) {
     if (r.kind === "call") {
-      blocks.push({ kind: "tool", text: r.answer ? `${callSaid(r.call)} · ${answerLine(r.answer)}` : callSaid(r.call), failed: !!r.answer && !r.answer.ok });
+      blocks.push({ kind: "tool", text: callLine(r.call, r.answer), failed: !!r.answer && !r.answer.ok });
       continue;
     }
     const s = r.said;

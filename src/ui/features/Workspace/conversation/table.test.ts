@@ -47,7 +47,7 @@ import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope } from "./scope";
 import { search } from "./search";
-import { refusalSaid } from "./said";
+import { callLine, callSaid, exchangeRows, refusalSaid } from "./said";
 import { TABLE, entryArguments, entryNameOf, pageMoved, toolsFor, changeTool, type Args } from "./table";
 import { runTurn, scopeOf, TOLD } from "./turn";
 import { lookAt } from "./look";
@@ -569,6 +569,25 @@ describe("the one table of commands, swept", () => {
     expect(refusalSaid(`"from" is a string - ${from.description}: {"what": "structure from a figure", "from": "picture:2"}`)).toBe('"from" is a string - A name as list and read give it');
   });
 
+  it("says put's one \"to\" as each command that takes it reads it: a step for a wire, an atom or H for an arrow between atoms, an atom, a bond or a gap for an electron arrow", () => {
+    const to = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "put")!.takes.properties!.to;
+    expect(to.description).toBe(
+      'A name as list and read give it. For "wire", a step: step:7; for "arrow between atoms", an atom or the H\'s written in its label: atom:11, atom:12/h; for "electron arrow", an atom, a bond, or the gap between two atoms where a bond forms: atom:7, bond:7, gap:3-9',
+    );
+    // (every command that takes it named in it, and each taking it as said - the electron arrow's gap no longer lost behind the wire's step)
+    const taking = TABLE.filter((e) => e.tool === "put" && e.takes.properties?.to);
+    expect(taking.map((e) => e.command)).toEqual(["wire", "arrow between atoms", "electron arrow"]);
+    for (const e of taking) {
+      expect(to.description, e.command).toContain(`"${e.command}"`);
+      expect(e.takes.properties!.to).toEqual(to);
+    }
+    // (each reading it names, read by its command: a gap for an electron arrow's end, an H written in a label for an arrow between atoms)
+    expect(to.description).toContain("gap:3-9");
+    expect(to.description).toContain("atom:12/h");
+    // (a refusal of it: the card says its first sentence, never a name)
+    expect(refusalSaid(`"to" is a string - ${to.description}: {"what": "electron arrow", "from": "atom:3", "to": "gap:3-9"}`)).toBe('"to" is a string - A name as list and read give it');
+  });
+
   it("says put's one \"of\" as each command that takes it reads it: a structure for words and a 3D structure, a PDF for its compounds - its names past the card's sentence", () => {
     const of = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "put")!.takes.properties!.of;
     expect(of.description).toBe('A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
@@ -616,6 +635,11 @@ describe("the one table of commands, swept", () => {
       await readTurn(p, k.entry, k.args(p));
       expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"]]);
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
+      // (its line, the card's and the column's: not done, and why - never what it would have done, which reads as done)
+      const [row] = exchangeRows(p.conversation().said).filter((r) => r.kind === "call");
+      if (row.kind !== "call") throw new Error(k.entry);
+      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"}`);
+      expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
   });
 
