@@ -137,6 +137,15 @@ describe("a SMILES Meno reads but its engine cannot lay out", () => {
     plugin.atHand = true;
     await structureFromSmiles(SULFINATE);
     expect(request.mock.calls).toEqual([["from_smiles", { smiles: SULFINATE }]]);
+    // (and so where the door lays out a drawing that states no configuration at it: the door taking the engine's drawing as it is here)
+    door.refuses = false;
+    request.mockClear();
+    await structureFromSmiles(SULFINATE);
+    expect(request.mock.calls).toEqual([["from_smiles", { smiles: SULFINATE }]]);
+    plugin.atHand = false;
+    await expect(structureFromSmiles(SULFINATE)).rejects.toThrow(NOT_LAID_OUT);
+    plugin.atHand = true;
+    door.refuses = true;
     // (a drawing kept that shows all the text gives is put down as Meno's engine drew it: the plugin not asked - a centre with a lone
     //  pair the engine draws, a sulfoxide's S, and a drawing given nothing beside its wedges)
     request.mockClear();

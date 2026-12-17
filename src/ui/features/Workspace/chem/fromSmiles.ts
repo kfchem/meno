@@ -9,7 +9,7 @@ import { arrangementsMarked } from "./arrangementsMarked";
 import { pairingDrawn } from "../../../../lib/chem/arrangement";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
-import { openDoubleBonds } from "../../../../lib/layout/drawn";
+import { openDoubleBonds, readStereo } from "../../../../lib/layout/drawn";
 import { readSmiles, SmilesError, type ReadOptions, type SmilesRead } from "../../../../lib/chem/smiles";
 import { drawingOf as drawingOfModel } from "./drawing";
 import { identityInputOf } from "./identityOf";
@@ -83,7 +83,7 @@ export async function smilesDrawing(text: string, style?: DrawingStyle, after: A
     return said(await asItCame(smiles, style, e));
   }
   const placed = await ownPlaced(smiles, own, style);
-  // (a drawing that leaves out what the text gives - a sulfinate's S, whose configuration the engine does not yet draw - is not laid
+  // (a drawing that leaves out what the text gives - a sulfinate's S, a ring sulfoxide's, whose configuration the engine does not yet draw - is not laid
   //  out: drawn as it came where the plugin is at hand, as Meno's engine failing is, else refused - never put down short of it unsaid)
   if (placed.lost) return said(await asItCame(smiles, style, new Error(`the drawing could not be laid out keeping its stereochemistry: ${JSON.stringify(placed.lost)}`)));
   return said(placed.model);
@@ -247,7 +247,8 @@ export async function ownSmilesPlaced(smiles: string, read: Model, style?: Drawi
 
 /**
  * `ownSmilesPlaced`'s drawing, with what of the text's given - a centre with a lone pair, an axis, an odd cumulene - the drawing it keeps
- * leaves unshown where the door refuses it (`notShownOf`): none where it was laid out, or where the drawing kept shows all the text gives.
+ * leaves unshown where the door refuses it (`notShownOf`), and any centre with a lone pair its drawing states no configuration at,
+ * laid out or kept (`lonePairsUnshown`): none where it shows all the text gives.
  */
 async function ownPlaced(smiles: string, read: Model, style?: DrawingStyle): Promise<{ model: Model; lost: NotShown | null }> {
   const text = readSmiles(smiles);
@@ -257,7 +258,8 @@ async function ownPlaced(smiles: string, read: Model, style?: DrawingStyle): Pro
   const idOf = (i: number) => read.atoms[i]?.id;
   const arranged = new Set(marks.flatMap((m) => (idOf(m.metal) != null ? [idOf(m.metal)!] : [])));
   const byIds = marks.flatMap((m) => (idOf(m.metal) != null && m.pairs.every(([p, q]) => idOf(p) != null && idOf(q) != null) ? [{ metal: idOf(m.metal)!, pairs: m.pairs.map(([p, q]) => [idOf(p)!, idOf(q)!] as [number, number]) }] : []));
-  const given = givenOf(runs, undefined, lonePairCentresOf(text, new Set()));
+  const centres = lonePairCentresOf(text, new Set());
+  const given = givenOf(runs, undefined, centres);
   // (each marked metal's donors set round it with the pairs its mark states, for the door to keep: the engine lays donors out its own way)
   const turned = pairsDrawn(read, byIds);
   let lost: NotShown | null = null;
@@ -269,7 +271,26 @@ async function ownPlaced(smiles: string, read: Model, style?: DrawingStyle): Pro
     lost = given ? shortOf(notShownOf(kept, given)) : null;
     return kept;
   });
-  return { model: marksKept(laid, byIds), lost };
+  const model = marksKept(laid, byIds);
+  // (and, laid out or kept, a centre with a lone pair the text gives that the drawing states no configuration at - the door laying a
+  //  drawing out as it read it where the text's given does not fit the drawing it read: alpha-amanitin's ring sulfoxide)
+  return { model, lost: lost ?? lonePairsUnshown(model, centres) };
+}
+
+/**
+ * Of the centres with a lone pair a SMILES gives (`centres`, by its atoms: `lonePairCentresOf`), how many its drawing `model` - its
+ * atoms in the text's order - states no configuration at, as Meno reads a drawing (lib/layout/drawn `readStereo`): none where it
+ * states each.
+ */
+function lonePairsUnshown(model: Model, centres: readonly ConfiguredCentre[]): NotShown | null {
+  if (!centres.length) return null;
+  const drawing = drawingOfModel(model);
+  const stated = readStereo(drawing.atoms, drawing.bonds).tetra;
+  const missing = centres.filter((c) => {
+    const at = drawing.index.get(model.atoms[c.atom]?.id);
+    return at == null || !stated.has(at);
+  }).length;
+  return missing ? { centres: [missing, centres.length], doubles: [0, 0], axes: [0, 0] } : null;
 }
 
 /** What a drawing leaves unshown (`notShownOf`), where it leaves anything: none where it shows all. */
