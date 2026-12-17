@@ -169,6 +169,7 @@ import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
 import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { cleanUpRowsAt } from "./chem/cleanUpRows";
 import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
@@ -1499,6 +1500,15 @@ function WorkspaceContent({
     if (!ids || ids.length !== 6) return null;
     return chairOffered(model, { kind: "atom", id: ids[0], at: ids[0] });
   }, [menu, model]);
+  // (what the menu's Clean-up cleans up, cleaned up once as the chemist sets it - CleanUpWithOptions: offered where an option can change
+  //  anything there, worked out as the menu opens and not on each frame it is open)
+  const cleanUpWithAtMenu = useMemo(() => {
+    if (!menu) return undefined;
+    const around = menu.selection === "here" ? atomsTaken(model, store.getState().sel) : structureAt(menu.kind, menu.id);
+    if (around == null) return undefined;
+    const rows = cleanUpRowsAt(model, around);
+    return rows.length ? { rows, run: (options: CleanUpOptions) => runCleanUp(around, options) } : undefined;
+  }, [menu, model, store, structureAt, runCleanUp]);
   const menuStack = menuAtom != null ? model.atoms.find((a) => a.id === menuAtom)?.stack : undefined;
   const menuRecords =
     menuStack && recordsOf(store.getState().fullModel, menuStack.id).length > 1
@@ -3096,6 +3106,7 @@ function WorkspaceContent({
                 : structureAt(menu.kind, menu.id),
             )
           }
+          cleanUpWith={cleanUpWithAtMenu}
           keyCleansPart={(() => {
             // (the key, with a selection, cleans each structure it holds only some of by its part)
             const { model, sel } = store.getState();
