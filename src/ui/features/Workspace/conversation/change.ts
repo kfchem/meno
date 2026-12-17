@@ -91,6 +91,8 @@ export type PageCalls = Pick<
   | "colourTogether"
   | "colourParts"
   | "rewriteStructure"
+  | "relayout"
+  | "justExpanded"
   | "riseMolecules3d"
   | "placeRead"
   | "removeStep"

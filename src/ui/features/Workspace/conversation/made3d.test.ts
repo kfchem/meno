@@ -325,7 +325,7 @@ describe("a step's Run", () => {
     await sent(p, { tool: "run", args: { id: `step:${p.step}` } }, { tool: "change", args: { command: "run", id: `step:${p.step}` } }, { tool: "put", args: { what: "run", id: `step:${p.step}` } });
     expect(p.tools().map((t) => [t.ok, String(t.answer).split(":")[0]])).toEqual([
       [false, "Running is the person's click"],
-      [false, '"command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
+      [false, '"command" is one of "set", "delete", "move", "turn", "rewrite", "clean_up", "number"'],
       [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
     ]);
     expect(p.doc.getState().steps!.find((s) => s.id === p.step)).toEqual(before);

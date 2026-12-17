@@ -10,8 +10,7 @@ import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import type { Layout2D } from "../../../../lib/layout/engine";
 import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type WorkspaceDocument, type WrittenAsLabel } from "../document";
-import type { EditorStore } from "../store";
-import type { Model } from "../store/types";
+import type { EditorState, Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
 import { layoutJob, nextFree, overlapsMade, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
@@ -847,7 +846,7 @@ export const PLACED: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, labe
  * chair, `DRAWN_FLAT` - every ring laid out flat as any structure.
  */
 export async function cleanUp(
-  store: EditorStore,
+  store: CleanUpPage,
   around: number | Iterable<number> | null = null,
   options: CleanUpOptions = CLEAN_UP_DEFAULTS,
   asked: CleanUpAsked = {},
@@ -916,6 +915,12 @@ export async function cleanUp(
   const named = [...left.map((l) => ({ part: l.from, formula: partFormula(l.part), why: l.why, ...(l.said ? { said: l.said } : {}) })), ...pairs];
   if (named.length) throw new CleanUpRefused(named, all.length);
 }
+
+/**
+ * What Clean-up reads of the page, and the one call it ends in: the editor's store - or the page a conversation plans on
+ * (conversation/cleanUp), the call kept to be made in its change set.
+ */
+export type CleanUpPage = { getState(): Pick<EditorState, "model" | "justExpanded" | "docStyle" | "relayout"> };
 
 /**
  * What Clean-up left as drawn, each structure by its formula and why: the
