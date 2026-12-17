@@ -73,7 +73,7 @@ Double-click empty space and open *Projections*, then choose *Chair*: a cyclohex
 
 - For the view from the other side, double-click on the chair you just put down, before doing anything else, and choose *Chair* again; again, and it comes back. Each is one step to undo. Opened anywhere else, *Chair* puts down another chair there.
 
-- Double-click an atom of the chair and drag out a bond: it goes to one of the atom's two places, axial or equatorial, whichever is nearer the pointer, and says which. It cannot be left between the two. Where a group makes a stereocentre, its R or S is shown.
+- Double-click an atom of the chair and drag out a bond: it goes to one of the atom's two places, axial or equatorial, whichever is nearer the pointer, and says which. It cannot be left between the two. Where a group makes a stereocentre, right-click it and choose *Show R/S* to see its R or S.
 - Press and hold the chair to choose it whole, and right-click it for *Flip chair* - the ring flips, each group stays on its own face, and the compound is the same - and *Draw flat*, which lays the structure out flat with wedges. *Clean up this structure* keeps the chair as it is drawn and tidies the groups on it.
 - Right-click a bond of the chair's ring for a second chair fused on it: *Fuse a chair, trans*, *Fuse a chair, cis on the upper face* or *Fuse a chair, cis on the lower face*. Once the ring carries a group the two cis fusions are different compounds, so both are offered. Undo takes the new ring away.
 - A chair states the configuration of every centre in it. To leave one open, make its bond wavy.

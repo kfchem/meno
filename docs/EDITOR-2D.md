@@ -1440,7 +1440,10 @@ on a page), and the **Newman projection** (`newman`).
   on (`straightenedGroup`, from the document's `updateBond`). A group pointing into a Haworth ring's picture - the inside places - has room
   for one label at the end of its short bond: the carbohydrate convention writes such a group as one label there (a CH2OH on C-5 pointing
   down, McNaught 1996, 2-Carb-5.5, Chart II), nothing else moved; drawn atom by atom, its further atoms are the chemist's to place.
-- **R and S** are shown at once on the ring's atoms (`stereoShown`): none while there is no centre, each as a group makes one.
+- **R and S** are shown where the chemist asks, as on any drawing (*R and S*, below: *Show R/S* on the right-click menu), never by the tool:
+  the chair, the Haworth ring, the Newman pair, a chair fused on and a ring drawn as a chair carry `stereoCentre`, not `stereoShown`. What
+  was asked for stays asked for where its atom stays - through *Flip chair*, *Fuse*, *Draw flat*, *Draw as chair* and Clean-up
+  (`rsWhenAsked.test.ts`).
 - **Right-click** (an atom or a bond of a structure holding a chair): *Flip chair* - every ring atom takes the flipped solid's place and depth and each group
   goes from axial to equatorial or back **on the same face**, what hangs from it carried with it and turned as its bond to the ring turns (a turn,
   never a mirror: a centre off the ring - the CH of a 1-cyclohexylethanol - reads from its wedges as it did, its configuration kept); the compound is the same, and Meno's own guard
@@ -1534,8 +1537,8 @@ on a page), and the **Newman projection** (`newman`).
   1,2-dimethylcyclohexane diequatorial and flipped diaxial are one compound, cis another; at every centre the R or S shown and the one the MOL
   says are the same, and none is left open, before and after two groups are exchanged or one is moved (`chairMiddleAtoms.test.ts`).
 - **What a chair states.** A projection always states a configuration (Brecher 2008, ST-3.2: every centre without a wavy bond): a group led out
-  "wherever it fits" has drawn one, meant or not, and the R and S shown are the check. To leave a centre open, make its bond wavy. An atom dragged by
-  hand keeps its depth: what is read may change, and only the labels say so.
+  "wherever it fits" has drawn one, meant or not, and its R and S, shown where asked for (*Show R/S*), are the check. To leave a centre open, make its bond wavy. An atom dragged by
+  hand keeps its depth: what is read may change, and only its R and S, where asked for, say so.
 - **The Haworth ring** (Quick Add, *Projections*: one icon - a ring of six, a pyranose's; the icon chosen again from Quick Add opened on the ring it put
   down, while that ring is as it was with nothing done since, makes it a ring of five, a furanose's, in its place as one step, and again back
   (opened anywhere else, another ring is put down there) - `putHaworth`, the icon's tip saying
@@ -2967,7 +2970,12 @@ All hover-based, as above.
     atom's and bond's own, `stereoShown`, on a drawing; a molecule in 3D's
     `stereo.shown` - as one undo step, in the workspace's file and in a
     copy; a drawing and the molecule in 3D made from it each keep their
-    own. A molecule in 3D made with the other stereoisomers its drawing
+    own. No drawing tool shows them by itself: a chair, a Haworth ring or a
+    Newman pair put down, a chair fused on, a flat ring drawn as a chair
+    show none until asked (*Projections*). A file saved while a tool still
+    set them keeps them as it was saved: such a flag cannot be told from
+    one the chemist asked for, so no converter takes it off. A molecule
+    in 3D made with the other stereoisomers its drawing
     leaves open shows its open centres until it is asked otherwise, to
     tell them apart (docs/WORKSPACE.md, *Told apart*). Settings no longer
     has a switch for them; one in an old settings file is not read.

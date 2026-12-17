@@ -52,7 +52,7 @@ Right-click a bond of a chair's ring for a second chair fused on it, with three 
 
 ## R and S {#r-and-s}
 
-A chair, a Haworth ring and a Newman projection state the configuration of every centre in them, whether you meant one or not. As each group makes a centre, its R or S is shown on the drawing, so you can check what the drawing says. A lowercase r or s marks a pseudo-asymmetric centre, such as each ring CH of 1,4-dimethylcyclohexane. To leave a centre open, make its bond wavy. *Hide R/S*, on the right-click menu, takes the labels away. More on R and S is on the page [Stereochemistry](stereochemistry).
+A chair, a Haworth ring and a Newman projection state the configuration of every centre in them, whether you meant one or not. To check what the drawing says, right-click a centre, or the drawing chosen whole, and choose *Show R/S*: each R or S is shown on the drawing, and stays through *Flip chair* and *Draw flat*. Until you ask, none is shown. A lowercase r or s marks a pseudo-asymmetric centre, such as each ring CH of 1,4-dimethylcyclohexane. To leave a centre open, make its bond wavy. *Hide R/S*, on the same menu, takes the labels away. More on R and S is on the page [Stereochemistry](stereochemistry).
 
 ## Flat and back {#flat}
 
