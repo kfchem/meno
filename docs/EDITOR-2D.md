@@ -2959,7 +2959,9 @@ All hover-based, as above.
     share beyond its ball.
   - **Meno's own** (docs/CIP.md): each worked out by Meno's reading of the
     CIP rules, off the drawing's thread, only for the atoms and bonds they
-    are asked for on - no plugin needed. One asked for that has none says
+    are asked for on - no plugin needed: *Show R/S* sets none up and says
+    nothing as they come (utils/stereoShown `runStereoItem`,
+    `stereoShownOwn.test.ts`). One asked for that has none says
     why while the pointer is on it - its groups alike, none drawn, a
     structure too large to work it out - and a Z or E that turns in the
     mirror image (seqCis, seqTrans) says so there too. A protonated

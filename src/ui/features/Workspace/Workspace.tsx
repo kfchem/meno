@@ -167,8 +167,7 @@ import { chemWorker, useChem } from "../../../lib/roles/worker";
 import { useCheckingFiles, useDownloads } from "../../../lib/pyEnv";
 import { chemistryStep } from "./quickAddSmiles";
 import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
-import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
-import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
+import { runStereoItem, stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
 import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
 import { cleanUpRowsAt } from "./chem/cleanUpRows";
@@ -1911,16 +1910,9 @@ function WorkspaceContent({
               : null;
     return target ? () => setColourCard({ target, x: m.x, y: m.y, within: m.within }) : undefined;
   };
-  // R and S, E and Z shown on what was asked (utils/stereoShown) - or hidden; shown on the drawing, what labels them set up
-  // now, if it has not been
-  const showStereo = (item: StereoItem) => {
-    store.getState().setStereoShown(item.of, item.show);
-    if (!item.show || (!item.of.atoms.length && !item.of.bonds.length)) return;
-    setChemError(null);
-    chemWorker("checks").catch((e: unknown) => {
-      setChemError(`${STEREO_LABELS.failed}: ${e instanceof Error ? e.message : String(e)}`);
-    });
-  };
+  // R and S, E and Z shown on what was asked (utils/stereoShown) - or hidden: Meno's own, so nothing is set up for them and
+  // nothing said as they come (`runStereoItem`)
+  const showStereo = (item: StereoItem) => runStereoItem(store.getState(), item);
 
   // (each in a line of its own, dismissed by itself: utils/alerts)
   const alerts = canvasAlerts({
