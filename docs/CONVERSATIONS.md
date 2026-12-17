@@ -188,7 +188,10 @@ takes (`converse`'s `takes`, docs/PLUGINS.md), so that what a model is told
 and what Meno checks cannot drift apart. `put` and `change` are each given
 as one form, every argument their commands take in it once, as the first
 command to take it describes it: an argument several commands read apart is
-described for each in the one description they share - `put`'s `"of"` a
+described for each in the one description they share - `put`'s `"from"`
+a set for `wire`, an atom or the H's written in its label for `arrow
+between atoms`, an atom or a bond for `electron arrow`, a picture or a
+region of a PDF's page for `structure from a figure`; `put`'s `"of"` a
 structure or any of its atoms for `words` and `3D structure`, a PDF for
 `compounds as a set`. Meno checks every argument against
 its form itself, whatever a plugin sent: an argument it does not take, one

@@ -555,6 +555,22 @@ describe("the one table of commands, swept", () => {
     expect(refusalSaid(`"of" is a string - ${of.description}: {"what": "compounds as a set", "of": "pdf:2", "numbers": ["1"]}`)).toBe('"of" is a string - A name as list and read give it');
   });
 
+  it("says put's one \"from\" as each command that takes it reads it: a set for a wire, an atom or H for an arrow between atoms, an atom or bond for an electron arrow, a picture or a PDF's region for a figure", () => {
+    const from = toolsFor({ rights: { read: true, propose: true } }, true).find((t) => t.name === "put")!.takes.properties!.from;
+    expect(from.description).toBe(
+      'A name as list and read give it. For "wire", a set: set:3; for "arrow between atoms", an atom or the H\'s written in its label: atom:3, atom:12/h; for "electron arrow", an atom or a bond: atom:3, bond:7; for "structure from a figure", a picture, picture:2, or a region of a PDF\'s page as read gives a compound\'s figure, pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>',
+    );
+    // (every command that takes it named in it, and each taking it as said - the figure's reading no longer lost behind the wire's)
+    const taking = TABLE.filter((e) => e.tool === "put" && e.takes.properties?.from);
+    expect(taking.map((e) => e.command)).toEqual(["wire", "arrow between atoms", "electron arrow", "structure from a figure"]);
+    for (const e of taking) {
+      expect(from.description, e.command).toContain(`"${e.command}"`);
+      expect(e.takes.properties!.from).toEqual(from);
+    }
+    // (a refusal of it: the card says its first sentence, never a name)
+    expect(refusalSaid(`"from" is a string - ${from.description}: {"what": "structure from a figure", "from": "picture:2"}`)).toBe('"from" is a string - A name as list and read give it');
+  });
+
   it("offers each command only with its right, and refuses it called without - the page untouched", async () => {
     expect(toolsFor({ rights: { read: false, propose: false } }, true)).toEqual([]);
     expect(toolsFor({ rights: { read: true, propose: false } }, true).map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask"]);
