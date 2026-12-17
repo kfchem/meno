@@ -5,9 +5,9 @@ import { bondGiven, CLEAN_UP_DEFAULTS, CLEAN_UP_ROWS, optionsForm, optionsRead, 
 // is told and the record the door takes, all read from it. Known answers, written out.
 
 describe("the options of one Clean-up", () => {
-  it("are Labels (Auto, Written by name, Drawn out, Kept as written), Way round (Standard, As it lies, This bond level, This bond upright) and Chairs (Auto, Flat), in that order; the first choice of each is the key's", () => {
+  it("are Labels (Auto, Written by name, Written by name, alkyls drawn, Drawn out, Kept as written), Way round (Standard, As it lies, This bond level, This bond upright) and Chairs (Auto, Flat), in that order; the first choice of each is the key's", () => {
     expect(CLEAN_UP_ROWS.map((r) => [r.field, r.name, r.choices.map((c) => `${c.value}=${c.name}`)])).toEqual([
-      ["labels", "Labels", ["auto=Auto", "byName=Written by name", "drawnOut=Drawn out", "kept=Kept as written"]],
+      ["labels", "Labels", ["auto=Auto", "byName=Written by name", "byNameAlkylsDrawn=Written by name, alkyls drawn", "drawnOut=Drawn out", "kept=Kept as written"]],
       ["wayRound", "Way round", ["standard=Standard", "asItLies=As it lies", "level=This bond level", "upright=This bond upright"]],
       ["chairs", "Chairs", ["auto=Auto", "flat=Flat"]],
     ]);
@@ -65,7 +65,7 @@ describe("the form a conversation is told the options in", () => {
 
   it("says each option's choices as the screen names them, word for word", () => {
     expect(optionsForm().properties.labels.description).toBe(
-      'Labels: groups such as OAc, OBz or PPh3. "auto" (Auto): each group a chemist would write by name written so, where that hides less, and a lone ion such as PF6- as its formula; a label already there that would not be written so drawn out; "byName" (Written by name): every group that has a name written by it, methyl and ethyl too, the largest first, as long as two atoms stay drawn beside it; "drawnOut" (Drawn out): no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is, a label already there too; "kept" (Kept as written): every label already there kept with its words, no other written, the rest laid out round them.',
+      'Labels: groups such as OAc, OBz or PPh3. "auto" (Auto): each group a chemist would write by name written so, where that hides less, and a lone ion such as PF6- as its formula; a label already there that would not be written so drawn out; "byName" (Written by name): every group that has a name written by it, methyl and ethyl too, the largest first, as long as two atoms stay drawn beside it; "byNameAlkylsDrawn" (Written by name, alkyls drawn): as Written by name, except that an alkyl on a carbon - methyl, ethyl, isopropyl, tert-butyl - stays drawn, and a group holding a ring, such as Ph, is written only where the structure has another ring (a protecting group such as OTs always): OMe, OAc, NHBoc, OTBS, CF3 written; toluene drawn; anisole\'s ring drawn, its OMe written; "drawnOut" (Drawn out): no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is, a label already there too; "kept" (Kept as written): every label already there kept with its words, no other written, the rest laid out round them.',
     );
     expect(optionsForm().properties.wayRound.description).toBe(
       'Way round: which way round the drawing lies, turned as a whole and never mirrored. "standard" (Standard): the way round Meno\'s rules draw it, however it lay; "asItLies" (As it lies): the standard drawing turned by steps of 30 degrees to lie nearest to how it lay - its largest ring system, else its longest chain, moved least; for a whole structure; {"bond": "bond:7", "lies": "level"} (This bond level): the standard drawing turned until the bond named lies level, by the smaller of the two turns that do it; with a part named, its structure turned as one and then the part cleaned up; {"bond": "bond:7", "lies": "upright"} (This bond upright): the same, the bond named upright.',
@@ -120,10 +120,15 @@ describe("what is asked, read", () => {
   });
 
   it("refuses a value an option has not, naming the option, its values and what was given", () => {
-    expect(optionsRead({ labels: "Written by name" })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "drawnOut", "kept", not "Written by name"' });
+    expect(optionsRead({ labels: "Written by name" })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not "Written by name"' });
     expect(optionsRead({ chairs: "Flat" })).toEqual({ ok: false, why: '"chairs" is one of "auto", "flat", not "Flat"' });
-    expect(optionsRead({ labels: 1 })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "drawnOut", "kept", not 1' });
-    expect(optionsRead({ labels: null })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "drawnOut", "kept", not null' });
+    expect(optionsRead({ labels: 1 })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not 1' });
+    expect(optionsRead({ labels: null })).toEqual({ ok: false, why: '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not null' });
+  });
+
+  it("reads Written by name, alkyls drawn as the screen names it to its own value, beside Written by name", () => {
+    expect(optionsRead({ labels: "byNameAlkylsDrawn" })).toEqual({ ok: true, options: { ...CLEAN_UP_DEFAULTS, labels: "byNameAlkylsDrawn" } });
+    expect(optionsRead({ labels: "byName" })).toEqual({ ok: true, options: { ...CLEAN_UP_DEFAULTS, labels: "byName" } });
   });
 
   it("refuses what is no object", () => {

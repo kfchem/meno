@@ -12,6 +12,7 @@ import { seenPlaces } from "../projections/chair";
 import { haworthDrawing } from "../projections/haworth";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { Bond, Model } from "../store/types";
+import { readMarks } from "../utils/readMarks";
 import { cleanUp, CleanUpRefused, CleanUpSuperseded, failureSaid, fragmentOf, fragmentsHolding, fragmentsOf, laidOut, partFormula, partOf, runsAsCame } from "./cleanUp";
 import { overlapsMade, sameStereo } from "./engineLayout";
 import { degrees, drawingOf, forFlatReaders } from "./drawing";
@@ -359,7 +360,7 @@ describe("cleanUp", () => {
     }
   });
 
-  it("lays out the rest beside one whose wedges cannot be kept - drawn crossed - and names it, with its charge where it has one", async () => {
+  it("lays out one whose wedges say no configuration - drawn crossed - with the rest, that centre left unwedged and ringed", async () => {
     // a centre with a wedge and a hash in line, its other two bonds across: what Clean-up cannot keep; and a butane
     const cross = [atom(1, 0, 0), atom(2, 1.8, 0), atom(3, -1.8, 0), atom(4, 0, 1.8), atom(5, 0, -1.8, "N")];
     const crossBonds: Bond[] = [
@@ -371,16 +372,11 @@ describe("cleanUp", () => {
     const butane = [0, 1, 2, 3].map((i) => atom(300 + i, 40 + i, i % 2 ? 0.6 : 0));
     const butaneBonds: Bond[] = [0, 1, 2].map((i) => ({ id: 400 + i, a: 300 + i, b: 301 + i, order: 1 }));
     const { store } = canvas({ atoms: [...cross, ...butane], bonds: [...crossBonds, ...butaneBonds] });
-    const refused = await cleanUp(store).then(
-      () => null,
-      (e: unknown) => e,
-    );
-    expect(refused).toBeInstanceOf(CleanUpRefused);
-    expect((refused as CleanUpRefused).message).toMatch(/^Clean-up left 1 of 2 structures as drawn - C4H11N: the wedges at C .*, so it was left as it is\.$/);
-    // (its words about that structure: its atoms, as they are on the page - a warning tied to them, utils/tiedSaying - and not the butane's)
-    expect([...(refused as CleanUpRefused).atoms].sort((a, b) => a - b)).toEqual(cross.map((a) => a.id));
+    await cleanUp(store);
+    // (laid out, both: the crossed centre with no wedge, ringed - its words why on the ring, chem/layoutMarked.test)
     const after = store.getState().model;
-    for (const a of cross) expect(after.atoms.find((x) => x.id === a.id)).toEqual(a);
+    expect(after.bonds.filter((b) => b.a === 1 || b.b === 1).every((b) => (b.stereo ?? "none") === "none")).toBe(true);
+    expect(readMarks(after).atoms.get(1)).toMatch(/^Its wedges were taken off: they did not say its configuration/);
     const [p, q] = [300, 301].map((id) => after.atoms.find((x) => x.id === id)!);
     expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeCloseTo(NOMINAL_BOND_LENGTH, 3);
     // (a formula's charge: NH4+)
@@ -793,26 +789,28 @@ describe("cleanUp", () => {
     expect((t * 180) / Math.PI).toBeGreaterThan(175);
   });
 
-  it("refuses, rather than lose it, a wedge at a metal of four or an N+ with an H, saying why: no configuration is read there", async () => {
+  it("lays out a wedge at a metal of four or an N+ with an H with none, saying why on its ring: no configuration is read there", async () => {
     const metal: Model = {
       atoms: [atom(1, 0, 0, "Pt"), atom(2, 0, 1, "Cl"), atom(3, -1, -0.5, "N"), atom(4, 1, -0.5, "Br"), atom(5, 0, -1)],
       bonds: [2, 3, 4, 5].map((b, k) => ({ id: 10 + k, a: 1, b, order: 1 as const, ...(b === 2 ? { stereo: "up" as const } : {}) })),
     };
     const m = canvas(metal);
-    await expect(cleanUp(m.store)).rejects.toThrow(/at Pt do not say its configuration in a way Clean-up can keep \(it is a metal, whose groups are not surely tetrahedral, so a wedge at it states none\)/);
-    expect(m.store.getState().model).toEqual(metal);
+    await cleanUp(m.store);
+    expect(readMarks(m.store.getState().model).atoms.get(1)).toMatch(/\(it is a metal, whose groups are not surely tetrahedral, so a wedge at it states none\)/);
+    expect(m.store.getState().model.bonds.find((b) => b.id === 10)!.stereo).toBe("none");
     const ammonium: Model = {
       atoms: [{ ...atom(1, 0, 0, "N"), charge: 1 }, atom(2, 0, 1), atom(3, -1, -0.5), atom(4, 1, -0.5)],
       bonds: [2, 3, 4].map((b, k) => ({ id: 10 + k, a: 1, b, order: 1 as const, ...(b === 2 ? { stereo: "up" as const } : {}) })),
     };
     const n = canvas(ammonium);
-    await expect(cleanUp(n.store)).rejects.toThrow(/at N do not say its configuration in a way Clean-up can keep \(it is an N\+ with an H, which loses its configuration through the free amine \(Meno's rule\), so a wedge at it states none\)/);
+    await cleanUp(n.store);
+    expect(readMarks(n.store.getState().model).atoms.get(1)).toMatch(/\(it is an N\+ with an H, which loses its configuration through the free amine \(Meno's rule\), so a wedge at it states none\)/);
   });
 
-  it("refuses, rather than lose it, a configuration it cannot carry", async () => {
+  it("lays out, with no wedge, a centre whose wedge states no configuration it can carry, saying why on its ring", async () => {
     // an amine's N, wedged: its lone pair keeps no configuration
     // (lib/chem/lonePairCentres), so the wedge states none that Clean-up
-    // can lay out and keep
+    // can lay out and keep - it is taken off, and the N ringed
     const amine: Model = {
       atoms: [atom(1, 0, 0, "N"), atom(2, 0, 1), atom(3, -1, -0.5), atom(4, 1, -0.5)],
       bonds: [
@@ -822,16 +820,17 @@ describe("cleanUp", () => {
       ],
     };
     const { store } = canvas(amine);
-    await expect(cleanUp(store)).rejects.toThrow(/nothing was moved/);
-    await expect(cleanUp(store)).rejects.toThrow(/at N do not say its configuration in a way Clean-up can keep \(it has three bonds and keeps no configuration of its own, so a wedge at it states none\)/);
-    expect(store.getState().model).toEqual(amine);
+    await cleanUp(store);
+    expect(readMarks(store.getState().model).atoms.get(1)).toMatch(/\(it has three bonds and keeps no configuration of its own, so a wedge at it states none\)/);
+    expect(store.getState().model.bonds.find((b) => b.id === 6)!.stereo).toBe("none");
     // (a phosphorane's P, wedged: five groups, said so - not three bonds)
     const phosphorane: Model = {
       atoms: [atom(1, 0, 0, "P"), atom(2, 0, 1, "F"), atom(3, -1, -0.5, "F"), atom(4, 1, -0.5, "F"), atom(5, 1, 0.5, "F"), atom(6, 0, -1, "F")],
       bonds: [2, 3, 4, 5, 6].map((b, k) => ({ id: 10 + k, a: 1, b, order: 1 as const, ...(b === 2 ? { stereo: "up" as const } : {}) })),
     };
     const p = canvas(phosphorane);
-    await expect(cleanUp(p.store)).rejects.toThrow(/at P do not say its configuration in a way Clean-up can keep \(it has 5 groups round it, more than the four of a tetrahedral centre\)/);
+    await cleanUp(p.store);
+    expect(readMarks(p.store.getState().model).atoms.get(1)).toMatch(/\(it has 5 groups round it, more than the four of a tetrahedral centre\)/);
   });
 
   it("lays out a centre with a lone pair for its fourth group, keeping its configuration on one wedge", async () => {

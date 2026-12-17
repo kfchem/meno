@@ -7,6 +7,8 @@
 import type { Bond, Model } from "../store/types";
 import { atomAs } from "./atomAs";
 import { ARRANGED, arrangementAs } from "./arrangement";
+import { ON_ANOTHER, UNWEDGED } from "./layoutMarks";
+import { lyingOnAnother } from "./onEachOther";
 
 /** A bond's order, wedge, narrow end and look: what its mark stays while. */
 export function bondAs(b: Pick<Bond, "a" | "b" | "order" | "stereo" | "narrow" | "display">): string {
@@ -20,10 +22,16 @@ export function readMarks(model: Pick<Model, "atoms" | "bonds">): { atoms: Map<n
   const atoms = new Map<number, string>();
   const bonds = new Map<number, string>();
   // (an arrangement's mark - a square-planar centre's, "which donors are next to each other is not given" - while its neighbours lie as they did)
+  // (an atom put down on another's - utils/layoutMarks - while it still lies on one: worked out once, only where there is such a mark)
+  let lying: Set<number> | null = null;
   for (const a of model.atoms) {
     if (!a.unsure) continue;
-    const now = a.unsure.as.startsWith(ARRANGED) ? arrangementAs(a, model.atoms, model.bonds) : atomAs(a, model.bonds);
-    if (a.unsure.as === now) atoms.set(a.id, a.unsure.said.join(" "));
+    const on = a.unsure.as.startsWith(ON_ANOTHER);
+    const layout = on ? ON_ANOTHER : a.unsure.as.startsWith(UNWEDGED) ? UNWEDGED : "";
+    const now = a.unsure.as.startsWith(ARRANGED) ? arrangementAs(a, model.atoms, model.bonds) : layout + atomAs(a, model.bonds);
+    if (a.unsure.as !== now) continue;
+    if (on && !(lying ??= lyingOnAnother(model)).has(a.id)) continue;
+    atoms.set(a.id, a.unsure.said.join(" "));
   }
   for (const b of model.bonds) if (b.unsure && b.unsure.as === bondAs(b)) bonds.set(b.id, b.unsure.said.join(" "));
   return { atoms, bonds };

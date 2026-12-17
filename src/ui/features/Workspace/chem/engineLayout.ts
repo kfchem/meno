@@ -33,6 +33,7 @@ import { allylCurve } from "../../../../lib/chem/allylArc";
 import { allylChain } from "./eta";
 import type { Tetrahedral } from "../../../../lib/layout/stereo";
 import { relayout, emptyWorkspaceDocument, type Relayout } from "../document";
+import { lying, onEachOther } from "../utils/onEachOther";
 import type { Bond, Model } from "../store/types";
 import { degrees, drawingOf, linesStating, readAs } from "./drawing";
 import { ofTheStructure } from "../../../../lib/chem/perception/graph";
@@ -93,6 +94,11 @@ export type LayoutJob = {
    * C=C - is laid out as the layout lays it, as a drawing of it shows it: no configuration gained (`stereoDiffers`).
    */
   unplaced?: true;
+  /**
+   * The centres, by id, whose wedges say no configuration (`unreadWedges`), laid out with none, each with why (`layoutJob`'s `unwedged`:
+   * Clean-up of a drawing the chemist made) - each marked so (`relayoutFrom`, document `relayout`).
+   */
+  unwedged?: ReadonlyMap<number, string>;
 };
 
 /**
@@ -256,9 +262,11 @@ function plainHydrogensOf(part: Model, bonds: readonly { a: number; b: number; o
  * What the engine is given for `part`, read from its drawing (see above); at a centre whose configuration is given beside it (`given`, by
  * atom) a wedge is no reading of it. `unplaced`: a structure nobody has drawn yet - a SMILES as Meno's reader reads it, its atoms not laid
  * out (chem/fromSmiles `ownLaidOut`) - whose configuration is all given beside it: nothing is read from where its atoms lie but the form
- * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them.
+ * of a metal its text marks the arrangement of, its donors set round it as the mark pairs them. A centre whose wedges say no
+ * configuration refuses the layout - but `unwedged` (Clean-up of a drawing the chemist made, docs/LAYOUT-2D.md, *When the layout cannot
+ * draw it right*): it is laid out with no wedge, as any atom that states nothing, and said so (`LayoutJob.unwedged`).
  */
-export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false): LayoutJob {
+export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), unplaced = false, unwedged = false): LayoutJob {
   const drawing = drawingOf(part);
   // (a structure not drawn yet - `unplaced`: its atoms where nothing has put them - states nothing by where they lie: what it states is
   //  given beside it, and it has no ring in perspective, no end drawn straight on, no wedge to read)
@@ -310,7 +318,10 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const octahedral = new Set(octahedra.map((o) => o.at));
   // (and at a centre whose configuration is given beside the drawing - by atom, `given` - the wedge is no reading of it: what is given is)
   const unread = unreadWedges(drawing, stereo).filter((i) => !octahedral.has(i) && !given.has(i));
-  if (unread.length) {
+  // (in a drawing the chemist made, cleaned up: laid out with none of those wedges - they said nothing - each such centre said so, why
+  //  with it; the drawing it was is one undo away)
+  const lost = unwedged && unread.length ? { unwedged: new Map(unread.map((i) => [part.atoms[i].id, unreadWhy(drawing.atoms, drawing.bonds, i)])) } : {};
+  if (unread.length && !unwedged) {
     throw new Error(
       `the wedges at ${part.atoms[unread[0]].el} do not say its configuration in a way Clean-up can keep ` +
         `(${unreadWhy(drawing.atoms, drawing.bonds, unread[0])}), so nothing was moved`,
@@ -418,7 +429,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
   const hBonds = new Set(drawing.bonds.flatMap((b) => (!ofTheStructure(b) && at.has(b.a) && at.has(b.b) ? [pairKey(at.get(b.a)!, at.get(b.b)!)] : [])));
   const hydrogen = hBonds.size ? { hydrogenBonds: hBonds } : {};
   const placed = unplaced ? { unplaced: true as const } : {};
-  if (!bound.length) return { input, ids, folded, ...withOcts, ...recognised, ...hydrogen, ...placed };
+  if (!bound.length) return { input, ids, folded, ...withOcts, ...recognised, ...hydrogen, ...placed, ...lost };
   const dropped = new Set(bound.flatMap((r) => r.bonds));
   const atoms = [...input.atoms];
   const bonds = input.bonds.filter((_, i) => !dropped.has(i));
@@ -427,7 +438,7 @@ export function layoutJob(part: Model, given: ReadonlySet<number> = new Set(), u
     bonds.push({ a: atoms.length - 1, b: r.metal, order: 1 });
   }
   const systems = bound.map((r) => ({ metal: ids[r.metal], atoms: r.ring.map((a) => ids[a]) }));
-  return { input: { ...input, atoms, bonds }, ids, folded, bound: systems, ...withOcts, ...recognised, ...hydrogen, ...placed };
+  return { input: { ...input, atoms, bonds }, ids, folded, bound: systems, ...withOcts, ...recognised, ...hydrogen, ...placed, ...lost };
 }
 
 const pairKey = (p: number, q: number) => (p < q ? `${p},${q}` : `${q},${p}`);
@@ -568,6 +579,7 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
     ...(laid.solid[i] && input.atoms[i].tetra ? { stereoCentre: true } : {}),
     ...(open(i) ? { arrangementOpen: true } : {}),
     ...(unplaced.has(id) ? { configurationOpen: unplaced.get(id)! } : {}),
+    ...(job.unwedged?.has(id) ? { unwedged: job.unwedged.get(id)! } : {}),
   }));
   // a ring system the drawing shows in perspective, that the engine lays flat - a chair, a Haworth ring - kept where it is, depth and
   // all, and what is flat on it laid out onto it (chem/projectionKept; the maintainer, 2026-11-13)
@@ -721,9 +733,13 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
   if (style && posed.length) allylLinesSeen(part, change, style, posed);
   // (and never a layout with two atoms on each other, or an atom on a bond,
   // where the drawing had none: a picture that misstates the structure - a
-  // bond hidden under another, its wedge with it - is worse than the old one)
+  // bond hidden under another, its wedge with it - is worse than the old one.
+  // Where it keeps the stereochemistry, it is refused carrying the layout,
+  // each atom that lies on another marked: the least-faulty drawing there is,
+  // which a structure placed takes - docs/LAYOUT-2D.md, *When the layout
+  // cannot draw it right*)
   if (overlapsMade(part, change).length) {
-    throw new Error(OVERLAPS_REFUSED);
+    throw stereoDiffers(part, change, job) ? new Error(OVERLAPS_REFUSED) : new OverlapsRefused(overlapsMarked(part, change));
   }
   const differs = stereoDiffers(part, change, job);
   if (differs === "gained") {
@@ -736,24 +752,24 @@ export function relayoutFrom(model: Model, part: Model, job: LayoutJob, given: L
 }
 
 /**
- * How near, as a share of a drawing's bond, two atoms are taken to be on
- * each other, or an atom on a bond. Atoms not bonded sit half a bond and
- * more apart in any drawing the engine makes - a ring's across, a crowded
- * branch's - so a tenth of a bond is no drawing's spacing, only atoms laid
- * on each other (as the engine's first placement of a bridged ring system
- * with a large ring could leave them, 2026-10-27).
- */
-export const ON_EACH_OTHER = 0.1;
-
-/**
  * What `change` puts on each other in `part` that the drawing did not:
- * each two atoms closer than ON_EACH_OTHER of a bond ("a|b"), and each atom
+ * each two atoms closer than utils/onEachOther's ON_EACH_OTHER of a bond ("a|b"), and each atom
  * that close to a bond it is not an end of, along its middle ("a@b-c") - by
  * ids, an H the change adds by its place among `added`, negative. Stars of
  * haptic bonds, and haptic bonds, are left out: they lie over their pi
  * systems by design.
  */
 export function overlapsMade(part: Model, change: Relayout): string[] {
+  const { was, bondsWere, now, bondsNow } = drawnBothWays(part, change);
+  const before = new Set(onEachOther(was, bondsWere));
+  return onEachOther(now, bondsNow).filter((k) => !before.has(k));
+}
+
+/**
+ * `part`'s atoms and plain bonds, by id, as drawn (`was`, `bondsWere`) and as `change` lays them out (`now`, `bondsNow`: an H it adds
+ * by its place among `added`, negative) - stars of haptic bonds, and haptic bonds, left out: they lie over their pi systems by design.
+ */
+function drawnBothWays(part: Model, change: Relayout) {
   const gone = new Set(change.removed ?? []);
   const unbonded = new Set((change.eta ?? []).flatMap((e) => e.bonds));
   const star = new Set(part.atoms.filter((a) => a.el === "*").map((a) => a.id));
@@ -767,56 +783,33 @@ export function overlapsMade(part: Model, change: Relayout): string[] {
     ...plain.filter((b) => !gone.has(b.a) && !gone.has(b.b) && !unbonded.has(b.id)).map((b) => [b.a, b.b] as const),
     ...(change.added ?? []).map((h, i) => [h.on, -1 - i] as const),
   ];
-  const before = new Set(onEachOther(was, bondsWere));
-  return onEachOther(now, bondsNow).filter((k) => !before.has(k));
+  return { was, bondsWere, now, bondsNow };
 }
 
-/** Atoms on each other, and atoms on bonds, in a drawing (overlapsMade): within ON_EACH_OTHER of its own middle bond. */
-function onEachOther(at: Map<number, { x: number; y: number }>, bonds: readonly (readonly [number, number])[]): string[] {
-  const lengths = bonds
-    .map(([a, b]) => (at.has(a) && at.has(b) ? ownMath.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y) : 0))
-    .filter((l) => l > 0)
-    .sort((p, q) => p - q);
-  const bond = lengths[lengths.length >> 1] || NOMINAL_BOND_LENGTH;
-  const near = ON_EACH_OTHER * bond;
-  // (atoms by cells a bond wide: each looked for only near where it is)
-  const cell = (v: number) => Math.floor(v / bond);
-  const grid = new Map<string, number[]>();
-  for (const [id, p] of at) {
-    const key = `${cell(p.x)},${cell(p.y)}`;
-    const here = grid.get(key);
-    if (here) here.push(id);
-    else grid.set(key, [id]);
-  }
-  const within = (x0: number, y0: number, x1: number, y1: number) => {
-    const found: number[] = [];
-    for (let cx = cell(x0); cx <= cell(x1); cx++) for (let cy = cell(y0); cy <= cell(y1); cy++) found.push(...(grid.get(`${cx},${cy}`) ?? []));
-    return found;
+/**
+ * `change` with each atom that lies on another atom or on a bond in the layout it makes marked (`onAnother`) - an H it adds too: every
+ * one, not only those `overlapsMade` finds new, so that a structure not drawn yet (its atoms all at one point) has each marked.
+ */
+function overlapsMarked(part: Model, change: Relayout): Relayout {
+  const { now, bondsNow } = drawnBothWays(part, change);
+  const on = new Set(onEachOther(now, bondsNow).flatMap(lying));
+  return {
+    ...change,
+    atoms: change.atoms.map((a) => (on.has(a.id) ? { ...a, onAnother: true as const } : a)),
+    added: (change.added ?? []).map((h, i) => (on.has(-1 - i) ? { ...h, onAnother: true as const } : h)),
   };
-  const out: string[] = [];
-  for (const [id, p] of at)
-    for (const other of within(p.x - near, p.y - near, p.x + near, p.y + near)) {
-      if (other <= id) continue;
-      const q = at.get(other)!;
-      if (ownMath.hypot(p.x - q.x, p.y - q.y) < near) out.push(`${id}|${other}`);
-    }
-  for (const [a, b] of bonds) {
-    const p = at.get(a);
-    const q = at.get(b);
-    if (!p || !q) continue;
-    const dx = q.x - p.x;
-    const dy = q.y - p.y;
-    const len = ownMath.hypot(dx, dy);
-    if (!(len > 0)) continue;
-    for (const id of within(Math.min(p.x, q.x) - near, Math.min(p.y, q.y) - near, Math.max(p.x, q.x) + near, Math.max(p.y, q.y) + near)) {
-      if (id === a || id === b) continue;
-      const r = at.get(id)!;
-      const along = ((r.x - p.x) * dx + (r.y - p.y) * dy) / len;
-      if (along < near || len - along < near) continue;
-      if (Math.abs((r.x - p.x) * dy - (r.y - p.y) * dx) / len < near) out.push(`${id}@${Math.min(a, b)}-${Math.max(a, b)}`);
-    }
+}
+
+/**
+ * A layout refused for putting an atom on another or on a bond where the drawing had none, its stereochemistry kept: the layout it would
+ * have been, each atom lying on another marked (`change`) - what a structure placed is put down as, where it can be laid out no better
+ * (chem/cleanUp `drawnAfresh`; docs/LAYOUT-2D.md, *When the layout cannot draw it right*). Its message is any such refusal's.
+ */
+export class OverlapsRefused extends Error {
+  constructor(readonly change: Relayout) {
+    super(OVERLAPS_REFUSED);
+    this.name = "OverlapsRefused";
   }
-  return out;
 }
 
 /**

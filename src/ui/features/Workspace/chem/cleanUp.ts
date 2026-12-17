@@ -14,7 +14,8 @@ import type { Layout2D } from "../../../../lib/layout/engine";
 import { emptyWorkspaceDocument, endpointsHeld, expandAbbreviation, relayout, writtenAsLabels, type LabelDrawnOut, type WorkspaceDocument, type WrittenAsLabel } from "../document";
 import type { EditorState, Model } from "../store/types";
 import { drawingOf, readAs, undrawnHydrogens } from "./drawing";
-import { layoutJob, nextFree, overlapsMade, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { layoutJob, nextFree, overlapsMade, OverlapsRefused, relayoutFrom, segmentsCross, statedOf, stereoOf, withSugarsAsAsked, type LayoutJob } from "./engineLayout";
+import { givenKept } from "./givenKept";
 import { openDoubleBonds, openRuns, readStereo } from "../../../../lib/layout/drawn";
 import { compared } from "../../../../lib/chem/perception/stereo/compare";
 import { aheadPossible, layOut, layOutAhead, layOutAround } from "./layOut";
@@ -396,6 +397,11 @@ export type From = {
   ids?: { next: number };
   /** Not drawn yet: Meno's own reading of a SMILES, its atoms where nothing has put them, all it states given (engineLayout `layoutJob`'s `unplaced`). */
   unplaced?: boolean;
+  /**
+   * A drawing the chemist made, cleaned up (`cleanUp`): a centre whose wedges say no configuration is laid out with none, and marked so
+   * (engineLayout `layoutJob`'s `unwedged`), rather than the whole left as drawn.
+   */
+  unwedged?: boolean;
 };
 
 /**
@@ -445,7 +451,7 @@ export class LayoutRefused extends Error {
 type Trial = { labels: WrittenAsLabel[]; part: Model; job: LayoutJob; laid: Layout2D; hidden: number };
 
 /** What a structure's source gives to read beside its drawing (`From`), its open double bonds already marked on it: the ends to keep straight on, by id. */
-type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced"> & { straight: ReadonlySet<number> };
+type Read = Pick<From, "given" | "asNew" | "arranged" | "unplaced" | "unwedged"> & { straight: ReadonlySet<number> };
 
 /**
  * The one door every whole structure is laid out through (docs/LAYOUT-2D.md, *One door*): the Clean-up key, *Clean up this structure*,
@@ -489,7 +495,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   // (a label written again as it was - its group, in its words, where it stood - is that label as it was, nothing of it changed; but
   //  where every group is to be drawn out)
   const asWas = options.labels === "drawnOut" ? [] : page.out;
-  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, straight };
+  const read: Read = { given: from.given, asNew: from.asNew, arranged: from.arranged, unplaced: from.unplaced, unwedged: from.unwedged, straight };
   const index = new Map(m.atoms.map((a, i) => [a.id, i]));
   const graph = contractGraph(
     m.atoms.map((a) => ({ el: readAs(a), charge: a.charge })),
@@ -530,7 +536,8 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
     trial = trials.next(t.hidden);
   }
   await breath();
-  const change = takenOn(best!, style, flat);
+  const placed = from.kind === "new";
+  const change = takenOn(best!, style, flat, placed);
   const taken = (out: readonly LabelOut[]): LabelDrawnOut[] => out.map((l) => ({ at: l.atom.id, from: l.from }));
   if (options.labels !== "drawnOut" || best!.part === m) {
     const same = writtenBack(best!.labels, asWas);
@@ -548,7 +555,7 @@ export async function drawnAfresh(part: Model, from: From, options: CleanUpOptio
   if (out && !overlapsMade(m, out).length && !drawnAcross(m, out, best!.labels)) return turned({ labels: [], drawnOut: taken(page.out), part: m, change: out });
   const whole = bare ?? (await trialLaid(m, [], read, flat));
   await breath();
-  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat) });
+  return turned({ labels: [], drawnOut: taken(page.out), part: m, change: takenOn(whole, style, flat, placed) });
 }
 
 /**
@@ -691,10 +698,13 @@ function sameTrial(p: readonly Contraction[], q: readonly Contraction[]): boolea
 }
 
 /** A trial's layout as edits to the structure it laid out; where they cannot be made, a `LayoutRefused` saying why. */
-function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean): Relayout {
+function takenOn(t: Trial, style: DrawingStyle | undefined, flat: boolean, placed: boolean): Relayout {
   try {
     return relayoutFrom(t.part, t.part, t.job, t.laid, style, flat);
   } catch (e) {
+    // (a structure placed, laid out with an atom on another and its stereochemistry kept: put down so, each such atom marked - the
+    //  least-faulty drawing there is, rather than one nobody made, as it came. A drawing on the page is left as it is, as before)
+    if (placed && e instanceof OverlapsRefused) return e.change;
     throw new LayoutRefused(e instanceof Error ? e.message : String(e), t.part);
   }
 }
@@ -712,7 +722,7 @@ function jobOf(written: Model, m: Model, read: Read, flat: boolean): LayoutJob {
   //  for a reason of its own: only the chemist's Draw as chair puts such a chair there)
   const aside = lost.size ? new Set([...lost, ...own]) : lost;
   const given = read.given && givenOnto(read.given, m, written);
-  const job0 = layoutJob(written, givenAtoms(given), read.unplaced);
+  const job0 = layoutJob(written, givenAtoms(given), read.unplaced, read.unwedged);
   // (a drawing nobody made keeps no metal's form - but one whose arrangement its input gave keeps the form it carries, the X of a square-planar centre so arranged)
   const arranged = read.arranged ?? new Set<number>();
   const plain = read.asNew
@@ -986,6 +996,12 @@ export const DRAWN_FLAT: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, 
 /** What every placement asks of the one door (`laidOut`, a ring by its size): *Labels* *Drawn out*, the rest as the key draws. */
 export const PLACED: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, labels: "drawnOut" });
 
+/** What `part` is to be laid out from where it is a drawing kept as it came, as it came (chem/givenKept): what it was given, as nobody's drawing. */
+function keptAsGiven(part: Model): Pick<From, "given" | "asNew"> {
+  const given = givenKept(part);
+  return given ? { given, asNew: true } : {};
+}
+
 /**
  * Cleans up the fragment an atom is in - or the fragments a selection's
  * atoms are in, or every structure on the canvas -
@@ -994,7 +1010,9 @@ export const PLACED: CleanUpOptions = Object.freeze({ ...CLEAN_UP_DEFAULTS, labe
  * written so, and applied as one undo step. What *Expand abbreviation* has
  * just drawn out is left drawn out. Refuses, rather than changing anything,
  * if the structure changed meanwhile, or if the new layout would not say
- * the stereochemistry the old one said. Of a structure only partly
+ * the stereochemistry the old one said. A centre whose wedges say no
+ * configuration is laid out with none and marked, the rest as ever; a
+ * drawing kept as it came is laid out from what it was given (chem/givenKept). Of a structure only partly
  * selected (`asked.part`), only that part is drawn afresh, between the
  * rest's atoms, and nothing else of it (`partCleaned`). A projection - a ring drawn in
  * perspective, a chair the Projections tool put down - is kept where it is
@@ -1043,10 +1061,12 @@ export async function cleanUp(
   if (bondNamed && !parts.some(ofBond)) throw new Error(BOND_NOT_CLEANED);
   // (the ids of what is drawn out of labels, from the page's first free one: each structure's its own)
   const ids = { next: store.getState().nextId };
-  // (each on its own: one whose wedges cannot be kept, refused before it is laid out, named with the rest below)
+  // (each on its own: one that cannot be laid out, refused, named with the rest below)
   const [settled, partSettled] = await Promise.all([
     // (through the one door, the groups a chemist would write by name written so: `drawnAfresh`)
-    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids }, options, style))),
+    //  (a centre whose wedges say nothing laid out with none, marked; a drawing kept as it came laid out from what it was given, as it was
+    //  placed: chem/givenKept)
+    Promise.allSettled(wholes.map((part) => drawnAfresh(part, { kind: "drawn", expanded, ids, unwedged: true, ...keptAsGiven(part) }, options, style))),
     // (a part, with a bond of its structure named to lie level or upright: the structure turned so as one, and the part cleaned - `partTurned`)
     Promise.allSettled(partly.map(([part, atoms]) => (ofBond(part) ? partTurned(model, part, atoms, ofBond(part)!, style) : partCleaned(model, part, atoms, style)))),
   ]);

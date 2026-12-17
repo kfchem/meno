@@ -23,6 +23,8 @@
 //   G9  P, then Clean up with options, Labels Written by name, and again: nothing moves the second time; two atoms or more stay drawn.
 //   G10 the key's drawing of P, then Labels Kept as written: every label it has stays, by id, in its words, and no other is written.
 //   G11 the key's drawing of P, then Labels Drawn out - its labels on the page drawn out and judged: the same as P, as many atoms.
+//   G12 P, then Labels Written by name, alkyls drawn, and again - asked both ways, as G7 to G11 below: nothing moves the second time;
+//       two atoms or more stay drawn; no alkyl written on a carbon.
 //   For G7 to G11 the record is asked both ways - the screen's picks (cleanUpChoices `askedOf`) and the form a conversation gives, read
 //   (`optionsRead` of its JSON) - and the two must be one record, before it is laid out once.
 //   W1  P turned a quarter turn by hand, then Clean up with options, Way round As it lies: each piece Clean-up lays out (a lone ion is
@@ -49,6 +51,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { abbreviationStructure } from "../../../../lib/chem/abbreviations";
 import { optionsRead, type CleanUpOptions } from "../../../../lib/chem/cleanUpOptions";
 import { elementOf } from "../../../../lib/chem/elements";
 import { styleOf } from "../../../../lib/chem/style";
@@ -133,6 +136,19 @@ const unturned: Record<string, string[]> = {};
 
 /** The labels of a drawing - groups written by name - by id, each with its words. */
 const labelsOf = (m: Model) => m.atoms.filter((a) => a.el !== "*" && !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort();
+
+/** The labels of a drawing that stand for an alkyl - carbons alone, by single bonds, in no ring - written on a carbon, by id. */
+function alkylsOnCarbon(m: Model): string[] {
+  const el = new Map(m.atoms.map((a) => [a.id, a.el]));
+  const alkyl = (label: string) => {
+    const s = abbreviationStructure(label);
+    const heavy = new Set(s?.atoms.flatMap((a, i) => (a.el === "H" || a.el === "*" ? [] : [i])) ?? []);
+    const bonds = s?.bonds.filter((b) => heavy.has(b.a1) && heavy.has(b.a2)) ?? [];
+    return heavy.size > 0 && [...heavy].every((i) => s!.atoms[i].el === "C") && bonds.every((b) => (b.order ?? 1) === 1) && bonds.length === heavy.size - 1;
+  };
+  const onCarbon = (id: number) => m.bonds.some((b) => (b.a === id && el.get(b.b) === "C") || (b.b === id && el.get(b.a) === "C"));
+  return m.atoms.filter((a) => !elementOf(a.el) && a.el !== "*" && alkyl(a.el) && onCarbon(a.id)).map((a) => `${a.id} ${a.el}`);
+}
 
 /** One check of one structure: counted, and, where it fails, its line. */
 function check(g: string, name: string, d: Apart | string) {
@@ -280,6 +296,11 @@ async function structure(name: string, smiles: string, form: "given" | "open") {
       return JSON.stringify(was) === JSON.stringify(now) ? apart(X, X) : `labels ${was.join(", ")} became ${now.join(", ")}`;
     }));
     check("G11 given", label, await asked(K, '{"labels": "drawnOut"}', (X) => (X.atoms.length === P.atoms.length ? apart(P, X) : `${X.atoms.length} atoms, placed ${P.atoms.length}`)));
+    const ALKYLS_DRAWN = '{"labels": "byNameAlkylsDrawn"}';
+    check("G12 given", label, await asked(P, ALKYLS_DRAWN, async (X) => {
+      const [drawn, on] = [X.atoms.filter((a) => elementOf(a.el) && a.el !== "H").length, alkylsOnCarbon(X)];
+      return drawn < 2 ? `${drawn} atoms left drawn` : on.length ? `an alkyl written on a carbon: ${on.join(", ")}` : asked(X, ALKYLS_DRAWN, (Y) => apart(X, Y));
+    }));
   }
   if (name === "Paclitaxel") lines.push(`Paclitaxel (${form}): placed ${P.atoms.length} atoms, after the key ${K.atoms.length}; G1 largest move ${d1.move.toFixed(6)} bonds, ${d1.marks.length} marks`);
 }

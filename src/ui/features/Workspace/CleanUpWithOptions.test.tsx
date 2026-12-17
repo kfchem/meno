@@ -84,7 +84,7 @@ describe("Clean up with options", () => {
     const s = await mounted();
     await s.tap(CLEAN_UP_WITH_OPTIONS);
     await s.tap("Labels");
-    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Auto", "Written by name", "Drawn out", "Kept as written", "Chairs", "Clean up"]);
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Auto", "Written by name", "Written by name, alkyls drawn", "Drawn out", "Kept as written", "Chairs", "Clean up"]);
     // (another row opened: the first shuts)
     await s.tap("Chairs");
     expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Chairs", "Auto", "Flat", "Clean up"]);
@@ -92,6 +92,17 @@ describe("Clean up with options", () => {
     expect(s.rows()).toEqual(["Labels: Auto", "Chairs: Flat"]);
     expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Chairs", "Clean up"]);
     expect(s.runs).toEqual([]);
+  });
+
+  it("offers Written by name, alkyls drawn next to Written by name, in the one Labels row: picked, the row says it, and the run asks it", async () => {
+    const s = await mounted(false);
+    await s.tap(CLEAN_UP_WITH_OPTIONS);
+    await s.tap("Labels");
+    await s.tap("Written by name, alkyls drawn");
+    expect(s.rows()).toEqual(["Labels: Written by name, alkyls drawn"]);
+    expect(s.runs).toEqual([]);
+    await s.tap("Clean up");
+    expect(s.runs).toEqual([{ labels: "byNameAlkylsDrawn", wayRound: "standard", chairs: "auto" }]);
   });
 
   it("runs one Clean-up with what was picked, every option not picked at its first choice", async () => {

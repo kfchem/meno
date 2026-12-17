@@ -10,6 +10,7 @@ import { connectStoreToDocument, createEditorStore } from "../store";
 import { drawingOf } from "./drawing";
 import { readStereo, sameConfiguration } from "../../../../lib/layout/drawn";
 import { drawnFromSmiles } from "../utils/smilesDrawn";
+import { readMarks } from "../utils/readMarks";
 import { identityOfDrawn } from "./identityOf";
 import { drawingOf as drawingFromBlock } from "./fromSmiles";
 
@@ -583,10 +584,14 @@ describe("a metal with bulky donors put side by side as drawn", () => {
     }
   });
 
-  it("the layout with no group named: refuses cis-PtCl2(PiPr3)2 too - laid out, a methyl's bond crosses the Pt-Cl bond, and the turns that clear it bring an atom onto a bond", { timeout: 180000 }, async () => {
+  it("the layout with no group named: puts cis-PtCl2(PiPr3)2 down marked - laid out, a methyl's bond crosses the Pt-Cl bond, and the turns that clear it bring an atom onto a bond: each atom so ringed (docs/LAYOUT-2D.md, *When the layout cannot draw it right*)", { timeout: 180000 }, async () => {
     forgetLaidOut();
-    const { drawn } = drawnSwapped("Cl[Pt](Cl)(P(C(C)C)(C(C)C)C(C)C)P(C(C)C)(C(C)C)C(C)C", "Pt", true);
-    await expect(laidOut(drawn, MENO)).rejects.toThrow(/one atom on another or on a bond, so nothing was moved/);
+    const { drawn, names, metal } = drawnSwapped("Cl[Pt](Cl)(P(C(C)C)(C(C)C)C(C)C)P(C(C)C)(C(C)C)C(C)C", "Pt", true);
+    const out = await laidOut(drawn, MENO);
+    const words = [...readMarks(out).atoms.values()];
+    expect(words.filter((w) => w.startsWith("This atom lies on another atom or on a bond")).length).toBeGreaterThan(0);
+    // (its Cl still side by side, as drawn)
+    expect(spokes(out, names, metal)).toEqual(["Cl-P", "Cl-P"]);
   });
 
   it("the layout with no group named: lays out with no group's bond over another donor's ink - cis-PtCl2(NH3)2, cis-PtCl2(PMe3)2, trans-PdCl2(PPh3)2, cis-[CoCl2(NH3)4]+", { timeout: 180000 }, async () => {

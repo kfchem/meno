@@ -1090,7 +1090,9 @@ person's draws, atom for atom.
   atoms it stands for (`deleted`); an H drawn to carry a wedge is `added`.
   A structure Clean-up cannot lay out - a Newman projection, a structure
   whose stereochemistry the new layout would not keep - is left as drawn,
-  in Clean-up's own words (`left`), the rest cleaned up all the same; where
+  in Clean-up's own words (`left`), the rest cleaned up all the same (a
+  centre whose wedges say nothing laid out with none, ringed, as the key
+  does: LAYOUT-2D.md, *When the layout cannot draw it right*); where
   nothing is laid out, the call is refused in those words. One drawn so
   already is refused as that, nothing made.
 - **Planned, then made.** The plan runs Clean-up on the page as it is,

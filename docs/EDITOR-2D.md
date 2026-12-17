@@ -2800,7 +2800,9 @@ All hover-based, as above.
   as magnified, at the style's length at its true size. The maintainer,
   2026-10-27. A structure Clean-up cannot lay out - its stereochemistry not
   kept, an atom put on another - is left as drawn and named by its formula
-  and why, the others laid out all the same, as one undo step. An undo, a
+  and why, the others laid out all the same, as one undo step. A centre
+  whose wedges say no configuration is laid out with none, ringed, the
+  rest as ever (LAYOUT-2D.md, *When the layout cannot draw it right*). An undo, a
   redo or any other edit made while Clean-up is still working ends it
   quietly: nothing of it is applied and nothing is said.)
   - **A part selected is cleaned alone** (the maintainer, 2026-12-02: with a
@@ -2853,7 +2855,13 @@ All hover-based, as above.
       alone), *Written by name* (every group Meno has a name for written
       so, the largest first, methyl and ethyl too, as long as two atoms
       stay drawn: paclitaxel's NHBz, OBz, two OAc, the side chain's phenyl
-      and its four methyls; toluene's methyl, its ring drawn), *Drawn out*
+      and its four methyls; toluene's methyl, its ring drawn), *Written by
+      name, alkyls drawn* (the same, but an alkyl on a carbon - methyl,
+      ethyl, isopropyl, tert-butyl - stays drawn, as a terminal bond is
+      read as a methyl, and so does the ring a structure is built on:
+      paclitaxel's NHBz, OBz, two OAc and the side chain's phenyl, its
+      four methyls drawn; toluene drawn; anisole's OMe and
+      trifluorotoluene's CF3 written, their ring drawn), *Drawn out*
       (no group written and every label Meno can draw out drawn out, each
       where it stands: the drawing a structure placed from its SMILES gets
       - paclitaxel stays 64 atoms, as placed) or *Kept as written* (every
@@ -4527,14 +4535,17 @@ lipids each have their own way of being drawn, which it should know.
        a cyclohexane's chair, a cage - is kept as it lies, moved atom and
        all.
    - The new drawing is read back before anything moves: if it would not
-     say the stereochemistry the old one said, Clean-up refuses. So it does
-     for a wedge it cannot carry - wedge and hashes drawn opposite each
+     say the stereochemistry the old one said, Clean-up refuses. A wedge
+     that states no configuration - wedge and hashes drawn opposite each
      other, two of a centre's bonds in line, an atom of three bonds that
      keeps no configuration of its own (an amine's N, a plain N-alkyl
-     aziridine's, a B), where a wedge states none, more groups round an
-     atom than a tetrahedral centre's four (a phosphorane's P), or a wavy
-     bond at it - rather than lose it, saying which of these it is
-     (`drawn.ts` `unreadWhy`). What it says, in the line over the canvas,
+     aziridine's, a B), more groups round an atom than a tetrahedral
+     centre's four (a phosphorane's P), or a wavy bond at it - has nothing
+     to keep: the structure is laid out with the rest, that centre with no
+     wedge and ringed, which of these it was on the ring (`drawn.ts`
+     `unreadWhy`; LAYOUT-2D.md, *When the layout cannot draw it right*;
+     the maintainer, A5-Q2). A structure placed is still refused so, in
+     those words. What Clean-up says, in the line over the canvas,
      is about the structures it left as drawn, as they were then: the
      words are shown while those structures are just so, and go out of
      sight, with nothing said, once they are not - taken away by an undo,
@@ -4584,8 +4595,9 @@ lipids each have their own way of being drawn, which it should know.
      are on top of each other, nor at a double bond
      with a group straight on from it (ST-4.4, the linear drawing of a
      double bond whose configuration is not given). At such a centre
-     Clean-up would draw one or the other configuration, so it refuses, a
-     wedge on it as a wedge it cannot carry (`lib/layout/drawn.ts#IN_LINE`).
+     Clean-up would draw one or the other configuration, so it draws
+     neither, a wedge on it as a wedge that states none
+     (`lib/layout/drawn.ts#IN_LINE`): taken off, the centre ringed.
      Two bonds in line with the wedge on one of them do state it: ST-1.2.4
      draws that form, its H in the widest gap opposite the wedge, and
      ST-1.2.3 has the configuration the same wherever the wedged bond
@@ -4709,7 +4721,7 @@ lipids each have their own way of being drawn, which it should know.
      P-H's configuration with its H drawn as an atom: drawn with its H
      carried and two bonds, the two corners left are each other's mirror
      image and which holds the H is not drawn, so its wedge states none,
-     and Clean-up says so rather than lose it. A SMILES's [P@H] is
+     and Clean-up takes it off and rings the P, saying why. A SMILES's [P@H] is
      still refused: where its H and its lone pair each go in the text's
      order is not yet measured against the reading libraries.
      An amine's N keeps none. One rule (`lib/chem/perception/stereo/lonePairs.ts`)
@@ -4718,7 +4730,7 @@ lipids each have their own way of being drawn, which it should know.
      molecule in 3D has read from its geometry (docs/PLUGINS.md,
      *Configurations*). A wedge at a
      pyramid of three that keeps none - an O+ - is read as no axis's end
-     either: Clean-up refuses it rather than lose it. Its bonds are
+     either: Clean-up takes it off and rings the atom, saying why. Its bonds are
      counted by a Kekule structure's orders, an aromatic bond not as one
      and a half: a 1-arylphosphole's P, two ring bonds and its aryl, keeps
      its lone pair and is such a pyramid, its bond to the aryl no axis. An N's wedge may
@@ -4841,8 +4853,18 @@ lipids each have their own way of being drawn, which it should know.
      as long as two atoms stay drawn - a heteroatom whose groups are all
      written goes into their label (OTBS), or stays drawn beside them
      where the label would leave one atom drawn (tert-butyl methyl ether:
-     t-Bu, O and its methyl); *Drawn out* writes nothing; *Kept as
-     written* writes nothing and keeps every label already there.
+     t-Bu, O and its methyl); *Written by name, alkyls drawn* writes the
+     same, but draws an alkyl on a carbon - carbons alone, by single
+     bonds, in no ring: methyl, ethyl, isopropyl, tert-butyl, a butyl -
+     as a terminal bond is read as a methyl (IUPAC, Brecher 2008,
+     GR-1.4), and writes one on another atom with it (OMe, NMe2, OEt);
+     and it draws the ring a structure is built on: a group holding a
+     ring is written only where the structure has another ring -
+     anisole's phenyl drawn, its OMe written - but for a protecting group
+     doing its work, written whatever it holds (OTs on ethanol, NHCbz on
+     glycine). A vinyl, an allyl or a cyclohexyl on a carbon is no alkyl,
+     and is written; *Drawn out* writes nothing; *Kept as written* writes
+     nothing and keeps every label already there.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
