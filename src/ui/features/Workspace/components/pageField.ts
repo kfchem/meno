@@ -34,6 +34,20 @@ export function keyAfterKept(e: Pick<KeyboardEvent, "key" | "code" | "keyCode" |
   return enterKey(e) && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
 }
 
+/**
+ * Whether a key sent to `target` is typed into a field - a box, a list,
+ * words editable where they are, or the field words on the page are typed
+ * through (`pageField`) - and so is no drawing's key. The window itself,
+ * where Meno sends its own Escape as an undo lets a gesture go
+ * (columnEscape `sendEscape`), is no field: it has no tag and no `dataset`,
+ * and is asked of without failing.
+ */
+export function typedIntoField(target: EventTarget | null): boolean {
+  const t = target as { tagName?: unknown; isContentEditable?: unknown; dataset?: { textField?: string } } | null;
+  if (!t) return false;
+  return (typeof t.tagName === "string" && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || t.isContentEditable === true || t.dataset?.textField != null;
+}
+
 /** What an editor of words on the page does besides what a field gives it: undo and redo its own. */
 export type PageWords = FieldHost & { undo(): void; redo(): void };
 

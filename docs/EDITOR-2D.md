@@ -448,7 +448,13 @@ one-step way, selected or not. A click on a bond in a larger selection
 selects it alone and turns nothing. Its band pulses at a press that changes
 it, and at no other. (The click turned the bond whether it was selected or
 not from 2026-11-17, giving back the click of 2026-09-27; from 2026-11-14 to
-2026-11-17 a click selected the bond and changed nothing.) A
+2026-11-17 a click selected the bond and changed nothing.) A press on a bond
+let go off it before a drag has begun - a quick flick, a short lead off it,
+the second press of a double-click led off it - is no click, selects and
+turns nothing, and holds nothing: the view moves under the next drag at
+once, and undo is the document's again (`letGoOfHold`, BondsPick2D; such a
+press used to keep the view held, and every undo after it was taken for a
+gesture still under way). A
 bond is also selected by Cmd or Ctrl and a click, which adds it or takes it
 out, by a right-click, which selects what it is on as it opens its menu,
 by the box and by the lasso; Shift and a click are as before. A bond

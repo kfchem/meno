@@ -340,6 +340,12 @@ Nothing a part shows lives in the part, so a part made again shows the same:
   with no button down and on a release heard anywhere on the window, and
   does not glide on after a release Meno sent. Meno's own moves - the view moved under a
   still pointer - are marked (`madeByMeno`) and never taken for a sign.
+  The Escape Meno sends to let a gesture go is sent to the window, which
+  is no element: a listener of keys that asks whether a key went into a
+  field - one of the page's own (`data-text-field`) among them - asks it
+  by `typedIntoField` (components/pageField), which takes the window, or
+  anything with no tag and no dataset, for no field, so that none fails on
+  it and the undo that sent it is not lost.
 
 A part that fails again as it is made shows its card again. The column's
 Hide is the way on when the column itself is what fails. For the canvas
