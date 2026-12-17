@@ -123,7 +123,7 @@ Works inside the conversation this chat is joined to. To add a thing that is not
 - `"text": {"type": "string", "maxLength": 100000}`
 - `"kind": {"type": "string", "maxLength": 60}`
 - `"by": {"type": "string", "maxLength": 60}`
-- `"from": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
+- `"from": {"type": "string", "maxLength": 200}` - A name as list and read give it. For "wire", a set: set:3; for "arrow between atoms", an atom or the H's written in its label: atom:3, atom:12/h; for "electron arrow", an atom or a bond: atom:3, bond:7; for "structure from a figure", a picture, picture:2, or a region of a PDF's page as read gives a compound's figure, `pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>`
 - `"to": {"type": "string", "maxLength": 200}` - A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3
 - `"port": {"type": "string", "maxLength": 40}`
 - `"head": {"type": "string", "enum": ["full", "fishhook"]}`
