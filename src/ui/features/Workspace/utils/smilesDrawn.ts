@@ -127,16 +127,20 @@ export async function setOutOff(model: Model, input: LayoutInput): Promise<Model
  * set its hand. Those left out together must leave it the same too: of cis,trans-1,3,5-trimethylcyclohexane's two like carbons either
  * alone states nothing, both together its isomer, and both stay. Each other configuration as the SMILES gives it. `told`: what else of
  * each atom tells two apart, as the drawing holds it - its mass number and its unpaired electrons - so that a centre only an isotope
- * makes one (C[C@H]([2H])CC) keeps its configuration.
+ * makes one (C[C@H]([2H])CC) keeps its configuration. Each `*`, a group left open, is told apart from any other: a template numbers them
+ * R1, R2, and a centre between two (F[C@](*)(*)Cl) states its hand once they are.
  */
 export function centresStatingNothingDropped(input: LayoutInput, told: readonly { isotope?: number; radical?: Radical }[] = []): LayoutInput {
   const marked = input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   if (!marked.length) return input;
-  const tells = (i: number) => ({ ...(told[i]?.isotope ? { isotope: told[i].isotope } : {}), ...(told[i]?.radical ? { radical: told[i].radical } : {}) });
+  // (each `*` one mass number of its own, as identity tells two atoms apart: lib/chem/identity `compared`)
+  const open = input.atoms.flatMap((a, i) => (a.el === "*" ? [i] : []));
+  const mass = (i: number) => (input.atoms[i].el === "*" ? open.indexOf(i) + 1 : told[i]?.isotope);
+  const tells = (i: number) => ({ ...(mass(i) ? { isotope: mass(i) } : {}), ...(told[i]?.radical ? { radical: told[i].radical } : {}) });
   // (each atom as identity reads it, and as the candidates read one: its mass number and unpaired electrons part of what it is -
   //  lib/chem/perception/stereo/from2d `writtenEl`)
   const asRead = (from: LayoutInput): IdentityInput => ({ ...from, atoms: from.atoms.map((a, i) => ({ ...a, ...tells(i) })) });
-  const named = { ...input, atoms: input.atoms.map((a, i) => ({ ...a, el: `${a.el}${told[i]?.isotope ? `^${told[i].isotope}` : ""}${told[i]?.radical ? `.${told[i].radical}` : ""}` })) };
+  const named = { ...input, atoms: input.atoms.map((a, i) => ({ ...a, el: `${a.el}${mass(i) ? `^${mass(i)}` : ""}${told[i]?.radical ? `.${told[i].radical}` : ""}` })) };
   const centres = new Set(candidates(named).flatMap((c) => (c.kind === "centre" ? [c.at] : [])));
   const without = (from: LayoutInput, drop: ReadonlySet<number>): LayoutInput =>
     drop.size ? { ...from, atoms: from.atoms.map((a, i) => (drop.has(i) ? (({ tetra: _t, ...rest }) => rest)(a) : a)) } : from;

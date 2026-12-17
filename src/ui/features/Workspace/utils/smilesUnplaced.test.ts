@@ -32,6 +32,8 @@ describe("a configuration that states nothing", () => {
     const kept = (smiles: string) => smilesUnplaced(smiles).input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
     expect(kept("C[C@H]([2H])CC")).toEqual([1]);
     expect(kept("[13CH3][C@H](C)CC")).toEqual([1]);
+    // (two `*`, groups left open, told apart: a template numbers them, and the centre between states its hand)
+    expect(kept("F[C@](*)(*)Cl")).toEqual([1]);
   });
 
   it("leaves the structure as the SMILES writes it", () => {

@@ -559,7 +559,8 @@ Each point is resolved by the plan below (see *Every point resolved*).
       isopropyl's CH) - is not drawn (OpenSMILES, *Writing SMILES:
       Normalizations*); a mass number tells two groups apart, so a
       centre only an isotope makes one (`C[C@H]([2H])CC`) keeps its
-      configuration. Where the door cannot keep a marked metal's pairs
+      configuration, and so does each `*`, a group left open, which a
+      template numbers (`F[C@](*)(*)Cl`). Where the door cannot keep a marked metal's pairs
       it lays the structure out once more with none set, and the metal is
       marked as not given where its pairs drawn are not the mark's. One typed, pasted or
       made by a step keeps each atom class as its atom's map number
