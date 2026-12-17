@@ -29,7 +29,7 @@ export const newmanScale = (length = NOMINAL_BOND_LENGTH): number => length / CH
 export function newmanDrawing(opts: { at: { x: number; y: number }; firstId: number; firstBondId: number; length?: number }): ChairDrawing {
   const solid = newman("staggered");
   const scale = newmanScale(opts.length);
-  const atoms: Atom[] = solid.atoms.map((p, k) => ({ id: opts.firstId + k, el: "C", r: 0.9, x: opts.at.x, y: opts.at.y, z: p[2] * scale, stereoCentre: true, stereoShown: true }));
+  const atoms: Atom[] = solid.atoms.map((p, k) => ({ id: opts.firstId + k, el: "C", r: 0.9, x: opts.at.x, y: opts.at.y, z: p[2] * scale, stereoCentre: true }));
   const bonds: Bond[] = [{ id: opts.firstBondId, a: atoms[0].id, b: atoms[1].id, order: 1 }];
   // (its drawing is its true view, end-on: each spoke where the view puts its direction)
   const view = standardView(solid);
