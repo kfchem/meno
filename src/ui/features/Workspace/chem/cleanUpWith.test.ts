@@ -58,6 +58,34 @@ const deep = (m: Model) => m.atoms.filter((a) => a.z != null).length;
 /** What a drawing says - the compound, R/S, E/Z - each group written by name drawn out again first, as Expand abbreviation draws it. */
 const identity = (m: Model) =>
   identityOfDrawn(m.atoms.filter((a) => !elementOf(a.el) && a.el !== "*").reduce((d, a) => expandAbbreviation(d, a.id), { ...emptyWorkspaceDocument(), model: m, nextId: nextFree(m) }).model).text;
+/** `smiles` placed, its atom `at` (by index) typed over with `label`: a label as a chemist types one, nothing held under it. */
+async function typed(smiles: string, at: number, label: string): Promise<Model> {
+  const P = await placed(smiles);
+  return { ...P, atoms: P.atoms.map((a, i) => (i === at ? { id: a.id, x: a.x, y: a.y, r: a.r, el: label } : a)) };
+}
+/** A label typed alone on the page. */
+const alone = (label: string): Model => ({ atoms: [{ id: 1, x: 3, y: 4, r: 0.9, el: label }], bonds: [] });
+const asked = (labels: CleanUpOptions["labels"]): CleanUpOptions => ({ ...CLEAN_UP_DEFAULTS, labels });
+const CHOICES = ["auto", "byName", "drawnOut", "kept"] as const;
+
+/** `m` after one Clean-up asked `options`, how many steps it made to undo, and whether it stays where it is pressed again. */
+async function run(m: Model, options: CleanUpOptions): Promise<{ after: Model; steps: number; again: boolean }> {
+  const { doc, store } = canvas(m);
+  await cleanUp(store, null, options);
+  const after = store.getState().model;
+  let steps = 0;
+  while (doc.history().undoLabel) {
+    doc.undo();
+    steps++;
+  }
+  // (undone, the drawing before; redone, after - and the same Clean-up again moves nothing)
+  expect(places(store.getState().model)).toEqual(places(m));
+  for (let k = 0; k < steps; k++) doc.redo();
+  await cleanUp(store, null, options);
+  const at = (x: Model) => x.atoms.map((a) => `${a.id} ${a.el} ${a.x.toFixed(6)} ${a.y.toFixed(6)}`);
+  return { after, steps, again: JSON.stringify(at(store.getState().model)) === JSON.stringify(at(after)) };
+}
+
 /** The drawing's atoms by element and place about its middle, in order: two drawings of one structure the same, ids aside. */
 function places(m: Model): string[] {
   const [cx, cy] = [m.atoms.reduce((s, a) => s + a.x, 0) / m.atoms.length, m.atoms.reduce((s, a) => s + a.y, 0) / m.atoms.length];
@@ -77,6 +105,77 @@ describe("Labels", () => {
     expect(identity(auto)).toBe(identity(P));
     expect(identity(out)).toBe(identity(P));
   }, 120000);
+});
+
+describe("Labels: every choice", () => {
+  it("paclitaxel: Written by name writes nine - NHBz, OBz, two OAc, the side chain's phenyl, four methyls, counted by hand from the rule; Kept as written writes none", async () => {
+    const P = await placed(smilesOf("Paclitaxel"));
+    const named = await cleaned(P, asked("byName"));
+    expect(labels(named)).toEqual(["Me", "Me", "Me", "Me", "NHBz", "OAc", "OAc", "OBz", "Ph"]);
+    const kept = await cleaned(P, asked("kept"));
+    expect([kept.atoms.length, labels(kept)]).toEqual([64, []]);
+    expect(identity(named)).toBe(identity(P));
+    expect(identity(kept)).toBe(identity(P));
+  }, 120000);
+
+  it("judges a label already on the page: Auto draws out a Ph typed on a carbon and keeps an OTBS typed on an alcohol's O as it was; R stays in every choice", async () => {
+    const ph = await typed("CC1CCCCC1", 0, "Ph");
+    const auto = await cleaned(ph, asked("auto"));
+    expect([ph.atoms.length, auto.atoms.length, labels(auto)]).toEqual([7, 12, []]);
+    expect(identity(auto)).toBe(identity(ph));
+    const tbs = await typed("OC1CCCCC1", 0, "OTBS");
+    const kept = await cleaned(tbs, asked("auto"));
+    // (the same atom, its id and its words: written again as it was)
+    expect(kept.atoms.find((a) => a.id === tbs.atoms[0].id)?.el).toBe("OTBS");
+    expect([kept.atoms.length, labels(kept)]).toEqual([7, ["OTBS"]]);
+    const r = await typed("CC1CCCCC1", 0, "R");
+    for (const l of CHOICES) expect(labels(await cleaned(r, asked(l))), l).toEqual(["R"]);
+  }, 120000);
+
+  it("a whole ion alone: Auto and Written by name keep PF6- and BF4- as they are, no step to undo; Drawn out draws them out; NH4+, no group of Meno's, stays; acetate alone is drawn out", async () => {
+    for (const ion of ["PF6-", "BF4-"]) {
+      for (const l of ["auto", "byName", "kept"] as const) {
+        const r = await run(alone(ion), asked(l));
+        expect([labels(r.after), r.steps], `${ion} ${l}`).toEqual([[ion], 0]);
+      }
+      const out = await run(alone(ion), asked("drawnOut"));
+      expect([out.after.atoms.length, labels(out.after), out.steps, out.again], ion).toEqual([ion === "PF6-" ? 7 : 5, [], 1, true]);
+      expect(identity(out.after), ion).toBe(identity(alone(ion)));
+    }
+    for (const l of CHOICES) expect(labels(await cleaned(alone("NH4+"), asked(l))), l).toEqual(["NH4+"]);
+    const acetate = await cleaned(alone("OAc-"), asked("auto"));
+    expect([acetate.atoms.length, labels(acetate)]).toEqual([4, []]);
+    // (drawn out, the key writes it again as its formula: a whole ion)
+    expect(labels(await cleaned(await cleaned(alone("BF4-"), asked("drawnOut")), asked("auto")))).toEqual(["BF4-"]);
+  }, 120000);
+
+  it("Kept as written: a Ph, an OTBS and a PF6- typed stay, in their words, and no other label is written; paclitaxel with one OAc left a label keeps that one alone", async () => {
+    const page = await typed("CC1CCC(O)CC1", 0, "Ph");
+    const both = { ...page, atoms: page.atoms.map((a, i) => (i === 5 ? { id: a.id, x: a.x, y: a.y, r: a.r, el: "OTBS" } : a)) };
+    const three: Model = { atoms: [...both.atoms, { id: 900, x: 20, y: 0, r: 0.9, el: "PF6-" }], bonds: both.bonds };
+    const kept = await cleaned(three, asked("kept"));
+    expect(kept.atoms.filter((a) => !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort()).toEqual(three.atoms.filter((a) => !elementOf(a.el)).map((a) => `${a.id} ${a.el}`).sort());
+    // (Auto, on the same: the Ph on a carbon drawn out, the OTBS and the PF6- as they were)
+    expect(labels(await cleaned(three, asked("auto")))).toEqual(["OTBS", "PF6-"]);
+    const P = await placed(smilesOf("Paclitaxel"));
+    const auto = await cleaned(P, asked("auto"));
+    const oac = auto.atoms.find((a) => a.el === "OAc")!;
+    const one = auto.atoms.filter((a) => !elementOf(a.el) && a.id !== oac.id).reduce((d, a) => expandAbbreviation(d, a.id), { ...emptyWorkspaceDocument(), model: auto, nextId: nextFree(auto) }).model;
+    expect(labels(one)).toEqual(["OAc"]);
+    expect(labels(await cleaned(one, asked("kept")))).toEqual(["OAc"]);
+    expect(labels(await cleaned(one, asked("auto")))).toEqual(["NHBz", "OAc", "OAc", "OBz"]);
+  }, 240000);
+
+  it("each choice, on labels typed and written: the compound, R/S and E/Z as before, one step to undo, and pressed again nothing moves", async () => {
+    // ((E)-but-2-enyl, a centre, a Ph typed on a carbon, an OTBS typed on an O)
+    const m = await typed("C/C=C/C[C@H](O)CC1CCCCC1", 6, "Ph");
+    const both = { ...m, atoms: m.atoms.map((a, i) => (i === 5 ? { id: a.id, x: a.x, y: a.y, r: a.r, el: "OTBS" } : a)) };
+    for (const l of CHOICES) {
+      const r = await run(both, asked(l));
+      expect([r.steps, r.again], l).toEqual([1, true]);
+      expect(identity(r.after), l).toBe(identity(both));
+    }
+  }, 240000);
 });
 
 describe("Chairs", () => {
@@ -107,7 +206,7 @@ describe("what one Clean-up is asked", () => {
 
   it("by the screen's picks and by the record a conversation gives, each choice, one drawing", async () => {
     const P = await placed(smilesOf("Lactose"));
-    for (const given of ['{"labels": "drawnOut"}', '{"chairs": "flat"}', '{"labels": "drawnOut", "chairs": "flat"}']) {
+    for (const given of ['{"labels": "drawnOut"}', '{"labels": "byName"}', '{"labels": "kept"}', '{"chairs": "flat"}', '{"labels": "drawnOut", "chairs": "flat"}']) {
       const read = optionsRead(JSON.parse(given));
       expect(read.ok, given).toBe(true);
       const byForm = await cleaned(P, read.ok ? read.options : undefined);
@@ -147,5 +246,8 @@ describe("the options listed for what was right-clicked", () => {
     expect(names(await placed(smilesOf("Paclitaxel")))).toEqual(["Labels"]);
     expect(names(await placed(smilesOf("Lactose")))).toEqual(["Labels", "Chairs"]);
     expect(names({ atoms: [], bonds: [] })).toEqual([]);
+    // (a label alone that Clean-up judges: Labels; one it cannot draw out, nothing)
+    expect(names(alone("PF6-"))).toEqual(["Labels"]);
+    expect(names(alone("R"))).toEqual([]);
   }, 120000);
 });
