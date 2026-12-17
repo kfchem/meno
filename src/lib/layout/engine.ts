@@ -1345,10 +1345,7 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
     // below on its own, its best few at each: a start that grows a little
     // worse can be set right to a better drawing)
     const starts = [...new Set(tried.map((c) => c.start))];
-    // (and of each, the first of the rest that lies the right way round where none of its best few does, carried on with them: so that
-    // a drawing that lies so is still there to be chosen among those alike in the higher rules, at the end - `firstAndLaid`)
-    const ofEach = <T extends { start: number; pos: Grown }>(list: T[], n: number) =>
-      starts.flatMap((start) => firstAndLaid(rowsHere, list.filter((c) => c.start === start), n));
+    const ofEach = <T extends { start: number }>(list: T[], n: number) => starts.flatMap((start) => list.filter((c) => c.start === start).slice(0, n));
     // every frame tried the other way where it helps, for a small piece;
     // the most promising few for a large one - shared among the starts
     // (as many in all as there are frames, the best few of each)
@@ -1382,6 +1379,8 @@ function laidOutOnce(input: LayoutInput, redo: Redo, pickedBefore?: ReadonlyMap<
       const grown = tried.find((c) => c.start === start)!;
       const own = steroidsLaid(steroidsHere, deeper.filter((c) => c.start === start));
       const pool = own.some((d) => d.score <= grown.score + 1e-9) ? own : [grown, ...own];
+      // (and the first of the rest that lies the right way round where none of the best few does: so that a drawing that lies so is
+      // still there to be chosen among those alike in the higher rules, below - `firstAndLaid`)
       return firstAndLaid(rowsHere, steroidsLaid(steroidsHere, pool.sort(bestFirst(mol, piece))), piece.length <= 80 ? Math.max(1, Math.floor(FINALISTS / starts.length)) : 1);
     });
     const opening = pickedBefore ? undefined : ringsOpened;

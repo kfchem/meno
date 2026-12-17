@@ -2,7 +2,7 @@
  * Two ring systems on one bond, and which of them is the principal one (GR-3.4.1): what a drawing sets at the lower left of the other
  * (GR-3.4.3). A piece of a structure whose only ring systems are two, joined by one bond from an atom of one to an atom of the other -
  * nicotine's pyridine and pyrrolidine, a phenylpiperidine's - is such a pair; one with a third ring system, or whose two are joined
- * through a chain or by more than one bond, is not.
+ * through a chain, is not (two bonds between them would close a ring, and make them one system).
  *
  * The principal one, as the graphical rules have it for most purposes, in order: the one with more rings; then the one with the larger
  * rings, ring by ring from the largest; then the one with more multiple bonds among its own atoms (the greater unsaturation, an
@@ -47,10 +47,10 @@ export function ringPairsOf(g: ChemGraph, f: Facts): RingPair[] {
     const systems = [...new Set(piece.map((a) => systemOf[a]).filter((k) => k >= 0))];
     if (systems.length !== 2) continue;
     const [p, q] = systems;
-    // (the bonds between them, each once: exactly one)
+    // (the bond between them, where there is one: two would have closed a ring and made them one system)
     const between = new Set<number>();
     for (const a of f.ringSystems[p].atoms) for (const i of f.bondsAt[a]) if (systemOf[g.bonds[i].a === a ? g.bonds[i].b : g.bonds[i].a] === q) between.add(i);
-    if (between.size !== 1) continue;
+    if (!between.size) continue;
     const principal = principalOf(g, f, p, q);
     if (principal == null) continue;
     out.push({ principal, other: principal === p ? q : p, bond: [...between][0] });

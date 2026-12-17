@@ -32,6 +32,11 @@ describe("two ring systems on one bond, the principal one first", () => {
     expect(pairs("C1=CC=C(C=C1)C2=CC=CC=N2")).toEqual([[[6, 7, 8, 9, 10, 11], [0, 1, 2, 3, 4, 5], [3, 6]]]);
   });
 
+  it("2-cyclohexylfuran: the cyclohexane, its ring the larger, before the furan's unsaturation and its O", () => {
+    // C1CCC(CC1)C2=CC=CO2: 0 to 5 the cyclohexane, 6 to 10 the furan, bonded 3-6
+    expect(pairs("C1CCC(CC1)C2=CC=CO2")).toEqual([[[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [3, 6]]]);
+  });
+
   it("a benzodiazepine with its phenyl: the two fused rings, more rings than one", () => {
     // diazepam, CN1C(=O)CN=C(C2=C1C=CC(=C2)Cl)C3=CC=CC=C3: 1 to 12 the fused system (3 its O, out of it), 13 the Cl, 14 to 19
     // the phenyl on 6
@@ -45,6 +50,8 @@ describe("two ring systems on one bond, the principal one first", () => {
     expect(pairs("C1=CC=C(C=C1)C2=CC=CC=C2")).toEqual([]);
     expect(pairs("C1=CC=C(C=C1)CCC2=CC=CC=C2")).toEqual([]);
     expect(pairs("C1=CC=C(C=C1)C2=CC=C(C=C2)C3=CC=CC=C3")).toEqual([]);
+    // (three unlike: a cyclohexyl, a benzene and a pyridine, each on one bond to the next)
+    expect(pairs("C1CCC(CC1)C2=CC=C(C=C2)C3=CC=CC=N3")).toEqual([]);
   });
 
   it("whatever the order of the atoms: the same pair", () => {

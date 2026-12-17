@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layout2D } from "./engine";
+import { laidOutWithoutForms, layout2D } from "./engine";
 import { layoutMetrics, SCORE_WEIGHTS } from "./metrics";
 import { perceive } from "./perceive";
 import { firstAndLaid, longAxis, lowerLeft, ringRowsIn, ringRowsOf, rowFalls, rowsLaid, wayRoundBreaches, type RingRows } from "./ringRows";
@@ -171,6 +171,14 @@ describe("the measure reads them on the engine's drawings, weighing nothing", ()
       const large = read(smiles);
       expect(large.judged, smiles).toEqual({ rows: [], pairs: [] });
       expect([large.mirrored.rowRise, large.turned.systemsOrder], smiles).toEqual([0, 0]);
+    }
+  });
+
+  it("the way round is today's choice too: laid out with the rules or without, the same drawing, the rules not counted as taking part", () => {
+    for (const smiles of [ABIETIC_ACID, NICOTINE]) {
+      const [on, off] = [laidOutWithoutForms(fromSmiles(smiles), true), laidOutWithoutForms(fromSmiles(smiles), false)];
+      expect(on.engaged, smiles).toBe(false);
+      expect(on.laid.x.map((v, i) => [v, on.laid.y[i]]), smiles).toEqual(off.laid.x.map((v, i) => [v, off.laid.y[i]]));
     }
   });
 
