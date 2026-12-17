@@ -17,7 +17,7 @@ import type { Bond, Model } from "../store/types";
 import { BOND_NOT_CLEANED, cleanUp, CleanUpRefused, partSelected } from "./cleanUp";
 import { cleanUpRowsAt } from "./cleanUpRows";
 import { sameStereo } from "./engineLayout";
-import { bondTurn, inPerspective, LATTICE_STEP, nearestLatticeTurn, NOT_TURNED, principalPart } from "./wayRound";
+import { inPerspective, LATTICE_STEP, nearestLatticeTurn, NOT_TURNED, principalPart } from "./wayRound";
 
 const k = NOMINAL_BOND_LENGTH;
 const DEG = Math.PI / 180;
@@ -237,21 +237,27 @@ describe("As it lies", () => {
     expect(nearestLatticeTurn(before, after, [1, 2, 3, 4]) / DEG).toBeCloseTo(150, 9);
   });
 
-  it("on a tie takes the smaller turn, then the one anticlockwise; none where fewer than two atoms are in both", () => {
-    // (two atoms across a middle: turned 180 they lie as they did, as unturned)
-    const two = new Map([
-      [1, { x: 1, y: 0 }],
-      [2, { x: -1, y: 0 }],
+  it("on a tie takes the smaller turn; none where fewer than two atoms are in both", () => {
+    // (three atoms as they lay turned from where the drawing after has them by half a step and more: two lattice turns as near)
+    const after = new Map([
+      [1, { x: 2, y: 0 }],
+      [2, { x: -1, y: 1 }],
+      [3, { x: -1, y: -1 }],
     ]);
-    expect(nearestLatticeTurn(two, two, [1, 2])).toBe(0);
-    // (a bond upright lies as one level turned 90 either way: anticlockwise)
-    const upright = new Map([
-      [1, { x: 0, y: 1 }],
-      [2, { x: 0, y: -1 }],
-    ]);
-    expect(nearestLatticeTurn(upright, two, [1, 2]) / DEG).toBeCloseTo(90, 9);
-    expect(nearestLatticeTurn(two, two, [1])).toBe(0);
-    expect(nearestLatticeTurn(two, two, [1, 7])).toBe(0);
+    const turned = (deg: number) => new Map([...after].map(([id, p]) => [id, { x: p.x * Math.cos(deg * DEG) - p.y * Math.sin(deg * DEG), y: p.x * Math.sin(deg * DEG) + p.y * Math.cos(deg * DEG) }]));
+    for (const [deg, want] of [
+      [15, 0],
+      [-15, 0],
+      [45, 30],
+      [-45, -30],
+      [105, 90],
+      [-105, -90],
+      [165, 150],
+    ] as const) {
+      expect([deg, nearestLatticeTurn(turned(deg), after, [1, 2, 3]) / DEG]).toEqual([deg, expect.closeTo(want, 9)]);
+    }
+    expect(nearestLatticeTurn(after, after, [1])).toBe(0);
+    expect(nearestLatticeTurn(after, after, [1, 7])).toBe(0);
     expect(LATTICE_STEP / DEG).toBeCloseTo(30, 12);
   });
 });
@@ -265,12 +271,42 @@ describe("This bond level, This bond upright", () => {
       for (const lies of ["level", "upright"] as const) {
         const got = await cleaned(P, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies } });
         expect(offLying(got, bond, lies), `${deg} ${lies}`).toBeLessThan(1e-6);
-        // (the standard drawing turned: by a quarter turn or less either way)
-        const t = bondTurn(...([4, 7].map((id) => K.atoms.find((a) => a.id === id)!) as [Model["atoms"][number], Model["atoms"][number]]), lies);
-        expect(Math.abs(t)).toBeLessThanOrEqual(Math.PI / 2 + 1e-12);
-        expect(offBy(got, K, t), `${deg} ${lies}`).toBeCloseTo(0, 6);
+        // (the standard drawing turned by the smaller of the two turns: the one within a quarter turn either way of the bond's angle there)
+        const goal = lies === "level" ? 0 : 90;
+        let t = goal - bondAngle(K, bond) / DEG;
+        while (t > 90) t -= 180;
+        while (t <= -90) t += 180;
+        expect(offBy(got, K, t * DEG), `${deg} ${lies}`).toBeCloseTo(0, 6);
         expect(Math.sign(signedArea(got, [1, 2, 3, 4, 5, 6]))).toBe(Math.sign(signedArea(K, [1, 2, 3, 4, 5, 6])));
       }
+    }
+  }, 60000);
+
+  it("a bond lying upright in the standard drawing (biphenyl's), asked level, and one lying level (2-butyne's), asked upright: a quarter turn anticlockwise", async () => {
+    // (either way round would do: of the two, the anticlockwise is taken)
+    for (const [smiles, lies, other] of [
+      [BIPHENYL, "level", "upright"],
+      ["CC#CC", "upright", "level"],
+    ] as const) {
+      const P = turnedBy(drawn(fromSmiles(smiles)), 20);
+      const K = await cleaned(P);
+      const bond = K.bonds.find((b) => offLying(K, b.id, other) < 1e-9)!.id;
+      const got = await cleaned(P, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies } });
+      expect(offBy(got, K, Math.PI / 2), `${smiles} bond ${bond} ${lies}`).toBeCloseTo(0, 6);
+    }
+  }, 60000);
+
+  it("a bond off the lattice - indane's, of its five-membered ring - lies exactly level (upright): the lattice gives way to the bond", async () => {
+    const P = turnedBy(drawn(fromSmiles("C1Cc2ccccc2C1")), 10);
+    const bond = bondOf(P, 1, 2);
+    const K = await cleaned(P);
+    // (in the standard drawing it lies off every step of the lattice)
+    const now = bondAngle(K, bond) / LATTICE_STEP;
+    expect(Math.abs(now - Math.round(now)) * 30).toBeGreaterThan(1);
+    for (const lies of ["level", "upright"] as const) {
+      const got = await cleaned(P, { ...CLEAN_UP_DEFAULTS, wayRound: { bond, lies } });
+      expect(offLying(got, bond, lies), lies).toBeLessThan(1e-6);
+      expect(offBy(got, K, bondAngle(got, bond) - bondAngle(K, bond)), lies).toBeCloseTo(0, 6);
     }
   }, 60000);
 

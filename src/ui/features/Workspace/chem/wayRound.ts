@@ -118,13 +118,16 @@ function turnedPoint(p: Pt, about: Pt, angle: number): Pt {
   return { x: about.x + dx * c - dy * s, y: about.y + dx * s + dy * c };
 }
 
-/** The smaller turn first: by size, then anticlockwise. */
-const smallerFirst = (p: number, q: number) => Math.abs(p) - Math.abs(q) || q - p;
+/**
+ * The smaller turn first. (Two turns of one size never tie as the nearest: the sum of squared moves is a constant less a multiple of
+ * cos(turn + its own angle), so where a turn and its opposite are equal another turn is nearer.)
+ */
+const smallerFirst = (p: number, q: number) => Math.abs(p) - Math.abs(q);
 
 /**
  * The turn by a step of the lattice (radians, anticlockwise, from -150 to 180 degrees) that leaves the atoms `ids` of `after` nearest
- * where they are in `before`, each set about its own middle: the least sum of their squared moves - on a tie, the smaller turn, then
- * the one anticlockwise. None (0) where fewer than two of them are in both.
+ * where they are in `before`, each set about its own middle: the least sum of their squared moves - on a tie, the smaller turn. None
+ * (0) where fewer than two of them are in both.
  */
 export function nearestLatticeTurn(before: ReadonlyMap<number, Pt>, after: ReadonlyMap<number, Pt>, ids: readonly number[]): number {
   const both = ids.filter((id) => before.has(id) && after.has(id));

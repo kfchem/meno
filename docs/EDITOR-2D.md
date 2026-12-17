@@ -2811,8 +2811,7 @@ All hover-based, as above.
       30 degrees - to lie nearest to how the structure lay: the turn that
       leaves the least sum of squared moves of its principal part's atoms -
       its largest ring system, else its longest chain (Brecher 2008,
-      GR-3.4.1) - about the common middle; on a tie the smaller turn, then
-      the one anticlockwise.
+      GR-3.4.1) - about the common middle; on a tie the smaller turn.
       Cholesterol turned a quarter turn by hand comes back turned exactly a
       quarter turn; turned 100 degrees, a quarter turn too; unturned, as
       *Standard*), and, where the menu was opened on a bond of the
