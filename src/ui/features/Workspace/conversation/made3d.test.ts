@@ -326,7 +326,7 @@ describe("a step's Run", () => {
     expect(p.tools().map((t) => [t.ok, String(t.answer).split(":")[0]])).toEqual([
       [false, "Running is the person's click"],
       [false, '"command" is one of "set", "delete", "move", "turn", "rewrite", "number"'],
-      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure"'],
+      [false, '"what" is one of "structure", "arrow", "plus", "text", "step", "wire", "procedure", "arrow between atoms", "electron arrow", "words", "3D structure", "structure from a figure", "compounds as a set"'],
     ]);
     expect(p.doc.getState().steps!.find((s) => s.id === p.step)).toEqual(before);
     expect(invoked).not.toHaveBeenCalled();
