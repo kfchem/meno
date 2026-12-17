@@ -82,7 +82,7 @@ export function selectionMoves(st: Parameters<typeof selectedOf>[0]): boolean {
 }
 
 /** Nothing selected, of every kind the page selects (but `sel` and its anchor, set by who uses it). */
-const nothingSelected = () => ({ sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selPdfPage: null, selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() });
+const nothingSelected = () => ({ sel3d: new Set<number>(), chosen3d: null, selFlow: noFlow(), pdfSel: null, pdfBox: null, selPictures: new Set<number>(), selTexts: new Set<number>(), selCaptions: new Set<number>(), selPdfs: new Set<number>(), selSlides: new Set<number>(), selShapes: new Set<number>(), selArrows: new Set<number>(), selPluses: new Set<number>(), selInks: new Set<number>(), selCycles: new Set<number>(), selConversations: new Set<number>(), selPushes: new Set<number>(), selMarks: new Set<string>() });
 
 /** The things a right-click selects alone (`selectAlone`): each kind the page selects. */
 export type SelectableKind = "atom" | "bond" | "molecule3d" | "arrow" | "plus" | "caption" | "text" | "ink" | "cycle" | "shape" | "picture" | "pdf" | "slide" | "set" | "step" | "conversation" | "push" | "wire";
