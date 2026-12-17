@@ -424,6 +424,7 @@ function mainChainOf(mol: Molecule, piece: number[]): number[] | null {
  * tail of two residues.
  */
 export function levelChainOf(mol: Molecule, piece: number[]): { chain: number[] } | null {
+  if (!mol.residues.size) return null;
   const here = new Set(piece);
   let best: { chain: number[]; alphas: number } | null = null;
   for (const run of residueRuns(mol.residues)) {
@@ -462,6 +463,7 @@ export function levelStretchOf(residues: Residues, run: readonly number[], rings
 
 /** The residue of a piece that is an amino acid alone (the core's `alone`: lib/chem/perception/residues) - its only residue; null for none. */
 function aloneIn(mol: Molecule, piece: number[]): Residue | null {
+  if (!mol.residues.size) return null;
   const here = new Set(piece);
   const residues = [...mol.residues.values()].filter((r) => here.has(r.alpha));
   return residues.length === 1 && residues[0].alone ? residues[0] : null;
