@@ -193,6 +193,21 @@ describe("a structure placed is drawn as the Clean-up key draws it", () => {
     }
   }, 120000);
 
+  it("lone six-rings standing on their axis: placed, the key gives the drawing placed; turned end for end, the key gives it back", async () => {
+    const more: Record<string, string> = {
+      "(R)-Limonene": "CC1=CC[C@@H](CC1)C(C)=C",
+      "(R)-Carvone": "CC1=CC[C@H](CC1=O)C(C)=C",
+      "p-Toluic acid": "Cc1ccc(cc1)C(=O)O",
+    };
+    for (const name of ["Menthol", "Shikimic acid", ...Object.keys(more)]) {
+      const P = await placed(more[name] ?? smilesOf(name));
+      const after = apart(P, await keyed(P));
+      expect(same(after), `${name}: ${JSON.stringify(after)}`).toBe(true);
+      const back = apart(P, await keyed(turned(P, Math.PI)));
+      expect(same(back), `${name} turned: ${JSON.stringify(back)}`).toBe(true);
+    }
+  }, 240000);
+
   it("amino acids and peptides, their backbones level: placed, the key gives the drawing placed; pressed again, nothing moves", async () => {
     const more: Record<string, string> = {
       "L-Phenylalanine": "C1=CC=C(C=C1)C[C@@H](C(=O)O)N",

@@ -11,6 +11,10 @@ import { fromSmiles } from "./fromSmiles";
 
 /** Molecules on neither list that a statement is asserted on, by their SMILES. */
 const MORE: Record<string, string> = {
+  "(R)-Limonene": "CC1=CC[C@@H](CC1)C(C)=C",
+  "(R)-Carvone": "CC1=CC[C@H](CC1=O)C(C)=C",
+  "Salicylic acid": "OC(=O)c1ccccc1O",
+  "Cyclohexanecarboxylic acid": "OC(=O)C1CCCCC1",
   Progesterone: "CC(=O)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CCC4=CC(=O)CC[C@]34C)C",
   Digitoxigenin: "C[C@]12CC[C@@H](C[C@H]1CC[C@@H]3[C@@H]2CC[C@]4([C@@]3(CC[C@@H]4C5=CC(=O)OC5)O)C)O",
   Diosgenin: "C[C@@H]1CC[C@@]2([C@H]([C@H]3[C@@H](O2)C[C@@H]4[C@@]3(CC[C@H]5[C@H]4CC=C6[C@@]5(CC[C@@H](C6)O)C)C)C)OC1",
@@ -214,6 +218,24 @@ export function rowRises(molecule: string, atom: number): Statement {
       return s.right(right, left) && s.above(right, left);
     },
   };
+}
+
+/**
+ * A lone six-ring standing on its axis, the ring atoms `ends` opposite each other, the first on top: the axis upright, within 15 degrees
+ * (half the lattice's turn); the group `up` above every ring atom, each of `down` below the ring's middle by a quarter of a bond; and
+ * `right`, where given, to the right of the axis (GR-3.1.2, the principal group to the right).
+ */
+export function loneRing(molecule: string, ends: [number, number], up: number, down: number[], right?: number): Statement[] {
+  const ring = (s: Seen) => s.rings.find((r) => r.length === 6 && ends.every((a) => r.includes(a)))!;
+  return [
+    { molecule, says: `the ring stands upright on its axis ${ends.join("-")}`, holds: (s) => offLevel(s.direction(ends[1], ends[0])) > 75 },
+    {
+      molecule,
+      says: `${up} above the ring, ${down.join(", ")} below it`,
+      holds: (s) => ring(s).every((a) => s.above(up, a)) && down.every((a) => s.above(s.mid(ring(s)), a)),
+    },
+    ...(right == null ? [] : [{ molecule, says: `${right} to the right of the axis`, holds: (s: Seen) => s.right(right, s.mid(ends)) }]),
+  ];
 }
 
 /** The big ring of a drawing: its largest ring of the smallest set (through `through`, where given). */
