@@ -30,6 +30,12 @@ describe("what a tool call did, as the exchange says it", () => {
     expect(set({ id: "atom:3", radical: true })).toBe("Gave an atom an unpaired electron");
     expect(set({ id: "atom:3", radical: false })).toBe("Took an atom's unpaired electron away");
     expect(set({ id: "step:3", options: { window: 7 } })).toBe("Set a step's options");
+    // (a group or a ring grown: what grew, on an atom or a bond - a ring by its size, typed in either width)
+    const grow = (args: Record<string, unknown>) => callSaid({ tool: "change", args: { command: "grow", ...args } });
+    expect(grow({ id: "atom:3", group: "Ph" })).toBe("Joined Ph to an atom");
+    expect(grow({ id: "atom:3", group: "6" })).toBe("Joined a ring of 6 to an atom");
+    expect(grow({ id: "bond:8", group: "\uff16" })).toBe("Fused a ring of 6 on a bond");
+    expect(grow({ id: "atom:3" })).toBe("Grew a group");
     // (a mark's: its colour, its highlight, an arrow's form, words written anew)
     expect(set({ id: "atom:11", colour: "#1f5fbf" })).toBe("Coloured an atom");
     expect(set({ id: "structure:1", colour: "none" })).toBe("Took the structure's colour away");

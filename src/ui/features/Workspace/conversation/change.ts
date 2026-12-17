@@ -107,6 +107,8 @@ export type PageCalls = Pick<
   | "keepFrames3d"
   | "measure3d"
   | "setMeasure3d"
+  | "joinGroup"
+  | "addSolid"
 >;
 
 const MARGIN = 1.5;
