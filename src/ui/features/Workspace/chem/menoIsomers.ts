@@ -68,9 +68,9 @@ function decidingFor(read: BlocksRead): Deciding | null {
   return decidingKept.get(read)!;
 }
 
-/** `decidingFor`, the page given back between every few identities written (`pause`): kept for `leftByMeno` to read. */
-export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>): Promise<void> {
-  if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause));
+/** `decidingFor`, the page given back between every few identities written (`pause`) - and every `slice` ms, where given: kept for `leftByMeno` to read. */
+export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>, slice?: number): Promise<void> {
+  if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause, undefined, slice));
 }
 
 /**

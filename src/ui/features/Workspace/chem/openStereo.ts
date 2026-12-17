@@ -57,15 +57,27 @@ export class StereoNotRead extends Error {
 /**
  * What a structure - its parts' MOL blocks, read as one - leaves open
  * (`OpenStereo`): read by Meno itself, its candidates (chem/menoIsomers),
- * the plugin asked nothing. One Meno cannot read is refused, saying so.
+ * the plugin asked nothing. One Meno cannot read is refused, saying so;
+ * so is one not read within `within` ms, where that is given: the page
+ * given back meanwhile every `SLICE_MS` at most - but one identity's
+ * writing - and the work given up at its next pause, rather than going on
+ * to hold the page for an answer nobody waits for any longer.
  * (`chem`, `program` and `ms` are its callers' still - none where no plugin is at hand: nothing is asked here.)
  */
-export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number): Promise<OpenStereo> {
+export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number, within?: number): Promise<OpenStereo> {
   const graph = stereoGraphOf(molblocks);
   const read = graph ? blocksRead(molblocks) : null;
   if (!graph || !read) throw new StereoNotRead("Meno could not read it");
   // (which open places decide, the page given back meanwhile: a structure with many open places can write many identities)
-  await decidingAwaited(read, nextFrame);
+  const until = within == null ? Infinity : performance.now() + within;
+  await decidingAwaited(
+    read,
+    async () => {
+      if (performance.now() > until) throw new StereoNotRead("Meno did not read it in time");
+      await nextFrame();
+    },
+    within == null ? undefined : SLICE_MS,
+  );
   const byMeno = leftByMeno(molblocks, read);
   const drawn = byMeno.left;
   const groups = drawnGroupsOf(molblocks) ?? NO_GROUPS;
@@ -75,6 +87,9 @@ export async function openStereo(_chem: ChemClient | null, molblocks: readonly s
   const perceived = { centres: byMeno.centres, doubles: byMeno.doubles, handed: byMeno.handed };
   return { drawn, configured, left: like ? leftOver(drawn, configured, graph.bonds) : drawn, groups, perceived, read };
 }
+
+/** How long, in ms, a reading waited for within a time (`openStereo`'s `within`) holds the page at most between its pauses: but one identity's writing more. */
+const SLICE_MS = 50;
 
 /** A wait for the page's next frame - or a moment, where frames are not drawn (no page, or a hidden one, whose frames wait). */
 const nextFrame = () =>
