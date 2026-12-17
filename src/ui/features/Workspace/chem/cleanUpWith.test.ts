@@ -128,6 +128,17 @@ describe("Labels: every choice", () => {
     // (the same atom, its id and its words: written again as it was)
     expect(kept.atoms.find((a) => a.id === tbs.atoms[0].id)?.el).toBe("OTBS");
     expect([kept.atoms.length, labels(kept)]).toEqual([7, ["OTBS"]]);
+    // (the atom itself, not one written in its place: the side the chemist set it to run to, from its menu, kept with it)
+    const left = { ...tbs, atoms: tbs.atoms.map((a, i) => (i === 0 ? { ...a, labelSide: "left" as const } : a)) };
+    const { x: _x, y: _y, ...was } = left.atoms[0];
+    const { x: _nx, y: _ny, ...now } = (await cleaned(left, asked("auto"))).atoms.find((a) => a.id === was.id)!;
+    expect(now).toEqual(was);
+    // (and Drawn out draws it out as one with no side set: a side is a label's, and nothing of the label is weighed once it is drawn out)
+    for (const side of ["left", "above"] as const) {
+      const set = { ...tbs, atoms: tbs.atoms.map((a, i) => (i === 0 ? { ...a, labelSide: side } : a)) };
+      const d = apart(await cleaned(tbs, asked("drawnOut")), await cleaned(set, asked("drawnOut")));
+      expect([d.shared, same(d)], `${side}: ${JSON.stringify(d)}`).toEqual([14, true]);
+    }
     const r = await typed("CC1CCCCC1", 0, "R");
     for (const l of CHOICES) expect(labels(await cleaned(r, asked(l))), l).toEqual(["R"]);
   }, 120000);
