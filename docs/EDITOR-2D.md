@@ -599,12 +599,12 @@ which looks like no other part of Meno and was not shown in every view).
 | An atom | charge one up, one down, clean up the part selected (2 or more atoms of one structure), an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, colour; Delete | edit label, label side (one row: automatic, left, right, and above and below where the label has hydrogens; where the label has something to place), chain from here (where it can take a bond), unpaired electron (or none), expand an abbreviation, as typed (where it was read as something else), R/S shown or hidden (a stereocentre) |
 | A bond | its kind - single, double, triple, wedge, hashed wedge - and "more" (a second row, eased in, its icons as large as the first row's: wavy, bold, bold dashed, dashed, dative; shown at once where the bond is one of those), colour; Delete | an electron-pushing arrow from it, a fishhook from it, an arrow between atoms from it, crossing - in front, behind or no gap (one row; two bonds crossing), E/Z shown or hidden, a chair fused on it (a chair's bond) |
 | Whole structures selected, on one of them or the page beside them (*What a right-click gives*, below) | paste (on the page), clean up, 3D, colour, cut, copy; Delete | clean up with options (where an option can change something), add text (one structure), magnification, R/S, read as Fischer projection, flip chair or draw flat, make one structure, separate, atom maps, the figure it was read from, lay out as a grid or stack again (each where it applies; those about one structure only on one); then copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), use as input, save as abbreviation |
-| Atoms and bonds selected, part of a structure, and one of them right-clicked | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row) |
+| Atoms and bonds selected, part of a structure, and one of them right-clicked (or inside a ring they hold whole) | charge one up, one down (its atoms), the bonds' kind and "more", clean up this part, colour; Delete | unpaired electron (or none), magnification (one row); draw as chair, flip chair, draw flat - on the rings they hold whole |
 | An electron-pushing arrow | full head, fishhook (the one it has marked), colour; Delete | from: the charge or a lone pair (one row; from an atom with a negative charge and a lone pair), lone pair (where it leaves a lone pair: only an atom that has one, never an ammonium's N, a borohydride's B or a metal), bend as Meno does (where it was bent by hand) |
 | An arrow between atoms | colour; Delete | heads - at both ends, at the first end, at the second end or none; head - open or filled (each one row); dashed; lay as Meno does (where it was bent by hand) |
 | The page beside a selection of one kind (*What a right-click gives*, below) | paste; cut, copy, clean up and 3D (a drawing), colour; Delete selection | clean up with options (a drawing, where an option can change something), make one structure, an atom map, copy as SMILES, export, render, turn over left to right and top to bottom, slide around this (these), box around this (these), combine into one PDF, use as input, save as abbreviation - each where it applies |
 | The selection of several kinds - added to the menu of any thing in it, and of empty space | cut, copy, after the thing's own icons; where the thing's own items do not reach the selection, and on empty space: clean up, 3D, colour; Delete selection | copy as SMILES, export, render, turn over left to right and top to bottom, slide around these, box around these, combine into one PDF, use as input, save as abbreviation - each where it applies |
-| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not) |
+| Inside a ring, whatever is selected elsewhere | colour | draw as chair (a flat six-ring; or why not), flip chair (a chair), draw flat (a ring with depth) - that ring alone |
 | Empty space, nothing selected | paste, select all | new text (in a tab's own workspace), present (with slides), fit, the texts, find in PDFs, drawing style, run all (with steps), stop all (while one runs) |
 | A molecule in 3D - "This molecule": right-clicked off its atoms and bonds, on its mark, or on it selected whole | the other look, turn once, cut, copy; Delete molecule | in groups, each where it applies: R/S and atom numbers of it, the kind of number (one row), all its conformers (or frames), frames are conformers; reset orientation, turn like its drawing; make it again, draw its formula, bond orders from the CCD (a PDB entry), from SMILES, estimated from distances (where they are unknown), add hydrogens, complete without hydrogens; join as conformers, lay out as a grid or stack again (one of a stack); its lists, its output; add text (where it has none of its own), render, magnification (one row), export, use as input |
 | An atom or a bond of a molecule in 3D - "This atom", "This bond", "3 atoms": the atoms under the pointer are the selection | none | measure what is selected, set its distance, angle or torsion angle; then R/S and atom numbers of what is selected - nothing of the molecule's: its menu is had off its atoms, or with it selected whole (a long press, or a box drawn round it) |
@@ -1454,15 +1454,15 @@ on a page), and the **Newman projection** (`newman`).
   the chair, the Haworth ring, the Newman pair, a chair fused on and a ring drawn as a chair carry `stereoCentre`, not `stereoShown`. What
   was asked for stays asked for where its atom stays - through *Flip chair*, *Fuse*, *Draw flat*, *Draw as chair* and Clean-up
   (`rsWhenAsked.test.ts`).
-- **Right-click** (an atom or a bond of a structure holding a chair): *Flip chair* - every ring atom takes the flipped solid's place and depth and each group
+- **Right-click** (an atom or a bond of a structure holding a chair, the structure selected whole): *Flip chair* - every chair of it flipped (*On some rings*, below), and on each every ring atom takes the flipped solid's place and depth and each group
   goes from axial to equatorial or back **on the same face**, what hangs from it carried with it and turned as its bond to the ring turns (a turn,
   never a mirror: a centre off the ring - the CH of a 1-cyclohexylethanol - reads from its wedges as it did, its configuration kept); the compound is the same, and Meno's own guard
-  (`sameStereo`) is asserted before anything moves - a failure is a fault of Meno's, said, nothing moved. Offered where the structure holds one chair
-  and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at; one whose bond lies within 30 degrees of a
+  (`sameStereo`) is asserted before anything moves - a failure is a fault of Meno's, said, nothing moved. Offered where the structure holds a chair -
+  two or more too, each flipped - and every group stands at one of its atom's free positions (a group drawn by hand is not guessed at; one whose bond lies within 30 degrees of a
   position's direction - short of the next of the page's drawing directions, so that Meno reads back what it draws when the depth is lost - at its length, stands at it - a sugar's group turned clear of a label - and every tool that reads a chair's positions,
   *Fuse ring*, a bond drawn out and a group dragged among them, reads them so: `placeHeld`), and where the chair stands alone (`ringAlone`:
   a ring fused, bridged or spiro on it makes it no one chair of the tool's, and it is not flipped).
-  *Draw flat* lays the structure out flat by Meno's engine, wedges for the depth, the configuration kept - refused in words as any Clean-up is where it
+  *Draw flat* on the structure lays it out flat by Meno's engine, wedges for the depth, the configuration kept - refused in words as any Clean-up is where it
   would not be. It is offered too on a chair or a Haworth ring drawn by hand that Meno reads as drawn in perspective, or takes for one whose near
   and far are not marked (*Drawn in perspective*; `projections/projection` `isProjection`, by the recognition Clean-up keeps it by): what Clean-up
   keeps as drawn, *Draw flat* lays out flat, and 3D made from it says it takes the configuration only, as from the tool's chair. *Flip chair*
@@ -1496,7 +1496,39 @@ on a page), and the **Newman projection** (`newman`).
   as above for every picture of the chair, the places as drawn (1152 drawings), and R and S of two 2-methyl-cis-decalins worked by hand,
   one with its methyl at a shortened place. Groups led out of the new ring before this (by the plain rule) stay where they are and are read
   as they were.
-- **Draw as chair** (a flat six-membered ring right-clicked inside, on its own menu; `projections/fromFlat`): the ring drawn as a chair of the
+- **On some rings** (the maintainer: chair or flat by ring and by selection; `projections/onRings`, `projections/flatBeside`). *Draw as chair*,
+  *Flip chair* and *Draw flat* act on the rings the menu is on, and every other ring keeps its form - a chair stays a chair as it lies, a flat
+  ring stays flat: a ring right-clicked inside, on its own menu, whatever is selected elsewhere; the rings that atoms and bonds selected
+  together - part of a structure - hold whole (each of five or six atoms all selected; `ringsAmongAtoms`), on their menu after its other
+  rows, one group - right-clicked on an atom or a bond of them, or inside a ring they hold whole; and a structure selected whole, every ring of
+  it. *Draw as chair* draws each flat six-ring of them the tool draws, *Flip chair* flips each chair of the tool's, *Draw flat* lays flat each
+  ring with depth (a chair, a Haworth ring); offered where one of them is such a ring. The rings are done one after another, each on the
+  drawing the last left: a sugar's units from its chain's reducing end outward, link by link - the order Clean-up's own chairs are drawn
+  in - and any other ring after them, of two alike the one whose lowest atom ranks lowest in the canonical order. Each is done beside the
+  structure's other projections - its other chairs and Haworth rings, a Newman pair, a ring system drawn in perspective (`heldBeside`) -
+  which are moved along whole, never turned: the side holding the most of them stays where it is (of two alike, the one whose first atom
+  ranks lowest), each other one moved by its bond's end. What they change is one step to undo; the compound is the same after it (each
+  ring's own guard, and for a flip `sameStereo` over all of it, before anything moves); no R or S is shown that was not asked for, and
+  what was asked for stays. The menu reads only whether each row is offered as it opens (`chairsAsked`, `flipsAsked`: what the tools ask
+  before they draw); the chairs and flips are worked out once the row is chosen.
+  A flip beside a held side keeps its link (of the flipped chair's two forms, the one whose link angle holds); a plain chain of the
+  flipped chair (a CH2OH) that comes nearer than a bond to a side is drawn mirrored across its bond to the ring where that leaves it
+  clearer. Two chairs flipped side by side can hang their link O on two axial bonds, which, drawn straight up or down, put the two rings on
+  one point; each such link is opened (`linksOpened`): both its bonds turned off their places by at most 30 degrees - the turn a bond is
+  still read on its place by - the link and the side of it farther from the reducing end moved along, the turn whose link angle comes
+  nearest the range kept, then the one meeting the rest least.
+  *Draw flat* on rings of a structure none of whose other projections stays is Clean-up's *Draw flat* on that structure, whole, as
+  before. Where one stays, the rings are laid flat in place (`flatBeside`): the structure is laid out flat through the one door, every
+  group drawn out (no label written - where one would be, nothing is moved and Meno says so: "These rings could not be laid flat while
+  the rest stays as drawn, so nothing was moved."); each piece of it reached from the rings without passing an atom that keeps its depth
+  is taken from that drawing, scaled to the page's bond length, and set in place, turned about its one bond to the side held most so that
+  side stays where it is, each other side moved along whole by its bond's end. Of the turns tried (the door's own, then 5 degrees at a time
+  either way), the one whose links keep their angle - a sugar's link O in the range Clean-up's chairs keep (`linkAngleHeld`), any other
+  atom bound across 75 degrees or more - then the one with fewest atoms of the piece within half a bond of the rest and fewest bonds
+  crossing, then the one nearest the door's own; read again, the compound the same and every centre outside the piece as it was, or the
+  next; none, nothing is moved, said as above. A piece joined to a side by two bonds or more (a ring fused on a chair) is not laid flat
+  beside it.
+- **Draw as chair** (a flat six-membered ring right-clicked inside, on its own menu, or each of a selection's: *On some rings*, above; `projections/fromFlat`): the ring drawn as a chair of the
   tool's, each group moved onto the free position that states the configuration the flat drawing states (the reader's, asked of the solid's
   own places), what hangs from it carried as drawn, turned as its bond to the ring turns, the ring's wedges gone (its configuration is in the
   depth now), as one step. A wedge narrow at an atom off the ring is that atom's - a centre beside the ring or further out, such as the CH of
@@ -1841,7 +1873,7 @@ interface does under the press, its wider shadow drawn in to half.
     atom map - and nothing of the selection's - *Export…*, *Copy as
     SMILES*, turning over, *Slide around*, *Box around*, *Use as input*,
     *Save as abbreviation…*. A ring's menu is its own whatever is selected
-    elsewhere, *Draw as chair* on it. An arrow, a "+", words, a shape and
+    elsewhere, *Draw as chair*, *Flip chair* and *Draw flat* on it alone (*Projections*, *On some rings*). An arrow, a "+", words, a shape and
     a cycle, which stand alone on the page, have *Cut* and *Copy*; an atom and a bond,
     parts of a structure, do not, and Ctrl/⌘+X and C still cut and copy
     them.

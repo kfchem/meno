@@ -7,6 +7,7 @@
 import { recognisedSaid } from "../../../../lib/chem/perception/projection/depth";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { canonicalRanks } from "../../../../lib/layout/canonical";
+import { GROUP_TURN, LINK_ANGLE, linkAngleHeld } from "../../../../lib/layout/chairTurns";
 import { fragmentOf, fragmentsHolding, partOf } from "../chem/cleanUp";
 import { drawingOf } from "../chem/drawing";
 import { sameStereo } from "../chem/engineLayout";
@@ -162,25 +163,113 @@ export function flipsAsked(model: Model, rings: readonly (readonly number[])[]):
 /**
  * *Flip chair* on every chair of the tool's among `rings`, one after another, each beside every other projection of its structure
  * (`flipBeside`): one change, guarded - the compound the same after it, or nothing moved and Meno says so. None where none of them is a
- * chair that can be flipped.
+ * chair that can be flipped. Then every link the flips have bent out of a link's bounds is opened (`linksOpened`).
  */
 export function flipsOn(model: Model, rings: readonly (readonly number[])[]): Flip | null {
   let m = model;
   const moved = new Set<number>();
   for (const s of byStructure(model, rings.filter((r) => r.length === 6 && chairOf(model, r)))) {
     const ordered = inOrder(partOf(model, s.ids), s.rings);
+    const flipped: number[][] = [];
     for (const ring of ordered) {
       const part = partOf(m, s.ids);
       const moves = flipBeside(m, ring, heldBeside(part, [ring]), ranksOf(part));
       if (!moves) continue;
       m = placed(m, moves);
+      flipped.push(ring);
       for (const id of moves.keys()) moved.add(id);
     }
+    const opened = linksOpened(model, m, s.ids, flipped);
+    m = placed(m, opened);
+    for (const id of opened.keys()) moved.add(id);
   }
   if (!moved.size) return null;
   if (!sameStereo(model, m)) return { refused: FLIP_CHANGED };
   const at = new Map(m.atoms.map((a) => [a.id, a]));
   return { moves: [...moved].map((id) => ({ id, x: at.get(id)!.x, y: at.get(id)!.y, ...(at.get(id)!.z != null ? { z: at.get(id)!.z } : {}) })) };
+}
+
+/**
+ * The links between units (an atom of two bonds out of every ring, a glycosidic O) that the flip of the chairs `flipped` has bent out of a
+ * link's bounds (lib/layout/chairTurns `LINK_ANGLE`) - two chairs flipped side by side hang their link O on two axial bonds, drawn straight
+ * up or down, the two rings on one point - opened: each of its two bonds turned off its place by at most the turn Meno still reads a bond
+ * on its place by (`GROUP_TURN`), the link moved and the side of it farther from the first of the rings (the reducing end) moved along whole.
+ * Of the turns the one whose angle is nearest the bounds, then whose moved side meets the rest least, then the least turned; none where
+ * none is nearer than as drawn. Only a link held before the flip (`was`), on a flipped chair, whose far side is reached through it alone.
+ */
+function linksOpened(was: Model, now: Model, ids: ReadonlySet<number>, flipped: readonly number[][]): Moves {
+  const out: Moves = new Map();
+  if (!flipped.length) return out;
+  const before = new Map(was.atoms.map((a) => [a.id, a]));
+  const at = new Map(now.atoms.filter((a) => ids.has(a.id)).map((a) => [a.id, { x: a.x, y: a.y, z: a.z }]));
+  const near = new Map<number, number[]>();
+  for (const b of now.bonds) {
+    if (!ids.has(b.a) || !ids.has(b.b)) continue;
+    near.set(b.a, [...(near.get(b.a) ?? []), b.b]);
+    near.set(b.b, [...(near.get(b.b) ?? []), b.a]);
+  }
+  const lengths = now.bonds.filter((b) => at.has(b.a) && at.has(b.b)).map((b) => Math.hypot(at.get(b.a)!.x - at.get(b.b)!.x, at.get(b.a)!.y - at.get(b.b)!.y));
+  const length = lengths.sort((p, q) => p - q)[lengths.length >> 1] ?? 1;
+  const inRing = new Set(ringsOf(now).flatMap((r) => r.ids));
+  const onFlipped = new Set(flipped.flat());
+  const first = new Set(flipped[0]);
+  const angleAt = (o: { x: number; y: number }, p: { x: number; y: number }, q: { x: number; y: number }) =>
+    (Math.abs(Math.atan2((p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x), (p.x - o.x) * (q.x - o.x) + (p.y - o.y) * (q.y - o.y))) * 180) / Math.PI;
+  const off = (deg: number) => Math.max(0, LINK_ANGLE.least - deg, deg - LINK_ANGLE.most);
+  // (the atoms reached from `from` without passing `not`)
+  const sideOf = (from: number, not: number): Set<number> => {
+    const seen = new Set([from]);
+    for (const q = [from]; q.length; ) {
+      for (const n of near.get(q.pop()!) ?? []) {
+        if (n === not || seen.has(n)) continue;
+        seen.add(n);
+        q.push(n);
+      }
+    }
+    return seen;
+  };
+  const turned = (v: { x: number; y: number }, deg: number) => {
+    const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+    return { x: v.x * c - v.y * s, y: v.x * s + v.y * c };
+  };
+  for (const o of [...ids].sort((p, q) => p - q)) {
+    const ends = near.get(o) ?? [];
+    if (inRing.has(o) || ends.length !== 2 || !ends.every((e) => inRing.has(e)) || !ends.some((e) => onFlipped.has(e))) continue;
+    const [p, q] = ends.map((e) => before.get(e)!);
+    if (!linkAngleHeld(angleAt(before.get(o)!, p, q))) continue;
+    const sides = ends.map((e) => sideOf(e, o));
+    if (sides[0].has(ends[1])) continue;
+    const k = [...sides[1]].some((id) => first.has(id)) ? 1 : 0;
+    const [root, far, farSide] = [ends[k], ends[1 - k], sides[1 - k]];
+    const [O, R, F] = [at.get(o)!, at.get(root)!, at.get(far)!];
+    const now0 = off(angleAt(O, R, F));
+    if (!now0) continue;
+    const rest = [...at.keys()].filter((id) => id !== o && !farSide.has(id));
+    const [lr, lf] = [Math.hypot(O.x - R.x, O.y - R.y), Math.hypot(O.x - F.x, O.y - F.y)];
+    const ways = [-GROUP_TURN, 0, GROUP_TURN].flatMap((tr) =>
+      [-GROUP_TURN, 0, GROUP_TURN].map((tf) => {
+        const ur = turned({ x: (O.x - R.x) / lr, y: (O.y - R.y) / lr }, tr);
+        const o2 = { x: R.x + ur.x * lr, y: R.y + ur.y * lr };
+        const uf = turned({ x: (O.x - F.x) / lf, y: (O.y - F.y) / lf }, tf);
+        const shift = { x: o2.x - uf.x * lf - F.x, y: o2.y - uf.y * lf - F.y };
+        const moved = [...farSide].map((id) => ({ x: at.get(id)!.x + shift.x, y: at.get(id)!.y + shift.y }));
+        const meets = moved.filter((m) => rest.some((id) => Math.hypot(at.get(id)!.x - m.x, at.get(id)!.y - m.y) < length / 2)).length;
+        const angle = angleAt(o2, R, { x: F.x + shift.x, y: F.y + shift.y });
+        return { o2, shift, key: [Math.round(off(angle) * 1e6), meets, Math.abs(tr) + Math.abs(tf)] };
+      }),
+    );
+    ways.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2]);
+    const best = ways[0];
+    if (best.key[0] >= Math.round(now0 * 1e6)) continue;
+    at.set(o, { ...O, x: best.o2.x, y: best.o2.y });
+    out.set(o, at.get(o)!);
+    for (const id of farSide) {
+      const a = at.get(id)!;
+      at.set(id, { ...a, x: a.x + best.shift.x, y: a.y + best.shift.y });
+      out.set(id, at.get(id)!);
+    }
+  }
+  return out;
 }
 
 /** `model` with the atoms moved as `moves` says - a depth where it gives one. */

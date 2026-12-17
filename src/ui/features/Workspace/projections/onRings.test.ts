@@ -90,6 +90,34 @@ const shown = (m: Model) => [...m.atoms.filter((a) => a.stereoShown), ...m.bonds
 /** Each atom's place and depth, to compare a drawing put back with the one it was. */
 const places = (m: Model) => m.atoms.map((a) => [a.id, a.x, a.y, a.z ?? null]);
 
+/** A bond as drawn: the median drawn length of the drawing's bonds. */
+function bondLength(m: Model): number {
+  const at = atOf(m);
+  const lengths = m.bonds.map((b) => Math.hypot(at.get(b.a)!.x - at.get(b.b)!.x, at.get(b.a)!.y - at.get(b.b)!.y)).sort((x, y) => x - y);
+  return lengths[lengths.length >> 1];
+}
+
+/** The angle, in degrees, at each link between two of `rings` - an atom of two bonds out of them, one bond to each of two of them. */
+function linkAngles(m: Model, rings: readonly (readonly number[])[]): number[] {
+  const at = atOf(m);
+  const near = (id: number) => m.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+  const ringOf = (id: number) => rings.findIndex((r) => r.includes(id));
+  return m.atoms
+    .filter((o) => ringOf(o.id) < 0 && near(o.id).length === 2 && near(o.id).every((n) => ringOf(n) >= 0) && ringOf(near(o.id)[0]) !== ringOf(near(o.id)[1]))
+    .map((o) => {
+      const [p, q] = near(o.id).map((n) => at.get(n)!);
+      const [u, v] = [{ x: p.x - o.x, y: p.y - o.y }, { x: q.x - o.x, y: q.y - o.y }];
+      return (Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)) * 180) / Math.PI;
+    });
+}
+
+/** The least distance, in bonds, between two atoms of different rings among `rings`. */
+function ringsApart(m: Model, rings: readonly (readonly number[])[]): number {
+  const at = atOf(m);
+  const gaps = rings.flatMap((r, i) => rings.slice(i + 1).flatMap((t) => r.flatMap((a) => t.map((b) => Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y)))));
+  return Math.min(...gaps) / bondLength(m);
+}
+
 describe("Draw as chair on some rings: those alone drawn as chairs, every other ring keeping its form", () => {
   it("maltose, one ring of two: that ring a chair, the other flat and moved as one - the compound the same, one step back", () => {
     const p = page(MALTOSE, "flat");
@@ -162,6 +190,31 @@ describe("Flip chair on some rings: those alone flipped, every other chair as it
     expect(places(p.model())).toEqual(places(was));
   }, measured(8000));
 
+  it("lactose, its galactose flipped: no atom of it nearer than a bond to the link or the glucose, but the one bound to the link", () => {
+    const p = page(LACTOSE, "chairs");
+    const [a] = p.rings;
+    flip(p, [a]);
+    const m = p.model();
+    const near = (id: number) => m.bonds.flatMap((b) => (b.a === id ? [b.b] : b.b === id ? [b.a] : []));
+    // (the link O: the atom outside ring a bound to it whose other neighbour is in the glucose ring)
+    const link = m.atoms.find((x) => x.el === "O" && near(x.id).some((n) => a.includes(n)) && near(x.id).some((n) => p.rings[1].includes(n)))!.id;
+    const gal = new Set([a[0]]);
+    for (const q = [a[0]]; q.length; ) {
+      for (const n of near(q.pop()!)) {
+        if (n === link || gal.has(n)) continue;
+        gal.add(n);
+        q.push(n);
+      }
+    }
+    const at = atOf(m);
+    // (a bond: the median drawn length of the structure's bonds)
+    const lengths = m.bonds.map((b) => Math.hypot(at.get(b.a)!.x - at.get(b.b)!.x, at.get(b.a)!.y - at.get(b.b)!.y)).sort((x, y) => x - y);
+    const length = lengths[lengths.length >> 1];
+    const gaps = [...gal].flatMap((i) => m.atoms.filter((x) => !gal.has(x.id) && !near(i).includes(x.id)).map((x) => Math.hypot(at.get(i)!.x - x.x, at.get(i)!.y - x.y) / length));
+    // (measured: 1.22 bonds; a CH2OH turned with its bond alone, not mirrored, put its O 0.94 of a bond from the link O)
+    expect(Math.min(...gaps)).toBeGreaterThan(1);
+  }, measured(8000));
+
   it("a structure of two chairs offers Flip chair on its own menu: both flipped in one step", () => {
     const p = page(LACTOSE, "chairs");
     const was = p.model();
@@ -170,6 +223,26 @@ describe("Flip chair on some rings: those alone flipped, every other chair as it
     flip(p, chairsIn(was, all(was)));
     expect(moved(was, p.model(), p.rings[0])).toBeGreaterThan(0.5);
     expect(compound(p.model())).toEqual(compound(was));
+    // (both link bonds axial: drawn straight, they would put the two rings on one point - each turned by 30 degrees, the turn a bond is
+    //  still read on its place by; measured: the link at 60 degrees, the rings 1.00 bond apart, where unturned they met at 0)
+    expect(linkAngles(p.model(), p.rings)[0]).toBeCloseTo(60, 6);
+    expect(ringsApart(p.model(), p.rings)).toBeGreaterThan(0.99);
+    p.doc.undo();
+    expect(places(p.model())).toEqual(places(was));
+  }, measured(8000));
+
+  it("cellotetraose, every chair flipped at once: each link opened, no two rings near, the compound the same", () => {
+    const p = page(CELLOTETRAOSE, "chairs");
+    const was = p.model();
+    const offered = projectionOffered(was, { kind: "atom", id: p.rings[0][0], at: p.rings[0][0] });
+    expect(offered?.flip && "moves" in offered.flip).toBe(true);
+    flip(p, chairsIn(was, all(was)));
+    expect(forms(p.model(), p.rings)).toEqual(["chair", "chair", "chair", "chair"]);
+    for (const ring of p.rings) expect(moved(was, p.model(), ring)).toBeGreaterThan(0.5);
+    expect(compound(p.model())).toEqual(compound(was));
+    // (measured: three links, each at 60 degrees; the rings at least 1.00 bond apart)
+    expect(linkAngles(p.model(), p.rings).map((a) => Math.round(a))).toEqual([60, 60, 60]);
+    expect(ringsApart(p.model(), p.rings)).toBeGreaterThan(0.99);
     p.doc.undo();
     expect(places(p.model())).toEqual(places(was));
   }, measured(8000));
