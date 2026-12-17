@@ -113,6 +113,19 @@ describe("a structure from its SMILES, read by Meno itself", () => {
     expect((await structureFromSmiles("[SH4]")).atoms[0].radical).toBeUndefined();
   });
 
+  it("keeps a configuration only an isotope makes, and draws it: each hand its own", { timeout: 120000 }, async () => {
+    const { structureFromSmiles, withoutStereoOpen } = await import("./fromSmiles");
+    const { identityOfDrawn } = await import("./identityOf");
+    for (const [one, other] of [
+      ["C[C@H]([2H])CC", "C[C@@H]([2H])CC"],
+      ["[13CH3][C@H](C)CC", "[13CH3][C@@H](C)CC"],
+    ]) {
+      const [p, q] = [withoutStereoOpen(await structureFromSmiles(one)), withoutStereoOpen(await structureFromSmiles(other))];
+      expect(p.bonds.some((b) => b.stereo === "up" || b.stereo === "down"), one).toBe(true);
+      expect(identityOfDrawn(p).text, one).not.toBe(identityOfDrawn(q).text);
+    }
+  });
+
   it("says in a sentence each what its marks state that the drawing does not show", async () => {
     const { structureFromSmiles } = await import("./fromSmiles");
     expect((await structureFromSmiles("S[As@TB1](F)(Cl)(Br)N")).unshown).toEqual(["Its 2nd atom, [As@TB1], is marked with the arrangement of a trigonal bipyramid, which the drawing does not show."]);

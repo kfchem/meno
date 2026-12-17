@@ -28,6 +28,10 @@ describe("a configuration that states nothing", () => {
     // (cis,trans-1,3,5-trimethylcyclohexane: either like carbon alone states nothing, both together the isomer - all three stay)
     expect(configured("C[C@H]1C[C@H](C)C[C@H](C)C1")).toEqual([1, 3, 6]);
     expect(configured("F[C@H](Cl)Br")).toEqual([1]);
+    // (a centre only an isotope makes one: its mass number tells two of its groups apart - as the drawing holds it)
+    const kept = (smiles: string) => smilesUnplaced(smiles).input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
+    expect(kept("C[C@H]([2H])CC")).toEqual([1]);
+    expect(kept("[13CH3][C@H](C)CC")).toEqual([1]);
   });
 
   it("leaves the structure as the SMILES writes it", () => {

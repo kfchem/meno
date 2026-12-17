@@ -557,7 +557,9 @@ Each point is resolved by the plan below (see *Every point resolved*).
       centre (a metal, a CH2), or where two of a centre's groups are
       alike and the structure is written the same without it (an
       isopropyl's CH) - is not drawn (OpenSMILES, *Writing SMILES:
-      Normalizations*). Where the door cannot keep a marked metal's pairs
+      Normalizations*); a mass number tells two groups apart, so a
+      centre only an isotope makes one (`C[C@H]([2H])CC`) keeps its
+      configuration. Where the door cannot keep a marked metal's pairs
       it lays the structure out once more with none set, and the metal is
       marked as not given where its pairs drawn are not the mark's. One typed, pasted or
       made by a step keeps each atom class as its atom's map number

@@ -2,7 +2,8 @@ import { readSmiles } from "../../../../lib/chem/smiles";
 import { valenceCounts } from "../../../../lib/chem/perception/hydrogens";
 import { plainHydrogenAtoms } from "../../../../lib/chem/perception/fold";
 import { candidates } from "../../../../lib/chem/perception/stereo/candidates";
-import { groupsAlike, identity } from "../../../../lib/chem/identity";
+import { groupsAlike, identity, type IdentityInput } from "../../../../lib/chem/identity";
+import type { Radical } from "../../../../lib/chem/perception/hydrogens";
 import { layout2D, type Layout2D } from "../../../../lib/layout/engine";
 import type { LayoutInput } from "../../../../lib/layout/perceive";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
@@ -124,20 +125,27 @@ export async function setOutOff(model: Model, input: LayoutInput): Promise<Model
  * structure is written the same (lib/chem/identity `identity`): an isopropyl's CH, the C3 of (2R,4R)-2,3,4-trihydroxypentanedioic acid
  * between two R's - not the C3 between an R and an S, whose arms are mirror images, nor a 2,6-dimethylspiro[3.3]heptane's carbons, which
  * set its hand. Those left out together must leave it the same too: of cis,trans-1,3,5-trimethylcyclohexane's two like carbons either
- * alone states nothing, both together its isomer, and both stay. Each other configuration as the SMILES gives it.
+ * alone states nothing, both together its isomer, and both stay. Each other configuration as the SMILES gives it. `told`: what else of
+ * each atom tells two apart, as the drawing holds it - its mass number and its unpaired electrons - so that a centre only an isotope
+ * makes one (C[C@H]([2H])CC) keeps its configuration.
  */
-export function centresStatingNothingDropped(input: LayoutInput): LayoutInput {
+export function centresStatingNothingDropped(input: LayoutInput, told: readonly { isotope?: number; radical?: Radical }[] = []): LayoutInput {
   const marked = input.atoms.flatMap((a, i) => (a.tetra ? [i] : []));
   if (!marked.length) return input;
-  const centres = new Set(candidates(input).flatMap((c) => (c.kind === "centre" ? [c.at] : [])));
+  const tells = (i: number) => ({ ...(told[i]?.isotope ? { isotope: told[i].isotope } : {}), ...(told[i]?.radical ? { radical: told[i].radical } : {}) });
+  // (each atom as identity reads it, and as the candidates read one: its mass number and unpaired electrons part of what it is -
+  //  lib/chem/perception/stereo/from2d `writtenEl`)
+  const asRead = (from: LayoutInput): IdentityInput => ({ ...from, atoms: from.atoms.map((a, i) => ({ ...a, ...tells(i) })) });
+  const named = { ...input, atoms: input.atoms.map((a, i) => ({ ...a, el: `${a.el}${told[i]?.isotope ? `^${told[i].isotope}` : ""}${told[i]?.radical ? `.${told[i].radical}` : ""}` })) };
+  const centres = new Set(candidates(named).flatMap((c) => (c.kind === "centre" ? [c.at] : [])));
   const without = (from: LayoutInput, drop: ReadonlySet<number>): LayoutInput =>
     drop.size ? { ...from, atoms: from.atoms.map((a, i) => (drop.has(i) ? (({ tetra: _t, ...rest }) => rest)(a) : a)) } : from;
   const plain = without(input, new Set(marked.filter((i) => !centres.has(i))));
   let alike: ReturnType<typeof groupsAlike> | undefined;
-  const suspects = marked.filter((i) => centres.has(i) && (alike ??= groupsAlike(input))(i));
+  const suspects = marked.filter((i) => centres.has(i) && (alike ??= groupsAlike(asRead(input)))(i));
   if (!suspects.length) return plain;
-  const base = identity(plain).text;
-  const written = (drop: readonly number[]) => identity(without(plain, new Set(drop))).text;
+  const base = identity(asRead(plain)).text;
+  const written = (drop: readonly number[]) => identity(asRead(without(plain, new Set(drop)))).text;
   const alone = suspects.filter((i) => written([i]) === base);
   if (!alone.length) return plain;
   if (written(alone) === base) return without(plain, new Set(alone));
@@ -150,13 +158,13 @@ export function centresStatingNothingDropped(input: LayoutInput): LayoutInput {
 /** What `drawnFromSmiles` lays out: its model, the engine's input and the job that reads the engine's answer back onto the model. */
 function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   const s = readSmiles(smiles);
-  const input = centresStatingNothingDropped(smilesInput(smiles));
+  const read = smilesInput(smiles);
   // (the H's the page counts on each atom of the drawing, as it counts them on any drawing - the core's one count over its bonds, a P's
   //  or an S's valence chosen by its bonds to non-metals - and its bonds' orders summed: an atom whose written H's are the page's own
   //  count keeps no valence, one whose are not keeps the sum and its H's)
   const counts = valenceCounts(
     s.atoms.map((a) => ({ el: a.el, ...(a.charge ? { charge: a.charge } : {}) })),
-    input.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
+    read.bonds.map((b) => ({ a: b.a, b: b.b, order: b.order })),
   );
   const written = (i: number) => {
     const { hs } = s.atoms[i];
@@ -168,10 +176,10 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
     const short = hs == null ? 0 : counts.hs[i] - hs;
     return { ...(cls ? { map: cls } : {}), ...(short === 1 ? { radical: "doublet" as const } : short === 2 ? { radical: "triplet" as const } : {}) };
   };
-  const model: Model = {
-    atoms: s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"],
-    bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })),
-  };
+  const atoms = s.atoms.map((a, i) => ({ id: i + 1, el: a.el, x: 0, y: 0, r: 0.9, ...(a.charge ? { charge: a.charge } : {}), ...(a.isotope ? { isotope: a.isotope } : {}), ...written(i), ...asTyped(i) })) as Model["atoms"];
+  // (each configuration that states nothing left out, the atoms read as the drawing holds them)
+  const input = centresStatingNothingDropped(read, atoms);
+  const model: Model = { atoms, bonds: input.bonds.map((b, k) => ({ id: 1000 + k, a: b.a + 1, b: b.b + 1, order: b.order as 1 | 2 | 3 })) };
   // (and which donors of a metal its mark puts across - for the engine to lay a chelated metal out so, where it can: lib/layout/ringSystem)
   const marked = s.arrangements ? { ...input, arrangements: s.arrangements } : input;
   const laid = sugars === "flat" ? { ...marked, sugarsFlat: true as const } : marked;
