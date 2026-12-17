@@ -42,7 +42,7 @@ import { triedNow } from "../../../tried";
 /**
  * What a change made or changed in place: lit on the page till it is kept or discarded - a drawing's atoms and bonds; and, where it
  * made or changed any, its arrows between atoms and electron arrows (`relations`), its words (`captions`), its reaction arrows and
- * its molecules in 3D - drawn faint till then.
+ * its molecules in 3D - each drawn at full strength, the light under it saying so.
  */
 export type Lit = { atoms: number[]; bonds: number[]; relations?: number[]; captions?: number[]; arrows?: number[]; molecules3d?: number[] };
 

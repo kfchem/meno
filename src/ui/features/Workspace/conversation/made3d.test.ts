@@ -1,7 +1,7 @@
 /**
  * A conversation's 3D structure and its structure read from a figure (docs/CONVERSATIONS.md, *3D structures and figures read*), as a
  * person sees them through the page's own path: made by the programs the person's own are made by - a test's here, nothing started -
- * waiting faint and lit in the turn's change set, kept, discarded or undone as one step; what lies outside the frame refused, in words;
+ * waiting lit in the turn's change set, kept, discarded or undone as one step; what lies outside the frame refused, in words;
  * the card saying what it is doing while it waits; Stop letting the search go. And a step's Run, never a conversation's.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 describe("a conversation's 3D structure", () => {
-  it("waits faint and lit in the turn's change set; Keep makes it stay, and one undo after takes it away", async () => {
+  it("waits lit in the turn's change set; Keep makes it stay, and one undo after takes it away", async () => {
     const p = page();
     const was = p.doc.getState();
     const steps = p.doc.steps().back.length;
@@ -99,7 +99,7 @@ describe("a conversation's 3D structure", () => {
     expect(made[0].at.x).toBeLessThan(FRAME.x1);
     expect(made[0].at.y).toBeGreaterThan(FRAME.y0);
     expect(made[0].at.y).toBeLessThan(FRAME.y1);
-    // (one step, the conversation's; lit - drawn faint and outlined - and counted on its card)
+    // (one step, the conversation's; lit - the selection's light under it - and counted on its card)
     expect(p.doc.steps().back.length).toBe(steps + 1);
     expect(p.doc.steps().back[0].by).toMatch(/^a conversation/);
     expect(p.store.getState().talking[p.id]).toMatchObject({ changed: expect.stringMatching(/^conversation:/), lit: { molecules3d: [1] }, changes: expect.stringContaining("Put down a 3D structure") });

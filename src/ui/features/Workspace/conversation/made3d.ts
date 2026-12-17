@@ -4,7 +4,7 @@
  * of its stereo asked first - here, of the model, as the person is asked by the card - its conformers as many as Settings has them,
  * within Settings' window, each stereoisomer the molecule it is. Put down in a row beside the drawing, rising out of it, inside the
  * frame and clear of what lies there (chem/make3d `placeRow`), through the page's own call (store `riseMolecules3d`), in the turn's
- * change set: drawn faint and lit till kept or discarded. Its search is made whole before it is put down - none goes on after on the
+ * change set: lit till kept or discarded, at full strength. Its search is made whole before it is put down - none goes on after on the
  * page, as the person's may - so that what waits for Keep is what is kept.
  */
 import type { Molecule3D } from "../store/types";
@@ -130,7 +130,7 @@ const conformersIn = (m: Omit<Molecule3D, "id">) => 1 + (m.frames?.length ?? 0);
 
 /**
  * The molecules in 3D put down as the person's are (store `riseMolecules3d`) - neither selected nor shown: what the person has selected
- * and the view are theirs. Lit, and drawn faint, till kept or discarded. Gives each by its name, with how many conformers it holds.
+ * and the view are theirs. Lit, at full strength, till kept or discarded. Gives each by its name, with how many conformers it holds.
  */
 export function make3dPut(calls: PageCalls, p: Made3DPlan): Changed {
   const ids = calls.riseMolecules3d(p.made);
