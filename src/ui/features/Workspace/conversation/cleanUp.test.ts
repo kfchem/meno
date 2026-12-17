@@ -167,6 +167,24 @@ describe("clean_up with options: the screen's run with the same picks, atom for 
       expect(atomForAtom(p.doc.getState().model), labels).toEqual(atomForAtom(theirs));
     }
   }, 120000);
+
+  it("Labels: Written by name, alkyls drawn draws vinylcyclohexane, allylbenzene and cyclohexylbenzene whole and writes 4-cyclohexylpiperidine's Cy - each the screen's drawing with the same pick", async () => {
+    for (const [smiles, want] of [
+      ["C=CC1CCCCC1", []],
+      ["C=CCc1ccccc1", []],
+      ["C1CCC(CC1)c1ccccc1", []],
+      ["C1CC(CCN1)C1CCCCC1", ["Cy"]],
+    ] as const) {
+      const m = await awry(smiles);
+      const first = Math.min(...m.atoms.map((a) => a.id));
+      const p = page(m);
+      await p.cleanUpCalled({ ids: [`structure:${first}`], options: { labels: "byNameAlkylsDrawn" } });
+      const a = p.answers()[0] as { ok: true; answer: { labels?: Record<string, string> } };
+      expect([a.ok, Object.values(a.answer.labels ?? {})], smiles).toEqual([true, want]);
+      const theirs = await screen(m, (store) => cleanUp(store, first, askedOf({ labels: "byNameAlkylsDrawn" })));
+      expect(atomForAtom(p.doc.getState().model), smiles).toEqual(atomForAtom(theirs));
+    }
+  }, 120000);
 });
 
 /**

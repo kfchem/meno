@@ -4815,17 +4815,19 @@ lipids each have their own way of being drawn, which it should know.
      written goes into their label (OTBS), or stays drawn beside them
      where the label would leave one atom drawn (tert-butyl methyl ether:
      t-Bu, O and its methyl); *Written by name, alkyls drawn* writes the
-     same, but draws an alkyl on a carbon - carbons alone, by single
-     bonds, in no ring: methyl, ethyl, isopropyl, tert-butyl, a butyl -
-     as a terminal bond is read as a methyl (IUPAC, Brecher 2008,
-     GR-1.4), and writes one on another atom with it (OMe, NMe2, OEt);
-     and it draws the ring a structure is built on: a group holding a
-     ring is written only where the structure has another ring -
-     anisole's phenyl drawn, its OMe written - but for a protecting group
-     doing its work, written whatever it holds (OTs on ethanol, NHCbz on
-     glycine). A vinyl, an allyl or a cyclohexyl on a carbon is no alkyl,
-     and is written; *Drawn out* writes nothing; *Kept as written* writes
-     nothing and keeps every label already there.
+     same, but draws a chain of carbons alone, in no ring, on a carbon:
+     methyl, ethyl, isopropyl, tert-butyl, a butyl, and a vinyl and an
+     allyl too - as a terminal bond is read as a methyl (IUPAC, Brecher
+     2008, GR-1.4) - and writes one on another atom with it (OMe, NMe2,
+     OEt); and it draws the ring a structure is built on: a group holding
+     a ring - a phenyl, a cyclohexyl alike - is written only where the
+     structure is built on another ring, one in no group that has a name
+     - anisole's phenyl drawn, its OMe written; cyclohexylbenzene drawn
+     whole, each ring a group of the other's; 4-cyclohexylpiperidine's
+     cyclohexyl written - but for a protecting group doing its work,
+     written whatever it holds (OTs on ethanol, NHCbz on glycine);
+     *Drawn out* writes nothing; *Kept as written* writes nothing and
+     keeps every label already there.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
