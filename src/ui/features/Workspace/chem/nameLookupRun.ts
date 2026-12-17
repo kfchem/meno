@@ -99,7 +99,7 @@ const nextFrame = () =>
   });
 
 /** Meno's way of working out a structure given alone: its SMILES read by Meno's own reader and drawn by its engine - no plugin asked. */
-const MENO_WORK_OUT: WorkOutSteps = {
+export const MENO_WORK_OUT: WorkOutSteps = {
   molblock: async (smiles) => smilesBlock(smiles),
   pause: nextFrame,
   ms: STEREO_ASK_MS,
