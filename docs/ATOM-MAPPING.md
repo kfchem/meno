@@ -663,13 +663,22 @@ schemes on one page each start at 1.
 - **Two drawings of one compound** (the end of one row, the start of the
   next) are two structures: only a map the chemist makes between them -
   both selected, *Atom map* - joins them into one scheme.
-- **Back at the start.** A step both of whose sides are numbered already -
-  the last arrow of a ring pointing back at the first structure, or a
-  structure reached by two roads - keeps both sides' numbers. Where its
-  pairs set atoms against other numbers, its menu says so, under *Atom
-  map*: "Back at the start: 4 and 6 have changed places", or past six
-  atoms "Back at the start: 14 atoms under other numbers". Nothing is
-  drawn for it. A file of that one step (RXN, reaction SMILES, *Export
+- **Back at the start, or reached by another route.** A step both of
+  whose sides are numbered already keeps both sides' numbers. Where its
+  pairs set heavy atoms against other numbers, its menu says so, under
+  *Atom map*, and so does the menu of each structure in it. A step that
+  closes a ring - maps lead from its After round to its Before, as the
+  last arrow of a ring points back at the first structure - says "Back
+  at the start: 4 and 6 have changed places", or past six atoms "Back at
+  the start: 14 atoms under other numbers". A step that reaches a
+  structure another route numbered already - two routes joined, A -> B
+  -> D beside A -> D, with no ring - says "Reached by another route: 4
+  and 6 have changed places", or past six atoms "Reached by another
+  route: 14 atoms under other numbers" (the maintainer, 2026-12-17). A
+  change among hydrogens alone is not said: where heavy atoms and
+  hydrogens both changed places, only the heavy atoms are named, and
+  where only hydrogens did, there is no line. Nothing is drawn for it.
+  A file of that one step (RXN, reaction SMILES, *Export
   reaction in 3D*) gives each product atom its reactant atom's number,
   which there is not the number the drawing shows. To see where each atom
   ends, draw the first structure again at the end: that is another
