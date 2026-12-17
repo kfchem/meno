@@ -205,8 +205,10 @@ describe("what gives no label, and why", () => {
     // (an aryl-lambda3-iodane ArI(OAc)(OBz), and a three-bonded Cl and Br, each with three different ligands, given a configuration
     //  as a wedge would give it: no R or S, the same words as for three bonds and an empty place; a sulfonium's S, of one lone
     //  pair, beside them keeps its label)
+    // (a Cl or Br of three bonds to other than O and F has more than the page lets it take, and a typed SMILES of one is refused: read
+    //  here as written, as a file's would be)
     const given = (smiles: string, at: number, neighbours: number[]) => {
-      const input = cipInput(smiles);
+      const input = cipInput(smiles, { overBonded: "read" });
       return cipSaid({ ...input, atoms: input.atoms.map((a, i) => (i === at ? { ...a, tetra: { neighbours, volume: 1 as const } } : a)) });
     };
     expect(given("CC(=O)O[I](OC(=O)c1ccccc1)c1ccccc1", 4, [3, 5, 14])).toEqual(["I4:unsure"]);

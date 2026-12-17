@@ -6,7 +6,9 @@ import { canFlip, conformersSought, conformersSoughtOf, FEW_CONFORMERS, flatRing
 
 /** A molecule as the count reads it, from SMILES written with its double bonds (a Kekulé structure, as Meno draws one). */
 function mol(smiles: string): { atoms: SoughtAtom[]; bonds: SoughtBond[] } {
-  const s = readSmiles(smiles);
+  // (read as written, as a file's structure is: some here have bonds marked aromatic outside a ring, or an atom of more bonds than it
+  //  takes, which a typed SMILES is refused for - the count's own refusal is what is tested)
+  const s = readSmiles(smiles, { aromatic: "lenient", overBonded: "read" });
   return { atoms: s.atoms.map((a) => ({ el: a.el, charge: a.charge ?? 0 })), bonds: s.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })) };
 }
 const sought = (smiles: string) => {

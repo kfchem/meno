@@ -242,7 +242,7 @@ export const TABLE: readonly Entry[] = [
     command: "structure",
     right: "propose",
     takes: object({ what: one("structure"), smiles: text(2000) }, ["what", "smiles"]),
-    does: '"structure": a structure drawn from a SMILES by Meno, {"what": "structure", "smiles": "CCO"} - after the scheme\'s last piece, on its line, where there is room. Gives its name and its atoms\' names, in the order the SMILES writes them.',
+    does: '"structure": a structure drawn from a SMILES by Meno, {"what": "structure", "smiles": "CCO"} - after the scheme\'s last piece, on its line, where there is room. Gives its name and its atoms\' names, in the order the SMILES writes them, and what its SMILES marks that the drawing does not show (notShown): a trigonal bipyramid\'s arrangement, an octahedron\'s hand. A SMILES Meno does not read is refused with why, and where: (character 2).',
     example: '{"what": "structure", "smiles": "CCO"}',
     plan: (c, args) => planStructure(c.page(), c.scope(), args.smiles as string),
     make: (c, placed) => makeStructure(c.page, c.calls, placed),

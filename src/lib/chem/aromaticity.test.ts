@@ -6,7 +6,7 @@ import { readSmiles } from "./smiles";
 
 /** A structure from its SMILES, Kekulé: the atoms that lie on an aromatic ring, and those of its rings that do not. */
 function read(smiles: string): { aromatic: number[]; not: number[] } {
-  const s = readSmiles(smiles);
+  const s = readSmiles(smiles, { aromatic: "lenient" });
   const orders = kekuleOrders(s.atoms, s.bonds);
   const bonds = s.bonds.map((b, i) => ({ a: b.a1, b: b.a2, order: orders[i] }));
   const rings = smallestRings(s.atoms.length, bonds.map((b) => [b.a, b.b] as const));

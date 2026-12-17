@@ -14,13 +14,10 @@ describe("Enumerate's valence, checked before it runs", () => {
     expect(valenceFlagged(template("*c1ccccc1"), "R1: Me\nCl\n*OC")).toEqual([]);
   });
 
-  it("names the template or the option the rule flags, in its words", () => {
-    // (an option drawn with a carbon of four single bonds and a double one - six - and a fluorine of two)
-    const said = valenceFlagged(template("*c1ccccc1"), "R1: Me\n*C(C)(C)(C)=C\n*F(C)");
-    expect(said).toEqual([
-      'R1, option 2 ("*C(C)(C)(C)=C"): Too many bonds: a valence of 6, where carbon takes at most 4.',
-      'R1, option 3 ("*F(C)"): Too many bonds: a valence of 2, where fluorine takes at most 1.',
-    ]);
+  it("names the template the rule flags, in its words; an option of too many bonds is not read, so not asked about", () => {
+    // (an option written with a carbon of four single bonds and a double one - six - or a fluorine of two is not read: Meno's
+    //  SMILES reader refuses it, naming the atom, and the step says so before this - store/enumerateStep.test)
+    expect(valenceFlagged(template("*c1ccccc1"), "R1: Me\n*C(C)(C)(C)=C\n*F(C)")).toEqual([]);
     // (an over-valent template)
     const over: Model = { ...template("*c1ccccc1") };
     const c = over.atoms.find((a) => a.el === "C")!;

@@ -90,7 +90,7 @@ describe("a main-group centre of six bonds: its bonds across kept as drawn, and 
     const { structureFromSmiles } = await import("./fromSmiles");
     // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other)
     const smiles = "Cl[S@OH1](F)(F)(F)(F)Cl";
-    expect(() => readSmiles(smiles, { metalMarks: true })).toThrow(/only a metal's is read/);
+    expect(() => readSmiles(smiles)).toThrow(/has a mark Meno reads only on a metal/);
     blockOf = block("S", ["Cl", "F", "F", "F", "F", "Cl"], [180, 60, 120, 240, 300, 0]);
     const typed = await structureFromSmiles(smiles, MENO);
     expect(markedAt(typed, "S")).toBe(BONDED_ARRANGEMENT_SAID);
@@ -145,7 +145,7 @@ describe("a hydride on the metal is one of its donors", () => {
   });
   it("written with the H an atom, @SP1 to @SP3: two identities - H across Cl in one of the three", () => {
     const of = (s: string) => {
-      const r = readSmiles(s, { metalMarks: true });
+      const r = readSmiles(s);
       const input: IdentityInput = { atoms: r.atoms.map((a) => ({ el: a.el, hs: a.hs ?? (a.el === "P" ? 2 : 0) })), bonds: r.bonds.map((b) => ({ a: b.a1, b: b.a2, order: b.order })), arrangements: r.arrangements };
       return identityText(input);
     };
