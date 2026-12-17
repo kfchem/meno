@@ -109,7 +109,10 @@ describe("a click again, as Workflow2D wires it", () => {
   //  selection decided as it was pressed, a click again its edit, any other click selecting it alone)
   const layer = readFileSync(join(__dirname, "../components/Workflow2D.tsx"), "utf8");
   it("does the step's or the set's edit only where it was the whole selection as it was pressed", () => {
-    expect(layer).toMatch(/const again = flowAlone\(st, part\);\s*dragSelection\(store, worldOf, \{ x: e\.clientX, y: e\.clientY \}, \(_ev, moved\) => \{\s*if \(moved\) return;\s*if \(again\) click\(\);\s*else selectedByClick\(part\);/);
+    expect(layer).toMatch(/const again = flowAlone\(st, part\);\s*const letGo = \(\) => \{\s*if \(again\) click\(\);\s*else selectedByClick\(part\);\s*\};\s*const done = \(_ev: PointerEvent, moved: boolean\) => \{\s*if \(!moved\) letGo\(\);/);
+    // (let go where it was pressed, by a drag of the selection or before a long press would take it: the same click - utils/holdPress)
+    expect(layer).toMatch(/dragSelection\(store, worldOf, from, done\);/);
+    expect(layer).toMatch(/holdOrMove\(store, worldOf, e, thing, \{ moved: [^\n]*, click: letGo \}/);
     expect(layer).toMatch(/if \(asSelected\(e, \{ set: set\.id \}, \(\) => store\.getState\(\)\.setWorkflowView\(\{ chosenSet: set\.id \}\)\)\) return;/);
     expect(layer).toMatch(/if \(asSelected\(e, \{ step: step\.id \}, open\)\) return;/);
   });

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { longPressMs } from "../longPress";
+import { holdsWith, longPressMs } from "../longPress";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
@@ -16,6 +16,8 @@ import { DOUBLE_CLICK_MS } from "../constants";
 import { COLORS } from "../../../theme/colors";
 import ReactionArrow2D from "./ReactionArrow2D";
 import { useDrawnZoom } from "./drawnLayoutContext";
+import { holdLight, holdOrMove } from "../utils/holdPress";
+import { pressMovedUnder } from "./viewGoal";
 
 type Pt = { x: number; y: number };
 
@@ -72,6 +74,7 @@ export default function Cycles2D() {
 function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; things: ReturnType<typeof cycleThings>; selected: boolean; hovered: boolean; zoom: number; toWorld: (cx: number, cy: number) => Pt }) {
   const store = useEditorStore();
   const invalidate = useThree((st) => st.invalidate);
+  const camera = useThree((st) => st.camera);
   // (what is on it, eased: the circle opens round what comes on and closes after what goes off)
   const now = useMemo(() => membersOn(c, things).map((m) => ({ ...m, key: thingKey(things[m.index]) })), [c, things]);
   const ease = useRef(new CycleEase());
@@ -113,13 +116,23 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
   const out = () => {
     if (store.getState().hoveredCycle === c.id) store.getState().setHoveredCycle(null);
   };
+  const ended = (u: PointerEvent) => {
+    const s2 = store.getState();
+    s2.endPanHold(u.pointerId);
+    s2.suppressDoubleClick(DOUBLE_CLICK_MS);
+  };
+  /** The selection dragged from the press `ev` - from the move `first` on, where one is already under way. */
+  const drag = (ev: PointerEvent, first?: PointerEvent) => {
+    store.getState().beginPanHold(ev.pointerId);
+    dragSelection(store, toWorld, { x: ev.clientX, y: ev.clientY }, ended, first ? { first } : undefined);
+  };
+  /**
+   * A press on it selected: dragged, the selection moves; held still, it is taken hold of with what lies on it - or the
+   * selection kept, all of that in it (utils/holdPress); a click leaves the selection as it is.
+   */
   const move = (ev: PointerEvent) => {
     store.getState().beginPanHold(ev.pointerId);
-    dragSelection(store, toWorld, { x: ev.clientX, y: ev.clientY }, (u) => {
-      const s2 = store.getState();
-      s2.endPanHold(u.pointerId);
-      s2.suppressDoubleClick(DOUBLE_CLICK_MS);
-    });
+    holdOrMove(store, toWorld, ev, { kind: "cycle", id: c.id }, { moved: (m) => drag(ev, m), click: ended }, { still: () => !pressMovedUnder(camera) });
   };
   const onDown = (e: { nativeEvent: PointerEvent; point: THREE.Vector3; stopPropagation: () => void }) => {
     const ev = e.nativeEvent;
@@ -148,17 +161,23 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
     // else a click selects it; held still a moment, it is taken hold of; a drag moves the view
     const from = { x: ev.clientX, y: ev.clientY };
     let moved = false;
-    const hold = window.setTimeout(() => {
-      stop();
-      const s2 = store.getState();
-      s2.clearSel();
-      s2.selectCycles([c.id]);
-      move(ev);
-    }, longPressMs());
+    // (taken with what lies on it - the selection kept where all of that is in it: utils/smartSelect - lit as it is held; none with
+    //  a key held)
+    const holds = holdsWith(ev);
+    const unlight = holds ? holdLight(store, toWorld, ev, { kind: "cycle", id: c.id }) : () => {};
+    const hold = holds
+      ? window.setTimeout(() => {
+          stop();
+          if (pressMovedUnder(camera)) return;
+          store.getState().holdSelect({ kind: "cycle", id: c.id });
+          drag(ev);
+        }, longPressMs())
+      : undefined;
     const onMoveDrag = (mv: PointerEvent) => {
       if (moved || Math.hypot(mv.clientX - from.x, mv.clientY - from.y) < CLICK_PX) return;
       moved = true;
       window.clearTimeout(hold);
+      unlight();
     };
     const onUp = (u: PointerEvent) => {
       stop();
@@ -171,6 +190,7 @@ function CycleItem({ c, things, selected, hovered, zoom, toWorld }: { c: Cycle; 
       void u;
     };
     const stop = () => {
+      unlight();
       window.removeEventListener("pointermove", onMoveDrag);
       window.removeEventListener("pointerup", onUp, true);
     };

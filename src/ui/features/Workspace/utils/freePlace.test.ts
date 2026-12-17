@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { footOf, freePlace, labelBoxes, labelledPart, pageBoxes, shownBeside } from "./freePlace";
+import { footOf, freePlace, labelBoxes, labelledPart, pageBoxes, shownBeside, takenBy3d } from "./freePlace";
+import { blocksOf, boxOf } from "../chem/make3d";
+import { placeBeside } from "../chem/besideDrawings";
 import { STYLE_3D } from "../../../../lib/chem/style3d";
 import type { Molecule3D } from "../store/types";
 import type { ProcessedFileResult } from "./io";
@@ -118,5 +120,50 @@ describe("a molecule in 3D as what is put down takes it", () => {
     expect(foot.x1 - foot.x0).toBeGreaterThan(2 + 21 * PX);
     expect(foot.y0).toBeLessThan(-CHIP);
     expect(foot.y1).toBeLessThan(0.5);
+  });
+});
+
+describe("what molecules in 3D made from drawings keep clear of", () => {
+  it("is every drawing - those made from too - each arrow and \"+\", and the words on the page: a reaction's 3D structures never cover its reagents", () => {
+    const doc = createWorkspaceDocument();
+    const store = createEditorStore(doc);
+    connectStoreToDocument(store, doc);
+    const b = NOMINAL_BOND_LENGTH;
+    // (ethane, an arrow, ethane again: one row; words written under the arrow and under the first ethane)
+    store.getState().appendModel({
+      atoms: [
+        { id: 1, x: 0, y: 0, r: 0.9, el: "C" },
+        { id: 2, x: b, y: 0, r: 0.9, el: "C" },
+        { id: 3, x: 8 * b, y: 0, r: 0.9, el: "C" },
+        { id: 4, x: 9 * b, y: 0, r: 0.9, el: "C" },
+      ],
+      bonds: [
+        { id: 1, a: 1, b: 2, order: 1 },
+        { id: 2, a: 3, b: 4, order: 1 },
+      ],
+    });
+    store.getState().addArrow(4.5 * b, 0, 0, 3 * b);
+    store.getState().addCaption("heat", 0.5 * b, -2.5 * b);
+    const st = store.getState();
+    const style = styleOf(st.docStyle);
+    const blocks = blocksOf(st.model, [1, 3]);
+    expect(blocks).toHaveLength(2);
+    const taken = takenBy3d(st, style, blocks);
+    // (the two drawings, as drawn; the arrow; the words)
+    const drawn = blocks.map((k) => boxOf(k.part));
+    for (const d of drawn) expect(taken).toContainEqual(d);
+    expect(taken.some((t) => t.x0 < 4.5 * b && t.x1 > 4.5 * b && t.y0 < 0 && t.y1 > 0)).toBe(true);
+    const words = taken.filter((t) => t.y1 < -b);
+    expect(words).toHaveLength(1);
+    // (made in 3D as one row: under the drawings, where the words are - so over them, each over its own drawing)
+    const item = { turn: [0, 0, 0, 1] as [number, number, number, number], start: { x: 0, y: 0 }, reach: { x0: -1.5, x1: 1.5, y0: -1, y1: 1 }, flat: [], height: 1 };
+    const view = { x0: -50, x1: 50, y0: -50, y1: 50 };
+    const placed = placeBeside(drawn.map((d) => ({ drawing: d, items: [item] })), view, { taken });
+    expect(placed.at.map((ps) => ps[0].y > 0)).toEqual([true, true]);
+    expect(placed.at[0][0].x).toBeCloseTo(b / 2, 9);
+    expect(placed.at[1][0].x).toBeCloseTo(8.5 * b, 9);
+    // (without the words, under them)
+    const below = placeBeside(drawn.map((d) => ({ drawing: d, items: [item] })), view, { taken: taken.filter((t) => !words.includes(t)) });
+    expect(below.at.map((ps) => ps[0].y < 0)).toEqual([true, true]);
   });
 });

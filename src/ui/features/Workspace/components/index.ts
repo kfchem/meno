@@ -25,4 +25,5 @@ export { default as PositionTip } from "./PositionTip";
 export { default as SnapArc2D } from "./SnapArc2D";
 export { default as Selection2D } from "./Selection2D";
 export { default as HoldProgress2D } from "./HoldProgress2D";
+export { default as HeldGroup2D } from "./HeldGroup2D";
 export { default as ChainGuide2D } from "./ChainGuide2D";

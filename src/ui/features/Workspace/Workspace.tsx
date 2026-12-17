@@ -35,6 +35,7 @@ import {
   ExtendPreview2D,
   ClickBondPreview2D,
   HoldProgress2D,
+  HeldGroup2D,
   ChainGuide2D,
   MovePreview2D,
   Arrows2D,
@@ -55,6 +56,7 @@ import {
 import { ArrowPathIcon, ExclamationTriangleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { chordedPress } from "./utils/press";
+import { rightPressDown, rightPressMoved, rightPressUp, type RightPress } from "./utils/rightDrag";
 import WarmShaders2D from "./components/WarmShaders2D";
 import { labelReachOf } from "./utils/labelHits";
 import { AnimatePresence, motion } from "motion/react";
@@ -132,7 +134,7 @@ import { markKey, marksShown } from "./utils/markPlaces";
 import { useEasedStyle3D, useStyle3D, useStyleNames3D } from "./style3d";
 import { style3dOf } from "./style3dOf";
 import { LARGE_ATOMS } from "./utils/largeDrawing";
-import { bondsAt, chosenPath, frameOf, lookOf, notesOf, poseOf, seenBounds, solidOf } from "./utils/molecule3d";
+import { bondsAt, chosenPath, frameOf, lookOf, notesOf, solidOf } from "./utils/molecule3d";
 import { madeRoom } from "./utils/fitExtent";
 import { movingAtoms, movingFor } from "./utils/edit3d";
 import { abbreviationOf } from "../../../lib/chem/abbreviations";
@@ -250,7 +252,8 @@ import { pictureRegion, readStructure } from "./components/readStructure";
 import { isFilm } from "../../../lib/picture/image";
 import { placedBeside, readMarks } from "./utils/figures";
 import { useNotices } from "../../notices";
-import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, placeRow, rowFrom, takenOnPage, turnedOver, withinWindow, type Block, type Box, type Open } from "./chem/make3d";
+import { asksFirst, bareAtomsOf, bareWords, blocksOf, blocksStill, boxOf, conformersGrowing, conformersOnPage, formulaOf, growOn, type Growth, formulaPlace, likeOf, linkOf, moleculeOf, openIn, pageRounds, rowFrom, turnedOver, withinWindow, type Block, type Box, type Open, type Turned } from "./chem/make3d";
+import { placeBeside } from "./chem/besideDrawings";
 import { isomersToMake } from "./chem/openStereo";
 import { asked3d } from "./chem/asked3d";
 import { centredAt, clipItems } from "./utils/copyPaste";
@@ -307,7 +310,7 @@ import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
 import { isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
-import { freePlace, pageBoxes } from "./utils/freePlace";
+import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
 import { styleOf } from "../../../lib/chem/style";
@@ -698,17 +701,12 @@ function WorkspaceContent({
         // (the plugins' workers, and the options the conformers plugin takes, as chosen in Settings, Chemistry, on its 3D card - as a
         //  conversation's 3D structure asks them: chem/asked3d)
         const { chem, stereo, options, draws } = await asked3d(stop.signal);
-        const made: Parameters<ReturnType<typeof store.getState>["riseMolecules3d"]>[0] = [];
-        let allInView = true;
-        // (where the rows made lie: shown, where they are not seen whole - utils/viewShow)
-        let made3d: { x0: number; x1: number; y0: number; y1: number } | null = null;
-        // (what they keep clear of: the molecules in 3D there already, as they are seen now - and each row made)
+        type Rising = Parameters<ReturnType<typeof store.getState>["riseMolecules3d"]>[0][number];
+        // (each made, where it rises from - put where it comes to rest once all are made)
+        const rising: (Omit<Rising, "m"> & { m: Omit<Rising["m"], "at"> })[] = [];
         const look3d = style3dOf(store.getState());
-        const st = store.getState();
-        const solids = st.molecules3d.map((m) => {
-          const b = seenBounds(poseOf(m, solidOf(m, look3d), lookOf(m), st.turns3d[m.id], st.frames3d[m.id]));
-          return { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY };
-        });
+        // (each drawing's molecules, turned to lie over it, and how many notes the most of them says: placed together once all are made)
+        const fromDrawings: { block: Block; turned: Turned[]; notes: number }[] = [];
         for (const block of blocks) {
           if (stopped) return;
           // (within the window Settings gives: a workflow's conformer step keeps every one - make3d withinWindow)
@@ -719,34 +717,41 @@ function WorkspaceContent({
           if (rounds && "needs" in rounds) throw new Error(rounds.needs);
           // (in rounds: shown once each has had its first, the rest going on after - docs/WORKSPACE.md, *As its search goes on*)
           const growth = rounds ? await conformersGrowing(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds, () => stopped || gone()) : null;
-          if (growth) growths.push({ growth, block, several: growth.first.length > 1, from: made.length, window3d });
+          if (growth) growths.push({ growth, block, several: growth.first.length > 1, from: rising.length, window3d });
           const isomersMade = (growth ? growth.first : await conformersOnPage(chem, stereo, block, isomers, options, useAppSettings.getState(), rounds)).map((c) => withinWindow(c, window3d));
           // (several stereoisomers: their R and S shown, to tell them apart)
           const ms = isomersMade.map((c) => moleculeOf(c, block, isomersMade.length > 1));
           const model = store.getState().model;
           const turned = ms.map((m) => turnedOver(m, model, look3d));
-          // beside the drawing, where they can be seen as the view is now,
-          // clear of what is on the page - or, made again, where the one
-          // made before stood
-          const taken = takenOnPage(store.getState(), block.atoms, solids);
           // (each with its chip under it and its notes' mark to its right: seen whole only with them - utils/fitExtent `madeRoom`)
           const notes = Math.max(0, ...ms.map((m) => {
             const placed = { ...m, id: 0, at: { x: 0, y: 0 } };
             return notesOf(placed, solidOf(placed, look3d), lookOf(m)).length;
           }));
-          const row = replacing
-            ? { at: rowFrom(turned, replacing.at), inView: true }
-            : placeRow(turned, boxOf(block.part), viewBox(), camRef.current ? eyeOf(camRef.current)?.z : undefined, taken, madeRoom(notes));
-          if ("box" in row) {
-            solids.push(row.box);
-            made3d = made3d ? { x0: Math.min(made3d.x0, row.box.x0), x1: Math.max(made3d.x1, row.box.x1), y0: Math.min(made3d.y0, row.box.y0), y1: Math.max(made3d.y1, row.box.y1) } : row.box;
-          }
-          allInView &&= row.inView;
-          ms.forEach((m, i) =>
-            made.push({ m: { ...m, at: row.at[i] }, turn: turned[i].turn, from: turned[i].start, flat: turned[i].flat }),
-          );
+          fromDrawings.push({ block, turned, notes });
+          ms.forEach((m, i) => rising.push({ m, turn: turned[i].turn, from: turned[i].start, flat: turned[i].flat }));
         }
         if (stopped) return;
+        // each beside its own drawing, in the order the drawings stand in,
+        // where they can be seen as the view is now, clear of what is on
+        // the page - or, made again, where the one made before stood
+        // (chem/besideDrawings, docs/WORKSPACE.md *Beside its drawing*)
+        const rows = replacing
+          ? { at: fromDrawings.map((d) => rowFrom(d.turned, replacing.at)), inView: true, box: null }
+          : placeBeside(
+              fromDrawings.map((d) => ({ drawing: boxOf(d.block.part), items: d.turned })),
+              viewBox(),
+              {
+                eyeHeight: camRef.current ? eyeOf(camRef.current)?.z : undefined,
+                taken: takenBy3d(store.getState(), styleOf(store.getState().docStyle), blocks),
+                room: madeRoom(Math.max(0, ...fromDrawings.map((d) => d.notes))),
+              },
+            );
+        const ats = rows.at.flat();
+        const made: Rising[] = rising.map((x, i) => ({ ...x, m: { ...x.m, at: ats[i] } }));
+        // (where the rows made lie: shown, where they are not seen whole - utils/viewShow)
+        const made3d = rows.box;
+        const allInView = rows.inView;
         // (the structure changed meanwhile - an undo took it away - nothing is added)
         if (!blocksStill(blocks, store.getState().model)) {
           setChemError("The drawing changed while its 3D structure was being made, so none was added.");
@@ -1673,17 +1678,13 @@ function WorkspaceContent({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowMenu, store]);
-  // A right-drag moves the view, so the menu waits for the button to come
-  // up without having travelled. macOS asks for the menu as the button goes
-  // down, Windows as it comes up: either way it opens only then.
-  const rightPress = useRef<{
-    x: number;
-    y: number;
-    down: boolean;
-    moved: boolean;
-    /** The menu to open on the way up, made then: what it selects is selected only as it opens - never by a right-drag that pans. */
-    pending: (() => MenuTarget) | null;
-  } | null>(null);
+  // A right-drag moves the view - or, from an atom or a bond, draws an
+  // electron-pushing arrow (utils/rightDrag) - so the menu waits for the
+  // button to come up without having travelled. macOS asks for the menu as
+  // the button goes down, Windows as it comes up: either way it opens only
+  // then. (The menu to open on the way up is made then: what it selects is
+  // selected only as it opens - never by a right-drag.)
+  const rightPress = useRef<RightPress<MenuTarget> | null>(null);
   // The buttons held, as the last pointer event had them: a right press
   // while the primary button is held - an atom, the selection or the view
   // being dragged - comes as a move with both held (a chorded press), and
@@ -1697,30 +1698,16 @@ function WorkspaceContent({
       for (const type of ["pointerdown", "pointermove", "pointerup"] as const) window.removeEventListener(type, note, true);
     };
   }, []);
+  // (any other press starts afresh - a Ctrl-click on a Mac that draws no arrow too, its menu opened as the system asks for it)
   const onRightDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 2) {
-      rightPress.current = null; // a Ctrl-click on a Mac starts afresh
-      return;
-    }
-    rightPress.current = {
-      x: e.clientX,
-      y: e.clientY,
-      down: true,
-      moved: false,
-      pending: null,
-    };
+    rightPress.current = rightPressDown<MenuTarget>(e, store.getState(), e.target === domRef.current, IS_MAC);
   };
-  const onRightMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = rightPress.current;
-    if (!r?.down || r.moved) return;
-    if (Math.hypot(e.clientX - r.x, e.clientY - r.y) > 4) r.moved = true;
-  };
+  // (past the drag's threshold: from an atom or a bond, its electron-pushing arrow begun, following the pointer - PushDraw2D
+  //  puts it down where the button comes up, or lets it go on nothing)
+  const onRightMove = (e: React.PointerEvent<HTMLDivElement>) => rightPressMoved(rightPress.current, e, store, clientToWorld);
   const onRightUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = rightPress.current;
-    if (e.button !== 2 || !r) return;
-    r.down = false;
-    if (r.pending && !r.moved) setMenu(r.pending());
-    r.pending = null;
+    const open = rightPressUp(rightPress.current, e, store);
+    if (open) setMenu(open());
   };
   const openMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     // A card's text field keeps the system's own menu - cut, copy, paste.
@@ -3549,6 +3536,8 @@ function WorkspaceContent({
           <Selection2D make3d={make3d} asking={ask3d != null} />
           {/* a press held, for a long press: the selection spreading, or a ring */}
           <HoldProgress2D />
+          {/* a long press held on any other thing: what it takes, lit as it spreads */}
+          <HeldGroup2D />
           {/* the honeycomb a chain is traced on */}
           <ChainGuide2D />
           {/* A label's font is read before it is drawn: the rest of the

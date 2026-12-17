@@ -13,7 +13,7 @@
  */
 import type { Option, OptionValues } from "../../../../lib/options";
 import { emptyWorkspaceDocument, type WorkspaceDocument } from "../document";
-import type { EditorState, Model } from "../store/types";
+import type { EditorState, Model, Turn3D } from "../store/types";
 import { labelBoxes, labelledPart } from "../utils/freePlace";
 import { styleOf, type DrawingStyle } from "../../../../lib/chem/style";
 import { byOf, kindsOf, optionsFor } from "../workflow/doers";
@@ -45,8 +45,14 @@ import { triedNow } from "../../../tried";
  */
 export type Lit = { atoms: number[]; bonds: number[]; relations?: number[]; captions?: number[]; arrows?: number[]; molecules3d?: number[] };
 
-/** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`) - or why not. */
-export type Changed = { ok: true; value: unknown; lit?: Lit } | { ok: false; why: string };
+/**
+ * What a change showed otherwise, the view's (docs/WORKSPACE.md, *What is the view's*): the molecules in 3D it turned, and those it
+ * showed another frame of, each by id - as each was before it and is after it (none: as first, unturned, its first frame).
+ */
+export type Shown3D = { turns?: Record<number, { was?: Turn3D; now: Turn3D }>; frames?: Record<number, { was?: number; now: number }> };
+
+/** What a command's making answers: done, with what it made - and what of a drawing it changed in place (`lit`), what it showed otherwise (`shown`) - or why not. */
+export type Changed = { ok: true; value: unknown; lit?: Lit; shown?: Shown3D } | { ok: false; why: string };
 
 /** A command's plan: what its making will do, worked out on the page as it is - or why it is refused, in words. It changes nothing. */
 export type Planned<P> = { ok: true; plan: P } | { ok: false; why: string };
@@ -93,6 +99,12 @@ export type PageCalls = Pick<
   | "moveSet"
   | "settleFrames"
   | "placeProcedure"
+  | "setTurn3d"
+  | "keepTurns3d"
+  | "setFrame3d"
+  | "keepFrames3d"
+  | "measure3d"
+  | "setMeasure3d"
 >;
 
 const MARGIN = 1.5;

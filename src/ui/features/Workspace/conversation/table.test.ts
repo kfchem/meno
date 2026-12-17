@@ -13,7 +13,7 @@ vi.mock("@tauri-apps/api/core", async (actual) => ({ ...(await actual<object>())
 vi.mock("../../../fonts/embeddableFaces", async (actual) => ({ ...(await actual<object>()), embeddableFacesReady: async () => {} }));
 
 import { NOMINAL_BOND_LENGTH as L } from "../../../../lib/chem/acs";
-import { createWorkspaceDocument, type WorkspaceDocument } from "../document";
+import { addMolecules3d, createWorkspaceDocument, type WorkspaceDocument } from "../document";
 import { connectStoreToDocument, createEditorStore } from "../store";
 import type { EditorState, Model } from "../store/types";
 import { planArrow, planPlus, planStep, planStructure, planText } from "./change";
@@ -158,6 +158,23 @@ const PYRIDINE = [11, 12, 13, 14, 15, 16];
 
 const put = (what: string, more: Args = {}) => ({ what, ...more });
 const set = (more: Args) => ({ command: "set", ...more });
+
+/** Molecules in 3D put down by the person: four carbons of its own (molecule:1) and their conformers, three frames (molecule:2), in the frame; the four again outside (molecule:3). */
+const molecules = (p: Page) => {
+  const atoms = (d: number) => [C3(0, 0, 0), C3(d, 0, 0), C3(d, d, 0), C3(d, d, d)];
+  const bonds = [0, 1, 2].map((k) => ({ a1: k, a2: k + 1, order: 1 }));
+  const flat = (d: number) => atoms(d).flatMap((a) => [a.x, a.y, a.z]);
+  p.doc.edit("add", (d) =>
+    addMolecules3d(d, [
+      { atoms: atoms(1.5), bonds, at: { x: 30, y: 10 } },
+      { atoms: atoms(1.5), bonds, at: { x: 30, y: 20 }, conformerSet: true, frames: [flat(1.6), flat(1.7)] },
+      { atoms: atoms(1.5), bonds, at: { x: 200, y: 40 } },
+    ]),
+  );
+};
+const C3 = (x: number, y: number, z: number) => ({ el: "C", x, y, z });
+/** A quarter turn about the page's upright. */
+const QUARTER: [number, number, number, number] = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
 const planned = <P,>(r: { ok: true; plan: P } | { ok: false; why: string }): P => {
   if (!r.ok) throw new Error(r.why);
   return r.plan;
@@ -280,6 +297,45 @@ const CASES: readonly Case[] = [
     args: () => set({ id: "structure:11", highlight: "#ffe082" }),
     outside: () => set({ id: "structure:31", highlight: "#ffe082" }),
     person: (s) => s.colourParts({ atoms: PYRIDINE, bonds: [17, 18, 19, 20, 21, 22] }, "highlight", "#ffe082"),
+  },
+  // (a molecule in 3D's: as the selection's handle turns it, its frames chip shows another, and Measure and Set distance... measure it)
+  {
+    entry: "change set",
+    setup: molecules,
+    args: () => set({ id: "molecule:1", turn: { y: 90 } }),
+    outside: () => set({ id: "molecule:3", turn: { y: 90 } }),
+    person: (s) => {
+      s.setTurn3d(1, QUARTER);
+      s.keepTurns3d({ 1: undefined }, { 1: QUARTER });
+    },
+  },
+  {
+    entry: "change set",
+    setup: molecules,
+    args: () => set({ id: "molecule:2", show: 3 }),
+    outside: () => set({ id: "molecule:3", show: 1 }),
+    person: (s) => s.setFrame3d(2, 2),
+  },
+  {
+    entry: "change set",
+    setup: molecules,
+    args: () => set({ id: "molecule:1", measure: [1, 2, 3] }),
+    outside: () => set({ id: "molecule:3", measure: [1, 2, 3] }),
+    person: (s) => {
+      for (const a of [0, 1, 2]) s.chooseAtom3d(1, a);
+      s.measureChosen3d();
+    },
+  },
+  {
+    entry: "change set",
+    setup: molecules,
+    args: () => set({ id: "molecule:1", measure: [1, 2], value: 1.54 }),
+    outside: () => set({ id: "molecule:3", measure: [1, 2], value: 1.54 }),
+    person: (s, p) => {
+      for (const a of [0, 1]) s.chooseAtom3d(1, a);
+      s.setChosen3d();
+      p.store.getState().setMeasure3d(1, p.store.getState().measureEdit3d!.measure, 1.54);
+    },
   },
   { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, kind: "equilibrium" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { kind: "equilibrium" }) },
   { entry: "change set", marked: true, args: (p) => set({ id: `arrow:${p.marks.arrow}`, line: "thick" }), person: (s, p) => s.setArrowForm([p.marks.arrow], { weight: "thick" }) },

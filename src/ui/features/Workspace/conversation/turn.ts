@@ -14,7 +14,11 @@ import type { DocumentStore } from "../../../../lib/doc";
 import type { AskCalls } from "./ask";
 import { changeSet, goneOn } from "../../../../lib/doc/document";
 import type { WorkspaceDocument } from "../document";
-import { CHANGED_SINCE, type Changed, type Lit, type PageCalls } from "./change";
+import { CHANGED_SINCE, type Changed, type Lit, type PageCalls, type Shown3D } from "./change";
+import { noteTurns } from "../store/turnJournal";
+import { noteFrames } from "../store/frameJournal";
+import type { Turn3D } from "../store/types";
+import type { View3D } from "./tools";
 import { addSaid } from "./ops";
 import { leftRoom, OUTSIDE_TOO, PAST_THE_FRAME, reachedPast } from "./reach";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
@@ -204,6 +208,8 @@ export type Turn = {
   lit?: Lit;
   /** The page before its first change and after its last, where it changed it: what it deleted, drawn faint till then, and what its card counts (conversation/changesSaid). */
   pages?: { was: WorkspaceDocument; now: WorkspaceDocument };
+  /** What it showed otherwise, where it turned a molecule in 3D or showed another of its frames: what its card counts besides. */
+  shown?: Shown3D;
   /** Why it stopped, where not because the model was done. */
   stopped?: "limit" | "asked" | "gone";
 };
@@ -218,15 +224,19 @@ export function changeSetOf(
   doc: DocumentStore<WorkspaceDocument>,
   key: string,
   by: string,
-  made?: (soFar: Pick<Turn, "lit" | "pages">) => void,
-): { act: (make: () => Changed) => Changed; shownSoFar: () => Pick<Turn, "lit" | "pages">; madeSoFar: () => Pick<Turn, "changed" | "lit" | "pages"> } {
+  made?: (soFar: Pick<Turn, "lit" | "pages" | "shown">) => void,
+): { act: (make: () => Changed) => Changed; shownSoFar: () => Pick<Turn, "lit" | "pages" | "shown">; madeSoFar: () => Pick<Turn, "changed" | "lit" | "pages" | "shown"> } {
   let madeAny = false;
   // (what of a drawing its changes changed in place, each once)
   const lit = { atoms: new Set<number>(), bonds: new Set<number>(), relations: new Set<number>(), captions: new Set<number>(), arrows: new Set<number>(), molecules3d: new Set<number>() };
   // (the page before its first change, and after its last)
   let was: WorkspaceDocument | null = null;
   let after: WorkspaceDocument | null = null;
-  const shownSoFar = (): Pick<Turn, "lit" | "pages"> => ({
+  // (the molecules in 3D it turned, or showed another frame of: each as it was before its first change, and is after its last)
+  const turns: Record<number, { was?: Turn3D; now: Turn3D }> = {};
+  const frames: Record<number, { was?: number; now: number }> = {};
+  let noted = 0;
+  const shownSoFar = (): Pick<Turn, "lit" | "pages" | "shown"> => ({
     ...(lit.atoms.size || lit.bonds.size || lit.relations.size || lit.captions.size || lit.arrows.size || lit.molecules3d.size
       ? {
           lit: {
@@ -240,8 +250,24 @@ export function changeSetOf(
         }
       : {}),
     ...(was && after ? { pages: { was, now: after } } : {}),
+    ...(Object.keys(turns).length || Object.keys(frames).length ? { shown: { ...(Object.keys(turns).length ? { turns: { ...turns } } : {}), ...(Object.keys(frames).length ? { frames: { ...frames } } : {}) } } : {}),
   });
-  const madeSoFar = (): Pick<Turn, "changed" | "lit" | "pages"> => (!madeAny ? {} : { changed: key, ...shownSoFar() });
+  const madeSoFar = (): Pick<Turn, "changed" | "lit" | "pages" | "shown"> => (!madeAny ? {} : { changed: key, ...shownSoFar() });
+  // (how they were turned and which frame they showed, put back by an undo or a redo across the whole set - Discard's, or the person's
+  //  after Keep - as one turn's by the handle is: store/turnJournal, store/frameJournal. Noted afresh after each change, the set's end moved)
+  const noteShown = (out: Changed & { ok: true }) => {
+    // (each as it was before the set's first change of it, and is now)
+    const kept = <T,>(r: Record<number, { was?: T; now: T }>, id: number, x: { was?: T; now: T }) => {
+      const before = id in r ? r[id].was : x.was;
+      r[id] = { ...(before !== undefined ? { was: before } : {}), now: x.now };
+    };
+    for (const [id, t] of Object.entries(out.shown?.turns ?? {})) kept(turns, Number(id), t);
+    for (const [id, f] of Object.entries(out.shown?.frames ?? {})) kept(frames, Number(id), f);
+    if (!was || !after) return;
+    const ids = (r: Record<number, { was?: unknown; now: unknown }>, end: "was" | "now") => Object.fromEntries(Object.entries(r).map(([id, x]) => [Number(id), x[end]]));
+    if (Object.keys(turns).length) noteTurns(doc, `${key}:shown:${++noted}`, was, after, ids(turns, "was") as Record<number, Turn3D | undefined>, ids(turns, "now") as Record<number, Turn3D>);
+    if (Object.keys(frames).length) noteFrames(doc, was, after, ids(frames, "was") as Record<number, number | undefined>, ids(frames, "now") as Record<number, number>);
+  };
   // (one change set: its first change made as one, each after gone on with it)
   const act = (make: () => Changed) => {
     let out!: Changed;
@@ -260,6 +286,7 @@ export function changeSetOf(
       for (const c of out.lit?.captions ?? []) lit.captions.add(c);
       for (const a of out.lit?.arrows ?? []) lit.arrows.add(a);
       for (const m of out.lit?.molecules3d ?? []) lit.molecules3d.add(m);
+      noteShown(out);
       made?.(shownSoFar());
     }
     return out;
@@ -291,7 +318,7 @@ export async function runTurn(o: {
   /** One thing in the scope as a file's text, as Export writes it (conversation/written `writtenAs`): `read` in a form. */
   write?: Write;
   /** What it has changed so far, told after each change it makes: lit, and what it deleted drawn faint, as it goes. */
-  made?: (soFar: Pick<Turn, "lit" | "pages">) => void;
+  made?: (soFar: Pick<Turn, "lit" | "pages" | "shown">) => void;
   /** What the person has selected, as the page holds it when it is asked: what `list` gives of it inside the frame. */
   selected?: () => Selected;
   /** The person's Stop, as a signal: what a command waiting on a program lets it go by (Context `signal`). */
@@ -300,6 +327,8 @@ export async function runTurn(o: {
   boxes?: Context["boxes"];
   /** A copy of the page to try each change on first, in a frame (`Trial`): what keeps a change from reaching past the frame. */
   tryOn?: () => Trial;
+  /** How the page shows its molecules in 3D now (Context `view`). */
+  view?: () => View3D;
   /** What a command is doing while it waits on a program, in the table's words - null, once it is done. */
   working?: (what: string | null) => void;
 }): Promise<Turn> {
@@ -380,6 +409,7 @@ export async function runTurn(o: {
           ...(o.selected ? { selected: o.selected } : {}),
           ...(o.signal ? { signal: o.signal } : {}),
           ...(o.boxes ? { boxes: o.boxes } : {}),
+          ...(o.view ? { view: o.view } : {}),
         };
         const got = await answer(ctx, now_, call, looks, act, o.working, o.tryOn ?? null);
         gave.push(...got.gave);
