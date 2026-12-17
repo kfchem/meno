@@ -115,10 +115,10 @@ const object = (properties: Record<string, Form>, required: readonly string[] = 
 const text = (maxLength?: number, description?: string): Form => ({ type: "string", ...(maxLength ? { maxLength } : {}), ...(description ? { description } : {}) });
 // (its sorts of name after a sentence of its own: the card says the first, never a name - said `refusalSaid`)
 const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
-// ("of", as each command of put that takes it reads it: the model is given one "of" for them all, so each is said)
-const OF = text(200, 'A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
 // ("from", as each command of put that takes it reads it: the model is given one "from" for them all, so each is said)
 const FROM = text(200, 'A name as list and read give it. For "wire", a set: set:3; for "arrow between atoms", an atom or the H\'s written in its label: atom:3, atom:12/h; for "electron arrow", an atom or a bond: atom:3, bond:7; for "structure from a figure", a picture, picture:2, or a region of a PDF\'s page as read gives a compound\'s figure, pdf:<SHA-256>/<page>/<left>,<top>,<right>,<bottom>');
+// ("of", as each command of put that takes it reads it: the model is given one "of" for them all, so each is said)
+const OF = text(200, 'A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
 const one = (v: string): Form => ({ type: "string", enum: [v] });
 const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
