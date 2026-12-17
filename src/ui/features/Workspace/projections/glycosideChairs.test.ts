@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { knownChair } from "../../../../lib/chem/perception/chairChoice";
 import { factsOf } from "../../../../lib/chem/perception/facts";
 import { chairFaults, GROUP_TURN } from "../../../../lib/layout/chairTurns";
@@ -287,7 +288,7 @@ describe("Clean-up of a glycoside drawn flat", { timeout: 120_000 }, () => {
     // (the ring: C5, O5, C1, C2, C3, C4 - atoms 2, 3, 4, 12, 14, 16 of the SMILES)
     const ring = [2, 3, 4, 12, 14, 16].map((k) => k + 1);
     const bonds = was.bonds.filter((b) => ring.includes(b.a) && ring.includes(b.b)).map((b) => b.id);
-    await cleanUp(store, ring, false, { part: { atoms: ring, bonds } });
+    await cleanUp(store, ring, CLEAN_UP_DEFAULTS, { part: { atoms: ring, bonds } });
     const now = doc.getState().model;
     expect(now.atoms.filter((a) => a.z != null)).toEqual([]);
     expect(sameStereo(was, now)).toBe(true);

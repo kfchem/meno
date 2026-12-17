@@ -38,7 +38,7 @@ async function keyed(m: Model): Promise<Model> {
   doc.reset({ ...doc.getState(), model: m, nextId: nextFree(m) + 10 });
   const store = createEditorStore(doc);
   connectStoreToDocument(store, doc);
-  await cleanUp(store, null, false);
+  await cleanUp(store, null);
   return store.getState().model;
 }
 

@@ -168,7 +168,8 @@ import { useAppSettings, WINDOW_3D } from "../../../lib/settings/appSettings";
 import { STEREO_LABELS } from "../../../lib/settings/stereoLabels";
 import { stereoItemFor, type StereoItem } from "./utils/stereoShown";
 import { fischerCentres } from "./utils/fischer";
-import { CleanUpRefused, cleanUp, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CleanUpRefused, cleanUp, DRAWN_FLAT, failureSaid, fragmentOf, fragmentsHolding, partSelected, type CleanUpAsked } from "./chem/cleanUp";
+import { CLEAN_UP_DEFAULTS, type CleanUpOptions } from "../../../lib/chem/cleanUpOptions";
 import { useChemMarks } from "./chem/useChemMarks";
 import { exportKindOf, exportKinds, holdsOfDrawn, useFileActions, type FileActions, type Holds } from "./fileActions";
 import { setSavedPathOf, setSaver, setSaverAs } from "../../../lib/doc/savers";
@@ -541,11 +542,11 @@ function WorkspaceContent({
   const offerRole = useRoleOffer((s) => s.role);
   const cleaningNow = useRef(false); // one clean-up at a time, keys included
   const runCleanUp = useCallback(
-    (aroundAtom: number | Iterable<number> | null, flat = false, asked: CleanUpAsked = {}) => {
+    (aroundAtom: number | Iterable<number> | null, options: CleanUpOptions = CLEAN_UP_DEFAULTS, asked: CleanUpAsked = {}) => {
       if (cleaningNow.current) return;
       cleaningNow.current = true;
       setChemError(null);
-      cleanUp(store, aroundAtom, flat, asked)
+      cleanUp(store, aroundAtom, options, asked)
         .catch((e: unknown) => {
           // (what it left as drawn, named - the rest laid out: its own words, about those structures; a structure changed under it
           //  by the chemist, nothing said; anything else, a failure)
@@ -1210,7 +1211,7 @@ function WorkspaceContent({
         e.preventDefault();
         // (a structure partly selected, by its part: docs/EDITOR-2D.md, *A part selected is cleaned alone*)
         // (a bond selected by its two atoms: utils/selection `atomsTaken`)
-        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), false, drawingSelected ? { part: sel } : {});
+        runCleanUp(drawingSelected ? atomsTaken(st.model, sel) : structureAt(kind, id), CLEAN_UP_DEFAULTS, drawingSelected ? { part: sel } : {});
       } else if (isFitKey(e)) {
         e.preventDefault();
         requestFit();
@@ -3108,7 +3109,7 @@ function WorkspaceContent({
             const { model, sel } = store.getState();
             const [structure] = fragmentsHolding(model, [at], false);
             if (!structure || !partSelected(model, structure, sel.atoms, sel.bonds)) return undefined;
-            return () => runCleanUp(at, false, { part: store.getState().sel });
+            return () => runCleanUp(at, CLEAN_UP_DEFAULTS, { part: store.getState().sel });
           })()}
           onMake3d={() => {
             const around = menu.selection === "here" ? atomsTaken(store.getState().model, store.getState().sel) : structureAt(menu.kind, menu.id);
@@ -3133,7 +3134,7 @@ function WorkspaceContent({
             if (!offered) return undefined;
             const { flip, fuseOn: bondId } = offered;
             return {
-              flat: () => runCleanUp(at, true),
+              flat: () => runCleanUp(at, DRAWN_FLAT),
               ...(bondId != null
                 ? {
                     fuse: FUSE_WAYS.map(({ how, name }) => ({

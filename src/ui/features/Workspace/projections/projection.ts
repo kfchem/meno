@@ -51,7 +51,7 @@ function projectionIn(model: Model, ids: ReadonlySet<number>): boolean {
  * tool's as it lies (./rings `projectionsIn`) - an atom of it moved off its place; Clean-up of the whole structure keeps none of them and
  * draws the compound the drawing states as the layout draws it. `own`: where no other projection the chemist chose (a chair flipped, a
  * Haworth ring) is among the units, those of each unit drawn as Meno's own chair of it (`ownSugarChair`): the layout is asked for its own
- * drawing, and the chair on the page is laid aside only where the style draws sugars flat or a unit is `lost` - else, where the layout draws
+ * drawing, and the chair on the page is laid aside only where Clean-up is asked for sugars flat or a unit is `lost` - else, where the layout draws
  * the structure flat for a reason of its own, it is kept as it lies (chem/cleanUp). The depth still states the configuration, read from it
  * as before.
  */

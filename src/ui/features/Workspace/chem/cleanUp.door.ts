@@ -80,7 +80,7 @@ function canvas(m: Model) {
 async function keyed(m: Model): Promise<Model> {
   const store = canvas(m);
   try {
-    await cleanUp(store, null, false);
+    await cleanUp(store, null);
   } catch (e) {
     if (!(e instanceof CleanUpRefused)) throw e;
   }

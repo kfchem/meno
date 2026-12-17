@@ -54,7 +54,7 @@ function canvas(m: Model) {
 /** `m` after the Clean-up key. */
 async function keyed(m: Model): Promise<Model> {
   const store = canvas(m);
-  await cleanUp(store, null, false);
+  await cleanUp(store, null);
   return store.getState().model;
 }
 
@@ -189,7 +189,7 @@ describe("what the key keeps of a chemist's own drawing", () => {
   it("a Newman pair: left as it is drawn, every atom where it was, and said so", async () => {
     const drawn = newmanDrawing({ at: { x: 0, y: 0 }, firstId: 1, firstBondId: 1 });
     const store = canvas(drawn);
-    await expect(cleanUp(store, null, false)).rejects.toThrow(/Newman projection/);
+    await expect(cleanUp(store, null)).rejects.toThrow(/Newman projection/);
     expect(store.getState().model.atoms.map((a) => [a.id, a.x, a.y, a.z])).toEqual(drawn.atoms.map((a) => [a.id, a.x, a.y, a.z]));
   }, 120000);
 
