@@ -153,6 +153,8 @@ Three or more rings fused in a row, as in abietic acid or a steroid, lie level o
 
 A single group on an atom of a ring drawn flat stands out from the ring, within 30 degrees of the line straight out (24 on a five-membered ring), wherever there is room for it. Where a group beside it is in the way, that group is turned aside or drawn a little longer instead: ouabain's 1-OH stands out from ring A, and the CH2OH on C-19 beside it is moved.
 
+An amino acid is drawn as amino acids are always drawn: the backbone level, the side chain on the left, the COOH on the right with its C=O straight up and the NH2 straight down. A ring on the side chain, such as tryptophan's indole, is turned to fit the backbone, never the backbone to suit the ring; proline lies with its ring on the left and the ring's NH low. A peptide's main chain is a level zigzag from the N end at the left to the C end at the right, through every alpha carbon, and each side chain hangs from it, however long: in aspartame the NH2 is the chain's left end and the CH2COOH hangs below it. Glutathione's chain runs through its glutamate's side chain, which joins the cysteine.
+
 To tidy only part of a structure - a chain or a ring that has come out of shape - choose its atoms and press ⇧⌘K (Ctrl+Shift+K on Windows), or right-click and choose *Clean up this part*. That part is drawn again and the rest of the structure stays exactly where it is. Where the part cannot be tidied on its own, for example when it is joined to the rest by a double bond, nothing moves and Meno says why.
 
 ## Undo {#undo}
