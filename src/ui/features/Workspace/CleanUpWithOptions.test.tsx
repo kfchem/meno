@@ -84,7 +84,7 @@ describe("Clean up with options", () => {
     const s = await mounted();
     await s.tap(CLEAN_UP_WITH_OPTIONS);
     await s.tap("Labels");
-    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Auto", "Drawn out", "Chairs", "Clean up"]);
+    expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Auto", "Written by name", "Drawn out", "Kept as written", "Chairs", "Clean up"]);
     // (another row opened: the first shuts)
     await s.tap("Chairs");
     expect(s.shown()).toEqual(["Beside", CLEAN_UP_WITH_OPTIONS, "Labels", "Chairs", "Auto", "Flat", "Clean up"]);
@@ -104,10 +104,18 @@ describe("Clean up with options", () => {
     await s.tap("Chairs");
     await s.tap("Flat");
     await s.tap("Clean up");
+    await s.tap("Labels");
+    await s.tap("Written by name");
+    await s.tap("Clean up");
+    await s.tap("Labels");
+    await s.tap("Kept as written");
+    await s.tap("Clean up");
     expect(s.runs).toEqual([
       { labels: "auto", wayRound: "standard", chairs: "auto" },
       { labels: "drawnOut", wayRound: "standard", chairs: "auto" },
       { labels: "drawnOut", wayRound: "standard", chairs: "flat" },
+      { labels: "byName", wayRound: "standard", chairs: "flat" },
+      { labels: "kept", wayRound: "standard", chairs: "flat" },
     ]);
   });
 

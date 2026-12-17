@@ -111,3 +111,13 @@ export function stereoItemFor(st: Held, at: StereoMenuAt): StereoItem | null {
   const ofChosen = chosen ? ` of ${[...count(of.molecules[0]?.atoms?.length ?? 0, "atom"), ...count(of.molecules[0]?.bonds?.length ?? 0, "bond")].join(" and ")}` : "";
   return { name: `${hide ? "Hide" : "Show"} ${what}${ofChosen}`, show: !hide, of };
 }
+
+/**
+ * What the menu's *Show* or *Hide* does: shows or hides R and S, E and Z on what it names, as one undo step (store `setStereoShown`) -
+ * nothing else. They are Meno's own, worked out off the drawing's thread (chem/cipRun) and, in 3D, as the molecule was made, so no
+ * plugin is set up for them and nothing is said as they come, the chemist having just asked: where one cannot be given, the small mark by
+ * its atom or bond says why, on the pointer (docs/EDITOR-2D.md, *R and S*).
+ */
+export function runStereoItem(st: { setStereoShown: (of: StereoOf, show: boolean) => void }, item: StereoItem): void {
+  st.setStereoShown(item.of, item.show);
+}

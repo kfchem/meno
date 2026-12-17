@@ -38,7 +38,6 @@ export function haworthDrawing(opts: { at: { x: number; y: number }; size?: 5 | 
     y: opts.at.y + p.y * scale,
     z: p.z * scale,
     stereoCentre: true,
-    stereoShown: true,
   }));
   // (the front edge: the ring bond of the two atoms nearest the viewer - the bottommost)
   const near = [...atoms.keys()].sort((a, b) => drawing.atoms[b].z - drawing.atoms[a].z).slice(0, 2);

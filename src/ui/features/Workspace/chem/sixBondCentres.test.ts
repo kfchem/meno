@@ -15,12 +15,12 @@ import { drawingOf } from "./drawing";
 // four donors: a main-group centre of six bonds (SF4Cl2), a hydride on a metal, a hydrogen bond drawn to a metal, and which bond is
 // in front where two cross. Made-up simple compounds; each expected answer counted from the geometry first.
 
-/** What the plugin answers to a SMILES: a block each test sets. */
-let blockOf = "";
+// (typed SMILES read and drawn by Meno itself: no plugin at hand)
 vi.mock("../../../../lib/roles/worker", () => ({
-  chemWorker: async () => ({
-    request: async (op: string) => (op === "from_smiles" ? { molblock: blockOf } : { read: true, elements: [] }),
-  }),
+  chemAtHand: async () => false,
+  chemWorker: async () => {
+    throw new Error("no plugin is asked here");
+  },
 }));
 
 type Spoke = { el: string; at: number; valence?: number };
@@ -51,14 +51,6 @@ function across(m: Model): string[] {
   return out.sort();
 }
 
-/** A MOL block of a centre and six atoms round it at `angles`, as a plugin would draw one. */
-function block(centre: string, els: readonly string[], angles: readonly number[]): string {
-  const f = (v: number) => v.toFixed(4).padStart(10);
-  const line = (x: number, y: number, el: string) => `${f(x)}${f(y)}${f(0)} ${el.padEnd(3)} 0  0  0  0  0  0  0  0  0  0  0  0`;
-  const atoms = [line(0, 0, centre), ...els.map((el, k) => line(1.5 * Math.cos((angles[k] * Math.PI) / 180), 1.5 * Math.sin((angles[k] * Math.PI) / 180), el))];
-  const bonds = els.map((_, k) => `  1${String(k + 2).padStart(3)}  1  0`);
-  return ["", "  test", "", `${String(atoms.length).padStart(3)}${String(bonds.length).padStart(3)}  0  0  0  0  0  0  0  0999 V2000`, ...atoms, ...bonds, "M  END", ""].join("\n");
-}
 const markedAt = (m: Model, el: string) => readMarks(m).atoms.get(m.atoms.find((a) => a.el === el)!.id);
 
 describe("a main-group centre of six bonds: its bonds across kept as drawn, and said not given where nobody gave them", () => {
@@ -85,18 +77,16 @@ describe("a main-group centre of six bonds: its bonds across kept as drawn, and 
     expect(readMarks(arrangementsMarked(cage)).atoms.get(1)).toBeUndefined();
   });
 
-  it("trans-SF4Cl2 typed with its octahedral mark, which Meno does not keep, comes marked not given - not drawn cis with nothing said", { timeout: 120000 }, async () => {
+  it("trans-SF4Cl2 typed with its octahedral mark, which Meno does not keep, is refused saying so; typed with none, it comes marked not given", { timeout: 120000 }, async () => {
     forgetLaidOut();
     const { structureFromSmiles } = await import("./fromSmiles");
-    // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other)
+    // (the mark: OH1 puts the first neighbour across the last - the two Cl across each other - which Meno reads only on a metal)
     const smiles = "Cl[S@OH1](F)(F)(F)(F)Cl";
-    expect(() => readSmiles(smiles)).toThrow(/has a mark Meno reads only on a metal/);
-    blockOf = block("S", ["Cl", "F", "F", "F", "F", "Cl"], [180, 60, 120, 240, 300, 0]);
-    const typed = await structureFromSmiles(smiles, MENO);
-    expect(markedAt(typed, "S")).toBe(BONDED_ARRANGEMENT_SAID);
+    await expect(structureFromSmiles(smiles, MENO)).rejects.toMatchObject({ name: "SmilesNotRead", message: "This SMILES could not be read: [S@OH1] has a mark Meno reads only on a metal." });
+    // (with no mark: cis or trans, nobody gave it - marked so, never drawn one way with nothing said)
+    expect(markedAt(await structureFromSmiles("ClS(F)(F)(F)(F)Cl", MENO), "S")).toBe(BONDED_ARRANGEMENT_SAID);
     // (and SF6 typed: one arrangement, nothing to say)
-    blockOf = block("S", ["F", "F", "F", "F", "F", "F"], [180, 60, 120, 240, 300, 0]);
-    expect(markedAt(await structureFromSmiles("F[S@OH1](F)(F)(F)(F)F", MENO), "S")).toBeUndefined();
+    expect(markedAt(await structureFromSmiles("FS(F)(F)(F)(F)F", MENO), "S")).toBeUndefined();
   });
 });
 

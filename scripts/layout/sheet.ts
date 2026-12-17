@@ -149,6 +149,8 @@ const partNames: Record<keyof ReturnType<typeof scoreParts>, string> = {
   trigonalBend: "bend at a trigonal atom",
   bisectorMiss: "off a ring's bisector",
   hydrogensInTheWay: "a label's H in the way",
+  rowRise: "a ring row falling",
+  systemsOrder: "ring systems out of order",
 };
 
 const fmt = (m: LayoutMetrics) => {
@@ -164,7 +166,7 @@ const fmt = (m: LayoutMetrics) => {
     `tilt ${m.tilt.toFixed(1)}° · askew ${m.gridError.toFixed(1)}° · substituents ${m.substituentError.toFixed(1)}° · wedges on rings ${m.ringWedges}`,
     `chains folded ${m.chainFold.toFixed(2)}, splayed ${m.chainSplay.toFixed(0)}°, off level ${m.chainTilt.toFixed(0)}° · long axis ${m.axisTilt.toFixed(0)}°`,
     `height/width ${m.aspect.toFixed(2)}, macrocycle ${m.macroAspect.toFixed(2)} · reading order ${m.readingOrder} · ring order ${m.ringOrder} · face ${m.face}`,
-    `not scored: largest bend at a trigonal atom ${m.trigonalBend.toFixed(1)}° · largest off a ring's bisector ${m.bisectorMiss.toFixed(1)}° · labels' H's in the way ${m.hydrogensInTheWay}`,
+    `not scored: largest bend at a trigonal atom ${m.trigonalBend.toFixed(1)}° · largest off a ring's bisector ${m.bisectorMiss.toFixed(1)}° · labels' H's in the way ${m.hydrogensInTheWay} · ring rows falling ${m.rowRise} · ring systems out of order ${m.systemsOrder}`,
   ].join("<br>");
 };
 

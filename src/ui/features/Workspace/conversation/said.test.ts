@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, refusalSaid } from "./said";
+import { answerLine, callJson, callLine, callSaid, exchangeRows, foundRows, heardParagraphs, NOT_DONE, refusalSaid } from "./said";
 import { NO_ROOM } from "./change";
 
 describe("what a tool call did, as the exchange says it", () => {
@@ -87,11 +87,24 @@ describe("the exchange's rows", () => {
       { by: "tool", tool: "put", ok: false, answer: "Meno does not read it", at: 4 },
       { by: "model", text: "There.", at: 5 },
     ]);
-    expect(rows.map((r) => (r.kind === "call" ? `${callSaid(r.call)} · ${r.answer ? answerLine(r.answer) : "-"}` : r.said.by))).toEqual(["person", "Put down an arrow · Done", "Put down CCO · Meno does not read it", "model"]);
+    expect(rows.map((r) => (r.kind === "call" ? callLine(r.call, r.answer) : r.said.by))).toEqual(["person", "Put down an arrow · Done", "Not done: Meno does not read it", "model"]);
   });
 
-  it("says why a piece was not put down where the frame has no room - as any refusal, its reason", () => {
-    expect(answerLine({ by: "tool", tool: "put", ok: false, answer: NO_ROOM, at: 1 })).toBe(NO_ROOM);
+  it("says why a piece was not put down where the frame has no room - as any refusal, not done and its reason", () => {
+    expect(answerLine({ by: "tool", tool: "put", ok: false, answer: NO_ROOM, at: 1 })).toBe(`Not done: ${NO_ROOM}`);
+  });
+
+  it("says a refused call was not done, and why - never what it would have done, which reads as done", () => {
+    const call = { tool: "change", args: { command: "set", id: "atom:3", charge: 1 } };
+    const refused = { by: "tool" as const, tool: "change", ok: false, answer: 'Ph is a group: its H\'s and charge are written in its label. Write the label anew: {"command": "set", "id": "atom:1", "label": "..."}', at: 1 };
+    expect(callLine(call, refused)).toBe("Not done: Ph is a group: its H's and charge are written in its label");
+    expect(callLine(call, refused)).not.toContain(callSaid(call));
+    // (made, it says what it did and what came of it; still waiting, what it does)
+    expect(callLine(call, { ...refused, ok: true, answer: { id: "atom:3" } })).toBe("Gave an atom a charge of +1 · Done");
+    expect(callLine(call)).toBe("Gave an atom a charge of +1");
+    // (a refusal with no words of its own, or none past the call that works: not done, nothing more)
+    expect(callLine(call, { ...refused, answer: { why: 1 } })).toBe(NOT_DONE);
+    expect(callLine(call, { ...refused, answer: '{"command": "set"}' })).toBe(NOT_DONE);
   });
 
 });
@@ -108,7 +121,7 @@ describe("a refusal, as the person reads it", () => {
     expect(refusalSaid('Give atom:9\'s label, as the person types one: {"id": "atom:9", "label": "OH"}')).toBe("Give atom:9's label, as the person types one");
     // (none to leave out: as it is)
     expect(refusalSaid("There is no such object")).toBe("There is no such object");
-    expect(answerLine({ by: "tool", tool: "change", answer: '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}', ok: false, at: 1 })).toBe('"radical" is true or false');
+    expect(answerLine({ by: "tool", tool: "change", answer: '"radical" is true or false: {"command": "set", "id": "atom:3", "radical": true}', ok: false, at: 1 })).toBe('Not done: "radical" is true or false');
   });
 });
 

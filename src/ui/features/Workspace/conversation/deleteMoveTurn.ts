@@ -321,7 +321,7 @@ const pointOf = (v: unknown): Pt | null => {
  * `move` planned: names - structures, atoms, bonds (their two atoms) of a drawing in scope, and a workflow's steps and sets - moved
  * together `by` so much; or atoms each to its own place (`places`), as `read` gives places. A step goes as its card is dragged - a
  * Repeat with the steps it holds and the sets they give - and a set as its tab is, with what it holds. Never out of the frame, nor
- * under its card: refused, saying the room there is. Not to tidy a structure: that is Clean-up's, the person's. Arrows, "+" signs and
+ * under its card: refused, saying the room there is. Not to tidy a structure: that is `clean_up`'s (conversation/cleanUp). Arrows, "+" signs and
  * words are not moved from here yet.
  */
 export function planMove(page: WorkspaceDocument, scope: Scope, args: Record<string, unknown>): Planned<MovePlan> {

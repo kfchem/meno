@@ -69,7 +69,7 @@ async function structureIn(
   // added reads named so, to be added)
   const kind = (await kindOfFile("", text)) ?? (item.flavor === "mol" ? MENO_KINDS.mol : null);
   if (kind) return asKind(text, kind, "clipboard");
-  if (looksLikeSmiles(text)) return structureFromSmiles(text.trim(), style);
+  if (looksLikeSmiles(text)) return structureFromSmiles(text.trim(), style, "ignore");
   return null;
 }
 
@@ -89,12 +89,13 @@ async function asKind(text: string, kind: Kind, from: string): Promise<Drawn | n
 export const SEVERAL_SMILES = "The clipboard holds more than one SMILES; copy one at a time.";
 
 /**
- * A SMILES given as one (the `smiles` flavour): read as a SMILES typed in -
- * a name after it, past a space, its own, as SMILES writes one; none where
- * it is empty; refused, saying so, where it holds more than one line.
+ * A SMILES given as one (the `smiles` flavour): read as a SMILES typed in,
+ * by Meno's own reader - a name after it, past a space, its own, as SMILES
+ * writes one, and left unread; none where it is empty; refused, saying so,
+ * where it holds more than one line.
  */
 async function smilesGiven(text: string, style?: DrawingStyle): Promise<Drawn | null> {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length > 1) throw new Error(SEVERAL_SMILES);
-  return lines.length ? structureFromSmiles(lines[0], style) : null;
+  return lines.length ? structureFromSmiles(lines[0], style, "ignore") : null;
 }

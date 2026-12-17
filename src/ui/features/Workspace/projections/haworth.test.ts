@@ -222,7 +222,7 @@ describe("what the Haworth tool draws, read as Meno reads a drawing (known answe
 
 
 describe("a Haworth ring put down from Quick Add", () => {
-  it("is where Quick Add was opened, its depth and the drawing's own configuration kept, R and S asked for", async () => {
+  it("is where Quick Add was opened, its depth and the drawing's own configuration kept, no R or S shown until asked", async () => {
     const { createWorkspaceDocument } = await import("../document");
     const { connectStoreToDocument, createEditorStore } = await import("../store");
     const { centredAt } = await import("../utils/copyPaste");
@@ -235,7 +235,7 @@ describe("a Haworth ring put down from Quick Add", () => {
       const m = doc.getState().model;
       expect(m.atoms).toHaveLength(size);
       expect(m.atoms.map((a) => a.el)).toEqual(["O", ...Array(size - 1).fill("C")]);
-      expect(m.atoms.every((a) => typeof a.z === "number" && a.stereoCentre === true && a.stereoShown === true)).toBe(true);
+      expect(m.atoms.every((a) => typeof a.z === "number" && a.stereoCentre === true && a.stereoShown === undefined)).toBe(true);
       // (centred as anything put down is: the middle of its box where Quick Add was opened)
       const xs = m.atoms.map((a) => a.x);
       const ys = m.atoms.map((a) => a.y);

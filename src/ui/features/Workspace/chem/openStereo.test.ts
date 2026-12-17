@@ -19,6 +19,15 @@ function plugin(makes = false) {
 }
 
 describe("what a structure leaves open, and the stereoisomers to make of it", () => {
+  it("gives up the reading past the time it is waited for, at its next pause: refused, and the page's thread no longer held for it", async () => {
+    // (4,4-diethylheptane-2,3,5,6-tetrol, drawn flat: five open places, 32 ways written before its first pause - lib/chem/isomers
+    //  `decidingWaited`; with no time to spare, refused there; with time, read: its four alike-ended centres open, C4 none)
+    const block = writeMolfile(drawnFromSmiles("CC(O)C(O)C(CC)(CC)C(O)C(O)C"));
+    await expect(openStereo(null, [block], undefined, undefined, undefined, 0)).rejects.toThrow("Meno did not read it in time");
+    expect((await openStereo(null, [block], undefined, undefined, undefined, 60_000)).left.atoms).toHaveLength(4);
+    expect((await openStereo(null, [block])).left.atoms).toHaveLength(4);
+  });
+
   it("reads a centre's configuration from places made before, and leaves nothing open of it", async () => {
     // (the carbinol carbon among its three, its H the fourth: the volume of C0, C2 and O4 about it negative)
     const like = { 0: [-1, -0.5, -0.3], 1: [0, 0, 0], 2: [1, -0.5, -0.3], 3: [2, 0, 0], 4: [0, 1, -0.3] } as const;

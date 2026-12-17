@@ -137,7 +137,7 @@ function added(start: number, model: Model): EditorState["sel"] {
  * in a row - those share a coalesce key so a drag stays one step.
  */
 /** What a press may change that a pinch begun with it takes back (`notePress`, `takeBackPress`): the selection, besides the document. */
-const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selPushes", "selMarks"] as const;
+const SELECTION_KEYS = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selPushes", "selMarks"] as const;
 /**
  * *Renumber atoms* on a map of a scheme, for each of its maps (document `schemeMapsChanged`): every complete one's Before put in IUPAC's
  * order (chem/atomMap `renumbering`) - what each first numbers is then numbered so - and every one shown.
@@ -407,6 +407,12 @@ export const createModelSlice = (
   },
 
   deleteSelection: () => {
+    // (a page of a PDF spread selected: put back in its row, where Meno lays it - nothing taken away; one step, none where it lies there)
+    const page = get().selPdfPage;
+    if (page) {
+      doc.edit("put page back", (d) => ops.unplacePdfPage(d, page.id, page.page));
+      return;
+    }
     const { sel, sel3d, selFlow, selPictures, selTexts, selCaptions, selPdfs, selSlides, selShapes, selArrows, selPluses, selInks, selCycles, selConversations, selPushes, selMarks, steps, talking } = get();
     if (!sel.atoms.size && !sel.bonds.size && !sel3d.size && !selFlow.sets.size && !selFlow.steps.size && !selFlow.wires?.size && !selPictures.size && !selTexts.size && !selCaptions.size && !selPdfs.size && !selSlides.size && !selShapes.size && !selArrows.size && !selPluses.size && !selInks.size && !selCycles.size && !selConversations.size && !selPushes.size && !selMarks.size) return;
     // the arrows and pluses among it go with it, as with a cut, and those
@@ -649,9 +655,15 @@ export const createModelSlice = (
     }
   },
 
-  relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = []) => {
-    // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize)
-    const edited = doc.edit("clean up", (d) => editAtTrueSize(d, (t) => ops.relayout(labels.length ? ops.writtenAsLabels(t, labels) : t, change)));
+  relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = [], drawnOut: readonly ops.LabelDrawnOut[] = []) => {
+    // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize; the labels it
+    //  judged drawn out first, with the ids they took when it laid them out)
+    const edited = doc.edit("clean up", (d) =>
+      editAtTrueSize(d, (t) => {
+        const out = drawnOut.length ? ops.drawnOutAsJudged(t, drawnOut) : t;
+        return ops.relayout(labels.length ? ops.writtenAsLabels(out, labels) : out, change);
+      }),
+    );
     if (edited && labels.length) forgetDeleted(set);
   },
 

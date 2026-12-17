@@ -302,7 +302,7 @@ export function chairFromFlat(part: Model, id: number, held: ReadonlySet<number>
   for (const r of ring) {
     const p = best.d.atoms[best.at.get(r)!];
     const { stereoCentre: _c, ...was } = at.get(r)!;
-    atoms.set(r, { ...was, x: p.x + shift.x, y: p.y + shift.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}), stereoShown: true });
+    atoms.set(r, { ...was, x: p.x + shift.x, y: p.y + shift.y, z: p.z, ...(stated.has(r) ? { stereoCentre: true } : {}) });
   }
   const heldFirst = new Map(sides.held.map((g) => [g.first, g]));
   for (const r of ring) {

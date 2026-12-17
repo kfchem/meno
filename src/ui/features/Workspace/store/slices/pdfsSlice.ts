@@ -6,6 +6,7 @@ import type { DocumentStore } from "../../../../../lib/doc";
 import * as ops from "../../document";
 import type { WorkspaceDocument } from "../../document";
 import type { EditorState } from "../types";
+import { pageSelectable } from "../../utils/pdfPage";
 
 /** Whether two lists of pages' sizes are the same. */
 const samePages = (a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]) => a.length === b.length && a.every((p, i) => p[0] === b[i][0] && p[1] === b[i][1]);
@@ -32,6 +33,11 @@ export function createPdfsSlice(doc: DocumentStore<WorkspaceDocument>, set: SetS
         if (!selPdfs.delete(id)) selPdfs.add(id);
         return { ...prev, selPdfs, pdfSel: null, pdfBox: null };
       }),
+    // (a page of one spread, by a click on it: alone - the rest let go, store/oneSelection; again, the same, nothing)
+    selectPdfPage: (id: number, page: number) =>
+      set((prev: EditorState) =>
+        !pageSelectable(prev.pdfs.find((p) => p.id === id), page) || (prev.selPdfPage?.id === id && prev.selPdfPage.page === page) ? prev : { ...prev, selPdfPage: { id, page } },
+      ),
     setLitPdf: (id: number | null) => set({ litPdf: id }),
     setColumnWidth: (px: number) => set({ columnWidth: px }),
     setColumnFilled: (on: boolean) => set({ columnFilled: on }),

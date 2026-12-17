@@ -40,8 +40,10 @@ export const CLEAN_UP_ROWS = [
     name: "Labels",
     says: "groups such as OAc, OBz or PPh3",
     choices: [
-      { value: "auto", name: "Auto", says: "each group a chemist would write by name written so, where that hides less" },
-      { value: "drawnOut", name: "Drawn out", says: "no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is" },
+      { value: "auto", name: "Auto", says: "each group a chemist would write by name written so, where that hides less, and a lone ion such as PF6- as its formula; a label already there that would not be written so drawn out" },
+      { value: "byName", name: "Written by name", says: "every group that has a name written by it, methyl and ethyl too, the largest first, as long as two atoms stay drawn beside it" },
+      { value: "drawnOut", name: "Drawn out", says: "no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is, a label already there too" },
+      { value: "kept", name: "Kept as written", says: "every label already there kept with its words, no other written, the rest laid out round them" },
     ],
     needs: ["whole"],
   },
