@@ -18,6 +18,7 @@ import type { ChemClient } from "../../../../lib/roles/client";
 import { moleculesToEditorModel, readMoleculesFromText } from "../../../../utils/importers";
 import { editorModelOf } from "../utils/io";
 import { identityInputOf } from "./identityOf";
+import { decidingOff } from "./decidingOff";
 
 /**
  * A structure's MOL blocks as Meno reads them for its stereoisomers: identity's input, its atoms and bonds in the blocks' order one
@@ -68,9 +69,14 @@ function decidingFor(read: BlocksRead): Deciding | null {
   return decidingKept.get(read)!;
 }
 
-/** `decidingFor`, the page given back between every few identities written (`pause`) - and every `slice` ms, where given: kept for `leftByMeno` to read. */
-export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>, slice?: number): Promise<void> {
-  if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause, undefined, slice));
+/** `decidingFor`, the page given back between every few identities written (`pause`): kept for `leftByMeno` to read. */
+export async function decidingAwaited(read: BlocksRead, pause: () => Promise<void>): Promise<void> {
+  if (!decidingKept.has(read)) decidingKept.set(read, await decidingWaited(read.input, pause));
+}
+
+/** `decidingFor`, worked out off the page within `within` ms (./decidingOff), refused past them: kept for `leftByMeno` to read. */
+export async function decidingWithin(read: BlocksRead, within: number): Promise<void> {
+  if (!decidingKept.has(read)) decidingKept.set(read, await decidingOff(read.input, within));
 }
 
 /**

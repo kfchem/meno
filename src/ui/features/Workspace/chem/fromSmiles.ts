@@ -38,8 +38,11 @@ export const NOT_LAID_OUT = "It could not be laid out.";
 export async function structureFromSmiles(text: string, style?: DrawingStyle, after: AfterSpace = "refuse"): Promise<SmilesDrawn> {
   const drawn = await smilesDrawing(text, style, after);
   // (what it leaves open - read from the drawing itself, its block's atoms the drawing's own in order: none said where that is not
-  //  read in time, the structure coming all the same)
+  //  read in time, the structure coming all the same. The page given back between the drawing, its block and that reading - which
+  //  places decide worked out off it (chem/openStereo `within`) - so that none holds it for the next)
+  await turn();
   const block = blockOf(withoutStereoOpen(drawn));
+  await turn();
   const open = await withinTime(openStereo(null, [block.molblock], undefined, undefined, undefined, STEREO_ASK_MS).then((o) => o.left), STEREO_ASK_MS).catch(() => null);
   const index = new Map(drawn.atoms.map((a, i) => [a.id, i]));
   const stereoOpen = stereoOpenOf(open && { ...open, atoms: open.atoms.flatMap((i) => (index.has(block.atoms[i]) ? [index.get(block.atoms[i])!] : [])) });
@@ -139,6 +142,9 @@ export async function structureFromMolblock(molblock: string, style?: DrawingSty
 
 /** How long the stereo a SMILES leaves open is waited for, in ms: no longer than a paste should wait for what it says - and worked out no longer either. */
 export const STEREO_ASK_MS = 3000;
+
+/** A turn of the page's thread given back: what waits on it - a key pressed, a frame - goes first. */
+const turn = () => new Promise<void>((go) => setTimeout(go, 0));
 
 /** `p`, or a refusal once `ms` have gone by first. */
 function withinTime<T>(p: Promise<T>, ms: number): Promise<T> {
