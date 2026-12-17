@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bondAngles, closeAtFive, closeAtFour, latticeOutlines, oddOutlines, rotationOrder, symmetricOutlines, type Outline, type OutlineCosts, type OutlineTerms } from "./outline";
 import { dist } from "./geometry";
+import { measured } from "../../testing/timeouts";
 import { evenedOutline, turnsOutline } from "./outline";
 
 // A macrocycle's outline found on the 60-degree lattice from what its atoms want (outline.ts): closed walks, one turn at each atom,
@@ -62,6 +63,7 @@ describe("an even ring's outlines on the lattice", () => {
   });
 });
 
+// (each of the three below took 1.0 to 1.5 s alone on a Mac, the slowest 1.44 s; a loaded Linux runner took over 5 s, past Vitest's own)
 describe("an odd ring's outlines", () => {
   it("bend at four atoms, or five all within 108 to 135, the rest at 120, its bonds all one", () => {
     for (const n of [13, 23, 25, 31]) {
@@ -77,7 +79,7 @@ describe("an odd ring's outlines", () => {
         if (bent.length === 5) bent.forEach((a) => expect(a >= 107.5 && a <= 135.5, `${n}: ${a}`).toBe(true));
       }
     }
-  });
+  }, measured(1_450));
 
   it("are closed where most of their bonds stay on the 30-degree grid, each bend near 108 to 135 but never all of four within", () => {
     const onGrid = (o: Outline, i: number) => {
@@ -95,7 +97,7 @@ describe("an odd ring's outlines", () => {
         bent.forEach((a) => expect(a, `${n}`).toBeLessThanOrEqual(143 + 1e-6));
       }
     }
-  });
+  }, measured(1_450));
 
   it("keeps an atom where a tail leaves off the hinges, its ring bonds on the lattice's own directions and its tail leaving sideways", () => {
     for (const n of [13, 25, 31]) {
@@ -116,7 +118,7 @@ describe("an odd ring's outlines", () => {
       const out = { x: 2 * q.x - p.x - r.x, y: 2 * q.y - p.y - r.y };
       expect(Math.abs(out.y) / Math.hypot(out.x, out.y), `${n}`).toBeLessThanOrEqual(0.5 + 1e-6);
     }
-  });
+  }, measured(1_450));
 
   it("bends where bending costs least, and never where it is not allowed", () => {
     // (a 15-ring that may bend only at its first eight atoms)
