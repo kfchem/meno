@@ -50,8 +50,9 @@ export type Acyl = {
    * Its own chain, where the acyl is a straight chain's - a fatty acyl's: the acyl carbon and the carbons on from it, in order to the
    * chain's end, where the acyl carbon has one carbon on it and that carbon starts a chain of carbons in no ring, each bonded to no
    * atom but the carbon before it, the carbon after it and H's - single, double or triple bonds between them - the last to the one
-   * before it alone. A palmitoyl's, an oleoyl's, an acetyl's (the acyl carbon and its methyl); not a branched or substituted chain's,
-   * nor one ending in a ring (a benzoyl's, a hydroxyl's or an amino acid's). Null otherwise. Worked out on its first asking.
+   * before it alone. A palmitoyl's, an oleoyl's, an acetyl's (the acyl carbon and its methyl); not a branched or substituted chain's
+   * (a 3-hydroxybutanoyl's, an amino acid's), nor one that meets a ring (a benzoyl's, a phenylacetyl's). Null otherwise. Worked out on
+   * its first asking.
    */
   readonly chain: readonly number[] | null;
 };
