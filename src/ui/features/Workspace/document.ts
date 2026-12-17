@@ -8,6 +8,7 @@
  */
 import { keptBondMoved, keptCentreMoved } from "./configuration/kept";
 import { numbersWith, type AtomNumberKind, type AtomNumbersShown } from "./utils/atomNumbers";
+import { groupsHolding, kindToShow, numbersSettled, type NumberGroup } from "./utils/drawnNumbers";
 import { createDocument, type DocumentStore } from "../../../lib/doc";
 import { bondChem, chemistry, type AtomChem } from "../../../lib/chem/molecule";
 import { placedAbbreviation, placedStructure } from "../../../lib/chem/abbreviationPlace";
@@ -60,6 +61,7 @@ import type { Conversation } from "./conversation/types";
 import { updateConversation } from "./conversation/ops";
 import { straightenedGroup } from "./projections/extend";
 import { bendsLetGo, linksRead, relationsAdded, relationsOn, relationsOpened } from "./utils/relations";
+import * as ownMath from "../../../lib/ownMath";
 
 export type WorkspaceDocument = {
   model: Model;
@@ -252,7 +254,8 @@ export function createWorkspaceDocument(
       const members = repeatsSettled(membersSettled(withOneMagnification(held, before), before));
       // (and words that belong to a structure where it now is: utils/tiedCaptions)
       // (and each label side set by hand that can no longer be drawn let go, as the edit leaves it - not while a move goes on: at its end)
-      return tiedCaptionsSettled(framesFitted(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before, extentOf), before);
+      // (and the atom numbers shown, one kind in each group, written as the edit leaves the drawing: utils/drawnNumbers)
+      return tiedCaptionsSettled(framesFitted(numbersSettled(mapsSettled(joinsDocSettled(withRecordsSettled(labelSidesSettled(members, before), before)), before), before), before, extentOf), before);
     },
     cost: stepCost,
     // (its counter of ids not taken back by undo or redo: an id an undone step was given is never given again - docs/REFERENCES.md, *Ids*)
@@ -878,9 +881,9 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
   const s = group ? placedStructure(group, inward, NOMINAL_BOND_LENGTH) : (a.abbrev ?? placedAbbreviation(a.el, inward, NOMINAL_BOND_LENGTH));
   if (!s || !s.atoms.length) return doc;
   // a file's: turned by as much as its bond out has turned since
-  const turn = a.abbrev && s.toward && now ? Math.atan2(now.y, now.x) - Math.atan2(s.toward.y, s.toward.x) : 0;
-  const cos = Math.cos(turn);
-  const sin = Math.sin(turn);
+  const turn = a.abbrev && s.toward && now ? ownMath.atan2(now.y, now.x) - ownMath.atan2(s.toward.y, s.toward.x) : 0;
+  const cos = ownMath.cos(turn);
+  const sin = ownMath.sin(turn);
   const head = s.attach[0] ?? 0;
   let nextId = doc.nextId;
   const ids = s.atoms.map((_, k) => (k === head ? id : nextId++));
@@ -897,7 +900,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
     if (!t.turn && !t.mirror) return laid;
     const h = laid[head];
     const ax = (() => {
-      const l = Math.hypot(mid.x - h.x, mid.y - h.y) || 1;
+      const l = ownMath.hypot(mid.x - h.x, mid.y - h.y) || 1;
       return { x: (mid.x - h.x) / l, y: (mid.y - h.y) / l };
     })();
     return laid.map((p) => {
@@ -908,7 +911,7 @@ export function expandAbbreviation(doc: WorkspaceDocument, id: number, group?: G
         x = 2 * along * ax.x - x;
         y = 2 * along * ax.y - y;
       }
-      return { x: h.x + x * Math.cos(t.turn) - y * Math.sin(t.turn), y: h.y + x * Math.sin(t.turn) + y * Math.cos(t.turn) };
+      return { x: h.x + x * ownMath.cos(t.turn) - y * ownMath.sin(t.turn), y: h.y + x * ownMath.sin(t.turn) + y * ownMath.cos(t.turn) };
     });
   })();
   const atomOf = (k: number): Atom => {
@@ -978,7 +981,7 @@ export function joinGroup(doc: WorkspaceDocument, atomId: number, group: GroupSt
   const head = group.atoms[group.attach[0] ?? 0];
   if (!from || !out || !head) return doc;
   const id = doc.nextId;
-  const atom: Atom = { id, x: from.x + out.side * Math.cos(out.way), y: from.y + out.side * Math.sin(out.way), r: from.r, el: head.el };
+  const atom: Atom = { id, x: from.x + out.side * ownMath.cos(out.way), y: from.y + out.side * ownMath.sin(out.way), r: from.r, el: head.el };
   const bond: Bond = { id: id + 1, a: atomId, b: id, order: 1, stereo: "none" };
   // (no abbreviation was drawn out: what Clean-up leaves drawn out after one stays as it was - store `justExpanded`)
   const { expanded: _drawnOut, ...joined } = expandAbbreviation({ ...doc, nextId: id + 2, model: { ...doc.model, atoms: [...doc.model.atoms, atom], bonds: [...doc.model.bonds, bond] } }, id, group);
@@ -1726,28 +1729,56 @@ export function setStereoShown(
 /**
  * Atom numbers (docs/WORKSPACE.md, *Atom numbers*) shown on the molecules
  * in 3D given, by id - on the atoms given, by index, or all of a molecule's,
- * given none - or hidden from them; of the kind each shows, or its atoms'
- * order where it shows none yet.
+ * given none - and on the drawn atoms given, by id, or hidden from them; of
+ * the kind each shows, or, where it shows none yet, the kind its group shows,
+ * else its atoms' order (utils/drawnNumbers `kindToShow`).
  */
-export function setAtomNumbers(doc: WorkspaceDocument, of: readonly { id: number; atoms?: readonly number[] }[], show: boolean): WorkspaceDocument {
+export function setAtomNumbers(doc: WorkspaceDocument, of: readonly { id: number; atoms?: readonly number[] }[], show: boolean, drawn: readonly number[] = []): WorkspaceDocument {
+  const groups = show ? groupsHolding(doc, drawn, of.map((g) => g.id)) : [];
+  const kindFor = (has: (g: NumberGroup) => boolean) => kindToShow(doc, groups.find(has));
   let out = doc;
   for (const g of of) {
+    const kind = show ? kindFor((x) => x.molecules.includes(g.id)) : undefined;
     out = withMolecule3d(out, g.id, (m) => {
-      const next = numbersWith(m, g.atoms?.length ? g.atoms : null, show);
+      const next = numbersWith(m, g.atoms?.length ? g.atoms : null, show, kind);
       if (JSON.stringify(next ?? null) === JSON.stringify(m.atomNumbers ?? null)) return m;
       if (next) return { ...m, atomNumbers: next };
       const { atomNumbers: _n, ...rest } = m;
       return rest;
     });
   }
-  return out;
+  if (!drawn.length) return out;
+  const ids = new Set(drawn);
+  const kinds = new Map<number, AtomNumberKind>();
+  if (show) for (const g of groups) if (g.atoms.some((id) => ids.has(id))) for (const id of g.atoms) kinds.set(id, kindToShow(doc, g));
+  let changed = false;
+  const atoms = out.model.atoms.map((a) => {
+    if (!ids.has(a.id) || (show ? !!a.numberShown : !a.numberShown)) return a;
+    changed = true;
+    const { numberShown: _k, numberText: _t, ...rest } = a;
+    return show ? { ...rest, numberShown: kinds.get(a.id) ?? "order" } : rest;
+  });
+  return changed ? { ...out, model: { ...out.model, atoms } } : out;
 }
 
-/** The kind of number the molecules in 3D given, by id, show, where they show any. */
-export function setAtomNumberKind(doc: WorkspaceDocument, molecules: readonly number[], kind: AtomNumberKind): WorkspaceDocument {
+/**
+ * The kind of number shown (*Numbers*: *Atom order*, *Atom map*, *Locants*) set on every group holding the molecules in 3D and the
+ * drawn atoms given, by id (utils/drawnNumbers `numberGroups`): each of their members that shows numbers - drawings and molecules
+ * alike - shows that kind, on the atoms it shows them on.
+ */
+export function setAtomNumberKind(doc: WorkspaceDocument, molecules: readonly number[], kind: AtomNumberKind, drawn: readonly number[] = []): WorkspaceDocument {
+  const groups = groupsHolding(doc, drawn, molecules);
+  const inGroups = new Set(groups.flatMap((g) => g.molecules));
+  const atomsIn = new Set(groups.flatMap((g) => g.atoms));
   let out = doc;
-  for (const id of molecules) out = withMolecule3d(out, id, (m) => (m.atomNumbers && m.atomNumbers.kind !== kind ? { ...m, atomNumbers: { ...m.atomNumbers, kind } } : m));
-  return out;
+  for (const id of inGroups) out = withMolecule3d(out, id, (m) => (m.atomNumbers && m.atomNumbers.kind !== kind ? { ...m, atomNumbers: { ...m.atomNumbers, kind } } : m));
+  let changed = false;
+  const atoms = out.model.atoms.map((a) => {
+    if (!atomsIn.has(a.id) || !a.numberShown || a.numberShown === kind) return a;
+    changed = true;
+    return { ...a, numberShown: kind };
+  });
+  return changed ? { ...out, model: { ...out.model, atoms } } : out;
 }
 
 /**
@@ -1769,40 +1800,32 @@ export function numbersOnceMapped(_shown: AtomNumbersShown | undefined): AtomNum
  * are, a later one over an earlier where two number one structure; `before`,
  * those they take the place of, whose marks come off what they were on. Only
  * maps shown, of the drawing as it is, show anything.
- * - On the drawing (chem/atomMap `mapMarks`): each heavy atom's map number,
- *   its IUPAC locant where it shows one (4a), and the reacting centres of the
- *   bonds a map makes, breaks or changes in order.
+ * - On the drawing (chem/atomMap `mapMarks`): each heavy atom's map number
+ *   (`Atom.map`; shown beside it where its structure shows *Atom map*:
+ *   utils/drawnNumbers), and the reacting centres of the bonds a map makes,
+ *   breaks or changes in order.
  * - On the sides' molecules in 3D (chem/structureMaps `numbers3d`): every
- *   atom's number, its hydrogens' too, frame by frame, the locants by number;
- *   shown as their atom-map numbers where a map first numbers them
- *   (`numbersOnceMapped`), as they were where it numbered them already, and
- *   hidden with them where they are taken off.
+ *   atom's number, its hydrogens' too, frame by frame; shown as their
+ *   atom-map numbers where a map first numbers them (`numbersOnceMapped`),
+ *   as they were where it numbered them already, and hidden with them where
+ *   they are taken off.
  */
 function mapsWritten(doc: WorkspaceDocument, maps: readonly PageMap[], before: readonly PageMap[]): Pick<WorkspaceDocument, "model" | "molecules3d"> {
   const inside = new Set<number>([...before, ...maps].flatMap((m) => [...mapAtoms(m.map)]));
   const numbers = new Map<number, number>();
   const centres = new Map<number, number>();
-  const texts = new Map<number, { base: string; sup?: string }>();
-  // (each map's texts by number, for its own molecules in 3D: two maps on a page both number from 1)
-  const textsByNumber = maps.map(() => new Map<number, { base: string; sup?: string }>());
-  for (const [k, { map, kind, heads }] of maps.entries()) {
+  for (const { map, kind, heads } of maps) {
     if (!map.shown || !mapShows(mapStanding({ atomMap: map, kind, heads }, doc.model))) continue;
     const marks = mapMarks(map, doc.model);
     for (const [id, n] of marks.numbers) numbers.set(id, n);
     for (const [id, c] of marks.centres) centres.set(id, c);
-    for (const [id, t] of marks.texts) {
-      texts.set(id, t);
-      const n = marks.numbers.get(id);
-      if (n) textsByNumber[k].set(n, t);
-    }
   }
   const atoms = doc.model.atoms.map((a) => {
     if (!inside.has(a.id)) return a;
     const n = numbers.get(a.id);
-    const t = n ? texts.get(a.id) : undefined;
-    if (n === a.map && JSON.stringify(t) === JSON.stringify(a.mapText)) return a;
-    const { map: _m, mapText: _t, ...rest } = a;
-    return n ? { ...rest, map: n, ...(t ? { mapText: t } : {}) } : rest;
+    if (n === a.map) return a;
+    const { map: _m, ...rest } = a;
+    return n ? { ...rest, map: n } : rest;
   });
   const bonds = doc.model.bonds.map((b) => {
     if (!inside.has(b.a) || !inside.has(b.b)) return b;
@@ -1812,9 +1835,7 @@ function mapsWritten(doc: WorkspaceDocument, maps: readonly PageMap[], before: r
     return c ? { ...rest, reactingCentre: c } : rest;
   });
   const model = atoms.some((a, i) => a !== doc.model.atoms[i]) || bonds.some((b, i) => b !== doc.model.bonds[i]) ? { ...doc.model, atoms, bonds } : doc.model;
-  // (on the sides' molecules in 3D: every atom's number, shown as its map number - and off those the maps before showed them on -
-  //  where the drawing shows a number as its IUPAC locant, 4a, the same: by number, as a conformer's frames number alike atoms anew - the
-  //  numbers of the map that numbered that molecule)
+  // (on the sides' molecules in 3D: every atom's number, shown as its map number - and off those the maps before showed them on)
   const molecules = doc.molecules3d;
   if (!molecules) return { model };
   const now = numbers3d(maps, molecules, doc.model);
@@ -1831,20 +1852,17 @@ function mapsWritten(doc: WorkspaceDocument, maps: readonly PageMap[], before: r
     });
     // (numbered before this: by a map before, or by this one as it was - shown as they were, hidden by hand or not)
     const had = m.atoms.some((a) => (a.map ?? 0) > 0) || !!m.mapFrames?.some((f) => f?.some((k) => k > 0));
-    const { atomNumbers: shownBefore, mapFrames: _f, mapTexts: _t, ...rest } = m;
+    const { atomNumbers: shownBefore, mapFrames: _f, ...rest } = m;
     const atomNumbers = n ? (had ? shownBefore : numbersOnceMapped(shownBefore)) : shownBefore?.kind === "map" ? undefined : shownBefore;
-    const has = new Set(n ? [...n.first, ...n.rest.flatMap((f) => f ?? [])] : []);
-    const mapTexts = n ? [...textsByNumber[n.from]].filter(([k]) => has.has(k)).sort((a, b) => a[0] - b[0]) : [];
     // (each frame after the first numbered as its own: chem/structureMaps `framesNumbered`)
     const next: Molecule3D = {
       ...rest,
       atoms: atoms3d.some((a, i) => a !== m.atoms[i]) ? atoms3d : m.atoms,
       ...(atomNumbers ? { atomNumbers } : {}),
       ...(n?.rest.length ? { mapFrames: n.rest } : {}),
-      ...(mapTexts.length ? { mapTexts } : {}),
     };
     // (a molecule its maps leave as it was: the same, so that nothing is taken to have changed)
-    const same = next.atoms === m.atoms && JSON.stringify([next.atomNumbers, next.mapFrames, next.mapTexts]) === JSON.stringify([m.atomNumbers, m.mapFrames, m.mapTexts]);
+    const same = next.atoms === m.atoms && JSON.stringify([next.atomNumbers, next.mapFrames]) === JSON.stringify([m.atomNumbers, m.mapFrames]);
     return same ? m : next;
   });
   return { model, molecules3d: molecules3d.some((m, i) => m !== molecules[i]) ? molecules3d : molecules };
@@ -1969,7 +1987,8 @@ function mapsSettled(next: WorkspaceDocument, before: WorkspaceDocument): Worksp
 export function mapsSettledAsOpened(doc: WorkspaceDocument): WorkspaceDocument {
   let out = doc.structureMaps?.length ? setStructureMaps(doc, doc.structureMaps) : doc;
   for (const a of doc.arrows) if (a.atomMap) out = setAtomMap(out, a.id, a.atomMap);
-  return out;
+  // (and its atom numbers written as they show: utils/drawnNumbers, as after every edit)
+  return numbersSettled(out, null);
 }
 
 /** A measurement's atoms put in another order - the same measurement, the same value: which side setting it moves. */
@@ -2062,7 +2081,7 @@ export function updateArrow(
 function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number; y: number }): { s: number; along: number; across: number } {
   const o = points[0];
   const end = points[points.length - 1];
-  const l = Math.hypot(end.x - o.x, end.y - o.y) || 1;
+  const l = ownMath.hypot(end.x - o.x, end.y - o.y) || 1;
   const u = { x: (end.x - o.x) / l, y: (end.y - o.y) / l };
   const chord = (q: { x: number; y: number }) => ({ x: (q.x - o.x) * u.x + (q.y - o.y) * u.y, y: -(q.x - o.x) * u.y + (q.y - o.y) * u.x });
   const at = chord(p);
@@ -2072,7 +2091,7 @@ function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number
   for (let i = 1; i < cs.length; i++) {
     const a = cs[i - 1];
     const b = cs[i];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const len = ownMath.hypot(b.x - a.x, b.y - a.y);
     if (Math.abs(b.x - a.x) > 1e-12 && (at.x - a.x) * (at.x - b.x) <= 0) {
       const t = (at.x - a.x) / (b.x - a.x);
       const across = at.y - (a.y + (b.y - a.y) * t);
@@ -2084,7 +2103,7 @@ function wordsAnchor(points: readonly { x: number; y: number }[], p: { x: number
   // (past an end: by that end)
   const first = cs[0];
   const last = cs[cs.length - 1];
-  const tail = Math.hypot(at.x - first.x, at.y - first.y) <= Math.hypot(at.x - last.x, at.y - last.y);
+  const tail = ownMath.hypot(at.x - first.x, at.y - first.y) <= ownMath.hypot(at.x - last.x, at.y - last.y);
   const e = tail ? first : last;
   return { s: tail ? 0 : gone, along: at.x - e.x, across: at.y - e.y };
 }
@@ -2109,7 +2128,7 @@ function withWordsAlong(doc: WorkspaceDocument, changed: readonly (readonly [Arr
       const at = pointAlong(line.now, was > 0 ? (k.s / was) * pathLength(line.now) : 0).at;
       const o = line.now[0];
       const end = line.now[line.now.length - 1];
-      const l = Math.hypot(end.x - o.x, end.y - o.y) || 1;
+      const l = ownMath.hypot(end.x - o.x, end.y - o.y) || 1;
       const u = { x: (end.x - o.x) / l, y: (end.y - o.y) / l };
       const x = at.x + u.x * k.along - u.y * k.across;
       const y = at.y + u.y * k.along + u.x * k.across;
@@ -2380,7 +2399,7 @@ export const MARK_REACH = 50;
 export function putMark(doc: WorkspaceDocument, of: MarkOf, given: MarkAt | null): WorkspaceDocument {
   // (no farther than a mark is read back from a file or a copy - dragged
   // farther, it was put back on reopening, or on pasting)
-  const far = given ? Math.hypot(given.x, given.y) : 0;
+  const far = given ? ownMath.hypot(given.x, given.y) : 0;
   const at = given && far >= MARK_REACH ? { x: (given.x * (MARK_REACH - 0.01)) / far, y: (given.y * (MARK_REACH - 0.01)) / far } : given;
   const same = (p?: MarkAt) => (p && at ? p.x === at.x && p.y === at.y : !p && !at);
   if ("bond" in of) {
@@ -2601,7 +2620,7 @@ export function removePdf(doc: WorkspaceDocument, id: number): WorkspaceDocument
 /** A turn kept as it is - an angle, from -π to π - and none where it is none. */
 function turnOf(turn: number | undefined): { turn?: number } {
   if (!turn) return {};
-  const t = Math.atan2(Math.sin(turn), Math.cos(turn));
+  const t = ownMath.atan2(ownMath.sin(turn), ownMath.cos(turn));
   return Math.abs(t) < 1e-9 ? {} : { turn: t };
 }
 
@@ -2629,8 +2648,8 @@ export function picturesInRow(held: readonly PictureToAdd[], at: { x: number; y:
 export function clearOfPictures<T extends Omit<PictureItem, "id">>(row: T[], doc: Pick<WorkspaceDocument, "pictures" | "pdfs">): T[] {
   if (!row.length) return row;
   const box = (p: Pick<PictureItem, "x" | "y" | "w" | "h" | "turn">) => {
-    const c = Math.abs(Math.cos(p.turn ?? 0));
-    const s = Math.abs(Math.sin(p.turn ?? 0));
+    const c = Math.abs(ownMath.cos(p.turn ?? 0));
+    const s = Math.abs(ownMath.sin(p.turn ?? 0));
     const hw = (p.w * c + p.h * s) / 2;
     const hh = (p.w * s + p.h * c) / 2;
     return { x0: p.x - hw, x1: p.x + hw, y0: p.y - hh, y1: p.y + hh };

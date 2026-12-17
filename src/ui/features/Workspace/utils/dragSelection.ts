@@ -11,6 +11,7 @@ import { carriedByCycle, cycleThings, snapToCycles } from "./cycles";
 import { atomsTaken } from "./selection";
 import { partTaken } from "./partTaken";
 import { MOV_PX } from "../constants";
+import { marksMoved, marksShown } from "./markPlaces";
 import { copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { DURATION, easeOut } from "../../../theme/motion";
 
@@ -27,7 +28,7 @@ type Pt = { x: number; y: number };
 export const selectionMoving = { active: false, apart: false };
 
 /** What is selected, every kind of it: to be put back as it was, should a copy dragged be let go of. */
-const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles", "selConversations"] as const;
+const SELECTION = ["sel", "selAnchor", "sel3d", "chosen3d", "selFlow", "pdfSel", "pdfBox", "selPictures", "selTexts", "selCaptions", "selPdfs", "selPdfPage", "selSlides", "selShapes", "selArrows", "selPluses", "selInks", "selCycles", "selConversations", "selPushes", "selMarks"] as const;
 export type Selection = Pick<EditorState, (typeof SELECTION)[number]>;
 export const selectionOf = (st: EditorState): Selection => Object.fromEntries(SELECTION.map((k) => [k, st[k]])) as Selection;
 
@@ -330,6 +331,8 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
   const inks = st.inks.filter((k) => st.selInks.has(k.id));
   // (conversations selected by their cards: each frame with its card, what lies inside left where it is - as its tab drags it)
   const conversations = st.conversations.filter((c) => st.selConversations.has(c.id) && !c.wholePage);
+  // (the marks selected - a charge, an R or S, an E or Z - whose atoms it does not move: each where it was shown, moved by as much)
+  const marksAt = marksMoved(st.selMarks, marksShown(store), takenAtoms, st.model);
   /** All of it put (`dx`, `dy`) from where it was as the move began: an edit of the move's one step. */
   const to = (dx: number, dy: number) => {
     const by = (p: { id: number; x: number; y: number }) => ({ id: p.id, x: p.x + dx, y: p.y + dy });
@@ -350,6 +353,7 @@ export function selectionMover(store: EditorStore, gesture: string, leave?: { ar
       inks: inks.map((k) => ({ id: k.id, strokes: k.strokes.map((s) => strokeMoved(s, { x: dx, y: dy })) })),
       cycles: cycles.map((c) => ({ id: c.id, x: c.x + dx, y: c.y + dy })),
       conversations: conversations.map((c) => ({ id: c.id, x0: c.x0 + dx, y0: c.y0 + dy, x1: c.x1 + dx, y1: c.y1 + dy })),
+      ...(marksAt ? { markAts: marksAt(dx, dy) } : {}),
     });
   };
   /**

@@ -13,6 +13,7 @@ import { orderOf, type Molecule, type RingSystem } from "./perceive";
 import { placeRingSystem } from "./ringSystem";
 import { bridgedRings } from "../chem/perception/cages";
 import { sharesThreeAtoms } from "../chem/perception/rings";
+import * as ownMath from "../ownMath";
 
 export type Bridged = {
   pos: Map<number, Point>;
@@ -121,7 +122,7 @@ function apexes(p: Point, q: Point): Point[] {
   const d = dist(p, q);
   if (d > 2 || d < 1e-9) return [];
   const m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
-  const h = Math.sqrt(Math.max(0, 1 - (d / 2) ** 2));
+  const h = Math.sqrt(Math.max(0, 1 - ownMath.sq(d / 2)));
   const u = { x: (q.y - p.y) / d, y: -(q.x - p.x) / d };
   return [add(m, { x: u.x * h, y: u.y * h }), add(m, { x: -u.x * h, y: -u.y * h })];
 }
@@ -210,19 +211,19 @@ function layPath(
     for (let i = 1; i + 1 < chain.length; i++) {
       const u = sub(chain[i - 1], chain[i]);
       const v = sub(chain[i + 1], chain[i]);
-      const t = Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)))));
-      cost += ((t * 180) / Math.PI - 120) ** 2 / 3600;
+      const t = ownMath.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (ownMath.hypot(u.x, u.y) * ownMath.hypot(v.x, v.y)))));
+      cost += ownMath.sq((t * 180) / Math.PI - 120) / 3600;
     }
     for (const [end, next] of [
       [path.from, at[0]],
       [path.to, at[at.length - 1]],
     ] as const) {
       const e = pos.get(end)!;
-      const out = Math.atan2(next.y - e.y, next.x - e.x);
+      const out = ownMath.atan2(next.y - e.y, next.x - e.x);
       for (const n of mol.neighbours[end]) {
         const p = pos.get(n);
         if (!p) continue;
-        let d = Math.abs(Math.atan2(p.y - e.y, p.x - e.x) - out);
+        let d = Math.abs(ownMath.atan2(p.y - e.y, p.x - e.x) - out);
         if (d > Math.PI) d = 2 * Math.PI - d;
         const deg = (d * 180) / Math.PI;
         if (deg < 50) cost += (50 - deg) / 10;

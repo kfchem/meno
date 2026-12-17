@@ -6,11 +6,12 @@
 export const ATOM_HOVER_RING_RADIUS_RATIO = 0.26; // world-units ratio
 
 /**
- * How long after a click its label is edited, and how soon a second click
- * makes it a double-click instead. The system's own double-click time is
- * half a second by default (macOS): a click's edit must wait at least that
- * long, or the second click of a double-click comes after the first has
- * already begun editing.
+ * How long after its press a click again on an atom selected alone opens
+ * its label (Atoms2D, utils/clickAgain), and how soon a second press makes
+ * it a double-click instead. The system's own double-click time is half a
+ * second by default (macOS): the label must wait at least that long, or
+ * the second click of a double-click comes after the first has already
+ * begun editing.
  */
 export const DOUBLE_CLICK_MS = 500;
 
@@ -25,8 +26,8 @@ export const MOV_PX = 5;
  * How long a press held still takes to be a long press, in ms, as Settings
  * (*General*, *A long press*) says: it selects the whole structure on an
  * atom or a bond, and on empty space begins a box. It is counted while the
- * button is held - a click's label edit waits DOUBLE_CLICK_MS after it comes
- * up - and only on the first press of clicks: the second of a double-click
+ * button is held - a click again's label waits for DOUBLE_CLICK_MS from its
+ * press, and only once it comes up - and only on the first press of clicks: the second of a double-click
  * held still waits to be dragged. Normal was 320 ms until 2026-10-28 (the
  * maintainer: about 260). Each is well past a click's press - a tenth of a
  * second or so, and past `LONG_PRESS_SHOW_MS` before anything shows - and

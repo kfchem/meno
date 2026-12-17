@@ -772,6 +772,10 @@ hydrogen bond (types 9 and 10). V3000 gives a charge, a radical and an
 isotope on the atom (CHG=, RAD=, MASS=) where V2000 has M  CHG, M  RAD and
 M  ISO lines, a radical coded as the format codes it: 1 singlet, 2
 doublet, 3 triplet. A PDB entry such as 1STP, 1001 atoms, is past 999.
+Its atoms are in the molecule's own order, and each mapped atom's map
+number, in the frame written, is in the atom-atom mapping field (V2000's
+mmm, V3000's aamap), V3000 written for one past 999 (docs/FILE-IO.md,
+*Atom numbers in files*).
 V3000 strings that hold a blank, a quote, a double quote, "=", "(" or ")"
 are written in double quotes, and so are those that end in "-", which at a
 line's end continues it: a counter-anion's label beside a complex, Nu- or

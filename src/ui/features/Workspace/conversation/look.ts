@@ -1,19 +1,22 @@
 import type { EditorState } from "../store/types";
 import { seenDrawingSvg } from "../fileActions";
 import { rasterized } from "../picture";
+import type { Drawn } from "../store/types";
 import { partTaken } from "../utils/partTaken";
 import { bondsAmong } from "../utils/selection";
 import { embeddableFacesReady } from "../../../fonts/embeddableFaces";
 import { styleOf } from "../../../../lib/chem/style";
 import { useAppSettings } from "../../../../lib/settings/appSettings";
 import { toBase64 } from "../../../../lib/chem/svgFonts";
-import { inScope, seenId, type Scope, type SeenKind } from "./scope";
-import type { Looked } from "./types";
+import { inScope, seenId, type InScope, type Scope, type SeenKind } from "./scope";
+import { DRAWN_ALONE, keptInScope, oneNamed, oneTaken, selecting } from "./oneThing";
+import type { LookAsked, Looked } from "./types";
 
 
 /**
  * `look` (docs/CONVERSATIONS.md, *Meno's tools*; its entry in conversation/table): a picture of what lies in a conversation's frame, the picture
- * Export makes of those things selected - the same drawing, on the same path (fileActions `seenDrawingSvg`) - with each atom's name
+ * Export makes of those things selected - the same drawing, on the same path (fileActions `seenDrawingSvg`) - or of one thing in it alone,
+ * as Export takes that thing (conversation/oneThing), so that a crowded frame is still read at a picture's size; with each atom's name
  * drawn beside it as its number where asked, as `read` names it.
  */
 
@@ -28,48 +31,48 @@ export const LOOK_SIDE = 1600;
 export const NOT_DRAWN = "Lies in the frame, not drawn in a picture: read it";
 
 /** The page with exactly what lies in the scope selected, and nothing pointed at: what Export takes of a selection (utils/partTaken). */
-function selectingScope(state: EditorState, scope: Scope): { state: EditorState; shows: string[]; notShown: string[] } {
+function selectingScope(state: EditorState, scope: Scope): { state: EditorState; s: InScope; shows: string[]; notShown: string[] } {
   const s = inScope(state, scope);
   const atoms = new Set(s.structure.flatMap((id) => s.structureAtoms.get(id) ?? []));
   const arrows = new Set(s.arrow);
   // (an arrow's words with it: two things, each selected)
   const captions = new Set([...s.caption, ...state.captions.filter((c) => c.arrow != null && arrows.has(c.arrow)).map((c) => c.id)]);
-  const none = new Set<number>();
   return {
-    state: {
-      ...state,
-      sel: { atoms, bonds: bondsAmong(state.model, atoms) },
-      sel3d: new Set(s.molecule),
-      selArrows: arrows,
-      selPluses: new Set(s.plus),
-      selCaptions: captions,
-      selPictures: none,
-      selPdfs: none,
-      selPdfPage: null,
-      selTexts: none,
-      selSlides: none,
-      selShapes: none,
-      selInks: none,
-      selCycles: none,
-      selConversations: none,
-      selFlow: { sets: none, steps: none },
-      hovered: { atomId: null, bondId: null },
-      hovered3d: null,
-    },
+    state: selecting(state, { sel: { atoms, bonds: bondsAmong(state.model, atoms) }, sel3d: new Set(s.molecule), selArrows: arrows, selPluses: new Set(s.plus), selCaptions: captions }),
+    s,
     shows: PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))),
     notShown: NOT_PICTURED.flatMap((k) => s[k].map((id) => seenId(k, id))),
   };
 }
 
-/** The picture of a scope as an SVG, Export's - with each atom's name, where `names` - and the things it shows; or why there is none. */
-export async function lookSvg(state: EditorState, scope: Scope, names: boolean): Promise<{ svg: string; shows: string[]; notShown: string[] } | { why: string }> {
-  const { state: selecting, shows, notShown } = selectingScope(state, scope);
-  const taken = shows.length ? partTaken(selecting) : null;
-  if (!taken) return { why: notShown.length ? "Nothing in the frame is drawn in a picture: read what lies there" : "Nothing lies inside the frame" };
+/** What a look draws: the part Export takes, the things it shows, and those of the frame - or of the one thing - it does not draw; or why there is none. */
+function lookPart(state: EditorState, scope: Scope, id: string | undefined): { part: Drawn; shows: string[]; notShown: string[] } | { why: string } {
+  if (id === undefined) {
+    const { state: chosen, s, shows, notShown } = selectingScope(state, scope);
+    const taken = shows.length ? partTaken(chosen) : null;
+    // (of what Export takes along with it - a "+" beside a structure, words of a structure's own - only what lies in the frame)
+    return taken ? { part: keptInScope(taken.part, state, s), shows, notShown } : { why: notShown.length ? "Nothing in the frame is drawn in a picture: read what lies there" : "Nothing lies inside the frame" };
+  }
+  // (one thing alone: what Export takes of it, and of what goes with it what lies in the frame)
+  const s = inScope(state, scope);
+  const named = oneNamed(state, s, id);
+  if ("why" in named) return named;
+  if (!DRAWN_ALONE.includes(named.kind)) return { why: `${named.ref} is not drawn in a picture: read it` };
+  const one = oneTaken(state, s, named);
+  return one ?? { why: `${named.ref} holds nothing drawn in a picture: read it` };
+}
+
+/**
+ * The picture of a scope - or of one thing in it, by its name (`asked.id`) - as an SVG, Export's, with each atom's name where
+ * `asked.names`; and the things it shows; or why there is none.
+ */
+export async function lookSvg(state: EditorState, scope: Scope, asked: LookAsked): Promise<{ svg: string; shows: string[]; notShown: string[] } | { why: string }> {
+  const made = lookPart(state, scope, asked.id);
+  if ("why" in made) return made;
   // (the faces it carries the letters of, ready, as Export has them)
   await embeddableFacesReady();
-  const svg = await seenDrawingSvg(taken.part, names ? { ...state, names: true } : state, styleOf(state.docStyle), true);
-  return { svg, shows, notShown };
+  const svg = await seenDrawingSvg(made.part, asked.names ? { ...state, names: true } : state, styleOf(state.docStyle), true);
+  return { svg, shows: made.shows, notShown: made.notShown };
 }
 
 /**
@@ -92,13 +95,13 @@ function pngSize(png: Uint8Array): { width: number; height: number } {
 }
 
 /**
- * `look` on the page as it is (`state`): the picture of its scope drawn as a PNG (`draw`: picture `rasterized`, as a copied
+ * `look` on the page as it is (`state`): the picture of its scope - or of one thing in it - drawn as a PNG (`draw`: picture `rasterized`, as a copied
  * picture is drawn), and the answer said with it.
  */
-export async function lookAt(state: EditorState, scope: Scope, names: boolean, draw: (svg: string, dpi: number) => Promise<{ png: Uint8Array } | null> = rasterized): Promise<Looked> {
+export async function lookAt(state: EditorState, scope: Scope, asked: LookAsked, draw: (svg: string, dpi: number) => Promise<{ png: Uint8Array } | null> = rasterized): Promise<Looked> {
   let made: Awaited<ReturnType<typeof lookSvg>>;
   try {
-    made = await lookSvg(state, scope, names);
+    made = await lookSvg(state, scope, asked);
   } catch (e) {
     return { ok: false, why: `No picture was made: ${e instanceof Error ? e.message : String(e)}` };
   }
@@ -110,10 +113,11 @@ export async function lookAt(state: EditorState, scope: Scope, names: boolean, d
   return {
     ok: true,
     answer: {
-      picture: `A picture of the frame, ${width} by ${height} pixels, as Export draws it`,
+      // (of one thing: by its own name, the first it shows)
+      picture: `A picture of ${asked.id === undefined ? "the frame" : made.shows[0]}, ${width} by ${height} pixels, as Export draws it`,
       shows: made.shows,
       ...(made.notShown.length ? { notShown: { ids: made.notShown, why: NOT_DRAWN } } : {}),
-      ...(names ? { names: "Each atom's name is drawn beside it as its number, in blue-green: 12 is atom:12" } : {}),
+      ...(asked.names ? { names: "Each atom's name is drawn beside it as its number, in blue-green: 12 is atom:12" } : {}),
     },
     picture: { type: "image/png", data: toBase64(png.png), width, height },
     things: made.shows,

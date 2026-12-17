@@ -58,9 +58,9 @@ export class StereoNotRead extends Error {
  * What a structure - its parts' MOL blocks, read as one - leaves open
  * (`OpenStereo`): read by Meno itself, its candidates (chem/menoIsomers),
  * the plugin asked nothing. One Meno cannot read is refused, saying so.
- * (`chem`, `program` and `ms` are its callers' still: nothing is asked here.)
+ * (`chem`, `program` and `ms` are its callers' still - none where no plugin is at hand: nothing is asked here.)
  */
-export async function openStereo(_chem: ChemClient, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number): Promise<OpenStereo> {
+export async function openStereo(_chem: ChemClient | null, molblocks: readonly string[], like?: Like, _program = "Meno", _ms?: number): Promise<OpenStereo> {
   const graph = stereoGraphOf(molblocks);
   const read = graph ? blocksRead(molblocks) : null;
   if (!graph || !read) throw new StereoNotRead("Meno could not read it");

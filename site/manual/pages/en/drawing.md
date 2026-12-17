@@ -29,19 +29,20 @@ A structure put down from the field never lies over what is already on the page.
 
 ## A structure by its name {#by-name}
 
-A name is looked up in an online database, through a plugin that does it: add one in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*.
+A name is looked up in online databases, through plugins that do it: add them in Settings, *Plugins*, or from *Look it up as a name…*, as told below. Once one is added, the *SMILES* icon is called *SMILES or name*. Each plugin says which names it takes - one English names, another Japanese names, say - and a name is looked up at every plugin that takes it, together.
 
 1. Double-click empty space and type the name - aspirin, say.
-2. Under the field, the last row reads *Look up “aspirin” at*, then the plugin's name. Nothing leaves the computer while you type: the name goes out only when you choose that row, with a click or with Enter.
-3. The first time, Meno asks whether names may go there: the question names the place and the plugin, and says that each name you choose to look up goes there and nothing else does. *Allow* lets it; *Not now* sends nothing, and says so. Settings, *Network*, lists what you allowed under *Allowed*; *Withdraw* takes it back.
-4. While the name is looked up, the row says *Looking up…*.
+2. Under the field, the last row reads *Look up “aspirin” at*, then the names of the plugins that take it. Nothing leaves the computer while you type: the name goes out only when you choose that row, with a click or with Enter.
+3. The first time, Meno asks whether names may go there, for each plugin in turn: the question names the place and the plugin, and says that each name you choose to look up goes there and nothing else does. *Allow* lets it; *Not now* sends nothing there, and says so. Settings, *Network*, lists what you allowed under *Allowed*; *Withdraw* takes it back.
+4. While the name is looked up, the row says *Looking up…*. Meno waits for every plugin asked.
 
-One compound found is drawn at once, as a typed SMILES is, and one undo takes it away. Several are listed in the database's own order, none chosen for you: each by its name, formula and number in the database, with what is not plain about it, such as *1 of 3 stereocentres not defined*. Click one, or choose it with the arrows and press Enter. Where nothing has that name, the field says so.
+One compound found among all the answers is drawn at once, as a typed SMILES is, and one undo takes it away. Several are listed, none chosen for you: under each database's name where more than one found any, each in that database's own order, by its name, formula and number in the database, with what is not plain about it, such as *1 of 3 stereocentres not defined*. Click one, or choose it with the arrows and press Enter. The databases where nothing has that name are said under the field.
 
-Before anything is drawn, Meno checks the structure it reads against the formula and charge the database gives. Where they differ, nothing is drawn, and the field says both formulas. A stereocentre or a double bond the database leaves undefined is drawn open, and Meno says so.
+Before anything is drawn, Meno checks the structure it reads against the formula and charge the database gives. Where they differ, nothing is drawn, and the field says both formulas. Some databases give the structure alone: then the formula and the rest are Meno's own reading of that structure. A stereocentre or a double bond the database leaves undefined is drawn open, and Meno says so.
 
-- Offline, the row is dimmed and says the plugin needs the network.
-- With no such plugin added, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
+- Offline, the row is dimmed and says the plugins need the network.
+- Settings, *Chemistry*, lists the plugins that look names up and which names each takes.
+- With no plugin added that takes the text, text that reads as no structure is answered under the field by what went wrong, and *Look it up as a name…*. Choose it for the plugins online that look names up, each offered as *Add* and its name (*List the plugins online* first, where they are not listed yet). Once one is added, press Enter to look the name up.
 - Nothing is kept: the same name looked up twice goes out twice.
 
 ## Bonds and atoms {#bonds}
@@ -51,11 +52,11 @@ Point at an atom, and it lights up: what comes next is done to it.
 - Double-click an atom to draw one bond out of it, where there is room.
 - Double-click and drag to lead the bond where you want it. It snaps to the usual angles; pause while dragging, and it goes exactly where the pointer is.
 - Drag an atom to move it. Dropped on another atom, it becomes that atom.
-- Drag a bond to move it with its two atoms. It keeps its length and direction and snaps to where the bonds to its neighbours take the usual lengths and angles; a ring's bond pulled a little stays in the ring. It never lands on another atom. Hold Shift to keep it straight across or straight up and down; hold ⌘ (Alt on Windows), or pause while dragging, and it goes exactly where the pointer is. Escape before you let go puts it back; ⌘Z (Ctrl+Z) takes the move back. A bond that is chosen moves what is chosen.
+- Drag a bond to move it with its two atoms. It keeps its length and direction and snaps to where the bonds to its neighbours take the usual lengths and angles; a ring's bond pulled a little stays in the ring. Pulled straight out of its ring, it goes out one bond length at a time, unless one of its two atoms carries another bond out of the ring. It never lands on another atom. Hold Shift to keep it straight across or straight up and down; hold ⌘ (Alt on Windows), or pause while dragging, and it goes exactly where the pointer is. Escape before you let go puts it back; ⌘Z (Ctrl+Z) takes the move back. A bond that is chosen moves what is chosen.
 - Lead a bond onto an atom already there, and it closes the ring.
 - Point at a bond and press 1, 2 or 3 to make it single, double or triple. Press 1 again on a single bond for a wedge, again for a hashed wedge, and again for a plain bond; the next wedge then has its narrow end at the other atom. Press 2 again on a double bond to move its second line. A key changes only the bond under the pointer.
 - Double-click a bond to make it double; triple-click it to make it triple. Double-click a double bond to move its second line.
-- Click a bond to turn it: a double or triple bond becomes single; a single bond goes round wedge, hashed wedge, and plain with its other end narrow.
+- Click a bond to choose it, and click it again to turn it: a double or triple bond becomes single; a single bond goes round wedge, hashed wedge, and plain with its other end narrow. Each click after that turns it again.
 - Where two bonds of a structure cross, right-click one of them near the crossing, click *Crossing* and choose *In front* or *Behind*. The bond behind is drawn with a gap where it passes the other. *No gap* takes the gap away.
 
 ## Chains and rings {#chains}
@@ -85,7 +86,7 @@ Beside *Chair*, *Projections* has a Haworth ring of six atoms (a pyranose); doub
 
 ## Labels {#labels}
 
-Point at an atom and type: O, NH2, OMe, Ph. The label is written where it stands, and kept when the pointer moves on. To change a label, choose *Edit label* on the atom's right-click menu.
+Point at an atom and type: O, NH2, OMe, Ph. The label is written where it stands, and kept when the pointer moves on. To change a label, click the atom to choose it, then click it again: the atom pulses, and a moment later its label opens with its text selected, so what you type replaces it; a carbon drawn as a corner opens empty. Press Enter to keep it, or Escape to leave it as it was; kept unchanged, it adds no step to undo. A second click within that moment draws a bond instead, and a key pressed then does what it always does. *Edit label* on the atom's right-click menu opens it too.
 
 With several atoms chosen, point at one of them or at empty space and just type: the label goes to every chosen atom, and a small count says how many. Press Enter to keep it, Escape to let it go. One atom chosen takes the label the same way. Pointing at an atom that is not chosen, that atom alone takes the label, whatever is chosen. With a whole molecule chosen, only the atom you point at takes the label; pointing at empty space, typing does nothing.
 
@@ -117,13 +118,16 @@ A click on nothing, or Escape, lets it go. The arrow stays with its atoms as the
 
 ## Choosing what to work on {#selecting}
 
-- Click an atom to choose it alone. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is chosen with ⌘ (Ctrl), a right-click, a box or a lasso.
+- Click once to choose, and again to change. A click on an atom or a bond chooses it alone, without anything else; a click on one atom or bond of several chosen chooses it alone. A click again on what is chosen alone changes it: a bond turns, and an atom's label opens. Hold ⌘ (Ctrl on Windows) and click to add or take out an atom or a bond, or hold Shift and click to take everything along the bonds from the last atom chosen to this one. A bond is also chosen with a right-click, a box or a lasso.
 - Press and hold on an atom or a bond to choose its whole structure; drag from there to move it.
 - Hold Option (Ctrl on Windows) and drag from something to drag a copy of it: from an atom or a bond, a copy of its whole structure; from what is chosen, a copy of all of it. The original stays where it is; the copy is chosen when you let go. ⌘Z (Ctrl+Z) takes the copy away; Escape before you let go puts nothing down. You can also press Option (Ctrl) while you are already moving something: the copy appears under the pointer and the original slides back to where it started. Let go of the key and it is a move again. Shift, too, works from the moment you press it or let go of it during a drag. This holds for arrows, words and 3D views dragged on their own as well, but not for a single atom or bond pulled out of its structure.
 - Hold Shift and drag to keep a move straight across or straight up and down. While anything is moved, hold ⌘ (Alt on Windows) to move it without the guide lines.
 - ←, →, ↑ and ↓ move what is chosen - a structure or part of one, arrows, words, pictures, 3D views, PDFs, workflow steps, conversations, anything on the page; atoms chosen in a 3D view move the whole view - by one pixel of the screen at any zoom, or by ten with Shift held. Hold a key to keep it moving; one press, or one hold until every key is let go, is one ⌘Z (Ctrl+Z). When you let go, things settle as they do when you let go of a drag: a set's frame fits what it holds, and what you left across a frame's edge or on a conversation's card moves off it - in the same ⌘Z. In a text field or an open menu the keys are the field's or the menu's, and with the pointer over a PDF that is not chosen, ← and → turn its pages.
 - Press and hold on empty space, then drag, to choose what a box holds - with Option (Alt on Windows) held, what a lasso encloses.
 - ⌘A (Ctrl+A) chooses everything; a click on empty space, or Escape, nothing.
+- An electron arrow, a charge, an R or S, an E or Z, and a workflow's wire are chosen the same way: a click chooses one alone, ⌘ (Ctrl) and a click adds it or takes it out, pressing and holding chooses it, and a box or a lasso takes an arrow when both its ends and the top of its curve are inside, a wire when both its ends are taken. ⌘A (Ctrl+A) takes them all. Delete takes the arrows and wires chosen away, and puts a charge, an R or S, or an E or Z chosen back where Meno puts it. A chosen arrow still bends when you drag it, and a drag from a wire moves the page; the arrow keys move neither. A chosen charge moves with what is chosen. Right-click one to choose it alone, unless it is chosen already.
+- Drag a charge, an R or S, or an E or Z to put it where you want it. It snaps onto the place Meno puts it, and level with or straight above or below its atom and the marks of its neighbours; hold ⌘ (Alt on Windows) to move it freely. Double-click it to put it back.
+- A workflow's step, a set and a conversation are chosen by a click as well: a step by its card, a set by its tab, a conversation by its card or its tab. Click a step again, when it alone is chosen, to open its options; Enter does the same. Double-click a conversation's tab or card to read it in the column on the right ([Workflows](workflows#steps), [Conversations](conversations#frame)).
 
 Right-click what is chosen for what acts on all of it: a structure chosen whole, or several, to clean it up, make it in 3D, colour, cut, copy or delete it; several atoms, or several arrows, for what one's menu does, on each. Empty space beside what is chosen gives the same menu, with *Paste* first; for the page's own menu - *New text*, *Fit to content*, *Styles…* - click empty space first, so that nothing is chosen, then right-click it.
 

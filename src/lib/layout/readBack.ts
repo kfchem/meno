@@ -12,6 +12,7 @@ import type { Layout2D } from "./engine";
 import { perceive, type LayoutInput } from "./perceive";
 import { FLAT_VOLUME_DRAWN, volumeSign } from "../chem/perception/stereo/geometry";
 import { SMALL_RING } from "../chem/perception/rings";
+import * as ownMath from "../ownMath";
 
 /**
  * The double bonds a drawing shows the other way round: one the molecule
@@ -129,12 +130,12 @@ export function notAsGiven(input: LayoutInput, out: Layout2D): string[] {
   for (let i = 0; i < n; i++) if (!Number.isFinite(out.x[i]) || !Number.isFinite(out.y[i])) said.push(`${input.atoms[i].el}${i}: not placed`);
   if (said.length) return said;
   // (by the median, which one bond drawn too short - or of no length - does not move)
-  const lengths = input.bonds.map((b) => Math.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
+  const lengths = input.bonds.map((b) => ownMath.hypot(out.x[b.a] - out.x[b.b], out.y[b.a] - out.y[b.b])).sort((p, q) => p - q);
   const bond = lengths.length ? lengths[lengths.length >> 1] : 0;
   if (bond > 0) {
     for (let i = 0; i < n; i++)
       for (let j = i + 1; j < n; j++)
-        if (Math.hypot(out.x[i] - out.x[j], out.y[i] - out.y[j]) < ON_TOP * bond) said.push(`${input.atoms[i].el}${i} and ${input.atoms[j].el}${j}: one on the other`);
+        if (ownMath.hypot(out.x[i] - out.x[j], out.y[i] - out.y[j]) < ON_TOP * bond) said.push(`${input.atoms[i].el}${i} and ${input.atoms[j].el}${j}: one on the other`);
   }
   said.push(...turnedDoubleBonds(input, out), ...misreadCentres(input, out));
   const { atoms, bonds, drawnH } = drawnOf(input, out);

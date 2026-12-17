@@ -34,7 +34,7 @@ import { turnOnto } from "../utils/align3d";
 import { signatureOf } from "../utils/drawnLink";
 import { groupShape } from "../utils/groupShape";
 import { bondsAt, lookOf, solidOf } from "../utils/molecule3d";
-import { fragmentsHolding, laidOut, partOf, runsAsCame } from "./cleanUp";
+import { laidOut, runsAsCame, structuresIn } from "./cleanUp";
 import { runsIn3dOf } from "../../../../lib/chem/cip/in3d";
 import { givenOf, type Given } from "./givenConfiguration";
 import { arrangementsMarked } from "./arrangementsMarked";
@@ -111,19 +111,6 @@ export function standsForMolecule(part: Model): boolean {
   const [a] = part.atoms;
   if (a.abbrev || !isElementSymbol(a.el)) return !!(a.abbrev || abbreviationOf(a.el));
   return (undrawnHydrogens(part).get(a.id) ?? 0) > 0;
-}
-
-/**
- * The structures that hold these atoms, each as a part of the drawing. A hydrogen bond is no bond of a structure: the drawing's
- * pieces that hold these atoms are taken by every bond drawn - a water a hydrogen bond holds comes with them - and each is then
- * split by the structure's bonds, so what a hydrogen bond alone joins - an enol and a water, an acid's dimer, a salt's ion - is
- * two structures, and neither holds it (CTFILE.md, *Bonds*).
- */
-function structuresIn(model: Model, atoms: Iterable<number>): Model[] {
-  const structure = { ...model, bonds: model.bonds.filter((b) => !b.hydrogen) };
-  return fragmentsHolding(model, atoms)
-    .flatMap((ids) => fragmentsHolding(structure, ids))
-    .map((ids) => partOf(structure, ids));
 }
 
 /** The bare atoms among the structures that hold these atoms (`structuresIn`): left out of a 3D structure, one atom alone having none. */

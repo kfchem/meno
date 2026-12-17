@@ -11,6 +11,7 @@ import { EXACT, FLAT_VOLUME_3D, sideOfLine, signedVolume, torsionSense, volumeSi
 import { runsOf } from "./runs";
 import type { IsomerConfiguration } from "./configuration";
 import type { Axial, Cumulated } from "./types";
+import * as ownMath from "../../../ownMath";
 
 /** A place in 3D, in ångströms. */
 export type Place = readonly [number, number, number];
@@ -161,7 +162,7 @@ export function runsFrom3d(
       const axis = [J[0] - I[0], J[1] - I[1], J[2] - I[2]];
       const off = (X: Place, from: Place) => {
         const v = [X[0] - from[0], X[1] - from[1], X[2] - from[2]];
-        const t = (v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]) / (axis[0] ** 2 + axis[1] ** 2 + axis[2] ** 2 || 1);
+        const t = (v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2]) / (ownMath.sq(axis[0]) + ownMath.sq(axis[1]) + ownMath.sq(axis[2]) || 1);
         return [v[0] - t * axis[0], v[1] - t * axis[1], v[2] - t * axis[2]];
       };
       const [u, w] = [off(P, I), off(Q, J)];
@@ -169,8 +170,8 @@ export function runsFrom3d(
       if (run.length % 2 === 1) {
         // (an allene's ends' planes one plane - its groups' turn about the run near none or half a turn: no hand, as an odd run
         //  twisted near a quarter turn has no cis or trans)
-        const cross = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
-        const flat = cross < FLAT_ALLENE * Math.hypot(...u) * Math.hypot(...w);
+        const cross = ownMath.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
+        const flat = cross < FLAT_ALLENE * ownMath.hypotOf(u) * ownMath.hypotOf(w);
         const sense = flat ? 0 : torsionSense(P, I, J, Q);
         if (sense) {
           out.axes.push({ atoms: [i, j], refs: [p, q], sense });
@@ -179,7 +180,7 @@ export function runsFrom3d(
         continue;
       }
       // (the two groups on the same side of the run: cis)
-      if (Math.abs(dot) < 0.5 * Math.hypot(...u) * Math.hypot(...w)) continue;
+      if (Math.abs(dot) < 0.5 * ownMath.hypotOf(u) * ownMath.hypotOf(w)) continue;
       out.cumulated.push({ atoms: [i, j], refs: [p, q], cis: dot > 0 });
       out.shownOn.cumulated.push(first);
     }

@@ -8,6 +8,14 @@ import { tieRenumbered } from "./tiedCaptions";
 import { carriedOf } from "./workspace";
 import { setMembers } from "../workflow/entries";
 import { partsOf } from "../workflow/parts";
+import { relationAtoms } from "../../../../lib/chem/relation";
+import { refPageOf } from "./relations";
+
+/** `part` holding the arrows on the atoms `relations`, and no others. */
+function withRelations(part: Drawn, relations: NonNullable<Drawn["relations"]>): Drawn {
+  const { relations: _was, ...rest } = part;
+  return relations.length ? { ...rest, relations } : rest;
+}
 
 /**
  * What a copy takes of the page as it is (`state`): the drawing's part, and the molecules in 3D - those
@@ -16,7 +24,8 @@ import { partsOf } from "../workflow/parts";
  * once, where it was, to be dragged.
  * (`only`: one molecule in 3D, alone - what its own menu was opened on)
  * (`cut`: what a cut takes away, where that is less than the part - a bond selected alone goes alone, as Delete takes it: its two
- *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*)
+ *  atoms are copied with it, a bond being nothing without them, and left where they are - docs/EDITOR-2D.md, *Selecting*; and so an
+ *  electron-pushing arrow or an arrow between atoms selected for itself, with the atoms it is drawn on and the bonds among them)
  */
 export function partTaken(state: EditorState, only?: number): { part: Drawn; ids3d: number[]; cut?: Drawn } | null {
   const { model, hovered, hovered3d, molecules3d, selFlow } = state;
@@ -42,18 +51,28 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
   const cycles = only != null ? [] : state.cycles.filter((c) => state.selCycles.has(c.id));
   const onCycles = cycles.length ? cycles.map((c) => carriedByCycle(c, cycleThings(model, state.captions, styleOf(state.docStyle), cycles))) : [];
   words.push(...state.captions.filter((c) => onCycles.some((o) => o.captions.includes(c.id)) && !words.some((w) => w.id === c.id)));
-  const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length > 0;
+  // (and the arrows on the atoms selected for themselves - electron-pushing arrows, arrows between atoms - with the atoms they are drawn
+  //  on: copied, not cut, as a bond's two ends)
+  const pushes = only != null ? [] : (state.relations ?? []).filter((r) => state.selPushes?.has(r.id));
+  const pushAtoms = new Set(pushes.flatMap((r) => relationAtoms(r, refPageOf(model)) ?? []));
+  const others = pictures.length + words.length + pdfs.length + sheets.length + slides.length + shapes.length + lone.length + lonePluses.length + inks.length + cycles.length + pushes.length > 0;
   const heldAtoms = new Set([...held.flatMap((h) => h.structures.flat()), ...onCycles.flatMap((o) => o.atoms)]);
   const sel = heldAtoms.size
     ? { atoms: new Set([...state.sel.atoms, ...heldAtoms]), bonds: new Set([...state.sel.bonds, ...bondsAmong(model, heldAtoms)]) }
     : state.sel;
+  // (what the copy holds of the drawing: the selection, and the atoms of the arrows selected with it)
+  const copied = pushAtoms.size ? { atoms: new Set([...sel.atoms, ...pushAtoms]), bonds: sel.bonds } : sel;
   const sel3d = new Set([...state.sel3d, ...held.flatMap((h) => h.molecules)]);
   const flow = only != null || (!selFlow.sets.size && !selFlow.steps.size) ? undefined : partsOf(state, selFlow.sets, selFlow.steps);
   const around =
     hovered.atomId ?? model.bonds.find((b) => b.id === hovered.bondId)?.a ?? null;
-  const drawn = only != null ? null : partToCopy(drawnOf(state), sel, flow || others ? null : around);
-  // (the atoms the part holds only as the ends of a bond selected alone: copied, not cut)
-  const ends = drawn ? new Set([...atomsTaken(model, sel)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
+  const whole = partToCopy(drawnOf(state), copied, flow || others ? null : around);
+  // (of the arrows on its atoms, those selected, and those among the atoms selected for themselves - not one that only lies on an
+  //  arrow's atoms)
+  const taken = atomsTaken(model, sel);
+  const drawn = whole && pushAtoms.size ? withRelations(whole, (whole.relations ?? []).filter((r) => state.selPushes.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => taken.has(id)))) : whole;
+  // (the atoms the part holds only as the ends of a bond selected alone, or of an arrow selected for itself: copied, not cut)
+  const ends = drawn ? new Set([...atomsTaken(model, copied)].filter((id) => !sel.atoms.has(id))) : new Set<number>();
   const nothingSelected = !sel.atoms.size && !sel.bonds.size && !sel3d.size && !flow && !others;
   const ids3d =
     only != null ? [only] : sel3d.size ? [...sel3d] : nothingSelected && hovered3d && !drawn ? [hovered3d.id] : [];
@@ -82,8 +101,14 @@ export function partTaken(state: EditorState, only?: number): { part: Drawn; ids
     ...(inks.length ? { inks } : {}),
     ...(cycles.length ? { cycles } : {}),
   };
-  // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom)
-  const cut = ends.size ? { ...part, atoms: part.atoms.filter((a) => !ends.has(a.id)), bonds: part.bonds.filter((b) => sel.bonds.has(b.id) || !ends.has(b.a) || !ends.has(b.b)) } : undefined;
+  // (a bond between two such ends goes only where it is selected itself; one to an atom that goes, with that atom; an arrow on the atoms
+  //  where it is selected itself, or with the atoms it is drawn on)
+  const cut = ends.size
+    ? withRelations(
+        { ...part, atoms: part.atoms.filter((a) => !ends.has(a.id)), bonds: part.bonds.filter((b) => sel.bonds.has(b.id) || !ends.has(b.a) || !ends.has(b.b)) },
+        (part.relations ?? []).filter((r) => state.selPushes?.has(r.id) || (relationAtoms(r, refPageOf(model)) ?? []).every((id) => !ends.has(id))),
+      )
+    : undefined;
   return { part, ids3d: molecules3d.filter((m) => ids3d.includes(m.id)).map((m) => m.id), ...(cut ? { cut } : {}) };
 }
 

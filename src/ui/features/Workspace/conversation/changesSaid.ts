@@ -164,6 +164,7 @@ export function changesCounted(was: Page, now: Page): string {
     ...captionsBy(gone(was.captions, now.captions)),
     ...some(gone(was.texts, now.texts).length, "text", "texts"),
     ...some(gone(was.steps, now.steps).length, "step", "steps"),
+    ...some(gone(was.sets, now.sets).length, "set", "sets"),
   ];
   const put = [
     ...some(newStructures.length, "structure", "structures"),
@@ -210,6 +211,12 @@ export function changesCounted(was: Page, now: Page): string {
     ...some((now.steps ?? []).filter((s) => stepsWas.has(s.id) && JSON.stringify(stepsWas.get(s.id)!.options) !== JSON.stringify(s.options)).length, "step's options", "steps' options"),
   ];
   const wired = gone(now.wires, was.wires).length;
+  // (a wire taken away between a set and a step that both stay: one gone with its step or its set is said with it)
+  const stayed = (w: NonNullable<Page["wires"]>[number]) => idsOf(now.sets).has(w.from.set) && idsOf(now.steps).has(w.to.step);
+  const unwired = gone(was.wires, now.wires).filter(stayed).length;
+  // (a step's card, or a set's frame whole, put elsewhere: moved - a set's frame fitted to what it holds is not)
+  const movedSteps = kept(was.steps, now.steps).filter(([p, q]) => p.x !== q.x || p.y !== q.y).length;
+  const movedSets = kept(was.sets, now.sets).filter(([p, q]) => (p.x0 !== q.x0 || p.y0 !== q.y0) && Math.abs(p.x1 - p.x0 - (q.x1 - q.x0)) < 1e-9 && Math.abs(p.y1 - p.y0 - (q.y1 - q.y0)) < 1e-9).length;
   const clauses = [
     ...(changed.length ? [`changed ${listed(changed)}`] : []),
     ...(coloured.length ? [`coloured ${listed(coloured)}`] : []),
@@ -217,7 +224,8 @@ export function changesCounted(was: Page, now: Page): string {
     ...(put.length ? [`put down ${listed(put)}`] : []),
     ...(added.length ? [`added ${listed(added)}`] : []),
     ...(wired ? [`wired ${wired === 1 ? "a set to a step" : `${wired} sets to steps`}`] : []),
-    ...(how.moved ? [`moved ${counted(how.moved, "structure", "structures")}`] : []),
+    ...(unwired ? [`unwired ${unwired === 1 ? "a set from a step" : `${unwired} sets from steps`}`] : []),
+    ...(how.moved || movedSteps || movedSets ? [`moved ${listed([...some(how.moved, "structure", "structures"), ...some(movedSteps, "step", "steps"), ...some(movedSets, "set", "sets")])}`] : []),
     ...(how.atoms ? [`moved ${counted(how.atoms, "atom", "atoms")}`] : []),
     ...(how.turned ? [`turned ${counted(how.turned, "structure", "structures")}`] : []),
     ...(how.over ? [`turned ${counted(how.over, "structure", "structures")} over`] : []),

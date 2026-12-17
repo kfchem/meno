@@ -21,6 +21,7 @@ import type { Bond, Model } from "../store/types";
 import { byStructure, type StructureValues } from "../utils/byStructure";
 import { greatest } from "../../../../lib/chem/lists";
 import { degrees, drawingOf, narrowEnd } from "../../../../lib/layout/drawingOf";
+import * as ownMath from "../../../../lib/ownMath";
 
 // (the structure as a drawing, and what an atom is to a reader of elements: one way from a structure to the reader, the page's and a
 //  figure's - lib/layout/drawingOf)
@@ -190,7 +191,7 @@ function endOnPairs(model: Model): { back: number; at: Model["atoms"][number] }[
   const lengths = model.bonds
     .map((b) => {
       const [p, q] = [byId.get(b.a), byId.get(b.b)];
-      return p && q ? Math.hypot(p.x - q.x, p.y - q.y) : 0;
+      return p && q ? ownMath.hypot(p.x - q.x, p.y - q.y) : 0;
     })
     .filter((d) => d > 1e-9)
     .sort((x, y) => x - y);

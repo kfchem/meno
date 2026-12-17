@@ -5,7 +5,7 @@
  */
 import { keptBondRead, keptCentreRead } from "../configuration/kept";
 import { crossingsHeld } from "../chem/crossings";
-import { ATOM_NUMBER_KINDS, type AtomNumberKind } from "./atomNumbers";
+import { ATOM_NUMBER_KINDS, isNumberKind, numberTextOff, type AtomNumberKind } from "./atomNumbers";
 import { readBiopolymer } from "../../../../lib/chem/biopolymer";
 import { propertiesIn } from "../../../../lib/entry";
 import type { ClipItem } from "../../../../lib/clipboard";
@@ -48,6 +48,7 @@ import { failureKindOf, WORDS_MOST, type Failure } from "../workflow/failures";
 import { convergedIn, type Converged } from "../workflow/converged";
 import { anyLeftOut, leftOut, noting, readEach } from "./readNotes";
 import { tiedAmong } from "./tiedCaptions";
+import { mapNumbersWritten } from "./mapNumbersWritten";
 import { LABEL_SIDES, type LabelSide } from "../../../../lib/layout/names";
 
 type Pt = { x: number; y: number };
@@ -182,8 +183,10 @@ export function clipItems(part: Drawn): ClipItem[] {
     const placed = ms.length > 1;
     // (a skeleton - its hydrogens not there - written as one: its atoms' valences set, so that no reader adds any)
     // (each with the bonds the frame it shows has, and each ring bound to a metal through all its atoms as a file holds one - lib/chem/molWriter)
+    // (in each one's own order, each mapped atom's number in the frame it shows in the mapping column: utils/mapNumbersWritten)
     const written = ms.map((m) => {
-      const atoms = isSkeleton(m) ? asSeen(m, m.turn, m.frame, placed).map((a) => ({ ...a, noImplicitH: true })) : asSeen(m, m.turn, m.frame, placed);
+      const seen = mapNumbersWritten(asSeen(m, m.turn, m.frame, placed), m, m.frame);
+      const atoms = isSkeleton(m) ? seen.map((a) => ({ ...a, noImplicitH: true })) : seen;
       return withRingStars(atoms, bondsAt(m, m.frame), m.centres ?? []);
     });
     const offsets = written.map((_, i) => written.slice(0, i).reduce((n, w) => n + w.atoms.length, 0));
@@ -218,7 +221,8 @@ export function recordText(part: Drawn): string {
     version: VERSION,
     ...(part.bondPt ? { bondPt: part.bondPt } : {}),
     ...(part.labelPt ? { labelPt: part.labelPt } : {}),
-    atoms: part.atoms,
+    // (each atom's number as shown, not: it is written again from the kind it shows - utils/drawnNumbers)
+    atoms: part.atoms.map(numberTextOff),
     bonds: part.bonds,
     ...(part.relations?.length ? { relations: part.relations } : {}),
     ...(part.ringFills && Object.keys(part.ringFills).length ? { ringFills: part.ringFills } : {}),
@@ -503,6 +507,12 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     if (!LABEL_SIDES.includes(x.labelSide as LabelSide)) delete out.labelSide;
     return out;
   };
+  // (the kind of atom number it shows, where it reads as one; what it shows is written again from it, never read: utils/drawnNumbers)
+  const withNumber = <T extends { numberShown?: unknown; numberText?: unknown }>(x: T): T => {
+    const { numberText: _t, ...out } = x;
+    if (!isNumberKind(x.numberShown)) delete (out as { numberShown?: unknown }).numberShown;
+    return out as T;
+  };
   // (how large its structure is shown, where it reads as such: docs/WORKSPACE.md, *Magnified display*)
   const withMagnified = <T extends { magnified?: unknown }>(x: T): T => {
     const out = { ...x };
@@ -536,7 +546,7 @@ export function readDrawn(data: unknown, pointPx = POINT): Drawn | null {
     ),
   ) as Record<string, string>;
   return {
-    atoms: atoms.map((a) => withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"]))))))) as Atom),
+    atoms: atoms.map((a) => withNumber(withSide(withCentreKept(withMagnified(withStack(withRead(withColours(withMarks({ r: 0.9, ...a }, ["chargeAt", "stereoAt"])))))))) as Atom),
     bonds: crossingsHeld({ atoms: [], bonds: bonds.map((b) => withBondKept(withBehindRead(withRead(withColours(withMarks(b, ["stereoAt"])))))) as Bond[] }).bonds,
     ...(relations.length ? { relations } : {}),
     ...(Object.keys(ringFills).length ? { ringFills } : {}),

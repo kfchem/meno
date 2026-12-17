@@ -43,12 +43,13 @@ import { makeDelete, makeMove, makeTurn, NAMES_MOST, OVER, planDelete, planMove,
 import { makeRewrite, planRewriteOffThread, REWRITE_EXAMPLE, type RewritePlan } from "./rewrite";
 import { make3dPut, MADE3D_EXAMPLE, MAKING_3D, ONE_EXAMPLE, plan3d, type Made3DPlan } from "./made3d";
 import { FIGURE_EXAMPLE, figureWorking, makeFigure, planFigure, REGION_EXAMPLE, type FigurePlan } from "./figure";
+import { makeProcedure, planProcedure, PROCEDURE_EXAMPLE, type ProcedurePlan } from "./procedure";
 import { SAID, SELECTOR } from "./said";
 import { inScope, SEEN_KINDS, seenId, type Scope, type Selected } from "./scope";
 import { search, searchAsked } from "./search";
 import { argumentsOf, formRefusal, type Form } from "./takes";
 import { callTool, listed } from "./tools";
-import type { Conversation, Look, Picture, ToolCall } from "./types";
+import { FORMS, type Conversation, type FileForm, type Look, type Picture, type ToolCall, type Write } from "./types";
 
 /** The seven tools, in the order a model is given them. */
 export const TOOL_NAMES = ["list", "read", "search", "look", "ask", "put", "change"] as const;
@@ -66,8 +67,10 @@ export type Context = {
   scope: () => Scope;
   conversation: number;
   calls: PageCalls & Partial<AskCalls>;
-  /** A picture of the scope, as Export draws it: given where the conversation's model is given pictures. */
+  /** A picture of the scope, or of one thing in it, as Export draws it: given where the conversation's model is given pictures. */
   look?: Look;
+  /** One thing in the scope as a file's text, as Export writes it: what `read` in a form calls. */
+  write?: Write;
   /** What the person has selected now, as the page holds it: what `list` gives of it inside the frame - never outside. */
   selected?: () => Selected;
   /** The turn's end - the person's Stop: what a command that waits on a program lets it go by, as the person's Stop lets theirs go. */
@@ -110,12 +113,19 @@ const text = (maxLength?: number, description?: string): Form => ({ type: "strin
 // (its sorts of name after a sentence of its own: the card says the first, never a name - said `refusalSaid`)
 const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
 const one = (v: string): Form => ({ type: "string", enum: [v] });
-const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2" };
+const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
 /** A change entry, its plan's type kept between its plan and its making. */
 const changing = <P>(e: ChangeEntry<P>): ChangeEntry<never> => e as unknown as ChangeEntry<never>;
 
 const offeredNow = (e: Entry, looks: boolean) => e.right !== "read" || !e.offered || e.offered({ looks });
+
+/** `read` in a form: the thing's text, as Export writes its file, and that thing given - by its own name, and what the text holds. */
+async function writtenRead(c: Context, id: string, as: FileForm): Promise<Answered> {
+  if (!c.write) return { ok: false, why: "Nothing is written as a file here: read it as it is" };
+  const w = await c.write(c.scope(), id, as);
+  return w.ok ? { ok: true, answer: w.answer, gave: [{ id: w.answer.ref, chars: JSON.stringify(w.answer).length }], things: w.things } : { ok: false, why: w.why };
+}
 
 /** The rows of the table, in the order a model is told them. */
 export const TABLE: readonly Entry[] = [
@@ -135,7 +145,7 @@ export const TABLE: readonly Entry[] = [
   {
     tool: "read",
     right: "read",
-    takes: object({ id: NAME }, ["id"]),
+    takes: object({ id: NAME, as: { type: "string", enum: [...FORMS] } }, ["id"]),
     does: [
       `One thing in full, by its name as list gives it ({"id": "molecule:3"}); a structure by any of its atoms. Kinds: ${SEEN_KINDS.join(", ")}. Use it before changing a thing.`,
       "A structure gives each atom and bond by its lasting name (atom:12, bond:7; the H's in an atom's label atom:12/h),",
@@ -146,9 +156,13 @@ export const TABLE: readonly Entry[] = [
       "An arrow between atoms or an electron arrow (relation:5) gives its ends and where its middle lies; a reaction arrow its form, its words, and the structures at its tail and past its point;",
       "words what they say, where they lie, and the arrow or structure they go with. Colours as #rrggbb. An electron arrow shows electrons moving; an arrow between atoms holds no meaning",
       "of its own: what it says is in the chemist's words, if anywhere.",
+      'With "as", a structure or a molecule in 3D as a file\'s text, as Meno\'s Export writes that file: "molfile", "sdf", "xyz" or "svg", {"id": "structure:12", "as": "molfile"} -',
+      "a drawing as a molfile, an SD file or an SVG picture; a molecule in 3D as an SD file, in 3D, an XYZ file or an SVG picture. Use it to hand a structure to another program.",
     ].join(" "),
     example: '{"id": "structure:12"}',
+    examples: { as: '{"id": "structure:12", "as": "molfile"}' },
     plan: (c, args) => {
+      if (args.as !== undefined) return writtenRead(c, args.id as string, args.as as FileForm);
       const a = callTool(c.page(), c.scope(), { tool: "read", args });
       if (!a.ok) return { ok: false, why: a.why };
       // (a thing read by its own name, as its answer gives it: a structure named by any of its atoms is its lowest atom's)
@@ -177,12 +191,17 @@ export const TABLE: readonly Entry[] = [
     tool: "look",
     right: "read",
     offered: ({ looks }) => looks,
-    takes: object({ names: { type: "boolean" } }),
-    does: 'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12). Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.',
+    takes: object({ names: { type: "boolean" }, id: NAME }),
+    does: [
+      'A picture of what lies in the frame, as Export draws it: {"names": true} draws each atom\'s name beside it, as its number (12 for atom:12);',
+      '"id" draws one thing in the frame alone - a structure, a molecule in 3D, an arrow with its words, a set\'s rows - with what of its own lies in the frame, {"id": "structure:12", "names": true}: where the frame is crowded.',
+      "Use it to see what the person sees - crowding, where things lie; not for chemistry: read gives that exactly.",
+    ].join(" "),
     example: '{"names": true}',
+    examples: { id: '{"id": "structure:12", "names": true}' },
     plan: async (c, args) => {
       if (!c.look) return { ok: false, why: 'There is no tool called "look"' };
-      const seen = await c.look(c.scope(), args.names === true);
+      const seen = await c.look(c.scope(), { names: args.names === true, ...(typeof args.id === "string" ? { id: args.id } : {}) });
       return seen.ok ? { ok: true, answer: seen.answer, things: seen.things, picture: seen.picture } : { ok: false, why: seen.why };
     },
     said: SAID.look,
@@ -272,6 +291,21 @@ export const TABLE: readonly Entry[] = [
     plan: (c, args) => planWire(c.page(), c.scope(), args),
     make: (c, p) => (c.calls.connect({ set: p.set }, p.step, p.port) ? { ok: true, value: { wired: true } } : { ok: false, why: "That set cannot be wired to that step" }),
     said: SAID["put wire"],
+  }),
+  changing<ProcedurePlan>({
+    tool: "put",
+    command: "procedure",
+    right: "propose",
+    takes: object({ what: one("procedure"), name: text(80) }, ["what", "name"]),
+    does: [
+      '"procedure": a procedure the person saved, by its "name" as they name it, put down whole where there is room - its steps as they were set, the wires among them',
+      `and the empty sets they take their input from - ${PROCEDURE_EXAMPLE}. What a step leaves to the person is at its default, for them to set. It runs only when the`,
+      "person runs it. Gives its steps' and sets' names.",
+    ].join(" "),
+    example: PROCEDURE_EXAMPLE,
+    plan: (c, args) => planProcedure(c.page(), c.scope(), args),
+    make: (c, p) => makeProcedure(c.calls, p),
+    said: SAID["put procedure"],
   }),
   changing<RelationPlan>({
     tool: "put",
@@ -432,10 +466,12 @@ export const TABLE: readonly Entry[] = [
     right: "propose",
     takes: object({ command: one("delete"), ids: NAMES }, ["command", "ids"]),
     does: [
-      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms or electron arrows (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]}.',
+      '"delete": things taken away, by name: atoms, bonds or whole structures of a drawing, reaction arrows, "+" signs, words, and arrows between atoms or electron arrows (relation:5, as read gives them) - {"command": "delete", "ids": ["atom:3", "bond:7"]};',
+      "a workflow's steps, sets and wires (wire:14, as read gives a step's or a set's) - a wire taken away is the set unwired from the step.",
       "As the person's Delete key: a carbon left with no bond goes too; an arrow between atoms or an electron arrow whose end goes, goes with it; a structure's words and number go with it, or stay with what is left of it, on another of its atoms;",
-      "a reaction arrow deleted leaves its words standing. A deleted name is never given again.",
-      "Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there.",
+      "a reaction arrow deleted leaves its words standing; a step's wires go with it, and the sets of its exits that hold nothing; a set's wires go with it, what it holds staying. A deleted name is never given again.",
+      "A step that is running, or a set that holds its molecules itself, is deleted only by the person.",
+      "Refused, nothing changed, where any of that lies outside the frame: words tied to it there, an arrow to an atom there, a wire from a set there.",
       'The answer lists what went beyond what was named ("alsoDeleted", "removed"), words now on another atom ("retied"), what is left of each structure by its name now ("left"), and what reads otherwise.',
     ].join(" "),
     example: '{"command": "delete", "ids": ["atom:3", "arrow:2"]}',
@@ -457,9 +493,10 @@ export const TABLE: readonly Entry[] = [
       ["command"],
     ),
     does: [
-      '"move": structures, atoms or bonds of a drawing moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
+      '"move": structures, atoms or bonds of a drawing, and a workflow\'s steps and sets, moved together "by" how far, as a drag moves them - {"command": "move", "ids": ["structure:12"], "by": {"x": 4, "y": 0}} -',
       'or atoms each put at its own place, "places" - {"command": "move", "places": {"atom:3": {"x": 12.5, "y": 8}}}. To place things, never to tidy a structure.',
-      "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it.",
+      "Never out of the frame, nor under its card - nor anything that goes with it. Arrows between atoms are laid again; a structure's words and number go with it;",
+      "a set takes what it holds along, a Repeat the steps it holds; a step's wires follow its card.",
       "Refused, nothing changed, where anything that would go with it lies outside the frame: words tied to it, an arrow to an atom, an arrow or \"+\" beside it.",
       "The answer says what reads otherwise now: a centre a substituent was moved across, which H a drawn H is.",
     ].join(" "),

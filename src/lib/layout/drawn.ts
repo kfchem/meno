@@ -31,6 +31,7 @@ import { IN_LINE, sameConfiguration, unsureStereo } from "../chem/perception/ste
 
 export { IN_LINE, sameConfiguration, straightEnds, unreadWhy, unsureStereo, wedgesRead } from "../chem/perception/stereo/from2d";
 import { linesOpen as linesOpenFrom2d } from "../chem/perception/stereo/from2d";
+import * as ownMath from "../ownMath";
 export type { DrawnAtom, DrawnBond, DrawnStereo };
 
 /**
@@ -127,7 +128,7 @@ export function wedgesForFlat(atoms: readonly DrawnAtom[], bonds: readonly Drawn
     bonds: bonds.map(({ a, b, order }) => ({ a, b, order })),
   });
   // (placed as the engine places them, at its bond length of 1)
-  const lengths = bonds.map(({ a, b }) => Math.hypot(atoms[a].x - atoms[b].x, atoms[a].y - atoms[b].y)).sort((p, q) => p - q);
+  const lengths = bonds.map(({ a, b }) => ownMath.hypot(atoms[a].x - atoms[b].x, atoms[a].y - atoms[b].y)).sort((p, q) => p - q);
   const k = lengths[lengths.length >> 1] || 1;
   const pos = new Map(atoms.map((a, i) => [i, { x: a.x / k, y: a.y / k }]));
   // (on a bond no other centre's wedge is on: two on one bond, one is lost)
@@ -146,11 +147,11 @@ function toSegment(p: Point, u: Point, v: Point): number {
   const dy = v.y - u.y;
   const len2 = dx * dx + dy * dy;
   const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - u.x) * dx + (p.y - u.y) * dy) / len2)) : 0;
-  return Math.hypot(p.x - (u.x + t * dx), p.y - (u.y + t * dy));
+  return ownMath.hypot(p.x - (u.x + t * dx), p.y - (u.y + t * dy));
 }
 
 /** How far apart two directions are, 0 to pi. */
-const apart = (t: number, u: number) => Math.abs(Math.atan2(Math.sin(t - u), Math.cos(t - u)));
+const apart = (t: number, u: number) => Math.abs(ownMath.atan2(ownMath.sin(t - u), ownMath.cos(t - u)));
 
 
 /**
@@ -199,8 +200,8 @@ export function hydrogensWhereUnread(
     const at = atoms[c];
     const others = [...atoms.flatMap((a, i) => (i === c ? [] : [a])), ...hydrogens.map((q) => q.at)];
     const segs = bonds.filter(({ a, b }) => a !== c && b !== c).map(({ a, b }) => [atoms[a], atoms[b]] as const);
-    const room = (p: Point) => Math.min(...others.map((o) => Math.hypot(o.x - p.x, o.y - p.y) / (H_CLEAR_ATOM * k)), ...segs.map(([u, v]) => toSegment(p, u, v) / (H_CLEAR_BOND * k)));
-    const spot = (turn: number) => ({ x: at.x + k * Math.cos(mid + turn), y: at.y + k * Math.sin(mid + turn) });
+    const room = (p: Point) => Math.min(...others.map((o) => ownMath.hypot(o.x - p.x, o.y - p.y) / (H_CLEAR_ATOM * k)), ...segs.map(([u, v]) => toSegment(p, u, v) / (H_CLEAR_BOND * k)));
+    const spot = (turn: number) => ({ x: at.x + k * ownMath.cos(mid + turn), y: at.y + k * ownMath.sin(mid + turn) });
     let best = { p: spot(0), r: room(spot(0)) };
     if (best.r >= 1) return best.p;
     const most = Math.max(0, gap / 2 - (25 * Math.PI) / 180);
@@ -227,14 +228,14 @@ export function hydrogensWhereUnread(
   const inLine = (c: number) => {
     const near = bonds.flatMap(({ a, b }) => (a === c ? [b] : b === c ? [a] : []));
     if (near.length !== 3) return false;
-    const way = (n: number) => Math.atan2(atoms[n].y - atoms[c].y, atoms[n].x - atoms[c].x);
+    const way = (n: number) => ownMath.atan2(atoms[n].y - atoms[c].y, atoms[n].x - atoms[c].x);
     return wedges.some((w) => w.from === c && w.to >= 0 && near.some((n) => n !== w.to && apart(way(n), way(w.to)) > Math.PI - IN_LINE));
   };
   for (const [c, t] of shown) {
     // (a centre with no H of its own gets none: drawn, it would have five bonds, which reads as no centre)
     if (hydrogens.some((q) => q.on === c) || (says(c, t) && !byLuck.has(c) && !inLine(c)) || atoms[c].hs < 1) continue;
     const at = atoms[c];
-    const dirs = bonds.flatMap(({ a, b }) => (a === c ? [b] : b === c ? [a] : [])).map((n) => Math.atan2(atoms[n].y - at.y, atoms[n].x - at.x)).sort((p, q) => p - q);
+    const dirs = bonds.flatMap(({ a, b }) => (a === c ? [b] : b === c ? [a] : [])).map((n) => ownMath.atan2(atoms[n].y - at.y, atoms[n].x - at.x)).sort((p, q) => p - q);
     let gap = -1;
     let mid = 0;
     dirs.forEach((d, i) => {

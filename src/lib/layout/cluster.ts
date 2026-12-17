@@ -8,6 +8,7 @@
 import { add, segmentsCross, type Point } from "./geometry";
 import type { EtaLayout } from "./hapto";
 import { METAL_BOND, type MetalUnit, type Molecule } from "./perceive";
+import * as ownMath from "../ownMath";
 
 type Vec3 = [number, number, number];
 
@@ -20,7 +21,7 @@ const EDGE = 2.8;
 const BRIDGE_OUT = 1.0;
 
 const norm = (v: Vec3): Vec3 => {
-  const l = Math.hypot(...v) || 1;
+  const l = ownMath.hypotOf(v) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
@@ -37,7 +38,7 @@ function views(count: number): { toViewer: Vec3; sx: Vec3; sy: Vec3 }[] {
     const z = 1 - (2 * (k + 0.5)) / count;
     const r = Math.sqrt(1 - z * z);
     const t = k * Math.PI * (3 - Math.sqrt(5));
-    const v: Vec3 = [r * Math.cos(t), z, r * Math.sin(t)];
+    const v: Vec3 = [r * ownMath.cos(t), z, r * ownMath.sin(t)];
     const helper: Vec3 = Math.abs(v[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     const k2 = helper[0] * v[0] + helper[1] * v[1] + helper[2] * v[2];
     const sy = norm([helper[0] - k2 * v[0], helper[1] - k2 * v[1], helper[2] - k2 * v[2]]);
@@ -88,7 +89,7 @@ function sideViews(corners: Vec3[], mol: Molecule, metals: number[]): { toViewer
           for (const elDeg of [10, 15, 20, 25, 30, 35]) {
             const a = (az * Math.PI) / 180;
             const e = (elDeg * Math.PI) / 180;
-            const v = norm([0, 1, 2].map((d) => Math.cos(e) * (Math.cos(a) * p1[d] + Math.sin(a) * p2[d]) + Math.sin(e) * axis[d]) as Vec3);
+            const v = norm([0, 1, 2].map((d) => ownMath.cos(e) * (ownMath.cos(a) * p1[d] + ownMath.sin(a) * p2[d]) + ownMath.sin(e) * axis[d]) as Vec3);
             const k2 = axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2];
             const sy = norm([axis[0] - k2 * v[0], axis[1] - k2 * v[1], axis[2] - k2 * v[2]]);
             const sx: Vec3 = [sy[1] * v[2] - sy[2] * v[1], sy[2] * v[0] - sy[0] * v[2], sy[0] * v[1] - sy[1] * v[0]];
@@ -106,7 +107,7 @@ const toSegment = (h: Point, p: Point, q: Point) => {
   const vy = q.y - p.y;
   const l2 = vx * vx + vy * vy;
   const t = l2 ? Math.max(0, Math.min(1, ((h.x - p.x) * vx + (h.y - p.y) * vy) / l2)) : 0;
-  return Math.hypot(h.x - (p.x + t * vx), h.y - (p.y + t * vy));
+  return ownMath.hypot(h.x - (p.x + t * vx), h.y - (p.y + t * vy));
 };
 
 /**
@@ -160,7 +161,7 @@ export function placeCluster(mol: Molecule, unit: MetalUnit): EtaLayout {
       const tilt = others.length > 1 ? (40 * Math.PI) / 180 : 0;
       const turn = (2 * Math.PI * i) / others.length;
       const d = [0, 1, 2].map(
-        (k) => Math.cos(tilt) * out[k] + Math.sin(tilt) * (Math.cos(turn) * across[k] + Math.sin(turn) * third[k]),
+        (k) => ownMath.cos(tilt) * out[k] + ownMath.sin(tilt) * (ownMath.cos(turn) * across[k] + ownMath.sin(turn) * third[k]),
       ) as Vec3;
       const p = solid.get(m)!;
       ligands.push({ metal: m, atom: a, end: [p[0] + d[0] * METAL_BOND, p[1] + d[1] * METAL_BOND, p[2] + d[2] * METAL_BOND] });
@@ -191,7 +192,7 @@ export function placeCluster(mol: Molecule, unit: MetalUnit): EtaLayout {
         // bridging atom bonded to a metal, a short bond's)
         const metals2 = metals.includes(atoms[i]) && metals.includes(atoms[j]);
         const room = touches(atoms[i], atoms[j]) && !metals2 ? 0.7 : labelled(atoms[i]) && labelled(atoms[j]) ? 1 : 0.6;
-        const d = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y);
+        const d = ownMath.hypot(a.at.x - b.at.x, a.at.y - b.at.y);
         if (d < room) cost += 10 * (1 + (room - d));
       }
       for (const [p, q] of edges) {
@@ -202,7 +203,7 @@ export function placeCluster(mol: Molecule, unit: MetalUnit): EtaLayout {
     // no edge between metals seen all but end on
     for (const [a, b] of edges) {
       if (!metals.includes(a) || !metals.includes(b)) continue;
-      if (Math.hypot(at.get(a)!.at.x - at.get(b)!.at.x, at.get(a)!.at.y - at.get(b)!.at.y) < 0.55 * EDGE) cost += 5;
+      if (ownMath.hypot(at.get(a)!.at.x - at.get(b)!.at.x, at.get(a)!.at.y - at.get(b)!.at.y) < 0.55 * EDGE) cost += 5;
     }
     for (let i = 0; i < edges.length; i++) {
       for (let j = i + 1; j < edges.length; j++) {
@@ -217,11 +218,11 @@ export function placeCluster(mol: Molecule, unit: MetalUnit): EtaLayout {
     for (const [i, l] of ends.entries()) {
       const from = at.get(l.metal)!.at;
       // (a ligand seen end on, its bond out short)
-      if (Math.hypot(l.at.x - from.x, l.at.y - from.y) < 0.6 * METAL_BOND) cost += 5;
+      if (ownMath.hypot(l.at.x - from.x, l.at.y - from.y) < 0.6 * METAL_BOND) cost += 5;
       for (const x of atoms) {
         if (x === l.metal) continue;
         const p = at.get(x)!.at;
-        if (Math.hypot(l.at.x - p.x, l.at.y - p.y) < 1.2) cost += 5;
+        if (ownMath.hypot(l.at.x - p.x, l.at.y - p.y) < 1.2) cost += 5;
         if (toSegment(p, from, l.at) < 0.4) cost += 5;
       }
       for (const o of ends.slice(i + 1)) if (Math.abs(l.at.x - o.at.x) < 1.8 && Math.abs(l.at.y - o.at.y) < 0.7) cost += 5;
@@ -250,7 +251,7 @@ export function placeCluster(mol: Molecule, unit: MetalUnit): EtaLayout {
     const from = pos.get(l.metal)!;
     const to = seen(l.end, view).at;
     const v = { x: to.x - from.x, y: to.y - from.y };
-    const len = Math.hypot(v.x, v.y) || 1;
+    const len = ownMath.hypot(v.x, v.y) || 1;
     // (seen end on, a bond still shows at most of its length)
     const shown = Math.max(0.8 * METAL_BOND, len);
     const m = hints.get(l.metal) ?? new Map<number, Point>();

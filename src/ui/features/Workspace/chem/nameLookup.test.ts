@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PythonPlugin } from "../../../../lib/calc/catalog";
 import type { Model } from "../store/types";
-import { addedName, formulaOfDrawn, formulaRead, formulaWritten, foundNotes, foundOf, lookupConsentOf, lookupPurpose, MOST_NAMED, NOT_READ, notDrawnWhy, type NamedStructure } from "./nameLookup";
+import { addedName, fitting, foundIn, formulaOfDrawn, formulaRead, formulaWritten, foundNotes, foundOf, lookupConsentOf, lookupPurpose, MOST_NAMED, NOT_READ, notDrawnWhy, type NamedStructure } from "./nameLookup";
 
 // (every record here is hand-written in the answer's shape, its values set by hand: no answer fetched from any service)
 const HOST = "names.example.org";
@@ -131,6 +131,63 @@ describe("a structure found by its name", () => {
     expect(notDrawnWhy(ethanol, { ...found, formula: "C2H6O(?)" }, "S")).toBe("Meno does not read S's formula for ethanol, C2H6O(?): not drawn.");
     // (a deuterated one: D counted as hydrogen on both sides)
     expect(notDrawnWhy(chain(["Cl", "C", "Cl"], [1, 1]), { ...aspirin, title: "dichloromethane-d2", formula: "CD2Cl2" }, "S")).toBeNull();
+  });
+
+  it("reads a structure given alone - a SMILES or a MOL block, one of them, nothing more said of it - as Meno's to work out; some said, and it is refused whole", () => {
+    const { formula: _f, charge: _c, centres: _s, doubleBonds: _d, parts: _p, ...alone } = aspirin;
+    expect(foundOf({ found: [alone], more: 0 }, 8, [HOST])).toEqual({ found: [{ ...alone, structureOnly: true }], more: 0 });
+    const { smiles: _s2, ...noSmiles } = alone;
+    const block = "\n  hand\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0\nM  END\n";
+    expect(foundOf({ found: [{ ...noSmiles, molblock: block }], more: 0 }, 8, [HOST])).toEqual({ found: [{ ...noSmiles, molblock: block, structureOnly: true }], more: 0 });
+    // (a MOL block in place of the SMILES, all else said: taken, and checked as a SMILES's structure is)
+    const { smiles: _s3, ...told } = aspirin;
+    expect(foundOf({ found: [{ ...told, molblock: block }], more: 0 }, 8, [HOST])).toEqual({ found: [{ ...told, molblock: block }], more: 0 });
+    for (const amiss of [
+      { ...alone, molblock: block },
+      noSmiles,
+      { ...noSmiles, molblock: "" },
+      { ...noSmiles, molblock: 3 },
+      { ...noSmiles, molblock: "C".repeat(200_001) },
+      { ...alone, formula: "C9H8O4" },
+      { ...alone, formula: "C9H8O4", charge: 0, centres: aspirin.centres, doubleBonds: aspirin.doubleBonds },
+      { ...alone, parts: 1 },
+      { ...alone, structureOnly: true, formula: "C9H8O4" },
+    ])
+      expect(() => foundOf({ found: [amiss], more: 0 }, 8, [HOST]), JSON.stringify(amiss).slice(0, 120)).toThrow(NOT_READ);
+  });
+
+  it("draws a structure given alone with nothing of the service's to check it against - and notes none of what Meno could not work out", () => {
+    const alone: NamedStructure = { id: "ID 1", page: `https://${HOST}/1`, title: "ethanol", smiles: "CCO", structureOnly: true };
+    // (a drawing that is no ethanol: nothing the service said is unlike it - what is said of it is Meno's own)
+    expect(notDrawnWhy(chain(["N", "N"], [3]), alone, "Names Service")).toBeNull();
+    expect(notDrawnWhy(chain(["N", "N"], [3]), { ...alone, formula: "C2H6O", charge: 0 }, "Names Service")).toBeNull();
+    expect(foundNotes(alone)).toEqual([]);
+    expect(foundNotes({ ...alone, formula: "C2H6O", charge: 0, parts: 1, centres: { defined: 0, undefined: 1 }, doubleBonds: { defined: 0, undefined: 0 } })).toEqual(["1 of 1 stereocentre not defined"]);
+  });
+
+  it("is asked of each plugin that takes the text, in Meno's order - every one that declares nothing - and of none for an empty text", () => {
+    const plugin = (id: string, accepts?: object) => ({ id, name: id.toUpperCase(), roleHosts: { names: [HOST] }, ...(accepts ? { roleAccepts: { names: accepts } } : {}) }) as unknown as PythonPlugin;
+    const english = plugin("english", { characters: ["latin", "greek", "digits"] });
+    const japanese = plugin("japanese", { characters: ["kana", "kanji"], alongside: ["latin", "greek", "digits"] });
+    const any = plugin("any");
+    const cas = plugin("cas", { pattern: "\\d{2,7}-\\d{2}-\\d" });
+    const finders = [any, cas, english, japanese];
+    const ids = (t: string) => fitting(t, finders).map((p) => p.id);
+    expect(ids("aspirin")).toEqual(["any", "english"]);
+    expect(ids("アスピリン")).toEqual(["any", "japanese"]);
+    expect(ids("ビタミンC")).toEqual(["any", "japanese"]);
+    expect(ids("50-78-2")).toEqual(["any", "cas", "english"]);
+    expect(ids("أسبرين")).toEqual(["any"]);
+    expect(ids(" ")).toEqual([]);
+  });
+
+  it("gathers what every plugin found, each with who found it, in the plugins' order", () => {
+    const a = { by: { id: "a", name: "A" }, found: { found: [aspirin, { ...aspirin, id: "ID 1" }], more: 3 } };
+    const b = { by: { id: "b", name: "B" }, found: { none: true as const } };
+    const c = { by: { id: "c", name: "C" }, found: { found: [{ ...aspirin, id: "ID 1" }], more: 0 } };
+    const d = { by: { id: "d", name: "D" }, found: { error: "busy" } };
+    expect(foundIn([a, b, c, d]).map(({ f, by }) => `${by.name} ${f.id}`)).toEqual(["A ID 2244", "A ID 1", "C ID 1"]);
+    expect(foundIn([b, d])).toEqual([]);
   });
 
   it("says what is not plain about a compound found, and names its undo step by its title and id", () => {

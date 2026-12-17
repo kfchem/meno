@@ -185,7 +185,23 @@ describe("what a conversation sees: what lies inside its frame", () => {
     // (a step whose run's line holds a folder's path and a program's words: neither given)
     doc.edit("ran", (d) => ({ ...d, steps: d.steps!.map((s) => (s.id === card.id ? { ...s, options: { window: 3 }, ran: { at: 1, ok: false, said: "Could not start /Users/someone/Library/Application Support/meno/jobs/x1/wavecalc", input: "" } } : s)) }));
     const read = call({ tool: "read", args: { id: `step:${card.id}` } }, { page: true });
-    expect(read).toEqual({ ok: true, value: { ref: `step:${card.id}`, kind: "Energy window", by: "meno", options: { window: 3 }, ran: "failed" } });
+    // (where its card lies, its one input with no wire into it, and the sets its two exits give, by the names the page gives them)
+    expect(read).toEqual({
+      ok: true,
+      value: {
+        ref: `step:${card.id}`,
+        kind: "Energy window",
+        by: "meno",
+        options: { window: 3 },
+        ran: "failed",
+        box: { x0: 300, y0: -2.85, x1: 307.8, y1: 0 },
+        inputs: [{ port: "in", name: "In" }],
+        exits: [
+          { exit: "out", name: "Within 3 kcal/mol", set: "set:61" },
+          { exit: "rest", name: "Outside it", set: "set:62" },
+        ],
+      },
+    });
     expect(JSON.stringify(read)).not.toContain("/Users");
     expect(JSON.stringify(listOf(call({ tool: "list" }, { page: true })))).not.toContain("/Users");
   });
@@ -200,11 +216,11 @@ describe("what a conversation sees: what lies inside its frame", () => {
     });
     const small: Scope = { frame: about({ x: 230, y: 0 }, 2) };
     const [near, far] = doc.getState().molecules3d!.slice(-2).map((m) => m.id);
-    expect(call({ tool: "read", args: { id: "set:50" } }, small)).toEqual({ ok: true, value: { ref: "set:50", name: "Conformers", rows: ["structure:40", `molecule:${near}`, "picture:2"] } });
+    expect(call({ tool: "read", args: { id: "set:50" } }, small)).toEqual({ ok: true, value: { ref: "set:50", name: "Conformers", rows: ["structure:40", `molecule:${near}`, "picture:2"], frame: { x0: 200, y0: -10, x1: 260, y1: 10 } } });
     expect(call({ tool: "read", args: { id: "set:50" } }, { page: true })).toEqual({
       ok: true,
       // (in the set's order: by kind, each from the top of the page down)
-      value: { ref: "set:50", name: "Conformers", rows: ["structure:40", "structure:42", `molecule:${far}`, `molecule:${near}`, "picture:3", "picture:2"] },
+      value: { ref: "set:50", name: "Conformers", rows: ["structure:40", "structure:42", `molecule:${far}`, `molecule:${near}`, "picture:3", "picture:2"], frame: { x0: 200, y0: -10, x1: 260, y1: 10 } },
     });
   });
 

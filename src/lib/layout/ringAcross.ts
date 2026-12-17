@@ -7,6 +7,7 @@
 import { add, cross, dist, dot, insidePolygon, len, norm, rotate, scale, sub, type Point } from "./geometry";
 import { key, type Molecule } from "./perceive";
 import type { Across } from "./ringClasses";
+import * as ownMath from "../ownMath";
 
 /** Whether a chain's neighbours either side of its double bond `u`=`v` are to be cis, as given; null where nothing is given. */
 type Cis = (x: number, u: number, v: number, y: number) => boolean | null;
@@ -125,7 +126,7 @@ export function acrossStretched(
     }
     return halves;
   };
-  const angle = (p: Point, o: Point, q: Point) => Math.acos(Math.max(-1, Math.min(1, dot(norm(sub(p, o)), norm(sub(q, o))))));
+  const angle = (p: Point, o: Point, q: Point) => ownMath.acos(Math.max(-1, Math.min(1, dot(norm(sub(p, o)), norm(sub(q, o))))));
 
   // the chains: the bridge's places, the far end's shift, and what its bends cost
   type Chain = { pts: Point[]; shift: Point; bends: number };
@@ -177,7 +178,7 @@ export function acrossStretched(
           for (const apex of apexOf(x, y2)) {
             const t = [angle(xPrev, x, apex), angle(x, apex, y2), angle(apex, y2, yPrev2)];
             if (t.some((v) => v < BEND_LEAST || v > BEND_MOST)) continue;
-            const bends = t.reduce((sum, v) => sum + ((v - (2 * Math.PI) / 3) * 3) ** 2, 0);
+            const bends = t.reduce((sum, v) => sum + ownMath.sq((v - (2 * Math.PI) / 3) * 3), 0);
             if (!best || bends < best.bends - 1e-9) best = { pts: chainOf(hA, hB, apex, shift), shift, bends };
           }
         }
@@ -375,7 +376,7 @@ function apexOf(p: Point, q: Point): Point[] {
   const d = dist(p, q);
   if (d > 2 || d < 1e-9) return [];
   const mid = scale(add(p, q), 0.5);
-  const h = Math.sqrt(Math.max(0, 1 - (d / 2) ** 2));
+  const h = Math.sqrt(Math.max(0, 1 - ownMath.sq(d / 2)));
   const w = { x: -(q.y - p.y) / d, y: (q.x - p.x) / d };
   return [add(mid, scale(w, h)), add(mid, scale(w, -h))];
 }

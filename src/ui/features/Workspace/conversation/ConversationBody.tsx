@@ -10,7 +10,7 @@ import { LIMITS, NO_CONNECTION } from "./turn";
 import { writeClipboard } from "../../../../lib/clipboard";
 import Fold from "./Fold";
 import OutsideRow, { Eased, WholePageSwitch } from "./OutsideRow";
-import { JOINED_HERE, sentHead, useOutsideOf } from "./outside";
+import { sentHead, useOutsideOf } from "./outside";
 import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
 
@@ -76,7 +76,7 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
   const [discardSaid, setDiscardSaid] = useState<string | null>(null);
   const connection = connectionFor(c);
   const running = !!talking?.running;
-  // (a session outside Meno joined here: the field is off, the session's calls being what is answered here)
+  // (a session outside Meno joined here: no field, the session's calls being what is answered here - its tab on the page says it is joined)
   const outside = useOutsideOf(useEditorStore(), c.id).kind;
   const joined = outside === "joined";
   // (no model plugin said only where a model is in play: never while a code waits or a session is joined, nothing going to a model then)
@@ -169,34 +169,36 @@ export default function ConversationBody({ conversation: c }: { conversation: Co
           {discardSaid && <div className="text-accel-accent">{discardSaid}</div>}
         </div>
       )}
-      <div className="px-3 py-2 border-t border-gh-line flex items-end gap-2">
-        <textarea
-          aria-label="Message"
-          data-native-undo=""
-          value={words}
-          onChange={(e) => setWords(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              go();
-            }
-          }}
-          rows={2}
-          disabled={joined}
-          placeholder={joined ? JOINED_HERE : connection ? "Ask about what lies inside the frame" : "Nothing is sent without a model plugin"}
-          className="flex-1 min-w-0 resize-none rounded-md border border-gh-line bg-white px-2 py-1 text-sm text-gh-black outline-none focus:border-accel-base"
-        />
-        {running ? (
-          <button onClick={() => stop(c.id)} className="h-8 px-3 rounded-md border border-gh-line text-xs hover:bg-gh-base">
-            Stop
-          </button>
-        ) : (
-          <button onClick={go} disabled={!connection || !words.trim() || joined} className="h-8 px-3 rounded-md bg-accel-base text-xs text-white hover:opacity-90 disabled:opacity-50">
-            Send
-          </button>
-        )}
-      </div>
+      {/* (eased away while a session is joined, nothing typed here being asked then; back as it ends) */}
+      <Eased open={!joined}>
+        <div className="px-3 py-2 border-t border-gh-line flex items-end gap-2">
+          <textarea
+            aria-label="Message"
+            data-native-undo=""
+            value={words}
+            onChange={(e) => setWords(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                go();
+              }
+            }}
+            rows={2}
+            placeholder={connection ? "Ask about what lies inside the frame" : "Nothing is sent without a model plugin"}
+            className="flex-1 min-w-0 resize-none rounded-md border border-gh-line bg-white px-2 py-1 text-sm text-gh-black outline-none focus:border-accel-base"
+          />
+          {running ? (
+            <button onClick={() => stop(c.id)} className="h-8 px-3 rounded-md border border-gh-line text-xs hover:bg-gh-base">
+              Stop
+            </button>
+          ) : (
+            <button onClick={go} disabled={!connection || !words.trim()} className="h-8 px-3 rounded-md bg-accel-base text-xs text-white hover:opacity-90 disabled:opacity-50">
+              Send
+            </button>
+          )}
+        </div>
+      </Eased>
       <Fold className="px-4 py-2 border-t border-gh-line text-xs text-gh-gray" head={sentHead(c.sent)}>
         <div className="mt-1 flex flex-col gap-1">
           <span>What is sent cannot be recalled. A thing moved out of the frame is not sent again, but what went is gone.</span>

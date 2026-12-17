@@ -38,6 +38,7 @@ import { acrossStretched } from "./ringAcross";
 import { tetrapyrroleLaid } from "./tetrapyrrole";
 import { oddMacrolideOutlines, outlinesByClass } from "./ringClasses";
 import { insideRings } from "./bridgeInside";
+import * as ownMath from "../ownMath";
 
 /** Rings this size and over are macrocycles, drawn as a closed zigzag - all but those drawn regular (`isMacrocycle`). */
 export const MACROCYCLE = 9;
@@ -65,7 +66,7 @@ export function isMacrocycle(mol: Molecule, ring: readonly number[]): boolean {
 }
 
 /** The circumradius of a regular polygon of `n` sides of length 1. */
-const radius = (n: number) => 1 / (2 * Math.sin(Math.PI / n));
+const radius = (n: number) => 1 / (2 * ownMath.sin(Math.PI / n));
 
 /**
  * The angle of a regular ring's first atom, round from its centre, that sets
@@ -794,7 +795,7 @@ function ringOfBlocks(
     }
   }
   // round a circle: the radius at which the sides' angles close the ring
-  const turns = (r: number) => sides.reduce((sum, l) => sum + 2 * Math.asin(Math.min(1, l / (2 * r))), 0);
+  const turns = (r: number) => sides.reduce((sum, l) => sum + 2 * ownMath.asin(Math.min(1, l / (2 * r))), 0);
   let lo = Math.max(...sides) / 2;
   let hi = sides.reduce((sum, l) => sum + l, 0);
   for (let it = 0; it < 60; it++) {
@@ -806,7 +807,7 @@ function ringOfBlocks(
   let t = Math.PI / 2;
   corners.forEach((a, i) => {
     pos.set(a, scale(dir(t), r));
-    t -= 2 * Math.asin(Math.min(1, sides[i] / (2 * r)));
+    t -= 2 * ownMath.asin(Math.min(1, sides[i] / (2 * r)));
   });
   // each block on its side, the rest of it outside the circle
   for (const b of threads) {
@@ -824,8 +825,8 @@ function ringOfBlocks(
       const turn = angleOf(sub(p1, p0)) - angleOf(sub(a1, a0));
       const place = (p: Point) => {
         const q = sub(src(p), a0);
-        const c = Math.cos(turn);
-        const sn = Math.sin(turn);
+        const c = ownMath.cos(turn);
+        const sn = ownMath.sin(turn);
         return add(p0, { x: q.x * c - q.y * sn, y: q.x * sn + q.y * c });
       };
       const placed = new Map<number, Point>();
@@ -1180,10 +1181,10 @@ function regularFit(
       crossSum += u.x * w.y - u.y * w.x;
       norm2 += u.x * u.x + u.y * u.y;
     }
-    const k0 = Math.min(scaleWithin[1], Math.max(scaleWithin[0], Math.hypot(dotSum, crossSum) / (norm2 || 1)));
-    const turn = Math.atan2(crossSum, dotSum);
+    const k0 = Math.min(scaleWithin[1], Math.max(scaleWithin[0], ownMath.hypot(dotSum, crossSum) / (norm2 || 1)));
+    const turn = ownMath.atan2(crossSum, dotSum);
     const place = (k: number) => add(cp, scale(rotateBy(sub(ideal(k), ci), turn), k0));
-    const error = known.reduce((sum, [k, p]) => sum + dist(place(k), p) ** 2, 0);
+    const error = known.reduce((sum, [k, p]) => sum + ownMath.sq(dist(place(k), p)), 0);
     if (!best || error < best.error) best = { place, error };
   }
   return best!;
@@ -1365,10 +1366,10 @@ function fitPolygon(ring: number[], pos: Map<number, Point>): boolean {
       crossSum += u.x * w.y - u.y * w.x;
       norm2 += u.x * u.x + u.y * u.y;
     }
-    const k0 = Math.hypot(dotSum, crossSum) / norm2;
-    const turn = Math.atan2(crossSum, dotSum);
+    const k0 = ownMath.hypot(dotSum, crossSum) / norm2;
+    const turn = ownMath.atan2(crossSum, dotSum);
     const place = (k: number) => add(cp, scale(rotateBy(sub(ideal[k], ci), turn), k0));
-    const error = known.reduce((sum, [k, p]) => sum + dist(place(k), p) ** 2, 0);
+    const error = known.reduce((sum, [k, p]) => sum + ownMath.sq(dist(place(k), p)), 0);
     if (error >= bestError) continue;
     const out = new Map<number, Point>();
     ring.forEach((v, k) => {
@@ -1390,7 +1391,7 @@ function fitPolygon(ring: number[], pos: Map<number, Point>): boolean {
 }
 
 function rotateBy(p: Point, t: number): Point {
-  return { x: p.x * Math.cos(t) - p.y * Math.sin(t), y: p.x * Math.sin(t) + p.y * Math.cos(t) };
+  return { x: p.x * ownMath.cos(t) - p.y * ownMath.sin(t), y: p.x * ownMath.sin(t) + p.y * ownMath.cos(t) };
 }
 
 /**
@@ -1541,7 +1542,7 @@ function placeChainRun(
   const angle = (u: Point, v: Point, w: Point) => {
     const x1 = sub(u, v);
     const x2 = sub(w, v);
-    return Math.acos(Math.max(-1, Math.min(1, (x1.x * x2.x + x1.y * x2.y) / (len(x1) * len(x2)))));
+    return ownMath.acos(Math.max(-1, Math.min(1, (x1.x * x2.x + x1.y * x2.y) / (len(x1) * len(x2)))));
   };
   for (const st of beam) {
     const last = st.at[st.at.length - 1];
@@ -1556,7 +1557,7 @@ function placeChainRun(
         [prev, last, p],
         [last, p, b],
       ]) {
-        cost += ((angle(u, v, w) - (2 * Math.PI) / 3) / (Math.PI / 6)) ** 2;
+        cost += ownMath.sq((angle(u, v, w) - (2 * Math.PI) / 3) / (Math.PI / 6));
       }
       // room at each end among the bonds already there
       for (const [end, first] of [
@@ -1639,7 +1640,7 @@ function apexOf(p: Point, q: Point): Point[] {
   const d = dist(p, q);
   if (d > 2 || d < 1e-9) return [];
   const m = scale(add(p, q), 0.5);
-  const h = Math.sqrt(Math.max(0, 1 - (d / 2) ** 2));
+  const h = Math.sqrt(Math.max(0, 1 - ownMath.sq(d / 2)));
   const u = { x: -(q.y - p.y) / d, y: (q.x - p.x) / d };
   return [add(m, scale(u, h)), add(m, scale(u, -h))];
 }
@@ -1694,7 +1695,7 @@ function placeRun(from: number, to: number, run: number[], n: number, pos: Map<n
       while (sweep <= 0) sweep += 2 * Math.PI;
       const pts: Point[] = [];
       for (let k = 1; k < steps; k++) pts.push(add(c, scale(dir(ta + (way * sweep * k) / steps), r)));
-      const step = 2 * r * Math.sin(sweep / steps / 2);
+      const step = 2 * r * ownMath.sin(sweep / steps / 2);
       let cost = 40 * Math.abs(step - 1);
       pts.forEach((p, i) => {
         // (beside a neighbour of an end it leaves from - two rings fused on
