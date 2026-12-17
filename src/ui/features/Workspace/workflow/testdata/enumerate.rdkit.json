@@ -37,25 +37,25 @@
   },
   {
    "name": "para R1 and R2 #1",
-   "molfile": "57f0bd4e46c6ba504c7393aef2abd0ac9b3ff6fe5327770725baa4d3a028932e",
+   "molfile": "c9bf87df6f3e3119ba6fc0fbe203b08297f10578edb820157a94b311faa6b065",
    "smiles": "Cc1ccc(C)cc1",
    "expected": "Cc1ccc(C)cc1"
   },
   {
    "name": "para R1 and R2 #2",
-   "molfile": "c2f77c2e9a83463b35b88c4369142a9fbc1550e805548ac281f3b6a95d30c947",
+   "molfile": "64861d894244bf3b03339b5481492da3d34ec7a062d3d8aaebf6bdf494af07fc",
    "smiles": "Cc1ccc(Cl)cc1",
    "expected": "Cc1ccc(Cl)cc1"
   },
   {
    "name": "para R1 and R2 #3",
-   "molfile": "a261308396281f934d6bf903488eab4117be24531ba4d502db63b628a2059bc0",
+   "molfile": "a2d3b4ae24d08aaeba263ea57f51d488df83f74539fd4aed9116b53adae40855",
    "smiles": "Cc1ccc(Cl)cc1",
    "expected": "Cc1ccc(Cl)cc1"
   },
   {
    "name": "para R1 and R2 #4",
-   "molfile": "ece2ac0fddb06dab48f8ba4fba960b5edb73cc5fa5bfc76d81c539c7ff9d320e",
+   "molfile": "765244df2b2a806b0c9bbafd809bd6e4457427c9160dbc12277c8b3501c1dce1",
    "smiles": "Clc1ccc(Cl)cc1",
    "expected": "Clc1ccc(Cl)cc1"
   },
@@ -193,49 +193,49 @@
   },
   {
    "name": "substituents: two alike, one at a time #1",
-   "molfile": "e375e515ceb38086ea32f692556851e7251e6e41d9ed3d856ab3fae33a97f64b",
+   "molfile": "1e14d1793bf30d9f78aed77c8f399a653ac2b172a1e0c95cb61c4d8ebbcd30dd",
    "smiles": "Cc1ccc(C)c(Cl)c1",
    "expected": "Cc1ccc(C)c(Cl)c1"
   },
   {
    "name": "substituents: two alike, one at a time #2",
-   "molfile": "61ef52e8a133dfed633071d803ef6efe46d22bb7dd90efa4b3781bee8e122e0f",
+   "molfile": "4f11ff09a09fcc5957f7eedf4580ccc32a2d5fcbb83f3359e0aae8af100afe68",
    "smiles": "Cc1ccc(C)c(F)c1",
    "expected": "Cc1ccc(C)c(F)c1"
   },
   {
    "name": "substituents: two alike, one at a time #3",
-   "molfile": "59d4ed55b3b2bd85996cbd60eacc63434833f0dc98b1493a9d46207129767651",
+   "molfile": "11fdf3f07aa1fa6e55cf2d590f547013ec5cb34272d74b4a5609044d1d7204ef",
    "smiles": "Cc1ccc(C)c(Cl)c1",
    "expected": "Cc1ccc(C)c(Cl)c1"
   },
   {
    "name": "substituents: two alike, one at a time #4",
-   "molfile": "cb4b4c9688acdc58cc5ae9e1f1ba496e3c139534ccaed6634f42665b373edb90",
+   "molfile": "bbba3efd5afaed0adf7d010b9b9de1f46bd690d4af822705325c0372e65253b6",
    "smiles": "Cc1ccc(C)c(F)c1",
    "expected": "Cc1ccc(C)c(F)c1"
   },
   {
    "name": "substituents: two alike, together #1",
-   "molfile": "a9e30ef97ee466c77d5b099bc0aef63e91e31c924636d5d0ae26b55669d795c0",
+   "molfile": "f79f0b78f49e10595774c601e87effe92c29466f2a90ebfdde05e591d5a0b1f6",
    "smiles": "Cc1ccc(C)cc1",
    "expected": "Cc1ccc(C)cc1"
   },
   {
    "name": "substituents: two alike, together #2",
-   "molfile": "4d2fdd21a7a8395dee222e203220713ad5ac4ba674acc57dfb1078f023b494ac",
+   "molfile": "6f4cae8ee16d9c4bfc18497036a1c6dc218e60819bf7aac17756ea1028d7688a",
    "smiles": "Cc1ccc(C)c(C)c1",
    "expected": "Cc1ccc(C)c(C)c1"
   },
   {
    "name": "substituents: two alike, together #3",
-   "molfile": "e048b9ace9f1574fe1afcfab852318f2bb0c8c18307d99fd2833c9ccaa6b4b3e",
+   "molfile": "3129366e8b414907e68a927f8df32de10cfb50161a80a4e5794ada7efae6178c",
    "smiles": "Cc1ccc(C)c(C)c1",
    "expected": "Cc1ccc(C)c(C)c1"
   },
   {
    "name": "substituents: two alike, together #4",
-   "molfile": "8f942f59934e0dbd3e76442edee0933f1e6ef67c5ff13302ea80390990897784",
+   "molfile": "6472717a0069ac36c3b426fde169e4a288633e4b3ee22d58802ee83fa9a2ddf3",
    "smiles": "Cc1cc(C)c(C)c(C)c1",
    "expected": "Cc1cc(C)c(C)c(C)c1"
   },
