@@ -151,6 +151,22 @@ describe("clean_up with options: the screen's run with the same picks, atom for 
     expect(out.doc.getState().model.atoms.map((x) => x.id)).toEqual(m.atoms.map((x) => x.id));
     expect(out.read(`structure:${first}`).smiles).toBe(before.smiles);
   }, 120000);
+
+  it("Labels: Written by name, alkyls drawn writes anisole's OMe, its ring drawn, where Written by name writes its phenyl - each the screen's drawing with the same pick", async () => {
+    const m = await awry("COc1ccccc1");
+    const first = Math.min(...m.atoms.map((a) => a.id));
+    for (const [labels, want] of [
+      ["byName", ["Ph"]],
+      ["byNameAlkylsDrawn", ["OMe"]],
+    ] as const) {
+      const p = page(m);
+      await p.cleanUpCalled({ ids: [`structure:${first}`], options: { labels } });
+      const a = p.answers()[0] as { ok: true; answer: { labels?: Record<string, string> } };
+      expect([a.ok, Object.values(a.answer.labels ?? {})], labels).toEqual([true, want]);
+      const theirs = await screen(m, (store) => cleanUp(store, first, askedOf({ labels })));
+      expect(atomForAtom(p.doc.getState().model), labels).toEqual(atomForAtom(theirs));
+    }
+  }, 120000);
 });
 
 /**
@@ -231,7 +247,7 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
   it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
     const refusals: [Record<string, unknown>, string][] = [
       [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "chairs"'],
-      [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "drawnOut", "kept", not "none"'],
+      [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept", not "none"'],
       [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
       [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],
       [{ ids: ["atom:3", "atom:4"], options: { labels: "drawnOut" } }, "Options are for whole structures: a part is cleaned up alone, as Clean up this part does"],

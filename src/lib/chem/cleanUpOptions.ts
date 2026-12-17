@@ -33,6 +33,7 @@ export const CLEAN_UP_ROWS = [
     choices: [
       { value: "auto", name: "Auto", says: "each group a chemist would write by name written so, where that hides less, and a lone ion such as PF6- as its formula; a label already there that would not be written so drawn out" },
       { value: "byName", name: "Written by name", says: "every group that has a name written by it, methyl and ethyl too, the largest first, as long as two atoms stay drawn beside it" },
+      { value: "byNameAlkylsDrawn", name: "Written by name, alkyls drawn", says: "as Written by name, except that an alkyl on a carbon - methyl, ethyl, isopropyl, tert-butyl - stays drawn, and a group holding a ring, such as Ph, is written only where the structure has another ring (a protecting group such as OTs always): OMe, OAc, NHBoc, OTBS, CF3 written; toluene drawn; anisole's ring drawn, its OMe written" },
       { value: "drawnOut", name: "Drawn out", says: "no group written by name: each drawn out where its label would stand, as a structure placed from a SMILES is, a label already there too" },
       { value: "kept", name: "Kept as written", says: "every label already there kept with its words, no other written, the rest laid out round them" },
     ],

@@ -31,7 +31,9 @@
  * Asked to write every group by its name (*Labels* *Written by name*,
  * ./cleanUpOptions), every group Meno has a name for - methyl and ethyl
  * too - and every formula is written, the largest first, as long as two
- * atoms of the structure stay drawn (`namedContractions`).
+ * atoms of the structure stay drawn (`namedContractions`); asked so with
+ * alkyls drawn (*Written by name, alkyls drawn*), the same but an alkyl
+ * on a carbon, drawn, and the ring a structure is built on, drawn.
  *
  * A heteroatom that hangs by one bond, all else on it now named, is written
  * with them in one label, as chemists write it: OTBS, NHBoc, PPh3, PPh2 -
@@ -187,6 +189,17 @@ function beyond(P: Prepared, p: number, c: number, limit = Infinity): number[] |
   return [...seen];
 }
 
+/** The atoms of `g` in a ring: the two ends of each bond whose sides meet again beyond it (`beyond`). */
+function ringAtoms(g: ContractGraph, P: Prepared): Set<number> {
+  const out = new Set<number>();
+  for (const b of g.bonds) {
+    if (beyond(P, b.a, b.b) != null) continue;
+    out.add(b.a);
+    out.add(b.b);
+  }
+  return out;
+}
+
 /** Whether the heavy atoms `side`, attached by `c`, are exactly the group `pat`. */
 function matches(g: ContractGraph, P: Prepared, side: number[], c: number, pat: Pattern): boolean {
   const heavySide = side.filter((a) => !P.isH(a));
@@ -320,6 +333,11 @@ function weightOf(el: string): number {
   return abbreviationStructure(el)?.atoms.filter((a) => a.el !== "H" && a.el !== "*").length ?? 1;
 }
 
+/** Whether `f` is a protecting, activating or leaving group doing its work: on a heteroatom or a metal, or by an atom not carbon. */
+function doingItsWork(g: ContractGraph, f: Found): boolean {
+  return f.group.role === "protecting" && (g.atoms[f.p].el !== "C" || g.atoms[f.c].el !== "C");
+}
+
 /**
  * What of `g` Clean-up writes as labels, by the rules above: the groups
  * `keep` holds none of (the user's last drawing out), and, after them,
@@ -339,8 +357,7 @@ export function contractions(g: ContractGraph, keep: ReadonlySet<number> = new S
   // protecting groups, where something besides them is drawn
   const roles: Found[] = [];
   const inRoles = new Set<number>();
-  // (doing its work: on a heteroatom or a metal, or by an atom not carbon)
-  const working = (f: Found) => f.group.role === "protecting" && (g.atoms[f.p].el !== "C" || g.atoms[f.c].el !== "C");
+  const working = (f: Found) => doingItsWork(g, f);
   for (const f of all) {
     if (!working(f) || !free(f) || f.atoms.some((a) => inRoles.has(a))) continue;
     roles.push(f);
@@ -400,8 +417,8 @@ export function* contractionTrials(
 /**
  * What of `g` to try writing as labels, in turn, as *Labels* asks (./cleanUpOptions): "kept", nothing - the labels already there stay
  * as they are, and no other is written; a whole ion, as its formula (`wholeIon`), under every other; "byName", every group by its name
- * (`namedContractions`, of two alike in size the one written already, `written`), one try; "auto" and "drawnOut", what the rules
- * write and then more while something is hidden
+ * (`namedContractions`, of two alike in size the one written already, `written`), one try - "byNameAlkylsDrawn" the same, an alkyl on a
+ * carbon drawn; "auto" and "drawnOut", what the rules write and then more while something is hidden
  * (`contractionTrials`) - "drawnOut" draws them out again where they stand, after.
  */
 export function* labelTrials(
@@ -419,8 +436,8 @@ export function* labelTrials(
     yield [ion];
     return;
   }
-  if (labels === "byName") {
-    yield namedContractions(g, keep, written);
+  if (labels === "byName" || labels === "byNameAlkylsDrawn") {
+    yield namedContractions(g, keep, written, labels === "byNameAlkylsDrawn");
     return;
   }
   yield* contractionTrials(g, keep);
@@ -473,11 +490,27 @@ export function wholeIon(g: ContractGraph, keep: ReadonlySet<number> = new Set()
  * label would leave one atom drawn, the heteroatom drawn and the group beside it (tert-butyl methyl ether: t-Bu, O, CH3). Of two
  * groups alike in size, the one whose atoms are all `written` - a label already on the drawing - first: phenylcyclohexane with its
  * phenyl written keeps it so, and draws the cyclohexyl.
+ *
+ * `alkylsDrawn` (*Written by name, alkyls drawn*): an alkyl on a carbon - carbons alone, joined by single bonds, in no ring: methyl,
+ * ethyl, isopropyl, tert-butyl - is drawn, a terminal bond read as a methyl (IUPAC, Brecher 2008, GR-1.4): toluene is drawn, and
+ * anisole's methyl is written, OMe. And a group holding a ring is written only where the structure has a ring besides - the ring it
+ * is built on stays drawn: anisole's and trifluorotoluene's phenyl are drawn, their OMe and CF3 written - but for a protecting group
+ * doing its work, written whatever it holds (OTs on ethanol).
  */
-export function namedContractions(g: ContractGraph, keep: ReadonlySet<number> = new Set(), written: ReadonlySet<number> = new Set()): Contraction[] {
+export function namedContractions(
+  g: ContractGraph,
+  keep: ReadonlySet<number> = new Set(),
+  written: ReadonlySet<number> = new Set(),
+  alkylsDrawn = false,
+): Contraction[] {
   const P = prepared(g);
   const was = (f: Found) => (f.atoms.every((a) => P.isH(a) || written.has(a)) ? 1 : 0);
-  const all = [...found(g, P), ...formulas(g, P)].sort((x, y) => y.heavy - x.heavy || was(y) - was(x));
+  const rings = alkylsDrawn ? ringAtoms(g, P) : new Set<number>();
+  const holdsRing = (f: Found) => f.atoms.some((a) => rings.has(a));
+  const alkyl = (f: Found) => f.atoms.every((a) => P.isH(a) || (g.atoms[a].el === "C" && !rings.has(a) && P.heavy(a).every((v) => P.order.get(key(a, v)) === 1)));
+  const writes = (f: Found) =>
+    !alkylsDrawn || (!(g.atoms[f.p].el === "C" && alkyl(f)) && (!holdsRing(f) || doingItsWork(g, f) || [...rings].some((r) => !f.atoms.includes(r))));
+  const all = [...found(g, P), ...formulas(g, P)].filter(writes).sort((x, y) => y.heavy - x.heavy || was(y) - was(x));
   const heavy = g.atoms.flatMap((_, i) => (P.isH(i) ? [] : [i]));
   // (the atoms left drawn, not in any label: two or more)
   const left = (cs: readonly Contraction[]) => {

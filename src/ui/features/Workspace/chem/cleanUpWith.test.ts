@@ -66,7 +66,7 @@ async function typed(smiles: string, at: number, label: string): Promise<Model> 
 /** A label typed alone on the page. */
 const alone = (label: string): Model => ({ atoms: [{ id: 1, x: 3, y: 4, r: 0.9, el: label }], bonds: [] });
 const asked = (labels: CleanUpOptions["labels"]): CleanUpOptions => ({ ...CLEAN_UP_DEFAULTS, labels });
-const CHOICES = ["auto", "byName", "drawnOut", "kept"] as const;
+const CHOICES = ["auto", "byName", "byNameAlkylsDrawn", "drawnOut", "kept"] as const;
 
 /** `m` after one Clean-up asked `options`, how many steps it made to undo, and whether it stays where it is pressed again. */
 async function run(m: Model, options: CleanUpOptions): Promise<{ after: Model; steps: number; again: boolean }> {
@@ -143,9 +143,9 @@ describe("Labels: every choice", () => {
     for (const l of CHOICES) expect(labels(await cleaned(r, asked(l))), l).toEqual(["R"]);
   }, 120000);
 
-  it("a whole ion alone: Auto and Written by name keep PF6- and BF4- as they are, no step to undo; Drawn out draws them out; NH4+, no group of Meno's, stays; acetate alone is drawn out", async () => {
+  it("a whole ion alone: Auto and both Written by name choices keep PF6- and BF4- as they are, no step to undo; Drawn out draws them out; NH4+, no group of Meno's, stays; acetate alone is drawn out", async () => {
     for (const ion of ["PF6-", "BF4-"]) {
-      for (const l of ["auto", "byName", "kept"] as const) {
+      for (const l of ["auto", "byName", "byNameAlkylsDrawn", "kept"] as const) {
         const r = await run(alone(ion), asked(l));
         expect([labels(r.after), r.steps], `${ion} ${l}`).toEqual([[ion], 0]);
       }
@@ -189,6 +189,42 @@ describe("Labels: every choice", () => {
   }, 240000);
 });
 
+describe("Labels: Written by name, alkyls drawn", () => {
+  it("paclitaxel: writes five - NHBz, OBz, two OAc, the side chain's phenyl - its four methyls drawn, where Written by name writes nine", async () => {
+    const P = await placed(smilesOf("Paclitaxel"));
+    const named = await cleaned(P, asked("byName"));
+    const drawn = await run(P, asked("byNameAlkylsDrawn"));
+    expect(labels(named)).toEqual(["Me", "Me", "Me", "Me", "NHBz", "OAc", "OAc", "OBz", "Ph"]);
+    // (a methyl written is one atom as one drawn is: as many atoms, four of them carbons)
+    expect([named.atoms.length, drawn.after.atoms.length, labels(drawn.after)]).toEqual([37, 37, ["NHBz", "OAc", "OAc", "OBz", "Ph"]]);
+    expect([drawn.steps, drawn.again]).toEqual([1, true]);
+    expect(identity(drawn.after)).toBe(identity(P));
+  }, 120000);
+
+  it("simple compounds, each counted by hand from its rule: a methyl on a carbon drawn; anisole's OMe and trifluorotoluene's CF3 written, their ring drawn", async () => {
+    // (name, SMILES, Written by name's labels and atoms, the alkyls-drawn choice's)
+    const known: [string, string, string[], number, string[], number][] = [
+      ["toluene", "Cc1ccccc1", ["Me"], 7, [], 7],
+      ["anisole", "COc1ccccc1", ["Ph"], 3, ["OMe"], 7],
+      ["trifluorotoluene", "FC(F)(F)c1ccccc1", ["Ph"], 5, ["CF3"], 7],
+      ["tert-butylbenzene", "CC(C)(C)c1ccccc1", ["Me", "Me", "Ph"], 5, [], 10],
+      // (neither CO2Me nor Ph: the carbonyl stays drawn, as Meno writes no CO2Me from a structure)
+      ["methyl benzoate", "COC(=O)c1ccccc1", ["Bz"], 3, ["OMe"], 9],
+    ];
+    for (const [name, smiles, byName, byNameAtoms, alkylsDrawn, alkylsDrawnAtoms] of known) {
+      const P = await placed(smiles);
+      for (const [l, want, atoms] of [
+        ["byName", byName, byNameAtoms],
+        ["byNameAlkylsDrawn", alkylsDrawn, alkylsDrawnAtoms],
+      ] as const) {
+        const r = await run(P, asked(l));
+        expect([labels(r.after), r.after.atoms.length, r.steps, r.again], `${name} ${l}`).toEqual([want, atoms, 1, true]);
+        expect(identity(r.after), `${name} ${l}`).toBe(identity(P));
+      }
+    }
+  }, 240000);
+});
+
 describe("Chairs", () => {
   it("lactose and digoxin: Auto draws a chair of every unit, as placed; Flat draws every ring flat, nothing in depth, the compound the same", async () => {
     for (const name of ["Lactose", "Digoxin"]) {
@@ -217,7 +253,7 @@ describe("what one Clean-up is asked", () => {
 
   it("by the screen's picks and by the record a conversation gives, each choice, one drawing", async () => {
     const P = await placed(smilesOf("Lactose"));
-    for (const given of ['{"labels": "drawnOut"}', '{"labels": "byName"}', '{"labels": "kept"}', '{"chairs": "flat"}', '{"labels": "drawnOut", "chairs": "flat"}']) {
+    for (const given of ['{"labels": "drawnOut"}', '{"labels": "byName"}', '{"labels": "byNameAlkylsDrawn"}', '{"labels": "kept"}', '{"chairs": "flat"}', '{"labels": "drawnOut", "chairs": "flat"}']) {
       const read = optionsRead(JSON.parse(given));
       expect(read.ok, given).toBe(true);
       const byForm = await cleaned(P, read.ok ? read.options : undefined);
