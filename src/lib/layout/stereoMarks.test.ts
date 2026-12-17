@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layout2D, type Layout2D } from "./engine";
 import { key, perceive, type LayoutInput } from "./perceive";
 import { misreadCentres, notAsGiven } from "./readBack";
-import { placesByPiece, type Stereo } from "./stereo";
+import { placesByPiece, placeStereo, type Stereo } from "./stereo";
 import { placesOpen } from "../chem/identity";
 import type { Places } from "../chem/perception/stereo/open";
 import { fromSmiles } from "./testdata/fromSmiles";
@@ -59,12 +59,19 @@ describe("a bond to an acyl carbon", () => {
   }, measured(4000));
 
   it("amphotericin B's C16, where an H would be hemmed in by the labels beside it: the bond to its acid's carbon keeps the mark", () => {
-    // (19 its C16, a ring atom with an H; its one bond out of the ring to 51, the acid's carbon, between its C15 OH and the acid)
+    // (19 its C16, a ring atom with an H; its one bond out of the ring to 51, the acid's carbon, between its C15 OH and the acid. As
+    //  laid out - its lactone at the lower left - the H has room, and is drawn and marked; in the drawing turned over top to bottom
+    //  the H would stand between the OH's and the acid's labels, and the bond to the acid's carbon is marked instead)
     const input = fromSmiles(smilesOf("Amphotericin B"));
     const d = layout2D(input);
-    expect(marksAt(d, 19).map((w) => w.to)).toEqual([51]);
-    expect(d.hydrogens.map((h) => h.on)).not.toContain(19);
+    expect(marksAt(d, 19).map((w) => w.to)).toEqual([-1]);
+    expect(d.hydrogens.map((h) => h.on)).toContain(19);
     readsAsGiven(input, d);
+    const mol = perceive(input);
+    const over = placeStereo(mol, new Map(d.x.map((x, i) => [i, { x, y: -d.y[i] }])), mol.tetra);
+    expect(marksAt(over, 19).map((w) => w.to)).toEqual([51]);
+    expect(over.hydrogens.map((h) => h.on)).not.toContain(19);
+    readsAsGiven(input, { ...d, y: d.y.map((y) => -y), ...over });
   }, measured(8000));
 
   it("in no ring, the bond to the acyl carbon before the H: a centre between two centres marked on its acid's bond, no H drawn", () => {

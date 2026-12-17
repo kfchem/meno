@@ -592,8 +592,8 @@ export function placeStereo(
       hPos = { x: at.x + ownMath.cos(bestT), y: at.y + ownMath.sin(bestT) };
       hRoom = bestRoom;
       // (an H drawn so that a bond to an acyl carbon stays plain, only where it has room: with less than half a bond's, hemmed in by
-      //  the labels beside it - amphotericin B's C16 between its OH and its acid - that bond carries the mark, as before, and nothing
-      //  is crowded for it)
+      //  the labels beside it - amphotericin B's C16 between its OH and its acid, its drawing turned over - that bond carries the mark,
+      //  and nothing is crowded for it)
       if (afterTheH.size && hRoom < ROOM_FOR_AN_H_BESIDE_AN_ACYL) {
         for (const x of choices) if (afterTheH.has(x.to)) x.rank -= ACYL_AFTER_AN_H - ACYL_AFTER_A_CHAIN;
         choices.sort(byWant);

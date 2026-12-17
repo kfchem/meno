@@ -1954,7 +1954,8 @@ quarter of a bond: with less, taxol's AcO sat on its OBz.
   proline's alpha carbon beside its acid - has its H drawn to carry the
   mark, and that bond stays plain (the maintainer's ruling). Only where the
   H has room: with less than half a bond's, hemmed in by the labels beside
-  it - amphotericin B's C16 between its OH and its acid - that bond carries
+  it - amphotericin B's C16 between its OH and its acid, in its drawing
+  turned over top to bottom - that bond carries
   the mark, and nothing is crowded for it. With no H to draw - a decalin's
   fusion carbon with an ester - that bond carries it, before any ring
   bond; at a centre in no ring it comes before the H, as above.
