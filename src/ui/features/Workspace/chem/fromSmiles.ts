@@ -50,6 +50,19 @@ export async function structureFromSmiles(smiles: string, style?: DrawingStyle):
 }
 
 /**
+ * The structure a MOL block gives - a compound found by its name whose
+ * service gave its drawing (chem/nameLookup) - drawn as a plugin's drawing
+ * is (`drawingOf`), with the stereo it leaves open as Meno reads it
+ * (chem/openStereo: no plugin asked), within the time a SMILES's is
+ * waited for. Nothing is set up or asked for it.
+ */
+export async function structureFromMolblock(molblock: string, style?: DrawingStyle): Promise<Model & { stereoOpen?: StereoOpen; asCame?: string; notShown?: NotShown }> {
+  const [open, drawn] = await Promise.all([withinTime(openStereo(null, [molblock]).then((o) => o.left), STEREO_ASK_MS).catch(() => null), drawingOf(molblock, style)]);
+  const stereoOpen = stereoOpenOf(open);
+  return stereoOpen ? { ...drawn, stereoOpen } : drawn;
+}
+
+/**
  * A SMILES read by the plugin that fills the SMILES role, as its MOL block. Where it cannot be read, why is said in
  * Meno's words (lib/chem/smilesWhy), from the SMILES itself and what the plugin says its toolkit made of it
  * (`smiles_read`); any other refusal is passed on as it came.

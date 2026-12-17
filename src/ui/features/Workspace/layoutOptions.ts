@@ -47,6 +47,8 @@ export function layoutAtomOf(a: Atom, at?: { x: number; y: number }): LAtom {
     ...(a.reads ? { reads: a.reads } : {}),
     // (the side its label runs to, where the chemist set it)
     ...(a.labelSide ? { labelSide: a.labelSide } : {}),
+    // (its atom number shown beside it, of the kind its group shows: utils/drawnNumbers)
+    ...(a.numberText ? { numberText: a.numberText } : {}),
     // (its colour, and its highlight)
     ...(a.color ? { color: a.color } : {}),
     ...(a.highlight ? { highlight: a.highlight } : {}),

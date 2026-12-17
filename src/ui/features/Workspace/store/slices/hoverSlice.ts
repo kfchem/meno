@@ -68,5 +68,7 @@ export function createHoverSlice(set: SetState) {
               : Date.now()) + 140,
         },
       })),
+    pulseAtom: (id: number) =>
+      set((prev: EditorState) => ({ ...prev, atomPulse: { id, nonce: prev.atomPulse.nonce + 1 } })),
   };
 }

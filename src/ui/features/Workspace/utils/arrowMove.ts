@@ -1,7 +1,7 @@
 import type { EditorStore } from "../store";
 import type { EditorState } from "../store/types";
 import type { WorkspaceDocument } from "../document";
-import { selectedOf } from "../store/slices/selectionSlice";
+import { selectionMoves } from "../store/slices/selectionSlice";
 import { isTextTarget } from "../../../../lib/doc/shortcuts";
 import { setMovedByKeys } from "../components/buttonHeld";
 import { selectionMover } from "./dragSelection";
@@ -44,10 +44,13 @@ export type ArrowOwners = {
 
 /**
  * Whether anything is selected for the arrows to move: anything on the page
- * (`selectedOf`), or atoms chosen inside a 3D view - which move that view whole
- * on the page, as if it were selected, its 3D coordinates never changed.
+ * with a place of its own (`selectionMoves`: not the arrows on the atoms nor
+ * the wires, which follow what they join - selected alone, the arrow keys do
+ * what they do with nothing selected), or atoms chosen inside a 3D view -
+ * which move that view whole on the page, as if it were selected, its 3D
+ * coordinates never changed.
  */
-export const arrowsSelected = (st: EditorState): boolean => selectedOf(st).any || st.chosen3d != null;
+export const arrowsSelected = (st: EditorState): boolean => selectionMoves(st) || st.chosen3d != null;
 
 type KeyLike = {
   key: string;

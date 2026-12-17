@@ -757,19 +757,19 @@
   },
   {
    "name": "differential: OC[C@H]1OC(O)C[C@@H]1O #1",
-   "molfile": "bd5cfef3bc7a9437d019b357f306fded8292e0b205e4808442178148572a59a1",
+   "molfile": "6d6df00d34a221fb87e77b4f7ae599de74a4dfdaa58b544b85fe1e6cc0ee4fb7",
    "smiles": "COC[C@H]1OC(O)C[C@@H]1O",
    "expected": "COC[C@H]1OC(O)C[C@@H]1O"
   },
   {
    "name": "differential: OC[C@H]1OC(O)C[C@@H]1O #2",
-   "molfile": "7a9e07cbdde606761322b750d98684950597c348b857617d4868ee4fe7bc3c98",
+   "molfile": "a03196d96ece8919acdb3107237b58d1e82c3e413d73645cf44277cfd8de85e6",
    "smiles": "COOC[C@H]1OC(O)C[C@@H]1O",
    "expected": "COOC[C@H]1OC(O)C[C@@H]1O"
   },
   {
    "name": "differential: OC[C@H]1OC(O)C[C@@H]1O #3",
-   "molfile": "34b98de60638f399b156b2a71869800ae7c377d188e2d94c7cac637971fed123",
+   "molfile": "666e047afbfb9bd3f51ce27af9aff7f97c9eae5d4e36ea4851c6186476d67612",
    "smiles": "OC1C[C@H](O)[C@@H](COCl)O1",
    "expected": "OC1C[C@H](O)[C@@H](COCl)O1"
   },

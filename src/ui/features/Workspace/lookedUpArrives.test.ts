@@ -6,10 +6,12 @@ import { createWorkspaceDocument } from "./document";
 import { quickAddLeaves } from "./quickAddLeave";
 import { quickAddAsk, quickAddClosed, sendLookUp } from "./quickAddSmiles";
 import { putDownFound } from "./utils/quickAddSmiles";
-import type { NameFound, NamedStructure } from "./chem/nameLookup";
+import type { Answer, NameFound, NamedStructure } from "./chem/nameLookup";
 import type { EditorState, Model } from "./store/types";
 
 const SERVICE = "Names plugin";
+/** A second plugin that looks names up, asked beside it. */
+const OTHER = "Other names";
 
 /** Aspirin as a look-up stub gives it back. */
 const aspirin: NamedStructure = {
@@ -46,7 +48,7 @@ function editor() {
   connectStoreToDocument(store, doc);
   const st = () => store.getState();
   const said: string[] = [];
-  const field: NameFound[] = [];
+  const field: Answer[][] = [];
   /**
    * Quick Add opened at `at` on the page, and `name` looked up from its field: its answer to be given (`answer`), and Quick Add's
    * closing heard as QuickAdd hears it - a press elsewhere (`press`), a turn of the wheel (`wheel`), Escape (`escape`).
@@ -63,10 +65,10 @@ function editor() {
       },
       () => false,
     );
-    let answer!: (found: NameFound) => void;
-    const sent = sendLookUp(name, SERVICE, () => new Promise<NameFound>((r) => (answer = r)), ask, () => true, {
-      inField: (found) => field.push(found),
-      draw: (f) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
+    let answer!: (answers: Answer[]) => void;
+    const sent = sendLookUp(name, () => new Promise<Answer[]>((r) => (answer = r)), ask, () => true, {
+      inField: (answers) => field.push(answers),
+      draw: ({ f }) => void putDownFound(store, asked, drawn(), `Add ${f.title} (${f.id})`, () => ask.cancelled),
       say: (words) => said.push(words),
     });
     return {
@@ -75,7 +77,15 @@ function editor() {
       wheel: () => leaves.outside(event("wheel")),
       escape: () => leaves.key(event("keydown", "Escape")),
       answer: async (found: NameFound) => {
-        answer(found);
+        answer([{ by: { id: "names", name: SERVICE }, found }]);
+        await sent;
+      },
+      /** The answers of the plugin and of a second one beside it, in that order. */
+      answers: async (found: NameFound, other: NameFound) => {
+        answer([
+          { by: { id: "names", name: SERVICE }, found },
+          { by: { id: "other", name: OTHER }, found: other },
+        ]);
         await sent;
       },
     };
@@ -147,6 +157,32 @@ describe("a name looked up from Quick Add", () => {
       `“aspirin” was not added: ${SERVICE} could not look this name up.`,
       `“aspirin” was not added: ${SERVICE} has no compound by this name.`,
       `“aspirin” was not added: ${SERVICE} has 3 compounds by this name; look it up again to choose one.`,
+    ]);
+  });
+
+  it("asked of two plugins, draws the one compound found among them all, and says what came instead in each one's name", async () => {
+    const { st, said, lookUp } = editor();
+    // (one found by one, none by the other: drawn)
+    const one = lookUp({ x: 10, y: 5 });
+    one.press();
+    await one.answers({ none: true }, { found: [aspirin], more: 0 });
+    expect(st().model.atoms).toHaveLength(3);
+    // (one each: two, to be chosen among only in the field)
+    const two = lookUp({ x: 30, y: 5 });
+    two.press();
+    await two.answers({ found: [aspirin], more: 0 }, { found: [{ ...aspirin, id: "ID 9" }], more: 2 });
+    // (none by either; none by one and an error of the other)
+    const none = lookUp({ x: 50, y: 5 });
+    none.press();
+    await none.answers({ none: true }, { none: true });
+    const failed = lookUp({ x: 70, y: 5 });
+    failed.press();
+    await failed.answers({ none: true }, { error: "The service is busy." });
+    expect(st().model.atoms).toHaveLength(3);
+    expect(said).toEqual([
+      `“aspirin” was not added: ${SERVICE} and ${OTHER} have 4 compounds by this name; look it up again to choose one.`,
+      `“aspirin” was not added: ${SERVICE} and ${OTHER} have no compound by this name.`,
+      `“aspirin” was not added: ${SERVICE} has no compound by this name. ${OTHER}: The service is busy.`,
     ]);
   });
 

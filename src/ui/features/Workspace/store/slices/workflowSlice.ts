@@ -17,7 +17,7 @@ import type { StepKind } from "../../workflow/kinds";
 import type { Bound } from "../../../../../lib/boundOptions";
 import * as wf from "../../workflow/model";
 import { heldSets } from "../../workflow/onPage";
-import { appendParts, partsBounds } from "../../workflow/parts";
+import { appendParts, partsBounds, type FlowParts } from "../../workflow/parts";
 import { placeCard } from "../../workflow/place";
 import { proceduresSaved } from "../../workflow/procedures";
 import { fitResultSets, placeAsSet, type RunWith } from "../../workflow/run";
@@ -242,22 +242,27 @@ export function createWorkflowSlice(doc: DocumentStore<WorkspaceDocument>, set: 
       const procedure = proceduresSaved().find((p) => p.id === id);
       if (!procedure) return;
       // (its middle where Quick Add was opened, as a paste's is; put down, it is the selection - to be moved as one)
-      const b = partsBounds(procedure.parts);
-      const dx = b ? x - (b.x0 + b.x1) / 2 : x;
-      const dy = b ? y - (b.y0 + b.y1) / 2 : y;
-      let added: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
-      const done = doc.edit("put down procedure", (d) => {
-        const r = appendParts(d, procedure.parts, dx, dy);
-        added = r;
-        return r.doc;
-      });
-      if (!done) return;
+      const added = get().placeProcedure(procedure.parts, x, y);
+      if (!added) return;
       set((prev: EditorState) => ({
         ...prev,
         sel: { atoms: new Set(), bonds: new Set() },
         sel3d: new Set(),
         selFlow: { sets: new Set(added.sets), steps: new Set(added.steps) },
       }));
+    },
+    placeProcedure: (parts: FlowParts, x: number, y: number) => {
+      // (its middle at (x, y), as a paste's is)
+      const b = partsBounds(parts);
+      const dx = b ? x - (b.x0 + b.x1) / 2 : x;
+      const dy = b ? y - (b.y0 + b.y1) / 2 : y;
+      let added: { sets: number[]; steps: number[] } = { sets: [], steps: [] };
+      const done = doc.edit("put down procedure", (d) => {
+        const r = appendParts(d, parts, dx, dy);
+        added = r;
+        return r.doc;
+      });
+      return done ? added : null;
     },
     connect: (from: Parameters<typeof wf.connect>[1], to: number, port?: string) => {
       const was = doc.getState();

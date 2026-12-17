@@ -23,6 +23,7 @@ import { evenedOutline, latticeOutlines, oddOutlines, rerank, rotationOrder, sym
 import { isMetal, type Molecule } from "./perceive";
 import { sharesThreeAtoms } from "../chem/perception/rings";
 import { atomClasses, ringKey, ringRank } from "./ranks";
+import * as ownMath from "../ownMath";
 
 export type RingClass = "peptide" | "crown" | "macrolide" | "other";
 
@@ -419,7 +420,7 @@ export function acrossOf(mol: Molecule, rings: readonly (readonly number[])[]): 
 }
 
 /** How far a chain of `m` bonds reaches laid as a zigzag, each bond 30 degrees off its line, in bonds. */
-const zigzagSpan = (m: number) => Math.hypot((m * Math.sqrt(3)) / 2, (m % 2) / 2);
+const zigzagSpan = (m: number) => ownMath.hypot((m * Math.sqrt(3)) / 2, (m % 2) / 2);
 
 /**
  * The outlines of a ring with a bridge across its inside (`acrossOf`), each its atoms in ring order, clockwise: found as its class
@@ -446,7 +447,7 @@ export function acrossOutlines(mol: Molecule, across: Across, rings: readonly (r
   const costs: OutlineCosts = {
     atom: (i, convex) => base.atom(i, convex) + (convex && ends.includes(i) ? END_OUT : 0),
     pair: base.pair,
-    place: (i, at) => (i === end ? SPAN * (Math.hypot(at.x, at.y) - span) ** 2 : 0),
+    place: (i, at) => (i === end ? SPAN * ownMath.sq(ownMath.hypot(at.x, at.y) - span) : 0),
   };
   const classesAll = atomClasses(mol);
   const classes = ring.map((a) => classesAll[a]);
@@ -628,19 +629,19 @@ export function ringStood(mol: Molecule, piece: readonly number[], at: (a: numbe
     : count(rare) < heteroatoms.length
       ? [heteroatoms.filter((a) => mol.el[a] === rare).map(at), -Math.PI / 2]
       : [heteroatoms.map(at), Math.PI / 2];
-  const wrap = (t: number) => Math.atan2(Math.sin(t), Math.cos(t));
-  return { centre, turn: least(anchors.map((p) => wrap(toward - Math.atan2(p.y - centre.y, p.x - centre.x)))) };
+  const wrap = (t: number) => ownMath.atan2(ownMath.sin(t), ownMath.cos(t));
+  return { centre, turn: least(anchors.map((p) => wrap(toward - ownMath.atan2(p.y - centre.y, p.x - centre.x)))) };
 }
 
 /** A point turned about `centre` by `turn`. */
 function rotated(p: Point, centre: Point, turn: number): Point {
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const [c, s] = [ownMath.cos(turn), ownMath.sin(turn)];
   const [dx, dy] = [p.x - centre.x, p.y - centre.y];
   return { x: centre.x + dx * c - dy * s, y: centre.y + dx * s + dy * c };
 }
 
 /** A ring's bond length as drawn: its first bond's. */
-const bondOf = (ring: readonly number[], at: (a: number) => Point) => Math.hypot(at(ring[1]).x - at(ring[0]).x, at(ring[1]).y - at(ring[0]).y);
+const bondOf = (ring: readonly number[], at: (a: number) => Point) => ownMath.hypot(at(ring[1]).x - at(ring[0]).x, at(ring[1]).y - at(ring[0]).y);
 
 /** Points' height for width, as they lie. */
 function heightForWidthOf(ps: readonly Point[]): number {

@@ -169,8 +169,6 @@ export type AskOf = {
   running: boolean;
   /** No model plugin: the field says what it needs. */
   noModel?: boolean;
-  /** Why nothing is asked here now, said in the field in place of what it is for: a session outside Meno joined to the conversation. */
-  closed?: string;
   /** How present it is as a whole. */
   opacity?: number;
   z?: number;
@@ -255,9 +253,9 @@ export function askParts(f: AskOf): AskDrawn {
   const first = Math.min(f.first, Math.max(lines.length - ASK.most, 0));
   const lineTop = (line: number) => top + ASK.padY + (line - first) * ASK.line;
   const textAt = (line: number, x: number) => at(left + ASK.padX + x, lineTop(line));
-  if (f.running || (!f.value && (!f.focused || f.noModel || f.closed))) {
-    // (what it says, quiet: that it works, what it is for, what it needs or why it is closed - those stay while it is typed in, there being nothing to send to)
-    const said = f.running ? ASK_SAID.working : (f.closed ?? (f.noModel ? ASK_SAID.noModel : ASK_SAID.empty));
+  if (f.running || (!f.value && (!f.focused || f.noModel))) {
+    // (what it says, quiet: that it works, what it is for, or what it needs - that stays while it is typed in, there being nothing to send to)
+    const said = f.running ? ASK_SAID.working : f.noModel ? ASK_SAID.noModel : ASK_SAID.empty;
     const p = textAt(0, 0);
     texts.push(...lineOf(`${f.key}:ask:said`, p.x, p.y - P(ASK.line / 2), "start", [{ text: said, color: COLORS.quiet }], ASK.size, { baseline: "middle", opacity: o, z: z + 3 }));
   }

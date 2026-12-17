@@ -12,6 +12,7 @@
  * atoms out is taken, views of the first rank before the next. No new view is made: each is one the cage already has.
  */
 import { add, angleOf, cross, mirror, norm, rotate, sub, type Point } from "./geometry";
+import * as ownMath from "../ownMath";
 
 /** A system as one of its views draws it, in its own frame: its atoms, where each bond out points, how near each atom is. */
 export type Seen = {
@@ -46,7 +47,7 @@ function outOf(seen: Seen, at: number, to: number): Point | null {
   const hint = seen.hints.get(at)?.get(to);
   if (!from || !hint) return null;
   const d = sub(hint, from);
-  return Math.hypot(d.x, d.y) > 1e-9 ? norm(d) : null;
+  return ownMath.hypot(d.x, d.y) > 1e-9 ? norm(d) : null;
 }
 
 /** The outline of points: their convex hull, anticlockwise. */

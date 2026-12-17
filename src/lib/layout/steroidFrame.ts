@@ -10,6 +10,7 @@
  */
 import { sideAtoms, stretchSide, turnSide, type Grown } from "./assemble";
 import { dist } from "./geometry";
+import * as ownMath from "../ownMath";
 import type { Molecule } from "./perceive";
 import type { Flaws } from "./engine";
 import { STEROID_RINGS, type Steroid } from "../chem/perception/steroids";
@@ -18,7 +19,7 @@ import { STEROID_RINGS, type Steroid } from "../chem/perception/steroids";
 export const STEROID_WITHIN = 12;
 
 /** The direction from one point to another, in degrees anticlockwise from the right, the page's y up. */
-const towards = (p: { x: number; y: number }, q: { x: number; y: number }) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+const towards = (p: { x: number; y: number }, q: { x: number; y: number }) => (ownMath.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
 
 /** How far apart two directions are, in degrees. */
 const apart = (u: number, v: number) => Math.abs(((u - v + 540) % 360) - 180);
@@ -100,7 +101,7 @@ function crowdingNear(mol: Molecule, atoms: readonly number[]): (pos: Grown) => 
     let sum = 0;
     for (const [u, v, want] of pairs) {
       const d = dist(pos.get(u)!, pos.get(v)!);
-      if (d < want) sum += (want - d) ** 2;
+      if (d < want) sum += ownMath.sq(want - d);
     }
     return sum;
   };
@@ -174,8 +175,8 @@ export function roomAtAngular(
             placings.push((p) => {
               lift(p);
               const [at, from] = [p.get(c)!, p.get(r)!];
-              const on = Math.atan2(at.y - from.y, at.x - from.x);
-              const was = Math.atan2(p.get(root)!.y - at.y, p.get(root)!.x - at.x);
+              const on = ownMath.atan2(at.y - from.y, at.x - from.x);
+              const was = ownMath.atan2(p.get(root)!.y - at.y, p.get(root)!.x - at.x);
               turnSide(p, carried, at, on + (turn * Math.PI) / 180 - was);
               if (by) stretchSide(p, carried, at, p.get(root)!, by);
             });

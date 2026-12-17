@@ -486,7 +486,10 @@ Taken on 2026-10-04:
   the letters selected - or, nothing selected, all of them - and under them
   *Typeface* (the maintainer, 2026-12-11): pointed at, a list beside the
   menu of the typefaces to set those letters in, scrolled in place
-  (docs/EDITOR-2D.md, *Text*). Where nothing is selected, the caret goes
+  (docs/EDITOR-2D.md, *Text*). On a link in a Markdown text read, the
+  link's row first, a rule under it - *Open link*, or *Go to “Results”* -
+  the one way to follow it (docs/PDF.md, *Markdown*). Where nothing is
+  selected, the caret goes
   where the right-click was first. The words keep
   the keys while it is open: Escape closes it alone, and a press elsewhere
   only closes it.
@@ -1322,7 +1325,8 @@ Stages 3a to 3c, built in #143 and checked on a Mac and on Windows on
 - **Seen by pointing.** The chip says what the calculation was, its energy
   and the results ranked for it; its text pointed at, the molecule's and
   the frame's results stand above it. An atom or a bond pointed at a moment
-  says its results on a card beside it. The molecule's menu opens each list
+  says its results on a card beside it, under its element and its numbers
+  of each kind (*Atom numbers*, *On the card*). The molecule's menu opens each list
   under it: a row pointed at outlines its atoms, one chosen moves the
   molecule or shows its frame. A list opened with too little room below it
   glides the view until the molecule and the list are both seen. A chip
@@ -2327,13 +2331,48 @@ as R and S are, cannot be told from its neighbours'.
   selected with it. A molecule keeps which
   atoms show their numbers: saved with the workspace and carried by a copy,
   each change one undo step.
-- **The kinds.** *Atom order*, the default, numbers the atoms from 1 in
-  the molecule's own order - as calculations number them, and as files
-  are written and read. *Atom map* shows each atom's atom-map number,
-  where a reaction's map gives it one (docs/ATOM-MAPPING.md). Where a molecule
-  showing numbers has both, the menu offers both on one row, *Numbers*,
-  which says the one shown.
-  More kinds go in one list (`ATOM_NUMBER_KINDS`, utils/atomNumbers).
+- **The kinds.** Three, each worked out by one function and never standing
+  in for another: where the kind shown gives an atom no number, it shows
+  none (utils/drawnNumbers, utils/atomNumbers `ATOM_NUMBER_KINDS`).
+  *Atom order*, the default, numbers the atoms from 1 in the molecule's
+  own order - as calculations number them, and as files are written and
+  read. *Atom map* shows each atom's atom-map number, a plain number,
+  where a reaction's map gives it one (docs/ATOM-MAPPING.md). *Locants*
+  shows each atom's locant in the parent of its molecule's name - 4a, 1',
+  3a with a superscript 1 - and none on an atom of no parent
+  (docs/ATOM-MAPPING.md, *IUPAC numbering*). The menu offers the kinds a
+  group has on one row, *Numbers*, which says the one shown. No element is
+  joined to a number shown as a number of a kind.
+- **One kind to a group** (the maintainer's ruling, 2026-12-16). A group is
+  a structure, the molecules in 3D still its drawing's, and every
+  structure a standing map joins to it, with theirs; a molecule in 3D tied
+  to nothing is a group of its own. One pick on the *Numbers* row of any
+  member's menu - a structure's or a molecule's - changes every member
+  that shows numbers, drawings and molecules alike, in one undo step.
+  Which atoms show their numbers stays each object's own. A member made
+  later - a molecule in 3D made from a structure of the group - takes the
+  group's kind in the step that makes it, and *Show atom numbers* on a
+  member shows the kind its group shows, else *Atom order*.
+- **On the card.** The card of an atom pointed at - where a calculation
+  gave results on its atoms - has the element alone for its title, "C",
+  and under it the atom's numbers side by side, a row for each kind it has,
+  in the list's order, each under its kind's name: *Atom order* 2, then
+  *Atom map* 9 - the atom-map number of the conformer shown - then
+  *Locant* 4a, whatever kind its ball shows, or none. A kind the atom has
+  no number of is left out, never filled from another: with no map, or an
+  atom a partial map leaves out, no *Atom map* row; a hydrogen, or an atom
+  of no parent, no *Locant* row. Each row says its own kind's number: on
+  a molecule whose ball shows 4a, *Atom map* still says its plain map
+  number. A molecule in 3D has its locants from its drawing while it is
+  its drawing's (`Molecule3D.locants`, written whatever kind it shows:
+  utils/drawnNumbers `numbersSettled`); one tied to no drawing has none.
+  A bond's card has both elements, "C–I",
+  and each kind's two numbers, *Atom order* 2–3, a kind left out where
+  either atom has none. An element is never joined to a number: "C 9"
+  reads as the ninth carbon (the maintainer, 2026-12-16). One function says
+  an atom's number of a kind (`atomNumberSaid`) and one writes the card's
+  head (`atomCardHead`, utils/atomNumbers); a kind added to the list gets
+  its row there.
 - **How they are drawn.** In the balls' own shader (utils/occlusionMaterial,
   `withBallNumbers`), from a picture of the digits 0 to 9: upright and
   facing the viewer whichever way the molecule is turned, so that they
@@ -2363,18 +2402,32 @@ as R and S are, cannot be told from its neighbours'.
   own pixels: a picture is drawn at its size in print, so 6 of the canvas's
   pixels would there be some 1.6 mm, and would leave out nearly every
   number (2026-10-21).
-- **In 2D.** A drawing shows atom-map numbers, small beside each atom,
-  where its reaction arrow's map is shown (*Show atom map* on the arrow's
-  menu; lib/chem/layout2d `atomNotes`). The 3D menu's words follow it:
-  *Show atom numbers*, and *Atom map* for that kind.
-- **A map numbers its molecules in 3D.** A reaction's map - its arrow's, or
-  one between structures - puts its numbers on its structures' molecules
-  in 3D in the step it puts them on the drawing, every atom's, hydrogens
-  too, and the same numbers on both: the drawn atom and the ball made from
-  it show one number. A molecule the map is the first to number shows them
-  at once, as *Atom map*; one whose numbers were hidden by hand stays so.
-  They leave both together, where the map is hidden or an edit makes it no
-  longer fit (docs/ATOM-MAPPING.md, *On a drawn scheme*).
+- **In 2D.** A drawing shows its atoms' numbers small beside each atom,
+  where the map numbers were drawn (lib/chem/layout2d `atomNotes`), with
+  the same words and reach as in 3D: on a structure's menu - the
+  structures selected - *Show atom numbers* for all their atoms; on an
+  atom's, or the atoms selected less than whole structures, *Show this
+  atom's number* or *Show these atoms' numbers*. A drawing's own order is
+  the place each atom takes as *3D structure* makes it (its structure's
+  atoms in order, a haptic bond's star not counted), so the drawing and
+  the balls made from it show one number; while it is still a molecule's
+  drawing - made with *3D structure*, or with *Draw as formula* from a
+  file - it shows that molecule's own numbers, gaps and all where the
+  file's hydrogens stand between its heavy atoms. A drawn atom saves the
+  kind it shows (`numberShown`); the number itself is written again from
+  it after every edit and as the workspace opens.
+- **A map shows its numbers at once.** A reaction's map - its arrow's, or
+  one between structures - puts its numbers on its structures and on
+  their molecules in 3D in the step that makes it, every atom's,
+  hydrogens too in 3D, and the same numbers on both: the drawn atom and
+  the ball made from it show one number. Its structures show them as
+  *Atom map* at once, and so does a molecule the map is the first to
+  number; one whose numbers were hidden by hand stays so. *Atom map* is
+  the one action that sets a kind without the *Numbers* row. The numbers
+  leave both together, where the map is hidden or an edit makes it no
+  longer fit, in that step; no member then shows another kind in their
+  place until the chemist picks it (docs/ATOM-MAPPING.md, *On a drawn
+  scheme*). Nothing says any of this: each is the chemist's own action.
 
 ## Ribbons
 

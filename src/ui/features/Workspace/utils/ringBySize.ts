@@ -14,6 +14,7 @@ import { ringGraph, roomOutsideRings } from "./ringsByHand";
 import { canTakeBond, valenceOrder, type Radical } from "../../../../lib/chem/perception/hydrogens";
 import { isElementSymbol } from "../../../../lib/roles/molblock";
 import { readAs } from "../chem/drawing";
+import * as ownMath from "../../../../lib/ownMath";
 
 type Pt = { x: number; y: number };
 type Drawing = {
@@ -23,7 +24,7 @@ type Drawing = {
 
 /** How far a regular ring of `n`, its sides `side` long, has its corners from its middle. */
 export function ringRadius(n: number, side: number): number {
-  return side / (2 * Math.sin(Math.PI / n));
+  return side / (2 * ownMath.sin(Math.PI / n));
 }
 
 /**
@@ -34,7 +35,7 @@ export function ringAtPoint(n: number, at: Pt, side: number = NOMINAL_BOND_LENGT
   const r = ringRadius(n, side);
   return Array.from({ length: n }, (_, i) => {
     const t = Math.PI / 2 - (i * 2 * Math.PI) / n;
-    return { x: at.x + r * Math.cos(t), y: at.y + r * Math.sin(t) };
+    return { x: at.x + r * ownMath.cos(t), y: at.y + r * ownMath.sin(t) };
   });
 }
 
@@ -94,7 +95,7 @@ function joined(drawing: Drawing, corners: Pt[], fixed: ReadonlyMap<number, numb
     let near: { id: number; d: number } | null = null;
     for (const a of drawing.atoms) {
       if (used.has(a.id)) continue;
-      const d = Math.hypot(a.x - p.x, a.y - p.y);
+      const d = ownMath.hypot(a.x - p.x, a.y - p.y);
       if (d <= SAME_ATOM * side && (!near || d < near.d)) near = { id: a.id, d };
     }
     if (near) {
@@ -126,7 +127,7 @@ function roomOf(drawing: Drawing, corners: readonly Pt[], middle: Pt, own: Reado
   let least = Infinity;
   for (const a of drawing.atoms) {
     if (own.has(a.id)) continue;
-    for (const p of [...corners, middle]) least = Math.min(least, Math.hypot(a.x - p.x, a.y - p.y));
+    for (const p of [...corners, middle]) least = Math.min(least, ownMath.hypot(a.x - p.x, a.y - p.y));
   }
   return least;
 }
@@ -145,7 +146,7 @@ function crowding(drawing: Drawing, ends: readonly { id: number; x: number; y: n
       const other = b.a === e.id ? b.b : b.b === e.id ? b.a : null;
       const w = other != null && !ids.has(other) ? at.get(other) : undefined;
       if (!w) continue;
-      const d = Math.hypot(w.x - e.x, w.y - e.y);
+      const d = ownMath.hypot(w.x - e.x, w.y - e.y);
       if (d > 1e-9) sum += Math.max(0, ((w.x - e.x) * normal.x + (w.y - e.y) * normal.y) / d);
     }
   return sum;
@@ -170,22 +171,22 @@ export function ringOnBond(drawing: Drawing, bondId: number, n: number, pointer?
   const a = bond && drawing.atoms.find((x) => x.id === bond.a);
   const b = bond && drawing.atoms.find((x) => x.id === bond.b);
   if (!bond || !a || !b) return null;
-  const side = Math.hypot(b.x - a.x, b.y - a.y);
+  const side = ownMath.hypot(b.x - a.x, b.y - a.y);
   if (!(side > 1e-9)) return null;
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const normal = { x: -(b.y - a.y) / side, y: (b.x - a.x) / side };
-  const apothem = side / (2 * Math.tan(Math.PI / n));
+  const apothem = side / (2 * ownMath.tan(Math.PI / n));
   const r = ringRadius(n, side);
   const own = new Set([a.id, b.id]);
   const each = [1, -1].map((s) => {
     const c = { x: mid.x + s * apothem * normal.x, y: mid.y + s * apothem * normal.y };
-    const ta = Math.atan2(a.y - c.y, a.x - c.x);
-    const tb = Math.atan2(b.y - c.y, b.x - c.x);
+    const ta = ownMath.atan2(a.y - c.y, a.x - c.x);
+    const tb = ownMath.atan2(b.y - c.y, b.x - c.x);
     // (on round from b, away from a: a full step each, the way from a to b)
     let step = tb - ta;
-    step = Math.atan2(Math.sin(step), Math.cos(step));
+    step = ownMath.atan2(ownMath.sin(step), ownMath.cos(step));
     const corners: Pt[] = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
-    for (let k = 1; k <= n - 2; k++) corners.push({ x: c.x + r * Math.cos(tb + k * step), y: c.y + r * Math.sin(tb + k * step) });
+    for (let k = 1; k <= n - 2; k++) corners.push({ x: c.x + r * ownMath.cos(tb + k * step), y: c.y + r * ownMath.sin(tb + k * step) });
     return { s, c, corners, crowded: crowding(drawing, [a, b], { x: s * normal.x, y: s * normal.y }), room: roomOf(drawing, corners, c, own) };
   });
   const [up, down] = each;
@@ -227,8 +228,8 @@ export function bondOutOf(drawing: Drawing, atomId: number): { way: number; side
   const at = new Map(drawing.atoms.map((a) => [a.id, a]));
   const around = drawing.bonds
     .flatMap((b) => (b.a === atomId ? [at.get(b.b)] : b.b === atomId ? [at.get(b.a)] : []))
-    .filter((p): p is NonNullable<typeof p> => !!p && Math.hypot(p.x - x.x, p.y - x.y) > 1e-9)
-    .map((p) => Math.atan2(p.y - x.y, p.x - x.x))
+    .filter((p): p is NonNullable<typeof p> => !!p && ownMath.hypot(p.x - x.x, p.y - x.y) > 1e-9)
+    .map((p) => ownMath.atan2(p.y - x.y, p.x - x.x))
     .sort((p, q) => p - q);
   let way = Math.PI / 6;
   const outside = roomOutsideRings(ringGraph(drawing.atoms, drawing.bonds), atomId);
@@ -239,7 +240,7 @@ export function bondOutOf(drawing: Drawing, atomId: number): { way: number; side
       const t = around[i];
       const gap = i + 1 < around.length ? around[i + 1] - t : around[0] + 2 * Math.PI - t;
       const mid = t + gap / 2;
-      if (gap > best.gap + 1e-9 || (Math.abs(gap - best.gap) <= 1e-9 && Math.sin(mid) > Math.sin(best.mid) + 1e-9)) best = { gap, mid };
+      if (gap > best.gap + 1e-9 || (Math.abs(gap - best.gap) <= 1e-9 && ownMath.sin(mid) > ownMath.sin(best.mid) + 1e-9)) best = { gap, mid };
     }
     way = best.mid;
   }
@@ -258,12 +259,12 @@ export function ringOnAtom(drawing: Drawing, atomId: number, n: number): RingJoi
   if (!x || !out) return null;
   const { way, side } = out;
   const r = ringRadius(n, side);
-  const u = { x: Math.cos(way), y: Math.sin(way) };
+  const u = { x: ownMath.cos(way), y: ownMath.sin(way) };
   const first = { x: x.x + side * u.x, y: x.y + side * u.y };
   const c = { x: first.x + r * u.x, y: first.y + r * u.y };
   const corners = Array.from({ length: n }, (_, k) => {
     const t = way + Math.PI + (k * 2 * Math.PI) / n;
-    return { x: c.x + r * Math.cos(t), y: c.y + r * Math.sin(t) };
+    return { x: c.x + r * ownMath.cos(t), y: c.y + r * ownMath.sin(t) };
   });
   corners[0] = first;
   return joined(drawing, corners, new Map(), side, { atom: atomId, corner: 0 });

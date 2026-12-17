@@ -441,7 +441,9 @@ A reaction drawn on the page is mapped from its arrow's right-click menu,
   whether it is shown. What it shows is put on the drawing and on its
   structures' molecules in 3D in the same undo step:
   - each heavy atom's map number, the reactants' numbered one after
-    another, a product atom given its reactant atom's;
+    another, a product atom given its reactant atom's - shown at once
+    beside each drawn atom of the map's structures, as their *Atom map*
+    numbers (docs/WORKSPACE.md, *Atom numbers*: one kind to a group);
   - each bond the map makes or breaks marked as a reacting centre (CTfile
     code 4), and each whose order it changes (8);
   - on each structure's molecule in 3D still its drawing's, **every atom's
@@ -654,19 +656,19 @@ P-31.1.4), the substituents as one set, isotopes (P-14.4 (i): an atom's
 mass number, or a hydrogen's - 2H, 3H - on the atom it is on), configuration
 (P-14.4 (j): R before S, Z before E, each read from the molecule in 3D).
 
-**Seen.** The parent's atoms show their locants: naphthalene 1 to 8 with
-4a and 8a, biphenyl's second ring 1' to 6'. Every other atom shows its
-number in the order. In a reaction the map's numbers run on from one
-reactant to the next (ethylene after butadiene is 5 and 6), so an atom
-shows its locant only where that is no plain number - 4a, 1', 3a with a
-superscript 1 - and its map number otherwise; and a lettered locant is
-shown in the first reactant that has it only: a second naphthalene shows
-its numbers there too. No text repeats in a reaction, and a product's
-atom, which shows its partner's, never shows two partners alike. The
-molecules in 3D show the same on their balls (or where the sticks meet),
-in every conformer by the number (`Molecule3D.mapTexts`); a ball writes
+**Seen.** A map's numbers are plain numbers, renumbered or not: in a
+reaction they run on from one reactant to the next (ethylene after
+butadiene is 5 and 6), and a product's atom shows its partner's. The
+locants are a kind of their own (*Numbers: Locants*, docs/WORKSPACE.md,
+*Atom numbers*): the parent's atoms show their locants - naphthalene 1 to
+8 with 4a and 8a, biphenyl's second ring 1' to 6' - and every other atom
+none, on the drawing and on the balls of its molecules in 3D alike (in
+every conformer, from the drawing: `Molecule3D.locants`). A ball writes
 digits, the letters a to f, primes and a superscript of digits, four
-glyphs at most, and shows the map number where a locant needs more.
+glyphs at most, and shows nothing where a locant needs more. A workspace
+saved before the locants were a kind of their own, whose renumbered map
+showed 4a in a number's place, opens with the plain map numbers (docs/
+FILE-IO.md, *Files saved by earlier builds*).
 
 **The order 1 to N** (Meno's own; the recommendations number a parent, not
 a molecule): the parent's atoms with plain-number locants at their numbers

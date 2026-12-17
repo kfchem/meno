@@ -7,7 +7,7 @@ import type { Arrow, ArrowAtomMap, Model, Plus, EditorState } from "../store/typ
 import { signatureOf } from "../utils/drawnLink";
 import { symmetryOrbits } from "../../../../lib/chem/identity";
 import { cipIn3d } from "../../../../lib/chem/cip/in3d";
-import { locants, type Locant } from "../../../../lib/chem/perception/locants";
+import { locants } from "../../../../lib/chem/perception/locants";
 
 /**
  * A drawn reaction's atom map (docs/ATOM-MAPPING.md, *On a drawn scheme*):
@@ -236,13 +236,11 @@ export function unpairedSaid(map: ArrowAtomMap, sides: readonly [string, string]
 export function mapMarks(
   map: ArrowAtomMap,
   model: Pick<Model, "bonds">,
-): { numbers: Map<number, number>; centres: Map<number, number>; texts: Map<number, { base: string; sup?: string }> } {
+): { numbers: Map<number, number>; centres: Map<number, number> } {
   const numbers = new Map<number, number>();
   const mapping = map.maps[map.chosen] ?? map.maps[0];
   const centres = new Map<number, number>();
-  // (what a renumbered map's atoms show for their numbers, where not the number: a product's atom its partner's)
-  const texts = new Map<number, { base: string; sup?: string }>();
-  if (!mapping) return { numbers, centres, texts };
+  if (!mapping) return { numbers, centres };
   // (a partial map: only the atoms it pairs numbered, and no bond's change told - which bonds change is the whole map's to say)
   const paired = pairedOf(map, mapping);
   const number = beforeNumbers(map);
@@ -250,17 +248,13 @@ export function mapMarks(
     const id = map.reactant.drawnFrom[i];
     if (a.el === "H" || id == null || !paired.has(i) || !number[i]) return;
     numbers.set(id, number[i]);
-    const t = map.complete && map.numbers ? map.texts?.[i] : null;
-    if (t) texts.set(id, t);
   });
   mapping.forEach((r, j) => {
     const id = map.product.drawnFrom[j];
     if (id == null || !pairs(map, r, j) || map.product.atoms[j].el === "H" || !number[r]) return;
     numbers.set(id, number[r]);
-    const t = map.complete && map.numbers ? map.texts?.[r] : null;
-    if (t) texts.set(id, t);
   });
-  if (!map.complete) return { numbers, centres, texts };
+  if (!map.complete) return { numbers, centres };
   // the bonds' changes, in the reactants' numbering, back to the drawn bonds
   const changes = bondChanges(map.reactant as Molecule, map.product as Molecule, mapping);
   const productOf = new Array<number>(map.reactant.atoms.length).fill(-1);
@@ -280,7 +274,7 @@ export function mapMarks(
   for (const c of changes.orderChanged) {
     for (const b of [onReactant(c.a1, c.a2), onProduct(c.a1, c.a2)]) if (b) centres.set(b.id, 8);
   }
-  return { numbers, centres, texts };
+  return { numbers, centres };
 }
 
 /**
@@ -354,9 +348,10 @@ function descriptorsOf(
 /**
  * Before's heavy atoms in IUPAC's order (foundation part 16a; lib/chem/perception/locants): each molecule's parent numbered as its name
  * numbers it and its groups after it, the molecules one after another in the drawing's order (by the first place any of its atoms has
- * there). Each atom's text where it is not its number - a parent's 4a, 1', 3a with a superscript - and the atoms whose number is Meno's own.
+ * there); and the atoms whose number is Meno's own. The numbers are plain numbers: a parent's locants (4a, 1') are a kind of their
+ * own, shown as such (utils/drawnNumbers), never in a map number's place.
  */
-export function iupacNumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, number>): { order: number[]; texts: Map<number, Locant>; own: number[] } {
+export function iupacNumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, number>): { order: number[]; own: number[] } {
   const atoms = map.reactant.atoms;
   const around: number[][] = atoms.map(() => []);
   for (const b of map.reactant.bonds) {
@@ -386,9 +381,7 @@ export function iupacNumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number
   const first = (piece: number[]) => Math.min(...piece.map(place));
   pieces.sort((p, q) => (first(p) === first(q) ? p[0] - q[0] : first(p) - first(q)));
   const order: number[] = [];
-  const texts = new Map<number, Locant>();
   const own: number[] = [];
-  const shownTexts = new Set<string>();
   for (const piece of pieces) {
     // (a molecule too large to number while the page waits: its atoms in the drawing's order, all Meno's own)
     if (piece.filter((i) => atoms[i].el !== "H").length > NUMBERING_ATOMS_BUDGET) {
@@ -410,27 +403,9 @@ export function iupacNumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number
     // (level 2: the principal characteristic group leads - an ester numbered from its acid, a ketone on the chain: perception/locants)
     const r = locants({ ...input, orbits: heavyOrbits(input), descriptors: descriptorsOf(input.atoms, pieceBonds, piece.map((i) => atoms[i])) }, 2);
     r.order.forEach((k) => order.push(piece[k]));
-    r.order.forEach((k) => {
-      const l = r.locant[k];
-      // (a parent's atom shows its locant where that is no plain number - 4a, 1', 3a with a superscript; a plain locant is its number
-      //  in the first molecule, and in the next ones the number shows, so that a product's atoms never show two partners alike)
-      // (and only once in a reaction: a later molecule with a parent of the same letters shows its numbers there - the maintainer's
-      //  call, 2026-11-17 - so that no text repeats)
-      if (!l || (!l.sup && /^\d+$/.test(l.base))) return;
-      const key = `${l.base}^${l.sup ?? ""}`;
-      if (shownTexts.has(key)) return;
-      shownTexts.add(key);
-      texts.set(piece[k], l);
-    });
     for (const o of r.own) own.push(piece[o.atom]);
   }
-  return { order, texts, own };
-}
-
-/** What Before's atoms show for their numbers once renumbered (`iupacNumbering`'s texts), by its atom: null where an atom shows its number. */
-export function renumberedTexts(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, number>): ({ base: string; sup?: string } | null)[] {
-  const { texts } = iupacNumbering(map, drawnOrder);
-  return map.reactant.atoms.map((_, i) => texts.get(i) ?? null);
+  return { order, own };
 }
 
 /**
@@ -442,13 +417,13 @@ export function renumbered(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, nu
 }
 
 /**
- * What *Renumber atoms* keeps on a map (`iupacNumbering`, worked out once): Before's numbers, the texts its atoms show for them, and its
- * heavy atoms whose numbers are Meno's own.
+ * What *Renumber atoms* keeps on a map (`iupacNumbering`, worked out once): Before's numbers, and its heavy atoms whose numbers are
+ * Meno's own.
  */
-export function renumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, number>): Pick<ArrowAtomMap, "numbers" | "texts" | "own"> {
-  const { order, texts, own } = iupacNumbering(map, drawnOrder);
+export function renumbering(map: ArrowAtomMap, drawnOrder: ReadonlyMap<number, number>): Pick<ArrowAtomMap, "numbers" | "own"> {
+  const { order, own } = iupacNumbering(map, drawnOrder);
   const heavyOwn = own.filter((i) => map.reactant.atoms[i].el !== "H").sort((p, q) => p - q);
-  return { numbers: numbersOf(map, order), texts: map.reactant.atoms.map((_, i) => texts.get(i) ?? null), own: heavyOwn };
+  return { numbers: numbersOf(map, order), own: heavyOwn };
 }
 
 /**

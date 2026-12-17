@@ -85,7 +85,7 @@ Start-Sleep -Seconds 5
 Wait-MenoSettled -TimeoutMs 8000 | Out-Null
 Rest-Pointer
 
-# the conversation, under it: the frame, the card against its right edge, the column on the right
+# the conversation, under it: the frame, and the card against its right edge (the column stays shut: it is opened there on purpose)
 Step open-quick-add-again DoubleClick -At (Point 786 522)
 Step conversation Click -At (Part Button "Conversation")
 Start-Sleep -Seconds 4

@@ -119,6 +119,14 @@ describe("a conversation's card as drawn", () => {
     expect(hair({ opacity: 0.5 })).toBe(0.5);
   });
 
+  it("with its field away - a session outside Meno joined - gives its history the whole card, 648, and its hairline goes with the field", () => {
+    const hair = (over: Partial<CardOf>) => cardParts(card([reply("hello")], over)).shapes.find((s) => s.key === "conversation:1:ask")!.opacity;
+    // (the field eased away: its room as present as it is - the caller's ask, 44 x field - and the hairline as present too)
+    expect([hair({ field: 1 }), hair({ field: 0.25, opacity: 0.5 }), hair({ field: 0 })]).toEqual([1, 0.125, 0]);
+    expect([cardParts(card([reply("hello")], { ask: 0, field: 0 })).view, cardParts(card([reply("hello")], { ask: 22, field: 0.5 })).view]).toEqual([648, 626]);
+    expect([cardView(FRAME, 0), cardView(FRAME, 22)]).toEqual([648, 626]);
+  });
+
   it("makes a line of a question of each line it was written on, whichever way the new line was written - none lost, none doubled", () => {
     const lines = (text: string) => cardLayout([{ kind: "question", text }]).lines.map((l) => l.runs.map((r) => r.text).join(""));
     expect(lines("a\nb")).toEqual(["a", "b"]);

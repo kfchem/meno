@@ -857,6 +857,17 @@ one of the kinds of calculation it does (decided: 16):
   dragging its end off a port and letting go on nothing deletes it too.
   Of several into one input, a press on the port picks up the one wired
   in last.
+- **Selected** as anything on the page is (docs/EDITOR-2D.md,
+  *Electron-pushing arrows, marks and wires are selected*): a click on
+  it selects it alone, Ctrl/⌘ and a click adds it or takes it out, a long
+  press selects it and takes hold of it, and a right-click selects it
+  with its menu. A box or a lasso takes a wire both of whose ends it
+  takes - the step it goes into, and the set it comes out of or the step
+  that made that set; Select All takes every wire. Selected, it is in the
+  colour of what is picked, and Delete takes it away with the rest of the
+  selection, one undo step. A drag from a wire moves the view, selected
+  or not, and the arrow keys do not move one selected alone: a wire goes
+  where its ends are.
 
 ### Several wires into one input
 
@@ -903,8 +914,9 @@ one of the kinds of calculation it does (decided: 16):
 
 ![A step's options](workflows/4-options.svg)
 
-A click on a step opens it, in place, to its options - as a molecule's
-frames chip opens to its slider:
+A step selected alone opens, in place, to its options by a click on it
+again, or by Enter - as a molecule's frames chip opens to its slider
+(*Selected, then opened*, below):
 
 - what it does: another of the kinds of calculation its plugin does,
   where it does more than one (*Calculation*; *Who does a step*) - the
@@ -922,11 +934,38 @@ are read as Export reads them (`pluginEntry`), and given with it. *Show
 log* and *Show files* are on the step's menu (right-click), once it has
 run.
 
-A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open (workflow/cardOpen). Zoomed out, its options stay open and keep their words, scaled with the page. The
+A double-click on its card closes it, as do its *Close* and Escape; it never closes by itself (the maintainer, 2026-10-28): a single click on it again leaves it open, as does a click that selects it, and a press elsewhere, a zoom, the selection changing, or a run starting or ending do not close it - the page is worked on (panned, zoomed, other cards opened) while its options stay open (2026-10-14). A double-click on a closed card opens it and leaves it open (workflow/cardOpen). Zoomed out, its options stay open and keep their words, scaled with the page. The
 step's options are its own: it starts with the defaults Settings,
 *Calculations*, has for its kind done by its plugin, and what is changed
 in it changes it alone - the defaults are set in Settings and nowhere
 else (decided: 17).
+
+### Selected, then opened
+
+A step and a set are selected by a click, as everything on the page is,
+and changed by a click on them again (docs/EDITOR-2D.md, *Selecting*;
+`workflow/clickAgain`):
+
+- **A click selects.** A click on a step's card, or on a set's tab, that
+  is not selected selects it alone - what else was selected let go - and
+  does no more: a step's options stay shut, a set is not made the current
+  one. A click on one of more selected selects it alone too, as a file
+  browser does, and does no more.
+- **A click again changes.** A click on a step or a set that was the
+  whole selection as it was pressed - nothing else selected, of any kind -
+  opens a step to its options (*Its options*), and makes a set the
+  current one (the store's `chosenSet`: let go by a press anywhere but
+  its tab, or Escape). Enter on a step selected alone opens it as well -
+  Enter on its own, not while a field, a button or a menu has the keys.
+- **A double-click does as before.** On a step: an open one shut, a shut
+  one opened and left open - the first click selecting it, the second
+  its click again (`workflow/cardOpen`). On a chemist's set's tab: its
+  name written anew.
+- **No step to undo.** A selection, options opened or shut and a set made
+  the current one are the view's, not the document's.
+- **Ctrl (⌘ on a Mac) and a click** still takes one into the selection or
+  out of it; a selected one dragged still moves the whole selection, and
+  one not selected, dragged, moves alone, as before.
 
 ### Options from a property
 
@@ -2659,6 +2698,10 @@ Decided while building it, for the maintainer to confirm:
 - **Quick Add offers every procedure saved**: one that needs a plugin
   not added is shown, but cannot be put down, and says what it needs.
   A wire let go on empty space offers none.
+- **A conversation puts one down by its name** (CONVERSATIONS.md, *A
+  procedure put down*): as Quick Add does, inside its frame, never
+  selected; what a step leaves to the person goes down at its default,
+  for them to set; one that needs a plugin not added is refused.
 - **A plugin not here is named as Settings, Plugins names it**, never by
   its id: on a step's card, in a procedure's line and what it needs
   ("Screen - needs Tool: add it in Settings, Plugins"), in what a step
