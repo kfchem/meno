@@ -1122,7 +1122,9 @@ own is started, and nothing goes out.
   could be, and the call is made again with `"stereoisomers": "one"` or
   `"all"`, each stereoisomer then a molecule of its own. Put down in a row
   beside the drawing, rising out of it, inside the frame and clear of what
-  lies there; where no row fits, nothing is put down and it says so.
+  lies there, by the person's rule (docs/WORKSPACE.md, *Beside its
+  drawing*), the frame a view that does not move; where no row fits,
+  nothing is put down and it says so.
   - While it is made - a large one's minutes - the card's line says what
     the person's says: *Making the 3D structure…*. *Stop* ends the search,
     and nothing is put down.

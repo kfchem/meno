@@ -910,9 +910,58 @@ Taken on 2026-10-13:
 - **Rising out of the drawing.** Turned to lie over the drawing (Horn's
   quaternion, `utils/align3d`), its atoms grow on the drawing's, go over
   to their places in 3D as it comes up off the page, and it moves to rest
-  beside the drawing: to its right, its left, below or above - the first
-  that is in view as it is seen - the view taking it in where none is.
-  Several rise one after another, in a row.
+  beside its own drawing (*Beside its drawing*, below). Several rise one
+  after another.
+- **Beside its drawing** (chem/besideDrawings `placeBeside`). Each
+  molecule in 3D comes to rest next to the drawing it was made from, in
+  the order the drawings stand in, so that each is plainly its drawing's -
+  never past an arrow, a "+" or another drawing while a place next to its
+  own is free, and never over anything on the page.
+  - *Lines.* The drawings made in 3D at once - a scheme selected, *3D
+    structures* - are read as the lines they stand in. Drawings level with
+    one another (their heights overlap, directly or through another) are a
+    row, read left to right; drawings one over another (their widths
+    overlap), a column, read top to bottom. They are taken as rows where
+    that makes no more lines than columns would - a scheme reads across -
+    else as columns; rows are placed top to bottom, columns left to right.
+  - *A row* - a reaction drawn across, or two drawings side by side with
+    no arrow - has its molecules in a row under it: each centred under its
+    own drawing, their tops on one line a bond and a half under the row's
+    lowest drawing. Where it is not free, over it: each centred over its
+    own drawing, their feet on one line a bond and a half over its highest.
+    So cyclohexanol + iodoethane -> the ether + HI gives four molecules
+    under the four drawings, cyclohexanol's first and HI's last.
+  - *A column* - a scheme drawn downwards - has its molecules to its right,
+    each level with its own drawing (its middle at the drawing's middle
+    height), a bond and a half from the column's widest drawing; where
+    that is not free, to its left.
+  - *A drawing alone* in its line - one made alone, or one of a selection
+    standing apart - goes to its right, its left, below or above it, as
+    before: in a row to its right where nothing is there.
+  - *Several from one drawing* - the stereoisomers its drawing leaves
+    open - stand side by side in its place, the first nearest it (to the
+    right, left to right; under or over it, left to right). Where two
+    drawings' molecules would overlap, they are moved apart along the line,
+    in their order and a bond and a half apart, as little as they can be
+    (least squares: those in each other's way moved together about where
+    they are wanted).
+  - *Which side.* A side is free where nothing on the page is in the way
+    of what would stand there: a drawing (those made from too), an arrow, a
+    "+", words, a picture, a PDF, a text, a slide, a shape, writing by
+    hand, a set, a step's card, a render under way, a molecule in 3D with
+    its chip and its notes' mark. Of the line's sides, in order, the first
+    free one seen whole in the view is taken; else the first free one, the
+    view easing to take it in with the drawings (*Putting things down*).
+    Only where no side is free do they go on out past what is in the way,
+    all of the line's together so that they stay one line: on the side
+    seen whole that goes out least, else the side that goes out least -
+    the first of those as far out. The lines placed before count as in the
+    way.
+  - *Made again* (*Make again*), a molecule stands where the one before
+    stood.
+  - A conversation's 3D structure is placed by the same rule, its frame
+    the view, which does not move: a side seen whole in the frame first -
+    free, else the one that goes out least - and none where nothing fits.
 - **Told apart.** Made with the other stereoisomers its drawing leaves
   open, a stereoisomer's centres that were left open carry their R and S
   until it is asked otherwise; made alone - one configuration chosen - it

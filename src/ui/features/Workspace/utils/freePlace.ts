@@ -19,6 +19,7 @@ import { hasChip } from "../workflow/selectionSet";
 import { CHIP, PX } from "../workflow/look";
 import type { Molecule3D, Turn3D } from "../store/types";
 import type { ProcessedFileResult } from "./io";
+import { boxOf, takenOnPage } from "../chem/make3d";
 
 type Pt = { x: number; y: number };
 
@@ -109,6 +110,25 @@ export function pageBoxes(st: EditorState, style: DrawingStyle): Box[] {
   const style3d = style3dOf(st);
   for (const m of st.molecules3d) out.push(...shownBeside(m, seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]), style3d));
   return out;
+}
+
+/**
+ * What molecules in 3D made from these drawings keep clear of as they come to
+ * rest (chem/besideDrawings `placeBeside`): every structure drawn - each of
+ * these drawings as it is drawn, so that what one is made stands clear of
+ * the others - each arrow and "+", the molecules in 3D there already as they
+ * are seen now, with their chips and notes, and all else on the page: words,
+ * pictures, PDFs, texts, slides, shapes, writing by hand, sets, steps' cards
+ * and renders under way.
+ */
+export function takenBy3d(st: EditorState, style: DrawingStyle, drawings: readonly { atoms: readonly number[]; part: Model }[]): Box[] {
+  const style3d = style3dOf(st);
+  const solids = st.molecules3d.flatMap((m) => {
+    const seen = seenBox(m, style3d, st.turns3d[m.id], st.frames3d[m.id]);
+    return [seen, ...shownBeside(m, seen, style3d)];
+  });
+  const rest = pageBoxes({ ...st, model: { atoms: [], bonds: [] }, arrows: [], pluses: [], molecules3d: [] }, style);
+  return [...takenOnPage(st, drawings.flatMap((d) => d.atoms), solids), ...drawings.map((d) => boxOf(d.part)), ...rest];
 }
 
 /**
