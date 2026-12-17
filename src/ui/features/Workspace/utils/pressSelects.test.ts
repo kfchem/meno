@@ -142,6 +142,28 @@ describe("a press on an arrow on the atoms", () => {
     expect([[...st().selPushes], st().sel.atoms.size]).toEqual([[push], 2]);
   });
 
+  it("held still, as the page's own press on it has it (`held`): by the rule of every long press - a mark selected let go, the arrow alone; with more, kept", () => {
+    const { fire, event } = withWindow();
+    const { store, st, c, push } = page();
+    st().selectStructure(c);
+    st().selectMarks(["charge:9"], true);
+    const { t, told } = thing({ selected: () => st().selPushes.has(push), alone: () => st().selectAlone("push", push), toggle: () => st().togglePushSel(push), held: { kind: "push", id: push } });
+    pressSelects(store, toWorld, event("pointerdown", 0, 0), { x: 0, y: 0 }, t, false);
+    vi.advanceTimersByTime(longPressMs() + 10);
+    fire("pointerup", 0, 0);
+    // (not by its own `alone`: by utils/smartSelect, the one rule)
+    expect(told).toEqual([]);
+    expect([[...st().selPushes], st().sel.atoms.size, [...st().selMarks]]).toEqual([[push], 0, []]);
+    // (in a selection with more already: kept as it was)
+    st().clearSel();
+    st().selectStructure(c);
+    st().togglePushSel(push);
+    pressSelects(store, toWorld, event("pointerdown", 0, 0), { x: 0, y: 0 }, t, false);
+    vi.advanceTimersByTime(longPressMs() + 10);
+    fire("pointerup", 0, 0);
+    expect([[...st().selPushes], st().sel.atoms.size]).toEqual([[push], 2]);
+  });
+
   it("held still in a selection with atoms: a drag from there moves the selection, one step", () => {
     const { fire, event } = withWindow();
     const { doc, store, st, c, push } = page();

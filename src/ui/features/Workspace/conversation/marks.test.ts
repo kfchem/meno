@@ -363,7 +363,7 @@ describe("colours, set by a conversation", () => {
     expect(refusalSaid(why(p.change("change", { command: "set", id: `arrow:${p.arrow}`, highlight: "#ffe082" })))).toBe('"highlight" is set on an atom, a bond or a structure, not on a reaction arrow');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "blue" })))).toBe('A colour is given as #rrggbb, or "none"');
     expect(refusalSaid(why(p.change("change", { command: "set", id: "bond:11", highlight: "#FFE082" })))).toBe("bond:11 is so already: nothing was changed");
-    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "dash", "text"');
+    expect(refusalSaid(why(p.change("change", { command: "set", id: "atom:8", colour: "#123456", kind: "equilibrium" })))).toBe("Set one thing at a time, one of " + '"drawn", "order", "label", "charge", "radical", "options", "colour", "highlight", "kind", "heads", "head", "line", "dash", "text", "turn", "show", "measure"');
   });
 });
 

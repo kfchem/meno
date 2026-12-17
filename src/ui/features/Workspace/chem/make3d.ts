@@ -51,6 +51,7 @@ import { MOST_ISOMERS, type Configuration, type IsomerConfiguration } from "../.
 import { groupName, sentOf, type ConfiguredAxis } from "../../../../lib/chem/perception/stereo/configuration";
 import { keptMade, madeChecksOf, metalHoldsOf } from "../../../../lib/chem/metalHolds";
 import { partsOf, partsSideBySide } from "./partsApart";
+import { GAP, placeBeside } from "./besideDrawings";
 
 export { linkOf, signatureOf } from "../utils/drawnLink";
 
@@ -62,8 +63,6 @@ export { linkOf, signatureOf } from "../utils/drawnLink";
  * and lets the question go at once.
  */
 export const CONFORMERS_MS = 15 * 60_000;
-/** The room between a drawing and the molecule in 3D that rises out of it, and between molecules. */
-const GAP = 1.5 * NOMINAL_BOND_LENGTH;
 
 /**
  * A structure as the plugin is asked about it, and which of the drawing's
@@ -486,33 +485,18 @@ export function boxOf(part: Model): Box {
   return { x0: b.minX, x1: b.maxX, y0: b.minY, y1: b.maxY };
 }
 
-const inside = (b: Box, view: Box) => b.x0 >= view.x0 && b.x1 <= view.x1 && b.y0 >= view.y0 && b.y1 <= view.y1;
-
 /**
- * How a box on the page is seen when what is in it stands `height` above the
- * page - as high again at its top: as it is, by an orthographic camera (the
- * canvas's); by one in perspective `eyeHeight` over the view's middle,
- * larger, and further out from the middle.
- */
-function seenAs(b: Box, view: Box, height: number, eyeHeight?: number): Box {
-  if (eyeHeight == null) return b;
-  const cx = (view.x0 + view.x1) / 2;
-  const cy = (view.y0 + view.y1) / 2;
-  const k = eyeHeight / Math.max(eyeHeight - 2 * height, 1);
-  return { x0: cx + (b.x0 - cx) * k, x1: cx + (b.x1 - cx) * k, y0: cy + (b.y0 - cy) * k, y1: cy + (b.y1 - cy) * k };
-}
-
-/**
- * Where molecules in 3D made from a drawing come to rest: in a row beside
- * it - to its right, its left, below it or above it - clear of what stands
- * on the page already (`taken`: other drawings, arrows and "+" signs, other
- * molecules in 3D), the row going on out past any of it in its way; the
- * first of those sides where the whole row is in view, as the camera sees
- * it (`eyeHeight`, for one in perspective) - and whether it is, and where
- * the row then stands. In none, to its right. Each is placed, kept clear
- * and seen whole with what stands on the page with it (`room`: its chip
- * under it, the mark of its notes to its right - utils/fitExtent
- * `madeRoom`), and the row's box holds them.
+ * Where molecules in 3D made from one drawing come to rest, as several
+ * drawings' do (./besideDrawings `placeBeside`): in a row beside it - to its
+ * right, its left, below it or above it - on the first side free of what
+ * stands on the page already (`taken`: other drawings, arrows and "+" signs,
+ * words and the rest, other molecules in 3D) where the whole row is in view,
+ * as the camera sees it (`eyeHeight`, for one in perspective); else the
+ * first free side; only where no side is free, gone on out past what is in
+ * its way. Whether it is in view, and where the row then stands. Each is
+ * placed, kept clear and seen whole with what stands on the page with it
+ * (`room`: its chip under it, the mark of its notes to its right -
+ * utils/fitExtent `madeRoom`), and the row's box holds them.
  */
 export function placeRow(
   placed: Turned[],
@@ -522,80 +506,9 @@ export function placeRow(
   taken: readonly Box[] = [],
   room: { below: number; right: number } = { below: 0, right: 0 },
 ): { at: { x: number; y: number }[]; inView: boolean; box: Box } {
-  const items = placed.map((t) => ({ ...t, reach: { ...t.reach, x1: t.reach.x1 + room.right, y0: t.reach.y0 - room.below } }));
-  // (level with the drawing, beside it: each one's middle at its middle's height, the row as low and as high as any reaches)
-  const low = Math.min(...items.map((t) => t.reach.y0));
-  const high = Math.max(...items.map((t) => t.reach.y1));
-  const cx = (drawing.x0 + drawing.x1) / 2;
-  const cy = (drawing.y0 + drawing.y1) / 2;
-  const across = items.reduce((a, t) => a + t.reach.x1 - t.reach.x0, 0) + GAP * Math.max(0, items.length - 1);
-  const tall = Math.max(...items.map((t) => t.reach.y1 - t.reach.y0));
-  type Row = { at: { x: number; y: number }[]; box: Box };
-  // each side: the row that far (`out`) beyond where it starts, and how
-  // much further out it would have to go to clear a box in its way
-  const sides: { row: (out: number) => Row; past: (row: Box, b: Box) => number }[] = [
-    // right: from the drawing's right edge on, level with it
-    {
-      row: (out) => {
-        let x = drawing.x1 + GAP + out;
-        const at = items.map((t) => {
-          const p = { x: x - t.reach.x0, y: cy };
-          x = p.x + t.reach.x1 + GAP;
-          return p;
-        });
-        return { at, box: { x0: drawing.x1 + GAP + out, x1: x - GAP, y0: cy + low, y1: cy + high } };
-      },
-      past: (row, b) => b.x1 + GAP - row.x0,
-    },
-    // left: from its left edge back
-    {
-      row: (out) => {
-        let x = drawing.x0 - GAP - out;
-        const at = items.map((t) => {
-          const p = { x: x - t.reach.x1, y: cy };
-          x = p.x + t.reach.x0 - GAP;
-          return p;
-        });
-        return { at, box: { x0: x + GAP, x1: drawing.x0 - GAP - out, y0: cy + low, y1: cy + high } };
-      },
-      past: (row, b) => row.x1 - (b.x0 - GAP),
-    },
-    // below, and above: a row under it or over it, centred on it
-    ...[-1, 1].map((side) => ({
-      row: (out: number) => {
-        let x = cx - across / 2;
-        const edge = side < 0 ? drawing.y0 - GAP - out : drawing.y1 + GAP + out;
-        const at = items.map((t) => {
-          const p = { x: x - t.reach.x0, y: side < 0 ? edge - t.reach.y1 : edge - t.reach.y0 };
-          x = p.x + t.reach.x1 + GAP;
-          return p;
-        });
-        const y0 = side < 0 ? edge - tall : edge;
-        return { at, box: { x0: cx - across / 2, x1: cx + across / 2, y0, y1: y0 + tall } };
-      },
-      past: (row: Box, b: Box) => (side < 0 ? row.y1 - (b.y0 - GAP) : b.y1 + GAP - row.y0),
-    })),
-  ];
-  // (a side's row, gone on out past whatever is in its way)
-  const clear = (side: (typeof sides)[number]): Row => {
-    let out = 0;
-    for (let tries = 0; tries <= taken.length; tries++) {
-      const row = side.row(out);
-      const hit = taken.filter((b) => overlaps(b, row.box));
-      if (!hit.length) return row;
-      out += Math.max(...hit.map((b) => side.past(row.box, b)));
-    }
-    return side.row(out);
-  };
-  const height = Math.max(...items.map((t) => t.height));
-  const rows = sides.map(clear);
-  for (const row of rows) {
-    if (view && inside(seenAs(row.box, view, height, eyeHeight), view)) return { ...row, inView: true };
-  }
-  return { ...rows[0], inView: !view };
+  const row = placeBeside([{ drawing, items: placed }], view, { eyeHeight, taken, room });
+  return { at: row.at[0], inView: row.inView, box: row.box };
 }
-
-const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
 /**
  * What stands on the page besides the drawing `except` - each other

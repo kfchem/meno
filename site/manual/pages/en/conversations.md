@@ -39,6 +39,8 @@ A procedure it puts down is one you saved with *Save as procedure…*, by its na
 
 It may also rewrite a structure in the frame in one step: swap a group, add a ring, invert a centre. The structure stays where it is: each atom it keeps stays in its place, and a wedge stays as drawn wherever its centre keeps its configuration. What it changed is highlighted until you choose *Keep* or *Discard*.
 
+It may also turn a molecule in 3D in the frame, show another of its conformers or frames, measure a distance, an angle or a torsion angle of it, and set one to a value, as you do by turning it, with its chip and with *Measure distance* and *Set distance…*. A conformer set or a calculation's result is never changed: a value set on one is set on a copy of the conformer shown, put beside it. A molecule it measured or changed is highlighted until you choose *Keep* or *Discard*. *Discard* also turns the molecule back and shows the conformer it showed.
+
 All that one turn changed is one step to undo. The card, and the column, say *It changed the page, as one undo step.*, with *Keep* and *Discard*.
 
 - *Keep* keeps the changes.
