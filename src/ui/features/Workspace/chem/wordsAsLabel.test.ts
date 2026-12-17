@@ -98,7 +98,8 @@ describe("words made an atom label", () => {
   });
 
   it("the atom a label typed on a lone atom makes, word for word: an element with its charge and mass number, a carbon written out, a group named as an element is held, an Rgroup, a reagent", () => {
-    for (const text of ["PF6-", "OMe", "Na+", "Cl-", "13C", "C", "Ac", "Ts", "R1", "THF", "Et3N", "X"]) {
+    // (AcH as typed: actinium with its H, as the label reader reads it - not the group it names)
+    for (const text of ["PF6-", "OMe", "Na+", "Cl-", "13C", "C", "Ac", "Ts", "AcH", "R1", "THF", "Et3N", "X"]) {
       const { atom } = made(text);
       const typed = page("", undefined, { atoms: [{ id: 1, x: 0, y: 0, r: 0.9, el: "C" }], bonds: [] });
       typed.store.getState().writeLabel([1], text);
@@ -127,6 +128,9 @@ describe("words that make no atom label", () => {
     expect(why("cat.")).toBe('"cat." is not an element, a group or a formula Meno reads.');
     expect(why("rt")).toBe('"rt" is not an element, a group or a formula Meno reads.');
     expect(why("K2CO3, DMF, 60 \u00b0C, then H2O")).toBe("These words are not an element, a group or a formula Meno reads.");
+    // (quoted up to 24 letters, a line's worth in the tip)
+    expect(why("abcdefghijklmnopqrstuvwx")).toBe('"abcdefghijklmnopqrstuvwx" is not an element, a group or a formula Meno reads.');
+    expect(why("abcdefghijklmnopqrstuvwxy")).toBe("These words are not an element, a group or a formula Meno reads.");
     expect(why("PF6-\nBF4-")).toBe("These words are not an element, a group or a formula Meno reads.");
     expect(why("+")).toBe('"+" is a charge alone, with no atom to carry it.');
     expect(why("2\u2212")).toBe('"2-" is a charge alone, with no atom to carry it.');

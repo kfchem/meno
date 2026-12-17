@@ -27,7 +27,7 @@ export function labelOfWords(text: string): { label: string } | { why: string } 
   const said = words.length <= QUOTED && !/\n/.test(words) ? `"${words}"` : "These words";
   const read = readLabel(words, isElementSymbol);
   if (read.kind === "charge") return { why: `${said} is a charge alone, with no atom to carry it.` };
-  if (read.kind === "text" && labelRefused(words)) return { why: `${said} is not read as written: draw it to give it its structure.` };
+  if (labelRefused(words)) return { why: `${said} is not read as written: draw it to give it its structure.` };
   if (read.kind === "text" && readsAsNothing(words)) return { why: `${said} ${said === "These words" ? "are" : "is"} not an element, a group or a formula Meno reads.` };
   return { label: words };
 }
@@ -52,8 +52,9 @@ function chemistryOf(d: WorkspaceDocument, id: number, label: string): AtomChem 
  */
 export function wordsMadeLabel(doc: WorkspaceDocument, id: number): WorkspaceDocument {
   const words = doc.captions?.find((c) => c.id === id);
-  const read = words && labelOfWords(words.text);
-  if (!words || !read || "why" in read) return doc;
+  if (!words) return doc;
+  const read = labelOfWords(words.text);
+  if ("why" in read) return doc;
   const atom = doc.nextId;
   const added = addAtom(removeCaption(doc, id), 0, 0);
   const made = setAtomChemistry(added, atom, chemistryOf(added, atom, read.label));
