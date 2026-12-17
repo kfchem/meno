@@ -2848,7 +2848,13 @@ All hover-based, as above.
       alone), *Written by name* (every group Meno has a name for written
       so, the largest first, methyl and ethyl too, as long as two atoms
       stay drawn: paclitaxel's NHBz, OBz, two OAc, the side chain's phenyl
-      and its four methyls; toluene's methyl, its ring drawn), *Drawn out*
+      and its four methyls; toluene's methyl, its ring drawn), *Written by
+      name, alkyls drawn* (the same, but an alkyl on a carbon - methyl,
+      ethyl, isopropyl, tert-butyl - stays drawn, as a terminal bond is
+      read as a methyl, and so does the ring a structure is built on:
+      paclitaxel's NHBz, OBz, two OAc and the side chain's phenyl, its
+      four methyls drawn; toluene drawn; anisole's OMe and
+      trifluorotoluene's CF3 written, their ring drawn), *Drawn out*
       (no group written and every label Meno can draw out drawn out, each
       where it stands: the drawing a structure placed from its SMILES gets
       - paclitaxel stays 64 atoms, as placed) or *Kept as written* (every
@@ -4766,8 +4772,18 @@ lipids each have their own way of being drawn, which it should know.
      as long as two atoms stay drawn - a heteroatom whose groups are all
      written goes into their label (OTBS), or stays drawn beside them
      where the label would leave one atom drawn (tert-butyl methyl ether:
-     t-Bu, O and its methyl); *Drawn out* writes nothing; *Kept as
-     written* writes nothing and keeps every label already there.
+     t-Bu, O and its methyl); *Written by name, alkyls drawn* writes the
+     same, but draws an alkyl on a carbon - carbons alone, by single
+     bonds, in no ring: methyl, ethyl, isopropyl, tert-butyl, a butyl -
+     as a terminal bond is read as a methyl (IUPAC, Brecher 2008,
+     GR-1.4), and writes one on another atom with it (OMe, NMe2, OEt);
+     and it draws the ring a structure is built on: a group holding a
+     ring is written only where the structure has another ring -
+     anisole's phenyl drawn, its OMe written - but for a protecting group
+     doing its work, written whatever it holds (OTs on ethanol, NHCbz on
+     glycine). A vinyl, an allyl or a cyclohexyl on a carbon is no alkyl,
+     and is written; *Drawn out* writes nothing; *Kept as written* writes
+     nothing and keeps every label already there.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same
