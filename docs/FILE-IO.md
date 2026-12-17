@@ -145,7 +145,9 @@ specification writes it, except at these places, each by one rule:
     ligand dictionary reads its own text with a class marking the atom
     that binds a metal; it drops the class when it places the ligand, so
     Meno never writes such an atom for a person to read back. The
-    specification reads the radical as written.
+    specification says a bracket atom has exactly the H written and asks
+    that valences be checked, and lists no aromatic ring atom a bond
+    short; refusing such a ring is Meno's own choice.
 
 Everything else follows the specification.
 

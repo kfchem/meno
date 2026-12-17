@@ -461,13 +461,16 @@ describe("a ring of lowercase atoms with bonds written in it, a boron anion, an 
     expect(refused("C1cCCCC1")?.code).toBe("aromatic-no-ring");
   });
   it("refuses an atom written aromatic with four neighbours counting its H, each alike", () => {
-    for (const [smiles, written] of [["c1cc[cH2]c1", "[cH2]"], ["c1cc[n+](C)(C)c1", "[n+]"], ["c1cc[nH2+]c1", "[nH2+]"]])
+    for (const [smiles, written] of [["c1cc[cH2]c1", "[cH2]"], ["c1cc[n+](C)(C)c1", "[n+]"], ["c1cc[nH2+]c1", "[nH2+]"], ["c1ccp(=O)(C)c1", "p"], ["c1ccs(=O)(=O)c1", "s"]])
       expect(refused(smiles), smiles).toMatchObject({ code: "ring-cannot-alternate", at: 4, message: `its 4th atom, ${written}, is written aromatic, in lowercase, but has 4 neighbours counting its H, and an atom of an aromatic ring has at most 3: write its ring in uppercase, with its single and double bonds` });
   });
   it("refuses a ring that is read only with an atom in brackets a bond short - a radical as written - alike in five and six rings, saying where", () => {
     expect(refused("c1cc[n+]cc1")).toMatchObject({ code: "ring-cannot-alternate", at: 4, message: "its 4th atom, [n+], is left a bond short in its aromatic ring, a radical as written: to mean a radical, write the ring with its single and double bonds, which say where it is; if an H was meant, write it, [nH+]" });
     for (const [smiles, at, withH] of [["c1cc[n]c1", 4, "[nH]"], ["c1cc[c]cc1", 4, "[cH]"], ["c1cc[o+]c1", 4, "[oH+]"], ["c1c[c-]cc1", 3, "[cH-]"]] as const)
       expect(refused(smiles), smiles).toMatchObject({ at, message: expect.stringMatching(new RegExp(`a radical as written: .* write it, ${withH.replace(/[[\]+-]/g, "\\$&")}$`)) });
+    // (the H offered in the grammar's order: after a mass number and a mark, before a charge and a class)
+    for (const [smiles, withH] of [["c1cc[13c]cc1", "[13cH]"], ["c1cc[c@]cc1", "[c@H]"], ["c1cc[c@@:2]cc1", "[c@@H:2]"], ["c1cc[13n+]cc1", "[13nH+]"]])
+      expect(refused(smiles)?.message, smiles).toMatch(new RegExp(`write it, ${withH.replace(/[[\]+@]/g, "\\$&")}$`));
     // (with the H: read; an atom bound to a metal, or a ligand's binding atom marked by its class, is a bond short for the metal)
     for (const smiles of ["c1cc[nH+]cc1", "c1cc[cH]cc1", "c1cc[nH]c1", "[K][n]1cccc1"]) expect(refused(smiles), smiles).toBeNull();
     // (an atom class only numbers its atom: a person's [c:1] a bond short is refused as [c] is; the ligand dictionary's own text, read with

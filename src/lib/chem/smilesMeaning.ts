@@ -156,7 +156,8 @@ function lowercaseEdge(atoms: readonly SmilesAtom[], b: SmilesBond): boolean {
 }
 
 /**
- * An atom written aromatic, in lowercase, with four neighbours counting its own H - c1cc[cH2]c1, c1cc[n+](C)(C)c1, c1cc[nH2+]c1 - which
+ * An atom written aromatic, in lowercase, with four neighbours counting its own H - c1cc[cH2]c1, c1cc[n+](C)(C)c1, c1cc[nH2+]c1, and
+ * plain or in brackets alike, O=s1(=O)cccc1 and c1ccp(=O)(C)c1 - which
  * no atom of an aromatic ring has (the specification: a lowercase atom is one in the sp2 configuration), each refused alike. A bond to a
  * metal is not counted.
  */
@@ -168,8 +169,8 @@ function fourAtAromatic(atoms: readonly SmilesAtom[], bonds: readonly SmilesBond
     neighbours[b.a2]++;
   }
   return atoms.flatMap((a, i) =>
-    a.aromatic && a.hs != null && neighbours[i] + a.hs >= 4
-      ? [new SmilesError("ring-cannot-alternate", `${atomSaid(i, g.written[i])}, is written aromatic, in lowercase, but has ${neighbours[i] + a.hs} neighbours counting its H, and an atom of an aromatic ring has at most 3: write its ring in uppercase, with its single and double bonds`, g.atomPlaces[i], i)]
+    a.aromatic && neighbours[i] + (a.hs ?? 0) >= 4
+      ? [new SmilesError("ring-cannot-alternate", `${atomSaid(i, g.written[i])}, is written aromatic, in lowercase, but has ${neighbours[i] + (a.hs ?? 0)} neighbours counting its H, and an atom of an aromatic ring has at most 3: write its ring in uppercase, with its single and double bonds`, g.atomPlaces[i], i)]
       : [],
   );
 }
@@ -206,7 +207,8 @@ function radicalAsWritten(atoms: readonly SmilesAtom[], bonds: readonly SmilesBo
 
 /** What `radicalAsWritten` says of its atom, and the H its brackets would carry if one was meant. */
 export function radicalSaid(i: number, written: string): string {
-  const withH = written.replace(/^(\[\d*[a-z]+)/, "$1H");
+  // (in the grammar's order: its mass number, its symbol, its mark, then the H - [13cH], [c@H] - its charge and class after)
+  const withH = written.replace(/^(\[\d*[a-z]+(?:@(?:@|TH[12]|AL[12]|SP[1-3]|TB\d{1,2}|OH\d{1,2})?)?)/, "$1H");
   return `${atomSaid(i, written)}, is left a bond short in its aromatic ring, a radical as written: to mean a radical, write the ring with its single and double bonds, which say where it is; if an H was meant, write it, ${withH}`;
 }
 
