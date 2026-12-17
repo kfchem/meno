@@ -311,6 +311,7 @@ import { shapeFrom } from "./components/shapeFrom";
 import { arrowFrom } from "./components/arrowFrom";
 import { roundedOfBondPt, roundedPt, roundestOf } from "../../../lib/chem/shapes";
 import { isBlankDocument, pdfsInRow, picturesInRow, SHAPE_PAD, textsInRow } from "./document";
+import { atomLabelOffered } from "./chem/wordsAsLabel";
 import { freePlace, pageBoxes, takenBy3d } from "./utils/freePlace";
 import { compoundsAsSet } from "./utils/compoundSetFill";
 import { sheetRoom } from "./utils/textSheets";
@@ -2860,6 +2861,7 @@ function WorkspaceContent({
             const c = menu.kind === "caption" ? store.getState().captions.find((x) => x.id === menu.id) : undefined;
             return c?.of ? () => store.getState().freeCaption(c.id) : undefined;
           })()}
+          asLabel={menu.kind === "caption" && menu.id != null ? atomLabelOffered(store, menu.id) : undefined}
           picture={(() => {
             const p = menu.kind === "picture" ? store.getState().pictures.find((x) => x.id === menu.id) : undefined;
             if (!p) return undefined;
