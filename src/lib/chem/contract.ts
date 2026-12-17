@@ -24,6 +24,14 @@
  *   written so, but where the rest of the molecule is one atom or none
  *   (CF3I). CO2H, CN, SO2Cl, SO3H and PO3H2 are drawn.
  * - A group the user has just drawn out (`keep`) is left drawn out.
+ * - A whole ion - one centre with four or more atoms of one element on it,
+ *   nothing else, charged - is written as its formula: PF6-, BF4-, SbF6-,
+ *   ClO4-, where Meno reads that formula as the same atoms (`wholeIon`).
+ *
+ * Asked to write every group by its name (*Labels* *Written by name*,
+ * ./cleanUpOptions), every group Meno has a name for - methyl and ethyl
+ * too - and every formula is written, the largest first, as long as two
+ * atoms of the structure stay drawn (`namedContractions`).
  *
  * A heteroatom that hangs by one bond, all else on it now named, is written
  * with them in one label, as chemists write it: OTBS, NHBoc, PPh3, PPh2 -
@@ -34,6 +42,7 @@
  * GR-2.3.7; `atomWithGroups`).
  */
 import { GROUPS, abbreviationStructure, labelUnits, type Abbreviation } from "./abbreviations";
+import type { CleanUpOptions } from "./cleanUpOptions";
 import type { GroupStructure } from "./ligands";
 import { kekuleOrders } from "./kekulize";
 import { implicitHydrogens } from "./molecule";
@@ -386,6 +395,109 @@ export function* contractionTrials(
     chosen = next;
     hidden = now;
   }
+}
+
+/**
+ * What of `g` to try writing as labels, in turn, as *Labels* asks (./cleanUpOptions): "kept", nothing - the labels already there stay
+ * as they are, and no other is written; a whole ion, as its formula (`wholeIon`), under every other; "byName", every group by its name
+ * (`namedContractions`, of two alike in size the one written already, `written`), one try; "auto" and "drawnOut", what the rules
+ * write and then more while something is hidden
+ * (`contractionTrials`) - "drawnOut" draws them out again where they stand, after.
+ */
+export function* labelTrials(
+  g: ContractGraph,
+  keep: ReadonlySet<number>,
+  labels: CleanUpOptions["labels"],
+  written: ReadonlySet<number> = new Set(),
+): Generator<Contraction[], void, number> {
+  if (labels === "kept") {
+    yield [];
+    return;
+  }
+  const ion = wholeIon(g, keep);
+  if (ion) {
+    yield [ion];
+    return;
+  }
+  if (labels === "byName") {
+    yield namedContractions(g, keep, written);
+    return;
+  }
+  yield* contractionTrials(g, keep);
+}
+
+/**
+ * `g` as one label, where it is a whole ion: one centre, four or more atoms of one other element on it and on nothing else, and a
+ * charge of one in all - written as its formula, the centre, the element and its count, the sign last (PF6-, BF4-, SbF6-, AlCl4-,
+ * ClO4-), where Meno reads that label as the same atoms, charges and bonds. None where `keep` holds any of its atoms, or where
+ * the formula is not read so (NH4+: Meno has no group for it, and draws it; four O double-bonded to a Cl-: not perchlorate).
+ */
+export function wholeIon(g: ContractGraph, keep: ReadonlySet<number> = new Set()): Contraction | null {
+  const n = g.atoms.length;
+  if (n < 5 || g.atoms.some((_, i) => keep.has(i))) return null;
+  const charge = g.atoms.reduce((t, a) => t + (a.charge ?? 0), 0);
+  if (Math.abs(charge) !== 1) return null;
+  const bonds = g.bonds.filter((b) => b.order > 0);
+  if (bonds.length !== n - 1) return null;
+  const degree = g.atoms.map(() => 0);
+  for (const b of bonds) {
+    degree[b.a]++;
+    degree[b.b]++;
+  }
+  const centre = degree.findIndex((d) => d === n - 1);
+  if (centre < 0) return null;
+  const ligands = g.atoms.flatMap((a, i) => (i === centre ? [] : [a.el]));
+  const el = g.atoms[centre].el;
+  const lig = ligands[0];
+  if (!ELEMENT.test(el) || !ELEMENT.test(lig) || lig === el || ligands.some((x) => x !== lig)) return null;
+  const label = `${el}${lig}${n - 1}${charge > 0 ? "+" : "-"}`;
+  const read = abbreviationStructure(label);
+  if (!read || read.attach.length) return null;
+  // (the same atoms, charges and bonds: the centre's element and charge, and each atom on it with its charge and its bond's order)
+  const said = (atoms: readonly { el: string; charge?: number }[], bonds: readonly (readonly [number, number, number])[]) => {
+    const heavy = atoms.flatMap((a, i) => (a.el === "H" ? [] : [i]));
+    const middle = heavy.find((i) => atoms[i].el === el);
+    const on = bonds.flatMap(([a, b, o]) => (a === middle ? [`${atoms[b].el}${atoms[b].charge ?? 0}:${o}`] : b === middle ? [`${atoms[a].el}${atoms[a].charge ?? 0}:${o}`] : []));
+    return middle == null ? "" : `${heavy.length} ${atoms[middle].charge ?? 0} ${on.sort().join(" ")}`;
+  };
+  const drawn = said(g.atoms, bonds.map((b) => [b.a, b.b, b.order] as const));
+  if (said(read.atoms, read.bonds.map((b) => [b.a1, b.a2, b.order] as const)) !== drawn) return null;
+  return { atoms: g.atoms.map((_, i) => i), at: centre, label };
+}
+
+/**
+ * Every group of `g` that has a name, written by it - each group the dictionary names, methyl and ethyl too, and each written as its
+ * formula (CF3, NO2) - the largest first, a group inside a larger one going with it, as long as two atoms of the structure stay drawn
+ * beside the labels: none where that would leave the structure one atom and its labels (toluene's phenyl; its methyl is written).
+ * None that `keep` holds. A heteroatom with its groups written in one label, as the rules write them (`merged`) - or, where that
+ * label would leave one atom drawn, the heteroatom drawn and the group beside it (tert-butyl methyl ether: t-Bu, O, CH3). Of two
+ * groups alike in size, the one whose atoms are all `written` - a label already on the drawing - first: phenylcyclohexane with its
+ * phenyl written keeps it so, and draws the cyclohexyl.
+ */
+export function namedContractions(g: ContractGraph, keep: ReadonlySet<number> = new Set(), written: ReadonlySet<number> = new Set()): Contraction[] {
+  const P = prepared(g);
+  const was = (f: Found) => (f.atoms.every((a) => P.isH(a) || written.has(a)) ? 1 : 0);
+  const all = [...found(g, P), ...formulas(g, P)].sort((x, y) => y.heavy - x.heavy || was(y) - was(x));
+  const heavy = g.atoms.flatMap((_, i) => (P.isH(i) ? [] : [i]));
+  // (the atoms left drawn, not in any label: two or more)
+  const left = (cs: readonly Contraction[]) => {
+    const inLabel = new Set(cs.flatMap((c) => c.atoms));
+    return heavy.filter((i) => !inLabel.has(i)).length;
+  };
+  let chosen: Found[] = [];
+  // (the atoms a group is written on that stay drawn, not written in one label with it: where that one label would leave one atom)
+  const apart = new Set(keep);
+  for (const f of all) {
+    const taken = new Set(chosen.flatMap((c) => c.atoms));
+    if (taken.has(f.p) || f.atoms.some((a) => taken.has(a) || keep.has(a))) continue;
+    const next = [...chosen, f];
+    if (left(merged(g, P, next, apart)) >= 2) chosen = next;
+    else if (left(merged(g, P, next, new Set([...apart, f.p]))) >= 2) {
+      chosen = next;
+      apart.add(f.p);
+    }
+  }
+  return merged(g, P, chosen, apart);
 }
 
 /**

@@ -2808,10 +2808,23 @@ All hover-based, as above.
     nothing of it is saved in the file or the style, and the next plain
     Clean-up gives the usual drawing. The options:
     - *Labels*: *Auto* (the key's: groups a chemist would write by name
-      written so, where that hides less) or *Drawn out* (no group written:
-      the drawing a structure placed from its SMILES gets - paclitaxel
-      stays 64 atoms, as placed). A label already on the page stays a
-      label in both. Listed for whole structures.
+      written so, where that hides less, and a whole ion alone as its
+      formula; a label already on the page is judged the same, whoever
+      wrote it, so one the rules would not write is drawn out - a Ph typed
+      on a carbon - and one they would is written again as it was, its
+      words and its atom kept - an OTBS typed on an alcohol's O, a PF6-
+      alone), *Written by name* (every group Meno has a name for written
+      so, the largest first, methyl and ethyl too, as long as two atoms
+      stay drawn: paclitaxel's NHBz, OBz, two OAc, the side chain's phenyl
+      and its four methyls; toluene's methyl, its ring drawn), *Drawn out*
+      (no group written and every label Meno can draw out drawn out, each
+      where it stands: the drawing a structure placed from its SMILES gets
+      - paclitaxel stays 64 atoms, as placed) or *Kept as written* (every
+      label already on the page kept, with its words, no other written,
+      the rest laid out round them). A label Meno cannot draw out - R, X,
+      words it has no group for, NH4+ - stays as it is in every choice.
+      Listed for whole structures, and for a label alone on the page that
+      Meno can draw out.
     - *Chairs*: *Auto* (the key's: each sugar a chair where it is known
       which, a chair or Haworth ring of the chemist's kept) or *Flat* (every
       sugar ring flat with wedges, and a chair or Haworth ring of the
@@ -4646,7 +4659,15 @@ lipids each have their own way of being drawn, which it should know.
      (`labelShareMax`; the maintainer, 2026-10-13). Only Clean-up and a
      SMILES do it: a bond drawn by hand keeps its length.
    - Clean-up writes by name the groups a chemist would write so
-     (`lib/chem/contract.ts`, agreed 2026-10-02). Drawing a label out
+     (`lib/chem/contract.ts`, agreed 2026-10-02), and judges a label
+     already on the drawing the same way, whoever wrote it: the labels
+     are drawn out first, each where it stands, and the rules then write
+     what they write - a label written again as it was keeps its atom and
+     its words, so nothing moves; one they would not write stays drawn out
+     (`chem/cleanUp.ts`, `labelsOut`). Of two groups alike in size, the one
+     already written is written. A label Meno cannot draw out (R, X, words
+     it has no group for) stays a label, and a label alone on the page is
+     judged as a structure is. Drawing a label out
      (*Expand abbreviation*) puts the group in free space: away from all
      the atom's bonds, in the widest opening between them as a drawn
      substituent is (GR-4.1.2; an NMe in a chain, its methyl 120 degrees
@@ -4692,6 +4713,11 @@ lipids each have their own way of being drawn, which it should know.
        decided by Meno's own label reader: the label must split into the
        atom, its H and the groups, and be read back as exactly the atoms
        it stands for, or it is not written;
+     - a whole ion alone - one centre with four atoms or more of one other
+       element on it and nothing else, of charge one - is written as its
+       formula with its charge where Meno reads that formula back as the
+       same ion: PF6-, BF4-, ClO4-, SbF6-, AlCl4-. Acetate, a charge of
+       two, or a centre with anything else on it is drawn;
      - what the last edit drew out of a label stays drawn out for the
        Clean-up straight after it, and for that one only, so that nothing
        is left drawn out for good;
@@ -4701,6 +4727,15 @@ lipids each have their own way of being drawn, which it should know.
        element's own at the atom's charge (VAL=4 on Si, as a typed
        SMILES's structure has on every Si) says nothing more, and leaves
        TMS and OTBS written by name; any other set valence keeps it drawn.
+
+     *Clean up with options* asks the rules otherwise, one run at a
+     time (`labelTrials`): *Written by name* writes every named group and
+     formula, the largest first, wherever it hangs, methyl and ethyl too,
+     as long as two atoms stay drawn - a heteroatom whose groups are all
+     written goes into their label (OTBS), or stays drawn beside them
+     where the label would leave one atom drawn (tert-butyl methyl ether:
+     t-Bu, O and its methyl); *Drawn out* writes nothing; *Kept as
+     written* writes nothing and keeps every label already there.
 
      It is one undo step with the layout. The dictionary's pictures of
      reagents, complexes and counter-anions (BArF's CF3) follow the same

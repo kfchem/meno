@@ -98,6 +98,7 @@ export async function planCleanUp(page: WorkspaceDocument, scope: Scope, args: R
   const onPage: CleanUpPage = {
     getState: () => ({
       model: page.model,
+      nextId: page.nextId,
       justExpanded: expanded,
       docStyle: page.style,
       relayout: (change, labels = []) => {

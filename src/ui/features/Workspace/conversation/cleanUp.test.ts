@@ -120,10 +120,11 @@ describe("clean_up with options: the screen's run with the same picks, atom for 
         expect(mine).toEqual(theirs);
         drawn.push(mine);
       }
-      // (none given is the first choice; and each choice draws otherwise: the option changes something here)
+      // (none given is the first choice; and the option changes something here: some choice draws otherwise - on this structure Auto and
+      //  Written by name write the one OTBS alike, so not each does)
       expect(atomForAtom(drawn[0])).toEqual(atomForAtom(drawn[2]));
       expect(atomForAtom(drawn[1])).toEqual(atomForAtom(drawn[2]));
-      expect(atomForAtom(drawn[3])).not.toEqual(atomForAtom(drawn[2]));
+      expect(drawn.slice(3).some((d) => JSON.stringify(atomForAtom(d)) !== JSON.stringify(atomForAtom(drawn[2])))).toBe(true);
     }, 120000);
   }
 
@@ -230,7 +231,7 @@ describe("clean_up: what it keeps, what it takes by a part, and what it refuses"
   it("refuses what the screen does not offer, and what is not of the table, in words - the page as it was", async () => {
     const refusals: [Record<string, unknown>, string][] = [
       [{ ids: ["structure:1"], options: { label: "auto" } }, 'Clean-up has no option "label": only "labels", "chairs"'],
-      [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "drawnOut", not "none"'],
+      [{ ids: ["structure:1"], options: { labels: "none" } }, '"labels" is one of "auto", "byName", "drawnOut", "kept", not "none"'],
       [{ ids: ["structure:1"], options: "drawnOut" }, '"options" is an object - Options by name'],
       [{ ids: ["structure:1"], options: { chairs: "flat" } }, 'Clean-up\'s "chairs" is for sugar rings: none of these structures holds any'],
       [{ ids: ["atom:3", "atom:4"], options: { labels: "drawnOut" } }, "Options are for whole structures: a part is cleaned up alone, as Clean up this part does"],

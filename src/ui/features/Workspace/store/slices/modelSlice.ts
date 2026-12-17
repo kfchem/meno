@@ -655,9 +655,15 @@ export const createModelSlice = (
     }
   },
 
-  relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = []) => {
-    // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize)
-    const edited = doc.edit("clean up", (d) => editAtTrueSize(d, (t) => ops.relayout(labels.length ? ops.writtenAsLabels(t, labels) : t, change)));
+  relayout: (change: Parameters<typeof ops.relayout>[1], labels: readonly ops.WrittenAsLabel[] = [], drawnOut: readonly ops.LabelDrawnOut[] = []) => {
+    // (laid out at true size - the places given are - and each structure shown as large as it was: utils/trueSize; the labels it
+    //  judged drawn out first, with the ids they took when it laid them out)
+    const edited = doc.edit("clean up", (d) =>
+      editAtTrueSize(d, (t) => {
+        const out = drawnOut.length ? ops.drawnOutAsJudged(t, drawnOut) : t;
+        return ops.relayout(labels.length ? ops.writtenAsLabels(out, labels) : out, change);
+      }),
+    );
     if (edited && labels.length) forgetDeleted(set);
   },
 

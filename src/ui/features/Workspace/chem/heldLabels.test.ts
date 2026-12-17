@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NOMINAL_BOND_LENGTH } from "../../../../lib/chem/acs";
+import { CLEAN_UP_DEFAULTS } from "../../../../lib/chem/cleanUpOptions";
 import { writeMolfile } from "../../../../lib/chem/molWriter";
 import { HELD_NAME, heldName, isName, nameBox } from "../../../../lib/layout/names";
 import { isMetal } from "../../../../lib/layout/perceive";
@@ -106,13 +107,18 @@ describe("a group typed as an element's symbol is the group; the element from a 
   });
 
   it("Clean-up lays out a typed Pr as it lays out a typed Bu, a name of as many letters: never as a metal", async () => {
+    // (kept as written: each stays a label, laid out as a name is; the key draws each out - a group on a carbon the rules do not write
+    //  - propyl as three carbons, never praseodymium)
     const placed = async (label: string) => {
       const b = benzeneWith(label);
-      await cleanUp(b.store);
+      await cleanUp(b.store, null, { ...CLEAN_UP_DEFAULTS, labels: "kept" });
       const m = b.state().model;
-      return m.atoms.map((a) => [Math.round(a.x * 1000) / 1000, Math.round(a.y * 1000) / 1000]);
+      return m.atoms.map((a) => [a.el === label ? "label" : a.el, Math.round(a.x * 1000) / 1000, Math.round(a.y * 1000) / 1000]);
     };
     expect(await placed("Pr")).toEqual(await placed("Bu"));
+    const keyed = benzeneWith("Pr");
+    await cleanUp(keyed.store);
+    expect(keyed.state().model.atoms.map((a) => a.el).sort()).toEqual(Array(9).fill("C"));
   });
 
   it("written to a MOL file, a typed Pr is the propyl group, read back as it; never praseodymium", () => {
