@@ -75,7 +75,7 @@ export type NotePlaces = Map<number, { atoms: Model["atoms"]; bonds: Model["bond
  * `held` had it: a structure dragged, its note follows it, and only its own;
  * the others stay as they were, not worked out at each frame.
  */
-export function figureNotePlaces(model: Model, notes: readonly FigureNote[], held: NotePlaces): Map<number, NotePlace> {
+export function figureNotePlaces(model: Model, notes: readonly Pick<FigureNote, "atoms">[], held: NotePlaces): Map<number, NotePlace> {
   const out = new Map<number, NotePlace>();
   if (!notes.length) {
     held.clear();

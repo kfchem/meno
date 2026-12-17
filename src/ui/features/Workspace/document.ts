@@ -21,6 +21,7 @@ import { groupTurn } from "./utils/expandPlace";
 import { bondOutOf } from "./utils/ringBySize";
 import { arrangementAs, arrangementRenumbered, arrangementSaid } from "./utils/arrangement";
 import { atomAs } from "./utils/atomAs";
+import { onAnotherMark, unwedgedMark } from "./utils/layoutMarks";
 import { mayBecome } from "./utils/dropMerge";
 import { magnificationWithin } from "./utils/magnified";
 import { magnifiedTo, oneMagnificationEach } from "../../../lib/chem/magnified2d";
@@ -706,9 +707,22 @@ export type Relayout = {
   /**
    * Each atom moved: where to; its depth and whether it is a centre in space; whether its metal's arrangement is not given; and, a centre
    * of a projection laid flat whose group its reading could not place (lib/chem/perception/projection/depth), why its configuration is
-   * not given; and, its label on an upright bond, which way it reads (Atom `reads`; none: as its bonds decide).
+   * not given; and, its label on an upright bond, which way it reads (Atom `reads`; none: as its bonds decide); and, where the layout
+   * could not draw it right (docs/LAYOUT-2D.md, *When the layout cannot draw it right*), that it lies on another atom or on a bond
+   * (`onAnother`), or that its wedges said no configuration and were taken off, why (`unwedged`) - each marked so (utils/layoutMarks).
    */
-  atoms: { id: number; x: number; y: number; z?: number; stereoCentre?: boolean; arrangementOpen?: boolean; configurationOpen?: string; reads?: "left" | "right" }[];
+  atoms: {
+    id: number;
+    x: number;
+    y: number;
+    z?: number;
+    stereoCentre?: boolean;
+    arrangementOpen?: boolean;
+    configurationOpen?: string;
+    reads?: "left" | "right";
+    onAnother?: true;
+    unwedged?: string;
+  }[];
   bonds: (Pick<Bond, "id" | "stereo" | "narrow"> & { display?: Bond["display"] })[];
   /** H atoms to add, each bonded to `on`, the bond wedged as given. */
   added?: {
@@ -718,6 +732,8 @@ export type Relayout = {
     stereo: NonNullable<Bond["stereo"]>;
     /** The atom its wedge is narrow at: `on`, or none for the H. */
     narrow?: number;
+    /** It lies on another atom or on a bond: marked so (utils/layoutMarks). */
+    onAnother?: true;
   }[];
   /** Atoms to take away, with their bonds. */
   removed?: number[];
@@ -839,10 +855,19 @@ export function relayout(doc: WorkspaceDocument, change: Relayout): WorkspaceDoc
     if (why) atoms[i] = { ...a, unsure: { said: [`No configuration given: ${why}.`], as: atomAs(a, bonds) } };
   }
   let nextId = doc.nextId;
+  const addedOnAnother = new Set<number>();
   for (const h of change.added ?? []) {
     const id = nextId++;
     atoms.push({ id, x: h.x, y: h.y, r: 0.9, el: "H" });
     bonds.push({ id: nextId++, a: h.on, b: id, order: 1, stereo: h.stereo, ...(h.narrow != null ? { narrow: h.narrow } : {}) });
+    if (h.onAnother) addedOnAnother.add(id);
+  }
+  // (where the layout could not draw it right - an atom laid on another or on a bond, a centre whose wedges said nothing taken off them -
+  //  each so marked until it is changed, as a part read from a figure is: utils/layoutMarks)
+  for (const [i, a] of atoms.entries()) {
+    const p = to.get(a.id);
+    if (p?.unwedged) atoms[i] = { ...a, unsure: unwedgedMark(a, bonds, p.unwedged) };
+    else if (p?.onAnother || addedOnAnother.has(a.id)) atoms[i] = { ...a, unsure: onAnotherMark(a, bonds) };
   }
   for (const e of change.eta ?? []) {
     const star = nextId++;

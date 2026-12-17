@@ -20,6 +20,7 @@ import type { Frame } from "../workflow/entries";
 import { selectionFrame } from "../workflow/selectionSet";
 import { cornerMarksReach, type CornerMarks } from "../utils/cornerMarks";
 import { figureNotesOf } from "../utils/figureNotes";
+import { layoutNotesOf } from "../utils/layoutNotes";
 import { handleOf, selectionExtent } from "./selectionExtent";
 import { SPRING_POP, TAU, follow, sprung } from "../../../theme/motion";
 
@@ -65,10 +66,11 @@ export function make3dButtonAt(model: Model, atoms: Iterable<number>, around: Ma
   const extent = selectionExtent(model, selected, around.molecules, around.sel3d, around.turns, around.frames, around.style, around.eyeHeight, around.pictures);
   if (!extent) return null;
   const handle = handleOf(extent);
-  // (a structure with a notice: one read from a figure - its mark at its top right, as FigureNotes2D puts it)
-  //  (worked out only where a structure of the selection was read from a figure: not for the whole page)
+  // (a structure with a notice: one read from a figure, or one the layout left marked - its mark at its top right, as FigureNotes2D puts it)
+  //  (worked out only where a structure of the selection was read from a figure, or has a mark: not for the whole page)
   const read = made.some((p) => p.atoms.some((a) => a.seen));
-  const signed = new Set(read ? figureNotesOf(model).flatMap((n) => [...n.atoms]) : []);
+  const marked = made.some((p) => p.atoms.some((a) => a.unsure));
+  const signed = new Set([...(read ? figureNotesOf(model).flatMap((n) => [...n.atoms]) : []), ...(marked ? layoutNotesOf(model).flatMap((n) => [...n.atoms]) : [])]);
   const marks: CornerMarks[] = [];
   for (const part of made) {
     const magnified = part.atoms.some((a) => magnifiedOfAtom(a) !== 1);

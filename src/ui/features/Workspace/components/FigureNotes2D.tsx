@@ -4,23 +4,27 @@ import type * as THREE from "three";
 import { magnifiedOfAtom } from "../../../../lib/chem/magnified2d";
 import { DURATION, follow } from "../../../theme/motion";
 import { useEditor, useEditorStore } from "../store";
-import { figureNotePlaces, figureNoteSays, figureNotesKey, figureNotesOf, type FigureNote, type NotePlace, type NotePlaces } from "../utils/figureNotes";
+import { figureNotePlaces, figureNotesKey, type NotePlace, type NotePlaces } from "../utils/figureNotes";
+import { layoutNotesKey, structureNoteSays, structureNotesOf, type StructureNote } from "../utils/layoutNotes";
 import { MARK_TAU } from "./MagnifiedMarks2D";
 import NotesMark3D from "./NotesMark3D";
 
 /** A note shown, or going: what it says, where it stands, since when it has been going, and whether its structure is shown magnified. */
-type Shown = { key: number; note: FigureNote; at: NotePlace; leaving: number | null; magnified: boolean };
+type Shown = { key: number; note: StructureNote; at: NotePlace; leaving: number | null; magnified: boolean };
 
 /**
  * The notes of the structures in 2D read from a figure (docs/PDF.md, *Read
- * from a figure*), as the 3D molecules' notes are: one small mark beside the
+ * from a figure*), or that the layout could not draw right (docs/LAYOUT-2D.md,
+ * *When the layout cannot draw it right*: atoms lying on each other, wedges
+ * taken off), as the 3D molecules' notes are: one small mark beside the
  * structure's top right corner, its labels and all (NotesMark3D), its words
  * in the page's tip while the pointer rests on it. With parts still unsure,
  * the warning sign: "Read from a figure: check it", how many parts are
  * unsure, and where it came from; said to be checked, or put right, the
  * grey ring, saying only where it came from - the one eased into the
- * other. Right-clicked, it gives the structure's menu, *Checked against the
- * figure* among it. One comes in once the structure has landed, not while
+ * other. What the layout left marked is said first, with the warning sign,
+ * while any of its rings stands. Right-clicked, it gives the structure's
+ * menu, *Checked against the figure* among it. One comes in once the structure has landed, not while
  * it is carried out of a PDF. Marks of Meno's, never in a picture of the
  * drawing.
  */
@@ -28,9 +32,9 @@ export default function FigureNotes2D() {
   const model = useEditor((s) => s.model);
   const flying = useEditor((s) => s.pdfStructureFlight != null);
   // (worked out again only where what they depend on has changed: not at each frame of a drag - figureNotesKey)
-  const key = useMemo(() => figureNotesKey(model), [model]);
-  const held = useRef<{ key: string; notes: FigureNote[] } | null>(null);
-  if (held.current?.key !== key) held.current = { key, notes: figureNotesOf(model) };
+  const key = useMemo(() => `${figureNotesKey(model)}#${layoutNotesKey(model)}`, [model]);
+  const held = useRef<{ key: string; notes: StructureNote[] } | null>(null);
+  if (held.current?.key !== key) held.current = { key, notes: structureNotesOf(model) };
   const all = held.current.notes;
   const notes = all;
   // (and where they stand, again only for a structure moved: the one dragged - figureNotePlaces)
@@ -73,7 +77,8 @@ function FigureNote2D({ shown }: { shown: Shown }) {
   const store = useEditorStore();
   const invalidate = useThree((s) => s.invalidate);
   const { note, at, leaving, magnified } = shown;
-  const from = useEditor((s) => s.pdfs.find((p) => p.sha256 === note.sha256)?.name ?? s.pictures.find((p) => p.sha256 === note.sha256)?.name ?? "the figure");
+  const sha256 = note.figure?.sha256;
+  const from = useEditor((s) => (sha256 == null ? "" : (s.pdfs.find((p) => p.sha256 === sha256)?.name ?? s.pictures.find((p) => p.sha256 === sha256)?.name ?? "the figure")));
   // (its structure's menu, the mark right-clicked: as a right-click on the structure gives it)
   const onMenu = useCallback(
     (e: MouseEvent) => {
@@ -81,8 +86,8 @@ function FigureNote2D({ shown }: { shown: Shown }) {
     },
     [leaving, note, store],
   );
-  // (what its mark says - nothing, and so no mark, eased out, where it is going)
-  const says = useMemo(() => (leaving != null ? { warnings: [], info: [] } : figureNoteSays(note, from)), [leaving, note, from]);
+  // (what its mark says - what the layout left marked first, then what its figure says - nothing, and so no mark, eased out, where it is going)
+  const says = useMemo(() => (leaving != null ? { warnings: [], info: [] } : structureNoteSays(note, from)), [leaving, note, from]);
   // (following its corner as the structure moves, as the magnification mark at that corner does: the two in one row move as one)
   const group = useRef<THREE.Group>(null);
   const seen = useRef<{ x: number; y: number } | null>(null);

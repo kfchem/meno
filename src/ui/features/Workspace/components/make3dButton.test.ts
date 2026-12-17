@@ -17,6 +17,7 @@ import { labelReach, selectionFrame } from "../workflow/selectionSet";
 import { GROWN_FROM, MAKE3D_BUTTON_PX, MARK_HIGH_PX, clearOfMarks, make3dButtonAt, make3dButtonHigh, make3dGrown, onMake3dButton, setMake3dButtonHit, type Grown } from "./make3dButton";
 import { cornerMarksReach, signLift } from "../utils/cornerMarks";
 import { atomAs } from "../utils/figures";
+import { unwedgedMark } from "../utils/layoutMarks";
 import { NOTES_MARK_PX } from "../utils/molecule3d";
 import { SPRING_POP } from "../../../theme/motion";
 import { HANDLE_ABOVE, handleOf, selectionExtent } from "./selectionExtent";
@@ -170,6 +171,16 @@ describe("the 3D button of a selection: where it stands", () => {
     expect(at.marks[0].top).toBeCloseTo(drawnBox(checked).maxY, 9);
     // (drawn by hand: no mark)
     expect(make3dButtonAt(model, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!.marks).toEqual([]);
+  });
+
+  it("with a layout's mark (a centre whose wedges Clean-up took off, ringed): its notice's sign at the same corner, the button kept clear of it alike", () => {
+    const { model, labels } = phenol(1);
+    const atoms = model.atoms.map((a) => (a.id === 1 ? { ...a, unsure: unwedgedMark(a, model.bonds, "they are drawn crossed, saying neither way round") } : a));
+    const marked = { ...model, atoms } as Model;
+    const at = make3dButtonAt(marked, [1, 2, 3, 4, 5, 6, 7], { ...NOTHING_ELSE, labels })!;
+    expect(at.marks).toHaveLength(1);
+    expect(at.marks[0]).toMatchObject({ magnified: false, signed: true });
+    expect(at.marks[0].top).toBeCloseTo(drawnBox(marked).maxY, 9);
   });
 
   it("with a notice and shown at 150 %: the sign and the magnification mark in one row over the corner, the button just clear above the row where it would reach it", () => {

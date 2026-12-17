@@ -18,6 +18,7 @@ import type { DrawingStyle } from "../../../../lib/chem/style";
 import { identityText } from "../../../../lib/chem/identity";
 import { drawnFromSmilesOff, setOutOff, smilesUnplaced } from "../utils/smilesDrawn";
 import { blockOf } from "./make3d";
+import { keepGiven } from "./givenKept";
 
 /** What follows a space in a SMILES's text: refused, as in a field a person types in, or ignored, as a SMILES pasted, listed or sent with a name after it is (SO-Q4). */
 export type AfterSpace = NonNullable<ReadOptions["after"]>;
@@ -234,7 +235,10 @@ export async function drawingOf(molblock: string, style?: DrawingStyle, given?: 
     const lost = given ? notShownOf(drawn, given) : null;
     // (and its open double bonds - the text's and the field's - drawn so that they state neither: what nobody gave is not shown; and an
     //  odd cumulene's cis or trans it shows by chance marked unsaid, unless the text gives that one: a MOL block cannot say it)
-    return { ...arrangementsMarked(runsAsCame(openAsCame(drawn, given, open), given)), asCame: e instanceof Error ? e.message : String(e), ...(lost ? { notShown: lost } : {}) };
+    const came = arrangementsMarked(runsAsCame(openAsCame(drawn, given, open), given));
+    // (and what it was given kept with it, for Clean-up of it to start from - not its wedges, just found not to keep: chem/givenKept)
+    if (given) keepGiven(came, given);
+    return { ...came, asCame: e instanceof Error ? e.message : String(e), ...(lost ? { notShown: lost } : {}) };
   });
 }
 

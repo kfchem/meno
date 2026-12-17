@@ -9,7 +9,7 @@ import type { LayoutInput } from "../../../../lib/layout/perceive";
 import { smilesInput } from "../../../../lib/layout/smilesInput";
 import { emptyWorkspaceDocument, relayout } from "../document";
 import type { Model } from "../store/types";
-import { relayoutFrom } from "../chem/engineLayout";
+import { OverlapsRefused, relayoutFrom } from "../chem/engineLayout";
 import { layOut } from "../chem/layOut";
 
 /**
@@ -193,8 +193,18 @@ function toLay(smiles: string, sugars: "flat" | "chairs", typed: boolean) {
   return { model, laid, job };
 }
 
-/** `model` laid out as the engine laid it out (`laidOut`), read back through `job` (chem/engineLayout `relayoutFrom`). */
+/**
+ * `model` laid out as the engine laid it out (`laidOut`), read back through `job` (chem/engineLayout `relayoutFrom`) - where it lays an
+ * atom on another, its stereochemistry kept, as laid out, each such atom marked, as a structure placed is (chem/cleanUp `drawnAfresh`).
+ */
 function drawnAs(model: Model, job: ReturnType<typeof toLay>["job"], laidOut: Layout2D): Model {
-  const change = relayoutFrom(model, model, job, laidOut);
+  const change = (() => {
+    try {
+      return relayoutFrom(model, model, job, laidOut);
+    } catch (e) {
+      if (e instanceof OverlapsRefused) return e.change;
+      throw e;
+    }
+  })();
   return relayout({ ...emptyWorkspaceDocument(), model, nextId: 2000 }, change).model;
 }
