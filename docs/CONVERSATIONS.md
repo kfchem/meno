@@ -190,7 +190,9 @@ as one form, every argument their commands take in it once, as the first
 command to take it describes it: an argument several commands read apart is
 described for each in the one description they share - `put`'s `"of"` a
 structure or any of its atoms for `words` and `3D structure`, a PDF for
-`compounds as a set`. Meno checks every argument against
+`compounds as a set`; `put`'s `"to"` a step for `wire`, an atom or the H's
+written in its label for `arrow between atoms`, an atom, a bond or the gap
+where a bond forms (`gap:3-9`) for `electron arrow`. Meno checks every argument against
 its form itself, whatever a plugin sent: an argument it does not take, one
 missing, or one of another kind is refused in one sentence, then the form
 that works (*"charge" is a whole number from -15 to 15: ...*). The exchange

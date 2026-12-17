@@ -117,6 +117,8 @@ const text = (maxLength?: number, description?: string): Form => ({ type: "strin
 const NAME = text(200, "A name as list and read give it. A kind and a number: structure:12, atom:12, bond:7, step:3");
 // ("of", as each command of put that takes it reads it: the model is given one "of" for them all, so each is said)
 const OF = text(200, 'A name as list and read give it. For "words" and "3D structure", a structure or any of its atoms: structure:12, atom:4; for "compounds as a set", a PDF: pdf:2');
+// ("to", as each command of put that takes it reads it: the model is given one "to" for them all, so each is said)
+const TO = text(200, 'A name as list and read give it. For "wire", a step: step:7; for "arrow between atoms", an atom or the H\'s written in its label: atom:11, atom:12/h; for "electron arrow", an atom, a bond, or the gap between two atoms where a bond forms: atom:7, bond:7, gap:3-9');
 const one = (v: string): Form => ({ type: "string", enum: [v] });
 const NAMES: Form = { type: "array", items: text(200), minItems: 1, maxItems: NAMES_MOST, description: "Names as list and read give them. Each a kind and a number: structure:12, atom:12, bond:7, arrow:2, step:3, wire:14" };
 
@@ -300,7 +302,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "wire",
     right: "propose",
-    takes: object({ what: one("wire"), from: NAME, to: NAME, port: text(40) }, ["what", "from", "to"]),
+    takes: object({ what: one("wire"), from: NAME, to: TO, port: text(40) }, ["what", "from", "to"]),
     does: '"wire": a wire from a set to a step, {"what": "wire", "from": "set:3", "to": "step:7"}, and "port" where the step takes more than one.',
     example: '{"what": "wire", "from": "set:3", "to": "step:7"}',
     plan: (c, args) => planWire(c.page(), c.scope(), args),
@@ -326,7 +328,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "arrow between atoms",
     right: "propose",
-    takes: object({ what: one("arrow between atoms"), from: NAME, to: NAME }, ["what", "from", "to"]),
+    takes: object({ what: one("arrow between atoms"), from: NAME, to: TO }, ["what", "from", "to"]),
     does: [
       '"arrow between atoms": an arrow that ties two atoms the person wants related, {"what": "arrow between atoms", "from": "atom:3", "to": "atom:11"} - "from" and',
       '"to" each an atom, or the H\'s written in its label where read gives them (hInLabel, atom:12/h); an H written nowhere is drawn first. It carries no meaning of its own:',
@@ -341,7 +343,7 @@ export const TABLE: readonly Entry[] = [
     tool: "put",
     command: "electron arrow",
     right: "propose",
-    takes: object({ what: one("electron arrow"), from: NAME, to: NAME, head: { type: "string", enum: ["full", "fishhook"] } }, ["what", "from", "to"]),
+    takes: object({ what: one("electron arrow"), from: NAME, to: TO, head: { type: "string", enum: ["full", "fishhook"] } }, ["what", "from", "to"]),
     does: [
       '"electron arrow": electrons moving in a mechanism step, {"what": "electron arrow", "from": "atom:3", "to": "atom:7"} - "from" an atom (its lone pair or',
       'charge) or a bond, "to" an atom, a bond or the gap between two atoms where a bond forms (gap:3-9); "head" "full" for a pair, as one is first drawn, or',
