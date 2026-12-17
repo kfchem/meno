@@ -11,17 +11,14 @@ import { writeClipboard } from "../../../../lib/clipboard";
 import Fold from "./Fold";
 import OutsideRow, { Eased, WholePageSwitch } from "./OutsideRow";
 import { sentHead, useOutsideOf } from "./outside";
-import { answerLine, callJson, callSaid, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
+import { callJson, callLine, exchangeRows, foundRows, heardParagraphs, pictureSentLine, type ExchangeRow } from "./said";
 import type { Conversation } from "./types";
 
 /** One row of the exchange: words as words, never drawn as a page; a call with what came of it on its line, what it found folded below in Meno's words - the call as it went, copied as JSON on asking. */
 function Row({ r }: { r: ExchangeRow }) {
   if (r.kind === "call") {
     const line = (
-      <span className={clsx(r.answer && !r.answer.ok && "text-accel-accent")}>
-        {callSaid(r.call)}
-        {r.answer ? ` · ${answerLine(r.answer)}` : ""}
-      </span>
+      <span className={clsx(r.answer && !r.answer.ok && "text-accel-accent")}>{callLine(r.call, r.answer)}</span>
     );
     const rows = foundRows(r.answer);
     return (

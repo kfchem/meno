@@ -45,7 +45,7 @@ import { scriptedModel } from "./scripted";
 import { callTool, NO_SUCH } from "./tools";
 import { inScope } from "./scope";
 import { search } from "./search";
-import { refusalSaid } from "./said";
+import { callLine, callSaid, exchangeRows, refusalSaid } from "./said";
 import { TABLE, entryArguments, entryNameOf, pageMoved, toolsFor, changeTool, type Args } from "./table";
 import { runTurn, scopeOf, TOLD } from "./turn";
 import { lookAt } from "./look";
@@ -585,6 +585,11 @@ describe("the one table of commands, swept", () => {
       await readTurn(p, k.entry, k.args(p));
       expect(p.tools().map((t) => [t.ok, t.answer]), k.entry).toEqual([[false, reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"]]);
       expect(pageMoved(before, p.doc.getState(), p.id), k.entry).toBe(false);
+      // (its line, the card's and the column's: not done, and why - never what it would have done, which reads as done)
+      const [row] = exchangeRows(p.conversation().said).filter((r) => r.kind === "call");
+      if (row.kind !== "call") throw new Error(k.entry);
+      expect(callLine(row.call, row.answer), k.entry).toBe(`Not done: ${reads ? "This conversation may not read the page" : "This conversation may not propose changes: the person has not let it"}`);
+      expect(callLine(row.call, row.answer), k.entry).not.toContain(callSaid(row.call));
     }
   });
 

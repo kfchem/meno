@@ -27,7 +27,7 @@ Click the field at the foot of the card and type your question.
 - Enter asks. Shift+Enter starts another line. Escape leaves the field. Without a model plugin, Enter sends nothing and *Send* is greyed; the column says *Nothing is sent: no plugin for talking to a model is added. Add one in Settings, Plugins.*
 - The column has a field of its own at its foot, with *Send*.
 - While the model works, the field says *Working…*, the card says *Talking…*, and *Stop* is beside the field. *Stop* ends the turn; what it said so far is kept.
-- The card shows what was said in turn: your questions on the right, the replies under them, and each thing it looked at or did as a quiet line. Where it holds more than it shows, *Earlier* and *Latest* at its top and foot scroll it.
+- The card shows what was said in turn: your questions on the right, the replies under them, and each thing it looked at or did as a quiet line. A thing it asked for that was not done says so, in the colour of attention: *Not done:* and why, as *Not done: There is no such object*. Where it holds more than it shows, *Earlier* and *Latest* at its top and foot scroll it.
 - It may read a structure in the frame as the text *Export* writes of it, to hand it to another program: a structure as a *MOL file*, *SD file* or *SVG picture*, a molecule in 3D as an *SD file*, *XYZ file* or *SVG picture*. Its line says so, as *Read a structure in the frame as a molfile*, and how many characters the text has. Where its model is given pictures, it may look at the frame, or at one structure, arrow or set in it alone, drawn as *Export* draws it.
 - Each question has its limit, said in the column: *At most 8 replies and 24 tool calls for each message*.
 

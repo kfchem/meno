@@ -49,7 +49,7 @@ describe("a conversation's words as the card's blocks", () => {
       { kind: "reply", spans: [{ text: "Done." }] },
       { kind: "item", marker: "•", spans: [{ text: "A" }] },
       { kind: "tool", text: "Listed what lies in the frame · 2 things in the frame", failed: false },
-      { kind: "tool", text: 'Put down a "+" · No room', failed: true },
+      { kind: "tool", text: "Not done: No room", failed: true },
       { kind: "note", text: "Stopped at its limit" },
     ]);
     expect(cardBlocks(said, { running: true, changed: true }).slice(-2)).toEqual<CardBlock[]>([{ kind: "note", text: "Talking…" }, { kind: "changes" }]);
@@ -64,7 +64,7 @@ describe("a conversation's words as the card's blocks", () => {
       { by: "tool", tool: "change", answer: why, ok: false, at: 3 },
     ];
     const blocks = cardBlocks(said);
-    expect(blocks[blocks.length - 1]).toEqual<CardBlock>({ kind: "tool", text: "Gave an atom a charge of +1 \u00b7 Ph is a group: its H's and charge are written in its label", failed: true });
+    expect(blocks[blocks.length - 1]).toEqual<CardBlock>({ kind: "tool", text: "Not done: Ph is a group: its H's and charge are written in its label", failed: true });
     for (const b of blocks) if ("text" in b) expect(b.text).not.toMatch(/[{}]|"command"|atom:\d/);
   });
 

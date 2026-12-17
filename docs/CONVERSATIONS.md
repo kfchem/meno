@@ -199,7 +199,13 @@ that works (*"charge" is a whole number from -15 to 15: ...*). The exchange
 the person reads, on the card and beside it, says only what was wrong
 (*Ph is a group: its H's and charge are written in its label*): the form
 that works is a call written out for the model, never shown to the person
-(`said.ts` `refusalSaid`). A command
+(`said.ts` `refusalSaid`). A call refused never reads as done: its line, on
+the card and in the column, is *Not done:* and what was wrong, in the
+colour of attention (*Not done: Ph is a group: its H's and charge are
+written in its label*) - never what the call would have done, which the
+exchange says in the past (*Gave an atom a charge of +1*), as for a call
+made (`said.ts` `callLine`); *Not done* alone where nothing was said but
+the form. A command
 ends in the call a person's own menu or key ends in, and holds no chemistry
 or drawing rule of its own.
 
