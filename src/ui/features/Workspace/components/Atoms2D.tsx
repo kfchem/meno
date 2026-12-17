@@ -17,7 +17,7 @@ import { sayDropRefused } from "../utils/dropSaid";
 import { tapConnects } from "../utils/tapConnect";
 import { ATOM_PICK_RADIUS_RATIO, DOUBLE_CLICK_MS, FREE_MS, MOV_PX } from "../constants";
 import { oncePerEvent, pressNumber } from "../utils/clickCount";
-import { addsToSelection, copiesOnDrag } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { dragCopy } from "../utils/dragCopy";
 import { commitInstanceMatrices } from "./instances";
 import { useDrawnLayout } from "./drawnLayoutContext";
@@ -383,8 +383,10 @@ export function Atoms2D() {
       setHoveredFromId(a.id);
       const now = performance.now();
       const btn = (e as any).nativeEvent?.button;
-      // Only the main button works an atom; the other opens its menu.
+      // Only the main button works an atom; the other - and on a Mac a Ctrl-press, the system's right-click - opens its menu,
+      // or dragged draws an electron-pushing arrow from it (utils/rightDrag).
       if (btn != null && btn !== 0) return;
+      if ((e as any).nativeEvent && asksForMenu((e as any).nativeEvent, IS_MAC)) return;
       const cx = (e as any).nativeEvent?.clientX ?? (e as any).clientX;
       const cy = (e as any).nativeEvent?.clientY ?? (e as any).clientY;
       const pid =

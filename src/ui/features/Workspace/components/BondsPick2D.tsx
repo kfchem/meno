@@ -12,7 +12,7 @@ import { pressOnBond, type BondPress } from "../utils/clickCount";
 import { dragSelection } from "../utils/dragSelection";
 import { onChord } from "../utils/press";
 import { commitInstanceMatrices } from "./instances";
-import { addsToSelection, copiesOnDrag } from "../../../../lib/doc/shortcuts";
+import { addsToSelection, asksForMenu, copiesOnDrag, IS_MAC } from "../../../../lib/doc/shortcuts";
 import { dragCopy, pressedSelected, pressWithKeys } from "../utils/dragCopy";
 import { dragBond } from "../utils/dragBond";
 import { newmansIn } from "../projections/newman";
@@ -295,8 +295,10 @@ export default function BondsPick2D() {
         } catch {}
       }}
       onPointerDown={(e) => {
-        // Only the main button works a bond; the other opens its menu.
+        // Only the main button works a bond; the other - and on a Mac a Ctrl-press, the system's right-click - opens its menu,
+        // or dragged draws an electron-pushing arrow from it (utils/rightDrag).
         if (((e as any).nativeEvent?.button ?? 0) !== 0) return;
+        if ((e as any).nativeEvent && asksForMenu((e as any).nativeEvent, IS_MAC)) return;
         const idx = (e as any).instanceId as number | undefined;
         if (idx == null || idx < 0) return;
         const b = model.bonds[idx];

@@ -25,7 +25,10 @@ import { writeCursor } from "../../../theme/cursors";
  * it, or to the gap between two atoms where a bond would form; a click
  * there puts it down, one step. A press that ends on one, from a drag that
  * began on the menu's icon, does the same. A click on nothing, Escape or a
- * right press lets it go.
+ * right press lets it go. Begun by a right drag from an atom or a bond
+ * (utils/rightDrag, `held`), it follows the pointer with the button held,
+ * and as the button comes up is put down on the end under it - or, on
+ * nothing, let go; Escape lets it go too.
  *
  * An arrow between atoms (docs/EDITOR-2D.md, *Arrows between atoms*) is
  * drawn the same way, from an atom - or the H written in its label - to
@@ -110,10 +113,17 @@ export default function PushDraw2D() {
       if (to && !sameEnd(to, d.from, d.link)) put(d, d.from, to);
       s.setPushDraw(null);
     };
-    // (a drag from the menu's icon, let go on an end: put down there)
+    // (a drag from the menu's icon, let go on an end: put down there - a right drag's, let go anywhere: put down on an end, or let go)
     const onUp = (e: PointerEvent) => {
       const s = store.getState();
       const d = s.pushDraw;
+      if (d?.from && d.held != null && e.button === d.held) {
+        const to = over(e) ? targetAt(e.clientX, e.clientY) : null;
+        if (to && !sameEnd(to, d.from, d.link)) put(d, d.from, to);
+        s.setPushDraw(null);
+        s.suppressDoubleClick(DOUBLE_CLICK_MS);
+        return;
+      }
       if (!d?.from || !over(e) || e.button !== 0) return;
       const to = targetAt(e.clientX, e.clientY);
       if (!to || sameEnd(to, d.from, d.link)) return;
