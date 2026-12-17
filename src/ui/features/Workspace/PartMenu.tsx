@@ -303,6 +303,7 @@ export default function PartMenu({
   onEditText,
   onAddText,
   onFreeText,
+  asLabel,
   onShowSource,
   onFitWords,
   captionAlign,
@@ -415,6 +416,8 @@ export default function PartMenu({
   onAddText?: () => void;
   /** The words right-clicked, belonging to a structure, made free of it: free text where they are. */
   onFreeText?: () => void;
+  /** The words right-clicked made one atom carrying them as its label, where they read as one (chem/wordsAsLabel): to do it, or why it is not offered. */
+  asLabel?: { run: () => void } | { why: string };
   /** Words taken out of a PDF: where they came from shown, marked, in the column. */
   onShowSource?: () => void;
   /** Words made as wide as something: as wide as their words again, a line for each line typed. */
@@ -1179,6 +1182,8 @@ export default function PartMenu({
           ...(onFreeText ? [{ name: "Free from its structure", keys: "", run: onFreeText, divider: true }] : []),
           ...(onFitWords ? [{ name: "As wide as its words", keys: "", run: onFitWords, divider: !onFreeText }] : []),
           ...(onShowSource ? [{ name: "Show in the PDF", keys: "", run: onShowSource, divider: !onFreeText && !onFitWords }] : []),
+          // (made an atom's label - grey where the words read as no label, why in its tip)
+          ...(asLabel ? [{ name: "Make atom label", keys: "", run: "run" in asLabel ? asLabel.run : () => {}, ...("why" in asLabel ? { disabled: true, tip: asLabel.why } : {}), divider: !onFreeText && !onFitWords && !onShowSource }] : []),
         ]
       : target.kind === "pdf"
       ? [
@@ -1702,6 +1707,8 @@ export default function PartMenu({
             exit={{ height: 0, opacity: 0 }}
             transition={ROW_EASE}
             className="overflow-hidden"
+            // (one not to be pressed is named from round it, as an icon is: a disabled button is not sent the pointer in every engine)
+            data-tip={item.disabled ? item.tip : undefined}
           >
             {item.divider && <div role="separator" className="my-1 border-t border-gh-line" />}
             {item.own ?? (item.choice ? (
@@ -1725,8 +1732,8 @@ export default function PartMenu({
                 // (one that says how something stands, not done: shown, not taken)
                 disabled={item.disabled}
                 // (where it goes, as the pointer rests on it: a link's address - IconTips)
-                data-tip={item.tip}
-                className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none disabled:text-gh-gray disabled:hover:bg-transparent"
+                data-tip={item.disabled ? undefined : item.tip}
+                className="w-full h-8 px-3 flex items-center justify-between gap-4 text-left whitespace-nowrap transition-colors duration-150 ease-meno hover:bg-gh-base focus:bg-gh-base outline-none disabled:text-gh-gray disabled:hover:bg-transparent disabled:pointer-events-none"
               >
                 <span>{item.name}</span>
                 {/* (a row that is on or off: its tick easing in and out as it is turned) */}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromSmiles } from "../../layout/testdata/fromSmiles";
 import { factsOf } from "./facts";
-import { backboneOnward, residueRuns, type Residue } from "./residues";
+import { backbone, backboneOnward, residueRuns, type Residue } from "./residues";
 
 // The residues of a peptide (./residues): known answers worked out by hand, atoms by their place in the SMILES.
 
@@ -64,6 +64,53 @@ describe("the residues of a peptide", () => {
       11: { 10: 12, 12: 10 },
       15: { 19: 16, 16: 19, 0: 16 },
     });
+  });
+
+  it("reads glutathione's glutamate bound to its cysteine through its side chain, and its main chain through it, N end to C end", () => {
+    const residues = residuesIn(glutathione);
+    expect([...residues.values()].map((r) => [r.alpha, r.sideNext, [...r.sideToNext]])).toEqual([
+      [5, -1, []],
+      [11, -1, []],
+      [15, 5, [0, 1, 2]],
+    ]);
+    // (from the glutamate's N 19 and alpha carbon 15 along its side chain 0-1-2 to the cysteine's N 4, and on to the glycine's acid C 12)
+    expect(backbone(residues, [5, 11])).toEqual([19, 15, 0, 1, 2, 4, 5, 8, 10, 11, 12]);
+    expect(backbone(residues, [15])).toEqual([19, 15, 16]);
+    // (aspartame's along its one run: its aspartate's side chain ends in an acid, no amide, and binds nothing)
+    expect(backbone(residuesIn(aspartame), [15, 4])).toEqual([20, 15, 13, 12, 4, 2]);
+    expect([...residuesIn(aspartame).values()].map((r) => r.sideNext)).toEqual([-1, -1]);
+  });
+
+  it("reads no side-chain link from an ester, a ketone, a ring, or to an N that has a residue before it", () => {
+    // (gamma-Glu esterified on a glycine-like OH: HOOC-CH(NH2)-CH2CH2-C(=O)-O-CH2-COOH - an ester, no amide)
+    expect([...residuesIn("N[C@@H](CCC(=O)OCC(=O)O)C(=O)O").values()].map((r) => r.sideNext)).toEqual([-1]);
+    // (the side chain runs through a ring before its carbonyl: N-CH(COOH)-CH2-c1ccc(cc1)C(=O)-NH-CH2-COOH)
+    expect([...residuesIn("N[C@@H](Cc1ccc(cc1)C(=O)NCC(=O)O)C(=O)O").values()].map((r) => r.sideNext)).toEqual([-1, -1]);
+    // (Glu-Gly, an alanine on the glutamate's gamma carbonyl: N0 C1(C2 C3 C4(=O5) N6 C7(C8) C9(=O10) O11) C12(=O13) N14 C15 C16(=O17)
+    // O18 - the glutamate joined on by its own carbonyl, a peptide bond, its side chain binds nothing: one link on, the peptide bond's)
+    const branched = "N[C@@H](CCC(=O)N[C@@H](C)C(=O)O)C(=O)NCC(=O)O";
+    expect([...residuesIn(branched).values()].map((r) => [r.alpha, r.next, r.previous, r.sideNext])).toEqual([
+      [1, 15, -1, -1],
+      [7, -1, -1, -1],
+      [15, -1, 1, -1],
+    ]);
+  });
+
+  it("reads an amino acid alone: an NH2 or proline's ring NH, a free acid, joined to nothing", () => {
+    const alone = (smiles: string) => [...residuesIn(smiles).values()].map((r) => r.alone);
+    // (L-alanine, L-proline, L-tryptophan, an amino acid's anion with its NH3+, kainic acid: each alone)
+    expect(alone("C[C@@H](C(=O)O)N")).toEqual([true]);
+    expect(alone("C1C[C@H](NC1)C(=O)O")).toEqual([true]);
+    expect(alone("C1=CC=C2C(=C1)C(=CN2)C[C@@H](C(=O)O)N")).toEqual([true]);
+    expect(alone("C[C@@H](C(=O)[O-])[NH3+]")).toEqual([true]);
+    expect(alone("CC(=C)[C@H]1CN[C@@H]([C@H]1CC(=O)O)C(=O)O")).toEqual([true]);
+    // (not an ester, an amide, an N-acetyl or N-methyl amino acid, nor any residue of a peptide or glutathione)
+    expect(alone("C[C@@H](C(=O)OC)N")).toEqual([false]);
+    expect(alone("C[C@@H](C(=O)N)N")).toEqual([false]);
+    expect(alone("CC(=O)N[C@@H](C)C(=O)O")).toEqual([false]);
+    expect(alone("CN[C@@H](C)C(=O)O")).toEqual([false]);
+    expect(alone(aspartame)).toEqual([false, false]);
+    expect(alone(glutathione)).toEqual([false, false, false]);
   });
 
   it("reads a proline in a chain, its N in its ring, joined both ways: Ala-Pro-Gly", () => {

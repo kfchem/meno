@@ -19,6 +19,7 @@ import { key, type LayoutInput, type Molecule } from "./perceive";
 import { atomClasses, byStructure } from "./ranks";
 import { canonicalRanks } from "../chem/perception/symmetry";
 import { isMacrocycle, MACROCYCLE } from "./ringSystem";
+import { levelChainOf } from "./assemble";
 import { atomDepth, isName, namesLaid } from "./names";
 import { placesOpen } from "../chem/identity";
 import { drawnAxisSense, torsionSense } from "../chem/perception/stereo/senses";
@@ -349,22 +350,35 @@ export function placeStereo(
   // A peptide's main chain carries no mark: at the alpha carbon of a residue joined to another (the core's reading, lib/chem/
   // perception/residues), its bond to its N where a residue comes before it and to its C(=O) where one comes after; and, at either end
   // of a run, of the bonds left the one that carries the zigzag on as the drawing lays it - drawn parallel to the chain's bond two
-  // along, as a zigzag's every other bond is: aspartame's CH2COOH, its NH2 hanging; glutathione's NH to its glutamate, its CH2SH
-  // hanging. Those bonds are taken after a drawn H, as a last resort; the first bond of a side chain on a ring that is a macrocycle
-  // only - a cysteine's CH2S in a ring closed through its sulfur - before it, as any bond out of a ring would be. (A side chain on a
-  // small ring of its own, proline's, keeps its ring bonds plain: its H is drawn.)
+  // along, as a zigzag's every other bond is: a peptide's N end's NH2, its side chain hanging, where its main chain is laid level. A
+  // residue bound to the next through its side chain on a main chain laid level (`levelChainOf`: glutathione's glutamate, not the
+  // aminoadipyl of a cephalosporin, whose main chain runs through its ring) has that side chain's first bond on the main chain,
+  // and at its end the zigzag carried on so: its NH2 where the chain is laid level, its acid hanging. Those bonds are taken after a
+  // drawn H, as a last resort; the first bond of a side chain on a ring that is a macrocycle only - a cysteine's CH2S in a ring closed
+  // through its sulfur - before it, as any bond out of a ring would be. (A side chain on a small ring of its own, proline's, keeps its
+  // ring bonds plain: its H is drawn.)
   const along = new Map<number, Set<number>>();
   const parallel = (u: Point, v: Point) => Math.abs(ownMath.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y));
+  const levelled = new Set(mol.pieces.flatMap((piece) => levelChainOf(mol, piece)?.chain ?? []));
   for (const r of mol.residues.values()) {
-    if ((r.previous < 0 && r.next < 0) || !pos.has(r.alpha)) continue;
+    if ((r.previous < 0 && r.next < 0 && !(r.sideNext >= 0 && levelled.has(r.alpha))) || !pos.has(r.alpha)) continue;
     const on = new Set<number>();
     if (r.previous >= 0) on.add(r.n);
     if (r.next >= 0) on.add(r.carbonyl);
+    // (a residue bound to the next by its side chain, on a main chain laid level - glutathione's glutamate: the main chain on through
+    // that side chain, its acid a branch where the zigzag does not carry on through it)
+    const link = levelled.has(r.alpha) ? r.sideToNext : [];
+    if (link.length) on.add(link[0]);
     // (the zigzag carried on at an end in no ring: m-c-k-k2 at the first residue, its m-c parallel to k-k2; n2-n-c-m at the last, c-m
     // to n2-n)
-    const [k, k2] = r.previous < 0 ? [r.carbonyl, mol.residues.get(r.next)!.n] : [r.n, mol.residues.get(r.previous)!.carbonyl];
-    const ends = (r.previous < 0 ? [r.n] : [r.carbonyl]).concat(r.side).filter((m) => pos.has(m));
-    if ((r.previous < 0 || r.next < 0) && mol.systemOf[r.alpha] < 0 && pos.has(k) && pos.has(k2) && ends.length) {
+    const [k, k2] =
+      r.previous >= 0
+        ? [r.n, mol.residues.get(r.previous)!.carbonyl]
+        : link.length
+          ? [link[0], link[1] ?? mol.residues.get(r.sideNext)!.n]
+          : [r.carbonyl, mol.residues.get(r.next)!.n];
+    const ends = (r.previous < 0 ? [r.n, ...(link.length ? [r.carbonyl] : [])] : [r.carbonyl]).concat(r.side.filter((m) => m !== link[0])).filter((m) => pos.has(m));
+    if ((r.previous < 0 || (r.next < 0 && !link.length)) && mol.systemOf[r.alpha] < 0 && pos.has(k) && pos.has(k2) && ends.length) {
       const c = pos.get(r.alpha)!;
       const way = r.previous < 0 ? sub(pos.get(k2)!, pos.get(k)!) : sub(pos.get(k)!, pos.get(k2)!);
       const off = (m: number) => parallel(r.previous < 0 ? sub(c, pos.get(m)!) : sub(pos.get(m)!, c), way);

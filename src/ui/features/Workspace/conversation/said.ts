@@ -89,6 +89,14 @@ function namesCounted(v: unknown): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** A group or a ring grown, as the exchange says it: what grew, and on what - a ring by its size, fused on a bond or joined to an atom. */
+function growSaid(a: Args): string {
+  const what = textOf(a, "group").normalize("NFKC").trim();
+  const onBond = textOf(a, "id").startsWith("bond:");
+  if (/^\d+$/.test(what)) return onBond ? `Fused a ring of ${what} on a bond` : `Joined a ring of ${what} to an atom`;
+  return what ? `Joined ${what} to ${onBond ? "a bond" : "an atom"}` : "Grew a group";
+}
+
 /** What a `turn` did, said: by how far, or which way over. */
 function turnSaid(a: Args): string {
   if (typeof a.over === "string" && ["left to right", "top to bottom"].includes(a.over)) return `Turned a structure over, ${a.over}`;
@@ -130,6 +138,7 @@ export const SAID: Readonly<Record<string, (a: Args) => string>> = {
     return "Cleaned up part of the drawing";
   },
   "change number": () => "Numbered the compounds",
+  "change grow": growSaid,
 };
 
 /** What a tool call did, said as what it is on the page - never how Meno does it: its call itself folded below. */
