@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { acsWorldOptions } from "./acs";
+import { buildTextLabels, type Atom, type Bond, type LayoutOptions, type TextRun } from "./layout2d";
+import { labelRuns } from "./abbreviations";
+
+const opts = (): LayoutOptions => acsWorldOptions([], [], { units: "world" });
+const alone = (el: string) => buildTextLabels([{ id: 1, x: 0, y: 0, el } as Atom], opts(), [])[0];
+/** A label on the end of one bond, the carbon to its left or right. */
+const bonded = (el: string, side: "left" | "right") => {
+  const atoms: Atom[] = [
+    { id: 1, x: 0, y: 0, el } as Atom,
+    { id: 2, x: side === "left" ? -40 : 40, y: 0, el: "C" } as Atom,
+  ];
+  const bonds: Bond[] = [{ a1: 0, a2: 1, order: 1 }];
+  return buildTextLabels(atoms, opts(), bonds).find((l) => l.atom === 0)!;
+};
+const minus = "−";
+
+describe("a whole ion written as one label", () => {
+  // (the centre is a run of its own: it sits on the atom)
+  it.each([
+    ["PF6-", "P", "F", "6"],
+    ["BF4-", "B", "F", "4"],
+    ["SbF6-", "Sb", "F", "6"],
+    ["AlCl4-", "Al", "Cl", "4"],
+  ])("%s sets its count subscript and its charge raised", (el, centre, ligand, count) => {
+    const l = alone(el);
+    expect(l.runs).toEqual([{ text: centre }, { text: ligand }, { text: count, sub: true }, { text: minus, sup: true }]);
+    expect(l.text).toBe(centre + ligand + count + minus);
+    expect(l.runs![l.anchorRun!].text).toBe(centre);
+  });
+
+  it("sets the charge as an ordinary charged label does: same runs, minus sign U+2212", () => {
+    for (const el of ["PF6-", "BF4-", "SbF6-", "AlCl4-", "NMe3+", "NH4+", "ClO4-", "OTf-"]) {
+      const own = alone(el).runs!;
+      const plain = labelRuns(el);
+      expect(own[own.length - 1]).toEqual(plain[plain.length - 1]);
+      expect(alone(el).runs!.filter((r) => r.sup)).toHaveLength(1);
+    }
+  });
+
+  it("raises the charge on a bonded label too, after the label and not before it", () => {
+    for (const side of ["left", "right"] as const) {
+      const runs = bonded("NMe3+", side).runs as TextRun[];
+      expect(runs.filter((r) => r.sup).map((r) => r.text)).toEqual(["+"]);
+      expect(runs[runs.length - 1]).toEqual({ text: "+", sup: true });
+    }
+  });
+
+  it("leaves a label with no charge as it was", () => {
+    expect(alone("OAc").runs).toEqual([{ text: "O" }, { text: "Ac" }]);
+    expect(alone("CO2Me").runs).toEqual([{ text: "C" }, { text: "O" }, { text: "2", sub: true }, { text: "Me" }]);
+  });
+
+  it("leaves a charged label that is read outward from a bond on its right as it was (the other path)", () => {
+    expect(bonded("NH4+", "right").runs).toEqual([{ text: "N" }, { text: "H" }, { text: "4", sub: true }, { text: "+", sup: true }]);
+    expect(bonded("Cl-", "right").runs).toEqual([{ text: "C" }, { text: "l" }, { text: minus, sup: true }]);
+    expect(bonded("NMe3+", "right").runs).toEqual([{ text: "NM" }, { text: "e" }, { text: "3", sub: true }, { text: "+", sup: true }]);
+    expect(bonded("SO4 2-", "right").runs).toEqual([
+      { text: "SO" },
+      { text: "4", sub: true },
+      { text: " " },
+      { text: "2" },
+      { text: minus, sup: true },
+    ]);
+  });
+
+  it("sets a one-charge sign alone after a two-charge label's digit, as a charged label does", () => {
+    expect(alone("SO4 2-").runs).toEqual([
+      { text: "S" },
+      { text: "O" },
+      { text: "4", sub: true },
+      { text: " 2" },
+      { text: minus, sup: true },
+    ]);
+  });
+
+  it("turns a ion read from a bond on its right with its charge last, raised, the atom still on the bond", () => {
+    const l = bonded("PF6-", "right");
+    expect(l.runs).toEqual([{ text: "F" }, { text: "6", sub: true }, { text: "P" }, { text: minus, sup: true }]);
+    expect(l.runs![l.anchorRun!].text).toBe("P");
+  });
+});
