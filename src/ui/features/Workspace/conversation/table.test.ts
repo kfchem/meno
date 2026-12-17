@@ -571,7 +571,6 @@ describe("the one table of commands, swept", () => {
     expect(refusalSaid(`"of" is a string - ${of.description}: {"what": "compounds as a set", "of": "pdf:2", "numbers": ["1"]}`)).toBe('"of" is a string - A name as list and read give it');
   });
 
-
   it("offers each command only with its right, and refuses it called without - the page untouched", async () => {
     expect(toolsFor({ rights: { read: false, propose: false } }, true)).toEqual([]);
     expect(toolsFor({ rights: { read: true, propose: false } }, true).map((t) => t.name)).toEqual(["list", "read", "search", "look", "ask"]);
